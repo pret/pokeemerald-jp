@@ -2772,49 +2772,27 @@ __attribute__((section(".rodata.gText_Plus"), aligned(1))) const u8 gText_Plus[]
 
 __attribute__((section(".rodata.gText_Dash"), aligned(1))) const u8 gText_Dash[] = _("ー");
 
-__attribute__((section(".rodata.gText_Option"), aligned(1))) const u8 gText_Option[] = _("せっていを　かえる");
 
-__attribute__((section(".rodata.gText_TextSpeed"), aligned(1))) const u8 gText_TextSpeed[] = _("はなしの　はやさ");
 
-__attribute__((section(".rodata.gText_BattleScene"), aligned(1))) const u8 gText_BattleScene[] = _("せんとうエフェクト");
 
-__attribute__((section(".rodata.gText_BattleStyle"), aligned(1))) const u8 gText_BattleStyle[] = _("しあいの　ルール");
 
-__attribute__((section(".rodata.gText_Sound"), aligned(1))) const u8 gText_Sound[] = _("サウンド");
 
-__attribute__((section(".rodata.gText_Frame"), aligned(1))) const u8 gText_Frame[] = _("ウインドウ");
 
-__attribute__((section(".rodata.gText_OptionMenuCancel"), aligned(1))) const u8 gText_OptionMenuCancel[] = _("おわる");
 
-__attribute__((section(".rodata.gText_ButtonMode"), aligned(1))) const u8 gText_ButtonMode[] = _("ボタンの　モード");
 
-__attribute__((section(".rodata.gText_TextSpeedSlow"), aligned(1))) const u8 gText_TextSpeedSlow[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}おそい");
 
-__attribute__((section(".rodata.gText_TextSpeedMid"), aligned(1))) const u8 gText_TextSpeedMid[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}ふつう");
 
-__attribute__((section(".rodata.gText_TextSpeedFast"), aligned(1))) const u8 gText_TextSpeedFast[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}はやい");
 
-__attribute__((section(".rodata.gText_BattleSceneOn"), aligned(1))) const u8 gText_BattleSceneOn[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}みる");
 
-__attribute__((section(".rodata.gText_BattleSceneOff"), aligned(1))) const u8 gText_BattleSceneOff[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}みない");
 
-__attribute__((section(".rodata.gText_BattleStyleShift"), aligned(1))) const u8 gText_BattleStyleShift[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}いれかえ");
 
-__attribute__((section(".rodata.gText_BattleStyleSet"), aligned(1))) const u8 gText_BattleStyleSet[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}かちぬき");
 
-__attribute__((section(".rodata.gText_SoundMono"), aligned(1))) const u8 gText_SoundMono[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}モノラル");
 
-__attribute__((section(".rodata.gText_SoundStereo"), aligned(1))) const u8 gText_SoundStereo[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}ステレオ");
 
-__attribute__((section(".rodata.gText_FrameType"), aligned(1))) const u8 gText_FrameType[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}タイプ");
 
-__attribute__((section(".rodata.gText_FrameTypeNumber"), aligned(1))) const u8 gText_FrameTypeNumber[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}");
 
-__attribute__((section(".rodata.gText_ButtonTypeNormal"), aligned(1))) const u8 gText_ButtonTypeNormal[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}ノーマル");
 
-__attribute__((section(".rodata.gText_ButtonTypeLR"), aligned(1))) const u8 gText_ButtonTypeLR[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}LR");
 
-__attribute__((section(".rodata.gText_ButtonTypeLEqualsA"), aligned(1))) const u8 gText_ButtonTypeLEqualsA[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}L{EMOJI_EQUALS}A");
 
 __attribute__((section(".rodata.gText_CallCantBeMadeHere"), aligned(1))) const u8 gText_CallCantBeMadeHere[] = _("ここでは　よびだすことが　できないようだ");
 

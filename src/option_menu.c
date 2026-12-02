@@ -1,12 +1,4 @@
 #include "global.h"
-#include "bg.h"
-#include "palette.h"
-#include "strings.h"
-#include "window.h"
-#define ScanlineEffect_SetParams ScanlineEffect_SetParams_Prototype
-#include "scanline_effect.h"
-#undef ScanlineEffect_SetParams
-
 #include "option_menu.h"
 #include "bg.h"
 #include "gpu_regs.h"
@@ -78,16 +70,97 @@ static void DrawHeaderText(void);
 static void DrawOptionMenuTexts(void);
 static void DrawBgWindowFrames(void);
 
-// JP EWRAM layout keeps this state byte outside the source-owned data block.
-extern EWRAM_DATA bool8 gUnknown_20397E8;
-#define sArrowPressed gUnknown_20397E8
+EWRAM_DATA static bool8 sArrowPressed = FALSE;
 
-static const u16 sOptionMenuText_Pal[16];
-extern const u8 *const sOptionMenuItemsNames[];
-extern const struct WindowTemplate sOptionMenuWinTemplates[];
-extern const struct BgTemplate sOptionMenuBgTemplates[2];
-extern const u16 sOptionMenuBg_Pal[1];
 
+
+static const u16 sOptionMenuText_Pal[] = INCGFX_U16("graphics/interface/option_menu_text.pal", ".gbapal");
+static const u8 sEqualSignGfx[] = INCGFX_U8("graphics/interface/option_menu_equals_sign.png", ".4bpp");
+
+const u8 gText_Option[] = _("せっていを　かえる");
+const u8 gText_TextSpeed[] = _("はなしの　はやさ");
+const u8 gText_BattleScene[] = _("せんとうエフェクト");
+const u8 gText_BattleStyle[] = _("しあいの　ルール");
+const u8 gText_Sound[] = _("サウンド");
+const u8 gText_Frame[] = _("ウインドウ");
+const u8 gText_OptionMenuCancel[] = _("おわる");
+const u8 gText_ButtonMode[] = _("ボタンの　モード");
+
+static const u8 *const sOptionMenuItemsNames[MENUITEM_COUNT] =
+{
+    gText_TextSpeed,
+    gText_BattleScene,
+    gText_BattleStyle,
+    gText_Sound,
+    gText_ButtonMode,
+    gText_Frame,
+    gText_OptionMenuCancel,
+};
+
+const u8 gText_TextSpeedSlow[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}おそい");
+const u8 gText_TextSpeedMid[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}ふつう");
+const u8 gText_TextSpeedFast[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}はやい");
+const u8 gText_BattleSceneOn[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}みる");
+const u8 gText_BattleSceneOff[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}みない");
+const u8 gText_BattleStyleShift[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}いれかえ");
+const u8 gText_BattleStyleSet[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}かちぬき");
+const u8 gText_SoundMono[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}モノラル");
+const u8 gText_SoundStereo[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}ステレオ");
+const u8 gText_FrameType[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}タイプ");
+const u8 gText_FrameTypeNumber[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}");
+const u8 gText_ButtonTypeNormal[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}ノーマル");
+const u8 gText_ButtonTypeLR[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}LR");
+const u8 gText_ButtonTypeLEqualsA[] = _("{COLOR GREEN}{SHADOW LIGHT_GREEN}L{EMOJI_EQUALS}A");
+
+static const struct WindowTemplate sOptionMenuWinTemplates[] =
+{
+    {
+        .bg = 1,
+        .tilemapLeft = 2,
+        .tilemapTop = 1,
+        .width = 26,
+        .height = 2,
+        .paletteNum = 1,
+        .baseBlock = 2,
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 5,
+        .width = 26,
+        .height = 14,
+        .paletteNum = 1,
+        .baseBlock = 0x36,
+    },
+    DUMMY_WIN_TEMPLATE,
+};
+
+static const struct BgTemplate sOptionMenuBgTemplates[] =
+{
+    {
+        .bg = 1,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0,
+    },
+    {
+        .bg = 0,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 31,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0,
+    },
+};
+
+static const u16 sOptionMenuBg_Pal[] =
+{
+    RGB(17, 18, 31),
+};
 
 static void MainCB2(void)
 {
@@ -486,6 +559,8 @@ static u8 FrameType_ProcessInput(u8 selection)
 
 static void FrameType_DrawChoices(u8 selection)
 {
+    // BUG: The JP prefix and frame number occupy 9 bytes. The original
+    // 8-byte buffer overwrites the saved low byte of r8 with EOS.
     u8 text[8];
     u8 n = selection + 1;
     u16 i;
@@ -601,93 +676,3 @@ static void DrawBgWindowFrames(void)
 
     CopyBgTilemapBufferToVram(1);
 }
-
-static const u16 sOptionMenuText_Pal[] __attribute__((section(".rodata.sOptionMenuText_Pal"))) = INCGFX_U16("graphics/interface/option_menu_text.pal", ".gbapal");
-static const u8 sEqualSignGfx[] __attribute__((section(".rodata.sEqualSignGfx"))) = INCGFX_U8("graphics/interface/option_menu_equals_sign.png", ".4bpp");
-
-
-
-
-
-
-
-
-
-const u8 sOptionMenuTextPadding[2] __attribute__((section(".rodata.sOptionMenuTextPadding"))) = {0};
-
-const u8 *const sOptionMenuItemsNames[] __attribute__((section(".rodata.sOptionMenuItemsNames"))) =
-{
-    gText_TextSpeed,
-    gText_BattleScene,
-    gText_BattleStyle,
-    gText_Sound,
-    gText_ButtonMode,
-    gText_Frame,
-    gText_OptionMenuCancel,
-};
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-const u8 sOptionMenuButtonModePadding[3] __attribute__((section(".rodata.sOptionMenuButtonModePadding"))) = {0};
-
-const struct WindowTemplate sOptionMenuWinTemplates[] __attribute__((section(".rodata.sOptionMenuWinTemplates"))) =
-{
-    {
-        .bg = 1,
-        .tilemapLeft = 2,
-        .tilemapTop = 1,
-        .width = 26,
-        .height = 2,
-        .paletteNum = 1,
-        .baseBlock = 2,
-    },
-    {
-        .bg = 0,
-        .tilemapLeft = 2,
-        .tilemapTop = 5,
-        .width = 26,
-        .height = 14,
-        .paletteNum = 1,
-        .baseBlock = 0x36,
-    },
-    DUMMY_WIN_TEMPLATE,
-};
-
-const struct BgTemplate sOptionMenuBgTemplates[] __attribute__((section(".rodata.sOptionMenuBgTemplates"))) =
-{
-    {
-        .bg = 1,
-        .charBaseIndex = 1,
-        .mapBaseIndex = 30,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 0,
-        .baseTile = 0,
-    },
-    {
-        .bg = 0,
-        .charBaseIndex = 1,
-        .mapBaseIndex = 31,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 1,
-        .baseTile = 0,
-    },
-};
-
-const u16 sOptionMenuBg_Pal[] __attribute__((section(".rodata.sOptionMenuBg_Pal"))) =
-{
-    0x7E51,
-};

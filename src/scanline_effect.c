@@ -8,9 +8,9 @@
 static void CopyValue16Bit(void);
 static void CopyValue32Bit(void);
 
-u16 gScanlineEffectRegBuffers[2][0x3C0] __attribute__((section(".bss.gScanlineEffectRegBuffers"), aligned(4))) = {0};
-struct ScanlineEffect gScanlineEffect __attribute__((section(".bss.gScanlineEffect"), aligned(4))) = {0};
-static bool8 sShouldStopWaveTask __attribute__((section(".bss.sShouldStopWaveTask"))) = FALSE;
+EWRAM_DATA u16 ALIGNED(4) gScanlineEffectRegBuffers[2][0x3C0] = {0};
+EWRAM_DATA struct ScanlineEffect gScanlineEffect = {0};
+EWRAM_DATA static bool8 sShouldStopWaveTask = FALSE;
 
 void ScanlineEffect_Stop(void)
 {
