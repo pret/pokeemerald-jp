@@ -47,7 +47,7 @@ enum {
 static void MainCB2(void);
 static void Task_TitleScreenPhase1(u8);
 static void Task_TitleScreenPhase3(u8);
-void Task_TitleScreenPhase2(u8);
+static void Task_TitleScreenPhase2(u8);
 static void CB2_GoToMainMenu(void);
 static void CB2_GoToClearSaveDataScreen(void);
 static void CB2_GoToResetRtcScreen(void);
@@ -60,32 +60,12 @@ static void SpriteCB_VersionBannerRight(struct Sprite *sprite);
 static void SpriteCB_PressStartCopyrightBanner(struct Sprite *sprite);
 static void SpriteCB_PokemonLogoShine(struct Sprite *sprite);
 
-// JP note: Task_TitleScreenPhase2's register allocation (taskId in r4,
-// subpixel position in r5) cannot be reproduced by agbcc; it stays in
-// asm/title_screen_phase2.s.
 
-extern const u16 gTitleScreenAlphaBlend[64];
-extern const u32 gTitleScreenPokemonLogoGfx[];
-extern const u32 gTitleScreenPokemonLogoTilemap[];
-extern const u16 gTitleScreenBgPalettes[];
-extern const u32 gTitleScreenCloudsTilemap[];
-extern const u32 gTitleScreenEmeraldVersionGfx[];
-extern const u32 gTitleScreenPressStartGfx[];
-extern const u16 gTitleScreenPressStartPal[];
 
-#define TITLE_SCREEN_STATIC_GRAPHICS __attribute__((section(".rodata.title_screen_static_graphics"), aligned(1)))
 
-static const u16 sUnusedUnknownPal[] TITLE_SCREEN_STATIC_GRAPHICS = INCGFX_U16("graphics/title_screen/unused.pal", ".gbapal");
-static const u32 sTitleScreenRayquazaGfx[] TITLE_SCREEN_STATIC_GRAPHICS = INCGFX_U32("graphics/title_screen/rayquaza.png", ".4bpp.lz");
-static const u32 sTitleScreenRayquazaTilemap[] TITLE_SCREEN_STATIC_GRAPHICS = INCGFX_U32("graphics/title_screen/rayquaza.bin", ".lz");
-static const u32 sTitleScreenLogoShineGfx[] TITLE_SCREEN_STATIC_GRAPHICS = INCGFX_U32("graphics/title_screen/logo_shine.png", ".4bpp.lz");
-static const u32 sTitleScreenCloudsGfx[] TITLE_SCREEN_STATIC_GRAPHICS = INCGFX_U32("graphics/title_screen/clouds.png", ".4bpp.lz");
+#include "data/graphics/title_screen.h"
 
-#undef TITLE_SCREEN_STATIC_GRAPHICS
-
-#define TITLE_SCREEN_STATIC_DATA __attribute__((section(".rodata.title_screen_static_data"), aligned(1)))
-
-TITLE_SCREEN_STATIC_DATA const u16 gTitleScreenAlphaBlend[64] =
+const u16 gTitleScreenAlphaBlend[64] =
 {
     BLDALPHA_BLEND(16, 0),
     BLDALPHA_BLEND(16, 1),
@@ -122,7 +102,7 @@ TITLE_SCREEN_STATIC_DATA const u16 gTitleScreenAlphaBlend[64] =
     [32 ... 63] = BLDALPHA_BLEND(0, 16),
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct OamData sVersionBannerLeftOamData =
+static const struct OamData sVersionBannerLeftOamData =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -139,7 +119,7 @@ TITLE_SCREEN_STATIC_DATA static const struct OamData sVersionBannerLeftOamData =
     .affineParam = 0,
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct OamData sVersionBannerRightOamData =
+static const struct OamData sVersionBannerRightOamData =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -156,29 +136,29 @@ TITLE_SCREEN_STATIC_DATA static const struct OamData sVersionBannerRightOamData 
     .affineParam = 0,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sVersionBannerLeftAnimSequence[] =
+static const union AnimCmd sVersionBannerLeftAnimSequence[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sVersionBannerRightAnimSequence[] =
+static const union AnimCmd sVersionBannerRightAnimSequence[] =
 {
     ANIMCMD_FRAME(VERSION_BANNER_RIGHT_TILEOFFSET, 30),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd *const sVersionBannerLeftAnimTable[] =
+static const union AnimCmd *const sVersionBannerLeftAnimTable[] =
 {
     sVersionBannerLeftAnimSequence,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd *const sVersionBannerRightAnimTable[] =
+static const union AnimCmd *const sVersionBannerRightAnimTable[] =
 {
     sVersionBannerRightAnimSequence,
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct SpriteTemplate sVersionBannerLeftSpriteTemplate =
+static const struct SpriteTemplate sVersionBannerLeftSpriteTemplate =
 {
     .tileTag = TAG_VERSION,
     .paletteTag = TAG_VERSION,
@@ -189,7 +169,7 @@ TITLE_SCREEN_STATIC_DATA static const struct SpriteTemplate sVersionBannerLeftSp
     .callback = SpriteCB_VersionBannerLeft,
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct SpriteTemplate sVersionBannerRightSpriteTemplate =
+static const struct SpriteTemplate sVersionBannerRightSpriteTemplate =
 {
     .tileTag = TAG_VERSION,
     .paletteTag = TAG_VERSION,
@@ -200,7 +180,7 @@ TITLE_SCREEN_STATIC_DATA static const struct SpriteTemplate sVersionBannerRightS
     .callback = SpriteCB_VersionBannerRight,
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct CompressedSpriteSheet sSpriteSheet_EmeraldVersion[] =
+static const struct CompressedSpriteSheet sSpriteSheet_EmeraldVersion[] =
 {
     {
         .data = gTitleScreenEmeraldVersionGfx,
@@ -210,7 +190,7 @@ TITLE_SCREEN_STATIC_DATA static const struct CompressedSpriteSheet sSpriteSheet_
     {},
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct OamData sOamData_CopyrightBanner =
+static const struct OamData sOamData_CopyrightBanner =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -227,67 +207,67 @@ TITLE_SCREEN_STATIC_DATA static const struct OamData sOamData_CopyrightBanner =
     .affineParam = 0,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_PressStart_0[] =
+static const union AnimCmd sAnim_PressStart_0[] =
 {
     ANIMCMD_FRAME(1, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_PressStart_1[] =
+static const union AnimCmd sAnim_PressStart_1[] =
 {
     ANIMCMD_FRAME(5, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_PressStart_2[] =
+static const union AnimCmd sAnim_PressStart_2[] =
 {
     ANIMCMD_FRAME(9, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_PressStart_3[] =
+static const union AnimCmd sAnim_PressStart_3[] =
 {
     ANIMCMD_FRAME(13, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_PressStart_4[] =
+static const union AnimCmd sAnim_PressStart_4[] =
 {
     ANIMCMD_FRAME(17, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_Copyright_0[] =
+static const union AnimCmd sAnim_Copyright_0[] =
 {
     ANIMCMD_FRAME(21, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_Copyright_1[] =
+static const union AnimCmd sAnim_Copyright_1[] =
 {
     ANIMCMD_FRAME(25, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_Copyright_2[] =
+static const union AnimCmd sAnim_Copyright_2[] =
 {
     ANIMCMD_FRAME(29, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_Copyright_3[] =
+static const union AnimCmd sAnim_Copyright_3[] =
 {
     ANIMCMD_FRAME(33, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sAnim_Copyright_4[] =
+static const union AnimCmd sAnim_Copyright_4[] =
 {
     ANIMCMD_FRAME(37, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd *const sStartCopyrightBannerAnimTable[NUM_PRESS_START_FRAMES + NUM_COPYRIGHT_FRAMES] =
+static const union AnimCmd *const sStartCopyrightBannerAnimTable[NUM_PRESS_START_FRAMES + NUM_COPYRIGHT_FRAMES] =
 {
     sAnim_PressStart_0,
     sAnim_PressStart_1,
@@ -302,7 +282,7 @@ TITLE_SCREEN_STATIC_DATA static const union AnimCmd *const sStartCopyrightBanner
     sAnim_Copyright_4,
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct SpriteTemplate sStartCopyrightBannerSpriteTemplate =
+static const struct SpriteTemplate sStartCopyrightBannerSpriteTemplate =
 {
     .tileTag = TAG_PRESS_START_COPYRIGHT,
     .paletteTag = TAG_PRESS_START_COPYRIGHT,
@@ -313,7 +293,7 @@ TITLE_SCREEN_STATIC_DATA static const struct SpriteTemplate sStartCopyrightBanne
     .callback = SpriteCB_PressStartCopyrightBanner,
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct CompressedSpriteSheet sSpriteSheet_PressStart[] =
+static const struct CompressedSpriteSheet sSpriteSheet_PressStart[] =
 {
     {
         .data = gTitleScreenPressStartGfx,
@@ -323,7 +303,7 @@ TITLE_SCREEN_STATIC_DATA static const struct CompressedSpriteSheet sSpriteSheet_
     {},
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct SpritePalette sSpritePalette_PressStart[] =
+static const struct SpritePalette sSpritePalette_PressStart[] =
 {
     {
         .data = gTitleScreenPressStartPal,
@@ -332,7 +312,7 @@ TITLE_SCREEN_STATIC_DATA static const struct SpritePalette sSpritePalette_PressS
     {},
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct OamData sPokemonLogoShineOamData =
+static const struct OamData sPokemonLogoShineOamData =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -349,18 +329,18 @@ TITLE_SCREEN_STATIC_DATA static const struct OamData sPokemonLogoShineOamData =
     .affineParam = 0,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd sPokemonLogoShineAnimSequence[] =
+static const union AnimCmd sPokemonLogoShineAnimSequence[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_END,
 };
 
-TITLE_SCREEN_STATIC_DATA static const union AnimCmd *const sPokemonLogoShineAnimTable[] =
+static const union AnimCmd *const sPokemonLogoShineAnimTable[] =
 {
     sPokemonLogoShineAnimSequence,
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct SpriteTemplate sPokemonLogoShineSpriteTemplate =
+static const struct SpriteTemplate sPokemonLogoShineSpriteTemplate =
 {
     .tileTag = TAG_LOGO_SHINE,
     .paletteTag = TAG_PRESS_START_COPYRIGHT,
@@ -371,7 +351,7 @@ TITLE_SCREEN_STATIC_DATA static const struct SpriteTemplate sPokemonLogoShineSpr
     .callback = SpriteCB_PokemonLogoShine,
 };
 
-TITLE_SCREEN_STATIC_DATA static const struct CompressedSpriteSheet sPokemonLogoShineSpriteSheet[] =
+static const struct CompressedSpriteSheet sPokemonLogoShineSpriteSheet[] =
 {
     {
         .data = sTitleScreenLogoShineGfx,
@@ -381,7 +361,6 @@ TITLE_SCREEN_STATIC_DATA static const struct CompressedSpriteSheet sPokemonLogoS
     {},
 };
 
-#undef TITLE_SCREEN_STATIC_DATA
 
 // Task data for the main title screen tasks (Task_TitleScreenPhase#)
 #define tCounter    data[0]
@@ -621,8 +600,8 @@ void CB2_InitTitleScreen(void)
         // bg2
         LZ77UnCompVram(gTitleScreenPokemonLogoGfx, (void *)(BG_CHAR_ADDR(0)));
         LZ77UnCompVram(gTitleScreenPokemonLogoTilemap, (void *)(BG_SCREEN_ADDR(9)));
-        // JP loads a larger background palette (9 palettes) plus one extra
-        // palette slot for the legendary marking color.
+        // JP copies 0x120 bytes from the 0xC0-byte palette base,
+        // including the following ROM data. Preserve the original transfer.
         LoadPalette(gTitleScreenBgPalettes, BG_PLTT_ID(0), 0x120);
         // bg3
         LZ77UnCompVram(sTitleScreenRayquazaGfx, (void *)(BG_CHAR_ADDR(2)));
@@ -755,108 +734,8 @@ static void Task_TitleScreenPhase1(u8 taskId)
 #undef sParentTaskId
 #undef sAlphaBlendIdx
 
-// Show Rayquaza silhouette and process main title screen input
-static void Task_TitleScreenPhase3(u8 taskId)
-{
-    if (JOY_NEW(A_BUTTON) || JOY_NEW(START_BUTTON))
-    {
-        FadeOutBGM(4);
-        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);
-        SetMainCallback2(CB2_GoToMainMenu);
-    }
-    else if (JOY_HELD(CLEAR_SAVE_BUTTON_COMBO) == CLEAR_SAVE_BUTTON_COMBO)
-    {
-        SetMainCallback2(CB2_GoToClearSaveDataScreen);
-    }
-    else if (JOY_HELD(RESET_RTC_BUTTON_COMBO) == RESET_RTC_BUTTON_COMBO
-      && CanResetRTC() == TRUE)
-    {
-        FadeOutBGM(4);
-        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
-        SetMainCallback2(CB2_GoToResetRtcScreen);
-    }
-    else if (JOY_HELD(BERRY_UPDATE_BUTTON_COMBO) == BERRY_UPDATE_BUTTON_COMBO)
-    {
-        FadeOutBGM(4);
-        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
-        SetMainCallback2(CB2_GoToBerryFixScreen);
-    }
-    else
-    {
-        // JP also resets the background X offset here (US only resets Y).
-        SetGpuReg(REG_OFFSET_BG2X_L, 0);
-        SetGpuReg(REG_OFFSET_BG2X_H, 0);
-        SetGpuReg(REG_OFFSET_BG2Y_L, 0);
-        SetGpuReg(REG_OFFSET_BG2Y_H, 0);
-        if (++gTasks[taskId].tCounter & 1)
-        {
-            gTasks[taskId].tBg1Y++;
-            gBattle_BG1_Y = gTasks[taskId].tBg1Y / 2;
-            gBattle_BG1_X = 0;
-        }
-        UpdateLegendaryMarkingColor(gTasks[taskId].tCounter);
-        if ((gMPlayInfo_BGM.status & 0xFFFF) == 0)
-        {
-            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);
-            SetMainCallback2(CB2_GoToCopyrightScreen);
-        }
-    }
-}
-
-static void CB2_GoToMainMenu(void)
-{
-    if (!UpdatePaletteFade())
-        SetMainCallback2(CB2_InitMainMenu);
-}
-
-static void CB2_GoToCopyrightScreen(void)
-{
-    if (!UpdatePaletteFade())
-        SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen);
-}
-
-static void CB2_GoToClearSaveDataScreen(void)
-{
-    if (!UpdatePaletteFade())
-        SetMainCallback2(CB2_InitClearSaveDataScreen);
-}
-
-static void CB2_GoToResetRtcScreen(void)
-{
-    if (!UpdatePaletteFade())
-        SetMainCallback2(CB2_InitResetRtcScreen);
-}
-
-static void CB2_GoToBerryFixScreen(void)
-{
-    if (!UpdatePaletteFade())
-    {
-        m4aMPlayAllStop();
-        SetMainCallback2(berry_fix_bg_hide);
-    }
-}
-
-static void UpdateLegendaryMarkingColor(u8 frameNum)
-{
-    if ((frameNum % 4) == 0) // Change color every 4th frame
-    {
-        s32 intensity = Cos(frameNum, Q_8_8(0.5)) + Q_8_8(0.5);
-        u32 r = 31 - Q_8_8_TO_INT(intensity * 31);
-        u32 g = 31 - Q_8_8_TO_INT(intensity * 22);
-        u32 b = 12;
-
-        u16 color = RGB(r, g, b);
-        LoadPalette(&color, BG_PLTT_ID(14) + 15, sizeof(color));
-   }
-}
-
-#undef tCounter
-#undef tSkipToNext
-#undef tPointless
-#undef tBg2Y
-#undef tBg1Y
-
-__attribute__((naked)) void Task_TitleScreenPhase2(u8 taskId)
+// JP phase 2 retains its original register flow as matching assembly.
+__attribute__((naked)) static void Task_TitleScreenPhase2(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         "	push {r4, r5, r6, r7, lr}\n\t"
@@ -996,8 +875,109 @@ __attribute__((naked)) void Task_TitleScreenPhase2(u8 taskId)
         "_080AA63C: .4byte 0x00002142\n\t"
         "_080AA640: .4byte 0x00000F06\n\t"
         "_080AA644: .4byte 0x00001741\n\t"
-        "_080AA648: .4byte 0x080AA651\n\t"
+        "_080AA648: .4byte Task_TitleScreenPhase3\n\t"
         "_080AA64C: .4byte gTasks\n\t"
         ".syntax divided\n\t"
     );
 }
+
+// Show Rayquaza silhouette and process main title screen input
+static void Task_TitleScreenPhase3(u8 taskId)
+{
+    if (JOY_NEW(A_BUTTON) || JOY_NEW(START_BUTTON))
+    {
+        FadeOutBGM(4);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);
+        SetMainCallback2(CB2_GoToMainMenu);
+    }
+    else if (JOY_HELD(CLEAR_SAVE_BUTTON_COMBO) == CLEAR_SAVE_BUTTON_COMBO)
+    {
+        SetMainCallback2(CB2_GoToClearSaveDataScreen);
+    }
+    else if (JOY_HELD(RESET_RTC_BUTTON_COMBO) == RESET_RTC_BUTTON_COMBO
+      && CanResetRTC() == TRUE)
+    {
+        FadeOutBGM(4);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        SetMainCallback2(CB2_GoToResetRtcScreen);
+    }
+    else if (JOY_HELD(BERRY_UPDATE_BUTTON_COMBO) == BERRY_UPDATE_BUTTON_COMBO)
+    {
+        FadeOutBGM(4);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        SetMainCallback2(CB2_GoToBerryFixScreen);
+    }
+    else
+    {
+        // JP also resets the background X offset here (US only resets Y).
+        SetGpuReg(REG_OFFSET_BG2X_L, 0);
+        SetGpuReg(REG_OFFSET_BG2X_H, 0);
+        SetGpuReg(REG_OFFSET_BG2Y_L, 0);
+        SetGpuReg(REG_OFFSET_BG2Y_H, 0);
+        if (++gTasks[taskId].tCounter & 1)
+        {
+            gTasks[taskId].tBg1Y++;
+            gBattle_BG1_Y = gTasks[taskId].tBg1Y / 2;
+            gBattle_BG1_X = 0;
+        }
+        UpdateLegendaryMarkingColor(gTasks[taskId].tCounter);
+        if ((gMPlayInfo_BGM.status & 0xFFFF) == 0)
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);
+            SetMainCallback2(CB2_GoToCopyrightScreen);
+        }
+    }
+}
+
+static void CB2_GoToMainMenu(void)
+{
+    if (!UpdatePaletteFade())
+        SetMainCallback2(CB2_InitMainMenu);
+}
+
+static void CB2_GoToCopyrightScreen(void)
+{
+    if (!UpdatePaletteFade())
+        SetMainCallback2(CB2_InitCopyrightScreenAfterTitleScreen);
+}
+
+static void CB2_GoToClearSaveDataScreen(void)
+{
+    if (!UpdatePaletteFade())
+        SetMainCallback2(CB2_InitClearSaveDataScreen);
+}
+
+static void CB2_GoToResetRtcScreen(void)
+{
+    if (!UpdatePaletteFade())
+        SetMainCallback2(CB2_InitResetRtcScreen);
+}
+
+static void CB2_GoToBerryFixScreen(void)
+{
+    if (!UpdatePaletteFade())
+    {
+        m4aMPlayAllStop();
+        SetMainCallback2(berry_fix_bg_hide);
+    }
+}
+
+static void UpdateLegendaryMarkingColor(u8 frameNum)
+{
+    if ((frameNum % 4) == 0) // Change color every 4th frame
+    {
+        s32 intensity = Cos(frameNum, Q_8_8(0.5)) + Q_8_8(0.5);
+        u32 r = 31 - Q_8_8_TO_INT(intensity * 31);
+        u32 g = 31 - Q_8_8_TO_INT(intensity * 22);
+        u32 b = 12;
+
+        u16 color = RGB(r, g, b);
+        LoadPalette(&color, BG_PLTT_ID(14) + 15, sizeof(color));
+   }
+}
+
+#undef tCounter
+#undef tSkipToNext
+#undef tPointless
+#undef tBg2Y
+#undef tBg1Y
