@@ -19,18 +19,17 @@
 #include "constants/field_effects.h"
 #include "constants/trainer_types.h"
 
-u16 gWhichTrainerToFaceAfterBattle __attribute__((section(".bss.gWhichTrainerToFaceAfterBattle"), aligned(2), used)) = 0;
-u8 gPostBattleMovementScript[4] __attribute__((section(".bss.gPostBattleMovementScript"), aligned(1), used)) = {0};
-struct ApproachingTrainer gApproachingTrainers[2] __attribute__((section(".bss.gApproachingTrainers"), aligned(4), used)) = {0};
-u8 gNoOfApproachingTrainers __attribute__((section(".bss.gNoOfApproachingTrainers"), aligned(1), used)) = 0;
-bool8 gTrainerApproachedPlayer __attribute__((section(".bss.gTrainerApproachedPlayer"), aligned(1), used)) = 0;
-u8 gApproachingTrainerId __attribute__((section(".bss.gApproachingTrainerId"), aligned(1), used)) = 0;
+COMMON_DATA u16 gWhichTrainerToFaceAfterBattle = 0;
+COMMON_DATA u8 gPostBattleMovementScript[4] = {0};
+COMMON_DATA struct ApproachingTrainer gApproachingTrainers[2] = {0};
+COMMON_DATA u8 gNoOfApproachingTrainers = 0;
+COMMON_DATA bool8 gTrainerApproachedPlayer = 0;
+EWRAM_DATA u8 gApproachingTrainerId = 0;
 
-#define TRAINER_SEE_DATA __attribute__((section(".rodata.trainer_see_data")))
 
 // this file's functions
-// JP: these are the JP-only equivalents of the US movement action helpers;
-// the US-named helpers live at different JP addresses (0x08092228 etc.).
+// These legacy exports select the native movement lookups. Their semantic
+// names must be corrected with the owning movement module.
 u8 GetFaceDirectionMovementAction(u32 direction);   // JP: facing direction -> movement action
 u8 sub_08092CF8(u32 direction);   // JP: walk normal movement action
 u8 sub_08092E2C(u32 direction);   // JP: jump in place movement action
@@ -65,11 +64,11 @@ static bool8 WaitRevealBuriedTrainer(u8 taskId, struct Task *task, struct Object
 
 static void SpriteCB_TrainerIcons(struct Sprite *sprite);
 
-TRAINER_SEE_DATA static const u32 sEmotion_ExclamationMarkGfx[] = INCGFX_U32("graphics/field_effects/pics/emotion_exclamation.png", ".4bpp");
-TRAINER_SEE_DATA static const u32 sEmotion_QuestionMarkGfx[] = INCGFX_U32("graphics/field_effects/pics/emotion_question.png", ".4bpp");
-TRAINER_SEE_DATA static const u32 sEmotion_HeartGfx[] = INCGFX_U32("graphics/field_effects/pics/emotion_heart.png", ".4bpp");
+static const u32 sEmotion_ExclamationMarkGfx[] = INCGFX_U32("graphics/field_effects/pics/emotion_exclamation.png", ".4bpp");
+static const u32 sEmotion_QuestionMarkGfx[] = INCGFX_U32("graphics/field_effects/pics/emotion_question.png", ".4bpp");
+static const u32 sEmotion_HeartGfx[] = INCGFX_U32("graphics/field_effects/pics/emotion_heart.png", ".4bpp");
 
-static u8 (*const sDirectionalApproachDistanceFuncs[])(struct ObjectEvent *trainerObj, s16 range, s16 x, s16 y) TRAINER_SEE_DATA =
+static u8 (*const sDirectionalApproachDistanceFuncs[])(struct ObjectEvent *trainerObj, s16 range, s16 x, s16 y) =
 {
     GetTrainerApproachDistanceSouth,
     GetTrainerApproachDistanceNorth,
@@ -92,7 +91,7 @@ enum {
     TRSEE_REVEAL_BURIED_WAIT,
 };
 
-static bool8 (*const sTrainerSeeFuncList[])(u8 taskId, struct Task *task, struct ObjectEvent *trainerObj) TRAINER_SEE_DATA =
+static bool8 (*const sTrainerSeeFuncList[])(u8 taskId, struct Task *task, struct ObjectEvent *trainerObj) =
 {
     [TRSEE_NONE]                 = TrainerSeeIdle,
     [TRSEE_EXCLAMATION]          = TrainerExclamationMark,
@@ -108,7 +107,7 @@ static bool8 (*const sTrainerSeeFuncList[])(u8 taskId, struct Task *task, struct
     [TRSEE_REVEAL_BURIED_WAIT]   = WaitRevealBuriedTrainer,
 };
 
-static bool8 (*const sTrainerSeeFuncList2[])(u8 taskId, struct Task *task, struct ObjectEvent *trainerObj) TRAINER_SEE_DATA =
+static bool8 (*const sTrainerSeeFuncList2[])(u8 taskId, struct Task *task, struct ObjectEvent *trainerObj) =
 {
     RevealBuriedTrainer,
     PopOutOfAshBuriedTrainer,
@@ -116,7 +115,7 @@ static bool8 (*const sTrainerSeeFuncList2[])(u8 taskId, struct Task *task, struc
     WaitRevealBuriedTrainer,
 };
 
-static const struct OamData sOamData_Icons TRAINER_SEE_DATA =
+static const struct OamData sOamData_Icons =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -133,7 +132,7 @@ static const struct OamData sOamData_Icons TRAINER_SEE_DATA =
     .affineParam = 0,
 };
 
-static const struct SpriteFrameImage sSpriteImageTable_ExclamationQuestionMark[] TRAINER_SEE_DATA =
+static const struct SpriteFrameImage sSpriteImageTable_ExclamationQuestionMark[] =
 {
     {
         .data = (const u8 *)sEmotion_ExclamationMarkGfx,
@@ -145,7 +144,7 @@ static const struct SpriteFrameImage sSpriteImageTable_ExclamationQuestionMark[]
     }
 };
 
-static const struct SpriteFrameImage sSpriteImageTable_HeartIcon[] TRAINER_SEE_DATA =
+static const struct SpriteFrameImage sSpriteImageTable_HeartIcon[] =
 {
     {
         .data = (const u8 *)sEmotion_HeartGfx,
@@ -153,25 +152,25 @@ static const struct SpriteFrameImage sSpriteImageTable_HeartIcon[] TRAINER_SEE_D
     }
 };
 
-static const union AnimCmd sSpriteAnim_Icons1[] TRAINER_SEE_DATA =
+static const union AnimCmd sSpriteAnim_Icons1[] =
 {
     ANIMCMD_FRAME(0, 60),
     ANIMCMD_END
 };
 
-static const union AnimCmd sSpriteAnim_Icons2[] TRAINER_SEE_DATA =
+static const union AnimCmd sSpriteAnim_Icons2[] =
 {
     ANIMCMD_FRAME(1, 60),
     ANIMCMD_END
 };
 
-static const union AnimCmd *const sSpriteAnimTable_Icons[] TRAINER_SEE_DATA =
+static const union AnimCmd *const sSpriteAnimTable_Icons[] =
 {
     sSpriteAnim_Icons1,
     sSpriteAnim_Icons2
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ExclamationQuestionMark TRAINER_SEE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_ExclamationQuestionMark =
 {
     .tileTag = TAG_NONE,
     .paletteTag = TAG_NONE,
@@ -182,7 +181,7 @@ static const struct SpriteTemplate sSpriteTemplate_ExclamationQuestionMark TRAIN
     .callback = SpriteCB_TrainerIcons
 };
 
-static const struct SpriteTemplate sSpriteTemplate_HeartIcon TRAINER_SEE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_HeartIcon =
 {
     .tileTag = TAG_NONE,
     .paletteTag = FLDEFF_PAL_TAG_GENERAL_0,

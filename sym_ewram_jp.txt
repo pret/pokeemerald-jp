@@ -69,10 +69,9 @@ src/battle_anim_mons.o(ewram_data);
 src/field_weather.o(ewram_data);
 src/field_weather_effect.o(ewram_data);
 src/battle_setup.o(ewram_data);
-/* Retained JP boundary before trainer_see [0x0203889A, 0x0203889C). */
-. += 0x2;
-src/trainer_see.o(.bss.gApproachingTrainerId);
-. += 0x3;
+. = ALIGN(4);
+src/trainer_see.o(ewram_data);
+. = ALIGN(4);
 src/wild_encounter.o(.bss.sWildEncountersDisabled);
 . += 0x3;
 src/wild_encounter.o(.bss.sFeebasRngValue);

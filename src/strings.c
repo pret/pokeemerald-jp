@@ -2691,7 +2691,6 @@ const u8 gText_CantSelectSamePkmn[] __attribute__((section(".rodata.factory_scre
 const u8 gText_SamePkmnInPartyAlready[] __attribute__((section(".rodata.factory_screen_text.gText_SamePkmnInPartyAlready"), aligned(1), used)) = _("てもちに　おなじ　ポケモンが　います！");
 
 
-__attribute__((section(".rodata.gText_NumPlayerLink"), aligned(1))) const u8 gText_NumPlayerLink[] = _("{STR_VAR_1}にん　せつぞく");
 
 __attribute__((section(".rodata.gText_FavorLady_Slippery"), aligned(1))) const u8 gText_FavorLady_Slippery[] = _("すべすべ");
 
@@ -2840,11 +2839,3 @@ __attribute__((section(".rodata.gText_IsThisTheCorrectTime"), aligned(1))) const
 __attribute__((section(".rodata.gText_Cancel4"), aligned(1))) const u8 gText_Cancel4[] = _("けってい");
 
 __attribute__((section(".rodata.gText_Confirm3"), aligned(1))) const u8 gText_Confirm3[] = _("もどる　");
-
-__attribute__((section(".rodata.gText_BronzeCard"), aligned(1))) const u8 gText_BronzeCard[] = _("ブロンズ");
-
-__attribute__((section(".rodata.gText_CopperCard"), aligned(1))) const u8 gText_CopperCard[] = _("カッパー");
-
-__attribute__((section(".rodata.gText_SilverCard"), aligned(1))) const u8 gText_SilverCard[] = _("シルバー");
-
-__attribute__((section(".rodata.gText_GoldCard"), aligned(1))) const u8 gText_GoldCard[] = _("ゴールド");

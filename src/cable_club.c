@@ -64,10 +64,11 @@ extern struct LinkPlayer gLocalLinkPlayer;
 extern const u8 gText_PleaseWaitForLink[];
 extern void CB2_SetUpSaveAfterLinkBattle(void);
 
-// {B_COPY_VAR_1}にん　せつぞく$
 
+// JP places the link-count text in this native data unit.
+const u8 gText_NumPlayerLink[] = _("{STR_VAR_1}にん　せつぞく");
 
-static const struct WindowTemplate sWindowTemplate_LinkPlayerCount __attribute__((section(".rodata.sWindowTemplate_LinkPlayerCount"))) =
+static const struct WindowTemplate sWindowTemplate_LinkPlayerCount =
 {
     .bg = 0,
     .tilemapLeft = 16,
@@ -78,12 +79,14 @@ static const struct WindowTemplate sWindowTemplate_LinkPlayerCount __attribute__
     .baseBlock = 0x0146,
 };
 
-
-
-// JP uses card-star values 1-4. The original code indexes those values through
-// the final five bytes of the preceding window template, whose index 1 begins
-// at the first real color name.
-#define sTrainerCardColorNamesByStars ((const u8 (*)[5])((const u8 *)&sWindowTemplate_LinkPlayerCount + 3))
+// JP stores fixed-width names here; US stores pointers to shared strings.
+static const u8 sTrainerCardColorNames[][5] =
+{
+    _("ブロンズ"),
+    _("カッパー"),
+    _("シルバー"),
+    _("ゴールド"),
+};
 
 static void CreateLinkupTask(u8 minPlayers, u8 maxPlayers)
 {
@@ -1096,8 +1099,7 @@ bool32 GetLinkTrainerCardColor(u8 linkPlayerIndex)
     if (numStars == 0)
         return FALSE;
 
-    // JP table indexing is one ahead of US (no -1)
-    StringCopy(gStringVar2, sTrainerCardColorNamesByStars[numStars]);
+    StringCopy(gStringVar2, sTrainerCardColorNames[numStars - 1]);
     return TRUE;
 }
 

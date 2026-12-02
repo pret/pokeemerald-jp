@@ -269,15 +269,8 @@ src/start_menu.o(common_data);
 src/sound.o(common_data);
 . += 0x7;
 src/task.o(common_data);
-src/trainer_see.o(.bss.gWhichTrainerToFaceAfterBattle);
-. += 0x2;
-src/trainer_see.o(.bss.gPostBattleMovementScript);
-. += 0x8;
-src/trainer_see.o(.bss.gApproachingTrainers);
-src/trainer_see.o(.bss.gNoOfApproachingTrainers);
-. += 0x3;
-src/trainer_see.o(.bss.gTrainerApproachedPlayer);
-. += 0x3;
+INCLUDE "sym_common.ld"
+. = ALIGN(4);
 gUnusedPokedexU8 = .;
 . += 0x4;
 gUnknown_3005E14 = .;

@@ -848,7 +848,6 @@ $(C_BUILDDIR)/bike.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-secti
 
 
 
-$(C_BUILDDIR)/trainer_see.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
 
 
 
@@ -1050,7 +1049,10 @@ graphics/interface/%.png.gbapal: graphics/interface/%.png | tools
 $(ROM): $(ELF)
 	$(OBJCOPY) -O binary $< $@
 
-$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt sym_ewram_jp.txt sym_iwram_jp.txt
+$(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJECTS) | tools
+	$(RAMSCRGEN) COMMON $< JAPANESE -c $(C_BUILDDIR),common_syms > $@
+
+$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt sym_ewram_jp.txt sym_iwram_jp.txt $(OBJ_DIR)/sym_common.ld
 	cd $(OBJ_DIR) && ../../$(LD) -T ../../ld_script_jp.txt -Map ../../$*.map -o ../../$@ $(OBJFILE_REL) -L ../../tools/agbcc/lib -lgcc
 	$(GBAFIX) -t"$(TITLE)" -c$(GAMECODE) -m01 --silent $@
 

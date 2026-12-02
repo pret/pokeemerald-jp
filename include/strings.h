@@ -1014,10 +1014,6 @@ extern const u8 gText_ConfirmLinkWhenPlayersReady[];
 extern const u8 gText_ConfirmStartLinkWithXPlayers[];
 extern const u8 gText_AwaitingLinkup[];
 extern const u8 gText_PleaseWaitForLink[];
-extern const u8 gText_BronzeCard[];
-extern const u8 gText_CopperCard[];
-extern const u8 gText_SilverCard[];
-extern const u8 gText_GoldCard[];
 
 extern const u8 gText_CanIHelpWithAnythingElse[];
 extern const u8 gText_AnythingElseICanHelp[];
