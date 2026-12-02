@@ -28,10 +28,7 @@ src/scrcmd.o(.bss);
 src/tileset_anims.o(.bss);
 src/sound.o(.bss);
 src/field_weather.o(.bss);
-/* Unidentified JP RAM [0x03000F54, 0x03000F58). */
-. += 0x4;
-sActiveList = .;
-. += 0x20;
+src/field_effect.o(.bss);
 src/pokemon_storage_system.o(.bss.sItemIconGfxBuffer);
 sCutSquareSide = .;
 . += 0x1;

@@ -2555,10 +2555,7 @@ SECTIONS {
         src/cable_club.o(.rodata);
         src/trainer_see.o(.rodata);
         src/wild_encounter.o(.rodata);
-        src/field_effect.o(.rodata.field_effect_graphics_data);
-        src/field_effect.o(.rodata.field_effect_graphics_resource_data);
-        src/field_effect.o(.rodata.field_effect_script_funcs_data);
-        src/field_effect.o(.rodata.field_effect_static_data);
+        src/field_effect.o(.rodata);
         src/option_menu.o(.rodata.sOptionMenuText_Pal);
         src/option_menu.o(.rodata.sEqualSignGfx);
         src/strings.o(.rodata.gText_Option);
