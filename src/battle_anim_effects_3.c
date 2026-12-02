@@ -1260,7 +1260,7 @@ static void AnimTealAlert(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[2];
     sprite->data[2] = x;
     sprite->data[4] = y;
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
@@ -2498,7 +2498,7 @@ static void AnimTriAttackTriangle(struct Sprite *sprite)
         sprite->data[0] = 20;
         sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
         sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-        sprite->callback = InitAndRunAnimFastLinearTranslation;
+        sprite->callback = StartAnimLinearTranslation;
     }
 }
 
@@ -4196,7 +4196,7 @@ static void AnimAssistPawprint(struct Sprite *sprite)
     sprite->data[4] = gBattleAnimArgs[3];
     sprite->data[0] = gBattleAnimArgs[4];
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-    sprite->callback = StartAnimLinearTranslation;  // JP uses StartAnimLinearTranslation (0x080A6988), not InitAndRunAnimFastLinearTranslation
+    sprite->callback = InitAndRunAnimFastLinearTranslation;  // JP uses InitAndRunAnimFastLinearTranslation (0x080A6988), not StartAnimLinearTranslation
 }
 
 void AnimTask_BarrageBall(u8 taskId)

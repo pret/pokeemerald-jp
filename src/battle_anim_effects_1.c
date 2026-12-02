@@ -2262,8 +2262,8 @@ static void AnimPowerAbsorptionOrb(struct Sprite *sprite)
     sprite->data[0] = cmd->duration;
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-    // JP calls InitAndRunAnimFastLinearTranslation (0x080A67B5) here.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
 }
 
@@ -2277,8 +2277,8 @@ static void AnimSolarBeamBigOrb(struct Sprite *sprite)
     sprite->data[0] = cmd->duration;
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    // JP calls InitAndRunAnimFastLinearTranslation (0x080A67B5) here.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
@@ -2878,8 +2878,8 @@ static void AnimMimicOrb(struct Sprite *sprite)
             sprite->data[0] = 25;
             sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
             sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-            // JP calls StartAnimLinearTranslation (0x080A6989) here.
-            sprite->callback = StartAnimLinearTranslation;
+            // JP calls InitAndRunAnimFastLinearTranslation (0x080A6989) here.
+            sprite->callback = InitAndRunAnimFastLinearTranslation;
             StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
             break;
         }
@@ -4262,8 +4262,8 @@ static void AnimLockOnTarget_Step1(struct Sprite *sprite)
         sprite->data[0] = 8;
         sprite->data[2] = sprite->x + gInclineMonCoordTable[sprite->data[5] >> 8][0];
         sprite->data[4] = sprite->y + gInclineMonCoordTable[sprite->data[5] >> 8][1];
-        // JP uses InitAndRunAnimFastLinearTranslation (0x080A67B5) instead of US StartAnimLinearTranslation.
-        sprite->callback = InitAndRunAnimFastLinearTranslation;
+        // JP uses StartAnimLinearTranslation (0x080A67B5) instead of US InitAndRunAnimFastLinearTranslation.
+        sprite->callback = StartAnimLinearTranslation;
         StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step2);
         sprite->data[5] += 0x100;
         PlaySE12WithPanning(SE_M_LOCK_ON, BattleAnimAdjustPanning(SOUND_PAN_TARGET));
@@ -4328,8 +4328,8 @@ static void AnimLockOnTarget_Step3(struct Sprite *sprite)
         sprite->data[0] = 6;
         sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + a;
         sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + b;
-        // JP uses InitAndRunAnimFastLinearTranslation (0x080A67B5) instead of US StartAnimLinearTranslation.
-        sprite->callback = InitAndRunAnimFastLinearTranslation;
+        // JP uses StartAnimLinearTranslation (0x080A67B5) instead of US InitAndRunAnimFastLinearTranslation.
+        sprite->callback = StartAnimLinearTranslation;
         StoreSpriteCallbackInData6(sprite, AnimLockOnTarget_Step5);
     }
 }
@@ -4922,8 +4922,8 @@ static void AnimConversion2_Step(struct Sprite *sprite)
         sprite->data[0] = 30;
         sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X_2);
         sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-        // JP uses InitAndRunAnimFastLinearTranslation (0x080A67B5) instead of US StartAnimLinearTranslation.
-        sprite->callback = InitAndRunAnimFastLinearTranslation;
+        // JP uses StartAnimLinearTranslation (0x080A67B5) instead of US InitAndRunAnimFastLinearTranslation.
+        sprite->callback = StartAnimLinearTranslation;
         StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     }
 }

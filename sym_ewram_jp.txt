@@ -63,8 +63,9 @@ src/sound.o(ewram_data);
 . = ALIGN(4);
 src/battle_anim.o(ewram_data);
 . = ALIGN(4);
-sAnimTaskAffineAnim = .;
-. += 0x10;
+src/battle_anim_mons.o(ewram_data);
+/* Unidentified JP RAM [0x020380E8, 0x020380F4). */
+. += 0xc;
 gWeather = .;
 . += 0x200;
 gUnknown_20382F4 = .;

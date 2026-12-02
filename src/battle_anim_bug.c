@@ -224,9 +224,9 @@ static void AnimMegahornHorn(struct Sprite *sprite)
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + cmd->x2;
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + cmd->y2;
 
-    // JP: 0x080A67B4 is the JP symbol InitAndRunAnimFastLinearTranslation,
-    // which behaves as US pokeemerald's StartAnimLinearTranslation.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
+    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
@@ -252,7 +252,7 @@ static void AnimLeechLifeNeedle(struct Sprite *sprite)
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
 
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
@@ -412,7 +412,7 @@ static void AnimTranslateStinger(struct Sprite *sprite)
     sprite->data[2] = lVarX;
     sprite->data[4] = lVarY;
 
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 

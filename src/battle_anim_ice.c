@@ -624,9 +624,9 @@ static void AnimIceBeamParticle(struct Sprite *sprite)
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[3];
     sprite->data[0] = gBattleAnimArgs[4];
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
-    // JP: 0x080A67B4 is the JP symbol InitAndRunAnimFastLinearTranslation,
-    // which behaves as US pokeemerald's StartAnimLinearTranslation.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
+    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
+    sprite->callback = StartAnimLinearTranslation;
 }
 
 // Animates the ice crystals at the end of Ice Punch, Ice Beam, Tri Attack,

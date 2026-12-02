@@ -546,9 +546,9 @@ static void AnimCrossChopHand(struct Sprite *sprite)
     }
 
     sprite->data[4] = sprite->y - 20;
-    // JP: 0x080A67B4 is the JP symbol InitAndRunAnimFastLinearTranslation,
-    // which behaves as US pokeemerald's StartAnimLinearTranslation.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
+    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, AnimCrossChopHand_Step);
 }
 
@@ -564,7 +564,7 @@ static void AnimCrossChopHand_Step(struct Sprite *sprite)
         sprite->y2 = 0;
         sprite->x2 = 0;
 
-        sprite->callback = InitAndRunAnimFastLinearTranslation;
+        sprite->callback = StartAnimLinearTranslation;
         StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     }
 }
@@ -654,7 +654,7 @@ static void AnimStompFoot_Step(struct Sprite *sprite)
         sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
         sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
 
-        sprite->callback = InitAndRunAnimFastLinearTranslation;
+        sprite->callback = StartAnimLinearTranslation;
         StoreSpriteCallbackInData6(sprite, AnimStompFoot_End);
     }
 }

@@ -272,9 +272,9 @@ static void AnimAcidPoisonDroplet(struct Sprite *sprite)
     sprite->data[2] = sprite->x + gBattleAnimArgs[2];
     sprite->data[4] = sprite->y + sprite->data[0];
 
-    // JP: 0x080A67B4 is the JP symbol InitAndRunAnimFastLinearTranslation,
-    // which behaves as US pokeemerald's StartAnimLinearTranslation.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
+    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 

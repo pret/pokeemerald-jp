@@ -22,7 +22,7 @@ void TranslateSpriteInCircle(struct Sprite *sprite);
 void TranslateSpriteInEllipse(struct Sprite *sprite);
 void SetSpriteNextToMonHead(u8 battler, struct Sprite *sprite);
 void InitAnimLinearTranslationWithSpeedAndPos(struct Sprite *sprite);
-void SetGreyscaleOrOriginalPalette(u16 paletteNum, bool8 restoreOriginalColor);
+void SetGrayscaleOrOriginalPalette(u16 paletteNum, bool8 restoreOriginalColor);
 u32 GetBattlePalettesMask(bool8, bool8, bool8, bool8, bool8, bool8, bool8);
 
 static void AnimTask_Withdraw_Step(u8 taskId);
@@ -1397,8 +1397,8 @@ static void AnimSwordsDanceBlade_Step(struct Sprite *sprite)
     sprite->data[0] = 6;
     sprite->data[2] = sprite->x;
     sprite->data[4] = sprite->y - 32;
-    // JP calls InitAndRunAnimFastLinearTranslation (0x080A67B5) here.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
@@ -1437,8 +1437,8 @@ static void AnimSonicBoomProjectile(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[4];
     sprite->data[2] = targetXPos;
     sprite->data[4] = targetYPos;
-    // JP calls InitAndRunAnimFastLinearTranslation (0x080A67B5) here.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
@@ -1571,8 +1571,8 @@ static void AnimMovingClamp_Step(struct Sprite *sprite)
     sprite->data[0] = sprite->data[1];
     sprite->data[2] = sprite->x;
     sprite->data[4] = sprite->y + 15;
-    // JP calls InitAndRunAnimFastLinearTranslation (0x080A67B5) here.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, AnimMovingClamp_End);
 }
 
@@ -1913,8 +1913,8 @@ static void AnimBulletSeed(struct Sprite *sprite)
     sprite->data[0] = 20;
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2);
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET);
-    // JP calls InitAndRunAnimFastLinearTranslation (0x080A67B5) here.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
+    sprite->callback = StartAnimLinearTranslation;
     sprite->affineAnimPaused = 1;
     StoreSpriteCallbackInData6(sprite, AnimBulletSeed_Step1);
 }
@@ -2006,8 +2006,8 @@ static void AnimViceGripPincer(struct Sprite *sprite)
     sprite->data[0] = 6;
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + endXOffset;
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + endYOffset;
-    // JP calls InitAndRunAnimFastLinearTranslation (0x080A67B5) here.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, AnimViceGripPincer_Step);
 }
 
@@ -2101,7 +2101,7 @@ void AnimTask_GrowAndGrayscale(u8 taskId)
     u8 spriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
     PrepareBattlerSpriteForRotScale(spriteId, ST_OAM_OBJ_BLEND);
     SetSpriteRotScale(spriteId, 0xD0, 0xD0, 0);
-    SetGreyscaleOrOriginalPalette(gSprites[spriteId].oam.paletteNum + 16, FALSE);
+    SetGrayscaleOrOriginalPalette(gSprites[spriteId].oam.paletteNum + 16, FALSE);
     gTasks[taskId].data[0] = 80;
     gTasks[taskId].func = AnimTask_GrowAndGrayscale_Step;
 }
@@ -2112,7 +2112,7 @@ static void AnimTask_GrowAndGrayscale_Step(u8 taskId)
     {
         u8 spriteId = GetAnimBattlerSpriteId(ANIM_TARGET);
         ResetSpriteRotScale(spriteId);
-        SetGreyscaleOrOriginalPalette(gSprites[spriteId].oam.paletteNum + 16, TRUE);
+        SetGrayscaleOrOriginalPalette(gSprites[spriteId].oam.paletteNum + 16, TRUE);
         DestroyAnimVisualTask(taskId);
     }
 }
@@ -2978,8 +2978,8 @@ static void AnimHealBellMusicNote(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[4];
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X) + gBattleAnimArgs[2];
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + gBattleAnimArgs[3];
-    // JP calls InitAndRunAnimFastLinearTranslation (0x080A67B5) here.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
     SetMusicNotePalette(sprite, gBattleAnimArgs[5], gBattleAnimArgs[6]);
 }
@@ -3636,7 +3636,7 @@ static void AnimPerishSongMusicNote2(struct Sprite *sprite)
     }
 
     if (++sprite->data[0] == sprite->data[1])
-        SetGreyscaleOrOriginalPalette(sprite->oam.paletteNum + 16, FALSE);
+        SetGrayscaleOrOriginalPalette(sprite->oam.paletteNum + 16, FALSE);
 
     if (sprite->data[0] == sprite->data[1] + 80)
         DestroyAnimSprite(sprite);
@@ -3736,8 +3736,8 @@ static void AnimGuardRing(struct Sprite *sprite)
     sprite->data[2] = sprite->x;
     sprite->data[4] = sprite->y - 72;
 
-    // JP calls InitAndRunAnimFastLinearTranslation (0x080A67B5) here.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP calls StartAnimLinearTranslation (0x080A67B5) here.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 

@@ -195,9 +195,9 @@ static void AnimBoneHitProjectile(struct Sprite *sprite)
     sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_X_2) + gBattleAnimArgs[2];
     sprite->data[4] = GetBattlerSpriteCoord(gBattleAnimTarget, BATTLER_COORD_Y_PIC_OFFSET) + gBattleAnimArgs[3];
 
-    // JP: 0x080A67B4 is the JP symbol InitAndRunAnimFastLinearTranslation,
-    // which behaves as US pokeemerald's StartAnimLinearTranslation.
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    // JP: 0x080A67B4 is the JP symbol StartAnimLinearTranslation,
+    // which behaves as US pokeemerald's InitAndRunAnimFastLinearTranslation.
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroyAnimSprite);
 }
 
@@ -227,7 +227,7 @@ static void AnimDirtScatter(struct Sprite *sprite)
     sprite->data[0] = gBattleAnimArgs[2];
     sprite->data[2] = targetXPos + xOffset;
     sprite->data[4] = targetYPos + yOffset;
-    sprite->callback = InitAndRunAnimFastLinearTranslation;
+    sprite->callback = StartAnimLinearTranslation;
     StoreSpriteCallbackInData6(sprite, DestroySpriteAndMatrix);
 }
 

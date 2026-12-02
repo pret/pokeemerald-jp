@@ -222,17 +222,19 @@ $(foreach ray_scene_asset,$(JP_RAYQUAZA_SCENE_DATA),$(eval $(ray_scene_asset) :=
 
 C_SUBDIR := src
 
-ASFILE := $(wildcard asm/*.s)
-AS_OBJS := $(patsubst asm/%.s,$(OBJ_DIR)/asm/%.o,$(ASFILE))
+ASM_SUBDIR := asm
+ASFILE := $(wildcard $(ASM_SUBDIR)/*.s)
+AS_OBJS := $(patsubst $(ASM_SUBDIR)/%.s,$(OBJ_DIR)/asm/%.o,$(ASFILE))
 # Assembly files that live under src/ like US pokeemerald
 # (rom_header.s, crt0.s, libgcnmultiboot.s, m4a_1.s).
 C_ASM_SRCS := $(wildcard $(C_SUBDIR)/*.s $(C_SUBDIR)/*/*.s $(C_SUBDIR)/*/*/*.s)
-C_ASM_OBJS := $(patsubst src/%.s,$(OBJ_DIR)/src/%.o,$(C_ASM_SRCS))
+C_ASM_OBJS := $(patsubst $(C_SUBDIR)/%.s,$(OBJ_DIR)/src/%.o,$(C_ASM_SRCS))
 C_ASM_PREPROC_OBJS := $(OBJ_DIR)/src/rom_header.o $(OBJ_DIR)/src/crt0.o
 # Discover source files; the linker script controls their native ROM order.
-C_SRCS := $(wildcard $(C_SUBDIR)/*.c $(C_SUBDIR)/*/*.c $(C_SUBDIR)/*/*/*.c)
+C_SRCS_IN := $(wildcard $(C_SUBDIR)/*.c $(C_SUBDIR)/*/*.c $(C_SUBDIR)/*/*/*.c)
+C_SRCS := $(filter-out %.inc.c,$(C_SRCS_IN))
 C_BUILDDIR := $(OBJ_DIR)/src
-C_OBJECTS := $(patsubst src/%.c,$(C_BUILDDIR)/%.o,$(C_SRCS))
+C_OBJECTS := $(patsubst $(C_SUBDIR)/%.c,$(C_BUILDDIR)/%.o,$(C_SRCS))
 C_OBJECTS := $(filter-out $(C_BUILDDIR)/libisagbprn.o,$(C_OBJECTS))
 C_OBJECTS += $(C_BUILDDIR)/libisagbprn_a.o $(C_BUILDDIR)/libisagbprn_putc.o $(C_BUILDDIR)/libisagbprn_b.o
 C_OBJECTS += $(C_BUILDDIR)/pokenav_conditions_gfx_tail.o
@@ -267,7 +269,7 @@ include/constants/heal_locations.h: src/data/heal_locations.json src/data/heal_l
 	$(JSONPROC) $^ $@
 
 $(C_BUILDDIR)/heal_location.o: $(JP_GENERATED_HEAL_LOCATION_HEADERS)
-$(C_BUILDDIR)/post_battle_event_funcs.o: include/constants/heal_locations.h
+
 $(OBJ_DIR)/data/event_scripts.o $(OBJ_DIR)/data/event_scripts.d: include/constants/heal_locations.h
 
 JP_GENERATED_REGION_MAP_HEADERS := src/data/region_map/region_map_entries.h include/constants/region_map_sections.h
@@ -785,170 +787,7 @@ $(OBJ_DIR)/data/map_events.o: data/maps/events.inc $(JP_STRUCTURED_MAP_EVENTS)
 data/layouts/layouts.inc data/layouts/layouts_table.inc include/constants/layouts.h &: data/layouts/layouts.json tools/jp_generate_layouts.py tools/mapjson/mapjson
 	python3 tools/jp_generate_layouts.py
 
-$(OBJ_DIR)/data/maps.o: data/layouts/layouts.inc data/layouts/layouts_table.inc \
-	data/layouts/FallarborTown_LeftoverRSContestLobby/border.bin \
-	data/layouts/FallarborTown_LeftoverRSContestLobby/map.bin \
-	data/layouts/FallarborTown_LeftoverRSContestHall/border.bin \
-	data/layouts/FallarborTown_LeftoverRSContestHall/map.bin \
-	data/layouts/Route130_MirageIsland/border.bin \
-	data/layouts/Route130_MirageIsland/map.bin \
-	data/layouts/UnusedContestRoom1/border.bin \
-	data/layouts/UnusedContestRoom1/map.bin \
-	data/layouts/UnusedContestRoom2/border.bin \
-	data/layouts/UnusedContestRoom2/map.bin \
-	data/layouts/UnusedContestRoom3/border.bin \
-	data/layouts/UnusedContestRoom3/map.bin \
-	data/layouts/UnusedCave1/border.bin \
-	data/layouts/UnusedCave1/map.bin \
-	data/layouts/UnusedCave2/border.bin \
-	data/layouts/UnusedCave2/map.bin \
-	data/layouts/UnusedCave3/border.bin \
-	data/layouts/UnusedCave3/map.bin \
-	data/layouts/UnusedCave4/border.bin \
-	data/layouts/UnusedCave4/map.bin \
-	data/layouts/UnusedCave5/border.bin \
-	data/layouts/UnusedCave5/map.bin \
-	data/layouts/UnusedCave6/border.bin \
-	data/layouts/UnusedCave6/map.bin \
-	data/layouts/UnusedCave7/border.bin \
-	data/layouts/UnusedCave7/map.bin \
-	data/layouts/UnusedCave8/border.bin \
-	data/layouts/UnusedCave8/map.bin \
-	data/layouts/UnusedCave9/border.bin \
-	data/layouts/UnusedCave9/map.bin \
-	data/layouts/UnusedCave10/border.bin \
-	data/layouts/UnusedCave10/map.bin \
-	data/layouts/UnusedCave11/border.bin \
-	data/layouts/UnusedCave11/map.bin \
-	data/layouts/UnusedCave12/border.bin \
-	data/layouts/UnusedCave12/map.bin \
-	data/layouts/UnusedCave13/border.bin \
-	data/layouts/UnusedCave13/map.bin \
-	data/layouts/UnusedCave14/border.bin \
-	data/layouts/UnusedCave14/map.bin \
-	data/layouts/UnusedOutdoorArea/border.bin \
-	data/layouts/UnusedOutdoorArea/map.bin \
-	data/layouts/Route109_SeashoreHouse/border.bin \
-	data/layouts/Route109_SeashoreHouse/map.bin \
-	data/layouts/Route110_TrickHouseEntrance/border.bin \
-	data/layouts/Route110_TrickHouseEntrance/map.bin \
-	data/layouts/Route110_TrickHouseEnd/border.bin \
-	data/layouts/Route110_TrickHouseEnd/map.bin \
-	data/layouts/Route110_TrickHouseCorridor/border.bin \
-	data/layouts/Route110_TrickHouseCorridor/map.bin \
-	data/layouts/Route110_TrickHousePuzzle1/border.bin \
-	data/layouts/Route110_TrickHousePuzzle1/map.bin \
-	data/layouts/Route110_TrickHousePuzzle2/border.bin \
-	data/layouts/Route110_TrickHousePuzzle2/map.bin \
-	data/layouts/Route110_TrickHousePuzzle3/border.bin \
-	data/layouts/Route110_TrickHousePuzzle3/map.bin \
-	data/layouts/Route110_TrickHousePuzzle4/border.bin \
-	data/layouts/Route110_TrickHousePuzzle5/border.bin \
-	data/layouts/Route110_TrickHousePuzzle5/map.bin \
-	data/layouts/Route110_TrickHousePuzzle6/border.bin \
-	data/layouts/Route110_TrickHousePuzzle6/map.bin \
-	data/layouts/Route110_TrickHousePuzzle7/border.bin \
-	data/layouts/Route110_TrickHousePuzzle7/map.bin \
-	data/layouts/Route110_TrickHousePuzzle8/border.bin \
-	data/layouts/Route110_TrickHousePuzzle8/map.bin \
-	data/layouts/Route110_SeasideCyclingRoadEntrance/border.bin \
-	data/layouts/Route110_SeasideCyclingRoadEntrance/map.bin \
-	data/layouts/Route119_WeatherInstitute_1F/border.bin \
-	data/layouts/Route119_WeatherInstitute_1F/map.bin \
-	data/layouts/Route119_WeatherInstitute_2F/border.bin \
-	data/layouts/Route119_WeatherInstitute_2F/map.bin \
-	data/layouts/Route104_Prototype/border.bin \
-	data/layouts/Route104_Prototype/map.bin \
-	data/layouts/Route124_DivingTreasureHuntersHouse/border.bin \
-	data/layouts/Route124_DivingTreasureHuntersHouse/map.bin \
-	data/layouts/CaveOfOrigin_Unused_B4F_Lava/border.bin \
-	data/layouts/CaveOfOrigin_Unused_B4F_Lava/map.bin \
-	data/layouts/Route131_SkyPillar/border.bin \
-	data/layouts/Route131_SkyPillar/map.bin \
-	data/layouts/SeafloorCavern_Room9_Lava/border.bin \
-	data/layouts/SeafloorCavern_Room9_Lava/map.bin \
-	data/layouts/BattleFrontier_BattlePikeLobby/border.bin \
-	data/layouts/BattleFrontier_BattlePikeLobby/map.bin \
-	data/layouts/BattleFrontier_BattlePikeCorridor/border.bin \
-	data/layouts/BattleFrontier_BattlePikeCorridor/map.bin \
-	data/layouts/BattleFrontier_BattlePikeThreePathRoom/border.bin \
-	data/layouts/BattleFrontier_BattlePikeThreePathRoom/map.bin \
-	data/layouts/BattleFrontier_BattlePikeRoomNormal/border.bin \
-	data/layouts/BattleFrontier_BattlePikeRoomNormal/map.bin \
-	data/layouts/BattleFrontier_BattlePikeRoomFinal/border.bin \
-	data/layouts/BattleFrontier_BattlePikeRoomFinal/map.bin \
-	data/layouts/BattleFrontier_BattlePikeRoomWildMons/border.bin \
-	data/layouts/BattleFrontier_BattlePikeRoomWildMons/map.bin \
-	data/layouts/BattleFrontier_BattlePikeRoomUnused/border.bin \
-	data/layouts/BattleFrontier_BattlePikeRoomUnused/map.bin \
-	data/layouts/SootopolisCity_LegendsBattle/border.bin \
-	data/layouts/SootopolisCity_LegendsBattle/map.bin \
-	data/layouts/Route111_NoMirageTower/border.bin \
-	data/layouts/Route111_NoMirageTower/map.bin \
-	data/layouts/BattleFrontier_RankingHall/border.bin \
-	data/layouts/BattleFrontier_RankingHall/map.bin \
-	data/layouts/BattleFrontier_Lounge1/border.bin \
-	data/layouts/BattleFrontier_Lounge1/map.bin \
-	data/layouts/BattleFrontier_ExchangeServiceCorner/border.bin \
-	data/layouts/BattleFrontier_ExchangeServiceCorner/map.bin \
-	data/layouts/BattleFrontier_ReceptionGate/border.bin \
-	data/layouts/BattleFrontier_ReceptionGate/map.bin \
-	data/layouts/FarawayIsland_Entrance/border.bin \
-	data/layouts/FarawayIsland_Entrance/map.bin \
-	data/layouts/FarawayIsland_Interior/border.bin \
-	data/layouts/FarawayIsland_Interior/map.bin \
-	data/layouts/BirthIsland_Exterior/border.bin \
-	data/layouts/BirthIsland_Exterior/map.bin \
-	data/layouts/IslandHarbor/border.bin \
-	data/layouts/IslandHarbor/map.bin \
-	data/layouts/TrainerHill_Entrance/border.bin \
-	data/layouts/TrainerHill_Entrance/map.bin \
-	data/layouts/TrainerHill_1F/border.bin \
-	data/layouts/TrainerHill_1F/map.bin \
-	data/layouts/TrainerHill_2F/border.bin \
-	data/layouts/TrainerHill_2F/map.bin \
-	data/layouts/TrainerHill_3F/border.bin \
-	data/layouts/TrainerHill_3F/map.bin \
-	data/layouts/TrainerHill_4F/border.bin \
-	data/layouts/TrainerHill_4F/map.bin \
-	data/layouts/TrainerHill_Roof/border.bin \
-	data/layouts/TrainerHill_Roof/map.bin \
-	data/layouts/NavelRock_Exterior/border.bin \
-	data/layouts/NavelRock_Exterior/map.bin \
-	data/layouts/NavelRock_Entrance/border.bin \
-	data/layouts/NavelRock_Entrance/map.bin \
-	data/layouts/NavelRock_Top/border.bin \
-	data/layouts/NavelRock_Top/map.bin \
-	data/layouts/NavelRock_Bottom/border.bin \
-	data/layouts/NavelRock_Bottom/map.bin \
-	data/layouts/NavelRock_LadderRoom1/border.bin \
-	data/layouts/NavelRock_LadderRoom1/map.bin \
-	data/layouts/NavelRock_LadderRoom2/border.bin \
-	data/layouts/NavelRock_LadderRoom2/map.bin \
-	data/layouts/NavelRock_B1F/border.bin \
-	data/layouts/NavelRock_B1F/map.bin \
-	data/layouts/NavelRock_Fork/border.bin \
-	data/layouts/NavelRock_Fork/map.bin \
-	data/layouts/BattleFrontier_Lounge2/border.bin \
-	data/layouts/BattleFrontier_Lounge2/map.bin \
-	data/layouts/BattleFrontier_ScottsHouse/border.bin \
-	data/layouts/BattleFrontier_ScottsHouse/map.bin \
-	data/layouts/LittlerootTown_ProfessorBirchsLabWithTable/border.bin \
-	data/layouts/LittlerootTown_ProfessorBirchsLabWithTable/map.bin \
-	data/layouts/SkyPillar_1F_Clean/border.bin \
-	data/layouts/SkyPillar_1F_Clean/map.bin \
-	data/layouts/SkyPillar_2F_Clean/border.bin \
-	data/layouts/SkyPillar_2F_Clean/map.bin \
-	data/layouts/SkyPillar_3F_Clean/border.bin \
-	data/layouts/SkyPillar_3F_Clean/map.bin \
-	data/layouts/SkyPillar_4F_Clean/border.bin \
-	data/layouts/SkyPillar_4F_Clean/map.bin \
-	data/layouts/SkyPillar_5F_Clean/border.bin \
-	data/layouts/SkyPillar_5F_Clean/map.bin \
-	data/layouts/SkyPillar_Top_Clean/border.bin \
-	data/layouts/SkyPillar_Top_Clean/map.bin \
-	data/layouts/SootopolisCity_MysteryEventsHouse_1F_StairsUnblocked/border.bin \
-	data/layouts/SootopolisCity_MysteryEventsHouse_1F_StairsUnblocked/map.bin
+
 
 
 # Match the official flash library builds: agb_flash uses -O (not -O2).
@@ -989,17 +828,11 @@ $(C_BUILDDIR)/cable_car.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-
 $(C_BUILDDIR)/palette_util.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
 $(C_BUILDDIR)/battle_anim_effects_3.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
 $(C_BUILDDIR)/battle_anim_effects_2.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-$(C_BUILDDIR)/battle_anim_mons.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
 $(C_BUILDDIR)/battle_anim_ghost.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
 
 
 $(C_BUILDDIR)/starter_choose.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-$(C_BUILDDIR)/fldeff_flash.o: \
-	graphics/cave_transition/white.pal.gbapal \
-	graphics/cave_transition/black.pal.gbapal \
-	graphics/cave_transition/enter.pal.gbapal \
-	graphics/cave_transition/tilemap.bin.lz \
-	graphics/cave_transition/tiles.png.4bpp.lz
+
 $(C_BUILDDIR)/title_screen.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
 $(C_BUILDDIR)/battle_tv.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
 $(C_BUILDDIR)/tv.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
@@ -1044,8 +877,9 @@ $(C_BUILDDIR)/libisagbprn_putc.o: CPPFLAGS += -DLIBISAGBPRN_PART_PUTC
 $(C_BUILDDIR)/libisagbprn_b.o: CPPFLAGS += -DLIBISAGBPRN_PART_B
 
 
-include sound/song_order.mk
-SONG_OBJS := $(patsubst sound/songs/midi/%.s,$(OBJ_DIR)/sound/songs/midi/%.o,$(SONG_SRCS))
+SONG_SUBDIR := sound/songs/midi
+SONG_SRCS := $(wildcard $(SONG_SUBDIR)/*.s)
+SONG_OBJS := $(patsubst $(SONG_SUBDIR)/%.s,$(OBJ_DIR)/sound/songs/midi/%.o,$(SONG_SRCS))
 
 DATA_ASM_SUBDIR := data
 DATA_ASM_SRCS := $(wildcard $(DATA_ASM_SUBDIR)/*.s)
@@ -1222,25 +1056,28 @@ $(ELF): %.elf: $(OBJFILE) ld_script_jp.txt sym_ewram_jp.txt sym_iwram_jp.txt
 	cd $(OBJ_DIR) && ../../$(LD) -T ../../ld_script_jp.txt -Map ../../$*.map -o ../../$@ $(OBJFILE_REL) -L ../../tools/agbcc/lib -lgcc
 	$(GBAFIX) -t"$(TITLE)" -c$(GAMECODE) -m01 --silent $@
 
-$(AS_OBJS): $(OBJ_DIR)/asm/%.o: asm/%.s
+$(OBJ_DIR)/asm/%.o: $(ASM_SUBDIR)/%.s Makefile
 	@mkdir -p $(dir $@)
-	$(AS) $(ASFLAGS) -o $@ $<
+	$(AS) $(ASFLAGS) --MD $(@:.o=.d) -o $@ $<
 
-$(filter-out $(C_ASM_PREPROC_OBJS),$(C_ASM_OBJS)): $(OBJ_DIR)/src/%.o: src/%.s
+$(OBJ_DIR)/src/%.o: $(C_SUBDIR)/%.s Makefile
 	@mkdir -p $(dir $@)
-	$(AS) $(ASFLAGS) -o $@ $<
+	$(AS) $(ASFLAGS) --MD $(@:.o=.d) -o $@ $<
 
-$(C_ASM_PREPROC_OBJS): $(OBJ_DIR)/src/%.o: src/%.s Makefile $(PREPROC) charmap.txt constants/gba_constants.inc
+$(C_ASM_PREPROC_OBJS): $(OBJ_DIR)/src/%.o: $(C_SUBDIR)/%.s Makefile $(PREPROC) charmap.txt constants/gba_constants.inc
 	@mkdir -p $(dir $@)
-	@set -o pipefail; $(PREPROC) -i $< charmap.txt < $< | $(AS) $(ASFLAGS) -o $@ -
+	@set -o pipefail; $(PREPROC) -i $< charmap.txt < $< | $(AS) $(ASFLAGS) --MD $(@:.o=.d) -o $@ -
 
 
-$(SONG_OBJS): $(OBJ_DIR)/sound/songs/midi/%.o: sound/songs/midi/%.s
+$(OBJ_DIR)/sound/songs/midi/%.o: $(SONG_SUBDIR)/%.s Makefile
 	@mkdir -p $(dir $@)
-	$(AS) $(ASFLAGS) -o $@ $<
+	$(AS) $(ASFLAGS) --MD $(@:.o=.d) -o $@ $<
 
 
 
+
+ASM_DEPFILES := $(AS_OBJS:.o=.d) $(C_ASM_OBJS:.o=.d) $(SONG_OBJS:.o=.d)
+-include $(wildcard $(ASM_DEPFILES))
 
 $(C_BUILDDIR)/pokenav_region_map.d: include/constants/region_map_sections.h
 
@@ -1292,7 +1129,7 @@ $(C_BUILDDIR)/pokemon_storage_system.o: graphics_file_rules.mk src/data/wallpape
 
 
 
-$(C_BUILDDIR)/rotating_gate.o: graphics/rotating_gates/l1.png.4bpp graphics/rotating_gates/l2.png.4bpp graphics/rotating_gates/l3.png.4bpp graphics/rotating_gates/l4.png.4bpp graphics/rotating_gates/t1.png.4bpp graphics/rotating_gates/t2.png.4bpp graphics/rotating_gates/t3.png.4bpp graphics/rotating_gates/t4.png.4bpp
+
 
 
 

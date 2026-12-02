@@ -6,7 +6,7 @@ header in sound_data and therefore have no song body. The remaining 479 song
 bodies are emitted in slot order between 0x088683E0 and 0x0890ECD4.
 
 Run without --apply for a read-only audit. With --apply, this writes the song
-files plus deterministic Make/LD order manifests and leaves only the following
+files plus the deterministic LD order manifest and leaves only the following
 library rodata in data/data_b2c_mid8_tail.s.
 """
 
@@ -21,7 +21,6 @@ SOUND_DATA = ROOT / "data/sound_data.s"
 SONG_TABLE = ROOT / "sound/song_table.inc"
 SONG_CONSTANTS = ROOT / "include/constants/songs.h"
 OUT_DIR = ROOT / "sound/songs/midi"
-MAKE_ORDER = ROOT / "sound/song_order.mk"
 LD_ORDER = ROOT / "sound/song_order.ld"
 
 FIRST_SONG_ADDR = 0x088683E0
@@ -183,10 +182,10 @@ def audit_existing_split():
         fail("last song crosses the Flash library boundary at 0x0890ECD4")
 
     validate_table(headers)
-    make_text = MAKE_ORDER.read_text(encoding="utf-8")
-    make_paths = re.findall(r"^\s*(sound/songs/midi/[^\s\\]+\.s)", make_text, re.M)
-    if make_paths != paths:
-        fail("sound/song_order.mk does not match canonical slot order")
+    # Make discovers sources; only the linker manifest owns physical song order.
+    discovered = {str(path.relative_to(ROOT)) for path in OUT_DIR.glob("*.s")}
+    if discovered != set(paths):
+        fail("discovered song sources do not match canonical song slots")
     ld_paths = re.findall(r"^(sound/songs/midi/[^()]+)\.o\(\.rodata\);$",
                           LD_ORDER.read_text(encoding="utf-8"), re.M)
     if [p[:-2] for p in paths] != ld_paths:
@@ -209,13 +208,6 @@ def apply_split(source, lib_start, names, blocks):
         (OUT_DIR / f"{names[song_id]}.s").write_text(
             prefix + re.sub(r"\bsSongHeader_(\d+)\b", lambda m: names[int(m[1])], blocks[song_id]).strip("\n") + "\n", encoding="utf-8"
         )
-
-    paths = [f"sound/songs/midi/{names[i]}.s" for i in SONG_IDS]
-    make_lines = ["SONG_SRCS := \\\n"]
-    for pos, path in enumerate(paths):
-        suffix = " \\\n" if pos + 1 < len(paths) else "\n"
-        make_lines.append(f"\t{path}{suffix}")
-    MAKE_ORDER.write_text("".join(make_lines), encoding="utf-8")
 
     ld_lines = [f"sound/songs/midi/{names[i]}.o(.rodata);\n" for i in SONG_IDS]
     LD_ORDER.write_text("".join(ld_lines), encoding="utf-8")
