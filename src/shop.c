@@ -57,12 +57,12 @@ struct ShopData
     s16 viewportObjects[OBJECT_EVENTS_COUNT][5];
 };
 
-static struct MartInfo sMartInfo __attribute__((section(".bss.sMartInfo"), used)) = {0};
-static struct ShopData *sShopData __attribute__((section(".bss.sShopData"), used)) = NULL;
-static struct ListMenuItem *sListMenuItems __attribute__((section(".bss.sListMenuItems"), used)) = NULL;
-static u8 (*sItemNames)[ITEM_NAME_LENGTH + 2] __attribute__((section(".bss.sItemNames"), used)) = NULL;
-static u8 sPurchaseHistoryId __attribute__((section(".bss.sPurchaseHistoryId"), used)) = 0;
-struct ItemSlot gMartPurchaseHistory[SMARTSHOPPER_NUM_ITEMS] __attribute__((section(".bss.gMartPurchaseHistory"), used)) = {0};
+static EWRAM_DATA struct MartInfo sMartInfo = {0};
+static EWRAM_DATA struct ShopData *sShopData = NULL;
+static EWRAM_DATA struct ListMenuItem *sListMenuItems = NULL;
+static EWRAM_DATA u8 (*sItemNames)[ITEM_NAME_LENGTH + 2] = {0};
+static EWRAM_DATA u8 sPurchaseHistoryId = 0;
+EWRAM_DATA struct ItemSlot gMartPurchaseHistory[SMARTSHOPPER_NUM_ITEMS] = {0};
 
 void Task_HandleShopMenuBuy(u8 taskId);
 void Task_HandleShopMenuSell(u8 taskId);
@@ -72,28 +72,27 @@ void BuyMenuPrintItemDescriptionAndShowItemIcon(s32 item, bool8 onInit, struct L
 void BuyMenuTryMakePurchase(u8 taskId);
 void BuyMenuReturnToItemList(u8 taskId);
 
-#define SHOP_DATA __attribute__((section(".rodata.shop")))
 
-SHOP_DATA static const struct YesNoFuncTable sShopPurchaseYesNoFuncs =
+static const struct YesNoFuncTable sShopPurchaseYesNoFuncs =
 {
     BuyMenuTryMakePurchase,
     BuyMenuReturnToItemList,
 };
 
-SHOP_DATA static const struct MenuAction sShopMenuActions_BuySellQuit[] =
+static const struct MenuAction sShopMenuActions_BuySellQuit[] =
 {
     { gText_ShopBuy,  {.void_u8 = Task_HandleShopMenuBuy} },
     { gText_ShopSell, {.void_u8 = Task_HandleShopMenuSell} },
     { gText_ShopQuit, {.void_u8 = Task_HandleShopMenuQuit} },
 };
 
-SHOP_DATA static const struct MenuAction sShopMenuActions_BuyQuit[] =
+static const struct MenuAction sShopMenuActions_BuyQuit[] =
 {
     { gText_ShopBuy,  {.void_u8 = Task_HandleShopMenuBuy} },
     { gText_ShopQuit, {.void_u8 = Task_HandleShopMenuQuit} },
 };
 
-SHOP_DATA static const struct WindowTemplate sShopMenuWindowTemplates[] =
+static const struct WindowTemplate sShopMenuWindowTemplates[] =
 {
     [WIN_BUY_SELL_QUIT] = {
         .bg = 0,
@@ -115,7 +114,7 @@ SHOP_DATA static const struct WindowTemplate sShopMenuWindowTemplates[] =
     },
 };
 
-SHOP_DATA static const struct ListMenuTemplate sShopBuyMenuListTemplate =
+static const struct ListMenuTemplate sShopBuyMenuListTemplate =
 {
     .items = NULL,
     .moveCursorFunc = BuyMenuPrintItemDescriptionAndShowItemIcon,
@@ -137,7 +136,7 @@ SHOP_DATA static const struct ListMenuTemplate sShopBuyMenuListTemplate =
     .cursorKind = CURSOR_BLACK_ARROW,
 };
 
-SHOP_DATA static const struct BgTemplate sShopBuyMenuBgTemplates[] =
+static const struct BgTemplate sShopBuyMenuBgTemplates[] =
 {
     {
         .bg = 0,
@@ -177,7 +176,7 @@ SHOP_DATA static const struct BgTemplate sShopBuyMenuBgTemplates[] =
     },
 };
 
-SHOP_DATA static const struct WindowTemplate sShopBuyMenuWindowTemplates[] =
+static const struct WindowTemplate sShopBuyMenuWindowTemplates[] =
 {
     [WIN_MONEY] = {
         .bg = 0,
@@ -236,7 +235,7 @@ SHOP_DATA static const struct WindowTemplate sShopBuyMenuWindowTemplates[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-SHOP_DATA static const struct WindowTemplate sShopBuyMenuYesNoWindowTemplates =
+static const struct WindowTemplate sShopBuyMenuYesNoWindowTemplates =
 {
     .bg = 0,
     .tilemapLeft = 21,
@@ -247,16 +246,15 @@ SHOP_DATA static const struct WindowTemplate sShopBuyMenuYesNoWindowTemplates =
     .baseBlock = 0x01F4,
 };
 
-SHOP_DATA static const u8 sShopBuyMenuTextColors[][3] =
+static const u8 sShopBuyMenuTextColors[][3] =
 {
     [COLORID_NORMAL] = {1, 2, 3},
     [COLORID_ITEM_LIST] = {0, 2, 3},
     [COLORID_GRAY_CURSOR] = {0, 3, 2},
 };
 
-SHOP_DATA static const u8 sShopBuyMenuTextColorsPadding = 0;
+static const u8 sShopBuyMenuTextColorsPadding = 0;
 
-#undef SHOP_DATA
 
 __attribute__((naked)) u8 CreateShopMenu(u8 martType)
 {

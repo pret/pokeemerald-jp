@@ -1,21 +1,20 @@
 // Multichoice lists. JP omits the later Tag Match list absent from this ROM.
-#define SCRIPT_MENU_MULTICHOICE __attribute__((section(".rodata.script_menu_multichoice")))
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BrineyOnDewford[] =
+static const struct MenuAction MultichoiceList_BrineyOnDewford[] =
 {
     {gText_Petalburg},
     {gText_Slateport},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_EnterInfo[] =
+static const struct MenuAction MultichoiceList_EnterInfo[] =
 {
     {gText_Enter2},
     {gText_Info2},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ContestInfo[] =
+static const struct MenuAction MultichoiceList_ContestInfo[] =
 {
     {gText_WhatsAContest},
     {gText_TypesOfContests},
@@ -23,7 +22,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ContestIn
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ContestType[] =
+static const struct MenuAction MultichoiceList_ContestType[] =
 {
     {gText_CoolnessContest},
     {gText_BeautyContest},
@@ -33,7 +32,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ContestTy
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BasePCWithRegistry[] =
+static const struct MenuAction MultichoiceList_BasePCWithRegistry[] =
 {
     {gText_Decoration2},
     {gText_PackUp},
@@ -41,14 +40,14 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BasePCWit
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BasePCNoRegistry[] =
+static const struct MenuAction MultichoiceList_BasePCNoRegistry[] =
 {
     {gText_Decoration2},
     {gText_PackUp},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_RegisterMenu[] =
+static const struct MenuAction MultichoiceList_RegisterMenu[] =
 {
     {gMenuText_Register},
     {gText_Registry},
@@ -56,13 +55,13 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_RegisterM
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Bike[] =
+static const struct MenuAction MultichoiceList_Bike[] =
 {
     {gText_Mach},
     {gText_Acro},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_StatusInfo[] =
+static const struct MenuAction MultichoiceList_StatusInfo[] =
 {
     {gText_Psn},
     {gText_Par},
@@ -72,145 +71,145 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_StatusInf
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BrineyOffDewford[] =
+static const struct MenuAction MultichoiceList_BrineyOffDewford[] =
 {
     {gText_Dewford},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ViewedPaintings[] =
+static const struct MenuAction MultichoiceList_ViewedPaintings[] =
 {
     {gText_SawIt},
     {gText_NotYet},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_YesNoInfo2[] =
+static const struct MenuAction MultichoiceList_YesNoInfo2[] =
 {
     {gText_Yes},
     {gText_No},
     {gText_Info2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ChallengeInfo[] =
+static const struct MenuAction MultichoiceList_ChallengeInfo[] =
 {
     {gText_Challenge},
     {gText_Info3},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LevelMode[] =
+static const struct MenuAction MultichoiceList_LevelMode[] =
 {
     {gText_Lv50},
     {gText_OpenLevel},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll1_Q1[] =
+static const struct MenuAction MultichoiceList_Mechadoll1_Q1[] =
 {
     {gTrickHouse_Mechadoll_Oddish},
     {gTrickHouse_Mechadoll_Poochyena},
     {gTrickHouse_Mechadoll_Taillow},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll1_Q2[] =
+static const struct MenuAction MultichoiceList_Mechadoll1_Q2[] =
 {
     {gTrickHouse_Mechadoll_Azurill},
     {gTrickHouse_Mechadoll_Lotad},
     {gTrickHouse_Mechadoll_Wingull},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll1_Q3[] =
+static const struct MenuAction MultichoiceList_Mechadoll1_Q3[] =
 {
     {gTrickHouse_Mechadoll_Dustox},
     {gTrickHouse_Mechadoll_Zubat},
     {gTrickHouse_Mechadoll_Nincada},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll2_Q1[] =
+static const struct MenuAction MultichoiceList_Mechadoll2_Q1[] =
 {
     {gTrickHouse_Mechadoll_Ralts},
     {gTrickHouse_Mechadoll_Zigzagoon},
     {gTrickHouse_Mechadoll_Slakoth},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll2_Q2[] =
+static const struct MenuAction MultichoiceList_Mechadoll2_Q2[] =
 {
     {gTrickHouse_Mechadoll_Poochyena2},
     {gTrickHouse_Mechadoll_Shroomish},
     {gTrickHouse_Mechadoll_Zigzagoon2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll2_Q3[] =
+static const struct MenuAction MultichoiceList_Mechadoll2_Q3[] =
 {
     {gTrickHouse_Mechadoll_Poochyena3},
     {gTrickHouse_Mechadoll_Zubat2},
     {gTrickHouse_Mechadoll_Carvanha},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll3_Q1[] =
+static const struct MenuAction MultichoiceList_Mechadoll3_Q1[] =
 {
     {gTrickHouse_Mechadoll_BurnHeal},
     {gTrickHouse_Mechadoll_HarborMail},
     {gTrickHouse_Mechadoll_SamePrice},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll3_Q2[] =
+static const struct MenuAction MultichoiceList_Mechadoll3_Q2[] =
 {
     {gTrickHouse_Mechadoll_60Yen},
     {gTrickHouse_Mechadoll_55Yen},
     {gTrickHouse_Mechadoll_Nothing},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll3_Q3[] =
+static const struct MenuAction MultichoiceList_Mechadoll3_Q3[] =
 {
     {gTrickHouse_Mechadoll_CostMore},
     {gTrickHouse_Mechadoll_CostLess},
     {gTrickHouse_Mechadoll_SamePrice2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll4_Q1[] =
+static const struct MenuAction MultichoiceList_Mechadoll4_Q1[] =
 {
     {gTrickHouse_Mechadoll_Male},
     {gTrickHouse_Mechadoll_Female},
     {gTrickHouse_Mechadoll_Neither},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll4_Q2[] =
+static const struct MenuAction MultichoiceList_Mechadoll4_Q2[] =
 {
     {gTrickHouse_Mechadoll_ElderlyMen},
     {gTrickHouse_Mechadoll_ElderlyLadies},
     {gTrickHouse_Mechadoll_SameNumber},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll4_Q3[] =
+static const struct MenuAction MultichoiceList_Mechadoll4_Q3[] =
 {
     {gTrickHouse_Mechadoll_None},
     {gTrickHouse_Mechadoll_One},
     {gTrickHouse_Mechadoll_Two},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll5_Q1[] =
+static const struct MenuAction MultichoiceList_Mechadoll5_Q1[] =
 {
     {gTrickHouse_Mechadoll_Two2},
     {gTrickHouse_Mechadoll_Three},
     {gTrickHouse_Mechadoll_Four},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll5_Q2[] =
+static const struct MenuAction MultichoiceList_Mechadoll5_Q2[] =
 {
     {gTrickHouse_Mechadoll_Six},
     {gTrickHouse_Mechadoll_Seven},
     {gTrickHouse_Mechadoll_Eight},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Mechadoll5_Q3[] =
+static const struct MenuAction MultichoiceList_Mechadoll5_Q3[] =
 {
     {gTrickHouse_Mechadoll_Six2},
     {gTrickHouse_Mechadoll_Seven2},
     {gTrickHouse_Mechadoll_Eight2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_VendingMachine[] =
+static const struct MenuAction MultichoiceList_VendingMachine[] =
 {
     {gText_FreshWaterAndPrice},
     {gText_SodaPopAndPrice},
@@ -218,7 +217,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_VendingMa
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_MachBikeInfo[] =
+static const struct MenuAction MultichoiceList_MachBikeInfo[] =
 {
     {gText_HowToRide},
     {gText_HowToTurn},
@@ -226,7 +225,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_MachBikeI
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_AcroBikeInfo[] =
+static const struct MenuAction MultichoiceList_AcroBikeInfo[] =
 {
     {gText_Wheelies},
     {gText_BunnyHops},
@@ -234,20 +233,20 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_AcroBikeI
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Satisfaction[] =
+static const struct MenuAction MultichoiceList_Satisfaction[] =
 {
     {gText_Satisfied},
     {gText_Dissatisfied},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_SternDeepSea[] =
+static const struct MenuAction MultichoiceList_SternDeepSea[] =
 {
     {gText_DeepSeaTooth},
     {gText_DeepSeaScale},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_UnusedAshVendor[] =
+static const struct MenuAction MultichoiceList_UnusedAshVendor[] =
 {
     {gText_BlueFlute2},
     {gText_YellowFlute2},
@@ -259,7 +258,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_UnusedAsh
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GameCornerDolls[] =
+static const struct MenuAction MultichoiceList_GameCornerDolls[] =
 {
     {gText_TreeckoDollAndPrice},
     {gText_TorchicDollAndPrice},
@@ -267,7 +266,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GameCorne
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GameCornerTMs[] =
+static const struct MenuAction MultichoiceList_GameCornerTMs[] =
 {
     {gText_TM32AndPrice},
     {gText_TM29AndPrice},
@@ -277,46 +276,46 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GameCorne
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GameCornerCoins[] =
+static const struct MenuAction MultichoiceList_GameCornerCoins[] =
 {
     {gText_50CoinsAndPrice},
     {gText_500CoinsAndPrice},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_HowsFishing[] =
+static const struct MenuAction MultichoiceList_HowsFishing[] =
 {
     {gText_Excellent2},
     {gText_NotSoGood},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_SSTidalSlateportWithBF[] =
+static const struct MenuAction MultichoiceList_SSTidalSlateportWithBF[] =
 {
     {gText_LilycoveCity},
     {gText_BattleFrontier},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_SSTidalBattleFrontier[] =
+static const struct MenuAction MultichoiceList_SSTidalBattleFrontier[] =
 {
     {gText_SlateportCity},
     {gText_LilycoveCity},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_RightLeft[] =
+static const struct MenuAction MultichoiceList_RightLeft[] =
 {
     {gText_Right},
     {gText_Left},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_SSTidalSlateportNoBF[] =
+static const struct MenuAction MultichoiceList_SSTidalSlateportNoBF[] =
 {
     {gText_LilycoveCity},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Floors[] =
+static const struct MenuAction MultichoiceList_Floors[] =
 {
     {gText_5F},
     {gText_4F},
@@ -326,46 +325,46 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Floors[] 
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsR[] =
+static const struct MenuAction MultichoiceList_ShardsR[] =
 {
     {gText_RedShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsY[] =
+static const struct MenuAction MultichoiceList_ShardsY[] =
 {
     {gText_YellowShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRY[] =
+static const struct MenuAction MultichoiceList_ShardsRY[] =
 {
     {gText_RedShard},
     {gText_YellowShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsB[] =
+static const struct MenuAction MultichoiceList_ShardsB[] =
 {
     {gText_BlueShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRB[] =
+static const struct MenuAction MultichoiceList_ShardsRB[] =
 {
     {gText_RedShard},
     {gText_BlueShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsYB[] =
+static const struct MenuAction MultichoiceList_ShardsYB[] =
 {
     {gText_YellowShard},
     {gText_BlueShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRYB[] =
+static const struct MenuAction MultichoiceList_ShardsRYB[] =
 {
     {gText_RedShard},
     {gText_YellowShard},
@@ -373,27 +372,27 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRYB
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsG[] =
+static const struct MenuAction MultichoiceList_ShardsG[] =
 {
     {gText_GreenShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRG[] =
+static const struct MenuAction MultichoiceList_ShardsRG[] =
 {
     {gText_RedShard},
     {gText_GreenShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsYG[] =
+static const struct MenuAction MultichoiceList_ShardsYG[] =
 {
     {gText_YellowShard},
     {gText_GreenShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRYG[] =
+static const struct MenuAction MultichoiceList_ShardsRYG[] =
 {
     {gText_RedShard},
     {gText_YellowShard},
@@ -401,14 +400,14 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRYG
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsBG[] =
+static const struct MenuAction MultichoiceList_ShardsBG[] =
 {
     {gText_BlueShard},
     {gText_GreenShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRBG[] =
+static const struct MenuAction MultichoiceList_ShardsRBG[] =
 {
     {gText_RedShard},
     {gText_BlueShard},
@@ -416,24 +415,24 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRBG
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsYBG[] =
+static const struct MenuAction MultichoiceList_ShardsYBG[] =
 {
-    {gText_YellowShard},
-    {gText_BlueShard},
-    {gText_GreenShard},
-    {gText_Cancel2},
-};
-
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ShardsRYBG[] =
-{
-    {gText_RedShard},
     {gText_YellowShard},
     {gText_BlueShard},
     {gText_GreenShard},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_TourneyWithRecord[] =
+static const struct MenuAction MultichoiceList_ShardsRYBG[] =
+{
+    {gText_RedShard},
+    {gText_YellowShard},
+    {gText_BlueShard},
+    {gText_GreenShard},
+    {gText_Cancel2},
+};
+
+static const struct MenuAction MultichoiceList_TourneyWithRecord[] =
 {
     {gText_Opponent},
     {gText_Tourney_Tree},
@@ -443,7 +442,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_TourneyWi
     {gText_Retire},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_TourneyNoRecord[] =
+static const struct MenuAction MultichoiceList_TourneyNoRecord[] =
 {
     {gText_Opponent},
     {gText_Tourney_Tree},
@@ -452,13 +451,13 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_TourneyNo
     {gText_Retire},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Tent[] =
+static const struct MenuAction MultichoiceList_Tent[] =
 {
     {gText_RedTent},
     {gText_BlueTent},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkServicesNoBerry[] =
+static const struct MenuAction MultichoiceList_LinkServicesNoBerry[] =
 {
     {gText_TradeCenter},
     {gText_Colosseum},
@@ -466,14 +465,14 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkServi
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_YesNoInfo[] =
+static const struct MenuAction MultichoiceList_YesNoInfo[] =
 {
     {gText_Yes},
     {gText_No},
     {gText_Info2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleMode[] =
+static const struct MenuAction MultichoiceList_BattleMode[] =
 {
     {gText_SingleBattle},
     {gText_DoubleBattle},
@@ -482,7 +481,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleMod
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkServicesNoRecord[] =
+static const struct MenuAction MultichoiceList_LinkServicesNoRecord[] =
 {
     {gText_TradeCenter},
     {gText_Colosseum},
@@ -490,7 +489,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkServi
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkServicesAll[] =
+static const struct MenuAction MultichoiceList_LinkServicesAll[] =
 {
     {gText_TradeCenter},
     {gText_Colosseum},
@@ -499,28 +498,28 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkServi
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkServicesNoRecordBerry[] =
+static const struct MenuAction MultichoiceList_LinkServicesNoRecordBerry[] =
 {
     {gText_TradeCenter},
     {gText_Colosseum},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_WirelessMinigame[] =
+static const struct MenuAction MultichoiceList_WirelessMinigame[] =
 {
     {gText_PokemonJump},
     {gText_DodrioBerryPicking},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkLeader[] =
+static const struct MenuAction MultichoiceList_LinkLeader[] =
 {
     {gText_JoinGroup},
     {gText_BecomeLeader},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ContestRank[] =
+static const struct MenuAction MultichoiceList_ContestRank[] =
 {
     {gText_NormalRank},
     {gText_SuperRank},
@@ -529,14 +528,14 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ContestRa
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_FrontierItemChoose[] =
+static const struct MenuAction MultichoiceList_FrontierItemChoose[] =
 {
     {gText_BattleBag},
     {gText_HeldItem},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkContestInfo[] =
+static const struct MenuAction MultichoiceList_LinkContestInfo[] =
 {
     {gText_LinkContest},
     {gText_AboutE_Mode},
@@ -544,14 +543,14 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkConte
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_LinkContestMode[] =
+static const struct MenuAction MultichoiceList_LinkContestMode[] =
 {
     {gText_E_Mode},
     {gText_G_Mode},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ForcedStartMenu[] =
+static const struct MenuAction MultichoiceList_ForcedStartMenu[] =
 {
     {gText_MenuOptionPokedex},
     {gText_MenuOptionPokemon},
@@ -563,7 +562,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_ForcedSta
     {gText_MenuOptionExit},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_FrontierGamblerBet[] =
+static const struct MenuAction MultichoiceList_FrontierGamblerBet[] =
 {
     {gText_5BP},
     {gText_10BP},
@@ -571,28 +570,28 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_FrontierG
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_UnusedSSTidal1[] =
+static const struct MenuAction MultichoiceList_UnusedSSTidal1[] =
 {
     {gText_SouthernIsland},
     {gText_BirthIsland},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_UnusedSSTidal2[] =
+static const struct MenuAction MultichoiceList_UnusedSSTidal2[] =
 {
     {gText_SouthernIsland},
     {gText_FarawayIsland},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_UnusedSSTidal3[] =
+static const struct MenuAction MultichoiceList_UnusedSSTidal3[] =
 {
     {gText_BirthIsland},
     {gText_FarawayIsland},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_UnusedSSTidal4[] =
+static const struct MenuAction MultichoiceList_UnusedSSTidal4[] =
 {
     {gText_SouthernIsland},
     {gText_BirthIsland},
@@ -600,20 +599,20 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_UnusedSST
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Fossil[] =
+static const struct MenuAction MultichoiceList_Fossil[] =
 {
     {gText_ClawFossil},
     {gText_RootFossil},
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_YesNo[] =
+static const struct MenuAction MultichoiceList_YesNo[] =
 {
     {gText_Yes},
     {gText_No4},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_FrontierRules[] =
+static const struct MenuAction MultichoiceList_FrontierRules[] =
 {
     {gText_TwoStyles},
     {gText_Lv50_3},
@@ -623,7 +622,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_FrontierR
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_FrontierPassInfo[] =
+static const struct MenuAction MultichoiceList_FrontierPassInfo[] =
 {
     {gText_Symbols2},
     {gText_Record3},
@@ -631,7 +630,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_FrontierP
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleArenaRules[] =
+static const struct MenuAction MultichoiceList_BattleArenaRules[] =
 {
     {gText_BattleRules},
     {gText_JudgeMind},
@@ -640,7 +639,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleAre
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleTowerRules[] =
+static const struct MenuAction MultichoiceList_BattleTowerRules[] =
 {
     {gText_TowerInfo},
     {gText_BattleMon},
@@ -649,7 +648,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleTow
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleDomeRules[] =
+static const struct MenuAction MultichoiceList_BattleDomeRules[] =
 {
     {gText_Matchup},
     {gText_TourneyTree},
@@ -657,7 +656,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleDom
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleFactoryRules[] =
+static const struct MenuAction MultichoiceList_BattleFactoryRules[] =
 {
     {gText_BasicRules},
     {gText_SwapPartners},
@@ -667,7 +666,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleFac
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattlePalaceRules[] =
+static const struct MenuAction MultichoiceList_BattlePalaceRules[] =
 {
     {gText_BattleBasics},
     {gText_PokemonNature},
@@ -677,7 +676,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattlePal
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattlePyramidRules[] =
+static const struct MenuAction MultichoiceList_BattlePyramidRules[] =
 {
     {gText_PyramidPokemon},
     {gText_PyramidTrainers},
@@ -686,7 +685,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattlePyr
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattlePikeRules[] =
+static const struct MenuAction MultichoiceList_BattlePikeRules[] =
 {
     {gText_PokenavAndBag},
     {gText_HeldItems},
@@ -694,7 +693,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattlePik
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GoOnRecordRestRetire[] =
+static const struct MenuAction MultichoiceList_GoOnRecordRestRetire[] =
 {
     {gText_GoOn},
     {gText_Record2},
@@ -702,33 +701,33 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GoOnRecor
     {gText_Retire},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GoOnRestRetire[] =
+static const struct MenuAction MultichoiceList_GoOnRestRetire[] =
 {
     {gText_GoOn},
     {gText_Rest},
     {gText_Retire},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GoOnRecordRetire[] =
+static const struct MenuAction MultichoiceList_GoOnRecordRetire[] =
 {
     {gText_GoOn},
     {gText_Record2},
     {gText_Retire},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_GoOnRetire[] =
+static const struct MenuAction MultichoiceList_GoOnRetire[] =
 {
     {gText_GoOn},
     {gText_Retire},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_TVLati[] =
+static const struct MenuAction MultichoiceList_TVLati[] =
 {
     {gText_Red},
     {gText_Blue},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleTowerFeelings[] =
+static const struct MenuAction MultichoiceList_BattleTowerFeelings[] =
 {
     {gText_IllBattleNow},
     {gText_IWon},
@@ -736,7 +735,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_BattleTow
     {gText_IWontTell},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_WheresRayquaza[] =
+static const struct MenuAction MultichoiceList_WheresRayquaza[] =
 {
     {gText_CaveOfOrigin},
     {gText_MtPyre},
@@ -744,7 +743,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_WheresRay
     {gText_DontRemember},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_SlateportTentRules[] =
+static const struct MenuAction MultichoiceList_SlateportTentRules[] =
 {
     {gText_BasicRules},
     {gText_SwapPartners},
@@ -754,7 +753,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Slateport
     {gText_Cancel2},
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_FallarborTentRules[] =
+static const struct MenuAction MultichoiceList_FallarborTentRules[] =
 {
     {gText_BattleTrainers},
     {gText_BattleRules},
@@ -765,7 +764,7 @@ SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Fallarbor
 };
 
 
-SCRIPT_MENU_MULTICHOICE static const struct MenuAction MultichoiceList_Exit[] =
+static const struct MenuAction MultichoiceList_Exit[] =
 {
     {gText_Cancel2},
 };
@@ -776,7 +775,7 @@ struct MultichoiceListStruct
     u8 count;
 };
 
-SCRIPT_MENU_MULTICHOICE static const struct MultichoiceListStruct sMultichoiceLists[] =
+static const struct MultichoiceListStruct sMultichoiceLists[] =
 {
     [MULTI_BRINEY_ON_DEWFORD]          = MULTICHOICE(MultichoiceList_BrineyOnDewford),
     [MULTI_PC]                         = MULTICHOICE(MultichoiceList_Exit),
@@ -893,12 +892,10 @@ SCRIPT_MENU_MULTICHOICE static const struct MultichoiceListStruct sMultichoiceLi
     [MULTI_FALLARBOR_TENT_RULES]       = MULTICHOICE(MultichoiceList_FallarborTentRules),
 };
 
-#undef SCRIPT_MENU_MULTICHOICE
 
 // Standard strings used by script commands and TV reports.
-#define SCRIPT_MENU_STD_STRINGS __attribute__((section(".rodata.script_menu_std_strings")))
 
-SCRIPT_MENU_STD_STRINGS const u8 *const gStdStrings[] = {
+const u8 *const gStdStrings[] = {
     [STDSTRING_COOL] = gText_Cool,
     [STDSTRING_BEAUTY] = gText_Beauty,
     [STDSTRING_CUTE] = gText_Cute,
@@ -931,12 +928,10 @@ SCRIPT_MENU_STD_STRINGS const u8 *const gStdStrings[] = {
     [STDSTRING_BATTLE_PYRAMID] = gText_BattlePyramid,
 };
 
-#undef SCRIPT_MENU_STD_STRINGS
 
 // Link-service menus used by cable, wireless, and S.S. Tidal script commands.
-#define SCRIPT_MENU_LINK_SERVICES __attribute__((section(".rodata.script_menu_link_services")))
 
-SCRIPT_MENU_LINK_SERVICES static const u8 sLinkServicesMultichoiceIds[] =
+static const u8 sLinkServicesMultichoiceIds[] =
 {
     MULTI_CABLE_CLUB_NO_RECORD_MIX,
     MULTI_WIRELESS_NO_RECORD_BERRY,
@@ -946,7 +941,7 @@ SCRIPT_MENU_LINK_SERVICES static const u8 sLinkServicesMultichoiceIds[] =
     MULTI_WIRELESS_ALL_SERVICES,
 };
 
-SCRIPT_MENU_LINK_SERVICES static const u8 *const sLilycoveSSTidalDestinations[SSTIDAL_SELECTION_COUNT] =
+static const u8 *const sLilycoveSSTidalDestinations[SSTIDAL_SELECTION_COUNT] =
 {
     [SSTIDAL_SELECTION_SLATEPORT]       = gText_SlateportCity,
     [SSTIDAL_SELECTION_BATTLE_FRONTIER] = gText_BattleFrontier,
@@ -957,7 +952,7 @@ SCRIPT_MENU_LINK_SERVICES static const u8 *const sLilycoveSSTidalDestinations[SS
     [SSTIDAL_SELECTION_EXIT]            = gText_Cancel2,
 };
 
-SCRIPT_MENU_LINK_SERVICES static const u8 *const sCableClubOptions_WithRecordMix[] =
+static const u8 *const sCableClubOptions_WithRecordMix[] =
 {
     CableClub_Text_TradeUsingLinkCable,
     CableClub_Text_BattleUsingLinkCable,
@@ -965,7 +960,7 @@ SCRIPT_MENU_LINK_SERVICES static const u8 *const sCableClubOptions_WithRecordMix
     CableClub_Text_CancelSelectedItem,
 };
 
-SCRIPT_MENU_LINK_SERVICES static const u8 *const sWirelessOptionsNoBerryCrush[] =
+static const u8 *const sWirelessOptionsNoBerryCrush[] =
 {
     CableClub_Text_YouMayTradeHere,
     CableClub_Text_YouMayBattleHere,
@@ -973,7 +968,7 @@ SCRIPT_MENU_LINK_SERVICES static const u8 *const sWirelessOptionsNoBerryCrush[] 
     CableClub_Text_CancelSelectedItem,
 };
 
-SCRIPT_MENU_LINK_SERVICES static const u8 *const sWirelessOptions_NoRecordMix[] =
+static const u8 *const sWirelessOptions_NoRecordMix[] =
 {
     CableClub_Text_YouMayTradeHere,
     CableClub_Text_YouMayBattleHere,
@@ -981,7 +976,7 @@ SCRIPT_MENU_LINK_SERVICES static const u8 *const sWirelessOptions_NoRecordMix[] 
     CableClub_Text_CancelSelectedItem,
 };
 
-SCRIPT_MENU_LINK_SERVICES static const u8 *const sWirelessOptions_AllServices[] =
+static const u8 *const sWirelessOptions_AllServices[] =
 {
     CableClub_Text_YouMayTradeHere,
     CableClub_Text_YouMayBattleHere,
@@ -990,18 +985,16 @@ SCRIPT_MENU_LINK_SERVICES static const u8 *const sWirelessOptions_AllServices[] 
     CableClub_Text_CancelSelectedItem,
 };
 
-SCRIPT_MENU_LINK_SERVICES static const u8 *const sCableClubOptions_NoRecordMix[] =
+static const u8 *const sCableClubOptions_NoRecordMix[] =
 {
     CableClub_Text_TradeUsingLinkCable,
     CableClub_Text_BattleUsingLinkCable,
     CableClub_Text_CancelSelectedItem,
 };
 
-SCRIPT_MENU_LINK_SERVICES static const u8 *const sWirelessOptions_NoRecordMixBerryCrush[] =
+static const u8 *const sWirelessOptions_NoRecordMixBerryCrush[] =
 {
     CableClub_Text_YouMayTradeHere,
     CableClub_Text_YouMayBattleHere,
     CableClub_Text_CancelSelectedItem,
 };
-
-#undef SCRIPT_MENU_LINK_SERVICES

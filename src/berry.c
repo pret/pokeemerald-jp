@@ -26,101 +26,98 @@ static u16 GetStageDurationByBerryType(u8 berry);
 void sub_08092860(u8 localId, u8 mapNum, u8 mapGroup);
 
 // BEGIN JP BERRY DATA (generated; do not edit by hand)
-#define BERRY_DESCRIPTION_DATA __attribute__((section(".rodata.berry_descriptions")))
 
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Cheri[] = _("とても　かわいい　はなが　さく。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Cheri[] = _("まっかな　みは　とても　からい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Chesto[] = _("そとの　かわの　ぶぶんも　なかみも　すべてが");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Chesto[] = _("かたい。　どこを　たべても　しぶい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Pecha[] = _("とても　あまくて　おいしい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Pecha[] = _("やわらかいので　はこぶときは　ちゅうい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Rawst[] = _("はっぱの　ぶぶんが　ながく　まるまっていると");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Rawst[] = _("みが　とても　にがく　なるらしい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Aspear[] = _("かたい　みの　なかには　すいぶんが　とても");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Aspear[] = _("おおく　ふくまれている。　かなり　すっぱい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Leppa[] = _("クラボなどに　くらべて　すこし　そだつのが");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Leppa[] = _("おそい。　みが　ちいさいほど　おいしい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Oran[] = _("いろいろな　あじが　まざった　ふしぎな　み。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Oran[] = _("みを　つけるのに　はんにち　かかる。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Persim[] = _("たいようが　だいすき。　ひに　あたると");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Persim[] = _("どんどん　いろが　あざやかに　なる。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Lum[] = _("そだつのに　じかんが　かかるが　たいせつに");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Lum[] = _("そだてると　みが　2つ　つくことも　ある。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Sitrus[] = _("オレンとは　きょうだいの　ような　そんざい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Sitrus[] = _("おおきくて　あじも　ととのっている。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Figy[] = _("たべられた　あとのような　かたちの　なかには");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Figy[] = _("からい　せいぶんが　つまっている。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Wiki[] = _("まわりに　ついている　イボイボは　ポケモンが");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Wiki[] = _("もちやすいように　できたと　いわれている。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Mago[] = _("おおきく　なれば　なるほど　みが　まがる。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Mago[] = _("まがるほど　あまくて　おいしい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Aguav[] = _("ちいさい　サイズの　はなで　しかも　ひかりを");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Aguav[] = _("ひつようと　しない　めずらしい　きのみ。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Iapapa[] = _("とても　おおきな　すっぱい　きのみ。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Iapapa[] = _("そだてるには　みじかくても　1にち　かかる。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Razz[] = _("あかい　みは　たべると　ちょっぴり　からい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Razz[] = _("そだつのが　はやく　4じかんで　みを　つける");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Bluk[] = _("そとがわは　あおいいろだが　たべると");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Bluk[] = _("くちの　なかが　まっくろに　なる。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Nanab[] = _("せかいで　7ばんめに　はっけん　されたので");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Nanab[] = _("ナナという　せつが　ゆうりょく。　あまい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Wepear[] = _("ちいさな　しろい　はなが　さく。　にがさと");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Wepear[] = _("すっぱさが　まざりあった　びみょうな　あじ。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Pinap[] = _("かぜに　よわく　さむさにも　よわい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Pinap[] = _("みの　なかが　からく　そとがわが　すっぱい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Pomeg[] = _("どんなに　みずを　あげても　えいようが");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Pomeg[] = _("あっても　6つの　み　しか　つけない。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Kelpsy[] = _("ねっこの　ような　かたちの　めずらしい");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Kelpsy[] = _("しゅるい。　とても　おおきな　はなが　さく。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Qualot[] = _("みずが　だいすき。　ずっと　あめが　ふる");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Qualot[] = _("ばしょでも　しっかりと　そだつ。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Hondew[] = _("とても　こうかで　なかなか　めに　することが");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Hondew[] = _("できない　きのみ。　とても　おいしい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Grepa[] = _("やわらかさと　まるい　かたちからは");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Grepa[] = _("そうぞうが　できないほど　すっぱい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Tamato[] = _("くちびるが　まがって　しまうほど　からい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Tamato[] = _("そだてるにも　じかんが　かかる。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Cornn[] = _("おおむかしから　はえていた。　たくさん");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Cornn[] = _("うえないと　みが　つかないときも　ある。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Magost[] = _("とても　あじの　バランスが　よいと");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Magost[] = _("ひょうばんの　きのみ。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Rabuta[] = _("たくさんの　けが　はえている　めずらしい");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Rabuta[] = _("しゅるい。　かなり　にがい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Nomel[] = _("かなり　すっぱい。　1くち　たべると");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Nomel[] = _("3にちかん　ほかの　あじが　しなくなる。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Spelon[] = _("まっかになった　みは　とてつもなく　からい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Spelon[] = _("イボからも　からい　せいぶんが　でている。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Pamtre[] = _("どこからともなく　うみを　ただよってくる。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Pamtre[] = _("せかいの　どこかで　そだっている　らしい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Watmel[] = _("とても　おおきく　50センチを　こえるものも");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Watmel[] = _("はっけん　された。　ものすごく　あまい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Durin[] = _("みただけで　にがい。　あまりにも　にがいので");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Durin[] = _("そのままで　たべたひとは　だれもいない。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Belue[] = _("つるつるとして　おいしそうだが　とてつもなく");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Belue[] = _("すっぱい。　そだてるにも　じかんが　かかる。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Liechi[] = _("なぞのタネ。　チイラのみには　うみの");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Liechi[] = _("ちからが　やどるという　うわさが　ある。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Ganlon[] = _("なぞのタネ。　リュガのみには　りくの");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Ganlon[] = _("ちからが　やどるという　うわさが　ある。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Salac[] = _("なぞのタネ。　カムラのみには　そらの");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Salac[] = _("ちからが　やどるという　うわさが　ある。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Petaya[] = _("なぞのタネ。　ヤタピのみには　すべての");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Petaya[] = _("いきものの　ちからが　やどると　いわれている");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Apicot[] = _("ふしぎな　ふしぎな　きのみ。　なにが");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Apicot[] = _("おこるのか　なにが　できるのか　わからない。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Lansat[] = _("でんせつのみ　と　いわれている。　この　みを");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Lansat[] = _("もつと　とても　しあわせに　なるらしい。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Starf[] = _("あまりにも　ちからが　つよすぎるため");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Starf[] = _("せかいの　はてに　すてた　まぼろしのみ。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart1_Enigma[] = _("しょうたい　ふめいの　きのみ。");
-BERRY_DESCRIPTION_DATA static const u8 sBerryDescriptionPart2_Enigma[] = _("ほしの　ちからを　もっている　らしい。");
+static const u8 sBerryDescriptionPart1_Cheri[] = _("とても　かわいい　はなが　さく。");
+static const u8 sBerryDescriptionPart2_Cheri[] = _("まっかな　みは　とても　からい。");
+static const u8 sBerryDescriptionPart1_Chesto[] = _("そとの　かわの　ぶぶんも　なかみも　すべてが");
+static const u8 sBerryDescriptionPart2_Chesto[] = _("かたい。　どこを　たべても　しぶい。");
+static const u8 sBerryDescriptionPart1_Pecha[] = _("とても　あまくて　おいしい。");
+static const u8 sBerryDescriptionPart2_Pecha[] = _("やわらかいので　はこぶときは　ちゅうい。");
+static const u8 sBerryDescriptionPart1_Rawst[] = _("はっぱの　ぶぶんが　ながく　まるまっていると");
+static const u8 sBerryDescriptionPart2_Rawst[] = _("みが　とても　にがく　なるらしい。");
+static const u8 sBerryDescriptionPart1_Aspear[] = _("かたい　みの　なかには　すいぶんが　とても");
+static const u8 sBerryDescriptionPart2_Aspear[] = _("おおく　ふくまれている。　かなり　すっぱい。");
+static const u8 sBerryDescriptionPart1_Leppa[] = _("クラボなどに　くらべて　すこし　そだつのが");
+static const u8 sBerryDescriptionPart2_Leppa[] = _("おそい。　みが　ちいさいほど　おいしい。");
+static const u8 sBerryDescriptionPart1_Oran[] = _("いろいろな　あじが　まざった　ふしぎな　み。");
+static const u8 sBerryDescriptionPart2_Oran[] = _("みを　つけるのに　はんにち　かかる。");
+static const u8 sBerryDescriptionPart1_Persim[] = _("たいようが　だいすき。　ひに　あたると");
+static const u8 sBerryDescriptionPart2_Persim[] = _("どんどん　いろが　あざやかに　なる。");
+static const u8 sBerryDescriptionPart1_Lum[] = _("そだつのに　じかんが　かかるが　たいせつに");
+static const u8 sBerryDescriptionPart2_Lum[] = _("そだてると　みが　2つ　つくことも　ある。");
+static const u8 sBerryDescriptionPart1_Sitrus[] = _("オレンとは　きょうだいの　ような　そんざい。");
+static const u8 sBerryDescriptionPart2_Sitrus[] = _("おおきくて　あじも　ととのっている。");
+static const u8 sBerryDescriptionPart1_Figy[] = _("たべられた　あとのような　かたちの　なかには");
+static const u8 sBerryDescriptionPart2_Figy[] = _("からい　せいぶんが　つまっている。");
+static const u8 sBerryDescriptionPart1_Wiki[] = _("まわりに　ついている　イボイボは　ポケモンが");
+static const u8 sBerryDescriptionPart2_Wiki[] = _("もちやすいように　できたと　いわれている。");
+static const u8 sBerryDescriptionPart1_Mago[] = _("おおきく　なれば　なるほど　みが　まがる。");
+static const u8 sBerryDescriptionPart2_Mago[] = _("まがるほど　あまくて　おいしい。");
+static const u8 sBerryDescriptionPart1_Aguav[] = _("ちいさい　サイズの　はなで　しかも　ひかりを");
+static const u8 sBerryDescriptionPart2_Aguav[] = _("ひつようと　しない　めずらしい　きのみ。");
+static const u8 sBerryDescriptionPart1_Iapapa[] = _("とても　おおきな　すっぱい　きのみ。");
+static const u8 sBerryDescriptionPart2_Iapapa[] = _("そだてるには　みじかくても　1にち　かかる。");
+static const u8 sBerryDescriptionPart1_Razz[] = _("あかい　みは　たべると　ちょっぴり　からい。");
+static const u8 sBerryDescriptionPart2_Razz[] = _("そだつのが　はやく　4じかんで　みを　つける");
+static const u8 sBerryDescriptionPart1_Bluk[] = _("そとがわは　あおいいろだが　たべると");
+static const u8 sBerryDescriptionPart2_Bluk[] = _("くちの　なかが　まっくろに　なる。");
+static const u8 sBerryDescriptionPart1_Nanab[] = _("せかいで　7ばんめに　はっけん　されたので");
+static const u8 sBerryDescriptionPart2_Nanab[] = _("ナナという　せつが　ゆうりょく。　あまい。");
+static const u8 sBerryDescriptionPart1_Wepear[] = _("ちいさな　しろい　はなが　さく。　にがさと");
+static const u8 sBerryDescriptionPart2_Wepear[] = _("すっぱさが　まざりあった　びみょうな　あじ。");
+static const u8 sBerryDescriptionPart1_Pinap[] = _("かぜに　よわく　さむさにも　よわい。");
+static const u8 sBerryDescriptionPart2_Pinap[] = _("みの　なかが　からく　そとがわが　すっぱい。");
+static const u8 sBerryDescriptionPart1_Pomeg[] = _("どんなに　みずを　あげても　えいようが");
+static const u8 sBerryDescriptionPart2_Pomeg[] = _("あっても　6つの　み　しか　つけない。");
+static const u8 sBerryDescriptionPart1_Kelpsy[] = _("ねっこの　ような　かたちの　めずらしい");
+static const u8 sBerryDescriptionPart2_Kelpsy[] = _("しゅるい。　とても　おおきな　はなが　さく。");
+static const u8 sBerryDescriptionPart1_Qualot[] = _("みずが　だいすき。　ずっと　あめが　ふる");
+static const u8 sBerryDescriptionPart2_Qualot[] = _("ばしょでも　しっかりと　そだつ。");
+static const u8 sBerryDescriptionPart1_Hondew[] = _("とても　こうかで　なかなか　めに　することが");
+static const u8 sBerryDescriptionPart2_Hondew[] = _("できない　きのみ。　とても　おいしい。");
+static const u8 sBerryDescriptionPart1_Grepa[] = _("やわらかさと　まるい　かたちからは");
+static const u8 sBerryDescriptionPart2_Grepa[] = _("そうぞうが　できないほど　すっぱい。");
+static const u8 sBerryDescriptionPart1_Tamato[] = _("くちびるが　まがって　しまうほど　からい。");
+static const u8 sBerryDescriptionPart2_Tamato[] = _("そだてるにも　じかんが　かかる。");
+static const u8 sBerryDescriptionPart1_Cornn[] = _("おおむかしから　はえていた。　たくさん");
+static const u8 sBerryDescriptionPart2_Cornn[] = _("うえないと　みが　つかないときも　ある。");
+static const u8 sBerryDescriptionPart1_Magost[] = _("とても　あじの　バランスが　よいと");
+static const u8 sBerryDescriptionPart2_Magost[] = _("ひょうばんの　きのみ。");
+static const u8 sBerryDescriptionPart1_Rabuta[] = _("たくさんの　けが　はえている　めずらしい");
+static const u8 sBerryDescriptionPart2_Rabuta[] = _("しゅるい。　かなり　にがい。");
+static const u8 sBerryDescriptionPart1_Nomel[] = _("かなり　すっぱい。　1くち　たべると");
+static const u8 sBerryDescriptionPart2_Nomel[] = _("3にちかん　ほかの　あじが　しなくなる。");
+static const u8 sBerryDescriptionPart1_Spelon[] = _("まっかになった　みは　とてつもなく　からい。");
+static const u8 sBerryDescriptionPart2_Spelon[] = _("イボからも　からい　せいぶんが　でている。");
+static const u8 sBerryDescriptionPart1_Pamtre[] = _("どこからともなく　うみを　ただよってくる。");
+static const u8 sBerryDescriptionPart2_Pamtre[] = _("せかいの　どこかで　そだっている　らしい。");
+static const u8 sBerryDescriptionPart1_Watmel[] = _("とても　おおきく　50センチを　こえるものも");
+static const u8 sBerryDescriptionPart2_Watmel[] = _("はっけん　された。　ものすごく　あまい。");
+static const u8 sBerryDescriptionPart1_Durin[] = _("みただけで　にがい。　あまりにも　にがいので");
+static const u8 sBerryDescriptionPart2_Durin[] = _("そのままで　たべたひとは　だれもいない。");
+static const u8 sBerryDescriptionPart1_Belue[] = _("つるつるとして　おいしそうだが　とてつもなく");
+static const u8 sBerryDescriptionPart2_Belue[] = _("すっぱい。　そだてるにも　じかんが　かかる。");
+static const u8 sBerryDescriptionPart1_Liechi[] = _("なぞのタネ。　チイラのみには　うみの");
+static const u8 sBerryDescriptionPart2_Liechi[] = _("ちからが　やどるという　うわさが　ある。");
+static const u8 sBerryDescriptionPart1_Ganlon[] = _("なぞのタネ。　リュガのみには　りくの");
+static const u8 sBerryDescriptionPart2_Ganlon[] = _("ちからが　やどるという　うわさが　ある。");
+static const u8 sBerryDescriptionPart1_Salac[] = _("なぞのタネ。　カムラのみには　そらの");
+static const u8 sBerryDescriptionPart2_Salac[] = _("ちからが　やどるという　うわさが　ある。");
+static const u8 sBerryDescriptionPart1_Petaya[] = _("なぞのタネ。　ヤタピのみには　すべての");
+static const u8 sBerryDescriptionPart2_Petaya[] = _("いきものの　ちからが　やどると　いわれている");
+static const u8 sBerryDescriptionPart1_Apicot[] = _("ふしぎな　ふしぎな　きのみ。　なにが");
+static const u8 sBerryDescriptionPart2_Apicot[] = _("おこるのか　なにが　できるのか　わからない。");
+static const u8 sBerryDescriptionPart1_Lansat[] = _("でんせつのみ　と　いわれている。　この　みを");
+static const u8 sBerryDescriptionPart2_Lansat[] = _("もつと　とても　しあわせに　なるらしい。");
+static const u8 sBerryDescriptionPart1_Starf[] = _("あまりにも　ちからが　つよすぎるため");
+static const u8 sBerryDescriptionPart2_Starf[] = _("せかいの　はてに　すてた　まぼろしのみ。");
+static const u8 sBerryDescriptionPart1_Enigma[] = _("しょうたい　ふめいの　きのみ。");
+static const u8 sBerryDescriptionPart2_Enigma[] = _("ほしの　ちからを　もっている　らしい。");
 
-#undef BERRY_DESCRIPTION_DATA
 
-#define BERRY_DATA __attribute__((section(".rodata.berry_data")))
 
 // JP name fields are FF-filled; __() preserves their explicit EOS padding.
-BERRY_DATA const struct Berry gBerries[] =
+const struct Berry gBerries[] =
 {
     [ITEM_CHERI_BERRY - FIRST_BERRY_INDEX] =
     {
@@ -897,7 +894,7 @@ BERRY_DATA const struct Berry gBerries[] =
     },
 };
 
-BERRY_DATA const struct BerryCrushBerryData gBerryCrush_BerryData[] = {
+const struct BerryCrushBerryData gBerryCrush_BerryData[] = {
     [ITEM_CHERI_BERRY - FIRST_BERRY_INDEX]  = {.difficulty =  50, .powder =  20},
     [ITEM_CHESTO_BERRY - FIRST_BERRY_INDEX] = {.difficulty =  50, .powder =  20},
     [ITEM_PECHA_BERRY - FIRST_BERRY_INDEX]  = {.difficulty =  50, .powder =  20},
@@ -943,9 +940,8 @@ BERRY_DATA const struct BerryCrushBerryData gBerryCrush_BerryData[] = {
     [ITEM_ENIGMA_BERRY - FIRST_BERRY_INDEX] = {.difficulty = 150, .powder = 200}
 };
 
-BERRY_DATA const struct BerryTree gBlankBerryTree = {};
+const struct BerryTree gBlankBerryTree = {};
 
-#undef BERRY_DATA
 // END JP BERRY DATA
 
 void ClearEnigmaBerries(void)

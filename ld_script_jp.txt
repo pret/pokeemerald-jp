@@ -2191,13 +2191,10 @@ SECTIONS {
         src/battle_anim_mon_movement.o(.rodata);
         src/item.o(.rodata);
         src/contest.o(.rodata);
-        src/shop.o(.rodata.shop);
-        src/fldeff_escalator.o(.rodata.fldeff_escalator);
-        src/berry.o(.rodata.berry_descriptions);
-        src/berry.o(.rodata.berry_data);
-        src/script_menu.o(.rodata.script_menu_multichoice);
-        src/script_menu.o(.rodata.script_menu_std_strings);
-        src/script_menu.o(.rodata.script_menu_link_services);
+        src/shop.o(.rodata);
+        src/fldeff_escalator.o(.rodata);
+        src/berry.o(.rodata);
+        src/script_menu.o(.rodata);
         src/graphics.o(.rodata.graphics_naming_screen_jp_sprite_resources);
         src/graphics.o(.rodata.graphics_naming_screen_jp_sprite_padding);
         src/naming_screen.o(.rodata.graphics_naming_screen_jp_pc_icons);
