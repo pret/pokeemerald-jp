@@ -19,7 +19,7 @@
 #include "constants/layouts.h"
 #include "constants/weather.h"
 
-extern u8 sPopupTaskId;
+static EWRAM_DATA u8 sPopupTaskId = 0;
 
 enum MapPopUp_Themes
 {
@@ -31,9 +31,8 @@ enum MapPopUp_Themes
     MAPPOPUP_THEME_STONE2,
 };
 
-#define MAP_NAME_POPUP_DATA __attribute__((section(".rodata.map_name_popup")))
 
-MAP_NAME_POPUP_DATA static const u8 sMapPopUp_Table[][960] =
+static const u8 sMapPopUp_Table[][960] =
 {
     [MAPPOPUP_THEME_WOOD]       = INCGFX_U8("graphics/map_popup/wood.png", ".4bpp"),
     [MAPPOPUP_THEME_MARBLE]     = INCGFX_U8("graphics/map_popup/marble.png", ".4bpp"),
@@ -43,7 +42,7 @@ MAP_NAME_POPUP_DATA static const u8 sMapPopUp_Table[][960] =
     [MAPPOPUP_THEME_STONE2]     = INCGFX_U8("graphics/map_popup/stone2.png", ".4bpp"),
 };
 
-MAP_NAME_POPUP_DATA static const u8 sMapPopUp_OutlineTable[][960] =
+static const u8 sMapPopUp_OutlineTable[][960] =
 {
     [MAPPOPUP_THEME_WOOD]       = INCGFX_U8("graphics/map_popup/wood_outline.png", ".4bpp"),
     [MAPPOPUP_THEME_MARBLE]     = INCGFX_U8("graphics/map_popup/marble_outline.png", ".4bpp"),
@@ -53,7 +52,7 @@ MAP_NAME_POPUP_DATA static const u8 sMapPopUp_OutlineTable[][960] =
     [MAPPOPUP_THEME_STONE2]     = INCGFX_U8("graphics/map_popup/stone2_outline.png", ".4bpp"),
 };
 
-MAP_NAME_POPUP_DATA static const u16 sMapPopUp_PaletteTable[][16] =
+static const u16 sMapPopUp_PaletteTable[][16] =
 {
     [MAPPOPUP_THEME_WOOD]       = INCGFX_U16("graphics/map_popup/wood.png", ".gbapal"),
     [MAPPOPUP_THEME_MARBLE]     = INCGFX_U16("graphics/map_popup/marble_outline.png", ".gbapal"),
@@ -63,10 +62,10 @@ MAP_NAME_POPUP_DATA static const u16 sMapPopUp_PaletteTable[][16] =
     [MAPPOPUP_THEME_STONE2]     = INCGFX_U16("graphics/map_popup/stone2_outline.png", ".gbapal"),
 };
 
-MAP_NAME_POPUP_DATA static const u16 sMapPopUp_Palette_Underwater[16] = INCGFX_U16("graphics/map_popup/underwater.pal", ".gbapal");
+static const u16 sMapPopUp_Palette_Underwater[16] = INCGFX_U16("graphics/map_popup/underwater.pal", ".gbapal");
 
 // The JP map-section ordering differs from the US table, but the six theme IDs match.
-MAP_NAME_POPUP_DATA static const u8 sMapSectionToThemeId[] =
+static const u8 sMapSectionToThemeId[] =
 {
     MAPPOPUP_THEME_WOOD, MAPPOPUP_THEME_WOOD, MAPPOPUP_THEME_WOOD, MAPPOPUP_THEME_WOOD,
     MAPPOPUP_THEME_WOOD, MAPPOPUP_THEME_WOOD, MAPPOPUP_THEME_WOOD, MAPPOPUP_THEME_BRICK,
@@ -96,20 +95,18 @@ MAP_NAME_POPUP_DATA static const u8 sMapSectionToThemeId[] =
     MAPPOPUP_THEME_STONE, MAPPOPUP_THEME_STONE, MAPPOPUP_THEME_STONE, MAPPOPUP_THEME_MARBLE,
 };
 
-#undef MAP_NAME_POPUP_DATA
 
-#define MAP_NAME_POPUP_PYRAMID_DATA __attribute__((section(".rodata.map_name_popup_pyramid")))
 
-MAP_NAME_POPUP_PYRAMID_DATA static const u8 sText_PyramidFloor1[] = _("ピラミッド1だんめ");
-MAP_NAME_POPUP_PYRAMID_DATA static const u8 sText_PyramidFloor2[] = _("ピラミッド2だんめ");
-MAP_NAME_POPUP_PYRAMID_DATA static const u8 sText_PyramidFloor3[] = _("ピラミッド3だんめ");
-MAP_NAME_POPUP_PYRAMID_DATA static const u8 sText_PyramidFloor4[] = _("ピラミッド4だんめ");
-MAP_NAME_POPUP_PYRAMID_DATA static const u8 sText_PyramidFloor5[] = _("ピラミッド5だんめ");
-MAP_NAME_POPUP_PYRAMID_DATA static const u8 sText_PyramidFloor6[] = _("ピラミッド6だんめ");
-MAP_NAME_POPUP_PYRAMID_DATA static const u8 sText_PyramidFloor7[] = _("ピラミッド7だんめ");
-MAP_NAME_POPUP_PYRAMID_DATA static const u8 sText_Pyramid[] = _("ピラミッド");
+static const u8 sText_PyramidFloor1[] = _("ピラミッド1だんめ");
+static const u8 sText_PyramidFloor2[] = _("ピラミッド2だんめ");
+static const u8 sText_PyramidFloor3[] = _("ピラミッド3だんめ");
+static const u8 sText_PyramidFloor4[] = _("ピラミッド4だんめ");
+static const u8 sText_PyramidFloor5[] = _("ピラミッド5だんめ");
+static const u8 sText_PyramidFloor6[] = _("ピラミッド6だんめ");
+static const u8 sText_PyramidFloor7[] = _("ピラミッド7だんめ");
+static const u8 sText_Pyramid[] = _("ピラミッド");
 
-MAP_NAME_POPUP_PYRAMID_DATA static const u8 *const sBattlePyramid_MapHeaderStrings[FRONTIER_STAGES_PER_CHALLENGE + 1] =
+static const u8 *const sBattlePyramid_MapHeaderStrings[FRONTIER_STAGES_PER_CHALLENGE + 1] =
 {
     sText_PyramidFloor1,
     sText_PyramidFloor2,
@@ -121,7 +118,6 @@ MAP_NAME_POPUP_PYRAMID_DATA static const u8 *const sBattlePyramid_MapHeaderStrin
     sText_Pyramid,
 };
 
-#undef MAP_NAME_POPUP_PYRAMID_DATA
 
 // JP ROM uses different map section indices than the US-derived constants.
 #define KANTO_MAPSEC_START_JP 0x57

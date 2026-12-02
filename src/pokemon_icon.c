@@ -21,9 +21,15 @@ struct MonIconSpriteTemplate
 static u8 CreateMonIconSprite(struct MonIconSpriteTemplate *, s16, s16, u8);
 static void FreeAndDestroyMonIconSprite_(struct Sprite *sprite);
 
-#define POKEMON_ICON_DATA __attribute__((section(".rodata.pokemon_icon")))
 
-const u8 *const gMonIconTable[] POKEMON_ICON_DATA =
+const u16 gMonIconPalettes[][16] =
+{
+    INCGFX_U16("graphics/pokemon/icon_palettes/icon_palette_0.pal", ".gbapal"),
+    INCGFX_U16("graphics/pokemon/icon_palettes/icon_palette_1.pal", ".gbapal"),
+    INCGFX_U16("graphics/pokemon/icon_palettes/icon_palette_2.pal", ".gbapal"),
+};
+
+const u8 *const gMonIconTable[] =
 {
     [SPECIES_NONE] = gMonIcon_Bulbasaur,
     [SPECIES_BULBASAUR] = gMonIcon_Bulbasaur,
@@ -467,7 +473,7 @@ const u8 *const gMonIconTable[] POKEMON_ICON_DATA =
     [SPECIES_UNOWN_QMARK] = gMonIcon_UnownQuestionMark,
 };
 
-const u8 gMonIconPaletteIndices[] POKEMON_ICON_DATA =
+const u8 gMonIconPaletteIndices[] =
 {
     [SPECIES_NONE] = 0,
     [SPECIES_BULBASAUR] = 1,
@@ -911,7 +917,7 @@ const u8 gMonIconPaletteIndices[] POKEMON_ICON_DATA =
     [SPECIES_UNOWN_QMARK] = 0,
 };
 
-const struct SpritePalette gMonIconPaletteTable[] POKEMON_ICON_DATA =
+const struct SpritePalette gMonIconPaletteTable[] =
 {
     { gMonIconPalettes[0], POKE_ICON_BASE_PAL_TAG + 0 },
     { gMonIconPalettes[1], POKE_ICON_BASE_PAL_TAG + 1 },
@@ -924,7 +930,7 @@ const struct SpritePalette gMonIconPaletteTable[] POKEMON_ICON_DATA =
     { gMonIconPalettes[5], POKE_ICON_BASE_PAL_TAG + 5 },
 };
 
-static const struct OamData sMonIconOamData POKEMON_ICON_DATA =
+static const struct OamData sMonIconOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -940,42 +946,42 @@ static const struct OamData sMonIconOamData POKEMON_ICON_DATA =
 
 // fastest to slowest
 
-static const union AnimCmd sAnim_0[] POKEMON_ICON_DATA =
+static const union AnimCmd sAnim_0[] =
 {
     ANIMCMD_FRAME(0, 6),
     ANIMCMD_FRAME(1, 6),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_1[] POKEMON_ICON_DATA =
+static const union AnimCmd sAnim_1[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_FRAME(1, 8),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_2[] POKEMON_ICON_DATA =
+static const union AnimCmd sAnim_2[] =
 {
     ANIMCMD_FRAME(0, 14),
     ANIMCMD_FRAME(1, 14),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_3[] POKEMON_ICON_DATA =
+static const union AnimCmd sAnim_3[] =
 {
     ANIMCMD_FRAME(0, 22),
     ANIMCMD_FRAME(1, 22),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_4[] POKEMON_ICON_DATA =
+static const union AnimCmd sAnim_4[] =
 {
     ANIMCMD_FRAME(0, 29),
     ANIMCMD_FRAME(0, 29), // frame 0 is repeated
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sMonIconAnims[] POKEMON_ICON_DATA =
+static const union AnimCmd *const sMonIconAnims[] =
 {
     sAnim_0,
     sAnim_1,
@@ -984,25 +990,25 @@ static const union AnimCmd *const sMonIconAnims[] POKEMON_ICON_DATA =
     sAnim_4,
 };
 
-static const union AffineAnimCmd sAffineAnim_0[] POKEMON_ICON_DATA =
+static const union AffineAnimCmd sAffineAnim_0[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 0, 10),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_1[] POKEMON_ICON_DATA =
+static const union AffineAnimCmd sAffineAnim_1[] =
 {
     AFFINEANIMCMD_FRAME(-2, -2, 0, 122),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sMonIconAffineAnims[] POKEMON_ICON_DATA =
+static const union AffineAnimCmd *const sMonIconAffineAnims[] =
 {
     sAffineAnim_0,
     sAffineAnim_1,
 };
 
-static const u16 sSpriteImageSizes[3][4] POKEMON_ICON_DATA =
+static const u16 sSpriteImageSizes[3][4] =
 {
     [ST_OAM_SQUARE] =
     {
@@ -1027,7 +1033,6 @@ static const u16 sSpriteImageSizes[3][4] POKEMON_ICON_DATA =
     },
 };
 
-#undef POKEMON_ICON_DATA
 
 u8 CreateMonIcon(u16 species, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority, u32 personality, bool32 handleDeoxys)
 {

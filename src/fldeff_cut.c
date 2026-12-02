@@ -60,16 +60,14 @@ static void CutGrassSpriteCallback2(struct Sprite *);
 static void CutGrassSpriteCallbackEnd(struct Sprite *);
 static void HandleLongGrassOnHyper(u8, s16, s16);
 
-// JP ROM data (referenced by address; definitions stay in the data region)
-extern u8 sCutSquareSide;
-extern u8 sTileCountFromPlayer_X;
-extern u8 sTileCountFromPlayer_Y;
-extern bool8 sHyperCutTiles[CUT_HYPER_AREA];
-extern u8 *sCutGrassSpriteArrayPtr;
+static u8 sCutSquareSide;
+static u8 sTileCountFromPlayer_X;
+static u8 sTileCountFromPlayer_Y;
+static bool8 sHyperCutTiles[CUT_HYPER_AREA];
+static EWRAM_DATA u8 *sCutGrassSpriteArrayPtr = NULL;
 
-#define FLDEFF_CUT_DATA __attribute__((section(".rodata.fldeff_cut")))
 
-FLDEFF_CUT_DATA static const struct HyperCutterUnk sHyperCutStruct[] =
+static const struct HyperCutterUnk sHyperCutStruct[] =
 {
     {-2, -2, {1}},
     {-1, -2, {1}},
@@ -89,7 +87,7 @@ FLDEFF_CUT_DATA static const struct HyperCutterUnk sHyperCutStruct[] =
     {2, 2, {9}},
 };
 
-FLDEFF_CUT_DATA static const struct OamData sOamData_CutGrass =
+static const struct OamData sOamData_CutGrass =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -106,29 +104,29 @@ FLDEFF_CUT_DATA static const struct OamData sOamData_CutGrass =
     .affineParam = 0,
 };
 
-FLDEFF_CUT_DATA static const union AnimCmd sSpriteAnim_CutGrass[] =
+static const union AnimCmd sSpriteAnim_CutGrass[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_JUMP(0),
 };
 
-FLDEFF_CUT_DATA static const union AnimCmd *const sSpriteAnimTable_CutGrass[] =
+static const union AnimCmd *const sSpriteAnimTable_CutGrass[] =
 {
     sSpriteAnim_CutGrass,
 };
 
-FLDEFF_CUT_DATA static const struct SpriteFrameImage sSpriteImageTable_CutGrass[] =
+static const struct SpriteFrameImage sSpriteImageTable_CutGrass[] =
 {
     {gFieldEffectPic_CutGrass, 0x20},
 };
 
-FLDEFF_CUT_DATA const struct SpritePalette gSpritePalette_CutGrass =
+const struct SpritePalette gSpritePalette_CutGrass =
 {
     gFieldEffectPal_CutGrass,
     FLDEFF_PAL_TAG_CUT_GRASS,
 };
 
-FLDEFF_CUT_DATA static const struct SpriteTemplate sSpriteTemplate_CutGrass =
+static const struct SpriteTemplate sSpriteTemplate_CutGrass =
 {
     .tileTag = TAG_NONE,
     .paletteTag = FLDEFF_PAL_TAG_CUT_GRASS,
@@ -139,7 +137,6 @@ FLDEFF_CUT_DATA static const struct SpriteTemplate sSpriteTemplate_CutGrass =
     .callback = CutGrassSpriteCallback1,
 };
 
-#undef FLDEFF_CUT_DATA
 
 bool8 SetUpFieldMove_Cut(void)
 {

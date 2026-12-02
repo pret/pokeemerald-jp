@@ -2184,11 +2184,9 @@ SECTIONS {
         src/trainer_card.o(.rodata);
         src/frontier_pass.o(.rodata);
         src/pokemon_storage_system.o(.rodata);
-        src/graphics.o(.rodata.mon_icon_palettes);
-        src/pokemon_icon.o(.rodata.pokemon_icon);
-        src/fldeff_cut.o(.rodata.fldeff_cut);
-        src/map_name_popup.o(.rodata.map_name_popup);
-        src/map_name_popup.o(.rodata.map_name_popup_pyramid);
+        src/pokemon_icon.o(.rodata);
+        src/fldeff_cut.o(.rodata);
+        src/map_name_popup.o(.rodata);
         src/item_menu_icons.o(.rodata.item_menu_icons);
         src/battle_anim_mon_movement.o(.rodata.battle_anim_mon_movement_templates);
         src/item.o(.rodata);

@@ -6,11 +6,7 @@
 #include "constants/event_objects.h"
 #include "constants/event_object_movement.h"
 
-// JP asm names for functions that still live in asm/event_object_movement.s.
-// US names: ObjectEventIsHeldMovementActive, UnfreezeObjectEvent,
-// FreezeObjectEvent.  Rename these once that module is converted to C.
 bool8 ObjectEventIsHeldMovementActive(struct ObjectEvent *objectEvent);
-void UnfreezeEventObject(struct ObjectEvent *objectEvent);
 bool8 FreezeObjectEvent(struct ObjectEvent *objectEvent);
 
 static void ScriptMovement_StartMoveObjects(u8 priority);
@@ -23,7 +19,7 @@ static void ScriptMovement_UnfreezeActiveObjects(u8 taskId);
 static void ScriptMovement_MoveObjects(u8 taskId);
 static void ScriptMovement_TakeStep(u8 taskId, u8 moveScrId, u8 objEventId, const u8 *movementScript);
 
-extern const u8 *sMovementScripts[];
+static EWRAM_DATA const u8 *sMovementScripts[OBJECT_EVENTS_COUNT] = {0};
 
 bool8 ScriptMovement_StartObjectMovementScript(u8 localId, u8 mapNum, u8 mapGroup, const u8 *movementScript)
 {
@@ -195,7 +191,7 @@ static void ScriptMovement_UnfreezeActiveObjects(u8 taskId)
     for (i = 0; i < OBJECT_EVENTS_COUNT; i++, pObjEventId++)
     {
         if (*pObjEventId != 0xFF)
-            UnfreezeEventObject(&gObjectEvents[*pObjEventId]);
+            UnfreezeObjectEvent(&gObjectEvents[*pObjEventId]);
     }
 }
 

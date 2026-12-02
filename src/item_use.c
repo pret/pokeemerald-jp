@@ -1513,7 +1513,7 @@ __attribute__((naked)) void sub_080FE278(void)
         "	adds r0, r0, r1\n\t"
         "	lsls r0, r0, #2\n\t"
         "	adds r0, r0, r4\n\t"
-        "	bl UnfreezeEventObject\n\t"
+        "	bl UnfreezeObjectEvent\n\t"
         "	adds r0, r5, #0\n\t"
         "	bl PlayerTurnInPlace\n\t"
         "	pop {r4, r5}\n\t"

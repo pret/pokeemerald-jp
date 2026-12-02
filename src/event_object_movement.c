@@ -263,7 +263,7 @@ bool8 IsZCoordMismatchAt(u8 elevation, s16 x, s16 y);
 void InitObjectPriorityByZCoord(struct Sprite *sprite, u8 elevation);
 bool8 FreezeObjectEvent(struct ObjectEvent *objectEvent);
 void FreezeObjectEventsExceptOne(u8 objectEventId);
-void UnfreezeEventObject(struct ObjectEvent *objectEvent);
+void UnfreezeObjectEvent(struct ObjectEvent *objectEvent);
 u8 MovementAction_StoreAndLockAnim_Step0(struct ObjectEvent *objectEvent, struct Sprite *sprite);
 u8 MovementAction_FreeAndUnlockAnim_Step0(struct ObjectEvent *objectEvent, struct Sprite *sprite);
 bool8 MovementAction_DestroyExtraTaskIfAtTop_Step0(struct ObjectEvent *objectEvent, struct Sprite *sprite);
@@ -6536,7 +6536,7 @@ bool8 ObjectEventSetHeldMovement(struct ObjectEvent *objectEvent, u8 movementAct
     if (ObjectEventIsMovementOverridden(objectEvent))
         return TRUE;
 
-    UnfreezeEventObject(objectEvent);
+    UnfreezeObjectEvent(objectEvent);
     objectEvent->movementActionId = movementActionId;
     objectEvent->heldMovementActive = TRUE;
     objectEvent->heldMovementFinished = FALSE;
@@ -10060,7 +10060,7 @@ void FreezeObjectEventsExceptOne(u8 objectEventId)
             FreezeObjectEvent(&gObjectEvents[i]);
 }
 
-void UnfreezeEventObject(struct ObjectEvent *objectEvent)
+void UnfreezeObjectEvent(struct ObjectEvent *objectEvent)
 {
     if (objectEvent->active && objectEvent->frozen)
     {
@@ -10075,7 +10075,7 @@ void UnfreezeObjectEvents(void)
     u8 i;
     for (i = 0; i < OBJECT_EVENTS_COUNT; i++)
         if (gObjectEvents[i].active)
-            UnfreezeEventObject(&gObjectEvents[i]);
+            UnfreezeObjectEvent(&gObjectEvents[i]);
 }
 
 static void Step1(struct Sprite *sprite, u8 dir)

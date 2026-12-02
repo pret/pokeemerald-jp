@@ -126,7 +126,7 @@ bool32 TryReleaseUnionRoomPlayerObjectEvent(u32 leaderId)
         return FALSE;
 
     if (!ArePlayerFieldControlsLocked())
-        UnfreezeEventObject(object);
+        UnfreezeObjectEvent(object);
     else
         FreezeObjectEvent(object);
     return TRUE;
