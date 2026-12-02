@@ -20,138 +20,177 @@ enum {
 };
 #define MAX_DEFAULT_WALLPAPER WALLPAPER_SAVANNA
 
-static const u16 sWallpaperPalettes_Forest[][16] DEFAULT_WALLPAPER_DATA =
+// 12x18 tilemap
+
+// Shadow color, text color
+
+#define WALLPAPER_ENTRY(name) {sWallpaperTiles_##name, sWallpaperTilemap_##name, sWallpaperPalettes_##name[0]}
+// A few wallpapers are not defined in this file
+#define WALLPAPER_ENTRY_G(name) {gWallpaperTiles_##name, gWallpaperTilemap_##name, gWallpaperPalettes_##name[0]}
+
+static const u16 sWallpaperPalettes_Forest[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/forest/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/forest/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Forest[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/forest/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Forest[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/forest/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_City[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Forest[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/forest/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Forest[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/forest/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_City[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/city/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/city/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_City[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/city/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_City[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/city/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Desert[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_City[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/city/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_City[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/city/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Desert[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/desert/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/desert/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Desert[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/desert/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Desert[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/desert/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Savanna[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Desert[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/desert/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Desert[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/desert/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Savanna[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/savanna/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/savanna/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Savanna[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/savanna/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Savanna[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/savanna/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Crag[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Savanna[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/savanna/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Savanna[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/savanna/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Crag[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/crag/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/crag/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Crag[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/crag/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Crag[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/crag/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Volcano[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Crag[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/crag/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Crag[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/crag/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Volcano[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/volcano/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/volcano/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Volcano[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/volcano/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Volcano[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/volcano/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Snow[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Volcano[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/volcano/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Volcano[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/volcano/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Snow[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/snow/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/snow/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Snow[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/snow/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Snow[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/snow/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Cave[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Snow[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/snow/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Snow[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/snow/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Cave[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/cave/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/cave/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Cave[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/cave/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Cave[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/cave/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Beach[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Cave[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/cave/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Cave[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/cave/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Beach[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/beach/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/beach/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Beach[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/beach/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Beach[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/beach/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Seafloor[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Beach[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/beach/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Beach[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/beach/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Seafloor[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/seafloor/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/seafloor/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Seafloor[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/seafloor/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Seafloor[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/seafloor/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_River[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Seafloor[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/seafloor/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Seafloor[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/seafloor/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_River[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/river/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/river/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_River[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/river/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_River[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/river/tilemap.bin", ".lz");
-static const u16 sWallpaperPalettes_Sky[][16] DEFAULT_WALLPAPER_DATA =
+
+static const u32 sWallpaperTiles_River[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/river/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_River[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/river/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Sky[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/sky/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/sky/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Sky[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/sky/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Sky[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/sky/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_PolkaDot[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Sky[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/sky/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Sky[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/sky/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_PolkaDot[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/polkadot/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/polkadot/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_PolkaDot[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/polkadot/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_PolkaDot[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/polkadot/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Pokecenter[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_PolkaDot[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/polkadot/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_PolkaDot[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/polkadot/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Pokecenter[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/pokecenter/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/pokecenter/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Pokecenter[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/pokecenter/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Pokecenter[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/pokecenter/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Machine[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Pokecenter[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/pokecenter/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Pokecenter[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/pokecenter/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Machine[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/machine/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/machine/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Machine[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/machine/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Machine[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/machine/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Plain[][16] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTiles_Machine[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/machine/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Machine[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/machine/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Plain[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/plain/frame.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/plain/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Plain[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/plain/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Plain[] DEFAULT_WALLPAPER_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/plain/tilemap.bin", ".lz");
 
-// 12x18 tilemap
-static const u32 sWallpaperTilemap_Unused[] DEFAULT_WALLPAPER_DATA = INCBIN_U32("graphics/pokemon_storage/wallpapers/unused.bin");
+static const u32 sWallpaperTiles_Plain[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/plain/tiles.4bpp", ".lz");
 
-// Shadow color, text color
-static const u16 sBoxTitleColors[WALLPAPER_COUNT][2] DEFAULT_WALLPAPER_DATA =
+static const u32 sWallpaperTilemap_Plain[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/plain/tilemap.bin", ".lz");
+
+static const u32 sWallpaperTilemap_Unused[] = INCBIN_U32("graphics/pokemon_storage/wallpapers/unused.bin");
+
+static const u16 sBoxTitleColors[WALLPAPER_COUNT][2] =
 {
     [WALLPAPER_FOREST]     = {RGB(7, 7, 7), RGB_WHITE},
     [WALLPAPER_CITY]       = {RGB(7, 7, 7), RGB_WHITE},
@@ -172,11 +211,7 @@ static const u16 sBoxTitleColors[WALLPAPER_COUNT][2] DEFAULT_WALLPAPER_DATA =
     [WALLPAPER_FRIENDS]    = {RGB(7, 7, 7), RGB_WHITE}
 };
 
-#define WALLPAPER_ENTRY(name) {sWallpaperTiles_##name, sWallpaperTilemap_##name, sWallpaperPalettes_##name[0]}
-// A few wallpapers are not defined in this file
-#define WALLPAPER_ENTRY_G(name) {gWallpaperTiles_##name, gWallpaperTilemap_##name, gWallpaperPalettes_##name[0]}
-
-static const struct Wallpaper sWallpapers[WALLPAPER_COUNT - 1] DEFAULT_WALLPAPER_DATA =
+static const struct Wallpaper sWallpapers[WALLPAPER_COUNT - 1] =
 {
     [WALLPAPER_FOREST]     = WALLPAPER_ENTRY(Forest),
     [WALLPAPER_CITY]       = WALLPAPER_ENTRY(City),
@@ -196,149 +231,229 @@ static const struct Wallpaper sWallpapers[WALLPAPER_COUNT - 1] DEFAULT_WALLPAPER
     [WALLPAPER_PLAIN]      = WALLPAPER_ENTRY(Plain),
 };
 
-static const u8 sArrow_Gfx[] DEFAULT_WALLPAPER_DATA = INCGFX_U8("graphics/pokemon_storage/arrow.png", ".4bpp");
+static const u8 sArrow_Gfx[] = INCGFX_U8("graphics/pokemon_storage/arrow.png", ".4bpp");
 
-static const u16 sWallpaperPalettes_Zigzagoon[][16] WALDA_ZIGZAGOON_SCREEN_DATA =
+static const u16 sWallpaperPalettes_Zigzagoon[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame1.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/zigzagoon/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Zigzagoon[] WALDA_ZIGZAGOON_SCREEN_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/zigzagoon/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Zigzagoon[] WALDA_ZIGZAGOON_SCREEN_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/zigzagoon/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Screen[][16] WALDA_ZIGZAGOON_SCREEN_DATA =
+static const u32 sWallpaperTiles_Zigzagoon[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/zigzagoon/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Zigzagoon[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/zigzagoon/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Screen[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame1.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/screen/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Screen[] WALDA_ZIGZAGOON_SCREEN_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/screen/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Screen[] WALDA_ZIGZAGOON_SCREEN_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/screen/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Diagonal[][16] WALDA_DIAGONAL_BLOCK_DATA =
+static const u32 sWallpaperTiles_Screen[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/screen/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Screen[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/screen/tilemap.bin", ".lz");
+
+const u16 gWallpaperPalettes_Horizontal[][16] =
+{
+    INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame2.png", ".gbapal"),
+    INCGFX_U16("graphics/pokemon_storage/wallpapers/horizontal/bg.png", ".gbapal"),
+};
+
+const u32 gWallpaperTiles_Horizontal[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/horizontal/tiles.4bpp", ".lz");
+
+const u32 gWallpaperTilemap_Horizontal[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/horizontal/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Diagonal[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame1.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/diagonal/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Diagonal[] WALDA_DIAGONAL_BLOCK_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/diagonal/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Diagonal[] WALDA_DIAGONAL_BLOCK_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/diagonal/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Block[][16] WALDA_DIAGONAL_BLOCK_DATA =
+static const u32 sWallpaperTiles_Diagonal[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/diagonal/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Diagonal[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/diagonal/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Block[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/block/bg.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/block/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Block[] WALDA_DIAGONAL_BLOCK_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/block/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Block[] WALDA_DIAGONAL_BLOCK_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/block/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Pokecenter2[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Block[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/block/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Block[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/block/tilemap.bin", ".lz");
+
+const u16 gWallpaperPalettes_Ribbon[][16] =
+{
+    INCGFX_U16("graphics/pokemon_storage/wallpapers/ribbon/frame.pal", ".gbapal"),
+    INCGFX_U16("graphics/pokemon_storage/wallpapers/ribbon/bg.png", ".gbapal"),
+};
+
+const u32 gWallpaperTiles_Ribbon[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/ribbon/tiles.4bpp", ".lz");
+
+const u32 gWallpaperTilemap_Ribbon[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/ribbon/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Pokecenter2[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/pokecenter2/bg.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/pokecenter2/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Pokecenter2[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/pokecenter2/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Pokecenter2[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/pokecenter2/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Frame[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Pokecenter2[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/pokecenter2/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Pokecenter2[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/pokecenter2/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Frame[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/frame/bg.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/frame/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Frame[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/frame/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Frame[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/frame/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Blank[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Frame[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/frame/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Frame[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/frame/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Blank[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame1.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/zigzagoon/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Blank[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/blank/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Blank[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/blank/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Circles[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Blank[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/blank/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Blank[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/blank/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Circles[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame2.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/circles/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Circles[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/circles/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Circles[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/circles/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Azumarill[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Circles[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/circles/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Circles[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/circles/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Azumarill[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame2.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/azumarill/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Azumarill[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/azumarill/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Azumarill[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/azumarill/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Pikachu[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Azumarill[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/azumarill/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Azumarill[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/azumarill/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Pikachu[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame2.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/pikachu/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Pikachu[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/pikachu/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Pikachu[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/pikachu/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Legendary[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Pikachu[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/pikachu/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Pikachu[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/pikachu/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Legendary[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame2.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/legendary/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Legendary[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/legendary/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Legendary[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/legendary/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Dusclops[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Legendary[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/legendary/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Legendary[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/legendary/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Dusclops[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame2.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/dusclops/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Dusclops[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/dusclops/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Dusclops[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/dusclops/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Ludicolo[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Dusclops[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/dusclops/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Dusclops[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/dusclops/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Ludicolo[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame2.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/ludicolo/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Ludicolo[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/ludicolo/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Ludicolo[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/ludicolo/tilemap.bin", ".lz");
 
-static const u16 sWallpaperPalettes_Whiscash[][16] WALDA_BACKGROUND_DATA =
+static const u32 sWallpaperTiles_Ludicolo[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/ludicolo/tiles.4bpp", ".lz");
+
+static const u32 sWallpaperTilemap_Ludicolo[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/ludicolo/tilemap.bin", ".lz");
+
+static const u16 sWallpaperPalettes_Whiscash[][16] =
 {
     INCGFX_U16("graphics/pokemon_storage/wallpapers/friends_frame2.png", ".gbapal"),
     INCGFX_U16("graphics/pokemon_storage/wallpapers/whiscash/bg.png", ".gbapal"),
 };
-static const u32 sWallpaperTiles_Whiscash[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/whiscash/tiles.4bpp", ".lz");
-static const u32 sWallpaperTilemap_Whiscash[] WALDA_BACKGROUND_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/whiscash/tilemap.bin", ".lz");
 
-static const u32 sWallpaperIcon_Aqua[] WALDA_ICONS_AQUA_DOT_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/aqua.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Heart[] WALDA_ICONS_AQUA_DOT_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/heart.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_FiveStar[] WALDA_ICONS_AQUA_DOT_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/five_star.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Brick[] WALDA_ICONS_AQUA_DOT_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/brick.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_FourStar[] WALDA_ICONS_AQUA_DOT_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/four_star.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Asterisk[] WALDA_ICONS_AQUA_DOT_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/asterisk.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Dot[] WALDA_ICONS_AQUA_DOT_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/dot.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_LineCircle[] WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/line_circle.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_PokeBall[] WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/pokeball.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Maze[] WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/maze.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Footprint[] WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/footprint.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_BigAsterisk[] WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/big_asterisk.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Circle[] WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/circle.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Koffing[] WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/koffing.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Ribbon[] WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/ribbon.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_FourCircles[] WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/four_circles.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Lotad[] WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/lotad.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Crystal[] WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/crystal.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Pichu[] WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/pichu.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Diglett[] WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/diglett.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Luvdisc[] WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/luvdisc.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_StarInCircle[] WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/star_in_circle.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Spinda[] WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/spinda.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Latis[] WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/latis.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Minun[] WALDA_ICONS_MINUN_MAGMA_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/minun.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Togepi[] WALDA_ICONS_MINUN_MAGMA_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/togepi.png", ".4bpp.lz");
-static const u32 sWallpaperIcon_Magma[] WALDA_ICONS_MINUN_MAGMA_DATA = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/magma.png", ".4bpp.lz");
+static const u32 sWallpaperTiles_Whiscash[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/whiscash/tiles.4bpp", ".lz");
 
-static const struct Wallpaper sWaldaWallpapers[] WALDA_WALLPAPER_TABLES_DATA =
+static const u32 sWallpaperTilemap_Whiscash[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/whiscash/tilemap.bin", ".lz");
+
+static const u32 sWallpaperIcon_Aqua[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/aqua.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Heart[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/heart.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_FiveStar[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/five_star.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Brick[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/brick.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_FourStar[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/four_star.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Asterisk[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/asterisk.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Dot[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/dot.png", ".4bpp.lz");
+
+const u32 gWallpaperIcon_Cross[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/cross.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_LineCircle[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/line_circle.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_PokeBall[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/pokeball.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Maze[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/maze.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Footprint[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/footprint.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_BigAsterisk[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/big_asterisk.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Circle[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/circle.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Koffing[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/koffing.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Ribbon[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/ribbon.png", ".4bpp.lz");
+
+const u32 gWallpaperIcon_Bolt[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/bolt.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_FourCircles[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/four_circles.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Lotad[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/lotad.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Crystal[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/crystal.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Pichu[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/pichu.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Diglett[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/diglett.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Luvdisc[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/luvdisc.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_StarInCircle[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/star_in_circle.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Spinda[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/spinda.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Latis[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/latis.png", ".4bpp.lz");
+
+const u32 gWallpaperIcon_Plusle[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/plusle.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Minun[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/minun.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Togepi[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/togepi.png", ".4bpp.lz");
+
+static const u32 sWallpaperIcon_Magma[] = INCGFX_U32("graphics/pokemon_storage/wallpapers/icons/magma.png", ".4bpp.lz");
+
+static const struct Wallpaper sWaldaWallpapers[] =
 {
     WALLPAPER_ENTRY(Zigzagoon),
     WALLPAPER_ENTRY(Screen),
@@ -358,7 +473,7 @@ static const struct Wallpaper sWaldaWallpapers[] WALDA_WALLPAPER_TABLES_DATA =
     WALLPAPER_ENTRY(Whiscash),
 };
 
-static const u32 *const sWaldaWallpaperIcons[] WALDA_WALLPAPER_TABLES_DATA =
+static const u32 *const sWaldaWallpaperIcons[] =
 {
     sWallpaperIcon_Aqua,
     sWallpaperIcon_Heart,

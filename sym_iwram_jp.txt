@@ -29,7 +29,7 @@ src/tileset_anims.o(.bss);
 src/sound.o(.bss);
 src/field_weather.o(.bss);
 src/field_effect.o(.bss);
-src/pokemon_storage_system.o(.bss.sItemIconGfxBuffer);
+src/pokemon_storage_system.o(.bss);
 sCutSquareSide = .;
 . += 0x1;
 sTileCountFromPlayer_X = .;

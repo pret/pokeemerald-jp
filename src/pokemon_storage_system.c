@@ -47,23 +47,13 @@
 static const u16 sHandCursor_Pal[];
 static const u8 sHandCursor_Gfx[2048];
 static const u8 sHandCursorShadow_Gfx[128];
-#define STORAGE_TAIL_COMMON __attribute__((section(".rodata.pokemon_storage_tail_common"), aligned(4)))
-#define STORAGE_MOVE_FUNCS __attribute__((section(".rodata.pokemon_storage_move_funcs"), aligned(4)))
-#define STORAGE_RELEASE_MOVES __attribute__((section(".rodata.pokemon_storage_release_moves"), aligned(4)))
-#define STORAGE_INPUT_FUNCS __attribute__((section(".rodata.pokemon_storage_input_funcs"), aligned(4)))
-#define STORAGE_CURSOR_OBJECTS __attribute__((section(".rodata.pokemon_storage_cursor_objects"), aligned(4)))
-#define STORAGE_TAIL_MENUS __attribute__((section(".rodata.pokemon_storage_tail_menus"), aligned(4)))
 
 bool8 MonPlaceChange_Grab(void);
 bool8 MonPlaceChange_Place(void);
 bool8 MonPlaceChange_Shift(void);
 
-static u8 sCurrentBoxOption __attribute__((section(".bss.sCurrentBoxOption"), aligned(1), used)) = 0;
-static u8 sPreviousBoxOption __attribute__((section(".bss.sPreviousBoxOption"), aligned(1), used)) = 0;
 u8 GetCurrentBoxOption(void);
 void EnterPokeStorage(u8 boxOption);
-static bool8 sInPartyMenu __attribute__((section(".bss.sInPartyMenu"), aligned(1), used)) = 0;
-static u8 sDepositBoxId __attribute__((section(".bss.sDepositBoxId"), aligned(1), used)) = 0;
 static const struct WindowTemplate sWindowTemplate_MultiMove;
 static const u32 sItemInfoFrame_Gfx[];
 static const u16 sPartySlotFilled_Tilemap[];
@@ -84,7 +74,6 @@ static const struct SpriteTemplate sSpriteTemplate_DisplayMon;
 static const struct Wallpaper sWallpapers[];
 static const struct Wallpaper sWaldaWallpapers[];
 static const u32 *const sWaldaWallpaperIcons[];
-static u32 sItemIconGfxBuffer[98] __attribute__((section(".bss.sItemIconGfxBuffer"), aligned(4), used)) = {0};
 static const struct SpriteTemplate sSpriteTemplate_ItemIcon;
 static const u8 *const sMenuTexts[];
 struct UnkUtil;
@@ -757,8 +746,6 @@ struct RestrictedReleaseMove
     u16 move;
 };
 
-static struct PokemonStorageSystemData *sStorage __attribute__((section(".bss.sStorage"), aligned(4), used)) = NULL;
-
 extern const u8 *ItemId_GetName(u16 itemId);
 extern const u8 gText_EggNickname[];
 extern void TilemapUtil_Free(void);
@@ -766,28 +753,9 @@ extern void MultiMove_Free(void);
 void RemoveMenu(void);
 extern void PrintTextArray(u8 windowId, u8 fontId, u8 x, u8 y, u8 lineHeight, u8 itemCount, const void *texts);
 extern u8 sub_081984F0(u8 windowId, u8 fontId, u8 x, u8 y, u8 itemCount, u8 initialCursorPos);
-static struct MultiMove *sMultiMove __attribute__((section(".bss.sMultiMove"), aligned(4), used)) = NULL;
-static struct TilemapUtil *sTilemapUtil __attribute__((section(".bss.sTilemapUtil"), aligned(4), used)) = NULL;
-static struct ChooseBoxMenu *sChooseBoxMenu __attribute__((section(".bss.sChooseBoxMenu"), aligned(4), used)) = NULL;
-static u16 sNumTilemapUtilIds __attribute__((section(".bss.sNumTilemapUtilIds"), aligned(2), used)) = 0;
 static const struct TilemapDimensions sTilemapDimensions[][4];
 static const struct RestrictedReleaseMove sRestrictedReleaseMoves[];
 
-static struct UnkUtil *sUnkUtil __attribute__((section(".bss.sUnkUtil"), aligned(4), used)) = NULL;
-static struct Pokemon sSavedMovingMon __attribute__((section(".bss.sSavedMovingMon"), aligned(4), used)) = {0};
-static s8 sCursorArea __attribute__((section(".bss.sCursorArea"), aligned(1), used)) = 0;
-static s8 sCursorPosition __attribute__((section(".bss.sCursorPosition"), aligned(1), used)) = 0;
-static bool8 sAutoActionOn __attribute__((section(".bss.sAutoActionOn"), aligned(1), used)) = 0;
-static u8 sMovingMonOrigBoxPos __attribute__((section(".bss.sMovingMonOrigBoxPos"), aligned(1), used)) = 0;
-static u8 sWhichToReshow __attribute__((section(".bss.sWhichToReshow"), aligned(1), used)) = 0;
-static bool8 sIsMonBeingMoved __attribute__((section(".bss.sIsMonBeingMoved"), aligned(1), used)) = 0;
-static u8 sLastUsedBox __attribute__((section(".bss.sLastUsedBox"), aligned(1), used)) = 0;
-static u16 sMovingItemId __attribute__((section(".bss.sMovingItemId"), aligned(2), used)) = 0;
-static u8 sSavedCursorPosition __attribute__((section(".bss.sSavedCursorPosition"), aligned(1), used)) = 0;
-static u8 sMovingMonOrigBoxId __attribute__((section(".bss.sMovingMonOrigBoxId"), aligned(1), used)) = 0;
-
-STATIC_ASSERT(sizeof(sSavedMovingMon) == 100, StorageSavedMovingMonJpSize);
-STATIC_ASSERT(sizeof(sItemIconGfxBuffer) == 392, StorageItemIconGfxBufferJpSize);
 extern void UpdateCloseBoxButtonFlash(void);
 extern void UpdateCloseBoxButtonTilemap(bool8 state);
 extern void UnkUtil_Run(void);
@@ -955,6 +923,644 @@ extern void sub_080C71F0(u8 boxId);
 extern void sub_080C73D0(void);
 extern void sub_080CBBE4(u8 taskId);
 extern const u16 *GetTextWindowPalette(u8 id);
+
+// Kept as naked asm: agbcc uses a different temporary field-pointer/register
+// allocation for the wraparound decrement despite five equivalent C formulations.
+
+// Kept as naked asm: JP callback IDs retain cases 6/7, so the US-shaped dispatcher
+// emits 0x134 rather than the JP 0x13C bytes and differs after relocation normalization.
+
+void sub_080D1254(u32 x);
+
+void sub_080D1378(struct Sprite *sprite);
+
+void sub_080D2200(u8 id);
+void sub_080D2298(u8 id);
+void sub_080D21B8(u8 id);
+
+void sub_080D2428(struct UnkUtilData *data);
+
+void sub_080D24BC(struct UnkUtilData *data);
+
+// Unused
+
+static const struct OamData sOamData_DisplayMon;
+
+static const struct OamData sOamData_MonIcon;
+
+static u32 sItemIconGfxBuffer[98];
+
+EWRAM_DATA static u8 sPreviousBoxOption = 0;
+EWRAM_DATA static struct ChooseBoxMenu *sChooseBoxMenu = NULL;
+EWRAM_DATA static struct PokemonStorageSystemData *sStorage = NULL;
+EWRAM_DATA static bool8 sInPartyMenu = 0;
+EWRAM_DATA static u8 sCurrentBoxOption = 0;
+EWRAM_DATA static u8 sDepositBoxId = 0;
+EWRAM_DATA static u8 sWhichToReshow = 0;
+EWRAM_DATA static u8 sLastUsedBox = 0;
+EWRAM_DATA static u16 sMovingItemId = 0;
+EWRAM_DATA static struct Pokemon sSavedMovingMon = {0};
+EWRAM_DATA static s8 sCursorArea = 0;
+EWRAM_DATA static s8 sCursorPosition = 0;
+EWRAM_DATA static bool8 sIsMonBeingMoved = 0;
+EWRAM_DATA static u8 sMovingMonOrigBoxId = 0;
+EWRAM_DATA static u8 sMovingMonOrigBoxPos = 0;
+EWRAM_DATA static bool8 sAutoActionOn = 0;
+EWRAM_DATA static u8 sSavedCursorPosition = 0;
+EWRAM_DATA static struct MultiMove *sMultiMove = NULL;
+EWRAM_DATA static struct TilemapUtil *sTilemapUtil = NULL;
+EWRAM_DATA static u16 sNumTilemapUtilIds = 0;
+EWRAM_DATA static struct UnkUtil *sUnkUtil = NULL;
+
+STATIC_ASSERT(sizeof(sSavedMovingMon) == 100, StorageSavedMovingMonJpSize);
+STATIC_ASSERT(sizeof(sItemIconGfxBuffer) == 392, StorageItemIconGfxBufferJpSize);
+
+u8 CountMonsInBox(u8 boxId);
+s16 GetFirstFreeBoxSpot(u8 boxId);
+u8 CountPartyNonEggMons(void);
+u8 CountPartyAliveNonEggMonsExcept(u8 slotToIgnore);
+u16 CountPartyAliveNonEggMons_IgnoreVar0x8004Slot(void);
+u8 CountPartyMons(void);
+u8 *StringCopyAndFillWithSpaces(u8 *dst, const u8 *src, u16 n);
+void sub_080C69B4(u16 *dest, u16 destLeft, u16 destTop, const u16 *src, u16 srcLeft, u16 srcTop, u16 destWidth, u16 destHeight, u16 srcWidth);
+void sub_080C6A30(u16 *dest, u16 destLeft, u16 destTop, u16 width, u16 height);
+void Task_PokemonStorageSystemPC(u8 taskId);
+void ShowPokemonStorageSystemPC(void);
+void CB2_ExitPokeStorage(void);
+s16 StorageSystemGetNextMonIndex(struct BoxPokemon *box, s8 startIdx, u8 stopIdx, u8 mode);
+void ResetPokemonStorageSystem(void);
+void sub_080C7080(struct ChooseBoxMenu *menu, u16 tileTag, u16 paletteTag, u8 subpriority, bool32 loadPalette);
+void sub_080C7128(void);
+void sub_080C716C(u8 boxId);
+void sub_080C717C(void);
+bool8 HandleBoxChooseSelectionInput(void);
+void VBlankCB_PokeStorage(void);
+void CB2_PokeStorage(void);
+void CB2_ReturnToPokeStorage(void);
+void ResetAllBgCoords(void);
+void sub_080C7734(void);
+void sub_080C77B8(void);
+void sub_080C77E8(void);
+void SetPSSCallback(void (*func)(void));
+void SetUpShowPartyMenu(void);
+u8 GetMonIconPriorityByCursorPos(void);
+void sub_080CA89C(u8 boxId);
+void sub_080CA9B4(u8 boxPosition);
+void sub_080CAA64(s16 speed);
+void DestroyAllIconsInRow(u8 column);
+u8 sub_080CAB6C(u8 column, u16 distance, s16 speed);
+void SetBoxMonIconObjMode(u8 a, u8 b);
+void DestroyMovingMonIcon(void);
+void DestroyPartyMonIcon(u8 partyId);
+void SetPartyMonIconObjMode(u8 partyId, u8 objMode);
+void sub_080CB788(u8 mode, u8 cursorPosition);
+bool8 sub_080CB84C(void);
+void sub_080CB894(void);
+u16 sub_080CB998(u16 species);
+void sub_080CBA54(u16 species);
+void sub_080CCA8C(struct Sprite *sprite);
+void sub_080CCCC0(u8 cursorArea, u8 cursorPosition, u16 *x, u16 *y);
+u16 sub_080CCD80(void);
+void sub_080CCF28(u8 newCursorArea, u8 newCursorPosition);
+void sub_080CCF88(void);
+void sub_080CD110(u8 newCursorArea, u8 newCursorPosition);
+void sub_080CDBCC(u16 *moves);
+bool8 IsCursorInBox(void);
+bool8 HandleInput_InBox(void);
+bool8 HandleInput_InParty(void);
+bool8 HandleInput_OnBox(void);
+bool8 HandleInput_OnButtons(void);
+void sub_080CF470(struct Sprite *sprite);
+void sub_080CF690(u8 *column, u8 *row);
+u8 GetMovingMonOrigBoxId(void);
+void SetCursorPriority(void);
+u8 sub_080D0C64(struct Sprite *sprite);
+void sub_080D12E8(struct Sprite *sprite);
+void sub_080D1314(struct Sprite *sprite);
+void sub_080D13B4(struct Sprite *sprite);
+void sub_080D1434(struct Sprite *sprite);
+void sub_080D14D0(struct Sprite *sprite);
+void sub_080D156C(struct Sprite *sprite);
+void nullsub_98(void);
+void nullsub_pss(void);
+u8 StorageGetCurrentBox(void);
+u32 GetBoxMonDataAt(u8 boxId, u8 boxPosition, s32 request);
+void SetBoxMonDataAt(u8 boxId, u8 boxPosition, s32 request, const void *value);
+void SetCurrentBoxMonData(u8 boxPosition, s32 request, const void *value);
+void GetBoxMonNickAt(u8 boxId, u8 boxPosition, u8 *dst);
+u32 GetBoxMonLevelAt(u8 boxId, u8 boxPosition);
+void SetBoxMonNickAt(u8 boxId, u8 boxPosition, const u8 *nick);
+u32 GetAndCopyBoxMonDataAt(u8 boxId, u8 boxPosition, s32 request, void *dst);
+void SetBoxMonAt(u8 boxId, u8 boxPosition, struct BoxPokemon *src);
+void CopyBoxMonAt(u8 boxId, u8 boxPosition, struct BoxPokemon *dst);
+void CreateBoxMonAt(u8 boxId, u8 boxPosition, u16 species, u8 level, u8 fixedIV, u8 hasFixedPersonality, u32 personality, u8 otIDType, u32 otID);
+void BoxMonAtToMon(u8 boxId, u8 boxPosition, struct Pokemon *dst);
+struct BoxPokemon *GetBoxedMonPtr(u8 boxId, u8 boxPosition);
+u8 *GetBoxNamePtr(u8 boxId);
+s16 sub_080D19EC(struct BoxPokemon *boxMons, u8 currIndex, u8 maxIndex, u8 mode);
+bool8 CheckFreePokemonStorageSpace(void);
+bool32 CheckBoxMonSanityAt(u32 boxId, u32 boxPosition);
+u32 CountStorageNonEggMons(void);
+u32 CountAllStorageMons(void);
+bool32 AnyStorageMonWithMove(u16 move);
+void ResetWaldaWallpaper(void);
+void SetWaldaWallpaperLockedOrUnlocked(bool32 unlocked);
+void SetWaldaWallpaperPatternId(u8 id);
+void SetWaldaWallpaperIconId(u8 id);
+void SetWaldaWallpaperColors(u16 color1, u16 color2);
+u8 *GetWaldaPhrasePtr(void);
+void SetWaldaPhrase(const u8 *src);
+bool32 IsWaldaPhraseEmpty(void);
+void sub_080D1EA4(void);
+void sub_080D1FE0(u8 id, const void *tilemap);
+bool8 sub_080D238C(u8 *dest, u16 dLeft, u16 dTop, const u8 *src, u16 sLeft, u16 sTop, u16 width, u16 height, u16 unkArg);
+bool8 sub_080D2460(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height);
+
+static const struct PokemonStorageMenuText sMainMenuTexts[OPTIONS_COUNT] =
+{
+    [OPTION_WITHDRAW]   = {gText_WithdrawPokemon, gText_WithdrawMonDescription},
+    [OPTION_DEPOSIT]    = {gText_DepositPokemon,  gText_DepositMonDescription},
+    [OPTION_MOVE_MONS]  = {gText_MovePokemon,     gText_MoveMonDescription},
+    [OPTION_MOVE_ITEMS] = {gText_MoveItems,       gText_MoveItemsDescription},
+    [OPTION_EXIT]       = {gText_SeeYa,           gText_SeeYaDescription}
+};
+
+static const struct WindowTemplate sWindowTemplate_MainMenu =
+{
+    .bg = 0,
+    .tilemapLeft = 1,
+    .tilemapTop = 1,
+    .width = 17,
+    .height = 10,
+    .paletteNum = 15,
+    .baseBlock = 0x1,
+};
+
+static const union AnimCmd sAnim_ChooseBoxMenu_TopLeft[] =
+{
+    ANIMCMD_FRAME(0, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChooseBoxMenu_BottomLeft[] =
+{
+    ANIMCMD_FRAME(4, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChooseBoxMenu_TopRight[] =
+{
+    ANIMCMD_FRAME(6, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_ChooseBoxMenu_BottomRight[] =
+{
+    ANIMCMD_FRAME(10, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnims_ChooseBoxMenu[] =
+{
+    sAnim_ChooseBoxMenu_TopLeft,
+    sAnim_ChooseBoxMenu_BottomLeft,
+    sAnim_ChooseBoxMenu_TopRight,
+    sAnim_ChooseBoxMenu_BottomRight
+};
+
+static const union AffineAnimCmd sAffineAnim_ChooseBoxMenu[] =
+{
+    AFFINEANIMCMD_FRAME(0xE0, 0xE0, 0, 0),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd *const sAffineAnims_ChooseBoxMenu[] =
+{
+    sAffineAnim_ChooseBoxMenu
+};
+
+static const u8 sText_OutOf30[] = _("/30");
+
+static const u16 sChooseBoxMenu_Pal[] = INCGFX_U16("graphics/pokemon_storage/box_selection_popup.pal", ".gbapal");
+
+static const u8 sChooseBoxMenuCenter_Gfx[] = INCGFX_U8("graphics/pokemon_storage/box_selection_popup_center.png", ".4bpp");
+
+static const u8 sChooseBoxMenuSides_Gfx[] = INCGFX_U8("graphics/pokemon_storage/box_selection_popup_sides.png", ".4bpp");
+
+static const u32 sScrollingBg_Gfx[] = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.png", ".4bpp.lz");
+
+static const u32 sScrollingBg_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.bin", ".lz");
+
+static const u16 sDisplayMenu_Pal[] = INCGFX_U16("graphics/pokemon_storage/display_menu.pal", ".gbapal");
+
+static const u32 sDisplayMenu_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/display_menu.bin", ".lz");
+
+static const u16 sPkmnData_Tilemap[] =
+{
+    0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0108,
+    0x0111, 0x0112, 0x0113, 0x0114, 0x0115, 0x0116, 0x0117, 0x0118,
+    0x2101, 0x2102, 0x2103, 0x2104, 0x2105, 0x2106, 0x2107, 0x2108,
+    0x2111, 0x2112, 0x2113, 0x2114, 0x2115, 0x2116, 0x2117, 0x2118,
+};
+
+static const u16 sInterface_Pal[] = INCGFX_U16("graphics/pokemon_storage/interface.pal", ".gbapal");
+
+static const u16 sPkmnDataGray_Pal[] = INCGFX_U16("graphics/pokemon_storage/pkmn_data_gray.pal", ".gbapal");
+
+const u16 gStorageSystemPartyMenu_Pal[] = INCGFX_U16("graphics/pokemon_storage/party_menu.pal", ".gbapal");
+
+static const u16 sScrollingBg_Pal[] = INCGFX_U16("graphics/pokemon_storage/scrolling_bg.pal", ".gbapal");
+
+static const u16 sScrollingBgMoveItems_Pal[] = INCGFX_U16("graphics/pokemon_storage/scrolling_bg_move_items.pal", ".gbapal");
+
+const u32 gStorageSystemMenu_Gfx[] = INCGFX_U32("graphics/pokemon_storage/menu.png", ".4bpp.lz");
+
+const u32 gStorageSystemPartyMenu_Tilemap[] = INCGFX_U32("graphics/pokemon_storage/party_menu.bin", ".lz");
+
+static const u16 sCloseBoxButton_Tilemap[] =
+{
+    0x014C, 0x014D, 0x014E, 0x014F, 0x0170, 0x0171, 0x0172, 0x0173,
+    0x0174, 0x015C, 0x015D, 0x015E, 0x015F, 0x0180, 0x0181, 0x0182,
+    0x0183, 0x0184, 0x0175, 0x0176, 0x0177, 0x0178, 0x0179, 0x017A,
+    0x017B, 0x017C, 0x017D, 0x0185, 0x0186, 0x0187, 0x0188, 0x0189,
+    0x018A, 0x018B, 0x018C, 0x018D,
+};
+
+static const u16 sPartySlotFilled_Tilemap[] =
+{
+    0x1140, 0x1141, 0x1141, 0x1142, 0x1150, 0x1151, 0x1151, 0x1152,
+    0x1160, 0x1161, 0x1161, 0x1162,
+};
+
+static const u16 sPartySlotEmpty_Tilemap[] =
+{
+    0x1143, 0x1144, 0x1144, 0x1145, 0x1153, 0x1154, 0x1154, 0x1155,
+    0x1163, 0x1164, 0x1164, 0x1165,
+};
+
+static const u16 sWaveform_Pal[] = INCGFX_U16("graphics/pokemon_storage/waveform.png", ".gbapal");
+
+static const u32 sWaveform_Gfx[] = INCGFX_U32("graphics/pokemon_storage/waveform.png", ".4bpp");
+
+static const u16 sUnused_Pal[] = INCGFX_U16("graphics/pokemon_storage/unused.pal", ".gbapal");
+
+static const u16 sTextWindows_Pal[] = INCGFX_U16("graphics/pokemon_storage/text_windows.pal", ".gbapal");
+
+static const struct WindowTemplate sWindowTemplates[] =
+{
+    // The panel below the currently displayed Pokémon
+    [WIN_DISPLAY_INFO] = {
+        .bg = 1,
+        .tilemapLeft = 1,
+        .tilemapTop = 11,
+        .width = 8,
+        .height = 7,
+        .paletteNum = 3,
+        .baseBlock = 0xC0,
+    },
+    [WIN_MESSAGE] = {
+        .bg = 0,
+        .tilemapLeft = 11,
+        .tilemapTop = 17,
+        .width = 18,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 0x14,
+    },
+    [WIN_ITEM_DESC] = {
+        .bg = 0,
+        .tilemapLeft = 0,
+        .tilemapTop = 13,
+        .width = 21,
+        .height = 7,
+        .paletteNum = 15,
+        .baseBlock = 0x14,
+    },
+    DUMMY_WIN_TEMPLATE
+};
+
+static const struct BgTemplate sBgTemplates[] =
+{
+    {
+        .bg = 0,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 29,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0
+    },
+    {
+        .bg = 1,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0x100
+    },
+    {
+        .bg = 2,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 27,
+        .screenSize = 1,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    },
+    {
+        .bg = 3,
+        .charBaseIndex = 3,
+        .mapBaseIndex = 31,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0
+    },
+};
+
+static const struct SpritePalette sWaveformSpritePalette =
+{
+    sWaveform_Pal, PALTAG_MISC_2
+};
+
+static const struct SpriteSheet sSpriteSheet_Waveform =
+{
+    sWaveform_Gfx, sizeof(sWaveform_Gfx), GFXTAG_WAVEFORM
+};
+
+static const struct SpriteTemplate sSpriteTemplate_DisplayMon =
+{
+    .tileTag = GFXTAG_DISPLAY_MON,
+    .paletteTag = PALTAG_DISPLAY_MON,
+    .oam = &sOamData_DisplayMon,
+    .anims = gDummySpriteAnimTable,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct StorageMessage sMessages[] =
+{
+    [MSG_EXIT_BOX]             = {gText_ExitFromBox,             MSG_VAR_NONE},
+    [MSG_WHAT_YOU_DO]          = {gText_WhatDoYouWantToDo,       MSG_VAR_NONE},
+    [MSG_PICK_A_THEME]         = {gText_PleasePickATheme,        MSG_VAR_NONE},
+    [MSG_PICK_A_WALLPAPER]     = {gText_PickTheWallpaper,        MSG_VAR_NONE},
+    [MSG_IS_SELECTED]          = {gText_PkmnIsSelected,          MSG_VAR_MON_NAME_1},
+    [MSG_JUMP_TO_WHICH_BOX]    = {gText_JumpToWhichBox,          MSG_VAR_NONE},
+    [MSG_DEPOSIT_IN_WHICH_BOX] = {gText_DepositInWhichBox,       MSG_VAR_NONE},
+    [MSG_WAS_DEPOSITED]        = {gText_PkmnWasDeposited,        MSG_VAR_MON_NAME_1},
+    [MSG_BOX_IS_FULL]          = {gText_BoxIsFull2,              MSG_VAR_NONE},
+    [MSG_RELEASE_POKE]         = {gText_ReleaseThisPokemon,      MSG_VAR_NONE},
+    [MSG_WAS_RELEASED]         = {gText_PkmnWasReleased,         MSG_VAR_RELEASE_MON_1},
+    [MSG_BYE_BYE]              = {gText_ByeByePkmn,              MSG_VAR_RELEASE_MON_3},
+    [MSG_MARK_POKE]            = {gText_MarkYourPkmn,            MSG_VAR_NONE},
+    [MSG_LAST_POKE]            = {gText_ThatsYourLastPkmn,       MSG_VAR_NONE},
+    [MSG_PARTY_FULL]           = {gText_YourPartysFull,          MSG_VAR_NONE},
+    [MSG_HOLDING_POKE]         = {gText_YoureHoldingAPkmn,       MSG_VAR_NONE},
+    [MSG_WHICH_ONE_WILL_TAKE]  = {gText_WhichOneWillYouTake,     MSG_VAR_NONE},
+    [MSG_CANT_RELEASE_EGG]     = {gText_YouCantReleaseAnEgg,     MSG_VAR_NONE},
+    [MSG_CONTINUE_BOX]         = {gText_ContinueBoxOperations,   MSG_VAR_NONE},
+    [MSG_CAME_BACK]            = {gText_PkmnCameBack,            MSG_VAR_MON_NAME_1},
+    [MSG_WORRIED]              = {gText_WasItWorriedAboutYou,    MSG_VAR_NONE},
+    [MSG_SURPRISE]             = {gText_FourEllipsesExclamation, MSG_VAR_NONE},
+    [MSG_PLEASE_REMOVE_MAIL]   = {gText_PleaseRemoveTheMail,     MSG_VAR_NONE},
+    [MSG_IS_SELECTED2]         = {gText_PkmnIsSelected,          MSG_VAR_ITEM_NAME},
+    [MSG_GIVE_TO_MON]          = {gText_GiveToAPkmn,             MSG_VAR_NONE},
+    [MSG_PLACED_IN_BAG]        = {gText_PlacedItemInBag,         MSG_VAR_ITEM_NAME},
+    [MSG_BAG_FULL]             = {gText_BagIsFull2,              MSG_VAR_NONE},
+    [MSG_PUT_IN_BAG]           = {gText_PutItemInBag,            MSG_VAR_NONE},
+    [MSG_ITEM_IS_HELD]         = {gText_ItemIsNowHeld,           MSG_VAR_ITEM_NAME},
+    [MSG_CHANGED_TO_ITEM]      = {gText_ChangedToNewItem,        MSG_VAR_ITEM_NAME},
+    [MSG_CANT_STORE_MAIL]      = {gText_MailCantBeStored,        MSG_VAR_NONE},
+};
+
+static const struct WindowTemplate sYesNoWindowTemplate =
+{
+    .bg = 0,
+    .tilemapLeft = 24,
+    .tilemapTop = 11,
+    .width = 5,
+    .height = 4,
+    .paletteNum = 15,
+    .baseBlock = 0x5C,
+};
+
+static const struct OamData sOamData_DisplayMon =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x64),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(64x64),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_Waveform =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x8),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x8),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AnimCmd sAnim_Waveform_LeftOff[] =
+{
+    ANIMCMD_FRAME(0, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Waveform_LeftOn[] =
+{
+    ANIMCMD_FRAME(2, 8),
+    ANIMCMD_FRAME(4, 8),
+    ANIMCMD_FRAME(6, 8),
+    ANIMCMD_JUMP(0)
+};
+
+static const union AnimCmd sAnim_Waveform_RightOff[] =
+{
+    ANIMCMD_FRAME(8, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Waveform_RightOn[] =
+{
+    ANIMCMD_FRAME(10, 8),
+    ANIMCMD_FRAME(4, 8),
+    ANIMCMD_FRAME(12, 8),
+    ANIMCMD_JUMP(0)
+};
+
+static const union AnimCmd *const sAnims_Waveform[] =
+{
+    sAnim_Waveform_LeftOff,
+    sAnim_Waveform_LeftOn,
+    sAnim_Waveform_RightOff,
+    sAnim_Waveform_RightOn
+};
+
+static const struct SpriteTemplate sSpriteTemplate_Waveform =
+{
+    .tileTag = GFXTAG_WAVEFORM,
+    .paletteTag = PALTAG_MISC_2,
+    .oam = &sOamData_Waveform,
+    .anims = sAnims_Waveform,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct SpriteTemplate sSpriteTemplate_MonIcon =
+{
+    .tileTag = GFXTAG_MON_ICON,
+    .paletteTag = PALTAG_MON_ICON_0,
+    .oam = &sOamData_MonIcon,
+    .anims = gDummySpriteAnimTable,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct OamData sOamData_MonIcon =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x32),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AffineAnimCmd sAffineAnim_ReleaseMon_Release[] =
+{
+    AFFINEANIMCMD_FRAME(-2, -2, 0, 120),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_ReleaseMon_CameBack[] =
+{
+    AFFINEANIMCMD_FRAME(16, 16, 0, 0),
+    AFFINEANIMCMD_FRAME(16, 16, 0, 15),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd *const sAffineAnims_ReleaseMon[] =
+{
+    [RELEASE_ANIM_RELEASE]   = sAffineAnim_ReleaseMon_Release,
+    [RELEASE_ANIM_CAME_BACK] = sAffineAnim_ReleaseMon_CameBack
+};
+
+#include "data/wallpapers.h"
+
+static const u16 sUnusedColor = RGB(26, 29, 8);
+
+static const struct SpriteSheet sSpriteSheet_Arrow =
+{sArrow_Gfx, 128, GFXTAG_ARROW};
+
+static const struct OamData sOamData_BoxTitle =
+{
+    .shape = SPRITE_SHAPE(32x16),
+    .size = SPRITE_SIZE(32x16),
+    .priority = 2
+};
+
+static const union AnimCmd sAnim_BoxTitle_Left[] =
+{
+    ANIMCMD_FRAME(0, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_BoxTitle_Right[] =
+{
+    ANIMCMD_FRAME(8, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnims_BoxTitle[] =
+{
+    sAnim_BoxTitle_Left,
+    sAnim_BoxTitle_Right
+};
+
+static const struct SpriteTemplate sSpriteTemplate_BoxTitle =
+{
+    .tileTag = GFXTAG_BOX_TITLE,
+    .paletteTag = PALTAG_BOX_TITLE,
+    .oam = &sOamData_BoxTitle,
+    .anims = sAnims_BoxTitle,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy
+};
+
+static const struct OamData sOamData_Arrow =
+{
+    .shape = SPRITE_SHAPE(8x16),
+    .size = SPRITE_SIZE(8x16),
+    .priority = 2
+};
+
+static const union AnimCmd sAnim_Arrow_Left[] =
+{
+    ANIMCMD_FRAME(0, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Arrow_Right[] =
+{
+    ANIMCMD_FRAME(2, 5),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnims_Arrow[] =
+{
+    sAnim_Arrow_Left,
+    sAnim_Arrow_Right
+};
+
+static const struct SpriteTemplate sSpriteTemplate_Arrow =
+{
+    .tileTag = GFXTAG_ARROW,
+    .paletteTag = PALTAG_MISC_2,
+    .oam = &sOamData_Arrow,
+    .anims = sAnims_Arrow,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = sub_080CCA8C
+};
+
+static const u16 sHandCursor_Pal[] =
+INCGFX_U16("graphics/pokemon_storage/hand_cursor.png", ".gbapal");
+
+static const u8 sHandCursor_Gfx[] =
+INCGFX_U8("graphics/pokemon_storage/hand_cursor.png", ".4bpp");
+
+static const u8 sHandCursorShadow_Gfx[] =
+INCGFX_U8("graphics/pokemon_storage/hand_cursor_shadow.png", ".4bpp");
 
 u8 CountMonsInBox(u8 boxId)
 {
@@ -1311,10 +1917,12 @@ void sub_080C716C(u8 boxId)
 {
     sub_080C71F0(boxId);
 }
+
 void sub_080C717C(void)
 {
     sub_080C73D0();
 }
+
 bool8 HandleBoxChooseSelectionInput(void)
 {
     if (gMain.newKeys & B_BUTTON)
@@ -1438,8 +2046,6 @@ void sub_080C743C(void)
     sub_080C74A0();
 }
 
-// Kept as naked asm: agbcc uses a different temporary field-pointer/register
-// allocation for the wraparound decrement despite five equivalent C formulations.
 __attribute__((naked)) void sub_080C7470(void)
 {
     __asm__(".syntax unified\n\t"
@@ -2303,7 +2909,6 @@ void Cb_ShiftMon(void)
         break;
     }
 }
-
 
 void Cb_WithdrawMon(void)
 {
@@ -3240,7 +3845,6 @@ void Cb_OnBPressed(void)
     }
 }
 
-
 void Cb_ChangeScreen(u8 taskId)
 {
     struct BoxPokemon *boxMons;
@@ -3566,7 +4170,6 @@ void sub_080C9F68(void)
     sStorage->closeBoxFlashing = FALSE;
 }
 
-
 void SetUpShowPartyMenu(void)
 {
     sStorage->partyMenuUnused1 = 20;
@@ -3574,6 +4177,7 @@ void SetUpShowPartyMenu(void)
     sStorage->partyMenuMoveTimer = 0;
     CreatePartyMonsSprites(FALSE);
 }
+
 bool8 ShowPartyMenu(void)
 {
     if (sStorage->partyMenuMoveTimer == 20)
@@ -3595,6 +4199,7 @@ bool8 ShowPartyMenu(void)
         return TRUE;
     }
 }
+
 void SetUpHidePartyMenu(void)
 {
     sStorage->partyMenuUnused1 = 0;
@@ -3603,6 +4208,7 @@ void SetUpHidePartyMenu(void)
     if (sStorage->boxOption == OPTION_MOVE_ITEMS)
         sub_080D0A6C();
 }
+
 bool8 HidePartyMenu(void)
 {
     if (sStorage->partyMenuMoveTimer != 20)
@@ -3632,6 +4238,7 @@ bool8 HidePartyMenu(void)
 
     return FALSE;
 }
+
 void UpdateCloseBoxButtonTilemap(bool8 state)
 {
     if (state)
@@ -3642,12 +4249,14 @@ void UpdateCloseBoxButtonTilemap(bool8 state)
     sub_080D21B8(2);
     ScheduleBgCopyTilemapToVram(1);
 }
+
 void sub_080CA224(void)
 {
     sStorage->closeBoxFlashing = TRUE;
     sStorage->closeBoxFlashTimer = 30;
     sStorage->closeBoxFlashState = TRUE;
 }
+
 void StopFlashingCloseBoxButton(void)
 {
     if (sStorage->closeBoxFlashing)
@@ -3666,6 +4275,7 @@ void UpdateCloseBoxButtonFlash(void)
         UpdateCloseBoxButtonTilemap(sStorage->closeBoxFlashState);
     }
 }
+
 void sub_080CA2D8(void)
 {
     u8 i;
@@ -3709,6 +4319,7 @@ void sub_080CA384(void)
     sub_080D21B8(1);
     ScheduleBgCopyTilemapToVram(1);
 }
+
 void SetUpDoShowPartyMenu(void)
 {
     sStorage->showPartyMenuState = 0;
@@ -3741,6 +4352,7 @@ bool8 DoShowPartyMenu(void)
 
     return TRUE;
 }
+
 void sub_080CA444(void)
 {
     if (sLastUsedBox != StorageGetCurrentBox())
@@ -3749,6 +4361,7 @@ void sub_080CA444(void)
         VarSet(VAR_PC_BOX_TO_SEND_MON, StorageGetCurrentBox());
     }
 }
+
 void sub_080CA480(void)
 {
     SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(0) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(29));
@@ -3756,6 +4369,7 @@ void sub_080CA480(void)
     FillBgTilemapBufferRect(0, 0, 0, 0, 32, 20, 17);
     CopyBgTilemapBufferToVram(0);
 }
+
 void PrintStorageActionText(u8 id)
 {
     u8 *txtPtr;
@@ -3803,6 +4417,7 @@ void ShowYesNoWindow(s8 cursorPos)
     CreateYesNoMenuAtPos(&sYesNoWindowTemplate, 1, 2, 2, 11, 14, 0);
     Menu_MoveCursorNoWrapAround(cursorPos);
 }
+
 void ClearBottomWindow(void)
 {
     ClearStdWindowAndFrameToTransparent(1, 0);
@@ -3820,6 +4435,7 @@ void AddWallpaperSetsMenu(void)
         SetMenuText(MENU_FRIENDS);
     AddMenu();
 }
+
 void AddWallpapersMenu(u8 wallpaperSet)
 {
     InitMenu();
@@ -3852,6 +4468,7 @@ void AddWallpapersMenu(u8 wallpaperSet)
     }
     AddMenu();
 }
+
 u8 GetCurrentBoxOption(void)
 {
     return sCurrentBoxOption;
@@ -3873,6 +4490,7 @@ void sub_080CA720(void)
         StartCursorAnim(3);
     }
 }
+
 void sub_080CA778(void)
 {
     u16 i;
@@ -3890,6 +4508,7 @@ void sub_080CA778(void)
     sStorage->movingMonSprite = NULL;
     sStorage->unkUnused1 = 0;
 }
+
 u8 GetMonIconPriorityByCursorPos(void)
 {
     u8 inBox = IsCursorInBox();
@@ -3906,6 +4525,7 @@ void CreateMovingMonIcon(void)
     sStorage->movingMonSprite = sub_080CBAA4(species, personality, 0, 0, priority, 7);
     sStorage->movingMonSprite->callback = SpriteCB_HeldMon;
 }
+
 void sub_080CA89C(u8 boxId)
 {
     u8 boxPosition;
@@ -3946,6 +4566,7 @@ void sub_080CA89C(u8 boxId)
         }
     }
 }
+
 void sub_080CA9B4(u8 boxPosition)
 {
     u16 species = GetCurrentBoxMonData(boxPosition, MON_DATA_SPECIES_OR_EGG);
@@ -3961,6 +4582,7 @@ void sub_080CA9B4(u8 boxPosition)
             sStorage->boxMonsSprites[boxPosition]->oam.objMode = ST_OAM_OBJ_BLEND;
     }
 }
+
 void sub_080CAA64(s16 speed)
 {
     u16 i;
@@ -3975,6 +4597,7 @@ void sub_080CAA64(s16 speed)
         }
     }
 }
+
 void sub_080CAAA8(struct Sprite *sprite)
 {
     if (sprite->data[1] != 0)
@@ -3989,6 +4612,7 @@ void sub_080CAAA8(struct Sprite *sprite)
         sprite->callback = SpriteCallbackDummy;
     }
 }
+
 void sub_080CAAEC(struct Sprite *sprite)
 {
     if (sprite->data[4] != 0)
@@ -4004,6 +4628,7 @@ void sub_080CAAEC(struct Sprite *sprite)
             sprite->callback = SpriteCallbackDummy;
     }
 }
+
 void DestroyAllIconsInRow(u8 column)
 {
     u16 row;
@@ -4019,6 +4644,7 @@ void DestroyAllIconsInRow(u8 column)
         boxPosition += IN_BOX_COLUMNS;
     }
 }
+
 u8 sub_080CAB6C(u8 column, u16 distance, s16 speed)
 {
     s32 i;
@@ -4078,6 +4704,7 @@ u8 sub_080CAB6C(u8 column, u16 distance, s16 speed)
 
     return iconsCreated;
 }
+
 void sub_080CAD40(u8 boxId, s8 direction)
 {
     sStorage->iconScrollState = 0;
@@ -4095,6 +4722,7 @@ void sub_080CAD40(u8 boxId, s8 direction)
     sStorage->iconScrollPos = (24 * sStorage->iconScrollCurColumn) + 100;
     sub_080CAA64(sStorage->iconScrollSpeed);
 }
+
 bool8 sub_080CADF8(void)
 {
     if (sStorage->iconScrollDistance != 0)
@@ -4139,6 +4767,7 @@ bool8 sub_080CADF8(void)
 
     return TRUE;
 }
+
 void SetBoxSpeciesAndPersonalities(u8 a)
 {
     s32 i, j, boxPosition;
@@ -4240,7 +4869,6 @@ u8 GetNumPartySpritesCompacting(void)
     return sStorage->numPartyToCompact;
 }
 
-
 void sub_080CB244(struct Sprite *sprite, u16 partyId)
 {
     s16 x, y;
@@ -4295,6 +4923,7 @@ void DestroyMovingMonIcon(void)
         sStorage->movingMonSprite = NULL;
     }
 }
+
 void sub_080CB364(s16 yDelta)
 {
     u16 i, posY;
@@ -4322,6 +4951,7 @@ void DestroyPartyMonIcon(u8 partyId)
         sStorage->partySprites[partyId] = NULL;
     }
 }
+
 void DestroyAllPartyMonIcons(void)
 {
     u16 i;
@@ -4335,11 +4965,13 @@ void DestroyAllPartyMonIcons(void)
         }
     }
 }
+
 void SetPartyMonIconObjMode(u8 partyId, u8 objMode)
 {
     if (sStorage->partySprites[partyId] != NULL)
         sStorage->partySprites[partyId]->oam.objMode = objMode;
 }
+
 void sub_080CB488(u8 mode, u8 id)
 {
     if (mode == MODE_PARTY)
@@ -4587,10 +5219,12 @@ void sub_080CBBA0(u8 boxId)
 
     gTasks[taskId].data[2] = boxId;
 }
+
 bool8 sub_080CBBD0(void)
 {
     return FuncIsActiveTask(sub_080CBBE4);
 }
+
 void sub_080CBBE4(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
@@ -5466,7 +6100,7 @@ u8 GetSavedCursorPos(void)
 
 void InitMonPlaceChange(u8 type)
 {
-    static bool8 (*const placeChangeFuncs[])(void) STORAGE_MOVE_FUNCS =
+    static bool8 (*const placeChangeFuncs[])(void) =
     {
         [CHANGE_GRAB]  = MonPlaceChange_Grab,
         [CHANGE_PLACE] = MonPlaceChange_Place,
@@ -5476,6 +6110,16 @@ void InitMonPlaceChange(u8 type)
     sStorage->monPlaceChangeFunc = placeChangeFuncs[type];
     sStorage->monPlaceChangeState = 0;
 }
+
+static const struct RestrictedReleaseMove sRestrictedReleaseMoves[] =
+{
+    {MAP_GROUPS_COUNT, 0, MOVE_SURF},
+    {MAP_GROUPS_COUNT, 0, MOVE_DIVE},
+    {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F), MOVE_STRENGTH},
+    {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F), MOVE_ROCK_SMASH},
+    {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MOVE_STRENGTH},
+    {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MOVE_ROCK_SMASH},
+};
 
 void InitMultiMonPlaceChange(bool8 isMoving)
 {
@@ -5672,8 +6316,6 @@ void sub_080CD888(void)
     TryRefreshDisplayMon();
 }
 
-
-
 void SetMovedMonData(u8 boxId, u8 position)
 {
     if (boxId == TOTAL_BOXES_COUNT)
@@ -5747,7 +6389,6 @@ bool8 TryStorePartyMonInBox(u8 boxId)
     StartSpriteAnim(sStorage->cursorSprite, 1);
     return TRUE;
 }
-
 
 void sub_080CDAA8(void)
 {
@@ -6280,7 +6921,6 @@ void SetCursorMonData(const void *data, u8 mode)
     }
 }
 
-
 bool8 HandleInput_InBox(void)
 {
     switch (sStorage->inBoxMovingMode)
@@ -6434,8 +7074,6 @@ bool8 InBoxInput_Normal(void)
     return retVal;
 }
 
-
-
 bool8 InBoxInput_GrabbingMultiple(void)
 {
     if (JOY_HELD(A_BUTTON))
@@ -6511,7 +7149,6 @@ bool8 InBoxInput_GrabbingMultiple(void)
         }
     }
 }
-
 
 bool8 InBoxInput_MovingMultiple(void)
 {
@@ -6593,8 +7230,6 @@ bool8 InBoxInput_MovingMultiple(void)
         return INPUT_NONE;
     }
 }
-
-
 
 bool8 HandleInput_InParty(void)
 {
@@ -6719,7 +7354,6 @@ bool8 HandleInput_InParty(void)
     return retVal;
 }
 
-
 bool8 HandleInput_OnBox(void)
 {
     u8 retVal;
@@ -6790,7 +7424,6 @@ bool8 HandleInput_OnBox(void)
 
     return retVal;
 }
-
 
 bool8 HandleInput_OnButtons(void)
 {
@@ -6865,11 +7498,9 @@ bool8 HandleInput_OnButtons(void)
     return retVal;
 }
 
-
-
 u8 sub_080CF268(void)
 {
-    static const struct InputFunc inputFuncs[] STORAGE_INPUT_FUNCS =
+    static const struct InputFunc inputFuncs[] =
     {
         {HandleInput_InBox,     CURSOR_AREA_IN_BOX},
         {HandleInput_InParty,   CURSOR_AREA_IN_PARTY},
@@ -6961,6 +7592,7 @@ u8 SetMenuTexts_Mon(void)
     SetMenuText(MENU_CANCEL);
     return TRUE;
 }
+
 u8 SetMenuTexts_Item(void)
 {
     if (sStorage->displayMonSpecies == SPECIES_EGG)
@@ -7006,11 +7638,13 @@ u8 SetMenuTexts_Item(void)
     SetMenuText(MENU_CANCEL);
     return TRUE;
 }
+
 void sub_080CF470(struct Sprite *sprite)
 {
     sprite->x = sStorage->cursorSprite->x;
     sprite->y = sStorage->cursorSprite->y + 20;
 }
+
 void sub_080CF490(void)
 {
     u16 x;
@@ -7031,46 +7665,46 @@ void sub_080CF490(void)
         {}
     };
 
-    static const struct OamData sOamData_Cursor STORAGE_CURSOR_OBJECTS =
+    static const struct OamData sOamData_Cursor =
     {
         .shape = SPRITE_SHAPE(32x32),
         .size = SPRITE_SIZE(32x32),
         .priority = 1,
     };
 
-    static const struct OamData sOamData_CursorShadow STORAGE_CURSOR_OBJECTS =
+    static const struct OamData sOamData_CursorShadow =
     {
         .shape = SPRITE_SHAPE(16x16),
         .size = SPRITE_SIZE(16x16),
         .priority = 1,
     };
 
-    static const union AnimCmd sAnim_Cursor_Bouncing[] STORAGE_CURSOR_OBJECTS =
+    static const union AnimCmd sAnim_Cursor_Bouncing[] =
     {
         ANIMCMD_FRAME(0, 30),
         ANIMCMD_FRAME(16, 30),
         ANIMCMD_JUMP(0)
     };
 
-    static const union AnimCmd sAnim_Cursor_Still[] STORAGE_CURSOR_OBJECTS =
+    static const union AnimCmd sAnim_Cursor_Still[] =
     {
         ANIMCMD_FRAME(0, 5),
         ANIMCMD_END
     };
 
-    static const union AnimCmd sAnim_Cursor_Open[] STORAGE_CURSOR_OBJECTS =
+    static const union AnimCmd sAnim_Cursor_Open[] =
     {
         ANIMCMD_FRAME(32, 5),
         ANIMCMD_END
     };
 
-    static const union AnimCmd sAnim_Cursor_Fist[] STORAGE_CURSOR_OBJECTS =
+    static const union AnimCmd sAnim_Cursor_Fist[] =
     {
         ANIMCMD_FRAME(48, 5),
         ANIMCMD_END
     };
 
-    static const union AnimCmd *const sAnims_Cursor[] STORAGE_CURSOR_OBJECTS =
+    static const union AnimCmd *const sAnims_Cursor[] =
     {
         [CURSOR_ANIM_BOUNCE] = sAnim_Cursor_Bouncing,
         [CURSOR_ANIM_STILL]  = sAnim_Cursor_Still,
@@ -7078,7 +7712,7 @@ void sub_080CF490(void)
         [CURSOR_ANIM_FIST]   = sAnim_Cursor_Fist
     };
 
-    static const struct SpriteTemplate sSpriteTemplate_Cursor STORAGE_CURSOR_OBJECTS =
+    static const struct SpriteTemplate sSpriteTemplate_Cursor =
     {
         .tileTag = GFXTAG_CURSOR,
         .paletteTag = PALTAG_MISC_2,
@@ -7089,7 +7723,7 @@ void sub_080CF490(void)
         .callback = SpriteCallbackDummy,
     };
 
-    static const struct SpriteTemplate sSpriteTemplate_CursorShadow STORAGE_CURSOR_OBJECTS =
+    static const struct SpriteTemplate sSpriteTemplate_CursorShadow =
     {
         .tileTag = GFXTAG_CURSOR_SHADOW,
         .paletteTag = PALTAG_MISC_2,
@@ -7144,6 +7778,168 @@ void sub_080CF490(void)
         sStorage->cursorShadowSprite = NULL;
     }
 }
+
+static const u8 *const sMenuTexts[] =
+{
+    [MENU_CANCEL]     = gPCText_Cancel,
+    [MENU_STORE]      = gPCText_Store,
+    [MENU_WITHDRAW]   = gPCText_Withdraw,
+    [MENU_MOVE]       = gPCText_Move,
+    [MENU_SHIFT]      = gPCText_Shift,
+    [MENU_PLACE]      = gPCText_Place,
+    [MENU_SUMMARY]    = gPCText_Summary,
+    [MENU_RELEASE]    = gPCText_Release,
+    [MENU_MARK]       = gPCText_Mark,
+    [MENU_JUMP]       = gPCText_Jump,
+    [MENU_WALLPAPER]  = gPCText_Wallpaper,
+    [MENU_NAME]       = gPCText_Name,
+    [MENU_TAKE]       = gPCText_Take,
+    [MENU_GIVE]       = gPCText_Give,
+    [MENU_GIVE_2]     = gPCText_Give,
+    [MENU_SWITCH]     = gPCText_Switch,
+    [MENU_BAG]        = gPCText_Bag,
+    [MENU_INFO]       = gPCText_Info,
+    [MENU_SCENERY_1]  = gPCText_Scenery1,
+    [MENU_SCENERY_2]  = gPCText_Scenery2,
+    [MENU_SCENERY_3]  = gPCText_Scenery3,
+    [MENU_ETCETERA]   = gPCText_Etcetera,
+    [MENU_FRIENDS]    = gPCText_Friends,
+    [MENU_FOREST]     = gPCText_Forest,
+    [MENU_CITY]       = gPCText_City,
+    [MENU_DESERT]     = gPCText_Desert,
+    [MENU_SAVANNA]    = gPCText_Savanna,
+    [MENU_CRAG]       = gPCText_Crag,
+    [MENU_VOLCANO]    = gPCText_Volcano,
+    [MENU_SNOW]       = gPCText_Snow,
+    [MENU_CAVE]       = gPCText_Cave,
+    [MENU_BEACH]      = gPCText_Beach,
+    [MENU_SEAFLOOR]   = gPCText_Seafloor,
+    [MENU_RIVER]      = gPCText_River,
+    [MENU_SKY]        = gPCText_Sky,
+    [MENU_POLKADOT]   = gPCText_PolkaDot,
+    [MENU_POKECENTER] = gPCText_Pokecenter,
+    [MENU_MACHINE]    = gPCText_Machine,
+    [MENU_SIMPLE]     = gPCText_Simple,
+};
+
+static const struct WindowTemplate sWindowTemplate_MultiMove =
+{
+    .bg = 0,
+    .tilemapLeft = 10,
+    .tilemapTop = 3,
+    .width = 20,
+    .height = 18,
+    .paletteNum = 9,
+    .baseBlock = 0xA,
+};
+
+static const u32 sItemInfoFrame_Gfx[] =
+INCGFX_U32("graphics/pokemon_storage/item_info_frame.png", ".4bpp");
+
+static const struct OamData sOamData_ItemIcon =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_NORMAL,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x32),
+    .tileNum = 0,
+    .priority = 1,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AffineAnimCmd sAffineAnim_ItemIcon_Small[] =
+{
+    AFFINEANIMCMD_FRAME(128, 128, 0, 0),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_ItemIcon_Appear[] =
+{
+    AFFINEANIMCMD_FRAME(88, 88, 0, 0),
+    AFFINEANIMCMD_FRAME(5, 5, 0, 8),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_ItemIcon_Disappear[] =
+{
+    AFFINEANIMCMD_FRAME(128, 128, 0, 0),
+    AFFINEANIMCMD_FRAME(-5, -5, 0, 8),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_ItemIcon_PickUp[] =
+{
+    AFFINEANIMCMD_FRAME(128, 128, 0, 0),
+    AFFINEANIMCMD_FRAME(10, 10, 0, 12),
+    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_ItemIcon_PutDown[] =
+{
+    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
+    AFFINEANIMCMD_FRAME(-10, -10, 0, 12),
+    AFFINEANIMCMD_FRAME(128, 128, 0, 0),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_ItemIcon_PutAway[] =
+{
+    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
+    AFFINEANIMCMD_FRAME(-5, -5, 0, 16),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_ItemIcon_Large[] =
+{
+    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd *const sAffineAnims_ItemIcon[] =
+{
+    [ITEM_ANIM_NONE] = sAffineAnim_ItemIcon_Small,
+    [ITEM_ANIM_APPEAR] = sAffineAnim_ItemIcon_Appear,
+    [ITEM_ANIM_DISAPPEAR] = sAffineAnim_ItemIcon_Disappear,
+    [ITEM_ANIM_PICK_UP] = sAffineAnim_ItemIcon_PickUp,
+    [ITEM_ANIM_PUT_DOWN] = sAffineAnim_ItemIcon_PutDown,
+    [ITEM_ANIM_PUT_AWAY] = sAffineAnim_ItemIcon_PutAway,
+    [ITEM_ANIM_LARGE] = sAffineAnim_ItemIcon_Large
+};
+
+static const struct SpriteTemplate sSpriteTemplate_ItemIcon =
+{
+    .tileTag = GFXTAG_ITEM_ICON_0,
+    .paletteTag = PALTAG_ITEM_ICON_0,
+    .oam = &sOamData_ItemIcon,
+    .anims = gDummySpriteAnimTable,
+    .images = NULL,
+    .affineAnims = sAffineAnims_ItemIcon,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct TilemapDimensions sTilemapDimensions[][4] =
+{
+    [BG_TYPE_NORMAL] = {
+        { 256,  256},
+        { 512,  256},
+        { 256,  512},
+        { 512,  512},
+    },
+    [BG_TYPE_AFFINE] = {
+        { 128,  128},
+        { 256,  256},
+        { 512,  512},
+        {1024, 1024},
+    },
+};
+
 void sub_080CF640(void)
 {
     sAutoActionOn = !sAutoActionOn;
@@ -7154,7 +7950,6 @@ u8 GetCursorPosition(void)
 {
     return sCursorPosition;
 }
-
 
 void sub_080CF690(u8 *column, u8 *row)
 {
@@ -7429,7 +8224,6 @@ bool8 sub_080CFC50(void)
 
     return TRUE;
 }
-
 
 bool8 sub_080CFCC0(void)
 {
@@ -7807,7 +8601,6 @@ bool8 sub_080D0460(void)
     return TRUE;
 }
 
-
 void sub_080D0500(void)
 {
     s32 i;
@@ -8184,7 +8977,6 @@ void sub_080D0DC4(u8 id, const u32 *itemTiles, const u32 *itemPal)
     LoadPalette(sStorage->itemIconBuffer, sStorage->itemIcons[id].palIndex, PLTT_SIZE_4BPP);
 }
 
-
 void sub_080D0E74(u8 id, u8 animNum)
 {
     if (id >= MAX_ITEM_ICONS)
@@ -8193,8 +8985,6 @@ void sub_080D0E74(u8 id, u8 animNum)
     StartSpriteAffineAnim(sStorage->itemIcons[id].sprite, animNum);
 }
 
-// Kept as naked asm: JP callback IDs retain cases 6/7, so the US-shaped dispatcher
-// emits 0x134 rather than the JP 0x13C bytes and differs after relocation normalization.
 __attribute__((naked)) void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos)
 {
     __asm__(".syntax unified\n\t"
@@ -8383,8 +9173,6 @@ void Cb_HandleMovingMonFromParty(void)
     AddTextPrinterParameterized5(2, 1, description, 4, 0, 0, NULL, 0, 1);
 }
 
-void sub_080D1254(u32 x);
-
 void sub_080D10B8(void)
 {
     sStorage->itemInfoWindowOffset = 21;
@@ -8454,8 +9242,6 @@ void sub_080D12E8(struct Sprite *sprite)
         sprite->callback = SpriteCallbackDummy;
     }
 }
-
-void sub_080D1378(struct Sprite *sprite);
 
 void sub_080D1314(struct Sprite *sprite)
 {
@@ -8576,12 +9362,13 @@ void sub_080D156C(struct Sprite *sprite)
 }
 
 void nullsub_98(void) {}
+
 void nullsub_pss(void) {}
+
 u8 StorageGetCurrentBox(void)
 {
     return gPokemonStoragePtr->currentBox;
 }
-
 
 void SetCurrentBox(u8 boxId)
 {
@@ -8713,22 +9500,6 @@ void SetBoxWallpaper(u8 boxId, u8 wallpaperId)
         gPokemonStoragePtr->boxWallpapers[boxId] = wallpaperId;
 }
 
-bool8 CheckFreePokemonStorageSpace(void)
-{
-    s32 i, j;
-
-    for (i = 0; i < TOTAL_BOXES_COUNT; i++)
-    {
-        for (j = 0; j < IN_BOX_COUNT; j++)
-        {
-            if (!GetBoxMonData(&gPokemonStoragePtr->boxes[i][j], MON_DATA_SANITY_HAS_SPECIES))
-                return TRUE;
-        }
-    }
-
-    return FALSE;
-}
-
 s16 sub_080D19EC(struct BoxPokemon *boxMons, u8 currIndex, u8 maxIndex, u8 mode)
 {
     s16 i;
@@ -8756,6 +9527,22 @@ s16 sub_080D19EC(struct BoxPokemon *boxMons, u8 currIndex, u8 maxIndex, u8 mode)
     }
 
     return -1;
+}
+
+bool8 CheckFreePokemonStorageSpace(void)
+{
+    s32 i, j;
+
+    for (i = 0; i < TOTAL_BOXES_COUNT; i++)
+    {
+        for (j = 0; j < IN_BOX_COUNT; j++)
+        {
+            if (!GetBoxMonData(&gPokemonStoragePtr->boxes[i][j], MON_DATA_SANITY_HAS_SPECIES))
+                return TRUE;
+        }
+    }
+
+    return FALSE;
 }
 
 bool32 CheckBoxMonSanityAt(u32 boxId, u32 boxPosition)
@@ -8911,10 +9698,6 @@ void TilemapUtil_Free(void)
     Free(sTilemapUtil);
 }
 
-void sub_080D2200(u8 id);
-void sub_080D2298(u8 id);
-void sub_080D21B8(u8 id);
-
 void sub_080D1EA4(void)
 {
     s32 i;
@@ -8958,7 +9741,6 @@ void sub_080D1EE4(u8 id, u8 bg, const void *tilemap, u16 width, u16 height)
     sTilemapUtil[id].prev = sTilemapUtil[id].cur;
     sTilemapUtil[id].active = TRUE;
 }
-
 
 void sub_080D1FE0(u8 id, const void *tilemap)
 {
@@ -9098,8 +9880,6 @@ void UnkUtil_Run(void)
     }
 }
 
-void sub_080D2428(struct UnkUtilData *data);
-
 bool8 sub_080D238C(u8 *dest, u16 dLeft, u16 dTop, const u8 *src, u16 sLeft, u16 sTop, u16 width, u16 height, u16 unkArg)
 {
     struct UnkUtilData *data;
@@ -9129,8 +9909,6 @@ void sub_080D2428(struct UnkUtilData *data)
     }
 }
 
-void sub_080D24BC(struct UnkUtilData *data);
-
 bool8 sub_080D2460(void *dest, u16 dLeft, u16 dTop, u16 width, u16 height)
 {
     struct UnkUtilData *data;
@@ -9156,701 +9934,3 @@ void sub_080D24BC(struct UnkUtilData *data)
         data->dest += 64;
     }
 }
-
-#define STORAGE_MENUS __attribute__((section(".rodata.pokemon_storage_menus"), aligned(4)))
-
-static const struct PokemonStorageMenuText sMainMenuTexts[OPTIONS_COUNT] STORAGE_MENUS =
-{
-    [OPTION_WITHDRAW]   = {gText_WithdrawPokemon, gText_WithdrawMonDescription},
-    [OPTION_DEPOSIT]    = {gText_DepositPokemon,  gText_DepositMonDescription},
-    [OPTION_MOVE_MONS]  = {gText_MovePokemon,     gText_MoveMonDescription},
-    [OPTION_MOVE_ITEMS] = {gText_MoveItems,       gText_MoveItemsDescription},
-    [OPTION_EXIT]       = {gText_SeeYa,           gText_SeeYaDescription}
-};
-
-static const struct WindowTemplate sWindowTemplate_MainMenu STORAGE_MENUS =
-{
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 1,
-    .width = 17,
-    .height = 10,
-    .paletteNum = 15,
-    .baseBlock = 0x1,
-};
-
-static const union AnimCmd sAnim_ChooseBoxMenu_TopLeft[] STORAGE_MENUS =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_ChooseBoxMenu_BottomLeft[] STORAGE_MENUS =
-{
-    ANIMCMD_FRAME(4, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_ChooseBoxMenu_TopRight[] STORAGE_MENUS =
-{
-    ANIMCMD_FRAME(6, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_ChooseBoxMenu_BottomRight[] STORAGE_MENUS =
-{
-    ANIMCMD_FRAME(10, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd *const sAnims_ChooseBoxMenu[] STORAGE_MENUS =
-{
-    sAnim_ChooseBoxMenu_TopLeft,
-    sAnim_ChooseBoxMenu_BottomLeft,
-    sAnim_ChooseBoxMenu_TopRight,
-    sAnim_ChooseBoxMenu_BottomRight
-};
-
-static const union AffineAnimCmd sAffineAnim_ChooseBoxMenu[] STORAGE_MENUS =
-{
-    AFFINEANIMCMD_FRAME(0xE0, 0xE0, 0, 0),
-    AFFINEANIMCMD_END
-};
-
-// Unused
-static const union AffineAnimCmd *const sAffineAnims_ChooseBoxMenu[] STORAGE_MENUS =
-{
-    sAffineAnim_ChooseBoxMenu
-};
-
-static const u8 sText_OutOf30[] STORAGE_MENUS = _("/30");
-
-static const u16 sChooseBoxMenu_Pal[] STORAGE_MENUS = INCGFX_U16("graphics/pokemon_storage/box_selection_popup.pal", ".gbapal");
-static const u8 sChooseBoxMenuCenter_Gfx[] STORAGE_MENUS = INCGFX_U8("graphics/pokemon_storage/box_selection_popup_center.png", ".4bpp");
-static const u8 sChooseBoxMenuSides_Gfx[] STORAGE_MENUS = INCGFX_U8("graphics/pokemon_storage/box_selection_popup_sides.png", ".4bpp");
-
-#undef STORAGE_MENUS
-
-#define STORAGE_BACKGROUND __attribute__((section(".rodata.pokemon_storage_background"), aligned(4)))
-#define STORAGE_DISPLAY __attribute__((section(".rodata.pokemon_storage_display"), aligned(4)))
-#define STORAGE_SCROLLING_PALETTES __attribute__((section(".rodata.pokemon_storage_scrolling_palettes"), aligned(4)))
-#define STORAGE_INTERFACE __attribute__((section(".rodata.pokemon_storage_interface"), aligned(4)))
-
-static const u32 sScrollingBg_Gfx[] STORAGE_BACKGROUND = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.png", ".4bpp.lz");
-
-static const u32 sScrollingBg_Tilemap[] STORAGE_BACKGROUND = INCGFX_U32("graphics/pokemon_storage/scrolling_bg.bin", ".lz");
-
-static const u16 sDisplayMenu_Pal[] STORAGE_DISPLAY = INCGFX_U16("graphics/pokemon_storage/display_menu.pal", ".gbapal");
-
-static const u32 sDisplayMenu_Tilemap[] STORAGE_DISPLAY = INCGFX_U32("graphics/pokemon_storage/display_menu.bin", ".lz");
-
-static const u16 sPkmnData_Tilemap[] STORAGE_DISPLAY =
-{
-    0x0101, 0x0102, 0x0103, 0x0104, 0x0105, 0x0106, 0x0107, 0x0108,
-    0x0111, 0x0112, 0x0113, 0x0114, 0x0115, 0x0116, 0x0117, 0x0118,
-    0x2101, 0x2102, 0x2103, 0x2104, 0x2105, 0x2106, 0x2107, 0x2108,
-    0x2111, 0x2112, 0x2113, 0x2114, 0x2115, 0x2116, 0x2117, 0x2118,
-};
-
-static const u16 sInterface_Pal[] STORAGE_DISPLAY = INCGFX_U16("graphics/pokemon_storage/interface.pal", ".gbapal");
-
-static const u16 sPkmnDataGray_Pal[] STORAGE_DISPLAY = INCGFX_U16("graphics/pokemon_storage/pkmn_data_gray.pal", ".gbapal");
-
-
-static const u16 sScrollingBg_Pal[] STORAGE_SCROLLING_PALETTES = INCGFX_U16("graphics/pokemon_storage/scrolling_bg.pal", ".gbapal");
-
-static const u16 sScrollingBgMoveItems_Pal[] STORAGE_SCROLLING_PALETTES = INCGFX_U16("graphics/pokemon_storage/scrolling_bg_move_items.pal", ".gbapal");
-
-
-
-static const u16 sCloseBoxButton_Tilemap[] STORAGE_INTERFACE =
-{
-    0x014C, 0x014D, 0x014E, 0x014F, 0x0170, 0x0171, 0x0172, 0x0173,
-    0x0174, 0x015C, 0x015D, 0x015E, 0x015F, 0x0180, 0x0181, 0x0182,
-    0x0183, 0x0184, 0x0175, 0x0176, 0x0177, 0x0178, 0x0179, 0x017A,
-    0x017B, 0x017C, 0x017D, 0x0185, 0x0186, 0x0187, 0x0188, 0x0189,
-    0x018A, 0x018B, 0x018C, 0x018D,
-};
-
-static const u16 sPartySlotFilled_Tilemap[] STORAGE_INTERFACE =
-{
-    0x1140, 0x1141, 0x1141, 0x1142, 0x1150, 0x1151, 0x1151, 0x1152,
-    0x1160, 0x1161, 0x1161, 0x1162,
-};
-
-static const u16 sPartySlotEmpty_Tilemap[] STORAGE_INTERFACE =
-{
-    0x1143, 0x1144, 0x1144, 0x1145, 0x1153, 0x1154, 0x1154, 0x1155,
-    0x1163, 0x1164, 0x1164, 0x1165,
-};
-
-static const u16 sWaveform_Pal[] STORAGE_INTERFACE = INCGFX_U16("graphics/pokemon_storage/waveform.png", ".gbapal");
-
-static const u32 sWaveform_Gfx[] STORAGE_INTERFACE = INCGFX_U32("graphics/pokemon_storage/waveform.png", ".4bpp");
-
-static const u16 sUnused_Pal[] STORAGE_INTERFACE = INCGFX_U16("graphics/pokemon_storage/unused.pal", ".gbapal");
-
-static const u16 sTextWindows_Pal[] STORAGE_INTERFACE = INCGFX_U16("graphics/pokemon_storage/text_windows.pal", ".gbapal");
-
-static const struct WindowTemplate sWindowTemplates[] STORAGE_INTERFACE =
-{
-    // The panel below the currently displayed Pokémon
-    [WIN_DISPLAY_INFO] = {
-        .bg = 1,
-        .tilemapLeft = 1,
-        .tilemapTop = 11,
-        .width = 8,
-        .height = 7,
-        .paletteNum = 3,
-        .baseBlock = 0xC0,
-    },
-    [WIN_MESSAGE] = {
-        .bg = 0,
-        .tilemapLeft = 11,
-        .tilemapTop = 17,
-        .width = 18,
-        .height = 2,
-        .paletteNum = 15,
-        .baseBlock = 0x14,
-    },
-    [WIN_ITEM_DESC] = {
-        .bg = 0,
-        .tilemapLeft = 0,
-        .tilemapTop = 13,
-        .width = 21,
-        .height = 7,
-        .paletteNum = 15,
-        .baseBlock = 0x14,
-    },
-    DUMMY_WIN_TEMPLATE
-};
-
-static const struct BgTemplate sBgTemplates[] STORAGE_INTERFACE =
-{
-    {
-        .bg = 0,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 29,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 0,
-        .baseTile = 0
-    },
-    {
-        .bg = 1,
-        .charBaseIndex = 1,
-        .mapBaseIndex = 30,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 1,
-        .baseTile = 0x100
-    },
-    {
-        .bg = 2,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 27,
-        .screenSize = 1,
-        .paletteMode = 0,
-        .priority = 2,
-        .baseTile = 0
-    },
-    {
-        .bg = 3,
-        .charBaseIndex = 3,
-        .mapBaseIndex = 31,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 3,
-        .baseTile = 0
-    },
-};
-
-static const struct SpritePalette sWaveformSpritePalette STORAGE_INTERFACE =
-{
-    sWaveform_Pal, PALTAG_MISC_2
-};
-
-static const struct SpriteSheet sSpriteSheet_Waveform STORAGE_INTERFACE =
-{
-    sWaveform_Gfx, sizeof(sWaveform_Gfx), GFXTAG_WAVEFORM
-};
-
-static const struct OamData sOamData_DisplayMon;
-static const struct SpriteTemplate sSpriteTemplate_DisplayMon STORAGE_INTERFACE =
-{
-    .tileTag = GFXTAG_DISPLAY_MON,
-    .paletteTag = PALTAG_DISPLAY_MON,
-    .oam = &sOamData_DisplayMon,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-static const struct StorageMessage sMessages[] STORAGE_INTERFACE =
-{
-    [MSG_EXIT_BOX]             = {gText_ExitFromBox,             MSG_VAR_NONE},
-    [MSG_WHAT_YOU_DO]          = {gText_WhatDoYouWantToDo,       MSG_VAR_NONE},
-    [MSG_PICK_A_THEME]         = {gText_PleasePickATheme,        MSG_VAR_NONE},
-    [MSG_PICK_A_WALLPAPER]     = {gText_PickTheWallpaper,        MSG_VAR_NONE},
-    [MSG_IS_SELECTED]          = {gText_PkmnIsSelected,          MSG_VAR_MON_NAME_1},
-    [MSG_JUMP_TO_WHICH_BOX]    = {gText_JumpToWhichBox,          MSG_VAR_NONE},
-    [MSG_DEPOSIT_IN_WHICH_BOX] = {gText_DepositInWhichBox,       MSG_VAR_NONE},
-    [MSG_WAS_DEPOSITED]        = {gText_PkmnWasDeposited,        MSG_VAR_MON_NAME_1},
-    [MSG_BOX_IS_FULL]          = {gText_BoxIsFull2,              MSG_VAR_NONE},
-    [MSG_RELEASE_POKE]         = {gText_ReleaseThisPokemon,      MSG_VAR_NONE},
-    [MSG_WAS_RELEASED]         = {gText_PkmnWasReleased,         MSG_VAR_RELEASE_MON_1},
-    [MSG_BYE_BYE]              = {gText_ByeByePkmn,              MSG_VAR_RELEASE_MON_3},
-    [MSG_MARK_POKE]            = {gText_MarkYourPkmn,            MSG_VAR_NONE},
-    [MSG_LAST_POKE]            = {gText_ThatsYourLastPkmn,       MSG_VAR_NONE},
-    [MSG_PARTY_FULL]           = {gText_YourPartysFull,          MSG_VAR_NONE},
-    [MSG_HOLDING_POKE]         = {gText_YoureHoldingAPkmn,       MSG_VAR_NONE},
-    [MSG_WHICH_ONE_WILL_TAKE]  = {gText_WhichOneWillYouTake,     MSG_VAR_NONE},
-    [MSG_CANT_RELEASE_EGG]     = {gText_YouCantReleaseAnEgg,     MSG_VAR_NONE},
-    [MSG_CONTINUE_BOX]         = {gText_ContinueBoxOperations,   MSG_VAR_NONE},
-    [MSG_CAME_BACK]            = {gText_PkmnCameBack,            MSG_VAR_MON_NAME_1},
-    [MSG_WORRIED]              = {gText_WasItWorriedAboutYou,    MSG_VAR_NONE},
-    [MSG_SURPRISE]             = {gText_FourEllipsesExclamation, MSG_VAR_NONE},
-    [MSG_PLEASE_REMOVE_MAIL]   = {gText_PleaseRemoveTheMail,     MSG_VAR_NONE},
-    [MSG_IS_SELECTED2]         = {gText_PkmnIsSelected,          MSG_VAR_ITEM_NAME},
-    [MSG_GIVE_TO_MON]          = {gText_GiveToAPkmn,             MSG_VAR_NONE},
-    [MSG_PLACED_IN_BAG]        = {gText_PlacedItemInBag,         MSG_VAR_ITEM_NAME},
-    [MSG_BAG_FULL]             = {gText_BagIsFull2,              MSG_VAR_NONE},
-    [MSG_PUT_IN_BAG]           = {gText_PutItemInBag,            MSG_VAR_NONE},
-    [MSG_ITEM_IS_HELD]         = {gText_ItemIsNowHeld,           MSG_VAR_ITEM_NAME},
-    [MSG_CHANGED_TO_ITEM]      = {gText_ChangedToNewItem,        MSG_VAR_ITEM_NAME},
-    [MSG_CANT_STORE_MAIL]      = {gText_MailCantBeStored,        MSG_VAR_NONE},
-};
-
-static const struct WindowTemplate sYesNoWindowTemplate STORAGE_INTERFACE =
-{
-    .bg = 0,
-    .tilemapLeft = 24,
-    .tilemapTop = 11,
-    .width = 5,
-    .height = 4,
-    .paletteNum = 15,
-    .baseBlock = 0x5C,
-};
-
-static const struct OamData sOamData_DisplayMon STORAGE_INTERFACE =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(64x64),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(64x64),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0
-};
-
-static const struct OamData sOamData_Waveform STORAGE_INTERFACE =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x8),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x8),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0
-};
-
-static const union AnimCmd sAnim_Waveform_LeftOff[] STORAGE_INTERFACE =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Waveform_LeftOn[] STORAGE_INTERFACE =
-{
-    ANIMCMD_FRAME(2, 8),
-    ANIMCMD_FRAME(4, 8),
-    ANIMCMD_FRAME(6, 8),
-    ANIMCMD_JUMP(0)
-};
-
-static const union AnimCmd sAnim_Waveform_RightOff[] STORAGE_INTERFACE =
-{
-    ANIMCMD_FRAME(8, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Waveform_RightOn[] STORAGE_INTERFACE =
-{
-    ANIMCMD_FRAME(10, 8),
-    ANIMCMD_FRAME(4, 8),
-    ANIMCMD_FRAME(12, 8),
-    ANIMCMD_JUMP(0)
-};
-
-static const union AnimCmd *const sAnims_Waveform[] STORAGE_INTERFACE =
-{
-    sAnim_Waveform_LeftOff,
-    sAnim_Waveform_LeftOn,
-    sAnim_Waveform_RightOff,
-    sAnim_Waveform_RightOn
-};
-
-static const struct SpriteTemplate sSpriteTemplate_Waveform STORAGE_INTERFACE =
-{
-    .tileTag = GFXTAG_WAVEFORM,
-    .paletteTag = PALTAG_MISC_2,
-    .oam = &sOamData_Waveform,
-    .anims = sAnims_Waveform,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-static const struct OamData sOamData_MonIcon;
-static const struct SpriteTemplate sSpriteTemplate_MonIcon STORAGE_INTERFACE =
-{
-    .tileTag = GFXTAG_MON_ICON,
-    .paletteTag = PALTAG_MON_ICON_0,
-    .oam = &sOamData_MonIcon,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-static const struct OamData sOamData_MonIcon STORAGE_INTERFACE =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(32x32),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(32x32),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0
-};
-
-static const union AffineAnimCmd sAffineAnim_ReleaseMon_Release[] STORAGE_INTERFACE =
-{
-    AFFINEANIMCMD_FRAME(-2, -2, 0, 120),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_ReleaseMon_CameBack[] STORAGE_INTERFACE =
-{
-    AFFINEANIMCMD_FRAME(16, 16, 0, 0),
-    AFFINEANIMCMD_FRAME(16, 16, 0, 15),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd *const sAffineAnims_ReleaseMon[] STORAGE_INTERFACE =
-{
-    [RELEASE_ANIM_RELEASE]   = sAffineAnim_ReleaseMon_Release,
-    [RELEASE_ANIM_CAME_BACK] = sAffineAnim_ReleaseMon_CameBack
-};
-
-#undef STORAGE_BACKGROUND
-#undef STORAGE_DISPLAY
-#undef STORAGE_SCROLLING_PALETTES
-#undef STORAGE_INTERFACE
-
-#define DEFAULT_WALLPAPER_DATA __attribute__((section(".rodata.pokemon_storage_wallpapers"), aligned(4)))
-#define WALDA_ZIGZAGOON_SCREEN_DATA __attribute__((section(".rodata.pokemon_storage_walda_zigzagoon_screen"), aligned(4)))
-#define WALDA_DIAGONAL_BLOCK_DATA __attribute__((section(".rodata.pokemon_storage_walda_diagonal_block"), aligned(4)))
-#define WALDA_BACKGROUND_DATA __attribute__((section(".rodata.pokemon_storage_walda_backgrounds"), aligned(4)))
-#define WALDA_ICONS_AQUA_DOT_DATA __attribute__((section(".rodata.pokemon_storage_walda_icons_aqua_dot"), aligned(4)))
-#define WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA __attribute__((section(".rodata.pokemon_storage_walda_icons_line_circle_ribbon"), aligned(4)))
-#define WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA __attribute__((section(".rodata.pokemon_storage_walda_icons_four_circles_latis"), aligned(4)))
-#define WALDA_ICONS_MINUN_MAGMA_DATA __attribute__((section(".rodata.pokemon_storage_walda_icons_minun_magma"), aligned(4)))
-#define WALDA_WALLPAPER_TABLES_DATA __attribute__((section(".rodata.pokemon_storage_walda_tables"), aligned(4)))
-#define STORAGE_UNUSED_COLOR_DATA __attribute__((section(".rodata.pokemon_storage_unused_color"), aligned(4)))
-
-#include "data/wallpapers.h"
-
-static const u16 sUnusedColor STORAGE_UNUSED_COLOR_DATA = RGB(26, 29, 8);
-
-#undef DEFAULT_WALLPAPER_DATA
-#undef WALDA_ZIGZAGOON_SCREEN_DATA
-#undef WALDA_DIAGONAL_BLOCK_DATA
-#undef WALDA_BACKGROUND_DATA
-#undef WALDA_ICONS_AQUA_DOT_DATA
-#undef WALDA_ICONS_LINE_CIRCLE_RIBBON_DATA
-#undef WALDA_ICONS_FOUR_CIRCLES_LATIS_DATA
-#undef WALDA_ICONS_MINUN_MAGMA_DATA
-#undef WALDA_WALLPAPER_TABLES_DATA
-#undef STORAGE_UNUSED_COLOR_DATA
-
-static const struct SpriteSheet sSpriteSheet_Arrow STORAGE_TAIL_COMMON =
-{sArrow_Gfx, 128, GFXTAG_ARROW};
-
-static const struct OamData sOamData_BoxTitle STORAGE_TAIL_COMMON =
-{
-    .shape = SPRITE_SHAPE(32x16),
-    .size = SPRITE_SIZE(32x16),
-    .priority = 2
-};
-
-static const union AnimCmd sAnim_BoxTitle_Left[] STORAGE_TAIL_COMMON =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_BoxTitle_Right[] STORAGE_TAIL_COMMON =
-{
-    ANIMCMD_FRAME(8, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd *const sAnims_BoxTitle[] STORAGE_TAIL_COMMON =
-{
-    sAnim_BoxTitle_Left,
-    sAnim_BoxTitle_Right
-};
-
-static const struct SpriteTemplate sSpriteTemplate_BoxTitle STORAGE_TAIL_COMMON =
-{
-    .tileTag = GFXTAG_BOX_TITLE,
-    .paletteTag = PALTAG_BOX_TITLE,
-    .oam = &sOamData_BoxTitle,
-    .anims = sAnims_BoxTitle,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy
-};
-
-static const struct OamData sOamData_Arrow STORAGE_TAIL_COMMON =
-{
-    .shape = SPRITE_SHAPE(8x16),
-    .size = SPRITE_SIZE(8x16),
-    .priority = 2
-};
-
-static const union AnimCmd sAnim_Arrow_Left[] STORAGE_TAIL_COMMON =
-{
-    ANIMCMD_FRAME(0, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Arrow_Right[] STORAGE_TAIL_COMMON =
-{
-    ANIMCMD_FRAME(2, 5),
-    ANIMCMD_END
-};
-
-static const union AnimCmd *const sAnims_Arrow[] STORAGE_TAIL_COMMON =
-{
-    sAnim_Arrow_Left,
-    sAnim_Arrow_Right
-};
-
-static const struct SpriteTemplate sSpriteTemplate_Arrow STORAGE_TAIL_COMMON =
-{
-    .tileTag = GFXTAG_ARROW,
-    .paletteTag = PALTAG_MISC_2,
-    .oam = &sOamData_Arrow,
-    .anims = sAnims_Arrow,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = sub_080CCA8C
-};
-
-static const u16 sHandCursor_Pal[] STORAGE_TAIL_COMMON =
-INCGFX_U16("graphics/pokemon_storage/hand_cursor.png", ".gbapal");
-
-static const u8 sHandCursor_Gfx[] STORAGE_TAIL_COMMON =
-INCGFX_U8("graphics/pokemon_storage/hand_cursor.png", ".4bpp");
-
-static const u8 sHandCursorShadow_Gfx[] STORAGE_TAIL_COMMON =
-INCGFX_U8("graphics/pokemon_storage/hand_cursor_shadow.png", ".4bpp");
-
-static const struct RestrictedReleaseMove sRestrictedReleaseMoves[] STORAGE_RELEASE_MOVES =
-{
-    {MAP_GROUPS_COUNT, 0, MOVE_SURF},
-    {MAP_GROUPS_COUNT, 0, MOVE_DIVE},
-    {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F), MOVE_STRENGTH},
-    {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F), MOVE_ROCK_SMASH},
-    {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MOVE_STRENGTH},
-    {MAP_GROUP(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MAP_NUM(MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_2F), MOVE_ROCK_SMASH},
-};
-
-static const u8 *const sMenuTexts[] STORAGE_TAIL_MENUS =
-{
-    [MENU_CANCEL]     = gPCText_Cancel,
-    [MENU_STORE]      = gPCText_Store,
-    [MENU_WITHDRAW]   = gPCText_Withdraw,
-    [MENU_MOVE]       = gPCText_Move,
-    [MENU_SHIFT]      = gPCText_Shift,
-    [MENU_PLACE]      = gPCText_Place,
-    [MENU_SUMMARY]    = gPCText_Summary,
-    [MENU_RELEASE]    = gPCText_Release,
-    [MENU_MARK]       = gPCText_Mark,
-    [MENU_JUMP]       = gPCText_Jump,
-    [MENU_WALLPAPER]  = gPCText_Wallpaper,
-    [MENU_NAME]       = gPCText_Name,
-    [MENU_TAKE]       = gPCText_Take,
-    [MENU_GIVE]       = gPCText_Give,
-    [MENU_GIVE_2]     = gPCText_Give,
-    [MENU_SWITCH]     = gPCText_Switch,
-    [MENU_BAG]        = gPCText_Bag,
-    [MENU_INFO]       = gPCText_Info,
-    [MENU_SCENERY_1]  = gPCText_Scenery1,
-    [MENU_SCENERY_2]  = gPCText_Scenery2,
-    [MENU_SCENERY_3]  = gPCText_Scenery3,
-    [MENU_ETCETERA]   = gPCText_Etcetera,
-    [MENU_FRIENDS]    = gPCText_Friends,
-    [MENU_FOREST]     = gPCText_Forest,
-    [MENU_CITY]       = gPCText_City,
-    [MENU_DESERT]     = gPCText_Desert,
-    [MENU_SAVANNA]    = gPCText_Savanna,
-    [MENU_CRAG]       = gPCText_Crag,
-    [MENU_VOLCANO]    = gPCText_Volcano,
-    [MENU_SNOW]       = gPCText_Snow,
-    [MENU_CAVE]       = gPCText_Cave,
-    [MENU_BEACH]      = gPCText_Beach,
-    [MENU_SEAFLOOR]   = gPCText_Seafloor,
-    [MENU_RIVER]      = gPCText_River,
-    [MENU_SKY]        = gPCText_Sky,
-    [MENU_POLKADOT]   = gPCText_PolkaDot,
-    [MENU_POKECENTER] = gPCText_Pokecenter,
-    [MENU_MACHINE]    = gPCText_Machine,
-    [MENU_SIMPLE]     = gPCText_Simple,
-};
-
-static const struct WindowTemplate sWindowTemplate_MultiMove STORAGE_TAIL_MENUS =
-{
-    .bg = 0,
-    .tilemapLeft = 10,
-    .tilemapTop = 3,
-    .width = 20,
-    .height = 18,
-    .paletteNum = 9,
-    .baseBlock = 0xA,
-};
-
-static const u32 sItemInfoFrame_Gfx[] STORAGE_TAIL_MENUS =
-INCGFX_U32("graphics/pokemon_storage/item_info_frame.png", ".4bpp");
-
-static const struct OamData sOamData_ItemIcon STORAGE_TAIL_MENUS =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_NORMAL,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(32x32),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(32x32),
-    .tileNum = 0,
-    .priority = 1,
-    .paletteNum = 0,
-    .affineParam = 0
-};
-
-static const union AffineAnimCmd sAffineAnim_ItemIcon_Small[] STORAGE_TAIL_MENUS =
-{
-    AFFINEANIMCMD_FRAME(128, 128, 0, 0),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_ItemIcon_Appear[] STORAGE_TAIL_MENUS =
-{
-    AFFINEANIMCMD_FRAME(88, 88, 0, 0),
-    AFFINEANIMCMD_FRAME(5, 5, 0, 8),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_ItemIcon_Disappear[] STORAGE_TAIL_MENUS =
-{
-    AFFINEANIMCMD_FRAME(128, 128, 0, 0),
-    AFFINEANIMCMD_FRAME(-5, -5, 0, 8),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_ItemIcon_PickUp[] STORAGE_TAIL_MENUS =
-{
-    AFFINEANIMCMD_FRAME(128, 128, 0, 0),
-    AFFINEANIMCMD_FRAME(10, 10, 0, 12),
-    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_ItemIcon_PutDown[] STORAGE_TAIL_MENUS =
-{
-    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
-    AFFINEANIMCMD_FRAME(-10, -10, 0, 12),
-    AFFINEANIMCMD_FRAME(128, 128, 0, 0),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_ItemIcon_PutAway[] STORAGE_TAIL_MENUS =
-{
-    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
-    AFFINEANIMCMD_FRAME(-5, -5, 0, 16),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_ItemIcon_Large[] STORAGE_TAIL_MENUS =
-{
-    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd *const sAffineAnims_ItemIcon[] STORAGE_TAIL_MENUS =
-{
-    [ITEM_ANIM_NONE] = sAffineAnim_ItemIcon_Small,
-    [ITEM_ANIM_APPEAR] = sAffineAnim_ItemIcon_Appear,
-    [ITEM_ANIM_DISAPPEAR] = sAffineAnim_ItemIcon_Disappear,
-    [ITEM_ANIM_PICK_UP] = sAffineAnim_ItemIcon_PickUp,
-    [ITEM_ANIM_PUT_DOWN] = sAffineAnim_ItemIcon_PutDown,
-    [ITEM_ANIM_PUT_AWAY] = sAffineAnim_ItemIcon_PutAway,
-    [ITEM_ANIM_LARGE] = sAffineAnim_ItemIcon_Large
-};
-
-static const struct SpriteTemplate sSpriteTemplate_ItemIcon STORAGE_TAIL_MENUS =
-{
-    .tileTag = GFXTAG_ITEM_ICON_0,
-    .paletteTag = PALTAG_ITEM_ICON_0,
-    .oam = &sOamData_ItemIcon,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = sAffineAnims_ItemIcon,
-    .callback = SpriteCallbackDummy,
-};
-
-static const struct TilemapDimensions sTilemapDimensions[][4] STORAGE_TAIL_MENUS =
-{
-    [BG_TYPE_NORMAL] = {
-        { 256,  256},
-        { 512,  256},
-        { 256,  512},
-        { 512,  512},
-    },
-    [BG_TYPE_AFFINE] = {
-        { 128,  128},
-        { 256,  256},
-        { 512,  512},
-        {1024, 1024},
-    },
-};
-
-#undef STORAGE_TAIL_COMMON
-#undef STORAGE_MOVE_FUNCS
-#undef STORAGE_RELEASE_MOVES
-#undef STORAGE_INPUT_FUNCS
-#undef STORAGE_CURSOR_OBJECTS
-#undef STORAGE_TAIL_MENUS
