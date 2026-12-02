@@ -1845,7 +1845,7 @@ bool8 ScrCmd_settrainerflag(struct ScriptContext *ctx)
 {
     u16 index = VarGet(ScriptReadHalfword(ctx));
 
-    ClearTrainerFlag(index);
+    SetTrainerFlag(index);
     return FALSE;
 }
 
@@ -1853,7 +1853,7 @@ bool8 ScrCmd_cleartrainerflag(struct ScriptContext *ctx)
 {
     u16 index = VarGet(ScriptReadHalfword(ctx));
 
-    SetTrainerFlag(index);
+    ClearTrainerFlag(index);
     return FALSE;
 }
 

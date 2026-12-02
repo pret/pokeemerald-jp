@@ -1243,7 +1243,7 @@ void FldEffPoison_Start(void)
     CreateTask(Task_FieldPoisonEffect, 80);
 }
 
-bool32 sub_080FB730(void)
+bool32 FldEffPoison_IsActive(void)
 {
     return FuncIsActiveTask(Task_FieldPoisonEffect);
 }

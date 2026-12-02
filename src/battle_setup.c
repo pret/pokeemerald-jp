@@ -92,32 +92,27 @@ static void HandleRematchVarsOnBattleEnd(void);
 static const u8 *GetIntroSpeechOfApproachingTrainer(void);
 static const u8 *GetTrainerCantBattleSpeech(void);
 
-// JP: these live in the JP EWRAM section (0x02038868-0x0203889C);
-// wired via ld_script_jp.txt
-u16 sTrainerBattleMode __attribute__((section(".bss.sTrainerBattleMode"), aligned(2))) = 0;
-u16 gTrainerBattleOpponent_A __attribute__((section(".bss.gTrainerBattleOpponent_A"), aligned(2))) = 0;
-u16 gTrainerBattleOpponent_B __attribute__((section(".bss.gTrainerBattleOpponent_B"), aligned(2))) = 0;
-u16 gPartnerTrainerId __attribute__((section(".bss.gPartnerTrainerId"), aligned(2))) = 0;
-u16 sTrainerObjectEventLocalId __attribute__((section(".bss.sTrainerObjectEventLocalId"), aligned(2))) = 0;
-u8 *sTrainerAIntroSpeech __attribute__((section(".bss.sTrainerAIntroSpeech"), aligned(4))) = NULL;
-u8 *sTrainerBIntroSpeech __attribute__((section(".bss.sTrainerBIntroSpeech"), aligned(4))) = NULL;
-u8 *sTrainerADefeatSpeech __attribute__((section(".bss.sTrainerADefeatSpeech"), aligned(4))) = NULL;
-u8 *sTrainerBDefeatSpeech __attribute__((section(".bss.sTrainerBDefeatSpeech"), aligned(4))) = NULL;
-u8 *sTrainerVictorySpeech __attribute__((section(".bss.sTrainerVictorySpeech"), aligned(4))) = NULL;
-u8 *sTrainerCannotBattleSpeech __attribute__((section(".bss.sTrainerCannotBattleSpeech"), aligned(4))) = NULL;
-u8 *sTrainerBattleEndScript __attribute__((section(".bss.sTrainerBattleEndScript"), aligned(4))) = NULL;
-u8 *sTrainerABattleScriptRetAddr __attribute__((section(".bss.sTrainerABattleScriptRetAddr"), aligned(4))) = NULL;
-u8 *sTrainerBBattleScriptRetAddr __attribute__((section(".bss.sTrainerBBattleScriptRetAddr"), aligned(4))) = NULL;
-bool8 sShouldCheckTrainerBScript __attribute__((section(".bss.sShouldCheckTrainerBScript"), aligned(1))) = 0;
-u8 sNoOfPossibleTrainerRetScripts __attribute__((section(".bss.sNoOfPossibleTrainerRetScripts"), aligned(1))) = 0;
+EWRAM_DATA static u16 sTrainerBattleMode = 0;
+EWRAM_DATA u16 gTrainerBattleOpponent_A = 0;
+EWRAM_DATA u16 gTrainerBattleOpponent_B = 0;
+EWRAM_DATA u16 gPartnerTrainerId = 0;
+EWRAM_DATA static u16 sTrainerObjectEventLocalId = 0;
+EWRAM_DATA static u8 *sTrainerAIntroSpeech = NULL;
+EWRAM_DATA static u8 *sTrainerBIntroSpeech = NULL;
+EWRAM_DATA static u8 *sTrainerADefeatSpeech = NULL;
+EWRAM_DATA static u8 *sTrainerBDefeatSpeech = NULL;
+EWRAM_DATA static u8 *sTrainerVictorySpeech = NULL;
+EWRAM_DATA static u8 *sTrainerCannotBattleSpeech = NULL;
+EWRAM_DATA static u8 *sTrainerBattleEndScript = NULL;
+EWRAM_DATA static u8 *sTrainerABattleScriptRetAddr = NULL;
+EWRAM_DATA static u8 *sTrainerBBattleScriptRetAddr = NULL;
+EWRAM_DATA static bool8 sShouldCheckTrainerBScript = FALSE;
+EWRAM_DATA static u8 sNoOfPossibleTrainerRetScripts = 0;
 
-#define BATTLE_SETUP_CORE_DATA __attribute__((section(".rodata.battle_setup_core_data")))
-#define BATTLE_SETUP_REMATCH_DATA __attribute__((section(".rodata.battle_setup_rematch_data")))
-#define BATTLE_SETUP_LINK_DATA __attribute__((section(".rodata.battle_setup_link_data")))
 
 // The first transition is used if the enemy Pokémon are lower level than our Pokémon.
 // Otherwise, the second transition is used.
-static const u8 sBattleTransitionTable_Wild[][2] BATTLE_SETUP_CORE_DATA =
+static const u8 sBattleTransitionTable_Wild[][2] =
 {
     [TRANSITION_TYPE_NORMAL] = {B_TRANSITION_SLICE,          B_TRANSITION_WHITE_BARS_FADE},
     [TRANSITION_TYPE_CAVE]   = {B_TRANSITION_CLOCKWISE_WIPE, B_TRANSITION_GRID_SQUARES},
@@ -125,7 +120,7 @@ static const u8 sBattleTransitionTable_Wild[][2] BATTLE_SETUP_CORE_DATA =
     [TRANSITION_TYPE_WATER]  = {B_TRANSITION_WAVE,           B_TRANSITION_RIPPLE},
 };
 
-static const u8 sBattleTransitionTable_Trainer[][2] BATTLE_SETUP_CORE_DATA =
+static const u8 sBattleTransitionTable_Trainer[][2] =
 {
     [TRANSITION_TYPE_NORMAL] = {B_TRANSITION_POKEBALLS_TRAIL, B_TRANSITION_ANGLED_WIPES},
     [TRANSITION_TYPE_CAVE]   = {B_TRANSITION_SHUFFLE,         B_TRANSITION_BIG_POKEBALL},
@@ -134,7 +129,7 @@ static const u8 sBattleTransitionTable_Trainer[][2] BATTLE_SETUP_CORE_DATA =
 };
 
 // Battle Frontier (excluding Pyramid and Dome, which have their own tables below)
-static const u8 sBattleTransitionTable_BattleFrontier[] BATTLE_SETUP_CORE_DATA =
+static const u8 sBattleTransitionTable_BattleFrontier[] =
 {
     B_TRANSITION_FRONTIER_LOGO_WIGGLE,
     B_TRANSITION_FRONTIER_LOGO_WAVE,
@@ -150,14 +145,14 @@ static const u8 sBattleTransitionTable_BattleFrontier[] BATTLE_SETUP_CORE_DATA =
     B_TRANSITION_FRONTIER_CIRCLES_SYMMETRIC_SPIRAL_IN_SEQ
 };
 
-static const u8 sBattleTransitionTable_BattlePyramid[] BATTLE_SETUP_CORE_DATA =
+static const u8 sBattleTransitionTable_BattlePyramid[] =
 {
     B_TRANSITION_FRONTIER_SQUARES,
     B_TRANSITION_FRONTIER_SQUARES_SCROLL,
     B_TRANSITION_FRONTIER_SQUARES_SPIRAL
 };
 
-static const u8 sBattleTransitionTable_BattleDome[] BATTLE_SETUP_CORE_DATA =
+static const u8 sBattleTransitionTable_BattleDome[] =
 {
     B_TRANSITION_FRONTIER_LOGO_WIGGLE,
     B_TRANSITION_FRONTIER_SQUARES,
@@ -165,7 +160,7 @@ static const u8 sBattleTransitionTable_BattleDome[] BATTLE_SETUP_CORE_DATA =
     B_TRANSITION_FRONTIER_SQUARES_SPIRAL
 };
 
-static const struct TrainerBattleParameter sOrdinaryBattleParams[] BATTLE_SETUP_CORE_DATA =
+static const struct TrainerBattleParameter sOrdinaryBattleParams[] =
 {
     {&sTrainerBattleMode,           TRAINER_PARAM_LOAD_VAL_8BIT},
     {&gTrainerBattleOpponent_A,     TRAINER_PARAM_LOAD_VAL_16BIT},
@@ -178,7 +173,7 @@ static const struct TrainerBattleParameter sOrdinaryBattleParams[] BATTLE_SETUP_
     {&sTrainerBattleEndScript,      TRAINER_PARAM_LOAD_SCRIPT_RET_ADDR},
 };
 
-static const struct TrainerBattleParameter sContinueScriptBattleParams[] BATTLE_SETUP_CORE_DATA =
+static const struct TrainerBattleParameter sContinueScriptBattleParams[] =
 {
     {&sTrainerBattleMode,           TRAINER_PARAM_LOAD_VAL_8BIT},
     {&gTrainerBattleOpponent_A,     TRAINER_PARAM_LOAD_VAL_16BIT},
@@ -191,7 +186,7 @@ static const struct TrainerBattleParameter sContinueScriptBattleParams[] BATTLE_
     {&sTrainerBattleEndScript,      TRAINER_PARAM_LOAD_SCRIPT_RET_ADDR},
 };
 
-static const struct TrainerBattleParameter sDoubleBattleParams[] BATTLE_SETUP_CORE_DATA =
+static const struct TrainerBattleParameter sDoubleBattleParams[] =
 {
     {&sTrainerBattleMode,           TRAINER_PARAM_LOAD_VAL_8BIT},
     {&gTrainerBattleOpponent_A,     TRAINER_PARAM_LOAD_VAL_16BIT},
@@ -204,7 +199,7 @@ static const struct TrainerBattleParameter sDoubleBattleParams[] BATTLE_SETUP_CO
     {&sTrainerBattleEndScript,      TRAINER_PARAM_LOAD_SCRIPT_RET_ADDR},
 };
 
-static const struct TrainerBattleParameter sOrdinaryNoIntroBattleParams[] BATTLE_SETUP_CORE_DATA =
+static const struct TrainerBattleParameter sOrdinaryNoIntroBattleParams[] =
 {
     {&sTrainerBattleMode,           TRAINER_PARAM_LOAD_VAL_8BIT},
     {&gTrainerBattleOpponent_A,     TRAINER_PARAM_LOAD_VAL_16BIT},
@@ -217,7 +212,7 @@ static const struct TrainerBattleParameter sOrdinaryNoIntroBattleParams[] BATTLE
     {&sTrainerBattleEndScript,      TRAINER_PARAM_LOAD_SCRIPT_RET_ADDR},
 };
 
-static const struct TrainerBattleParameter sContinueScriptDoubleBattleParams[] BATTLE_SETUP_CORE_DATA =
+static const struct TrainerBattleParameter sContinueScriptDoubleBattleParams[] =
 {
     {&sTrainerBattleMode,           TRAINER_PARAM_LOAD_VAL_8BIT},
     {&gTrainerBattleOpponent_A,     TRAINER_PARAM_LOAD_VAL_16BIT},
@@ -230,7 +225,7 @@ static const struct TrainerBattleParameter sContinueScriptDoubleBattleParams[] B
     {&sTrainerBattleEndScript,      TRAINER_PARAM_LOAD_SCRIPT_RET_ADDR},
 };
 
-static const struct TrainerBattleParameter sTrainerBOrdinaryBattleParams[] BATTLE_SETUP_CORE_DATA =
+static const struct TrainerBattleParameter sTrainerBOrdinaryBattleParams[] =
 {
     {&sTrainerBattleMode,           TRAINER_PARAM_LOAD_VAL_8BIT},
     {&gTrainerBattleOpponent_B,     TRAINER_PARAM_LOAD_VAL_16BIT},
@@ -243,7 +238,7 @@ static const struct TrainerBattleParameter sTrainerBOrdinaryBattleParams[] BATTL
     {&sTrainerBattleEndScript,      TRAINER_PARAM_LOAD_SCRIPT_RET_ADDR},
 };
 
-static const struct TrainerBattleParameter sTrainerBContinueScriptBattleParams[] BATTLE_SETUP_CORE_DATA =
+static const struct TrainerBattleParameter sTrainerBContinueScriptBattleParams[] =
 {
     {&sTrainerBattleMode,           TRAINER_PARAM_LOAD_VAL_8BIT},
     {&gTrainerBattleOpponent_B,     TRAINER_PARAM_LOAD_VAL_16BIT},
@@ -263,7 +258,7 @@ static const struct TrainerBattleParameter sTrainerBContinueScriptBattleParams[]
     .mapNum = MAP_NUM(map),                                             \
 }
 
-const struct RematchTrainer gRematchTable[REMATCH_TABLE_ENTRIES] BATTLE_SETUP_REMATCH_DATA =
+const struct RematchTrainer gRematchTable[REMATCH_TABLE_ENTRIES] =
 {
     [REMATCH_ROSE] = REMATCH(TRAINER_ROSE_1, TRAINER_ROSE_2, TRAINER_ROSE_3, TRAINER_ROSE_4, TRAINER_ROSE_5, MAP_ROUTE118),
     [REMATCH_ANDRES] = REMATCH(TRAINER_ANDRES_1, TRAINER_ANDRES_2, TRAINER_ANDRES_3, TRAINER_ANDRES_4, TRAINER_ANDRES_5, MAP_ROUTE105),
@@ -345,7 +340,7 @@ const struct RematchTrainer gRematchTable[REMATCH_TABLE_ENTRIES] BATTLE_SETUP_RE
     [REMATCH_WALLACE] = REMATCH(TRAINER_WALLACE, TRAINER_WALLACE, TRAINER_WALLACE, TRAINER_WALLACE, TRAINER_WALLACE, MAP_EVER_GRANDE_CITY),
 };
 
-static const u16 sBadgeFlags[NUM_BADGES] BATTLE_SETUP_LINK_DATA =
+static const u16 sBadgeFlags[NUM_BADGES] =
 {
     FLAG_BADGE01_GET, FLAG_BADGE02_GET, FLAG_BADGE03_GET, FLAG_BADGE04_GET,
     FLAG_BADGE05_GET, FLAG_BADGE06_GET, FLAG_BADGE07_GET, FLAG_BADGE08_GET,
@@ -361,7 +356,7 @@ static void Task_BattleStart(u8 taskId)
     switch (tState)
     {
     case 0:
-        if (!sub_080FB730()) // JP: uses sub_080FB730 instead of FldEffPoison_IsActive
+        if (!FldEffPoison_IsActive())
         {
             BattleTransition_StartOnField(tTransition);
             ClearMirageTowerPulseBlendEffect();
@@ -989,14 +984,12 @@ static u8 TrainerBattleLoadArg8(const u8 *ptr)
 
 static u16 GetTrainerAFlag(void)
 {
-    // JP: GetTrainerAFlag reads the opponent id stored at 0x0203886C
-    return TRAINER_FLAGS_START + gTrainerBattleOpponent_B;
+    return TRAINER_FLAGS_START + gTrainerBattleOpponent_A;
 }
 
 static u16 GetTrainerBFlag(void)
 {
-    // JP: GetTrainerBFlag reads the opponent id stored at 0x0203886A
-    return TRAINER_FLAGS_START + gTrainerBattleOpponent_A;
+    return TRAINER_FLAGS_START + gTrainerBattleOpponent_B;
 }
 
 static bool32 IsPlayerDefeated(u32 battleOutcome)
@@ -1226,6 +1219,13 @@ bool32 GetTrainerFlagFromScriptPointer(const u8 *data)
     return FlagGet(TRAINER_FLAGS_START + flag);
 }
 
+
+void SetTrainerFacingDirection(void)
+{
+    struct ObjectEvent *objectEvent = &gObjectEvents[gSelectedObjectEvent];
+    SetTrainerMovementType(objectEvent, GetTrainerFacingDirectionMovementType(objectEvent->facingDirection));
+}
+
 u8 GetTrainerBattleMode(void)
 {
     return sTrainerBattleMode;
@@ -1238,19 +1238,19 @@ bool8 GetTrainerFlag(void)
     else if (InTrainerHill())
         return GetHillTrainerFlag(gSelectedObjectEvent);
     else
-        return FlagGet(GetTrainerBFlag());
+        return FlagGet(GetTrainerAFlag());
 }
 
 static void SetBattledTrainersFlags(void)
 {
     if (gTrainerBattleOpponent_B != 0)
-        FlagSet(GetTrainerAFlag());
-    FlagSet(GetTrainerBFlag());
+        FlagSet(GetTrainerBFlag());
+    FlagSet(GetTrainerAFlag());
 }
 
 static void UNUSED SetBattledTrainerFlag(void)
 {
-    FlagSet(GetTrainerBFlag());
+    FlagSet(GetTrainerAFlag());
 }
 
 bool8 HasTrainerBeenFought(u16 trainerId)
@@ -1260,12 +1260,12 @@ bool8 HasTrainerBeenFought(u16 trainerId)
 
 void SetTrainerFlag(u16 trainerId)
 {
-    FlagClear(TRAINER_FLAGS_START + trainerId); // JP: Set calls FlagClear
+    FlagSet(TRAINER_FLAGS_START + trainerId); // JP: Clear calls FlagSet
 }
 
 void ClearTrainerFlag(u16 trainerId)
 {
-    FlagSet(TRAINER_FLAGS_START + trainerId); // JP: Clear calls FlagSet
+    FlagClear(TRAINER_FLAGS_START + trainerId); // JP: Set calls FlagClear
 }
 
 void BattleSetup_StartTrainerBattle(void)
@@ -1885,12 +1885,4 @@ u16 CountBattledRematchTeams(u16 trainerId)
     }
 
     return i;
-}
-
-extern bool8 sub_080FB730(void);
-
-void SetTrainerFacingDirection(void)
-{
-    struct ObjectEvent *objectEvent = &gObjectEvents[gSelectedObjectEvent];
-    SetTrainerMovementType(objectEvent, GetTrainerFacingDirectionMovementType(objectEvent->facingDirection));
 }
