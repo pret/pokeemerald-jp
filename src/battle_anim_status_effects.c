@@ -11,8 +11,6 @@
 #include "constants/battle_anim.h"
 #include "constants/rgb.h"
 
-#define BATTLE_ANIM_STATUS_EFFECTS_DATA __attribute__((section(".rodata.battle_anim_status_effects_data")))
-
 extern const struct CompressedSpriteSheet gBattleAnimPicTable[];
 extern const struct CompressedSpritePalette gBattleAnimPaletteTable[];
 extern const u8 *const gBattleAnims_StatusConditions[];
@@ -31,7 +29,7 @@ static void Task_DoStatusAnimation(u8 taskId);
 static void AnimFlashingCircleImpact(struct Sprite *sprite);
 static void AnimFlashingCircleImpact_Step(struct Sprite *sprite);
 
-static const union AnimCmd sAnim_FlickeringOrb[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd sAnim_FlickeringOrb[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_FRAME(4, 3),
@@ -40,13 +38,13 @@ static const union AnimCmd sAnim_FlickeringOrb[] BATTLE_ANIM_STATUS_EFFECTS_DATA
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd *const sAnims_FlickeringOrb[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd *const sAnims_FlickeringOrb[] =
 {
     sAnim_FlickeringOrb
 };
 
 // Unused
-static const struct SpriteTemplate sFlickeringOrbSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const struct SpriteTemplate sFlickeringOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ORB,
     .paletteTag = ANIM_TAG_ORB,
@@ -58,7 +56,7 @@ static const struct SpriteTemplate sFlickeringOrbSpriteTemplate BATTLE_ANIM_STAT
 };
 
 // Unused
-static const struct SpriteTemplate sFlickeringOrbFlippedSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const struct SpriteTemplate sFlickeringOrbFlippedSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ORB,
     .paletteTag = ANIM_TAG_ORB,
@@ -69,18 +67,18 @@ static const struct SpriteTemplate sFlickeringOrbFlippedSpriteTemplate BATTLE_AN
     .callback = AnimTranslateLinearAndFlicker_Flipped,
 };
 
-static const union AnimCmd sAnim_WeatherBallNormal[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd sAnim_WeatherBallNormal[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd *const sAnims_WeatherBallNormal[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd *const sAnims_WeatherBallNormal[] =
 {
     sAnim_WeatherBallNormal
 };
 
-const struct SpriteTemplate gWeatherBallUpSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+const struct SpriteTemplate gWeatherBallUpSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WEATHER_BALL,
     .paletteTag = ANIM_TAG_WEATHER_BALL,
@@ -91,7 +89,7 @@ const struct SpriteTemplate gWeatherBallUpSpriteTemplate BATTLE_ANIM_STATUS_EFFE
     .callback = AnimWeatherBallUp,
 };
 
-const struct SpriteTemplate gWeatherBallNormalDownSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+const struct SpriteTemplate gWeatherBallNormalDownSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WEATHER_BALL,
     .paletteTag = ANIM_TAG_WEATHER_BALL,
@@ -102,7 +100,7 @@ const struct SpriteTemplate gWeatherBallNormalDownSpriteTemplate BATTLE_ANIM_STA
     .callback = AnimWeatherBallDown,
 };
 
-static const union AnimCmd sAnim_SpinningSparkle[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd sAnim_SpinningSparkle[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_FRAME(16, 3),
@@ -112,12 +110,12 @@ static const union AnimCmd sAnim_SpinningSparkle[] BATTLE_ANIM_STATUS_EFFECTS_DA
     ANIMCMD_END
 };
 
-static const union AnimCmd *const sAnims_SpinningSparkle[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd *const sAnims_SpinningSparkle[] =
 {
     sAnim_SpinningSparkle
 };
 
-const struct SpriteTemplate gSpinningSparkleSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+const struct SpriteTemplate gSpinningSparkleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SPARKLE_4,
     .paletteTag = ANIM_TAG_SPARKLE_4,
@@ -129,7 +127,7 @@ const struct SpriteTemplate gSpinningSparkleSpriteTemplate BATTLE_ANIM_STATUS_EF
 };
 
 // Unused
-static const struct SpriteTemplate sFlickeringFootSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const struct SpriteTemplate sFlickeringFootSpriteTemplate =
 {
     .tileTag = ANIM_TAG_MONSTER_FOOT,
     .paletteTag = ANIM_TAG_MONSTER_FOOT,
@@ -140,25 +138,25 @@ static const struct SpriteTemplate sFlickeringFootSpriteTemplate BATTLE_ANIM_STA
     .callback = AnimTranslateLinearAndFlicker,
 };
 
-static const union AnimCmd sAnim_FlickeringImpact_0[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd sAnim_FlickeringImpact_0[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_FlickeringImpact_1[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd sAnim_FlickeringImpact_1[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_FlickeringImpact_2[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd sAnim_FlickeringImpact_2[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd *const sAnims_FlickeringImpact[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd *const sAnims_FlickeringImpact[] =
 {
     sAnim_FlickeringImpact_0,
     sAnim_FlickeringImpact_1,
@@ -166,7 +164,7 @@ static const union AnimCmd *const sAnims_FlickeringImpact[] BATTLE_ANIM_STATUS_E
 };
 
 // Unused
-static const struct SpriteTemplate sFlickeringImpactSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const struct SpriteTemplate sFlickeringImpactSpriteTemplate =
 {
     .tileTag = ANIM_TAG_IMPACT,
     .paletteTag = ANIM_TAG_IMPACT,
@@ -177,31 +175,31 @@ static const struct SpriteTemplate sFlickeringImpactSpriteTemplate BATTLE_ANIM_S
     .callback = AnimTranslateLinearAndFlicker,
 };
 
-static const union AnimCmd sAnim_FlickeringShrinkOrb[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd sAnim_FlickeringShrinkOrb[] =
 {
     ANIMCMD_FRAME(0, 15),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd *const sAnims_FlickeringShrinkOrb[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AnimCmd *const sAnims_FlickeringShrinkOrb[] =
 {
     sAnim_FlickeringShrinkOrb
 };
 
-static const union AffineAnimCmd sAffineAnim_FlickeringShrinkOrb[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AffineAnimCmd sAffineAnim_FlickeringShrinkOrb[] =
 {
     AFFINEANIMCMD_FRAME(96, 96, 0, 0),
     AFFINEANIMCMD_FRAME(2, 2, 0, 1),
     AFFINEANIMCMD_JUMP(1)
 };
 
-static const union AffineAnimCmd *const sAffineAnims_FlickeringShrinkOrb[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const union AffineAnimCmd *const sAffineAnims_FlickeringShrinkOrb[] =
 {
     sAffineAnim_FlickeringShrinkOrb
 };
 
 // Unused
-static const struct SpriteTemplate sFlickeringShrinkOrbSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const struct SpriteTemplate sFlickeringShrinkOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ORB,
     .paletteTag = ANIM_TAG_ORB,
@@ -213,11 +211,11 @@ static const struct SpriteTemplate sFlickeringShrinkOrbSpriteTemplate BATTLE_ANI
 };
 
 // Unreferenced JP task-overflow text; the final slot byte is zero padding.
-static const u8 sText_UnusedTaskOverflow[24] BATTLE_ANIM_STATUS_EFFECTS_DATA = _(
+static const u8 sText_UnusedTaskOverflow[24] = _(
     "TASK　OVER\n"
     "タスクがオーバーしました");
 
-static const struct Subsprite sFrozenIceCubeSubsprites[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const struct Subsprite sFrozenIceCubeSubsprites[] =
 {
     {
         .x = -16,
@@ -253,12 +251,12 @@ static const struct Subsprite sFrozenIceCubeSubsprites[] BATTLE_ANIM_STATUS_EFFE
     },
 };
 
-static const struct SubspriteTable sFrozenIceCubeSubspriteTable[] BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const struct SubspriteTable sFrozenIceCubeSubspriteTable[] =
 {
     {ARRAY_COUNT(sFrozenIceCubeSubsprites), sFrozenIceCubeSubsprites},
 };
 
-static const struct SpriteTemplate sFrozenIceCubeSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const struct SpriteTemplate sFrozenIceCubeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CUBE,
     .paletteTag = ANIM_TAG_ICE_CUBE,
@@ -269,7 +267,7 @@ static const struct SpriteTemplate sFrozenIceCubeSpriteTemplate BATTLE_ANIM_STAT
     .callback = SpriteCallbackDummy,
 };
 
-static const struct SpriteTemplate sFlashingCircleImpactSpriteTemplate BATTLE_ANIM_STATUS_EFFECTS_DATA =
+static const struct SpriteTemplate sFlashingCircleImpactSpriteTemplate =
 {
     .tileTag = ANIM_TAG_CIRCLE_IMPACT,
     .paletteTag = ANIM_TAG_CIRCLE_IMPACT,

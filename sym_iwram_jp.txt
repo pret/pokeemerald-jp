@@ -267,7 +267,7 @@ src/field_control_avatar.o(common_data);
 src/start_menu.o(common_data);
 src/sound.o(common_data);
 . += 0x7;
-src/task.o(.bss.gTasks);
+src/task.o(common_data);
 src/trainer_see.o(.bss.gWhichTrainerToFaceAfterBattle);
 . += 0x2;
 src/trainer_see.o(.bss.gPostBattleMovementScript);

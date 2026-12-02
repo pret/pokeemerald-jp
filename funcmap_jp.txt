@@ -5690,11 +5690,11 @@ task.s
 080a8964 DestroyTask DestroyTask
 080a89d4 RunTasks RunTasks
 080a8a04 FindFirstActiveTask FindFirstActiveTask
-080a8a40 task.s TaskDummy
+080a8a40 TaskDummy TaskDummy
 080a8a44 SetTaskFuncWithFollowupFunc SetTaskFuncWithFollowupFunc
 080a8a78 SwitchTaskToFollowupFunc SwitchTaskToFollowupFunc
-080a8aac task.s FuncIsActiveTask
-080a8ae4 task.s FindTaskIdByFunc
+080a8aac FuncIsActiveTask FuncIsActiveTask
+080a8ae4 FindTaskIdByFunc FindTaskIdByFunc
 080a8b14 GetTaskCount GetTaskCount
 080a8b44 SetWordTaskArg SetWordTaskArg
 080a8b7c GetWordTaskArg GetWordTaskArg
@@ -5719,7 +5719,6 @@ battle_anim_status_effects.s
 080a9a54 AnimTask_StatsChange AnimTask_StatsChange
 080a9c2c LaunchStatusAnimation LaunchStatusAnimation
 080a9c7c Task_DoStatusAnimation Task_DoStatusAnimation
-080a9c8c battle_anim_status_effects.s sub_080A9C8C
 title_screen.s
 080a9cd4 SpriteCB_VersionBannerLeft SpriteCB_VersionBannerLeft
 080a9d3c SpriteCB_VersionBannerRight SpriteCB_VersionBannerRight

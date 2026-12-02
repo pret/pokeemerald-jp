@@ -2697,7 +2697,7 @@ SECTIONS {
         src/battle_anim.o(.rodata);
         src/battle_anim_mons.o(.rodata);
         data/map_events.o(.rodata.map_events);
-        src/battle_anim_status_effects.o(.rodata.battle_anim_status_effects_data);
+        src/battle_anim_status_effects.o(.rodata);
         src/graphics.o(.rodata.title_screen_press_start_graphics);
         src/graphics.o(.rodata.title_screen_graphics_before_title_screen_static_graphics);
         src/title_screen.o(.rodata.title_screen_static_graphics);
