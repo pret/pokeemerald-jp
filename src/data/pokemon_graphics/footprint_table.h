@@ -1,6 +1,4 @@
-#define POKEDEX_FOOTPRINT_TABLE __attribute__((section(".rodata.pokedex_footprint_table")))
-
-POKEDEX_FOOTPRINT_TABLE const u8 *const gMonFootprintTable[] =
+const u8 *const gMonFootprintTable[] =
 {
     [SPECIES_NONE] = gMonFootprint_Bulbasaur,
     [SPECIES_BULBASAUR] = gMonFootprint_Bulbasaur,
@@ -416,5 +414,3 @@ POKEDEX_FOOTPRINT_TABLE const u8 *const gMonFootprintTable[] =
     [SPECIES_CHIMECHO] = gMonFootprint_Chimecho,
     [SPECIES_EGG] = gMonFootprint_Bulbasaur,
 };
-
-#undef POKEDEX_FOOTPRINT_TABLE

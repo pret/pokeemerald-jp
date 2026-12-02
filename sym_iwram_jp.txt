@@ -268,10 +268,7 @@ src/sound.o(common_data);
 src/task.o(common_data);
 INCLUDE "sym_common.ld"
 . = ALIGN(4);
-gUnusedPokedexU8 = .;
-. += 0x4;
-gUnknown_3005E14 = .;
-. += 0x4;
+src/pokedex.o(common_data);
 src/contest.o(.bss.gContestRngValue);
 sSoundCheckCryPlayer = .;
 . += 0x4;

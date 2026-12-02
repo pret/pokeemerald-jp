@@ -9,9 +9,6 @@
 #include "strings.h"
 #include "window.h"
 
-#define POKEDEX_STATIC_DATA __attribute__((section(".rodata.pokedex_static_data")))
-#define POKEDEX_PREFIX_DATA __attribute__((section(".rodata.pokedex_prefix"), aligned(1)))
-#define POKEDEX_SEARCH_MENU_DATA __attribute__((section(".rodata.pokedex_search_menu_data")))
 
 static void SpriteCB_SeenOwnInfo(struct Sprite *sprite);
 static void SpriteCB_Scrollbar(struct Sprite *sprite);
@@ -98,11 +95,718 @@ struct SearchMenuItem
 
 #define TAG_DEX_INTERFACE 4096
 
-static const u8 sCaughtBall_Gfx[] POKEDEX_PREFIX_DATA = INCGFX_U8("graphics/pokedex/caught_ball.png", ".4bpp");
-static const u8 sCaughtBall_GfxPadding[2] POKEDEX_PREFIX_DATA = {};
+static EWRAM_DATA struct PokedexView *sPokedexView = NULL;
+static EWRAM_DATA u16 sLastSelectedPokemon = 0;
+static EWRAM_DATA u8 sPokeBallRotation = 0;
+static EWRAM_DATA struct PokedexListItem *sPokedexListItem = NULL;
+
+// This is written to, but never read.
+COMMON_DATA u8 gUnusedPokedexU8 = 0;
+COMMON_DATA void (*gPokedexVBlankCB)(void) = NULL;
+
+const u16 gPokedexBgHoenn_Pal[] = INCGFX_U16("graphics/pokedex/bg_hoenn.pal", ".gbapal");
+const u16 gPokedexSearchResults_Pal[] = INCGFX_U16("graphics/pokedex/search_results_bg.pal", ".gbapal");
+const u16 gPokedexBgNational_Pal[] = INCGFX_U16("graphics/pokedex/bg_national.pal", ".gbapal");
+const u32 gPokedexStartMenuMain_Tilemap[] = INCGFX_U32("graphics/pokedex/start_menu_main.bin", ".lz");
+const u32 gPokedexStartMenuSearchResults_Tilemap[] = INCGFX_U32("graphics/pokedex/start_menu_search_results.bin", ".lz");
+const u32 gPokedexList_Tilemap[] = INCGFX_U32("graphics/pokedex/list.bin", ".lz");
+const u32 gPokedexListUnderlay_Tilemap[] = INCGFX_U32("graphics/pokedex/list_underlay.bin", ".lz");
+
+const u32 gPokedexInfoScreen_Tilemap[] = INCGFX_U32("graphics/pokedex/info_screen.bin", ".lz");
+const u32 gPokedexCryScreen_Tilemap[] = INCGFX_U32("graphics/pokedex/cry_screen.bin", ".lz");
+const u32 gPokedexSizeScreen_Tilemap[] = INCGFX_U32("graphics/pokedex/size_screen.bin", ".lz");
+const u32 gPokedexScreenSelectBarMain_Tilemap[] = INCGFX_U32("graphics/pokedex/screen_select_bar_main.bin", ".lz");
+const u32 gPokedexScreenSelectBarSubmenu_Tilemap[] = INCGFX_U32("graphics/pokedex/screen_select_bar_submenu.bin", ".lz");
+
+const u32 gUnused_PokedexNoBall[] = INCGFX_U32("graphics/pokedex/noball_unused.png", ".4bpp.lz");
+
+const u32 gPokedexMenu_Gfx[] = INCGFX_U32("graphics/pokedex/menu.png", ".4bpp.lz");
+const u32 gPokedexInterface_Gfx[] = INCGFX_U32("graphics/pokedex/interface.png", ".4bpp.lz");
+
+#include "data/pokemon/pokedex_orders.h"
+
+static const struct OamData sOamData_ScrollBar =
+{
+    .y = DISPLAY_HEIGHT,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(8x8),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(8x8),
+    .tileNum = 0,
+    .priority = 1,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_ScrollArrow =
+{
+    .y = DISPLAY_HEIGHT,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x8),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x8),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_InterfaceText =
+{
+    .y = DISPLAY_HEIGHT,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x16),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_RotatingPokeBall =
+{
+    .y = DISPLAY_HEIGHT,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_WINDOW,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x32),
+    .tileNum = 0,
+    .priority = 1,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_SeenOwnText =
+{
+    .y = DISPLAY_HEIGHT,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(64x32),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_Dex8x16 =
+{
+    .y = DISPLAY_HEIGHT,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(8x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(8x16),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AnimCmd sSpriteAnim_ScrollBar[] =
+{
+    ANIMCMD_FRAME(3, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_ScrollArrow[] =
+{
+    ANIMCMD_FRAME(1, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_RotatingPokeBall[] =
+{
+    ANIMCMD_FRAME(16, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_StartButton[] =
+{
+    ANIMCMD_FRAME(48, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_SearchText[] =
+{
+    ANIMCMD_FRAME(40, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_SelectButton[] =
+{
+    ANIMCMD_FRAME(32, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_MenuText[] =
+{
+    ANIMCMD_FRAME(56, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_SeenText[] =
+{
+    ANIMCMD_FRAME(64, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_OwnText[] =
+{
+    ANIMCMD_FRAME(96, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennText[] =
+{
+    ANIMCMD_FRAME(160, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalText[] =
+{
+    ANIMCMD_FRAME(168, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit0[] =
+{
+    ANIMCMD_FRAME(128, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit1[] =
+{
+    ANIMCMD_FRAME(130, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit2[] =
+{
+    ANIMCMD_FRAME(132, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit3[] =
+{
+    ANIMCMD_FRAME(134, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit4[] =
+{
+    ANIMCMD_FRAME(136, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit5[] =
+{
+    ANIMCMD_FRAME(138, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit6[] =
+{
+    ANIMCMD_FRAME(140, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit7[] =
+{
+    ANIMCMD_FRAME(142, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit8[] =
+{
+    ANIMCMD_FRAME(144, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit9[] =
+{
+    ANIMCMD_FRAME(146, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit0[] =
+{
+    ANIMCMD_FRAME(176, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit1[] =
+{
+    ANIMCMD_FRAME(178, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit2[] =
+{
+    ANIMCMD_FRAME(180, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit3[] =
+{
+    ANIMCMD_FRAME(182, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit4[] =
+{
+    ANIMCMD_FRAME(184, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit5[] =
+{
+    ANIMCMD_FRAME(186, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit6[] =
+{
+    ANIMCMD_FRAME(188, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit7[] =
+{
+    ANIMCMD_FRAME(190, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit8[] =
+{
+    ANIMCMD_FRAME(192, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit9[] =
+{
+    ANIMCMD_FRAME(194, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sSpriteAnim_DexListStartMenuCursor[] =
+{
+    ANIMCMD_FRAME(4, 30),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sSpriteAnimTable_ScrollBar[] =
+{
+    sSpriteAnim_ScrollBar
+};
+
+static const union AnimCmd *const sSpriteAnimTable_ScrollArrow[] =
+{
+    sSpriteAnim_ScrollArrow
+};
+
+static const union AnimCmd *const sSpriteAnimTable_RotatingPokeBall[] =
+{
+    sSpriteAnim_RotatingPokeBall
+};
+
+static const union AnimCmd *const sSpriteAnimTable_InterfaceText[] =
+{
+    sSpriteAnim_StartButton,
+    sSpriteAnim_SearchText,
+    sSpriteAnim_SelectButton,
+    sSpriteAnim_MenuText
+};
+
+static const union AnimCmd *const sSpriteAnimTable_SeenOwnText[] =
+{
+    sSpriteAnim_SeenText,
+    sSpriteAnim_OwnText
+};
+
+static const union AnimCmd *const sSpriteAnimTable_HoennNationalText[] =
+{
+    sSpriteAnim_HoennText,
+    sSpriteAnim_NationalText
+};
+
+static const union AnimCmd *const sSpriteAnimTable_HoennSeenOwnNumber[] =
+{
+    sSpriteAnim_HoennSeenOwnDigit0,
+    sSpriteAnim_HoennSeenOwnDigit1,
+    sSpriteAnim_HoennSeenOwnDigit2,
+    sSpriteAnim_HoennSeenOwnDigit3,
+    sSpriteAnim_HoennSeenOwnDigit4,
+    sSpriteAnim_HoennSeenOwnDigit5,
+    sSpriteAnim_HoennSeenOwnDigit6,
+    sSpriteAnim_HoennSeenOwnDigit7,
+    sSpriteAnim_HoennSeenOwnDigit8,
+    sSpriteAnim_HoennSeenOwnDigit9
+};
+
+static const union AnimCmd *const sSpriteAnimTable_NationalSeenOwnNumber[] =
+{
+    sSpriteAnim_NationalSeenOwnDigit0,
+    sSpriteAnim_NationalSeenOwnDigit1,
+    sSpriteAnim_NationalSeenOwnDigit2,
+    sSpriteAnim_NationalSeenOwnDigit3,
+    sSpriteAnim_NationalSeenOwnDigit4,
+    sSpriteAnim_NationalSeenOwnDigit5,
+    sSpriteAnim_NationalSeenOwnDigit6,
+    sSpriteAnim_NationalSeenOwnDigit7,
+    sSpriteAnim_NationalSeenOwnDigit8,
+    sSpriteAnim_NationalSeenOwnDigit9
+};
+
+static const union AnimCmd *const sSpriteAnimTable_DexListStartMenuCursor[] =
+{
+    sSpriteAnim_DexListStartMenuCursor
+};
+
+static const struct SpriteTemplate sScrollBarSpriteTemplate =
+{
+    .tileTag = TAG_DEX_INTERFACE,
+    .paletteTag = TAG_DEX_INTERFACE,
+    .oam = &sOamData_ScrollBar,
+    .anims = sSpriteAnimTable_ScrollBar,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_Scrollbar,
+};
+
+static const struct SpriteTemplate sScrollArrowSpriteTemplate =
+{
+    .tileTag = TAG_DEX_INTERFACE,
+    .paletteTag = TAG_DEX_INTERFACE,
+    .oam = &sOamData_ScrollArrow,
+    .anims = sSpriteAnimTable_ScrollArrow,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_ScrollArrow,
+};
+
+static const struct SpriteTemplate sInterfaceTextSpriteTemplate =
+{
+    .tileTag = TAG_DEX_INTERFACE,
+    .paletteTag = TAG_DEX_INTERFACE,
+    .oam = &sOamData_InterfaceText,
+    .anims = sSpriteAnimTable_InterfaceText,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_DexListInterfaceText,
+};
+
+static const struct SpriteTemplate sRotatingPokeBallSpriteTemplate =
+{
+    .tileTag = TAG_DEX_INTERFACE,
+    .paletteTag = TAG_DEX_INTERFACE,
+    .oam = &sOamData_RotatingPokeBall,
+    .anims = sSpriteAnimTable_RotatingPokeBall,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_RotatingPokeBall,
+};
+
+static const struct SpriteTemplate sSeenOwnTextSpriteTemplate =
+{
+    .tileTag = TAG_DEX_INTERFACE,
+    .paletteTag = TAG_DEX_INTERFACE,
+    .oam = &sOamData_SeenOwnText,
+    .anims = sSpriteAnimTable_SeenOwnText,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_SeenOwnInfo,
+};
+
+static const struct SpriteTemplate sHoennNationalTextSpriteTemplate =
+{
+    .tileTag = TAG_DEX_INTERFACE,
+    .paletteTag = TAG_DEX_INTERFACE,
+    .oam = &sOamData_InterfaceText,
+    .anims = sSpriteAnimTable_HoennNationalText,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_SeenOwnInfo,
+};
+
+static const struct SpriteTemplate sHoennDexSeenOwnNumberSpriteTemplate =
+{
+    .tileTag = TAG_DEX_INTERFACE,
+    .paletteTag = TAG_DEX_INTERFACE,
+    .oam = &sOamData_Dex8x16,
+    .anims = sSpriteAnimTable_HoennSeenOwnNumber,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_SeenOwnInfo,
+};
+
+static const struct SpriteTemplate sNationalDexSeenOwnNumberSpriteTemplate =
+{
+    .tileTag = TAG_DEX_INTERFACE,
+    .paletteTag = TAG_DEX_INTERFACE,
+    .oam = &sOamData_Dex8x16,
+    .anims = sSpriteAnimTable_NationalSeenOwnNumber,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_SeenOwnInfo,
+};
+
+static const struct SpriteTemplate sDexListStartMenuCursorSpriteTemplate =
+{
+    .tileTag = TAG_DEX_INTERFACE,
+    .paletteTag = TAG_DEX_INTERFACE,
+    .oam = &sOamData_Dex8x16,
+    .anims = sSpriteAnimTable_DexListStartMenuCursor,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_DexListStartMenuCursor,
+};
+
+static const struct CompressedSpriteSheet sInterfaceSpriteSheet[] =
+{
+    {gPokedexInterface_Gfx, 0x2000, TAG_DEX_INTERFACE},
+    {0}
+};
+
+static const struct SpritePalette sInterfaceSpritePalette[] =
+{
+    {gPokedexBgHoenn_Pal, TAG_DEX_INTERFACE},
+    {0}
+};
+
+// By scroll speed. Last element of each unused.
+static const u8 sScrollMonIncrements[] = {4, 8, 16, 32, 32};
+static const u8 sScrollTimers[] = {8, 4, 2, 1, 1};
+
+static const struct BgTemplate sPokedex_BgTemplate[] =
+{
+    {
+        .bg = 0,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 12,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0
+    },
+    {
+        .bg = 1,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 13,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0
+    },
+    {
+        .bg = 2,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 14,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    },
+    {
+        .bg = 3,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 15,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0
+    }
+};
+
+static const struct WindowTemplate sPokemonList_WindowTemplate[] =
+{
+    {
+        .bg = 2,
+        .tilemapLeft = 0,
+        .tilemapTop = 0,
+        .width = 32,
+        .height = 32,
+        .paletteNum = 0,
+        .baseBlock = 1,
+    },
+    DUMMY_WIN_TEMPLATE
+};
+
+#undef TAG_DEX_INTERFACE
+
+static const u8 sText_No000[] = _("{NO}000");
+static const u8 sCaughtBall_Gfx[] = INCGFX_U8("graphics/pokedex/caught_ball.png", ".4bpp");
+
+#include "data/pokemon/pokedex_text.h"
+#include "data/pokemon/pokedex_entries.h"
+
+static const u16 ALIGNED(4) sSizeScreenSilhouette_Pal[] =
+{
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+};
+
+static const struct BgTemplate sInfoScreen_BgTemplate[] =
+{
+    {
+        .bg = 0,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 12,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0,
+    },
+    {
+        .bg = 1,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 13,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0,
+    },
+    {
+        .bg = 2,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 14,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0,
+    },
+    {
+        .bg = 3,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 15,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0,
+    },
+};
+
+static const struct WindowTemplate sInfoScreen_WindowTemplates[] =
+{
+    {
+        .bg = 2,
+        .tilemapLeft = 0,
+        .tilemapTop = 0,
+        .width = 32,
+        .height = 20,
+        .paletteNum = 0,
+        .baseBlock = 1,
+    },
+    {
+        .bg = 2,
+        .tilemapLeft = 25,
+        .tilemapTop = 8,
+        .width = 2,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 641,
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 0,
+        .tilemapTop = 12,
+        .width = 32,
+        .height = 7,
+        .paletteNum = 8,
+        .baseBlock = 645,
+    },
+    {
+        .bg = 2,
+        .tilemapLeft = 18,
+        .tilemapTop = 3,
+        .width = 10,
+        .height = 8,
+        .paletteNum = 9,
+        .baseBlock = 869,
+    },
+    DUMMY_WIN_TEMPLATE,
+};
+
+static const struct BgTemplate sNewEntryInfoScreen_BgTemplate[] =
+{
+    {
+        .bg = 2,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 14,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0,
+    },
+    {
+        .bg = 3,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 15,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0,
+    },
+};
+
+static const struct WindowTemplate sNewEntryInfoScreen_WindowTemplates[] =
+{
+    {
+        .bg = 2,
+        .tilemapLeft = 0,
+        .tilemapTop = 0,
+        .width = 32,
+        .height = 20,
+        .paletteNum = 0,
+        .baseBlock = 1,
+    },
+    {
+        .bg = 2,
+        .tilemapLeft = 25,
+        .tilemapTop = 8,
+        .width = 2,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 641,
+    },
+    DUMMY_WIN_TEMPLATE,
+};
+
+#include "data/pokemon_graphics/footprint_table.h"
+
+// JP search-menu tiles differ from the English source image; retain the
+// byte-exact JP stream while sharing pokeemerald's final resource names.
+const u16 gPokedexSearchMenu_Pal[] = INCGFX_U16("graphics/pokedex/search_menu.pal", ".gbapal");
+const u32 gPokedexSearchMenu_Gfx[] = INCGFX_U32("graphics/pokedex/search_menu.png", ".4bpp.lz");
+const u32 gPokedexSearchMenuNational_Tilemap[] = INCGFX_U32("graphics/pokedex/search_menu_national.bin", ".lz");
+const u32 gPokedexSearchMenuHoenn_Tilemap[] = INCGFX_U32("graphics/pokedex/search_menu_hoenn.bin", ".lz");
 
 // Japanese name sorting uses kana ranges and their voiced/semi-voiced variants.
-POKEDEX_SEARCH_MENU_DATA static const u8 sLetterSearchRanges[][4] =
+static const u8 sLetterSearchRanges[][4] =
 {
     {},
     [NAME_ABC] = {0x51, 5, 0x00, 0}, // ア-オ
@@ -116,7 +820,7 @@ POKEDEX_SEARCH_MENU_DATA static const u8 sLetterSearchRanges[][4] =
     [NAME_YZ]  = {0x74, 3, 0x7C, 3}, // ヤ-ヨ / ワ-ン
 };
 
-POKEDEX_SEARCH_MENU_DATA static const struct SearchMenuTopBarItem sSearchMenuTopBarItems[SEARCH_TOPBAR_COUNT] =
+static const struct SearchMenuTopBarItem sSearchMenuTopBarItems[SEARCH_TOPBAR_COUNT] =
 {
     [SEARCH_TOPBAR_SEARCH] =
     {
@@ -141,7 +845,7 @@ POKEDEX_SEARCH_MENU_DATA static const struct SearchMenuTopBarItem sSearchMenuTop
     },
 };
 
-POKEDEX_SEARCH_MENU_DATA static const struct SearchMenuItem sSearchMenuItems[SEARCH_COUNT] =
+static const struct SearchMenuItem sSearchMenuItems[SEARCH_COUNT] =
 {
     [SEARCH_NAME] =
     {
@@ -215,488 +919,341 @@ POKEDEX_SEARCH_MENU_DATA static const struct SearchMenuItem sSearchMenuItems[SEA
     },
 };
 
-POKEDEX_STATIC_DATA static const struct OamData sOamData_ScrollBar =
+static const u8 sSearchMovementMap_SearchNatDex[SEARCH_COUNT][4] =
 {
-    .y = DISPLAY_HEIGHT,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(8x8),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(8x8),
-    .tileNum = 0,
-    .priority = 1,
-    .paletteNum = 0,
-    .affineParam = 0
+    [SEARCH_NAME] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        SEARCH_COLOR
+    },
+    [SEARCH_COLOR] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_NAME,
+        SEARCH_TYPE_LEFT
+    },
+    [SEARCH_TYPE_LEFT] =
+    {
+        0xFF,
+        SEARCH_TYPE_RIGHT,
+        SEARCH_COLOR,
+        SEARCH_ORDER
+    },
+    [SEARCH_TYPE_RIGHT] =
+    {   SEARCH_TYPE_LEFT,
+        0xFF,
+        SEARCH_COLOR,
+        SEARCH_ORDER
+    },
+    [SEARCH_ORDER] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_TYPE_LEFT,
+        SEARCH_MODE
+    },
+    [SEARCH_MODE] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_ORDER,
+        SEARCH_OK
+    },
+    [SEARCH_OK] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_MODE,
+        0xFF
+    },
 };
 
-POKEDEX_STATIC_DATA static const struct OamData sOamData_ScrollArrow =
+// Left, Right, Up, Down
+static const u8 sSearchMovementMap_ShiftNatDex[SEARCH_COUNT][4] =
 {
-    .y = DISPLAY_HEIGHT,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x8),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x8),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0
+    [SEARCH_NAME] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_COLOR] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_TYPE_LEFT] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_TYPE_RIGHT] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_ORDER] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        SEARCH_MODE
+    },
+    [SEARCH_MODE] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_ORDER,
+        SEARCH_OK
+    },
+    [SEARCH_OK] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_MODE,
+        0xFF
+    },
 };
 
-POKEDEX_STATIC_DATA static const struct OamData sOamData_InterfaceText =
+// Left, Right, Up, Down
+static const u8 sSearchMovementMap_SearchHoennDex[SEARCH_COUNT][4] =
 {
-    .y = DISPLAY_HEIGHT,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(32x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(32x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0
+    [SEARCH_NAME] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        SEARCH_COLOR
+    },
+    [SEARCH_COLOR] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_NAME,
+        SEARCH_TYPE_LEFT
+    },
+    [SEARCH_TYPE_LEFT] =
+    {
+        0xFF,
+        SEARCH_TYPE_RIGHT,
+        SEARCH_COLOR,
+        SEARCH_ORDER
+    },
+    [SEARCH_TYPE_RIGHT] =
+    {   SEARCH_TYPE_LEFT,
+        0xFF,
+        SEARCH_COLOR,
+        SEARCH_ORDER
+    },
+    [SEARCH_ORDER] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_TYPE_LEFT,
+        SEARCH_OK
+    },
+    [SEARCH_MODE] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_OK] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_ORDER,
+        0xFF
+    },
 };
 
-POKEDEX_STATIC_DATA static const struct OamData sOamData_RotatingPokeBall =
+// Left, Right, Up, Down
+static const u8 sSearchMovementMap_ShiftHoennDex[SEARCH_COUNT][4] =
 {
-    .y = DISPLAY_HEIGHT,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_WINDOW,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(32x32),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(32x32),
-    .tileNum = 0,
-    .priority = 1,
-    .paletteNum = 0,
-    .affineParam = 0
+    [SEARCH_NAME] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_COLOR] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_TYPE_LEFT] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_TYPE_RIGHT] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_ORDER] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        SEARCH_OK
+    },
+    [SEARCH_MODE] =
+    {
+        0xFF,
+        0xFF,
+        0xFF,
+        0xFF
+    },
+    [SEARCH_OK] =
+    {
+        0xFF,
+        0xFF,
+        SEARCH_ORDER,
+        0xFF
+    },
 };
 
-POKEDEX_STATIC_DATA static const struct OamData sOamData_SeenOwnText =
+static const struct SearchOptionText sDexModeOptions[] =
 {
-    .y = DISPLAY_HEIGHT,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(64x32),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(64x32),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0
+    [DEX_MODE_HOENN]    = {gText_DexHoennDescription, gText_DexHoennTitle},
+    [DEX_MODE_NATIONAL] = {gText_DexNatDescription,   gText_DexNatTitle},
+    {},
 };
 
-POKEDEX_STATIC_DATA static const struct OamData sOamData_Dex8x16 =
+static const struct SearchOptionText sDexOrderOptions[] =
 {
-    .y = DISPLAY_HEIGHT,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(8x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(8x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0
+    [ORDER_NUMERICAL]    = {gText_DexSortNumericalDescription, gText_DexSortNumericalTitle},
+    [ORDER_ALPHABETICAL] = {gText_DexSortAtoZDescription,      gText_DexSortAtoZTitle},
+    [ORDER_HEAVIEST]     = {gText_DexSortHeaviestDescription,  gText_DexSortHeaviestTitle},
+    [ORDER_LIGHTEST]     = {gText_DexSortLightestDescription,  gText_DexSortLightestTitle},
+    [ORDER_TALLEST]      = {gText_DexSortTallestDescription,   gText_DexSortTallestTitle},
+    [ORDER_SMALLEST]     = {gText_DexSortSmallestDescription,  gText_DexSortSmallestTitle},
+    {},
 };
 
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_ScrollBar[] =
+static const struct SearchOptionText sDexSearchNameOptions[] =
 {
-    ANIMCMD_FRAME(3, 30),
-    ANIMCMD_END
+    {gText_DexEmptyString, gText_DexSearchDontSpecify},
+    [NAME_ABC] = {gText_DexEmptyString, gText_DexSearchAlphaABC},
+    [NAME_DEF] = {gText_DexEmptyString, gText_DexSearchAlphaDEF},
+    [NAME_GHI] = {gText_DexEmptyString, gText_DexSearchAlphaGHI},
+    [NAME_JKL] = {gText_DexEmptyString, gText_DexSearchAlphaJKL},
+    [NAME_MNO] = {gText_DexEmptyString, gText_DexSearchAlphaMNO},
+    [NAME_PQR] = {gText_DexEmptyString, gText_DexSearchAlphaPQR},
+    [NAME_STU] = {gText_DexEmptyString, gText_DexSearchAlphaSTU},
+    [NAME_VWX] = {gText_DexEmptyString, gText_DexSearchAlphaVWX},
+    [NAME_YZ]  = {gText_DexEmptyString, gText_DexSearchAlphaYZ},
+    {},
 };
 
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_ScrollArrow[] =
+static const struct SearchOptionText sDexSearchColorOptions[] =
 {
-    ANIMCMD_FRAME(1, 30),
-    ANIMCMD_END
+    {gText_DexEmptyString, gText_DexSearchDontSpecify},
+    [BODY_COLOR_RED + 1]    = {gText_DexEmptyString, gText_DexSearchColorRed},
+    [BODY_COLOR_BLUE + 1]   = {gText_DexEmptyString, gText_DexSearchColorBlue},
+    [BODY_COLOR_YELLOW + 1] = {gText_DexEmptyString, gText_DexSearchColorYellow},
+    [BODY_COLOR_GREEN + 1]  = {gText_DexEmptyString, gText_DexSearchColorGreen},
+    [BODY_COLOR_BLACK + 1]  = {gText_DexEmptyString, gText_DexSearchColorBlack},
+    [BODY_COLOR_BROWN + 1]  = {gText_DexEmptyString, gText_DexSearchColorBrown},
+    [BODY_COLOR_PURPLE + 1] = {gText_DexEmptyString, gText_DexSearchColorPurple},
+    [BODY_COLOR_GRAY + 1]   = {gText_DexEmptyString, gText_DexSearchColorGray},
+    [BODY_COLOR_WHITE + 1]  = {gText_DexEmptyString, gText_DexSearchColorWhite},
+    [BODY_COLOR_PINK + 1]   = {gText_DexEmptyString, gText_DexSearchColorPink},
+    {},
 };
 
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_RotatingPokeBall[] =
+static const struct SearchOptionText sDexSearchTypeOptions[NUMBER_OF_MON_TYPES + 1] = // + 2 for "None" and terminator, - 1 for Mystery
 {
-    ANIMCMD_FRAME(16, 30),
-    ANIMCMD_END
+    {gText_DexEmptyString, gText_DexSearchTypeNone},
+    {gText_DexEmptyString, gTypeNames[TYPE_NORMAL]},
+    {gText_DexEmptyString, gTypeNames[TYPE_FIGHTING]},
+    {gText_DexEmptyString, gTypeNames[TYPE_FLYING]},
+    {gText_DexEmptyString, gTypeNames[TYPE_POISON]},
+    {gText_DexEmptyString, gTypeNames[TYPE_GROUND]},
+    {gText_DexEmptyString, gTypeNames[TYPE_ROCK]},
+    {gText_DexEmptyString, gTypeNames[TYPE_BUG]},
+    {gText_DexEmptyString, gTypeNames[TYPE_GHOST]},
+    {gText_DexEmptyString, gTypeNames[TYPE_STEEL]},
+    {gText_DexEmptyString, gTypeNames[TYPE_FIRE]},
+    {gText_DexEmptyString, gTypeNames[TYPE_WATER]},
+    {gText_DexEmptyString, gTypeNames[TYPE_GRASS]},
+    {gText_DexEmptyString, gTypeNames[TYPE_ELECTRIC]},
+    {gText_DexEmptyString, gTypeNames[TYPE_PSYCHIC]},
+    {gText_DexEmptyString, gTypeNames[TYPE_ICE]},
+    {gText_DexEmptyString, gTypeNames[TYPE_DRAGON]},
+    {gText_DexEmptyString, gTypeNames[TYPE_DARK]},
+    {},
 };
 
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_StartButton[] =
+static const u8 sPokedexModes[] = {DEX_MODE_HOENN, DEX_MODE_NATIONAL};
+static const u8 sOrderOptions[] =
 {
-    ANIMCMD_FRAME(48, 30),
-    ANIMCMD_END
+    ORDER_NUMERICAL,
+    ORDER_ALPHABETICAL,
+    ORDER_HEAVIEST,
+    ORDER_LIGHTEST,
+    ORDER_TALLEST,
+    ORDER_SMALLEST,
 };
 
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_SearchText[] =
+static const u8 sDexSearchTypeIds[NUMBER_OF_MON_TYPES] =
 {
-    ANIMCMD_FRAME(40, 30),
-    ANIMCMD_END
+    TYPE_NONE,
+    TYPE_NORMAL,
+    TYPE_FIGHTING,
+    TYPE_FLYING,
+    TYPE_POISON,
+    TYPE_GROUND,
+    TYPE_ROCK,
+    TYPE_BUG,
+    TYPE_GHOST,
+    TYPE_STEEL,
+    TYPE_FIRE,
+    TYPE_WATER,
+    TYPE_GRASS,
+    TYPE_ELECTRIC,
+    TYPE_PSYCHIC,
+    TYPE_ICE,
+    TYPE_DRAGON,
+    TYPE_DARK,
 };
 
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_SelectButton[] =
+// Number pairs are the task data for tracking the cursor pos and scroll offset of each option list
+// See task data defines above Task_LoadSearchMenu
+static const struct SearchOption sSearchOptions[] =
 {
-    ANIMCMD_FRAME(32, 30),
-    ANIMCMD_END
+    [SEARCH_NAME]       = {sDexSearchNameOptions,  6,  7, ARRAY_COUNT(sDexSearchNameOptions) - 1},
+    [SEARCH_COLOR]      = {sDexSearchColorOptions, 8,  9, ARRAY_COUNT(sDexSearchColorOptions) - 1},
+    [SEARCH_TYPE_LEFT]  = {sDexSearchTypeOptions, 10, 11, ARRAY_COUNT(sDexSearchTypeOptions) - 1},
+    [SEARCH_TYPE_RIGHT] = {sDexSearchTypeOptions, 12, 13, ARRAY_COUNT(sDexSearchTypeOptions) - 1},
+    [SEARCH_ORDER]      = {sDexOrderOptions,       4,  5, ARRAY_COUNT(sDexOrderOptions) - 1},
+    [SEARCH_MODE]       = {sDexModeOptions,        2,  3, ARRAY_COUNT(sDexModeOptions) - 1},
 };
 
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_MenuText[] =
-{
-    ANIMCMD_FRAME(56, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_SeenText[] =
-{
-    ANIMCMD_FRAME(64, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_OwnText[] =
-{
-    ANIMCMD_FRAME(96, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennText[] =
-{
-    ANIMCMD_FRAME(160, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalText[] =
-{
-    ANIMCMD_FRAME(168, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit0[] =
-{
-    ANIMCMD_FRAME(128, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit1[] =
-{
-    ANIMCMD_FRAME(130, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit2[] =
-{
-    ANIMCMD_FRAME(132, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit3[] =
-{
-    ANIMCMD_FRAME(134, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit4[] =
-{
-    ANIMCMD_FRAME(136, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit5[] =
-{
-    ANIMCMD_FRAME(138, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit6[] =
-{
-    ANIMCMD_FRAME(140, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit7[] =
-{
-    ANIMCMD_FRAME(142, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit8[] =
-{
-    ANIMCMD_FRAME(144, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_HoennSeenOwnDigit9[] =
-{
-    ANIMCMD_FRAME(146, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit0[] =
-{
-    ANIMCMD_FRAME(176, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit1[] =
-{
-    ANIMCMD_FRAME(178, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit2[] =
-{
-    ANIMCMD_FRAME(180, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit3[] =
-{
-    ANIMCMD_FRAME(182, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit4[] =
-{
-    ANIMCMD_FRAME(184, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit5[] =
-{
-    ANIMCMD_FRAME(186, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit6[] =
-{
-    ANIMCMD_FRAME(188, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit7[] =
-{
-    ANIMCMD_FRAME(190, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit8[] =
-{
-    ANIMCMD_FRAME(192, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_NationalSeenOwnDigit9[] =
-{
-    ANIMCMD_FRAME(194, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd sSpriteAnim_DexListStartMenuCursor[] =
-{
-    ANIMCMD_FRAME(4, 30),
-    ANIMCMD_END
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd *const sSpriteAnimTable_ScrollBar[] =
-{
-    sSpriteAnim_ScrollBar
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd *const sSpriteAnimTable_ScrollArrow[] =
-{
-    sSpriteAnim_ScrollArrow
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd *const sSpriteAnimTable_RotatingPokeBall[] =
-{
-    sSpriteAnim_RotatingPokeBall
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd *const sSpriteAnimTable_InterfaceText[] =
-{
-    sSpriteAnim_StartButton,
-    sSpriteAnim_SearchText,
-    sSpriteAnim_SelectButton,
-    sSpriteAnim_MenuText
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd *const sSpriteAnimTable_SeenOwnText[] =
-{
-    sSpriteAnim_SeenText,
-    sSpriteAnim_OwnText
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd *const sSpriteAnimTable_HoennNationalText[] =
-{
-    sSpriteAnim_HoennText,
-    sSpriteAnim_NationalText
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd *const sSpriteAnimTable_HoennSeenOwnNumber[] =
-{
-    sSpriteAnim_HoennSeenOwnDigit0,
-    sSpriteAnim_HoennSeenOwnDigit1,
-    sSpriteAnim_HoennSeenOwnDigit2,
-    sSpriteAnim_HoennSeenOwnDigit3,
-    sSpriteAnim_HoennSeenOwnDigit4,
-    sSpriteAnim_HoennSeenOwnDigit5,
-    sSpriteAnim_HoennSeenOwnDigit6,
-    sSpriteAnim_HoennSeenOwnDigit7,
-    sSpriteAnim_HoennSeenOwnDigit8,
-    sSpriteAnim_HoennSeenOwnDigit9
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd *const sSpriteAnimTable_NationalSeenOwnNumber[] =
-{
-    sSpriteAnim_NationalSeenOwnDigit0,
-    sSpriteAnim_NationalSeenOwnDigit1,
-    sSpriteAnim_NationalSeenOwnDigit2,
-    sSpriteAnim_NationalSeenOwnDigit3,
-    sSpriteAnim_NationalSeenOwnDigit4,
-    sSpriteAnim_NationalSeenOwnDigit5,
-    sSpriteAnim_NationalSeenOwnDigit6,
-    sSpriteAnim_NationalSeenOwnDigit7,
-    sSpriteAnim_NationalSeenOwnDigit8,
-    sSpriteAnim_NationalSeenOwnDigit9
-};
-
-POKEDEX_STATIC_DATA static const union AnimCmd *const sSpriteAnimTable_DexListStartMenuCursor[] =
-{
-    sSpriteAnim_DexListStartMenuCursor
-};
-
-POKEDEX_STATIC_DATA static const struct SpriteTemplate sScrollBarSpriteTemplate =
-{
-    .tileTag = TAG_DEX_INTERFACE,
-    .paletteTag = TAG_DEX_INTERFACE,
-    .oam = &sOamData_ScrollBar,
-    .anims = sSpriteAnimTable_ScrollBar,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_Scrollbar,
-};
-
-POKEDEX_STATIC_DATA static const struct SpriteTemplate sScrollArrowSpriteTemplate =
-{
-    .tileTag = TAG_DEX_INTERFACE,
-    .paletteTag = TAG_DEX_INTERFACE,
-    .oam = &sOamData_ScrollArrow,
-    .anims = sSpriteAnimTable_ScrollArrow,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_ScrollArrow,
-};
-
-POKEDEX_STATIC_DATA static const struct SpriteTemplate sInterfaceTextSpriteTemplate =
-{
-    .tileTag = TAG_DEX_INTERFACE,
-    .paletteTag = TAG_DEX_INTERFACE,
-    .oam = &sOamData_InterfaceText,
-    .anims = sSpriteAnimTable_InterfaceText,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_DexListInterfaceText,
-};
-
-POKEDEX_STATIC_DATA static const struct SpriteTemplate sRotatingPokeBallSpriteTemplate =
-{
-    .tileTag = TAG_DEX_INTERFACE,
-    .paletteTag = TAG_DEX_INTERFACE,
-    .oam = &sOamData_RotatingPokeBall,
-    .anims = sSpriteAnimTable_RotatingPokeBall,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_RotatingPokeBall,
-};
-
-POKEDEX_STATIC_DATA static const struct SpriteTemplate sSeenOwnTextSpriteTemplate =
-{
-    .tileTag = TAG_DEX_INTERFACE,
-    .paletteTag = TAG_DEX_INTERFACE,
-    .oam = &sOamData_SeenOwnText,
-    .anims = sSpriteAnimTable_SeenOwnText,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_SeenOwnInfo,
-};
-
-POKEDEX_STATIC_DATA static const struct SpriteTemplate sHoennNationalTextSpriteTemplate =
-{
-    .tileTag = TAG_DEX_INTERFACE,
-    .paletteTag = TAG_DEX_INTERFACE,
-    .oam = &sOamData_InterfaceText,
-    .anims = sSpriteAnimTable_HoennNationalText,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_SeenOwnInfo,
-};
-
-POKEDEX_STATIC_DATA static const struct SpriteTemplate sHoennDexSeenOwnNumberSpriteTemplate =
-{
-    .tileTag = TAG_DEX_INTERFACE,
-    .paletteTag = TAG_DEX_INTERFACE,
-    .oam = &sOamData_Dex8x16,
-    .anims = sSpriteAnimTable_HoennSeenOwnNumber,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_SeenOwnInfo,
-};
-
-POKEDEX_STATIC_DATA static const struct SpriteTemplate sNationalDexSeenOwnNumberSpriteTemplate =
-{
-    .tileTag = TAG_DEX_INTERFACE,
-    .paletteTag = TAG_DEX_INTERFACE,
-    .oam = &sOamData_Dex8x16,
-    .anims = sSpriteAnimTable_NationalSeenOwnNumber,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_SeenOwnInfo,
-};
-
-POKEDEX_STATIC_DATA static const struct SpriteTemplate sDexListStartMenuCursorSpriteTemplate =
-{
-    .tileTag = TAG_DEX_INTERFACE,
-    .paletteTag = TAG_DEX_INTERFACE,
-    .oam = &sOamData_Dex8x16,
-    .anims = sSpriteAnimTable_DexListStartMenuCursor,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_DexListStartMenuCursor,
-};
-
-POKEDEX_STATIC_DATA static const struct CompressedSpriteSheet sInterfaceSpriteSheet[] =
-{
-    {gPokedexInterface_Gfx, 0x2000, TAG_DEX_INTERFACE},
-    {0}
-};
-
-POKEDEX_STATIC_DATA static const struct SpritePalette sInterfaceSpritePalette[] =
-{
-    {gPokedexBgHoenn_Pal, TAG_DEX_INTERFACE},
-    {0}
-};
-
-// By scroll speed. Last element of each unused.
-POKEDEX_STATIC_DATA static const u8 sScrollMonIncrements[] = {4, 8, 16, 32, 32};
-POKEDEX_STATIC_DATA static const u8 sScrollTimers[] = {8, 4, 2, 1, 1};
-
-POKEDEX_STATIC_DATA static const struct BgTemplate sPokedex_BgTemplate[] =
+static const struct BgTemplate sSearchMenu_BgTemplate[] =
 {
     {
         .bg = 0,
-        .charBaseIndex = 0,
+        .charBaseIndex = 2,
         .mapBaseIndex = 12,
         .screenSize = 0,
         .paletteMode = 0,
@@ -732,160 +1289,19 @@ POKEDEX_STATIC_DATA static const struct BgTemplate sPokedex_BgTemplate[] =
     }
 };
 
-POKEDEX_STATIC_DATA static const struct WindowTemplate sPokemonList_WindowTemplate[] =
+static const struct WindowTemplate sSearchMenu_WindowTemplate[] =
 {
     {
         .bg = 2,
         .tilemapLeft = 0,
         .tilemapTop = 0,
         .width = 32,
-        .height = 32,
+        .height = 20,
         .paletteNum = 0,
-        .baseBlock = 1,
+        .baseBlock = 0x0001,
     },
     DUMMY_WIN_TEMPLATE
 };
-
-#undef TAG_DEX_INTERFACE
-#undef POKEDEX_STATIC_DATA
-
-#define POKEDEX_INFO_SCREEN_DATA __attribute__((section(".rodata.pokedex_info_screen_data")))
-
-POKEDEX_INFO_SCREEN_DATA static const u16 ALIGNED(4) sSizeScreenSilhouette_Pal[] =
-{
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-};
-
-POKEDEX_INFO_SCREEN_DATA static const struct BgTemplate sInfoScreen_BgTemplate[] =
-{
-    {
-        .bg = 0,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 12,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 3,
-        .baseTile = 0,
-    },
-    {
-        .bg = 1,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 13,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 0,
-        .baseTile = 0,
-    },
-    {
-        .bg = 2,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 14,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 1,
-        .baseTile = 0,
-    },
-    {
-        .bg = 3,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 15,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 2,
-        .baseTile = 0,
-    },
-};
-
-POKEDEX_INFO_SCREEN_DATA static const struct WindowTemplate sInfoScreen_WindowTemplates[] =
-{
-    {
-        .bg = 2,
-        .tilemapLeft = 0,
-        .tilemapTop = 0,
-        .width = 32,
-        .height = 20,
-        .paletteNum = 0,
-        .baseBlock = 1,
-    },
-    {
-        .bg = 2,
-        .tilemapLeft = 25,
-        .tilemapTop = 8,
-        .width = 2,
-        .height = 2,
-        .paletteNum = 15,
-        .baseBlock = 641,
-    },
-    {
-        .bg = 0,
-        .tilemapLeft = 0,
-        .tilemapTop = 12,
-        .width = 32,
-        .height = 7,
-        .paletteNum = 8,
-        .baseBlock = 645,
-    },
-    {
-        .bg = 2,
-        .tilemapLeft = 18,
-        .tilemapTop = 3,
-        .width = 10,
-        .height = 8,
-        .paletteNum = 9,
-        .baseBlock = 869,
-    },
-    DUMMY_WIN_TEMPLATE,
-};
-
-POKEDEX_INFO_SCREEN_DATA static const struct BgTemplate sNewEntryInfoScreen_BgTemplate[] =
-{
-    {
-        .bg = 2,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 14,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 2,
-        .baseTile = 0,
-    },
-    {
-        .bg = 3,
-        .charBaseIndex = 1,
-        .mapBaseIndex = 15,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 3,
-        .baseTile = 0,
-    },
-};
-
-POKEDEX_INFO_SCREEN_DATA static const struct WindowTemplate sNewEntryInfoScreen_WindowTemplates[] =
-{
-    {
-        .bg = 2,
-        .tilemapLeft = 0,
-        .tilemapTop = 0,
-        .width = 32,
-        .height = 20,
-        .paletteNum = 0,
-        .baseBlock = 1,
-    },
-    {
-        .bg = 2,
-        .tilemapLeft = 25,
-        .tilemapTop = 8,
-        .width = 2,
-        .height = 2,
-        .paletteNum = 15,
-        .baseBlock = 641,
-    },
-    DUMMY_WIN_TEMPLATE,
-};
-
-#undef POKEDEX_INFO_SCREEN_DATA
-
-#include "data/pokemon_graphics/footprint_table.h"
 
 __attribute__((naked)) void ResetPokedex()
 {
@@ -946,8 +1362,8 @@ __attribute__((naked)) void ResetPokedex()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BAA78: .4byte gUnknown_20397F0\n\t"
-        "_080BAA7C: .4byte gUnknown_20397F2\n\t"
+        "_080BAA78: .4byte sLastSelectedPokemon\n\t"
+        "_080BAA7C: .4byte sPokeBallRotation\n\t"
         "_080BAA80: .4byte gUnusedPokedexU8\n\t"
         "_080BAA84: .4byte gSaveBlock2Ptr\n\t"
         "_080BAA88: .4byte gSaveBlock1Ptr\n\t"
@@ -969,13 +1385,13 @@ __attribute__((naked)) void ResetPokedexScrollPositions()
         "	strb r0, [r1]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_080BAAA4: .4byte gUnknown_20397F0\n\t"
-        "_080BAAA8: .4byte gUnknown_20397F2\n\t"
+        "_080BAAA4: .4byte sLastSelectedPokemon\n\t"
+        "_080BAAA8: .4byte sPokeBallRotation\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080BAAAC(void)
+__attribute__((naked)) void VBlankCB_Pokedex(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1205,7 +1621,7 @@ __attribute__((naked)) void ResetPokedexView(void)
     );
 }
 
-__attribute__((naked)) void CB2_Pokedex(void)
+__attribute__((naked)) void CB2_OpenPokedex(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1381,14 +1797,14 @@ __attribute__((naked)) void CB2_Pokedex(void)
         "	bl GetHoennPokedexCount\n\t"
         "	b _080BAE20\n\t"
         "	.align 2, 0\n\t"
-        "_080BADE4: .4byte gUnknown_20397EC\n\t"
+        "_080BADE4: .4byte sPokedexView\n\t"
         "_080BADE8: .4byte 0x00000664\n\t"
         "_080BADEC: .4byte sub_080BAEC8 + 1\n\t"
         "_080BADF0: .4byte gSaveBlock2Ptr\n\t"
         "_080BADF4: .4byte 0x00000612\n\t"
         "_080BADF8: .4byte 0x00000616\n\t"
-        "_080BADFC: .4byte gUnknown_20397F0\n\t"
-        "_080BAE00: .4byte gUnknown_20397F2\n\t"
+        "_080BADFC: .4byte sLastSelectedPokemon\n\t"
+        "_080BAE00: .4byte sPokeBallRotation\n\t"
         "_080BAE04: .4byte 0x0000062C\n\t"
         "_080BAE08: .4byte 0x0000061A\n\t"
         "_080BAE0C:\n\t"
@@ -1422,7 +1838,7 @@ __attribute__((naked)) void CB2_Pokedex(void)
         "	.align 2, 0\n\t"
         "_080BAE44: .4byte 0x0000061A\n\t"
         "_080BAE48: .4byte 0x0000061C\n\t"
-        "_080BAE4C: .4byte gUnknown_20397EC\n\t"
+        "_080BAE4C: .4byte sPokedexView\n\t"
         "_080BAE50: .4byte 0x0000062D\n\t"
         "_080BAE54: .4byte gMain\n\t"
         "_080BAE58:\n\t"
@@ -1453,9 +1869,9 @@ __attribute__((naked)) void CB2_Pokedex(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BAE94: .4byte sub_080BAAAC + 1\n\t"
-        "_080BAE98: .4byte sub_080BAEB0 + 1\n\t"
-        "_080BAE9C: .4byte gUnknown_20397EC\n\t"
+        "_080BAE94: .4byte VBlankCB_Pokedex + 1\n\t"
+        "_080BAE98: .4byte CB2_Pokedex + 1\n\t"
+        "_080BAE9C: .4byte sPokedexView\n\t"
         "_080BAEA0: .4byte 0x00000612\n\t"
         "_080BAEA4: .4byte 0x00000616\n\t"
         "_080BAEA8: .4byte gMPlayInfo_BGM\n\t"
@@ -1464,7 +1880,7 @@ __attribute__((naked)) void CB2_Pokedex(void)
     );
 }
 
-__attribute__((naked)) void sub_080BAEB0(void)
+__attribute__((naked)) void CB2_Pokedex(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1513,7 +1929,7 @@ __attribute__((naked)) void sub_080BAEC8(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BAF00: .4byte gUnknown_20397EC\n\t"
+        "_080BAF00: .4byte sPokedexView\n\t"
         "_080BAF04: .4byte 0x0000064C\n\t"
         "_080BAF08: .4byte gTasks\n\t"
         "_080BAF0C: .4byte sub_080BAF10 + 1\n\t"
@@ -1551,7 +1967,7 @@ __attribute__((naked)) void sub_080BAF10(void)
         "	strh r0, [r1]\n\t"
         "	b _080BB142\n\t"
         "	.align 2, 0\n\t"
-        "_080BAF44: .4byte gUnknown_20397EC\n\t"
+        "_080BAF44: .4byte sPokedexView\n\t"
         "_080BAF48: .4byte 0x00000652\n\t"
         "_080BAF4C:\n\t"
         "	ldr r2, _080BAFC4\n\t"
@@ -1653,7 +2069,7 @@ __attribute__((naked)) void sub_080BAF10(void)
         "	bl PlaySE\n\t"
         "	b _080BB142\n\t"
         "	.align 2, 0\n\t"
-        "_080BB024: .4byte gUnknown_20397EC\n\t"
+        "_080BB024: .4byte sPokedexView\n\t"
         "_080BB028: .4byte 0x00000652\n\t"
         "_080BB02C: .4byte 0x0000064F\n\t"
         "_080BB030: .4byte gTasks\n\t"
@@ -1723,7 +2139,7 @@ __attribute__((naked)) void sub_080BAF10(void)
         "	b _080BB142\n\t"
         "	.align 2, 0\n\t"
         "_080BB0BC: .4byte gTasks\n\t"
-        "_080BB0C0: .4byte gUnknown_20397EC\n\t"
+        "_080BB0C0: .4byte sPokedexView\n\t"
         "_080BB0C4: .4byte 0x0000064E\n\t"
         "_080BB0C8: .4byte 0x0000062C\n\t"
         "_080BB0CC: .4byte 0x0000060E\n\t"
@@ -1787,7 +2203,7 @@ __attribute__((naked)) void sub_080BAF10(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BB150: .4byte gUnknown_20397EC\n\t"
+        "_080BB150: .4byte sPokedexView\n\t"
         "_080BB154: .4byte 0x0000060E\n\t"
         "_080BB158: .4byte 0x0000062E\n\t"
         "_080BB15C: .4byte gTasks\n\t"
@@ -1830,7 +2246,7 @@ __attribute__((naked)) void sub_080BB164(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BB1A0: .4byte gUnknown_20397EC\n\t"
+        "_080BB1A0: .4byte sPokedexView\n\t"
         "_080BB1A4: .4byte 0x0000062F\n\t"
         "_080BB1A8: .4byte 0x00000634\n\t"
         "_080BB1AC: .4byte gTasks\n\t"
@@ -1866,7 +2282,7 @@ __attribute__((naked)) void sub_080BB1B4(void)
         "	strh r0, [r1]\n\t"
         "	b _080BB324\n\t"
         "	.align 2, 0\n\t"
-        "_080BB1E4: .4byte gUnknown_20397EC\n\t"
+        "_080BB1E4: .4byte sPokedexView\n\t"
         "_080BB1E8: .4byte 0x00000652\n\t"
         "_080BB1EC:\n\t"
         "	ldr r5, _080BB214\n\t"
@@ -1975,7 +2391,7 @@ __attribute__((naked)) void sub_080BB1B4(void)
         "_080BB2BC: .4byte gTasks\n\t"
         "_080BB2C0: .4byte sub_080BB524 + 1\n\t"
         "_080BB2C4: .4byte gMain\n\t"
-        "_080BB2C8: .4byte gUnknown_20397EC\n\t"
+        "_080BB2C8: .4byte sPokedexView\n\t"
         "_080BB2CC: .4byte 0x0000064F\n\t"
         "_080BB2D0: .4byte sub_080BAF10 + 1\n\t"
         "_080BB2D4:\n\t"
@@ -1999,7 +2415,7 @@ __attribute__((naked)) void sub_080BB1B4(void)
         "	bl PlaySE\n\t"
         "	b _080BB324\n\t"
         "	.align 2, 0\n\t"
-        "_080BB2FC: .4byte gUnknown_20397EC\n\t"
+        "_080BB2FC: .4byte sPokedexView\n\t"
         "_080BB300:\n\t"
         "	ldrh r1, [r2, #0x30]\n\t"
         "	movs r0, #0x80\n\t"
@@ -2024,7 +2440,7 @@ __attribute__((naked)) void sub_080BB1B4(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BB32C: .4byte gUnknown_20397EC\n\t"
+        "_080BB32C: .4byte sPokedexView\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2085,7 +2501,7 @@ __attribute__((naked)) void sub_080BB330(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BB394: .4byte gSprites\n\t"
-        "_080BB398: .4byte gUnknown_20397EC\n\t"
+        "_080BB398: .4byte sPokedexView\n\t"
         "_080BB39C: .4byte 0x00000626\n\t"
         "_080BB3A0: .4byte 0x0000064A\n\t"
         "_080BB3A4: .4byte 0x0000064B\n\t"
@@ -2143,7 +2559,7 @@ __attribute__((naked)) void sub_080BB3B0(void)
         "	b _080BB438\n\t"
         "	.align 2, 0\n\t"
         "_080BB40C: .4byte gTasks\n\t"
-        "_080BB410: .4byte gUnknown_20397EC\n\t"
+        "_080BB410: .4byte sPokedexView\n\t"
         "_080BB414: .4byte 0x0000064A\n\t"
         "_080BB418: .4byte 0x0000060E\n\t"
         "_080BB41C:\n\t"
@@ -2166,10 +2582,10 @@ __attribute__((naked)) void sub_080BB3B0(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BB440: .4byte gUnknown_20397F0\n\t"
-        "_080BB444: .4byte gUnknown_20397EC\n\t"
+        "_080BB440: .4byte sLastSelectedPokemon\n\t"
+        "_080BB444: .4byte sPokedexView\n\t"
         "_080BB448: .4byte 0x0000060E\n\t"
-        "_080BB44C: .4byte gUnknown_20397F2\n\t"
+        "_080BB44C: .4byte sPokeBallRotation\n\t"
         "_080BB450: .4byte 0x0000062C\n\t"
         "_080BB454: .4byte sub_080BAEC8 + 1\n\t"
         ".syntax divided\n\t"
@@ -2216,7 +2632,7 @@ __attribute__((naked)) void sub_080BB458(void)
         "	b _080BB504\n\t"
         "	.align 2, 0\n\t"
         "_080BB4A0: .4byte gTasks\n\t"
-        "_080BB4A4: .4byte gUnknown_20397EC\n\t"
+        "_080BB4A4: .4byte sPokedexView\n\t"
         "_080BB4A8: .4byte 0x0000064E\n\t"
         "_080BB4AC: .4byte 0x0000060E\n\t"
         "_080BB4B0: .4byte 0x0000062C\n\t"
@@ -2331,7 +2747,7 @@ __attribute__((naked)) void sub_080BB524(void)
         "	.align 2, 0\n\t"
         "_080BB58C: .4byte gPaletteFade\n\t"
         "_080BB590: .4byte gSaveBlock2Ptr\n\t"
-        "_080BB594: .4byte gUnknown_20397EC\n\t"
+        "_080BB594: .4byte sPokedexView\n\t"
         "_080BB598: .4byte 0x00000612\n\t"
         "_080BB59C: .4byte 0x00000616\n\t"
         "_080BB5A0: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
@@ -2373,7 +2789,7 @@ __attribute__((naked)) void sub_080BB5AC(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BB5E4: .4byte gUnknown_20397EC\n\t"
+        "_080BB5E4: .4byte sPokedexView\n\t"
         "_080BB5E8: .4byte 0x0000064C\n\t"
         "_080BB5EC: .4byte gTasks\n\t"
         "_080BB5F0: .4byte sub_080BB5F4 + 1\n\t"
@@ -2407,7 +2823,7 @@ __attribute__((naked)) void sub_080BB5F4(void)
         "	strh r0, [r1]\n\t"
         "	b _080BB7C6\n\t"
         "	.align 2, 0\n\t"
-        "_080BB620: .4byte gUnknown_20397EC\n\t"
+        "_080BB620: .4byte sPokedexView\n\t"
         "_080BB624: .4byte 0x00000652\n\t"
         "_080BB628:\n\t"
         "	ldr r2, _080BB690\n\t"
@@ -2502,7 +2918,7 @@ __attribute__((naked)) void sub_080BB5F4(void)
         "	bl PlaySE\n\t"
         "	b _080BB7C6\n\t"
         "	.align 2, 0\n\t"
-        "_080BB6F0: .4byte gUnknown_20397EC\n\t"
+        "_080BB6F0: .4byte sPokedexView\n\t"
         "_080BB6F4: .4byte 0x00000652\n\t"
         "_080BB6F8: .4byte 0x0000064F\n\t"
         "_080BB6FC: .4byte gTasks\n\t"
@@ -2545,7 +2961,7 @@ __attribute__((naked)) void sub_080BB5F4(void)
         "	b _080BB7C6\n\t"
         "	.align 2, 0\n\t"
         "_080BB750: .4byte gTasks\n\t"
-        "_080BB754: .4byte gUnknown_20397EC\n\t"
+        "_080BB754: .4byte sPokedexView\n\t"
         "_080BB758: .4byte 0x0000064E\n\t"
         "_080BB75C: .4byte sub_080BB458 + 1\n\t"
         "_080BB760:\n\t"
@@ -2602,7 +3018,7 @@ __attribute__((naked)) void sub_080BB5F4(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BB7D0: .4byte gUnknown_20397EC\n\t"
+        "_080BB7D0: .4byte sPokedexView\n\t"
         "_080BB7D4: .4byte 0x0000060E\n\t"
         "_080BB7D8: .4byte 0x0000062E\n\t"
         "_080BB7DC: .4byte gTasks\n\t"
@@ -2645,7 +3061,7 @@ __attribute__((naked)) void sub_080BB7E4(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BB820: .4byte gUnknown_20397EC\n\t"
+        "_080BB820: .4byte sPokedexView\n\t"
         "_080BB824: .4byte 0x0000062F\n\t"
         "_080BB828: .4byte 0x00000634\n\t"
         "_080BB82C: .4byte gTasks\n\t"
@@ -2681,7 +3097,7 @@ __attribute__((naked)) void HandleButtonPress_StartMenu(void)
         "	strh r0, [r1]\n\t"
         "	b _080BBA04\n\t"
         "	.align 2, 0\n\t"
-        "_080BB864: .4byte gUnknown_20397EC\n\t"
+        "_080BB864: .4byte sPokedexView\n\t"
         "_080BB868: .4byte 0x00000652\n\t"
         "_080BB86C:\n\t"
         "	ldr r0, _080BB890\n\t"
@@ -2725,7 +3141,7 @@ __attribute__((naked)) void HandleButtonPress_StartMenu(void)
         "	strb r0, [r1]\n\t"
         "	b _080BB8EE\n\t"
         "	.align 2, 0\n\t"
-        "_080BB8C4: .4byte gUnknown_20397EC\n\t"
+        "_080BB8C4: .4byte sPokedexView\n\t"
         "_080BB8C8: .4byte 0x0000060E\n\t"
         "_080BB8CC: .4byte 0x0000062C\n\t"
         "_080BB8D0:\n\t"
@@ -2759,7 +3175,7 @@ __attribute__((naked)) void HandleButtonPress_StartMenu(void)
         "	strh r0, [r2, #0x2e]\n\t"
         "	b _080BB974\n\t"
         "	.align 2, 0\n\t"
-        "_080BB90C: .4byte gUnknown_20397EC\n\t"
+        "_080BB90C: .4byte sPokedexView\n\t"
         "_080BB910: .4byte 0x0000060C\n\t"
         "_080BB914: .4byte 0x0000060E\n\t"
         "_080BB918: .4byte 0x0000062C\n\t"
@@ -2827,7 +3243,7 @@ __attribute__((naked)) void HandleButtonPress_StartMenu(void)
         "_080BB99C: .4byte gTasks\n\t"
         "_080BB9A0: .4byte sub_080BBBB8 + 1\n\t"
         "_080BB9A4: .4byte gMain\n\t"
-        "_080BB9A8: .4byte gUnknown_20397EC\n\t"
+        "_080BB9A8: .4byte sPokedexView\n\t"
         "_080BB9AC: .4byte 0x0000064F\n\t"
         "_080BB9B0: .4byte sub_080BB5F4 + 1\n\t"
         "_080BB9B4:\n\t"
@@ -2851,7 +3267,7 @@ __attribute__((naked)) void HandleButtonPress_StartMenu(void)
         "	bl PlaySE\n\t"
         "	b _080BBA04\n\t"
         "	.align 2, 0\n\t"
-        "_080BB9DC: .4byte gUnknown_20397EC\n\t"
+        "_080BB9DC: .4byte sPokedexView\n\t"
         "_080BB9E0:\n\t"
         "	ldrh r1, [r2, #0x30]\n\t"
         "	movs r0, #0x80\n\t"
@@ -2876,7 +3292,7 @@ __attribute__((naked)) void HandleButtonPress_StartMenu(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BBA0C: .4byte gUnknown_20397EC\n\t"
+        "_080BBA0C: .4byte sPokedexView\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2941,7 +3357,7 @@ __attribute__((naked)) void sub_080BBA10(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BBA7C: .4byte gSprites\n\t"
-        "_080BBA80: .4byte gUnknown_20397EC\n\t"
+        "_080BBA80: .4byte sPokedexView\n\t"
         "_080BBA84: .4byte 0x00000626\n\t"
         "_080BBA88: .4byte 0x0000064A\n\t"
         "_080BBA8C: .4byte 0x0000064B\n\t"
@@ -3000,7 +3416,7 @@ __attribute__((naked)) void sub_080BBA9C(void)
         "	b _080BBB0C\n\t"
         "	.align 2, 0\n\t"
         "_080BBAF8: .4byte gTasks\n\t"
-        "_080BBAFC: .4byte gUnknown_20397EC\n\t"
+        "_080BBAFC: .4byte sPokedexView\n\t"
         "_080BBB00: .4byte 0x0000064A\n\t"
         "_080BBB04: .4byte 0x0000060E\n\t"
         "_080BBB08:\n\t"
@@ -3082,7 +3498,7 @@ __attribute__((naked)) void sub_080BBB18(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BBB94: .4byte gPaletteFade\n\t"
-        "_080BBB98: .4byte gUnknown_20397EC\n\t"
+        "_080BBB98: .4byte sPokedexView\n\t"
         "_080BBB9C: .4byte 0x0000062A\n\t"
         "_080BBBA0: .4byte 0x0000062C\n\t"
         "_080BBBA4: .4byte 0x00000614\n\t"
@@ -3158,7 +3574,7 @@ __attribute__((naked)) void sub_080BBBB8(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BBC2C: .4byte gPaletteFade\n\t"
-        "_080BBC30: .4byte gUnknown_20397EC\n\t"
+        "_080BBC30: .4byte sPokedexView\n\t"
         "_080BBC34: .4byte 0x0000062A\n\t"
         "_080BBC38: .4byte 0x0000062C\n\t"
         "_080BBC3C: .4byte 0x00000614\n\t"
@@ -3284,7 +3700,7 @@ __attribute__((naked)) void sub_080BBC50(void)
         "	b _080BBD8A\n\t"
         "	.align 2, 0\n\t"
         "_080BBD58: .4byte gPaletteFade\n\t"
-        "_080BBD5C: .4byte gUnknown_20397EC\n\t"
+        "_080BBD5C: .4byte sPokedexView\n\t"
         "_080BBD60: .4byte 0x0000064A\n\t"
         "_080BBD64: .4byte 0x0000062D\n\t"
         "_080BBD68: .4byte sPokedex_BgTemplate\n\t"
@@ -3314,7 +3730,7 @@ __attribute__((naked)) void sub_080BBC50(void)
         "	b _080BBDBE\n\t"
         "	.align 2, 0\n\t"
         "_080BBDA4: .4byte gPokedexStartMenuSearchResults_Tilemap\n\t"
-        "_080BBDA8: .4byte gUnknown_20397EC\n\t"
+        "_080BBDA8: .4byte sPokedexView\n\t"
         "_080BBDAC: .4byte 0x0000064C\n\t"
         "_080BBDB0:\n\t"
         "	ldr r3, _080BBDF8\n\t"
@@ -3349,7 +3765,7 @@ __attribute__((naked)) void sub_080BBC50(void)
         "	strb r1, [r0]\n\t"
         "	b _080BBF74\n\t"
         "	.align 2, 0\n\t"
-        "_080BBDF8: .4byte gUnknown_20397EC\n\t"
+        "_080BBDF8: .4byte sPokedexView\n\t"
         "_080BBDFC: .4byte 0x0000064C\n\t"
         "_080BBE00: .4byte sPokemonList_WindowTemplate\n\t"
         "_080BBE04: .4byte gMain\n\t"
@@ -3414,7 +3830,7 @@ __attribute__((naked)) void sub_080BBC50(void)
         "	bl CopyBgTilemapBufferToVram\n\t"
         "	b _080BBF34\n\t"
         "	.align 2, 0\n\t"
-        "_080BBE94: .4byte gUnknown_20397EC\n\t"
+        "_080BBE94: .4byte sPokedexView\n\t"
         "_080BBE98: .4byte 0x00000612\n\t"
         "_080BBE9C: .4byte 0x0000060E\n\t"
         "_080BBEA0: .4byte 0x0000064F\n\t"
@@ -3434,7 +3850,7 @@ __attribute__((naked)) void sub_080BBC50(void)
         "	adds r1, r1, r2\n\t"
         "	b _080BBF3C\n\t"
         "	.align 2, 0\n\t"
-        "_080BBEC4: .4byte sub_080BAAAC + 1\n\t"
+        "_080BBEC4: .4byte VBlankCB_Pokedex + 1\n\t"
         "_080BBEC8: .4byte gMain\n\t"
         "_080BBECC:\n\t"
         "	ldr r1, _080BBF44\n\t"
@@ -3631,7 +4047,7 @@ __attribute__((naked)) void sub_080BC010(void)
         "	strh r0, [r1, #2]\n\t"
         "	b _080BC068\n\t"
         "	.align 2, 0\n\t"
-        "_080BC044: .4byte gUnknown_20397EC\n\t"
+        "_080BC044: .4byte sPokedexView\n\t"
         "_080BC048: .4byte 0x0000060C\n\t"
         "_080BC04C:\n\t"
         "	bl IsNationalPokedexEnabled\n\t"
@@ -3749,7 +4165,7 @@ __attribute__((naked)) void sub_080BC010(void)
         "	blt _080BC0B2\n\t"
         "	b _080BC4F0\n\t"
         "	.align 2, 0\n\t"
-        "_080BC134: .4byte gUnknown_20397EC\n\t"
+        "_080BC134: .4byte sPokedexView\n\t"
         "_080BC138: .4byte 0x0000060C\n\t"
         "_080BC13C:\n\t"
         "	movs r4, #0\n\t"
@@ -3853,7 +4269,7 @@ __attribute__((naked)) void sub_080BC010(void)
         "	blt _080BC156\n\t"
         "	b _080BC4F0\n\t"
         "	.align 2, 0\n\t"
-        "_080BC200: .4byte gUnknown_20397EC\n\t"
+        "_080BC200: .4byte sPokedexView\n\t"
         "_080BC204: .4byte 0x0000060C\n\t"
         "_080BC208:\n\t"
         "	movs r4, #0\n\t"
@@ -3935,7 +4351,7 @@ __attribute__((naked)) void sub_080BC010(void)
         "	ble _080BC216\n\t"
         "	b _080BC4F0\n\t"
         "	.align 2, 0\n\t"
-        "_080BC2A8: .4byte gUnknown_20397EC\n\t"
+        "_080BC2A8: .4byte sPokedexView\n\t"
         "_080BC2AC: .4byte 0x0000060C\n\t"
         "_080BC2B0: .4byte gPokedexOrder_Alphabetical\n\t"
         "_080BC2B4:\n\t"
@@ -4002,7 +4418,7 @@ __attribute__((naked)) void sub_080BC010(void)
         "	b _080BC4F0\n\t"
         "	.align 2, 0\n\t"
         "_080BC330: .4byte 0x181\n\t"
-        "_080BC334: .4byte gUnknown_20397EC\n\t"
+        "_080BC334: .4byte sPokedexView\n\t"
         "_080BC338: .4byte 0x0000060C\n\t"
         "_080BC33C: .4byte gPokedexOrder_Weight\n\t"
         "_080BC340: .4byte 0xFFFF0000\n\t"
@@ -4075,7 +4491,7 @@ __attribute__((naked)) void sub_080BC010(void)
         "	ble _080BC352\n\t"
         "	b _080BC4F0\n\t"
         "	.align 2, 0\n\t"
-        "_080BC3CC: .4byte gUnknown_20397EC\n\t"
+        "_080BC3CC: .4byte sPokedexView\n\t"
         "_080BC3D0: .4byte 0x0000060C\n\t"
         "_080BC3D4: .4byte 0x181\n\t"
         "_080BC3D8: .4byte gPokedexOrder_Weight\n\t"
@@ -4143,7 +4559,7 @@ __attribute__((naked)) void sub_080BC010(void)
         "	b _080BC4F0\n\t"
         "	.align 2, 0\n\t"
         "_080BC458: .4byte 0x181\n\t"
-        "_080BC45C: .4byte gUnknown_20397EC\n\t"
+        "_080BC45C: .4byte sPokedexView\n\t"
         "_080BC460: .4byte 0x0000060C\n\t"
         "_080BC464: .4byte gPokedexOrder_Height\n\t"
         "_080BC468: .4byte 0xFFFF0000\n\t"
@@ -4268,7 +4684,7 @@ __attribute__((naked)) void sub_080BC010(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BC554: .4byte gUnknown_20397EC\n\t"
+        "_080BC554: .4byte sPokedexView\n\t"
         "_080BC558: .4byte 0x0000060C\n\t"
         "_080BC55C: .4byte 0x181\n\t"
         "_080BC560: .4byte gPokedexOrder_Height\n\t"
@@ -4383,7 +4799,7 @@ __attribute__((naked)) void CreateMonListEntry(void)
         "	b _080BC6A0\n\t"
         "	.align 2, 0\n\t"
         "_080BC620: .4byte 0x181\n\t"
-        "_080BC624: .4byte gUnknown_20397EC\n\t"
+        "_080BC624: .4byte sPokedexView\n\t"
         "_080BC628: .4byte 0x0000FFFF\n\t"
         "_080BC62C:\n\t"
         "	mov r3, sb\n\t"
@@ -4478,7 +4894,7 @@ __attribute__((naked)) void CreateMonListEntry(void)
         "	b _080BC7EE\n\t"
         "	.align 2, 0\n\t"
         "_080BC6E8: .4byte 0x181\n\t"
-        "_080BC6EC: .4byte gUnknown_20397EC\n\t"
+        "_080BC6EC: .4byte sPokedexView\n\t"
         "_080BC6F0: .4byte 0x0000FFFF\n\t"
         "_080BC6F4:\n\t"
         "	movs r1, #0xc6\n\t"
@@ -4612,7 +5028,7 @@ __attribute__((naked)) void CreateMonListEntry(void)
         "	bl sub_080BCA2C\n\t"
         "	b _080BC87A\n\t"
         "	.align 2, 0\n\t"
-        "_080BC7FC: .4byte gUnknown_20397EC\n\t"
+        "_080BC7FC: .4byte sPokedexView\n\t"
         "_080BC800: .4byte 0x181\n\t"
         "_080BC804: .4byte 0x0000FFFF\n\t"
         "_080BC808:\n\t"
@@ -4755,7 +5171,7 @@ __attribute__((naked)) void CreateMonDexNum(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BC924: .4byte sText_No000\n\t"
-        "_080BC928: .4byte gUnknown_20397EC\n\t"
+        "_080BC928: .4byte sPokedexView\n\t"
         "_080BC92C: .4byte 0x00000612\n\t"
         ".syntax divided\n\t"
     );
@@ -5081,7 +5497,7 @@ __attribute__((naked)) void CreateInitialPokemonSprites(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BCB7C: .4byte gPaletteFade\n\t"
-        "_080BCB80: .4byte gUnknown_20397EC\n\t"
+        "_080BCB80: .4byte sPokedexView\n\t"
         "_080BCB84: .4byte 0x0000061E\n\t"
         "_080BCB88: .4byte 0x0000FFFF\n\t"
         "_080BCB8C: .4byte 0x00000626\n\t"
@@ -5125,7 +5541,7 @@ __attribute__((naked)) void sub_080BCBA4(void)
         "	beq _080BCC7C\n\t"
         "	b _080BCCF8\n\t"
         "	.align 2, 0\n\t"
-        "_080BCBD8: .4byte gUnknown_20397EC\n\t"
+        "_080BCBD8: .4byte sPokedexView\n\t"
         "_080BCBDC: .4byte 0x0000062E\n\t"
         "_080BCBE0:\n\t"
         "	movs r3, #0\n\t"
@@ -5325,7 +5741,7 @@ __attribute__((naked)) void CreateNewPokemonSprite(void)
         "	beq _080BCDD8\n\t"
         "	b _080BCE34\n\t"
         "	.align 2, 0\n\t"
-        "_080BCD70: .4byte gUnknown_20397EC\n\t"
+        "_080BCD70: .4byte sPokedexView\n\t"
         "_080BCD74: .4byte 0x00000632\n\t"
         "_080BCD78:\n\t"
         "	subs r0, r3, #1\n\t"
@@ -5473,7 +5889,7 @@ __attribute__((naked)) void sub_080BCE3C(void)
         "	b _080BCED4\n\t"
         "	.align 2, 0\n\t"
         "_080BCE90: .4byte gMain\n\t"
-        "_080BCE94: .4byte gUnknown_20397EC\n\t"
+        "_080BCE94: .4byte sPokedexView\n\t"
         "_080BCE98: .4byte 0x0000060C\n\t"
         "_080BCE9C:\n\t"
         "	ldrh r1, [r2, #0x2c]\n\t"
@@ -5510,7 +5926,7 @@ __attribute__((naked)) void sub_080BCE3C(void)
         "	bl PlaySE\n\t"
         "	b _080BCFBA\n\t"
         "	.align 2, 0\n\t"
-        "_080BCEE4: .4byte gUnknown_20397EC\n\t"
+        "_080BCEE4: .4byte sPokedexView\n\t"
         "_080BCEE8: .4byte 0x0000060C\n\t"
         "_080BCEEC:\n\t"
         "	ldrh r1, [r2, #0x2e]\n\t"
@@ -5557,7 +5973,7 @@ __attribute__((naked)) void sub_080BCE3C(void)
         "	bl PlaySE\n\t"
         "	b _080BCFBA\n\t"
         "	.align 2, 0\n\t"
-        "_080BCF48: .4byte gUnknown_20397EC\n\t"
+        "_080BCF48: .4byte sPokedexView\n\t"
         "_080BCF4C: .4byte 0x0000060C\n\t"
         "_080BCF50: .4byte 0x0000062C\n\t"
         "_080BCF54:\n\t"
@@ -5622,7 +6038,7 @@ __attribute__((naked)) void sub_080BCE3C(void)
         "	strh r2, [r0]\n\t"
         "	b _080BD042\n\t"
         "	.align 2, 0\n\t"
-        "_080BCFD0: .4byte gUnknown_20397EC\n\t"
+        "_080BCFD0: .4byte sPokedexView\n\t"
         "_080BCFD4: .4byte 0x0000060C\n\t"
         "_080BCFD8: .4byte 0x0000062C\n\t"
         "_080BCFDC:\n\t"
@@ -5687,7 +6103,7 @@ __attribute__((naked)) void sub_080BCE3C(void)
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
         "_080BD054: .4byte sScrollMonIncrements\n\t"
-        "_080BD058: .4byte gUnknown_20397EC\n\t"
+        "_080BD058: .4byte sPokedexView\n\t"
         "_080BD05C: .4byte sScrollTimers\n\t"
         "_080BD060: .4byte 0x0000062E\n\t"
         "_080BD064: .4byte 0x00000636\n\t"
@@ -5742,7 +6158,7 @@ __attribute__((naked)) void sub_080BD070(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BD0BC: .4byte gUnknown_20397EC\n\t"
+        "_080BD0BC: .4byte sPokedexView\n\t"
         "_080BD0C0: .4byte gSprites\n\t"
         "_080BD0C4: .4byte 0x0000FFFF\n\t"
         "_080BD0C8: .4byte 0x0000061E\n\t"
@@ -5804,7 +6220,7 @@ __attribute__((naked)) void sub_080BD0D0(void)
         "	bne _080BD144\n\t"
         "	b _080BD1D8\n\t"
         "	.align 2, 0\n\t"
-        "_080BD130: .4byte gUnknown_20397EC\n\t"
+        "_080BD130: .4byte sPokedexView\n\t"
         "_080BD134: .4byte 0x0000060E\n\t"
         "_080BD138: .4byte gMain\n\t"
         "_080BD13C: .4byte 0x0000060C\n\t"
@@ -5883,7 +6299,7 @@ __attribute__((naked)) void sub_080BD0D0(void)
         "	b _080BD1DA\n\t"
         "	.align 2, 0\n\t"
         "_080BD1C8: .4byte 0x0000060C\n\t"
-        "_080BD1CC: .4byte gUnknown_20397EC\n\t"
+        "_080BD1CC: .4byte sPokedexView\n\t"
         "_080BD1D0: .4byte 0x0000060E\n\t"
         "_080BD1D4: .4byte 0x0000062C\n\t"
         "_080BD1D8:\n\t"
@@ -5933,7 +6349,7 @@ __attribute__((naked)) void sub_080BD1E0(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_080BD220: .4byte gUnknown_20397EC\n\t"
+        "_080BD220: .4byte sPokedexView\n\t"
         "_080BD224: .4byte 0x0000FFFF\n\t"
         "_080BD228: .4byte 0x0000061E\n\t"
         ".syntax divided\n\t"
@@ -5963,7 +6379,7 @@ __attribute__((naked)) void GetPokemonSpriteToDisplay(void)
         "	b _080BD266\n\t"
         "	.align 2, 0\n\t"
         "_080BD24C: .4byte 0x181\n\t"
-        "_080BD250: .4byte gUnknown_20397EC\n\t"
+        "_080BD250: .4byte sPokedexView\n\t"
         "_080BD254: .4byte 0x0000FFFF\n\t"
         "_080BD258:\n\t"
         "	ldrb r0, [r2, #2]\n\t"
@@ -6051,7 +6467,7 @@ __attribute__((naked)) void sub_080BD26C(void)
         "	adds r0, r5, #0\n\t"
         "	b _080BD30C\n\t"
         "	.align 2, 0\n\t"
-        "_080BD2F0: .4byte gUnknown_20397EC\n\t"
+        "_080BD2F0: .4byte sPokedexView\n\t"
         "_080BD2F4: .4byte 0x0000FFFF\n\t"
         "_080BD2F8: .4byte 0x0000061E\n\t"
         "_080BD2FC: .4byte gSprites\n\t"
@@ -6300,7 +6716,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "_080BD4F8: .4byte sRotatingPokeBallSpriteTemplate\n\t"
         "_080BD4FC: .4byte sSeenOwnTextSpriteTemplate\n\t"
         "_080BD500: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD504: .4byte gUnknown_20397EC\n\t"
+        "_080BD504: .4byte sPokedexView\n\t"
         "_080BD508: .4byte 0x0000061A\n\t"
         "_080BD50C:\n\t"
         "	adds r0, r4, #0\n\t"
@@ -6347,7 +6763,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	b _080BD588\n\t"
         "	.align 2, 0\n\t"
         "_080BD564: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD568: .4byte gUnknown_20397EC\n\t"
+        "_080BD568: .4byte sPokedexView\n\t"
         "_080BD56C: .4byte 0x0000061A\n\t"
         "_080BD570: .4byte gSprites\n\t"
         "_080BD574:\n\t"
@@ -6423,7 +6839,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	.align 2, 0\n\t"
         "_080BD60C: .4byte gSprites\n\t"
         "_080BD610: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD614: .4byte gUnknown_20397EC\n\t"
+        "_080BD614: .4byte sPokedexView\n\t"
         "_080BD618: .4byte 0x0000061A\n\t"
         "_080BD61C: .4byte 0x0000061C\n\t"
         "_080BD620:\n\t"
@@ -6471,7 +6887,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	b _080BD69C\n\t"
         "	.align 2, 0\n\t"
         "_080BD678: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD67C: .4byte gUnknown_20397EC\n\t"
+        "_080BD67C: .4byte sPokedexView\n\t"
         "_080BD680: .4byte 0x0000061C\n\t"
         "_080BD684: .4byte gSprites\n\t"
         "_080BD688:\n\t"
@@ -6517,7 +6933,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	.align 2, 0\n\t"
         "_080BD6DC: .4byte gSprites\n\t"
         "_080BD6E0: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD6E4: .4byte gUnknown_20397EC\n\t"
+        "_080BD6E4: .4byte sPokedexView\n\t"
         "_080BD6E8: .4byte 0x0000061C\n\t"
         "_080BD6EC:\n\t"
         "	ldr r4, _080BD7B8\n\t"
@@ -6724,7 +7140,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	.align 2, 0\n\t"
         "_080BD8AC: .4byte gSprites\n\t"
         "_080BD8B0: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD8B4: .4byte gUnknown_20397EC\n\t"
+        "_080BD8B4: .4byte sPokedexView\n\t"
         "_080BD8B8: .4byte 0x0000061A\n\t"
         "_080BD8BC:\n\t"
         "	adds r0, r4, #0\n\t"
@@ -6771,7 +7187,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	b _080BD938\n\t"
         "	.align 2, 0\n\t"
         "_080BD914: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD918: .4byte gUnknown_20397EC\n\t"
+        "_080BD918: .4byte sPokedexView\n\t"
         "_080BD91C: .4byte 0x0000061A\n\t"
         "_080BD920: .4byte gSprites\n\t"
         "_080BD924:\n\t"
@@ -6848,7 +7264,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	.align 2, 0\n\t"
         "_080BD9C0: .4byte gSprites\n\t"
         "_080BD9C4: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD9C8: .4byte gUnknown_20397EC\n\t"
+        "_080BD9C8: .4byte sPokedexView\n\t"
         "_080BD9CC: .4byte 0x0000061A\n\t"
         "_080BD9D0:\n\t"
         "	adds r0, r4, #0\n\t"
@@ -6962,7 +7378,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	.align 2, 0\n\t"
         "_080BDAB8: .4byte gSprites\n\t"
         "_080BDABC: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BDAC0: .4byte gUnknown_20397EC\n\t"
+        "_080BDAC0: .4byte sPokedexView\n\t"
         "_080BDAC4: .4byte 0x0000061C\n\t"
         "_080BDAC8:\n\t"
         "	adds r0, r4, #0\n\t"
@@ -7009,7 +7425,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	b _080BDB44\n\t"
         "	.align 2, 0\n\t"
         "_080BDB20: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BDB24: .4byte gUnknown_20397EC\n\t"
+        "_080BDB24: .4byte sPokedexView\n\t"
         "_080BDB28: .4byte 0x0000061C\n\t"
         "_080BDB2C: .4byte gSprites\n\t"
         "_080BDB30:\n\t"
@@ -7068,7 +7484,7 @@ __attribute__((naked)) void CreateInterfaceSprites(void)
         "	.align 2, 0\n\t"
         "_080BDBA0: .4byte gSprites\n\t"
         "_080BDBA4: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BDBA8: .4byte gUnknown_20397EC\n\t"
+        "_080BDBA8: .4byte sPokedexView\n\t"
         "_080BDBAC: .4byte 0x0000061C\n\t"
         "_080BDBB0: .4byte sDexListStartMenuCursorSpriteTemplate\n\t"
         "_080BDBB4:\n\t"
@@ -7122,7 +7538,7 @@ static __attribute__((naked)) void SpriteCB_SeenOwnInfo(struct Sprite *sprite)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BDC08: .4byte gUnknown_20397EC\n\t"
+        "_080BDC08: .4byte sPokedexView\n\t"
         "_080BDC0C: .4byte 0x0000064A\n\t"
         ".syntax divided\n\t"
     );
@@ -7227,7 +7643,7 @@ __attribute__((naked)) void sub_080BDC80(void)
         "	adds r0, r0, r5\n\t"
         "	b _080BDD8C\n\t"
         "	.align 2, 0\n\t"
-        "_080BDCB4: .4byte gUnknown_20397EC\n\t"
+        "_080BDCB4: .4byte sPokedexView\n\t"
         "_080BDCB8: .4byte 0x0000064A\n\t"
         "_080BDCBC: .4byte 0x0000061E\n\t"
         "_080BDCC0:\n\t"
@@ -7341,7 +7757,7 @@ __attribute__((naked)) void sub_080BDC80(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BDD98: .4byte gUnknown_20397EC\n\t"
+        "_080BDD98: .4byte sPokedexView\n\t"
         "_080BDD9C: .4byte 0x0000061E\n\t"
         "_080BDDA0: .4byte 0x0000FFFF\n\t"
         ".syntax divided\n\t"
@@ -7367,7 +7783,7 @@ static __attribute__((naked)) void SpriteCB_Scrollbar(struct Sprite *sprite)
         "	bl DestroySprite\n\t"
         "	b _080BDDE8\n\t"
         "	.align 2, 0\n\t"
-        "_080BDDC4: .4byte gUnknown_20397EC\n\t"
+        "_080BDDC4: .4byte sPokedexView\n\t"
         "_080BDDC8: .4byte 0x0000064A\n\t"
         "_080BDDCC:\n\t"
         "	ldr r2, [r1]\n\t"
@@ -7414,7 +7830,7 @@ static __attribute__((naked)) void SpriteCB_ScrollArrow(struct Sprite *sprite)
         "	bl DestroySprite\n\t"
         "	b _080BDEF0\n\t"
         "	.align 2, 0\n\t"
-        "_080BDE18: .4byte gUnknown_20397EC\n\t"
+        "_080BDE18: .4byte sPokedexView\n\t"
         "_080BDE1C: .4byte 0x0000064A\n\t"
         "_080BDE20:\n\t"
         "	movs r1, #0x30\n\t"
@@ -7558,7 +7974,7 @@ static __attribute__((naked)) void SpriteCB_DexListInterfaceText(struct Sprite *
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BDF18: .4byte gUnknown_20397EC\n\t"
+        "_080BDF18: .4byte sPokedexView\n\t"
         "_080BDF1C: .4byte 0x0000064A\n\t"
         ".syntax divided\n\t"
     );
@@ -7585,7 +8001,7 @@ static __attribute__((naked)) void SpriteCB_RotatingPokeBall(struct Sprite *spri
         "	bl DestroySprite\n\t"
         "	b _080BDFC4\n\t"
         "	.align 2, 0\n\t"
-        "_080BDF44: .4byte gUnknown_20397EC\n\t"
+        "_080BDF44: .4byte sPokedexView\n\t"
         "_080BDF48: .4byte 0x0000064A\n\t"
         "_080BDF4C:\n\t"
         "	ldr r0, [r7]\n\t"
@@ -7680,7 +8096,7 @@ static __attribute__((naked)) void SpriteCB_DexListStartMenuCursor(struct Sprite
         "	bl DestroySprite\n\t"
         "	b _080BE074\n\t"
         "	.align 2, 0\n\t"
-        "_080BDFF4: .4byte gUnknown_20397EC\n\t"
+        "_080BDFF4: .4byte sPokedexView\n\t"
         "_080BDFF8: .4byte 0x0000064A\n\t"
         "_080BDFFC:\n\t"
         "	ldr r4, [r1]\n\t"
@@ -7859,7 +8275,7 @@ __attribute__((naked)) void sub_080BE0C0(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_080BE154: .4byte gUnknown_20397F4\n\t"
+        "_080BE154: .4byte sPokedexListItem\n\t"
         "_080BE158: .4byte sub_080BE1C8 + 1\n\t"
         "_080BE15C: .4byte gTasks\n\t"
         "_080BE160: .4byte sInfoScreen_BgTemplate\n\t"
@@ -7925,7 +8341,7 @@ __attribute__((naked)) void sub_080BE19C(void)
         "	strh r3, [r1, #0xe]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_080BE1C0: .4byte gUnknown_20397F4\n\t"
+        "_080BE1C0: .4byte sPokedexListItem\n\t"
         "_080BE1C4: .4byte gTasks\n\t"
         ".syntax divided\n\t"
     );
@@ -8018,9 +8434,9 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	b _080BE624\n\t"
         "	.align 2, 0\n\t"
         "_080BE280: .4byte gPaletteFade\n\t"
-        "_080BE284: .4byte gUnknown_20397EC\n\t"
+        "_080BE284: .4byte sPokedexView\n\t"
         "_080BE288: .4byte 0x0000064A\n\t"
-        "_080BE28C: .4byte gUnknown_3005E14\n\t"
+        "_080BE28C: .4byte gPokedexVBlankCB\n\t"
         "_080BE290: .4byte gTasks\n\t"
         "_080BE294:\n\t"
         "	ldr r1, _080BE2E4\n\t"
@@ -8059,7 +8475,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	.align 2, 0\n\t"
         "_080BE2E4: .4byte gPokedexMenu_Gfx\n\t"
         "_080BE2E8: .4byte gPokedexInfoScreen_Tilemap\n\t"
-        "_080BE2EC: .4byte gUnknown_20397F4\n\t"
+        "_080BE2EC: .4byte sPokedexListItem\n\t"
         "_080BE2F0: .4byte gMain\n\t"
         "_080BE2F4:\n\t"
         "	movs r0, #0xd\n\t"
@@ -8084,7 +8500,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	adds r1, r1, r3\n\t"
         "	b _080BE5F4\n\t"
         "	.align 2, 0\n\t"
-        "_080BE324: .4byte gUnknown_20397EC\n\t"
+        "_080BE324: .4byte sPokedexView\n\t"
         "_080BE328: .4byte 0x0000064D\n\t"
         "_080BE32C: .4byte 0x0000064C\n\t"
         "_080BE330: .4byte gMain\n\t"
@@ -8114,9 +8530,9 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	bl sub_080C0020\n\t"
         "	b _080BE384\n\t"
         "	.align 2, 0\n\t"
-        "_080BE368: .4byte gUnknown_20397EC\n\t"
+        "_080BE368: .4byte sPokedexView\n\t"
         "_080BE36C: .4byte 0x00000612\n\t"
-        "_080BE370: .4byte gUnknown_20397F4\n\t"
+        "_080BE370: .4byte sPokedexListItem\n\t"
         "_080BE374:\n\t"
         "	ldr r0, _080BE420\n\t"
         "	ldr r0, [r0]\n\t"
@@ -8197,7 +8613,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	bl sub_080BE07C\n\t"
         "	b _080BE466\n\t"
         "	.align 2, 0\n\t"
-        "_080BE420: .4byte gUnknown_20397F4\n\t"
+        "_080BE420: .4byte sPokedexListItem\n\t"
         "_080BE424: .4byte gText_DefaultName_Yuume + 0x39\n\t"
         "_080BE428: .4byte gText_DefaultName_Yuume + 0x43\n\t"
         "_080BE42C: .4byte gText_DefaultName_Yuume + 0x4A\n\t"
@@ -8275,7 +8691,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	b _080BE5EC\n\t"
         "	.align 2, 0\n\t"
         "_080BE4D8: .4byte gTasks\n\t"
-        "_080BE4DC: .4byte gUnknown_20397F4\n\t"
+        "_080BE4DC: .4byte sPokedexListItem\n\t"
         "_080BE4E0: .4byte gSprites\n\t"
         "_080BE4E4:\n\t"
         "	movs r3, #0\n\t"
@@ -8321,7 +8737,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	.align 2, 0\n\t"
         "_080BE534: .4byte gTasks\n\t"
         "_080BE538: .4byte gSprites\n\t"
-        "_080BE53C: .4byte gUnknown_3005E14\n\t"
+        "_080BE53C: .4byte gPokedexVBlankCB\n\t"
         "_080BE540:\n\t"
         "	movs r0, #0x50\n\t"
         "	movs r1, #0\n\t"
@@ -8388,7 +8804,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	.align 2, 0\n\t"
         "_080BE5D0: .4byte gPaletteFade\n\t"
         "_080BE5D4: .4byte gTasks\n\t"
-        "_080BE5D8: .4byte gUnknown_20397F4\n\t"
+        "_080BE5D8: .4byte sPokedexListItem\n\t"
         "_080BE5DC:\n\t"
         "	adds r0, r3, #1\n\t"
         "	strb r0, [r2]\n\t"
@@ -8543,7 +8959,7 @@ __attribute__((naked)) void sub_080BE678(void)
         "	beq _080BE706\n\t"
         "	b _080BE83E\n\t"
         "	.align 2, 0\n\t"
-        "_080BE6F4: .4byte gUnknown_20397EC\n\t"
+        "_080BE6F4: .4byte sPokedexView\n\t"
         "_080BE6F8: .4byte 0x0000064D\n\t"
         "_080BE6FC:\n\t"
         "	cmp r1, #2\n\t"
@@ -8592,7 +9008,7 @@ __attribute__((naked)) void sub_080BE678(void)
         "	bl PlaySE\n\t"
         "	b _080BE83E\n\t"
         "	.align 2, 0\n\t"
-        "_080BE758: .4byte gUnknown_20397F4\n\t"
+        "_080BE758: .4byte sPokedexListItem\n\t"
         "_080BE75C:\n\t"
         "	movs r0, #0x15\n\t"
         "	rsbs r0, r0, #0\n\t"
@@ -8666,7 +9082,7 @@ __attribute__((naked)) void sub_080BE678(void)
         "	b _080BE83E\n\t"
         "	.align 2, 0\n\t"
         "_080BE7F0: .4byte gSaveBlock2Ptr\n\t"
-        "_080BE7F4: .4byte gUnknown_20397EC\n\t"
+        "_080BE7F4: .4byte sPokedexView\n\t"
         "_080BE7F8: .4byte 0x0000064D\n\t"
         "_080BE7FC:\n\t"
         "	ldrh r1, [r1, #0x2e]\n\t"
@@ -8708,7 +9124,7 @@ __attribute__((naked)) void sub_080BE678(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BE848: .4byte gSaveBlock2Ptr\n\t"
-        "_080BE84C: .4byte gUnknown_20397EC\n\t"
+        "_080BE84C: .4byte sPokedexView\n\t"
         "_080BE850: .4byte 0x0000064D\n\t"
         ".syntax divided\n\t"
     );
@@ -8751,7 +9167,7 @@ __attribute__((naked)) void sub_080BE854(void)
         "	.align 2, 0\n\t"
         "_080BE890: .4byte gPaletteFade\n\t"
         "_080BE894: .4byte gTasks\n\t"
-        "_080BE898: .4byte gUnknown_20397EC\n\t"
+        "_080BE898: .4byte sPokedexView\n\t"
         "_080BE89C: .4byte 0x0000064E\n\t"
         "_080BE8A0: .4byte sub_080BE930 + 1\n\t"
         "_080BE8A4:\n\t"
@@ -8892,9 +9308,9 @@ __attribute__((naked)) void sub_080BE930(void)
         "	.align 2, 0\n\t"
         "_080BE98C: .4byte gMain\n\t"
         "_080BE990: .4byte gPaletteFade\n\t"
-        "_080BE994: .4byte gUnknown_20397EC\n\t"
+        "_080BE994: .4byte sPokedexView\n\t"
         "_080BE998: .4byte 0x0000064A\n\t"
-        "_080BE99C: .4byte gUnknown_3005E14\n\t"
+        "_080BE99C: .4byte gPokedexVBlankCB\n\t"
         "_080BE9A0: .4byte 0x0000064D\n\t"
         "_080BE9A4:\n\t"
         "	movs r0, #0xd\n\t"
@@ -8919,7 +9335,7 @@ __attribute__((naked)) void sub_080BE930(void)
         "	strb r0, [r7]\n\t"
         "	b _080BEA1A\n\t"
         "	.align 2, 0\n\t"
-        "_080BE9D8: .4byte gUnknown_20397EC\n\t"
+        "_080BE9D8: .4byte sPokedexView\n\t"
         "_080BE9DC: .4byte 0x0000064C\n\t"
         "_080BE9E0:\n\t"
         "	ldr r0, _080BEA20\n\t"
@@ -8953,10 +9369,10 @@ __attribute__((naked)) void sub_080BE930(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BEA20: .4byte gUnknown_20397F4\n\t"
-        "_080BEA24: .4byte gUnknown_20397EC\n\t"
+        "_080BEA20: .4byte sPokedexListItem\n\t"
+        "_080BEA24: .4byte sPokedexView\n\t"
         "_080BEA28: .4byte 0x0000064E\n\t"
-        "_080BEA2C: .4byte gUnknown_3005E14\n\t"
+        "_080BEA2C: .4byte gPokedexVBlankCB\n\t"
         "_080BEA30: .4byte gTasks\n\t"
         "_080BEA34: .4byte sub_080BEA38 + 1\n\t"
         ".syntax divided\n\t"
@@ -8988,7 +9404,7 @@ __attribute__((naked)) void sub_080BEA38(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BEA60: .4byte gUnknown_20397EC\n\t"
+        "_080BEA60: .4byte sPokedexView\n\t"
         "_080BEA64: .4byte 0x0000064E\n\t"
         "_080BEA68: .4byte gTasks\n\t"
         "_080BEA6C: .4byte sub_080BEA70 + 1\n\t"
@@ -9028,7 +9444,7 @@ __attribute__((naked)) void sub_080BEA70(void)
         "	b _080BEAC4\n\t"
         "	.align 2, 0\n\t"
         "_080BEAA4: .4byte gPaletteFade\n\t"
-        "_080BEAA8: .4byte gUnknown_20397EC\n\t"
+        "_080BEAA8: .4byte sPokedexView\n\t"
         "_080BEAAC: .4byte 0x0000064E\n\t"
         "_080BEAB0: .4byte gTasks\n\t"
         "_080BEAB4: .4byte sub_080BE1C8 + 1\n\t"
@@ -9126,9 +9542,9 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "	.align 2, 0\n\t"
         "_080BEB78: .4byte gPaletteFade\n\t"
         "_080BEB7C: .4byte gMPlayInfo_BGM\n\t"
-        "_080BEB80: .4byte gUnknown_20397EC\n\t"
+        "_080BEB80: .4byte sPokedexView\n\t"
         "_080BEB84: .4byte 0x0000064A\n\t"
-        "_080BEB88: .4byte gUnknown_3005E14\n\t"
+        "_080BEB88: .4byte gPokedexVBlankCB\n\t"
         "_080BEB8C: .4byte gMain\n\t"
         "_080BEB90: .4byte 0x0000064D\n\t"
         "_080BEB94:\n\t"
@@ -9179,7 +9595,7 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "	bl LoadPokedexBgPalette\n\t"
         "	b _080BEE16\n\t"
         "	.align 2, 0\n\t"
-        "_080BEC08: .4byte gUnknown_20397EC\n\t"
+        "_080BEC08: .4byte sPokedexView\n\t"
         "_080BEC0C: .4byte 0x0000064C\n\t"
         "_080BEC10:\n\t"
         "	bl ResetPaletteFade\n\t"
@@ -9217,7 +9633,7 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "	adds r1, r1, r4\n\t"
         "	b _080BEE1E\n\t"
         "	.align 2, 0\n\t"
-        "_080BEC5C: .4byte gUnknown_20397F4\n\t"
+        "_080BEC5C: .4byte sPokedexListItem\n\t"
         "_080BEC60: .4byte gText_DefaultName_Yuume + 0x52\n\t"
         "_080BEC64: .4byte gText_DefaultName_Yuume + 0x54\n\t"
         "_080BEC68: .4byte gMain\n\t"
@@ -9252,7 +9668,7 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "	strb r3, [r0]\n\t"
         "	b _080BEE16\n\t"
         "	.align 2, 0\n\t"
-        "_080BECA8: .4byte gUnknown_20397F4\n\t"
+        "_080BECA8: .4byte sPokedexListItem\n\t"
         "_080BECAC: .4byte gTasks\n\t"
         "_080BECB0: .4byte gSprites\n\t"
         "_080BECB4: .4byte gDexCryScreenState\n\t"
@@ -9382,7 +9798,7 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "	adds r1, r1, r4\n\t"
         "	b _080BEE1E\n\t"
         "	.align 2, 0\n\t"
-        "_080BEDD4: .4byte gUnknown_3005E14\n\t"
+        "_080BEDD4: .4byte gPokedexVBlankCB\n\t"
         "_080BEDD8: .4byte gMain\n\t"
         "_080BEDDC:\n\t"
         "	movs r0, #0x50\n\t"
@@ -9442,7 +9858,7 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080BEE58: .4byte gUnknown_20397EC\n\t"
+        "_080BEE58: .4byte sPokedexView\n\t"
         "_080BEE5C: .4byte 0x0000064E\n\t"
         "_080BEE60: .4byte gTasks\n\t"
         "_080BEE64: .4byte sub_080BEE68 + 1\n\t"
@@ -9490,7 +9906,7 @@ __attribute__((naked)) void sub_080BEE68(void)
         "	b _080BF00E\n\t"
         "	.align 2, 0\n\t"
         "_080BEEB8: .4byte gMain\n\t"
-        "_080BEEBC: .4byte gUnknown_20397F4\n\t"
+        "_080BEEBC: .4byte sPokedexListItem\n\t"
         "_080BEEC0:\n\t"
         "	ldr r0, _080BEF18\n\t"
         "	ldrb r1, [r0, #7]\n\t"
@@ -9536,7 +9952,7 @@ __attribute__((naked)) void sub_080BEE68(void)
         "	.align 2, 0\n\t"
         "_080BEF18: .4byte gPaletteFade\n\t"
         "_080BEF1C: .4byte gMPlayInfo_BGM\n\t"
-        "_080BEF20: .4byte gUnknown_20397EC\n\t"
+        "_080BEF20: .4byte sPokedexView\n\t"
         "_080BEF24: .4byte 0x0000064E\n\t"
         "_080BEF28: .4byte gTasks\n\t"
         "_080BEF2C: .4byte sub_080BF02C + 1\n\t"
@@ -9584,7 +10000,7 @@ __attribute__((naked)) void sub_080BEE68(void)
         "	.align 2, 0\n\t"
         "_080BEF84: .4byte gSaveBlock2Ptr\n\t"
         "_080BEF88: .4byte gMPlayInfo_BGM\n\t"
-        "_080BEF8C: .4byte gUnknown_20397EC\n\t"
+        "_080BEF8C: .4byte sPokedexView\n\t"
         "_080BEF90: .4byte 0x0000064E\n\t"
         "_080BEF94: .4byte gTasks\n\t"
         "_080BEF98: .4byte sub_080BF02C + 1\n\t"
@@ -9617,7 +10033,7 @@ __attribute__((naked)) void sub_080BEE68(void)
         "	b _080BF00E\n\t"
         "	.align 2, 0\n\t"
         "_080BEFD0: .4byte gSaveBlock2Ptr\n\t"
-        "_080BEFD4: .4byte gUnknown_20397F4\n\t"
+        "_080BEFD4: .4byte sPokedexListItem\n\t"
         "_080BEFD8:\n\t"
         "	movs r0, #0x15\n\t"
         "	rsbs r0, r0, #0\n\t"
@@ -9650,7 +10066,7 @@ __attribute__((naked)) void sub_080BEE68(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BF018: .4byte gMPlayInfo_BGM\n\t"
-        "_080BF01C: .4byte gUnknown_20397EC\n\t"
+        "_080BF01C: .4byte sPokedexView\n\t"
         "_080BF020: .4byte 0x0000064E\n\t"
         "_080BF024: .4byte gTasks\n\t"
         "_080BF028: .4byte sub_080BF02C + 1\n\t"
@@ -9696,7 +10112,7 @@ __attribute__((naked)) void sub_080BF02C(void)
         "	.align 2, 0\n\t"
         "_080BF06C: .4byte gPaletteFade\n\t"
         "_080BF070: .4byte gTasks\n\t"
-        "_080BF074: .4byte gUnknown_20397EC\n\t"
+        "_080BF074: .4byte sPokedexView\n\t"
         "_080BF078: .4byte 0x0000064E\n\t"
         "_080BF07C: .4byte sub_080BE1C8 + 1\n\t"
         "_080BF080:\n\t"
@@ -9820,9 +10236,9 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "	b _080BF450\n\t"
         "	.align 2, 0\n\t"
         "_080BF160: .4byte gPaletteFade\n\t"
-        "_080BF164: .4byte gUnknown_20397EC\n\t"
+        "_080BF164: .4byte sPokedexView\n\t"
         "_080BF168: .4byte 0x0000064A\n\t"
-        "_080BF16C: .4byte gUnknown_3005E14\n\t"
+        "_080BF16C: .4byte gPokedexVBlankCB\n\t"
         "_080BF170: .4byte 0x0000064D\n\t"
         "_080BF174:\n\t"
         "	ldr r1, _080BF1A4\n\t"
@@ -9863,7 +10279,7 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "	bl LoadPokedexBgPalette\n\t"
         "	b _080BF40A\n\t"
         "	.align 2, 0\n\t"
-        "_080BF1D0: .4byte gUnknown_20397EC\n\t"
+        "_080BF1D0: .4byte sPokedexView\n\t"
         "_080BF1D4: .4byte 0x0000064C\n\t"
         "_080BF1D8:\n\t"
         "	ldr r0, _080BF214\n\t"
@@ -9892,7 +10308,7 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "	adds r1, r1, r0\n\t"
         "	b _080BF412\n\t"
         "	.align 2, 0\n\t"
-        "_080BF214: .4byte gUnknown_20397F4\n\t"
+        "_080BF214: .4byte sPokedexListItem\n\t"
         "_080BF218: .4byte gText_DefaultName_Yuume + 0x59\n\t"
         "_080BF21C: .4byte gSaveBlock2Ptr\n\t"
         "_080BF220: .4byte gText_DefaultName_Yuume + 0x5B\n\t"
@@ -9980,7 +10396,7 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "_080BF2CC: .4byte gSaveBlock2Ptr\n\t"
         "_080BF2D0: .4byte gSprites\n\t"
         "_080BF2D4: .4byte gPokedexEntries\n\t"
-        "_080BF2D8: .4byte gUnknown_20397F4\n\t"
+        "_080BF2D8: .4byte sPokedexListItem\n\t"
         "_080BF2DC: .4byte sSizeScreenSilhouette_Pal\n\t"
         "_080BF2E0: .4byte gTasks\n\t"
         "_080BF2E4: .4byte gMain\n\t"
@@ -10062,7 +10478,7 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "	bl CopyBgTilemapBufferToVram\n\t"
         "	b _080BF40A\n\t"
         "	.align 2, 0\n\t"
-        "_080BF390: .4byte gUnknown_20397F4\n\t"
+        "_080BF390: .4byte sPokedexListItem\n\t"
         "_080BF394: .4byte gSprites\n\t"
         "_080BF398: .4byte gPokedexEntries\n\t"
         "_080BF39C: .4byte sSizeScreenSilhouette_Pal\n\t"
@@ -10084,7 +10500,7 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "	adds r1, r1, r0\n\t"
         "	b _080BF412\n\t"
         "	.align 2, 0\n\t"
-        "_080BF3C8: .4byte gUnknown_3005E14\n\t"
+        "_080BF3C8: .4byte gPokedexVBlankCB\n\t"
         "_080BF3CC: .4byte gMain\n\t"
         "_080BF3D0:\n\t"
         "	movs r0, #0x50\n\t"
@@ -10152,7 +10568,7 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BF458: .4byte gPaletteFade\n\t"
-        "_080BF45C: .4byte gUnknown_20397EC\n\t"
+        "_080BF45C: .4byte sPokedexView\n\t"
         "_080BF460: .4byte 0x0000064E\n\t"
         "_080BF464: .4byte gTasks\n\t"
         "_080BF468: .4byte sub_080BF46C + 1\n\t"
@@ -10202,7 +10618,7 @@ __attribute__((naked)) void sub_080BF46C(void)
         "	b _080BF518\n\t"
         "	.align 2, 0\n\t"
         "_080BF4B8: .4byte gMain\n\t"
-        "_080BF4BC: .4byte gUnknown_20397EC\n\t"
+        "_080BF4BC: .4byte sPokedexView\n\t"
         "_080BF4C0: .4byte 0x0000064E\n\t"
         "_080BF4C4: .4byte gTasks\n\t"
         "_080BF4C8: .4byte sub_080BF534 + 1\n\t"
@@ -10251,7 +10667,7 @@ __attribute__((naked)) void sub_080BF46C(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BF520: .4byte gSaveBlock2Ptr\n\t"
-        "_080BF524: .4byte gUnknown_20397EC\n\t"
+        "_080BF524: .4byte sPokedexView\n\t"
         "_080BF528: .4byte 0x0000064E\n\t"
         "_080BF52C: .4byte gTasks\n\t"
         "_080BF530: .4byte sub_080BF534 + 1\n\t"
@@ -10296,7 +10712,7 @@ __attribute__((naked)) void sub_080BF534(void)
         "	.align 2, 0\n\t"
         "_080BF574: .4byte gPaletteFade\n\t"
         "_080BF578: .4byte gTasks\n\t"
-        "_080BF57C: .4byte gUnknown_20397EC\n\t"
+        "_080BF57C: .4byte sPokedexView\n\t"
         "_080BF580: .4byte 0x0000064E\n\t"
         "_080BF584: .4byte sub_080BE1C8 + 1\n\t"
         "_080BF588:\n\t"
@@ -10607,7 +11023,7 @@ __attribute__((naked)) void sub_080BF6F4(void)
         "	b _080BF9D0\n\t"
         "	.align 2, 0\n\t"
         "_080BF7B0: .4byte gPaletteFade\n\t"
-        "_080BF7B4: .4byte gUnknown_3005E14\n\t"
+        "_080BF7B4: .4byte gPokedexVBlankCB\n\t"
         "_080BF7B8: .4byte gMain\n\t"
         "_080BF7BC: .4byte sNewEntryInfoScreen_BgTemplate\n\t"
         "_080BF7C0: .4byte sNewEntryInfoScreen_WindowTemplates\n\t"
@@ -10782,7 +11198,7 @@ __attribute__((naked)) void sub_080BF6F4(void)
         "	b _080BF994\n\t"
         "	.align 2, 0\n\t"
         "_080BF950: .4byte gSprites\n\t"
-        "_080BF954: .4byte gUnknown_3005E14\n\t"
+        "_080BF954: .4byte gPokedexVBlankCB\n\t"
         "_080BF958: .4byte gTasks\n\t"
         "_080BF95C:\n\t"
         "	movs r0, #0x50\n\t"
@@ -12663,7 +13079,7 @@ __attribute__((naked)) void sub_080C0488(void)
         "	b _080C0730\n\t"
         "	.align 2, 0\n\t"
         "_080C069C: .4byte 0x181\n\t"
-        "_080C06A0: .4byte gUnknown_20397EC\n\t"
+        "_080C06A0: .4byte sPokedexView\n\t"
         "_080C06A4: .4byte 0x0000060C\n\t"
         "_080C06A8: .4byte sLetterSearchRanges\n\t"
         "_080C06AC: .4byte gSpeciesNames\n\t"
@@ -12795,7 +13211,7 @@ __attribute__((naked)) void sub_080C0488(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_080C07A0: .4byte gUnknown_20397EC\n\t"
+        "_080C07A0: .4byte sPokedexView\n\t"
         "_080C07A4: .4byte 0x0000060C\n\t"
         "_080C07A8: .4byte gSpeciesInfo\n\t"
         "_080C07AC: .4byte 0x181\n\t"
@@ -13002,7 +13418,7 @@ __attribute__((naked)) void sub_080C0850(void)
         "	b _080C0960\n\t"
         "	.align 2, 0\n\t"
         "_080C0938: .4byte gPaletteFade\n\t"
-        "_080C093C: .4byte gUnknown_20397EC\n\t"
+        "_080C093C: .4byte sPokedexView\n\t"
         "_080C0940: .4byte 0x0000064A\n\t"
         "_080C0944: .4byte sSearchMenu_BgTemplate\n\t"
         "_080C0948: .4byte sSearchMenu_WindowTemplate\n\t"
@@ -13534,10 +13950,10 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	b _080C0F14\n\t"
         "	.align 2, 0\n\t"
         "_080C0D8C: .4byte gTasks\n\t"
-        "_080C0D90: .4byte gUnknown_20397F2\n\t"
-        "_080C0D94: .4byte gUnknown_20397EC\n\t"
+        "_080C0D90: .4byte sPokeBallRotation\n\t"
+        "_080C0D94: .4byte sPokedexView\n\t"
         "_080C0D98: .4byte 0x0000062A\n\t"
-        "_080C0D9C: .4byte gUnknown_20397F0\n\t"
+        "_080C0D9C: .4byte sLastSelectedPokemon\n\t"
         "_080C0DA0: .4byte gSaveBlock2Ptr\n\t"
         "_080C0DA4: .4byte 0x00000614\n\t"
         "_080C0DA8: .4byte sub_080C137C + 1\n\t"
@@ -13829,7 +14245,7 @@ __attribute__((naked)) void sub_080C0FCC(void)
         "	bl sub_080C07CC\n\t"
         "	b _080C1030\n\t"
         "	.align 2, 0\n\t"
-        "_080C1008: .4byte gUnknown_20397EC\n\t"
+        "_080C1008: .4byte sPokedexView\n\t"
         "_080C100C: .4byte 0x0000060C\n\t"
         "_080C1010: .4byte gText_DefaultName_Yuume + 0x88\n\t"
         "_080C1014:\n\t"
@@ -13922,7 +14338,7 @@ __attribute__((naked)) void sub_080C1058(void)
         "	b _080C10F4\n\t"
         "	.align 2, 0\n\t"
         "_080C10C0: .4byte gMain\n\t"
-        "_080C10C4: .4byte gUnknown_20397EC\n\t"
+        "_080C10C4: .4byte sPokedexView\n\t"
         "_080C10C8: .4byte 0x0000060C\n\t"
         "_080C10CC: .4byte 0x0000064E\n\t"
         "_080C10D0: .4byte 0x00000612\n\t"
@@ -15192,7 +15608,7 @@ __attribute__((naked)) void sub_080C1A5C(void)
         "	movs r3, #0\n\t"
         "	b _080C1A86\n\t"
         "	.align 2, 0\n\t"
-        "_080C1A7C: .4byte gUnknown_20397EC\n\t"
+        "_080C1A7C: .4byte sPokedexView\n\t"
         "_080C1A80: .4byte 0x00000614\n\t"
         "_080C1A84:\n\t"
         "	movs r3, #1\n\t"
@@ -15514,399 +15930,3 @@ __attribute__((naked)) void sub_080C1C38(void)
         ".syntax divided\n\t"
     );
 }
-
-#define POKEDEX_SEARCH_OPTIONS __attribute__((section(".rodata.pokedex_search_options")))
-#define POKEDEX_NUMBER_TEXT __attribute__((section(".rodata.pokedex_number_text"), aligned(1)))
-
-static const u8 sText_No000[] POKEDEX_NUMBER_TEXT = _("{NO}000");
-
-static const u8 sSearchMovementMap_SearchNatDex[SEARCH_COUNT][4] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(1))) =
-{
-    [SEARCH_NAME] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        SEARCH_COLOR
-    },
-    [SEARCH_COLOR] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_NAME,
-        SEARCH_TYPE_LEFT
-    },
-    [SEARCH_TYPE_LEFT] =
-    {
-        0xFF,
-        SEARCH_TYPE_RIGHT,
-        SEARCH_COLOR,
-        SEARCH_ORDER
-    },
-    [SEARCH_TYPE_RIGHT] =
-    {   SEARCH_TYPE_LEFT,
-        0xFF,
-        SEARCH_COLOR,
-        SEARCH_ORDER
-    },
-    [SEARCH_ORDER] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_TYPE_LEFT,
-        SEARCH_MODE
-    },
-    [SEARCH_MODE] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_ORDER,
-        SEARCH_OK
-    },
-    [SEARCH_OK] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_MODE,
-        0xFF
-    },
-};
-
-// Left, Right, Up, Down
-static const u8 sSearchMovementMap_ShiftNatDex[SEARCH_COUNT][4] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(1))) =
-{
-    [SEARCH_NAME] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_COLOR] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_TYPE_LEFT] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_TYPE_RIGHT] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_ORDER] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        SEARCH_MODE
-    },
-    [SEARCH_MODE] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_ORDER,
-        SEARCH_OK
-    },
-    [SEARCH_OK] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_MODE,
-        0xFF
-    },
-};
-
-// Left, Right, Up, Down
-static const u8 sSearchMovementMap_SearchHoennDex[SEARCH_COUNT][4] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(1))) =
-{
-    [SEARCH_NAME] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        SEARCH_COLOR
-    },
-    [SEARCH_COLOR] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_NAME,
-        SEARCH_TYPE_LEFT
-    },
-    [SEARCH_TYPE_LEFT] =
-    {
-        0xFF,
-        SEARCH_TYPE_RIGHT,
-        SEARCH_COLOR,
-        SEARCH_ORDER
-    },
-    [SEARCH_TYPE_RIGHT] =
-    {   SEARCH_TYPE_LEFT,
-        0xFF,
-        SEARCH_COLOR,
-        SEARCH_ORDER
-    },
-    [SEARCH_ORDER] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_TYPE_LEFT,
-        SEARCH_OK
-    },
-    [SEARCH_MODE] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_OK] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_ORDER,
-        0xFF
-    },
-};
-
-// Left, Right, Up, Down
-static const u8 sSearchMovementMap_ShiftHoennDex[SEARCH_COUNT][4] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(1))) =
-{
-    [SEARCH_NAME] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_COLOR] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_TYPE_LEFT] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_TYPE_RIGHT] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_ORDER] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        SEARCH_OK
-    },
-    [SEARCH_MODE] =
-    {
-        0xFF,
-        0xFF,
-        0xFF,
-        0xFF
-    },
-    [SEARCH_OK] =
-    {
-        0xFF,
-        0xFF,
-        SEARCH_ORDER,
-        0xFF
-    },
-};
-
-static const struct SearchOptionText sDexModeOptions[] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(4))) =
-{
-    [DEX_MODE_HOENN]    = {gText_DexHoennDescription, gText_DexHoennTitle},
-    [DEX_MODE_NATIONAL] = {gText_DexNatDescription,   gText_DexNatTitle},
-    {},
-};
-
-static const struct SearchOptionText sDexOrderOptions[] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(4))) =
-{
-    [ORDER_NUMERICAL]    = {gText_DexSortNumericalDescription, gText_DexSortNumericalTitle},
-    [ORDER_ALPHABETICAL] = {gText_DexSortAtoZDescription,      gText_DexSortAtoZTitle},
-    [ORDER_HEAVIEST]     = {gText_DexSortHeaviestDescription,  gText_DexSortHeaviestTitle},
-    [ORDER_LIGHTEST]     = {gText_DexSortLightestDescription,  gText_DexSortLightestTitle},
-    [ORDER_TALLEST]      = {gText_DexSortTallestDescription,   gText_DexSortTallestTitle},
-    [ORDER_SMALLEST]     = {gText_DexSortSmallestDescription,  gText_DexSortSmallestTitle},
-    {},
-};
-
-static const struct SearchOptionText sDexSearchNameOptions[] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(4))) =
-{
-    {gText_DexEmptyString, gText_DexSearchDontSpecify},
-    [NAME_ABC] = {gText_DexEmptyString, gText_DexSearchAlphaABC},
-    [NAME_DEF] = {gText_DexEmptyString, gText_DexSearchAlphaDEF},
-    [NAME_GHI] = {gText_DexEmptyString, gText_DexSearchAlphaGHI},
-    [NAME_JKL] = {gText_DexEmptyString, gText_DexSearchAlphaJKL},
-    [NAME_MNO] = {gText_DexEmptyString, gText_DexSearchAlphaMNO},
-    [NAME_PQR] = {gText_DexEmptyString, gText_DexSearchAlphaPQR},
-    [NAME_STU] = {gText_DexEmptyString, gText_DexSearchAlphaSTU},
-    [NAME_VWX] = {gText_DexEmptyString, gText_DexSearchAlphaVWX},
-    [NAME_YZ]  = {gText_DexEmptyString, gText_DexSearchAlphaYZ},
-    {},
-};
-
-static const struct SearchOptionText sDexSearchColorOptions[] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(4))) =
-{
-    {gText_DexEmptyString, gText_DexSearchDontSpecify},
-    [BODY_COLOR_RED + 1]    = {gText_DexEmptyString, gText_DexSearchColorRed},
-    [BODY_COLOR_BLUE + 1]   = {gText_DexEmptyString, gText_DexSearchColorBlue},
-    [BODY_COLOR_YELLOW + 1] = {gText_DexEmptyString, gText_DexSearchColorYellow},
-    [BODY_COLOR_GREEN + 1]  = {gText_DexEmptyString, gText_DexSearchColorGreen},
-    [BODY_COLOR_BLACK + 1]  = {gText_DexEmptyString, gText_DexSearchColorBlack},
-    [BODY_COLOR_BROWN + 1]  = {gText_DexEmptyString, gText_DexSearchColorBrown},
-    [BODY_COLOR_PURPLE + 1] = {gText_DexEmptyString, gText_DexSearchColorPurple},
-    [BODY_COLOR_GRAY + 1]   = {gText_DexEmptyString, gText_DexSearchColorGray},
-    [BODY_COLOR_WHITE + 1]  = {gText_DexEmptyString, gText_DexSearchColorWhite},
-    [BODY_COLOR_PINK + 1]   = {gText_DexEmptyString, gText_DexSearchColorPink},
-    {},
-};
-
-static const struct SearchOptionText sDexSearchTypeOptions[NUMBER_OF_MON_TYPES + 1] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(4))) = // + 2 for "None" and terminator, - 1 for Mystery
-{
-    {gText_DexEmptyString, gText_DexSearchTypeNone},
-    {gText_DexEmptyString, gTypeNames[TYPE_NORMAL]},
-    {gText_DexEmptyString, gTypeNames[TYPE_FIGHTING]},
-    {gText_DexEmptyString, gTypeNames[TYPE_FLYING]},
-    {gText_DexEmptyString, gTypeNames[TYPE_POISON]},
-    {gText_DexEmptyString, gTypeNames[TYPE_GROUND]},
-    {gText_DexEmptyString, gTypeNames[TYPE_ROCK]},
-    {gText_DexEmptyString, gTypeNames[TYPE_BUG]},
-    {gText_DexEmptyString, gTypeNames[TYPE_GHOST]},
-    {gText_DexEmptyString, gTypeNames[TYPE_STEEL]},
-    {gText_DexEmptyString, gTypeNames[TYPE_FIRE]},
-    {gText_DexEmptyString, gTypeNames[TYPE_WATER]},
-    {gText_DexEmptyString, gTypeNames[TYPE_GRASS]},
-    {gText_DexEmptyString, gTypeNames[TYPE_ELECTRIC]},
-    {gText_DexEmptyString, gTypeNames[TYPE_PSYCHIC]},
-    {gText_DexEmptyString, gTypeNames[TYPE_ICE]},
-    {gText_DexEmptyString, gTypeNames[TYPE_DRAGON]},
-    {gText_DexEmptyString, gTypeNames[TYPE_DARK]},
-    {},
-};
-
-static const u8 sPokedexModes[] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(1))) = {DEX_MODE_HOENN, DEX_MODE_NATIONAL};
-static const u8 sOrderOptions[] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(1))) =
-{
-    ORDER_NUMERICAL,
-    ORDER_ALPHABETICAL,
-    ORDER_HEAVIEST,
-    ORDER_LIGHTEST,
-    ORDER_TALLEST,
-    ORDER_SMALLEST,
-};
-
-static const u8 sDexSearchTypeIds[NUMBER_OF_MON_TYPES] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(1))) =
-{
-    TYPE_NONE,
-    TYPE_NORMAL,
-    TYPE_FIGHTING,
-    TYPE_FLYING,
-    TYPE_POISON,
-    TYPE_GROUND,
-    TYPE_ROCK,
-    TYPE_BUG,
-    TYPE_GHOST,
-    TYPE_STEEL,
-    TYPE_FIRE,
-    TYPE_WATER,
-    TYPE_GRASS,
-    TYPE_ELECTRIC,
-    TYPE_PSYCHIC,
-    TYPE_ICE,
-    TYPE_DRAGON,
-    TYPE_DARK,
-};
-
-// Number pairs are the task data for tracking the cursor pos and scroll offset of each option list
-// See task data defines above Task_LoadSearchMenu
-static const struct SearchOption sSearchOptions[] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(4))) =
-{
-    [SEARCH_NAME]       = {sDexSearchNameOptions,  6,  7, ARRAY_COUNT(sDexSearchNameOptions) - 1},
-    [SEARCH_COLOR]      = {sDexSearchColorOptions, 8,  9, ARRAY_COUNT(sDexSearchColorOptions) - 1},
-    [SEARCH_TYPE_LEFT]  = {sDexSearchTypeOptions, 10, 11, ARRAY_COUNT(sDexSearchTypeOptions) - 1},
-    [SEARCH_TYPE_RIGHT] = {sDexSearchTypeOptions, 12, 13, ARRAY_COUNT(sDexSearchTypeOptions) - 1},
-    [SEARCH_ORDER]      = {sDexOrderOptions,       4,  5, ARRAY_COUNT(sDexOrderOptions) - 1},
-    [SEARCH_MODE]       = {sDexModeOptions,        2,  3, ARRAY_COUNT(sDexModeOptions) - 1},
-};
-
-static const struct BgTemplate sSearchMenu_BgTemplate[] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(4))) =
-{
-    {
-        .bg = 0,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 12,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 0,
-        .baseTile = 0
-    },
-    {
-        .bg = 1,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 13,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 1,
-        .baseTile = 0
-    },
-    {
-        .bg = 2,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 14,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 2,
-        .baseTile = 0
-    },
-    {
-        .bg = 3,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 15,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 3,
-        .baseTile = 0
-    }
-};
-
-static const struct WindowTemplate sSearchMenu_WindowTemplate[] POKEDEX_SEARCH_OPTIONS __attribute__((aligned(4))) =
-{
-    {
-        .bg = 2,
-        .tilemapLeft = 0,
-        .tilemapTop = 0,
-        .width = 32,
-        .height = 20,
-        .paletteNum = 0,
-        .baseBlock = 0x0001,
-    },
-    DUMMY_WIN_TEMPLATE
-};
-
-#undef POKEDEX_SEARCH_OPTIONS
-#undef POKEDEX_NUMBER_TEXT
-
-#include "data/pokemon/pokedex_orders.h"
-#include "data/pokemon/pokedex_text.h"
-#include "data/pokemon/pokedex_entries.h"

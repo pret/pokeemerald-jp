@@ -2,9 +2,8 @@
 // The alphabetical table deliberately preserves the Japanese ROM kana order;
 // weight and height use the same National Dex IDs as pokeemerald.
 
-#define POKEDEX_ORDER_DATA __attribute__((section(".rodata.pokedex_orders"), aligned(1)))
 
-const u16 gPokedexOrder_Alphabetical[] POKEDEX_ORDER_DATA =
+const u16 gPokedexOrder_Alphabetical[] =
 {
     NATIONAL_DEX_OLD_UNOWN_B,
     NATIONAL_DEX_OLD_UNOWN_C,
@@ -419,7 +418,7 @@ const u16 gPokedexOrder_Alphabetical[] POKEDEX_ORDER_DATA =
     NATIONAL_DEX_MACHOP,
 };
 
-const u16 gPokedexOrder_Weight[] POKEDEX_ORDER_DATA =
+const u16 gPokedexOrder_Weight[] =
 {
     NATIONAL_DEX_GASTLY,
     NATIONAL_DEX_HAUNTER,
@@ -809,7 +808,7 @@ const u16 gPokedexOrder_Weight[] POKEDEX_ORDER_DATA =
     NATIONAL_DEX_GROUDON,
 };
 
-const u16 gPokedexOrder_Height[] POKEDEX_ORDER_DATA =
+const u16 gPokedexOrder_Height[] =
 {
     NATIONAL_DEX_DIGLETT,
     NATIONAL_DEX_AZURILL,
@@ -1198,5 +1197,3 @@ const u16 gPokedexOrder_Height[] POKEDEX_ORDER_DATA =
     NATIONAL_DEX_STEELIX,
     NATIONAL_DEX_WAILORD,
 };
-
-#undef POKEDEX_ORDER_DATA

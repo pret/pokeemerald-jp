@@ -1273,7 +1273,7 @@ __attribute__((naked)) void StartMenuPokedexCallback(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_0809F4C4: .4byte CB2_Pokedex + 1\n\t"
+        "_0809F4C4: .4byte CB2_OpenPokedex + 1\n\t"
         ".syntax divided\n\t"
     );
 }
