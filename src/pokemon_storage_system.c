@@ -746,7 +746,7 @@ struct RestrictedReleaseMove
     u16 move;
 };
 
-extern const u8 *ItemId_GetName(u16 itemId);
+extern const u8 *GetItemName(u16 itemId);
 extern const u8 gText_EggNickname[];
 extern void TilemapUtil_Free(void);
 extern void MultiMove_Free(void);
@@ -800,7 +800,7 @@ extern bool8 sub_080CCDD0(void);
 extern void BoxSetMosaic(void);
 extern u8 SetMenuTexts_Mon(void);
 extern u8 SetMenuTexts_Item(void);
-extern const u8 *ItemId_GetDescription(u16 itemId);
+extern const u8 *GetItemDescription(u16 itemId);
 extern void sub_080D0EA4(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos);
 extern void sub_080D1378(struct Sprite *sprite);
 extern u8 sub_080D0C10(u8 cursorArea, u8 cursorPos);
@@ -6915,7 +6915,7 @@ void SetCursorMonData(const void *data, u8 mode)
         txtPtr[1] = EOS;
 
         if (sStorage->displayMonItemId != ITEM_NONE)
-            StringCopyPadded(sStorage->displayMonItemName, ItemId_GetName(sStorage->displayMonItemId), CHAR_SPACE, 8);
+            StringCopyPadded(sStorage->displayMonItemName, GetItemName(sStorage->displayMonItemId), CHAR_SPACE, 8);
         else
             StringFill(sStorage->displayMonItemName, CHAR_SPACE, 8);
     }
@@ -8861,7 +8861,7 @@ bool8 IsActiveItemMoving(void)
 
 const u8 *GetMovingItemName(void)
 {
-    return ItemId_GetName(sStorage->movingItemId);
+    return GetItemName(sStorage->movingItemId);
 }
 
 u16 GetMovingItemId(void)
@@ -9165,9 +9165,9 @@ void Cb_HandleMovingMonFromParty(void)
     const u8 *description;
 
     if (IsActiveItemMoving())
-        description = ItemId_GetDescription(sStorage->movingItemId);
+        description = GetItemDescription(sStorage->movingItemId);
     else
-        description = ItemId_GetDescription(sStorage->displayMonItemId);
+        description = GetItemDescription(sStorage->displayMonItemId);
 
     FillWindowPixelBuffer(2, PIXEL_FILL(1));
     AddTextPrinterParameterized5(2, 1, description, 4, 0, 0, NULL, 0, 1);

@@ -27,9 +27,8 @@ static void AnimTask_RotateMonSpriteToSide_Step(u8 taskId);
 static void AnimTask_ShakeTargetBasedOnMovePowerOrDmg_Step(u8 taskId);
 static void AnimTask_SlideOffScreen_Step(u8 taskId);
 
-#define BATTLE_ANIM_MON_MOVEMENT_TEMPLATES __attribute__((section(".rodata.battle_anim_mon_movement_templates")))
 
-BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gHorizontalLungeSpriteTemplate =
+const struct SpriteTemplate gHorizontalLungeSpriteTemplate =
 {
     .tileTag = 0,
     .paletteTag = 0,
@@ -40,7 +39,7 @@ BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gHorizontalLungeS
     .callback = DoHorizontalLunge,
 };
 
-BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gVerticalDipSpriteTemplate =
+const struct SpriteTemplate gVerticalDipSpriteTemplate =
 {
     .tileTag = 0,
     .paletteTag = 0,
@@ -51,7 +50,7 @@ BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gVerticalDipSprit
     .callback = DoVerticalDip,
 };
 
-BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gSlideMonToOriginalPosSpriteTemplate =
+const struct SpriteTemplate gSlideMonToOriginalPosSpriteTemplate =
 {
     .tileTag = 0,
     .paletteTag = 0,
@@ -62,7 +61,7 @@ BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gSlideMonToOrigin
     .callback = SlideMonToOriginalPos,
 };
 
-BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gSlideMonToOffsetSpriteTemplate =
+const struct SpriteTemplate gSlideMonToOffsetSpriteTemplate =
 {
     .tileTag = 0,
     .paletteTag = 0,
@@ -73,7 +72,7 @@ BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gSlideMonToOffset
     .callback = SlideMonToOffset,
 };
 
-BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gSlideMonToOffsetAndBackSpriteTemplate =
+const struct SpriteTemplate gSlideMonToOffsetAndBackSpriteTemplate =
 {
     .tileTag = 0,
     .paletteTag = 0,
@@ -84,7 +83,6 @@ BATTLE_ANIM_MON_MOVEMENT_TEMPLATES const struct SpriteTemplate gSlideMonToOffset
     .callback = SlideMonToOffsetAndBack,
 };
 
-#undef BATTLE_ANIM_MON_MOVEMENT_TEMPLATES
 
 // Task to facilitate simple shaking of a pokemon's picture in battle.
 // The shaking alternates between the original position and the target position.

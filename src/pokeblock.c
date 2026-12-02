@@ -1129,7 +1129,7 @@ __attribute__((naked)) void sub_08135DF8(void)
         ".code 16\n\t"
         "	push {r4, lr}\n\t"
         "	ldr r0, _08135E48\n\t"
-        "	bl ItemId_GetName\n\t"
+        "	bl GetItemName\n\t"
         "	adds r1, r0, #0\n\t"
         "	movs r0, #0\n\t"
         "	bl sub_08135DCC\n\t"

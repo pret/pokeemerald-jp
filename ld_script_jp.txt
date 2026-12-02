@@ -2187,8 +2187,8 @@ SECTIONS {
         src/pokemon_icon.o(.rodata);
         src/fldeff_cut.o(.rodata);
         src/map_name_popup.o(.rodata);
-        src/item_menu_icons.o(.rodata.item_menu_icons);
-        src/battle_anim_mon_movement.o(.rodata.battle_anim_mon_movement_templates);
+        src/item_menu_icons.o(.rodata);
+        src/battle_anim_mon_movement.o(.rodata);
         src/item.o(.rodata);
         src/contest.o(.rodata.contest_graphics);
         src/contest.o(.rodata.contest_text_tables);

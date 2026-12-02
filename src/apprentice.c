@@ -3275,7 +3275,7 @@ __attribute__((naked)) void sub_081A0ED4(void)
         "	adds r1, r1, r0\n\t"
         "	adds r1, #0xba\n\t"
         "	ldrh r0, [r1]\n\t"
-        "	bl ItemId_GetName\n\t"
+        "	bl GetItemName\n\t"
         "	adds r1, r0, #0\n\t"
         "	b _081A107C\n\t"
         "	.align 2, 0\n\t"

@@ -8231,7 +8231,7 @@ __attribute__((naked)) void PrintHeldItemName(void)
         "	bne _081C2EB4\n\t"
         "_081C2EA0:\n\t"
         "	movs r0, #0xaf\n\t"
-        "	bl ItemId_GetName\n\t"
+        "	bl GetItemName\n\t"
         "	adds r4, r0, #0\n\t"
         "	b _081C2EDA\n\t"
         "	.align 2, 0\n\t"

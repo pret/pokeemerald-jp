@@ -36,14 +36,13 @@ static void SpriteCB_SwitchPocketRotatingBallContinue(struct Sprite *sprite);
 static void ArrangeBerryGfx(void *src, void *dest);
 static void LoadBerryGfx(u8 berryId);
 
-#define ITEM_MENU_ICONS_DATA __attribute__((section(".rodata.item_menu_icons")))
 
-ITEM_MENU_ICONS_DATA static const u16 sRotatingBall_Pal[16] = INCGFX_U16("graphics/bag/rotating_ball.png", ".gbapal");
-ITEM_MENU_ICONS_DATA static const u8 sRotatingBall_Gfx[0x80] = INCGFX_U8("graphics/bag/rotating_ball.png", ".4bpp");
-ITEM_MENU_ICONS_DATA static const u8 sCherryUnused[0x480] = INCGFX_U8("graphics/unused/cherry.png", ".4bpp");
-ITEM_MENU_ICONS_DATA static const u16 sCherryUnused_Pal[16] = INCGFX_U16("graphics/unused/cherry.png", ".gbapal");
+static const u16 sRotatingBall_Pal[16] = INCGFX_U16("graphics/bag/rotating_ball.png", ".gbapal");
+static const u8 sRotatingBall_Gfx[0x80] = INCGFX_U8("graphics/bag/rotating_ball.png", ".4bpp");
+static const u8 sCherryUnused[0x480] = INCGFX_U8("graphics/unused/cherry.png", ".4bpp");
+static const u16 sCherryUnused_Pal[16] = INCGFX_U16("graphics/unused/cherry.png", ".gbapal");
 
-ITEM_MENU_ICONS_DATA static const struct OamData sBagOamData =
+static const struct OamData sBagOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -60,43 +59,43 @@ ITEM_MENU_ICONS_DATA static const struct OamData sBagOamData =
     .affineParam = 0,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd sSpriteAnim_Bag_Closed[] =
+static const union AnimCmd sSpriteAnim_Bag_Closed[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd sSpriteAnim_Bag_Items[] =
+static const union AnimCmd sSpriteAnim_Bag_Items[] =
 {
     ANIMCMD_FRAME(64, 4),
     ANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd sSpriteAnim_Bag_KeyItems[] =
+static const union AnimCmd sSpriteAnim_Bag_KeyItems[] =
 {
     ANIMCMD_FRAME(128, 4),
     ANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd sSpriteAnim_Bag_Pokeballs[] =
+static const union AnimCmd sSpriteAnim_Bag_Pokeballs[] =
 {
     ANIMCMD_FRAME(192, 4),
     ANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd sSpriteAnim_Bag_TMsHMs[] =
+static const union AnimCmd sSpriteAnim_Bag_TMsHMs[] =
 {
     ANIMCMD_FRAME(256, 4),
     ANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd sSpriteAnim_Bag_Berries[] =
+static const union AnimCmd sSpriteAnim_Bag_Berries[] =
 {
     ANIMCMD_FRAME(320, 4),
     ANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd *const sBagSpriteAnimTable[] =
+static const union AnimCmd *const sBagSpriteAnimTable[] =
 {
     [POCKET_NONE]       = sSpriteAnim_Bag_Closed,
     [POCKET_ITEMS]      = sSpriteAnim_Bag_Items,
@@ -106,13 +105,13 @@ ITEM_MENU_ICONS_DATA static const union AnimCmd *const sBagSpriteAnimTable[] =
     [POCKET_KEY_ITEMS]  = sSpriteAnim_Bag_KeyItems,
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd sSpriteAffineAnim_BagNormal[] =
+static const union AffineAnimCmd sSpriteAffineAnim_BagNormal[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd sSpriteAffineAnim_BagShake[] =
+static const union AffineAnimCmd sSpriteAffineAnim_BagShake[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 254, 2),
     AFFINEANIMCMD_FRAME(0, 0, 2, 4),
@@ -127,28 +126,28 @@ enum
     ANIM_BAG_SHAKE,
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd *const sBagAffineAnimCmds[] =
+static const union AffineAnimCmd *const sBagAffineAnimCmds[] =
 {
     [ANIM_BAG_NORMAL] = sSpriteAffineAnim_BagNormal,
     [ANIM_BAG_SHAKE]  = sSpriteAffineAnim_BagShake,
 };
 
-ITEM_MENU_ICONS_DATA const struct CompressedSpriteSheet gBagMaleSpriteSheet =
+const struct CompressedSpriteSheet gBagMaleSpriteSheet =
 {
     gBagMaleTiles, 0x3000, TAG_BAG_GFX,
 };
 
-ITEM_MENU_ICONS_DATA const struct CompressedSpriteSheet gBagFemaleSpriteSheet =
+const struct CompressedSpriteSheet gBagFemaleSpriteSheet =
 {
     gBagFemaleTiles, 0x3000, TAG_BAG_GFX,
 };
 
-ITEM_MENU_ICONS_DATA const struct CompressedSpritePalette gBagPaletteTable =
+const struct CompressedSpritePalette gBagPaletteTable =
 {
     gBagPalette, TAG_BAG_GFX,
 };
 
-ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sBagSpriteTemplate =
+static const struct SpriteTemplate sBagSpriteTemplate =
 {
     .tileTag = TAG_BAG_GFX,
     .paletteTag = TAG_BAG_GFX,
@@ -159,7 +158,7 @@ ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sBagSpriteTemplate =
     .callback = SpriteCallbackDummy,
 };
 
-ITEM_MENU_ICONS_DATA static const struct OamData sRotatingBallOamData =
+static const struct OamData sRotatingBallOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -176,50 +175,50 @@ ITEM_MENU_ICONS_DATA static const struct OamData sRotatingBallOamData =
     .affineParam = 0,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd sSpriteAffineAnim_RotatingBallStationary[] =
+static const union AnimCmd sSpriteAffineAnim_RotatingBallStationary[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd *const sRotatingBallSpriteAnimTable[] =
+static const union AnimCmd *const sRotatingBallSpriteAnimTable[] =
 {
     sSpriteAffineAnim_RotatingBallStationary,
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd sSpriteAffineAnim_RotatingBallRotation1[] =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingBallRotation1[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 8, 16),
     AFFINEANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd sSpriteAffineAnim_RotatingBallRotation2[] =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingBallRotation2[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 248, 16),
     AFFINEANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd *const sRotatingBallAnimCmds[] =
+static const union AffineAnimCmd *const sRotatingBallAnimCmds[] =
 {
     sSpriteAffineAnim_RotatingBallRotation1,
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd *const sRotatingBallAnimCmds_FullRotation[] =
+static const union AffineAnimCmd *const sRotatingBallAnimCmds_FullRotation[] =
 {
     sSpriteAffineAnim_RotatingBallRotation2,
 };
 
-ITEM_MENU_ICONS_DATA static const struct SpriteSheet sRotatingBallTable =
+static const struct SpriteSheet sRotatingBallTable =
 {
     sRotatingBall_Gfx, sizeof(sRotatingBall_Gfx), TAG_ROTATING_BALL_GFX,
 };
 
-ITEM_MENU_ICONS_DATA static const struct SpritePalette sRotatingBallPaletteTable =
+static const struct SpritePalette sRotatingBallPaletteTable =
 {
     sRotatingBall_Pal, TAG_ROTATING_BALL_GFX,
 };
 
-ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sRotatingBallSpriteTemplate =
+static const struct SpriteTemplate sRotatingBallSpriteTemplate =
 {
     .tileTag = TAG_ROTATING_BALL_GFX,
     .paletteTag = TAG_ROTATING_BALL_GFX,
@@ -230,7 +229,7 @@ ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sRotatingBallSpriteTempl
     .callback = SpriteCB_SwitchPocketRotatingBallInit,
 };
 
-ITEM_MENU_ICONS_DATA static const struct OamData sBerryPicOamData =
+static const struct OamData sBerryPicOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -247,7 +246,7 @@ ITEM_MENU_ICONS_DATA static const struct OamData sBerryPicOamData =
     .affineParam = 0,
 };
 
-ITEM_MENU_ICONS_DATA static const struct OamData sBerryPicRotatingOamData =
+static const struct OamData sBerryPicRotatingOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -264,23 +263,23 @@ ITEM_MENU_ICONS_DATA static const struct OamData sBerryPicRotatingOamData =
     .affineParam = 0,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd sAnim_BerryPic[] =
+static const union AnimCmd sAnim_BerryPic[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd *const sBerryPicSpriteAnimTable[] =
+static const union AnimCmd *const sBerryPicSpriteAnimTable[] =
 {
     sAnim_BerryPic,
 };
 
-ITEM_MENU_ICONS_DATA static const struct SpriteFrameImage sBerryPicSpriteImageTable[] =
+static const struct SpriteFrameImage sBerryPicSpriteImageTable[] =
 {
     {&gDecompressionBuffer[0], 0x800},
 };
 
-ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sBerryPicSpriteTemplate =
+static const struct SpriteTemplate sBerryPicSpriteTemplate =
 {
     .tileTag = TAG_NONE,
     .paletteTag = TAG_BERRY_PIC_PAL,
@@ -291,7 +290,7 @@ ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sBerryPicSpriteTemplate 
     .callback = SpriteCallbackDummy,
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd sSpriteAffineAnim_BerryPicRotation1[] =
+static const union AffineAnimCmd sSpriteAffineAnim_BerryPicRotation1[] =
 {
     AFFINEANIMCMD_FRAME(-1, -1, 253, 96),
     AFFINEANIMCMD_FRAME(0, 0, 0, 16),
@@ -302,7 +301,7 @@ ITEM_MENU_ICONS_DATA static const union AffineAnimCmd sSpriteAffineAnim_BerryPic
     AFFINEANIMCMD_JUMP(0),
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd sSpriteAffineAnim_BerryPicRotation2[] =
+static const union AffineAnimCmd sSpriteAffineAnim_BerryPicRotation2[] =
 {
     AFFINEANIMCMD_FRAME(-1, -1, 3, 96),
     AFFINEANIMCMD_FRAME(0, 0, 0, 16),
@@ -313,13 +312,13 @@ ITEM_MENU_ICONS_DATA static const union AffineAnimCmd sSpriteAffineAnim_BerryPic
     AFFINEANIMCMD_JUMP(0),
 };
 
-ITEM_MENU_ICONS_DATA static const union AffineAnimCmd *const sBerryPicRotatingAnimCmds[] =
+static const union AffineAnimCmd *const sBerryPicRotatingAnimCmds[] =
 {
     sSpriteAffineAnim_BerryPicRotation1,
     sSpriteAffineAnim_BerryPicRotation2,
 };
 
-ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sBerryPicRotatingSpriteTemplate =
+static const struct SpriteTemplate sBerryPicRotatingSpriteTemplate =
 {
     .tileTag = TAG_NONE,
     .paletteTag = TAG_BERRY_PIC_PAL,
@@ -330,7 +329,7 @@ ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sBerryPicRotatingSpriteT
     .callback = SpriteCallbackDummy,
 };
 
-ITEM_MENU_ICONS_DATA static const struct CompressedTilesPal sBerryPicTable[] =
+static const struct CompressedTilesPal sBerryPicTable[] =
 {
     [ITEM_TO_BERRY(ITEM_CHERI_BERRY)  - 1] = {gBerryPic_Cheri,  gBerryPalette_Cheri},
     [ITEM_TO_BERRY(ITEM_CHESTO_BERRY) - 1] = {gBerryPic_Chesto, gBerryPalette_Chesto},
@@ -377,17 +376,17 @@ ITEM_MENU_ICONS_DATA static const struct CompressedTilesPal sBerryPicTable[] =
     [ITEM_TO_BERRY(ITEM_ENIGMA_BERRY) - 1] = {gBerryPic_Enigma, gBerryPalette_Enigma},
 };
 
-ITEM_MENU_ICONS_DATA const struct CompressedSpriteSheet gBerryCheckCircleSpriteSheet =
+const struct CompressedSpriteSheet gBerryCheckCircleSpriteSheet =
 {
     gBerryCheckCircle_Gfx, 0x800, TAG_BERRY_CHECK_CIRCLE_GFX,
 };
 
-ITEM_MENU_ICONS_DATA const struct CompressedSpritePalette gBerryCheckCirclePaletteTable =
+const struct CompressedSpritePalette gBerryCheckCirclePaletteTable =
 {
     gBerryCheck_Pal, TAG_BERRY_CHECK_CIRCLE_GFX,
 };
 
-ITEM_MENU_ICONS_DATA static const struct OamData sBerryCheckCircleOamData =
+static const struct OamData sBerryCheckCircleOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -404,18 +403,18 @@ ITEM_MENU_ICONS_DATA static const struct OamData sBerryCheckCircleOamData =
     .affineParam = 0,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd sSpriteAnim_BerryCheckCircle[] =
+static const union AnimCmd sSpriteAnim_BerryCheckCircle[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-ITEM_MENU_ICONS_DATA static const union AnimCmd *const sBerryCheckCircleSpriteAnimTable[] =
+static const union AnimCmd *const sBerryCheckCircleSpriteAnimTable[] =
 {
     sSpriteAnim_BerryCheckCircle,
 };
 
-ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sBerryCheckCircleSpriteTemplate =
+static const struct SpriteTemplate sBerryCheckCircleSpriteTemplate =
 {
     .tileTag = TAG_BERRY_CHECK_CIRCLE_GFX,
     .paletteTag = TAG_BERRY_CHECK_CIRCLE_GFX,
@@ -426,7 +425,6 @@ ITEM_MENU_ICONS_DATA static const struct SpriteTemplate sBerryCheckCircleSpriteT
     .callback = SpriteCallbackDummy,
 };
 
-#undef ITEM_MENU_ICONS_DATA
 
 
 
