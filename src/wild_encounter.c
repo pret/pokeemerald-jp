@@ -47,9 +47,6 @@ enum {
 
 #define HEADER_NONE 0xFFFF
 
-#define WILD_ENCOUNTER_DATA __attribute__((section(".rodata.wild_encounter_data")))
-#define WILD_ENCOUNTER_FRONTIER_DATA __attribute__((section(".rodata.wild_encounter_frontier_data")))
-#define WILD_ENCOUNTER_ROUTE119_DATA __attribute__((section(".rodata.wild_encounter_route119_data")))
 
 static u16 FeebasRandom(void);
 static void FeebasSeedRng(u16 seed);
@@ -61,16 +58,16 @@ static bool8 IsAbilityAllowingEncounter(u8 level);
 
 bool8 StandardWildEncounter(u16 curMetatileBehavior, u16 prevMetatileBehavior);
 
-static u8 sWildEncountersDisabled __attribute__((section(".bss.sWildEncountersDisabled"), aligned(1), used)) = 0;
-static u32 sFeebasRngValue __attribute__((section(".bss.sFeebasRngValue"), aligned(4), used)) = 0;
+EWRAM_DATA static u8 sWildEncountersDisabled = 0;
+EWRAM_DATA static u32 sFeebasRngValue = 0;
 extern const struct WildPokemonHeader gBattlePikeWildMonHeaders[];
 extern const struct WildPokemonHeader gBattlePyramidWildMonHeaders[];
 
 #include "data/wild_encounters.h"
 
-static const struct WildPokemon sWildFeebas WILD_ENCOUNTER_ROUTE119_DATA = {20, 25, SPECIES_FEEBAS};
+static const struct WildPokemon sWildFeebas = {20, 25, SPECIES_FEEBAS};
 
-static const u16 sRoute119WaterTileData[] WILD_ENCOUNTER_ROUTE119_DATA =
+static const u16 sRoute119WaterTileData[] =
 {
      0,  45,   0,
     46,  91, 131,

@@ -3,7 +3,7 @@
 //
 
 
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute101_LandMons[] =
+const struct WildPokemon gRoute101_LandMons[] =
 {
     { 2, 2, SPECIES_WURMPLE },
     { 2, 2, SPECIES_POOCHYENA },
@@ -19,8 +19,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute101_LandMons[] =
     { 3, 3, SPECIES_ZIGZAGOON },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute101_LandMonsInfo = { 20, gRoute101_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute102_LandMons[] =
+const struct WildPokemonInfo gRoute101_LandMonsInfo = { 20, gRoute101_LandMons };
+const struct WildPokemon gRoute102_LandMons[] =
 {
     { 3, 3, SPECIES_POOCHYENA },
     { 3, 3, SPECIES_WURMPLE },
@@ -36,8 +36,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute102_LandMons[] =
     { 3, 3, SPECIES_SEEDOT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute102_LandMonsInfo = { 20, gRoute102_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute102_WaterMons[] =
+const struct WildPokemonInfo gRoute102_LandMonsInfo = { 20, gRoute102_LandMons };
+const struct WildPokemon gRoute102_WaterMons[] =
 {
     { 20, 30, SPECIES_MARILL },
     { 10, 20, SPECIES_MARILL },
@@ -46,8 +46,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute102_WaterMons[] =
     { 20, 30, SPECIES_GOLDEEN },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute102_WaterMonsInfo = { 4, gRoute102_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute102_FishingMons[] =
+const struct WildPokemonInfo gRoute102_WaterMonsInfo = { 4, gRoute102_WaterMons };
+const struct WildPokemon gRoute102_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -61,8 +61,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute102_FishingMons[] =
     { 40, 45, SPECIES_CORPHISH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute102_FishingMonsInfo = { 30, gRoute102_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute103_LandMons[] =
+const struct WildPokemonInfo gRoute102_FishingMonsInfo = { 30, gRoute102_FishingMons };
+const struct WildPokemon gRoute103_LandMons[] =
 {
     { 2, 2, SPECIES_POOCHYENA },
     { 3, 3, SPECIES_POOCHYENA },
@@ -78,8 +78,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute103_LandMons[] =
     { 4, 4, SPECIES_WINGULL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute103_LandMonsInfo = { 20, gRoute103_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute103_WaterMons[] =
+const struct WildPokemonInfo gRoute103_LandMonsInfo = { 20, gRoute103_LandMons };
+const struct WildPokemon gRoute103_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -88,8 +88,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute103_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute103_WaterMonsInfo = { 4, gRoute103_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute103_FishingMons[] =
+const struct WildPokemonInfo gRoute103_WaterMonsInfo = { 4, gRoute103_WaterMons };
+const struct WildPokemon gRoute103_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -103,8 +103,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute103_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute103_FishingMonsInfo = { 30, gRoute103_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute104_LandMons[] =
+const struct WildPokemonInfo gRoute103_FishingMonsInfo = { 30, gRoute103_FishingMons };
+const struct WildPokemon gRoute104_LandMons[] =
 {
     { 4, 4, SPECIES_POOCHYENA },
     { 4, 4, SPECIES_WURMPLE },
@@ -120,8 +120,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute104_LandMons[] =
     { 5, 5, SPECIES_WINGULL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute104_LandMonsInfo = { 20, gRoute104_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute104_WaterMons[] =
+const struct WildPokemonInfo gRoute104_LandMonsInfo = { 20, gRoute104_LandMons };
+const struct WildPokemon gRoute104_WaterMons[] =
 {
     { 10, 30, SPECIES_WINGULL },
     { 15, 25, SPECIES_WINGULL },
@@ -130,8 +130,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute104_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute104_WaterMonsInfo = { 4, gRoute104_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute104_FishingMons[] =
+const struct WildPokemonInfo gRoute104_WaterMonsInfo = { 4, gRoute104_WaterMons };
+const struct WildPokemon gRoute104_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_MAGIKARP },
@@ -145,8 +145,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute104_FishingMons[] =
     { 40, 45, SPECIES_MAGIKARP },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute104_FishingMonsInfo = { 30, gRoute104_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute105_WaterMons[] =
+const struct WildPokemonInfo gRoute104_FishingMonsInfo = { 30, gRoute104_FishingMons };
+const struct WildPokemon gRoute105_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -155,8 +155,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute105_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute105_WaterMonsInfo = { 4, gRoute105_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute105_FishingMons[] =
+const struct WildPokemonInfo gRoute105_WaterMonsInfo = { 4, gRoute105_WaterMons };
+const struct WildPokemon gRoute105_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -170,8 +170,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute105_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute105_FishingMonsInfo = { 30, gRoute105_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute110_LandMons[] =
+const struct WildPokemonInfo gRoute105_FishingMonsInfo = { 30, gRoute105_FishingMons };
+const struct WildPokemon gRoute110_LandMons[] =
 {
     { 12, 12, SPECIES_POOCHYENA },
     { 12, 12, SPECIES_ELECTRIKE },
@@ -187,8 +187,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute110_LandMons[] =
     { 13, 13, SPECIES_PLUSLE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute110_LandMonsInfo = { 20, gRoute110_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute110_WaterMons[] =
+const struct WildPokemonInfo gRoute110_LandMonsInfo = { 20, gRoute110_LandMons };
+const struct WildPokemon gRoute110_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -197,8 +197,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute110_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute110_WaterMonsInfo = { 4, gRoute110_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute110_FishingMons[] =
+const struct WildPokemonInfo gRoute110_WaterMonsInfo = { 4, gRoute110_WaterMons };
+const struct WildPokemon gRoute110_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -212,8 +212,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute110_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute110_FishingMonsInfo = { 30, gRoute110_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute111_LandMons[] =
+const struct WildPokemonInfo gRoute110_FishingMonsInfo = { 30, gRoute110_FishingMons };
+const struct WildPokemon gRoute111_LandMons[] =
 {
     { 20, 20, SPECIES_SANDSHREW },
     { 20, 20, SPECIES_TRAPINCH },
@@ -229,8 +229,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute111_LandMons[] =
     { 22, 22, SPECIES_CACNEA },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute111_LandMonsInfo = { 10, gRoute111_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute111_WaterMons[] =
+const struct WildPokemonInfo gRoute111_LandMonsInfo = { 10, gRoute111_LandMons };
+const struct WildPokemon gRoute111_WaterMons[] =
 {
     { 20, 30, SPECIES_MARILL },
     { 10, 20, SPECIES_MARILL },
@@ -239,8 +239,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute111_WaterMons[] =
     { 20, 30, SPECIES_GOLDEEN },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute111_WaterMonsInfo = { 4, gRoute111_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute111_RockSmashMons[] =
+const struct WildPokemonInfo gRoute111_WaterMonsInfo = { 4, gRoute111_WaterMons };
+const struct WildPokemon gRoute111_RockSmashMons[] =
 {
     { 10, 15, SPECIES_GEODUDE },
     { 5, 10, SPECIES_GEODUDE },
@@ -249,8 +249,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute111_RockSmashMons[] =
     { 15, 20, SPECIES_GEODUDE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute111_RockSmashMonsInfo = { 20, gRoute111_RockSmashMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute111_FishingMons[] =
+const struct WildPokemonInfo gRoute111_RockSmashMonsInfo = { 20, gRoute111_RockSmashMons };
+const struct WildPokemon gRoute111_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -264,8 +264,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute111_FishingMons[] =
     { 40, 45, SPECIES_BARBOACH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute111_FishingMonsInfo = { 30, gRoute111_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute112_LandMons[] =
+const struct WildPokemonInfo gRoute111_FishingMonsInfo = { 30, gRoute111_FishingMons };
+const struct WildPokemon gRoute112_LandMons[] =
 {
     { 15, 15, SPECIES_NUMEL },
     { 15, 15, SPECIES_NUMEL },
@@ -281,8 +281,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute112_LandMons[] =
     { 16, 16, SPECIES_NUMEL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute112_LandMonsInfo = { 20, gRoute112_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute113_LandMons[] =
+const struct WildPokemonInfo gRoute112_LandMonsInfo = { 20, gRoute112_LandMons };
+const struct WildPokemon gRoute113_LandMons[] =
 {
     { 15, 15, SPECIES_SPINDA },
     { 15, 15, SPECIES_SPINDA },
@@ -298,8 +298,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute113_LandMons[] =
     { 16, 16, SPECIES_SKARMORY },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute113_LandMonsInfo = { 20, gRoute113_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute114_LandMons[] =
+const struct WildPokemonInfo gRoute113_LandMonsInfo = { 20, gRoute113_LandMons };
+const struct WildPokemon gRoute114_LandMons[] =
 {
     { 16, 16, SPECIES_SWABLU },
     { 16, 16, SPECIES_LOTAD },
@@ -315,8 +315,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute114_LandMons[] =
     { 15, 15, SPECIES_NUZLEAF },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute114_LandMonsInfo = { 20, gRoute114_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute114_WaterMons[] =
+const struct WildPokemonInfo gRoute114_LandMonsInfo = { 20, gRoute114_LandMons };
+const struct WildPokemon gRoute114_WaterMons[] =
 {
     { 20, 30, SPECIES_MARILL },
     { 10, 20, SPECIES_MARILL },
@@ -325,8 +325,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute114_WaterMons[] =
     { 20, 30, SPECIES_GOLDEEN },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute114_WaterMonsInfo = { 4, gRoute114_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute114_RockSmashMons[] =
+const struct WildPokemonInfo gRoute114_WaterMonsInfo = { 4, gRoute114_WaterMons };
+const struct WildPokemon gRoute114_RockSmashMons[] =
 {
     { 10, 15, SPECIES_GEODUDE },
     { 5, 10, SPECIES_GEODUDE },
@@ -335,8 +335,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute114_RockSmashMons[] =
     { 15, 20, SPECIES_GEODUDE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute114_RockSmashMonsInfo = { 20, gRoute114_RockSmashMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute114_FishingMons[] =
+const struct WildPokemonInfo gRoute114_RockSmashMonsInfo = { 20, gRoute114_RockSmashMons };
+const struct WildPokemon gRoute114_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -350,8 +350,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute114_FishingMons[] =
     { 40, 45, SPECIES_BARBOACH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute114_FishingMonsInfo = { 30, gRoute114_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute116_LandMons[] =
+const struct WildPokemonInfo gRoute114_FishingMonsInfo = { 30, gRoute114_FishingMons };
+const struct WildPokemon gRoute116_LandMons[] =
 {
     { 6, 6, SPECIES_POOCHYENA },
     { 6, 6, SPECIES_WHISMUR },
@@ -367,8 +367,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute116_LandMons[] =
     { 8, 8, SPECIES_SKITTY },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute116_LandMonsInfo = { 20, gRoute116_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute117_LandMons[] =
+const struct WildPokemonInfo gRoute116_LandMonsInfo = { 20, gRoute116_LandMons };
+const struct WildPokemon gRoute117_LandMons[] =
 {
     { 13, 13, SPECIES_POOCHYENA },
     { 13, 13, SPECIES_ODDISH },
@@ -384,8 +384,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute117_LandMons[] =
     { 13, 13, SPECIES_SEEDOT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute117_LandMonsInfo = { 20, gRoute117_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute117_WaterMons[] =
+const struct WildPokemonInfo gRoute117_LandMonsInfo = { 20, gRoute117_LandMons };
+const struct WildPokemon gRoute117_WaterMons[] =
 {
     { 20, 30, SPECIES_MARILL },
     { 10, 20, SPECIES_MARILL },
@@ -394,8 +394,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute117_WaterMons[] =
     { 20, 30, SPECIES_GOLDEEN },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute117_WaterMonsInfo = { 4, gRoute117_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute117_FishingMons[] =
+const struct WildPokemonInfo gRoute117_WaterMonsInfo = { 4, gRoute117_WaterMons };
+const struct WildPokemon gRoute117_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -409,8 +409,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute117_FishingMons[] =
     { 40, 45, SPECIES_CORPHISH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute117_FishingMonsInfo = { 30, gRoute117_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute118_LandMons[] =
+const struct WildPokemonInfo gRoute117_FishingMonsInfo = { 30, gRoute117_FishingMons };
+const struct WildPokemon gRoute118_LandMons[] =
 {
     { 24, 24, SPECIES_ZIGZAGOON },
     { 24, 24, SPECIES_ELECTRIKE },
@@ -426,8 +426,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute118_LandMons[] =
     { 25, 25, SPECIES_KECLEON },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute118_LandMonsInfo = { 20, gRoute118_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute118_WaterMons[] =
+const struct WildPokemonInfo gRoute118_LandMonsInfo = { 20, gRoute118_LandMons };
+const struct WildPokemon gRoute118_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -436,8 +436,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute118_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute118_WaterMonsInfo = { 4, gRoute118_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute118_FishingMons[] =
+const struct WildPokemonInfo gRoute118_WaterMonsInfo = { 4, gRoute118_WaterMons };
+const struct WildPokemon gRoute118_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -451,8 +451,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute118_FishingMons[] =
     { 40, 45, SPECIES_CARVANHA },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute118_FishingMonsInfo = { 30, gRoute118_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute124_WaterMons[] =
+const struct WildPokemonInfo gRoute118_FishingMonsInfo = { 30, gRoute118_FishingMons };
+const struct WildPokemon gRoute124_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -461,8 +461,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute124_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute124_WaterMonsInfo = { 4, gRoute124_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute124_FishingMons[] =
+const struct WildPokemonInfo gRoute124_WaterMonsInfo = { 4, gRoute124_WaterMons };
+const struct WildPokemon gRoute124_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -476,8 +476,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute124_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute124_FishingMonsInfo = { 30, gRoute124_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gPetalburgWoods_LandMons[] =
+const struct WildPokemonInfo gRoute124_FishingMonsInfo = { 30, gRoute124_FishingMons };
+const struct WildPokemon gPetalburgWoods_LandMons[] =
 {
     { 5, 5, SPECIES_POOCHYENA },
     { 5, 5, SPECIES_WURMPLE },
@@ -493,8 +493,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gPetalburgWoods_LandMons[] =
     { 6, 6, SPECIES_SLAKOTH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gPetalburgWoods_LandMonsInfo = { 20, gPetalburgWoods_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRusturfTunnel_LandMons[] =
+const struct WildPokemonInfo gPetalburgWoods_LandMonsInfo = { 20, gPetalburgWoods_LandMons };
+const struct WildPokemon gRusturfTunnel_LandMons[] =
 {
     { 6, 6, SPECIES_WHISMUR },
     { 7, 7, SPECIES_WHISMUR },
@@ -510,8 +510,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRusturfTunnel_LandMons[] =
     { 8, 8, SPECIES_WHISMUR },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRusturfTunnel_LandMonsInfo = { 10, gRusturfTunnel_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_1F_LandMons[] =
+const struct WildPokemonInfo gRusturfTunnel_LandMonsInfo = { 10, gRusturfTunnel_LandMons };
+const struct WildPokemon gGraniteCave_1F_LandMons[] =
 {
     { 7, 7, SPECIES_ZUBAT },
     { 8, 8, SPECIES_MAKUHITA },
@@ -527,8 +527,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_1F_LandMons[] =
     { 9, 9, SPECIES_GEODUDE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gGraniteCave_1F_LandMonsInfo = { 10, gGraniteCave_1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_B1F_LandMons[] =
+const struct WildPokemonInfo gGraniteCave_1F_LandMonsInfo = { 10, gGraniteCave_1F_LandMons };
+const struct WildPokemon gGraniteCave_B1F_LandMons[] =
 {
     { 9, 9, SPECIES_ZUBAT },
     { 10, 10, SPECIES_ARON },
@@ -544,8 +544,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_B1F_LandMons[] =
     { 11, 11, SPECIES_SABLEYE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gGraniteCave_B1F_LandMonsInfo = { 10, gGraniteCave_B1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_1F_LandMons[] =
+const struct WildPokemonInfo gGraniteCave_B1F_LandMonsInfo = { 10, gGraniteCave_B1F_LandMons };
+const struct WildPokemon gMtPyre_1F_LandMons[] =
 {
     { 27, 27, SPECIES_SHUPPET },
     { 28, 28, SPECIES_SHUPPET },
@@ -561,8 +561,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_1F_LandMons[] =
     { 24, 24, SPECIES_SHUPPET },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMtPyre_1F_LandMonsInfo = { 10, gMtPyre_1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_1F_LandMons[] =
+const struct WildPokemonInfo gMtPyre_1F_LandMonsInfo = { 10, gMtPyre_1F_LandMons };
+const struct WildPokemon gVictoryRoad_1F_LandMons[] =
 {
     { 40, 40, SPECIES_GOLBAT },
     { 40, 40, SPECIES_HARIYAMA },
@@ -578,8 +578,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_1F_LandMons[] =
     { 36, 36, SPECIES_WHISMUR },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gVictoryRoad_1F_LandMonsInfo = { 10, gVictoryRoad_1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_South_LandMons[] =
+const struct WildPokemonInfo gVictoryRoad_1F_LandMonsInfo = { 10, gVictoryRoad_1F_LandMons };
+const struct WildPokemon gSafariZone_South_LandMons[] =
 {
     { 25, 25, SPECIES_ODDISH },
     { 27, 27, SPECIES_ODDISH },
@@ -595,8 +595,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_South_LandMons[] =
     { 29, 29, SPECIES_WOBBUFFET },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_South_LandMonsInfo = { 25, gSafariZone_South_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gUnderwater_Route126_WaterMons[] =
+const struct WildPokemonInfo gSafariZone_South_LandMonsInfo = { 25, gSafariZone_South_LandMons };
+const struct WildPokemon gUnderwater_Route126_WaterMons[] =
 {
     { 20, 30, SPECIES_CLAMPERL },
     { 20, 30, SPECIES_CHINCHOU },
@@ -605,8 +605,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gUnderwater_Route126_WaterMons[] =
     { 30, 35, SPECIES_RELICANTH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gUnderwater_Route126_WaterMonsInfo = { 4, gUnderwater_Route126_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAbandonedShip_Rooms_B1F_WaterMons[] =
+const struct WildPokemonInfo gUnderwater_Route126_WaterMonsInfo = { 4, gUnderwater_Route126_WaterMons };
+const struct WildPokemon gAbandonedShip_Rooms_B1F_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 5, 35, SPECIES_TENTACOOL },
@@ -615,8 +615,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAbandonedShip_Rooms_B1F_WaterMons[
     { 30, 35, SPECIES_TENTACRUEL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAbandonedShip_Rooms_B1F_WaterMonsInfo = { 4, gAbandonedShip_Rooms_B1F_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAbandonedShip_Rooms_B1F_FishingMons[] =
+const struct WildPokemonInfo gAbandonedShip_Rooms_B1F_WaterMonsInfo = { 4, gAbandonedShip_Rooms_B1F_WaterMons };
+const struct WildPokemon gAbandonedShip_Rooms_B1F_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -630,8 +630,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAbandonedShip_Rooms_B1F_FishingMon
     { 20, 25, SPECIES_TENTACRUEL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAbandonedShip_Rooms_B1F_FishingMonsInfo = { 20, gAbandonedShip_Rooms_B1F_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_B2F_LandMons[] =
+const struct WildPokemonInfo gAbandonedShip_Rooms_B1F_FishingMonsInfo = { 20, gAbandonedShip_Rooms_B1F_FishingMons };
+const struct WildPokemon gGraniteCave_B2F_LandMons[] =
 {
     { 10, 10, SPECIES_ZUBAT },
     { 11, 11, SPECIES_ARON },
@@ -647,8 +647,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_B2F_LandMons[] =
     { 10, 10, SPECIES_SABLEYE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gGraniteCave_B2F_LandMonsInfo = { 10, gGraniteCave_B2F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_B2F_RockSmashMons[] =
+const struct WildPokemonInfo gGraniteCave_B2F_LandMonsInfo = { 10, gGraniteCave_B2F_LandMons };
+const struct WildPokemon gGraniteCave_B2F_RockSmashMons[] =
 {
     { 10, 15, SPECIES_GEODUDE },
     { 10, 20, SPECIES_NOSEPASS },
@@ -657,8 +657,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_B2F_RockSmashMons[] =
     { 15, 20, SPECIES_GEODUDE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gGraniteCave_B2F_RockSmashMonsInfo = { 20, gGraniteCave_B2F_RockSmashMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gFieryPath_LandMons[] =
+const struct WildPokemonInfo gGraniteCave_B2F_RockSmashMonsInfo = { 20, gGraniteCave_B2F_RockSmashMons };
+const struct WildPokemon gFieryPath_LandMons[] =
 {
     { 15, 15, SPECIES_NUMEL },
     { 15, 15, SPECIES_KOFFING },
@@ -674,8 +674,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gFieryPath_LandMons[] =
     { 14, 14, SPECIES_GRIMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gFieryPath_LandMonsInfo = { 10, gFieryPath_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_2R_LandMons[] =
+const struct WildPokemonInfo gFieryPath_LandMonsInfo = { 10, gFieryPath_LandMons };
+const struct WildPokemon gMeteorFalls_B1F_2R_LandMons[] =
 {
     { 33, 33, SPECIES_GOLBAT },
     { 35, 35, SPECIES_GOLBAT },
@@ -691,8 +691,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_2R_LandMons[] =
     { 40, 40, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_B1F_2R_LandMonsInfo = { 10, gMeteorFalls_B1F_2R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_2R_WaterMons[] =
+const struct WildPokemonInfo gMeteorFalls_B1F_2R_LandMonsInfo = { 10, gMeteorFalls_B1F_2R_LandMons };
+const struct WildPokemon gMeteorFalls_B1F_2R_WaterMons[] =
 {
     { 30, 35, SPECIES_GOLBAT },
     { 30, 35, SPECIES_GOLBAT },
@@ -701,8 +701,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_2R_WaterMons[] =
     { 5, 15, SPECIES_SOLROCK },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_B1F_2R_WaterMonsInfo = { 4, gMeteorFalls_B1F_2R_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_2R_FishingMons[] =
+const struct WildPokemonInfo gMeteorFalls_B1F_2R_WaterMonsInfo = { 4, gMeteorFalls_B1F_2R_WaterMons };
+const struct WildPokemon gMeteorFalls_B1F_2R_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -716,8 +716,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_2R_FishingMons[] =
     { 40, 45, SPECIES_WHISCASH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_B1F_2R_FishingMonsInfo = { 30, gMeteorFalls_B1F_2R_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gJaggedPass_LandMons[] =
+const struct WildPokemonInfo gMeteorFalls_B1F_2R_FishingMonsInfo = { 30, gMeteorFalls_B1F_2R_FishingMons };
+const struct WildPokemon gJaggedPass_LandMons[] =
 {
     { 21, 21, SPECIES_NUMEL },
     { 21, 21, SPECIES_NUMEL },
@@ -733,8 +733,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gJaggedPass_LandMons[] =
     { 22, 22, SPECIES_SPOINK },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gJaggedPass_LandMonsInfo = { 20, gJaggedPass_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute106_WaterMons[] =
+const struct WildPokemonInfo gJaggedPass_LandMonsInfo = { 20, gJaggedPass_LandMons };
+const struct WildPokemon gRoute106_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -743,8 +743,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute106_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute106_WaterMonsInfo = { 4, gRoute106_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute106_FishingMons[] =
+const struct WildPokemonInfo gRoute106_WaterMonsInfo = { 4, gRoute106_WaterMons };
+const struct WildPokemon gRoute106_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -758,8 +758,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute106_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute106_FishingMonsInfo = { 30, gRoute106_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute107_WaterMons[] =
+const struct WildPokemonInfo gRoute106_FishingMonsInfo = { 30, gRoute106_FishingMons };
+const struct WildPokemon gRoute107_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -768,8 +768,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute107_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute107_WaterMonsInfo = { 4, gRoute107_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute107_FishingMons[] =
+const struct WildPokemonInfo gRoute107_WaterMonsInfo = { 4, gRoute107_WaterMons };
+const struct WildPokemon gRoute107_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -783,8 +783,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute107_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute107_FishingMonsInfo = { 30, gRoute107_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute108_WaterMons[] =
+const struct WildPokemonInfo gRoute107_FishingMonsInfo = { 30, gRoute107_FishingMons };
+const struct WildPokemon gRoute108_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -793,8 +793,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute108_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute108_WaterMonsInfo = { 4, gRoute108_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute108_FishingMons[] =
+const struct WildPokemonInfo gRoute108_WaterMonsInfo = { 4, gRoute108_WaterMons };
+const struct WildPokemon gRoute108_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -808,8 +808,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute108_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute108_FishingMonsInfo = { 30, gRoute108_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute109_WaterMons[] =
+const struct WildPokemonInfo gRoute108_FishingMonsInfo = { 30, gRoute108_FishingMons };
+const struct WildPokemon gRoute109_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -818,8 +818,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute109_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute109_WaterMonsInfo = { 4, gRoute109_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute109_FishingMons[] =
+const struct WildPokemonInfo gRoute109_WaterMonsInfo = { 4, gRoute109_WaterMons };
+const struct WildPokemon gRoute109_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -833,8 +833,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute109_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute109_FishingMonsInfo = { 30, gRoute109_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute115_LandMons[] =
+const struct WildPokemonInfo gRoute109_FishingMonsInfo = { 30, gRoute109_FishingMons };
+const struct WildPokemon gRoute115_LandMons[] =
 {
     { 23, 23, SPECIES_SWABLU },
     { 23, 23, SPECIES_TAILLOW },
@@ -850,8 +850,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute115_LandMons[] =
     { 25, 25, SPECIES_WINGULL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute115_LandMonsInfo = { 20, gRoute115_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute115_WaterMons[] =
+const struct WildPokemonInfo gRoute115_LandMonsInfo = { 20, gRoute115_LandMons };
+const struct WildPokemon gRoute115_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -860,8 +860,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute115_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute115_WaterMonsInfo = { 4, gRoute115_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute115_FishingMons[] =
+const struct WildPokemonInfo gRoute115_WaterMonsInfo = { 4, gRoute115_WaterMons };
+const struct WildPokemon gRoute115_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -875,8 +875,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute115_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute115_FishingMonsInfo = { 30, gRoute115_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gNewMauville_Inside_LandMons[] =
+const struct WildPokemonInfo gRoute115_FishingMonsInfo = { 30, gRoute115_FishingMons };
+const struct WildPokemon gNewMauville_Inside_LandMons[] =
 {
     { 24, 24, SPECIES_VOLTORB },
     { 24, 24, SPECIES_MAGNEMITE },
@@ -892,8 +892,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gNewMauville_Inside_LandMons[] =
     { 26, 26, SPECIES_MAGNETON },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gNewMauville_Inside_LandMonsInfo = { 10, gNewMauville_Inside_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute119_LandMons[] =
+const struct WildPokemonInfo gNewMauville_Inside_LandMonsInfo = { 10, gNewMauville_Inside_LandMons };
+const struct WildPokemon gRoute119_LandMons[] =
 {
     { 25, 25, SPECIES_ZIGZAGOON },
     { 25, 25, SPECIES_LINOONE },
@@ -909,8 +909,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute119_LandMons[] =
     { 25, 25, SPECIES_KECLEON },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute119_LandMonsInfo = { 15, gRoute119_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute119_WaterMons[] =
+const struct WildPokemonInfo gRoute119_LandMonsInfo = { 15, gRoute119_LandMons };
+const struct WildPokemon gRoute119_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -919,8 +919,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute119_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute119_WaterMonsInfo = { 4, gRoute119_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute119_FishingMons[] =
+const struct WildPokemonInfo gRoute119_WaterMonsInfo = { 4, gRoute119_WaterMons };
+const struct WildPokemon gRoute119_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -934,8 +934,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute119_FishingMons[] =
     { 40, 45, SPECIES_CARVANHA },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute119_FishingMonsInfo = { 30, gRoute119_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute120_LandMons[] =
+const struct WildPokemonInfo gRoute119_FishingMonsInfo = { 30, gRoute119_FishingMons };
+const struct WildPokemon gRoute120_LandMons[] =
 {
     { 25, 25, SPECIES_POOCHYENA },
     { 25, 25, SPECIES_MIGHTYENA },
@@ -951,8 +951,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute120_LandMons[] =
     { 25, 25, SPECIES_SEEDOT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute120_LandMonsInfo = { 20, gRoute120_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute120_WaterMons[] =
+const struct WildPokemonInfo gRoute120_LandMonsInfo = { 20, gRoute120_LandMons };
+const struct WildPokemon gRoute120_WaterMons[] =
 {
     { 20, 30, SPECIES_MARILL },
     { 10, 20, SPECIES_MARILL },
@@ -961,8 +961,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute120_WaterMons[] =
     { 20, 30, SPECIES_GOLDEEN },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute120_WaterMonsInfo = { 4, gRoute120_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute120_FishingMons[] =
+const struct WildPokemonInfo gRoute120_WaterMonsInfo = { 4, gRoute120_WaterMons };
+const struct WildPokemon gRoute120_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -976,8 +976,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute120_FishingMons[] =
     { 40, 45, SPECIES_BARBOACH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute120_FishingMonsInfo = { 30, gRoute120_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute121_LandMons[] =
+const struct WildPokemonInfo gRoute120_FishingMonsInfo = { 30, gRoute120_FishingMons };
+const struct WildPokemon gRoute121_LandMons[] =
 {
     { 26, 26, SPECIES_POOCHYENA },
     { 26, 26, SPECIES_SHUPPET },
@@ -993,8 +993,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute121_LandMons[] =
     { 25, 25, SPECIES_KECLEON },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute121_LandMonsInfo = { 20, gRoute121_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute121_WaterMons[] =
+const struct WildPokemonInfo gRoute121_LandMonsInfo = { 20, gRoute121_LandMons };
+const struct WildPokemon gRoute121_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1003,8 +1003,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute121_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute121_WaterMonsInfo = { 4, gRoute121_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute121_FishingMons[] =
+const struct WildPokemonInfo gRoute121_WaterMonsInfo = { 4, gRoute121_WaterMons };
+const struct WildPokemon gRoute121_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1018,8 +1018,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute121_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute121_FishingMonsInfo = { 30, gRoute121_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute122_WaterMons[] =
+const struct WildPokemonInfo gRoute121_FishingMonsInfo = { 30, gRoute121_FishingMons };
+const struct WildPokemon gRoute122_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1028,8 +1028,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute122_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute122_WaterMonsInfo = { 4, gRoute122_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute122_FishingMons[] =
+const struct WildPokemonInfo gRoute122_WaterMonsInfo = { 4, gRoute122_WaterMons };
+const struct WildPokemon gRoute122_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1043,8 +1043,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute122_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute122_FishingMonsInfo = { 30, gRoute122_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute123_LandMons[] =
+const struct WildPokemonInfo gRoute122_FishingMonsInfo = { 30, gRoute122_FishingMons };
+const struct WildPokemon gRoute123_LandMons[] =
 {
     { 26, 26, SPECIES_POOCHYENA },
     { 26, 26, SPECIES_SHUPPET },
@@ -1060,8 +1060,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute123_LandMons[] =
     { 25, 25, SPECIES_KECLEON },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute123_LandMonsInfo = { 20, gRoute123_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute123_WaterMons[] =
+const struct WildPokemonInfo gRoute123_LandMonsInfo = { 20, gRoute123_LandMons };
+const struct WildPokemon gRoute123_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1070,8 +1070,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute123_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute123_WaterMonsInfo = { 4, gRoute123_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute123_FishingMons[] =
+const struct WildPokemonInfo gRoute123_WaterMonsInfo = { 4, gRoute123_WaterMons };
+const struct WildPokemon gRoute123_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1085,8 +1085,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute123_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute123_FishingMonsInfo = { 30, gRoute123_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_2F_LandMons[] =
+const struct WildPokemonInfo gRoute123_FishingMonsInfo = { 30, gRoute123_FishingMons };
+const struct WildPokemon gMtPyre_2F_LandMons[] =
 {
     { 27, 27, SPECIES_SHUPPET },
     { 28, 28, SPECIES_SHUPPET },
@@ -1102,8 +1102,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_2F_LandMons[] =
     { 24, 24, SPECIES_SHUPPET },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMtPyre_2F_LandMonsInfo = { 10, gMtPyre_2F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_3F_LandMons[] =
+const struct WildPokemonInfo gMtPyre_2F_LandMonsInfo = { 10, gMtPyre_2F_LandMons };
+const struct WildPokemon gMtPyre_3F_LandMons[] =
 {
     { 27, 27, SPECIES_SHUPPET },
     { 28, 28, SPECIES_SHUPPET },
@@ -1119,25 +1119,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_3F_LandMons[] =
     { 24, 24, SPECIES_SHUPPET },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMtPyre_3F_LandMonsInfo = { 10, gMtPyre_3F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_4F_LandMons[] =
-{
-    { 27, 27, SPECIES_SHUPPET },
-    { 28, 28, SPECIES_SHUPPET },
-    { 26, 26, SPECIES_SHUPPET },
-    { 25, 25, SPECIES_SHUPPET },
-    { 29, 29, SPECIES_SHUPPET },
-    { 24, 24, SPECIES_SHUPPET },
-    { 23, 23, SPECIES_SHUPPET },
-    { 22, 22, SPECIES_SHUPPET },
-    { 27, 27, SPECIES_DUSKULL },
-    { 27, 27, SPECIES_DUSKULL },
-    { 25, 25, SPECIES_DUSKULL },
-    { 29, 29, SPECIES_DUSKULL },
-};
-
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMtPyre_4F_LandMonsInfo = { 10, gMtPyre_4F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_5F_LandMons[] =
+const struct WildPokemonInfo gMtPyre_3F_LandMonsInfo = { 10, gMtPyre_3F_LandMons };
+const struct WildPokemon gMtPyre_4F_LandMons[] =
 {
     { 27, 27, SPECIES_SHUPPET },
     { 28, 28, SPECIES_SHUPPET },
@@ -1153,8 +1136,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_5F_LandMons[] =
     { 29, 29, SPECIES_DUSKULL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMtPyre_5F_LandMonsInfo = { 10, gMtPyre_5F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_6F_LandMons[] =
+const struct WildPokemonInfo gMtPyre_4F_LandMonsInfo = { 10, gMtPyre_4F_LandMons };
+const struct WildPokemon gMtPyre_5F_LandMons[] =
 {
     { 27, 27, SPECIES_SHUPPET },
     { 28, 28, SPECIES_SHUPPET },
@@ -1170,8 +1153,25 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_6F_LandMons[] =
     { 29, 29, SPECIES_DUSKULL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMtPyre_6F_LandMonsInfo = { 10, gMtPyre_6F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_Exterior_LandMons[] =
+const struct WildPokemonInfo gMtPyre_5F_LandMonsInfo = { 10, gMtPyre_5F_LandMons };
+const struct WildPokemon gMtPyre_6F_LandMons[] =
+{
+    { 27, 27, SPECIES_SHUPPET },
+    { 28, 28, SPECIES_SHUPPET },
+    { 26, 26, SPECIES_SHUPPET },
+    { 25, 25, SPECIES_SHUPPET },
+    { 29, 29, SPECIES_SHUPPET },
+    { 24, 24, SPECIES_SHUPPET },
+    { 23, 23, SPECIES_SHUPPET },
+    { 22, 22, SPECIES_SHUPPET },
+    { 27, 27, SPECIES_DUSKULL },
+    { 27, 27, SPECIES_DUSKULL },
+    { 25, 25, SPECIES_DUSKULL },
+    { 29, 29, SPECIES_DUSKULL },
+};
+
+const struct WildPokemonInfo gMtPyre_6F_LandMonsInfo = { 10, gMtPyre_6F_LandMons };
+const struct WildPokemon gMtPyre_Exterior_LandMons[] =
 {
     { 27, 27, SPECIES_SHUPPET },
     { 27, 27, SPECIES_SHUPPET },
@@ -1187,8 +1187,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_Exterior_LandMons[] =
     { 28, 28, SPECIES_WINGULL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMtPyre_Exterior_LandMonsInfo = { 10, gMtPyre_Exterior_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_Summit_LandMons[] =
+const struct WildPokemonInfo gMtPyre_Exterior_LandMonsInfo = { 10, gMtPyre_Exterior_LandMons };
+const struct WildPokemon gMtPyre_Summit_LandMons[] =
 {
     { 28, 28, SPECIES_SHUPPET },
     { 29, 29, SPECIES_SHUPPET },
@@ -1204,8 +1204,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMtPyre_Summit_LandMons[] =
     { 28, 28, SPECIES_CHIMECHO },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMtPyre_Summit_LandMonsInfo = { 10, gMtPyre_Summit_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_StevensRoom_LandMons[] =
+const struct WildPokemonInfo gMtPyre_Summit_LandMonsInfo = { 10, gMtPyre_Summit_LandMons };
+const struct WildPokemon gGraniteCave_StevensRoom_LandMons[] =
 {
     { 7, 7, SPECIES_ZUBAT },
     { 8, 8, SPECIES_MAKUHITA },
@@ -1221,8 +1221,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gGraniteCave_StevensRoom_LandMons[]
     { 8, 8, SPECIES_ARON },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gGraniteCave_StevensRoom_LandMonsInfo = { 10, gGraniteCave_StevensRoom_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute125_WaterMons[] =
+const struct WildPokemonInfo gGraniteCave_StevensRoom_LandMonsInfo = { 10, gGraniteCave_StevensRoom_LandMons };
+const struct WildPokemon gRoute125_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1231,8 +1231,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute125_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute125_WaterMonsInfo = { 4, gRoute125_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute125_FishingMons[] =
+const struct WildPokemonInfo gRoute125_WaterMonsInfo = { 4, gRoute125_WaterMons };
+const struct WildPokemon gRoute125_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1246,8 +1246,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute125_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute125_FishingMonsInfo = { 30, gRoute125_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute126_WaterMons[] =
+const struct WildPokemonInfo gRoute125_FishingMonsInfo = { 30, gRoute125_FishingMons };
+const struct WildPokemon gRoute126_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1256,8 +1256,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute126_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute126_WaterMonsInfo = { 4, gRoute126_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute126_FishingMons[] =
+const struct WildPokemonInfo gRoute126_WaterMonsInfo = { 4, gRoute126_WaterMons };
+const struct WildPokemon gRoute126_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1271,8 +1271,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute126_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute126_FishingMonsInfo = { 30, gRoute126_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute127_WaterMons[] =
+const struct WildPokemonInfo gRoute126_FishingMonsInfo = { 30, gRoute126_FishingMons };
+const struct WildPokemon gRoute127_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1281,8 +1281,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute127_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute127_WaterMonsInfo = { 4, gRoute127_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute127_FishingMons[] =
+const struct WildPokemonInfo gRoute127_WaterMonsInfo = { 4, gRoute127_WaterMons };
+const struct WildPokemon gRoute127_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1296,8 +1296,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute127_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute127_FishingMonsInfo = { 30, gRoute127_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute128_WaterMons[] =
+const struct WildPokemonInfo gRoute127_FishingMonsInfo = { 30, gRoute127_FishingMons };
+const struct WildPokemon gRoute128_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1306,8 +1306,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute128_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute128_WaterMonsInfo = { 4, gRoute128_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute128_FishingMons[] =
+const struct WildPokemonInfo gRoute128_WaterMonsInfo = { 4, gRoute128_WaterMons };
+const struct WildPokemon gRoute128_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1321,8 +1321,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute128_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute128_FishingMonsInfo = { 30, gRoute128_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute129_WaterMons[] =
+const struct WildPokemonInfo gRoute128_FishingMonsInfo = { 30, gRoute128_FishingMons };
+const struct WildPokemon gRoute129_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1331,8 +1331,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute129_WaterMons[] =
     { 25, 30, SPECIES_WAILORD },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute129_WaterMonsInfo = { 4, gRoute129_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute129_FishingMons[] =
+const struct WildPokemonInfo gRoute129_WaterMonsInfo = { 4, gRoute129_WaterMons };
+const struct WildPokemon gRoute129_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1346,8 +1346,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute129_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute129_FishingMonsInfo = { 30, gRoute129_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute130_LandMons[] =
+const struct WildPokemonInfo gRoute129_FishingMonsInfo = { 30, gRoute129_FishingMons };
+const struct WildPokemon gRoute130_LandMons[] =
 {
     { 30, 30, SPECIES_WYNAUT },
     { 35, 35, SPECIES_WYNAUT },
@@ -1363,8 +1363,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute130_LandMons[] =
     { 5, 5, SPECIES_WYNAUT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute130_LandMonsInfo = { 20, gRoute130_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute130_WaterMons[] =
+const struct WildPokemonInfo gRoute130_LandMonsInfo = { 20, gRoute130_LandMons };
+const struct WildPokemon gRoute130_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1373,8 +1373,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute130_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute130_WaterMonsInfo = { 4, gRoute130_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute130_FishingMons[] =
+const struct WildPokemonInfo gRoute130_WaterMonsInfo = { 4, gRoute130_WaterMons };
+const struct WildPokemon gRoute130_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1388,8 +1388,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute130_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute130_FishingMonsInfo = { 30, gRoute130_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute131_WaterMons[] =
+const struct WildPokemonInfo gRoute130_FishingMonsInfo = { 30, gRoute130_FishingMons };
+const struct WildPokemon gRoute131_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1398,8 +1398,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute131_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute131_WaterMonsInfo = { 4, gRoute131_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute131_FishingMons[] =
+const struct WildPokemonInfo gRoute131_WaterMonsInfo = { 4, gRoute131_WaterMons };
+const struct WildPokemon gRoute131_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1413,8 +1413,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute131_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute131_FishingMonsInfo = { 30, gRoute131_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute132_WaterMons[] =
+const struct WildPokemonInfo gRoute131_FishingMonsInfo = { 30, gRoute131_FishingMons };
+const struct WildPokemon gRoute132_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1423,8 +1423,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute132_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute132_WaterMonsInfo = { 4, gRoute132_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute132_FishingMons[] =
+const struct WildPokemonInfo gRoute132_WaterMonsInfo = { 4, gRoute132_WaterMons };
+const struct WildPokemon gRoute132_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1438,8 +1438,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute132_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute132_FishingMonsInfo = { 30, gRoute132_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute133_WaterMons[] =
+const struct WildPokemonInfo gRoute132_FishingMonsInfo = { 30, gRoute132_FishingMons };
+const struct WildPokemon gRoute133_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1448,8 +1448,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute133_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute133_WaterMonsInfo = { 4, gRoute133_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute133_FishingMons[] =
+const struct WildPokemonInfo gRoute133_WaterMonsInfo = { 4, gRoute133_WaterMons };
+const struct WildPokemon gRoute133_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1463,8 +1463,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute133_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute133_FishingMonsInfo = { 30, gRoute133_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute134_WaterMons[] =
+const struct WildPokemonInfo gRoute133_FishingMonsInfo = { 30, gRoute133_FishingMons };
+const struct WildPokemon gRoute134_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -1473,8 +1473,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute134_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute134_WaterMonsInfo = { 4, gRoute134_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gRoute134_FishingMons[] =
+const struct WildPokemonInfo gRoute134_WaterMonsInfo = { 4, gRoute134_WaterMons };
+const struct WildPokemon gRoute134_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1488,8 +1488,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gRoute134_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gRoute134_FishingMonsInfo = { 30, gRoute134_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAbandonedShip_HiddenFloorCorridors_WaterMons[] =
+const struct WildPokemonInfo gRoute134_FishingMonsInfo = { 30, gRoute134_FishingMons };
+const struct WildPokemon gAbandonedShip_HiddenFloorCorridors_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 5, 35, SPECIES_TENTACOOL },
@@ -1498,8 +1498,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAbandonedShip_HiddenFloorCorridors
     { 30, 35, SPECIES_TENTACRUEL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAbandonedShip_HiddenFloorCorridors_WaterMonsInfo = { 4, gAbandonedShip_HiddenFloorCorridors_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAbandonedShip_HiddenFloorCorridors_FishingMons[] =
+const struct WildPokemonInfo gAbandonedShip_HiddenFloorCorridors_WaterMonsInfo = { 4, gAbandonedShip_HiddenFloorCorridors_WaterMons };
+const struct WildPokemon gAbandonedShip_HiddenFloorCorridors_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1513,8 +1513,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAbandonedShip_HiddenFloorCorridors
     { 20, 25, SPECIES_TENTACRUEL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAbandonedShip_HiddenFloorCorridors_FishingMonsInfo = { 20, gAbandonedShip_HiddenFloorCorridors_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room1_LandMons[] =
+const struct WildPokemonInfo gAbandonedShip_HiddenFloorCorridors_FishingMonsInfo = { 20, gAbandonedShip_HiddenFloorCorridors_FishingMons };
+const struct WildPokemon gSeafloorCavern_Room1_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1530,8 +1530,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room1_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room1_LandMonsInfo = { 4, gSeafloorCavern_Room1_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room2_LandMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room1_LandMonsInfo = { 4, gSeafloorCavern_Room1_LandMons };
+const struct WildPokemon gSeafloorCavern_Room2_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1547,8 +1547,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room2_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room2_LandMonsInfo = { 4, gSeafloorCavern_Room2_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room3_LandMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room2_LandMonsInfo = { 4, gSeafloorCavern_Room2_LandMons };
+const struct WildPokemon gSeafloorCavern_Room3_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1564,8 +1564,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room3_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room3_LandMonsInfo = { 4, gSeafloorCavern_Room3_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room4_LandMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room3_LandMonsInfo = { 4, gSeafloorCavern_Room3_LandMons };
+const struct WildPokemon gSeafloorCavern_Room4_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1581,8 +1581,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room4_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room4_LandMonsInfo = { 4, gSeafloorCavern_Room4_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room5_LandMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room4_LandMonsInfo = { 4, gSeafloorCavern_Room4_LandMons };
+const struct WildPokemon gSeafloorCavern_Room5_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1598,8 +1598,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room5_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room5_LandMonsInfo = { 4, gSeafloorCavern_Room5_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room6_LandMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room5_LandMonsInfo = { 4, gSeafloorCavern_Room5_LandMons };
+const struct WildPokemon gSeafloorCavern_Room6_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1615,8 +1615,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room6_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room6_LandMonsInfo = { 4, gSeafloorCavern_Room6_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room6_WaterMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room6_LandMonsInfo = { 4, gSeafloorCavern_Room6_LandMons };
+const struct WildPokemon gSeafloorCavern_Room6_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 5, 35, SPECIES_ZUBAT },
@@ -1625,8 +1625,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room6_WaterMons[] =
     { 30, 35, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room6_WaterMonsInfo = { 4, gSeafloorCavern_Room6_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room6_FishingMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room6_WaterMonsInfo = { 4, gSeafloorCavern_Room6_WaterMons };
+const struct WildPokemon gSeafloorCavern_Room6_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1640,8 +1640,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room6_FishingMons[]
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room6_FishingMonsInfo = { 10, gSeafloorCavern_Room6_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room7_LandMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room6_FishingMonsInfo = { 10, gSeafloorCavern_Room6_FishingMons };
+const struct WildPokemon gSeafloorCavern_Room7_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1657,8 +1657,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room7_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room7_LandMonsInfo = { 4, gSeafloorCavern_Room7_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room7_WaterMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room7_LandMonsInfo = { 4, gSeafloorCavern_Room7_LandMons };
+const struct WildPokemon gSeafloorCavern_Room7_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 5, 35, SPECIES_ZUBAT },
@@ -1667,8 +1667,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room7_WaterMons[] =
     { 30, 35, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room7_WaterMonsInfo = { 4, gSeafloorCavern_Room7_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room7_FishingMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room7_WaterMonsInfo = { 4, gSeafloorCavern_Room7_WaterMons };
+const struct WildPokemon gSeafloorCavern_Room7_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1682,8 +1682,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room7_FishingMons[]
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room7_FishingMonsInfo = { 10, gSeafloorCavern_Room7_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room8_LandMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room7_FishingMonsInfo = { 10, gSeafloorCavern_Room7_FishingMons };
+const struct WildPokemon gSeafloorCavern_Room8_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1699,8 +1699,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Room8_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Room8_LandMonsInfo = { 4, gSeafloorCavern_Room8_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Entrance_WaterMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Room8_LandMonsInfo = { 4, gSeafloorCavern_Room8_LandMons };
+const struct WildPokemon gSeafloorCavern_Entrance_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 5, 35, SPECIES_ZUBAT },
@@ -1709,8 +1709,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Entrance_WaterMons[
     { 30, 35, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Entrance_WaterMonsInfo = { 4, gSeafloorCavern_Entrance_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Entrance_FishingMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Entrance_WaterMonsInfo = { 4, gSeafloorCavern_Entrance_WaterMons };
+const struct WildPokemon gSeafloorCavern_Entrance_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -1724,8 +1724,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSeafloorCavern_Entrance_FishingMon
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSeafloorCavern_Entrance_FishingMonsInfo = { 10, gSeafloorCavern_Entrance_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_Entrance_LandMons[] =
+const struct WildPokemonInfo gSeafloorCavern_Entrance_FishingMonsInfo = { 10, gSeafloorCavern_Entrance_FishingMons };
+const struct WildPokemon gCaveOfOrigin_Entrance_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1741,8 +1741,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_Entrance_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gCaveOfOrigin_Entrance_LandMonsInfo = { 4, gCaveOfOrigin_Entrance_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_1F_LandMons[] =
+const struct WildPokemonInfo gCaveOfOrigin_Entrance_LandMonsInfo = { 4, gCaveOfOrigin_Entrance_LandMons };
+const struct WildPokemon gCaveOfOrigin_1F_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1758,8 +1758,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_1F_LandMons[] =
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gCaveOfOrigin_1F_LandMonsInfo = { 4, gCaveOfOrigin_1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_UnusedRubySapphireMap1_LandMons[] =
+const struct WildPokemonInfo gCaveOfOrigin_1F_LandMonsInfo = { 4, gCaveOfOrigin_1F_LandMons };
+const struct WildPokemon gCaveOfOrigin_UnusedRubySapphireMap1_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1775,8 +1775,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_UnusedRubySapphireMap
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gCaveOfOrigin_UnusedRubySapphireMap1_LandMonsInfo = { 4, gCaveOfOrigin_UnusedRubySapphireMap1_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_UnusedRubySapphireMap2_LandMons[] =
+const struct WildPokemonInfo gCaveOfOrigin_UnusedRubySapphireMap1_LandMonsInfo = { 4, gCaveOfOrigin_UnusedRubySapphireMap1_LandMons };
+const struct WildPokemon gCaveOfOrigin_UnusedRubySapphireMap2_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1792,8 +1792,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_UnusedRubySapphireMap
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gCaveOfOrigin_UnusedRubySapphireMap2_LandMonsInfo = { 4, gCaveOfOrigin_UnusedRubySapphireMap2_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_UnusedRubySapphireMap3_LandMons[] =
+const struct WildPokemonInfo gCaveOfOrigin_UnusedRubySapphireMap2_LandMonsInfo = { 4, gCaveOfOrigin_UnusedRubySapphireMap2_LandMons };
+const struct WildPokemon gCaveOfOrigin_UnusedRubySapphireMap3_LandMons[] =
 {
     { 30, 30, SPECIES_ZUBAT },
     { 31, 31, SPECIES_ZUBAT },
@@ -1809,8 +1809,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gCaveOfOrigin_UnusedRubySapphireMap
     { 36, 36, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gCaveOfOrigin_UnusedRubySapphireMap3_LandMonsInfo = { 4, gCaveOfOrigin_UnusedRubySapphireMap3_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gNewMauville_Entrance_LandMons[] =
+const struct WildPokemonInfo gCaveOfOrigin_UnusedRubySapphireMap3_LandMonsInfo = { 4, gCaveOfOrigin_UnusedRubySapphireMap3_LandMons };
+const struct WildPokemon gNewMauville_Entrance_LandMons[] =
 {
     { 24, 24, SPECIES_VOLTORB },
     { 24, 24, SPECIES_MAGNEMITE },
@@ -1826,8 +1826,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gNewMauville_Entrance_LandMons[] =
     { 22, 22, SPECIES_MAGNEMITE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gNewMauville_Entrance_LandMonsInfo = { 10, gNewMauville_Entrance_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southwest_LandMons[] =
+const struct WildPokemonInfo gNewMauville_Entrance_LandMonsInfo = { 10, gNewMauville_Entrance_LandMons };
+const struct WildPokemon gSafariZone_Southwest_LandMons[] =
 {
     { 25, 25, SPECIES_ODDISH },
     { 27, 27, SPECIES_ODDISH },
@@ -1843,8 +1843,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southwest_LandMons[] =
     { 29, 29, SPECIES_WOBBUFFET },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Southwest_LandMonsInfo = { 25, gSafariZone_Southwest_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southwest_WaterMons[] =
+const struct WildPokemonInfo gSafariZone_Southwest_LandMonsInfo = { 25, gSafariZone_Southwest_LandMons };
+const struct WildPokemon gSafariZone_Southwest_WaterMons[] =
 {
     { 20, 30, SPECIES_PSYDUCK },
     { 20, 30, SPECIES_PSYDUCK },
@@ -1853,8 +1853,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southwest_WaterMons[] =
     { 30, 35, SPECIES_PSYDUCK },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Southwest_WaterMonsInfo = { 9, gSafariZone_Southwest_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southwest_FishingMons[] =
+const struct WildPokemonInfo gSafariZone_Southwest_WaterMonsInfo = { 9, gSafariZone_Southwest_WaterMons };
+const struct WildPokemon gSafariZone_Southwest_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -1868,8 +1868,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southwest_FishingMons[]
     { 25, 30, SPECIES_SEAKING },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Southwest_FishingMonsInfo = { 35, gSafariZone_Southwest_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_North_LandMons[] =
+const struct WildPokemonInfo gSafariZone_Southwest_FishingMonsInfo = { 35, gSafariZone_Southwest_FishingMons };
+const struct WildPokemon gSafariZone_North_LandMons[] =
 {
     { 27, 27, SPECIES_PHANPY },
     { 27, 27, SPECIES_ODDISH },
@@ -1885,8 +1885,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_North_LandMons[] =
     { 29, 29, SPECIES_HERACROSS },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_North_LandMonsInfo = { 25, gSafariZone_North_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_North_RockSmashMons[] =
+const struct WildPokemonInfo gSafariZone_North_LandMonsInfo = { 25, gSafariZone_North_LandMons };
+const struct WildPokemon gSafariZone_North_RockSmashMons[] =
 {
     { 10, 15, SPECIES_GEODUDE },
     { 5, 10, SPECIES_GEODUDE },
@@ -1895,8 +1895,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_North_RockSmashMons[] =
     { 25, 30, SPECIES_GEODUDE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_North_RockSmashMonsInfo = { 25, gSafariZone_North_RockSmashMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northwest_LandMons[] =
+const struct WildPokemonInfo gSafariZone_North_RockSmashMonsInfo = { 25, gSafariZone_North_RockSmashMons };
+const struct WildPokemon gSafariZone_Northwest_LandMons[] =
 {
     { 27, 27, SPECIES_RHYHORN },
     { 27, 27, SPECIES_ODDISH },
@@ -1912,8 +1912,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northwest_LandMons[] =
     { 29, 29, SPECIES_PINSIR },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Northwest_LandMonsInfo = { 25, gSafariZone_Northwest_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northwest_WaterMons[] =
+const struct WildPokemonInfo gSafariZone_Northwest_LandMonsInfo = { 25, gSafariZone_Northwest_LandMons };
+const struct WildPokemon gSafariZone_Northwest_WaterMons[] =
 {
     { 20, 30, SPECIES_PSYDUCK },
     { 20, 30, SPECIES_PSYDUCK },
@@ -1922,8 +1922,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northwest_WaterMons[] =
     { 25, 40, SPECIES_GOLDUCK },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Northwest_WaterMonsInfo = { 9, gSafariZone_Northwest_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northwest_FishingMons[] =
+const struct WildPokemonInfo gSafariZone_Northwest_WaterMonsInfo = { 9, gSafariZone_Northwest_WaterMons };
+const struct WildPokemon gSafariZone_Northwest_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -1937,8 +1937,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northwest_FishingMons[]
     { 25, 30, SPECIES_SEAKING },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Northwest_FishingMonsInfo = { 35, gSafariZone_Northwest_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B1F_LandMons[] =
+const struct WildPokemonInfo gSafariZone_Northwest_FishingMonsInfo = { 35, gSafariZone_Northwest_FishingMons };
+const struct WildPokemon gVictoryRoad_B1F_LandMons[] =
 {
     { 40, 40, SPECIES_GOLBAT },
     { 40, 40, SPECIES_HARIYAMA },
@@ -1954,8 +1954,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B1F_LandMons[] =
     { 38, 38, SPECIES_MAWILE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gVictoryRoad_B1F_LandMonsInfo = { 10, gVictoryRoad_B1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B1F_RockSmashMons[] =
+const struct WildPokemonInfo gVictoryRoad_B1F_LandMonsInfo = { 10, gVictoryRoad_B1F_LandMons };
+const struct WildPokemon gVictoryRoad_B1F_RockSmashMons[] =
 {
     { 30, 40, SPECIES_GRAVELER },
     { 30, 40, SPECIES_GEODUDE },
@@ -1964,8 +1964,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B1F_RockSmashMons[] =
     { 35, 40, SPECIES_GRAVELER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gVictoryRoad_B1F_RockSmashMonsInfo = { 20, gVictoryRoad_B1F_RockSmashMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B2F_LandMons[] =
+const struct WildPokemonInfo gVictoryRoad_B1F_RockSmashMonsInfo = { 20, gVictoryRoad_B1F_RockSmashMons };
+const struct WildPokemon gVictoryRoad_B2F_LandMons[] =
 {
     { 40, 40, SPECIES_GOLBAT },
     { 40, 40, SPECIES_SABLEYE },
@@ -1981,8 +1981,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B2F_LandMons[] =
     { 44, 44, SPECIES_MAWILE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gVictoryRoad_B2F_LandMonsInfo = { 10, gVictoryRoad_B2F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B2F_WaterMons[] =
+const struct WildPokemonInfo gVictoryRoad_B2F_LandMonsInfo = { 10, gVictoryRoad_B2F_LandMons };
+const struct WildPokemon gVictoryRoad_B2F_WaterMons[] =
 {
     { 30, 35, SPECIES_GOLBAT },
     { 25, 30, SPECIES_GOLBAT },
@@ -1991,8 +1991,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B2F_WaterMons[] =
     { 35, 40, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gVictoryRoad_B2F_WaterMonsInfo = { 4, gVictoryRoad_B2F_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B2F_FishingMons[] =
+const struct WildPokemonInfo gVictoryRoad_B2F_WaterMonsInfo = { 4, gVictoryRoad_B2F_WaterMons };
+const struct WildPokemon gVictoryRoad_B2F_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -2006,8 +2006,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gVictoryRoad_B2F_FishingMons[] =
     { 40, 45, SPECIES_WHISCASH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gVictoryRoad_B2F_FishingMonsInfo = { 30, gVictoryRoad_B2F_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_1R_LandMons[] =
+const struct WildPokemonInfo gVictoryRoad_B2F_FishingMonsInfo = { 30, gVictoryRoad_B2F_FishingMons };
+const struct WildPokemon gMeteorFalls_1F_1R_LandMons[] =
 {
     { 16, 16, SPECIES_ZUBAT },
     { 17, 17, SPECIES_ZUBAT },
@@ -2023,8 +2023,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_1R_LandMons[] =
     { 20, 20, SPECIES_ZUBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_1F_1R_LandMonsInfo = { 10, gMeteorFalls_1F_1R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_1R_WaterMons[] =
+const struct WildPokemonInfo gMeteorFalls_1F_1R_LandMonsInfo = { 10, gMeteorFalls_1F_1R_LandMons };
+const struct WildPokemon gMeteorFalls_1F_1R_WaterMons[] =
 {
     { 5, 35, SPECIES_ZUBAT },
     { 30, 35, SPECIES_ZUBAT },
@@ -2033,8 +2033,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_1R_WaterMons[] =
     { 5, 15, SPECIES_SOLROCK },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_1F_1R_WaterMonsInfo = { 4, gMeteorFalls_1F_1R_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_1R_FishingMons[] =
+const struct WildPokemonInfo gMeteorFalls_1F_1R_WaterMonsInfo = { 4, gMeteorFalls_1F_1R_WaterMons };
+const struct WildPokemon gMeteorFalls_1F_1R_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -2048,8 +2048,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_1R_FishingMons[] =
     { 40, 45, SPECIES_BARBOACH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_1F_1R_FishingMonsInfo = { 30, gMeteorFalls_1F_1R_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_2R_LandMons[] =
+const struct WildPokemonInfo gMeteorFalls_1F_1R_FishingMonsInfo = { 30, gMeteorFalls_1F_1R_FishingMons };
+const struct WildPokemon gMeteorFalls_1F_2R_LandMons[] =
 {
     { 33, 33, SPECIES_GOLBAT },
     { 35, 35, SPECIES_GOLBAT },
@@ -2065,8 +2065,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_2R_LandMons[] =
     { 40, 40, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_1F_2R_LandMonsInfo = { 10, gMeteorFalls_1F_2R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_2R_WaterMons[] =
+const struct WildPokemonInfo gMeteorFalls_1F_2R_LandMonsInfo = { 10, gMeteorFalls_1F_2R_LandMons };
+const struct WildPokemon gMeteorFalls_1F_2R_WaterMons[] =
 {
     { 30, 35, SPECIES_GOLBAT },
     { 30, 35, SPECIES_GOLBAT },
@@ -2075,8 +2075,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_2R_WaterMons[] =
     { 5, 15, SPECIES_SOLROCK },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_1F_2R_WaterMonsInfo = { 4, gMeteorFalls_1F_2R_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_2R_FishingMons[] =
+const struct WildPokemonInfo gMeteorFalls_1F_2R_WaterMonsInfo = { 4, gMeteorFalls_1F_2R_WaterMons };
+const struct WildPokemon gMeteorFalls_1F_2R_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -2090,8 +2090,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_1F_2R_FishingMons[] =
     { 40, 45, SPECIES_WHISCASH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_1F_2R_FishingMonsInfo = { 30, gMeteorFalls_1F_2R_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_1R_LandMons[] =
+const struct WildPokemonInfo gMeteorFalls_1F_2R_FishingMonsInfo = { 30, gMeteorFalls_1F_2R_FishingMons };
+const struct WildPokemon gMeteorFalls_B1F_1R_LandMons[] =
 {
     { 33, 33, SPECIES_GOLBAT },
     { 35, 35, SPECIES_GOLBAT },
@@ -2107,8 +2107,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_1R_LandMons[] =
     { 40, 40, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_B1F_1R_LandMonsInfo = { 10, gMeteorFalls_B1F_1R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_1R_WaterMons[] =
+const struct WildPokemonInfo gMeteorFalls_B1F_1R_LandMonsInfo = { 10, gMeteorFalls_B1F_1R_LandMons };
+const struct WildPokemon gMeteorFalls_B1F_1R_WaterMons[] =
 {
     { 30, 35, SPECIES_GOLBAT },
     { 30, 35, SPECIES_GOLBAT },
@@ -2117,8 +2117,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_1R_WaterMons[] =
     { 5, 15, SPECIES_SOLROCK },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_B1F_1R_WaterMonsInfo = { 4, gMeteorFalls_B1F_1R_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_1R_FishingMons[] =
+const struct WildPokemonInfo gMeteorFalls_B1F_1R_WaterMonsInfo = { 4, gMeteorFalls_B1F_1R_WaterMons };
+const struct WildPokemon gMeteorFalls_B1F_1R_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -2132,8 +2132,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_B1F_1R_FishingMons[] =
     { 40, 45, SPECIES_WHISCASH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_B1F_1R_FishingMonsInfo = { 30, gMeteorFalls_B1F_1R_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideStairsRoom_LandMons[] =
+const struct WildPokemonInfo gMeteorFalls_B1F_1R_FishingMonsInfo = { 30, gMeteorFalls_B1F_1R_FishingMons };
+const struct WildPokemon gShoalCave_LowTideStairsRoom_LandMons[] =
 {
     { 26, 26, SPECIES_ZUBAT },
     { 26, 26, SPECIES_SPHEAL },
@@ -2149,8 +2149,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideStairsRoom_LandMo
     { 32, 32, SPECIES_SPHEAL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gShoalCave_LowTideStairsRoom_LandMonsInfo = { 10, gShoalCave_LowTideStairsRoom_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideLowerRoom_LandMons[] =
+const struct WildPokemonInfo gShoalCave_LowTideStairsRoom_LandMonsInfo = { 10, gShoalCave_LowTideStairsRoom_LandMons };
+const struct WildPokemon gShoalCave_LowTideLowerRoom_LandMons[] =
 {
     { 26, 26, SPECIES_ZUBAT },
     { 26, 26, SPECIES_SPHEAL },
@@ -2166,8 +2166,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideLowerRoom_LandMon
     { 32, 32, SPECIES_SPHEAL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gShoalCave_LowTideLowerRoom_LandMonsInfo = { 10, gShoalCave_LowTideLowerRoom_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideInnerRoom_LandMons[] =
+const struct WildPokemonInfo gShoalCave_LowTideLowerRoom_LandMonsInfo = { 10, gShoalCave_LowTideLowerRoom_LandMons };
+const struct WildPokemon gShoalCave_LowTideInnerRoom_LandMons[] =
 {
     { 26, 26, SPECIES_ZUBAT },
     { 26, 26, SPECIES_SPHEAL },
@@ -2183,8 +2183,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideInnerRoom_LandMon
     { 32, 32, SPECIES_SPHEAL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gShoalCave_LowTideInnerRoom_LandMonsInfo = { 10, gShoalCave_LowTideInnerRoom_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideInnerRoom_WaterMons[] =
+const struct WildPokemonInfo gShoalCave_LowTideInnerRoom_LandMonsInfo = { 10, gShoalCave_LowTideInnerRoom_LandMons };
+const struct WildPokemon gShoalCave_LowTideInnerRoom_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 5, 35, SPECIES_ZUBAT },
@@ -2193,8 +2193,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideInnerRoom_WaterMo
     { 25, 35, SPECIES_SPHEAL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gShoalCave_LowTideInnerRoom_WaterMonsInfo = { 4, gShoalCave_LowTideInnerRoom_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideInnerRoom_FishingMons[] =
+const struct WildPokemonInfo gShoalCave_LowTideInnerRoom_WaterMonsInfo = { 4, gShoalCave_LowTideInnerRoom_WaterMons };
+const struct WildPokemon gShoalCave_LowTideInnerRoom_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -2208,8 +2208,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideInnerRoom_Fishing
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gShoalCave_LowTideInnerRoom_FishingMonsInfo = { 10, gShoalCave_LowTideInnerRoom_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideEntranceRoom_LandMons[] =
+const struct WildPokemonInfo gShoalCave_LowTideInnerRoom_FishingMonsInfo = { 10, gShoalCave_LowTideInnerRoom_FishingMons };
+const struct WildPokemon gShoalCave_LowTideEntranceRoom_LandMons[] =
 {
     { 26, 26, SPECIES_ZUBAT },
     { 26, 26, SPECIES_SPHEAL },
@@ -2225,8 +2225,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideEntranceRoom_Land
     { 32, 32, SPECIES_SPHEAL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gShoalCave_LowTideEntranceRoom_LandMonsInfo = { 10, gShoalCave_LowTideEntranceRoom_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideEntranceRoom_WaterMons[] =
+const struct WildPokemonInfo gShoalCave_LowTideEntranceRoom_LandMonsInfo = { 10, gShoalCave_LowTideEntranceRoom_LandMons };
+const struct WildPokemon gShoalCave_LowTideEntranceRoom_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 5, 35, SPECIES_ZUBAT },
@@ -2235,8 +2235,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideEntranceRoom_Wate
     { 25, 35, SPECIES_SPHEAL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gShoalCave_LowTideEntranceRoom_WaterMonsInfo = { 4, gShoalCave_LowTideEntranceRoom_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideEntranceRoom_FishingMons[] =
+const struct WildPokemonInfo gShoalCave_LowTideEntranceRoom_WaterMonsInfo = { 4, gShoalCave_LowTideEntranceRoom_WaterMons };
+const struct WildPokemon gShoalCave_LowTideEntranceRoom_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -2250,8 +2250,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideEntranceRoom_Fish
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gShoalCave_LowTideEntranceRoom_FishingMonsInfo = { 10, gShoalCave_LowTideEntranceRoom_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gLilycoveCity_WaterMons[] =
+const struct WildPokemonInfo gShoalCave_LowTideEntranceRoom_FishingMonsInfo = { 10, gShoalCave_LowTideEntranceRoom_FishingMons };
+const struct WildPokemon gLilycoveCity_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -2260,8 +2260,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gLilycoveCity_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gLilycoveCity_WaterMonsInfo = { 4, gLilycoveCity_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gLilycoveCity_FishingMons[] =
+const struct WildPokemonInfo gLilycoveCity_WaterMonsInfo = { 4, gLilycoveCity_WaterMons };
+const struct WildPokemon gLilycoveCity_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -2275,8 +2275,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gLilycoveCity_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gLilycoveCity_FishingMonsInfo = { 10, gLilycoveCity_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gDewfordTown_WaterMons[] =
+const struct WildPokemonInfo gLilycoveCity_FishingMonsInfo = { 10, gLilycoveCity_FishingMons };
+const struct WildPokemon gDewfordTown_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -2285,8 +2285,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gDewfordTown_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gDewfordTown_WaterMonsInfo = { 4, gDewfordTown_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gDewfordTown_FishingMons[] =
+const struct WildPokemonInfo gDewfordTown_WaterMonsInfo = { 4, gDewfordTown_WaterMons };
+const struct WildPokemon gDewfordTown_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -2300,8 +2300,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gDewfordTown_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gDewfordTown_FishingMonsInfo = { 10, gDewfordTown_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSlateportCity_WaterMons[] =
+const struct WildPokemonInfo gDewfordTown_FishingMonsInfo = { 10, gDewfordTown_FishingMons };
+const struct WildPokemon gSlateportCity_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -2310,8 +2310,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSlateportCity_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSlateportCity_WaterMonsInfo = { 4, gSlateportCity_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSlateportCity_FishingMons[] =
+const struct WildPokemonInfo gSlateportCity_WaterMonsInfo = { 4, gSlateportCity_WaterMons };
+const struct WildPokemon gSlateportCity_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -2325,8 +2325,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSlateportCity_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSlateportCity_FishingMonsInfo = { 10, gSlateportCity_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMossdeepCity_WaterMons[] =
+const struct WildPokemonInfo gSlateportCity_FishingMonsInfo = { 10, gSlateportCity_FishingMons };
+const struct WildPokemon gMossdeepCity_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -2335,8 +2335,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMossdeepCity_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMossdeepCity_WaterMonsInfo = { 4, gMossdeepCity_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMossdeepCity_FishingMons[] =
+const struct WildPokemonInfo gMossdeepCity_WaterMonsInfo = { 4, gMossdeepCity_WaterMons };
+const struct WildPokemon gMossdeepCity_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -2350,8 +2350,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMossdeepCity_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMossdeepCity_FishingMonsInfo = { 10, gMossdeepCity_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gPacifidlogTown_WaterMons[] =
+const struct WildPokemonInfo gMossdeepCity_FishingMonsInfo = { 10, gMossdeepCity_FishingMons };
+const struct WildPokemon gPacifidlogTown_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -2360,8 +2360,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gPacifidlogTown_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gPacifidlogTown_WaterMonsInfo = { 4, gPacifidlogTown_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gPacifidlogTown_FishingMons[] =
+const struct WildPokemonInfo gPacifidlogTown_WaterMonsInfo = { 4, gPacifidlogTown_WaterMons };
+const struct WildPokemon gPacifidlogTown_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -2375,8 +2375,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gPacifidlogTown_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gPacifidlogTown_FishingMonsInfo = { 10, gPacifidlogTown_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gEverGrandeCity_WaterMons[] =
+const struct WildPokemonInfo gPacifidlogTown_FishingMonsInfo = { 10, gPacifidlogTown_FishingMons };
+const struct WildPokemon gEverGrandeCity_WaterMons[] =
 {
     { 5, 35, SPECIES_TENTACOOL },
     { 10, 30, SPECIES_WINGULL },
@@ -2385,8 +2385,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gEverGrandeCity_WaterMons[] =
     { 25, 30, SPECIES_PELIPPER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gEverGrandeCity_WaterMonsInfo = { 4, gEverGrandeCity_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gEverGrandeCity_FishingMons[] =
+const struct WildPokemonInfo gEverGrandeCity_WaterMonsInfo = { 4, gEverGrandeCity_WaterMons };
+const struct WildPokemon gEverGrandeCity_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -2400,8 +2400,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gEverGrandeCity_FishingMons[] =
     { 40, 45, SPECIES_WAILMER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gEverGrandeCity_FishingMonsInfo = { 10, gEverGrandeCity_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gPetalburgCity_WaterMons[] =
+const struct WildPokemonInfo gEverGrandeCity_FishingMonsInfo = { 10, gEverGrandeCity_FishingMons };
+const struct WildPokemon gPetalburgCity_WaterMons[] =
 {
     { 20, 30, SPECIES_MARILL },
     { 10, 20, SPECIES_MARILL },
@@ -2410,8 +2410,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gPetalburgCity_WaterMons[] =
     { 5, 10, SPECIES_MARILL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gPetalburgCity_WaterMonsInfo = { 1, gPetalburgCity_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gPetalburgCity_FishingMons[] =
+const struct WildPokemonInfo gPetalburgCity_WaterMonsInfo = { 1, gPetalburgCity_WaterMons };
+const struct WildPokemon gPetalburgCity_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_GOLDEEN },
@@ -2425,8 +2425,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gPetalburgCity_FishingMons[] =
     { 40, 45, SPECIES_CORPHISH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gPetalburgCity_FishingMonsInfo = { 10, gPetalburgCity_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gUnderwater_Route124_WaterMons[] =
+const struct WildPokemonInfo gPetalburgCity_FishingMonsInfo = { 10, gPetalburgCity_FishingMons };
+const struct WildPokemon gUnderwater_Route124_WaterMons[] =
 {
     { 20, 30, SPECIES_CLAMPERL },
     { 20, 30, SPECIES_CHINCHOU },
@@ -2435,8 +2435,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gUnderwater_Route124_WaterMons[] =
     { 30, 35, SPECIES_RELICANTH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gUnderwater_Route124_WaterMonsInfo = { 4, gUnderwater_Route124_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideIceRoom_LandMons[] =
+const struct WildPokemonInfo gUnderwater_Route124_WaterMonsInfo = { 4, gUnderwater_Route124_WaterMons };
+const struct WildPokemon gShoalCave_LowTideIceRoom_LandMons[] =
 {
     { 26, 26, SPECIES_ZUBAT },
     { 26, 26, SPECIES_SPHEAL },
@@ -2452,8 +2452,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gShoalCave_LowTideIceRoom_LandMons[
     { 30, 30, SPECIES_SNORUNT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gShoalCave_LowTideIceRoom_LandMonsInfo = { 10, gShoalCave_LowTideIceRoom_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSkyPillar_1F_LandMons[] =
+const struct WildPokemonInfo gShoalCave_LowTideIceRoom_LandMonsInfo = { 10, gShoalCave_LowTideIceRoom_LandMons };
+const struct WildPokemon gSkyPillar_1F_LandMons[] =
 {
     { 33, 33, SPECIES_SABLEYE },
     { 34, 34, SPECIES_GOLBAT },
@@ -2469,8 +2469,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSkyPillar_1F_LandMons[] =
     { 38, 38, SPECIES_CLAYDOL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSkyPillar_1F_LandMonsInfo = { 10, gSkyPillar_1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSootopolisCity_WaterMons[] =
+const struct WildPokemonInfo gSkyPillar_1F_LandMonsInfo = { 10, gSkyPillar_1F_LandMons };
+const struct WildPokemon gSootopolisCity_WaterMons[] =
 {
     { 5, 35, SPECIES_MAGIKARP },
     { 10, 30, SPECIES_MAGIKARP },
@@ -2479,8 +2479,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSootopolisCity_WaterMons[] =
     { 25, 30, SPECIES_MAGIKARP },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSootopolisCity_WaterMonsInfo = { 1, gSootopolisCity_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSootopolisCity_FishingMons[] =
+const struct WildPokemonInfo gSootopolisCity_WaterMonsInfo = { 1, gSootopolisCity_WaterMons };
+const struct WildPokemon gSootopolisCity_FishingMons[] =
 {
     { 5, 10, SPECIES_MAGIKARP },
     { 5, 10, SPECIES_TENTACOOL },
@@ -2494,8 +2494,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSootopolisCity_FishingMons[] =
     { 5, 45, SPECIES_GYARADOS },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSootopolisCity_FishingMonsInfo = { 10, gSootopolisCity_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSkyPillar_3F_LandMons[] =
+const struct WildPokemonInfo gSootopolisCity_FishingMonsInfo = { 10, gSootopolisCity_FishingMons };
+const struct WildPokemon gSkyPillar_3F_LandMons[] =
 {
     { 33, 33, SPECIES_SABLEYE },
     { 34, 34, SPECIES_GOLBAT },
@@ -2511,8 +2511,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSkyPillar_3F_LandMons[] =
     { 38, 38, SPECIES_CLAYDOL },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSkyPillar_3F_LandMonsInfo = { 10, gSkyPillar_3F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSkyPillar_5F_LandMons[] =
+const struct WildPokemonInfo gSkyPillar_3F_LandMonsInfo = { 10, gSkyPillar_3F_LandMons };
+const struct WildPokemon gSkyPillar_5F_LandMons[] =
 {
     { 33, 33, SPECIES_SABLEYE },
     { 34, 34, SPECIES_GOLBAT },
@@ -2528,8 +2528,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSkyPillar_5F_LandMons[] =
     { 39, 39, SPECIES_ALTARIA },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSkyPillar_5F_LandMonsInfo = { 10, gSkyPillar_5F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southeast_LandMons[] =
+const struct WildPokemonInfo gSkyPillar_5F_LandMonsInfo = { 10, gSkyPillar_5F_LandMons };
+const struct WildPokemon gSafariZone_Southeast_LandMons[] =
 {
     { 33, 33, SPECIES_SUNKERN },
     { 34, 34, SPECIES_MAREEP },
@@ -2545,8 +2545,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southeast_LandMons[] =
     { 40, 40, SPECIES_GLIGAR },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Southeast_LandMonsInfo = { 25, gSafariZone_Southeast_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southeast_WaterMons[] =
+const struct WildPokemonInfo gSafariZone_Southeast_LandMonsInfo = { 25, gSafariZone_Southeast_LandMons };
+const struct WildPokemon gSafariZone_Southeast_WaterMons[] =
 {
     { 25, 30, SPECIES_WOOPER },
     { 25, 30, SPECIES_MARILL },
@@ -2555,8 +2555,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southeast_WaterMons[] =
     { 35, 40, SPECIES_QUAGSIRE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Southeast_WaterMonsInfo = { 9, gSafariZone_Southeast_WaterMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southeast_FishingMons[] =
+const struct WildPokemonInfo gSafariZone_Southeast_WaterMonsInfo = { 9, gSafariZone_Southeast_WaterMons };
+const struct WildPokemon gSafariZone_Southeast_FishingMons[] =
 {
     { 25, 30, SPECIES_MAGIKARP },
     { 25, 30, SPECIES_GOLDEEN },
@@ -2570,8 +2570,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Southeast_FishingMons[]
     { 35, 40, SPECIES_OCTILLERY },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Southeast_FishingMonsInfo = { 35, gSafariZone_Southeast_FishingMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northeast_LandMons[] =
+const struct WildPokemonInfo gSafariZone_Southeast_FishingMonsInfo = { 35, gSafariZone_Southeast_FishingMons };
+const struct WildPokemon gSafariZone_Northeast_LandMons[] =
 {
     { 33, 33, SPECIES_AIPOM },
     { 34, 34, SPECIES_TEDDIURSA },
@@ -2587,8 +2587,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northeast_LandMons[] =
     { 40, 40, SPECIES_MILTANK },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Northeast_LandMonsInfo = { 25, gSafariZone_Northeast_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northeast_RockSmashMons[] =
+const struct WildPokemonInfo gSafariZone_Northeast_LandMonsInfo = { 25, gSafariZone_Northeast_LandMons };
+const struct WildPokemon gSafariZone_Northeast_RockSmashMons[] =
 {
     { 25, 30, SPECIES_SHUCKLE },
     { 20, 25, SPECIES_SHUCKLE },
@@ -2597,8 +2597,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gSafariZone_Northeast_RockSmashMons
     { 35, 40, SPECIES_SHUCKLE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gSafariZone_Northeast_RockSmashMonsInfo = { 25, gSafariZone_Northeast_RockSmashMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_1F_LandMons[] =
+const struct WildPokemonInfo gSafariZone_Northeast_RockSmashMonsInfo = { 25, gSafariZone_Northeast_RockSmashMons };
+const struct WildPokemon gMagmaHideout_1F_LandMons[] =
 {
     { 27, 27, SPECIES_GEODUDE },
     { 28, 28, SPECIES_TORKOAL },
@@ -2614,8 +2614,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_1F_LandMons[] =
     { 33, 33, SPECIES_GRAVELER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMagmaHideout_1F_LandMonsInfo = { 10, gMagmaHideout_1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_2F_1R_LandMons[] =
+const struct WildPokemonInfo gMagmaHideout_1F_LandMonsInfo = { 10, gMagmaHideout_1F_LandMons };
+const struct WildPokemon gMagmaHideout_2F_1R_LandMons[] =
 {
     { 27, 27, SPECIES_GEODUDE },
     { 28, 28, SPECIES_TORKOAL },
@@ -2631,8 +2631,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_2F_1R_LandMons[] =
     { 33, 33, SPECIES_GRAVELER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMagmaHideout_2F_1R_LandMonsInfo = { 10, gMagmaHideout_2F_1R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_2F_2R_LandMons[] =
+const struct WildPokemonInfo gMagmaHideout_2F_1R_LandMonsInfo = { 10, gMagmaHideout_2F_1R_LandMons };
+const struct WildPokemon gMagmaHideout_2F_2R_LandMons[] =
 {
     { 27, 27, SPECIES_GEODUDE },
     { 28, 28, SPECIES_TORKOAL },
@@ -2648,8 +2648,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_2F_2R_LandMons[] =
     { 33, 33, SPECIES_GRAVELER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMagmaHideout_2F_2R_LandMonsInfo = { 10, gMagmaHideout_2F_2R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_3F_1R_LandMons[] =
+const struct WildPokemonInfo gMagmaHideout_2F_2R_LandMonsInfo = { 10, gMagmaHideout_2F_2R_LandMons };
+const struct WildPokemon gMagmaHideout_3F_1R_LandMons[] =
 {
     { 27, 27, SPECIES_GEODUDE },
     { 28, 28, SPECIES_TORKOAL },
@@ -2665,8 +2665,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_3F_1R_LandMons[] =
     { 33, 33, SPECIES_GRAVELER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMagmaHideout_3F_1R_LandMonsInfo = { 10, gMagmaHideout_3F_1R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_3F_2R_LandMons[] =
+const struct WildPokemonInfo gMagmaHideout_3F_1R_LandMonsInfo = { 10, gMagmaHideout_3F_1R_LandMons };
+const struct WildPokemon gMagmaHideout_3F_2R_LandMons[] =
 {
     { 27, 27, SPECIES_GEODUDE },
     { 28, 28, SPECIES_TORKOAL },
@@ -2682,8 +2682,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_3F_2R_LandMons[] =
     { 33, 33, SPECIES_GRAVELER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMagmaHideout_3F_2R_LandMonsInfo = { 10, gMagmaHideout_3F_2R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_4F_LandMons[] =
+const struct WildPokemonInfo gMagmaHideout_3F_2R_LandMonsInfo = { 10, gMagmaHideout_3F_2R_LandMons };
+const struct WildPokemon gMagmaHideout_4F_LandMons[] =
 {
     { 27, 27, SPECIES_GEODUDE },
     { 28, 28, SPECIES_TORKOAL },
@@ -2699,8 +2699,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_4F_LandMons[] =
     { 33, 33, SPECIES_GRAVELER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMagmaHideout_4F_LandMonsInfo = { 10, gMagmaHideout_4F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_3F_3R_LandMons[] =
+const struct WildPokemonInfo gMagmaHideout_4F_LandMonsInfo = { 10, gMagmaHideout_4F_LandMons };
+const struct WildPokemon gMagmaHideout_3F_3R_LandMons[] =
 {
     { 27, 27, SPECIES_GEODUDE },
     { 28, 28, SPECIES_TORKOAL },
@@ -2716,8 +2716,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_3F_3R_LandMons[] =
     { 33, 33, SPECIES_GRAVELER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMagmaHideout_3F_3R_LandMonsInfo = { 10, gMagmaHideout_3F_3R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_2F_3R_LandMons[] =
+const struct WildPokemonInfo gMagmaHideout_3F_3R_LandMonsInfo = { 10, gMagmaHideout_3F_3R_LandMons };
+const struct WildPokemon gMagmaHideout_2F_3R_LandMons[] =
 {
     { 27, 27, SPECIES_GEODUDE },
     { 28, 28, SPECIES_TORKOAL },
@@ -2733,8 +2733,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMagmaHideout_2F_3R_LandMons[] =
     { 33, 33, SPECIES_GRAVELER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMagmaHideout_2F_3R_LandMonsInfo = { 10, gMagmaHideout_2F_3R_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMirageTower_1F_LandMons[] =
+const struct WildPokemonInfo gMagmaHideout_2F_3R_LandMonsInfo = { 10, gMagmaHideout_2F_3R_LandMons };
+const struct WildPokemon gMirageTower_1F_LandMons[] =
 {
     { 21, 21, SPECIES_SANDSHREW },
     { 21, 21, SPECIES_TRAPINCH },
@@ -2750,8 +2750,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMirageTower_1F_LandMons[] =
     { 24, 24, SPECIES_TRAPINCH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMirageTower_1F_LandMonsInfo = { 10, gMirageTower_1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMirageTower_2F_LandMons[] =
+const struct WildPokemonInfo gMirageTower_1F_LandMonsInfo = { 10, gMirageTower_1F_LandMons };
+const struct WildPokemon gMirageTower_2F_LandMons[] =
 {
     { 21, 21, SPECIES_SANDSHREW },
     { 21, 21, SPECIES_TRAPINCH },
@@ -2767,8 +2767,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMirageTower_2F_LandMons[] =
     { 24, 24, SPECIES_TRAPINCH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMirageTower_2F_LandMonsInfo = { 10, gMirageTower_2F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMirageTower_3F_LandMons[] =
+const struct WildPokemonInfo gMirageTower_2F_LandMonsInfo = { 10, gMirageTower_2F_LandMons };
+const struct WildPokemon gMirageTower_3F_LandMons[] =
 {
     { 21, 21, SPECIES_SANDSHREW },
     { 21, 21, SPECIES_TRAPINCH },
@@ -2784,8 +2784,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMirageTower_3F_LandMons[] =
     { 24, 24, SPECIES_TRAPINCH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMirageTower_3F_LandMonsInfo = { 10, gMirageTower_3F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMirageTower_4F_LandMons[] =
+const struct WildPokemonInfo gMirageTower_3F_LandMonsInfo = { 10, gMirageTower_3F_LandMons };
+const struct WildPokemon gMirageTower_4F_LandMons[] =
 {
     { 21, 21, SPECIES_SANDSHREW },
     { 21, 21, SPECIES_TRAPINCH },
@@ -2801,8 +2801,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMirageTower_4F_LandMons[] =
     { 24, 24, SPECIES_TRAPINCH },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMirageTower_4F_LandMonsInfo = { 10, gMirageTower_4F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gDesertUnderpass_LandMons[] =
+const struct WildPokemonInfo gMirageTower_4F_LandMonsInfo = { 10, gMirageTower_4F_LandMons };
+const struct WildPokemon gDesertUnderpass_LandMons[] =
 {
     { 38, 38, SPECIES_DITTO },
     { 35, 35, SPECIES_WHISMUR },
@@ -2818,8 +2818,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gDesertUnderpass_LandMons[] =
     { 45, 45, SPECIES_DITTO },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gDesertUnderpass_LandMonsInfo = { 10, gDesertUnderpass_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gArtisanCave_B1F_LandMons[] =
+const struct WildPokemonInfo gDesertUnderpass_LandMonsInfo = { 10, gDesertUnderpass_LandMons };
+const struct WildPokemon gArtisanCave_B1F_LandMons[] =
 {
     { 40, 40, SPECIES_SMEARGLE },
     { 41, 41, SPECIES_SMEARGLE },
@@ -2835,8 +2835,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gArtisanCave_B1F_LandMons[] =
     { 50, 50, SPECIES_SMEARGLE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gArtisanCave_B1F_LandMonsInfo = { 10, gArtisanCave_B1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gArtisanCave_1F_LandMons[] =
+const struct WildPokemonInfo gArtisanCave_B1F_LandMonsInfo = { 10, gArtisanCave_B1F_LandMons };
+const struct WildPokemon gArtisanCave_1F_LandMons[] =
 {
     { 40, 40, SPECIES_SMEARGLE },
     { 41, 41, SPECIES_SMEARGLE },
@@ -2852,8 +2852,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gArtisanCave_1F_LandMons[] =
     { 50, 50, SPECIES_SMEARGLE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gArtisanCave_1F_LandMonsInfo = { 10, gArtisanCave_1F_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave1_LandMons[] =
+const struct WildPokemonInfo gArtisanCave_1F_LandMonsInfo = { 10, gArtisanCave_1F_LandMons };
+const struct WildPokemon gAlteringCave1_LandMons[] =
 {
     { 10, 10, SPECIES_ZUBAT },
     { 12, 12, SPECIES_ZUBAT },
@@ -2869,8 +2869,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave1_LandMons[] =
     { 14, 14, SPECIES_ZUBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAlteringCave1_LandMonsInfo = { 7, gAlteringCave1_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave2_LandMons[] =
+const struct WildPokemonInfo gAlteringCave1_LandMonsInfo = { 7, gAlteringCave1_LandMons };
+const struct WildPokemon gAlteringCave2_LandMons[] =
 {
     { 7, 7, SPECIES_MAREEP },
     { 9, 9, SPECIES_MAREEP },
@@ -2886,8 +2886,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave2_LandMons[] =
     { 11, 11, SPECIES_MAREEP },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAlteringCave2_LandMonsInfo = { 7, gAlteringCave2_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave3_LandMons[] =
+const struct WildPokemonInfo gAlteringCave2_LandMonsInfo = { 7, gAlteringCave2_LandMons };
+const struct WildPokemon gAlteringCave3_LandMons[] =
 {
     { 23, 23, SPECIES_PINECO },
     { 25, 25, SPECIES_PINECO },
@@ -2903,8 +2903,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave3_LandMons[] =
     { 27, 27, SPECIES_PINECO },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAlteringCave3_LandMonsInfo = { 7, gAlteringCave3_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave4_LandMons[] =
+const struct WildPokemonInfo gAlteringCave3_LandMonsInfo = { 7, gAlteringCave3_LandMons };
+const struct WildPokemon gAlteringCave4_LandMons[] =
 {
     { 16, 16, SPECIES_HOUNDOUR },
     { 18, 18, SPECIES_HOUNDOUR },
@@ -2920,8 +2920,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave4_LandMons[] =
     { 20, 20, SPECIES_HOUNDOUR },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAlteringCave4_LandMonsInfo = { 7, gAlteringCave4_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave5_LandMons[] =
+const struct WildPokemonInfo gAlteringCave4_LandMonsInfo = { 7, gAlteringCave4_LandMons };
+const struct WildPokemon gAlteringCave5_LandMons[] =
 {
     { 10, 10, SPECIES_TEDDIURSA },
     { 12, 12, SPECIES_TEDDIURSA },
@@ -2937,8 +2937,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave5_LandMons[] =
     { 14, 14, SPECIES_TEDDIURSA },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAlteringCave5_LandMonsInfo = { 7, gAlteringCave5_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave6_LandMons[] =
+const struct WildPokemonInfo gAlteringCave5_LandMonsInfo = { 7, gAlteringCave5_LandMons };
+const struct WildPokemon gAlteringCave6_LandMons[] =
 {
     { 22, 22, SPECIES_AIPOM },
     { 24, 24, SPECIES_AIPOM },
@@ -2954,8 +2954,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave6_LandMons[] =
     { 26, 26, SPECIES_AIPOM },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAlteringCave6_LandMonsInfo = { 7, gAlteringCave6_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave7_LandMons[] =
+const struct WildPokemonInfo gAlteringCave6_LandMonsInfo = { 7, gAlteringCave6_LandMons };
+const struct WildPokemon gAlteringCave7_LandMons[] =
 {
     { 22, 22, SPECIES_SHUCKLE },
     { 24, 24, SPECIES_SHUCKLE },
@@ -2971,8 +2971,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave7_LandMons[] =
     { 26, 26, SPECIES_SHUCKLE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAlteringCave7_LandMonsInfo = { 7, gAlteringCave7_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave8_LandMons[] =
+const struct WildPokemonInfo gAlteringCave7_LandMonsInfo = { 7, gAlteringCave7_LandMons };
+const struct WildPokemon gAlteringCave8_LandMons[] =
 {
     { 22, 22, SPECIES_STANTLER },
     { 24, 24, SPECIES_STANTLER },
@@ -2988,8 +2988,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave8_LandMons[] =
     { 26, 26, SPECIES_STANTLER },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAlteringCave8_LandMonsInfo = { 7, gAlteringCave8_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave9_LandMons[] =
+const struct WildPokemonInfo gAlteringCave8_LandMonsInfo = { 7, gAlteringCave8_LandMons };
+const struct WildPokemon gAlteringCave9_LandMons[] =
 {
     { 22, 22, SPECIES_SMEARGLE },
     { 24, 24, SPECIES_SMEARGLE },
@@ -3005,8 +3005,8 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gAlteringCave9_LandMons[] =
     { 26, 26, SPECIES_SMEARGLE },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gAlteringCave9_LandMonsInfo = { 7, gAlteringCave9_LandMons };
-WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_StevensCave_LandMons[] =
+const struct WildPokemonInfo gAlteringCave9_LandMonsInfo = { 7, gAlteringCave9_LandMons };
+const struct WildPokemon gMeteorFalls_StevensCave_LandMons[] =
 {
     { 33, 33, SPECIES_GOLBAT },
     { 35, 35, SPECIES_GOLBAT },
@@ -3022,9 +3022,9 @@ WILD_ENCOUNTER_DATA const struct WildPokemon gMeteorFalls_StevensCave_LandMons[]
     { 40, 40, SPECIES_GOLBAT },
 };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonInfo gMeteorFalls_StevensCave_LandMonsInfo = { 10, gMeteorFalls_StevensCave_LandMons };
+const struct WildPokemonInfo gMeteorFalls_StevensCave_LandMonsInfo = { 10, gMeteorFalls_StevensCave_LandMons };
 
-WILD_ENCOUNTER_DATA const struct WildPokemonHeader gWildMonHeaders[] =
+const struct WildPokemonHeader gWildMonHeaders[] =
 {
     {
         .mapGroup = MAP_GROUP(MAP_ROUTE101),
@@ -4027,7 +4027,7 @@ WILD_ENCOUNTER_DATA const struct WildPokemonHeader gWildMonHeaders[] =
         .fishingMonsInfo = NULL,
     },
 };
-const struct WildPokemon gBattlePyramid_1_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemon gBattlePyramid_1_LandMons[] =
 {
     { 5, 5, SPECIES_BULBASAUR },
     { 5, 5, SPECIES_BULBASAUR },
@@ -4043,8 +4043,8 @@ const struct WildPokemon gBattlePyramid_1_LandMons[] WILD_ENCOUNTER_FRONTIER_DAT
     { 5, 5, SPECIES_CHARMANDER },
 };
 
-const struct WildPokemonInfo gBattlePyramid_1_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 4, gBattlePyramid_1_LandMons };
-const struct WildPokemon gBattlePyramid_2_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonInfo gBattlePyramid_1_LandMonsInfo = { 4, gBattlePyramid_1_LandMons };
+const struct WildPokemon gBattlePyramid_2_LandMons[] =
 {
     { 5, 5, SPECIES_IVYSAUR },
     { 5, 5, SPECIES_IVYSAUR },
@@ -4060,8 +4060,8 @@ const struct WildPokemon gBattlePyramid_2_LandMons[] WILD_ENCOUNTER_FRONTIER_DAT
     { 5, 5, SPECIES_CHARMANDER },
 };
 
-const struct WildPokemonInfo gBattlePyramid_2_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 4, gBattlePyramid_2_LandMons };
-const struct WildPokemon gBattlePyramid_3_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonInfo gBattlePyramid_2_LandMonsInfo = { 4, gBattlePyramid_2_LandMons };
+const struct WildPokemon gBattlePyramid_3_LandMons[] =
 {
     { 5, 5, SPECIES_VENUSAUR },
     { 5, 5, SPECIES_VENUSAUR },
@@ -4077,8 +4077,8 @@ const struct WildPokemon gBattlePyramid_3_LandMons[] WILD_ENCOUNTER_FRONTIER_DAT
     { 5, 5, SPECIES_CHARIZARD },
 };
 
-const struct WildPokemonInfo gBattlePyramid_3_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 4, gBattlePyramid_3_LandMons };
-const struct WildPokemon gBattlePyramid_4_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonInfo gBattlePyramid_3_LandMonsInfo = { 4, gBattlePyramid_3_LandMons };
+const struct WildPokemon gBattlePyramid_4_LandMons[] =
 {
     { 5, 5, SPECIES_CHARMANDER },
     { 5, 5, SPECIES_CHARMANDER },
@@ -4094,8 +4094,8 @@ const struct WildPokemon gBattlePyramid_4_LandMons[] WILD_ENCOUNTER_FRONTIER_DAT
     { 5, 5, SPECIES_SQUIRTLE },
 };
 
-const struct WildPokemonInfo gBattlePyramid_4_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 4, gBattlePyramid_4_LandMons };
-const struct WildPokemon gBattlePyramid_5_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonInfo gBattlePyramid_4_LandMonsInfo = { 4, gBattlePyramid_4_LandMons };
+const struct WildPokemon gBattlePyramid_5_LandMons[] =
 {
     { 5, 5, SPECIES_CHARMELEON },
     { 5, 5, SPECIES_CHARMELEON },
@@ -4111,8 +4111,8 @@ const struct WildPokemon gBattlePyramid_5_LandMons[] WILD_ENCOUNTER_FRONTIER_DAT
     { 5, 5, SPECIES_WARTORTLE },
 };
 
-const struct WildPokemonInfo gBattlePyramid_5_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 4, gBattlePyramid_5_LandMons };
-const struct WildPokemon gBattlePyramid_6_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonInfo gBattlePyramid_5_LandMonsInfo = { 4, gBattlePyramid_5_LandMons };
+const struct WildPokemon gBattlePyramid_6_LandMons[] =
 {
     { 5, 5, SPECIES_CHARIZARD },
     { 5, 5, SPECIES_CHARIZARD },
@@ -4128,8 +4128,8 @@ const struct WildPokemon gBattlePyramid_6_LandMons[] WILD_ENCOUNTER_FRONTIER_DAT
     { 5, 5, SPECIES_WARTORTLE },
 };
 
-const struct WildPokemonInfo gBattlePyramid_6_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 4, gBattlePyramid_6_LandMons };
-const struct WildPokemon gBattlePyramid_7_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonInfo gBattlePyramid_6_LandMonsInfo = { 4, gBattlePyramid_6_LandMons };
+const struct WildPokemon gBattlePyramid_7_LandMons[] =
 {
     { 5, 5, SPECIES_WARTORTLE },
     { 5, 5, SPECIES_WARTORTLE },
@@ -4145,9 +4145,9 @@ const struct WildPokemon gBattlePyramid_7_LandMons[] WILD_ENCOUNTER_FRONTIER_DAT
     { 5, 5, SPECIES_CHARMELEON },
 };
 
-const struct WildPokemonInfo gBattlePyramid_7_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 8, gBattlePyramid_7_LandMons };
+const struct WildPokemonInfo gBattlePyramid_7_LandMonsInfo = { 8, gBattlePyramid_7_LandMons };
 
-const struct WildPokemonHeader gBattlePyramidWildMonHeaders[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonHeader gBattlePyramidWildMonHeaders[] =
 {
     {
         .mapGroup = 0,
@@ -4214,7 +4214,7 @@ const struct WildPokemonHeader gBattlePyramidWildMonHeaders[] WILD_ENCOUNTER_FRO
         .fishingMonsInfo = NULL,
     },
 };
-const struct WildPokemon gBattlePike_1_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemon gBattlePike_1_LandMons[] =
 {
     { 5, 5, SPECIES_SEVIPER },
     { 5, 5, SPECIES_MILOTIC },
@@ -4230,8 +4230,8 @@ const struct WildPokemon gBattlePike_1_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
     { 5, 5, SPECIES_MILOTIC },
 };
 
-const struct WildPokemonInfo gBattlePike_1_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 10, gBattlePike_1_LandMons };
-const struct WildPokemon gBattlePike_2_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonInfo gBattlePike_1_LandMonsInfo = { 10, gBattlePike_1_LandMons };
+const struct WildPokemon gBattlePike_2_LandMons[] =
 {
     { 5, 5, SPECIES_SEVIPER },
     { 5, 5, SPECIES_MILOTIC },
@@ -4247,8 +4247,8 @@ const struct WildPokemon gBattlePike_2_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
     { 5, 5, SPECIES_MILOTIC },
 };
 
-const struct WildPokemonInfo gBattlePike_2_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 10, gBattlePike_2_LandMons };
-const struct WildPokemon gBattlePike_3_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonInfo gBattlePike_2_LandMonsInfo = { 10, gBattlePike_2_LandMons };
+const struct WildPokemon gBattlePike_3_LandMons[] =
 {
     { 5, 5, SPECIES_SEVIPER },
     { 5, 5, SPECIES_MILOTIC },
@@ -4264,8 +4264,8 @@ const struct WildPokemon gBattlePike_3_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
     { 5, 5, SPECIES_MILOTIC },
 };
 
-const struct WildPokemonInfo gBattlePike_3_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 10, gBattlePike_3_LandMons };
-const struct WildPokemon gBattlePike_4_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonInfo gBattlePike_3_LandMonsInfo = { 10, gBattlePike_3_LandMons };
+const struct WildPokemon gBattlePike_4_LandMons[] =
 {
     { 5, 5, SPECIES_SEVIPER },
     { 5, 5, SPECIES_MILOTIC },
@@ -4281,9 +4281,9 @@ const struct WildPokemon gBattlePike_4_LandMons[] WILD_ENCOUNTER_FRONTIER_DATA =
     { 5, 5, SPECIES_MILOTIC },
 };
 
-const struct WildPokemonInfo gBattlePike_4_LandMonsInfo WILD_ENCOUNTER_FRONTIER_DATA = { 10, gBattlePike_4_LandMons };
+const struct WildPokemonInfo gBattlePike_4_LandMonsInfo = { 10, gBattlePike_4_LandMons };
 
-const struct WildPokemonHeader gBattlePikeWildMonHeaders[] WILD_ENCOUNTER_FRONTIER_DATA =
+const struct WildPokemonHeader gBattlePikeWildMonHeaders[] =
 {
     {
         .mapGroup = 0,
