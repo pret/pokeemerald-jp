@@ -14,18 +14,15 @@
 #include "trig.h"
 #include "gpu_regs.h"
 
-// Keep the existing JP RAM owners and linker identities; allocate no new state.
-extern u8 sCurrentAbnormalWeather;
-extern u16 sUnusedWeatherRelated;
+EWRAM_DATA static u8 sCurrentAbnormalWeather = 0;
+EWRAM_DATA static u16 sUnusedWeatherRelated = 0;
 
-// The weather core still exports the original JP linker names.
-void ApplyWeatherColorMapIfIdle(s8 colorMapIndex) asm("sub_080AB544");
-void ApplyWeatherColorMapIfIdle_Gradual(u8 colorMapIndex, u8 targetColorMapIndex, u8 colorMapStepDelay) asm("sub_080AB578");
-void DroughtStateInit(void) asm("sub_080AB8EC");
-void DroughtStateRun(void) asm("sub_080AB918");
+// Weather core helpers.
+void ApplyWeatherColorMapIfIdle(s8 colorMapIndex);
+void ApplyWeatherColorMapIfIdle_Gradual(u8 colorMapIndex, u8 targetColorMapIndex, u8 colorMapStepDelay);
+void DroughtStateInit(void);
+void DroughtStateRun(void);
 
-// Semantic US names retain each original JP function identity, including the
-// historically misnamed rain, fog and Sunny/Drought/Shade finish callbacks.
 void Clouds_InitVars(void);
 void Clouds_InitAll(void);
 void Clouds_Main(void);
@@ -33,95 +30,95 @@ bool8 Clouds_Finish(void);
 void Sunny_InitVars(void);
 void Sunny_InitAll(void);
 void Sunny_Main(void);
-bool8 Sunny_Finish(void) asm("Shade_Finish");
-void CreateCloudSprites(void);
-void DestroyCloudSprites(void);
-void UpdateCloudSprite(struct Sprite *sprite);
+bool8 Sunny_Finish(void);
+static void CreateCloudSprites(void);
+static void DestroyCloudSprites(void);
+static void UpdateCloudSprite(struct Sprite *sprite);
 void Drought_InitVars(void);
 void Drought_InitAll(void);
 void Drought_Main(void);
-bool8 Drought_Finish(void) asm("Sunny_Finish");
+bool8 Drought_Finish(void);
 void StartDroughtWeatherBlend(void);
-void UpdateDroughtBlend(u8 taskId);
-void Rain_InitVars(void) asm("LightRain_InitVars");
-void Rain_InitAll(void) asm("LightRain_InitAll");
-void Rain_Main(void) asm("LightRain_Main");
-bool8 Rain_Finish(void) asm("LightRain_Finish");
-void StartRainSpriteFall(struct Sprite *sprite);
-void UpdateRainSprite(struct Sprite *sprite);
-void WaitRainSprite(struct Sprite *sprite);
-void InitRainSpriteMovement(struct Sprite *sprite, u16 val);
-void LoadRainSpriteSheet(void);
-bool8 CreateRainSprite(void);
-bool8 UpdateVisibleRainSprites(void);
-void DestroyRainSprites(void);
+static void UpdateDroughtBlend(u8 taskId);
+void Rain_InitVars(void);
+void Rain_InitAll(void);
+void Rain_Main(void);
+bool8 Rain_Finish(void);
+static void StartRainSpriteFall(struct Sprite *sprite);
+static void UpdateRainSprite(struct Sprite *sprite);
+static void WaitRainSprite(struct Sprite *sprite);
+static void InitRainSpriteMovement(struct Sprite *sprite, u16 val);
+static void LoadRainSpriteSheet(void);
+static bool8 CreateRainSprite(void);
+static bool8 UpdateVisibleRainSprites(void);
+static void DestroyRainSprites(void);
 void Snow_InitVars(void);
 void Snow_InitAll(void);
 void Snow_Main(void);
 bool8 Snow_Finish(void);
-bool8 UpdateVisibleSnowflakeSprites(void);
-bool8 CreateSnowflakeSprite(void);
-bool8 DestroySnowflakeSprite(void);
-void InitSnowflakeSpriteMovement(struct Sprite *sprite);
-void WaitSnowflakeSprite(struct Sprite *sprite);
-void UpdateSnowflakeSprite(struct Sprite *sprite);
-void Thunderstorm_InitVars(void) asm("MedRain_InitVars");
-void Thunderstorm_InitAll(void) asm("MedRain_InitAll");
-void Downpour_InitVars(void) asm("HeavyRain_InitVars");
-void Downpour_InitAll(void) asm("HeavyRain_InitAll");
-void Thunderstorm_Main(void) asm("Rain_Main");
-bool8 Thunderstorm_Finish(void) asm("Rain_Finish");
-void EnqueueThunder(u16 waitFrames) asm("SetThunderCounter");
-void UpdateThunderSound(void);
-void FogHorizontal_InitVars(void) asm("Fog1_InitVars");
-void FogHorizontal_InitAll(void) asm("Fog1_InitAll");
-void FogHorizontal_Main(void) asm("Fog1_Main");
-bool8 FogHorizontal_Finish(void) asm("Fog1_Finish");
-void FogHorizontalSpriteCallback(struct Sprite *sprite) asm("Fog1SpriteCallback");
-void CreateFogHorizontalSprites(void) asm("CreateFog1Sprites");
-void DestroyFogHorizontalSprites(void) asm("DestroyFog1Sprites");
+static bool8 UpdateVisibleSnowflakeSprites(void);
+static bool8 CreateSnowflakeSprite(void);
+static bool8 DestroySnowflakeSprite(void);
+static void InitSnowflakeSpriteMovement(struct Sprite *sprite);
+static void WaitSnowflakeSprite(struct Sprite *sprite);
+static void UpdateSnowflakeSprite(struct Sprite *sprite);
+void Thunderstorm_InitVars(void);
+void Thunderstorm_InitAll(void);
+void Downpour_InitVars(void);
+void Downpour_InitAll(void);
+void Thunderstorm_Main(void);
+bool8 Thunderstorm_Finish(void);
+static void EnqueueThunder(u16 waitFrames);
+static void UpdateThunderSound(void);
+void FogHorizontal_InitVars(void);
+void FogHorizontal_InitAll(void);
+void FogHorizontal_Main(void);
+bool8 FogHorizontal_Finish(void);
+static void FogHorizontalSpriteCallback(struct Sprite *sprite);
+static void CreateFogHorizontalSprites(void);
+static void DestroyFogHorizontalSprites(void);
 void Ash_InitVars(void);
 void Ash_InitAll(void);
 void Ash_Main(void);
 bool8 Ash_Finish(void);
-void LoadAshSpriteSheet(void);
-void CreateAshSprites(void);
-void DestroyAshSprites(void);
-void UpdateAshSprite(struct Sprite *sprite);
-void FogDiagonal_InitVars(void) asm("Fog2_InitVars");
-void FogDiagonal_InitAll(void) asm("Fog2_InitAll");
-void FogDiagonal_Main(void) asm("Fog2_Main");
-bool8 FogDiagonal_Finish(void) asm("Fog2_Finish");
-void UpdateFogDiagonalMovement(void) asm("UpdateFog2Movement");
-void CreateFogDiagonalSprites(void) asm("CreateFog2Sprites");
-void DestroyFogDiagonalSprites(void) asm("DestroyFog2Sprites");
-void UpdateFogDiagonalSprite(struct Sprite *sprite) asm("UpdateFog2Sprite");
+static void LoadAshSpriteSheet(void);
+static void CreateAshSprites(void);
+static void DestroyAshSprites(void);
+static void UpdateAshSprite(struct Sprite *sprite);
+void FogDiagonal_InitVars(void);
+void FogDiagonal_InitAll(void);
+void FogDiagonal_Main(void);
+bool8 FogDiagonal_Finish(void);
+static void UpdateFogDiagonalMovement(void);
+static void CreateFogDiagonalSprites(void);
+static void DestroyFogDiagonalSprites(void);
+static void UpdateFogDiagonalSprite(struct Sprite *sprite);
 void Sandstorm_InitVars(void);
 void Sandstorm_InitAll(void);
 void Sandstorm_Main(void);
 bool8 Sandstorm_Finish(void);
-void UpdateSandstormWaveIndex(void);
-void UpdateSandstormMovement(void);
-void DestroySandstormSprites(void);
-void CreateSandstormSprites(void);
-void CreateSwirlSandstormSprites(void);
-void UpdateSandstormSprite(struct Sprite *sprite);
-void WaitSandSwirlSpriteEntrance(struct Sprite *sprite);
-void UpdateSandstormSwirlSprite(struct Sprite *sprite);
+static void UpdateSandstormWaveIndex(void);
+static void UpdateSandstormMovement(void);
+static void DestroySandstormSprites(void);
+static void CreateSandstormSprites(void);
+static void CreateSwirlSandstormSprites(void);
+static void UpdateSandstormSprite(struct Sprite *sprite);
+static void WaitSandSwirlSpriteEntrance(struct Sprite *sprite);
+static void UpdateSandstormSwirlSprite(struct Sprite *sprite);
 void Shade_InitVars(void);
 void Shade_InitAll(void);
 void Shade_Main(void);
-bool8 Shade_Finish(void) asm("Drought_Finish");
+bool8 Shade_Finish(void);
 void Bubbles_InitVars(void);
 void Bubbles_InitAll(void);
 void Bubbles_Main(void);
 bool8 Bubbles_Finish(void);
-void CreateBubbleSprite(u16 coordsIndex);
-void DestroyBubbleSprites(void);
-void UpdateBubbleSprite(struct Sprite *sprite);
-void UnusedSetCurrentAbnormalWeather(u32 weather, u32 unknown) asm("UnusedSetCurrentAlternatingWeather");
-void Task_DoAbnormalWeather(u8 taskId) asm("Task_DoAlternatingWeather");
-void CreateAbnormalWeatherTask(void) asm("CreateAlternatingWeatherTask");
+static void CreateBubbleSprite(u16 coordsIndex);
+static void DestroyBubbleSprites(void);
+static void UpdateBubbleSprite(struct Sprite *sprite);
+static void UnusedSetCurrentAbnormalWeather(u32 weather, u32 unknown);
+static void Task_DoAbnormalWeather(u8 taskId);
+static void CreateAbnormalWeatherTask(void);
 void SetSavedWeather(u32 weather);
 u8 GetSavedWeather(void);
 void SetSavedWeatherFromCurrMapHeader(void);
@@ -129,63 +126,42 @@ void SetWeather(u32 weather);
 void SetWeather_Unused(u32 weather);
 void DoCurrentWeather(void);
 void ResumePausedWeather(void);
-u8 TranslateWeatherNum(u8 weather);
+static u8 TranslateWeatherNum(u8 weather);
 void UpdateWeatherPerDay(u16 increment);
-void UpdateRainCounter(u8 newWeather, u8 oldWeather);
+static void UpdateRainCounter(u8 newWeather, u8 oldWeather);
 
 
-#define FIELD_WEATHER_EFFECT_RESOURCE_DATA __attribute__((section(".rodata.field_weather_effect_resource_data")))
-#define FIELD_WEATHER_EFFECT_STATIC_DATA __attribute__((section(".rodata.field_weather_effect_static_data")))
-#define FIELD_WEATHER_EFFECT_WEATHER_CYCLE_DATA __attribute__((section(".rodata.field_weather_effect_weather_cycle_data")))
 
-const u16 gCloudsWeatherPalette[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U16("graphics/weather/cloud.png", ".gbapal");
-const u16 gSandstormWeatherPalette[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U16("graphics/weather/sandstorm.png", ".gbapal");
-const u8 gWeatherFogDiagonalTiles[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U8("graphics/weather/fog_diagonal.png", ".4bpp");
-const u8 gWeatherFogHorizontalTiles[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U8("graphics/weather/fog_horizontal.png", ".4bpp");
-const u8 gWeatherCloudTiles[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U8("graphics/weather/cloud.png", ".4bpp");
-const u8 gWeatherSnow1Tiles[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U8("graphics/weather/snow0.png", ".4bpp");
-const u8 gWeatherSnow2Tiles[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U8("graphics/weather/snow1.png", ".4bpp");
-const u8 gWeatherBubbleTiles[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U8("graphics/weather/bubble.png", ".4bpp");
-const u8 gWeatherAshTiles[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U8("graphics/weather/ash.png", ".4bpp");
-const u8 gWeatherRainTiles[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U8("graphics/weather/rain.png", ".4bpp");
-const u8 gWeatherSandstormTiles[] FIELD_WEATHER_EFFECT_RESOURCE_DATA = INCGFX_U8("graphics/weather/sandstorm.png", ".4bpp");
-
-#define WEATHER_CYCLE_LENGTH 4
-
-FIELD_WEATHER_EFFECT_WEATHER_CYCLE_DATA static const u8 sWeatherCycleRoute119[WEATHER_CYCLE_LENGTH] =
-{
-    WEATHER_SUNNY,
-    WEATHER_RAIN,
-    WEATHER_RAIN_THUNDERSTORM,
-    WEATHER_RAIN,
-};
-
-FIELD_WEATHER_EFFECT_WEATHER_CYCLE_DATA static const u8 sWeatherCycleRoute123[WEATHER_CYCLE_LENGTH] =
-{
-    WEATHER_SUNNY,
-    WEATHER_SUNNY,
-    WEATHER_RAIN,
-    WEATHER_SUNNY,
-};
-
-#undef WEATHER_CYCLE_LENGTH
+const u16 gCloudsWeatherPalette[] = INCGFX_U16("graphics/weather/cloud.png", ".gbapal");
+const u16 gSandstormWeatherPalette[] = INCGFX_U16("graphics/weather/sandstorm.png", ".gbapal");
+const u8 gWeatherFogDiagonalTiles[] = INCGFX_U8("graphics/weather/fog_diagonal.png", ".4bpp");
+const u8 gWeatherFogHorizontalTiles[] = INCGFX_U8("graphics/weather/fog_horizontal.png", ".4bpp");
+const u8 gWeatherCloudTiles[] = INCGFX_U8("graphics/weather/cloud.png", ".4bpp");
+const u8 gWeatherSnow1Tiles[] = INCGFX_U8("graphics/weather/snow0.png", ".4bpp");
+const u8 gWeatherSnow2Tiles[] = INCGFX_U8("graphics/weather/snow1.png", ".4bpp");
+const u8 gWeatherBubbleTiles[] = INCGFX_U8("graphics/weather/bubble.png", ".4bpp");
+const u8 gWeatherAshTiles[] = INCGFX_U8("graphics/weather/ash.png", ".4bpp");
+const u8 gWeatherRainTiles[] = INCGFX_U8("graphics/weather/rain.png", ".4bpp");
+const u8 gWeatherSandstormTiles[] = INCGFX_U8("graphics/weather/sandstorm.png", ".4bpp");
 
 
-static const struct Coords16 sCloudSpriteMapCoords[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+
+
+static const struct Coords16 sCloudSpriteMapCoords[] =
 {
     { 0, 66},
     { 5, 73},
     {10, 78},
 };
 
-static const struct SpriteSheet sCloudSpriteSheet FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteSheet sCloudSpriteSheet =
 {
     .data = gWeatherCloudTiles,
     .size = sizeof(gWeatherCloudTiles),
     .tag = GFXTAG_CLOUD,
 };
 
-static const struct OamData sCloudSpriteOamData FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct OamData sCloudSpriteOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -202,18 +178,18 @@ static const struct OamData sCloudSpriteOamData FIELD_WEATHER_EFFECT_STATIC_DATA
     .affineParam = 0,
 };
 
-static const union AnimCmd sCloudSpriteAnimCmd[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sCloudSpriteAnimCmd[] =
 {
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sCloudSpriteAnimCmds[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd *const sCloudSpriteAnimCmds[] =
 {
     sCloudSpriteAnimCmd,
 };
 
-static const struct SpriteTemplate sCloudSpriteTemplate FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteTemplate sCloudSpriteTemplate =
 {
     .tileTag = GFXTAG_CLOUD,
     .paletteTag = PALTAG_WEATHER_2,
@@ -224,7 +200,7 @@ static const struct SpriteTemplate sCloudSpriteTemplate FIELD_WEATHER_EFFECT_STA
     .callback = UpdateCloudSprite,
 };
 
-static const struct Coords16 sRainSpriteCoords[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct Coords16 sRainSpriteCoords[] =
 {
     {  0,   0},
     {  0, 160},
@@ -252,7 +228,7 @@ static const struct Coords16 sRainSpriteCoords[] FIELD_WEATHER_EFFECT_STATIC_DAT
     { 48,  96},
 };
 
-static const struct OamData sRainSpriteOamData FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct OamData sRainSpriteOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -269,13 +245,13 @@ static const struct OamData sRainSpriteOamData FIELD_WEATHER_EFFECT_STATIC_DATA 
     .affineParam = 0,
 };
 
-static const union AnimCmd sRainSpriteFallAnimCmd[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sRainSpriteFallAnimCmd[] =
 {
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sRainSpriteSplashAnimCmd[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sRainSpriteSplashAnimCmd[] =
 {
     ANIMCMD_FRAME(8, 3),
     ANIMCMD_FRAME(32, 2),
@@ -283,7 +259,7 @@ static const union AnimCmd sRainSpriteSplashAnimCmd[] FIELD_WEATHER_EFFECT_STATI
     ANIMCMD_END,
 };
 
-static const union AnimCmd sRainSpriteHeavySplashAnimCmd[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sRainSpriteHeavySplashAnimCmd[] =
 {
     ANIMCMD_FRAME(8, 3),
     ANIMCMD_FRAME(16, 3),
@@ -291,14 +267,14 @@ static const union AnimCmd sRainSpriteHeavySplashAnimCmd[] FIELD_WEATHER_EFFECT_
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sRainSpriteAnimCmds[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd *const sRainSpriteAnimCmds[] =
 {
     sRainSpriteFallAnimCmd,
     sRainSpriteSplashAnimCmd,
     sRainSpriteHeavySplashAnimCmd,
 };
 
-static const struct SpriteTemplate sRainSpriteTemplate FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteTemplate sRainSpriteTemplate =
 {
     .tileTag = GFXTAG_RAIN,
     .paletteTag = PALTAG_WEATHER,
@@ -309,26 +285,26 @@ static const struct SpriteTemplate sRainSpriteTemplate FIELD_WEATHER_EFFECT_STAT
     .callback = UpdateRainSprite,
 };
 
-static const s16 sRainSpriteMovement[][2] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const s16 sRainSpriteMovement[][2] =
 {
     {-0x68,  0xD0},
     {-0xA0, 0x140},
 };
 
-static const u16 sRainSpriteFallingDurations[][2] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const u16 sRainSpriteFallingDurations[][2] =
 {
     {18, 7},
     {12, 10},
 };
 
-static const struct SpriteSheet sRainSpriteSheet FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteSheet sRainSpriteSheet =
 {
     .data = gWeatherRainTiles,
     .size = sizeof(gWeatherRainTiles),
     .tag = GFXTAG_RAIN,
 };
 
-static const struct OamData sSnowflakeSpriteOamData FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct OamData sSnowflakeSpriteOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -345,31 +321,31 @@ static const struct OamData sSnowflakeSpriteOamData FIELD_WEATHER_EFFECT_STATIC_
     .affineParam = 0,
 };
 
-static const struct SpriteFrameImage sSnowflakeSpriteImages[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteFrameImage sSnowflakeSpriteImages[] =
 {
     {gWeatherSnow1Tiles, sizeof(gWeatherSnow1Tiles)},
     {gWeatherSnow2Tiles, sizeof(gWeatherSnow2Tiles)},
 };
 
-static const union AnimCmd sSnowflakeAnimCmd0[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sSnowflakeAnimCmd0[] =
 {
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sSnowflakeAnimCmd1[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sSnowflakeAnimCmd1[] =
 {
     ANIMCMD_FRAME(1, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSnowflakeAnimCmds[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd *const sSnowflakeAnimCmds[] =
 {
     sSnowflakeAnimCmd0,
     sSnowflakeAnimCmd1,
 };
 
-static const struct SpriteTemplate sSnowflakeSpriteTemplate FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteTemplate sSnowflakeSpriteTemplate =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_WEATHER,
@@ -380,9 +356,9 @@ static const struct SpriteTemplate sSnowflakeSpriteTemplate FIELD_WEATHER_EFFECT
     .callback = UpdateSnowflakeSprite,
 };
 
-static const u16 sUnusedData[] FIELD_WEATHER_EFFECT_STATIC_DATA = {0, 6, 6, 12, 18, 42, 300, 300};
+static const u16 sUnusedData[] = {0, 6, 6, 12, 18, 42, 300, 300};
 
-static const struct OamData sOamData_FogH FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct OamData sOamData_FogH =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -399,43 +375,43 @@ static const struct OamData sOamData_FogH FIELD_WEATHER_EFFECT_STATIC_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_FogH_0[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sAnim_FogH_0[] =
 {
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_FogH_1[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sAnim_FogH_1[] =
 {
     ANIMCMD_FRAME(32, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_FogH_2[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sAnim_FogH_2[] =
 {
     ANIMCMD_FRAME(64, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_FogH_3[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sAnim_FogH_3[] =
 {
     ANIMCMD_FRAME(96, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_FogH_4[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sAnim_FogH_4[] =
 {
     ANIMCMD_FRAME(128, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_FogH_5[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sAnim_FogH_5[] =
 {
     ANIMCMD_FRAME(160, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_FogH[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd *const sAnims_FogH[] =
 {
     sAnim_FogH_0,
     sAnim_FogH_1,
@@ -445,18 +421,18 @@ static const union AnimCmd *const sAnims_FogH[] FIELD_WEATHER_EFFECT_STATIC_DATA
     sAnim_FogH_5,
 };
 
-static const union AffineAnimCmd sAffineAnim_FogH[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AffineAnimCmd sAffineAnim_FogH[] =
 {
     AFFINEANIMCMD_FRAME(0x200, 0x200, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_FogH[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AffineAnimCmd *const sAffineAnims_FogH[] =
 {
     sAffineAnim_FogH,
 };
 
-static const struct SpriteTemplate sFogHorizontalSpriteTemplate FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteTemplate sFogHorizontalSpriteTemplate =
 {
     .tileTag = GFXTAG_FOG_H,
     .paletteTag = PALTAG_WEATHER,
@@ -467,21 +443,21 @@ static const struct SpriteTemplate sFogHorizontalSpriteTemplate FIELD_WEATHER_EF
     .callback = FogHorizontalSpriteCallback,
 };
 
-static const struct SpriteSheet sFogHorizontalSpriteSheet FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteSheet sFogHorizontalSpriteSheet =
 {
     .data = gWeatherFogHorizontalTiles,
     .size = sizeof(gWeatherFogHorizontalTiles),
     .tag = GFXTAG_FOG_H,
 };
 
-static const struct SpriteSheet sAshSpriteSheet FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteSheet sAshSpriteSheet =
 {
     .data = gWeatherAshTiles,
     .size = sizeof(gWeatherAshTiles),
     .tag = GFXTAG_ASH,
 };
 
-static const struct OamData sAshSpriteOamData FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct OamData sAshSpriteOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -495,19 +471,19 @@ static const struct OamData sAshSpriteOamData FIELD_WEATHER_EFFECT_STATIC_DATA =
     .paletteNum = 15,
 };
 
-static const union AnimCmd sAshSpriteAnimCmd0[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sAshSpriteAnimCmd0[] =
 {
     ANIMCMD_FRAME(0, 60),
     ANIMCMD_FRAME(64, 60),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAshSpriteAnimCmds[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd *const sAshSpriteAnimCmds[] =
 {
     sAshSpriteAnimCmd0,
 };
 
-static const struct SpriteTemplate sAshSpriteTemplate FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteTemplate sAshSpriteTemplate =
 {
     .tileTag = GFXTAG_ASH,
     .paletteTag = PALTAG_WEATHER,
@@ -518,14 +494,14 @@ static const struct SpriteTemplate sAshSpriteTemplate FIELD_WEATHER_EFFECT_STATI
     .callback = UpdateAshSprite,
 };
 
-static const struct SpriteSheet sFogDiagonalSpriteSheet FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteSheet sFogDiagonalSpriteSheet =
 {
     .data = gWeatherFogDiagonalTiles,
     .size = sizeof(gWeatherFogDiagonalTiles),
     .tag = GFXTAG_FOG_D,
 };
 
-static const struct OamData sFogDiagonalSpriteOamData FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct OamData sFogDiagonalSpriteOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -539,18 +515,18 @@ static const struct OamData sFogDiagonalSpriteOamData FIELD_WEATHER_EFFECT_STATI
     .paletteNum = 0,
 };
 
-static const union AnimCmd sFogDiagonalSpriteAnimCmd0[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sFogDiagonalSpriteAnimCmd0[] =
 {
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sFogDiagonalSpriteAnimCmds[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd *const sFogDiagonalSpriteAnimCmds[] =
 {
     sFogDiagonalSpriteAnimCmd0,
 };
 
-static const struct SpriteTemplate sFogDiagonalSpriteTemplate FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteTemplate sFogDiagonalSpriteTemplate =
 {
     .tileTag = GFXTAG_FOG_D,
     .paletteTag = PALTAG_WEATHER,
@@ -561,7 +537,7 @@ static const struct SpriteTemplate sFogDiagonalSpriteTemplate FIELD_WEATHER_EFFE
     .callback = UpdateFogDiagonalSprite,
 };
 
-static const struct OamData sSandstormSpriteOamData FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct OamData sSandstormSpriteOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -575,25 +551,25 @@ static const struct OamData sSandstormSpriteOamData FIELD_WEATHER_EFFECT_STATIC_
     .paletteNum = 0,
 };
 
-static const union AnimCmd sSandstormSpriteAnimCmd0[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sSandstormSpriteAnimCmd0[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sSandstormSpriteAnimCmd1[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sSandstormSpriteAnimCmd1[] =
 {
     ANIMCMD_FRAME(64, 3),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSandstormSpriteAnimCmds[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd *const sSandstormSpriteAnimCmds[] =
 {
     sSandstormSpriteAnimCmd0,
     sSandstormSpriteAnimCmd1,
 };
 
-static const struct SpriteTemplate sSandstormSpriteTemplate FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteTemplate sSandstormSpriteTemplate =
 {
     .tileTag = GFXTAG_SANDSTORM,
     .paletteTag = PALTAG_WEATHER_2,
@@ -604,25 +580,25 @@ static const struct SpriteTemplate sSandstormSpriteTemplate FIELD_WEATHER_EFFECT
     .callback = UpdateSandstormSprite,
 };
 
-static const struct SpriteSheet sSandstormSpriteSheet FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteSheet sSandstormSpriteSheet =
 {
     .data = gWeatherSandstormTiles,
     .size = sizeof(gWeatherSandstormTiles),
     .tag = GFXTAG_SANDSTORM,
 };
 
-static const u16 sSwirlEntranceDelays[] FIELD_WEATHER_EFFECT_STATIC_DATA = {0, 120, 80, 160, 40, 0};
+static const u16 sSwirlEntranceDelays[] = {0, 120, 80, 160, 40, 0};
 
-static const u8 sBubbleStartDelays[] FIELD_WEATHER_EFFECT_STATIC_DATA = {40, 90, 60, 90, 2, 60, 40, 30};
+static const u8 sBubbleStartDelays[] = {40, 90, 60, 90, 2, 60, 40, 30};
 
-static const struct SpriteSheet sWeatherBubbleSpriteSheet FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteSheet sWeatherBubbleSpriteSheet =
 {
     .data = gWeatherBubbleTiles,
     .size = sizeof(gWeatherBubbleTiles),
     .tag = GFXTAG_BUBBLE,
 };
 
-static const s16 sBubbleStartCoords[][2] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const s16 sBubbleStartCoords[][2] =
 {
     {120, 160},
     {376, 160},
@@ -639,19 +615,19 @@ static const s16 sBubbleStartCoords[][2] FIELD_WEATHER_EFFECT_STATIC_DATA =
     {256, 160},
 };
 
-static const union AnimCmd sBubbleSpriteAnimCmd0[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd sBubbleSpriteAnimCmd0[] =
 {
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_FRAME(1, 16),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sBubbleSpriteAnimCmds[] FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const union AnimCmd *const sBubbleSpriteAnimCmds[] =
 {
     sBubbleSpriteAnimCmd0,
 };
 
-static const struct SpriteTemplate sBubbleSpriteTemplate FIELD_WEATHER_EFFECT_STATIC_DATA =
+static const struct SpriteTemplate sBubbleSpriteTemplate =
 {
     .tileTag = GFXTAG_BUBBLE,
     .paletteTag = PALTAG_WEATHER,
@@ -684,6 +660,26 @@ enum {
     THUNDER_STATE_FADE_BOLT_LONG,
     THUNDER_STATE_END_BOLT_LONG,
 };
+
+#define WEATHER_CYCLE_LENGTH 4
+
+static const u8 sWeatherCycleRoute119[WEATHER_CYCLE_LENGTH] =
+{
+    WEATHER_SUNNY,
+    WEATHER_RAIN,
+    WEATHER_RAIN_THUNDERSTORM,
+    WEATHER_RAIN,
+};
+
+static const u8 sWeatherCycleRoute123[WEATHER_CYCLE_LENGTH] =
+{
+    WEATHER_SUNNY,
+    WEATHER_SUNNY,
+    WEATHER_RAIN,
+    WEATHER_SUNNY,
+};
+
+#undef WEATHER_CYCLE_LENGTH
 
 void Clouds_InitVars(void)
 {
@@ -763,7 +759,7 @@ bool8 Sunny_Finish(void)
     return FALSE;
 }
 
-void CreateCloudSprites(void)
+static void CreateCloudSprites(void)
 {
     u16 i;
     u8 spriteId;
@@ -793,7 +789,7 @@ void CreateCloudSprites(void)
     gWeatherPtr->cloudSpritesCreated = TRUE;
 }
 
-void DestroyCloudSprites(void)
+static void DestroyCloudSprites(void)
 {
     u16 i;
 
@@ -810,7 +806,7 @@ void DestroyCloudSprites(void)
     gWeatherPtr->cloudSpritesCreated = FALSE;
 }
 
-void UpdateCloudSprite(struct Sprite *sprite)
+static void UpdateCloudSprite(struct Sprite *sprite)
 {
     // Move 1 pixel left every 2 frames.
     sprite->data[0] = (sprite->data[0] + 1) & 1;
@@ -877,7 +873,7 @@ void StartDroughtWeatherBlend(void)
     CreateTask(UpdateDroughtBlend, 80);
 }
 
-void UpdateDroughtBlend(u8 taskId)
+static void UpdateDroughtBlend(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
@@ -999,7 +995,7 @@ bool8 Rain_Finish(void)
     return FALSE;
 }
 
-void StartRainSpriteFall(struct Sprite *sprite)
+static void StartRainSpriteFall(struct Sprite *sprite)
 {
     u32 rand;
     u16 numFallingFrames;
@@ -1036,7 +1032,7 @@ void StartRainSpriteFall(struct Sprite *sprite)
     sprite->data[0] = numFallingFrames;
 }
 
-void UpdateRainSprite(struct Sprite *sprite)
+static void UpdateRainSprite(struct Sprite *sprite)
 {
     if (sprite->data[4] == 0)
     {
@@ -1071,7 +1067,7 @@ void UpdateRainSprite(struct Sprite *sprite)
     }
 }
 
-void WaitRainSprite(struct Sprite *sprite)
+static void WaitRainSprite(struct Sprite *sprite)
 {
     if (sprite->data[0] == 0)
     {
@@ -1084,7 +1080,7 @@ void WaitRainSprite(struct Sprite *sprite)
     }
 }
 
-void InitRainSpriteMovement(struct Sprite *sprite, u16 val)
+static void InitRainSpriteMovement(struct Sprite *sprite, u16 val)
 {
     u16 numFallingFrames = sRainSpriteFallingDurations[gWeatherPtr->isDownpour][0];
     u16 numAdvanceRng = val / (sRainSpriteFallingDurations[gWeatherPtr->isDownpour][1] + numFallingFrames);
@@ -1108,12 +1104,12 @@ void InitRainSpriteMovement(struct Sprite *sprite, u16 val)
     }
 }
 
-void LoadRainSpriteSheet(void)
+static void LoadRainSpriteSheet(void)
 {
     LoadSpriteSheet(&sRainSpriteSheet);
 }
 
-bool8 CreateRainSprite(void)
+static bool8 CreateRainSprite(void)
 {
     u8 spriteIndex;
     u8 spriteId;
@@ -1162,7 +1158,7 @@ bool8 CreateRainSprite(void)
     return TRUE;
 }
 
-bool8 UpdateVisibleRainSprites(void)
+static bool8 UpdateVisibleRainSprites(void)
 {
     if (gWeatherPtr->curRainSpriteIndex == gWeatherPtr->targetRainSpriteCount)
         return FALSE;
@@ -1184,7 +1180,7 @@ bool8 UpdateVisibleRainSprites(void)
     return TRUE;
 }
 
-void DestroyRainSprites(void)
+static void DestroyRainSprites(void)
 {
     u16 i;
 
@@ -1250,7 +1246,7 @@ bool8 Snow_Finish(void)
     return FALSE;
 }
 
-bool8 UpdateVisibleSnowflakeSprites(void)
+static bool8 UpdateVisibleSnowflakeSprites(void)
 {
     if (gWeatherPtr->snowflakeSpriteCount == gWeatherPtr->targetSnowflakeSpriteCount)
         return FALSE;
@@ -1267,7 +1263,7 @@ bool8 UpdateVisibleSnowflakeSprites(void)
     return gWeatherPtr->snowflakeSpriteCount != gWeatherPtr->targetSnowflakeSpriteCount;
 }
 
-bool8 CreateSnowflakeSprite(void)
+static bool8 CreateSnowflakeSprite(void)
 {
     u8 spriteId = CreateSpriteAtEnd(&sSnowflakeSpriteTemplate, 0, 0, 78);
     if (spriteId == MAX_SPRITES)
@@ -1280,7 +1276,7 @@ bool8 CreateSnowflakeSprite(void)
     return TRUE;
 }
 
-bool8 DestroySnowflakeSprite(void)
+static bool8 DestroySnowflakeSprite(void)
 {
     if (gWeatherPtr->snowflakeSpriteCount)
     {
@@ -1291,7 +1287,7 @@ bool8 DestroySnowflakeSprite(void)
     return FALSE;
 }
 
-void InitSnowflakeSpriteMovement(struct Sprite *sprite)
+static void InitSnowflakeSpriteMovement(struct Sprite *sprite)
 {
     u16 rand;
     u16 x = ((sprite->data[4] * 5) & 7) * 30 + (Random() % 30);
@@ -1310,7 +1306,7 @@ void InitSnowflakeSpriteMovement(struct Sprite *sprite)
     sprite->data[5] = 0;
 }
 
-void WaitSnowflakeSprite(struct Sprite *sprite)
+static void WaitSnowflakeSprite(struct Sprite *sprite)
 {
     // Timer is never incremented
     if (gWeatherPtr->snowflakeTimer > 18)
@@ -1323,7 +1319,7 @@ void WaitSnowflakeSprite(struct Sprite *sprite)
     }
 }
 
-void UpdateSnowflakeSprite(struct Sprite *sprite)
+static void UpdateSnowflakeSprite(struct Sprite *sprite)
 {
     s16 x;
     s16 y;
@@ -1562,7 +1558,7 @@ bool8 Thunderstorm_Finish(void)
     return TRUE;
 }
 
-void EnqueueThunder(u16 waitFrames)
+static void EnqueueThunder(u16 waitFrames)
 {
     if (!gWeatherPtr->thunderEnqueued)
     {
@@ -1571,7 +1567,7 @@ void EnqueueThunder(u16 waitFrames)
     }
 }
 
-void UpdateThunderSound(void)
+static void UpdateThunderSound(void)
 {
     if (gWeatherPtr->thunderEnqueued == TRUE)
     {
@@ -1673,7 +1669,7 @@ bool8 FogHorizontal_Finish(void)
     return TRUE;
 }
 
-void FogHorizontalSpriteCallback(struct Sprite *sprite)
+static void FogHorizontalSpriteCallback(struct Sprite *sprite)
 {
     sprite->y2 = (u8)gSpriteCoordOffsetY;
     sprite->x = gWeatherPtr->fogHScrollPosX + 32 + sprite->data[0] * 64;
@@ -1684,7 +1680,7 @@ void FogHorizontalSpriteCallback(struct Sprite *sprite)
     }
 }
 
-void CreateFogHorizontalSprites(void)
+static void CreateFogHorizontalSprites(void)
 {
     u16 i;
     u8 spriteId;
@@ -1715,7 +1711,7 @@ void CreateFogHorizontalSprites(void)
     }
 }
 
-void DestroyFogHorizontalSprites(void)
+static void DestroyFogHorizontalSprites(void)
 {
     u16 i;
 
@@ -1810,12 +1806,12 @@ bool8 Ash_Finish(void)
     return TRUE;
 }
 
-void LoadAshSpriteSheet(void)
+static void LoadAshSpriteSheet(void)
 {
     LoadSpriteSheet(&sAshSpriteSheet);
 }
 
-void CreateAshSprites(void)
+static void CreateAshSprites(void)
 {
     u8 i;
     u8 spriteId;
@@ -1845,7 +1841,7 @@ void CreateAshSprites(void)
     }
 }
 
-void DestroyAshSprites(void)
+static void DestroyAshSprites(void)
 {
     u16 i;
 
@@ -1862,7 +1858,7 @@ void DestroyAshSprites(void)
     }
 }
 
-void UpdateAshSprite(struct Sprite *sprite)
+static void UpdateAshSprite(struct Sprite *sprite)
 {
     if (++sprite->data[1] > 5)
     {
@@ -1952,7 +1948,7 @@ bool8 FogDiagonal_Finish(void)
     return TRUE;
 }
 
-void UpdateFogDiagonalMovement(void)
+static void UpdateFogDiagonalMovement(void)
 {
     if (++gWeatherPtr->fogDScrollXCounter > 2)
     {
@@ -1970,7 +1966,7 @@ void UpdateFogDiagonalMovement(void)
     gWeatherPtr->fogDPosY = gSpriteCoordOffsetY + gWeatherPtr->fogDYOffset;
 }
 
-void CreateFogDiagonalSprites(void)
+static void CreateFogDiagonalSprites(void)
 {
     u16 i;
     struct SpriteSheet fogDiagonalSpriteSheet;
@@ -2001,7 +1997,7 @@ void CreateFogDiagonalSprites(void)
     }
 }
 
-void DestroyFogDiagonalSprites(void)
+static void DestroyFogDiagonalSprites(void)
 {
     u16 i;
 
@@ -2018,7 +2014,7 @@ void DestroyFogDiagonalSprites(void)
     }
 }
 
-void UpdateFogDiagonalSprite(struct Sprite *sprite)
+static void UpdateFogDiagonalSprite(struct Sprite *sprite)
 {
     sprite->y2 = gWeatherPtr->fogDPosY;
     sprite->x = gWeatherPtr->fogDBaseSpritesX + 32 + sprite->data[0] * 64;
@@ -2108,7 +2104,7 @@ bool8 Sandstorm_Finish(void)
     return TRUE;
 }
 
-void UpdateSandstormWaveIndex(void)
+static void UpdateSandstormWaveIndex(void)
 {
     if (gWeatherPtr->sandstormWaveCounter++ > 4)
     {
@@ -2117,7 +2113,7 @@ void UpdateSandstormWaveIndex(void)
     }
 }
 
-void UpdateSandstormMovement(void)
+static void UpdateSandstormMovement(void)
 {
     gWeatherPtr->sandstormXOffset -= gSineTable[gWeatherPtr->sandstormWaveIndex] * 4;
     gWeatherPtr->sandstormYOffset -= gSineTable[gWeatherPtr->sandstormWaveIndex];
@@ -2125,7 +2121,7 @@ void UpdateSandstormMovement(void)
     gWeatherPtr->sandstormPosY = gSpriteCoordOffsetY + (gWeatherPtr->sandstormYOffset >> 8);
 }
 
-void DestroySandstormSprites(void)
+static void DestroySandstormSprites(void)
 {
     u16 i;
 
@@ -2153,7 +2149,7 @@ void DestroySandstormSprites(void)
     }
 }
 
-void CreateSandstormSprites(void)
+static void CreateSandstormSprites(void)
 {
     u16 i;
     u8 spriteId;
@@ -2181,7 +2177,7 @@ void CreateSandstormSprites(void)
     }
 }
 
-void CreateSwirlSandstormSprites(void)
+static void CreateSwirlSandstormSprites(void)
 {
     u16 i;
     u8 spriteId;
@@ -2214,7 +2210,7 @@ void CreateSwirlSandstormSprites(void)
     }
 }
 
-void UpdateSandstormSprite(struct Sprite *sprite)
+static void UpdateSandstormSprite(struct Sprite *sprite)
 {
     sprite->y2 = gWeatherPtr->sandstormPosY;
     sprite->x = gWeatherPtr->sandstormBaseSpritesX + 32 + sprite->data[0] * 64;
@@ -2225,13 +2221,13 @@ void UpdateSandstormSprite(struct Sprite *sprite)
     }
 }
 
-void WaitSandSwirlSpriteEntrance(struct Sprite *sprite)
+static void WaitSandSwirlSpriteEntrance(struct Sprite *sprite)
 {
     if (--sprite->data[3] == -1)
         sprite->callback = UpdateSandstormSwirlSprite;
 }
 
-void UpdateSandstormSwirlSprite(struct Sprite *sprite)
+static void UpdateSandstormSwirlSprite(struct Sprite *sprite)
 {
     u32 x, y;
 
@@ -2320,7 +2316,7 @@ bool8 Bubbles_Finish(void)
     return TRUE;
 }
 
-void CreateBubbleSprite(u16 coordsIndex)
+static void CreateBubbleSprite(u16 coordsIndex)
 {
     s16 x = sBubbleStartCoords[coordsIndex][0];
     s16 y = sBubbleStartCoords[coordsIndex][1] - gSpriteCoordOffsetY;
@@ -2336,7 +2332,7 @@ void CreateBubbleSprite(u16 coordsIndex)
     }
 }
 
-void DestroyBubbleSprites(void)
+static void DestroyBubbleSprites(void)
 {
     u16 i;
 
@@ -2353,7 +2349,7 @@ void DestroyBubbleSprites(void)
     }
 }
 
-void UpdateBubbleSprite(struct Sprite *sprite)
+static void UpdateBubbleSprite(struct Sprite *sprite)
 {
     ++sprite->data[0];
     if (++sprite->data[0] > 8) // double increment
@@ -2376,13 +2372,13 @@ void UpdateBubbleSprite(struct Sprite *sprite)
         DestroySprite(sprite);
 }
 
-void UnusedSetCurrentAbnormalWeather(u32 weather, u32 unknown)
+static void UnusedSetCurrentAbnormalWeather(u32 weather, u32 unknown)
 {
     sCurrentAbnormalWeather = weather;
     sUnusedWeatherRelated = unknown;
 }
 
-void Task_DoAbnormalWeather(u8 taskId)
+static void Task_DoAbnormalWeather(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
 
@@ -2409,7 +2405,7 @@ void Task_DoAbnormalWeather(u8 taskId)
     }
 }
 
-void CreateAbnormalWeatherTask(void)
+static void CreateAbnormalWeatherTask(void)
 {
     u8 taskId = CreateTask(Task_DoAbnormalWeather, 0);
     s16 *data = gTasks[taskId].data;
@@ -2505,7 +2501,7 @@ void ResumePausedWeather(void)
     SetCurrentAndNextWeather(weather);
 }
 
-u8 TranslateWeatherNum(u8 weather)
+static u8 TranslateWeatherNum(u8 weather)
 {
     switch (weather)
     {
@@ -2538,7 +2534,7 @@ void UpdateWeatherPerDay(u16 increment)
     gSaveBlock1Ptr->weatherCycleStage = weatherStage;
 }
 
-void UpdateRainCounter(u8 newWeather, u8 oldWeather)
+static void UpdateRainCounter(u8 newWeather, u8 oldWeather)
 {
     if (newWeather != oldWeather
      && (newWeather == WEATHER_RAIN || newWeather == WEATHER_RAIN_THUNDERSTORM))

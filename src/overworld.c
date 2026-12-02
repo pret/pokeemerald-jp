@@ -1423,7 +1423,7 @@ __attribute__((naked)) void LoadMapFromCameraTransition(u8 mapGroup, u8 mapNum)
         "_08084A7E:\n\t"
         "	lsls r0, r4, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
-        "	bl ApplyWeatherGammaShiftToPal\n\t"
+        "	bl ApplyWeatherColorMapToPal\n\t"
         "	adds r4, #1\n\t"
         "	cmp r4, #0xc\n\t"
         "	ble _08084A7E\n\t"

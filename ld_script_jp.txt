@@ -2680,12 +2680,8 @@ SECTIONS {
         data/map_events.o(.rodata.map_events);
         src/battle_anim_status_effects.o(.rodata);
         src/title_screen.o(.rodata);
-        src/field_weather.o(.rodata.field_weather_drought_data);
-        src/field_weather.o(.rodata.field_weather_pointer_data);
-        src/field_weather.o(.rodata.field_weather_static_data);
-        src/field_weather_effect.o(.rodata.field_weather_effect_resource_data);
-        src/field_weather_effect.o(.rodata.field_weather_effect_static_data);
-        src/field_weather_effect.o(.rodata.field_weather_effect_weather_cycle_data);
+        src/field_weather.o(.rodata);
+        src/field_weather_effect.o(.rodata);
         src/field_screen_effect.o(.rodata.field_screen_effect_flash_data);
         src/battle_setup.o(.rodata.battle_setup_core_data);
         src/battle_setup.o(.rodata.battle_setup_rematch_data);
