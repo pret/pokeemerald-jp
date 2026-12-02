@@ -57,11 +57,8 @@ static void JamContestant(u8, u8);
 static s16 RoundTowardsZero(s16);
 static s16 RoundUp(s16);
 
-#define CONTEST_EFFECT_DATA __attribute__((section(".rodata.contest_effect_data")))
 
 #include "data/contest_moves.h"
-
-#undef CONTEST_EFFECT_DATA
 
 bool8 AreMovesContestCombo(u16 lastMove, u16 nextMove)
 {
@@ -83,9 +80,10 @@ bool8 AreMovesContestCombo(u16 lastMove, u16 nextMove)
         return FALSE;
 }
 
-// A highly appealing move.
-static void ContestEffect_HighlyAppealing(void)
+// Makes the next turn's order more easily scrambled.
+static void ContestEffect_MakeScramblingTurnOrderEasier(void)
 {
+    // dummied out?
 }
 
 // After this move, the user is more easily startled.
@@ -840,10 +838,9 @@ static void ContestEffect_NextAppealLater(void)
     }
 }
 
-// Makes the next turn's order more easily scrambled.
-static void ContestEffect_MakeScramblingTurnOrderEasier(void)
+// A highly appealing move.
+static void ContestEffect_HighlyAppealing(void)
 {
-    // dummied out?
 }
 
 // Scrambles the order of appeals on the next turn.

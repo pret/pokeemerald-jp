@@ -77,34 +77,29 @@ struct NamingScreenData
     MainCallback returnCallback;
 };
 
-static struct NamingScreenData *sNamingScreen __attribute__((section(".bss.sNamingScreen"), used)) = NULL;
+EWRAM_DATA static struct NamingScreenData *sNamingScreen = NULL;
 
-#define NAMING_SCREEN_PC_TRANSFER_MESSAGES __attribute__((section(".rodata.naming_screen_pc_transfer_messages"), aligned(4), used))
-#define NAMING_SCREEN_ALPHABET_TEXT __attribute__((section(".rodata.naming_screen_alphabet_text"), aligned(1), used))
 
-static const u8 *const sTransferredToPCMessages[] NAMING_SCREEN_PC_TRANSFER_MESSAGES =
-{
-    gText_PkmnTransferredSomeonesPC,
-    gText_PkmnTransferredLanettesPC,
-    gText_PkmnTransferredSomeonesPCBoxFull,
-    gText_PkmnTransferredLanettesPCBoxFull,
-};
 
-NAMING_SCREEN_ALPHABET_TEXT static const u8 sText_AlphabetUpperLower[] = _("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!");
 
-#define NAMING_SCREEN_JP_PC_ICONS __attribute__((section(".rodata.graphics_naming_screen_jp_pc_icons"), aligned(1)))
 
-static const u8 sPCIconOff_Gfx[] NAMING_SCREEN_JP_PC_ICONS = INCGFX_U8("graphics/naming_screen/pc_icon_off.png", ".4bpp");
-static const u8 sPCIconOn_Gfx[] NAMING_SCREEN_JP_PC_ICONS = INCGFX_U8("graphics/naming_screen/pc_icon_on.png", ".4bpp");
 
-#undef NAMING_SCREEN_JP_PC_ICONS
 
-#define NAMING_SCREEN_JP_PALETTES __attribute__((section(".rodata.graphics_naming_screen_jp_palettes"), aligned(1)))
 
-static const u16 sKeyboard_Pal[] NAMING_SCREEN_JP_PALETTES = INCGFX_U16("graphics/naming_screen/keyboard.pal", ".gbapal");
-static const u16 sRival_Pal[] NAMING_SCREEN_JP_PALETTES = INCGFX_U16("graphics/naming_screen/rival.pal", ".gbapal");
 
-#undef NAMING_SCREEN_JP_PALETTES
+
+
+
+
+
+
+
+static const u8 sPCIconOff_Gfx[];
+static const u8 sPCIconOn_Gfx[];
+static const u16 sKeyboard_Pal[];
+static const u16 sRival_Pal[];
+static const u8 *const sTransferredToPCMessages[];
+static const u8 sText_AlphabetUpperLower[];
 
 __attribute__((naked)) void DoNamingScreen(u8 templateNum, u8 *destBuffer, u16 monSpecies, u16 monGender, u32 monPersonality, MainCallback returnCallback)
 {
@@ -5587,279 +5582,59 @@ __attribute__((naked)) void sub_080E48E0(void)
 }
 
 // Naming Screen dispatch tables retain the JP ROM's mid59 layout.
-#define NAMING_SCREEN_BASE_LAYOUT __attribute__((section(".rodata.naming_screen_base_layout")))
-#define NAMING_SCREEN_PAGE_SWAP_ANIM __attribute__((section(".rodata.naming_screen_page_swap_anim")))
-#define NAMING_SCREEN_CURSOR_ANIM_OFFSETS __attribute__((section(".rodata.naming_screen_cursor_anim_offsets")))
-#define NAMING_SCREEN_BUTTON_KEY_ROLES __attribute__((section(".rodata.naming_screen_button_key_roles")))
-#define NAMING_SCREEN_PAGE_SWAP_SPRITE __attribute__((section(".rodata.naming_screen_page_swap_sprite")))
-#define NAMING_SCREEN_PAGE_SWAP_PAL_TAGS __attribute__((section(".rodata.naming_screen_page_swap_pal_tags")))
-#define NAMING_SCREEN_PAGE_SWAP_GFX_TAGS __attribute__((section(".rodata.naming_screen_page_swap_gfx_tags")))
-#define NAMING_SCREEN_UI_LAYOUT __attribute__((section(".rodata.naming_screen_ui_layout")))
-#define NAMING_SCREEN_SPRITE_LAYOUT __attribute__((section(".rodata.naming_screen_sprite_layout")))
-#define NAMING_SCREEN_SPRITE_RESOURCES __attribute__((section(".rodata.naming_screen_sprite_resources")))
-#define NAMING_SCREEN_ICON_FUNCS __attribute__((section(".rodata.naming_screen_icon_funcs")))
-#define NAMING_SCREEN_KEY_HANDLERS __attribute__((section(".rodata.naming_screen_key_handlers")))
-#define NAMING_SCREEN_INPUT_FUNCS __attribute__((section(".rodata.naming_screen_input_funcs")))
-#define NAMING_SCREEN_DPAD_MOVEMENT __attribute__((section(".rodata.naming_screen_dpad_movement")))
-#define NAMING_SCREEN_DRAW_TEXT __attribute__((section(".rodata.naming_screen_draw_text")))
-#define NAMING_SCREEN_DRAW_GENDER __attribute__((section(".rodata.naming_screen_draw_gender")))
-#define NAMING_SCREEN_GENDER_COLORS __attribute__((section(".rodata.naming_screen_gender_colors")))
-#define NAMING_SCREEN_CHARACTER_TRANSFORM __attribute__((section(".rodata.naming_screen_character_transform")))
 
-NAMING_SCREEN_BASE_LAYOUT static const struct BgTemplate sBgTemplates[] =
-{
-    {
-        .bg = 0,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 30,
-        .priority = 0,
-    },
-    {
-        .bg = 1,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 29,
-        .priority = 1,
-    },
-    {
-        .bg = 2,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 28,
-        .priority = 2,
-    },
-    {
-        .bg = 3,
-        .charBaseIndex = 3,
-        .mapBaseIndex = 31,
-        .priority = 3,
-    },
-};
 
-NAMING_SCREEN_BASE_LAYOUT static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
-{
-    [WIN_KB_PAGE_1] = {
-        .bg = 1,
-        .tilemapLeft = 3,
-        .tilemapTop = 10,
-        .width = 19,
-        .height = 8,
-        .paletteNum = 10,
-        .baseBlock = 0x030,
-    },
-    [WIN_KB_PAGE_2] = {
-        .bg = 2,
-        .tilemapLeft = 3,
-        .tilemapTop = 10,
-        .width = 19,
-        .height = 8,
-        .paletteNum = 10,
-        .baseBlock = 0x0C8,
-    },
-    [WIN_TEXT_ENTRY] = {
-        .bg = 3,
-        .tilemapLeft = 8,
-        .tilemapTop = 6,
-        .width = 17,
-        .height = 2,
-        .paletteNum = 10,
-        .baseBlock = 0x030,
-    },
-    [WIN_TEXT_ENTRY_BOX] = {
-        .bg = 3,
-        .tilemapLeft = 8,
-        .tilemapTop = 4,
-        .width = 17,
-        .height = 2,
-        .paletteNum = 10,
-        .baseBlock = 0x052,
-    },
-    [WIN_BANNER] = {
-        .bg = 0,
-        .tilemapLeft = 0,
-        .tilemapTop = 0,
-        .width = DISPLAY_TILE_WIDTH,
-        .height = 2,
-        .paletteNum = 11,
-        .baseBlock = 0x074,
-    },
-    DUMMY_WIN_TEMPLATE,
-};
+
+
 
 // Player and Walda phrase screens use the second JP page-mapping row.
-NAMING_SCREEN_BASE_LAYOUT static const u8 sPageToNextGfxId[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
-{
-    [PAGE_MAPPING_BOX_OR_MON] = { PAGE_SWAP_UPPER, PAGE_SWAP_OTHERS, PAGE_SWAP_LOWER },
-    [PAGE_MAPPING_PLAYER_OR_WALDA] = { PAGE_SWAP_UPPER, PAGE_SWAP_LOWER, PAGE_SWAP_OTHERS },
-};
 
-NAMING_SCREEN_BASE_LAYOUT static const u8 sPageToNextKeyboardId[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
-{
-    [PAGE_MAPPING_BOX_OR_MON] = { KEYBOARD_LETTERS_UPPER, KEYBOARD_SYMBOLS, KEYBOARD_LETTERS_LOWER },
-    [PAGE_MAPPING_PLAYER_OR_WALDA] = { KEYBOARD_LETTERS_UPPER, KEYBOARD_LETTERS_LOWER, KEYBOARD_SYMBOLS },
-};
 
-NAMING_SCREEN_BASE_LAYOUT static const u8 sPageToKeyboardId[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
-{
-    [PAGE_MAPPING_BOX_OR_MON] = { KEYBOARD_LETTERS_LOWER, KEYBOARD_LETTERS_UPPER, KEYBOARD_SYMBOLS },
-    [PAGE_MAPPING_PLAYER_OR_WALDA] = { KEYBOARD_SYMBOLS, KEYBOARD_LETTERS_UPPER, KEYBOARD_LETTERS_LOWER },
-};
 
-NAMING_SCREEN_PAGE_SWAP_ANIM static void (*const sPageSwapAnimStateFuncs[])(void) =
-{
-    PageSwapAnimState_Init,
-    PageSwapAnimState_1,
-    PageSwapAnimState_2,
-    PageSwapAnimState_Done,
-};
 
-NAMING_SCREEN_CURSOR_ANIM_OFFSETS static const s16 sInputArrowXOffsets[] =
-{
-    0,
-    -4,
-    -2,
-    -1,
-};
 
-NAMING_SCREEN_CURSOR_ANIM_OFFSETS static const s16 sUnderscoreYOffsets[] =
-{
-    2,
-    3,
-    2,
-    1,
-};
 
-NAMING_SCREEN_BUTTON_KEY_ROLES static const u8 sButtonKeyRoles[] =
-{
-    1,
-    2,
-    3,
-};
 
-NAMING_SCREEN_PAGE_SWAP_SPRITE static void (*const sPageSwapSpriteFuncs[])(void) =
-{
-    sub_080E356C,
-    sub_080E35C0,
-    sub_080E35C4,
-    sub_080E3638,
-};
 
-NAMING_SCREEN_PAGE_SWAP_PAL_TAGS static const u16 sPageSwapPalTags[] =
-{
-    1,
-    3,
-    2,
-};
 
-NAMING_SCREEN_PAGE_SWAP_GFX_TAGS static const u16 sPageSwapGfxTags[] =
-{
-    4,
-    6,
-    5,
-};
 
-NAMING_SCREEN_ICON_FUNCS static void (*const sIconFunctions[])(void) =
-{
-    TaskDummy2,
-    NamingScreen_CreatePlayerIcon,
-    NamingScreen_CreatePCIcon,
-    NamingScreen_CreateMonIcon,
-    NamingScreen_CreateWandaDadIcon,
-};
 
-NAMING_SCREEN_KEY_HANDLERS static void (*const sKeyboardKeyHandlers[])(void) =
-{
-    KeyboardKeyHandler_Character,
-    KeyboardKeyHandler_Page,
-    KeyboardKeyHandler_Backspace,
-    KeyboardKeyHandler_OK,
-};
 
-NAMING_SCREEN_INPUT_FUNCS static void (*const sInputFuncs[])(void) =
-{
-    InputState_2,
-    InputState_Enabled,
-    sub_080E3BD0,
-};
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 // These mirror pret's local HandleDpadMovement tables in a JP ROM-stable slice.
-NAMING_SCREEN_DPAD_MOVEMENT static const s16 sDpadDeltaX[] =
-{
-    0,
-    0,
-    0,
-    -1,
-    1,
-};
 
-NAMING_SCREEN_DPAD_MOVEMENT static const s16 sDpadDeltaY[] =
-{
-    0,
-    -1,
-    1,
-    0,
-    0,
-};
 
-NAMING_SCREEN_DPAD_MOVEMENT static const s16 sKeyRowToButtonRow[] =
-{
-    0,
-    1,
-    1,
-    2,
-};
 
-NAMING_SCREEN_DPAD_MOVEMENT static const s16 sButtonRowToKeyRow[] =
-{
-    0,
-    0,
-    3,
-};
 
-NAMING_SCREEN_DRAW_TEXT static void (*const sDrawTextEntryBoxFuncs[])(void) =
-{
-    sub_080E3D50,
-    sub_080E3D50,
-    sub_080E3DA4,
-    sub_080E3DA4,
-    sub_080E3D50,
-};
 
-NAMING_SCREEN_DRAW_GENDER static void (*const sDrawGenderIconFuncs[])(void) =
-{
-    sub_080E3E78,
-    sub_080E3E7C,
-};
 
-NAMING_SCREEN_GENDER_COLORS static const u8 sGenderColors[2][3] =
-{
-    { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_BLUE, TEXT_COLOR_BLUE },
-    { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_RED, TEXT_COLOR_RED },
-};
+
+
+
+
+
+
+
 
 // The JP character-transform button cycles kana variants, letter case, and digits.
-NAMING_SCREEN_CHARACTER_TRANSFORM static const u8 sCharacterTransformSourceChars[] = _(
-    "あいうえおかきくけこさしすせそたちつてとはひふへほやゆよゃゅょぁぃぅぇぉがぎぐげござじずぜぞだぢづでどっばびぶべぼぱぴぷぺぽ"
-    "アイウエオカキクケコサシスセソタチツテトハヒフヘホヤユヨャュョァィゥェォガギグゲゴザジズゼゾダヂヅデドッバビブベボパピプペポ"
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    "abcdefghijklmnopqrstuvwxyz"
-    "0123456789"
-);
 
-NAMING_SCREEN_CHARACTER_TRANSFORM static const u8 sCharacterTransformTargetChars[] = __(
-    "ぁぃぅぇぉがぎぐげござじずぜぞだぢづでどばびぶべぼゃゅょやゆよあいうえおかきくけこさしすせそたちってとつぱぴぷぺぽはひふへほ"
-    "ァィゥェォガギグゲゴザジズゼゾダヂヅデドバビブベボャュョヤユヨアイウエオカキクケコサシスセソタチッテトツパピプペポハヒフヘホ"
-    "abcdefghijklmnopqrstuvwxyz"
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-    "1234567890"
-);
 
-NAMING_SCREEN_CHARACTER_TRANSFORM static const u8 sKeyboardPagePaletteIds[] =
-{
-    2,
-    1,
-    3,
-    0,
-    0,
-};
+
+
+
 
 // The JP page labels use both 16x8 and 24x8 subsprite layouts.
 struct NamingScreenTemplate
@@ -5878,410 +5653,4 @@ struct TextColor
     u8 colors[3][4];
 };
 
-NAMING_SCREEN_UI_LAYOUT static const struct TextColor sTextColorStruct =
-{
-    {
-        { 0x0D, 1, 2, 0 },
-        { 0x0E, 1, 2, 0 },
-        { 0x0F, 1, 2, 0 },
-    },
-};
-
-NAMING_SCREEN_UI_LAYOUT static const u8 sFillValues[] =
-{
-    0xEE,
-    0xDD,
-    0xFF,
-};
-
-NAMING_SCREEN_UI_LAYOUT static const u8 *const sKeyboardTextColors[] =
-{
-    sTextColorStruct.colors[1],
-    sTextColorStruct.colors[0],
-    sTextColorStruct.colors[2],
-};
-
-NAMING_SCREEN_UI_LAYOUT static const u8 *const sKeyboardPageTilemaps[] =
-{
-    (const u8 *)gNamingScreenKeyboardHiragana_Tilemap,
-    (const u8 *)gNamingScreenKeyboardAlphabet_Tilemap,
-    (const u8 *)gNamingScreenKeyboardKatakana_Tilemap,
-    (const u8 *)gNamingScreenKeyboardHiragana_Tilemap,
-    (const u8 *)gNamingScreenKeyboardKatakana_Tilemap,
-    (const u8 *)gNamingScreenKeyboardAlphabet_Tilemap,
-};
-
-NAMING_SCREEN_UI_LAYOUT static const u8 sTextColor_Title[] =
-{
-    0x0F,
-    1,
-    2,
-};
-
-NAMING_SCREEN_UI_LAYOUT static const struct NamingScreenTemplate sPlayerNamingScreenTemplate =
-{
-    .copyExistingString = FALSE,
-    .maxChars = 5,
-    .iconFunction = 1,
-    .addGenderIcon = FALSE,
-    .initialPage = 1,
-    .unused = 0x23,
-    .title = gText_YourName,
-};
-
-NAMING_SCREEN_UI_LAYOUT static const struct NamingScreenTemplate sPCBoxNamingTemplate =
-{
-    .copyExistingString = FALSE,
-    .maxChars = 8,
-    .iconFunction = 2,
-    .addGenderIcon = FALSE,
-    .initialPage = 0,
-    .unused = 0x13,
-    .title = gText_BoxName,
-};
-
-NAMING_SCREEN_UI_LAYOUT static const struct NamingScreenTemplate sMonNamingScreenTemplate =
-{
-    .copyExistingString = FALSE,
-    .maxChars = 5,
-    .iconFunction = 3,
-    .addGenderIcon = TRUE,
-    .initialPage = 0,
-    .unused = 0x23,
-    .title = gText_PkmnsNickname,
-};
-
-NAMING_SCREEN_UI_LAYOUT static const struct NamingScreenTemplate sWaldaWordsScreenTemplate =
-{
-    .copyExistingString = TRUE,
-    .maxChars = 12,
-    .iconFunction = 4,
-    .addGenderIcon = FALSE,
-    .initialPage = 1,
-    .unused = 0x0B,
-    .title = gText_TellHimTheWords,
-};
-
-NAMING_SCREEN_UI_LAYOUT static const struct NamingScreenTemplate *const sNamingScreenTemplates[] =
-{
-    &sPlayerNamingScreenTemplate,
-    &sPCBoxNamingTemplate,
-    &sMonNamingScreenTemplate,
-    &sMonNamingScreenTemplate,
-    &sWaldaWordsScreenTemplate,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct OamData sOam_8x8 =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(8x8),
-    .x = 0,
-    .size = SPRITE_SIZE(8x8),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct OamData sOam_16x16 =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x16),
-    .x = 0,
-    .size = SPRITE_SIZE(16x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct OamData sOam_32x16 =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(32x16),
-    .x = 0,
-    .size = SPRITE_SIZE(32x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct Subsprite sSubsprites_PageSwapFrame[] =
-{
-    { .x = -20, .y = -16, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 0,  .priority = 1 },
-    { .x =  12, .y = -16, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8),  .tileOffset = 4,  .priority = 1 },
-    { .x = -20, .y =  -8, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 5,  .priority = 1 },
-    { .x =  12, .y =  -8, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8),  .tileOffset = 9,  .priority = 1 },
-    { .x = -20, .y =   0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 10, .priority = 1 },
-    { .x =  12, .y =   0, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8),  .tileOffset = 14, .priority = 1 },
-    { .x = -20, .y =   8, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 15, .priority = 1 },
-    { .x =  12, .y =   8, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8),  .tileOffset = 19, .priority = 1 },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct Subsprite sSubsprites_PageSwapText16x8[] =
-{
-    { .x = -12, .y = -4, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8), .tileOffset = 0, .priority = 1 },
-    { .x =   4, .y = -4, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8), .tileOffset = 1, .priority = 1 },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct Subsprite sSubsprites_PageSwapText24x8[] =
-{
-    { .x = -12, .y = -4, .shape = SPRITE_SHAPE(16x8), .size = SPRITE_SIZE(16x8), .tileOffset = 0, .priority = 1 },
-    { .x =   4, .y = -4, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8),  .tileOffset = 2, .priority = 1 },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct Subsprite sSubsprites_Button[] =
-{
-    { .x = -20, .y = -12, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 0,  .priority = 1 },
-    { .x =  12, .y = -12, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8),  .tileOffset = 4,  .priority = 1 },
-    { .x = -20, .y =  -4, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 5,  .priority = 1 },
-    { .x =  12, .y =  -4, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8),  .tileOffset = 9,  .priority = 1 },
-    { .x = -20, .y =   4, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 10, .priority = 1 },
-    { .x =  12, .y =   4, .shape = SPRITE_SHAPE(8x8),  .size = SPRITE_SIZE(8x8),  .tileOffset = 14, .priority = 1 },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct Subsprite sSubsprites_PCIcon[] =
-{
-    { .x = -8, .y = -12, .shape = SPRITE_SHAPE(16x8), .size = SPRITE_SIZE(16x8), .tileOffset = 0, .priority = 3 },
-    { .x = -8, .y =  -4, .shape = SPRITE_SHAPE(16x8), .size = SPRITE_SIZE(16x8), .tileOffset = 2, .priority = 3 },
-    { .x = -8, .y =   4, .shape = SPRITE_SHAPE(16x8), .size = SPRITE_SIZE(16x8), .tileOffset = 4, .priority = 3 },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SubspriteTable sSubspriteTable_PageSwapFrame[] =
-{
-    { ARRAY_COUNT(sSubsprites_PageSwapFrame), sSubsprites_PageSwapFrame },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SubspriteTable sSubspriteTable_PageSwapText[] =
-{
-    { ARRAY_COUNT(sSubsprites_PageSwapText16x8), sSubsprites_PageSwapText16x8 },
-    { ARRAY_COUNT(sSubsprites_PageSwapText24x8), sSubsprites_PageSwapText24x8 },
-    { ARRAY_COUNT(sSubsprites_PageSwapText16x8), sSubsprites_PageSwapText16x8 },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SubspriteTable sSubspriteTable_Button[] =
-{
-    { ARRAY_COUNT(sSubsprites_Button), sSubsprites_Button },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SubspriteTable sSubspriteTable_PCIcon[] =
-{
-    { ARRAY_COUNT(sSubsprites_PCIcon), sSubsprites_PCIcon },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteFrameImage sImageTable_PCIcon[] =
-{
-    { sPCIconOff_Gfx, sizeof(sPCIconOff_Gfx) },
-    { sPCIconOn_Gfx, sizeof(sPCIconOn_Gfx) },
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const union AnimCmd sAnim_Loop[] =
-{
-    ANIMCMD_FRAME(0, 1),
-    ANIMCMD_JUMP(0),
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const union AnimCmd sAnim_CursorSquish[] =
-{
-    ANIMCMD_FRAME(4, 8),
-    ANIMCMD_FRAME(8, 8),
-    ANIMCMD_END,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const union AnimCmd sAnim_PCIcon[] =
-{
-    ANIMCMD_FRAME(0, 2),
-    ANIMCMD_FRAME(1, 2),
-    ANIMCMD_JUMP(0),
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const union AnimCmd *const sAnims_Loop[] =
-{
-    sAnim_Loop,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const union AnimCmd *const sAnims_Cursor[] =
-{
-    sAnim_Loop,
-    sAnim_CursorSquish,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const union AnimCmd *const sAnims_PCIcon[] =
-{
-    sAnim_PCIcon,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteTemplate sSpriteTemplate_PageSwapFrame =
-{
-    .tileTag = 2,
-    .paletteTag = 4,
-    .oam = &sOam_8x8,
-    .anims = sAnims_Loop,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (SpriteCallback)sub_080E3544,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteTemplate sSpriteTemplate_PageSwapButton =
-{
-    .tileTag = 3,
-    .paletteTag = 1,
-    .oam = &sOam_32x16,
-    .anims = sAnims_Loop,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteTemplate sSpriteTemplate_PageSwapText =
-{
-    .tileTag = 4,
-    .paletteTag = 4,
-    .oam = &sOam_8x8,
-    .anims = sAnims_Loop,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteTemplate sSpriteTemplate_BackButton =
-{
-    .tileTag = 0,
-    .paletteTag = 6,
-    .oam = &sOam_8x8,
-    .anims = sAnims_Loop,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteTemplate sSpriteTemplate_OkButton =
-{
-    .tileTag = 1,
-    .paletteTag = 7,
-    .oam = &sOam_8x8,
-    .anims = sAnims_Loop,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteTemplate sSpriteTemplate_Cursor =
-{
-    .tileTag = 7,
-    .paletteTag = 5,
-    .oam = &sOam_16x16,
-    .anims = sAnims_Cursor,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (SpriteCallback)sub_080E3060,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteTemplate sSpriteTemplate_InputArrow =
-{
-    .tileTag = 10,
-    .paletteTag = 3,
-    .oam = &sOam_8x8,
-    .anims = sAnims_Loop,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (SpriteCallback)sub_080E3144,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteTemplate sSpriteTemplate_Underscore =
-{
-    .tileTag = 11,
-    .paletteTag = 3,
-    .oam = &sOam_8x8,
-    .anims = sAnims_Loop,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (SpriteCallback)sub_080E3190,
-};
-
-NAMING_SCREEN_SPRITE_LAYOUT static const struct SpriteTemplate sSpriteTemplate_PCIcon =
-{
-    .tileTag = 0xFFFF,
-    .paletteTag = 0,
-    .oam = &sOam_8x8,
-    .anims = sAnims_PCIcon,
-    .images = sImageTable_PCIcon,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-NAMING_SCREEN_SPRITE_RESOURCES static const u8 *const sNamingScreenKeyboardText[][4] =
-{
-    {
-        gText_NamingScreenKeyboard_Katakana1,
-        gText_NamingScreenKeyboard_Katakana2,
-        gText_NamingScreenKeyboard_Katakana3,
-        gText_NamingScreenKeyboard_Katakana4,
-    },
-    {
-        gText_NamingScreenKeyboard_Hiragana1,
-        gText_NamingScreenKeyboard_Hiragana2,
-        gText_NamingScreenKeyboard_Hiragana3,
-        gText_NamingScreenKeyboard_Hiragana4,
-    },
-    {
-        gText_NamingScreenKeyboard_LatinUpper1,
-        gText_NamingScreenKeyboard_LatinUpper2,
-        gText_NamingScreenKeyboard_LatinLower1,
-        gText_NamingScreenKeyboard_LatinLower2,
-    },
-};
-
-NAMING_SCREEN_SPRITE_RESOURCES static const struct SpriteSheet sSpriteSheets[] =
-{
-    { gNamingScreenBackButton_Gfx, 0x1E0, 0 },
-    { gNamingScreenOKButton_Gfx, 0x1E0, 1 },
-    { gNamingScreenPageSwapFrame_Gfx, 0x280, 2 },
-    { gNamingScreenPageSwapButton_Gfx, 0x100, 3 },
-    { gNamingScreenPageSwapHiragana_Gfx, 0x040, 4 },
-    { gNamingScreenPageSwapKatakana_Gfx, 0x040, 5 },
-    { gNamingScreenPageSwapAlphabet_Gfx, 0x060, 6 },
-    { gNamingScreenCursor_Gfx, 0x080, 7 },
-    { gNamingScreenCursorSquished_Gfx, 0x080, 8 },
-    { gNamingScreenCursorFilled_Gfx, 0x080, 9 },
-    { gNamingScreenInputArrow_Gfx, 0x020, 10 },
-    { gNamingScreenUnderscore_Gfx, 0x020, 11 },
-    { NULL, 0, 0 },
-};
-
-NAMING_SCREEN_SPRITE_RESOURCES static const struct SpritePalette sSpritePalettes[] =
-{
-    { gNamingScreenMenu_Pal[0], 0 },
-    { gNamingScreenMenu_Pal[1], 1 },
-    { gNamingScreenMenu_Pal[2], 2 },
-    { gNamingScreenMenu_Pal[3], 3 },
-    { gNamingScreenMenu_Pal[4], 4 },
-    { gNamingScreenMenu_Pal[5], 5 },
-    { gNamingScreenMenu_Pal[4], 6 },
-    { gNamingScreenMenu_Pal[4], 7 },
-    { NULL, 0 },
-};
-
-#undef NAMING_SCREEN_PAGE_SWAP_ANIM
-#undef NAMING_SCREEN_BUTTON_KEY_ROLES
-#undef NAMING_SCREEN_PAGE_SWAP_SPRITE
-#undef NAMING_SCREEN_PAGE_SWAP_PAL_TAGS
-#undef NAMING_SCREEN_PAGE_SWAP_GFX_TAGS
-#undef NAMING_SCREEN_UI_LAYOUT
-#undef NAMING_SCREEN_SPRITE_LAYOUT
-#undef NAMING_SCREEN_SPRITE_RESOURCES
-#undef NAMING_SCREEN_ICON_FUNCS
-#undef NAMING_SCREEN_KEY_HANDLERS
-#undef NAMING_SCREEN_INPUT_FUNCS
-#undef NAMING_SCREEN_DPAD_MOVEMENT
-#undef NAMING_SCREEN_DRAW_TEXT
-#undef NAMING_SCREEN_DRAW_GENDER
-#undef NAMING_SCREEN_GENDER_COLORS
-#undef NAMING_SCREEN_CHARACTER_TRANSFORM
+#include "data/naming_screen.h"

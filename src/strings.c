@@ -37,8 +37,6 @@
 #define STRINGS_TRADE_TEXT_BODY __attribute__((section(".rodata.strings_trade_text_body"), aligned(1)))
 #define STRINGS_SUMMARY_TEXT __attribute__((section(".rodata.strings_summary_text"), aligned(1)))
 #define STRINGS_MAIN_MENU __attribute__((section(".rodata.strings_main_menu")))
-#define STRINGS_NAMING_SCREEN_TEXT __attribute__((section(".rodata.strings_naming_screen_text"), aligned(1)))
-#define STRINGS_NAMING_SCREEN_LEGACY __attribute__((section(".rodata.strings_naming_screen_legacy"), aligned(1)))
 #define STRINGS_EASY_CHAT_MESSAGES __attribute__((section(".rodata.strings_easy_chat_messages"), aligned(1)))
 #define STRINGS_EASY_CHAT __attribute__((section(".rodata.strings_easy_chat")))
 #define STRINGS_EASY_CHAT_GROUP_NAMES __attribute__((section(".rodata.easy_chat_group_names_data"), aligned(1)))
@@ -2116,13 +2114,13 @@ STRINGS_COMMON const u8 gText_BoxFull[] = _("ボックスが　いっぱい　�
 
 STRINGS_COMMON const u8 gText_PowderQty[] = _("こなの　りょう　{STR_VAR_1}{PAUSE_UNTIL_PRESS}");
 
-STRINGS_NAMING_SCREEN_TEXT const u8 gText_YourName[] = _("あなた　の　なまえは？");
-STRINGS_NAMING_SCREEN_TEXT const u8 gText_BoxName[] = _("ボックス　の　なまえは？");
-STRINGS_NAMING_SCREEN_TEXT const u8 gText_PkmnsNickname[] = _("{STR_VAR_1}　の　ニックネームは？");
-STRINGS_NAMING_SCREEN_TEXT const u8 gText_TellHimTheWords[] = _("おじさんに　ことばを　おしえよう");
+
+
+
+
 // Font 0 renders the JP character-transform hint as ゛゜大小.
-STRINGS_NAMING_SCREEN_TEXT const u8 gText_NamingScreenInstructions[] = _("{DPAD_NONE}いどう　　{R_BUTTON}{JP_DAKUTEN}{JP_HANDAKUTEN}{JP_BIG}{JP_SMALL}　　{A_BUTTON}けってい　{B_BUTTON}もどる　");
-STRINGS_NAMING_SCREEN_LEGACY const u8 gJPText_NamingScreenTransferredToPC[] = _("{STR_VAR_1}は　パソコンへ　てんそうされた！");
+
+
 
 STRINGS_MAIN_MENU const u8 gText_MainMenuNewGame[] = _("さいしょから　はじめる");
 STRINGS_MAIN_MENU const u8 gText_MainMenuContinue[] = _("つづきから　はじめる");

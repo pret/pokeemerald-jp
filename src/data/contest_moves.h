@@ -1,4 +1,4 @@
-CONTEST_EFFECT_DATA const struct ContestMove gContestMoves[MOVES_COUNT] =
+const struct ContestMove gContestMoves[MOVES_COUNT] =
 {
     [MOVE_NONE] = {0},
 
@@ -2834,7 +2834,7 @@ CONTEST_EFFECT_DATA const struct ContestMove gContestMoves[MOVES_COUNT] =
     },
 };
 
-CONTEST_EFFECT_DATA const struct ContestEffect gContestEffects[] =
+const struct ContestEffect gContestEffects[] =
 {
     [CONTEST_EFFECT_HIGHLY_APPEALING] =
     {
@@ -3128,7 +3128,7 @@ CONTEST_EFFECT_DATA const struct ContestEffect gContestEffects[] =
 
 // A lookup table with TRUE for each combo starter ID and FALSE for ID 0,
 // which means "not a combo starter move".
-CONTEST_EFFECT_DATA const bool8 gComboStarterLookupTable[] =
+const bool8 gComboStarterLookupTable[] =
 {
     FALSE,
     TRUE,
@@ -3195,7 +3195,7 @@ CONTEST_EFFECT_DATA const bool8 gComboStarterLookupTable[] =
     TRUE
 };
 
-CONTEST_EFFECT_DATA void (*const gContestEffectFuncs[])(void) =
+void (*const gContestEffectFuncs[])(void) =
 {
     // JP ROM swaps this entry and CONTEST_EFFECT_HIGHLY_APPEALING (slot 42).
     ContestEffect_MakeScramblingTurnOrderEasier,

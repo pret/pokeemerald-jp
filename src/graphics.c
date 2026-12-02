@@ -1573,52 +1573,39 @@ CABLE_CAR_CABLE_GFX const u32 gCableCarCable_Gfx[] = INCGFX_U32("graphics/cable_
 
 // Naming Screen assets retain the JP ROM's physical order, which differs from
 // the semantic declaration order in the US source.
-#define NAMING_SCREEN_JP_SPRITE_RESOURCES __attribute__((section(".rodata.graphics_naming_screen_jp_sprite_resources"), aligned(1)))
 
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenBackButton_Gfx[] = INCGFX_U32("graphics/naming_screen/back_button.png", ".4bpp");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenInputArrow_Gfx[] = INCGFX_U32("graphics/naming_screen/input_arrow.png", ".4bpp");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenOKButton_Gfx[] = INCGFX_U32("graphics/naming_screen/ok_button.png", ".4bpp");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenUnderscore_Gfx[] = INCGFX_U32("graphics/naming_screen/underscore.png", ".4bpp");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenPageSwapFrame_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_frame.png", ".4bpp");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenPageSwapButton_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_button.png", ".4bpp");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenPageSwapHiragana_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_hiragana.png", ".4bpp");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenPageSwapKatakana_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_katakana.png", ".4bpp");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenPageSwapAlphabet_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_alphabet.png", ".4bpp");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenCursor_Gfx[] = INCGFX_U32("graphics/naming_screen/cursor.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenCursorSquished_Gfx[] = INCGFX_U32("graphics/naming_screen/cursor_squished.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
-NAMING_SCREEN_JP_SPRITE_RESOURCES const u32 gNamingScreenCursorFilled_Gfx[] = INCGFX_U32("graphics/naming_screen/cursor_filled.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
 
-#undef NAMING_SCREEN_JP_SPRITE_RESOURCES
+
+
+
+
+
+
+
+
+
+
+
+
 
 // Retain the JP zero block between the cursor tiles and PC icons.
-#define NAMING_SCREEN_JP_SPRITE_PADDING __attribute__((section(".rodata.graphics_naming_screen_jp_sprite_padding"), aligned(1), used))
-
-NAMING_SCREEN_JP_SPRITE_PADDING static const u8 sNamingScreenSpritePadding[0x20] = {0};
-
-#undef NAMING_SCREEN_JP_SPRITE_PADDING
 
 
 
-#define NAMING_SCREEN_JP_RESOURCES __attribute__((section(".rodata.graphics_naming_screen_jp_resources"), aligned(1)))
 
-NAMING_SCREEN_JP_RESOURCES const u16 gNamingScreenMenu_Pal[6][16] = {
-    INCGFX_U16("graphics/naming_screen/menu.pal", ".gbapal"),
-    INCGFX_U16("graphics/naming_screen/page_swap_hiragana.pal", ".gbapal"),
-    INCGFX_U16("graphics/naming_screen/page_swap_katakana.pal", ".gbapal"),
-    INCGFX_U16("graphics/naming_screen/page_swap_alphabet.pal", ".gbapal"),
-    INCGFX_U16("graphics/naming_screen/buttons.pal", ".gbapal"),
-    INCGFX_U16("graphics/naming_screen/cursor.pal", ".gbapal"),
-};
-NAMING_SCREEN_JP_RESOURCES const u32 gNamingScreenMenu_Gfx[] = INCGFX_U32("graphics/naming_screen/menu.png", ".4bpp.lz");
+
+
+
+
+
 
 // Retain the JP zero data following the complete menu LZ stream.
-NAMING_SCREEN_JP_RESOURCES static const u8 sUnusedNamingScreenMenuData[52] = {0};
-NAMING_SCREEN_JP_RESOURCES const u32 gNamingScreenBackground_Tilemap[] = INCGFX_U32("graphics/naming_screen/background.bin", ".lz");
-NAMING_SCREEN_JP_RESOURCES const u32 gNamingScreenKeyboardHiragana_Tilemap[] = INCGFX_U32("graphics/naming_screen/keyboard_hiragana.bin", ".lz");
-NAMING_SCREEN_JP_RESOURCES const u32 gNamingScreenKeyboardKatakana_Tilemap[] = INCGFX_U32("graphics/naming_screen/keyboard_katakana.bin", ".lz");
-NAMING_SCREEN_JP_RESOURCES const u32 gNamingScreenKeyboardAlphabet_Tilemap[] = INCGFX_U32("graphics/naming_screen/keyboard_alphabet.bin", ".lz");
 
-#undef NAMING_SCREEN_JP_RESOURCES
+
+
+
+
+
 
 // These script-command tables remain externally referenced by matched code in
 // scrcmd.c/script.c. Emit their typed data here to keep that codegen stable.
