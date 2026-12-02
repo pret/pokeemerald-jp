@@ -11,7 +11,7 @@
 - 源码函数体库存：非 naked 10869、naked 4961；地址已绑定 15825、未解析 5；指标证据状态：conservative_verified_lower_bound。
 - inline 源码定义：5；对象证实无独立入口 5；其他未解析 0。这些是源码库存单位，不是 ROM 分母。
 - 旧名称 fan-out 指标已失效；修正绑定导致计数下降属于测量纠错，不是反编译退步。排除 naked 前自然交集：旧 62、新 0。
-- 模块归位：10231/10864 (94.17%)；路径对齐：10059/10864 (92.59%)；US 标准名仍为 funcmap 候选，并非语义复核结论。
+- 模块归位：10231/10864 (94.17%)；路径对齐：10061/10864 (92.61%)；US 标准名仍为 funcmap 候选，并非语义复核结论。
 - JP 路径独有 C 清单：43；无 US 标准函数 owner 的语义缺口模块：114（两种口径，不沿用旧固定数）；同一源同名多地址未解析定义：0。
 - 过渡文件：tail=1、rest=0、mid=0、stub=0、address=0。
 - incbin：1140 引用、1138 条唯一路径、原始二进制 78、非原始 1062、缺失资源 0；可见 baserom 范围 1 条/0x3F7C8 字节，未限定范围 0 条。
@@ -25,10 +25,10 @@
 
 ## 自然段与文件归属
 
-- 链接脚本具名选择器（包含本地 include）：.text=2369、.rodata=1431、.bss=302；源码采集状态：available。具名形式包含可能合法的平台／编译器特殊段，不能全部计作临时段。
+- 链接脚本具名选择器（包含本地 include）：.text=2369、.rodata=1430、.bss=294；源码采集状态：available。具名形式包含可能合法的平台／编译器特殊段，不能全部计作临时段。
 - 实际 JP ELF/map 输入证据：map_ELF_extents_consistent。
-- 正长度链接输入段：5213；实际具名输入：.text=2367、.rodata=1582、.bss=302。
-- 当前对象内没有具名输入段的对象数：630/854（只观察发射形式，不代表语义归属或高级化完成）。
+- 正长度链接输入段：5208；实际具名输入：.text=2367、.rodata=1581、.bss=294。
+- 当前对象内没有具名输入段的对象数：631/854（只观察发射形式，不代表语义归属或高级化完成）。
 - 同一当前对象分散在 rodata 中的连续区间示例：`src/graphics.o`=62、`src/strings.o`=38、`src/pokemon_storage_system.o`=8、`src/easy_chat.o`=7、`src/frontier_pass.o`=6。这些是待审查布局，不据此自动指定目标文件。
 - 真实主题归属与细粒度资源边界完成率：unavailable；本统计不作语义验收。普通段、ROM 字节匹配、C 还原率及归属复核须分别验证。
 
@@ -295,3 +295,15 @@ Makefile 的 data 汇编编译与依赖扫描现统一为普通 data/%.o、data/
 一次锁内 make clean && make -j16 && make compare 得到 pokeemerald_jp.gba: OK；全部已分配 ELF 头和字节、15939 条函数记录及全部旧类型对象不变，仅增加两个真实 RAM 类型对象。124 个函数体、185 个原有只读对象、1021 处本批入向引用均复核；全工程 136984 个实际 ROM ABS32 字零差异。368 项回归无失败／错误／跳过，518 张地图／79 批既有审阅有效；检查器、地图故事结论、Makefile 通用规则未改，原有 LF 保持。
 
 自然代码单元归属审阅累计 99，严格 C 仍为 10864/15990 = 67.94%。剩余具名选择器 .text 2369、.rodata 1431、.bss 302；裸 RAM 预留 350，物理输入 5213，带尺寸对象 24492；ld/sym 名字兼容赋值零。下一原生代码单元从 sound 的 0x080A269C 开始；SRC／审计保持暂停。
+
+音频运行时 sound 完整单元已按 JP 原生布局归位：代码 0x080A269C–0x080A31FC（2912 字节，47 个既有 C 函数）；短乐曲表 sFanfares 位于 0x084FCFC8–0x084FD010（72 字节、18 项），自然生成普通 .rodata。删除 SOUND_FANFARE_DATA 排序宏及其链接选择器，所有曲号、帧时长、数组顺序和原字节保留。
+
+五个音乐状态恢复为普通 .bss 0x03000F48–0x03000F50（8 字节）；叫声播放器指针及压低背景音乐计数器恢复普通 EWRAM_DATA 0x02038088–0x0203808D（5 字节），末尾使用实际下一输入所需的普通四字节边界。gDisableMusic 按固定 US 的声明恢复独立 COMMON_DATA，真实范围 0x03005B58–0x03005B59（1 字节），不强行混入前方 BSS。移除八个逐变量 .bss.* 选择器及 EWRAM 尾部三字节手工预留；八个既有 RAM 对象名称、地址和尺寸均不变。COMMON 之后至 gTasks 的 0x03005B59–0x03005B60（7 字节）仍显式保留：下一个旧 task 对象当前只给四字节对齐，不能据此谎称全七字节均为对齐；随 task 的真实 COMMON 归属进一步核验。
+
+RestoreBGMVolumeAfterPokemonCry 恢复为 US 同类的私有辅助函数，先确认其他实际输入无未定义引用。完整命名复核还发现三个包装 API 的循环错配；实际 JP m4a 指令（临时淡出写 fadeOV=0x101、淡入写 2 并清暂停位、淡出调用 MPlayFadeOut）与原 funcmap 的正确语义列相互印证，故修正为：0x080A2AB0 FadeOutBGMTemporarily、0x080A2AF0 FadeInBGM、0x080A2B08 FadeOutBGM。公共头文件、所有必要 C/裸汇编调用者和 JP cfg 同步更新，实际调用边及机器码不变，不保留别名，删除误称“JP 互换 helper”的旧注释。
+
+同一 47 个实际入口的 funcmap/cfg 逐项对照当前 C 定义和固定 US 源码，修复总计 14 条 funcmap 旧行（三条 API 循环名、另十一条 sound.s 占位／错误候选），包括误配为 DoDoorWarp 的 CreateFanfareTask 与误配为 DoSpinExitWarp 的 RestoreBGMVolumeAfterPokemonCry；不改 US funcmap，不按 US 地址／表索引猜名。47 个对应 US 函数均存在；去除注释和排版后 45 个函数体一致，其余为 PlayFanfare 的 18 常量与 ARRAY_COUNT 表达差别、JP PlayCryInternal 的四个 128 项银行选择流程，二者均按原 JP 内容保留。不计新增高级化。
+
+一次锁内 make clean && make -j16 && make compare 已通过 pokeemerald_jp.gba: OK；随后因新证据修正上述 API 名称，正常增量重编译／重链接 compare 再次 OK，未重复冷构建或修改输出。最终只读元数据修复后仅刷新审计，不无故重编译。所有已分配 ELF 头及字节、15939 条函数记录（仅三个已证实名称变化）、全部既有类型对象保持一致；47 个函数体在纯符号替换下相同，87 处实际入向引用和全工程 136984 个实际 ROM ABS32 字零差异。368 项回归无失败／错误／跳过，518 张地图／79 批既有审阅有效；没有检查器、地图故事逻辑或 Makefile 修改，原有 LF 保持。
+
+自然代码单元归属审阅累计 100，严格 C 仍为 10864/15990 = 67.94%，standalone JP asm 67。剩余具名选择器 .text 2369、.rodata 1430、.bss 294；裸 RAM 预留 350，物理输入 5208，带尺寸对象 24492；ld/sym 名字兼容赋值零。下一原生代码单元为 battle_anim，从 0x080A31FC 起；SRC／审计保持暂停。

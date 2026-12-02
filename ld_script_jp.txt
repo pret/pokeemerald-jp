@@ -2820,7 +2820,7 @@ SECTIONS {
         src/start_menu.o(.rodata);
         src/tileset_anims.o(.rodata);
         src/palette.o(.rodata);
-        src/sound.o(.rodata.sound_fanfare_data);
+        src/sound.o(.rodata);
         src/battle_anim.o(.rodata.battle_anim_oam_data);
         src/battle_anim.o(.rodata.battle_anim_pic_table);
         src/battle_anim.o(.rodata.battle_anim_palette_table);

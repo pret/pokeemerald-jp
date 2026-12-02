@@ -1012,9 +1012,9 @@ bool8 ScrCmd_fadeoutbgm(struct ScriptContext *ctx)
     u8 speed = ScriptReadByte(ctx);
 
     if (speed != 0)
-        FadeInBGM(4 * speed);
+        FadeOutBGMTemporarily(4 * speed);
     else
-        FadeInBGM(4);
+        FadeOutBGMTemporarily(4);
     SetupNativeScript(ctx, IsBGMPausedOrStopped);
     return TRUE;
 }
@@ -1024,9 +1024,9 @@ bool8 ScrCmd_fadeinbgm(struct ScriptContext *ctx)
     u8 speed = ScriptReadByte(ctx);
 
     if (speed != 0)
-        FadeOutBGM(4 * speed);
+        FadeInBGM(4 * speed);
     else
-        FadeOutBGM(4);
+        FadeInBGM(4);
     return FALSE;
 }
 

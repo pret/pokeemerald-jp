@@ -14,19 +14,19 @@ struct Fanfare
     u16 duration;
 };
 
-#define SOUND_FANFARE_DATA __attribute__((section(".rodata.sound_fanfare_data")))
+EWRAM_DATA struct MusicPlayerInfo *gMPlay_PokemonCry = NULL;
+EWRAM_DATA u8 gPokemonCryBGMDuckingCounter = 0;
 
-struct MusicPlayerInfo *gMPlay_PokemonCry __attribute__((section(".bss.gMPlay_PokemonCry"), aligned(4), used)) = NULL;
-u8 gPokemonCryBGMDuckingCounter __attribute__((section(".bss.gPokemonCryBGMDuckingCounter"), aligned(1), used)) = 0;
-static u16 sCurrentMapMusic __attribute__((section(".bss.sCurrentMapMusic"), aligned(2), used)) = 0;
-static u16 sNextMapMusic __attribute__((section(".bss.sNextMapMusic"), aligned(2), used)) = 0;
-static u8 sMapMusicState __attribute__((section(".bss.sMapMusicState"), aligned(1), used)) = 0;
-static u8 sMapMusicFadeInSpeed __attribute__((section(".bss.sMapMusicFadeInSpeed"), aligned(1), used)) = 0;
-static u16 sFanfareCounter __attribute__((section(".bss.sFanfareCounter"), aligned(2), used)) = 0;
-bool8 gDisableMusic __attribute__((section(".bss.gDisableMusic"), aligned(1), used)) = 0;
+static u16 sCurrentMapMusic;
+static u16 sNextMapMusic;
+static u8 sMapMusicState;
+static u8 sMapMusicFadeInSpeed;
+static u16 sFanfareCounter;
 
-// The first field is the fanfare length measured in frames.
-SOUND_FANFARE_DATA static const struct Fanfare sFanfares[] = {
+COMMON_DATA bool8 gDisableMusic = FALSE;
+
+// Fanfare duration is measured in frames.
+static const struct Fanfare sFanfares[] = {
     [FANFARE_LEVEL_UP]            = { MUS_LEVEL_UP,             80 },
     [FANFARE_OBTAIN_ITEM]         = { MUS_OBTAIN_ITEM,         160 },
     [FANFARE_EVOLVED]             = { MUS_EVOLVED,             220 },
@@ -54,7 +54,7 @@ extern struct ToneData gCryTable_Reverse[];
 static void Task_Fanfare(u8 taskId);
 static void CreateFanfareTask(void);
 static void Task_DuckBGMForPokemonCry(u8 taskId);
-void RestoreBGMVolumeAfterPokemonCry(void);
+static void RestoreBGMVolumeAfterPokemonCry(void);
 
 void InitMapMusic(void)
 {
@@ -135,7 +135,7 @@ void StopMapMusic(void)
 void FadeOutMapMusic(u8 speed)
 {
     if (IsNotWaitingForBGMStop())
-        FadeOutBGMTemporarily(speed);
+        FadeOutBGM(speed);
     sCurrentMapMusic = 0;
     sNextMapMusic = 0;
     sMapMusicState = 5;
@@ -269,10 +269,7 @@ void FadeInNewBGM(u16 songNum, u8 speed)
     m4aMPlayFadeIn(&gMPlayInfo_BGM, speed);
 }
 
-// The JP build swaps the fade helpers relative to the US decomp: FadeInBGM
-// actually calls m4aMPlayFadeOutTemporarily, FadeOutBGM calls m4aMPlayFadeIn,
-// and FadeOutBGMTemporarily calls m4aMPlayFadeOut.
-void FadeInBGM(u8 speed)
+void FadeOutBGMTemporarily(u8 speed)
 {
     m4aMPlayFadeOutTemporarily(&gMPlayInfo_BGM, speed);
 }
@@ -286,12 +283,12 @@ bool8 IsBGMPausedOrStopped(void)
     return FALSE;
 }
 
-void FadeOutBGM(u8 speed)
+void FadeInBGM(u8 speed)
 {
     m4aMPlayFadeIn(&gMPlayInfo_BGM, speed);
 }
 
-void FadeOutBGMTemporarily(u8 speed)
+void FadeOutBGM(u8 speed)
 {
     m4aMPlayFadeOut(&gMPlayInfo_BGM, speed);
 }
@@ -562,7 +559,7 @@ static void Task_DuckBGMForPokemonCry(u8 taskId)
     }
 }
 
-void RestoreBGMVolumeAfterPokemonCry(void)
+static void RestoreBGMVolumeAfterPokemonCry(void)
 {
     if (FuncIsActiveTask(Task_DuckBGMForPokemonCry) != TRUE)
         CreateTask(Task_DuckBGMForPokemonCry, 80);

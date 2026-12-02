@@ -207,7 +207,7 @@ extern const u8 gText_SavingDontTurnOffPower[];
 extern u8 *StringExpandPlaceholders(u8 *dest, const u8 *src);
 extern void IncrementGameStat(u8 index);
 extern u16 Random(void);
-extern void FadeOutBGMTemporarily(u8 speed);
+extern void FadeOutBGM(u8 speed);
 extern bool8 IsBGMStopped(void);
 extern void MysteryGift_TryIncrementStat(u32 stat, u32 trainerId);
 extern void SetContinueGameWarpStatusToDynamicWarp(void);
@@ -5285,7 +5285,7 @@ static void CB2_SaveAndEndTrade(void)
     case 7:
         if (!gPaletteFade.active)
         {
-            FadeOutBGMTemporarily(3);
+            FadeOutBGM(3);
             gMain.state++;
         }
         break;
@@ -5557,7 +5557,7 @@ static void CB2_SaveAndEndWirelessTrade(void)
     case 10:
         if (_IsLinkTaskFinished())
         {
-            FadeOutBGMTemporarily(3);
+            FadeOutBGM(3);
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
             gMain.state = 11;
         }

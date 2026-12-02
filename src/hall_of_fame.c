@@ -1675,7 +1675,7 @@ __attribute__((naked)) void Task_Hof_ExitOnKeyPressed(void)
         "	cmp r0, #0\n\t"
         "	beq _08173E32\n\t"
         "	movs r0, #4\n\t"
-        "	bl FadeOutBGMTemporarily\n\t"
+        "	bl FadeOutBGM\n\t"
         "	ldr r0, _08173E3C\n\t"
         "	lsls r1, r4, #2\n\t"
         "	adds r1, r1, r4\n\t"

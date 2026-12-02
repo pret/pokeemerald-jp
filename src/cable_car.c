@@ -503,7 +503,7 @@ void Task_CableCar(u8 taskId)
         {
             sCableCar->state = 3;
             BeginNormalPaletteFade(PALETTES_ALL, 3, 0, 16, RGB_BLACK);
-            FadeOutBGMTemporarily(4);
+            FadeOutBGM(4);
         }
         break;
     case 3:
