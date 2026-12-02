@@ -140,11 +140,8 @@ enum {
 // All AI contestants use this trainer ID.
 #define CONTEST_AI_TRAINER_ID 0xFFFF
 
-#define CONTEST_DEFAULT_WINNERS_DATA __attribute__((section(".rodata.contest_default_winners")))
-#define CONTEST_OPPONENTS_DATA __attribute__((section(".rodata.contest_opponents")))
-#define CONTEST_POSTGAME_FILTER_DATA __attribute__((section(".rodata.contest_postgame_filter")))
 
-CONTEST_DEFAULT_WINNERS_DATA const struct ContestWinner gDefaultContestWinners[] = {
+const struct ContestWinner gDefaultContestWinners[] = {
     [CONTEST_WINNER_HALL_1 - 1] = {
         .personality = 0,
         .trainerId = CONTEST_AI_TRAINER_ID,
@@ -219,7 +216,7 @@ CONTEST_DEFAULT_WINNERS_DATA const struct ContestWinner gDefaultContestWinners[]
     },
 };
 
-CONTEST_OPPONENTS_DATA const struct ContestPokemon gContestOpponents[] =
+const struct ContestPokemon gContestOpponents[] =
 {
     [CONTEST_OPPONENT_JIMMY] = {
         .species = SPECIES_POOCHYENA,
@@ -2911,7 +2908,7 @@ CONTEST_OPPONENTS_DATA const struct ContestPokemon gContestOpponents[] =
     }
 };
 
-CONTEST_POSTGAME_FILTER_DATA const u8 gPostgameContestOpponentFilter[] =
+const u8 gPostgameContestOpponentFilter[] =
 {
     [CONTEST_OPPONENT_JIMMY] = CONTEST_FILTER_NONE,
     [CONTEST_OPPONENT_EDITH] = CONTEST_FILTER_NONE,
@@ -3011,8 +3008,5 @@ CONTEST_POSTGAME_FILTER_DATA const u8 gPostgameContestOpponentFilter[] =
     [CONTEST_OPPONENT_LANE] = CONTEST_FILTER_ONLY_POSTGAME
 };
 
-#undef CONTEST_POSTGAME_FILTER_DATA
-#undef CONTEST_OPPONENTS_DATA
-#undef CONTEST_DEFAULT_WINNERS_DATA
 
 #endif // GUARD_DATA_CONTEST_OPPONENTS_H

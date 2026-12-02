@@ -263,7 +263,7 @@ src/task.o(common_data);
 INCLUDE "sym_common.ld"
 . = ALIGN(4);
 src/pokedex.o(common_data);
-src/contest.o(.bss.gContestRngValue);
+src/contest.o(common_data);
 sSoundCheckCryPlayer = .;
 . += 0x4;
 gUnknown_3005E20 = .;

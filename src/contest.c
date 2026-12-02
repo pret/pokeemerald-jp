@@ -11,30 +11,28 @@
 #include "window.h"
 #include "constants/event_objects.h"
 #include "constants/moves.h"
-#include "data/contest_opponents.h"
-#include "data/contest_text_tables.h"
 
-struct ContestPokemon gContestMons[CONTESTANT_COUNT] __attribute__((section(".bss.gContestMons"), aligned(4), used)) = {0};
-s16 gContestMonRound1Points[CONTESTANT_COUNT] __attribute__((section(".bss.gContestMonRound1Points"), aligned(2), used)) = {0};
-s16 gContestMonTotalPoints[CONTESTANT_COUNT] __attribute__((section(".bss.gContestMonTotalPoints"), aligned(2), used)) = {0};
-s16 gContestMonAppealPointTotals[CONTESTANT_COUNT] __attribute__((section(".bss.gContestMonAppealPointTotals"), aligned(2), used)) = {0};
-s16 gContestMonRound2Points[CONTESTANT_COUNT] __attribute__((section(".bss.gContestMonRound2Points"), aligned(2), used)) = {0};
-u8 gContestFinalStandings[CONTESTANT_COUNT] __attribute__((section(".bss.gContestFinalStandings"), aligned(1), used)) = {0};
-u8 gContestMonPartyIndex __attribute__((section(".bss.gContestMonPartyIndex"), aligned(1), used)) = 0;
-u8 gContestPlayerMonIndex __attribute__((section(".bss.gContestPlayerMonIndex"), aligned(1), used)) = 0;
-u8 gContestantTurnOrder[CONTESTANT_COUNT] __attribute__((section(".bss.gContestantTurnOrder"), aligned(1), used)) = {0};
-u8 gLinkContestFlags __attribute__((section(".bss.gLinkContestFlags"), aligned(1), used)) = 0;
-u8 gContestLinkLeaderIndex __attribute__((section(".bss.gContestLinkLeaderIndex"), aligned(1), used)) = 0;
-u16 gSpecialVar_ContestCategory __attribute__((section(".bss.gSpecialVar_ContestCategory"), aligned(2), used)) = 0;
-u16 gSpecialVar_ContestRank __attribute__((section(".bss.gSpecialVar_ContestRank"), aligned(2), used)) = 0;
-u8 gNumLinkContestPlayers __attribute__((section(".bss.gNumLinkContestPlayers"), aligned(1), used)) = 0;
-u8 gHighestRibbonRank __attribute__((section(".bss.gHighestRibbonRank"), aligned(1), used)) = 0;
-struct ContestResources *gContestResources __attribute__((section(".bss.gContestResources"), aligned(4), used)) = NULL;
-static u8 sContestBgCopyFlags __attribute__((section(".bss.sContestBgCopyFlags"), aligned(1), used)) = 0;
-struct ContestWinner gCurContestWinner __attribute__((section(".bss.gCurContestWinner"), aligned(4), used)) = {0};
-bool8 gCurContestWinnerIsForArtist __attribute__((section(".bss.gCurContestWinnerIsForArtist"), aligned(1), used)) = 0;
-u8 gCurContestWinnerSaveIdx __attribute__((section(".bss.gCurContestWinnerSaveIdx"), aligned(1), used)) = 0;
-u32 gContestRngValue __attribute__((section(".bss.gContestRngValue"), aligned(4), used)) = 0;
+EWRAM_DATA struct ContestPokemon gContestMons[CONTESTANT_COUNT] = {0};
+EWRAM_DATA s16 gContestMonRound1Points[CONTESTANT_COUNT] = {0};
+EWRAM_DATA s16 gContestMonTotalPoints[CONTESTANT_COUNT] = {0};
+EWRAM_DATA s16 gContestMonAppealPointTotals[CONTESTANT_COUNT] = {0};
+EWRAM_DATA s16 gContestMonRound2Points[CONTESTANT_COUNT] = {0};
+EWRAM_DATA u8 gContestFinalStandings[CONTESTANT_COUNT] = {0};
+EWRAM_DATA u8 gContestMonPartyIndex = 0;
+EWRAM_DATA u8 gContestPlayerMonIndex = 0;
+EWRAM_DATA u8 gContestantTurnOrder[CONTESTANT_COUNT] = {0};
+EWRAM_DATA u8 gLinkContestFlags = 0;
+EWRAM_DATA u8 gContestLinkLeaderIndex = 0;
+EWRAM_DATA u16 gSpecialVar_ContestCategory = 0;
+EWRAM_DATA u16 gSpecialVar_ContestRank = 0;
+EWRAM_DATA u8 gNumLinkContestPlayers = 0;
+EWRAM_DATA u8 gHighestRibbonRank = 0;
+EWRAM_DATA struct ContestResources *gContestResources = NULL;
+static EWRAM_DATA u8 sContestBgCopyFlags = 0;
+EWRAM_DATA struct ContestWinner gCurContestWinner = {0};
+EWRAM_DATA bool8 gCurContestWinnerIsForArtist = 0;
+EWRAM_DATA u8 gCurContestWinnerSaveIdx = 0;
+COMMON_DATA u32 gContestRngValue = 0;
 STATIC_ASSERT(sizeof(gContestMons) == 256, ContestMonsJpSize);
 STATIC_ASSERT(sizeof(gCurContestWinner) == 32, ContestWinnerJpSize);
 extern const struct OamData gOamData_AffineOff_ObjNormal_16x16;
@@ -62,23 +60,22 @@ enum {
 #define TAG_BLINK_EFFECT_CONTESTANT2 0x80EA
 #define TAG_BLINK_EFFECT_CONTESTANT3 0x80EB
 
-#define CONTEST_GRAPHICS_DATA __attribute__((section(".rodata.contest_graphics")))
 
-CONTEST_GRAPHICS_DATA static const u8 sSliderHeartYPositions[CONTESTANT_COUNT] = {
+static const u8 sSliderHeartYPositions[CONTESTANT_COUNT] = {
     36, 76, 116, 156
 };
 
-CONTEST_GRAPHICS_DATA static const u8 sNextTurnSpriteYPositions[CONTESTANT_COUNT] = {
+static const u8 sNextTurnSpriteYPositions[CONTESTANT_COUNT] = {
     36, 76, 116, 156
 };
 
-CONTEST_GRAPHICS_DATA static const struct SpriteSheet sSpriteSheet_SliderHeart = {
+static const struct SpriteSheet sSpriteSheet_SliderHeart = {
     .data = gContestSliderHeart_Gfx,
     .size = 0x20,
     .tag = TAG_SLIDER_HEART,
 };
 
-CONTEST_GRAPHICS_DATA static const struct OamData sOam_SliderHeart = {
+static const struct OamData sOam_SliderHeart = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -94,30 +91,30 @@ CONTEST_GRAPHICS_DATA static const struct OamData sOam_SliderHeart = {
     .affineParam = 0,
 };
 
-CONTEST_GRAPHICS_DATA static const union AffineAnimCmd sAffineAnim_SliderHeart_Normal[] = {
+static const union AffineAnimCmd sAffineAnim_SliderHeart_Normal[] = {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-CONTEST_GRAPHICS_DATA static const union AffineAnimCmd sAffineAnim_SliderHeart_SpinDisappear[] = {
+static const union AffineAnimCmd sAffineAnim_SliderHeart_SpinDisappear[] = {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_FRAME(-10, -10, -20, 20),
     AFFINEANIMCMD_END,
 };
 
-CONTEST_GRAPHICS_DATA static const union AffineAnimCmd sAffineAnim_SliderHeart_SpinAppear[] = {
+static const union AffineAnimCmd sAffineAnim_SliderHeart_SpinAppear[] = {
     AFFINEANIMCMD_FRAME(56, 56, 0, 0),
     AFFINEANIMCMD_FRAME(10, 10, 20, 20),
     AFFINEANIMCMD_END,
 };
 
-CONTEST_GRAPHICS_DATA static const union AffineAnimCmd *const sAffineAnims_SliderHeart[] = {
+static const union AffineAnimCmd *const sAffineAnims_SliderHeart[] = {
     [0] = sAffineAnim_SliderHeart_Normal,
     [1] = sAffineAnim_SliderHeart_SpinDisappear,
     [2] = sAffineAnim_SliderHeart_SpinAppear,
 };
 
-CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_SliderHeart = {
+static const struct SpriteTemplate sSpriteTemplate_SliderHeart = {
     .tileTag = TAG_SLIDER_HEART,
     .paletteTag = TAG_CONTEST_SYMBOLS_PAL,
     .oam = &sOam_SliderHeart,
@@ -127,19 +124,19 @@ CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_SliderH
     .callback = SpriteCallbackDummy,
 };
 
-CONTEST_GRAPHICS_DATA static const struct CompressedSpriteSheet sSpriteSheet_NextTurn[CONTESTANT_COUNT] = {
+static const struct CompressedSpriteSheet sSpriteSheet_NextTurn[CONTESTANT_COUNT] = {
     { .data = gContestNextTurnGfx, .size = 0xA0, .tag = TAG_NEXT_TURN_1_GFX },
     { .data = gContestNextTurnGfx, .size = 0xA0, .tag = TAG_NEXT_TURN_2_GFX },
     { .data = gContestNextTurnGfx, .size = 0xA0, .tag = TAG_NEXT_TURN_3_GFX },
     { .data = gContestNextTurnGfx, .size = 0xA0, .tag = TAG_NEXT_TURN_4_GFX },
 };
 
-CONTEST_GRAPHICS_DATA static const struct SpritePalette sSpritePalette_NextTurn = {
+static const struct SpritePalette sSpritePalette_NextTurn = {
     .data = gContestPal,
     .tag = TAG_NEXT_TURN_PAL,
 };
 
-CONTEST_GRAPHICS_DATA static const struct OamData sOam_NextTurn = {
+static const struct OamData sOam_NextTurn = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -155,29 +152,29 @@ CONTEST_GRAPHICS_DATA static const struct OamData sOam_NextTurn = {
     .affineParam = 0,
 };
 
-CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplates_NextTurn[CONTESTANT_COUNT] = {
+static const struct SpriteTemplate sSpriteTemplates_NextTurn[CONTESTANT_COUNT] = {
     { TAG_NEXT_TURN_1_GFX, TAG_NEXT_TURN_PAL, &sOam_NextTurn, gDummySpriteAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy },
     { TAG_NEXT_TURN_2_GFX, TAG_NEXT_TURN_PAL, &sOam_NextTurn, gDummySpriteAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy },
     { TAG_NEXT_TURN_3_GFX, TAG_NEXT_TURN_PAL, &sOam_NextTurn, gDummySpriteAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy },
     { TAG_NEXT_TURN_4_GFX, TAG_NEXT_TURN_PAL, &sOam_NextTurn, gDummySpriteAnimTable, NULL, gDummySpriteAffineAnimTable, SpriteCallbackDummy },
 };
 
-CONTEST_GRAPHICS_DATA static const struct Subsprite sSubsprites_NextTurn[] = {
+static const struct Subsprite sSubsprites_NextTurn[] = {
     { .x = -20, .y = -4, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 0, .priority = 0 },
     { .x = 12, .y = -4, .shape = SPRITE_SHAPE(8x8), .size = SPRITE_SIZE(8x8), .tileOffset = 4, .priority = 0 },
 };
 
-CONTEST_GRAPHICS_DATA static const struct SubspriteTable sSubspriteTable_NextTurn[] = {
+static const struct SubspriteTable sSubspriteTable_NextTurn[] = {
     { .subspriteCount = ARRAY_COUNT(sSubsprites_NextTurn), .subsprites = sSubsprites_NextTurn },
 };
 
-CONTEST_GRAPHICS_DATA static const struct CompressedSpriteSheet sSpriteSheet_Faces = {
+static const struct CompressedSpriteSheet sSpriteSheet_Faces = {
     .data = gContestFaces_Gfx,
     .size = 0x180,
     .tag = TAG_FACES_GFX,
 };
 
-CONTEST_GRAPHICS_DATA static const struct OamData sOam_Faces = {
+static const struct OamData sOam_Faces = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -190,7 +187,7 @@ CONTEST_GRAPHICS_DATA static const struct OamData sOam_Faces = {
     .paletteNum = 0,
 };
 
-CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_Faces = {
+static const struct SpriteTemplate sSpriteTemplate_Faces = {
     .tileTag = TAG_FACES_GFX,
     .paletteTag = TAG_CONTEST_SYMBOLS_PAL,
     .oam = &sOam_Faces,
@@ -200,18 +197,18 @@ CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_Faces =
     .callback = SpriteCallbackDummy,
 };
 
-CONTEST_GRAPHICS_DATA static const struct CompressedSpriteSheet sSpriteSheet_ApplauseMeter = {
+static const struct CompressedSpriteSheet sSpriteSheet_ApplauseMeter = {
     .data = gContestApplauseGfx,
     .size = 0x400,
     .tag = TAG_APPLAUSE_METER,
 };
 
-CONTEST_GRAPHICS_DATA static const struct SpritePalette sSpritePalette_ApplauseMeter = {
+static const struct SpritePalette sSpritePalette_ApplauseMeter = {
     .data = gContestPal,
     .tag = TAG_APPLAUSE_METER,
 };
 
-CONTEST_GRAPHICS_DATA static const struct OamData sOam_ApplauseMeter = {
+static const struct OamData sOam_ApplauseMeter = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -224,7 +221,7 @@ CONTEST_GRAPHICS_DATA static const struct OamData sOam_ApplauseMeter = {
     .paletteNum = 0,
 };
 
-CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_ApplauseMeter = {
+static const struct SpriteTemplate sSpriteTemplate_ApplauseMeter = {
     .tileTag = TAG_APPLAUSE_METER,
     .paletteTag = TAG_APPLAUSE_METER,
     .oam = &sOam_ApplauseMeter,
@@ -234,7 +231,7 @@ CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_Applaus
     .callback = SpriteCallbackDummy,
 };
 
-CONTEST_GRAPHICS_DATA static const struct OamData sOam_Judge = {
+static const struct OamData sOam_Judge = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -247,7 +244,7 @@ CONTEST_GRAPHICS_DATA static const struct OamData sOam_Judge = {
     .paletteNum = 2,
 };
 
-CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_Judge = {
+static const struct SpriteTemplate sSpriteTemplate_Judge = {
     .tileTag = TAG_JUDGE,
     .paletteTag = TAG_JUDGE,
     .oam = &sOam_Judge,
@@ -257,24 +254,24 @@ CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_Judge =
     .callback = SpriteCallbackDummy,
 };
 
-CONTEST_GRAPHICS_DATA static const struct CompressedSpriteSheet sSpriteSheet_Judge = {
+static const struct CompressedSpriteSheet sSpriteSheet_Judge = {
     .data = gContestJudgeGfx,
     .size = 0x800,
     .tag = TAG_JUDGE,
 };
 
-CONTEST_GRAPHICS_DATA static const struct CompressedSpriteSheet sSpriteSheet_JudgeSymbols = {
+static const struct CompressedSpriteSheet sSpriteSheet_JudgeSymbols = {
     .data = gContestJudgeSymbolsGfx,
     .size = 0x380,
     .tag = TAG_CONTEST_SYMBOLS_PAL,
 };
 
-CONTEST_GRAPHICS_DATA static const struct CompressedSpritePalette sSpritePalette_JudgeSymbols = {
+static const struct CompressedSpritePalette sSpritePalette_JudgeSymbols = {
     .data = gContestJudgeSymbolsPal,
     .tag = TAG_CONTEST_SYMBOLS_PAL,
 };
 
-CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_JudgeSpeechBubble = {
+static const struct SpriteTemplate sSpriteTemplate_JudgeSpeechBubble = {
     .tileTag = TAG_JUDGE_SYMBOLS_GFX,
     .paletteTag = TAG_CONTEST_SYMBOLS_PAL,
     .oam = &gOamData_AffineOff_ObjNormal_16x16,
@@ -284,13 +281,13 @@ CONTEST_GRAPHICS_DATA static const struct SpriteTemplate sSpriteTemplate_JudgeSp
     .callback = SpriteCallbackDummy,
 };
 
-CONTEST_GRAPHICS_DATA static const u16 sText_Pal[] = INCGFX_U16("graphics/contest/text.pal", ".gbapal");
+static const u16 sText_Pal[] = INCGFX_U16("graphics/contest/text.pal", ".gbapal");
 
-#undef CONTEST_GRAPHICS_DATA
 
-#define CONTEST_UI_DATA __attribute__((section(".rodata.contest_ui")))
+#include "data/contest_text_tables.h"
 
-CONTEST_UI_DATA static const struct BgTemplate sContestBgTemplates[] = {
+
+static const struct BgTemplate sContestBgTemplates[] = {
     {
         .bg = 0,
         .charBaseIndex = 0,
@@ -330,7 +327,7 @@ CONTEST_UI_DATA static const struct BgTemplate sContestBgTemplates[] = {
 };
 
 // JP displays the contestant's Pokémon and trainer names in adjacent windows.
-CONTEST_UI_DATA static const struct WindowTemplate sContestWindowTemplates[] = {
+static const struct WindowTemplate sContestWindowTemplates[] = {
     { .bg = 0, .tilemapLeft = 19, .tilemapTop = 0,  .width = 5,  .height = 2, .paletteNum = 15, .baseBlock = 0x200 },
     { .bg = 0, .tilemapLeft = 19, .tilemapTop = 5,  .width = 5,  .height = 2, .paletteNum = 15, .baseBlock = 0x214 },
     { .bg = 0, .tilemapLeft = 19, .tilemapTop = 10, .width = 5,  .height = 2, .paletteNum = 15, .baseBlock = 0x228 },
@@ -349,11 +346,11 @@ CONTEST_UI_DATA static const struct WindowTemplate sContestWindowTemplates[] = {
     DUMMY_WIN_TEMPLATE,
 };
 
-#undef CONTEST_UI_DATA
 
-#define CONTEST_BLINK_EFFECT_DATA __attribute__((section(".rodata.contest_blink_effect")))
+#include "data/contest_opponents.h"
 
-CONTEST_BLINK_EFFECT_DATA static const struct CompressedSpriteSheet sSpriteSheets_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] = {
+
+static const struct CompressedSpriteSheet sSpriteSheets_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] = {
     {
         .data = gBlankGfxCompressed,
         .size = 0x1000,
@@ -376,7 +373,7 @@ CONTEST_BLINK_EFFECT_DATA static const struct CompressedSpriteSheet sSpriteSheet
     },
 };
 
-CONTEST_BLINK_EFFECT_DATA static const struct SpritePalette sSpritePalettes_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] = {
+static const struct SpritePalette sSpritePalettes_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] = {
     {
         .data = eContestTempSave.cachedWindowPalettes[5],
         .tag = TAG_BLINK_EFFECT_CONTESTANT0,
@@ -395,7 +392,7 @@ CONTEST_BLINK_EFFECT_DATA static const struct SpritePalette sSpritePalettes_Cont
     },
 };
 
-CONTEST_BLINK_EFFECT_DATA static const struct OamData sOam_ContestantsTurnBlinkEffect = {
+static const struct OamData sOam_ContestantsTurnBlinkEffect = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
     .objMode = ST_OAM_OBJ_BLEND,
@@ -409,12 +406,12 @@ CONTEST_BLINK_EFFECT_DATA static const struct OamData sOam_ContestantsTurnBlinkE
     .affineParam = 0,
 };
 
-CONTEST_BLINK_EFFECT_DATA static const union AffineAnimCmd sAffineAnim_ContestantsTurnBlinkEffect_0[] = {
+static const union AffineAnimCmd sAffineAnim_ContestantsTurnBlinkEffect_0[] = {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-CONTEST_BLINK_EFFECT_DATA static const union AffineAnimCmd sAffineAnim_ContestantsTurnBlinkEffect_1[] = {
+static const union AffineAnimCmd sAffineAnim_ContestantsTurnBlinkEffect_1[] = {
     AFFINEANIMCMD_FRAME(3, 3, 0, 15),
     AFFINEANIMCMD_FRAME(-3, -3, 0, 15),
     AFFINEANIMCMD_FRAME(3, 3, 0, 15),
@@ -422,12 +419,12 @@ CONTEST_BLINK_EFFECT_DATA static const union AffineAnimCmd sAffineAnim_Contestan
     AFFINEANIMCMD_END,
 };
 
-CONTEST_BLINK_EFFECT_DATA static const union AffineAnimCmd *const sAffineAnims_ContestantsTurnBlinkEffect[] = {
+static const union AffineAnimCmd *const sAffineAnims_ContestantsTurnBlinkEffect[] = {
     sAffineAnim_ContestantsTurnBlinkEffect_0,
     sAffineAnim_ContestantsTurnBlinkEffect_1,
 };
 
-CONTEST_BLINK_EFFECT_DATA static const struct SpriteTemplate sSpriteTemplates_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] = {
+static const struct SpriteTemplate sSpriteTemplates_ContestantsTurnBlinkEffect[CONTESTANT_COUNT] = {
     {
         .tileTag = TAG_BLINK_EFFECT_CONTESTANT0,
         .paletteTag = TAG_BLINK_EFFECT_CONTESTANT0,
@@ -466,11 +463,9 @@ CONTEST_BLINK_EFFECT_DATA static const struct SpriteTemplate sSpriteTemplates_Co
     },
 };
 
-#undef CONTEST_BLINK_EFFECT_DATA
 
-#define CONTEST_EXCITEMENT_DATA __attribute__((section(".rodata.contest_excitement")))
 
-CONTEST_EXCITEMENT_DATA static const s8 sContestExcitementTable[CONTEST_CATEGORIES_COUNT][CONTEST_CATEGORIES_COUNT] = {
+static const s8 sContestExcitementTable[CONTEST_CATEGORIES_COUNT][CONTEST_CATEGORIES_COUNT] = {
     [CONTEST_CATEGORY_COOL] = {
         [CONTEST_CATEGORY_COOL] = +1,
         [CONTEST_CATEGORY_BEAUTY] = 0,
@@ -508,7 +503,6 @@ CONTEST_EXCITEMENT_DATA static const s8 sContestExcitementTable[CONTEST_CATEGORI
     },
 };
 
-#undef CONTEST_EXCITEMENT_DATA
 
 void TaskDummy1(void) {}
 void ResetLinkContestBoolean(void)

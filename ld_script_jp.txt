@@ -2190,15 +2190,7 @@ SECTIONS {
         src/item_menu_icons.o(.rodata);
         src/battle_anim_mon_movement.o(.rodata);
         src/item.o(.rodata);
-        src/contest.o(.rodata.contest_graphics);
-        src/contest.o(.rodata.contest_text_tables);
-        src/contest.o(.rodata.contest_result_text_tables);
-        src/contest.o(.rodata.contest_ui);
-        src/contest.o(.rodata.contest_default_winners);
-        src/contest.o(.rodata.contest_opponents);
-        src/contest.o(.rodata.contest_postgame_filter);
-        src/contest.o(.rodata.contest_blink_effect);
-        src/contest.o(.rodata.contest_excitement);
+        src/contest.o(.rodata);
         src/shop.o(.rodata.shop);
         src/fldeff_escalator.o(.rodata.fldeff_escalator);
         src/berry.o(.rodata.berry_descriptions);

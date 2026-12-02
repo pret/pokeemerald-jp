@@ -1,8 +1,6 @@
 #ifndef GUARD_CONTEST_TEXT_TABLES_H
 #define GUARD_CONTEST_TEXT_TABLES_H
 
-#define CONTEST_TEXT_TABLES __attribute__((section(".rodata.contest_text_tables")))
-#define CONTEST_RESULT_TEXT_TABLES __attribute__((section(".rodata.contest_result_text_tables")))
 
 
 #include "global.h"
@@ -223,7 +221,7 @@ extern const u8 gText_Contest_Fear[];
 extern const u8 gText_AppealNumWhichMoveWillBePlayed[];
 extern const u8 gText_AppealNumButItCantParticipate[];
 
-CONTEST_TEXT_TABLES const u8 *const gContestEffectDescriptionPointers[] =
+const u8 *const gContestEffectDescriptionPointers[] =
 {
     [CONTEST_EFFECT_HIGHLY_APPEALING]                      = gText_HighlyAppealingMove,
     [CONTEST_EFFECT_USER_MORE_EASILY_STARTLED]             = gText_UserMoreEasilyStartled,
@@ -278,7 +276,7 @@ CONTEST_TEXT_TABLES const u8 *const gContestEffectDescriptionPointers[] =
 // Unreferenced array of pointers to move names.
 // All of the moves except Conversion are combo starters, so this may have
 // been an early list of combo starters.
-static CONTEST_TEXT_TABLES const u8 *const sUnusedComboMoveNameTexts[] =
+static const u8 *const sUnusedComboMoveNameTexts[] =
 {
     gText_RainDance,
     gText_RainDance,
@@ -296,7 +294,7 @@ static CONTEST_TEXT_TABLES const u8 *const sUnusedComboMoveNameTexts[] =
     gText_LockOn
 };
 
-CONTEST_TEXT_TABLES const u8 *const gContestMoveTypeTextPointers[] =
+const u8 *const gContestMoveTypeTextPointers[] =
 {
     [CONTEST_CATEGORY_COOL]   = gContestMoveTypeCoolText,
     [CONTEST_CATEGORY_BEAUTY] = gContestMoveTypeBeautyText,
@@ -305,7 +303,7 @@ CONTEST_TEXT_TABLES const u8 *const gContestMoveTypeTextPointers[] =
     [CONTEST_CATEGORY_TOUGH]  = gContestMoveTypeToughText
 };
 
-static CONTEST_TEXT_TABLES const u8 *const sUnusedAppealResultTexts[] =
+static const u8 *const sUnusedAppealResultTexts[] =
 {
     gText_ButAppealWasJammed,
     gText_FollowedAnotherMonsLead,
@@ -323,7 +321,7 @@ static CONTEST_TEXT_TABLES const u8 *const sUnusedAppealResultTexts[] =
 };
 
 // Takes the .attentionLevel of a contestant as an index. Only 0-5 are used
-CONTEST_RESULT_TEXT_TABLES const u8 *const sRoundResultTexts[] =
+const u8 *const sRoundResultTexts[] =
 {
     gText_MonFailedToStandOutAtAll,
     gText_MonDidntStandOutVeryMuch,
@@ -359,7 +357,7 @@ CONTEST_RESULT_TEXT_TABLES const u8 *const sRoundResultTexts[] =
     gText_EveryonesAppealsMadeSame
 };
 
-CONTEST_RESULT_TEXT_TABLES const u8 *const sAppealResultTexts[] =
+const u8 *const sAppealResultTexts[] =
 {
     [CONTEST_STRING_MORE_CONSCIOUS]            = gText_BecameMoreConsciousOfOtherMons,
     [CONTEST_STRING_NO_APPEAL]                 = gText_MonCantMakeAnAppealAfterThis,
@@ -425,7 +423,7 @@ CONTEST_RESULT_TEXT_TABLES const u8 *const sAppealResultTexts[] =
     [CONTEST_STRING_ATTRACTED_ATTENTION]       = gText_AttractedCrowdsAttention
 };
 
-CONTEST_RESULT_TEXT_TABLES const u8 *const sContestConditions[] =
+const u8 *const sContestConditions[] =
 {
     [CONTEST_CATEGORY_COOL]   = gText_Contest_Coolness,
     [CONTEST_CATEGORY_BEAUTY] = gText_Contest_Beauty,
@@ -434,7 +432,7 @@ CONTEST_RESULT_TEXT_TABLES const u8 *const sContestConditions[] =
     [CONTEST_CATEGORY_TOUGH]  = gText_Contest_Toughness
 };
 
-CONTEST_RESULT_TEXT_TABLES const u8 *const sInvalidContestMoveNames[] =
+const u8 *const sInvalidContestMoveNames[] =
 {
     [CONTEST_CATEGORY_COOL]    = gText_CoolMove,
     [CONTEST_CATEGORY_BEAUTY]  = gText_BeautyMove,
@@ -444,7 +442,5 @@ CONTEST_RESULT_TEXT_TABLES const u8 *const sInvalidContestMoveNames[] =
     [CONTEST_CATEGORIES_COUNT] = gText_3QuestionMarks
 };
 
-#undef CONTEST_TEXT_TABLES
-#undef CONTEST_RESULT_TEXT_TABLES
 
 #endif // GUARD_CONTEST_TEXT_TABLES_H
