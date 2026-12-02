@@ -64,9 +64,383 @@ enum {
     MAP_INDICATOR_SQUARE,
 };
 
-#define FRONTIER_PASS_TEXT_TABLES __attribute__((section(".rodata.frontier_pass_text_tables"), aligned(4), used))
+struct FrontierPassSaved
+{
+    void (*callback)(void);
+    s16 cursorX;
+    s16 cursorY;
+};
 
-static const u8 *const sPassAreaDescriptions[CURSOR_AREA_COUNT + 1] FRONTIER_PASS_TEXT_TABLES =
+static EWRAM_DATA struct FrontierPassData *sPassData = NULL;
+static EWRAM_DATA struct FrontierPassGfx *sPassGfx = NULL;
+static EWRAM_DATA struct FrontierMapData *sMapData = NULL;
+static EWRAM_DATA struct FrontierPassSaved sSavedPassData = {0};
+
+static void SpriteCB_PlayerHead(struct Sprite *sprite);
+
+// The original JP load copies 13 palette slots from this 8-slot array,
+// including the following four palettes and sMaleHead_Pal.
+const u16 gFrontierPassBg_Pal[8][16] = INCGFX_U16("graphics/frontier_pass/bg.png", ".gbapal");
+const u16 gFrontierPassCursor_Pal[] = INCGFX_U16("graphics/frontier_pass/cursor.png", ".gbapal");
+const u16 gFrontierPassMapCursor_Pal[] = INCGFX_U16("graphics/frontier_pass/map_cursor.png", ".gbapal");
+const u16 gFrontierPassMedalsSilver_Pal[] = INCGFX_U16("graphics/frontier_pass/silver.pal", ".gbapal");
+const u16 gFrontierPassMedalsGold_Pal[] = INCGFX_U16("graphics/frontier_pass/gold.pal", ".gbapal");
+static const u16 sMaleHead_Pal[] = INCGFX_U16("graphics/frontier_pass/map_heads.png", ".gbapal");
+static const u16 sFemaleHead_Pal[] = INCGFX_U16("graphics/frontier_pass/map_heads_female.pal", ".gbapal");
+const u32 gFrontierPassBg_Gfx[] = INCGFX_U32("graphics/frontier_pass/bg.png", ".4bpp.lz");
+static const u32 sMapScreen_Gfx[] = INCGFX_U32("graphics/frontier_pass/map_screen.png", ".4bpp.lz");
+static const u32 sCursor_Gfx[] = INCGFX_U32("graphics/frontier_pass/cursor.png", ".4bpp.lz");
+const u32 gFrontierPassMedals_Gfx[] = INCGFX_U32("graphics/frontier_pass/medals.png", ".4bpp.lz");
+static const u32 sHeads_Gfx[] = INCGFX_U32("graphics/frontier_pass/map_heads.png", ".4bpp.lz");
+static const u32 sMapCursor_Gfx[] = INCGFX_U32("graphics/frontier_pass/map_cursor.png", ".4bpp.lz");
+const u32 gFrontierPassBg_Tilemap[] = INCGFX_U32("graphics/frontier_pass/bg.bin", ".lz");
+static const u32 sMapScreen_Tilemap[] = INCGFX_U32("graphics/frontier_pass/map_screen.bin", ".lz");
+static const u32 sMapAndCard_ZoomedOut_Tilemap[] = INCGFX_U32("graphics/frontier_pass/small_map_and_card.bin", ".lz");
+static const u32 sCardBall_Filled_Tilemap[] = INCBIN_U32("graphics/frontier_pass/card_ball_filled.bin");
+const u32 gFrontierPassCancelButton_Tilemap[] = INCBIN_U32("graphics/frontier_pass/cancel.bin");
+const u32 gFrontierPassCancelButtonHighlighted_Tilemap[] = INCBIN_U32("graphics/frontier_pass/cancel_highlighted.bin");
+static const u32 sBattleRecord_Tilemap[] = INCGFX_U32("graphics/frontier_pass/record_frame.bin", ".lz");
+const u32 gFrontierPassMapAndCard_Gfx[] = INCGFX_U32("graphics/frontier_pass/map_and_card.png", ".8bpp.lz");
+static const u32 sMapAndCard_Zooming_Tilemap[] = INCGFX_U32("graphics/frontier_pass/small_map_and_card_affine.bin", ".lz");
+static const s16 sBgAffineCoords[][2] =
+{
+    [CURSOR_AREA_MAP - 1]  = {216,  32},
+    [CURSOR_AREA_CARD - 1] = {216, 128}
+};
+
+static const struct BgTemplate sPassBgTemplates[] =
+{
+    {
+        .bg = 0,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 31,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0
+    },
+    {
+        .bg = 1,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    },
+    {
+        .bg = 2,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 29,
+        .screenSize = 1,
+        .paletteMode = 1,
+        .priority = 0,
+        .baseTile = 0
+    },
+};
+
+static const struct BgTemplate sMapBgTemplates[] =
+{
+    {
+        .bg = 0,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 31,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0
+    },
+    {
+        .bg = 1,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0
+    },
+    {
+        .bg = 2,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 29,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    },
+};
+
+static const struct WindowTemplate sPassWindowTemplates[WINDOW_COUNT] =
+{
+    [WINDOW_EARNED_SYMBOLS] = {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 3,
+        .width = 12,
+        .height = 3,
+        .paletteNum = 15,
+        .baseBlock = 0x1,
+    },
+    [WINDOW_BATTLE_RECORD] = {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 10,
+        .width = 12,
+        .height = 3,
+        .paletteNum = 15,
+        .baseBlock = 0x26,
+    },
+    [WINDOW_BATTLE_POINTS] = {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 13,
+        .width = 12,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 0x4B,
+    },
+    [WINDOW_DESCRIPTION] = {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 18,
+        .width = 28,
+        .height = 3,
+        .paletteNum = 15,
+        .baseBlock = 0x7C,
+    },
+    DUMMY_WIN_TEMPLATE
+};
+
+static const struct WindowTemplate sMapWindowTemplates[] =
+{
+    [MAP_WINDOW_UNUSED] = {
+        .bg = 0,
+        .tilemapLeft = 0,
+        .tilemapTop = 1,
+        .width = 15,
+        .height = 5,
+        .paletteNum = 15,
+        .baseBlock = 0x1,
+    },
+    [MAP_WINDOW_NAME] = {
+        .bg = 0,
+        .tilemapLeft = 20,
+        .tilemapTop = 1,
+        .width = 10,
+        .height = 14,
+        .paletteNum = 15,
+        .baseBlock = 0x4D,
+    },
+    [MAP_WINDOW_DESCRIPTION] = {
+        .bg = 0,
+        .tilemapLeft = 3,
+        .tilemapTop = 16,
+        .width = 26,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 0xDA,
+    },
+    DUMMY_WIN_TEMPLATE
+};
+
+static const u8 sTextColors[][3] =
+{
+    {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY},
+    {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_BLUE},
+    {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_LIGHT_RED},
+};
+
+struct
+{
+    s16 yStart;
+    s16 yEnd;
+    s16 xStart;
+    s16 xEnd;
+}
+static const sPassAreasLayout[CURSOR_AREA_COUNT - 1] =
+{
+    [CURSOR_AREA_MAP - 1]            = { 28,  76, 132, 220},
+    [CURSOR_AREA_CARD - 1]           = { 84, 132, 132, 220},
+    [CURSOR_AREA_RECORD - 1]         = { 80, 102,  20, 108},
+    [CURSOR_AREA_CANCEL - 1]         = {  0,  16, 152, 240},
+    [CURSOR_AREA_POINTS - 1]         = {108, 134,  20, 108},
+    [CURSOR_AREA_EARNED_SYMBOLS - 1] = { 24,  48,  20, 108},
+    [CURSOR_AREA_SYMBOL_TOWER - 1]   = { 50,  66,  20,  36},
+    [CURSOR_AREA_SYMBOL_DOME - 1]    = { 66,  82,  32,  48},
+    [CURSOR_AREA_SYMBOL_PALACE - 1]  = { 50,  66,  44,  60},
+    [CURSOR_AREA_SYMBOL_ARENA - 1]   = { 66,  82,  56,  72},
+    [CURSOR_AREA_SYMBOL_FACTORY - 1] = { 50,  66,  68,  84},
+    [CURSOR_AREA_SYMBOL_PIKE - 1]    = { 66,  82,  80,  96},
+    [CURSOR_AREA_SYMBOL_PYRAMID - 1] = { 50,  66,  92, 108},
+};
+
+static const struct CompressedSpriteSheet sCursorSpriteSheets[] =
+{
+    {sCursor_Gfx, 0x100, TAG_CURSOR},
+    {sMapCursor_Gfx, 0x400, TAG_MAP_INDICATOR},
+    {gFrontierPassMedals_Gfx, 0x380, TAG_MEDAL_SILVER},
+};
+
+static const struct CompressedSpriteSheet sHeadsSpriteSheet[] =
+{
+    {sHeads_Gfx, 0x100, TAG_HEAD_MALE},
+    {}
+};
+
+static const struct SpritePalette sSpritePalettes[] =
+{
+    {gFrontierPassCursor_Pal,       TAG_CURSOR},
+    {gFrontierPassMapCursor_Pal,    TAG_MAP_INDICATOR},
+    {gFrontierPassMedalsSilver_Pal, TAG_MEDAL_SILVER},
+    {gFrontierPassMedalsGold_Pal,   TAG_MEDAL_GOLD},
+    {sMaleHead_Pal,                 TAG_HEAD_MALE},
+    {sFemaleHead_Pal,               TAG_HEAD_FEMALE},
+    {}
+};
+
+static const union AnimCmd sAnim_Frame1_Unused[] =
+{
+    ANIMCMD_FRAME(0, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Frame1[] =
+{
+    ANIMCMD_FRAME(0, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Frame2[] =
+{
+    ANIMCMD_FRAME(4, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Frame3[] =
+{
+    ANIMCMD_FRAME(8, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Frame4[] =
+{
+    ANIMCMD_FRAME(12, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Frame5[] =
+{
+    ANIMCMD_FRAME(16, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Frame6[] =
+{
+    ANIMCMD_FRAME(20, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Frame7[] =
+{
+    ANIMCMD_FRAME(24, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_MapIndicatorCursor_Rectangle[] =
+{
+    ANIMCMD_FRAME(0, 45),
+    ANIMCMD_FRAME(8, 45),
+    ANIMCMD_JUMP(0)
+};
+
+static const union AnimCmd sAnim_MapIndicatorCursor_Square[] =
+{
+    ANIMCMD_FRAME(16, 45),
+    ANIMCMD_FRAME(24, 45),
+    ANIMCMD_JUMP(0)
+};
+
+// Used both by the cursor and the map head icons
+static const union AnimCmd *const sAnims_TwoFrame[] =
+{
+    sAnim_Frame1,
+    sAnim_Frame2
+};
+
+static const union AnimCmd *const sAnims_Medal[] =
+{
+    [CURSOR_AREA_SYMBOL_TOWER   - CURSOR_AREA_SYMBOL] = sAnim_Frame1,
+    [CURSOR_AREA_SYMBOL_DOME    - CURSOR_AREA_SYMBOL] = sAnim_Frame2,
+    [CURSOR_AREA_SYMBOL_PALACE  - CURSOR_AREA_SYMBOL] = sAnim_Frame3,
+    [CURSOR_AREA_SYMBOL_ARENA   - CURSOR_AREA_SYMBOL] = sAnim_Frame4,
+    [CURSOR_AREA_SYMBOL_FACTORY - CURSOR_AREA_SYMBOL] = sAnim_Frame5,
+    [CURSOR_AREA_SYMBOL_PIKE    - CURSOR_AREA_SYMBOL] = sAnim_Frame6,
+    [CURSOR_AREA_SYMBOL_PYRAMID - CURSOR_AREA_SYMBOL] = sAnim_Frame7
+};
+
+static const union AnimCmd *const sAnims_MapIndicatorCursor[] =
+{
+    [MAP_INDICATOR_RECTANGLE] = sAnim_MapIndicatorCursor_Rectangle,
+    [MAP_INDICATOR_SQUARE]    = sAnim_MapIndicatorCursor_Square
+};
+
+static const union AffineAnimCmd sAffineAnim_Unused[] =
+{
+    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd *const sAffineAnims_Unused[] =
+{
+    sAffineAnim_Unused
+};
+
+static const struct SpriteTemplate sSpriteTemplates_Cursors[] =
+{
+    // Triangular cursor
+    {
+        .tileTag = TAG_CURSOR,
+        .paletteTag = TAG_CURSOR,
+        .oam = &gOamData_AffineOff_ObjNormal_16x16,
+        .anims = sAnims_TwoFrame,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    },
+    // Map indicator cursor
+    {
+        .tileTag = TAG_MAP_INDICATOR,
+        .paletteTag = TAG_MAP_INDICATOR,
+        .oam = &gOamData_AffineOff_ObjNormal_32x16,
+        .anims = sAnims_MapIndicatorCursor,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    },
+};
+
+static const struct SpriteTemplate sSpriteTemplate_Medal =
+{
+    .tileTag = TAG_MEDAL_SILVER,
+    .paletteTag = TAG_MEDAL_SILVER,
+    .oam = &gOamData_AffineOff_ObjNormal_16x16,
+    .anims = sAnims_Medal,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct SpriteTemplate sSpriteTemplate_PlayerHead =
+{
+    .tileTag = TAG_HEAD_MALE,
+    .paletteTag = TAG_HEAD_MALE,
+    .oam = &gOamData_AffineOff_ObjNormal_16x16,
+    .anims = sAnims_TwoFrame,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_PlayerHead,
+};
+static const u8 *const sPassAreaDescriptions[CURSOR_AREA_COUNT + 1] =
 {
     [CURSOR_AREA_NOTHING]        = gText_ThereIsNoBattleRecord, // NOTHING is re-used for CURSOR_AREA_RECORD when no Record is present
     [CURSOR_AREA_MAP]            = gText_CheckFrontierMap,
@@ -92,7 +466,7 @@ struct
     s16 x;
     s16 y;
     u8 animNum;
-} static const sMapLandmarks[NUM_FRONTIER_FACILITIES] FRONTIER_PASS_TEXT_TABLES =
+} static const sMapLandmarks[NUM_FRONTIER_FACILITIES] =
 {
     [FRONTIER_FACILITY_TOWER]   = {gText_BattleTower3,   gText_BattleTowerDesc,    89,  40, MAP_INDICATOR_SQUARE},
     [FRONTIER_FACILITY_DOME]    = {gText_BattleDome2,    gText_BattleDomeDesc,     33,  42, MAP_INDICATOR_SQUARE},
@@ -102,8 +476,6 @@ struct
     [FRONTIER_FACILITY_PIKE]    = {gText_BattlePike2,    gText_BattlePikeDesc,     57,  57, MAP_INDICATOR_SQUARE},
     [FRONTIER_FACILITY_PYRAMID] = {gText_BattlePyramid2, gText_BattlePyramidDesc, 134,  41, MAP_INDICATOR_SQUARE},
 };
-
-#undef FRONTIER_PASS_TEXT_TABLES
 
 __attribute__((naked)) void ResetGpuRegsAndBgs(void)
 {
@@ -239,7 +611,7 @@ __attribute__((naked)) void LeaveFrontierPass(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C4AE8: .4byte gUnknown_203998C\n\t"
+        "_080C4AE8: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -257,7 +629,7 @@ __attribute__((naked)) void AllocateFrontierPassData(void)
         "	movs r0, #1\n\t"
         "	b _080C4BC4\n\t"
         "	.align 2, 0\n\t"
-        "_080C4AFC: .4byte gUnknown_203998C\n\t"
+        "_080C4AFC: .4byte sPassData\n\t"
         "_080C4B00:\n\t"
         "	movs r0, #0x18\n\t"
         "	bl AllocZeroed\n\t"
@@ -362,7 +734,7 @@ __attribute__((naked)) void AllocateFrontierPassData(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_080C4BCC: .4byte gUnknown_203998C\n\t"
+        "_080C4BCC: .4byte sPassData\n\t"
         "_080C4BD0: .4byte gSaveBlock2Ptr\n\t"
         "_080C4BD4: .4byte 0x00000EB8\n\t"
         "_080C4BD8: .4byte 0x000008C4\n\t"
@@ -389,7 +761,7 @@ __attribute__((naked)) void FreeFrontierPassData(void)
         "	str r0, [r4]\n\t"
         "	b _080C4C06\n\t"
         "	.align 2, 0\n\t"
-        "_080C4C00: .4byte gUnknown_203998C\n\t"
+        "_080C4C00: .4byte sPassData\n\t"
         "_080C4C04:\n\t"
         "	movs r0, #1\n\t"
         "_080C4C06:\n\t"
@@ -412,7 +784,7 @@ __attribute__((naked)) void AllocateFrontierPassGfx(void)
         "	movs r0, #1\n\t"
         "	b _080C4C36\n\t"
         "	.align 2, 0\n\t"
-        "_080C4C1C: .4byte gUnknown_2039990\n\t"
+        "_080C4C1C: .4byte sPassGfx\n\t"
         "_080C4C20:\n\t"
         "	ldr r0, _080C4C30\n\t"
         "	bl AllocZeroed\n\t"
@@ -446,7 +818,7 @@ __attribute__((naked)) void FreeFrontierPassGfx(void)
         "	movs r0, #1\n\t"
         "	b _080C4C9C\n\t"
         "	.align 2, 0\n\t"
-        "_080C4C50: .4byte gUnknown_2039990\n\t"
+        "_080C4C50: .4byte sPassGfx\n\t"
         "_080C4C54:\n\t"
         "	ldr r0, [r0, #0x28]\n\t"
         "	cmp r0, #0\n\t"
@@ -557,9 +929,9 @@ __attribute__((naked)) void VblankCb_FrontierPass(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C4D28: .4byte gUnknown_2039990\n\t"
+        "_080C4D28: .4byte sPassGfx\n\t"
         "_080C4D2C: .4byte sBgAffineCoords\n\t"
-        "_080C4D30: .4byte gUnknown_203998C\n\t"
+        "_080C4D30: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -630,7 +1002,7 @@ __attribute__((naked)) void InitFrontierPass(void)
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C4DA0: .4byte gUnknown_203998C\n\t"
+        "_080C4DA0: .4byte sPassData\n\t"
         "_080C4DA4: .4byte _080C4DA8\n\t"
         "_080C4DA8:\n\t"
         "	.4byte _080C4DD4\n\t"
@@ -694,7 +1066,7 @@ __attribute__((naked)) void InitFrontierPass(void)
         "	b _080C4FF0\n\t"
         "	.align 2, 0\n\t"
         "_080C4E4C: .4byte sPassBgTemplates\n\t"
-        "_080C4E50: .4byte gUnknown_2039990\n\t"
+        "_080C4E50: .4byte sPassGfx\n\t"
         "_080C4E54: .4byte 0x00001032\n\t"
         "_080C4E58: .4byte 0x00002032\n\t"
         "_080C4E5C:\n\t"
@@ -737,7 +1109,7 @@ __attribute__((naked)) void InitFrontierPass(void)
         "	b _080C4FF0\n\t"
         "	.align 2, 0\n\t"
         "_080C4EB4: .4byte sMapAndCard_Zooming_Tilemap\n\t"
-        "_080C4EB8: .4byte gUnknown_2039990\n\t"
+        "_080C4EB8: .4byte sPassGfx\n\t"
         "_080C4EBC: .4byte sMapAndCard_ZoomedOut_Tilemap\n\t"
         "_080C4EC0: .4byte sBattleRecord_Tilemap\n\t"
         "_080C4EC4: .4byte gFrontierPassBg_Gfx\n\t"
@@ -821,7 +1193,7 @@ __attribute__((naked)) void InitFrontierPass(void)
         "	b _080C4FFC\n\t"
         "	.align 2, 0\n\t"
         "_080C4F78: .4byte gFrontierPassBg_Pal\n\t"
-        "_080C4F7C: .4byte gUnknown_203998C\n\t"
+        "_080C4F7C: .4byte sPassData\n\t"
         "_080C4F80:\n\t"
         "	movs r1, #0x82\n\t"
         "	lsls r1, r1, #5\n\t"
@@ -866,7 +1238,7 @@ __attribute__((naked)) void InitFrontierPass(void)
         "	movs r0, #1\n\t"
         "	b _080C4FFC\n\t"
         "	.align 2, 0\n\t"
-        "_080C4FEC: .4byte gUnknown_203998C\n\t"
+        "_080C4FEC: .4byte sPassData\n\t"
         "_080C4FF0:\n\t"
         "	ldr r0, _080C5004\n\t"
         "	ldr r1, [r0]\n\t"
@@ -881,7 +1253,7 @@ __attribute__((naked)) void InitFrontierPass(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_080C5004: .4byte gUnknown_203998C\n\t"
+        "_080C5004: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -904,7 +1276,7 @@ __attribute__((naked)) void HideFrontierPass(void)
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C5024: .4byte gUnknown_203998C\n\t"
+        "_080C5024: .4byte sPassData\n\t"
         "_080C5028: .4byte _080C502C\n\t"
         "_080C502C:\n\t"
         "	.4byte _080C5044\n\t"
@@ -979,7 +1351,7 @@ __attribute__((naked)) void HideFrontierPass(void)
         "	movs r0, #1\n\t"
         "	b _080C50EC\n\t"
         "	.align 2, 0\n\t"
-        "_080C50DC: .4byte gUnknown_203998C\n\t"
+        "_080C50DC: .4byte sPassData\n\t"
         "_080C50E0:\n\t"
         "	ldr r0, _080C50F4\n\t"
         "	ldr r1, [r0]\n\t"
@@ -994,7 +1366,7 @@ __attribute__((naked)) void HideFrontierPass(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_080C50F4: .4byte gUnknown_203998C\n\t"
+        "_080C50F4: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1046,7 +1418,7 @@ __attribute__((naked)) void GetCursorAreaFromCoords(void)
         "	b _080C515C\n\t"
         "	.align 2, 0\n\t"
         "_080C5148: .4byte sPassAreasLayout\n\t"
-        "_080C514C: .4byte gUnknown_203998C\n\t"
+        "_080C514C: .4byte sPassData\n\t"
         "_080C5150:\n\t"
         "	adds r0, r4, #1\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -1095,7 +1467,7 @@ __attribute__((naked)) void CB2_ReshowFrontierPass()
         "	strh r0, [r1, #8]\n\t"
         "	b _080C51BC\n\t"
         "	.align 2, 0\n\t"
-        "_080C519C: .4byte gUnknown_203998C\n\t"
+        "_080C519C: .4byte sPassData\n\t"
         "_080C51A0: .4byte Task_DoFadeEffect + 1\n\t"
         "_080C51A4: .4byte gTasks\n\t"
         "_080C51A8:\n\t"
@@ -1149,8 +1521,8 @@ __attribute__((naked)) void CB2_ReturnFromRecord(void)
         "	bl Overworld_PlaySpecialMapMusic\n\t"
         "	b _080C5220\n\t"
         "	.align 2, 0\n\t"
-        "_080C5208: .4byte gUnknown_2039998\n\t"
-        "_080C520C: .4byte gUnknown_203998C\n\t"
+        "_080C5208: .4byte sSavedPassData\n\t"
+        "_080C520C: .4byte sPassData\n\t"
         "_080C5210:\n\t"
         "	ldr r0, _080C5214\n\t"
         "	b _080C521C\n\t"
@@ -1194,7 +1566,7 @@ __attribute__((naked)) void CB2_ShowFrontierPassFeature(void)
         "	beq _080C525E\n\t"
         "	b _080C5296\n\t"
         "	.align 2, 0\n\t"
-        "_080C5254: .4byte gUnknown_203998C\n\t"
+        "_080C5254: .4byte sPassData\n\t"
         "_080C5258:\n\t"
         "	cmp r0, #3\n\t"
         "	beq _080C526C\n\t"
@@ -1218,7 +1590,7 @@ __attribute__((naked)) void CB2_ShowFrontierPassFeature(void)
         "	bl PlayRecordedBattle\n\t"
         "	b _080C5296\n\t"
         "	.align 2, 0\n\t"
-        "_080C5288: .4byte gUnknown_2039998\n\t"
+        "_080C5288: .4byte sSavedPassData\n\t"
         "_080C528C: .4byte CB2_ReturnFromRecord + 1\n\t"
         "_080C5290:\n\t"
         "	ldr r0, _080C529C\n\t"
@@ -1260,7 +1632,7 @@ __attribute__((naked)) void TryCallPassAreaFunction(void)
         "	movs r0, #0\n\t"
         "	b _080C532C\n\t"
         "	.align 2, 0\n\t"
-        "_080C52CC: .4byte gUnknown_203998C\n\t"
+        "_080C52CC: .4byte sPassData\n\t"
         "_080C52D0:\n\t"
         "	movs r0, #0xf\n\t"
         "	rsbs r0, r0, #0\n\t"
@@ -1312,10 +1684,10 @@ __attribute__((naked)) void TryCallPassAreaFunction(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_080C5334: .4byte gUnknown_203998C\n\t"
+        "_080C5334: .4byte sPassData\n\t"
         "_080C5338: .4byte gTasks\n\t"
         "_080C533C: .4byte Task_DoFadeEffect + 1\n\t"
-        "_080C5340: .4byte gUnknown_2039990\n\t"
+        "_080C5340: .4byte sPassGfx\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1454,8 +1826,8 @@ __attribute__((naked)) void Task_HandleFrontierPassInput(void)
         "	b _080C545A\n\t"
         "	.align 2, 0\n\t"
         "_080C5438: .4byte gMain\n\t"
-        "_080C543C: .4byte gUnknown_2039990\n\t"
-        "_080C5440: .4byte gUnknown_203998C\n\t"
+        "_080C543C: .4byte sPassGfx\n\t"
+        "_080C5440: .4byte sPassData\n\t"
         "_080C5444:\n\t"
         "	cmp r3, #4\n\t"
         "	bne _080C545A\n\t"
@@ -1518,8 +1890,8 @@ __attribute__((naked)) void Task_HandleFrontierPassInput(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C54CC: .4byte gUnknown_2039990\n\t"
-        "_080C54D0: .4byte gUnknown_203998C\n\t"
+        "_080C54CC: .4byte sPassGfx\n\t"
+        "_080C54D0: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1552,7 +1924,7 @@ __attribute__((naked)) void Task_DoFadeEffect(void)
         "	b _080C5698\n\t"
         "	.align 2, 0\n\t"
         "_080C5500: .4byte gTasks + 0x8\n\t"
-        "_080C5504: .4byte gUnknown_203998C\n\t"
+        "_080C5504: .4byte sPassData\n\t"
         "_080C5508:\n\t"
         "	cmp r0, #2\n\t"
         "	bne _080C550E\n\t"
@@ -1643,7 +2015,7 @@ __attribute__((naked)) void Task_DoFadeEffect(void)
         "	.align 2, 0\n\t"
         "_080C55C4: .4byte VblankCb_FrontierPass + 1\n\t"
         "_080C55C8: .4byte 0x00007FFF\n\t"
-        "_080C55CC: .4byte gUnknown_2039990\n\t"
+        "_080C55CC: .4byte sPassGfx\n\t"
         "_080C55D0:\n\t"
         "	bl UpdatePaletteFade\n\t"
         "	ldrh r0, [r6, #6]\n\t"
@@ -1677,7 +2049,7 @@ __attribute__((naked)) void Task_DoFadeEffect(void)
         "	ble _080C56A2\n\t"
         "	b _080C5698\n\t"
         "	.align 2, 0\n\t"
-        "_080C5614: .4byte gUnknown_2039990\n\t"
+        "_080C5614: .4byte sPassGfx\n\t"
         "_080C5618:\n\t"
         "	movs r0, #2\n\t"
         "	ldrsh r1, [r6, r0]\n\t"
@@ -1711,7 +2083,7 @@ __attribute__((naked)) void Task_DoFadeEffect(void)
         "	bl SetMainCallback2\n\t"
         "	b _080C567E\n\t"
         "	.align 2, 0\n\t"
-        "_080C5658: .4byte gUnknown_2039990\n\t"
+        "_080C5658: .4byte sPassGfx\n\t"
         "_080C565C: .4byte CB2_ShowFrontierPassFeature + 1\n\t"
         "_080C5660:\n\t"
         "	movs r0, #0\n\t"
@@ -1739,7 +2111,7 @@ __attribute__((naked)) void Task_DoFadeEffect(void)
         "	b _080C56A0\n\t"
         "	.align 2, 0\n\t"
         "_080C5690: .4byte Task_HandleFrontierPassInput + 1\n\t"
-        "_080C5694: .4byte gUnknown_203998C\n\t"
+        "_080C5694: .4byte sPassData\n\t"
         "_080C5698:\n\t"
         "	ldr r0, _080C56B0\n\t"
         "	ldr r1, [r0]\n\t"
@@ -1755,7 +2127,7 @@ __attribute__((naked)) void Task_DoFadeEffect(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C56B0: .4byte gUnknown_203998C\n\t"
+        "_080C56B0: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1879,7 +2251,7 @@ __attribute__((naked)) void ShowAndPrintWindows(void)
         "_080C57AC: .4byte gText_BattleRecord\n\t"
         "_080C57B0: .4byte gText_BattlePoints\n\t"
         "_080C57B4: .4byte gStringVar4\n\t"
-        "_080C57B8: .4byte gUnknown_203998C\n\t"
+        "_080C57B8: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1917,7 +2289,7 @@ __attribute__((naked)) void PrintAreaDescription(void)
         "	bl AddTextPrinterParameterized3\n\t"
         "	b _080C5826\n\t"
         "	.align 2, 0\n\t"
-        "_080C57F8: .4byte gUnknown_203998C\n\t"
+        "_080C57F8: .4byte sPassData\n\t"
         "_080C57FC: .4byte sTextColors + 3\n\t"
         "_080C5800: .4byte sPassAreaDescriptions\n\t"
         "_080C5804:\n\t"
@@ -1977,7 +2349,7 @@ __attribute__((naked)) void sub_080C5844(void)
         "	beq _080C58AE\n\t"
         "	b _080C59DA\n\t"
         "	.align 2, 0\n\t"
-        "_080C5868: .4byte gUnknown_203998C\n\t"
+        "_080C5868: .4byte sPassData\n\t"
         "_080C586C:\n\t"
         "	cmp r2, #0\n\t"
         "	beq _080C5894\n\t"
@@ -1996,7 +2368,7 @@ __attribute__((naked)) void sub_080C5844(void)
         "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
         "	b _080C58F0\n\t"
         "	.align 2, 0\n\t"
-        "_080C5890: .4byte gUnknown_2039990\n\t"
+        "_080C5890: .4byte sPassGfx\n\t"
         "_080C5894:\n\t"
         "	movs r0, #0xc\n\t"
         "	str r0, [sp]\n\t"
@@ -2029,7 +2401,7 @@ __attribute__((naked)) void sub_080C5844(void)
         "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
         "	b _080C58F0\n\t"
         "	.align 2, 0\n\t"
-        "_080C58D4: .4byte gUnknown_2039990\n\t"
+        "_080C58D4: .4byte sPassGfx\n\t"
         "_080C58D8:\n\t"
         "	movs r0, #0xc\n\t"
         "	str r0, [sp]\n\t"
@@ -2101,7 +2473,7 @@ __attribute__((naked)) void sub_080C5844(void)
         "	b _080C59DA\n\t"
         "	.align 2, 0\n\t"
         "_080C5968: .4byte sBgAffineCoords\n\t"
-        "_080C596C: .4byte gUnknown_203998C\n\t"
+        "_080C596C: .4byte sPassData\n\t"
         "_080C5970:\n\t"
         "	movs r4, #0x80\n\t"
         "	lsls r4, r4, #1\n\t"
@@ -2162,7 +2534,7 @@ __attribute__((naked)) void sub_080C5844(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080C59E8: .4byte sBgAffineCoords\n\t"
-        "_080C59EC: .4byte gUnknown_203998C\n\t"
+        "_080C59EC: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2206,7 +2578,7 @@ __attribute__((naked)) void sub_080C59F0(void)
         "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
         "	b _080C5ABA\n\t"
         "	.align 2, 0\n\t"
-        "_080C5A34: .4byte gUnknown_2039990\n\t"
+        "_080C5A34: .4byte sPassGfx\n\t"
         "_080C5A38:\n\t"
         "	ldr r0, _080C5A58\n\t"
         "	ldr r0, [r0]\n\t"
@@ -2224,7 +2596,7 @@ __attribute__((naked)) void sub_080C59F0(void)
         "	movs r2, #0x10\n\t"
         "	b _080C5A7E\n\t"
         "	.align 2, 0\n\t"
-        "_080C5A58: .4byte gUnknown_2039990\n\t"
+        "_080C5A58: .4byte sPassGfx\n\t"
         "_080C5A5C:\n\t"
         "	ldr r0, _080C5A88\n\t"
         "	ldr r0, [r0]\n\t"
@@ -2248,8 +2620,8 @@ __attribute__((naked)) void sub_080C59F0(void)
         "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
         "	b _080C5ABA\n\t"
         "	.align 2, 0\n\t"
-        "_080C5A88: .4byte gUnknown_203998C\n\t"
-        "_080C5A8C: .4byte gUnknown_2039990\n\t"
+        "_080C5A88: .4byte sPassData\n\t"
+        "_080C5A8C: .4byte sPassGfx\n\t"
         "_080C5A90:\n\t"
         "	ldr r1, _080C5AAC\n\t"
         "	movs r0, #6\n\t"
@@ -2302,7 +2674,7 @@ __attribute__((naked)) void sub_080C59F0(void)
         "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
         "	b _080C5B7A\n\t"
         "	.align 2, 0\n\t"
-        "_080C5AF4: .4byte gUnknown_2039990\n\t"
+        "_080C5AF4: .4byte sPassGfx\n\t"
         "_080C5AF8:\n\t"
         "	ldr r0, _080C5B18\n\t"
         "	ldr r0, [r0]\n\t"
@@ -2320,7 +2692,7 @@ __attribute__((naked)) void sub_080C59F0(void)
         "	movs r2, #0x10\n\t"
         "	b _080C5B40\n\t"
         "	.align 2, 0\n\t"
-        "_080C5B18: .4byte gUnknown_2039990\n\t"
+        "_080C5B18: .4byte sPassGfx\n\t"
         "_080C5B1C:\n\t"
         "	ldr r0, _080C5B48\n\t"
         "	ldr r0, [r0]\n\t"
@@ -2345,8 +2717,8 @@ __attribute__((naked)) void sub_080C59F0(void)
         "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
         "	b _080C5B7A\n\t"
         "	.align 2, 0\n\t"
-        "_080C5B48: .4byte gUnknown_203998C\n\t"
-        "_080C5B4C: .4byte gUnknown_2039990\n\t"
+        "_080C5B48: .4byte sPassData\n\t"
+        "_080C5B4C: .4byte sPassGfx\n\t"
         "_080C5B50:\n\t"
         "	ldr r1, _080C5B6C\n\t"
         "	movs r0, #6\n\t"
@@ -2409,7 +2781,7 @@ __attribute__((naked)) void sub_080C5B88(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080C5BC0: .4byte gFrontierPassBg_Tilemap\n\t"
-        "_080C5BC4: .4byte gUnknown_203998C\n\t"
+        "_080C5BC4: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2542,8 +2914,8 @@ __attribute__((naked)) void LoadCursorAndSymbolSprites(void)
         "_080C5CC4: .4byte sSpritePalettes\n\t"
         "_080C5CC8: .4byte sCursorSpriteSheets\n\t"
         "_080C5CCC: .4byte sSpriteTemplates_Cursors\n\t"
-        "_080C5CD0: .4byte gUnknown_203998C\n\t"
-        "_080C5CD4: .4byte gUnknown_2039990\n\t"
+        "_080C5CD0: .4byte sPassData\n\t"
+        "_080C5CD4: .4byte sPassGfx\n\t"
         "_080C5CD8: .4byte gSprites\n\t"
         "_080C5CDC: .4byte sSpriteTemplate_Medal\n\t"
         "_080C5CE0: .4byte 0x0000FFFF\n\t"
@@ -2594,12 +2966,12 @@ __attribute__((naked)) void FreeCursorAndSymbolSprites(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C5D38: .4byte gUnknown_2039990\n\t"
+        "_080C5D38: .4byte sPassGfx\n\t"
         ".syntax divided\n\t"
     );
 }
 
-void SpriteCb_Dummy(void) {}
+static void SpriteCB_PlayerHead(struct Sprite *sprite) {}
 __attribute__((naked)) void ShowFrontierMap(void)
 {
     __asm__(".syntax unified\n\t"
@@ -2627,7 +2999,7 @@ __attribute__((naked)) void ShowFrontierMap(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C5D74: .4byte gUnknown_2039994\n\t"
+        "_080C5D74: .4byte sMapData\n\t"
         "_080C5D78: .4byte 0x00003014\n\t"
         "_080C5D7C: .4byte Task_HandleFrontierMap + 1\n\t"
         "_080C5D80: .4byte CB2_FrontierPass + 1\n\t"
@@ -2657,7 +3029,7 @@ __attribute__((naked)) void FreeFrontierMap(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C5DB0: .4byte gUnknown_2039994\n\t"
+        "_080C5DB0: .4byte sMapData\n\t"
         "_080C5DB4: .4byte 0x00003014\n\t"
         ".syntax divided\n\t"
     );
@@ -2682,7 +3054,7 @@ __attribute__((naked)) void InitFrontierMap(void)
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C5DD4: .4byte gUnknown_203998C\n\t"
+        "_080C5DD4: .4byte sPassData\n\t"
         "_080C5DD8: .4byte _080C5DDC\n\t"
         "_080C5DDC:\n\t"
         "	.4byte _080C5DFC\n\t"
@@ -2760,7 +3132,7 @@ __attribute__((naked)) void InitFrontierMap(void)
         "	b _080C5F04\n\t"
         "	.align 2, 0\n\t"
         "_080C5E9C: .4byte sMapBgTemplates\n\t"
-        "_080C5EA0: .4byte gUnknown_2039994\n\t"
+        "_080C5EA0: .4byte sMapData\n\t"
         "_080C5EA4: .4byte 0x00001012\n\t"
         "_080C5EA8: .4byte 0x00002012\n\t"
         "_080C5EAC:\n\t"
@@ -2849,7 +3221,7 @@ __attribute__((naked)) void InitFrontierMap(void)
         "	movs r0, #1\n\t"
         "	b _080C5F8C\n\t"
         "	.align 2, 0\n\t"
-        "_080C5F7C: .4byte gUnknown_203998C\n\t"
+        "_080C5F7C: .4byte sPassData\n\t"
         "_080C5F80:\n\t"
         "	ldr r0, _080C5F94\n\t"
         "	ldr r1, [r0]\n\t"
@@ -2864,7 +3236,7 @@ __attribute__((naked)) void InitFrontierMap(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_080C5F94: .4byte gUnknown_203998C\n\t"
+        "_080C5F94: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2886,7 +3258,7 @@ __attribute__((naked)) void ExitFrontierMap(void)
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C5FB0: .4byte gUnknown_203998C\n\t"
+        "_080C5FB0: .4byte sPassData\n\t"
         "_080C5FB4: .4byte _080C5FB8\n\t"
         "_080C5FB8:\n\t"
         "	.4byte _080C5FD0\n\t"
@@ -2957,7 +3329,7 @@ __attribute__((naked)) void ExitFrontierMap(void)
         "	bl FreeAllWindowBuffers\n\t"
         "	b _080C6090\n\t"
         "	.align 2, 0\n\t"
-        "_080C605C: .4byte gUnknown_2039994\n\t"
+        "_080C605C: .4byte sMapData\n\t"
         "_080C6060:\n\t"
         "	bl ResetGpuRegsAndBgs\n\t"
         "	bl ResetSpriteData\n\t"
@@ -2977,7 +3349,7 @@ __attribute__((naked)) void ExitFrontierMap(void)
         "	movs r0, #1\n\t"
         "	b _080C609C\n\t"
         "	.align 2, 0\n\t"
-        "_080C608C: .4byte gUnknown_203998C\n\t"
+        "_080C608C: .4byte sPassData\n\t"
         "_080C6090:\n\t"
         "	ldr r0, _080C60A4\n\t"
         "	ldr r1, [r0]\n\t"
@@ -2992,7 +3364,7 @@ __attribute__((naked)) void ExitFrontierMap(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_080C60A4: .4byte gUnknown_203998C\n\t"
+        "_080C60A4: .4byte sPassData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3061,7 +3433,7 @@ __attribute__((naked)) void Task_HandleFrontierMap(void)
         "	bl HandleFrontierMapCursorMove\n\t"
         "	b _080C61CC\n\t"
         "	.align 2, 0\n\t"
-        "_080C612C: .4byte gUnknown_2039994\n\t"
+        "_080C612C: .4byte sMapData\n\t"
         "_080C6130:\n\t"
         "	strh r2, [r4]\n\t"
         "	b _080C61CC\n\t"
@@ -3079,7 +3451,7 @@ __attribute__((naked)) void Task_HandleFrontierMap(void)
         "	bl HandleFrontierMapCursorMove\n\t"
         "	b _080C61CC\n\t"
         "	.align 2, 0\n\t"
-        "_080C6150: .4byte gUnknown_2039994\n\t"
+        "_080C6150: .4byte sMapData\n\t"
         "_080C6154:\n\t"
         "	movs r0, #3\n\t"
         "	b _080C61CA\n\t"
@@ -3102,7 +3474,7 @@ __attribute__((naked)) void Task_HandleFrontierMap(void)
         "	adds r0, #4\n\t"
         "	b _080C61A0\n\t"
         "	.align 2, 0\n\t"
-        "_080C617C: .4byte gUnknown_2039994\n\t"
+        "_080C617C: .4byte sMapData\n\t"
         "_080C6180:\n\t"
         "	movs r1, #2\n\t"
         "	ldrsh r0, [r4, r1]\n\t"
@@ -3127,7 +3499,7 @@ __attribute__((naked)) void Task_HandleFrontierMap(void)
         "	strh r0, [r4, #2]\n\t"
         "	b _080C61CC\n\t"
         "	.align 2, 0\n\t"
-        "_080C61AC: .4byte gUnknown_2039994\n\t"
+        "_080C61AC: .4byte sMapData\n\t"
         "_080C61B0:\n\t"
         "	bl ExitFrontierMap\n\t"
         "_080C61B4:\n\t"
@@ -3375,7 +3747,7 @@ __attribute__((naked)) void InitFrontierMapSprites(void)
         "_080C6368: .4byte sSpritePalettes\n\t"
         "_080C636C: .4byte sCursorSpriteSheets\n\t"
         "_080C6370: .4byte sSpriteTemplates_Cursors\n\t"
-        "_080C6374: .4byte gUnknown_2039994\n\t"
+        "_080C6374: .4byte sMapData\n\t"
         "_080C6378: .4byte gSprites\n\t"
         "_080C637C: .4byte sMapLandmarks\n\t"
         "_080C6380: .4byte gSaveBlock1Ptr\n\t"
@@ -3503,7 +3875,7 @@ __attribute__((naked)) void InitFrontierMapSprites(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C6474: .4byte gUnknown_2039994\n\t"
+        "_080C6474: .4byte sMapData\n\t"
         "_080C6478: .4byte gSprites\n\t"
         "_080C647C: .4byte gSaveBlock2Ptr\n\t"
         ".syntax divided\n\t"
@@ -3554,7 +3926,7 @@ __attribute__((naked)) void PrintOnFrontierMap(void)
         "	b _080C64FA\n\t"
         "	.align 2, 0\n\t"
         "_080C64D0: .4byte sMapLandmarks\n\t"
-        "_080C64D4: .4byte gUnknown_2039994\n\t"
+        "_080C64D4: .4byte sMapData\n\t"
         "_080C64D8: .4byte sTextColors + 6\n\t"
         "_080C64DC:\n\t"
         "	lsls r1, r4, #4\n\t"
@@ -3615,7 +3987,7 @@ __attribute__((naked)) void PrintOnFrontierMap(void)
         "_080C654C: .4byte sTextColors + 3\n\t"
         "_080C6550: .4byte sTextColors\n\t"
         "_080C6554: .4byte sMapLandmarks\n\t"
-        "_080C6558: .4byte gUnknown_2039994\n\t"
+        "_080C6558: .4byte sMapData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3637,7 +4009,7 @@ __attribute__((naked)) void HandleFrontierMapCursorMove(void)
         "	adds r0, r5, #6\n\t"
         "	b _080C6580\n\t"
         "	.align 2, 0\n\t"
-        "_080C6574: .4byte gUnknown_2039994\n\t"
+        "_080C6574: .4byte sMapData\n\t"
         "_080C6578:\n\t"
         "	ldr r0, _080C6660\n\t"
         "	ldr r4, [r0]\n\t"
@@ -3749,7 +4121,7 @@ __attribute__((naked)) void HandleFrontierMapCursorMove(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080C6660: .4byte gUnknown_2039994\n\t"
+        "_080C6660: .4byte sMapData\n\t"
         "_080C6664: .4byte sTextColors + 3\n\t"
         "_080C6668: .4byte sMapLandmarks\n\t"
         ".syntax divided\n\t"
@@ -3998,360 +4370,3 @@ __attribute__((naked)) void sub_080C6738(void)
         ".syntax divided\n\t"
     );
 }
-
-
-static const u16 sMaleHead_Pal[] __attribute__((section(".rodata.frontier_pass_head_palettes"), aligned(4))) = INCGFX_U16("graphics/frontier_pass/map_heads.png", ".gbapal");
-static const u16 sFemaleHead_Pal[] __attribute__((section(".rodata.frontier_pass_head_palettes"), aligned(4))) = INCGFX_U16("graphics/frontier_pass/map_heads_female.pal", ".gbapal");
-static const u32 sMapScreen_Gfx[] __attribute__((section(".rodata.frontier_pass_map_cursor_graphics"), aligned(4))) = INCGFX_U32("graphics/frontier_pass/map_screen.png", ".4bpp.lz");
-static const u32 sCursor_Gfx[] __attribute__((section(".rodata.frontier_pass_map_cursor_graphics"), aligned(4))) = INCGFX_U32("graphics/frontier_pass/cursor.png", ".4bpp.lz");
-static const u32 sHeads_Gfx[] __attribute__((section(".rodata.frontier_pass_head_cursor_graphics"), aligned(4))) = INCGFX_U32("graphics/frontier_pass/map_heads.png", ".4bpp.lz");
-static const u32 sMapCursor_Gfx[] __attribute__((section(".rodata.frontier_pass_head_cursor_graphics"), aligned(4))) = INCGFX_U32("graphics/frontier_pass/map_cursor.png", ".4bpp.lz");
-static const u32 sMapScreen_Tilemap[] __attribute__((section(".rodata.frontier_pass_map_tilemaps"), aligned(4))) = INCGFX_U32("graphics/frontier_pass/map_screen.bin", ".lz");
-static const u32 sMapAndCard_ZoomedOut_Tilemap[] __attribute__((section(".rodata.frontier_pass_map_tilemaps"), aligned(4))) = INCGFX_U32("graphics/frontier_pass/small_map_and_card.bin", ".lz");
-static const u32 sCardBall_Filled_Tilemap[] __attribute__((section(".rodata.frontier_pass_map_tilemaps"), aligned(4))) = INCBIN_U32("graphics/frontier_pass/card_ball_filled.bin");
-static const u32 sBattleRecord_Tilemap[] __attribute__((section(".rodata.frontier_pass_record_tilemap"), aligned(4))) = INCGFX_U32("graphics/frontier_pass/record_frame.bin", ".lz");
-static const u32 sMapAndCard_Zooming_Tilemap[] __attribute__((section(".rodata.frontier_pass_affine_tilemap"), aligned(4))) = INCGFX_U32("graphics/frontier_pass/small_map_and_card_affine.bin", ".lz");
-
-#define FRONTIER_PASS_UI __attribute__((section(".rodata.frontier_pass_ui")))
-
-static const s16 sBgAffineCoords[][2] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    [CURSOR_AREA_MAP - 1]  = {216,  32},
-    [CURSOR_AREA_CARD - 1] = {216, 128}
-};
-
-static const struct BgTemplate sPassBgTemplates[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    {
-        .bg = 0,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 31,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 1,
-        .baseTile = 0
-    },
-    {
-        .bg = 1,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 30,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 2,
-        .baseTile = 0
-    },
-    {
-        .bg = 2,
-        .charBaseIndex = 1,
-        .mapBaseIndex = 29,
-        .screenSize = 1,
-        .paletteMode = 1,
-        .priority = 0,
-        .baseTile = 0
-    },
-};
-
-static const struct BgTemplate sMapBgTemplates[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    {
-        .bg = 0,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 31,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 0,
-        .baseTile = 0
-    },
-    {
-        .bg = 1,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 30,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 1,
-        .baseTile = 0
-    },
-    {
-        .bg = 2,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 29,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 2,
-        .baseTile = 0
-    },
-};
-
-static const struct WindowTemplate sPassWindowTemplates[WINDOW_COUNT] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    [WINDOW_EARNED_SYMBOLS] = {
-        .bg = 0,
-        .tilemapLeft = 2,
-        .tilemapTop = 3,
-        .width = 12,
-        .height = 3,
-        .paletteNum = 15,
-        .baseBlock = 0x1,
-    },
-    [WINDOW_BATTLE_RECORD] = {
-        .bg = 0,
-        .tilemapLeft = 2,
-        .tilemapTop = 10,
-        .width = 12,
-        .height = 3,
-        .paletteNum = 15,
-        .baseBlock = 0x26,
-    },
-    [WINDOW_BATTLE_POINTS] = {
-        .bg = 0,
-        .tilemapLeft = 2,
-        .tilemapTop = 13,
-        .width = 12,
-        .height = 4,
-        .paletteNum = 15,
-        .baseBlock = 0x4B,
-    },
-    [WINDOW_DESCRIPTION] = {
-        .bg = 0,
-        .tilemapLeft = 1,
-        .tilemapTop = 18,
-        .width = 28,
-        .height = 3,
-        .paletteNum = 15,
-        .baseBlock = 0x7C,
-    },
-    DUMMY_WIN_TEMPLATE
-};
-
-static const struct WindowTemplate sMapWindowTemplates[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    [MAP_WINDOW_UNUSED] = {
-        .bg = 0,
-        .tilemapLeft = 0,
-        .tilemapTop = 1,
-        .width = 15,
-        .height = 5,
-        .paletteNum = 15,
-        .baseBlock = 0x1,
-    },
-    [MAP_WINDOW_NAME] = {
-        .bg = 0,
-        .tilemapLeft = 20,
-        .tilemapTop = 1,
-        .width = 10,
-        .height = 14,
-        .paletteNum = 15,
-        .baseBlock = 0x4D,
-    },
-    [MAP_WINDOW_DESCRIPTION] = {
-        .bg = 0,
-        .tilemapLeft = 3,
-        .tilemapTop = 16,
-        .width = 26,
-        .height = 4,
-        .paletteNum = 15,
-        .baseBlock = 0xDA,
-    },
-    DUMMY_WIN_TEMPLATE
-};
-
-static const u8 sTextColors[][3] FRONTIER_PASS_UI __attribute__((aligned(1))) =
-{
-    {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY},
-    {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_BLUE},
-    {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_LIGHT_RED},
-};
-
-struct
-{
-    s16 yStart;
-    s16 yEnd;
-    s16 xStart;
-    s16 xEnd;
-}
-static const sPassAreasLayout[CURSOR_AREA_COUNT - 1] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    [CURSOR_AREA_MAP - 1]            = { 28,  76, 132, 220},
-    [CURSOR_AREA_CARD - 1]           = { 84, 132, 132, 220},
-    [CURSOR_AREA_RECORD - 1]         = { 80, 102,  20, 108},
-    [CURSOR_AREA_CANCEL - 1]         = {  0,  16, 152, 240},
-    [CURSOR_AREA_POINTS - 1]         = {108, 134,  20, 108},
-    [CURSOR_AREA_EARNED_SYMBOLS - 1] = { 24,  48,  20, 108},
-    [CURSOR_AREA_SYMBOL_TOWER - 1]   = { 50,  66,  20,  36},
-    [CURSOR_AREA_SYMBOL_DOME - 1]    = { 66,  82,  32,  48},
-    [CURSOR_AREA_SYMBOL_PALACE - 1]  = { 50,  66,  44,  60},
-    [CURSOR_AREA_SYMBOL_ARENA - 1]   = { 66,  82,  56,  72},
-    [CURSOR_AREA_SYMBOL_FACTORY - 1] = { 50,  66,  68,  84},
-    [CURSOR_AREA_SYMBOL_PIKE - 1]    = { 66,  82,  80,  96},
-    [CURSOR_AREA_SYMBOL_PYRAMID - 1] = { 50,  66,  92, 108},
-};
-
-static const struct CompressedSpriteSheet sCursorSpriteSheets[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    {sCursor_Gfx, 0x100, TAG_CURSOR},
-    {sMapCursor_Gfx, 0x400, TAG_MAP_INDICATOR},
-    {gFrontierPassMedals_Gfx, 0x380, TAG_MEDAL_SILVER},
-};
-
-static const struct CompressedSpriteSheet sHeadsSpriteSheet[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    {sHeads_Gfx, 0x100, TAG_HEAD_MALE},
-    {}
-};
-
-static const struct SpritePalette sSpritePalettes[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    {gFrontierPassCursor_Pal,       TAG_CURSOR},
-    {gFrontierPassMapCursor_Pal,    TAG_MAP_INDICATOR},
-    {gFrontierPassMedalsSilver_Pal, TAG_MEDAL_SILVER},
-    {gFrontierPassMedalsGold_Pal,   TAG_MEDAL_GOLD},
-    {sMaleHead_Pal,                 TAG_HEAD_MALE},
-    {sFemaleHead_Pal,               TAG_HEAD_FEMALE},
-    {}
-};
-
-static const union AnimCmd sAnim_Frame1_Unused[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(0, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Frame1[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(0, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Frame2[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(4, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Frame3[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(8, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Frame4[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(12, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Frame5[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(16, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Frame6[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(20, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Frame7[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(24, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_MapIndicatorCursor_Rectangle[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(0, 45),
-    ANIMCMD_FRAME(8, 45),
-    ANIMCMD_JUMP(0)
-};
-
-static const union AnimCmd sAnim_MapIndicatorCursor_Square[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    ANIMCMD_FRAME(16, 45),
-    ANIMCMD_FRAME(24, 45),
-    ANIMCMD_JUMP(0)
-};
-
-// Used both by the cursor and the map head icons
-static const union AnimCmd *const sAnims_TwoFrame[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    sAnim_Frame1,
-    sAnim_Frame2
-};
-
-static const union AnimCmd *const sAnims_Medal[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    [CURSOR_AREA_SYMBOL_TOWER   - CURSOR_AREA_SYMBOL] = sAnim_Frame1,
-    [CURSOR_AREA_SYMBOL_DOME    - CURSOR_AREA_SYMBOL] = sAnim_Frame2,
-    [CURSOR_AREA_SYMBOL_PALACE  - CURSOR_AREA_SYMBOL] = sAnim_Frame3,
-    [CURSOR_AREA_SYMBOL_ARENA   - CURSOR_AREA_SYMBOL] = sAnim_Frame4,
-    [CURSOR_AREA_SYMBOL_FACTORY - CURSOR_AREA_SYMBOL] = sAnim_Frame5,
-    [CURSOR_AREA_SYMBOL_PIKE    - CURSOR_AREA_SYMBOL] = sAnim_Frame6,
-    [CURSOR_AREA_SYMBOL_PYRAMID - CURSOR_AREA_SYMBOL] = sAnim_Frame7
-};
-
-static const union AnimCmd *const sAnims_MapIndicatorCursor[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    [MAP_INDICATOR_RECTANGLE] = sAnim_MapIndicatorCursor_Rectangle,
-    [MAP_INDICATOR_SQUARE]    = sAnim_MapIndicatorCursor_Square
-};
-
-static const union AffineAnimCmd sAffineAnim_Unused[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd *const sAffineAnims_Unused[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    sAffineAnim_Unused
-};
-
-static const struct SpriteTemplate sSpriteTemplates_Cursors[] FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    // Triangular cursor
-    {
-        .tileTag = TAG_CURSOR,
-        .paletteTag = TAG_CURSOR,
-        .oam = &gOamData_AffineOff_ObjNormal_16x16,
-        .anims = sAnims_TwoFrame,
-        .images = NULL,
-        .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCallbackDummy,
-    },
-    // Map indicator cursor
-    {
-        .tileTag = TAG_MAP_INDICATOR,
-        .paletteTag = TAG_MAP_INDICATOR,
-        .oam = &gOamData_AffineOff_ObjNormal_32x16,
-        .anims = sAnims_MapIndicatorCursor,
-        .images = NULL,
-        .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCallbackDummy,
-    },
-};
-
-static const struct SpriteTemplate sSpriteTemplate_Medal FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    .tileTag = TAG_MEDAL_SILVER,
-    .paletteTag = TAG_MEDAL_SILVER,
-    .oam = &gOamData_AffineOff_ObjNormal_16x16,
-    .anims = sAnims_Medal,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-static const struct SpriteTemplate sSpriteTemplate_PlayerHead FRONTIER_PASS_UI __attribute__((aligned(4))) =
-{
-    .tileTag = TAG_HEAD_MALE,
-    .paletteTag = TAG_HEAD_MALE,
-    .oam = &gOamData_AffineOff_ObjNormal_16x16,
-    .anims = sAnims_TwoFrame,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    // JP uses the dummy callback for player-head sprites.
-    .callback = (SpriteCallback)SpriteCb_Dummy,
-};
-
-#undef FRONTIER_PASS_UI
