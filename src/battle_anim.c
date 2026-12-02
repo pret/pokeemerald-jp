@@ -8,29 +8,29 @@
 
 #define ANIM_SPRITE_INDEX_COUNT 8
 
-static const u8 *sBattleAnimScriptPtr __attribute__((section(".bss.sBattleAnimScriptPtr"), aligned(4), used)) = NULL;
-static const u8 *sBattleAnimScriptRetAddr __attribute__((section(".bss.sBattleAnimScriptRetAddr"), aligned(4), used)) = NULL;
-void (*gAnimScriptCallback)(void) __attribute__((section(".bss.gAnimScriptCallback"), aligned(4), used)) = NULL;
-static s8 sAnimFramesToWait __attribute__((section(".bss.sAnimFramesToWait"), aligned(1), used)) = 0;
-bool8 gAnimScriptActive __attribute__((section(".bss.gAnimScriptActive"), aligned(1), used)) = FALSE;
-u8 gAnimVisualTaskCount __attribute__((section(".bss.gAnimVisualTaskCount"), aligned(1), used)) = 0;
-u8 gAnimSoundTaskCount __attribute__((section(".bss.gAnimSoundTaskCount"), aligned(1), used)) = 0;
-struct DisableStruct *gAnimDisableStructPtr __attribute__((section(".bss.gAnimDisableStructPtr"), aligned(4), used)) = NULL;
-s32 gAnimMoveDmg __attribute__((section(".bss.gAnimMoveDmg"), aligned(4), used)) = 0;
-u16 gAnimMovePower __attribute__((section(".bss.gAnimMovePower"), aligned(2), used)) = 0;
-static u16 sAnimSpriteIndexArray[ANIM_SPRITE_INDEX_COUNT] __attribute__((section(".bss.sAnimSpriteIndexArray"), aligned(2), used)) = {0};
-u8 gAnimFriendship __attribute__((section(".bss.gAnimFriendship"), aligned(1), used)) = 0;
-u16 gWeatherMoveAnim __attribute__((section(".bss.gWeatherMoveAnim"), aligned(2), used)) = 0;
-s16 gBattleAnimArgs[ANIM_ARGS_COUNT] __attribute__((section(".bss.gBattleAnimArgs"), aligned(2), used)) = {0};
-static u16 sSoundAnimFramesToWait __attribute__((section(".bss.sSoundAnimFramesToWait"), aligned(2), used)) = 0;
-static u8 sMonAnimTaskIdArray[2] __attribute__((section(".bss.sMonAnimTaskIdArray"), aligned(1), used)) = {0};
-u8 gAnimMoveTurn __attribute__((section(".bss.gAnimMoveTurn"), aligned(1), used)) = 0;
-static u8 sAnimBackgroundFadeState __attribute__((section(".bss.sAnimBackgroundFadeState"), aligned(1), used)) = 0;
-static u16 sAnimMoveIndex __attribute__((section(".bss.sAnimMoveIndex"), aligned(2), used)) = 0;
-u8 gBattleAnimAttacker __attribute__((section(".bss.gBattleAnimAttacker"), aligned(1), used)) = 0;
-u8 gBattleAnimTarget __attribute__((section(".bss.gBattleAnimTarget"), aligned(1), used)) = 0;
-u16 gAnimBattlerSpecies[MAX_BATTLERS_COUNT] __attribute__((section(".bss.gAnimBattlerSpecies"), aligned(2), used)) = {0};
-u8 gAnimCustomPanning __attribute__((section(".bss.gAnimCustomPanning"), aligned(1), used)) = 0;
+static EWRAM_DATA const u8 *sBattleAnimScriptPtr = NULL;
+static EWRAM_DATA const u8 *sBattleAnimScriptRetAddr = NULL;
+EWRAM_DATA void (*gAnimScriptCallback)(void) = NULL;
+static EWRAM_DATA s8 sAnimFramesToWait = 0;
+EWRAM_DATA bool8 gAnimScriptActive = FALSE;
+EWRAM_DATA u8 gAnimVisualTaskCount = 0;
+EWRAM_DATA u8 gAnimSoundTaskCount = 0;
+EWRAM_DATA struct DisableStruct *gAnimDisableStructPtr = NULL;
+EWRAM_DATA s32 gAnimMoveDmg = 0;
+EWRAM_DATA u16 gAnimMovePower = 0;
+static EWRAM_DATA u16 sAnimSpriteIndexArray[ANIM_SPRITE_INDEX_COUNT] = {0};
+EWRAM_DATA u8 gAnimFriendship = 0;
+EWRAM_DATA u16 gWeatherMoveAnim = 0;
+EWRAM_DATA s16 gBattleAnimArgs[ANIM_ARGS_COUNT] = {0};
+static EWRAM_DATA u16 sSoundAnimFramesToWait = 0;
+static EWRAM_DATA u8 sMonAnimTaskIdArray[2] = {0};
+EWRAM_DATA u8 gAnimMoveTurn = 0;
+static EWRAM_DATA u8 sAnimBackgroundFadeState = 0;
+static EWRAM_DATA u16 sAnimMoveIndex = 0;
+EWRAM_DATA u8 gBattleAnimAttacker = 0;
+EWRAM_DATA u8 gBattleAnimTarget = 0;
+EWRAM_DATA u16 gAnimBattlerSpecies[MAX_BATTLERS_COUNT] = {0};
+EWRAM_DATA u8 gAnimCustomPanning = 0;
 STATIC_ASSERT(sizeof(sAnimSpriteIndexArray) == 16, BattleAnimSpriteIndexArrayJpSize);
 STATIC_ASSERT(sizeof(gBattleAnimArgs) == 16, BattleAnimArgumentsJpSize);
 STATIC_ASSERT(sizeof(gAnimBattlerSpecies) == 8, BattleAnimBattlerSpeciesJpSize);
@@ -242,7 +242,7 @@ __attribute__((naked)) void LaunchBattleAnimation(const u8 *const animsTable[], 
         "_080A33A0: .4byte sMonAnimTaskIdArray\n\t"
         "_080A33A4: .4byte gAnimScriptActive\n\t"
         "_080A33A8: .4byte gAnimScriptCallback\n\t"
-        "_080A33AC: .4byte ScriptCmd_hang1 + 1\n\t"
+        "_080A33AC: .4byte RunAnimScriptCommand + 1\n\t"
         "_080A33B0:\n\t"
         "	ldr r3, _080A33E4\n\t"
         "	ldr r5, _080A33E8\n\t"
@@ -276,7 +276,7 @@ __attribute__((naked)) void LaunchBattleAnimation(const u8 *const animsTable[], 
         "_080A33E8: .4byte sMonAnimTaskIdArray\n\t"
         "_080A33EC: .4byte gAnimScriptActive\n\t"
         "_080A33F0: .4byte gAnimScriptCallback\n\t"
-        "_080A33F4: .4byte ScriptCmd_hang1 + 1\n\t"
+        "_080A33F4: .4byte RunAnimScriptCommand + 1\n\t"
         "_080A33F8: .4byte gContestResources\n\t"
         "_080A33FC: .4byte gAnimBattlerSpecies\n\t"
         "_080A3400:\n\t"
@@ -439,7 +439,7 @@ __attribute__((naked)) void DestroyAnimSoundTask(u8 taskId)
     );
 }
 
-__attribute__((naked)) void AddSpriteIndex(void)
+static __attribute__((naked)) void AddSpriteIndex(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -472,7 +472,7 @@ __attribute__((naked)) void AddSpriteIndex(void)
     );
 }
 
-__attribute__((naked)) void ClearSpriteIndex(void)
+static __attribute__((naked)) void ClearSpriteIndex(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -507,7 +507,7 @@ __attribute__((naked)) void ClearSpriteIndex(void)
     );
 }
 
-__attribute__((naked)) void WaitAnimFrameCount(void)
+static __attribute__((naked)) void WaitAnimFrameCount(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -526,7 +526,7 @@ __attribute__((naked)) void WaitAnimFrameCount(void)
         "	.align 2, 0\n\t"
         "_080A3598: .4byte sAnimFramesToWait\n\t"
         "_080A359C: .4byte gAnimScriptCallback\n\t"
-        "_080A35A0: .4byte ScriptCmd_hang1 + 1\n\t"
+        "_080A35A0: .4byte RunAnimScriptCommand + 1\n\t"
         "_080A35A4:\n\t"
         "	subs r0, r1, #1\n\t"
         "_080A35A6:\n\t"
@@ -537,52 +537,46 @@ __attribute__((naked)) void WaitAnimFrameCount(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_hang1(void)
+static __attribute__((naked)) void RunAnimScriptCommand(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080A35DC\n\t"
-        "_080A35B0:\n\t"
-        "	ldr r0, _080A35E0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        ".syntax divided\n\t"
+    __asm__(
+        ".syntax unified\n"
+        "\t.code 16\n"
+        "\t\tpush {r4, lr}\n"
+        "\t\tldr r4, _080A35DC\n"
+        "\t_080A35B0:\n"
+        "\t\tldr r0, _080A35E0\n"
+        "\t\tldr r0, [r0]\n"
+        "\t\tldrb r0, [r0]\n"
+        "\t\tlsls r0, r0, #2\n"
+        "\t\tadds r0, r0, r4\n"
+        "\t\tldr r0, [r0]\n"
+        "\t\tbl _call_via_r0\n"
+        "\t\tldr r0, _080A35E4\n"
+        "\t\tldrb r0, [r0]\n"
+        "\t\tlsls r0, r0, #0x18\n"
+        "\t\tasrs r0, r0, #0x18\n"
+        "\t\tcmp r0, #0\n"
+        "\t\tbne _080A35D4\n"
+        "\t\tldr r0, _080A35E8\n"
+        "\t\tldrb r0, [r0]\n"
+        "\t\tcmp r0, #0\n"
+        "\t\tbne _080A35B0\n"
+        "\t_080A35D4:\n"
+        "\t\tpop {r4}\n"
+        "\t\tpop {r0}\n"
+        "\t\tbx r0\n"
+        "\t\t.align 2, 0\n"
+        "\t_080A35DC: .4byte sScriptCmdTable\n"
+        "\t_080A35E0: .4byte sBattleAnimScriptPtr\n"
+        "\t_080A35E4: .4byte sAnimFramesToWait\n"
+        "\t_080A35E8: .4byte gAnimScriptActive\n"
+        "\t.syntax divided\n"
+        "\t\n"
     );
 }
 
-__attribute__((naked)) void RunAnimScriptCommand(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _080A35E4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080A35D4\n\t"
-        "	ldr r0, _080A35E8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080A35B0\n\t"
-        "_080A35D4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080A35DC: .4byte sScriptCmdTable\n\t"
-        "_080A35E0: .4byte sBattleAnimScriptPtr\n\t"
-        "_080A35E4: .4byte sAnimFramesToWait\n\t"
-        "_080A35E8: .4byte gAnimScriptActive\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ScriptCmd_loadspritegfx(void)
+static __attribute__((naked)) void Cmd_loadspritegfx(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -633,7 +627,7 @@ __attribute__((naked)) void ScriptCmd_loadspritegfx(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_unloadspritegfx(void)
+static __attribute__((naked)) void Cmd_unloadspritegfx(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -674,7 +668,7 @@ __attribute__((naked)) void ScriptCmd_unloadspritegfx(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_createsprite(void)
+static __attribute__((naked)) void Cmd_createsprite(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -804,7 +798,7 @@ __attribute__((naked)) void ScriptCmd_createsprite(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_createvisualtask(void)
+static __attribute__((naked)) void Cmd_createvisualtask(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -871,7 +865,7 @@ __attribute__((naked)) void ScriptCmd_createvisualtask(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_delay(void)
+static __attribute__((naked)) void Cmd_delay(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -908,7 +902,7 @@ __attribute__((naked)) void ScriptCmd_delay(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_waitbgfadein(void)
+static __attribute__((naked)) void Cmd_waitforvisualfinish(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -941,9 +935,9 @@ __attribute__((naked)) void ScriptCmd_waitbgfadein(void)
     );
 }
 
-void ScriptCmd_hang2(void) {}
-void ScriptCmd_stopsound(void) {}
-__attribute__((naked)) void ScriptCmd_end(void)
+static void Cmd_nop(void) {}
+static void Cmd_nop2(void) {}
+static __attribute__((naked)) void Cmd_end(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1071,7 +1065,7 @@ __attribute__((naked)) void ScriptCmd_end(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_playse(void)
+static __attribute__((naked)) void Cmd_playse(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1097,7 +1091,7 @@ __attribute__((naked)) void ScriptCmd_playse(void)
     );
 }
 
-__attribute__((naked)) void sub_080A39BC(void)
+static __attribute__((naked)) void Task_InitUpdateMonBg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1170,7 +1164,7 @@ __attribute__((naked)) void sub_080A39BC(void)
         "	ldr r0, _080A3A54\n\t"
         "	b _080A3A60\n\t"
         "	.align 2, 0\n\t"
-        "_080A3A4C: .4byte task_pA_ma0A_obj_to_bg_pal + 1\n\t"
+        "_080A3A4C: .4byte Task_UpdateMonBg + 1\n\t"
         "_080A3A50: .4byte gBattle_BG1_X\n\t"
         "_080A3A54: .4byte gBattle_BG1_Y\n\t"
         "_080A3A58:\n\t"
@@ -1212,7 +1206,7 @@ __attribute__((naked)) void sub_080A39BC(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_monbg(void)
+static __attribute__((naked)) void Cmd_monbg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1310,7 +1304,7 @@ __attribute__((naked)) void ScriptCmd_monbg(void)
         "	movs r5, #0\n\t"
         "	b _080A3B6E\n\t"
         "	.align 2, 0\n\t"
-        "_080A3B60: .4byte sub_080A39BC + 1\n\t"
+        "_080A3B60: .4byte Task_InitUpdateMonBg + 1\n\t"
         "_080A3B64: .4byte gAnimVisualTaskCount\n\t"
         "_080A3B68: .4byte gTasks\n\t"
         "_080A3B6C:\n\t"
@@ -1354,7 +1348,7 @@ __attribute__((naked)) void ScriptCmd_monbg(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080A3BBC: .4byte sub_080A39BC + 1\n\t"
+        "_080A3BBC: .4byte Task_InitUpdateMonBg + 1\n\t"
         "_080A3BC0: .4byte gAnimVisualTaskCount\n\t"
         "_080A3BC4: .4byte gTasks\n\t"
         "_080A3BC8: .4byte sBattleAnimScriptPtr\n\t"
@@ -1644,7 +1638,7 @@ __attribute__((naked)) void MoveBattlerSpriteToBG(u8 battler, bool8 toBG_2, bool
         "	bne _080A3E20\n\t"
         "	b _080A3F2E\n\t"
         "_080A3E20:\n\t"
-        "	bl sub_080A3F68\n\t"
+        "	bl FlipBattlerBgTiles\n\t"
         "	b _080A3F2E\n\t"
         "_080A3E26:\n\t"
         "	ldr r1, _080A3F3C\n\t"
@@ -1790,7 +1784,7 @@ __attribute__((naked)) void MoveBattlerSpriteToBG(u8 battler, bool8 toBG_2, bool
     );
 }
 
-__attribute__((naked)) void sub_080A3F68(void)
+static __attribute__((naked)) void FlipBattlerBgTiles(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1970,7 +1964,7 @@ __attribute__((naked)) void ResetBattleAnimBg(bool8 toBG2)
     );
 }
 
-__attribute__((naked)) void task_pA_ma0A_obj_to_bg_pal(void)
+static __attribute__((naked)) void Task_UpdateMonBg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2075,7 +2069,7 @@ __attribute__((naked)) void task_pA_ma0A_obj_to_bg_pal(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_clearmonbg(void)
+static __attribute__((naked)) void Cmd_clearmonbg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2180,14 +2174,14 @@ __attribute__((naked)) void ScriptCmd_clearmonbg(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080A423C: .4byte sub_080A4248 + 1\n\t"
+        "_080A423C: .4byte Task_ClearMonBg + 1\n\t"
         "_080A4240: .4byte gTasks\n\t"
         "_080A4244: .4byte sBattleAnimScriptPtr\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080A4248(void)
+static __attribute__((naked)) void Task_ClearMonBg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2269,7 +2263,7 @@ __attribute__((naked)) void sub_080A4248(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_monbg_22(void)
+static __attribute__((naked)) void Cmd_monbg_static(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2379,7 +2373,7 @@ __attribute__((naked)) void ScriptCmd_monbg_22(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_clearmonbg_23(void)
+static __attribute__((naked)) void Cmd_clearmonbg_static(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2486,14 +2480,14 @@ __attribute__((naked)) void ScriptCmd_clearmonbg_23(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080A446C: .4byte sub_080A4478 + 1\n\t"
+        "_080A446C: .4byte Task_ClearMonBgStatic + 1\n\t"
         "_080A4470: .4byte gTasks\n\t"
         "_080A4474: .4byte sBattleAnimScriptPtr\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080A4478(void)
+static __attribute__((naked)) void Task_ClearMonBgStatic(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2575,7 +2569,7 @@ __attribute__((naked)) void sub_080A4478(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_setalpha(void)
+static __attribute__((naked)) void Cmd_setalpha(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2608,7 +2602,7 @@ __attribute__((naked)) void ScriptCmd_setalpha(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_setbldcnt(void)
+static __attribute__((naked)) void Cmd_setbldcnt(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2635,7 +2629,7 @@ __attribute__((naked)) void ScriptCmd_setbldcnt(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_blendoff(void)
+static __attribute__((naked)) void Cmd_blendoff(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2658,7 +2652,7 @@ __attribute__((naked)) void ScriptCmd_blendoff(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_call(void)
+static __attribute__((naked)) void Cmd_call(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2691,7 +2685,7 @@ __attribute__((naked)) void ScriptCmd_call(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_return(void)
+static __attribute__((naked)) void Cmd_return(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2707,7 +2701,7 @@ __attribute__((naked)) void ScriptCmd_return(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_setarg(void)
+static __attribute__((naked)) void Cmd_setarg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2739,7 +2733,7 @@ __attribute__((naked)) void ScriptCmd_setarg(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_choosetwoturnanim(void)
+static __attribute__((naked)) void Cmd_choosetwoturnanim(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2778,7 +2772,7 @@ __attribute__((naked)) void ScriptCmd_choosetwoturnanim(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_jumpifmoveturn(void)
+static __attribute__((naked)) void Cmd_jumpifmoveturn(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2821,7 +2815,7 @@ __attribute__((naked)) void ScriptCmd_jumpifmoveturn(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_goto(void)
+static __attribute__((naked)) void Cmd_goto(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2875,7 +2869,7 @@ __attribute__((naked)) bool8 IsContest()
     );
 }
 
-__attribute__((naked)) void ScriptCmd_fadetobg(void)
+static __attribute__((naked)) void Cmd_fadetobg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2913,7 +2907,7 @@ __attribute__((naked)) void ScriptCmd_fadetobg(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_fadetobgfromset(void)
+static __attribute__((naked)) void Cmd_fadetobgfromset(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2992,7 +2986,7 @@ __attribute__((naked)) void ScriptCmd_fadetobgfromset(void)
     );
 }
 
-__attribute__((naked)) void Task_FadeToBg(void)
+static __attribute__((naked)) void Task_FadeToBg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3106,7 +3100,7 @@ __attribute__((naked)) void Task_FadeToBg(void)
     );
 }
 
-__attribute__((naked)) void LoadMoveBg(void)
+static __attribute__((naked)) void LoadMoveBg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3198,7 +3192,7 @@ __attribute__((naked)) void LoadMoveBg(void)
     );
 }
 
-__attribute__((naked)) void LoadDefaultBg(void)
+static __attribute__((naked)) void LoadDefaultBg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3219,7 +3213,7 @@ __attribute__((naked)) void LoadDefaultBg(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_restorebg(void)
+static __attribute__((naked)) void Cmd_restorebg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3255,7 +3249,7 @@ __attribute__((naked)) void ScriptCmd_restorebg(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_waitbgfadeout(void)
+static __attribute__((naked)) void Cmd_waitbgfadeout(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3288,7 +3282,7 @@ __attribute__((naked)) void ScriptCmd_waitbgfadeout(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_waitforvisualfinish(void)
+static __attribute__((naked)) void Cmd_waitbgfadein(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3321,7 +3315,7 @@ __attribute__((naked)) void ScriptCmd_waitforvisualfinish(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_changebg(void)
+static __attribute__((naked)) void Cmd_changebg(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3615,7 +3609,7 @@ __attribute__((naked)) s16 CalculatePanIncrement(s16 sourcePan, s16 targetPan, s
     );
 }
 
-__attribute__((naked)) void ScriptCmd_playsewithpan(void)
+static __attribute__((naked)) void Cmd_playsewithpan(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3648,7 +3642,7 @@ __attribute__((naked)) void ScriptCmd_playsewithpan(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_setpan(void)
+static __attribute__((naked)) void Cmd_setpan(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3675,7 +3669,7 @@ __attribute__((naked)) void ScriptCmd_setpan(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_panse_1B(void)
+static __attribute__((naked)) void Cmd_panse(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3771,7 +3765,7 @@ __attribute__((naked)) void ScriptCmd_panse_1B(void)
     );
 }
 
-__attribute__((naked)) void Task_PanFromInitialToTarget(void)
+static __attribute__((naked)) void Task_PanFromInitialToTarget(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3853,7 +3847,7 @@ __attribute__((naked)) void Task_PanFromInitialToTarget(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_panse_26(void)
+static __attribute__((naked)) void Cmd_panse_adjustnone(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3929,7 +3923,7 @@ __attribute__((naked)) void ScriptCmd_panse_26(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_panse_27(void)
+static __attribute__((naked)) void Cmd_panse_adjustall(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4025,7 +4019,7 @@ __attribute__((naked)) void ScriptCmd_panse_27(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_loopsewithpan(void)
+static __attribute__((naked)) void Cmd_loopsewithpan(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4095,7 +4089,7 @@ __attribute__((naked)) void ScriptCmd_loopsewithpan(void)
     );
 }
 
-__attribute__((naked)) void Task_LoopAndPlaySE(void)
+static __attribute__((naked)) void Task_LoopAndPlaySE(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4147,7 +4141,7 @@ __attribute__((naked)) void Task_LoopAndPlaySE(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_waitplaysewithpan(void)
+static __attribute__((naked)) void Cmd_waitplaysewithpan(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4207,7 +4201,7 @@ __attribute__((naked)) void ScriptCmd_waitplaysewithpan(void)
     );
 }
 
-__attribute__((naked)) void Task_WaitAndPlaySE(void)
+static __attribute__((naked)) void Task_WaitAndPlaySE(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4246,7 +4240,7 @@ __attribute__((naked)) void Task_WaitAndPlaySE(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_createsoundtask(void)
+static __attribute__((naked)) void Cmd_createsoundtask(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4310,7 +4304,7 @@ __attribute__((naked)) void ScriptCmd_createsoundtask(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_waitsound(void)
+static __attribute__((naked)) void Cmd_waitsound(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4377,7 +4371,7 @@ __attribute__((naked)) void ScriptCmd_waitsound(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_jumpargeq(void)
+static __attribute__((naked)) void Cmd_jumpargeq(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4427,7 +4421,7 @@ __attribute__((naked)) void ScriptCmd_jumpargeq(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_jumpifcontest(void)
+static __attribute__((naked)) void Cmd_jumpifcontest(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4467,7 +4461,7 @@ __attribute__((naked)) void ScriptCmd_jumpifcontest(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_monbgprio_28(void)
+static __attribute__((naked)) void Cmd_splitbgprio(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4518,7 +4512,7 @@ __attribute__((naked)) void ScriptCmd_monbgprio_28(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_monbgprio_29(void)
+static __attribute__((naked)) void Cmd_splitbgprio_all(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4548,7 +4542,7 @@ __attribute__((naked)) void ScriptCmd_monbgprio_29(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_monbgprio_2A(void)
+static __attribute__((naked)) void Cmd_splitbgprio_foes(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4609,7 +4603,7 @@ __attribute__((naked)) void ScriptCmd_monbgprio_2A(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_invisible(void)
+static __attribute__((naked)) void Cmd_invisible(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4646,7 +4640,7 @@ __attribute__((naked)) void ScriptCmd_invisible(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_visible(void)
+static __attribute__((naked)) void Cmd_visible(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4684,7 +4678,7 @@ __attribute__((naked)) void ScriptCmd_visible(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_doublebattle_2D(void)
+static __attribute__((naked)) void Cmd_teamattack_moveback(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4774,7 +4768,7 @@ __attribute__((naked)) void ScriptCmd_doublebattle_2D(void)
     );
 }
 
-__attribute__((naked)) void ScriptCmd_doublebattle_2E(void)
+static __attribute__((naked)) void Cmd_teamattack_movefwd(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4851,7 +4845,7 @@ __attribute__((naked)) void ScriptCmd_doublebattle_2E(void)
     );
 }
 
-__attribute__((naked)) void sub_080A550C(void)
+static __attribute__((naked)) void Cmd_stopsound(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4874,58 +4868,55 @@ __attribute__((naked)) void sub_080A550C(void)
     );
 }
 
-#define BATTLE_ANIM_SCRIPT_CMD_DATA __attribute__((section(".rodata.battle_anim_script_cmd_data")))
 
-static void (*const sScriptCmdTable[])(void) BATTLE_ANIM_SCRIPT_CMD_DATA =
+static void (*const sScriptCmdTable[])(void) =
 {
-    ScriptCmd_loadspritegfx,
-    ScriptCmd_unloadspritegfx,
-    ScriptCmd_createsprite,
-    ScriptCmd_createvisualtask,
-    ScriptCmd_delay,
-    ScriptCmd_waitbgfadein,
-    ScriptCmd_hang2,
-    ScriptCmd_stopsound,
-    ScriptCmd_end,
-    ScriptCmd_playse,
-    ScriptCmd_monbg,
-    ScriptCmd_clearmonbg,
-    ScriptCmd_setalpha,
-    ScriptCmd_blendoff,
-    ScriptCmd_call,
-    ScriptCmd_return,
-    ScriptCmd_setarg,
-    ScriptCmd_choosetwoturnanim,
-    ScriptCmd_jumpifmoveturn,
-    ScriptCmd_goto,
-    ScriptCmd_fadetobg,
-    ScriptCmd_restorebg,
-    ScriptCmd_waitbgfadeout,
-    ScriptCmd_waitforvisualfinish,
-    ScriptCmd_changebg,
-    ScriptCmd_playsewithpan,
-    ScriptCmd_setpan,
-    ScriptCmd_panse_1B,
-    ScriptCmd_loopsewithpan,
-    ScriptCmd_waitplaysewithpan,
-    ScriptCmd_setbldcnt,
-    ScriptCmd_createsoundtask,
-    ScriptCmd_waitsound,
-    ScriptCmd_jumpargeq,
-    ScriptCmd_monbg_22,
-    ScriptCmd_clearmonbg_23,
-    ScriptCmd_jumpifcontest,
-    ScriptCmd_fadetobgfromset,
-    ScriptCmd_panse_26,
-    ScriptCmd_panse_27,
-    ScriptCmd_monbgprio_28,
-    ScriptCmd_monbgprio_29,
-    ScriptCmd_monbgprio_2A,
-    ScriptCmd_invisible,
-    ScriptCmd_visible,
-    ScriptCmd_doublebattle_2D,
-    ScriptCmd_doublebattle_2E,
-    sub_080A550C,
+    Cmd_loadspritegfx,
+    Cmd_unloadspritegfx,
+    Cmd_createsprite,
+    Cmd_createvisualtask,
+    Cmd_delay,
+    Cmd_waitforvisualfinish,
+    Cmd_nop,
+    Cmd_nop2,
+    Cmd_end,
+    Cmd_playse,
+    Cmd_monbg,
+    Cmd_clearmonbg,
+    Cmd_setalpha,
+    Cmd_blendoff,
+    Cmd_call,
+    Cmd_return,
+    Cmd_setarg,
+    Cmd_choosetwoturnanim,
+    Cmd_jumpifmoveturn,
+    Cmd_goto,
+    Cmd_fadetobg,
+    Cmd_restorebg,
+    Cmd_waitbgfadeout,
+    Cmd_waitbgfadein,
+    Cmd_changebg,
+    Cmd_playsewithpan,
+    Cmd_setpan,
+    Cmd_panse,
+    Cmd_loopsewithpan,
+    Cmd_waitplaysewithpan,
+    Cmd_setbldcnt,
+    Cmd_createsoundtask,
+    Cmd_waitsound,
+    Cmd_jumpargeq,
+    Cmd_monbg_static,
+    Cmd_clearmonbg_static,
+    Cmd_jumpifcontest,
+    Cmd_fadetobgfromset,
+    Cmd_panse_adjustnone,
+    Cmd_panse_adjustall,
+    Cmd_splitbgprio,
+    Cmd_splitbgprio_all,
+    Cmd_splitbgprio_foes,
+    Cmd_invisible,
+    Cmd_visible,
+    Cmd_teamattack_moveback,
+    Cmd_teamattack_movefwd,
+    Cmd_stopsound,
 };
-
-#undef BATTLE_ANIM_SCRIPT_CMD_DATA

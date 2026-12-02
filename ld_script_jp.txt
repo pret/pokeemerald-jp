@@ -2821,11 +2821,7 @@ SECTIONS {
         src/tileset_anims.o(.rodata);
         src/palette.o(.rodata);
         src/sound.o(.rodata);
-        src/battle_anim.o(.rodata.battle_anim_oam_data);
-        src/battle_anim.o(.rodata.battle_anim_pic_table);
-        src/battle_anim.o(.rodata.battle_anim_palette_table);
-        src/battle_anim.o(.rodata.battle_anim_background_data);
-        src/battle_anim.o(.rodata.battle_anim_script_cmd_data);
+        src/battle_anim.o(.rodata);
         src/battle_anim_mons.o(.rodata.battle_anim_mons_static_data);
         data/map_events.o(.rodata.map_events);
         src/battle_anim_status_effects.o(.rodata.battle_anim_status_effects_data);

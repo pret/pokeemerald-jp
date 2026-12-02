@@ -1,6 +1,5 @@
-#define BATTLE_ANIM_OAM_DATA __attribute__((section(".rodata.battle_anim_oam_data")))
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_8x8 =
+const struct OamData gOamData_AffineOff_ObjNormal_8x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -14,7 +13,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_8x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_16x16 =
+const struct OamData gOamData_AffineOff_ObjNormal_16x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -28,7 +27,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_16x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_32x32 =
+const struct OamData gOamData_AffineOff_ObjNormal_32x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -42,7 +41,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_32x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_64x64 =
+const struct OamData gOamData_AffineOff_ObjNormal_64x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -56,7 +55,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_64x64 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_16x8 =
+const struct OamData gOamData_AffineOff_ObjNormal_16x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -70,7 +69,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_16x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_32x8 =
+const struct OamData gOamData_AffineOff_ObjNormal_32x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -84,7 +83,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_32x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_32x16 =
+const struct OamData gOamData_AffineOff_ObjNormal_32x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -98,7 +97,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_32x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_64x32 =
+const struct OamData gOamData_AffineOff_ObjNormal_64x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -112,7 +111,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_64x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_8x16 =
+const struct OamData gOamData_AffineOff_ObjNormal_8x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -126,7 +125,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_8x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_8x32 =
+const struct OamData gOamData_AffineOff_ObjNormal_8x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -140,7 +139,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_8x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_16x32 =
+const struct OamData gOamData_AffineOff_ObjNormal_16x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -154,7 +153,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_16x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_32x64 =
+const struct OamData gOamData_AffineOff_ObjNormal_32x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -168,7 +167,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjNormal_32x64 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_8x8 =
+const struct OamData gOamData_AffineNormal_ObjNormal_8x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -182,7 +181,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_8x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_16x16 =
+const struct OamData gOamData_AffineNormal_ObjNormal_16x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -196,7 +195,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_16x16 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_32x32 =
+const struct OamData gOamData_AffineNormal_ObjNormal_32x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -210,7 +209,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_32x32 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_64x64 =
+const struct OamData gOamData_AffineNormal_ObjNormal_64x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -224,7 +223,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_64x64 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_16x8 =
+const struct OamData gOamData_AffineNormal_ObjNormal_16x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -238,7 +237,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_16x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_32x8 =
+const struct OamData gOamData_AffineNormal_ObjNormal_32x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -252,7 +251,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_32x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_32x16 =
+const struct OamData gOamData_AffineNormal_ObjNormal_32x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -266,7 +265,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_32x16 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_64x32 =
+const struct OamData gOamData_AffineNormal_ObjNormal_64x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -280,7 +279,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_64x32 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_8x16 =
+const struct OamData gOamData_AffineNormal_ObjNormal_8x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -294,7 +293,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_8x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_8x32 =
+const struct OamData gOamData_AffineNormal_ObjNormal_8x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -308,7 +307,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_8x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_16x32 =
+const struct OamData gOamData_AffineNormal_ObjNormal_16x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -322,7 +321,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_16x32 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_32x64 =
+const struct OamData gOamData_AffineNormal_ObjNormal_32x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -336,7 +335,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjNormal_32x64 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_8x8 =
+const struct OamData gOamData_AffineDouble_ObjNormal_8x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -350,7 +349,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_8x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_16x16 =
+const struct OamData gOamData_AffineDouble_ObjNormal_16x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -364,7 +363,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_16x16 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_32x32 =
+const struct OamData gOamData_AffineDouble_ObjNormal_32x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -378,7 +377,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_32x32 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_64x64 =
+const struct OamData gOamData_AffineDouble_ObjNormal_64x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -392,7 +391,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_64x64 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_16x8 =
+const struct OamData gOamData_AffineDouble_ObjNormal_16x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -406,7 +405,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_16x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_32x8 =
+const struct OamData gOamData_AffineDouble_ObjNormal_32x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -420,7 +419,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_32x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_32x16 =
+const struct OamData gOamData_AffineDouble_ObjNormal_32x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -434,7 +433,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_32x16 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_64x32 =
+const struct OamData gOamData_AffineDouble_ObjNormal_64x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -448,7 +447,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_64x32 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_8x16 =
+const struct OamData gOamData_AffineDouble_ObjNormal_8x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -462,7 +461,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_8x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_8x32 =
+const struct OamData gOamData_AffineDouble_ObjNormal_8x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -476,7 +475,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_8x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_16x32 =
+const struct OamData gOamData_AffineDouble_ObjNormal_16x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -490,7 +489,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_16x32 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_32x64 =
+const struct OamData gOamData_AffineDouble_ObjNormal_32x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -504,7 +503,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjNormal_32x64 
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_8x8 =
+const struct OamData gOamData_AffineOff_ObjBlend_8x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -518,7 +517,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_8x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_16x16 =
+const struct OamData gOamData_AffineOff_ObjBlend_16x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -532,7 +531,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_16x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_32x32 =
+const struct OamData gOamData_AffineOff_ObjBlend_32x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -546,7 +545,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_32x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_64x64 =
+const struct OamData gOamData_AffineOff_ObjBlend_64x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -560,7 +559,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_64x64 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_16x8 =
+const struct OamData gOamData_AffineOff_ObjBlend_16x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -574,7 +573,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_16x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_32x8 =
+const struct OamData gOamData_AffineOff_ObjBlend_32x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -588,7 +587,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_32x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_32x16 =
+const struct OamData gOamData_AffineOff_ObjBlend_32x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -602,7 +601,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_32x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_64x32 =
+const struct OamData gOamData_AffineOff_ObjBlend_64x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -616,7 +615,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_64x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_8x16 =
+const struct OamData gOamData_AffineOff_ObjBlend_8x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -630,7 +629,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_8x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_8x32 =
+const struct OamData gOamData_AffineOff_ObjBlend_8x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -644,7 +643,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_8x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_16x32 =
+const struct OamData gOamData_AffineOff_ObjBlend_16x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -658,7 +657,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_16x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_32x64 =
+const struct OamData gOamData_AffineOff_ObjBlend_32x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -672,7 +671,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineOff_ObjBlend_32x64 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_8x8 =
+const struct OamData gOamData_AffineNormal_ObjBlend_8x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -686,7 +685,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_8x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_16x16 =
+const struct OamData gOamData_AffineNormal_ObjBlend_16x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -700,7 +699,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_16x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_32x32 =
+const struct OamData gOamData_AffineNormal_ObjBlend_32x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -714,7 +713,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_32x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_64x64 =
+const struct OamData gOamData_AffineNormal_ObjBlend_64x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -728,7 +727,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_64x64 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_16x8 =
+const struct OamData gOamData_AffineNormal_ObjBlend_16x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -742,7 +741,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_16x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_32x8 =
+const struct OamData gOamData_AffineNormal_ObjBlend_32x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -756,7 +755,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_32x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_32x16 =
+const struct OamData gOamData_AffineNormal_ObjBlend_32x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -770,7 +769,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_32x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_64x32 =
+const struct OamData gOamData_AffineNormal_ObjBlend_64x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -784,7 +783,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_64x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_8x16 =
+const struct OamData gOamData_AffineNormal_ObjBlend_8x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -798,7 +797,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_8x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_8x32 =
+const struct OamData gOamData_AffineNormal_ObjBlend_8x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -812,7 +811,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_8x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_16x32 =
+const struct OamData gOamData_AffineNormal_ObjBlend_16x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -826,7 +825,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_16x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_32x64 =
+const struct OamData gOamData_AffineNormal_ObjBlend_32x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -840,7 +839,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineNormal_ObjBlend_32x64 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_8x8 =
+const struct OamData gOamData_AffineDouble_ObjBlend_8x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -854,7 +853,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_8x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_16x16 =
+const struct OamData gOamData_AffineDouble_ObjBlend_16x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -868,7 +867,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_16x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_32x32 =
+const struct OamData gOamData_AffineDouble_ObjBlend_32x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -882,7 +881,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_32x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_64x64 =
+const struct OamData gOamData_AffineDouble_ObjBlend_64x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -896,7 +895,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_64x64 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_16x8 =
+const struct OamData gOamData_AffineDouble_ObjBlend_16x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -910,7 +909,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_16x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_32x8 =
+const struct OamData gOamData_AffineDouble_ObjBlend_32x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -924,7 +923,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_32x8 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_32x16 =
+const struct OamData gOamData_AffineDouble_ObjBlend_32x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -938,7 +937,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_32x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_64x32 =
+const struct OamData gOamData_AffineDouble_ObjBlend_64x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -952,7 +951,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_64x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_8x16 =
+const struct OamData gOamData_AffineDouble_ObjBlend_8x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -966,7 +965,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_8x16 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_8x32 =
+const struct OamData gOamData_AffineDouble_ObjBlend_8x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -980,7 +979,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_8x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_16x32 =
+const struct OamData gOamData_AffineDouble_ObjBlend_16x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -994,7 +993,7 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_16x32 =
     .paletteNum = 0,
 };
 
-BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_32x64 =
+const struct OamData gOamData_AffineDouble_ObjBlend_32x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -1008,12 +1007,9 @@ BATTLE_ANIM_OAM_DATA const struct OamData gOamData_AffineDouble_ObjBlend_32x64 =
     .paletteNum = 0,
 };
 
-#undef BATTLE_ANIM_OAM_DATA
 
-#define BATTLE_ANIM_PIC_TABLE_DATA __attribute__((section(".rodata.battle_anim_pic_table")))
-#define BATTLE_ANIM_PALETTE_TABLE_DATA __attribute__((section(".rodata.battle_anim_palette_table")))
 
-BATTLE_ANIM_PIC_TABLE_DATA const struct CompressedSpriteSheet gBattleAnimPicTable[] =
+const struct CompressedSpriteSheet gBattleAnimPicTable[] =
 {
     {gBattleAnimSpriteGfx_Bone, 0x0200, ANIM_TAG_BONE},
     {gBattleAnimSpriteGfx_Spark, 0x0300, ANIM_TAG_SPARK},
@@ -1306,7 +1302,7 @@ BATTLE_ANIM_PIC_TABLE_DATA const struct CompressedSpriteSheet gBattleAnimPicTabl
     {gBattleAnimSpriteGfx_GoldRing, 0x0100, ANIM_TAG_BLUE_RING_2},
 };
 
-BATTLE_ANIM_PALETTE_TABLE_DATA const struct CompressedSpritePalette gBattleAnimPaletteTable[] =
+const struct CompressedSpritePalette gBattleAnimPaletteTable[] =
 {
     {gBattleAnimSpritePal_Bone, ANIM_TAG_BONE},
     {gBattleAnimSpritePal_Spark, ANIM_TAG_SPARK},
@@ -1599,9 +1595,8 @@ BATTLE_ANIM_PALETTE_TABLE_DATA const struct CompressedSpritePalette gBattleAnimP
     {gBattleAnimSpritePal_BlueRing2, ANIM_TAG_BLUE_RING_2},
 };
 
-#define BATTLE_ANIM_BACKGROUND_DATA __attribute__((section(".rodata.battle_anim_background_data")))
 
-BATTLE_ANIM_BACKGROUND_DATA const struct BattleAnimBackground gBattleAnimBackgroundTable[] =
+const struct BattleAnimBackground gBattleAnimBackgroundTable[] =
 {
     [BG_NONE]                = {gBattleAnimBgImage_Dark,       gBattleAnimBgPalette_Dark,       gBattleAnimBgTilemap_Dark},
     [BG_DARK]                = {gBattleAnimBgImage_Dark,       gBattleAnimBgPalette_Dark,       gBattleAnimBgTilemap_Dark},
@@ -1631,5 +1626,3 @@ BATTLE_ANIM_BACKGROUND_DATA const struct BattleAnimBackground gBattleAnimBackgro
     [BG_SOLAR_BEAM_PLAYER]   = {gBattleAnimBgImage_Impact,     gBattleAnimBgPalette_SolarBeam,  gBattleAnimBgTilemap_ImpactPlayer},
     [BG_SOLAR_BEAM_CONTESTS] = {gBattleAnimBgImage_Impact,     gBattleAnimBgPalette_SolarBeam,  gBattleAnimBgTilemap_ImpactContests},
 };
-
-#undef BATTLE_ANIM_BACKGROUND_DATA
