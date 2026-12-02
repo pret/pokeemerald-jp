@@ -2319,7 +2319,6 @@ void SpriteCB_AshLaunch(struct Sprite *sprite)
 
 void StartLavaridgeGym1FWarp(u8 priority)
 {
-    // JP starts the disappearing 1F effect from the B1F warp entry.
     CreateTask(Task_LavaridgeGym1FWarp, priority);
 }
 
