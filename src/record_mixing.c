@@ -2,20 +2,46 @@
 #include "task.h"
 #include "strings.h"
 #include "record_mixing.h"
+#include "daycare.h"
+
+union PlayerRecord;
+
+static bool8 sReadyToReceive;
+static struct SecretBase *sSecretBasesSave;
+static TVShow *sTvShowsSave;
+static PokeNews *sPokeNewsSave;
+static OldMan *sOldManSave;
+static struct DewfordTrend *sDewfordTrendsSave;
+static struct RecordMixingDaycareMail *sRecordMixMailSave;
+static void *sBattleTowerSave;
+static LilycoveLady *sLilycoveLadySave;
+static void *sApprenticesSave;
+static void *sBattleTowerSave_Duplicate;
+static u32 sRecordStructSize;
+static u8 sDaycareMailRandSum;
+static struct PlayerHallRecords *sPartnerHallRecords[HALL_RECORDS_COUNT];
+static EWRAM_DATA struct RecordMixingDaycareMail sRecordMixMail = {0};
+static EWRAM_DATA union PlayerRecord *sReceivedRecords = NULL;
+static EWRAM_DATA union PlayerRecord *sSentRecord = NULL;
+
+const u8 gText_MixingRecords[] = _("レコードを　まぜています");
+
+const u8 gText_RecordMixingComplete[] = _(
+    "しゅうりょう　しました\n"
+    "おつかれさまでした");
 
 #define NUM_SWAP_COMBOS 3
-#define RECORD_MIXING_TABLES __attribute__((section(".rodata.record_mixing_tables"), aligned(1)))
 
 // These tables retain the original JP ordering at 0x08566CC7.
-static RECORD_MIXING_TABLES const u8 sPlayerIdxOrders_2Player[] = { 1, 0 };
+static const u8 sPlayerIdxOrders_2Player[] = { 1, 0 };
 
-static RECORD_MIXING_TABLES const u8 sPlayerIdxOrders_3Player[][3] =
+static const u8 sPlayerIdxOrders_3Player[][3] =
 {
     { 1, 2, 0 },
     { 2, 0, 1 },
 };
 
-static RECORD_MIXING_TABLES const u8 sPlayerIdxOrders_4Player[][4] =
+static const u8 sPlayerIdxOrders_4Player[][4] =
 {
     { 1, 0, 3, 2 },
     { 3, 0, 1, 2 },
@@ -28,14 +54,14 @@ static RECORD_MIXING_TABLES const u8 sPlayerIdxOrders_4Player[][4] =
     { 3, 2, 1, 0 },
 };
 
-static RECORD_MIXING_TABLES const u8 sDaycareMailSwapIds_3Player[NUM_SWAP_COMBOS][2] =
+static const u8 sDaycareMailSwapIds_3Player[NUM_SWAP_COMBOS][2] =
 {
     { 0, 1 },
     { 1, 2 },
     { 2, 0 },
 };
 
-static RECORD_MIXING_TABLES const u8 sDaycareMailSwapIds_4Player[NUM_SWAP_COMBOS][4] =
+static const u8 sDaycareMailSwapIds_4Player[NUM_SWAP_COMBOS][4] =
 {
     { 0, 1, 2, 3 },
     { 0, 2, 1, 3 },
@@ -106,26 +132,26 @@ __attribute__((naked)) void SetSrcLookupPointers(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E642C: .4byte gUnknown_3001134\n\t"
+        "_080E642C: .4byte sSecretBasesSave\n\t"
         "_080E6430: .4byte gSaveBlock1Ptr\n\t"
         "_080E6434: .4byte 0x00001A9C\n\t"
-        "_080E6438: .4byte gUnknown_3001138\n\t"
+        "_080E6438: .4byte sTvShowsSave\n\t"
         "_080E643C: .4byte 0x000027CC\n\t"
-        "_080E6440: .4byte gUnknown_300113C\n\t"
+        "_080E6440: .4byte sPokeNewsSave\n\t"
         "_080E6444: .4byte 0x00002B50\n\t"
-        "_080E6448: .4byte gUnknown_3001140\n\t"
+        "_080E6448: .4byte sOldManSave\n\t"
         "_080E644C: .4byte 0x00002E28\n\t"
-        "_080E6450: .4byte gUnknown_3001144\n\t"
+        "_080E6450: .4byte sDewfordTrendsSave\n\t"
         "_080E6454: .4byte 0x00002E68\n\t"
-        "_080E6458: .4byte gUnknown_3001148\n\t"
-        "_080E645C: .4byte gUnknown_2039C3C\n\t"
-        "_080E6460: .4byte gUnknown_300114C\n\t"
+        "_080E6458: .4byte sRecordMixMailSave\n\t"
+        "_080E645C: .4byte sRecordMixMail\n\t"
+        "_080E6460: .4byte sBattleTowerSave\n\t"
         "_080E6464: .4byte gSaveBlock2Ptr\n\t"
         "_080E6468: .4byte 0x0000064C\n\t"
-        "_080E646C: .4byte gUnknown_3001150\n\t"
+        "_080E646C: .4byte sLilycoveLadySave\n\t"
         "_080E6470: .4byte 0x00003B58\n\t"
-        "_080E6474: .4byte gUnknown_3001154\n\t"
-        "_080E6478: .4byte gUnknown_3001158\n\t"
+        "_080E6474: .4byte sApprenticesSave\n\t"
+        "_080E6478: .4byte sBattleTowerSave_Duplicate\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -191,16 +217,16 @@ __attribute__((naked)) void PrepareUnknownExchangePacket(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E6500: .4byte gUnknown_3001134\n\t"
-        "_080E6504: .4byte gUnknown_3001138\n\t"
+        "_080E6500: .4byte sSecretBasesSave\n\t"
+        "_080E6504: .4byte sTvShowsSave\n\t"
         "_080E6508: .4byte 0x00001004\n\t"
-        "_080E650C: .4byte gUnknown_300113C\n\t"
+        "_080E650C: .4byte sPokeNewsSave\n\t"
         "_080E6510: .4byte 0x00001044\n\t"
-        "_080E6514: .4byte gUnknown_3001140\n\t"
+        "_080E6514: .4byte sOldManSave\n\t"
         "_080E6518: .4byte 0x00001084\n\t"
-        "_080E651C: .4byte gUnknown_3001144\n\t"
+        "_080E651C: .4byte sDewfordTrendsSave\n\t"
         "_080E6520: .4byte 0x000010AC\n\t"
-        "_080E6524: .4byte gUnknown_300114C\n\t"
+        "_080E6524: .4byte sBattleTowerSave\n\t"
         "_080E6528: .4byte 0x00001124\n\t"
         "_080E652C: .4byte 0x000011C8\n\t"
         ".syntax divided\n\t"
@@ -280,17 +306,17 @@ __attribute__((naked)) void PrepareExchangePacketForRubySapphire(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E65D4: .4byte gUnknown_3001134\n\t"
-        "_080E65D8: .4byte gUnknown_3001138\n\t"
+        "_080E65D4: .4byte sSecretBasesSave\n\t"
+        "_080E65D8: .4byte sTvShowsSave\n\t"
         "_080E65DC: .4byte 0x00001004\n\t"
-        "_080E65E0: .4byte gUnknown_300113C\n\t"
+        "_080E65E0: .4byte sPokeNewsSave\n\t"
         "_080E65E4: .4byte 0x00001044\n\t"
-        "_080E65E8: .4byte gUnknown_3001140\n\t"
+        "_080E65E8: .4byte sOldManSave\n\t"
         "_080E65EC: .4byte 0x00001084\n\t"
-        "_080E65F0: .4byte gUnknown_3001144\n\t"
+        "_080E65F0: .4byte sDewfordTrendsSave\n\t"
         "_080E65F4: .4byte 0x000010AC\n\t"
         "_080E65F8: .4byte 0x00001124\n\t"
-        "_080E65FC: .4byte gUnknown_300114C\n\t"
+        "_080E65FC: .4byte sBattleTowerSave\n\t"
         "_080E6600: .4byte 0x000011C8\n\t"
         ".syntax divided\n\t"
     );
@@ -315,14 +341,14 @@ __attribute__((naked)) void PrepareExchangePacket(void)
         "	bl PrepareUnknownExchangePacket\n\t"
         "	b _080E66EA\n\t"
         "	.align 2, 0\n\t"
-        "_080E662C: .4byte gUnknown_2039CB8\n\t"
+        "_080E662C: .4byte sSentRecord\n\t"
         "_080E6630:\n\t"
         "	ldr r0, _080E663C\n\t"
         "	ldr r0, [r0]\n\t"
         "	bl PrepareExchangePacketForRubySapphire\n\t"
         "	b _080E66EA\n\t"
         "	.align 2, 0\n\t"
-        "_080E663C: .4byte gUnknown_2039CB8\n\t"
+        "_080E663C: .4byte sSentRecord\n\t"
         "_080E6640:\n\t"
         "	ldr r5, _080E66F0\n\t"
         "	ldr r0, [r5]\n\t"
@@ -403,23 +429,23 @@ __attribute__((naked)) void PrepareExchangePacket(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E66F0: .4byte gUnknown_2039CB8\n\t"
-        "_080E66F4: .4byte gUnknown_3001134\n\t"
-        "_080E66F8: .4byte gUnknown_3001138\n\t"
+        "_080E66F0: .4byte sSentRecord\n\t"
+        "_080E66F4: .4byte sSecretBasesSave\n\t"
+        "_080E66F8: .4byte sTvShowsSave\n\t"
         "_080E66FC: .4byte 0x00001004\n\t"
-        "_080E6700: .4byte gUnknown_300113C\n\t"
+        "_080E6700: .4byte sPokeNewsSave\n\t"
         "_080E6704: .4byte 0x00001044\n\t"
-        "_080E6708: .4byte gUnknown_3001140\n\t"
+        "_080E6708: .4byte sOldManSave\n\t"
         "_080E670C: .4byte 0x00001214\n\t"
-        "_080E6710: .4byte gUnknown_3001150\n\t"
+        "_080E6710: .4byte sLilycoveLadySave\n\t"
         "_080E6714: .4byte 0x00001084\n\t"
-        "_080E6718: .4byte gUnknown_3001144\n\t"
+        "_080E6718: .4byte sDewfordTrendsSave\n\t"
         "_080E671C: .4byte 0x000010AC\n\t"
         "_080E6720: .4byte 0x00001124\n\t"
-        "_080E6724: .4byte gUnknown_300114C\n\t"
+        "_080E6724: .4byte sBattleTowerSave\n\t"
         "_080E6728: .4byte 0x00001210\n\t"
         "_080E672C: .4byte 0x00001254\n\t"
-        "_080E6730: .4byte gUnknown_3001154\n\t"
+        "_080E6730: .4byte sApprenticesSave\n\t"
         "_080E6734: .4byte 0x000012DC\n\t"
         ".syntax divided\n\t"
     );
@@ -493,7 +519,7 @@ __attribute__((naked)) void ReceiveExchangePacket(void)
         "	bl ReceiveGiftItem\n\t"
         "	b _080E6896\n\t"
         "	.align 2, 0\n\t"
-        "_080E67CC: .4byte gUnknown_2039CB4\n\t"
+        "_080E67CC: .4byte sReceivedRecords\n\t"
         "_080E67D0: .4byte 0x00001230\n\t"
         "_080E67D4: .4byte 0x000010AC\n\t"
         "_080E67D8: .4byte 0x00001124\n\t"
@@ -582,7 +608,7 @@ __attribute__((naked)) void ReceiveExchangePacket(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E68A0: .4byte gUnknown_2039CB4\n\t"
+        "_080E68A0: .4byte sReceivedRecords\n\t"
         "_080E68A4: .4byte 0x00001444\n\t"
         "_080E68A8: .4byte 0x00001004\n\t"
         "_080E68AC: .4byte 0x00001044\n\t"
@@ -731,12 +757,12 @@ __attribute__((naked)) void Task_RecordMixing_Main(void)
         "	strh r0, [r5, #0x1e]\n\t"
         "	b _080E6AE2\n\t"
         "	.align 2, 0\n\t"
-        "_080E69D0: .4byte gUnknown_2039CB8\n\t"
+        "_080E69D0: .4byte sSentRecord\n\t"
         "_080E69D4: .4byte 0x00001444\n\t"
-        "_080E69D8: .4byte gUnknown_2039CB4\n\t"
+        "_080E69D8: .4byte sReceivedRecords\n\t"
         "_080E69DC: .4byte 0x00005110\n\t"
         "_080E69E0: .4byte gSpecialVar_0x8005\n\t"
-        "_080E69E4: .4byte gUnknown_3001130\n\t"
+        "_080E69E4: .4byte sReadyToReceive\n\t"
         "_080E69E8: .4byte Task_MixingRecordsRecv + 1\n\t"
         "_080E69EC: .4byte Task_RecordMixing_SoundEffect + 1\n\t"
         "_080E69F0:\n\t"
@@ -854,8 +880,8 @@ __attribute__((naked)) void Task_RecordMixing_Main(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080E6AE8: .4byte gTasks\n\t"
-        "_080E6AEC: .4byte gUnknown_2039CB4\n\t"
-        "_080E6AF0: .4byte gUnknown_2039CB8\n\t"
+        "_080E6AEC: .4byte sReceivedRecords\n\t"
+        "_080E6AF0: .4byte sSentRecord\n\t"
         "_080E6AF4: .4byte gWirelessCommType\n\t"
         "_080E6AF8: .4byte Task_ReturnToFieldRecordMixing + 1\n\t"
         ".syntax divided\n\t"
@@ -1095,10 +1121,10 @@ __attribute__((naked)) void Task_MixingRecordsRecv(void)
         "	b _080E6D3E\n\t"
         "	.align 2, 0\n\t"
         "_080E6CC4: .4byte Task_SendPacket + 1\n\t"
-        "_080E6CC8: .4byte gUnknown_2039CB8\n\t"
+        "_080E6CC8: .4byte sSentRecord\n\t"
         "_080E6CCC: .4byte Task_CopyReceiveBuffer + 1\n\t"
-        "_080E6CD0: .4byte gUnknown_2039CB4\n\t"
-        "_080E6CD4: .4byte gUnknown_300115C\n\t"
+        "_080E6CD0: .4byte sReceivedRecords\n\t"
+        "_080E6CD4: .4byte sRecordStructSize\n\t"
         "_080E6CD8: .4byte 0x00001230\n\t"
         "_080E6CDC:\n\t"
         "	ldr r0, _080E6D14\n\t"
@@ -1127,10 +1153,10 @@ __attribute__((naked)) void Task_MixingRecordsRecv(void)
         "	str r0, [r1]\n\t"
         "	b _080E6D3E\n\t"
         "	.align 2, 0\n\t"
-        "_080E6D14: .4byte gUnknown_2039CB8\n\t"
+        "_080E6D14: .4byte sSentRecord\n\t"
         "_080E6D18: .4byte Task_CopyReceiveBuffer + 1\n\t"
-        "_080E6D1C: .4byte gUnknown_2039CB4\n\t"
-        "_080E6D20: .4byte gUnknown_300115C\n\t"
+        "_080E6D1C: .4byte sReceivedRecords\n\t"
+        "_080E6D20: .4byte sRecordStructSize\n\t"
         "_080E6D24: .4byte 0x00001444\n\t"
         "_080E6D28:\n\t"
         "	ldrh r0, [r5, #0x1c]\n\t"
@@ -1227,7 +1253,7 @@ __attribute__((naked)) void Task_SendPacket(void)
         "	strh r0, [r5, #8]\n\t"
         "	b _080E6DFC\n\t"
         "	.align 2, 0\n\t"
-        "_080E6DDC: .4byte gUnknown_300115C\n\t"
+        "_080E6DDC: .4byte sRecordStructSize\n\t"
         "_080E6DE0:\n\t"
         "	movs r0, #0\n\t"
         "	strh r0, [r5, #8]\n\t"
@@ -1338,7 +1364,7 @@ __attribute__((naked)) void Task_CopyReceiveBuffer(void)
         "	bl memcpy\n\t"
         "	b _080E6EBC\n\t"
         "	.align 2, 0\n\t"
-        "_080E6EB0: .4byte gUnknown_300115C\n\t"
+        "_080E6EB0: .4byte sRecordStructSize\n\t"
         "_080E6EB4:\n\t"
         "	adds r0, r6, #0\n\t"
         "	movs r2, #0xc8\n\t"
@@ -1407,7 +1433,7 @@ __attribute__((naked)) void Task_CopyReceiveBuffer(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E6F3C: .4byte gUnknown_300115C\n\t"
+        "_080E6F3C: .4byte sRecordStructSize\n\t"
         "_080E6F40: .4byte gTasks\n\t"
         ".syntax divided\n\t"
     );
@@ -1473,7 +1499,7 @@ __attribute__((naked)) void Task_ReceivePacket(void)
         "	.align 2, 0\n\t"
         "_080E6FA0: .4byte gTasks\n\t"
         "_080E6FA4: .4byte sub_080E6F44 + 1\n\t"
-        "_080E6FA8: .4byte gUnknown_3001130\n\t"
+        "_080E6FA8: .4byte sReadyToReceive\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1498,7 +1524,7 @@ __attribute__((naked)) void Task_SendPacket_SwitchToReceive(void)
         "	.align 2, 0\n\t"
         "_080E6FC8: .4byte gTasks\n\t"
         "_080E6FCC: .4byte Task_ReceivePacket + 1\n\t"
-        "_080E6FD0: .4byte gUnknown_3001130\n\t"
+        "_080E6FD0: .4byte sReadyToReceive\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1694,7 +1720,7 @@ __attribute__((naked)) void ReceiveOldManData(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E7118: .4byte gUnknown_3001140\n\t"
+        "_080E7118: .4byte sOldManSave\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1840,7 +1866,7 @@ __attribute__((naked)) void ReceiveLilycoveLadyData(void)
         "	bl memcpy\n\t"
         "	b _080E7232\n\t"
         "	.align 2, 0\n\t"
-        "_080E722C: .4byte gUnknown_3001150\n\t"
+        "_080E722C: .4byte sLilycoveLadySave\n\t"
         "_080E7230:\n\t"
         "	movs r4, #0\n\t"
         "_080E7232:\n\t"
@@ -1868,7 +1894,7 @@ __attribute__((naked)) void ReceiveLilycoveLadyData(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E7268: .4byte gUnknown_3001150\n\t"
+        "_080E7268: .4byte sLilycoveLadySave\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1981,7 +2007,7 @@ __attribute__((naked)) void sub_080E72FC(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E7320: .4byte gUnknown_3001160\n\t"
+        "_080E7320: .4byte sDaycareMailRandSum\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1994,7 +2020,7 @@ __attribute__((naked)) void sub_080E7324(void)
         "	ldrb r0, [r0]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_080E732C: .4byte gUnknown_3001160\n\t"
+        "_080E732C: .4byte sDaycareMailRandSum\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3353,7 +3379,7 @@ __attribute__((naked)) void sub_080E7D60(void)
         "	ldr r4, _080E7D7C\n\t"
         "	b _080E7D88\n\t"
         "	.align 2, 0\n\t"
-        "_080E7D7C: .4byte gUnknown_3001168\n\t"
+        "_080E7D7C: .4byte sPartnerHallRecords\n\t"
         "_080E7D80:\n\t"
         "	adds r1, r1, r2\n\t"
         "	ldr r6, [sp, #4]\n\t"
@@ -3739,7 +3765,7 @@ __attribute__((naked)) void sub_080E7D60(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080E805C: .4byte gSaveBlock2Ptr\n\t"
-        "_080E8060: .4byte gUnknown_3001168\n\t"
+        "_080E8060: .4byte sPartnerHallRecords\n\t"
         "_080E8064: .4byte 0x0000057C\n\t"
         ".syntax divided\n\t"
     );
@@ -4004,11 +4030,11 @@ __attribute__((naked)) void sub_080E81E0(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E8228: .4byte gUnknown_2039C3C\n\t"
+        "_080E8228: .4byte sRecordMixMail\n\t"
         "_080E822C: .4byte gSaveBlock1Ptr\n\t"
         "_080E8230: .4byte 0x0000310C\n\t"
         "_080E8234: .4byte 0x00003030\n\t"
-        "_080E8238: .4byte gUnknown_3001148\n\t"
+        "_080E8238: .4byte sRecordMixMailSave\n\t"
         ".syntax divided\n\t"
     );
 }

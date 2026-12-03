@@ -2572,15 +2572,11 @@ STRINGS_BATTLE_RECORDS const u8 gText_WinLoseDraw[] = _("かち　　　　ま�
 
 
 
-#define STRINGS_RECORD_MIXING __attribute__((section(".rodata.strings_record_mixing"), aligned(1)))
 
-STRINGS_RECORD_MIXING const u8 gText_MixingRecords[] = _("レコードを　まぜています");
 
-STRINGS_RECORD_MIXING const u8 gText_RecordMixingComplete[] = _(
-    "しゅうりょう　しました\n"
-    "おつかれさまでした");
 
-#undef STRINGS_RECORD_MIXING
+
+
 
 
 

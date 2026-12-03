@@ -2148,8 +2148,7 @@ SECTIONS {
         src/naming_screen.o(.rodata);
         src/money.o(.rodata);
         src/contest_effect.o(.rodata);
-        src/strings.o(.rodata.strings_record_mixing);
-        src/record_mixing.o(.rodata.record_mixing_tables);
+        src/record_mixing.o(.rodata);
         . = ALIGN(4);
         src/sound_check.o(.rodata.sound_check_data);
         src/secret_base.o(.rodata.secret_base_registry);
