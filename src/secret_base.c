@@ -11,24 +11,30 @@
 #include "constants/metatile_labels.h"
 #include "constants/secret_bases.h"
 
+struct SecretBaseRegistryMenu
+{
+    struct ListMenuItem items[11];
+    u8 names[11][16]; // JP registry name slots are 16 bytes.
+};
+
+static EWRAM_DATA u8 sCurSecretBaseId = 0;
+static EWRAM_DATA bool8 sInFriendSecretBase = FALSE;
+static EWRAM_DATA struct SecretBaseRegistryMenu *sRegistryMenu = NULL;
+
 struct SecretBaseEntranceMetatiles
 {
     u16 closedMetatileId;
     u16 openMetatileId;
 };
 
-#define SECRET_BASE_REGISTRY_DATA \
-    __attribute__((section(".rodata.secret_base_registry"), aligned(4)))
-#define SECRET_BASE_REGISTRY_PADDING \
-    __attribute__((section(".rodata.secret_base_registry"), aligned(1)))
 
-void sub_080EAA4C(void);
-void ShowRegistryMenuDeleteConfirmation(void);
-void sub_080EAD68(void);
-void DeleteRegistry_No(void);
-void ReturnToMainRegistryMenu(void);
+static void RegistryMenu_OnCursorMove(s32 unused, bool8 flag, struct ListMenu *menu);
+static void ShowRegistryMenuDeleteConfirmation(u8 taskId);
+static void DeleteRegistry_Yes(u8 taskId);
+static void DeleteRegistry_No(u8 taskId);
+static void ReturnToMainRegistryMenu(u8 taskId);
 
-static const struct SecretBaseEntranceMetatiles sSecretBaseEntranceMetatiles[] SECRET_BASE_REGISTRY_DATA =
+static const struct SecretBaseEntranceMetatiles sSecretBaseEntranceMetatiles[] =
 {
     {.closedMetatileId = METATILE_General_SecretBase_TreeLeft,  .openMetatileId = METATILE_General_SecretBase_VineLeft},
     {.closedMetatileId = METATILE_General_SecretBase_TreeRight, .openMetatileId = METATILE_General_SecretBase_VineRight},
@@ -41,7 +47,7 @@ static const struct SecretBaseEntranceMetatiles sSecretBaseEntranceMetatiles[] S
 
 // mapNum, warpId, x, y
 // x, y positions are for when the player warps in for the first time (in front of the computer)
-static const u8 sSecretBaseEntrancePositions[NUM_SECRET_BASE_GROUPS * 4] SECRET_BASE_REGISTRY_DATA =
+static const u8 sSecretBaseEntrancePositions[NUM_SECRET_BASE_GROUPS * 4] =
 {
     [SECRET_BASE_RED_CAVE1]    = MAP_NUM(MAP_SECRET_BASE_RED_CAVE1),    0,  1,  3,
     [SECRET_BASE_RED_CAVE2]    = MAP_NUM(MAP_SECRET_BASE_RED_CAVE2),    0,  5,  9,
@@ -69,25 +75,25 @@ static const u8 sSecretBaseEntrancePositions[NUM_SECRET_BASE_GROUPS * 4] SECRET_
     [SECRET_BASE_SHRUB4]       = MAP_NUM(MAP_SECRET_BASE_SHRUB4),        0,  9,  6,
 };
 
-static const struct MenuAction sRegistryMenuActions[] SECRET_BASE_REGISTRY_DATA =
+static const struct MenuAction sRegistryMenuActions[] =
 {
     {
         .text = gText_DelRegist,
-        .func = { .void_u8 = (void (*)(u8))ShowRegistryMenuDeleteConfirmation },
+        .func = { .void_u8 = ShowRegistryMenuDeleteConfirmation },
     },
     {
         .text = gText_Cancel,
-        .func = { .void_u8 = (void (*)(u8))ReturnToMainRegistryMenu },
+        .func = { .void_u8 = ReturnToMainRegistryMenu },
     },
 };
 
-static const struct YesNoFuncTable sDeleteRegistryYesNoFuncs SECRET_BASE_REGISTRY_DATA =
+static const struct YesNoFuncTable sDeleteRegistryYesNoFuncs =
 {
-    .yesFunc = (TaskFunc)sub_080EAD68,
-    .noFunc = (TaskFunc)DeleteRegistry_No,
+    .yesFunc = DeleteRegistry_Yes,
+    .noFunc = DeleteRegistry_No,
 };
 
-static const u8 sSecretBaseOwnerGfxIds[10] SECRET_BASE_REGISTRY_DATA =
+static const u8 sSecretBaseOwnerGfxIds[10] =
 {
     OBJ_EVENT_GFX_YOUNGSTER,
     OBJ_EVENT_GFX_BUG_CATCHER,
@@ -101,9 +107,9 @@ static const u8 sSecretBaseOwnerGfxIds[10] SECRET_BASE_REGISTRY_DATA =
     OBJ_EVENT_GFX_WOMAN_5,
 };
 
-static const u8 sSecretBaseRegistryPadding[2] SECRET_BASE_REGISTRY_PADDING = {0};
 
-static const struct WindowTemplate sRegistryWindowTemplates[] SECRET_BASE_REGISTRY_DATA =
+
+static const struct WindowTemplate sRegistryWindowTemplates[] =
 {
     {
         .bg = 0,
@@ -125,10 +131,10 @@ static const struct WindowTemplate sRegistryWindowTemplates[] SECRET_BASE_REGIST
     }
 };
 
-static const struct ListMenuTemplate sRegistryListMenuTemplate SECRET_BASE_REGISTRY_DATA =
+static const struct ListMenuTemplate sRegistryListMenuTemplate =
 {
     .items = NULL,
-    .moveCursorFunc = (void (*)(s32, bool8, struct ListMenu *))sub_080EAA4C,
+    .moveCursorFunc = RegistryMenu_OnCursorMove,
     .itemPrintFunc = NULL,
     .totalItems = 0,
     .maxShowed = 0,
@@ -147,7 +153,7 @@ static const struct ListMenuTemplate sRegistryListMenuTemplate SECRET_BASE_REGIS
     .cursorKind = CURSOR_BLACK_ARROW,
 };
 
-__attribute__((naked)) void ClearSecretBase(void)
+static __attribute__((naked)) void ClearSecretBase(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -214,7 +220,7 @@ __attribute__((naked)) void ClearSecretBases()
     );
 }
 
-__attribute__((naked)) void SetCurSecretBaseId(void)
+static __attribute__((naked)) void SetCurSecretBaseId(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -224,7 +230,7 @@ __attribute__((naked)) void SetCurSecretBaseId(void)
         "	strb r1, [r0]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_080E97F0: .4byte gUnknown_2039CE8\n\t"
+        "_080E97F0: .4byte sCurSecretBaseId\n\t"
         "_080E97F4: .4byte gSpecialVar_0x8004\n\t"
         ".syntax divided\n\t"
     );
@@ -273,7 +279,7 @@ __attribute__((naked)) void TrySetCurSecretBaseIndex()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E9844: .4byte gUnknown_2039CE8\n\t"
+        "_080E9844: .4byte sCurSecretBaseId\n\t"
         "_080E9848: .4byte gSaveBlock1Ptr\n\t"
         "_080E984C: .4byte 0x00001A9C\n\t"
         "_080E9850: .4byte 0x00004054\n\t"
@@ -313,7 +319,7 @@ __attribute__((naked)) void CheckPlayerHasSecretBase()
     );
 }
 
-__attribute__((naked)) void GetSecretBaseTypeInFrontOfPlayer_(void)
+static __attribute__((naked)) void GetSecretBaseTypeInFrontOfPlayer_(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -425,7 +431,7 @@ __attribute__((naked)) void GetSecretBaseTypeInFrontOfPlayer(void)
     );
 }
 
-__attribute__((naked)) void FindMetatileIdMapCoords(void)
+static __attribute__((naked)) void FindMetatileIdMapCoords(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -608,7 +614,7 @@ __attribute__((naked)) void ToggleSecretBaseEntranceMetatile()
     );
 }
 
-__attribute__((naked)) void GetNameLength(void)
+static __attribute__((naked)) void GetNameLength(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -717,7 +723,7 @@ __attribute__((naked)) void SetPlayerSecretBase(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080E9B40: .4byte gSaveBlock1Ptr\n\t"
-        "_080E9B44: .4byte gUnknown_2039CE8\n\t"
+        "_080E9B44: .4byte sCurSecretBaseId\n\t"
         "_080E9B48: .4byte 0x00001A9C\n\t"
         "_080E9B4C: .4byte 0x00001AA5\n\t"
         "_080E9B50: .4byte gSaveBlock2Ptr\n\t"
@@ -836,7 +842,7 @@ __attribute__((naked)) void SetOccupiedSecretBaseEntranceMetatiles(struct MapEve
     );
 }
 
-__attribute__((naked)) void SetSecretBaseWarpDestination(void)
+static __attribute__((naked)) void SetSecretBaseWarpDestination(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -861,13 +867,13 @@ __attribute__((naked)) void SetSecretBaseWarpDestination(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080E9C54: .4byte gUnknown_2039CE8\n\t"
+        "_080E9C54: .4byte sCurSecretBaseId\n\t"
         "_080E9C58: .4byte sSecretBaseEntrancePositions\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void Task_EnterSecretBase(void)
+static __attribute__((naked)) void Task_EnterSecretBase(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1002,7 +1008,7 @@ __attribute__((naked)) bool8 SecretBaseMapPopupEnabled()
     );
 }
 
-__attribute__((naked)) void EnterNewlyCreatedSecretBase_WaitFadeIn(void)
+static __attribute__((naked)) void EnterNewlyCreatedSecretBase_WaitFadeIn(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1037,7 +1043,7 @@ __attribute__((naked)) void EnterNewlyCreatedSecretBase_WaitFadeIn(void)
     );
 }
 
-__attribute__((naked)) void EnterNewlyCreatedSecretBase_StartFadeIn(void)
+static __attribute__((naked)) void EnterNewlyCreatedSecretBase_StartFadeIn(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1088,7 +1094,7 @@ __attribute__((naked)) void EnterNewlyCreatedSecretBase_StartFadeIn(void)
     );
 }
 
-__attribute__((naked)) void Task_EnterNewlyCreatedSecretBase(void)
+static __attribute__((naked)) void Task_EnterNewlyCreatedSecretBase(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1146,7 +1152,7 @@ __attribute__((naked)) void Task_EnterNewlyCreatedSecretBase(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080E9E68: .4byte gPaletteFade\n\t"
-        "_080E9E6C: .4byte gUnknown_2039CE8\n\t"
+        "_080E9E6C: .4byte sCurSecretBaseId\n\t"
         "_080E9E70: .4byte gSaveBlock1Ptr\n\t"
         "_080E9E74: .4byte sSecretBaseEntrancePositions\n\t"
         "_080E9E78: .4byte gFieldCallback\n\t"
@@ -1741,7 +1747,7 @@ __attribute__((naked)) void SetCurSecretBaseIdFromPosition(const struct MapPosit
         "	strb r0, [r6]\n\t"
         "	b _080EA300\n\t"
         "	.align 2, 0\n\t"
-        "_080EA2EC: .4byte gUnknown_2039CE8\n\t"
+        "_080EA2EC: .4byte sCurSecretBaseId\n\t"
         "_080EA2F0:\n\t"
         "	movs r1, #0x80\n\t"
         "	lsls r1, r1, #9\n\t"
@@ -1802,7 +1808,7 @@ __attribute__((naked)) bool8 TrySetCurSecretBase()
     );
 }
 
-__attribute__((naked)) void Task_WarpOutOfSecretBase(void)
+static __attribute__((naked)) void Task_WarpOutOfSecretBase(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1870,7 +1876,7 @@ __attribute__((naked)) void Task_WarpOutOfSecretBase(void)
     );
 }
 
-__attribute__((naked)) void WarpOutOfSecretBase(void)
+static __attribute__((naked)) void WarpOutOfSecretBase(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1909,7 +1915,7 @@ __attribute__((naked)) void IsCurSecretBaseOwnedByAnotherPlayer(void)
         "	.align 2, 0\n\t"
         "_080EA400: .4byte gSaveBlock1Ptr\n\t"
         "_080EA404: .4byte 0x00001A9C\n\t"
-        "_080EA408: .4byte gUnknown_2039CE8\n\t"
+        "_080EA408: .4byte sCurSecretBaseId\n\t"
         "_080EA40C: .4byte gSpecialVar_Result\n\t"
         "_080EA410:\n\t"
         "	ldr r1, _080EA41C\n\t"
@@ -1924,7 +1930,7 @@ __attribute__((naked)) void IsCurSecretBaseOwnedByAnotherPlayer(void)
     );
 }
 
-__attribute__((naked)) u8 *GetSecretBaseMapName(u8 *dest)
+static __attribute__((naked)) u8 *GetSecretBaseName(u8 *dest, u8 secretBaseIdx)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1964,7 +1970,7 @@ __attribute__((naked)) u8 *GetSecretBaseMapName(u8 *dest)
     );
 }
 
-__attribute__((naked)) void RegistryMenu_OnCursorMove(void)
+__attribute__((naked)) u8 *GetSecretBaseMapName(u8 *dest)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1976,7 +1982,7 @@ __attribute__((naked)) void RegistryMenu_OnCursorMove(void)
         "	lsls r1, r1, #0x18\n\t"
         "	lsrs r1, r1, #0x18\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl GetSecretBaseMapName\n\t"
+        "	bl GetSecretBaseName\n\t"
         "	pop {r4}\n\t"
         "	pop {r1}\n\t"
         "	bx r1\n\t"
@@ -2026,7 +2032,7 @@ __attribute__((naked)) void CopyCurSecretBaseOwnerName_StrVar1(void)
     );
 }
 
-__attribute__((naked)) void IsSecretBaseRegistered(void)
+static __attribute__((naked)) void IsSecretBaseRegistered(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2060,7 +2066,7 @@ __attribute__((naked)) void IsSecretBaseRegistered(void)
     );
 }
 
-__attribute__((naked)) void GetAverageEVs(void)
+static __attribute__((naked)) void GetAverageEVs(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2344,7 +2350,7 @@ __attribute__((naked)) void MoveOutOfSecretBase(void)
     );
 }
 
-__attribute__((naked)) void ClosePlayerSecretBaseEntrance(void)
+static __attribute__((naked)) void ClosePlayerSecretBaseEntrance(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2463,7 +2469,7 @@ __attribute__((naked)) void MoveOutOfSecretBaseFromOutside(void)
     );
 }
 
-__attribute__((naked)) void GetNumRegisteredSecretBases(void)
+static __attribute__((naked)) void GetNumRegisteredSecretBases(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2614,7 +2620,7 @@ __attribute__((naked)) void ShowSecretBaseRegistryMenu(void)
     );
 }
 
-__attribute__((naked)) void Task_ShowSecretBaseRegistryMenu(void)
+static __attribute__((naked)) void Task_ShowSecretBaseRegistryMenu(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2662,7 +2668,7 @@ __attribute__((naked)) void Task_ShowSecretBaseRegistryMenu(void)
         "	b _080EA97A\n\t"
         "	.align 2, 0\n\t"
         "_080EA960: .4byte gTasks + 0x8\n\t"
-        "_080EA964: .4byte gUnknown_2039CEC\n\t"
+        "_080EA964: .4byte sRegistryMenu\n\t"
         "_080EA968: .4byte sRegistryWindowTemplates\n\t"
         "_080EA96C: .4byte HandleRegistryMenuInput + 1\n\t"
         "_080EA970:\n\t"
@@ -2678,12 +2684,12 @@ __attribute__((naked)) void Task_ShowSecretBaseRegistryMenu(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080EA984: .4byte gText_NoRegistry\n\t"
-        "_080EA988: .4byte GoToSecretBasePCMainMenu + 1\n\t"
+        "_080EA988: .4byte GoToSecretBasePCRegisterMenu + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void BuildRegistryMenuItems(void)
+static __attribute__((naked)) void BuildRegistryMenuItems(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2713,7 +2719,7 @@ __attribute__((naked)) void BuildRegistryMenuItems(void)
         "	ldr r0, [r1]\n\t"
         "	adds r0, r0, r4\n\t"
         "	adds r1, r5, #0\n\t"
-        "	bl GetSecretBaseMapName\n\t"
+        "	bl GetSecretBaseName\n\t"
         "	mov r3, r8\n\t"
         "	ldr r0, [r3]\n\t"
         "	lsls r2, r6, #3\n\t"
@@ -2753,7 +2759,7 @@ __attribute__((naked)) void BuildRegistryMenuItems(void)
         "	b _080EAA1C\n\t"
         "	.align 2, 0\n\t"
         "_080EAA0C: .4byte gTasks + 0x8\n\t"
-        "_080EAA10: .4byte gUnknown_2039CEC\n\t"
+        "_080EAA10: .4byte sRegistryMenu\n\t"
         "_080EAA14: .4byte gText_Cancel\n\t"
         "_080EAA18:\n\t"
         "	movs r0, #8\n\t"
@@ -2786,7 +2792,7 @@ __attribute__((naked)) void BuildRegistryMenuItems(void)
     );
 }
 
-__attribute__((naked)) void sub_080EAA4C(void)
+static __attribute__((naked)) void RegistryMenu_OnCursorMove(s32 unused, bool8 flag, struct ListMenu *menu)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2804,7 +2810,7 @@ __attribute__((naked)) void sub_080EAA4C(void)
     );
 }
 
-__attribute__((naked)) void FinalizeRegistryMenu(void)
+static __attribute__((naked)) void FinalizeRegistryMenu(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2841,7 +2847,7 @@ __attribute__((naked)) void FinalizeRegistryMenu(void)
     );
 }
 
-__attribute__((naked)) void AddRegistryMenuScrollArrows(void)
+static __attribute__((naked)) void AddRegistryMenuScrollArrows(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2884,7 +2890,7 @@ __attribute__((naked)) void AddRegistryMenuScrollArrows(void)
     );
 }
 
-__attribute__((naked)) void HandleRegistryMenuInput(void)
+static __attribute__((naked)) void HandleRegistryMenuInput(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2935,10 +2941,10 @@ __attribute__((naked)) void HandleRegistryMenuInput(void)
         "	ldr r0, [r0]\n\t"
         "	bl Free\n\t"
         "	adds r0, r6, #0\n\t"
-        "	bl GoToSecretBasePCMainMenu\n\t"
+        "	bl GoToSecretBasePCRegisterMenu\n\t"
         "	b _080EAB7A\n\t"
         "	.align 2, 0\n\t"
-        "_080EAB68: .4byte gUnknown_2039CEC\n\t"
+        "_080EAB68: .4byte sRegistryMenu\n\t"
         "_080EAB6C:\n\t"
         "	movs r0, #5\n\t"
         "	bl PlaySE\n\t"
@@ -2953,7 +2959,7 @@ __attribute__((naked)) void HandleRegistryMenuInput(void)
     );
 }
 
-__attribute__((naked)) void ShowRegistryMenuActions(void)
+static __attribute__((naked)) void ShowRegistryMenuActions(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3012,7 +3018,7 @@ __attribute__((naked)) void ShowRegistryMenuActions(void)
     );
 }
 
-__attribute__((naked)) void HandleRegistryMenuActionsInput(void)
+static __attribute__((naked)) void HandleRegistryMenuActionsInput(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3055,7 +3061,7 @@ __attribute__((naked)) void HandleRegistryMenuActionsInput(void)
     );
 }
 
-__attribute__((naked)) void ShowRegistryMenuDeleteConfirmation(void)
+static __attribute__((naked)) void ShowRegistryMenuDeleteConfirmation(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3084,7 +3090,7 @@ __attribute__((naked)) void ShowRegistryMenuDeleteConfirmation(void)
         "	bl ScheduleBgCopyTilemapToVram\n\t"
         "	ldr r0, _080EACA4\n\t"
         "	ldrb r1, [r4, #8]\n\t"
-        "	bl GetSecretBaseMapName\n\t"
+        "	bl GetSecretBaseName\n\t"
         "	ldr r4, _080EACA8\n\t"
         "	ldr r1, _080EACAC\n\t"
         "	adds r0, r4, #0\n\t"
@@ -3106,7 +3112,7 @@ __attribute__((naked)) void ShowRegistryMenuDeleteConfirmation(void)
     );
 }
 
-__attribute__((naked)) void ShowRegistryMenuDeleteYesNo(void)
+static __attribute__((naked)) void ShowRegistryMenuDeleteYesNo(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3127,7 +3133,7 @@ __attribute__((naked)) void ShowRegistryMenuDeleteYesNo(void)
     );
 }
 
-__attribute__((naked)) void DeleteRegistry_Yes_Callback(void)
+__attribute__((naked)) void DeleteRegistry_Yes_Callback(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3201,7 +3207,7 @@ __attribute__((naked)) void DeleteRegistry_Yes_Callback(void)
     );
 }
 
-__attribute__((naked)) void sub_080EAD68(void)
+static __attribute__((naked)) void DeleteRegistry_Yes(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3220,7 +3226,7 @@ __attribute__((naked)) void sub_080EAD68(void)
     );
 }
 
-__attribute__((naked)) void DeleteRegistry_No(void)
+static __attribute__((naked)) void DeleteRegistry_No(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3264,7 +3270,7 @@ __attribute__((naked)) void DeleteRegistry_No(void)
     );
 }
 
-__attribute__((naked)) void ReturnToMainRegistryMenu(void)
+static __attribute__((naked)) void ReturnToMainRegistryMenu(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3300,7 +3306,7 @@ __attribute__((naked)) void ReturnToMainRegistryMenu(void)
     );
 }
 
-__attribute__((naked)) void GoToSecretBasePCMainMenu(void)
+static __attribute__((naked)) void GoToSecretBasePCRegisterMenu(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3333,7 +3339,7 @@ __attribute__((naked)) void GoToSecretBasePCMainMenu(void)
     );
 }
 
-__attribute__((naked)) void GetSecretBaseOwnerType(void)
+static __attribute__((naked)) void GetSecretBaseOwnerType(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3638,7 +3644,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	b _080EB080\n\t"
         "	.align 2, 0\n\t"
         "_080EB074: .4byte 0x00004054\n\t"
-        "_080EB078: .4byte gUnknown_2039CE9\n\t"
+        "_080EB078: .4byte sInFriendSecretBase\n\t"
         "_080EB07C:\n\t"
         "	ldr r0, _080EB08C\n\t"
         "	strb r1, [r0]\n\t"
@@ -3648,7 +3654,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	bl PlayerGetDestCoords\n\t"
         "	b _080EB464\n\t"
         "	.align 2, 0\n\t"
-        "_080EB08C: .4byte gUnknown_2039CE9\n\t"
+        "_080EB08C: .4byte sInFriendSecretBase\n\t"
         "_080EB090:\n\t"
         "	mov r4, sp\n\t"
         "	adds r4, #2\n\t"
@@ -3722,7 +3728,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	b _080EB442\n\t"
         "	.align 2, 0\n\t"
         "_080EB124: .4byte 0x000040EC\n\t"
-        "_080EB128: .4byte gUnknown_2039CE9\n\t"
+        "_080EB128: .4byte sInFriendSecretBase\n\t"
         "_080EB12C: .4byte 0x000040EF\n\t"
         "_080EB130:\n\t"
         "	ldr r3, _080EB17C\n\t"
@@ -3765,7 +3771,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	b _080EB442\n\t"
         "	.align 2, 0\n\t"
         "_080EB17C: .4byte 0xFFFFFD48\n\t"
-        "_080EB180: .4byte gUnknown_2039CE9\n\t"
+        "_080EB180: .4byte sInFriendSecretBase\n\t"
         "_080EB184: .4byte 0x000040EE\n\t"
         "_080EB188:\n\t"
         "	ldr r0, _080EB1B8\n\t"
@@ -3795,7 +3801,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	b _080EB442\n\t"
         "	.align 2, 0\n\t"
         "_080EB1B8: .4byte 0x00000239\n\t"
-        "_080EB1BC: .4byte gUnknown_2039CE9\n\t"
+        "_080EB1BC: .4byte sInFriendSecretBase\n\t"
         "_080EB1C0: .4byte 0x000040EE\n\t"
         "_080EB1C4:\n\t"
         "	cmp r5, #0x34\n\t"
@@ -3833,7 +3839,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	.align 2, 0\n\t"
         "_080EB204: .4byte 0x0000026D\n\t"
         "_080EB208: .4byte 0x0000026A\n\t"
-        "_080EB20C: .4byte gUnknown_2039CE9\n\t"
+        "_080EB20C: .4byte sInFriendSecretBase\n\t"
         "_080EB210: .4byte 0x000040EF\n\t"
         "_080EB214:\n\t"
         "	cmp r5, #0xc1\n\t"
@@ -3868,7 +3874,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	b _080EB442\n\t"
         "	.align 2, 0\n\t"
         "_080EB254: .4byte 0x0000023D\n\t"
-        "_080EB258: .4byte gUnknown_2039CE9\n\t"
+        "_080EB258: .4byte sInFriendSecretBase\n\t"
         "_080EB25C: .4byte 0x000040EF\n\t"
         "_080EB260:\n\t"
         "	cmp r5, #0x47\n\t"
@@ -3904,7 +3910,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	b _080EB444\n\t"
         "	.align 2, 0\n\t"
         "_080EB2A4: .4byte 0x0000023E\n\t"
-        "_080EB2A8: .4byte gUnknown_2039CE9\n\t"
+        "_080EB2A8: .4byte sInFriendSecretBase\n\t"
         "_080EB2AC: .4byte 0x000040EF\n\t"
         "_080EB2B0:\n\t"
         "	adds r0, r5, #0\n\t"
@@ -3926,7 +3932,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	movs r0, #0x80\n\t"
         "	b _080EB442\n\t"
         "	.align 2, 0\n\t"
-        "_080EB2D8: .4byte gUnknown_2039CE9\n\t"
+        "_080EB2D8: .4byte sInFriendSecretBase\n\t"
         "_080EB2DC: .4byte 0x000040EF\n\t"
         "_080EB2E0:\n\t"
         "	adds r0, r5, #0\n\t"
@@ -3974,7 +3980,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	beq _080EB35C\n\t"
         "	b _080EB468\n\t"
         "	.align 2, 0\n\t"
-        "_080EB340: .4byte gUnknown_2039CE9\n\t"
+        "_080EB340: .4byte sInFriendSecretBase\n\t"
         "_080EB344:\n\t"
         "	movs r0, #0xcf\n\t"
         "	lsls r0, r0, #2\n\t"
@@ -4032,7 +4038,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	bl ShatterSecretBaseBreakableDoor\n\t"
         "	b _080EB468\n\t"
         "	.align 2, 0\n\t"
-        "_080EB3B8: .4byte gUnknown_2039CE9\n\t"
+        "_080EB3B8: .4byte sInFriendSecretBase\n\t"
         "_080EB3BC: .4byte 0x000040EF\n\t"
         "_080EB3C0:\n\t"
         "	adds r0, r5, #0\n\t"
@@ -4054,7 +4060,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	adds r0, r3, #0\n\t"
         "	b _080EB442\n\t"
         "	.align 2, 0\n\t"
-        "_080EB3E8: .4byte gUnknown_2039CE9\n\t"
+        "_080EB3E8: .4byte sInFriendSecretBase\n\t"
         "_080EB3EC: .4byte 0x000040EE\n\t"
         "_080EB3F0:\n\t"
         "	adds r0, r5, #0\n\t"
@@ -4076,7 +4082,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	adds r0, r2, #0\n\t"
         "	b _080EB442\n\t"
         "	.align 2, 0\n\t"
-        "_080EB418: .4byte gUnknown_2039CE9\n\t"
+        "_080EB418: .4byte sInFriendSecretBase\n\t"
         "_080EB41C: .4byte 0x000040EF\n\t"
         "_080EB420:\n\t"
         "	adds r0, r5, #0\n\t"
@@ -4104,7 +4110,7 @@ __attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
         "	bl VarSet\n\t"
         "	b _080EB468\n\t"
         "	.align 2, 0\n\t"
-        "_080EB450: .4byte gUnknown_2039CE9\n\t"
+        "_080EB450: .4byte sInFriendSecretBase\n\t"
         "_080EB454: .4byte 0x000040EF\n\t"
         "_080EB458:\n\t"
         "	ldrb r0, [r5, #8]\n\t"
@@ -4175,7 +4181,7 @@ __attribute__((naked)) void sub_080EB470(void)
     );
 }
 
-__attribute__((naked)) void SecretBasesHaveSameTrainerId(void)
+static __attribute__((naked)) void SecretBasesHaveSameTrainerId(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4210,7 +4216,7 @@ __attribute__((naked)) void SecretBasesHaveSameTrainerId(void)
     );
 }
 
-__attribute__((naked)) void SecretBasesHaveSameTrainerName(void)
+static __attribute__((naked)) void SecretBasesHaveSameTrainerName(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4260,7 +4266,7 @@ __attribute__((naked)) void SecretBasesHaveSameTrainerName(void)
     );
 }
 
-__attribute__((naked)) void SecretBasesBelongToSamePlayer(void)
+static __attribute__((naked)) void SecretBasesBelongToSamePlayer(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4300,7 +4306,7 @@ __attribute__((naked)) void SecretBasesBelongToSamePlayer(void)
     );
 }
 
-__attribute__((naked)) void GetSecretBaseIndexFromId(void)
+static __attribute__((naked)) void GetSecretBaseIndexFromId(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4345,7 +4351,7 @@ __attribute__((naked)) void GetSecretBaseIndexFromId(void)
     );
 }
 
-__attribute__((naked)) void FindAvailableSecretBaseIndex(void)
+static __attribute__((naked)) void FindAvailableSecretBaseIndex(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4513,7 +4519,7 @@ __attribute__((naked)) void sub_080EB65C(void)
     );
 }
 
-__attribute__((naked)) void SortSecretBasesByRegistryStatus(void)
+static __attribute__((naked)) void SortSecretBasesByRegistryStatus(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4646,7 +4652,7 @@ __attribute__((naked)) void sub_080EB798(void)
     );
 }
 
-__attribute__((naked)) void SecretBaseBelongsToPlayer(void)
+static __attribute__((naked)) void SecretBaseBelongsToPlayer(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4725,7 +4731,7 @@ __attribute__((naked)) void SecretBaseBelongsToPlayer(void)
     );
 }
 
-__attribute__((naked)) void DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords(void)
+static __attribute__((naked)) void DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5464,7 +5470,7 @@ __attribute__((naked)) void InitSecretBaseVars(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080EBDB0: .4byte 0x000040F0\n\t"
-        "_080EBDB4: .4byte gUnknown_2039CE9\n\t"
+        "_080EBDB4: .4byte sInFriendSecretBase\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5515,7 +5521,7 @@ __attribute__((naked)) void sub_080EBDB8(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080EBE18: .4byte 0x000040F0\n\t"
-        "_080EBE1C: .4byte gUnknown_2039CE9\n\t"
+        "_080EBE1C: .4byte sInFriendSecretBase\n\t"
         "_080EBE20: .4byte 0x000040EC\n\t"
         "_080EBE24: .4byte 0x000040ED\n\t"
         "_080EBE28: .4byte 0x000040EE\n\t"

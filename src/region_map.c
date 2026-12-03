@@ -3859,7 +3859,7 @@ __attribute__((naked)) u8 *GetMapName(u8 *dest, mapsec_u16_t regionMapId, u16 pa
         "	lsrs r4, r2, #0x10\n\t"
         "	cmp r1, #0x56\n\t"
         "	bne _08124590\n\t"
-        "	bl RegistryMenu_OnCursorMove\n\t"
+        "	bl GetSecretBaseMapName\n\t"
         "	adds r1, r0, #0\n\t"
         "	b _081245BE\n\t"
         "_08124590:\n\t"
