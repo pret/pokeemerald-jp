@@ -832,7 +832,6 @@ $(C_BUILDDIR)/battle_anim_ghost.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ff
 $(C_BUILDDIR)/starter_choose.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
 
 $(C_BUILDDIR)/battle_tv.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-$(C_BUILDDIR)/tv.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
 
 
 $(C_BUILDDIR)/mirage_tower.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
@@ -1047,10 +1046,13 @@ graphics/interface/%.png.gbapal: graphics/interface/%.png | tools
 $(ROM): $(ELF)
 	$(OBJCOPY) -O binary $< $@
 
-$(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJECTS) | tools
+COMMON_SYM_SOURCES := $(wildcard sym*common.txt)
+COMMON_LD_FILES := $(patsubst %.txt,$(OBJ_DIR)/%.ld,$(COMMON_SYM_SOURCES))
+
+$(COMMON_LD_FILES): $(OBJ_DIR)/%.ld: %.txt $(C_OBJECTS) | tools
 	$(RAMSCRGEN) COMMON $< JAPANESE -c $(C_BUILDDIR),common_syms > $@
 
-$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt sym_ewram_jp.txt sym_iwram_jp.txt $(OBJ_DIR)/sym_common.ld
+$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt sym_ewram_jp.txt sym_iwram_jp.txt $(COMMON_LD_FILES)
 	cd $(OBJ_DIR) && ../../$(LD) -T ../../ld_script_jp.txt -Map ../../$*.map -o ../../$@ $(OBJFILE_REL) -L ../../tools/agbcc/lib -lgcc
 	$(GBAFIX) -t"$(TITLE)" -c$(GAMECODE) -m01 --silent $@
 
