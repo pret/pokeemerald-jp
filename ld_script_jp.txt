@@ -2150,7 +2150,7 @@ SECTIONS {
         src/contest_effect.o(.rodata);
         src/record_mixing.o(.rodata);
         . = ALIGN(4);
-        src/sound_check.o(.rodata.sound_check_data);
+        src/sound_check.o(.rodata);
         src/secret_base.o(.rodata.secret_base_registry);
         src/tv.o(.rodata.tv_text_groups);
         src/contest_util.o(.rodata.contest_results_prefix);

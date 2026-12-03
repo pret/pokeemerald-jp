@@ -1,6 +1,7 @@
 #include "global.h"
 #include "bg.h"
 #include "window.h"
+#include "gba/m4a_internal.h"
 #include "constants/songs.h"
 
 // Fixed JP Sound Check literals emitted through inline assembly.
@@ -9,6 +10,14 @@
 #define SOUND_CHECK_WINOUT_VALUE 0x11F
 #define SOUND_CHECK_ASM_STRINGIFY_(value) #value
 #define SOUND_CHECK_ASM_STRINGIFY(value) SOUND_CHECK_ASM_STRINGIFY_(value)
+
+static EWRAM_DATA bool8 sSoundCheckAudioUpdateEnabled = FALSE;
+static EWRAM_DATA bool8 sSoundCheckCryPlaying = FALSE;
+static EWRAM_DATA bool8 sSoundCheckCryState = FALSE;
+static EWRAM_DATA s32 sSoundCheckState[9] = {0};
+static EWRAM_DATA bool8 sSoundCheckReverseCry = FALSE;
+static EWRAM_DATA bool8 sSoundCheckStereoState = FALSE;
+static COMMON_DATA struct MusicPlayerInfo *sSoundCheckCryPlayer = NULL;
 
 #include "data/sound_check.h"
 

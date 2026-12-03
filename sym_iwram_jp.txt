@@ -236,8 +236,7 @@ INCLUDE "sym_common.ld"
 . = ALIGN(4);
 src/pokedex.o(common_data);
 src/contest.o(common_data);
-sSoundCheckCryPlayer = .;
-. += 0x4;
+src/sound_check.o(common_data);
 gUnknown_3005E20 = .;
 . += 0x10;
 gUnknown_3005E30 = .;

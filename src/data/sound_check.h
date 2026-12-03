@@ -2,7 +2,6 @@
 #define GUARD_DATA_SOUND_CHECK_H
 
 // JP-only Sound Check data, retained in its native ROM order.
-#define SOUND_CHECK_DATA __attribute__((section(".rodata.sound_check_data"), aligned(1)))
 
 struct SoundCheckParameterRange
 {
@@ -10,7 +9,7 @@ struct SoundCheckParameterRange
     s32 max;
 };
 
-SOUND_CHECK_DATA static const struct BgTemplate sBgTemplates[] =
+static const struct BgTemplate sBgTemplates[] =
 {
     {
         .bg = 0,
@@ -23,7 +22,7 @@ SOUND_CHECK_DATA static const struct BgTemplate sBgTemplates[] =
     },
 };
 
-SOUND_CHECK_DATA static const struct WindowTemplate sMainWindowTemplates[] =
+static const struct WindowTemplate sMainWindowTemplates[] =
 {
     {
         .bg = 0,
@@ -55,17 +54,17 @@ SOUND_CHECK_DATA static const struct WindowTemplate sMainWindowTemplates[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-SOUND_CHECK_DATA static const u8 sText_SoundCheckControls[] = _("サウンドチェック　A⋯さいせい　B⋯おわり");
+static const u8 sText_SoundCheckControls[] = _("サウンドチェック　A⋯さいせい　B⋯おわり");
 
-SOUND_CHECK_DATA static const u8 sText_Bgm[] = _("BGM");
+static const u8 sText_Bgm[] = _("BGM");
 
-SOUND_CHECK_DATA static const u8 sText_Se[] = _("SE　");
+static const u8 sText_Se[] = _("SE　");
 
-SOUND_CHECK_DATA static const u8 sText_PageControls[] = _("L⋯UP　R⋯DOWN");
+static const u8 sText_PageControls[] = _("L⋯UP　R⋯DOWN");
 
-SOUND_CHECK_DATA static const u8 sText_DriverTestControls[] = _("R⋯DRIVERーTEST");
+static const u8 sText_DriverTestControls[] = _("R⋯DRIVERーTEST");
 
-SOUND_CHECK_DATA static const struct WindowTemplate sDriverWindowTemplates[] =
+static const struct WindowTemplate sDriverWindowTemplates[] =
 {
     {
         .bg = 0,
@@ -79,35 +78,35 @@ SOUND_CHECK_DATA static const struct WindowTemplate sDriverWindowTemplates[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-SOUND_CHECK_DATA static const u8 sText_BToReturn[] = _("Bボタンで　もどる");
+static const u8 sText_BToReturn[] = _("Bボタンで　もどる");
 
-SOUND_CHECK_DATA static const u8 sText_AToPlay[] = _("Aボタンで　さいせい");
+static const u8 sText_AToPlay[] = _("Aボタンで　さいせい");
 
-SOUND_CHECK_DATA static const u8 sText_Voice[] = _("VOICE⋯⋯⋯⋯");
+static const u8 sText_Voice[] = _("VOICE⋯⋯⋯⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Volume[] = _("VOLUME⋯⋯⋯");
+static const u8 sText_Volume[] = _("VOLUME⋯⋯⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Panpot[] = _("PANPOT⋯⋯⋯");
+static const u8 sText_Panpot[] = _("PANPOT⋯⋯⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Pitch[] = _("PITCH⋯⋯⋯⋯");
+static const u8 sText_Pitch[] = _("PITCH⋯⋯⋯⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Length[] = _("LENGTH⋯⋯⋯");
+static const u8 sText_Length[] = _("LENGTH⋯⋯⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Release[] = _("RELEASE⋯⋯");
+static const u8 sText_Release[] = _("RELEASE⋯⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Progress[] = _("PROGRESS⋯");
+static const u8 sText_Progress[] = _("PROGRESS⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Chorus[] = _("CHORUS⋯⋯⋯");
+static const u8 sText_Chorus[] = _("CHORUS⋯⋯⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Priority[] = _("PRIORITY⋯");
+static const u8 sText_Priority[] = _("PRIORITY⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Playing[] = _("さいせいちゆう⋯");
+static const u8 sText_Playing[] = _("さいせいちゆう⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Reverse[] = _("はんてん⋯⋯⋯⋯");
+static const u8 sText_Reverse[] = _("はんてん⋯⋯⋯⋯");
 
-SOUND_CHECK_DATA static const u8 sText_Stereo[11] = _("ステレオ⋯⋯⋯⋯");
+static const u8 sText_Stereo[11] = _("ステレオ⋯⋯⋯⋯");
 
-SOUND_CHECK_DATA static const struct SoundCheckParameterRange sDriverParameterRanges[] =
+static const struct SoundCheckParameterRange sDriverParameterRanges[] =
 {
     {0, 387},
     {0, 127},
@@ -119,981 +118,981 @@ SOUND_CHECK_DATA static const struct SoundCheckParameterRange sDriverParameterRa
     {-64, 63},
 };
 
-SOUND_CHECK_DATA static const s32 sDecimalPowers[] = {1, 10, 100, 1000, 10000, 100000};
+static const s32 sDecimalPowers[] = {1, 10, 100, 1000, 10000, 100000};
 
-SOUND_CHECK_DATA static const s8 sPanValues[] = {63, 0, -64, 127, -128};
+static const s8 sPanValues[] = {63, 0, -64, 127, -128};
 
-SOUND_CHECK_DATA static const u8 sText_StereoSe[] = _("SE");
+static const u8 sText_StereoSe[] = _("SE");
 
-SOUND_CHECK_DATA static const u8 sText_StereoPan[] = _("PAN");
+static const u8 sText_StereoPan[] = _("PAN");
 
-SOUND_CHECK_DATA static const u8 sText_LR[] = _("　　LR");
+static const u8 sText_LR[] = _("　　LR");
 
-SOUND_CHECK_DATA static const u8 sText_RL[] = _("　　RL");
+static const u8 sText_RL[] = _("　　RL");
 
-SOUND_CHECK_DATA static const u8 sText_Stop[] = _("STOP");
+static const u8 sText_Stop[] = _("STOP");
 
-SOUND_CHECK_DATA static const u8 sText_MusDummy[] = _("MUSーDUMMY");
+static const u8 sText_MusDummy[] = _("MUSーDUMMY");
 
-SOUND_CHECK_DATA static const u8 sText_SeKaifuku[] = _("SEーKAIFUKU");
+static const u8 sText_SeKaifuku[] = _("SEーKAIFUKU");
 
-SOUND_CHECK_DATA static const u8 sText_SePcLogin[] = _("SEーPCーLOGIN");
+static const u8 sText_SePcLogin[] = _("SEーPCーLOGIN");
 
-SOUND_CHECK_DATA static const u8 sText_SePcOff[] = _("SEーPCーOFF");
+static const u8 sText_SePcOff[] = _("SEーPCーOFF");
 
-SOUND_CHECK_DATA static const u8 sText_SePcOn[] = _("SEーPCーON");
+static const u8 sText_SePcOn[] = _("SEーPCーON");
 
-SOUND_CHECK_DATA static const u8 sText_SeSelect[] = _("SEーSELECT");
+static const u8 sText_SeSelect[] = _("SEーSELECT");
 
-SOUND_CHECK_DATA static const u8 sText_SeWinOpen[] = _("SEーWINーOPEN");
+static const u8 sText_SeWinOpen[] = _("SEーWINーOPEN");
 
-SOUND_CHECK_DATA static const u8 sText_SeWallHit[] = _("SEーWALLーHIT");
+static const u8 sText_SeWallHit[] = _("SEーWALLーHIT");
 
-SOUND_CHECK_DATA static const u8 sText_SeDoor[] = _("SEーDOOR");
+static const u8 sText_SeDoor[] = _("SEーDOOR");
 
-SOUND_CHECK_DATA static const u8 sText_SeKaidan[] = _("SEーKAIDAN");
+static const u8 sText_SeKaidan[] = _("SEーKAIDAN");
 
-SOUND_CHECK_DATA static const u8 sText_SeDansa[] = _("SEーDANSA");
+static const u8 sText_SeDansa[] = _("SEーDANSA");
 
-SOUND_CHECK_DATA static const u8 sText_SeJitensya[] = _("SEーJITENSYA");
+static const u8 sText_SeJitensya[] = _("SEーJITENSYA");
 
-SOUND_CHECK_DATA static const u8 sText_SeKoukaL[] = _("SEーKOUKAーL");
+static const u8 sText_SeKoukaL[] = _("SEーKOUKAーL");
 
-SOUND_CHECK_DATA static const u8 sText_SeKoukaM[] = _("SEーKOUKAーM");
+static const u8 sText_SeKoukaM[] = _("SEーKOUKAーM");
 
-SOUND_CHECK_DATA static const u8 sText_SeKoukaH[] = _("SEーKOUKAーH");
+static const u8 sText_SeKoukaH[] = _("SEーKOUKAーH");
 
-SOUND_CHECK_DATA static const u8 sText_SeBowa2[] = _("SEーBOWA2");
+static const u8 sText_SeBowa2[] = _("SEーBOWA2");
 
-SOUND_CHECK_DATA static const u8 sText_SePokeDead[] = _("SEーPOKEーDEAD");
+static const u8 sText_SePokeDead[] = _("SEーPOKEーDEAD");
 
-SOUND_CHECK_DATA static const u8 sText_SeNigeru[] = _("SEーNIGERU");
+static const u8 sText_SeNigeru[] = _("SEーNIGERU");
 
-SOUND_CHECK_DATA static const u8 sText_SeJidoDoa[] = _("SEーJIDOーDOA");
+static const u8 sText_SeJidoDoa[] = _("SEーJIDOーDOA");
 
-SOUND_CHECK_DATA static const u8 sText_SeNaminori[] = _("SEーNAMINORI");
+static const u8 sText_SeNaminori[] = _("SEーNAMINORI");
 
-SOUND_CHECK_DATA static const u8 sText_SeBan[] = _("SEーBAN");
+static const u8 sText_SeBan[] = _("SEーBAN");
 
-SOUND_CHECK_DATA static const u8 sText_SePin[] = _("SEーPIN");
+static const u8 sText_SePin[] = _("SEーPIN");
 
-SOUND_CHECK_DATA static const u8 sText_SeBoo[] = _("SEーBOO");
+static const u8 sText_SeBoo[] = _("SEーBOO");
 
-SOUND_CHECK_DATA static const u8 sText_SeBowa[] = _("SEーBOWA");
+static const u8 sText_SeBowa[] = _("SEーBOWA");
 
-SOUND_CHECK_DATA static const u8 sText_SeJyuni[] = _("SEーJYUNI");
+static const u8 sText_SeJyuni[] = _("SEーJYUNI");
 
-SOUND_CHECK_DATA static const u8 sText_SeA[] = _("SEーA");
+static const u8 sText_SeA[] = _("SEーA");
 
-SOUND_CHECK_DATA static const u8 sText_SeI[] = _("SEーI");
+static const u8 sText_SeI[] = _("SEーI");
 
-SOUND_CHECK_DATA static const u8 sText_SeU[] = _("SEーU");
+static const u8 sText_SeU[] = _("SEーU");
 
-SOUND_CHECK_DATA static const u8 sText_SeE[] = _("SEーE");
+static const u8 sText_SeE[] = _("SEーE");
 
-SOUND_CHECK_DATA static const u8 sText_SeO[] = _("SEーO");
+static const u8 sText_SeO[] = _("SEーO");
 
-SOUND_CHECK_DATA static const u8 sText_SeN[] = _("SEーN");
+static const u8 sText_SeN[] = _("SEーN");
 
-SOUND_CHECK_DATA static const u8 sText_SeSeikai[] = _("SEーSEIKAI");
+static const u8 sText_SeSeikai[] = _("SEーSEIKAI");
 
-SOUND_CHECK_DATA static const u8 sText_SeHazure[] = _("SEーHAZURE");
+static const u8 sText_SeHazure[] = _("SEーHAZURE");
 
-SOUND_CHECK_DATA static const u8 sText_SeExp[] = _("SEーEXP");
+static const u8 sText_SeExp[] = _("SEーEXP");
 
-SOUND_CHECK_DATA static const u8 sText_SeJitePyoko[] = _("SEーJITEーPYOKO");
+static const u8 sText_SeJitePyoko[] = _("SEーJITEーPYOKO");
 
-SOUND_CHECK_DATA static const u8 sText_SeMuPachi[] = _("SEーMUーPACHI");
+static const u8 sText_SeMuPachi[] = _("SEーMUーPACHI");
 
-SOUND_CHECK_DATA static const u8 sText_SeTkKasya[] = _("SEーTKーKASYA");
+static const u8 sText_SeTkKasya[] = _("SEーTKーKASYA");
 
-SOUND_CHECK_DATA static const u8 sText_SeFuZaku[] = _("SEーFUーZAKU");
+static const u8 sText_SeFuZaku[] = _("SEーFUーZAKU");
 
-SOUND_CHECK_DATA static const u8 sText_SeFuZaku2[] = _("SEーFUーZAKU2");
+static const u8 sText_SeFuZaku2[] = _("SEーFUーZAKU2");
 
-SOUND_CHECK_DATA static const u8 sText_SeFuZuzuzu[] = _("SEーFUーZUZUZU");
+static const u8 sText_SeFuZuzuzu[] = _("SEーFUーZUZUZU");
 
-SOUND_CHECK_DATA static const u8 sText_SeRuGashin[] = _("SEーRUーGASHIN");
+static const u8 sText_SeRuGashin[] = _("SEーRUーGASHIN");
 
-SOUND_CHECK_DATA static const u8 sText_SeRuGasyan[] = _("SEーRUーGASYAN");
+static const u8 sText_SeRuGasyan[] = _("SEーRUーGASYAN");
 
-SOUND_CHECK_DATA static const u8 sText_SeRuBari[] = _("SEーRUーBARI");
+static const u8 sText_SeRuBari[] = _("SEーRUーBARI");
 
-SOUND_CHECK_DATA static const u8 sText_SeRuHyuu[] = _("SEーRUーHYUU");
+static const u8 sText_SeRuHyuu[] = _("SEーRUーHYUU");
 
-SOUND_CHECK_DATA static const u8 sText_SeKiGasyan[] = _("SEーKIーGASYAN");
+static const u8 sText_SeKiGasyan[] = _("SEーKIーGASYAN");
 
-SOUND_CHECK_DATA static const u8 sText_SeTkWarpin[] = _("SEーTKーWARPIN");
+static const u8 sText_SeTkWarpin[] = _("SEーTKーWARPIN");
 
-SOUND_CHECK_DATA static const u8 sText_SeTkWarpout[] = _("SEーTKーWARPOUT");
+static const u8 sText_SeTkWarpout[] = _("SEーTKーWARPOUT");
 
-SOUND_CHECK_DATA static const u8 sText_SeTuSaa[] = _("SEーTUーSAA");
+static const u8 sText_SeTuSaa[] = _("SEーTUーSAA");
 
-SOUND_CHECK_DATA static const u8 sText_SeHiTurun[] = _("SEーHIーTURUN");
+static const u8 sText_SeHiTurun[] = _("SEーHIーTURUN");
 
-SOUND_CHECK_DATA static const u8 sText_SeTrackMove[] = _("SEーTRACKーMOVE");
+static const u8 sText_SeTrackMove[] = _("SEーTRACKーMOVE");
 
-SOUND_CHECK_DATA static const u8 sText_SeTrackStop[] = _("SEーTRACKーSTOP");
+static const u8 sText_SeTrackStop[] = _("SEーTRACKーSTOP");
 
-SOUND_CHECK_DATA static const u8 sText_SeTrackHaiki[] = _("SEーTRACKーHAIKI");
+static const u8 sText_SeTrackHaiki[] = _("SEーTRACKーHAIKI");
 
-SOUND_CHECK_DATA static const u8 sText_SeTrackDoor[] = _("SEーTRACKーDOOR");
+static const u8 sText_SeTrackDoor[] = _("SEーTRACKーDOOR");
 
-SOUND_CHECK_DATA static const u8 sText_SeMoter[] = _("SEーMOTER");
+static const u8 sText_SeMoter[] = _("SEーMOTER");
 
-SOUND_CHECK_DATA static const u8 sText_SeCard[] = _("SEーCARD");
+static const u8 sText_SeCard[] = _("SEーCARD");
 
-SOUND_CHECK_DATA static const u8 sText_SeSave[] = _("SEーSAVE");
+static const u8 sText_SeSave[] = _("SEーSAVE");
 
-SOUND_CHECK_DATA static const u8 sText_SeKon[] = _("SEーKON");
+static const u8 sText_SeKon[] = _("SEーKON");
 
-SOUND_CHECK_DATA static const u8 sText_SeKon2[] = _("SEーKON2");
+static const u8 sText_SeKon2[] = _("SEーKON2");
 
-SOUND_CHECK_DATA static const u8 sText_SeKon3[] = _("SEーKON3");
+static const u8 sText_SeKon3[] = _("SEーKON3");
 
-SOUND_CHECK_DATA static const u8 sText_SeKon4[] = _("SEーKON4");
+static const u8 sText_SeKon4[] = _("SEーKON4");
 
-SOUND_CHECK_DATA static const u8 sText_SeSuikomu[] = _("SEーSUIKOMU");
+static const u8 sText_SeSuikomu[] = _("SEーSUIKOMU");
 
-SOUND_CHECK_DATA static const u8 sText_SeNageru[] = _("SEーNAGERU");
+static const u8 sText_SeNageru[] = _("SEーNAGERU");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyC[] = _("SEーTOYーC");
+static const u8 sText_SeToyC[] = _("SEーTOYーC");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyD[] = _("SEーTOYーD");
+static const u8 sText_SeToyD[] = _("SEーTOYーD");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyE[] = _("SEーTOYーE");
+static const u8 sText_SeToyE[] = _("SEーTOYーE");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyF[] = _("SEーTOYーF");
+static const u8 sText_SeToyF[] = _("SEーTOYーF");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyG[] = _("SEーTOYーG");
+static const u8 sText_SeToyG[] = _("SEーTOYーG");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyA[] = _("SEーTOYーA");
+static const u8 sText_SeToyA[] = _("SEーTOYーA");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyB[] = _("SEーTOYーB");
+static const u8 sText_SeToyB[] = _("SEーTOYーB");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyC1[] = _("SEーTOYーC1");
+static const u8 sText_SeToyC1[] = _("SEーTOYーC1");
 
-SOUND_CHECK_DATA static const u8 sText_SeMizu[] = _("SEーMIZU");
+static const u8 sText_SeMizu[] = _("SEーMIZU");
 
-SOUND_CHECK_DATA static const u8 sText_SeHashi[] = _("SEーHASHI");
+static const u8 sText_SeHashi[] = _("SEーHASHI");
 
-SOUND_CHECK_DATA static const u8 sText_SeDaugi[] = _("SEーDAUGI");
+static const u8 sText_SeDaugi[] = _("SEーDAUGI");
 
-SOUND_CHECK_DATA static const u8 sText_SePinpon[] = _("SEーPINPON");
+static const u8 sText_SePinpon[] = _("SEーPINPON");
 
-SOUND_CHECK_DATA static const u8 sText_SeFuusen1[] = _("SEーFUUSEN1");
+static const u8 sText_SeFuusen1[] = _("SEーFUUSEN1");
 
-SOUND_CHECK_DATA static const u8 sText_SeFuusen2[] = _("SEーFUUSEN2");
+static const u8 sText_SeFuusen2[] = _("SEーFUUSEN2");
 
-SOUND_CHECK_DATA static const u8 sText_SeFuusen3[] = _("SEーFUUSEN3");
+static const u8 sText_SeFuusen3[] = _("SEーFUUSEN3");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyKabe[] = _("SEーTOYーKABE");
+static const u8 sText_SeToyKabe[] = _("SEーTOYーKABE");
 
-SOUND_CHECK_DATA static const u8 sText_SeToyDango[] = _("SEーTOYーDANGO");
+static const u8 sText_SeToyDango[] = _("SEーTOYーDANGO");
 
-SOUND_CHECK_DATA static const u8 sText_SeDoku[] = _("SEーDOKU");
+static const u8 sText_SeDoku[] = _("SEーDOKU");
 
-SOUND_CHECK_DATA static const u8 sText_SeEsuka[] = _("SEーESUKA");
+static const u8 sText_SeEsuka[] = _("SEーESUKA");
 
-SOUND_CHECK_DATA static const u8 sText_SeTAme[] = _("SEーTーAME");
+static const u8 sText_SeTAme[] = _("SEーTーAME");
 
-SOUND_CHECK_DATA static const u8 sText_SeTAmeE[] = _("SEーTーAMEーE");
+static const u8 sText_SeTAmeE[] = _("SEーTーAMEーE");
 
-SOUND_CHECK_DATA static const u8 sText_SeTOoame[] = _("SEーTーOOAME");
+static const u8 sText_SeTOoame[] = _("SEーTーOOAME");
 
-SOUND_CHECK_DATA static const u8 sText_SeTOoameE[] = _("SEーTーOOAMEーE");
+static const u8 sText_SeTOoameE[] = _("SEーTーOOAMEーE");
 
-SOUND_CHECK_DATA static const u8 sText_SeTKoame[] = _("SEーTーKOAME");
+static const u8 sText_SeTKoame[] = _("SEーTーKOAME");
 
-SOUND_CHECK_DATA static const u8 sText_SeTKoameE[] = _("SEーTーKOAMEーE");
+static const u8 sText_SeTKoameE[] = _("SEーTーKOAMEーE");
 
-SOUND_CHECK_DATA static const u8 sText_SeTKami[] = _("SEーTーKAMI");
+static const u8 sText_SeTKami[] = _("SEーTーKAMI");
 
-SOUND_CHECK_DATA static const u8 sText_SeTKami2[] = _("SEーTーKAMI2");
+static const u8 sText_SeTKami2[] = _("SEーTーKAMI2");
 
-SOUND_CHECK_DATA static const u8 sText_SeElebeta[] = _("SEーELEBETA");
+static const u8 sText_SeElebeta[] = _("SEーELEBETA");
 
-SOUND_CHECK_DATA static const u8 sText_SeHinsi[] = _("SEーHINSI");
+static const u8 sText_SeHinsi[] = _("SEーHINSI");
 
-SOUND_CHECK_DATA static const u8 sText_SeExpmax[] = _("SEーEXPMAX");
+static const u8 sText_SeExpmax[] = _("SEーEXPMAX");
 
-SOUND_CHECK_DATA static const u8 sText_SeTamakoro[] = _("SEーTAMAKORO");
+static const u8 sText_SeTamakoro[] = _("SEーTAMAKORO");
 
-SOUND_CHECK_DATA static const u8 sText_SeTamakoroE[] = _("SEーTAMAKOROーE");
+static const u8 sText_SeTamakoroE[] = _("SEーTAMAKOROーE");
 
-SOUND_CHECK_DATA static const u8 sText_SeBasabasa[] = _("SEーBASABASA");
+static const u8 sText_SeBasabasa[] = _("SEーBASABASA");
 
-SOUND_CHECK_DATA static const u8 sText_SeRegi[] = _("SEーREGI");
+static const u8 sText_SeRegi[] = _("SEーREGI");
 
-SOUND_CHECK_DATA static const u8 sText_SeCGaji[] = _("SEーCーGAJI");
+static const u8 sText_SeCGaji[] = _("SEーCーGAJI");
 
-SOUND_CHECK_DATA static const u8 sText_SeCMakuU[] = _("SEーCーMAKUーU");
+static const u8 sText_SeCMakuU[] = _("SEーCーMAKUーU");
 
-SOUND_CHECK_DATA static const u8 sText_SeCMakuD[] = _("SEーCーMAKUーD");
+static const u8 sText_SeCMakuD[] = _("SEーCーMAKUーD");
 
-SOUND_CHECK_DATA static const u8 sText_SeCPasi[] = _("SEーCーPASI");
+static const u8 sText_SeCPasi[] = _("SEーCーPASI");
 
-SOUND_CHECK_DATA static const u8 sText_SeCSyu[] = _("SEーCーSYU");
+static const u8 sText_SeCSyu[] = _("SEーCーSYU");
 
-SOUND_CHECK_DATA static const u8 sText_SeCPikon[] = _("SEーCーPIKON");
+static const u8 sText_SeCPikon[] = _("SEーCーPIKON");
 
-SOUND_CHECK_DATA static const u8 sText_SeReapoke[] = _("SEーREAPOKE");
+static const u8 sText_SeReapoke[] = _("SEーREAPOKE");
 
-SOUND_CHECK_DATA static const u8 sText_SeOpBasyu[] = _("SEーOPーBASYU");
+static const u8 sText_SeOpBasyu[] = _("SEーOPーBASYU");
 
-SOUND_CHECK_DATA static const u8 sText_SeBtStart[] = _("SEーBTーSTART");
+static const u8 sText_SeBtStart[] = _("SEーBTーSTART");
 
-SOUND_CHECK_DATA static const u8 sText_SeDendou[] = _("SEーDENDOU");
+static const u8 sText_SeDendou[] = _("SEーDENDOU");
 
-SOUND_CHECK_DATA static const u8 sText_SeJihanki[] = _("SEーJIHANKI");
+static const u8 sText_SeJihanki[] = _("SEーJIHANKI");
 
-SOUND_CHECK_DATA static const u8 sText_SeTama[] = _("SEーTAMA");
+static const u8 sText_SeTama[] = _("SEーTAMA");
 
-SOUND_CHECK_DATA static const u8 sText_SeZScroll[] = _("SEーZーSCROLL");
+static const u8 sText_SeZScroll[] = _("SEーZーSCROLL");
 
-SOUND_CHECK_DATA static const u8 sText_SeZPage[] = _("SEーZーPAGE");
+static const u8 sText_SeZPage[] = _("SEーZーPAGE");
 
-SOUND_CHECK_DATA static const u8 sText_SePnOn[] = _("SEーPNーON");
+static const u8 sText_SePnOn[] = _("SEーPNーON");
 
-SOUND_CHECK_DATA static const u8 sText_SePnOff[] = _("SEーPNーOFF");
+static const u8 sText_SePnOff[] = _("SEーPNーOFF");
 
-SOUND_CHECK_DATA static const u8 sText_SeZSearch[] = _("SEーZーSEARCH");
+static const u8 sText_SeZSearch[] = _("SEーZーSEARCH");
 
-SOUND_CHECK_DATA static const u8 sText_SeTamago[] = _("SEーTAMAGO");
+static const u8 sText_SeTamago[] = _("SEーTAMAGO");
 
-SOUND_CHECK_DATA static const u8 sText_SeTbStart[] = _("SEーTBーSTART");
+static const u8 sText_SeTbStart[] = _("SEーTBーSTART");
 
-SOUND_CHECK_DATA static const u8 sText_SeTbKon[] = _("SEーTBーKON");
+static const u8 sText_SeTbKon[] = _("SEーTBーKON");
 
-SOUND_CHECK_DATA static const u8 sText_SeTbKara[] = _("SEーTBーKARA");
+static const u8 sText_SeTbKara[] = _("SEーTBーKARA");
 
-SOUND_CHECK_DATA static const u8 sText_SeBidoro[] = _("SEーBIDORO");
+static const u8 sText_SeBidoro[] = _("SEーBIDORO");
 
-SOUND_CHECK_DATA static const u8 sText_SeW085[] = _("SEーW085");
+static const u8 sText_SeW085[] = _("SEーW085");
 
-SOUND_CHECK_DATA static const u8 sText_SeW085B[] = _("SEーW085B");
+static const u8 sText_SeW085B[] = _("SEーW085B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW231[] = _("SEーW231");
+static const u8 sText_SeW231[] = _("SEーW231");
 
-SOUND_CHECK_DATA static const u8 sText_SeW171[] = _("SEーW171");
+static const u8 sText_SeW171[] = _("SEーW171");
 
-SOUND_CHECK_DATA static const u8 sText_SeW233[] = _("SEーW233");
+static const u8 sText_SeW233[] = _("SEーW233");
 
-SOUND_CHECK_DATA static const u8 sText_SeW233B[] = _("SEーW233B");
+static const u8 sText_SeW233B[] = _("SEーW233B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW145[] = _("SEーW145");
+static const u8 sText_SeW145[] = _("SEーW145");
 
-SOUND_CHECK_DATA static const u8 sText_SeW145B[] = _("SEーW145B");
+static const u8 sText_SeW145B[] = _("SEーW145B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW145C[] = _("SEーW145C");
+static const u8 sText_SeW145C[] = _("SEーW145C");
 
-SOUND_CHECK_DATA static const u8 sText_SeW240[] = _("SEーW240");
+static const u8 sText_SeW240[] = _("SEーW240");
 
-SOUND_CHECK_DATA static const u8 sText_SeW015[] = _("SEーW015");
+static const u8 sText_SeW015[] = _("SEーW015");
 
-SOUND_CHECK_DATA static const u8 sText_SeW081[] = _("SEーW081");
+static const u8 sText_SeW081[] = _("SEーW081");
 
-SOUND_CHECK_DATA static const u8 sText_SeW081B[] = _("SEーW081B");
+static const u8 sText_SeW081B[] = _("SEーW081B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW088[] = _("SEーW088");
+static const u8 sText_SeW088[] = _("SEーW088");
 
-SOUND_CHECK_DATA static const u8 sText_SeW016[] = _("SEーW016");
+static const u8 sText_SeW016[] = _("SEーW016");
 
-SOUND_CHECK_DATA static const u8 sText_SeW016B[] = _("SEーW016B");
+static const u8 sText_SeW016B[] = _("SEーW016B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW003[] = _("SEーW003");
+static const u8 sText_SeW003[] = _("SEーW003");
 
-SOUND_CHECK_DATA static const u8 sText_SeW104[] = _("SEーW104");
+static const u8 sText_SeW104[] = _("SEーW104");
 
-SOUND_CHECK_DATA static const u8 sText_SeW013[] = _("SEーW013");
+static const u8 sText_SeW013[] = _("SEーW013");
 
-SOUND_CHECK_DATA static const u8 sText_SeW196[] = _("SEーW196");
+static const u8 sText_SeW196[] = _("SEーW196");
 
-SOUND_CHECK_DATA static const u8 sText_SeW086[] = _("SEーW086");
+static const u8 sText_SeW086[] = _("SEーW086");
 
-SOUND_CHECK_DATA static const u8 sText_SeW004[] = _("SEーW004");
+static const u8 sText_SeW004[] = _("SEーW004");
 
-SOUND_CHECK_DATA static const u8 sText_SeW025[] = _("SEーW025");
+static const u8 sText_SeW025[] = _("SEーW025");
 
-SOUND_CHECK_DATA static const u8 sText_SeW025B[] = _("SEーW025B");
+static const u8 sText_SeW025B[] = _("SEーW025B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW152[] = _("SEーW152");
+static const u8 sText_SeW152[] = _("SEーW152");
 
-SOUND_CHECK_DATA static const u8 sText_SeW026[] = _("SEーW026");
+static const u8 sText_SeW026[] = _("SEーW026");
 
-SOUND_CHECK_DATA static const u8 sText_SeW172[] = _("SEーW172");
+static const u8 sText_SeW172[] = _("SEーW172");
 
-SOUND_CHECK_DATA static const u8 sText_SeW172B[] = _("SEーW172B");
+static const u8 sText_SeW172B[] = _("SEーW172B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW053[] = _("SEーW053");
+static const u8 sText_SeW053[] = _("SEーW053");
 
-SOUND_CHECK_DATA static const u8 sText_SeW007[] = _("SEーW007");
+static const u8 sText_SeW007[] = _("SEーW007");
 
-SOUND_CHECK_DATA static const u8 sText_SeW092[] = _("SEーW092");
+static const u8 sText_SeW092[] = _("SEーW092");
 
-SOUND_CHECK_DATA static const u8 sText_SeW221[] = _("SEーW221");
+static const u8 sText_SeW221[] = _("SEーW221");
 
-SOUND_CHECK_DATA static const u8 sText_SeW221B[] = _("SEーW221B");
+static const u8 sText_SeW221B[] = _("SEーW221B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW052[] = _("SEーW052");
+static const u8 sText_SeW052[] = _("SEーW052");
 
-SOUND_CHECK_DATA static const u8 sText_SeW036[] = _("SEーW036");
+static const u8 sText_SeW036[] = _("SEーW036");
 
-SOUND_CHECK_DATA static const u8 sText_SeW059[] = _("SEーW059");
+static const u8 sText_SeW059[] = _("SEーW059");
 
-SOUND_CHECK_DATA static const u8 sText_SeW059B[] = _("SEーW059B");
+static const u8 sText_SeW059B[] = _("SEーW059B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW010[] = _("SEーW010");
+static const u8 sText_SeW010[] = _("SEーW010");
 
-SOUND_CHECK_DATA static const u8 sText_SeW011[] = _("SEーW011");
+static const u8 sText_SeW011[] = _("SEーW011");
 
-SOUND_CHECK_DATA static const u8 sText_SeW017[] = _("SEーW017");
+static const u8 sText_SeW017[] = _("SEーW017");
 
-SOUND_CHECK_DATA static const u8 sText_SeW019[] = _("SEーW019");
+static const u8 sText_SeW019[] = _("SEーW019");
 
-SOUND_CHECK_DATA static const u8 sText_SeW028[] = _("SEーW028");
+static const u8 sText_SeW028[] = _("SEーW028");
 
-SOUND_CHECK_DATA static const u8 sText_SeW013B[] = _("SEーW013B");
+static const u8 sText_SeW013B[] = _("SEーW013B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW044[] = _("SEーW044");
+static const u8 sText_SeW044[] = _("SEーW044");
 
-SOUND_CHECK_DATA static const u8 sText_SeW029[] = _("SEーW029");
+static const u8 sText_SeW029[] = _("SEーW029");
 
-SOUND_CHECK_DATA static const u8 sText_SeW057[] = _("SEーW057");
+static const u8 sText_SeW057[] = _("SEーW057");
 
-SOUND_CHECK_DATA static const u8 sText_SeW056[] = _("SEーW056");
+static const u8 sText_SeW056[] = _("SEーW056");
 
-SOUND_CHECK_DATA static const u8 sText_SeW250[] = _("SEーW250");
+static const u8 sText_SeW250[] = _("SEーW250");
 
-SOUND_CHECK_DATA static const u8 sText_SeW030[] = _("SEーW030");
+static const u8 sText_SeW030[] = _("SEーW030");
 
-SOUND_CHECK_DATA static const u8 sText_SeW039[] = _("SEーW039");
+static const u8 sText_SeW039[] = _("SEーW039");
 
-SOUND_CHECK_DATA static const u8 sText_SeW054[] = _("SEーW054");
+static const u8 sText_SeW054[] = _("SEーW054");
 
-SOUND_CHECK_DATA static const u8 sText_SeW077[] = _("SEーW077");
+static const u8 sText_SeW077[] = _("SEーW077");
 
-SOUND_CHECK_DATA static const u8 sText_SeW020[] = _("SEーW020");
+static const u8 sText_SeW020[] = _("SEーW020");
 
-SOUND_CHECK_DATA static const u8 sText_SeW082[] = _("SEーW082");
+static const u8 sText_SeW082[] = _("SEーW082");
 
-SOUND_CHECK_DATA static const u8 sText_SeW047[] = _("SEーW047");
+static const u8 sText_SeW047[] = _("SEーW047");
 
-SOUND_CHECK_DATA static const u8 sText_SeW195[] = _("SEーW195");
+static const u8 sText_SeW195[] = _("SEーW195");
 
-SOUND_CHECK_DATA static const u8 sText_SeW006[] = _("SEーW006");
+static const u8 sText_SeW006[] = _("SEーW006");
 
-SOUND_CHECK_DATA static const u8 sText_SeW091[] = _("SEーW091");
+static const u8 sText_SeW091[] = _("SEーW091");
 
-SOUND_CHECK_DATA static const u8 sText_SeW146[] = _("SEーW146");
+static const u8 sText_SeW146[] = _("SEーW146");
 
-SOUND_CHECK_DATA static const u8 sText_SeW120[] = _("SEーW120");
+static const u8 sText_SeW120[] = _("SEーW120");
 
-SOUND_CHECK_DATA static const u8 sText_SeW153[] = _("SEーW153");
+static const u8 sText_SeW153[] = _("SEーW153");
 
-SOUND_CHECK_DATA static const u8 sText_SeW071B[] = _("SEーW071B");
+static const u8 sText_SeW071B[] = _("SEーW071B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW071[] = _("SEーW071");
+static const u8 sText_SeW071[] = _("SEーW071");
 
-SOUND_CHECK_DATA static const u8 sText_SeW103[] = _("SEーW103");
+static const u8 sText_SeW103[] = _("SEーW103");
 
-SOUND_CHECK_DATA static const u8 sText_SeW062[] = _("SEーW062");
+static const u8 sText_SeW062[] = _("SEーW062");
 
-SOUND_CHECK_DATA static const u8 sText_SeW062B[] = _("SEーW062B");
+static const u8 sText_SeW062B[] = _("SEーW062B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW048[] = _("SEーW048");
+static const u8 sText_SeW048[] = _("SEーW048");
 
-SOUND_CHECK_DATA static const u8 sText_SeW187[] = _("SEーW187");
+static const u8 sText_SeW187[] = _("SEーW187");
 
-SOUND_CHECK_DATA static const u8 sText_SeW118[] = _("SEーW118");
+static const u8 sText_SeW118[] = _("SEーW118");
 
-SOUND_CHECK_DATA static const u8 sText_SeW155[] = _("SEーW155");
+static const u8 sText_SeW155[] = _("SEーW155");
 
-SOUND_CHECK_DATA static const u8 sText_SeW122[] = _("SEーW122");
+static const u8 sText_SeW122[] = _("SEーW122");
 
-SOUND_CHECK_DATA static const u8 sText_SeW060[] = _("SEーW060");
+static const u8 sText_SeW060[] = _("SEーW060");
 
-SOUND_CHECK_DATA static const u8 sText_SeW185[] = _("SEーW185");
+static const u8 sText_SeW185[] = _("SEーW185");
 
-SOUND_CHECK_DATA static const u8 sText_SeW014[] = _("SEーW014");
+static const u8 sText_SeW014[] = _("SEーW014");
 
-SOUND_CHECK_DATA static const u8 sText_SeW043[] = _("SEーW043");
+static const u8 sText_SeW043[] = _("SEーW043");
 
-SOUND_CHECK_DATA static const u8 sText_SeW207[] = _("SEーW207");
+static const u8 sText_SeW207[] = _("SEーW207");
 
-SOUND_CHECK_DATA static const u8 sText_SeW207B[] = _("SEーW207B");
+static const u8 sText_SeW207B[] = _("SEーW207B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW215[] = _("SEーW215");
+static const u8 sText_SeW215[] = _("SEーW215");
 
-SOUND_CHECK_DATA static const u8 sText_SeW109[] = _("SEーW109");
+static const u8 sText_SeW109[] = _("SEーW109");
 
-SOUND_CHECK_DATA static const u8 sText_SeW173[] = _("SEーW173");
+static const u8 sText_SeW173[] = _("SEーW173");
 
-SOUND_CHECK_DATA static const u8 sText_SeW280[] = _("SEーW280");
+static const u8 sText_SeW280[] = _("SEーW280");
 
-SOUND_CHECK_DATA static const u8 sText_SeW202[] = _("SEーW202");
+static const u8 sText_SeW202[] = _("SEーW202");
 
-SOUND_CHECK_DATA static const u8 sText_SeW060B[] = _("SEーW060B");
+static const u8 sText_SeW060B[] = _("SEーW060B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW076[] = _("SEーW076");
+static const u8 sText_SeW076[] = _("SEーW076");
 
-SOUND_CHECK_DATA static const u8 sText_SeW080[] = _("SEーW080");
+static const u8 sText_SeW080[] = _("SEーW080");
 
-SOUND_CHECK_DATA static const u8 sText_SeW100[] = _("SEーW100");
+static const u8 sText_SeW100[] = _("SEーW100");
 
-SOUND_CHECK_DATA static const u8 sText_SeW107[] = _("SEーW107");
+static const u8 sText_SeW107[] = _("SEーW107");
 
-SOUND_CHECK_DATA static const u8 sText_SeW166[] = _("SEーW166");
+static const u8 sText_SeW166[] = _("SEーW166");
 
-SOUND_CHECK_DATA static const u8 sText_SeW129[] = _("SEーW129");
+static const u8 sText_SeW129[] = _("SEーW129");
 
-SOUND_CHECK_DATA static const u8 sText_SeW115[] = _("SEーW115");
+static const u8 sText_SeW115[] = _("SEーW115");
 
-SOUND_CHECK_DATA static const u8 sText_SeW112[] = _("SEーW112");
+static const u8 sText_SeW112[] = _("SEーW112");
 
-SOUND_CHECK_DATA static const u8 sText_SeW197[] = _("SEーW197");
+static const u8 sText_SeW197[] = _("SEーW197");
 
-SOUND_CHECK_DATA static const u8 sText_SeW199[] = _("SEーW199");
+static const u8 sText_SeW199[] = _("SEーW199");
 
-SOUND_CHECK_DATA static const u8 sText_SeW236[] = _("SEーW236");
+static const u8 sText_SeW236[] = _("SEーW236");
 
-SOUND_CHECK_DATA static const u8 sText_SeW204[] = _("SEーW204");
+static const u8 sText_SeW204[] = _("SEーW204");
 
-SOUND_CHECK_DATA static const u8 sText_SeW268[] = _("SEーW268");
+static const u8 sText_SeW268[] = _("SEーW268");
 
-SOUND_CHECK_DATA static const u8 sText_SeW070[] = _("SEーW070");
+static const u8 sText_SeW070[] = _("SEーW070");
 
-SOUND_CHECK_DATA static const u8 sText_SeW063[] = _("SEーW063");
+static const u8 sText_SeW063[] = _("SEーW063");
 
-SOUND_CHECK_DATA static const u8 sText_SeW127[] = _("SEーW127");
+static const u8 sText_SeW127[] = _("SEーW127");
 
-SOUND_CHECK_DATA static const u8 sText_SeW179[] = _("SEーW179");
+static const u8 sText_SeW179[] = _("SEーW179");
 
-SOUND_CHECK_DATA static const u8 sText_SeW151[] = _("SEーW151");
+static const u8 sText_SeW151[] = _("SEーW151");
 
-SOUND_CHECK_DATA static const u8 sText_SeW201[] = _("SEーW201");
+static const u8 sText_SeW201[] = _("SEーW201");
 
-SOUND_CHECK_DATA static const u8 sText_SeW161[] = _("SEーW161");
+static const u8 sText_SeW161[] = _("SEーW161");
 
-SOUND_CHECK_DATA static const u8 sText_SeW161B[] = _("SEーW161B");
+static const u8 sText_SeW161B[] = _("SEーW161B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW227[] = _("SEーW227");
+static const u8 sText_SeW227[] = _("SEーW227");
 
-SOUND_CHECK_DATA static const u8 sText_SeW227B[] = _("SEーW227B");
+static const u8 sText_SeW227B[] = _("SEーW227B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW226[] = _("SEーW226");
+static const u8 sText_SeW226[] = _("SEーW226");
 
-SOUND_CHECK_DATA static const u8 sText_SeW208[] = _("SEーW208");
+static const u8 sText_SeW208[] = _("SEーW208");
 
-SOUND_CHECK_DATA static const u8 sText_SeW213[] = _("SEーW213");
+static const u8 sText_SeW213[] = _("SEーW213");
 
-SOUND_CHECK_DATA static const u8 sText_SeW213B[] = _("SEーW213B");
+static const u8 sText_SeW213B[] = _("SEーW213B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW234[] = _("SEーW234");
+static const u8 sText_SeW234[] = _("SEーW234");
 
-SOUND_CHECK_DATA static const u8 sText_SeW260[] = _("SEーW260");
+static const u8 sText_SeW260[] = _("SEーW260");
 
-SOUND_CHECK_DATA static const u8 sText_SeW328[] = _("SEーW328");
+static const u8 sText_SeW328[] = _("SEーW328");
 
-SOUND_CHECK_DATA static const u8 sText_SeW320[] = _("SEーW320");
+static const u8 sText_SeW320[] = _("SEーW320");
 
-SOUND_CHECK_DATA static const u8 sText_SeW255[] = _("SEーW255");
+static const u8 sText_SeW255[] = _("SEーW255");
 
-SOUND_CHECK_DATA static const u8 sText_SeW291[] = _("SEーW291");
+static const u8 sText_SeW291[] = _("SEーW291");
 
-SOUND_CHECK_DATA static const u8 sText_SeW089[] = _("SEーW089");
+static const u8 sText_SeW089[] = _("SEーW089");
 
-SOUND_CHECK_DATA static const u8 sText_SeW239[] = _("SEーW239");
+static const u8 sText_SeW239[] = _("SEーW239");
 
-SOUND_CHECK_DATA static const u8 sText_SeW230[] = _("SEーW230");
+static const u8 sText_SeW230[] = _("SEーW230");
 
-SOUND_CHECK_DATA static const u8 sText_SeW281[] = _("SEーW281");
+static const u8 sText_SeW281[] = _("SEーW281");
 
-SOUND_CHECK_DATA static const u8 sText_SeW327[] = _("SEーW327");
+static const u8 sText_SeW327[] = _("SEーW327");
 
-SOUND_CHECK_DATA static const u8 sText_SeW287[] = _("SEーW287");
+static const u8 sText_SeW287[] = _("SEーW287");
 
-SOUND_CHECK_DATA static const u8 sText_SeW257[] = _("SEーW257");
+static const u8 sText_SeW257[] = _("SEーW257");
 
-SOUND_CHECK_DATA static const u8 sText_SeW253[] = _("SEーW253");
+static const u8 sText_SeW253[] = _("SEーW253");
 
-SOUND_CHECK_DATA static const u8 sText_SeW258[] = _("SEーW258");
+static const u8 sText_SeW258[] = _("SEーW258");
 
-SOUND_CHECK_DATA static const u8 sText_SeW322[] = _("SEーW322");
+static const u8 sText_SeW322[] = _("SEーW322");
 
-SOUND_CHECK_DATA static const u8 sText_SeW298[] = _("SEーW298");
+static const u8 sText_SeW298[] = _("SEーW298");
 
-SOUND_CHECK_DATA static const u8 sText_SeW287B[] = _("SEーW287B");
+static const u8 sText_SeW287B[] = _("SEーW287B");
 
-SOUND_CHECK_DATA static const u8 sText_SeW114[] = _("SEーW114");
+static const u8 sText_SeW114[] = _("SEーW114");
 
-SOUND_CHECK_DATA static const u8 sText_SeW063B[] = _("SEーW063B");
+static const u8 sText_SeW063B[] = _("SEーW063B");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgWDoor[] = _("SEーRGーWーDOOR");
+static const u8 sText_SeRgWDoor[] = _("SEーRGーWーDOOR");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgCard1[] = _("SEーRGーCARD1");
+static const u8 sText_SeRgCard1[] = _("SEーRGーCARD1");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgCard2[] = _("SEーRGーCARD2");
+static const u8 sText_SeRgCard2[] = _("SEーRGーCARD2");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgCard3[] = _("SEーRGーCARD3");
+static const u8 sText_SeRgCard3[] = _("SEーRGーCARD3");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgBag1[] = _("SEーRGーBAG1");
+static const u8 sText_SeRgBag1[] = _("SEーRGーBAG1");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgBag2[] = _("SEーRGーBAG2");
+static const u8 sText_SeRgBag2[] = _("SEーRGーBAG2");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgGetting[] = _("SEーRGーGETTING");
+static const u8 sText_SeRgGetting[] = _("SEーRGーGETTING");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgShop[] = _("SEーRGーSHOP");
+static const u8 sText_SeRgShop[] = _("SEーRGーSHOP");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgKiteki[] = _("SEーRGーKITEKI");
+static const u8 sText_SeRgKiteki[] = _("SEーRGーKITEKI");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgHelpOp[] = _("SEーRGーHELPーOP");
+static const u8 sText_SeRgHelpOp[] = _("SEーRGーHELPーOP");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgHelpCl[] = _("SEーRGーHELPーCL");
+static const u8 sText_SeRgHelpCl[] = _("SEーRGーHELPーCL");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgHelpNg[] = _("SEーRGーHELPーNG");
+static const u8 sText_SeRgHelpNg[] = _("SEーRGーHELPーNG");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgDeomov[] = _("SEーRGーDEOMOV");
+static const u8 sText_SeRgDeomov[] = _("SEーRGーDEOMOV");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgExcellent[] = _("SEーRGーEXCELLENT");
+static const u8 sText_SeRgExcellent[] = _("SEーRGーEXCELLENT");
 
-SOUND_CHECK_DATA static const u8 sText_SeRgNawamiss[] = _("SEーRGーNAWAMISS");
+static const u8 sText_SeRgNawamiss[] = _("SEーRGーNAWAMISS");
 
-SOUND_CHECK_DATA static const u8 sText_SeToreeye[] = _("SEーTOREEYE");
+static const u8 sText_SeToreeye[] = _("SEーTOREEYE");
 
-SOUND_CHECK_DATA static const u8 sText_SeToreoff[] = _("SEーTOREOFF");
+static const u8 sText_SeToreoff[] = _("SEーTOREOFF");
 
-SOUND_CHECK_DATA static const u8 sText_SeHantei1[] = _("SEーHANTEI1");
+static const u8 sText_SeHantei1[] = _("SEーHANTEI1");
 
-SOUND_CHECK_DATA static const u8 sText_SeHantei2[] = _("SEーHANTEI2");
+static const u8 sText_SeHantei2[] = _("SEーHANTEI2");
 
-SOUND_CHECK_DATA static const u8 sText_SeCurtain[] = _("SEーCURTAIN");
+static const u8 sText_SeCurtain[] = _("SEーCURTAIN");
 
-SOUND_CHECK_DATA static const u8 sText_SeCurtain1[] = _("SEーCURTAIN1");
+static const u8 sText_SeCurtain1[] = _("SEーCURTAIN1");
 
-SOUND_CHECK_DATA static const u8 sText_SeUssoki[] = _("SEーUSSOKI");
+static const u8 sText_SeUssoki[] = _("SEーUSSOKI");
 
-SOUND_CHECK_DATA static const u8 sText_MusTetsuji[] = _("MUSーTETSUJI");
+static const u8 sText_MusTetsuji[] = _("MUSーTETSUJI");
 
-SOUND_CHECK_DATA static const u8 sText_MusField13[] = _("MUSーFIELD13");
+static const u8 sText_MusField13[] = _("MUSーFIELD13");
 
-SOUND_CHECK_DATA static const u8 sText_MusKachi22[] = _("MUSーKACHI22");
+static const u8 sText_MusKachi22[] = _("MUSーKACHI22");
 
-SOUND_CHECK_DATA static const u8 sText_MusKachi2[] = _("MUSーKACHI2");
+static const u8 sText_MusKachi2[] = _("MUSーKACHI2");
 
-SOUND_CHECK_DATA static const u8 sText_MusKachi3[] = _("MUSーKACHI3");
+static const u8 sText_MusKachi3[] = _("MUSーKACHI3");
 
-SOUND_CHECK_DATA static const u8 sText_MusKachi5[] = _("MUSーKACHI5");
+static const u8 sText_MusKachi5[] = _("MUSーKACHI5");
 
-SOUND_CHECK_DATA static const u8 sText_MusPcc[] = _("MUSーPCC");
+static const u8 sText_MusPcc[] = _("MUSーPCC");
 
-SOUND_CHECK_DATA static const u8 sText_MusNibi[] = _("MUSーNIBI");
+static const u8 sText_MusNibi[] = _("MUSーNIBI");
 
-SOUND_CHECK_DATA static const u8 sText_MusSuikun[] = _("MUSーSUIKUN");
+static const u8 sText_MusSuikun[] = _("MUSーSUIKUN");
 
-SOUND_CHECK_DATA static const u8 sText_MusDooro1[] = _("MUSーDOORO1");
+static const u8 sText_MusDooro1[] = _("MUSーDOORO1");
 
-SOUND_CHECK_DATA static const u8 sText_MusDooroX1[] = _("MUSーDOOROーX1");
+static const u8 sText_MusDooroX1[] = _("MUSーDOOROーX1");
 
-SOUND_CHECK_DATA static const u8 sText_MusDooroX3[] = _("MUSーDOOROーX3");
+static const u8 sText_MusDooroX3[] = _("MUSーDOOROーX3");
 
-SOUND_CHECK_DATA static const u8 sText_MusMachiS2[] = _("MUSーMACHIーS2");
+static const u8 sText_MusMachiS2[] = _("MUSーMACHIーS2");
 
-SOUND_CHECK_DATA static const u8 sText_MusMachiS4[] = _("MUSーMACHIーS4");
+static const u8 sText_MusMachiS4[] = _("MUSーMACHIーS4");
 
-SOUND_CHECK_DATA static const u8 sText_MusGim[] = _("MUSーGIM");
+static const u8 sText_MusGim[] = _("MUSーGIM");
 
-SOUND_CHECK_DATA static const u8 sText_MusNaminori[] = _("MUSーNAMINORI");
+static const u8 sText_MusNaminori[] = _("MUSーNAMINORI");
 
-SOUND_CHECK_DATA static const u8 sText_MusDan01[] = _("MUSーDAN01");
+static const u8 sText_MusDan01[] = _("MUSーDAN01");
 
-SOUND_CHECK_DATA static const u8 sText_MusFanfa1[] = _("MUSーFANFA1");
+static const u8 sText_MusFanfa1[] = _("MUSーFANFA1");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeAsa[] = _("MUSーMEーASA");
+static const u8 sText_MusMeAsa[] = _("MUSーMEーASA");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeBachi[] = _("MUSーMEーBACHI");
+static const u8 sText_MusMeBachi[] = _("MUSーMEーBACHI");
 
-SOUND_CHECK_DATA static const u8 sText_MusFanfa4[] = _("MUSーFANFA4");
+static const u8 sText_MusFanfa4[] = _("MUSーFANFA4");
 
-SOUND_CHECK_DATA static const u8 sText_MusFanfa5[] = _("MUSーFANFA5");
+static const u8 sText_MusFanfa5[] = _("MUSーFANFA5");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeWaza[] = _("MUSーMEーWAZA");
+static const u8 sText_MusMeWaza[] = _("MUSーMEーWAZA");
 
-SOUND_CHECK_DATA static const u8 sText_MusBijyutu[] = _("MUSーBIJYUTU");
+static const u8 sText_MusBijyutu[] = _("MUSーBIJYUTU");
 
-SOUND_CHECK_DATA static const u8 sText_MusDooroX4[] = _("MUSーDOOROーX4");
+static const u8 sText_MusDooroX4[] = _("MUSーDOOROーX4");
 
-SOUND_CHECK_DATA static const u8 sText_MusFuneKan[] = _("MUSーFUNEーKAN");
+static const u8 sText_MusFuneKan[] = _("MUSーFUNEーKAN");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeShinka[] = _("MUSーMEーSHINKA");
+static const u8 sText_MusMeShinka[] = _("MUSーMEーSHINKA");
 
-SOUND_CHECK_DATA static const u8 sText_MusShinka[] = _("MUSーSHINKA");
+static const u8 sText_MusShinka[] = _("MUSーSHINKA");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeWasure[] = _("MUSーMEーWASURE");
+static const u8 sText_MusMeWasure[] = _("MUSーMEーWASURE");
 
-SOUND_CHECK_DATA static const u8 sText_MusSyoujoeye[] = _("MUSーSYOUJOEYE");
+static const u8 sText_MusSyoujoeye[] = _("MUSーSYOUJOEYE");
 
-SOUND_CHECK_DATA static const u8 sText_MusBoyeye[] = _("MUSーBOYEYE");
+static const u8 sText_MusBoyeye[] = _("MUSーBOYEYE");
 
-SOUND_CHECK_DATA static const u8 sText_MusDan02[] = _("MUSーDAN02");
+static const u8 sText_MusDan02[] = _("MUSーDAN02");
 
-SOUND_CHECK_DATA static const u8 sText_MusMachiS3[] = _("MUSーMACHIーS3");
+static const u8 sText_MusMachiS3[] = _("MUSーMACHIーS3");
 
-SOUND_CHECK_DATA static const u8 sText_MusOdamaki[] = _("MUSーODAMAKI");
+static const u8 sText_MusOdamaki[] = _("MUSーODAMAKI");
 
-SOUND_CHECK_DATA static const u8 sText_MusBTower[] = _("MUSーBーTOWER");
+static const u8 sText_MusBTower[] = _("MUSーBーTOWER");
 
-SOUND_CHECK_DATA static const u8 sText_MusSwimeye[] = _("MUSーSWIMEYE");
+static const u8 sText_MusSwimeye[] = _("MUSーSWIMEYE");
 
-SOUND_CHECK_DATA static const u8 sText_MusDan03[] = _("MUSーDAN03");
+static const u8 sText_MusDan03[] = _("MUSーDAN03");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeKinomi[] = _("MUSーMEーKINOMI");
+static const u8 sText_MusMeKinomi[] = _("MUSーMEーKINOMI");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeTama[] = _("MUSーMEーTAMA");
+static const u8 sText_MusMeTama[] = _("MUSーMEーTAMA");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeBBig[] = _("MUSーMEーBーBIG");
+static const u8 sText_MusMeBBig[] = _("MUSーMEーBーBIG");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeBSmall[] = _("MUSーMEーBーSMALL");
+static const u8 sText_MusMeBSmall[] = _("MUSーMEーBーSMALL");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeZannen[] = _("MUSーMEーZANNEN");
+static const u8 sText_MusMeZannen[] = _("MUSーMEーZANNEN");
 
-SOUND_CHECK_DATA static const u8 sText_MusBdTime[] = _("MUSーBDーTIME");
+static const u8 sText_MusBdTime[] = _("MUSーBDーTIME");
 
-SOUND_CHECK_DATA static const u8 sText_MusTest1[] = _("MUSーTEST1");
+static const u8 sText_MusTest1[] = _("MUSーTEST1");
 
-SOUND_CHECK_DATA static const u8 sText_MusTest2[] = _("MUSーTEST2");
+static const u8 sText_MusTest2[] = _("MUSーTEST2");
 
-SOUND_CHECK_DATA static const u8 sText_MusTest3[] = _("MUSーTEST3");
+static const u8 sText_MusTest3[] = _("MUSーTEST3");
 
-SOUND_CHECK_DATA static const u8 sText_MusTest4[] = _("MUSーTEST4");
+static const u8 sText_MusTest4[] = _("MUSーTEST4");
 
-SOUND_CHECK_DATA static const u8 sText_MusTest[] = _("MUSーTEST");
+static const u8 sText_MusTest[] = _("MUSーTEST");
 
-SOUND_CHECK_DATA static const u8 sText_MusGomachi0[] = _("MUSーGOMACHI0");
+static const u8 sText_MusGomachi0[] = _("MUSーGOMACHI0");
 
-SOUND_CHECK_DATA static const u8 sText_MusGotown[] = _("MUSーGOTOWN");
+static const u8 sText_MusGotown[] = _("MUSーGOTOWN");
 
-SOUND_CHECK_DATA static const u8 sText_MusPokecen[] = _("MUSーPOKECEN");
+static const u8 sText_MusPokecen[] = _("MUSーPOKECEN");
 
-SOUND_CHECK_DATA static const u8 sText_MusNextroad[] = _("MUSーNEXTROAD");
+static const u8 sText_MusNextroad[] = _("MUSーNEXTROAD");
 
-SOUND_CHECK_DATA static const u8 sText_MusGranroad[] = _("MUSーGRANROAD");
+static const u8 sText_MusGranroad[] = _("MUSーGRANROAD");
 
-SOUND_CHECK_DATA static const u8 sText_MusCycling[] = _("MUSーCYCLING");
+static const u8 sText_MusCycling[] = _("MUSーCYCLING");
 
-SOUND_CHECK_DATA static const u8 sText_MusFriendly[] = _("MUSーFRIENDLY");
+static const u8 sText_MusFriendly[] = _("MUSーFRIENDLY");
 
-SOUND_CHECK_DATA static const u8 sText_MusMishiro[] = _("MUSーMISHIRO");
+static const u8 sText_MusMishiro[] = _("MUSーMISHIRO");
 
-SOUND_CHECK_DATA static const u8 sText_MusTozan[] = _("MUSーTOZAN");
+static const u8 sText_MusTozan[] = _("MUSーTOZAN");
 
-SOUND_CHECK_DATA static const u8 sText_MusGirleye[] = _("MUSーGIRLEYE");
+static const u8 sText_MusGirleye[] = _("MUSーGIRLEYE");
 
-SOUND_CHECK_DATA static const u8 sText_MusMinamo[] = _("MUSーMINAMO");
+static const u8 sText_MusMinamo[] = _("MUSーMINAMO");
 
-SOUND_CHECK_DATA static const u8 sText_MusAshroad[] = _("MUSーASHROAD");
+static const u8 sText_MusAshroad[] = _("MUSーASHROAD");
 
-SOUND_CHECK_DATA static const u8 sText_MusEvent0[] = _("MUSーEVENT0");
+static const u8 sText_MusEvent0[] = _("MUSーEVENT0");
 
-SOUND_CHECK_DATA static const u8 sText_MusDeepdeep[] = _("MUSーDEEPDEEP");
+static const u8 sText_MusDeepdeep[] = _("MUSーDEEPDEEP");
 
-SOUND_CHECK_DATA static const u8 sText_MusKachi1[] = _("MUSーKACHI1");
+static const u8 sText_MusKachi1[] = _("MUSーKACHI1");
 
-SOUND_CHECK_DATA static const u8 sText_MusTitle3[] = _("MUSーTITLE3");
+static const u8 sText_MusTitle3[] = _("MUSーTITLE3");
 
-SOUND_CHECK_DATA static const u8 sText_MusDemo1[] = _("MUSーDEMO1");
+static const u8 sText_MusDemo1[] = _("MUSーDEMO1");
 
-SOUND_CHECK_DATA static const u8 sText_MusGirlSup[] = _("MUSーGIRLーSUP");
+static const u8 sText_MusGirlSup[] = _("MUSーGIRLーSUP");
 
-SOUND_CHECK_DATA static const u8 sText_MusHageshii[] = _("MUSーHAGESHII");
+static const u8 sText_MusHageshii[] = _("MUSーHAGESHII");
 
-SOUND_CHECK_DATA static const u8 sText_MusKakkoii[] = _("MUSーKAKKOII");
+static const u8 sText_MusKakkoii[] = _("MUSーKAKKOII");
 
-SOUND_CHECK_DATA static const u8 sText_MusKazanbai[] = _("MUSーKAZANBAI");
+static const u8 sText_MusKazanbai[] = _("MUSーKAZANBAI");
 
-SOUND_CHECK_DATA static const u8 sText_MusAqa0[] = _("MUSーAQAー0");
+static const u8 sText_MusAqa0[] = _("MUSーAQAー0");
 
-SOUND_CHECK_DATA static const u8 sText_MusTsuretek[] = _("MUSーTSURETEK");
+static const u8 sText_MusTsuretek[] = _("MUSーTSURETEK");
 
-SOUND_CHECK_DATA static const u8 sText_MusBoySup[] = _("MUSーBOYーSUP");
+static const u8 sText_MusBoySup[] = _("MUSーBOYーSUP");
 
-SOUND_CHECK_DATA static const u8 sText_MusRainbow[] = _("MUSーRAINBOW");
+static const u8 sText_MusRainbow[] = _("MUSーRAINBOW");
 
-SOUND_CHECK_DATA static const u8 sText_MusAyasii[] = _("MUSーAYASII");
+static const u8 sText_MusAyasii[] = _("MUSーAYASII");
 
-SOUND_CHECK_DATA static const u8 sText_MusKachi4[] = _("MUSーKACHI4");
+static const u8 sText_MusKachi4[] = _("MUSーKACHI4");
 
-SOUND_CHECK_DATA static const u8 sText_MusRopeway[] = _("MUSーROPEWAY");
+static const u8 sText_MusRopeway[] = _("MUSーROPEWAY");
 
-SOUND_CHECK_DATA static const u8 sText_MusCasino[] = _("MUSーCASINO");
+static const u8 sText_MusCasino[] = _("MUSーCASINO");
 
-SOUND_CHECK_DATA static const u8 sText_MusHightown[] = _("MUSーHIGHTOWN");
+static const u8 sText_MusHightown[] = _("MUSーHIGHTOWN");
 
-SOUND_CHECK_DATA static const u8 sText_MusSafari[] = _("MUSーSAFARI");
+static const u8 sText_MusSafari[] = _("MUSーSAFARI");
 
-SOUND_CHECK_DATA static const u8 sText_MusCRoad[] = _("MUSーCーROAD");
+static const u8 sText_MusCRoad[] = _("MUSーCーROAD");
 
-SOUND_CHECK_DATA static const u8 sText_MusAjito[] = _("MUSーAJITO");
+static const u8 sText_MusAjito[] = _("MUSーAJITO");
 
-SOUND_CHECK_DATA static const u8 sText_MusMBoat[] = _("MUSーMーBOAT");
+static const u8 sText_MusMBoat[] = _("MUSーMーBOAT");
 
-SOUND_CHECK_DATA static const u8 sText_MusMDungon[] = _("MUSーMーDUNGON");
+static const u8 sText_MusMDungon[] = _("MUSーMーDUNGON");
 
-SOUND_CHECK_DATA static const u8 sText_MusFinecity[] = _("MUSーFINECITY");
+static const u8 sText_MusFinecity[] = _("MUSーFINECITY");
 
-SOUND_CHECK_DATA static const u8 sText_MusMachupi[] = _("MUSーMACHUPI");
+static const u8 sText_MusMachupi[] = _("MUSーMACHUPI");
 
-SOUND_CHECK_DATA static const u8 sText_MusPSchool[] = _("MUSーPーSCHOOL");
+static const u8 sText_MusPSchool[] = _("MUSーPーSCHOOL");
 
-SOUND_CHECK_DATA static const u8 sText_MusDendou[] = _("MUSーDENDOU");
+static const u8 sText_MusDendou[] = _("MUSーDENDOU");
 
-SOUND_CHECK_DATA static const u8 sText_MusTonekusa[] = _("MUSーTONEKUSA");
+static const u8 sText_MusTonekusa[] = _("MUSーTONEKUSA");
 
-SOUND_CHECK_DATA static const u8 sText_MusMaborosi[] = _("MUSーMABOROSI");
+static const u8 sText_MusMaborosi[] = _("MUSーMABOROSI");
 
-SOUND_CHECK_DATA static const u8 sText_MusConFan[] = _("MUSーCONーFAN");
+static const u8 sText_MusConFan[] = _("MUSーCONーFAN");
 
-SOUND_CHECK_DATA static const u8 sText_MusContest0[] = _("MUSーCONTEST0");
+static const u8 sText_MusContest0[] = _("MUSーCONTEST0");
 
-SOUND_CHECK_DATA static const u8 sText_MusMgm0[] = _("MUSーMGM0");
+static const u8 sText_MusMgm0[] = _("MUSーMGM0");
 
-SOUND_CHECK_DATA static const u8 sText_MusTBattle[] = _("MUSーTーBATTLE");
+static const u8 sText_MusTBattle[] = _("MUSーTーBATTLE");
 
-SOUND_CHECK_DATA static const u8 sText_MusOoame[] = _("MUSーOOAME");
+static const u8 sText_MusOoame[] = _("MUSーOOAME");
 
-SOUND_CHECK_DATA static const u8 sText_MusHideri[] = _("MUSーHIDERI");
+static const u8 sText_MusHideri[] = _("MUSーHIDERI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRunecity[] = _("MUSーRUNECITY");
+static const u8 sText_MusRunecity[] = _("MUSーRUNECITY");
 
-SOUND_CHECK_DATA static const u8 sText_MusConK[] = _("MUSーCONーK");
+static const u8 sText_MusConK[] = _("MUSーCONーK");
 
-SOUND_CHECK_DATA static const u8 sText_MusEikouR[] = _("MUSーEIKOUーR");
+static const u8 sText_MusEikouR[] = _("MUSーEIKOUーR");
 
-SOUND_CHECK_DATA static const u8 sText_MusKarakuri[] = _("MUSーKARAKURI");
+static const u8 sText_MusKarakuri[] = _("MUSーKARAKURI");
 
-SOUND_CHECK_DATA static const u8 sText_MusHutago[] = _("MUSーHUTAGO");
+static const u8 sText_MusHutago[] = _("MUSーHUTAGO");
 
-SOUND_CHECK_DATA static const u8 sText_MusSitennou[] = _("MUSーSITENNOU");
+static const u8 sText_MusSitennou[] = _("MUSーSITENNOU");
 
-SOUND_CHECK_DATA static const u8 sText_MusYamaEye[] = _("MUSーYAMAーEYE");
+static const u8 sText_MusYamaEye[] = _("MUSーYAMAーEYE");
 
-SOUND_CHECK_DATA static const u8 sText_MusConlobby[] = _("MUSーCONLOBBY");
+static const u8 sText_MusConlobby[] = _("MUSーCONLOBBY");
 
-SOUND_CHECK_DATA static const u8 sText_MusInterV[] = _("MUSーINTERーV");
+static const u8 sText_MusInterV[] = _("MUSーINTERーV");
 
-SOUND_CHECK_DATA static const u8 sText_MusDaigo[] = _("MUSーDAIGO");
+static const u8 sText_MusDaigo[] = _("MUSーDAIGO");
 
-SOUND_CHECK_DATA static const u8 sText_MusThankfor[] = _("MUSーTHANKFOR");
+static const u8 sText_MusThankfor[] = _("MUSーTHANKFOR");
 
-SOUND_CHECK_DATA static const u8 sText_MusEnd[] = _("MUSーEND");
+static const u8 sText_MusEnd[] = _("MUSーEND");
 
-SOUND_CHECK_DATA static const u8 sText_MusBFrontier[] = _("MUSーBーFRONTIER");
+static const u8 sText_MusBFrontier[] = _("MUSーBーFRONTIER");
 
-SOUND_CHECK_DATA static const u8 sText_MusBArena[] = _("MUSーBーARENA");
+static const u8 sText_MusBArena[] = _("MUSーBーARENA");
 
-SOUND_CHECK_DATA static const u8 sText_MusMePointget[] = _("MUSーMEーPOINTGET");
+static const u8 sText_MusMePointget[] = _("MUSーMEーPOINTGET");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeToreEye[] = _("MUSーMEーTOREーEYE");
+static const u8 sText_MusMeToreEye[] = _("MUSーMEーTOREーEYE");
 
-SOUND_CHECK_DATA static const u8 sText_MusPyramid[] = _("MUSーPYRAMID");
+static const u8 sText_MusPyramid[] = _("MUSーPYRAMID");
 
-SOUND_CHECK_DATA static const u8 sText_MusPyramidTop[] = _("MUSーPYRAMIDーTOP");
+static const u8 sText_MusPyramidTop[] = _("MUSーPYRAMIDーTOP");
 
-SOUND_CHECK_DATA static const u8 sText_MusBPalace[] = _("MUSーBーPALACE");
+static const u8 sText_MusBPalace[] = _("MUSーBーPALACE");
 
-SOUND_CHECK_DATA static const u8 sText_MusRekkuuKourin[] = _("MUSーREKKUUーKOURIN");
+static const u8 sText_MusRekkuuKourin[] = _("MUSーREKKUUーKOURIN");
 
-SOUND_CHECK_DATA static const u8 sText_MusSattower[] = _("MUSーSATTOWER");
+static const u8 sText_MusSattower[] = _("MUSーSATTOWER");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeSymbolget[] = _("MUSーMEーSYMBOLGET");
+static const u8 sText_MusMeSymbolget[] = _("MUSーMEーSYMBOLGET");
 
-SOUND_CHECK_DATA static const u8 sText_MusBDome[] = _("MUSーBーDOME");
+static const u8 sText_MusBDome[] = _("MUSーBーDOME");
 
-SOUND_CHECK_DATA static const u8 sText_MusBTube[] = _("MUSーBーTUBE");
+static const u8 sText_MusBTube[] = _("MUSーBーTUBE");
 
-SOUND_CHECK_DATA static const u8 sText_MusBFactory[] = _("MUSーBーFACTORY");
+static const u8 sText_MusBFactory[] = _("MUSーBーFACTORY");
 
-SOUND_CHECK_DATA static const u8 sText_MusVsRekku[] = _("MUSーVSーREKKU");
+static const u8 sText_MusVsRekku[] = _("MUSーVSーREKKU");
 
-SOUND_CHECK_DATA static const u8 sText_MusVsFront[] = _("MUSーVSーFRONT");
+static const u8 sText_MusVsFront[] = _("MUSーVSーFRONT");
 
-SOUND_CHECK_DATA static const u8 sText_MusVsMew[] = _("MUSーVSーMEW");
+static const u8 sText_MusVsMew[] = _("MUSーVSーMEW");
 
-SOUND_CHECK_DATA static const u8 sText_MusBDome1[] = _("MUSーBーDOME1");
+static const u8 sText_MusBDome1[] = _("MUSーBーDOME1");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle27[] = _("MUSーBATTLE27");
+static const u8 sText_MusBattle27[] = _("MUSーBATTLE27");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle31[] = _("MUSーBATTLE31");
+static const u8 sText_MusBattle31[] = _("MUSーBATTLE31");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle20[] = _("MUSーBATTLE20");
+static const u8 sText_MusBattle20[] = _("MUSーBATTLE20");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle32[] = _("MUSーBATTLE32");
+static const u8 sText_MusBattle32[] = _("MUSーBATTLE32");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle33[] = _("MUSーBATTLE33");
+static const u8 sText_MusBattle33[] = _("MUSーBATTLE33");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle36[] = _("MUSーBATTLE36");
+static const u8 sText_MusBattle36[] = _("MUSーBATTLE36");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle34[] = _("MUSーBATTLE34");
+static const u8 sText_MusBattle34[] = _("MUSーBATTLE34");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle35[] = _("MUSーBATTLE35");
+static const u8 sText_MusBattle35[] = _("MUSーBATTLE35");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle38[] = _("MUSーBATTLE38");
+static const u8 sText_MusBattle38[] = _("MUSーBATTLE38");
 
-SOUND_CHECK_DATA static const u8 sText_MusBattle30[] = _("MUSーBATTLE30");
+static const u8 sText_MusBattle30[] = _("MUSーBATTLE30");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgAnnai[] = _("MUSーRGーANNAI");
+static const u8 sText_MusRgAnnai[] = _("MUSーRGーANNAI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgSlot[] = _("MUSーRGーSLOT");
+static const u8 sText_MusRgSlot[] = _("MUSーRGーSLOT");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgAjito[] = _("MUSーRGーAJITO");
+static const u8 sText_MusRgAjito[] = _("MUSーRGーAJITO");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgGym[] = _("MUSーRGーGYM");
+static const u8 sText_MusRgGym[] = _("MUSーRGーGYM");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgPurin[] = _("MUSーRGーPURIN");
+static const u8 sText_MusRgPurin[] = _("MUSーRGーPURIN");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgDemo[] = _("MUSーRGーDEMO");
+static const u8 sText_MusRgDemo[] = _("MUSーRGーDEMO");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgTitle[] = _("MUSーRGーTITLE");
+static const u8 sText_MusRgTitle[] = _("MUSーRGーTITLE");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgGuren[] = _("MUSーRGーGUREN");
+static const u8 sText_MusRgGuren[] = _("MUSーRGーGUREN");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgShion[] = _("MUSーRGーSHION");
+static const u8 sText_MusRgShion[] = _("MUSーRGーSHION");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgKaihuku[] = _("MUSーRGーKAIHUKU");
+static const u8 sText_MusRgKaihuku[] = _("MUSーRGーKAIHUKU");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgCycling[] = _("MUSーRGーCYCLING");
+static const u8 sText_MusRgCycling[] = _("MUSーRGーCYCLING");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgRocket[] = _("MUSーRGーROCKET");
+static const u8 sText_MusRgRocket[] = _("MUSーRGーROCKET");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgShoujo[] = _("MUSーRGーSHOUJO");
+static const u8 sText_MusRgShoujo[] = _("MUSーRGーSHOUJO");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgShounen[] = _("MUSーRGーSHOUNEN");
+static const u8 sText_MusRgShounen[] = _("MUSーRGーSHOUNEN");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgDendou[] = _("MUSーRGーDENDOU");
+static const u8 sText_MusRgDendou[] = _("MUSーRGーDENDOU");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgTMori[] = _("MUSーRGーTーMORI");
+static const u8 sText_MusRgTMori[] = _("MUSーRGーTーMORI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgOtsukimi[] = _("MUSーRGーOTSUKIMI");
+static const u8 sText_MusRgOtsukimi[] = _("MUSーRGーOTSUKIMI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgPokeyashi[] = _("MUSーRGーPOKEYASHI");
+static const u8 sText_MusRgPokeyashi[] = _("MUSーRGーPOKEYASHI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgEnding[] = _("MUSーRGーENDING");
+static const u8 sText_MusRgEnding[] = _("MUSーRGーENDING");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgLoad01[] = _("MUSーRGーLOAD01");
+static const u8 sText_MusRgLoad01[] = _("MUSーRGーLOAD01");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgOpening[] = _("MUSーRGーOPENING");
+static const u8 sText_MusRgOpening[] = _("MUSーRGーOPENING");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgLoad02[] = _("MUSーRGーLOAD02");
+static const u8 sText_MusRgLoad02[] = _("MUSーRGーLOAD02");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgLoad03[] = _("MUSーRGーLOAD03");
+static const u8 sText_MusRgLoad03[] = _("MUSーRGーLOAD03");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgChampR[] = _("MUSーRGーCHAMPーR");
+static const u8 sText_MusRgChampR[] = _("MUSーRGーCHAMPーR");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgVsGym[] = _("MUSーRGーVSーGYM");
+static const u8 sText_MusRgVsGym[] = _("MUSーRGーVSーGYM");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgVsTore[] = _("MUSーRGーVSーTORE");
+static const u8 sText_MusRgVsTore[] = _("MUSーRGーVSーTORE");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgVsYasei[] = _("MUSーRGーVSーYASEI");
+static const u8 sText_MusRgVsYasei[] = _("MUSーRGーVSーYASEI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgVsLast[] = _("MUSーRGーVSーLAST");
+static const u8 sText_MusRgVsLast[] = _("MUSーRGーVSーLAST");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgMasara[] = _("MUSーRGーMASARA");
+static const u8 sText_MusRgMasara[] = _("MUSーRGーMASARA");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgKenkyu[] = _("MUSーRGーKENKYU");
+static const u8 sText_MusRgKenkyu[] = _("MUSーRGーKENKYU");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgOhkido[] = _("MUSーRGーOHKIDO");
+static const u8 sText_MusRgOhkido[] = _("MUSーRGーOHKIDO");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgPokecen[] = _("MUSーRGーPOKECEN");
+static const u8 sText_MusRgPokecen[] = _("MUSーRGーPOKECEN");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgSantoan[] = _("MUSーRGーSANTOAN");
+static const u8 sText_MusRgSantoan[] = _("MUSーRGーSANTOAN");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgNaminori[] = _("MUSーRGーNAMINORI");
+static const u8 sText_MusRgNaminori[] = _("MUSーRGーNAMINORI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgPTower[] = _("MUSーRGーPーTOWER");
+static const u8 sText_MusRgPTower[] = _("MUSーRGーPーTOWER");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgShiruhu[] = _("MUSーRGーSHIRUHU");
+static const u8 sText_MusRgShiruhu[] = _("MUSーRGーSHIRUHU");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgHanada[] = _("MUSーRGーHANADA");
+static const u8 sText_MusRgHanada[] = _("MUSーRGーHANADA");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgTamamusi[] = _("MUSーRGーTAMAMUSI");
+static const u8 sText_MusRgTamamusi[] = _("MUSーRGーTAMAMUSI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgWinTre[] = _("MUSーRGーWINーTRE");
+static const u8 sText_MusRgWinTre[] = _("MUSーRGーWINーTRE");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgWinYasei[] = _("MUSーRGーWINーYASEI");
+static const u8 sText_MusRgWinYasei[] = _("MUSーRGーWINーYASEI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgWinGym[] = _("MUSーRGーWINーGYM");
+static const u8 sText_MusRgWinGym[] = _("MUSーRGーWINーGYM");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgKuchiba[] = _("MUSーRGーKUCHIBA");
+static const u8 sText_MusRgKuchiba[] = _("MUSーRGーKUCHIBA");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgNibi[] = _("MUSーRGーNIBI");
+static const u8 sText_MusRgNibi[] = _("MUSーRGーNIBI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgRival1[] = _("MUSーRGーRIVAL1");
+static const u8 sText_MusRgRival1[] = _("MUSーRGーRIVAL1");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgRival2[] = _("MUSーRGーRIVAL2");
+static const u8 sText_MusRgRival2[] = _("MUSーRGーRIVAL2");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgFan2[] = _("MUSーRGーFAN2");
+static const u8 sText_MusRgFan2[] = _("MUSーRGーFAN2");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgFan5[] = _("MUSーRGーFAN5");
+static const u8 sText_MusRgFan5[] = _("MUSーRGーFAN5");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgFan6[] = _("MUSーRGーFAN6");
+static const u8 sText_MusRgFan6[] = _("MUSーRGーFAN6");
 
-SOUND_CHECK_DATA static const u8 sText_MusMeRgPhoto[] = _("MUSーMEーRGーPHOTO");
+static const u8 sText_MusMeRgPhoto[] = _("MUSーMEーRGーPHOTO");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgTitlerog[] = _("MUSーRGーTITLEROG");
+static const u8 sText_MusRgTitlerog[] = _("MUSーRGーTITLEROG");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgGetYasei[] = _("MUSーRGーGETーYASEI");
+static const u8 sText_MusRgGetYasei[] = _("MUSーRGーGETーYASEI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgSousa[] = _("MUSーRGーSOUSA");
+static const u8 sText_MusRgSousa[] = _("MUSーRGーSOUSA");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgSekaikan[] = _("MUSーRGーSEKAIKAN");
+static const u8 sText_MusRgSekaikan[] = _("MUSーRGーSEKAIKAN");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgSeibetu[] = _("MUSーRGーSEIBETU");
+static const u8 sText_MusRgSeibetu[] = _("MUSーRGーSEIBETU");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgJump[] = _("MUSーRGーJUMP");
+static const u8 sText_MusRgJump[] = _("MUSーRGーJUMP");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgUnion[] = _("MUSーRGーUNION");
+static const u8 sText_MusRgUnion[] = _("MUSーRGーUNION");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgNetwork[] = _("MUSーRGーNETWORK");
+static const u8 sText_MusRgNetwork[] = _("MUSーRGーNETWORK");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgOkurimono[] = _("MUSーRGーOKURIMONO");
+static const u8 sText_MusRgOkurimono[] = _("MUSーRGーOKURIMONO");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgKinomikui[] = _("MUSーRGーKINOMIKUI");
+static const u8 sText_MusRgKinomikui[] = _("MUSーRGーKINOMIKUI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgNanadungeon[] = _("MUSーRGーNANADUNGEON");
+static const u8 sText_MusRgNanadungeon[] = _("MUSーRGーNANADUNGEON");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgOshieTv[] = _("MUSーRGーOSHIEーTV");
+static const u8 sText_MusRgOshieTv[] = _("MUSーRGーOSHIEーTV");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgNanashima[] = _("MUSーRGーNANASHIMA");
+static const u8 sText_MusRgNanashima[] = _("MUSーRGーNANASHIMA");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgNanaiseki[] = _("MUSーRGーNANAISEKI");
+static const u8 sText_MusRgNanaiseki[] = _("MUSーRGーNANAISEKI");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgNana123[] = _("MUSーRGーNANA123");
+static const u8 sText_MusRgNana123[] = _("MUSーRGーNANA123");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgNana45[] = _("MUSーRGーNANA45");
+static const u8 sText_MusRgNana45[] = _("MUSーRGーNANA45");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgNana67[] = _("MUSーRGーNANA67");
+static const u8 sText_MusRgNana67[] = _("MUSーRGーNANA67");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgPokefue[] = _("MUSーRGーPOKEFUE");
+static const u8 sText_MusRgPokefue[] = _("MUSーRGーPOKEFUE");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgVsDeo[] = _("MUSーRGーVSーDEO");
+static const u8 sText_MusRgVsDeo[] = _("MUSーRGーVSーDEO");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgVsMyu2[] = _("MUSーRGーVSーMYU2");
+static const u8 sText_MusRgVsMyu2[] = _("MUSーRGーVSーMYU2");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgVsDen[] = _("MUSーRGーVSーDEN");
+static const u8 sText_MusRgVsDen[] = _("MUSーRGーVSーDEN");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgExeye[] = _("MUSーRGーEXEYE");
+static const u8 sText_MusRgExeye[] = _("MUSーRGーEXEYE");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgDeoeye[] = _("MUSーRGーDEOEYE");
+static const u8 sText_MusRgDeoeye[] = _("MUSーRGーDEOEYE");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgTTower[] = _("MUSーRGーTーTOWER");
+static const u8 sText_MusRgTTower[] = _("MUSーRGーTーTOWER");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgSlowmasara[] = _("MUSーRGーSLOWMASARA");
+static const u8 sText_MusRgSlowmasara[] = _("MUSーRGーSLOWMASARA");
 
-SOUND_CHECK_DATA static const u8 sText_MusRgTvnoize[] = _("MUSーRGーTVNOIZE");
+static const u8 sText_MusRgTvnoize[] = _("MUSーRGーTVNOIZE");
 
-SOUND_CHECK_DATA static const u8 sNamePadding[] = {0};
 
-SOUND_CHECK_DATA static const u8 *const sSoundEffectNames[] =
+
+static const u8 *const sSoundEffectNames[] =
 {
     [0] = sText_Stop,
     [SE_USE_ITEM] = sText_SeKaifuku,
@@ -1367,7 +1366,7 @@ SOUND_CHECK_DATA static const u8 *const sSoundEffectNames[] =
     [SE_SUDOWOODO_SHAKE] = sText_SeUssoki,
 };
 
-SOUND_CHECK_DATA static const u8 *const sMusicNames[] =
+static const u8 *const sMusicNames[] =
 {
     [0] = sText_Stop,
     [MUS_LITTLEROOT_TEST - SOUND_CHECK_MUSIC_ID_BASE] = sText_MusTetsuji,
@@ -1581,6 +1580,5 @@ SOUND_CHECK_DATA static const u8 *const sMusicNames[] =
     [MUS_RG_TEACHY_TV_MENU - SOUND_CHECK_MUSIC_ID_BASE] = sText_MusRgTvnoize,
 };
 
-#undef SOUND_CHECK_DATA
 
 #endif // GUARD_DATA_SOUND_CHECK_H
