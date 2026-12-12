@@ -30,21 +30,19 @@ static void AnimTask_ExtrasensoryDistortion_Step(u8 taskId);
 static void AnimTask_TransparentCloneGrowAndShrink_Step(u8 taskId);
 static void AnimPsychoBoost(struct Sprite *);
 
-#define BATTLE_ANIM_PSYCHIC_DATA __attribute__((section(".rodata.battle_anim_psychic_data")))
-
-static const union AffineAnimCmd sAffineAnim_PsychUpSpiral[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_PsychUpSpiral[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0xFFFE, 0xFFFE, -10, 120),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_PsychUpSpiral[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd *const sAffineAnims_PsychUpSpiral[] =
 {
     sAffineAnim_PsychUpSpiral,
 };
 
-const struct SpriteTemplate gPsychUpSpiralSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gPsychUpSpiralSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SPIRAL,
     .paletteTag = ANIM_TAG_SPIRAL,
@@ -55,7 +53,7 @@ const struct SpriteTemplate gPsychUpSpiralSpriteTemplate BATTLE_ANIM_PSYCHIC_DAT
     .callback = AnimSpriteOnMonPos,
 };
 
-const struct SpriteTemplate gLightScreenWallSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gLightScreenWallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GREEN_LIGHT_WALL,
     .paletteTag = ANIM_TAG_GREEN_LIGHT_WALL,
@@ -66,7 +64,7 @@ const struct SpriteTemplate gLightScreenWallSpriteTemplate BATTLE_ANIM_PSYCHIC_D
     .callback = AnimDefensiveWall,
 };
 
-const struct SpriteTemplate gReflectWallSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gReflectWallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_BLUE_LIGHT_WALL,
     .paletteTag = ANIM_TAG_BLUE_LIGHT_WALL,
@@ -77,7 +75,7 @@ const struct SpriteTemplate gReflectWallSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA 
     .callback = AnimDefensiveWall,
 };
 
-const struct SpriteTemplate gMirrorCoatWallSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gMirrorCoatWallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_RED_LIGHT_WALL,
     .paletteTag = ANIM_TAG_RED_LIGHT_WALL,
@@ -88,7 +86,7 @@ const struct SpriteTemplate gMirrorCoatWallSpriteTemplate BATTLE_ANIM_PSYCHIC_DA
     .callback = AnimDefensiveWall,
 };
 
-const struct SpriteTemplate gBarrierWallSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gBarrierWallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GRAY_LIGHT_WALL,
     .paletteTag = ANIM_TAG_GRAY_LIGHT_WALL,
@@ -99,7 +97,7 @@ const struct SpriteTemplate gBarrierWallSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA 
     .callback = AnimDefensiveWall,
 };
 
-const struct SpriteTemplate gMagicCoatWallSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gMagicCoatWallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ORANGE_LIGHT_WALL,
     .paletteTag = ANIM_TAG_ORANGE_LIGHT_WALL,
@@ -110,7 +108,7 @@ const struct SpriteTemplate gMagicCoatWallSpriteTemplate BATTLE_ANIM_PSYCHIC_DAT
     .callback = AnimDefensiveWall,
 };
 
-static const union AnimCmd sAnim_ReflectSparkle[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AnimCmd sAnim_ReflectSparkle[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_FRAME(16, 3),
@@ -120,12 +118,12 @@ static const union AnimCmd sAnim_ReflectSparkle[] BATTLE_ANIM_PSYCHIC_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_ReflectSparkle[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AnimCmd *const sAnims_ReflectSparkle[] =
 {
     sAnim_ReflectSparkle,
 };
 
-const struct SpriteTemplate gReflectSparkleSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gReflectSparkleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SPARKLE_4,
     .paletteTag = ANIM_TAG_SPARKLE_4,
@@ -136,7 +134,7 @@ const struct SpriteTemplate gReflectSparkleSpriteTemplate BATTLE_ANIM_PSYCHIC_DA
     .callback = AnimWallSparkle,
 };
 
-static const union AnimCmd sAnim_SpecialScreenSparkle[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AnimCmd sAnim_SpecialScreenSparkle[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(4, 5),
@@ -145,12 +143,12 @@ static const union AnimCmd sAnim_SpecialScreenSparkle[] BATTLE_ANIM_PSYCHIC_DATA
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_SpecialScreenSparkle[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AnimCmd *const sAnims_SpecialScreenSparkle[] =
 {
     sAnim_SpecialScreenSparkle,
 };
 
-const struct SpriteTemplate gSpecialScreenSparkleSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gSpecialScreenSparkleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SPARKLE_3,
     .paletteTag = ANIM_TAG_SPARKLE_3,
@@ -161,7 +159,7 @@ const struct SpriteTemplate gSpecialScreenSparkleSpriteTemplate BATTLE_ANIM_PSYC
     .callback = AnimWallSparkle,
 };
 
-const struct SpriteTemplate gGoldRingSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gGoldRingSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GOLD_RING,
     .paletteTag = ANIM_TAG_GOLD_RING,
@@ -172,7 +170,7 @@ const struct SpriteTemplate gGoldRingSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
     .callback = TranslateAnimSpriteToTargetMonLocation,
 };
 
-static const union AnimCmd sAnim_BentSpoon_0[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AnimCmd sAnim_BentSpoon_0[] =
 {
     ANIMCMD_FRAME(8, 60, .hFlip = TRUE),
     ANIMCMD_FRAME(16, 5, .hFlip = TRUE),
@@ -192,7 +190,7 @@ static const union AnimCmd sAnim_BentSpoon_0[] BATTLE_ANIM_PSYCHIC_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_BentSpoon_1[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AnimCmd sAnim_BentSpoon_1[] =
 {
     ANIMCMD_FRAME(8, 60),
     ANIMCMD_FRAME(16, 5),
@@ -212,13 +210,13 @@ static const union AnimCmd sAnim_BentSpoon_1[] BATTLE_ANIM_PSYCHIC_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_BentSpoon[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AnimCmd *const sAnims_BentSpoon[] =
 {
     sAnim_BentSpoon_0,
     sAnim_BentSpoon_1,
 };
 
-const struct SpriteTemplate gBentSpoonSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gBentSpoonSpriteTemplate =
 {
     .tileTag = ANIM_TAG_BENT_SPOON,
     .paletteTag = ANIM_TAG_BENT_SPOON,
@@ -229,7 +227,7 @@ const struct SpriteTemplate gBentSpoonSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
     .callback = AnimBentSpoon,
 };
 
-static const union AnimCmd sAnim_QuestionMark[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AnimCmd sAnim_QuestionMark[] =
 {
     ANIMCMD_FRAME(0, 6),
     ANIMCMD_FRAME(16, 6),
@@ -241,12 +239,12 @@ static const union AnimCmd sAnim_QuestionMark[] BATTLE_ANIM_PSYCHIC_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_QuestionMark[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AnimCmd *const sAnims_QuestionMark[] =
 {
     sAnim_QuestionMark,
 };
 
-static const union AffineAnimCmd sAffineAnim_QuestionMark[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_QuestionMark[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 4, 4),
     AFFINEANIMCMD_FRAME(0, 0, -4, 8),
@@ -255,12 +253,12 @@ static const union AffineAnimCmd sAffineAnim_QuestionMark[] BATTLE_ANIM_PSYCHIC_
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_QuestionMark[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd *const sAffineAnims_QuestionMark[] =
 {
     sAffineAnim_QuestionMark,
 };
 
-const struct SpriteTemplate gQuestionMarkSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gQuestionMarkSpriteTemplate =
 {
     .tileTag = ANIM_TAG_AMNESIA,
     .paletteTag = ANIM_TAG_AMNESIA,
@@ -271,7 +269,7 @@ const struct SpriteTemplate gQuestionMarkSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA
     .callback = AnimQuestionMark,
 };
 
-static const union AffineAnimCmd sAffineAnim_MeditateStretchAttacker[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_MeditateStretchAttacker[] =
 {
     AFFINEANIMCMD_FRAME(-8, 10, 0, 16),
     AFFINEANIMCMD_FRAME(18, -18, 0, 16),
@@ -279,14 +277,14 @@ static const union AffineAnimCmd sAffineAnim_MeditateStretchAttacker[] BATTLE_AN
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Teleport[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_Teleport[] =
 {
     AFFINEANIMCMD_FRAME(64, -4, 0, 20),
     AFFINEANIMCMD_FRAME(0, 0, 0, -56),
     AFFINEANIMCMD_END,
 };
 
-const struct SpriteTemplate gImprisonOrbSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gImprisonOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HOLLOW_ORB,
     .paletteTag = ANIM_TAG_HOLLOW_ORB,
@@ -297,7 +295,7 @@ const struct SpriteTemplate gImprisonOrbSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA 
     .callback = SpriteCallbackDummy,
 };
 
-const struct SpriteTemplate gRedXSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gRedXSpriteTemplate =
 {
     .tileTag = ANIM_TAG_X_SIGN,
     .paletteTag = ANIM_TAG_X_SIGN,
@@ -308,14 +306,14 @@ const struct SpriteTemplate gRedXSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
     .callback = AnimRedX,
 };
 
-static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_0[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_0[] =
 {
     AFFINEANIMCMD_FRAME(0xFFF8, 0xFFF8, 0, 8),
     AFFINEANIMCMD_FRAME(0x8, 0x8, 0, 8),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_1[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_1[] =
 {
     AFFINEANIMCMD_FRAME(0xF0, 0xF0, 0, 0),
     AFFINEANIMCMD_FRAME(0xFFF8, 0xFFF8, 0, 6),
@@ -324,7 +322,7 @@ static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_1[] BATTLE_ANIM_PSYCHI
     AFFINEANIMCMD_JUMP(1),
 };
 
-static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_2[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_2[] =
 {
     AFFINEANIMCMD_FRAME(0xD0, 0xD0, 0, 0),
     AFFINEANIMCMD_FRAME(0xFFF8, 0xFFF8, 0, 4),
@@ -333,7 +331,7 @@ static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_2[] BATTLE_ANIM_PSYCHI
     AFFINEANIMCMD_JUMP(1),
 };
 
-static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_3[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_3[] =
 {
     AFFINEANIMCMD_FRAME(0xB0, 0xB0, 0, 0),
     AFFINEANIMCMD_FRAME(0xFFF8, 0xFFF8, 0, 2),
@@ -342,7 +340,7 @@ static const union AffineAnimCmd sAffineAnim_SkillSwapOrb_3[] BATTLE_ANIM_PSYCHI
     AFFINEANIMCMD_JUMP(1),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_SkillSwapOrb[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd *const sAffineAnims_SkillSwapOrb[] =
 {
     sAffineAnim_SkillSwapOrb_0,
     sAffineAnim_SkillSwapOrb_1,
@@ -350,7 +348,7 @@ static const union AffineAnimCmd *const sAffineAnims_SkillSwapOrb[] BATTLE_ANIM_
     sAffineAnim_SkillSwapOrb_3,
 };
 
-const struct SpriteTemplate gSkillSwapOrbSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gSkillSwapOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_BLUEGREEN_ORB,
     .paletteTag = ANIM_TAG_BLUEGREEN_ORB,
@@ -361,19 +359,19 @@ const struct SpriteTemplate gSkillSwapOrbSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA
     .callback = AnimSkillSwapOrb,
 };
 
-static const union AffineAnimCmd sAffineAnim_LusterPurgeCircle[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_LusterPurgeCircle[] =
 {
     AFFINEANIMCMD_FRAME(0x20, 0x20, 0, 0),
     AFFINEANIMCMD_FRAME(0x4, 0x4, 0, 120),
     AFFINEANIMCMD_END_ALT(1),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_LusterPurgeCircle[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd *const sAffineAnims_LusterPurgeCircle[] =
 {
     sAffineAnim_LusterPurgeCircle,
 };
 
-const struct SpriteTemplate gLusterPurgeCircleSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gLusterPurgeCircleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WHITE_CIRCLE_OF_LIGHT,
     .paletteTag = ANIM_TAG_WHITE_CIRCLE_OF_LIGHT,
@@ -384,7 +382,7 @@ const struct SpriteTemplate gLusterPurgeCircleSpriteTemplate BATTLE_ANIM_PSYCHIC
     .callback = AnimSpriteOnMonPos,
 };
 
-static const union AffineAnimCmd sAffineAnim_PsychoBoostOrb_0[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_PsychoBoostOrb_0[] =
 {
     AFFINEANIMCMD_FRAME(0x20, 0x20, 0, 0),
     AFFINEANIMCMD_FRAME(0x10, 0x10, 0, 17),
@@ -399,19 +397,19 @@ static const union AffineAnimCmd sAffineAnim_PsychoBoostOrb_0[] BATTLE_ANIM_PSYC
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_PsychoBoostOrb_1[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd sAffineAnim_PsychoBoostOrb_1[] =
 {
     AFFINEANIMCMD_FRAME(0xFFEC, 0x18, 0, 15),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_PsychoBoostOrb[] BATTLE_ANIM_PSYCHIC_DATA =
+static const union AffineAnimCmd *const sAffineAnims_PsychoBoostOrb[] =
 {
     sAffineAnim_PsychoBoostOrb_0,
     sAffineAnim_PsychoBoostOrb_1,
 };
 
-const struct SpriteTemplate gPsychoBoostOrbSpriteTemplate BATTLE_ANIM_PSYCHIC_DATA =
+const struct SpriteTemplate gPsychoBoostOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_CIRCLE_OF_LIGHT,
     .paletteTag = ANIM_TAG_CIRCLE_OF_LIGHT,
@@ -423,8 +421,6 @@ const struct SpriteTemplate gPsychoBoostOrbSpriteTemplate BATTLE_ANIM_PSYCHIC_DA
 };
 
 // For the rectangular wall sprite used by Reflect, Mirror Coat, etc
-#undef BATTLE_ANIM_PSYCHIC_DATA
-
 static void AnimDefensiveWall(struct Sprite *sprite)
 {
     u8 isContest = IsContest();

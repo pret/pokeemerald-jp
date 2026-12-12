@@ -54,22 +54,20 @@ static void AnimThrowIceBall(struct Sprite *);
 static void InitIceBallParticle(struct Sprite *);
 static void AnimIceBallParticle(struct Sprite *);
 
-#define BATTLE_ANIM_ICE_DATA __attribute__((section(".rodata.battle_anim_ice_data")))
-
-static const union AnimCmd sAnim_Unused[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_Unused[] =
 {
     ANIMCMD_FRAME(0, 5, .hFlip = TRUE),
     ANIMCMD_FRAME(1, 5, .hFlip = TRUE),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_Unused[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd *const sAnims_Unused[] =
 {
     sAnim_Unused,
 };
 
 // Unused
-static const struct SpriteTemplate sUnusedIceCrystalThrowSpriteTemplate BATTLE_ANIM_ICE_DATA =
+static const struct SpriteTemplate sUnusedIceCrystalThrowSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -80,37 +78,37 @@ static const struct SpriteTemplate sUnusedIceCrystalThrowSpriteTemplate BATTLE_A
     .callback = AnimUnusedIceCrystalThrow,
 };
 
-static const union AnimCmd sAnim_IceCrystalLargeChunk[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_IceCrystalLargeChunk[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_IceCrystalLarge[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_IceCrystalLarge[] =
 {
     ANIMCMD_FRAME(4, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_IceCrystalSmall[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_IceCrystalSmall[] =
 {
     ANIMCMD_FRAME(6, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Snowball[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_Snowball[] =
 {
     ANIMCMD_FRAME(7, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_BlizzardIceCrystal[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_BlizzardIceCrystal[] =
 {
     ANIMCMD_FRAME(8, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_SmallBubblePair[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_SmallBubblePair[] =
 {
     ANIMCMD_FRAME(12, 6),
     ANIMCMD_FRAME(13, 6),
@@ -118,48 +116,48 @@ static const union AnimCmd sAnim_SmallBubblePair[] BATTLE_ANIM_ICE_DATA =
 };
 
 // Unused, contains just the top left corner of the large ice crystal
-static const union AnimCmd *const sAnims_IceCrystalLargeChunk[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd *const sAnims_IceCrystalLargeChunk[] =
 {
     sAnim_IceCrystalLargeChunk,
 };
 
-static const union AnimCmd *const sAnims_IceCrystalLarge[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd *const sAnims_IceCrystalLarge[] =
 {
     sAnim_IceCrystalLarge,
 };
 
-static const union AnimCmd *const sAnims_IceCrystalSmall[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd *const sAnims_IceCrystalSmall[] =
 {
     sAnim_IceCrystalSmall,
 };
 
-static const union AnimCmd *const sAnims_Snowball[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd *const sAnims_Snowball[] =
 {
     sAnim_Snowball,
 };
 
-static const union AnimCmd *const sAnims_BlizzardIceCrystal[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd *const sAnims_BlizzardIceCrystal[] =
 {
     sAnim_BlizzardIceCrystal,
 };
 
-const union AnimCmd *const gAnims_SmallBubblePair[] BATTLE_ANIM_ICE_DATA =
+const union AnimCmd *const gAnims_SmallBubblePair[] =
 {
     sAnim_SmallBubblePair,
 };
 
-static const union AffineAnimCmd sAffineAnim_IceCrystalSpiralInwardLarge[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_IceCrystalSpiralInwardLarge[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 40, 1),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_IceCrystalSpiralInwardLarge[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd *const sAffineAnims_IceCrystalSpiralInwardLarge[] =
 {
     sAffineAnim_IceCrystalSpiralInwardLarge,
 };
 
-const struct SpriteTemplate gIceCrystalSpiralInwardLarge BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gIceCrystalSpiralInwardLarge =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -170,7 +168,7 @@ const struct SpriteTemplate gIceCrystalSpiralInwardLarge BATTLE_ANIM_ICE_DATA =
     .callback = AnimIcePunchSwirlingParticle,
 };
 
-const struct SpriteTemplate gIceCrystalSpiralInwardSmall BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gIceCrystalSpiralInwardSmall =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -181,18 +179,18 @@ const struct SpriteTemplate gIceCrystalSpiralInwardSmall BATTLE_ANIM_ICE_DATA =
     .callback = AnimIcePunchSwirlingParticle,
 };
 
-static const union AffineAnimCmd sAffineAnim_IceBeamInnerCrystal[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_IceBeamInnerCrystal[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 10, 1),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_IceBeamInnerCrystal[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd *const sAffineAnims_IceBeamInnerCrystal[] =
 {
     sAffineAnim_IceBeamInnerCrystal,
 };
 
-const struct SpriteTemplate gIceBeamInnerCrystalSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gIceBeamInnerCrystalSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -203,7 +201,7 @@ const struct SpriteTemplate gIceBeamInnerCrystalSpriteTemplate BATTLE_ANIM_ICE_D
     .callback = AnimIceBeamParticle,
 };
 
-const struct SpriteTemplate gIceBeamOuterCrystalSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gIceBeamOuterCrystalSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -214,7 +212,7 @@ const struct SpriteTemplate gIceBeamOuterCrystalSpriteTemplate BATTLE_ANIM_ICE_D
     .callback = AnimIceBeamParticle,
 };
 
-static const union AffineAnimCmd sAffineAnim_IceCrystalHit[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_IceCrystalHit[] =
 {
     AFFINEANIMCMD_FRAME(0xCE, 0xCE, 0, 0),
     AFFINEANIMCMD_FRAME(0x5, 0x5, 0, 10),
@@ -222,12 +220,12 @@ static const union AffineAnimCmd sAffineAnim_IceCrystalHit[] BATTLE_ANIM_ICE_DAT
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_IceCrystalHit[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd *const sAffineAnims_IceCrystalHit[] =
 {
     sAffineAnim_IceCrystalHit,
 };
 
-const struct SpriteTemplate gIceCrystalHitLargeSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gIceCrystalHitLargeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -238,7 +236,7 @@ const struct SpriteTemplate gIceCrystalHitLargeSpriteTemplate BATTLE_ANIM_ICE_DA
     .callback = AnimIceEffectParticle,
 };
 
-const struct SpriteTemplate gIceCrystalHitSmallSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gIceCrystalHitSmallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -249,7 +247,7 @@ const struct SpriteTemplate gIceCrystalHitSmallSpriteTemplate BATTLE_ANIM_ICE_DA
     .callback = AnimIceEffectParticle,
 };
 
-const struct SpriteTemplate gSwirlingSnowballSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gSwirlingSnowballSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -260,7 +258,7 @@ const struct SpriteTemplate gSwirlingSnowballSpriteTemplate BATTLE_ANIM_ICE_DATA
     .callback = AnimSwirlingSnowball,
 };
 
-const struct SpriteTemplate gBlizzardIceCrystalSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gBlizzardIceCrystalSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -271,7 +269,7 @@ const struct SpriteTemplate gBlizzardIceCrystalSpriteTemplate BATTLE_ANIM_ICE_DA
     .callback = AnimMoveParticleBeyondTarget,
 };
 
-const struct SpriteTemplate gPowderSnowSnowballSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gPowderSnowSnowballSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -282,7 +280,7 @@ const struct SpriteTemplate gPowderSnowSnowballSpriteTemplate BATTLE_ANIM_ICE_DA
     .callback = AnimMoveParticleBeyondTarget,
 };
 
-static const union AnimCmd sAnim_IceGroundSpike[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_IceGroundSpike[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(2, 5),
@@ -294,12 +292,12 @@ static const union AnimCmd sAnim_IceGroundSpike[] BATTLE_ANIM_ICE_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_IceGroundSpike[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd *const sAnims_IceGroundSpike[] =
 {
     sAnim_IceGroundSpike,
 };
 
-const struct SpriteTemplate gIceGroundSpikeSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gIceGroundSpikeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_SPIKES,
     .paletteTag = ANIM_TAG_ICE_SPIKES,
@@ -310,19 +308,19 @@ const struct SpriteTemplate gIceGroundSpikeSpriteTemplate BATTLE_ANIM_ICE_DATA =
     .callback = AnimWaveFromCenterOfTarget,
 };
 
-static const union AnimCmd sAnim_Cloud[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_Cloud[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_FRAME(8, 8),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_Cloud[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd *const sAnims_Cloud[] =
 {
     sAnim_Cloud,
 };
 
-const struct SpriteTemplate gMistCloudSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gMistCloudSpriteTemplate =
 {
     .tileTag = ANIM_TAG_MIST_CLOUD,
     .paletteTag = ANIM_TAG_MIST_CLOUD,
@@ -333,7 +331,7 @@ const struct SpriteTemplate gMistCloudSpriteTemplate BATTLE_ANIM_ICE_DATA =
     .callback = InitSwirlingFogAnim,
 };
 
-const struct SpriteTemplate gSmogCloudSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gSmogCloudSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PURPLE_GAS_CLOUD,
     .paletteTag = ANIM_TAG_PURPLE_GAS_CLOUD,
@@ -344,12 +342,12 @@ const struct SpriteTemplate gSmogCloudSpriteTemplate BATTLE_ANIM_ICE_DATA =
     .callback = InitSwirlingFogAnim,
 };
 
-static const u8 sHazeBlendAmounts[] BATTLE_ANIM_ICE_DATA =
+static const u8 sHazeBlendAmounts[] =
 {
     0, 1, 2, 2, 2, 2, 3, 4, 4, 4, 5, 6, 6, 6, 6, 7, 8, 8, 8, 9,
 };
 
-const struct SpriteTemplate gMistBallSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gMistBallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_BUBBLES,
     .paletteTag = ANIM_TAG_SMALL_BUBBLES,
@@ -360,12 +358,12 @@ const struct SpriteTemplate gMistBallSpriteTemplate BATTLE_ANIM_ICE_DATA =
     .callback = AnimThrowMistBall,
 };
 
-static const u8 sMistBlendAmounts[] BATTLE_ANIM_ICE_DATA =
+static const u8 sMistBlendAmounts[] =
 {
     0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5,
 };
 
-const struct SpriteTemplate gPoisonGasCloudSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gPoisonGasCloudSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PURPLE_GAS_CLOUD,
     .paletteTag = ANIM_TAG_PURPLE_GAS_CLOUD,
@@ -376,7 +374,7 @@ const struct SpriteTemplate gPoisonGasCloudSpriteTemplate BATTLE_ANIM_ICE_DATA =
     .callback = InitPoisonGasCloudAnim,
 };
 
-static const struct HailStruct sHailCoordData[] BATTLE_ANIM_ICE_DATA =
+static const struct HailStruct sHailCoordData[] =
 {
     {.x = 100, .y = 120, .bPosition = B_POSITION_PLAYER_LEFT,    .type = HAILSTRUCTTYPE_FIXED_POSITION},
     {.x = 85,  .y = 120, .bPosition = B_POSITION_PLAYER_LEFT,    .type = HAILSTRUCTTYPE_NEGATIVE_POS_MOD},
@@ -390,43 +388,43 @@ static const struct HailStruct sHailCoordData[] BATTLE_ANIM_ICE_DATA =
     {.x = 38,  .y = 120, .bPosition = B_POSITION_PLAYER_RIGHT,   .type = HAILSTRUCTTYPE_NEGATIVE_POS_MOD},
 };
 
-static const union AffineAnimCmd sAffineAnim_HailParticle_0[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_HailParticle_0[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_HailParticle_1[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_HailParticle_1[] =
 {
     AFFINEANIMCMD_FRAME(0xF0, 0xF0, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_HailParticle_2[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_HailParticle_2[] =
 {
     AFFINEANIMCMD_FRAME(0xE0, 0xE0, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_WeatherBallIceDown[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_WeatherBallIceDown[] =
 {
     AFFINEANIMCMD_FRAME(0x150, 0x150, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_HailParticle[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd *const sAffineAnims_HailParticle[] =
 {
     sAffineAnim_HailParticle_0,
     sAffineAnim_HailParticle_1,
     sAffineAnim_HailParticle_2,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_WeatherBallIceDown[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd *const sAffineAnims_WeatherBallIceDown[] =
 {
     sAffineAnim_WeatherBallIceDown,
 };
 
-const struct SpriteTemplate gHailParticleSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gHailParticleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HAIL,
     .paletteTag = ANIM_TAG_HAIL,
@@ -437,7 +435,7 @@ const struct SpriteTemplate gHailParticleSpriteTemplate BATTLE_ANIM_ICE_DATA =
     .callback = AnimHailBegin,
 };
 
-const struct SpriteTemplate gWeatherBallIceDownSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gWeatherBallIceDownSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HAIL,
     .paletteTag = ANIM_TAG_HAIL,
@@ -448,13 +446,13 @@ const struct SpriteTemplate gWeatherBallIceDownSpriteTemplate BATTLE_ANIM_ICE_DA
     .callback = AnimWeatherBallDown,
 };
 
-static const union AnimCmd sAnim_IceBallChunk_0[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_IceBallChunk_0[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_IceBallChunk_1[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd sAnim_IceBallChunk_1[] =
 {
     ANIMCMD_FRAME(16, 4),
     ANIMCMD_FRAME(32, 4),
@@ -463,43 +461,43 @@ static const union AnimCmd sAnim_IceBallChunk_1[] BATTLE_ANIM_ICE_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_IceBallChunk[] BATTLE_ANIM_ICE_DATA =
+static const union AnimCmd *const sAnims_IceBallChunk[] =
 {
     sAnim_IceBallChunk_0,
     sAnim_IceBallChunk_1,
 };
 
-static const union AffineAnimCmd sAffineAnim_IceBallChunk_0[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_IceBallChunk_0[] =
 {
     AFFINEANIMCMD_FRAME(0xE0, 0xE0, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_IceBallChunk_1[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_IceBallChunk_1[] =
 {
     AFFINEANIMCMD_FRAME(0x118, 0x118, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_IceBallChunk_2[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_IceBallChunk_2[] =
 {
     AFFINEANIMCMD_FRAME(0x150, 0x150, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_IceBallChunk_3[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_IceBallChunk_3[] =
 {
     AFFINEANIMCMD_FRAME(0x180, 0x180, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_IceBallChunk_4[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd sAffineAnim_IceBallChunk_4[] =
 {
     AFFINEANIMCMD_FRAME(0x1C0, 0x1C0, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_IceBallChunk[] BATTLE_ANIM_ICE_DATA =
+static const union AffineAnimCmd *const sAffineAnims_IceBallChunk[] =
 {
     sAffineAnim_IceBallChunk_0,
     sAffineAnim_IceBallChunk_1,
@@ -508,7 +506,7 @@ static const union AffineAnimCmd *const sAffineAnims_IceBallChunk[] BATTLE_ANIM_
     sAffineAnim_IceBallChunk_4,
 };
 
-const struct SpriteTemplate gIceBallChunkSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gIceBallChunkSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CHUNK,
     .paletteTag = ANIM_TAG_ICE_CHUNK,
@@ -519,7 +517,7 @@ const struct SpriteTemplate gIceBallChunkSpriteTemplate BATTLE_ANIM_ICE_DATA =
     .callback = InitIceBallAnim,
 };
 
-const struct SpriteTemplate gIceBallImpactShardSpriteTemplate BATTLE_ANIM_ICE_DATA =
+const struct SpriteTemplate gIceBallImpactShardSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICE_CRYSTALS,
     .paletteTag = ANIM_TAG_ICE_CRYSTALS,
@@ -531,8 +529,6 @@ const struct SpriteTemplate gIceBallImpactShardSpriteTemplate BATTLE_ANIM_ICE_DA
 };
 
 // Unused
-#undef BATTLE_ANIM_ICE_DATA
-
 static void AnimUnusedIceCrystalThrow(struct Sprite *sprite)
 {
     s16 targetX, targetY, attackerX, attackerY;

@@ -16,11 +16,9 @@ static void UpdateDragonDanceScanlineEffect(struct Task *task);
 static void AnimOverheatFlame(struct Sprite *);
 static void AnimOverheatFlame_Step(struct Sprite *);
 
-extern u16 sUnusedOverheatData[7];
+EWRAM_DATA static u16 sUnusedOverheatData[7] = {0};
 
-#define BATTLE_ANIM_DRAGON_DATA __attribute__((section(".rodata.battle_anim_dragon_data")))
-
-static const union AnimCmd sAnim_OutrageOverheatFire_0[] BATTLE_ANIM_DRAGON_DATA =
+static const union AnimCmd sAnim_OutrageOverheatFire_0[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(16, 4),
@@ -30,12 +28,12 @@ static const union AnimCmd sAnim_OutrageOverheatFire_0[] BATTLE_ANIM_DRAGON_DATA
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_OutrageOverheatFire[] BATTLE_ANIM_DRAGON_DATA =
+static const union AnimCmd *const sAnims_OutrageOverheatFire[] =
 {
     sAnim_OutrageOverheatFire_0,
 };
 
-const struct SpriteTemplate gOutrageFlameSpriteTemplate BATTLE_ANIM_DRAGON_DATA =
+const struct SpriteTemplate gOutrageFlameSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -46,7 +44,7 @@ const struct SpriteTemplate gOutrageFlameSpriteTemplate BATTLE_ANIM_DRAGON_DATA 
     .callback = AnimOutrageFlame,
 };
 
-static const union AnimCmd sAnim_DragonBreathFire_0[] BATTLE_ANIM_DRAGON_DATA =
+static const union AnimCmd sAnim_DragonBreathFire_0[] =
 {
     ANIMCMD_FRAME(16, 3),
     ANIMCMD_FRAME(32, 3),
@@ -54,7 +52,7 @@ static const union AnimCmd sAnim_DragonBreathFire_0[] BATTLE_ANIM_DRAGON_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_DragonBreathFire_1[] BATTLE_ANIM_DRAGON_DATA =
+static const union AnimCmd sAnim_DragonBreathFire_1[] =
 {
     ANIMCMD_FRAME(16, 3, .vFlip = TRUE, .hFlip = TRUE),
     ANIMCMD_FRAME(32, 3, .vFlip = TRUE, .hFlip = TRUE),
@@ -62,33 +60,33 @@ static const union AnimCmd sAnim_DragonBreathFire_1[] BATTLE_ANIM_DRAGON_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_DragonBreathFire[] BATTLE_ANIM_DRAGON_DATA =
+static const union AnimCmd *const sAnims_DragonBreathFire[] =
 {
     sAnim_DragonBreathFire_0,
     sAnim_DragonBreathFire_1,
 };
 
-static const union AffineAnimCmd sAffineAnim_DragonBreathFire_0[] BATTLE_ANIM_DRAGON_DATA =
+static const union AffineAnimCmd sAffineAnim_DragonBreathFire_0[] =
 {
     AFFINEANIMCMD_FRAME(0x50, 0x50, 127, 0),
     AFFINEANIMCMD_FRAME(0xD, 0xD, 0, 100),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_DragonBreathFire_1[] BATTLE_ANIM_DRAGON_DATA =
+static const union AffineAnimCmd sAffineAnim_DragonBreathFire_1[] =
 {
     AFFINEANIMCMD_FRAME(0x50, 0x50, 0, 0),
     AFFINEANIMCMD_FRAME(0xD, 0xD, 0, 100),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_DragonBreathFire[] BATTLE_ANIM_DRAGON_DATA =
+static const union AffineAnimCmd *const sAffineAnims_DragonBreathFire[] =
 {
     sAffineAnim_DragonBreathFire_0,
     sAffineAnim_DragonBreathFire_1,
 };
 
-const struct SpriteTemplate gDragonBreathFireSpriteTemplate BATTLE_ANIM_DRAGON_DATA =
+const struct SpriteTemplate gDragonBreathFireSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -99,7 +97,7 @@ const struct SpriteTemplate gDragonBreathFireSpriteTemplate BATTLE_ANIM_DRAGON_D
     .callback = AnimDragonFireToTarget,
 };
 
-static const union AnimCmd sAnim_DragonRageFirePlume[] BATTLE_ANIM_DRAGON_DATA =
+static const union AnimCmd sAnim_DragonRageFirePlume[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(16, 5),
@@ -109,12 +107,12 @@ static const union AnimCmd sAnim_DragonRageFirePlume[] BATTLE_ANIM_DRAGON_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_DragonRageFirePlume[] BATTLE_ANIM_DRAGON_DATA =
+static const union AnimCmd *const sAnims_DragonRageFirePlume[] =
 {
     sAnim_DragonRageFirePlume,
 };
 
-const struct SpriteTemplate gDragonRageFirePlumeSpriteTemplate BATTLE_ANIM_DRAGON_DATA =
+const struct SpriteTemplate gDragonRageFirePlumeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_FIRE_PLUME,
     .paletteTag = ANIM_TAG_FIRE_PLUME,
@@ -125,7 +123,7 @@ const struct SpriteTemplate gDragonRageFirePlumeSpriteTemplate BATTLE_ANIM_DRAGO
     .callback = AnimDragonRageFirePlume,
 };
 
-static const union AnimCmd sAnim_DragonRageFire[] BATTLE_ANIM_DRAGON_DATA =
+static const union AnimCmd sAnim_DragonRageFire[] =
 {
     ANIMCMD_FRAME(16, 3),
     ANIMCMD_FRAME(32, 3),
@@ -133,31 +131,31 @@ static const union AnimCmd sAnim_DragonRageFire[] BATTLE_ANIM_DRAGON_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_DragonRageFire[] BATTLE_ANIM_DRAGON_DATA =
+static const union AnimCmd *const sAnims_DragonRageFire[] =
 {
     sAnim_DragonRageFire,
     sAnim_DragonRageFire,
 };
 
-static const union AffineAnimCmd sAffineAnim_DragonRageFire_0[] BATTLE_ANIM_DRAGON_DATA =
+static const union AffineAnimCmd sAffineAnim_DragonRageFire_0[] =
 {
     AFFINEANIMCMD_FRAME(0x64, 0x64, 127, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_DragonRageFire_1[] BATTLE_ANIM_DRAGON_DATA =
+static const union AffineAnimCmd sAffineAnim_DragonRageFire_1[] =
 {
     AFFINEANIMCMD_FRAME(0x64, 0x64, 0, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_DragonRageFire[] BATTLE_ANIM_DRAGON_DATA =
+static const union AffineAnimCmd *const sAffineAnims_DragonRageFire[] =
 {
     sAffineAnim_DragonRageFire_0,
     sAffineAnim_DragonRageFire_1,
 };
 
-const struct SpriteTemplate gDragonRageFireSpitSpriteTemplate BATTLE_ANIM_DRAGON_DATA =
+const struct SpriteTemplate gDragonRageFireSpitSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -168,7 +166,7 @@ const struct SpriteTemplate gDragonRageFireSpitSpriteTemplate BATTLE_ANIM_DRAGON
     .callback = AnimDragonFireToTarget,
 };
 
-const struct SpriteTemplate gDragonDanceOrbSpriteTemplate BATTLE_ANIM_DRAGON_DATA =
+const struct SpriteTemplate gDragonDanceOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HOLLOW_ORB,
     .paletteTag = ANIM_TAG_HOLLOW_ORB,
@@ -179,7 +177,7 @@ const struct SpriteTemplate gDragonDanceOrbSpriteTemplate BATTLE_ANIM_DRAGON_DAT
     .callback = AnimDragonDanceOrb,
 };
 
-const struct SpriteTemplate gOverheatFlameSpriteTemplate BATTLE_ANIM_DRAGON_DATA =
+const struct SpriteTemplate gOverheatFlameSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -189,8 +187,6 @@ const struct SpriteTemplate gOverheatFlameSpriteTemplate BATTLE_ANIM_DRAGON_DATA
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = AnimOverheatFlame,
 };
-
-#undef BATTLE_ANIM_DRAGON_DATA
 
 
 static void AnimOutrageFlame(struct Sprite *sprite)

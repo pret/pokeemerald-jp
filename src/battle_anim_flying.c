@@ -26,7 +26,7 @@ static void AnimWhirlwindLine_Step(struct Sprite *);
 static void AnimBounceBallShrink(struct Sprite *);
 static void AnimBounceBallLand(struct Sprite *);
 static void AnimDiveBall(struct Sprite *);
-void AnimDiveBall_Step1(struct Sprite *);
+static void AnimDiveBall_Step1(struct Sprite *);
 static void AnimDiveBall_Step2(struct Sprite *);
 static void AnimDiveWaterSplash(struct Sprite *);
 static void AnimSprayWaterDroplet(struct Sprite *);
@@ -34,11 +34,9 @@ static void AnimSprayWaterDroplet_Step(struct Sprite *);
 static void AnimUnusedFlashingLight(struct Sprite *);
 static void AnimUnusedFlashingLight_Step(struct Sprite *);
 static void AnimSkyAttackBird(struct Sprite *);
-void AnimSkyAttackBird_Step(struct Sprite *);
+static void AnimSkyAttackBird_Step(struct Sprite *);
 
-#define BATTLE_ANIM_FLYING_DATA __attribute__((section(".rodata.battle_anim_flying_data")))
-
-const struct SpriteTemplate gEllipticalGustSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gEllipticalGustSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GUST,
     .paletteTag = ANIM_TAG_GUST,
@@ -49,19 +47,19 @@ const struct SpriteTemplate gEllipticalGustSpriteTemplate BATTLE_ANIM_FLYING_DAT
     .callback = AnimEllipticalGust,
 };
 
-static const union AffineAnimCmd sAffineAnim_GustToTarget[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd sAffineAnim_GustToTarget[] =
 {
     AFFINEANIMCMD_FRAME(0x10, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0xA, 0x0, 0, 24),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_GustToTarget[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd *const sAffineAnims_GustToTarget[] =
 {
     sAffineAnim_GustToTarget,
 };
 
-const struct SpriteTemplate gGustToTargetSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gGustToTargetSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GUST,
     .paletteTag = ANIM_TAG_GUST,
@@ -72,7 +70,7 @@ const struct SpriteTemplate gGustToTargetSpriteTemplate BATTLE_ANIM_FLYING_DATA 
     .callback = AnimGustToTarget,
 };
 
-static const union AnimCmd sAffineAnim_AirWaveCrescent[] BATTLE_ANIM_FLYING_DATA =
+static const union AnimCmd sAffineAnim_AirWaveCrescent[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_FRAME(0, 3, .hFlip = TRUE),
@@ -81,12 +79,12 @@ static const union AnimCmd sAffineAnim_AirWaveCrescent[] BATTLE_ANIM_FLYING_DATA
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAffineAnims_AirWaveCrescent[] BATTLE_ANIM_FLYING_DATA =
+static const union AnimCmd *const sAffineAnims_AirWaveCrescent[] =
 {
     sAffineAnim_AirWaveCrescent,
 };
 
-const struct SpriteTemplate gAirWaveCrescentSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gAirWaveCrescentSpriteTemplate =
 {
     .tileTag = ANIM_TAG_AIR_WAVE_2,
     .paletteTag = ANIM_TAG_AIR_WAVE_2,
@@ -97,7 +95,7 @@ const struct SpriteTemplate gAirWaveCrescentSpriteTemplate BATTLE_ANIM_FLYING_DA
     .callback = AnimAirWaveCrescent,
 };
 
-static const union AffineAnimCmd sAffineAnim_FlyBallUp[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd sAffineAnim_FlyBallUp[] =
 {
     AFFINEANIMCMD_FRAME(0x10, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x28, 0x0, 0, 6),
@@ -106,30 +104,30 @@ static const union AffineAnimCmd sAffineAnim_FlyBallUp[] BATTLE_ANIM_FLYING_DATA
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_FlyBallUp[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd *const sAffineAnims_FlyBallUp[] =
 {
     sAffineAnim_FlyBallUp,
 };
 
-static const union AffineAnimCmd sAffineAnim_FlyBallAttack_0[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd sAffineAnim_FlyBallAttack_0[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 50, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_FlyBallAttack_1[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd sAffineAnim_FlyBallAttack_1[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -40, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_FlyBallAttack[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd *const sAffineAnims_FlyBallAttack[] =
 {
     sAffineAnim_FlyBallAttack_0,
     sAffineAnim_FlyBallAttack_1,
 };
 
-const struct SpriteTemplate gFlyBallUpSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gFlyBallUpSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ROUND_SHADOW,
     .paletteTag = ANIM_TAG_ROUND_SHADOW,
@@ -140,7 +138,7 @@ const struct SpriteTemplate gFlyBallUpSpriteTemplate BATTLE_ANIM_FLYING_DATA =
     .callback = AnimFlyBallUp,
 };
 
-const struct SpriteTemplate gFlyBallAttackSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gFlyBallAttackSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ROUND_SHADOW,
     .paletteTag = ANIM_TAG_ROUND_SHADOW,
@@ -151,25 +149,25 @@ const struct SpriteTemplate gFlyBallAttackSpriteTemplate BATTLE_ANIM_FLYING_DATA
     .callback = AnimFlyBallAttack,
 };
 
-static const union AnimCmd sAnim_FallingFeather_0[] BATTLE_ANIM_FLYING_DATA =
+static const union AnimCmd sAnim_FallingFeather_0[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_FallingFeather_1[] BATTLE_ANIM_FLYING_DATA =
+static const union AnimCmd sAnim_FallingFeather_1[] =
 {
     ANIMCMD_FRAME(16, 0, .hFlip = TRUE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_FallingFeather[] BATTLE_ANIM_FLYING_DATA =
+static const union AnimCmd *const sAnims_FallingFeather[] =
 {
     sAnim_FallingFeather_0,
     sAnim_FallingFeather_1,
 };
 
-const struct SpriteTemplate gFallingFeatherSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gFallingFeatherSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WHITE_FEATHER,
     .paletteTag = ANIM_TAG_WHITE_FEATHER,
@@ -181,7 +179,7 @@ const struct SpriteTemplate gFallingFeatherSpriteTemplate BATTLE_ANIM_FLYING_DAT
 };
 
 // Unused
-static const struct SpriteTemplate sUnusedBubbleThrowSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+static const struct SpriteTemplate sUnusedBubbleThrowSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_BUBBLES,
     .paletteTag = ANIM_TAG_SMALL_BUBBLES,
@@ -192,7 +190,7 @@ static const struct SpriteTemplate sUnusedBubbleThrowSpriteTemplate BATTLE_ANIM_
     .callback = AnimUnusedBubbleThrow,
 };
 
-static const union AnimCmd sAnim_WhirlwindLines[] BATTLE_ANIM_FLYING_DATA =
+static const union AnimCmd sAnim_WhirlwindLines[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_FRAME(8, 1),
@@ -202,12 +200,12 @@ static const union AnimCmd sAnim_WhirlwindLines[] BATTLE_ANIM_FLYING_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_WhirlwindLines[] BATTLE_ANIM_FLYING_DATA =
+static const union AnimCmd *const sAnims_WhirlwindLines[] =
 {
     sAnim_WhirlwindLines,
 };
 
-const struct SpriteTemplate gWhirlwindLineSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gWhirlwindLineSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WHIRLWIND_LINES,
     .paletteTag = ANIM_TAG_WHIRLWIND_LINES,
@@ -218,7 +216,7 @@ const struct SpriteTemplate gWhirlwindLineSpriteTemplate BATTLE_ANIM_FLYING_DATA
     .callback = AnimWhirlwindLine,
 };
 
-static const union AffineAnimCmd sAffineAnim_BounceBallShrink[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd sAffineAnim_BounceBallShrink[] =
 {
     AFFINEANIMCMD_FRAME(0x10, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x28, 0x0, 0, 6),
@@ -228,12 +226,12 @@ static const union AffineAnimCmd sAffineAnim_BounceBallShrink[] BATTLE_ANIM_FLYI
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_BounceBallShrink[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd *const sAffineAnims_BounceBallShrink[] =
 {
     sAffineAnim_BounceBallShrink,
 };
 
-const struct SpriteTemplate gBounceBallShrinkSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gBounceBallShrinkSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ROUND_SHADOW,
     .paletteTag = ANIM_TAG_ROUND_SHADOW,
@@ -244,18 +242,18 @@ const struct SpriteTemplate gBounceBallShrinkSpriteTemplate BATTLE_ANIM_FLYING_D
     .callback = AnimBounceBallShrink,
 };
 
-static const union AffineAnimCmd sAffineAnim_BounceBallLand[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd sAffineAnim_BounceBallLand[] =
 {
     AFFINEANIMCMD_FRAME(0xA0, 0x100, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_BounceBallLand[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd *const sAffineAnims_BounceBallLand[] =
 {
     sAffineAnim_BounceBallLand,
 };
 
-const struct SpriteTemplate gBounceBallLandSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gBounceBallLandSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ROUND_SHADOW,
     .paletteTag = ANIM_TAG_ROUND_SHADOW,
@@ -266,7 +264,7 @@ const struct SpriteTemplate gBounceBallLandSpriteTemplate BATTLE_ANIM_FLYING_DAT
     .callback = AnimBounceBallLand,
 };
 
-static const union AffineAnimCmd sAffineAnim_DiveBall[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd sAffineAnim_DiveBall[] =
 {
     AFFINEANIMCMD_FRAME(0x10, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x28, 0x0, 0, 6),
@@ -275,12 +273,12 @@ static const union AffineAnimCmd sAffineAnim_DiveBall[] BATTLE_ANIM_FLYING_DATA 
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_DiveBall[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd *const sAffineAnims_DiveBall[] =
 {
     sAffineAnim_DiveBall,
 };
 
-const struct SpriteTemplate gDiveBallSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gDiveBallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ROUND_SHADOW,
     .paletteTag = ANIM_TAG_ROUND_SHADOW,
@@ -291,7 +289,7 @@ const struct SpriteTemplate gDiveBallSpriteTemplate BATTLE_ANIM_FLYING_DATA =
     .callback = AnimDiveBall,
 };
 
-static const union AffineAnimCmd sAnim_Unused[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd sAnim_Unused[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x0, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x20, 0, 12),
@@ -300,12 +298,12 @@ static const union AffineAnimCmd sAnim_Unused[] BATTLE_ANIM_FLYING_DATA =
 };
 
 // Unused
-static const union AffineAnimCmd *const sAnims_Unused[] BATTLE_ANIM_FLYING_DATA =
+static const union AffineAnimCmd *const sAnims_Unused[] =
 {
     sAnim_Unused,
 };
 
-const struct SpriteTemplate gDiveWaterSplashSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gDiveWaterSplashSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SPLASH,
     .paletteTag = ANIM_TAG_SPLASH,
@@ -316,7 +314,7 @@ const struct SpriteTemplate gDiveWaterSplashSpriteTemplate BATTLE_ANIM_FLYING_DA
     .callback = AnimDiveWaterSplash,
 };
 
-const struct SpriteTemplate gSprayWaterDropletSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gSprayWaterDropletSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SWEAT_BEAD,
     .paletteTag = ANIM_TAG_SWEAT_BEAD,
@@ -328,7 +326,7 @@ const struct SpriteTemplate gSprayWaterDropletSpriteTemplate BATTLE_ANIM_FLYING_
 };
 
 // Unused
-static const struct SpriteTemplate sUnusedFlashingLightSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+static const struct SpriteTemplate sUnusedFlashingLightSpriteTemplate =
 {
     .tileTag = ANIM_TAG_CIRCLE_OF_LIGHT,
     .paletteTag = ANIM_TAG_CIRCLE_OF_LIGHT,
@@ -339,7 +337,7 @@ static const struct SpriteTemplate sUnusedFlashingLightSpriteTemplate BATTLE_ANI
     .callback = AnimUnusedFlashingLight,
 };
 
-const struct SpriteTemplate gSkyAttackBirdSpriteTemplate BATTLE_ANIM_FLYING_DATA =
+const struct SpriteTemplate gSkyAttackBirdSpriteTemplate =
 {
     .tileTag = ANIM_TAG_BIRD,
     .paletteTag = ANIM_TAG_BIRD,
@@ -350,8 +348,6 @@ const struct SpriteTemplate gSkyAttackBirdSpriteTemplate BATTLE_ANIM_FLYING_DATA
     .callback = AnimSkyAttackBird,
 };
 
-
-#undef BATTLE_ANIM_FLYING_DATA
 
 static void AnimEllipticalGust(struct Sprite *sprite)
 {
@@ -1021,7 +1017,7 @@ static void AnimDiveBall(struct Sprite *sprite)
     gSprites[GetAnimBattlerSpriteId(ANIM_ATTACKER)].invisible = TRUE;
 }
 
-void AnimDiveBall_Step1(struct Sprite *sprite)
+static void AnimDiveBall_Step1(struct Sprite *sprite)
 {
     if (sprite->data[0] > 0)
     {
@@ -1212,7 +1208,7 @@ static void AnimSkyAttackBird(struct Sprite *sprite)
     sprite->callback = AnimSkyAttackBird_Step;
 }
 
-void AnimSkyAttackBird_Step(struct Sprite *sprite)
+static void AnimSkyAttackBird_Step(struct Sprite *sprite)
 {
     sprite->data[4] += sprite->data[6];
     sprite->data[5] += sprite->data[7];

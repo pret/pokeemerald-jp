@@ -12,9 +12,7 @@ static void AnimAcidPoisonDroplet(struct Sprite *sprite);
 static void AnimBubbleEffect(struct Sprite *sprite);
 static void AnimBubbleEffect_Step(struct Sprite *sprite);
 
-#define BATTLE_ANIM_POISON_DATA __attribute__((section(".rodata.battle_anim_poison_data")))
-
-static const union AnimCmd sAnim_ToxicBubble[] BATTLE_ANIM_POISON_DATA =
+static const union AnimCmd sAnim_ToxicBubble[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(8, 5),
@@ -23,12 +21,12 @@ static const union AnimCmd sAnim_ToxicBubble[] BATTLE_ANIM_POISON_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_ToxicBubble[] BATTLE_ANIM_POISON_DATA =
+static const union AnimCmd *const sAnims_ToxicBubble[] =
 {
     sAnim_ToxicBubble,
 };
 
-const struct SpriteTemplate gToxicBubbleSpriteTemplate BATTLE_ANIM_POISON_DATA =
+const struct SpriteTemplate gToxicBubbleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_TOXIC_BUBBLE,
     .paletteTag = ANIM_TAG_TOXIC_BUBBLE,
@@ -39,32 +37,32 @@ const struct SpriteTemplate gToxicBubbleSpriteTemplate BATTLE_ANIM_POISON_DATA =
     .callback = AnimSpriteOnMonPos,
 };
 
-static const union AnimCmd sAnim_PoisonProjectile[] BATTLE_ANIM_POISON_DATA =
+static const union AnimCmd sAnim_PoisonProjectile[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_AcidPoisonDroplet[] BATTLE_ANIM_POISON_DATA =
+static const union AnimCmd sAnim_AcidPoisonDroplet[] =
 {
     ANIMCMD_FRAME(4, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_SludgeBombHit[] BATTLE_ANIM_POISON_DATA =
+static const union AnimCmd sAnim_SludgeBombHit[] =
 {
     ANIMCMD_FRAME(8, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_PoisonProjectile[] BATTLE_ANIM_POISON_DATA =
+static const union AnimCmd *const sAnims_PoisonProjectile[] =
 {
     sAnim_PoisonProjectile,
     sAnim_AcidPoisonDroplet,
     sAnim_SludgeBombHit,
 };
 
-static const union AffineAnimCmd sAffineAnim_PoisonProjectile[] BATTLE_ANIM_POISON_DATA =
+static const union AffineAnimCmd sAffineAnim_PoisonProjectile[] =
 {
     AFFINEANIMCMD_FRAME(0x160, 0x160, 0, 0),
     AFFINEANIMCMD_FRAME(0xFFF6, 0xFFF6, 0, 10),
@@ -72,23 +70,23 @@ static const union AffineAnimCmd sAffineAnim_PoisonProjectile[] BATTLE_ANIM_POIS
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd sAffineAnim_SludgeBombHit[] BATTLE_ANIM_POISON_DATA =
+static const union AffineAnimCmd sAffineAnim_SludgeBombHit[] =
 {
     AFFINEANIMCMD_FRAME(0xEC, 0xEC, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_PoisonProjectile[] BATTLE_ANIM_POISON_DATA =
+static const union AffineAnimCmd *const sAffineAnims_PoisonProjectile[] =
 {
     sAffineAnim_PoisonProjectile,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_SludgeBombHit[] BATTLE_ANIM_POISON_DATA =
+static const union AffineAnimCmd *const sAffineAnims_SludgeBombHit[] =
 {
     sAffineAnim_SludgeBombHit,
 };
 
-const struct SpriteTemplate gSludgeProjectileSpriteTemplate BATTLE_ANIM_POISON_DATA =
+const struct SpriteTemplate gSludgeProjectileSpriteTemplate =
 {
     .tileTag = ANIM_TAG_POISON_BUBBLE,
     .paletteTag = ANIM_TAG_POISON_BUBBLE,
@@ -99,7 +97,7 @@ const struct SpriteTemplate gSludgeProjectileSpriteTemplate BATTLE_ANIM_POISON_D
     .callback = AnimSludgeProjectile,
 };
 
-const struct SpriteTemplate gAcidPoisonBubbleSpriteTemplate BATTLE_ANIM_POISON_DATA =
+const struct SpriteTemplate gAcidPoisonBubbleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_POISON_BUBBLE,
     .paletteTag = ANIM_TAG_POISON_BUBBLE,
@@ -110,7 +108,7 @@ const struct SpriteTemplate gAcidPoisonBubbleSpriteTemplate BATTLE_ANIM_POISON_D
     .callback = AnimAcidPoisonBubble,
 };
 
-const struct SpriteTemplate gSludgeBombHitParticleSpriteTemplate BATTLE_ANIM_POISON_DATA =
+const struct SpriteTemplate gSludgeBombHitParticleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_POISON_BUBBLE,
     .paletteTag = ANIM_TAG_POISON_BUBBLE,
@@ -121,19 +119,19 @@ const struct SpriteTemplate gSludgeBombHitParticleSpriteTemplate BATTLE_ANIM_POI
     .callback = AnimSludgeBombHitParticle,
 };
 
-static const union AffineAnimCmd sAffineAnim_AcidPoisonDroplet[] BATTLE_ANIM_POISON_DATA =
+static const union AffineAnimCmd sAffineAnim_AcidPoisonDroplet[] =
 {
     AFFINEANIMCMD_FRAME(0xFFF0, 0x10, 0, 6),
     AFFINEANIMCMD_FRAME(0x10, 0xFFF0, 0, 6),
     AFFINEANIMCMD_JUMP(0),
 };
 
-const union AffineAnimCmd *const gAffineAnims_Droplet[] BATTLE_ANIM_POISON_DATA =
+const union AffineAnimCmd *const gAffineAnims_Droplet[] =
 {
     sAffineAnim_AcidPoisonDroplet,
 };
 
-const struct SpriteTemplate gAcidPoisonDropletSpriteTemplate BATTLE_ANIM_POISON_DATA =
+const struct SpriteTemplate gAcidPoisonDropletSpriteTemplate =
 {
     .tileTag = ANIM_TAG_POISON_BUBBLE,
     .paletteTag = ANIM_TAG_POISON_BUBBLE,
@@ -144,19 +142,19 @@ const struct SpriteTemplate gAcidPoisonDropletSpriteTemplate BATTLE_ANIM_POISON_
     .callback = AnimAcidPoisonDroplet,
 };
 
-static const union AffineAnimCmd sAffineAnim_Bubble[] BATTLE_ANIM_POISON_DATA =
+static const union AffineAnimCmd sAffineAnim_Bubble[] =
 {
     AFFINEANIMCMD_FRAME(0x9C, 0x9C, 0, 0),
     AFFINEANIMCMD_FRAME(0x5, 0x5, 0, 20),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_Bubble[] BATTLE_ANIM_POISON_DATA =
+static const union AffineAnimCmd *const sAffineAnims_Bubble[] =
 {
     sAffineAnim_Bubble,
 };
 
-const struct SpriteTemplate gPoisonBubbleSpriteTemplate BATTLE_ANIM_POISON_DATA =
+const struct SpriteTemplate gPoisonBubbleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_POISON_BUBBLE,
     .paletteTag = ANIM_TAG_POISON_BUBBLE,
@@ -167,7 +165,7 @@ const struct SpriteTemplate gPoisonBubbleSpriteTemplate BATTLE_ANIM_POISON_DATA 
     .callback = AnimBubbleEffect,
 };
 
-const struct SpriteTemplate gWaterBubbleSpriteTemplate BATTLE_ANIM_POISON_DATA =
+const struct SpriteTemplate gWaterBubbleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_BUBBLES,
     .paletteTag = ANIM_TAG_SMALL_BUBBLES,
@@ -177,8 +175,6 @@ const struct SpriteTemplate gWaterBubbleSpriteTemplate BATTLE_ANIM_POISON_DATA =
     .affineAnims = sAffineAnims_Bubble,
     .callback = AnimBubbleEffect,
 };
-
-#undef BATTLE_ANIM_POISON_DATA
 
 static void AnimSludgeProjectile(struct Sprite *sprite)
 {

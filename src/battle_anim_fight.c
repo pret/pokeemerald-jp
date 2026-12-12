@@ -39,9 +39,7 @@ static void AnimFocusPunchFist(struct Sprite *);
 
 extern const struct SpriteTemplate gBasicHitSplatSpriteTemplate;
 
-#define BATTLE_ANIM_FIGHT_DATA __attribute__((section(".rodata.battle_anim_fight_data")))
-
-static const struct SpriteTemplate sUnusedHumanoidFootSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+static const struct SpriteTemplate sUnusedHumanoidFootSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HUMANOID_FOOT,
     .paletteTag = ANIM_TAG_HUMANOID_FOOT,
@@ -52,37 +50,37 @@ static const struct SpriteTemplate sUnusedHumanoidFootSpriteTemplate BATTLE_ANIM
     .callback = AnimUnusedHumanoidFoot,
 };
 
-static const union AnimCmd sAnim_Fist[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_Fist[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_FootWide[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_FootWide[] =
 {
     ANIMCMD_FRAME(16, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_FootTall[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_FootTall[] =
 {
     ANIMCMD_FRAME(32, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_HandLeft[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_HandLeft[] =
 {
     ANIMCMD_FRAME(48, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_HandRight[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_HandRight[] =
 {
     ANIMCMD_FRAME(48, 1, .hFlip = TRUE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_HandsAndFeet[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd *const sAnims_HandsAndFeet[] =
 {
     sAnim_Fist,
     sAnim_FootWide,
@@ -91,7 +89,7 @@ static const union AnimCmd *const sAnims_HandsAndFeet[] BATTLE_ANIM_FIGHT_DATA =
     sAnim_HandRight,
 };
 
-const struct SpriteTemplate gKarateChopSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gKarateChopSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -102,7 +100,7 @@ const struct SpriteTemplate gKarateChopSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
     .callback = AnimSlideHandOrFootToTarget,
 };
 
-const struct SpriteTemplate gJumpKickSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gJumpKickSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -113,7 +111,7 @@ const struct SpriteTemplate gJumpKickSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
     .callback = AnimJumpKick,
 };
 
-const struct SpriteTemplate gFistFootSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gFistFootSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -124,7 +122,7 @@ const struct SpriteTemplate gFistFootSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
     .callback = AnimBasicFistOrFoot,
 };
 
-const struct SpriteTemplate gFistFootRandomPosSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gFistFootRandomPosSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -135,7 +133,7 @@ const struct SpriteTemplate gFistFootRandomPosSpriteTemplate BATTLE_ANIM_FIGHT_D
     .callback = AnimFistOrFootRandomPos,
 };
 
-const struct SpriteTemplate gCrossChopHandSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gCrossChopHandSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -146,7 +144,7 @@ const struct SpriteTemplate gCrossChopHandSpriteTemplate BATTLE_ANIM_FIGHT_DATA 
     .callback = AnimCrossChopHand,
 };
 
-const struct SpriteTemplate gSlidingKickSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gSlidingKickSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -157,20 +155,20 @@ const struct SpriteTemplate gSlidingKickSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
     .callback = AnimSlidingKick,
 };
 
-static const union AffineAnimCmd sAffineAnim_SpinningHandOrFoot[] BATTLE_ANIM_FIGHT_DATA =
+static const union AffineAnimCmd sAffineAnim_SpinningHandOrFoot[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0xFFF8, 0xFFF8, 20, 1),
     AFFINEANIMCMD_JUMP(1),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_SpinningHandOrFoot[] BATTLE_ANIM_FIGHT_DATA =
+static const union AffineAnimCmd *const sAffineAnims_SpinningHandOrFoot[] =
 {
     sAffineAnim_SpinningHandOrFoot,
 };
 
 // Blaze Kick / Meteor Mash
-const struct SpriteTemplate gSpinningHandOrFootSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gSpinningHandOrFootSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -181,19 +179,19 @@ const struct SpriteTemplate gSpinningHandOrFootSpriteTemplate BATTLE_ANIM_FIGHT_
     .callback = AnimSpinningKickOrPunch,
 };
 
-static const union AffineAnimCmd sAffineAnim_MegaPunchKick[] BATTLE_ANIM_FIGHT_DATA =
+static const union AffineAnimCmd sAffineAnim_MegaPunchKick[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0xFFFC, 0xFFFC, 20, 1),
     AFFINEANIMCMD_JUMP(1),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_MegaPunchKick[] BATTLE_ANIM_FIGHT_DATA =
+static const union AffineAnimCmd *const sAffineAnims_MegaPunchKick[] =
 {
     sAffineAnim_MegaPunchKick,
 };
 
-const struct SpriteTemplate gMegaPunchKickSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gMegaPunchKickSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -204,7 +202,7 @@ const struct SpriteTemplate gMegaPunchKickSpriteTemplate BATTLE_ANIM_FIGHT_DATA 
     .callback = AnimSpinningKickOrPunch,
 };
 
-const struct SpriteTemplate gStompFootSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gStompFootSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -215,7 +213,7 @@ const struct SpriteTemplate gStompFootSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
     .callback = AnimStompFoot,
 };
 
-const struct SpriteTemplate gDizzyPunchDuckSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gDizzyPunchDuckSpriteTemplate =
 {
     .tileTag = ANIM_TAG_DUCK,
     .paletteTag = ANIM_TAG_DUCK,
@@ -226,7 +224,7 @@ const struct SpriteTemplate gDizzyPunchDuckSpriteTemplate BATTLE_ANIM_FIGHT_DATA
     .callback = AnimDizzyPunchDuck,
 };
 
-const struct SpriteTemplate gBrickBreakWallSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gBrickBreakWallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_BLUE_LIGHT_WALL,
     .paletteTag = ANIM_TAG_BLUE_LIGHT_WALL,
@@ -237,7 +235,7 @@ const struct SpriteTemplate gBrickBreakWallSpriteTemplate BATTLE_ANIM_FIGHT_DATA
     .callback = AnimBrickBreakWall,
 };
 
-const struct SpriteTemplate gBrickBreakWallShardSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gBrickBreakWallShardSpriteTemplate =
 {
     .tileTag = ANIM_TAG_TORN_METAL,
     .paletteTag = ANIM_TAG_TORN_METAL,
@@ -248,7 +246,7 @@ const struct SpriteTemplate gBrickBreakWallShardSpriteTemplate BATTLE_ANIM_FIGHT
     .callback = AnimBrickBreakWallShard,
 };
 
-static const union AffineAnimCmd sAffineAnim_SuperpowerOrb[] BATTLE_ANIM_FIGHT_DATA =
+static const union AffineAnimCmd sAffineAnim_SuperpowerOrb[] =
 {
     AFFINEANIMCMD_FRAME(0x20, 0x20, 0, 0),
     AFFINEANIMCMD_FRAME(0x4, 0x4, 0, 64),
@@ -257,12 +255,12 @@ static const union AffineAnimCmd sAffineAnim_SuperpowerOrb[] BATTLE_ANIM_FIGHT_D
     AFFINEANIMCMD_JUMP(2),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_SuperpowerOrb[] BATTLE_ANIM_FIGHT_DATA =
+static const union AffineAnimCmd *const sAffineAnims_SuperpowerOrb[] =
 {
     sAffineAnim_SuperpowerOrb,
 };
 
-const struct SpriteTemplate gSuperpowerOrbSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gSuperpowerOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_CIRCLE_OF_LIGHT,
     .paletteTag = ANIM_TAG_CIRCLE_OF_LIGHT,
@@ -273,7 +271,7 @@ const struct SpriteTemplate gSuperpowerOrbSpriteTemplate BATTLE_ANIM_FIGHT_DATA 
     .callback = AnimSuperpowerOrb,
 };
 
-const struct SpriteTemplate gSuperpowerRockSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gSuperpowerRockSpriteTemplate =
 {
     .tileTag = ANIM_TAG_FLAT_ROCK,
     .paletteTag = ANIM_TAG_FLAT_ROCK,
@@ -284,7 +282,7 @@ const struct SpriteTemplate gSuperpowerRockSpriteTemplate BATTLE_ANIM_FIGHT_DATA
     .callback = AnimSuperpowerRock,
 };
 
-const struct SpriteTemplate gSuperpowerFireballSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gSuperpowerFireballSpriteTemplate =
 {
     .tileTag = ANIM_TAG_METEOR,
     .paletteTag = ANIM_TAG_METEOR,
@@ -295,7 +293,7 @@ const struct SpriteTemplate gSuperpowerFireballSpriteTemplate BATTLE_ANIM_FIGHT_
     .callback = AnimSuperpowerFireball,
 };
 
-const struct SpriteTemplate gArmThrustHandSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gArmThrustHandSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -306,7 +304,7 @@ const struct SpriteTemplate gArmThrustHandSpriteTemplate BATTLE_ANIM_FIGHT_DATA 
     .callback = AnimArmThrustHit,
 };
 
-static const union AnimCmd sAnim_RevengeSmallScratch_0[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_RevengeSmallScratch_0[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(16, 4),
@@ -314,7 +312,7 @@ static const union AnimCmd sAnim_RevengeSmallScratch_0[] BATTLE_ANIM_FIGHT_DATA 
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_RevengeSmallScratch_1[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_RevengeSmallScratch_1[] =
 {
     ANIMCMD_FRAME(0, 4, .vFlip = TRUE),
     ANIMCMD_FRAME(16, 4, .vFlip = TRUE),
@@ -322,7 +320,7 @@ static const union AnimCmd sAnim_RevengeSmallScratch_1[] BATTLE_ANIM_FIGHT_DATA 
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_RevengeSmallScratch_2[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_RevengeSmallScratch_2[] =
 {
     ANIMCMD_FRAME(0, 4, .hFlip = TRUE),
     ANIMCMD_FRAME(16, 4, .hFlip = TRUE),
@@ -330,14 +328,14 @@ static const union AnimCmd sAnim_RevengeSmallScratch_2[] BATTLE_ANIM_FIGHT_DATA 
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_RevengeSmallScratch[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd *const sAnims_RevengeSmallScratch[] =
 {
     sAnim_RevengeSmallScratch_0,
     sAnim_RevengeSmallScratch_1,
     sAnim_RevengeSmallScratch_2,
 };
 
-const struct SpriteTemplate gRevengeSmallScratchSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gRevengeSmallScratchSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PURPLE_SCRATCH,
     .paletteTag = ANIM_TAG_PURPLE_SCRATCH,
@@ -348,35 +346,35 @@ const struct SpriteTemplate gRevengeSmallScratchSpriteTemplate BATTLE_ANIM_FIGHT
     .callback = AnimRevengeScratch,
 };
 
-static const union AnimCmd sAnim_RevengeBigScratch_0[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_RevengeBigScratch_0[] =
 {
     ANIMCMD_FRAME(0, 6),
     ANIMCMD_FRAME(64, 6),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_RevengeBigScratch_1[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_RevengeBigScratch_1[] =
 {
     ANIMCMD_FRAME(0, 6, .vFlip = TRUE, .hFlip = TRUE),
     ANIMCMD_FRAME(64, 6, .vFlip = TRUE, .hFlip = TRUE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_RevengeBigScratch_2[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd sAnim_RevengeBigScratch_2[] =
 {
     ANIMCMD_FRAME(0, 6, .hFlip = TRUE),
     ANIMCMD_FRAME(64, 6, .hFlip = TRUE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_RevengeBigScratch[] BATTLE_ANIM_FIGHT_DATA =
+static const union AnimCmd *const sAnims_RevengeBigScratch[] =
 {
     sAnim_RevengeBigScratch_0,
     sAnim_RevengeBigScratch_1,
     sAnim_RevengeBigScratch_2,
 };
 
-const struct SpriteTemplate gRevengeBigScratchSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gRevengeBigScratchSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PURPLE_SWIPE,
     .paletteTag = ANIM_TAG_PURPLE_SWIPE,
@@ -387,19 +385,19 @@ const struct SpriteTemplate gRevengeBigScratchSpriteTemplate BATTLE_ANIM_FIGHT_D
     .callback = AnimRevengeScratch,
 };
 
-static const union AffineAnimCmd sAffineAnim_FocusPunchFist[] BATTLE_ANIM_FIGHT_DATA =
+static const union AffineAnimCmd sAffineAnim_FocusPunchFist[] =
 {
     AFFINEANIMCMD_FRAME(0x200, 0x200, 0, 0),
     AFFINEANIMCMD_FRAME(0xFFE0, 0xFFE0, 0, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_FocusPunchFist[] BATTLE_ANIM_FIGHT_DATA =
+static const union AffineAnimCmd *const sAffineAnims_FocusPunchFist[] =
 {
     sAffineAnim_FocusPunchFist,
 };
 
-const struct SpriteTemplate gFocusPunchFistSpriteTemplate BATTLE_ANIM_FIGHT_DATA =
+const struct SpriteTemplate gFocusPunchFistSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HANDS_AND_FEET,
     .paletteTag = ANIM_TAG_HANDS_AND_FEET,
@@ -409,8 +407,6 @@ const struct SpriteTemplate gFocusPunchFistSpriteTemplate BATTLE_ANIM_FIGHT_DATA
     .affineAnims = sAffineAnims_FocusPunchFist,
     .callback = AnimFocusPunchFist,
 };
-
-#undef BATTLE_ANIM_FIGHT_DATA
 
 static void AnimUnusedHumanoidFoot(struct Sprite *sprite)
 {

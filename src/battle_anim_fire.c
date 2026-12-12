@@ -18,7 +18,7 @@ static void AnimUnusedSmallEmber_Step(struct Sprite *);
 static void AnimSunlight(struct Sprite *);
 static void AnimEmberFlare(struct Sprite *);
 static void AnimBurnFlame(struct Sprite *);
-void AnimFireRing(struct Sprite *);
+static void AnimFireRing(struct Sprite *);
 static void AnimFireRing_Step1(struct Sprite *);
 static void AnimFireRing_Step2(struct Sprite *);
 static void AnimFireRing_Step3(struct Sprite *);
@@ -40,9 +40,7 @@ static void AnimWillOWispOrb_Step(struct Sprite *);
 static void AnimWillOWispFire(struct Sprite *);
 static void AnimTask_MoveHeatWaveTargets_Step(u8 taskId);
 
-#define BATTLE_ANIM_FIRE_DATA __attribute__((section(".rodata.battle_anim_fire_data")))
-
-static const union AnimCmd sAnim_FireSpiralSpread_0[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_FireSpiralSpread_0[] =
 {
     ANIMCMD_FRAME(16, 4),
     ANIMCMD_FRAME(32, 4),
@@ -50,7 +48,7 @@ static const union AnimCmd sAnim_FireSpiralSpread_0[] BATTLE_ANIM_FIRE_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_FireSpiralSpread_1[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_FireSpiralSpread_1[] =
 {
     ANIMCMD_FRAME(16, 4, .vFlip = TRUE, .hFlip = TRUE),
     ANIMCMD_FRAME(32, 4, .vFlip = TRUE, .hFlip = TRUE),
@@ -58,13 +56,13 @@ static const union AnimCmd sAnim_FireSpiralSpread_1[] BATTLE_ANIM_FIRE_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_FireSpiralSpread[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd *const sAnims_FireSpiralSpread[] =
 {
     sAnim_FireSpiralSpread_0,
     sAnim_FireSpiralSpread_1,
 };
 
-const struct SpriteTemplate gFireSpiralInwardSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gFireSpiralInwardSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -75,7 +73,7 @@ const struct SpriteTemplate gFireSpiralInwardSpriteTemplate BATTLE_ANIM_FIRE_DAT
     .callback = AnimFireSpiralInward,
 };
 
-const struct SpriteTemplate gFireSpreadSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gFireSpreadSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -86,7 +84,7 @@ const struct SpriteTemplate gFireSpreadSpriteTemplate BATTLE_ANIM_FIRE_DATA =
     .callback = AnimFireSpread,
 };
 
-static const union AnimCmd sAnim_LargeFlame[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_LargeFlame[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_FRAME(16, 3),
@@ -99,12 +97,12 @@ static const union AnimCmd sAnim_LargeFlame[] BATTLE_ANIM_FIRE_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_LargeFlame[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd *const sAnims_LargeFlame[] =
 {
     sAnim_LargeFlame,
 };
 
-static const union AnimCmd sAnim_FirePlume[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_FirePlume[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(16, 5),
@@ -114,24 +112,24 @@ static const union AnimCmd sAnim_FirePlume[] BATTLE_ANIM_FIRE_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_FirePlume[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd *const sAnims_FirePlume[] =
 {
     sAnim_FirePlume,
 };
 
-static const union AffineAnimCmd sAffineAnim_LargeFlame[] BATTLE_ANIM_FIRE_DATA =
+static const union AffineAnimCmd sAffineAnim_LargeFlame[] =
 {
     AFFINEANIMCMD_FRAME(0x32, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x20, 0x0, 0, 7),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_LargeFlame[] BATTLE_ANIM_FIRE_DATA =
+static const union AffineAnimCmd *const sAffineAnims_LargeFlame[] =
 {
     sAffineAnim_LargeFlame,
 };
 
-const struct SpriteTemplate gLargeFlameSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gLargeFlameSpriteTemplate =
 {
     .tileTag = ANIM_TAG_FIRE,
     .paletteTag = ANIM_TAG_FIRE,
@@ -142,7 +140,7 @@ const struct SpriteTemplate gLargeFlameSpriteTemplate BATTLE_ANIM_FIRE_DATA =
     .callback = AnimLargeFlame,
 };
 
-const struct SpriteTemplate gLargeFlameScatterSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gLargeFlameScatterSpriteTemplate =
 {
     .tileTag = ANIM_TAG_FIRE,
     .paletteTag = ANIM_TAG_FIRE,
@@ -153,7 +151,7 @@ const struct SpriteTemplate gLargeFlameScatterSpriteTemplate BATTLE_ANIM_FIRE_DA
     .callback = AnimLargeFlame,
 };
 
-const struct SpriteTemplate gFirePlumeSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gFirePlumeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_FIRE_PLUME,
     .paletteTag = ANIM_TAG_FIRE_PLUME,
@@ -165,7 +163,7 @@ const struct SpriteTemplate gFirePlumeSpriteTemplate BATTLE_ANIM_FIRE_DATA =
 };
 
 // Unused
-static const struct SpriteTemplate sUnusedEmberFirePlumeSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+static const struct SpriteTemplate sUnusedEmberFirePlumeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -176,7 +174,7 @@ static const struct SpriteTemplate sUnusedEmberFirePlumeSpriteTemplate BATTLE_AN
     .callback = AnimFirePlume,
 };
 
-static const union AnimCmd sAnim_UnusedSmallEmber[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_UnusedSmallEmber[] =
 {
     ANIMCMD_FRAME(16, 6),
     ANIMCMD_FRAME(32, 6),
@@ -184,13 +182,13 @@ static const union AnimCmd sAnim_UnusedSmallEmber[] BATTLE_ANIM_FIRE_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_UnusedSmallEmber[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd *const sAnims_UnusedSmallEmber[] =
 {
     sAnim_UnusedSmallEmber,
 };
 
 // Unused
-static const struct SpriteTemplate sUnusedSmallEmberSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+static const struct SpriteTemplate sUnusedSmallEmberSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -201,19 +199,19 @@ static const struct SpriteTemplate sUnusedSmallEmberSpriteTemplate BATTLE_ANIM_F
     .callback = AnimUnusedSmallEmber,
 };
 
-static const union AffineAnimCmd sAffineAnim_SunlightRay[] BATTLE_ANIM_FIRE_DATA =
+static const union AffineAnimCmd sAffineAnim_SunlightRay[] =
 {
     AFFINEANIMCMD_FRAME(0x50, 0x50, 0, 0),
     AFFINEANIMCMD_FRAME(0x2, 0x2, 10, 1),
     AFFINEANIMCMD_JUMP(1),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_SunlightRay[] BATTLE_ANIM_FIRE_DATA =
+static const union AffineAnimCmd *const sAffineAnims_SunlightRay[] =
 {
     sAffineAnim_SunlightRay,
 };
 
-const struct SpriteTemplate gSunlightRaySpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gSunlightRaySpriteTemplate =
 {
     .tileTag = ANIM_TAG_SUNLIGHT,
     .paletteTag = ANIM_TAG_SUNLIGHT,
@@ -224,7 +222,7 @@ const struct SpriteTemplate gSunlightRaySpriteTemplate BATTLE_ANIM_FIRE_DATA =
     .callback = AnimSunlight,
 };
 
-static const union AnimCmd sAnim_BasicFire[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_BasicFire[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(16, 4),
@@ -234,12 +232,12 @@ static const union AnimCmd sAnim_BasicFire[] BATTLE_ANIM_FIRE_DATA =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const gAnims_BasicFire[] BATTLE_ANIM_FIRE_DATA =
+const union AnimCmd *const gAnims_BasicFire[] =
 {
     sAnim_BasicFire,
 };
 
-const struct SpriteTemplate gEmberSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gEmberSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -250,7 +248,7 @@ const struct SpriteTemplate gEmberSpriteTemplate BATTLE_ANIM_FIRE_DATA =
     .callback = TranslateAnimSpriteToTargetMonLocation,
 };
 
-const struct SpriteTemplate gEmberFlareSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gEmberFlareSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -261,7 +259,7 @@ const struct SpriteTemplate gEmberFlareSpriteTemplate BATTLE_ANIM_FIRE_DATA =
     .callback = AnimEmberFlare,
 };
 
-const struct SpriteTemplate gBurnFlameSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gBurnFlameSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -272,7 +270,7 @@ const struct SpriteTemplate gBurnFlameSpriteTemplate BATTLE_ANIM_FIRE_DATA =
     .callback = AnimBurnFlame,
 };
 
-const struct SpriteTemplate gFireBlastRingSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gFireBlastRingSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -283,38 +281,38 @@ const struct SpriteTemplate gFireBlastRingSpriteTemplate BATTLE_ANIM_FIRE_DATA =
     .callback = AnimFireRing,
 };
 
-static const union AnimCmd sAnim_FireBlastCross[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_FireBlastCross[] =
 {
     ANIMCMD_FRAME(32, 6),
     ANIMCMD_FRAME(48, 6),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_FireBlastCross[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd *const sAnims_FireBlastCross[] =
 {
     sAnim_FireBlastCross,
 };
 
-static const union AffineAnimCmd sAffineAnim_Unused_0[] BATTLE_ANIM_FIRE_DATA =
+static const union AffineAnimCmd sAffineAnim_Unused_0[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Unused_1[] BATTLE_ANIM_FIRE_DATA =
+static const union AffineAnimCmd sAffineAnim_Unused_1[] =
 {
     AFFINEANIMCMD_FRAME(0xA0, 0xA0, 0, 0),
     AFFINEANIMCMD_END,
 };
 
 // Unused
-static const union AffineAnimCmd *const sAffineAnims_Unused[] BATTLE_ANIM_FIRE_DATA =
+static const union AffineAnimCmd *const sAffineAnims_Unused[] =
 {
     sAffineAnim_Unused_0,
     sAffineAnim_Unused_1,
 };
 
-const struct SpriteTemplate gFireBlastCrossSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gFireBlastCrossSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -325,7 +323,7 @@ const struct SpriteTemplate gFireBlastCrossSpriteTemplate BATTLE_ANIM_FIRE_DATA 
     .callback = AnimFireCross,
 };
 
-const struct SpriteTemplate gFireSpiralOutwardSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gFireSpiralOutwardSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -336,7 +334,7 @@ const struct SpriteTemplate gFireSpiralOutwardSpriteTemplate BATTLE_ANIM_FIRE_DA
     .callback = AnimFireSpiralOutward,
 };
 
-const struct SpriteTemplate gWeatherBallFireDownSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gWeatherBallFireDownSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_EMBER,
     .paletteTag = ANIM_TAG_SMALL_EMBER,
@@ -347,7 +345,7 @@ const struct SpriteTemplate gWeatherBallFireDownSpriteTemplate BATTLE_ANIM_FIRE_
     .callback = AnimWeatherBallDown,
 };
 
-const struct SpriteTemplate gEruptionLaunchRockSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gEruptionLaunchRockSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WARM_ROCK,
     .paletteTag = ANIM_TAG_WARM_ROCK,
@@ -358,7 +356,7 @@ const struct SpriteTemplate gEruptionLaunchRockSpriteTemplate BATTLE_ANIM_FIRE_D
     .callback = AnimEruptionLaunchRock,
 };
 
-static const s16 sEruptionLaunchRockSpeeds[][2] BATTLE_ANIM_FIRE_DATA =
+static const s16 sEruptionLaunchRockSpeeds[][2] =
 {
     {-2, -5},
     {-1, -1},
@@ -369,7 +367,7 @@ static const s16 sEruptionLaunchRockSpeeds[][2] BATTLE_ANIM_FIRE_DATA =
     { 4, -7},
 };
 
-const struct SpriteTemplate gEruptionFallingRockSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gEruptionFallingRockSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WARM_ROCK,
     .paletteTag = ANIM_TAG_WARM_ROCK,
@@ -380,7 +378,7 @@ const struct SpriteTemplate gEruptionFallingRockSpriteTemplate BATTLE_ANIM_FIRE_
     .callback = AnimEruptionFallingRock,
 };
 
-static const union AnimCmd sAnim_WillOWispOrb_0[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_WillOWispOrb_0[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(4, 5),
@@ -389,25 +387,25 @@ static const union AnimCmd sAnim_WillOWispOrb_0[] BATTLE_ANIM_FIRE_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_WillOWispOrb_1[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_WillOWispOrb_1[] =
 {
     ANIMCMD_FRAME(16, 5),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_WillOWispOrb_2[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_WillOWispOrb_2[] =
 {
     ANIMCMD_FRAME(20, 5),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_WillOWispOrb_3[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_WillOWispOrb_3[] =
 {
     ANIMCMD_FRAME(20, 5),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_WillOWispOrb[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd *const sAnims_WillOWispOrb[] =
 {
     sAnim_WillOWispOrb_0,
     sAnim_WillOWispOrb_1,
@@ -415,7 +413,7 @@ static const union AnimCmd *const sAnims_WillOWispOrb[] BATTLE_ANIM_FIRE_DATA =
     sAnim_WillOWispOrb_3,
 };
 
-const struct SpriteTemplate gWillOWispOrbSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gWillOWispOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WISP_ORB,
     .paletteTag = ANIM_TAG_WISP_ORB,
@@ -426,7 +424,7 @@ const struct SpriteTemplate gWillOWispOrbSpriteTemplate BATTLE_ANIM_FIRE_DATA =
     .callback = AnimWillOWispOrb,
 };
 
-static const union AnimCmd sAnim_WillOWispFire[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd sAnim_WillOWispFire[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(16, 5),
@@ -435,12 +433,12 @@ static const union AnimCmd sAnim_WillOWispFire[] BATTLE_ANIM_FIRE_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_WillOWispFire[] BATTLE_ANIM_FIRE_DATA =
+static const union AnimCmd *const sAnims_WillOWispFire[] =
 {
     sAnim_WillOWispFire,
 };
 
-const struct SpriteTemplate gWillOWispFireSpriteTemplate BATTLE_ANIM_FIRE_DATA =
+const struct SpriteTemplate gWillOWispFireSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WISP_FIRE,
     .paletteTag = ANIM_TAG_WISP_FIRE,
@@ -454,17 +452,15 @@ const struct SpriteTemplate gWillOWispFireSpriteTemplate BATTLE_ANIM_FIRE_DATA =
 // Directions for shaking up/down or left/right in AnimTask_ShakeTargetInPattern
 // Only first 10 values are ever accessed.
 // First pattern results in larger shakes, second results in faster oscillation
-static const s8 sShakeDirsPattern0[16] BATTLE_ANIM_FIRE_DATA =
+static const s8 sShakeDirsPattern0[16] =
 {
     -1, -1, 0, 1, 1, 0, 0, -1, -1, 1, 1, 0, 0, -1, 0, 1,
 };
 
-static const s8 sShakeDirsPattern1[16] BATTLE_ANIM_FIRE_DATA =
+static const s8 sShakeDirsPattern1[16] =
 {
     -1, 0, 1, 0, -1, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, 1,
 };
-
-#undef BATTLE_ANIM_FIRE_DATA
 
 static void AnimFireSpiralInward(struct Sprite *sprite)
 {
@@ -652,7 +648,7 @@ static void AnimBurnFlame(struct Sprite *sprite)
 // arg 0: initial x pixel offset
 // arg 1: initial y pixel offset
 // arg 2: initial wave offset
-void AnimFireRing(struct Sprite *sprite)
+static void AnimFireRing(struct Sprite *sprite)
 {
     InitSpritePosToAnimAttacker(sprite, TRUE);
 

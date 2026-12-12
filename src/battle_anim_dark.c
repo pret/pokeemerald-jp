@@ -31,9 +31,7 @@ extern const u32 gMetalShineTilemap[];
 extern const u32 gMetalShineGfx[];
 extern const u32 gMetalShinePalette[];
 
-#define BATTLE_ANIM_DARK_DATA __attribute__((section(".rodata.battle_anim_dark_data")))
-
-static const struct SpriteTemplate sUnusedBagStealSpriteTemplate BATTLE_ANIM_DARK_DATA =
+static const struct SpriteTemplate sUnusedBagStealSpriteTemplate =
 {
     .tileTag = ANIM_TAG_TIED_BAG,
     .paletteTag = ANIM_TAG_TIED_BAG,
@@ -44,55 +42,55 @@ static const struct SpriteTemplate sUnusedBagStealSpriteTemplate BATTLE_ANIM_DAR
     .callback = AnimUnusedBagSteal,
 };
 
-static const union AffineAnimCmd sAffineAnim_Bite_0[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_Bite_0[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Bite_1[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_Bite_1[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 32, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Bite_2[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_Bite_2[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 64, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Bite_3[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_Bite_3[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 96, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Bite_4[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_Bite_4[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -128, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Bite_5[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_Bite_5[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -96, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Bite_6[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_Bite_6[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -64, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Bite_7[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_Bite_7[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -32, 1),
     AFFINEANIMCMD_END,
 };
 
-const union AffineAnimCmd *const gAffineAnims_Bite[] BATTLE_ANIM_DARK_DATA =
+const union AffineAnimCmd *const gAffineAnims_Bite[] =
 {
     sAffineAnim_Bite_0,
     sAffineAnim_Bite_1,
@@ -104,7 +102,7 @@ const union AffineAnimCmd *const gAffineAnims_Bite[] BATTLE_ANIM_DARK_DATA =
     sAffineAnim_Bite_7,
 };
 
-const struct SpriteTemplate gSharpTeethSpriteTemplate BATTLE_ANIM_DARK_DATA =
+const struct SpriteTemplate gSharpTeethSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SHARP_TEETH,
     .paletteTag = ANIM_TAG_SHARP_TEETH,
@@ -115,7 +113,7 @@ const struct SpriteTemplate gSharpTeethSpriteTemplate BATTLE_ANIM_DARK_DATA =
     .callback = AnimBite,
 };
 
-const struct SpriteTemplate gClampJawSpriteTemplate BATTLE_ANIM_DARK_DATA =
+const struct SpriteTemplate gClampJawSpriteTemplate =
 {
     .tileTag = ANIM_TAG_CLAMP,
     .paletteTag = ANIM_TAG_CLAMP,
@@ -126,27 +124,27 @@ const struct SpriteTemplate gClampJawSpriteTemplate BATTLE_ANIM_DARK_DATA =
     .callback = AnimBite,
 };
 
-static const union AffineAnimCmd sAffineAnim_TearDrop_0[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_TearDrop_0[] =
 {
     AFFINEANIMCMD_FRAME(0xC0, 0xC0, 80, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -2, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_TearDrop_1[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd sAffineAnim_TearDrop_1[] =
 {
     AFFINEANIMCMD_FRAME(0xC0, 0xC0, -80, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 2, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_TearDrop[] BATTLE_ANIM_DARK_DATA =
+static const union AffineAnimCmd *const sAffineAnims_TearDrop[] =
 {
     sAffineAnim_TearDrop_0,
     sAffineAnim_TearDrop_1,
 };
 
-const struct SpriteTemplate gTearDropSpriteTemplate BATTLE_ANIM_DARK_DATA =
+const struct SpriteTemplate gTearDropSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_BUBBLES,
     .paletteTag = ANIM_TAG_SMALL_BUBBLES,
@@ -157,7 +155,7 @@ const struct SpriteTemplate gTearDropSpriteTemplate BATTLE_ANIM_DARK_DATA =
     .callback = AnimTearDrop,
 };
 
-static const union AnimCmd sAnim_ClawSlash_0[] BATTLE_ANIM_DARK_DATA =
+static const union AnimCmd sAnim_ClawSlash_0[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(16, 4),
@@ -167,7 +165,7 @@ static const union AnimCmd sAnim_ClawSlash_0[] BATTLE_ANIM_DARK_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_ClawSlash_1[] BATTLE_ANIM_DARK_DATA =
+static const union AnimCmd sAnim_ClawSlash_1[] =
 {
     ANIMCMD_FRAME(0, 4, .hFlip = TRUE),
     ANIMCMD_FRAME(16, 4, .hFlip = TRUE),
@@ -177,13 +175,13 @@ static const union AnimCmd sAnim_ClawSlash_1[] BATTLE_ANIM_DARK_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_ClawSlash[] BATTLE_ANIM_DARK_DATA =
+static const union AnimCmd *const sAnims_ClawSlash[] =
 {
     sAnim_ClawSlash_0,
     sAnim_ClawSlash_1,
 };
 
-const struct SpriteTemplate gClawSlashSpriteTemplate BATTLE_ANIM_DARK_DATA =
+const struct SpriteTemplate gClawSlashSpriteTemplate =
 {
     .tileTag = ANIM_TAG_CLAW_SLASH,
     .paletteTag = ANIM_TAG_CLAW_SLASH,
@@ -193,8 +191,6 @@ const struct SpriteTemplate gClawSlashSpriteTemplate BATTLE_ANIM_DARK_DATA =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = AnimClawSlash,
 };
-
-#undef BATTLE_ANIM_DARK_DATA
 
 
 void AnimTask_AttackerFadeToInvisible(u8 taskId)

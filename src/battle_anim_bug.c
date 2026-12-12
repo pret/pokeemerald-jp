@@ -17,34 +17,32 @@ static void AnimMissileArc(struct Sprite *sprite);
 static void AnimMissileArc_Step(struct Sprite *sprite);
 static void AnimTailGlowOrb(struct Sprite *sprite);
 
-#define BATTLE_ANIM_BUG_DATA __attribute__((section(".rodata.battle_anim_bug_data")))
-
-static const union AffineAnimCmd sAffineAnim_MegahornHorn_0[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd sAffineAnim_MegahornHorn_0[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 30, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_MegahornHorn_1[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd sAffineAnim_MegahornHorn_1[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -99, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_MegahornHorn_2[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd sAffineAnim_MegahornHorn_2[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 94, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_MegahornHorn[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd *const sAffineAnims_MegahornHorn[] =
 {
     sAffineAnim_MegahornHorn_0,
     sAffineAnim_MegahornHorn_1,
     sAffineAnim_MegahornHorn_2,
 };
 
-const struct SpriteTemplate gMegahornHornSpriteTemplate BATTLE_ANIM_BUG_DATA =
+const struct SpriteTemplate gMegahornHornSpriteTemplate =
 {
     .tileTag = ANIM_TAG_HORN_HIT_2,
     .paletteTag = ANIM_TAG_HORN_HIT_2,
@@ -55,32 +53,32 @@ const struct SpriteTemplate gMegahornHornSpriteTemplate BATTLE_ANIM_BUG_DATA =
     .callback = AnimMegahornHorn,
 };
 
-static const union AffineAnimCmd sAffineAnim_LeechLifeNeedle_0[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd sAffineAnim_LeechLifeNeedle_0[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -33, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_LeechLifeNeedle_1[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd sAffineAnim_LeechLifeNeedle_1[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 96, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_LeechLifeNeedle_2[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd sAffineAnim_LeechLifeNeedle_2[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -96, 1),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_LeechLifeNeedle[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd *const sAffineAnims_LeechLifeNeedle[] =
 {
     sAffineAnim_LeechLifeNeedle_0,
     sAffineAnim_LeechLifeNeedle_1,
     sAffineAnim_LeechLifeNeedle_2,
 };
 
-const struct SpriteTemplate gLeechLifeNeedleSpriteTemplate BATTLE_ANIM_BUG_DATA =
+const struct SpriteTemplate gLeechLifeNeedleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_NEEDLE,
     .paletteTag = ANIM_TAG_NEEDLE,
@@ -91,7 +89,7 @@ const struct SpriteTemplate gLeechLifeNeedleSpriteTemplate BATTLE_ANIM_BUG_DATA 
     .callback = AnimLeechLifeNeedle,
 };
 
-const struct SpriteTemplate gWebThreadSpriteTemplate BATTLE_ANIM_BUG_DATA =
+const struct SpriteTemplate gWebThreadSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WEB_THREAD,
     .paletteTag = ANIM_TAG_WEB_THREAD,
@@ -102,7 +100,7 @@ const struct SpriteTemplate gWebThreadSpriteTemplate BATTLE_ANIM_BUG_DATA =
     .callback = AnimTranslateWebThread,
 };
 
-const struct SpriteTemplate gStringWrapSpriteTemplate BATTLE_ANIM_BUG_DATA =
+const struct SpriteTemplate gStringWrapSpriteTemplate =
 {
     .tileTag = ANIM_TAG_STRING,
     .paletteTag = ANIM_TAG_STRING,
@@ -113,19 +111,19 @@ const struct SpriteTemplate gStringWrapSpriteTemplate BATTLE_ANIM_BUG_DATA =
     .callback = AnimStringWrap,
 };
 
-static const union AffineAnimCmd sAffineAnim_SpiderWeb[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd sAffineAnim_SpiderWeb[] =
 {
     AFFINEANIMCMD_FRAME(0x10, 0x10, 0, 0),
     AFFINEANIMCMD_FRAME(0x6, 0x6, 0, 1),
     AFFINEANIMCMD_JUMP(1),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_SpiderWeb[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd *const sAffineAnims_SpiderWeb[] =
 {
     sAffineAnim_SpiderWeb,
 };
 
-const struct SpriteTemplate gSpiderWebSpriteTemplate BATTLE_ANIM_BUG_DATA =
+const struct SpriteTemplate gSpiderWebSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SPIDER_WEB,
     .paletteTag = ANIM_TAG_SPIDER_WEB,
@@ -136,7 +134,7 @@ const struct SpriteTemplate gSpiderWebSpriteTemplate BATTLE_ANIM_BUG_DATA =
     .callback = AnimSpiderWeb,
 };
 
-const struct SpriteTemplate gLinearStingerSpriteTemplate BATTLE_ANIM_BUG_DATA =
+const struct SpriteTemplate gLinearStingerSpriteTemplate =
 {
     .tileTag = ANIM_TAG_NEEDLE,
     .paletteTag = ANIM_TAG_NEEDLE,
@@ -147,7 +145,7 @@ const struct SpriteTemplate gLinearStingerSpriteTemplate BATTLE_ANIM_BUG_DATA =
     .callback = AnimTranslateStinger,
 };
 
-const struct SpriteTemplate gPinMissileSpriteTemplate BATTLE_ANIM_BUG_DATA =
+const struct SpriteTemplate gPinMissileSpriteTemplate =
 {
     .tileTag = ANIM_TAG_NEEDLE,
     .paletteTag = ANIM_TAG_NEEDLE,
@@ -158,7 +156,7 @@ const struct SpriteTemplate gPinMissileSpriteTemplate BATTLE_ANIM_BUG_DATA =
     .callback = AnimMissileArc,
 };
 
-const struct SpriteTemplate gIcicleSpearSpriteTemplate BATTLE_ANIM_BUG_DATA =
+const struct SpriteTemplate gIcicleSpearSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ICICLE_SPEAR,
     .paletteTag = ANIM_TAG_ICICLE_SPEAR,
@@ -169,7 +167,7 @@ const struct SpriteTemplate gIcicleSpearSpriteTemplate BATTLE_ANIM_BUG_DATA =
     .callback = AnimMissileArc,
 };
 
-static const union AffineAnimCmd sAffineAnim_TailGlowOrb[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd sAffineAnim_TailGlowOrb[] =
 {
     AFFINEANIMCMD_FRAME(0x10, 0x10, 0, 0),
     AFFINEANIMCMD_FRAME(0x8, 0x8, 0, 18),
@@ -180,12 +178,12 @@ static const union AffineAnimCmd sAffineAnim_TailGlowOrb[] BATTLE_ANIM_BUG_DATA 
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_TailGlowOrb[] BATTLE_ANIM_BUG_DATA =
+static const union AffineAnimCmd *const sAffineAnims_TailGlowOrb[] =
 {
     sAffineAnim_TailGlowOrb,
 };
 
-const struct SpriteTemplate gTailGlowOrbSpriteTemplate BATTLE_ANIM_BUG_DATA =
+const struct SpriteTemplate gTailGlowOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_CIRCLE_OF_LIGHT,
     .paletteTag = ANIM_TAG_CIRCLE_OF_LIGHT,
@@ -195,8 +193,6 @@ const struct SpriteTemplate gTailGlowOrbSpriteTemplate BATTLE_ANIM_BUG_DATA =
     .affineAnims = sAffineAnims_TailGlowOrb,
     .callback = AnimTailGlowOrb,
 };
-
-#undef BATTLE_ANIM_BUG_DATA
 
 static void AnimMegahornHorn(struct Sprite *sprite)
 {

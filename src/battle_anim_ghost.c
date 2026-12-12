@@ -42,21 +42,19 @@ static void AnimGrudgeFlame(struct Sprite *);
 static void AnimMonMoveCircular(struct Sprite *);
 static void AnimMonMoveCircular_Step(struct Sprite *);
 
-#define BATTLE_ANIM_GHOST_DATA __attribute__((section(".rodata.battle_anim_ghost_data")))
-
-static const union AffineAnimCmd sAffineAnim_ConfuseRayBallBounce[] BATTLE_ANIM_GHOST_DATA =
+static const union AffineAnimCmd sAffineAnim_ConfuseRayBallBounce[] =
 {
     AFFINEANIMCMD_FRAME(0x1E, 0x1E, 10, 5),
     AFFINEANIMCMD_FRAME(0xFFE2, 0xFFE2, 10, 5),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_ConfuseRayBallBounce[] BATTLE_ANIM_GHOST_DATA =
+static const union AffineAnimCmd *const sAffineAnims_ConfuseRayBallBounce[] =
 {
     sAffineAnim_ConfuseRayBallBounce,
 };
 
-const struct SpriteTemplate gConfuseRayBallBounceSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+const struct SpriteTemplate gConfuseRayBallBounceSpriteTemplate =
 {
     .tileTag = ANIM_TAG_YELLOW_BALL,
     .paletteTag = ANIM_TAG_YELLOW_BALL,
@@ -67,7 +65,7 @@ const struct SpriteTemplate gConfuseRayBallBounceSpriteTemplate BATTLE_ANIM_GHOS
     .callback = AnimConfuseRayBallBounce,
 };
 
-const struct SpriteTemplate gConfuseRayBallSpiralSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+const struct SpriteTemplate gConfuseRayBallSpiralSpriteTemplate =
 {
     .tileTag = ANIM_TAG_YELLOW_BALL,
     .paletteTag = ANIM_TAG_YELLOW_BALL,
@@ -78,18 +76,18 @@ const struct SpriteTemplate gConfuseRayBallSpiralSpriteTemplate BATTLE_ANIM_GHOS
     .callback = AnimConfuseRayBallSpiral,
 };
 
-static const union AffineAnimCmd sAffineAnim_ShadowBall[] BATTLE_ANIM_GHOST_DATA =
+static const union AffineAnimCmd sAffineAnim_ShadowBall[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 10, 1),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd *const sAffineAnims_ShadowBall[] BATTLE_ANIM_GHOST_DATA =
+static const union AffineAnimCmd *const sAffineAnims_ShadowBall[] =
 {
     sAffineAnim_ShadowBall,
 };
 
-const struct SpriteTemplate gShadowBallSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+const struct SpriteTemplate gShadowBallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SHADOW_BALL,
     .paletteTag = ANIM_TAG_SHADOW_BALL,
@@ -100,7 +98,7 @@ const struct SpriteTemplate gShadowBallSpriteTemplate BATTLE_ANIM_GHOST_DATA =
     .callback = AnimShadowBall,
 };
 
-static const union AnimCmd sAnim_Lick[] BATTLE_ANIM_GHOST_DATA =
+static const union AnimCmd sAnim_Lick[] =
 {
     ANIMCMD_FRAME(0, 2),
     ANIMCMD_FRAME(8, 2),
@@ -110,12 +108,12 @@ static const union AnimCmd sAnim_Lick[] BATTLE_ANIM_GHOST_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_Lick[] BATTLE_ANIM_GHOST_DATA =
+static const union AnimCmd *const sAnims_Lick[] =
 {
     sAnim_Lick,
 };
 
-const struct SpriteTemplate gLickSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+const struct SpriteTemplate gLickSpriteTemplate =
 {
     .tileTag = ANIM_TAG_LICK,
     .paletteTag = ANIM_TAG_LICK,
@@ -126,19 +124,19 @@ const struct SpriteTemplate gLickSpriteTemplate BATTLE_ANIM_GHOST_DATA =
     .callback = AnimLick,
 };
 
-static const union AffineAnimCmd sAffineAnim_Unused[] BATTLE_ANIM_GHOST_DATA =
+static const union AffineAnimCmd sAffineAnim_Unused[] =
 {
     AFFINEANIMCMD_FRAME(0x200, 0x200, 0, 0),
     AFFINEANIMCMD_END,
 };
 
 // Unused
-static const union AffineAnimCmd *const sAffineAnims_Unused[] BATTLE_ANIM_GHOST_DATA =
+static const union AffineAnimCmd *const sAffineAnims_Unused[] =
 {
     sAffineAnim_Unused,
 };
 
-const struct SpriteTemplate gDestinyBondWhiteShadowSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+const struct SpriteTemplate gDestinyBondWhiteShadowSpriteTemplate =
 {
     .tileTag = ANIM_TAG_WHITE_SHADOW,
     .paletteTag = ANIM_TAG_WHITE_SHADOW,
@@ -149,7 +147,7 @@ const struct SpriteTemplate gDestinyBondWhiteShadowSpriteTemplate BATTLE_ANIM_GH
     .callback = AnimDestinyBondWhiteShadow,
 };
 
-const struct SpriteTemplate gCurseNailSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+const struct SpriteTemplate gCurseNailSpriteTemplate =
 {
     .tileTag = ANIM_TAG_NAIL,
     .paletteTag = ANIM_TAG_NAIL,
@@ -160,7 +158,7 @@ const struct SpriteTemplate gCurseNailSpriteTemplate BATTLE_ANIM_GHOST_DATA =
     .callback = AnimCurseNail,
 };
 
-const struct SpriteTemplate gCurseGhostSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+const struct SpriteTemplate gCurseGhostSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GHOSTLY_SPIRIT,
     .paletteTag = ANIM_TAG_GHOSTLY_SPIRIT,
@@ -171,7 +169,7 @@ const struct SpriteTemplate gCurseGhostSpriteTemplate BATTLE_ANIM_GHOST_DATA =
     .callback = AnimGhostStatusSprite,
 };
 
-const struct SpriteTemplate gNightmareDevilSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+const struct SpriteTemplate gNightmareDevilSpriteTemplate =
 {
     .tileTag = ANIM_TAG_DEVIL,
     .paletteTag = ANIM_TAG_DEVIL,
@@ -182,7 +180,7 @@ const struct SpriteTemplate gNightmareDevilSpriteTemplate BATTLE_ANIM_GHOST_DATA
     .callback = AnimGhostStatusSprite,
 };
 
-static const union AnimCmd sAnim_GrudgeFlame[] BATTLE_ANIM_GHOST_DATA =
+static const union AnimCmd sAnim_GrudgeFlame[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(8, 4),
@@ -191,12 +189,12 @@ static const union AnimCmd sAnim_GrudgeFlame[] BATTLE_ANIM_GHOST_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_GrudgeFlame[] BATTLE_ANIM_GHOST_DATA =
+static const union AnimCmd *const sAnims_GrudgeFlame[] =
 {
     sAnim_GrudgeFlame,
 };
 
-const struct SpriteTemplate gGrudgeFlameSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+const struct SpriteTemplate gGrudgeFlameSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PURPLE_FLAME,
     .paletteTag = ANIM_TAG_PURPLE_FLAME,
@@ -208,7 +206,7 @@ const struct SpriteTemplate gGrudgeFlameSpriteTemplate BATTLE_ANIM_GHOST_DATA =
 };
 
 // Unused
-static const struct SpriteTemplate sMonMoveCircularSpriteTemplate BATTLE_ANIM_GHOST_DATA =
+static const struct SpriteTemplate sMonMoveCircularSpriteTemplate =
 {
     .tileTag = 0,
     .paletteTag = 0,
@@ -218,8 +216,6 @@ static const struct SpriteTemplate sMonMoveCircularSpriteTemplate BATTLE_ANIM_GH
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = AnimMonMoveCircular,
 };
-
-#undef BATTLE_ANIM_GHOST_DATA
 
 static void AnimConfuseRayBallBounce(struct Sprite *sprite)
 {
@@ -587,6 +583,15 @@ static void AnimTask_NightmareClone_Step(u8 taskId)
         DestroyAnimVisualTask(taskId);
         break;
     }
+}
+
+void AnimTask_SpiteTargetShadow(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+
+    task->data[15] = 0;
+    task->func = AnimTask_SpiteTargetShadow_Step1;
+    task->func(taskId);
 }
 
 static void AnimTask_SpiteTargetShadow_Step1(u8 taskId)
@@ -1330,12 +1335,4 @@ static void AnimMonMoveCircular_Step(struct Sprite *sprite)
         gSprites[sprite->data[5]].y -= 8;
         sprite->callback = DestroySpriteAndMatrix;
     }
-}
-__attribute__((section(".text.ghost_mid"))) void AnimTask_SpiteTargetShadow(u8 taskId)
-{
-    struct Task *task = &gTasks[taskId];
-
-    task->data[15] = 0;
-    task->func = AnimTask_SpiteTargetShadow_Step1;
-    task->func(taskId);
 }
