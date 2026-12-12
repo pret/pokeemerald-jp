@@ -27,9 +27,7 @@ To verify the output matches the official ROM byte for byte:
 
 	make compare
 
-Build tooling: `sh setup.sh` handles everything; it requires a system
-`arm-none-eabi` toolchain (e.g. `gcc-arm-none-eabi` on Debian/Ubuntu or
-`arm-none-eabi-gcc` on macOS via Homebrew) plus `gcc`/`g++`/`make`/`git`/`cpp`.
+See [INSTALL.md](INSTALL.md) for build prerequisites and setup details.
 
 ## Data structure
 

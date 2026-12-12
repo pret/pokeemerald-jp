@@ -8,18 +8,21 @@ and therefore not shipped with the repository).
 
 * Linux (native or [WSL2][wsl2]), macOS (with Xcode Command Line Tools), or
   a Unix-like environment
-* `gcc`, `g++`, `make`, `git`, `cpp`
+* `gcc`, `g++`, GNU Make 4.3 or newer, `git`, `cpp`, `bash` and `pkg-config`
 * `libpng-dev` (Debian/Ubuntu) or `libpng` (macOS Homebrew)
 * an `arm-none-eabi` binutils toolchain (`gcc-arm-none-eabi` on
   Debian/Ubuntu, `arm-none-eabi-gcc` on macOS)
 
 Debian/Ubuntu (including WSL):
 
-	sudo apt install gcc g++ make git libpng-dev gcc-arm-none-eabi
+	sudo apt install gcc g++ make git pkg-config libpng-dev gcc-arm-none-eabi
 
 macOS:
 
-	brew install gcc make git libpng arm-none-eabi-gcc
+	brew install gcc make git pkg-config libpng arm-none-eabi-gcc
+
+If GNU Make is installed as `gmake`, put the directory that provides its
+`make` command first in `PATH` before running the setup script.
 
 [wsl2]: https://docs.microsoft.com/windows/wsl/wsl2-install
 
@@ -42,14 +45,14 @@ checkout at `tools/agbcc-src` manually and re-run `sh setup.sh`.
 
 ## Building and verifying
 
-	make -j$(nproc)
+	make -j16
 
 To check that the output is byte-identical to the original ROM:
 
 	make compare
 
-This runs `sha1sum -c rom_jp.sha1` against `pokeemerald_jp.gba`; it must
-print `OK`.  `make compare` (and `make`) are the authoritative build-and-
+The target checks `pokeemerald_jp.gba` against `rom_jp.sha1` and prints
+`OK` when the checksum matches.  `make compare` (and `make`) are the authoritative build-and-
 verify flow and should be used to validate **every** change, not just a
 rebuilt object or a single ROM range.
 
@@ -58,16 +61,18 @@ rebuilt object or a single ROM range.
 On an already-prepared checkout you only need the ROM and the system
 toolchain.  Skip `setup.sh` entirely and build directly:
 
-	make -j$(nproc)
+	make -j16
 	make compare
 
 `setup.sh` itself is idempotent: steps it can skip are
 
 * step 3 (`make -f make_tools.mk tools`) - re-running it is harmless; each tool's
   `make` is incremental
-* step 4 (binutils links) - skips links that already exist
-* step 5 (agbcc) - skips building/cloning if `tools/agbcc/bin/agbcc`
-  already exists
+* step 4 (binutils links) - skips valid links and repairs broken links
+* step 5 (agbcc) - skips building if the compiler variants, archives and
+  public headers are all available. Keep the agbcc checkout for the
+  newlib source headers. If the SDK points to another installation,
+  fill in any files reported missing in that installation before retrying.
 
 ## Cleaning
 
