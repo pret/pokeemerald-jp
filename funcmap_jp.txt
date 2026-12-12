@@ -1,4 +1,4 @@
-main.s
+src/main.c
 080003a4 AgbMain AgbMain
 080004c4 UpdateLinkAndCallCallbacks UpdateLinkAndCallCallbacks
 080004d8 InitMainCallbacks InitMainCallbacks
@@ -27,7 +27,7 @@ main.s
 080008e8 main.s ClearTrainerHillVBlankCounter
 080008f4 DoSoftReset DoSoftReset
 08000964 ClearPokemonCrySongs ClearPokemonCrySongs
-alloc.s
+src/malloc.c
 08000988 PutMemBlockHeader PutMemBlockHeader
 080009a4 PutFirstMemBlockHeader PutFirstMemBlockHeader
 080009b8 alloc.s AllocInternal
@@ -40,13 +40,13 @@ alloc.s
 08000bf0 alloc.s Free
 08000c04 CheckMemBlock CheckMemBlock
 08000c18 CheckHeap CheckHeap
-dma3_manager.s
+src/dma3_manager.c
 08000c48 ClearDma3Requests ClearDma3Requests
 08000c80 ProcessDma3Requests ProcessDma3Requests
-08000ef8 dma3_manager.s RequestDma3Copy
+08000ef8 RequestDma3Copy RequestDma3Copy
 08000f90 RequestDma3Fill RequestDma3Fill
 08001034 CheckForSpaceForDma3Request CheckForSpaceForDma3Request
-gpu_regs.s
+src/gpu_regs.c
 08001074 InitGpuRegManager InitGpuRegManager
 080010cc CopyBufferedValueToGpuReg CopyBufferedValueToGpuReg
 08001110 CopyBufferedValuesToGpuRegs CopyBufferedValuesToGpuRegs
@@ -58,7 +58,7 @@ gpu_regs.s
 08001274 EnableInterrupts EnableInterrupts
 080012a0 DisableInterrupts DisableInterrupts
 080012cc UpdateRegDispstatIntrBits UpdateRegDispstatIntrBits
-bg.s
+src/bg.c
 08001308 ResetBgs ResetBgs
 08001320 SetBgModeInternal SetBgModeInternal
 0800133c GetBgMode GetBgMode
@@ -72,7 +72,7 @@ bg.s
 080016b0 SyncBgVisibilityAndMode SyncBgVisibilityAndMode
 080016d4 SetTextModeAndHideBgs SetTextModeAndHideBgs
 080016f0 SetBgAffineInternal SetBgAffineInternal
-080017bc bg.s IsInvalidBg32
+080017bc IsInvalidBg IsInvalidBg
 080017d0 BgTileAllocOp BgTileAllocOp
 080017d4 ResetBgsAndClearDma3BusyFlags ResetBgsAndClearDma3BusyFlags
 08001800 InitBgsFromTemplates InitBgsFromTemplates
@@ -105,11 +105,11 @@ bg.s
 0800271c WriteSequenceToBgTilemapBuffer WriteSequenceToBgTilemapBuffer
 080028c8 GetBgMetricTextMode GetBgMetricTextMode
 08002938 GetBgMetricAffineMode GetBgMetricAffineMode
-08002990 bg.s GetTileMapIndexFromCoords
+08002990 GetTileMapIndexFromCoords GetTileMapIndexFromCoords
 080029c8 CopyTileMapEntry CopyTileMapEntry
 08002a24 GetBgType GetBgType
-08002a78 bg.s IsInvalidBg
-08002a8c bg.s IsTileMapOutsideWram
+08002a78 IsInvalidBg32 IsInvalidBg32
+08002a8c IsTileMapOutsideWram IsTileMapOutsideWram
 blit.s
 08002ab8 BlitBitmapRect4BitWithoutColorKey BlitBitmapRect4BitWithoutColorKey
 08002afc blit.s BlitBitmapRect4Bit
