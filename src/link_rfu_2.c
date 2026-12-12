@@ -1,10 +1,10 @@
 #include "global.h"
 #include "malloc.h"
 #include "battle.h"
-#include "decompress.h"
-#include "gpu_regs.h"
-#include "main.h"
 #include "berry_blender.h"
+#include "decompress.h"
+#include "event_data.h"
+#include "gpu_regs.h"
 #include "librfu.h"
 #include "link.h"
 #include "link_rfu.h"
@@ -14,6 +14,7 @@
 #include "union_room.h"
 #include "string_util.h"
 #include "task.h"
+#include "text.h"
 #include "save.h"
 #include "mystery_gift_menu.h"
 
@@ -43,7 +44,25 @@ enum {
 #define RFUSTATE_UR_CONNECT     17
 #define RFUSTATE_UR_CONNECT_END 18
 #define RFUSTATE_FINALIZED 20
-// Most debug fields are unused in the release build.
+
+// States for the 'receiving' field of RfuBlockSend
+enum {
+    RECV_STATE_READY,
+    RECV_STATE_RECEIVING,
+    RECV_STATE_FINISHED,
+};
+
+struct SioInfo
+{
+    char magic[sizeof("PokemonSioInfo")];
+    u8 playerCount;
+    u8 linkPlayerIdx[RFU_CHILD_MAX];
+    struct LinkPlayer linkPlayers[MAX_RFU_PLAYERS];
+    u8 filler[92];
+};
+
+// Struct is mostly empty, presumably because usage of
+// its fields was largely removed before release
 struct RfuDebug
 {
     u8 unused0[6];
@@ -58,46 +77,47 @@ struct RfuDebug
     u8 unused4[88];
 };
 
-COMMON_DATA ALIGNED(16) u32 gRfuAPIBuffer[RFU_API_BUFF_SIZE_RAM / 4] = {0};
-COMMON_DATA ALIGNED(16) struct RfuManager gRfu = {0};
+COMMON_DATA u32 gRfuAPIBuffer[RFU_API_BUFF_SIZE_RAM / 4] = {0};
+COMMON_DATA struct RfuManager gRfu = {0};
+
 static u8 sHeldKeyCount;
 static u8 sResendBlock8[CMD_LENGTH * 2];
 static u16 sResendBlock16[CMD_LENGTH];
+
 EWRAM_DATA struct RfuGameData gHostRfuGameData = {};
 EWRAM_DATA u8 gHostRfuUsername[RFU_USER_NAME_LENGTH] = {};
-EWRAM_DATA static INIT_PARAM sRfuReqConfig = {};
-EWRAM_DATA static struct RfuDebug sRfuDebug = {};
+static EWRAM_DATA INIT_PARAM sRfuReqConfig = {};
+static EWRAM_DATA struct RfuDebug sRfuDebug = {};
 
+static void ResetSendDataManager(struct RfuBlockSend *);
+static void InitChildRecvBuffers(void);
+static void InitParentSendData(void);
+static void MSCCallback_Child(u16);
+static void MSCCallback_Parent(u16);
+static void UpdateBackupQueue(void);
+static void Task_PlayerExchange(u8);
+static void Task_PlayerExchangeUpdate(u8);
+static void Task_PlayerExchangeChat(u8);
+static void RfuHandleReceiveCommand(u8);
+static void CallRfuFunc(void);
+static void RfuPrepareSendBuffer(u16);
+static void HandleBlockSend(void);
+static void SendNextBlock(void);
+static void SendLastBlock(void);
+static u8 GetPartnerIndexByNameAndTrainerID(const u8 *, u16);
+static void UpdateChildStatuses(void);
+static s32 GetJoinGroupStatus(void);
+static void ClearSelectedLinkPlayerIds(u16);
+static void ValidateAndReceivePokemonSioInfo(void *);
+static void ParentResetChildRecvMetadata(s32);
+static void CB2_RfuIdle(void);
+static void RfuReqDisconnectSlot(u32);
+static void SendDisconnectCommand(u32, u32);
+static void Task_TryConnectToUnionRoomParent(u8);
+static void Debug_PrintEmpty(void);
+static void Task_Idle(u8);
 
-
-
-
-
-
-
-// JP: RFU debugging helpers are the empty nullsub stubs (bound via ld_script).
-extern void Debug_PrintNum(u32 num, u8 x, u8 y, u8 color);
-extern void RfuSetStatus(u8 status, u16 errorInfo);
-extern void SetLinkErrorBuffer(u32 status, u8 playerCount, u8 sendCount, bool8 connectionError);
-extern void Task_Idle(u8 taskId);
-// JP: Debug_PrintString is the empty Debug_PrintString stub (bound via ld_script).
-extern void Debug_PrintString(const void *str, u8 x, u8 y);
-
-// JP: assert strings bound via ld_script_jp.txt.
-static const char sAssertFile_rfu[];
-static const char sAssertExpr_RfuFuncNull[];
-static const char sAssertExpr_SizeLe252[];
-
-static const char sASCII_PokemonSioInfo[15];
-static const char sASCII_LinkLossDisconnect[];
-static const char sASCII_LinkLossRecoveryNow[];
-static const char sASCII_30Spaces[];
-static const char sASCII_15Spaces[];
-static const char sASCII_8Spaces[];
-static const char sASCII_NowSlot[];
-
-const INIT_PARAM sRfuReqConfigTemplate =
-{
+static const INIT_PARAM sRfuReqConfigTemplate = {
     .maxMFrame = 4,
     .MC_TimerCount = 32,
     .availSlot_flag = 0,
@@ -108,20 +128,18 @@ const INIT_PARAM sRfuReqConfigTemplate =
     .fastSearchParent_flag = TRUE,
     .linkRecovery_enable = FALSE,
     .linkRecovery_period = 600,
-    .NI_failCounter_limit = 300,
+    .NI_failCounter_limit = 300
 };
 
-const u8 sAvailSlots[] =
-{
+static const u8 sAvailSlots[] = {
     [1] = AVAIL_SLOT1,
     [2] = AVAIL_SLOT2,
     [3] = AVAIL_SLOT3,
-    [4] = AVAIL_SLOT4,
+    [4] = AVAIL_SLOT4
 };
 
 #define BLOCK_MASK(bitNum) ((1 << (bitNum)) - 1)
-const u32 sAllBlocksReceived[] =
-{
+static const u32 sAllBlocksReceived[] = {
     BLOCK_MASK(0),
     BLOCK_MASK(1),
     BLOCK_MASK(2),
@@ -150,166 +168,134 @@ const u32 sAllBlocksReceived[] =
 };
 #undef BLOCK_MASK
 
-// JP packs these three byte tables together at unaligned internal offsets.
-static const u8 sSlotToLinkPlayerTableId[] = { 0, 0, 1, 1, 2, 2, 2, 2, 3 };
-static const u8 sPlayerBitsToCount[1 << (MAX_RFU_PLAYERS - 1)] = {
-    0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4
-};
-static const u8 sPlayerBitsToNewChildIdx[1 << (MAX_RFU_PLAYERS - 1)] = {
-    0, 0, 1, 0, 2, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1, 0
+static const u8 sSlotToLinkPlayerTableId[] = {
+    0, 0, 1,
+    1, 2, 2,
+    2, 2, 3
 };
 
-const struct BlockRequest sBlockRequests[] =
-{
+// Effectively just returns the number of bits set in the index value
+// Used for masks of the other players, MAX_RFU_PLAYERS - 1 excludes self
+static const u8 sPlayerBitsToCount[1 << (MAX_RFU_PLAYERS - 1)] = {
+    0, // 0000
+    1, // 0001
+    1, // 0010
+    2, // 0011
+    1, // 0100
+    2, // 0101
+    2, // 0110
+    3, // 0111
+    1, // 1000
+    2, // 1001
+    2, // 1010
+    3, // 1011
+    2, // 1100
+    3, // 1101
+    3, // 1110
+    4  // 1111
+};
+
+// If the 4 bits representing child slots were an array, this table
+// would return the index of the most recently set bit
+static const u8 sPlayerBitsToNewChildIdx[1 << (MAX_RFU_PLAYERS - 1)] = {
+    0, // 0000
+    0, // 0001
+    1, // 0010
+    0, // 0011
+    2, // 0100
+    0, // 0101
+    1, // 0110
+    0, // 0111
+    3, // 1000
+    0, // 1001
+    1, // 1010
+    0, // 1011
+    2, // 1100
+    0, // 1101
+    1, // 1110
+    0  // 1111
+};
+
+static const struct BlockRequest sBlockRequests[] = {
     [BLOCK_REQ_SIZE_NONE] = { gBlockSendBuffer, 200 },
     [BLOCK_REQ_SIZE_200]  = { gBlockSendBuffer, 200 },
     [BLOCK_REQ_SIZE_100]  = { gBlockSendBuffer, 100 },
     [BLOCK_REQ_SIZE_220]  = { gBlockSendBuffer, 220 },
-    [BLOCK_REQ_SIZE_40]   = { gBlockSendBuffer,  40 },
+    [BLOCK_REQ_SIZE_40]   = { gBlockSendBuffer,  40 }
 };
 
-const u16 sAcceptedSerialNos[] =
-{
+static const u16 sAcceptedSerialNos[] = {
     RFU_SERIAL_GAME,
     RFU_SERIAL_WONDER_DISTRIBUTOR,
     RFU_SERIAL_UNKNOWN,
-    RFU_SERIAL_END,
+    RFU_SERIAL_END
 };
 
-static const char sASCII_RfuCmds[11][15] = {
-        "RFU WAIT",
-        "RFU BOOT",
-        "RFU ERROR",
-        "RFU RESET",
-        "RFU CONFIG",
-        "RFU START",
-        "RFU SC POLL",
-        "RFU SP POLL",
-        "RFU START",
-        "RFU SEND ERR",
-        "RFU CP POLL",
-    };
-
-static const char sASCII_RecoverCmds[5][16] = {
-        "              ",
-        "RECOVER START ",
-        "DISSCONECT    ",
-        "RECOVER SUUSES",
-        "RECOVER FAILED",
-    };
-
-struct SioInfoMagic
-{
-    char magic[sizeof("PokemonSioInfo")];
+static const char sASCII_RfuCmds[][15] = {
+    "RFU WAIT",
+    "RFU BOOT",
+    "RFU ERROR",
+    "RFU RESET",
+    "RFU CONFIG",
+    "RFU START",
+    "RFU SC POLL",
+    "RFU SP POLL",
+    "RFU START",
+    "RFU SEND ERR",
+    "RFU CP POLL"
 };
 
-struct SioInfoMagicParts
-{
-    u32 d0;
-    u32 d1;
-    u32 d2;
+static const char sASCII_RecoverCmds[][16] = {
+    "              ",
+    "RECOVER START ",
+    "DISSCONECT    ",
+    "RECOVER SUUSES",
+    "RECOVER FAILED"
 };
 
-struct SioInfo
-{
-    char magic[sizeof("PokemonSioInfo")];
-    u8 playerCount;
-    u8 linkPlayerIdx[RFU_CHILD_MAX];
-    struct LinkPlayer linkPlayers[MAX_RFU_PLAYERS];
-    u8 filler[92];
-};
-
-// States for the 'receiving' field of RfuBlockSend
-enum {
-    RECV_STATE_READY,
-    RECV_STATE_RECEIVING,
-    RECV_STATE_FINISHED,
-};
-
-static void InitChildRecvBuffers(void);
-static void InitParentSendData(void);
-static void MSCCallback_Child(u16 REQ_commandID);
-static void MSCCallback_Parent(u16 REQ_commandID);
-static void Task_ParentSearchForChildren(u8 taskId);
-static void Task_ChildSearchForParent(u8 taskId);
-static void Task_UnionRoomListen(u8 taskId);
-static void ReadAllPlayerRecvCmds(void);
-static void MoveSendCmdToRecv(void);
-static void UpdateBackupQueue(void);
-static void ChildBuildSendCmd(u16 *sendCmd, u8 *dst);
-void HandleSendFailure(u8 unused, u32 flags);
-bool32 RfuMain1_Parent(void);
-bool32 RfuMain2_Parent(void);
-bool32 RfuMain1_Child(void);
-static void RfuHandleReceiveCommand(u8 unused);
-static void ResetSendDataManager(struct RfuBlockSend *data);
-bool8 AreAllPlayersReadyToReceive(void);
-bool8 AreAllPlayersFinishedReceiving(void);
-void RfuPrepareSendBuffer(u16 command);
-static void HandleBlockSend(void);
-static void SendNextBlock(void);
-static void SendLastBlock(void);
-static void RfuShutdownAfterDisconnect(void);
-static void DisconnectRfu(void);
-void TryDisconnectRfu(void);
-static void WaitAllReadyToCloseLink(void);
-static void SendReadyCloseLink(void);
-static void Task_TryReadyCloseLink(u8 taskId);
-static void SendReadyExitStandbyUntilAllReady(void);
-static void LinkLeaderReadyToExitStandby(void);
-static void Rfu_LinkStandby(void);
-static void CallRfuFunc(void);
-static bool8 CheckForLeavingGroupMembers(void);
-static void UpdateChildStatuses(void);
-static s32 GetJoinGroupStatus(void);
-static void Task_PlayerExchange(u8 taskId);
-static void ClearSelectedLinkPlayerIds(u16 selected);
-static void ReceiveRfuLinkPlayers(const struct SioInfo *sioInfo);
-static void ValidateAndReceivePokemonSioInfo(void *recvBuffer);
-static void Task_PlayerExchangeUpdate(u8 taskId);
-static void Task_PlayerExchangeChat(u8 taskId);
-static void RfuCheckErrorStatus(void);
-static void RfuMain1_UnionRoom(void);
-void SetHostRfuUsername(void);
-static void DisconnectNewChild(void);
-static void StartDisconnectNewChild(void);
-static void LinkManagerCB_Parent(u8 msg, u8 paramCount);
-static void LinkManagerCB_Child(u8 msg, u8 unused1);
-static void ParentResetChildRecvMetadata(s32 slot);
-static u8 GetNewChildrenInUnionRoomChat(s32 emptySlotMask);
-static void LinkManagerCB_UnionRoom(u8 msg, u8 paramCount);
-static void VBlank_RfuIdle(void);
-static void UNUSED Debug_RfuIdle(void);
-static void CB2_RfuIdle(void);
-static u16 ReadU16(const void *ptr);
-static u8 GetPartnerIndexByNameAndTrainerID(const u8 *name, u16 id);
-static void RfuReqDisconnectSlot(u32 slot);
-static void Task_SendDisconnectCommand(u8 taskId);
-static void SendDisconnectCommand(u32 playersToDisconnect, u32 disconnectMode);
-static void Task_RfuReconnectWithParent(u8 taskId);
-static bool32 IsPartnerActivityIncompatible(s16 activity, struct RfuGameData *partner);
-static void Task_TryConnectToUnionRoomParent(u8 taskId);
-static void Debug_PrintEmpty(void);
-static void UNUSED Debug_PrintStatus(void);
-static u32 UNUSED GetRfuSendQueueLength(void);
-void CreateTask_ParentSearchForChildren(void);
-void CreateTask_ChildSearchForParent(void);
-bool8 CanTryReconnectParent(void);
-bool32 TryReconnectParent(void);
-
-const TaskFunc sShutdownTasks[3] =
-{
+// List of additional tasks to destroy (if active) when the RFU shuts down
+static const TaskFunc sShutdownTasks[] = {
     Task_PlayerExchange,
     Task_PlayerExchangeUpdate,
-    Task_PlayerExchangeChat,
+    Task_PlayerExchangeChat
 };
 
-void Debug_PrintString(const void *str, u8 x, u8 y)
+static const char sAssertFile[8] = "rfu.c";
+static const char sAssertExpr_RfuFuncNull[] = "Rfu.RfuFunc == NULL";
+static const char sAssertExpr_SizeLimit[12] = "size<=252";
+static const char sASCII_PokemonSioInfo[] = "PokemonSioInfo";
+ALIGNED(4) static const u8 sText_Akito[] = _("あきと");
+static const char sASCII_LinkLossDisconnect[] = "LINK LOSS DISCONNECT!";
+ALIGNED(4) static const char sASCII_LinkLossRecoveryNow[] = "LINK LOSS RECOVERY NOW";
+ALIGNED(4) static const char sASCII_30Spaces[] = {"                              "};
+static const char sASCII_15Spaces[] = {"               "};
+static const char sASCII_8Spaces[] = {"        "};
+static const char sASCII_Space[] = {" "};
+static const char sASCII_Asterisk[] = {"*"};
+static const char sASCII_NowSlot[] = "NOWSLOT";
+
+static const char sASCII_ClockCmds[][12] = {
+    "           ",
+    "CLOCK DRIFT",
+    "BUSY SEND  ",
+    "CMD REJECT ",
+    "CLOCK SLAVE"
+};
+
+static const char sASCII_ChildParentSearch[][8] = {
+    "CHILD ",
+    "PARENT",
+    "SEARCH"
+};
+
+static void Debug_PrintString(const void *str, u8 x, u8 y)
 {
+
 }
 
-void Debug_PrintNum(u32 num, u8 x, u8 y, u8 color)
+static void Debug_PrintNum(u16 num, u8 x, u8 y, u8 numDigits)
 {
+
 }
 
 void ResetLinkRfuGFLayer(void)
@@ -399,8 +385,7 @@ s32 Rfu_GetIndexOfNewestChild(u8 bits)
     return sPlayerBitsToNewChildIdx[bits];
 }
 
-// JP: still called from asm/link_rfu.s, so it stays externally visible.
-void SetLinkPlayerIdsFromSlots(s32 baseSlots, s32 addSlots)
+static void SetLinkPlayerIdsFromSlots(s32 baseSlots, s32 addSlots)
 {
     u8 i;
     u8 baseId = 1;
@@ -583,8 +568,6 @@ static void Task_UnionRoomListen(u8 taskId)
     }
 }
 
-#undef tConnectingForChat
-
 void LinkRfu_CreateConnectionAsParent(void)
 {
     rfu_LMAN_establishConnection(MODE_PARENT, 0, 240, (u16 *)sAcceptedSerialNos);
@@ -664,21 +647,20 @@ void LinkRfu_Shutdown(void)
     }
 }
 
-// JP: still called from asm, so these stay externally visible.
-void CreateTask_ParentSearchForChildren(void)
+static void CreateTask_ParentSearchForChildren(void)
 {
     gRfu.searchTaskId = CreateTask(Task_ParentSearchForChildren, 1);
 }
 
 // If no parent ID (or if child connection not ready) can't reconnect with parent yet
-bool8 CanTryReconnectParent(void)
+static bool8 CanTryReconnectParent(void)
 {
     if (gRfu.state == RFUSTATE_CHILD_CONNECT_END && gRfu.parentId)
         return TRUE;
     return FALSE;
 }
 
-bool32 TryReconnectParent(void)
+static bool32 TryReconnectParent(void)
 {
     if (gRfu.state == RFUSTATE_CHILD_CONNECT_END && !rfu_LMAN_CHILD_connectParent(gRfuLinkStatus->partner[gRfu.reconnectParentId].id, 240))
     {
@@ -688,7 +670,7 @@ bool32 TryReconnectParent(void)
     return FALSE;
 }
 
-void CreateTask_ChildSearchForParent(void)
+static void CreateTask_ChildSearchForParent(void)
 {
     gRfu.searchTaskId = CreateTask(Task_ChildSearchForParent, 1);
 }
@@ -703,17 +685,14 @@ bool8 LmanAcceptSlotFlagIsNotZero(void)
 void LinkRfu_StopManagerAndFinalizeSlots(void)
 {
     gRfu.state = RFUSTATE_STOP_MANAGER;
-    // JP: stores into gRfu.acceptSlot_flag (US stores into linkLossRecoveryState).
     gRfu.acceptSlot_flag = lman.acceptSlot_flag;
 }
 
 bool32 WaitRfuState(bool32 force)
 {
-    // JP: checks RFUSTATE_UR_CONNECT and advances to RFUSTATE_UR_CONNECT_END
-    // (US checks UR_CONNECT_END and advances to RFUSTATE_FINALIZED).
-    if (gRfu.state == RFUSTATE_UR_CONNECT || force)
+    if (gRfu.state == RFUSTATE_PARENT_FINALIZE_START || force)
     {
-        gRfu.state = RFUSTATE_UR_CONNECT_END;
+        gRfu.state = RFUSTATE_PARENT_FINALIZE;
         return TRUE;
     }
     return FALSE;
@@ -800,7 +779,7 @@ bool32 IsRfuRecvQueueEmpty(void)
     return TRUE;
 }
 
-bool32 RfuMain1_Parent(void)
+static bool32 RfuMain1_Parent(void)
 {
     if (gRfu.state < RFUSTATE_FINALIZED)
     {
@@ -846,7 +825,7 @@ bool32 RfuMain1_Parent(void)
     return FALSE;
 }
 
-bool32 RfuMain2_Parent(void)
+static bool32 RfuMain2_Parent(void)
 {
     u16 i;
     u16 flags;
@@ -951,7 +930,7 @@ static void ChildBuildSendCmd(u16 *sendCmd, u8 *dst)
     }
 }
 
-bool32 RfuMain1_Child(void)
+static bool32 RfuMain1_Child(void)
 {
     u8 i;
     u8 j;
@@ -997,7 +976,7 @@ bool32 RfuMain1_Child(void)
     return IsRfuRecvQueueEmpty();
 }
 
-void HandleSendFailure(u8 unused, u32 flags)
+static void HandleSendFailure(u8 unused, u32 flags)
 {
     s32 i, j, temp;
 
@@ -1026,24 +1005,21 @@ void HandleSendFailure(u8 unused, u32 flags)
     }
 }
 
-// JP: unlike US, also sets numBlocksReceived when parent and id nonzero.
 void Rfu_SetBlockReceivedFlag(u8 linkPlayerId)
 {
     if (gRfu.parentChild == MODE_PARENT && linkPlayerId)
-        gRfu.numBlocksReceived[linkPlayerId] = TRUE;
+        gRfu.numBlocksReceived[linkPlayerId] = 1;
     else
         gRfu.blockReceived[linkPlayerId] = TRUE;
 }
 
-// JP: unlike US, also clears recvBlock[linkPlayerId].receiving.
 void Rfu_ResetBlockReceivedFlag(u8 linkPlayerId)
 {
     gRfu.blockReceived[linkPlayerId] = FALSE;
-    gRfu.recvBlock[linkPlayerId].receiving = FALSE;
+    gRfu.recvBlock[linkPlayerId].receiving = RECV_STATE_READY;
 }
 
-// JP: still called from asm, so it stays externally visible.
-u8 LoadLinkPlayerIds(const u8 *ids)
+static u8 LoadLinkPlayerIds(const u8 *ids)
 {
     u8 i;
     if (gRfu.parentChild == MODE_PARENT)
@@ -1076,12 +1052,11 @@ bool32 IsSendingKeysToRfu(void)
     return gRfu.callback == SendKeysToRfu;
 }
 
-// JP: has an assert (US does not).
 void StartSendingKeysToRfu(void)
 {
     if (gRfu.callback != NULL)
     {
-        AGBAssert(sAssertFile_rfu, 0x5E6, sAssertExpr_RfuFuncNull, 1);
+        AGBAssert(sAssertFile, 0x5E6, sAssertExpr_RfuFuncNull, 1);
     }
     gRfu.callback = SendKeysToRfu;
 }
@@ -1215,8 +1190,7 @@ static void RfuHandleReceiveCommand(u8 unused)
     }
 }
 
-// JP: still called from asm, so these stay externally visible.
-bool8 AreAllPlayersReadyToReceive(void)
+static bool8 AreAllPlayersReadyToReceive(void)
 {
     s32 i;
 
@@ -1228,7 +1202,7 @@ bool8 AreAllPlayersReadyToReceive(void)
     return TRUE;
 }
 
-bool8 AreAllPlayersFinishedReceiving(void)
+static bool8 AreAllPlayersFinishedReceiving(void)
 {
     s32 i;
 
@@ -1264,7 +1238,7 @@ u8 Rfu_GetBlockReceivedStatus(void)
     return flags;
 }
 
-void RfuPrepareSendBuffer(u16 command)
+static void RfuPrepareSendBuffer(u16 command)
 {
     u8 i;
     u8 *buff;
@@ -1323,9 +1297,8 @@ void Rfu_SendPacket(void *data)
 bool32 Rfu_InitBlockSend(const u8 *src, size_t size)
 {
     bool8 r4;
-    // JP: has an assert (US does not).
     if (size > 252)
-        AGBAssert(sAssertFile_rfu, 0x755, sAssertExpr_SizeLe252, 1);
+        AGBAssert(sAssertFile, 0x755, sAssertExpr_SizeLimit, 1);
     if (gRfu.callback != NULL)
         return FALSE;
     if (gSendCmd[0] != 0)
@@ -1441,7 +1414,7 @@ static void DisconnectRfu(void)
     RfuShutdownAfterDisconnect();
 }
 
-void TryDisconnectRfu(void)
+static void TryDisconnectRfu(void)
 {
     if (gRfu.parentChild == MODE_CHILD)
     {
@@ -1461,6 +1434,7 @@ void LinkRfu_FatalError(void)
     gRfu.disconnectSlots = gRfuLinkStatus->connSlotFlag | gRfuLinkStatus->linkLossSlotFlag;
 }
 
+// RFU equivalent of LinkCB_WaitCloseLink
 static void WaitAllReadyToCloseLink(void)
 {
     s32 i;
@@ -1889,7 +1863,6 @@ static void ClearSelectedLinkPlayerIds(u16 selected)
 static void ReceiveRfuLinkPlayers(const struct SioInfo *sioInfo)
 {
     s32 i;
-    // JP: unlike US, player names are not converted (already in JP encoding).
     gRfu.playerCount = sioInfo->playerCount;
     for (i = 0; i < RFU_CHILD_MAX; i++)
         gRfu.linkPlayerIdx[i] = sioInfo->linkPlayerIdx[i];
@@ -1944,23 +1917,7 @@ static void Task_PlayerExchangeUpdate(u8 taskId)
         break;
     case 3:
         sio = (struct SioInfo *)gBlockSendBuffer;
-        // JP: the 15-byte magic copy is inlined by the compiler (memcpy with a
-        // same-file static array); with an extern source agbcc emits a call.
-        // Reproduce the exact ldm/stm inline copy with fixed registers.
-        {
-            register u8 *dst __asm__("r1") = sio->magic;
-            register const u8 *src __asm__("r0") = (const u8 *)sASCII_PokemonSioInfo;
-            __asm__ volatile(
-                "ldmia r0!, {r2, r3, r4}\n\t"
-                "stmia r1!, {r2, r3, r4}\n\t"
-                "ldrh r2, [r0]\n\t"
-                "strh r2, [r1]\n\t"
-                "ldrb r0, [r0, #2]\n\t"
-                "strb r0, [r1, #2]\n\t"
-                :
-                : "r"(src), "r"(dst)
-                : "r0", "r1", "r2", "r3", "r4");
-        }
+        memcpy(sio->magic, sASCII_PokemonSioInfo, sizeof sASCII_PokemonSioInfo);
         sio->playerCount = gRfu.playerCount;
         for (i = 0; i < RFU_CHILD_MAX; i++)
             sio->linkPlayerIdx[i] = gRfu.linkPlayerIdx[i];
@@ -2101,8 +2058,7 @@ bool32 RfuMain2(void)
     return retval;
 }
 
-// JP: still called from asm, so it stays externally visible.
-void SetHostRfuUsername(void)
+static void SetHostRfuUsername(void)
 {
     StringCopy(gHostRfuUsername, gSaveBlock2Ptr->playerName);
 }
@@ -2214,8 +2170,6 @@ void RfuSetIgnoreError(bool32 enable)
     else
         gRfu.errorState = RFU_ERROR_STATE_IGNORE;
 }
-
-#undef tState
 
 static void DisconnectNewChild(void)
 {
@@ -2694,7 +2648,7 @@ void InitializeRfuLinkManager_EnterUnionRoom(void)
     SetHostRfuUsername();
     rfu_LMAN_initializeManager(LinkManagerCB_UnionRoom, NULL);
     sRfuReqConfig = sRfuReqConfigTemplate;
-    sRfuReqConfig.linkRecovery_enable = FALSE;
+    sRfuReqConfig.linkRecovery_enable = 0;
     sRfuReqConfig.linkRecovery_period = 600;
     gRfu.searchTaskId = CreateTask(Task_UnionRoomListen, 1);
 }
@@ -2894,12 +2848,9 @@ static bool32 IsPartnerActivityIncompatible(s16 activity, struct RfuGameData *pa
 
 #define tTime     data[0]
 #define tActivity data[1]
-#define tConnectingForChat data[7]
 
 static void Task_TryConnectToUnionRoomParent(u8 taskId)
 {
-    s16 activity;
-
     // Stop task if player is the new parent
     if (gRfu.status == RFU_STATUS_NEW_CHILD_DETECTED)
         DestroyTask(taskId);
@@ -2920,7 +2871,6 @@ static void Task_TryConnectToUnionRoomParent(u8 taskId)
         if (id != 0xFF)
         {
             // Parent found, try to connect
-            activity = gTasks[taskId].tActivity;
             if (!IsPartnerActivityIncompatible(gTasks[taskId].tActivity, (void *)gRfuLinkStatus->partner[id].gname))
             {
                 if (gRfuLinkStatus->partner[id].slot != 0xFF && !rfu_LMAN_CHILD_connectParent(gRfuLinkStatus->partner[id].id, 90))
@@ -3060,43 +3010,7 @@ u32 GetRfuRecvQueueLength(void)
     return gRfu.recvQueue.count;
 }
 
+static void Task_Idle(u8 taskId)
+{
 
-static const char sAssertFile_rfu[8]  = {"rfu.c"};
-
-static const char sAssertExpr_RfuFuncNull[20]  = {"Rfu.RfuFunc == NULL"};
-
-static const char sAssertExpr_SizeLe252[12]  = {"size<=252"};
-
-static const char sASCII_PokemonSioInfo[15]  = {"PokemonSioInfo"};
-
-ALIGNED(4) static const u8 sJPText_Akito[]  = _("あきと");
-
-static const char sASCII_LinkLossDisconnect[]  = {"LINK LOSS DISCONNECT!"};
-
-ALIGNED(4) static const char sASCII_LinkLossRecoveryNow[]  = {"LINK LOSS RECOVERY NOW"};
-
-ALIGNED(4) static const char sASCII_30Spaces[]  = {"                              "};
-
-static const char sASCII_15Spaces[]  = {"               "};
-
-static const char sASCII_8Spaces[]  = {"        "};
-
-static const char sASCII_Space[]  = {" "};
-
-static const char sASCII_Asterisk[]  = {"*"};
-
-static const char sASCII_NowSlot[]  = {"NOWSLOT"};
-
-static const char sASCII_ClockCmds[][12]  = {
-    "           ",
-    "CLOCK DRIFT",
-    "BUSY SEND  ",
-    "CMD REJECT ",
-    "CLOCK SLAVE",
-};
-
-static const char sASCII_ChildParentSearch[][8]  = {
-    "CHILD ",
-    "PARENT",
-    "SEARCH",
-};
+}

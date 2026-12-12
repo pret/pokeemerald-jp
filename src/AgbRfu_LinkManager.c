@@ -2,11 +2,6 @@
 #include "librfu.h"
 #include "link_rfu.h"
 
-COMMON_DATA ALIGNED(16) LINK_MANAGER lman = {0};
-
-STATIC_ASSERT(sizeof(LINK_MANAGER) == 0x48, LinkManagerJpSize);
-STATIC_ASSERT(offsetof(LINK_MANAGER, child_slot) == 0x10, LinkManagerChildSlotJpOffset);
-
 #define RN_ACCEPT           0x01
 #define RN_NAME_TIMER_CLEAR 0x02
 #define RN_DISCONNECT       0x04
@@ -19,9 +14,12 @@ STATIC_ASSERT(offsetof(LINK_MANAGER, child_slot) == 0x10, LinkManagerChildSlotJp
 #define FSP_ON    0x01
 #define FSP_START 0x02
 
-void rfu_LMAN_clearVariables(void);
-void rfu_LMAN_endManager(void);
+COMMON_DATA LINK_MANAGER lman = {0};
 
+STATIC_ASSERT(sizeof(LINK_MANAGER) == 0x48, LinkManagerJpSize);
+STATIC_ASSERT(offsetof(LINK_MANAGER, child_slot) == 0x10, LinkManagerChildSlotJpOffset);
+
+static void rfu_LMAN_clearVariables(void);
 static void rfu_LMAN_settingPCSWITCH(u32 rand);
 static void rfu_LMAN_REQ_callback(u16 reqCommandId, u16 reqResult);
 static void rfu_LMAN_MSC_callback(u16 reqCommandId);
@@ -30,12 +28,11 @@ static void rfu_LMAN_CHILD_checkSendChildName(void);
 static void rfu_LMAN_CHILD_checkSendChildName2(void);
 static void rfu_LMAN_CHILD_linkRecoveryProcess(void);
 static u8 rfu_LMAN_CHILD_checkEnableParentCandidate(void);
-void rfu_LMAN_occureCallback(u8 msg, u8 param_count);
-void rfu_LMAN_disconnect(u8 bmDisconnectSlot);
+static void rfu_LMAN_occureCallback(u8 msg, u8 param_count);
+static void rfu_LMAN_disconnect(u8 bmDisconnectSlot);
 static void rfu_LMAN_reflectCommunicationStatus(u8 bm_disconnectedSlot);
 static void rfu_LMAN_checkNICommunicateStatus(void);
 static void rfu_LMAN_managerChangeAgbClockMaster(void);
-void rfu_LMAN_requestChangeAgbClockMaster(void);
 
 u32 rfu_LMAN_REQBN_softReset_and_checkID(void)
 {
@@ -86,7 +83,7 @@ u8 rfu_LMAN_initializeManager(void (*LMAN_callback_p)(u8, u8), void (*MSC_callba
     return 0;
 }
 
-void rfu_LMAN_endManager(void)
+static void rfu_LMAN_endManager(void)
 {
     CpuFill16(0, &lman, sizeof(struct linkManagerTag) - 8);
     lman.parent_child = MODE_NEUTRAL;
@@ -107,7 +104,7 @@ void rfu_LMAN_initializeRFU(INIT_PARAM *init_parameters)
     }
 }
 
-void rfu_LMAN_clearVariables(void)
+static void rfu_LMAN_clearVariables(void)
 {
     u8 i;
 
@@ -237,7 +234,7 @@ u8 rfu_LMAN_CHILD_connectParent(u16 parentId, u16 connect_period)
     return 0;
 }
 
-static void rfu_LMAN_PARENT_stopWaitLinkRecoveryAndDisconnect(u8 bm_targetSlot)
+static void UNUSED rfu_LMAN_PARENT_stopWaitLinkRecoveryAndDisconnect(u8 bm_targetSlot)
 {
     u8 i;
 
@@ -263,7 +260,6 @@ static void rfu_LMAN_PARENT_stopWaitLinkRecoveryAndDisconnect(u8 bm_targetSlot)
 void rfu_LMAN_stopManager(u8 forced_stop_and_RFU_reset_flag)
 {
     u8 msg = 0;
-
     lman.pcswitch_flag = 0;
     if (forced_stop_and_RFU_reset_flag)
     {
@@ -336,9 +332,7 @@ void rfu_LMAN_stopManager(u8 forced_stop_and_RFU_reset_flag)
     }
 }
 
-// JP: still called from asm rfu_LMAN_manager_entity / rfu_LMAN_REQ_callback,
-// so unlike US it stays non-static.
-bool8 rfu_LMAN_linkWatcher(u16 REQ_commandID)
+static bool8 rfu_LMAN_linkWatcher(u16 REQ_commandID)
 {
     u8 i;
     u8 bm_linkLossSlot;
@@ -1203,7 +1197,7 @@ static u8 rfu_LMAN_CHILD_checkEnableParentCandidate(void)
     return flags;
 }
 
-void rfu_LMAN_occureCallback(u8 msg, u8 param_count)
+static void rfu_LMAN_occureCallback(u8 msg, u8 param_count)
 {
     if (lman.LMAN_callback != NULL)
     {
@@ -1212,7 +1206,7 @@ void rfu_LMAN_occureCallback(u8 msg, u8 param_count)
     lman.param[0] = lman.param[1] = 0;
 }
 
-void rfu_LMAN_disconnect(u8 bm_disconnectedSlot)
+static void rfu_LMAN_disconnect(u8 bm_disconnectedSlot)
 {
     u8 active_bak = lman.active;
     lman.active = 1;

@@ -1,27 +1,29 @@
 #include "global.h"
+#include "malloc.h"
 #include "battle.h"
 #include "berry_crush.h"
 #include "bg.h"
 #include "cable_club.h"
-#include "constants/map_groups.h"
-#include "constants/field_weather.h"
-#include "constants/party_menu.h"
-#include "constants/rgb.h"
-#include "constants/songs.h"
 #include "data.h"
 #include "decompress.h"
+#include "dodrio_berry_picking.h"
 #include "dynamic_placeholder_text_util.h"
 #include "easy_chat.h"
 #include "event_data.h"
 #include "event_object_lock.h"
-#include "field_control_avatar.h"
-#include "field_screen_effect.h"
 #include "fieldmap.h"
+#include "field_control_avatar.h"
+#include "field_player_avatar.h"
+#include "field_screen_effect.h"
+#include "field_weather.h"
+#include "international_string_util.h"
+#include "librfu.h"
 #include "link.h"
 #include "link_rfu.h"
 #include "list_menu.h"
-#include "malloc.h"
+#include "load_save.h"
 #include "menu.h"
+#include "menu_helpers.h"
 #include "mystery_gift.h"
 #include "mystery_gift_menu.h"
 #include "overworld.h"
@@ -29,28 +31,27 @@
 #include "party_menu.h"
 #include "pokemon_jump.h"
 #include "random.h"
-#include "dodrio_berry_picking.h"
-#include "script.h"
 #include "save_location.h"
+#include "script.h"
+#include "script_pokemon_util.h"
 #include "sound.h"
-#include "sprite.h"
 #include "start_menu.h"
-#include "pokemon.h"
 #include "string_util.h"
 #include "strings.h"
 #include "task.h"
-#include "text.h"
 #include "trade.h"
 #include "trainer_card.h"
+#include "union_room.h"
 #include "union_room_battle.h"
 #include "union_room_chat.h"
-#include "union_room.h"
+#include "union_room_player_avatar.h"
 #include "window.h"
-
-#define LINK_GROUP_CAPACITY(min, max) (((min) << 12) | ((max) << 8))
-#define GROUP_MAX(capacity) (capacity & 0x0F)
-#define GROUP_MIN(capacity) (capacity >> 4)
-#define GROUP_MIN2(capacity) (capacity & 0xF0) // Unnecessary to have both, but needed to match
+#include "constants/battle_frontier.h"
+#include "constants/cable_club.h"
+#include "constants/game_stat.h"
+#include "constants/party_menu.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
 
 // States for Task_RunUnionRoom
 enum {
@@ -120,15 +121,6 @@ enum {
     URTRADE_STATE_OFFERING,
 };
 
-// Return values for HandlePlayerListUpdate
-enum {
-    PLIST_NONE,
-    PLIST_NEW_PLAYER,
-    PLIST_RECENT_UPDATE,
-    PLIST_UNUSED,
-    PLIST_CONTACTED,
-};
-
 // States for Task_TryBecomeLinkLeader
 enum {
     LL_STATE_INIT,
@@ -158,17 +150,6 @@ enum {
     LL_STATE_CANCEL_WITH_MSG
 };
 
-// Color types for PrintUnionRoomText
-enum {
-    UR_COLOR_DEFAULT,
-    UR_COLOR_RED,
-    UR_COLOR_GREEN,
-    UR_COLOR_WHITE,
-    UR_COLOR_CANCEL,
-    UR_COLOR_TRADE_BOARD_SELF,
-    UR_COLOR_TRADE_BOARD_OTHER,
-};
-
 // States for Task_TryJoinLinkGroup
 enum {
     LG_STATE_INIT,
@@ -193,6 +174,26 @@ enum {
     LG_STATE_SHUTDOWN = 23,
 };
 
+// Color types for PrintUnionRoomText
+enum {
+    UR_COLOR_DEFAULT,
+    UR_COLOR_RED,
+    UR_COLOR_GREEN,
+    UR_COLOR_WHITE,
+    UR_COLOR_CANCEL,
+    UR_COLOR_TRADE_BOARD_SELF,
+    UR_COLOR_TRADE_BOARD_OTHER,
+};
+
+// Return values for HandlePlayerListUpdate
+enum {
+    PLIST_NONE,
+    PLIST_NEW_PLAYER,
+    PLIST_RECENT_UPDATE,
+    PLIST_UNUSED,
+    PLIST_CONTACTED,
+};
+
 static EWRAM_DATA u8 sUnionRoomPlayerName[RFU_USER_NAME_LENGTH] = {};
 EWRAM_DATA u8 gPlayerCurrActivity = 0;
 static EWRAM_DATA u8 sPlayerActivityGroupSize = 0;
@@ -207,221 +208,81 @@ EWRAM_DATA struct RfuGameCompatibilityData gRfuPartnerCompatibilityData = {};
 EWRAM_DATA u16 gUnionRoomOfferedSpecies = 0;
 EWRAM_DATA u8 gUnionRoomRequestedMonType = 0;
 static EWRAM_DATA struct UnionRoomTrade sUnionRoomTrade = {};
+
 static struct WirelessLink_Leader *sLeader;
 static struct WirelessLink_Group *sGroup;
 static struct WirelessLink_URoom *sURoom;
 
-static const u8 sText_1PlayerNeeded[];
-static const u8 sText_2PlayersNeeded[];
-static const u8 sText_3PlayersNeeded[];
-static const u8 sText_4PlayerMode[];
-static const u8 sText_2PlayerMode[];
-static const u8 sText_3PlayerMode[];
-static const u8 sText_5PlayerMode[];
-
-static const u8 *const sPlayersNeededOrModeTexts[5][5];
-
-static const u8 sText_ID[];
-static const u8 sText_AwaitingCommunication[];
-static const u8 sText_AwaitingLinkPressStart[];
-static const u8 sText_BButtonCancel[];
-static const u8 sText_AreTheseMembersOK[];
-static const u8 sText_CancelModeWithTheseMembers[];
-static const u8 sText_ModeWithTheseMembersWillBeCanceled[];
-static const u8 sText_AnOKWasSentToPlayer[];
-static const u8 sText_PlayerContactedYouForXAccept[];
-static const u8 sText_PlayerContactedYouShareX[];
-static const u8 sText_PlayerContactedYouAddToMembers[];
-static const u8 sText_OfferDeclined1[];
-static const u8 sText_OfferDeclined2[];
-static const u8 sText_AwaitingPlayersResponse[];
-static const u8 sText_LinkWithFriendDropped[];
-static const u8 sText_PleaseStartOver[];
-static const u8 sText_PlayerHasBeenAskedToRegisterYouPleaseWait[];
-extern const u8 gSpeciesNames[][6];
-extern const u8 gTypeNames[][5];
-static const u8 sText_BattleChallenge[];
-static const u8 sText_ChatInvitation[];
-static const u8 sText_ShowTrainerCard[];
-static const u8 sText_ChatDropped[];
-static const u8 sText_OfferToTradeEgg[];
-static const u8 sText_OfferToTradeMon[];
-static const u8 sText_NameWantedOfferLv[];
-static const u8 sText_Colon[];
-static const u8 *const sBattleDeclinedTexts[];
-static const u8 *const sShowTrainerCardDeclinedTexts[];
-static const u8 sText_TradeOfferRejected[];
-static const u8 *const sStartActivityTexts[][2][3];
-static const u8 *const sCardColorTexts[];
-static const u8 sText_TrainerCardInfoPage1[];
-static const u8 sText_TrainerCardInfoPage2[];
-static const u8 sText_FinishedCheckingPlayersTrainerCard[];
-static const u8 *const sGladToMeetYouTexts[];
-static const u8 sText_EggTrade[];
-static const struct WindowTemplate sWindowTemplate_TradingBoardHeader;
-static const u8 sText_PlayerSentBackOK[];
-static const u8 sText_WirelessLinkEstablished[];
-static const u8 sText_WirelessLinkDropped[];
-static const u8 sText_WirelessSearchCanceled[];
-static const u8 sText_PlayerOKdRegistration[];
-static const u8 sText_ChooseJoinCancel[];
-static const u8 sText_ChooseTrainer[];
-static const u8 sText_AwaitingOtherMembers[];
-static const u8 sText_QuitBeingMember[];
-static const u8 *const sPlayerUnavailableTexts[];
-static const u8 *const sLinkDroppedTexts[];
-static const struct RfuPlayerData sUnionRoomPlayer_DummyRfu;
-static const u8 *const sChooseTrainerTexts[];
-static const u8 sText_SearchingForWirelessSystemWait[];
-static const u8 sText_AwaitingResponseFromWirelessSystem[];
-static const u8 *const sNoWonderSharedTexts[];
-static const u8 sText_RegistrationCanceled[];
-static const u8 sText_ChooseRequestedMonType[];
-static const u8 sText_TradeCanceled[];
-static const u8 sText_TrainerAppearsBusy[];
-static const u8 sText_AwaitingPlayersResponseAboutTrade[];
-static const u8 sText_TrainerBattleBusy[];
-static const u8 sText_NeedTwoMonsOfLevel30OrLower1[];
-static const u8 sText_NeedTwoMonsOfLevel30OrLower2[];
-static const u8 sText_ChatEnded[];
-static const u8 sText_CancelRegistrationOfEgg[];
-static const u8 sText_CancelRegistrationOfMon[];
-static const u8 sText_RegisterMonAtTradingBoard[];
-static const u8 sText_WhichMonWillYouOffer[];
-static const u8 sText_TradingBoardInfo[];
-static const u8 sText_RegistrationCompleted[];
-static const u8 sText_RegistrationCanceled2[];
-static const u8 sText_XCheckedTradingBoard[];
-static const u8 sText_AskTrainerToMakeTrade[];
-static const u8 sText_DontHaveTypeTrainerWants[];
-static const u8 sText_DontHaveEggTrainerWants[];
-static const u8 *const sHiDoSomethingTexts[][2];
-static const u8 *const sAwaitingResponseTexts[];
-static const u8 *const sDeclineChatTexts[];
-static const u8 *const sChatDeclinedTexts[];
-static const u8 *const sText_WaitOrShowCardTexts[][4];
-static const u8 *const sIfYouWantToDoSomethingTexts[];
-static const u8 *const sCommunicatingWaitTexts[];
-static const u8 *const sJoinChatTexts[][2];
-static const u8 *const sBattleReactionTexts[][4];
-static const u8 *const sTradeReactionTexts[][4];
-static const u8 *const sChatReactionTexts[][4];
-static const u8 *const sTrainerCardReactionTexts[][2];
-static const u8 *const sPlayerContactedYouTexts[];
-static const u8 *const sCantTransmitToTrainerTexts[];
-static const u8 *const sPlayerDisconnectedTexts[];
-static const u8 *const sAcceptedActivityIds[NUM_LINK_GROUP_TYPES];
-static const u32 sLinkGroupToActivityAndCapacity[];
-static const u8 sLinkGroupToURoomActivity[];
-static const u8 *const sLinkGroupActivityNameTexts[];
-static const struct WindowTemplate sWindowTemplate_BButtonCancel;
-static const struct WindowTemplate sWindowTemplate_PlayerList;
-static const struct WindowTemplate sWindowTemplate_5PlayerList;
-static const struct WindowTemplate sWindowTemplate_NumPlayerMode;
-static const struct WindowTemplate sWindowTemplate_GroupList;
-static const struct WindowTemplate sWindowTemplate_PlayerNameAndId;
-static const struct ListMenuTemplate sListMenuTemplate_PossibleGroupMembers;
-static const struct ListMenuTemplate sListMenuTemplate_UnionRoomGroups;
-static const struct WindowTemplate sWindowTemplate_InviteToActivity;
-static const struct ListMenuTemplate sListMenuTemplate_InviteToActivity;
-static const struct WindowTemplate sWindowTemplate_RegisterForTrade;
-static const struct ListMenuTemplate sListMenuTemplate_RegisterForTrade;
-static const struct WindowTemplate sWindowTemplate_TradingBoardRequestType;
-static const struct ListMenuTemplate sMenuTemplate_TradingBoardRequestType;
-static const struct WindowTemplate sWindowTemplate_TradingBoardMain;
-static const struct ListMenuTemplate sTradeBoardListMenuTemplate;
-
-// JP: these helpers are still in asm/union_room.s; referenced by their sub_
-// names until converted.
-void PrintUnionRoomText(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 y, u8 colorIdx);
-u16 ReadAsU16(const u8 *ptr);
-void ScheduleFieldMessageWithFollowupState(u32 nextState, const u8 *src);
-void ScheduleFieldMessageAndExit(const u8 *src);
-void CopyPlayerListToBuffer(struct WirelessLink_URoom *uroom);
-void CopyPlayerListFromBuffer(struct WirelessLink_URoom *uroom);
-static s8 UnionRoomHandleYesNo(u8 *state, bool32 noDraw);
-static bool8 PrintOnTextbox(u8 *textState, const u8 *str);
-extern u8 CreateTask_ListenForWonderDistributor(struct RfuIncomingPlayerList *list, u32 arg1);
-static u8 CreateTask_SearchForChildOrParent(struct RfuIncomingPlayerList *parentList, struct RfuIncomingPlayerList *childList, u32 linkGroup);
-static bool32 UR_RunTextPrinters(void);
-static u8 HandlePlayerListUpdate(void);
-static void ClearRfuPlayerList(struct RfuPlayer *players, u8 count);
-static void ClearIncomingPlayerList(struct RfuIncomingPlayerList *list, u8 count);
-static u8 CreateTradeBoardWindow(const struct WindowTemplate *template);
-static void DeleteTradeBoardWindow(u8 windowId);
-static s32 TradeBoardMenuHandler(u8 *state, u8 *mainWindowId, u8 *listMenuId, u8 *headerWindowId,
-                                 const struct WindowTemplate *winTemplate,
-                                 const struct ListMenuTemplate *menuTemplate,
-                                 struct RfuPlayerList *list);
-static s32 GetIndexOfNthTradeBoardOffer(struct RfuPlayer *players, s32 n);
-static s32 ListMenuHandler_AllItemsAvailable(u8 *state, u8 *windowId, u8 *listMenuId, const struct WindowTemplate *winTemplate, const struct ListMenuTemplate *menuTemplate);
-static void Task_SearchForChildOrParent(u8 taskId);
-static void Task_ListenForCompatiblePartners(u8 taskId);
-static bool32 HasWonderCardOrNewsByLinkGroup(struct RfuGameData *data, s16 linkGroup);
-static void Task_ListenForWonderDistributor(u8 taskId);
-static u8 CreateTask_ListenForCompatiblePartners(struct RfuIncomingPlayerList *list, u32 linkGroup);
-static u8 CreateTask_ListenForWonderDistributor(struct RfuIncomingPlayerList *list, u32 linkGroup);
-static s32 GetUnionRoomPlayerGender(s32 playerIdx, struct RfuPlayerList *playerList);
-static s32 UnionRoomGetPlayerInteractionResponse(struct RfuPlayerList *list, u8 overrideGender, u8 playerIdx, u32 playerGender);
-static void HandleCancelActivity(bool32 setData);
-static void RegisterTradeMon(u32 monId, struct UnionRoomTrade *trade);
-static bool32 RegisterTradeMonAndGetIsEgg(u32 monId, struct UnionRoomTrade *trade);
-static bool32 HasAtLeastTwoMonsOfLevel30OrLower(void);
-static void StartScriptInteraction(void);
-static u8 GetActivePartnersInfo(struct WirelessLink_URoom *data);
-static void TradeBoardPrintItemInfo(u8 windowId, u8 y, struct RfuGameData *gameData, const u8 *playerName, u8 colorIdx);
-static void TradeBoardListMenuItemPrintFunc(u8 windowId, u32 itemId, u8 y);
-static bool32 IsPlayerFacingTradingBoard(void);
-static void ReceiveUnionRoomActivityPacket(struct WirelessLink_URoom *data);
-static bool32 HandleContactFromOtherPlayer(struct WirelessLink_URoom *uroom);
-static void Task_InitUnionRoom(u8 taskId);
-void UR_ClearBg0(void);
-static void GetURoomActivityStartMsg(u8 *dst, u8 acitivty);
-static void ViewURoomPartnerTrainerCard(u8 *dest, struct WirelessLink_URoom *uroom, bool8 cardDataInSendBuffer);
-static void GetURoomActivityRejectMsg(u8 *dst, s32 acitivty, u32 playerGender);
-static u32 ConvPartnerUnameAndGetWhetherMetAlready(struct RfuPlayer *player);
-static u32 GetResponseIdx_InviteToURoomActivity(s32 activity);
-static s32 IsRequestedTradeInPlayerParty(u32 type, u32 species);
-bool32 UR_PrintFieldMessage(const u8 *str);
-static bool32 PollPartnerYesNoResponse(struct WirelessLink_URoom *uroom);
-extern u8 LeaderUpdateGroupMembership(struct RfuPlayerList *playerList);
-static void PrintGroupCandidateOnWindow(u8 windowId, u8 fontId, u8 y, struct RfuPlayer *player, u8 colorIdx, u8 id);
-static void ItemPrintFunc_EmptyList(u8 windowId, u32 itemId, u8 y);
-static void PrintGroupMemberOnWindow(u8 windowId, u8 fontId, u8 y, struct RfuPlayer *player, u8 colorIdx, u8 id);
-static u32 GetNewIncomingPlayerId(struct RfuPlayer *player, struct RfuIncomingPlayer *incomingPlayers);
-static u8 TryAddIncomingPlayerToList(struct RfuPlayer *players, struct RfuIncomingPlayer *incomingPlayer, u8 maxPlayers);
-static bool8 ArePlayersDifferent(struct RfuPlayerData *player1, const struct RfuPlayerData *player2);
-static u32 GetPartyPositionOfRegisteredMon(struct UnionRoomTrade *trade, u8 partyPos);
-static void ResetUnionRoomTrade(struct UnionRoomTrade *trade);
-extern void SendLeaveGroupNotice(void);
-static void JoinGroup_EnableScriptContexts(void);
-static bool32 ArePlayerDataDifferent(struct RfuPlayerData *player1, struct RfuPlayerData *player2);
-extern void MysteryGift_DisableStats(void);
-extern bool32 MysteryGift_TryEnableStatsByFlagId(u16 flagId);
-
-
-static void Task_TryBecomeLinkLeader(u8 taskId);
-static void Leader_DestroyResources(struct WirelessLink_Leader *data);
-bool8 Leader_SetStateIfMemberListChanged(struct WirelessLink_Leader *data, u32 joinedState, u32 droppedState);
-u8 LeaderPrunePlayerList(struct RfuPlayerList *playerList);
-void TryJoinLinkGroup(void);
-static void Task_TryJoinLinkGroup(u8 taskId);
-static u32 IsTryingToTradeAcrossVersionTooSoon(struct WirelessLink_Group *group, s32 playerId);
-static void AskToJoinRfuGroup(struct WirelessLink_Group *data, s32 id);
-static void Task_ListenToWireless(u8 taskId);
-u8 GetNewLeaderCandidate(void);
+static void PrintUnionRoomText(u8, u8, const u8 *, u8, u8, u8);
+static u16 ReadAsU16(const u8 *);
+static void Task_TryBecomeLinkLeader(u8);
+static void Task_TryJoinLinkGroup(u8);
+static void Task_ListenToWireless(u8);
+static void Task_SendMysteryGift(u8);
+static void Task_CardOrNewsWithFriend(u8);
+static void Task_CardOrNewsOverWireless(u8);
+static void Task_RunUnionRoom(u8);
+static void ClearIncomingPlayerList(struct RfuIncomingPlayerList *, u8);
+static void ClearRfuPlayerList(struct RfuPlayer *, u8);
+static u8 CreateTask_ListenForCompatiblePartners(struct RfuIncomingPlayerList *, u32);
+static u8 CreateTask_ListenForWonderDistributor(struct RfuIncomingPlayerList *, u32 );
+static bool8 PrintOnTextbox(u8 *, const u8 *);
+static bool8 Leader_SetStateIfMemberListChanged(struct WirelessLink_Leader *, u32, u32);
+static u8 LeaderPrunePlayerList(struct RfuPlayerList *);
+static s8 UnionRoomHandleYesNo(u8 *, bool32);
+static void Leader_DestroyResources(struct WirelessLink_Leader *);
 static void CreateTask_RunScriptAndFadeToActivity(void);
-static void Task_SendMysteryGift(u8 taskId);
-static void Task_CardOrNewsWithFriend(u8 taskId);
-static void Task_CardOrNewsOverWireless(u8 taskId);
-static void Task_RunUnionRoom(u8 taskId);
-void RunUnionRoom(void);
+static u8 LeaderUpdateGroupMembership(struct RfuPlayerList *);
+static void PrintGroupCandidateOnWindow(u8, u8, u8, struct RfuPlayer *, u8, u8 );
+static u32 GetNewIncomingPlayerId(struct RfuPlayer *, struct RfuIncomingPlayer *);
+static u8 TryAddIncomingPlayerToList(struct RfuPlayer *, struct RfuIncomingPlayer *, u8);
+static u8 GetNewLeaderCandidate(void);
+static u32 IsTryingToTradeAcrossVersionTooSoon(struct WirelessLink_Group *, s32);
+static void AskToJoinRfuGroup(struct WirelessLink_Group *, s32);
+static void JoinGroup_EnableScriptContexts(void);
+static void PrintGroupMemberOnWindow(u8, u8, u8, struct RfuPlayer *, u8, u8);
+static bool32 ArePlayerDataDifferent(struct RfuPlayerData *, struct RfuPlayerData *);
+static u32 GetPartyPositionOfRegisteredMon(struct UnionRoomTrade *, u8);
+static void ResetUnionRoomTrade(struct UnionRoomTrade *);
+static void CreateTask_StartActivity(void);
+static bool32 HasWonderCardOrNewsByLinkGroup(struct RfuGameData *, s16);
+static u8 CreateTask_SearchForChildOrParent(struct RfuIncomingPlayerList *, struct RfuIncomingPlayerList *, u32);
+static bool32 RegisterTradeMonAndGetIsEgg(u32, struct UnionRoomTrade *);
+static void RegisterTradeMon(u32, struct UnionRoomTrade *);
+static void StartScriptInteraction(void);
+static bool32 IsPlayerFacingTradingBoard(void);
+static u8 HandlePlayerListUpdate(void);
+static bool32 PollPartnerYesNoResponse(struct WirelessLink_URoom *);
+static void ReceiveUnionRoomActivityPacket(struct WirelessLink_URoom *);
+static u8 GetActivePartnersInfo(struct WirelessLink_URoom *);
+static bool32 HandleContactFromOtherPlayer(struct WirelessLink_URoom *);
+static bool32 UR_RunTextPrinters(void);
+static s32 GetUnionRoomPlayerGender(s32, struct RfuPlayerList *);
+static s32 UnionRoomGetPlayerInteractionResponse(struct RfuPlayerList *, u8, u8, u32);
+static void HandleCancelActivity(bool32);
+static s32 ListMenuHandler_AllItemsAvailable(u8 *, u8 *, u8 *, const struct WindowTemplate *, const struct ListMenuTemplate *);
+static s32 TradeBoardMenuHandler(u8 *, u8 *, u8 *, u8 *, const struct WindowTemplate *, const struct ListMenuTemplate *, struct RfuPlayerList *);
+static s32 GetIndexOfNthTradeBoardOffer(struct RfuPlayer *, s32);
+static bool32 HasAtLeastTwoMonsOfLevel30OrLower(void);
+static u32 GetResponseIdx_InviteToURoomActivity(s32);
+static void ViewURoomPartnerTrainerCard(u8 *, struct WirelessLink_URoom *, bool8);
+static void GetURoomActivityRejectMsg(u8 *, s32, u32);
+static u32 ConvPartnerUnameAndGetWhetherMetAlready(struct RfuPlayer *);
+static void GetURoomActivityStartMsg(u8 *, u8);
+static void UR_ClearBg0(void);
+static s32 IsRequestedTradeInPlayerParty(u32, u32);
+static bool32 UR_PrintFieldMessage(const u8 *);
+static s32 GetChatLeaderActionRequestMessage(u8 *, u32, u16 *, struct WirelessLink_URoom *);
+static void Task_InitUnionRoom(u8 taskId);
+static bool8 ArePlayersDifferent(struct RfuPlayerData *, const struct RfuPlayerData *);
+static void ItemPrintFunc_PossibleGroupMembers(u8, u32, u8);
+static void ListMenuItemPrintFunc_UnionRoomGroups(u8, u32, u8);
+static void TradeBoardListMenuItemPrintFunc(u8, u32, u8);
+static void ItemPrintFunc_EmptyList(u8, u32, u8);
 
-void Task_Idle(u8 taskId)
-{
-}
+#include "data/union_room.h"
 
-void PrintNumPlayersWaitingForMsg(u8 windowId, u8 capacityCode, u8 stringId)
+static void PrintNumPlayersWaitingForMsg(u8 windowId, u8 capacityCode, u8 stringId)
 {
     FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
     switch (capacityCode << 8)
@@ -446,7 +307,7 @@ void PrintNumPlayersWaitingForMsg(u8 windowId, u8 capacityCode, u8 stringId)
     CopyWindowToVram(windowId, COPYWIN_GFX);
 }
 
-void PrintPlayerNameAndIdOnWindow(u8 windowId)
+static void PrintPlayerNameAndIdOnWindow(u8 windowId)
 {
     u8 text[8];
     u8 numBuf[12];
@@ -460,7 +321,7 @@ void PrintPlayerNameAndIdOnWindow(u8 windowId)
     PrintUnionRoomText(windowId, FONT_NORMAL, text2, 2, 16, UR_COLOR_DEFAULT);
 }
 
-void GetAwaitingCommunicationText(u8 *dst, u8 activity)
+static void GetAwaitingCommunicationText(u8 *dst, u8 activity)
 {
     switch (activity)
     {
@@ -489,7 +350,7 @@ void GetAwaitingCommunicationText(u8 *dst, u8 activity)
     }
 }
 
-bool32 IsActivityWithVariableGroupSize(u32 activity)
+static bool32 IsActivityWithVariableGroupSize(u32 activity)
 {
     switch (activity)
     {
@@ -869,7 +730,7 @@ static void Leader_DestroyResources(struct WirelessLink_Leader *data)
     Free(data->incomingPlayerList);
 }
 
-void Leader_GetAcceptNewMemberPrompt(u8 *dst, u8 activity)
+static void Leader_GetAcceptNewMemberPrompt(u8 *dst, u8 activity)
 {
     switch (activity)
     {
@@ -900,7 +761,7 @@ void Leader_GetAcceptNewMemberPrompt(u8 *dst, u8 activity)
     }
 }
 
-void GetYouDeclinedTheOfferMessage(u8 *dst, u8 activity)
+static void GetYouDeclinedTheOfferMessage(u8 *dst, u8 activity)
 {
     switch (activity)
     {
@@ -915,7 +776,7 @@ void GetYouDeclinedTheOfferMessage(u8 *dst, u8 activity)
     }
 }
 
-void GetYouAskedToJoinGroupPleaseWaitMessage(u8 *dst, u8 activity)
+static void GetYouAskedToJoinGroupPleaseWaitMessage(u8 *dst, u8 activity)
 {
     switch (activity)
     {
@@ -944,7 +805,7 @@ void GetYouAskedToJoinGroupPleaseWaitMessage(u8 *dst, u8 activity)
     }
 }
 
-void GetGroupLeaderSentAnOKMessage(u8 *dst, u8 activity)
+static void GetGroupLeaderSentAnOKMessage(u8 *dst, u8 activity)
 {
     switch (activity)
     {
@@ -973,14 +834,14 @@ void GetGroupLeaderSentAnOKMessage(u8 *dst, u8 activity)
     }
 }
 
-bool8 Leader_SetStateIfMemberListChanged(struct WirelessLink_Leader *data, u32 joinedState, u32 droppedState)
+static bool8 Leader_SetStateIfMemberListChanged(struct WirelessLink_Leader *data, u32 joinedState, u32 droppedState)
 {
     switch (LeaderUpdateGroupMembership(data->playerList))
     {
     case UNION_ROOM_SPAWN_IN:
         PlaySE(SE_PC_LOGIN);
         RedrawListMenu(data->listTaskId);
-        StringCopy_PlayerName(gStringVar2, &data->playerList->players[data->playerCount].rfu.name);
+        StringCopy_PlayerName(gStringVar2, data->playerList->players[data->playerCount].rfu.name);
         Leader_GetAcceptNewMemberPrompt(gStringVar4, gPlayerCurrActivity);
         data->state = joinedState;
         break;
@@ -1013,7 +874,7 @@ static void ItemPrintFunc_PossibleGroupMembers(u8 windowId, u32 id, u8 y)
     PrintGroupCandidateOnWindow(windowId, 1, y, &data->playerList->players[id], colorIdx, id);
 }
 
-u8 LeaderUpdateGroupMembership(struct RfuPlayerList *list)
+static u8 LeaderUpdateGroupMembership(struct RfuPlayerList *list)
 {
     struct WirelessLink_Leader *data = sWirelessLinkMain.leader;
     u8 ret = UNION_ROOM_SPAWN_NONE;
@@ -1056,7 +917,7 @@ u8 LeaderUpdateGroupMembership(struct RfuPlayerList *list)
     return ret;
 }
 
-u8 LeaderPrunePlayerList(struct RfuPlayerList *list)
+static u8 LeaderPrunePlayerList(struct RfuPlayerList *list)
 {
     struct WirelessLink_Leader *data = sWirelessLinkMain.leader;
     u8 copiedCount;
@@ -1215,7 +1076,7 @@ static void Task_TryJoinLinkGroup(u8 taskId)
         GetYouAskedToJoinGroupPleaseWaitMessage(gStringVar4, gPlayerCurrActivity);
         if (PrintOnTextbox(&data->textState, gStringVar4))
         {
-            StringCopy_PlayerName(gStringVar1, &data->playerList->players[data->leaderId].rfu.name);
+            StringCopy_PlayerName(gStringVar1, data->playerList->players[data->leaderId].rfu.name);
             data->state = LG_STATE_MAIN;
         }
         break;
@@ -1421,7 +1282,7 @@ static void AskToJoinRfuGroup(struct WirelessLink_Group *data, s32 id)
     LoadWirelessStatusIndicatorSpriteGfx();
     CreateWirelessStatusIndicatorSprite(0, 0);
     RedrawListMenu(data->listTaskId);
-    StringCopy_PlayerName(gStringVar1, &data->playerList->players[data->leaderId].rfu.name);
+    StringCopy_PlayerName(gStringVar1, data->playerList->players[data->leaderId].rfu.name);
     UpdateGameData_SetActivity(sLinkGroupToURoomActivity[gSpecialVar_0x8004], 0, TRUE);
     CreateTask_RfuReconnectWithParent(data->playerList->players[data->leaderId].rfu.name, ReadAsU16(data->playerList->players[data->leaderId].rfu.data.compatibility.playerTrainerId));
 }
@@ -1485,7 +1346,7 @@ static void Task_ListenToWireless(u8 taskId)
     }
 }
 
-bool32 IsPartnerActivityAcceptable(u32 activity, u32 linkGroup)
+static bool32 IsPartnerActivityAcceptable(u32 activity, u32 linkGroup)
 {
     if (linkGroup == 0xFF)
         return TRUE;
@@ -1506,7 +1367,7 @@ bool32 IsPartnerActivityAcceptable(u32 activity, u32 linkGroup)
     return FALSE;
 }
 
-u8 GetGroupListTextColor(struct WirelessLink_Group *data, u32 id)
+static u8 GetGroupListTextColor(struct WirelessLink_Group *data, u32 id)
 {
     if (data->playerList->players[id].groupScheduledAnim == UNION_ROOM_SPAWN_IN)
     {
@@ -1528,7 +1389,7 @@ static void ListMenuItemPrintFunc_UnionRoomGroups(u8 windowId, u32 id, u8 y)
     PrintGroupMemberOnWindow(windowId, 9, y, &data->playerList->players[id], colorId, id);
 }
 
-u8 GetNewLeaderCandidate(void)
+static u8 GetNewLeaderCandidate(void)
 {
     struct WirelessLink_Group *data = sWirelessLinkMain.group;
     u8 ret = 0;
@@ -1719,7 +1580,7 @@ void StartUnionRoomBattle(u16 battleFlags)
     PlayBattleBGM();
 }
 
-void WarpForWirelessMinigame(u16 linkService, u16 x, u16 y)
+static void WarpForWirelessMinigame(u16 linkService, u16 x, u16 y)
 {
     VarSet(VAR_CABLE_CLUB_STATE, linkService);
     SetWarpDestination(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum, WARP_ID_NONE, x, y);
@@ -1727,7 +1588,7 @@ void WarpForWirelessMinigame(u16 linkService, u16 x, u16 y)
     WarpIntoMap();
 }
 
-void WarpForCableClubActivity(s8 mapGroup, s8 mapNum, s32 x, s32 y, u16 linkService)
+static void WarpForCableClubActivity(s8 mapGroup, s8 mapNum, s32 x, s32 y, u16 linkService)
 {
     gSpecialVar_0x8004 = linkService;
     VarSet(VAR_CABLE_CLUB_STATE, linkService);
@@ -1758,7 +1619,7 @@ static void CB2_TransitionToCableClub(void)
     BuildOamBuffer();
 }
 
-void CreateTrainerCardInBuffer(void *dest, bool32 setWonderCard)
+static void CreateTrainerCardInBuffer(void *dest, bool32 setWonderCard)
 {
     struct TrainerCard *card = (struct TrainerCard *)dest;
     TrainerCard_GenerateCardForLinkPlayer(card);
@@ -1986,12 +1847,13 @@ static void CreateTask_RunScriptAndFadeToActivity(void)
     CreateTask(Task_RunScriptAndFadeToActivity, 0);
 }
 
-void CreateTask_StartActivity(void)
+static void CreateTask_StartActivity(void)
 {
     u8 taskId = CreateTask(Task_StartActivity, 0);
     gTasks[taskId].data[0] = 0;
 }
 
+// Sending Wonder Card/News
 void CreateTask_SendMysteryGift(u32 activity)
 {
     u8 taskId;
@@ -2107,7 +1969,7 @@ static void Task_SendMysteryGift(u8 taskId)
                 data->playerList->players[data->playerCount].newPlayerCountdown = 0;
                 RedrawListMenu(data->listTaskId);
                 data->playerCount++;
-                StringCopy_PlayerName(gStringVar1, &data->playerList->players[data->playerCount - 1].rfu.name);
+                StringCopy_PlayerName(gStringVar1, data->playerList->players[data->playerCount - 1].rfu.name);
                 StringExpandPlaceholders(gStringVar4, sText_AnOKWasSentToPlayer);
                 data->state = 9;
                 LinkRfu_StopManagerAndFinalizeSlots();
@@ -2287,7 +2149,7 @@ static void Task_CardOrNewsWithFriend(u8 taskId)
                     LoadWirelessStatusIndicatorSpriteGfx();
                     CreateWirelessStatusIndicatorSprite(0, 0);
                     RedrawListMenu(data->listTaskId);
-                    StringCopy(gStringVar1, &data->playerList->players[data->leaderId].rfu.name);
+                    StringCopy(gStringVar1, data->playerList->players[data->leaderId].rfu.name);
                     CreateTask_RfuReconnectWithParent(data->playerList->players[data->leaderId].rfu.name, ReadAsU16(data->playerList->players[data->leaderId].rfu.data.compatibility.playerTrainerId));
                     PlaySE(SE_POKENAV_ON);
                     data->state = 4;
@@ -2306,7 +2168,7 @@ static void Task_CardOrNewsWithFriend(u8 taskId)
         break;
     case 4:
         MG_AddMessageTextPrinter(sText_AwaitingPlayersResponse);
-        StringCopy(gStringVar1, &data->playerList->players[data->leaderId].rfu.name);
+        StringCopy(gStringVar1, data->playerList->players[data->leaderId].rfu.name);
         data->state = 5;
         break;
     case 5:
@@ -2471,7 +2333,7 @@ static void Task_CardOrNewsOverWireless(u8 taskId)
         break;
     case 4:
         MG_AddMessageTextPrinter(sText_AwaitingResponseFromWirelessSystem);
-        StringCopy(gStringVar1, &data->playerList->players[data->leaderId].rfu.name);
+        StringCopy(gStringVar1, data->playerList->players[data->leaderId].rfu.name);
         data->state = 5;
         break;
     case 5:
@@ -2570,12 +2432,12 @@ void RunUnionRoom(void)
     ListMenuLoadStdPalAt(BG_PLTT_ID(13), 1);
 }
 
-u16 ReadAsU16(const u8 *ptr)
+static u16 ReadAsU16(const u8 *ptr)
 {
     return (ptr[1] << 8) | (ptr[0]);
 }
 
-void ScheduleFieldMessageWithFollowupState(u32 nextState, const u8 *src)
+static void ScheduleFieldMessageWithFollowupState(u32 nextState, const u8 *src)
 {
     struct WirelessLink_URoom *uroom = sWirelessLinkMain.uRoom;
 
@@ -2585,7 +2447,7 @@ void ScheduleFieldMessageWithFollowupState(u32 nextState, const u8 *src)
         StringExpandPlaceholders(gStringVar4, src);
 }
 
-void ScheduleFieldMessageAndExit(const u8 *src)
+static void ScheduleFieldMessageAndExit(const u8 *src)
 {
     struct WirelessLink_URoom *uroom = sWirelessLinkMain.uRoom;
 
@@ -2594,14 +2456,14 @@ void ScheduleFieldMessageAndExit(const u8 *src)
         StringExpandPlaceholders(gStringVar4, src);
 }
 
-void CopyPlayerListToBuffer(struct WirelessLink_URoom *uroom)
+static void CopyPlayerListToBuffer(struct WirelessLink_URoom *uroom)
 {
     memcpy(&gDecompressionBuffer[sizeof(gDecompressionBuffer) - (MAX_UNION_ROOM_LEADERS * sizeof(struct RfuPlayer))],
             uroom->playerList,
             MAX_UNION_ROOM_LEADERS * sizeof(struct RfuPlayer));
 }
 
-void CopyPlayerListFromBuffer(struct WirelessLink_URoom *uroom)
+static void CopyPlayerListFromBuffer(struct WirelessLink_URoom *uroom)
 {
     memcpy(uroom->playerList,
            &gDecompressionBuffer[sizeof(gDecompressionBuffer) - (MAX_UNION_ROOM_LEADERS * sizeof(struct RfuPlayer))],
@@ -3308,17 +3170,17 @@ static void Task_RunUnionRoom(u8 taskId)
                 switch (IsRequestedTradeInPlayerParty(uroom->playerList->players[input].rfu.data.tradeType, uroom->playerList->players[input].rfu.data.tradeSpecies))
                 {
                 case UR_TRADE_MATCH:
-                    StringCopy(gStringVar1, &uroom->playerList->players[input].rfu.name);
+                    StringCopy(gStringVar1, uroom->playerList->players[input].rfu.name);
                     ScheduleFieldMessageWithFollowupState(UR_STATE_TRADE_PROMPT, sText_AskTrainerToMakeTrade);
                     taskData[1] = input;
                     break;
                 case UR_TRADE_NOTYPE:
-                    StringCopy(gStringVar1, &uroom->playerList->players[input].rfu.name);
+                    StringCopy(gStringVar1, uroom->playerList->players[input].rfu.name);
                     StringCopy(gStringVar2, gTypeNames[uroom->playerList->players[input].rfu.data.tradeType]);
                     ScheduleFieldMessageWithFollowupState(UR_STATE_TRADING_BOARD_LOAD, sText_DontHaveTypeTrainerWants);
                     break;
                 case UR_TRADE_NOEGG:
-                    StringCopy(gStringVar1, &uroom->playerList->players[input].rfu.name);
+                    StringCopy(gStringVar1, uroom->playerList->players[input].rfu.name);
                     StringCopy(gStringVar2, gTypeNames[uroom->playerList->players[input].rfu.data.tradeType]);
                     ScheduleFieldMessageWithFollowupState(UR_STATE_TRADING_BOARD_LOAD, sText_DontHaveEggTrainerWants);
                     break;
@@ -3356,7 +3218,7 @@ static void Task_RunUnionRoom(u8 taskId)
     case UR_STATE_TRADE_OFFER_MON:
         gPlayerCurrActivity = ACTIVITY_TRADE | IN_UNION_ROOM;
         TryConnectToUnionRoomParent(uroom->playerList->players[taskData[1]].rfu.name, &uroom->playerList->players[taskData[1]].rfu.data, gPlayerCurrActivity);
-        StringCopy(gStringVar1, &uroom->playerList->players[taskData[1]].rfu.name);
+        StringCopy(gStringVar1, uroom->playerList->players[taskData[1]].rfu.name);
         UR_PrintFieldMessage(sCommunicatingWaitTexts[2]);
         uroom->state = UR_STATE_TRY_COMMUNICATING;
         break;
@@ -3708,7 +3570,7 @@ static u8 CreateTask_ListenForWonderDistributor(struct RfuIncomingPlayerList *li
     return taskId;
 }
 
-bool32 UR_PrintFieldMessage(const u8 *src)
+static bool32 UR_PrintFieldMessage(const u8 *src)
 {
     LoadMessageBoxAndBorderGfx();
     DrawDialogueFrame(0, TRUE);
@@ -3892,7 +3754,7 @@ static s32 TradeBoardMenuHandler(u8 *state, u8 *mainWindowId, u8 *listMenuId, u8
     return LIST_NOTHING_CHOSEN;
 }
 
-void UR_ClearBg0(void)
+static void UR_ClearBg0(void)
 {
     FillBgTilemapBufferRect(0, 0, 0, 0, 32, 32, 0);
     CopyBgTilemapBufferToVram(0);
@@ -3903,7 +3765,7 @@ static void JoinGroup_EnableScriptContexts(void)
     ScriptContext_Enable();
 }
 
-void PrintUnionRoomText(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 y, u8 colorIdx)
+static void PrintUnionRoomText(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 y, u8 colorIdx)
 {
     struct TextPrinterTemplate printerTemplate;
 
@@ -3998,6 +3860,7 @@ static void ClearIncomingPlayerList(struct RfuIncomingPlayerList *list, u8 count
     }
 }
 
+// Checks player name and trainer id, returns TRUE if they are not the same
 static bool8 ArePlayersDifferent(struct RfuPlayerData *player1, const struct RfuPlayerData *player2)
 {
     s32 i;
@@ -4156,7 +4019,7 @@ static u32 ConvPartnerUnameAndGetWhetherMetAlready(struct RfuPlayer *player)
     return PlayerHasMetTrainerBefore(ReadAsU16(player->rfu.data.compatibility.playerTrainerId), player->rfu.name);
 }
 
-static s32 UnionRoomGetPlayerInteractionResponse(struct RfuPlayerList *list, u8 overrideGender, u8 playerIdx, u32 playerGender)
+static s32 UnionRoomGetPlayerInteractionResponse(struct RfuPlayerList *list, bool8 overrideGender, u8 playerIdx, u32 playerGender)
 {
     bool32 metBefore;
     struct RfuPlayer *player = &list->players[playerIdx];
@@ -4186,16 +4049,16 @@ static s32 UnionRoomGetPlayerInteractionResponse(struct RfuPlayerList *list, u8 
         switch (player->rfu.data.activity & 0x3F)
         {
         case ACTIVITY_BATTLE_SINGLE:
-            StringExpandPlaceholders(gStringVar4, sBattleReactionTexts[playerGender][Random() % 4]);
+            StringExpandPlaceholders(gStringVar4, sBattleReactionTexts[playerGender][Random() % ARRAY_COUNT(sBattleReactionTexts[0])]);
             break;
         case ACTIVITY_TRADE:
             StringExpandPlaceholders(gStringVar4, sTradeReactionTexts[playerGender][Random() % 2]);
             break;
         case ACTIVITY_CHAT:
-            StringExpandPlaceholders(gStringVar4, sChatReactionTexts[playerGender][Random() % 4]);
+            StringExpandPlaceholders(gStringVar4, sChatReactionTexts[playerGender][Random() % ARRAY_COUNT(sChatReactionTexts[0])]);
             break;
         case ACTIVITY_CARD:
-            StringExpandPlaceholders(gStringVar4, sTrainerCardReactionTexts[playerGender][Random() % 2]);
+            StringExpandPlaceholders(gStringVar4, sTrainerCardReactionTexts[playerGender][Random() % ARRAY_COUNT(sTrainerCardReactionTexts[0])]);
             break;
         default:
             StringExpandPlaceholders(gStringVar4, sText_TrainerAppearsBusy);
@@ -4619,5 +4482,3 @@ static void ViewURoomPartnerTrainerCard(u8 *unused, struct WirelessLink_URoom *d
         StringAppend(gStringVar4, data->trainerCardMsgStrBuffer);
     }
 }
-
-#include "data/union_room.h"

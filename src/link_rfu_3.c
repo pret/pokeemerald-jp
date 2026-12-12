@@ -1,24 +1,44 @@
 #include "global.h"
-#include "link_rfu.h"
-#include "random.h"
-#include "event_data.h"
-#include "text.h"
-#include "sprite.h"
 #include "malloc.h"
+#include "decompress.h"
+#include "link_rfu.h"
 #include "string_util.h"
+#include "random.h"
+#include "text.h"
+#include "event_data.h"
 
-EWRAM_DATA u8 gWirelessStatusIndicatorSpriteId = 0;
-static u8 sSequenceArrayValOffset;
-
+enum {
+    WIRELESS_STATUS_ANIM_3_BARS,
+    WIRELESS_STATUS_ANIM_2_BARS,
+    WIRELESS_STATUS_ANIM_1_BAR,
+    WIRELESS_STATUS_ANIM_SEARCHING,
+    WIRELESS_STATUS_ANIM_ERROR,
+};
 
 #define TAG_GFX_STATUS_INDICATOR 0xD431
 #define TAG_PAL_STATUS_INDICATOR 0xD432
 
+#define UNUSED_QUEUE_NUM_SLOTS 2
+#define UNUSED_QUEUE_SLOT_LENGTH 256
+
+struct RfuUnusedQueue
+{
+    u8 slots[UNUSED_QUEUE_NUM_SLOTS][UNUSED_QUEUE_SLOT_LENGTH];
+    vu8 recvSlot;
+    vu8 sendSlot;
+    vu8 count;
+    vu8 full;
+};
+
+EWRAM_DATA u8 gWirelessStatusIndicatorSpriteId = 0;
+
+static u8 sSequenceArrayValOffset;
+
 static const u16 sWirelessLinkIconPalette[] = INCGFX_U16("graphics/link/wireless_icon.png", ".gbapal");
 static const u32 sWirelessLinkIconPic[] = INCGFX_U32("graphics/link/wireless_icon.png", ".4bpp.lz");
 
-const u8 sWireless_ASCIItoRSETable[256] =
-{
+// Most of the below two tables won't make sense with ASCII encoding.
+static const u8 sWireless_ASCIItoRSETable[256] = {
     0xFF, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x3F,
     0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x4B, 0x4C, 0x4D, 0x4E, 0x4F,
     0x00, 0xAB, 0xB5, 0xB6, 0xB1, 0x00, 0x00, 0x00, 0x00, 0x00, 0xB2, 0xF1, 0x00, 0xAE, 0xAD, 0xBA,
@@ -37,8 +57,7 @@ const u8 sWireless_ASCIItoRSETable[256] =
     0x2C, 0x2E, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8D, 0x8E, 0x8F, 0x90, 0x91, 0x92, 0x93, 0x94,
 };
 
-const u8 sWireless_RSEtoASCIITable[256] =
-{
+static const u8 sWireless_RSEtoASCIITable[256] = {
     0x20, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8D, 0x8E, 0x8F, 0x90, 0x91, 0x92, 0x93, 0x94,
     0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F, 0xA0, 0xE0, 0xE1, 0xE2, 0xE3,
     0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0x7B, 0xF1, 0x7C,
@@ -57,15 +76,7 @@ const u8 sWireless_RSEtoASCIITable[256] =
     0x20, 0x2B, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x00,
 };
 
-enum {
-    WIRELESS_STATUS_ANIM_3_BARS,
-    WIRELESS_STATUS_ANIM_2_BARS,
-    WIRELESS_STATUS_ANIM_1_BAR,
-    WIRELESS_STATUS_ANIM_SEARCHING,
-    WIRELESS_STATUS_ANIM_ERROR,
-};
-
-const struct OamData sWirelessStatusIndicatorOamData =
+static const struct OamData sWirelessStatusIndicatorOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -79,99 +90,66 @@ const struct OamData sWirelessStatusIndicatorOamData =
     .paletteNum = 0,
 };
 
-static const union AnimCmd sWirelessStatusIndicator_3Bars[] =
-{
+static const union AnimCmd sWirelessStatusIndicator_3Bars[] = {
     ANIMCMD_FRAME( 4,  5),
     ANIMCMD_FRAME( 8,  5),
     ANIMCMD_FRAME(12,  5),
     ANIMCMD_FRAME(16, 10),
     ANIMCMD_FRAME(12,  5),
     ANIMCMD_FRAME( 8,  5),
-    ANIMCMD_JUMP(0),
+    ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sWirelessStatusIndicator_2Bars[] =
-{
+static const union AnimCmd sWirelessStatusIndicator_2Bars[] = {
     ANIMCMD_FRAME( 4,  5),
     ANIMCMD_FRAME( 8,  5),
     ANIMCMD_FRAME(12, 10),
     ANIMCMD_FRAME( 8,  5),
-    ANIMCMD_JUMP(0),
+    ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sWirelessStatusIndicator_1Bar[] =
-{
+static const union AnimCmd sWirelessStatusIndicator_1Bar[] = {
     ANIMCMD_FRAME(4, 5),
     ANIMCMD_FRAME(8, 5),
-    ANIMCMD_JUMP(0),
+    ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sWirelessStatusIndicator_Searching[] =
-{
+static const union AnimCmd sWirelessStatusIndicator_Searching[] = {
     ANIMCMD_FRAME( 4, 10),
     ANIMCMD_FRAME(20, 10),
-    ANIMCMD_JUMP(0),
+    ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sWirelessStatusIndicator_Error[] =
-{
+static const union AnimCmd sWirelessStatusIndicator_Error[] = {
     ANIMCMD_FRAME(24, 10),
     ANIMCMD_FRAME( 4, 10),
-    ANIMCMD_JUMP(0),
+    ANIMCMD_JUMP(0)
 };
 
-const union AnimCmd *const sWirelessStatusIndicatorAnims[] =
-{
+static const union AnimCmd *const sWirelessStatusIndicatorAnims[] = {
     [WIRELESS_STATUS_ANIM_3_BARS]    = sWirelessStatusIndicator_3Bars,
     [WIRELESS_STATUS_ANIM_2_BARS]    = sWirelessStatusIndicator_2Bars,
     [WIRELESS_STATUS_ANIM_1_BAR]     = sWirelessStatusIndicator_1Bar,
     [WIRELESS_STATUS_ANIM_SEARCHING] = sWirelessStatusIndicator_Searching,
-    [WIRELESS_STATUS_ANIM_ERROR]     = sWirelessStatusIndicator_Error,
+    [WIRELESS_STATUS_ANIM_ERROR]     = sWirelessStatusIndicator_Error
 };
 
-const struct CompressedSpriteSheet sWirelessStatusIndicatorSpriteSheet =
-{
-    sWirelessLinkIconPic, 0x0380, TAG_GFX_STATUS_INDICATOR,
+static const struct CompressedSpriteSheet sWirelessStatusIndicatorSpriteSheet = {
+    sWirelessLinkIconPic, 0x0380, TAG_GFX_STATUS_INDICATOR
 };
 
-const struct SpritePalette sWirelessStatusIndicatorSpritePalette =
-{
-    sWirelessLinkIconPalette, TAG_PAL_STATUS_INDICATOR,
+static const struct SpritePalette sWirelessStatusIndicatorSpritePalette = {
+    sWirelessLinkIconPalette, TAG_PAL_STATUS_INDICATOR
 };
 
-const struct SpriteTemplate sWirelessStatusIndicatorSpriteTemplate =
-{
+static const struct SpriteTemplate sWirelessStatusIndicatorSpriteTemplate = {
     .tileTag = TAG_GFX_STATUS_INDICATOR,
     .paletteTag = TAG_PAL_STATUS_INDICATOR,
     .oam = &sWirelessStatusIndicatorOamData,
     .anims = sWirelessStatusIndicatorAnims,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-#define STATUS_INDICATOR_ACTIVE 0x1234 // Used to validate active indicator
-
-#define sNextAnimNum  data[0]
-#define sSavedAnimNum data[1]
-#define sCurrAnimNum  data[2]
-#define sFrameDelay   data[3]
-#define sFrameIdx     data[4]
-#define sTileStart    data[6]
-#define sValidator    data[7]
-
-// JP-specific: US uses RECV_QUEUE_NUM_SLOTS == 32, JP == 20 (see link_rfu.h).
-// These queue constants are only used by the functions in this file.
-#define UNUSED_QUEUE_NUM_SLOTS 2
-#define UNUSED_QUEUE_SLOT_LENGTH 256
-
-struct RfuUnusedQueue
-{
-    u8 slots[UNUSED_QUEUE_NUM_SLOTS][UNUSED_QUEUE_SLOT_LENGTH];
-    vu8 recvSlot;
-    vu8 sendSlot;
-    vu8 count;
-    vu8 full;
+    .callback = SpriteCallbackDummy
 };
 
 void RfuRecvQueue_Reset(struct RfuRecvQueue *queue)
@@ -468,6 +446,8 @@ static void UNUSED PopulateArrayWithSequence(u8 *arr, u8 mode)
     }
 }
 
+// File boundary here maybe?
+
 static void UNUSED PkmnStrToASCII(u8 *asciiStr, const u8 *pkmnStr)
 {
     s32 i;
@@ -486,9 +466,7 @@ static void UNUSED ASCIIToPkmnStr(u8 *pkmnStr, const u8 *asciiStr)
     pkmnStr[i] = EOS;
 }
 
-// JP: still called from asm (UpdateWirelessStatusIndicatorSprite area), so it
-// stays externally visible unlike the US static.
-u8 GetConnectedChildStrength(u8 maxFlags)
+static u8 GetConnectedChildStrength(u8 maxFlags)
 {
     u8 flagCount = 0;
     u32 flags = gRfuLinkStatus->connSlotFlag;
@@ -602,6 +580,15 @@ void CopyHostRfuGameDataAndUsername(struct RfuGameData *gameData, u8 *username)
     memcpy(gameData, &gHostRfuGameData, RFU_GAME_NAME_LENGTH);
     memcpy(username, gHostRfuUsername, RFU_USER_NAME_LENGTH);
 }
+
+#define sNextAnimNum  data[0]
+#define sSavedAnimNum data[1]
+#define sCurrAnimNum  data[2]
+#define sFrameDelay   data[3]
+#define sFrameIdx     data[4]
+#define sTileStart    data[6]
+#define sValidator    data[7]
+#define STATUS_INDICATOR_ACTIVE 0x1234 // Used to validate active indicator
 
 void CreateWirelessStatusIndicatorSprite(u8 x, u8 y)
 {
@@ -758,9 +745,7 @@ static bool32 NameIsNotEmpty(const u8 *name)
     return FALSE;
 }
 
-// JP: named RecordMixTrainerNames in the JP ROM, but it corresponds to US
-// SaveLinkTrainerNames. JP differences: no LANGUAGE_JAPANESE filter (US skips
-// non-Japanese players), and wiping an old record only clears trainerName[0].
+// Save the currently connected players into the trainer records, shifting all previous records down.
 void SaveLinkTrainerNames(void)
 {
     if (gWirelessCommType != 0)
