@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The whole Contest graphics family and Results UI retain JP native data."""
+import json
 import re
 import shlex
 import shutil
@@ -26,7 +27,7 @@ COMPOSITES = {
 def resources():
     text = (ROOT / 'src/graphics.c').read_text()
     rows = re.findall(r'const (u\d+) (\w+)\[\] = INCGFX_U\d+\("(graphics/contest/[^"]+)", "([^"]+)"(?:, "([^"]+)")?\);', text)
-    text = (ROOT / 'src/contest_util.c').read_text().split('#undef CONTEST_RESULTS_SUFFIX', 1)[0]
+    text = (ROOT / 'src/contest_util.c').read_text()
     rows += re.findall(r'const (u\d+) (\w+)\[\] = INCGFX_U\d+\("([^"]+)", "([^"]+)"(?:, "([^"]+)")?\);', text)
     return rows
 
@@ -52,16 +53,32 @@ class ContestAssetTests(unittest.TestCase):
         self.assertEqual([(n, f) for t, n, p, e, f in resources() if f],
                          [('gJPContestVoltageGfx', '-num_tiles 36 -Wnum_tiles')])
         source = (ROOT / 'src/contest_util.c').read_text()
-        self.assertIn('sContestLinkTextColors[4] = {3, 4, 5, 14}', source)
+        self.assertNotIn('sContestLinkTextColors', source)
+        table = source.split('sContestantLocalIds[CONTESTANT_COUNT] =', 1)[1].split('};', 1)[0]
+        ids = re.findall(r'LOCALID_CONTESTANT_\d+', table)
+        self.assertEqual(ids, [f'LOCALID_CONTESTANT_{i}' for i in range(1, 5)])
+        objects = json.loads((ROOT / 'data/maps/ContestHall/map.json').read_text())['object_events']
+        self.assertEqual([objects[i - 1]['local_id'] for i in (3, 4, 5, 14)], ids)
+        self.assertIn('.4byte sContestantLocalIds', source.split('void LoadLinkContestPlayerPalettes(', 1)[1])
+        self.assertNotIn('SPECIAL_AccessHallOfFamePC', source)
         windows = source.split('struct WindowTemplate sWindowTemplates[]', 1)[1].split('};', 1)[0]
         self.assertEqual(windows.count('.baseBlock ='), 8)
         self.assertEqual(windows.count('DUMMY_WIN_TEMPLATE'), 1)
-        self.assertIn('(SpriteCallback)sub_080F7FF8', source)
+        self.assertIn('.callback = SpriteCB_Confetti,', source)
+        self.assertIn('void SpriteCB_Confetti(struct Sprite *sprite)\n{', source)
+        self.assertNotIn('(SpriteCallback)sub_080F7FF8', source)
 
     def test_all_eleven_jp_title_tilemaps_are_structured(self):
-        source = (ROOT / 'src/graphics.c').read_text()
-        rows = re.findall(r'CONTEST_RESULTS_TITLE_TILEMAPS const u16 (gContestResultsTitle_\w+)\[\] =\n\{\n(.*?)\n\};', source, re.S)
-        self.assertEqual(len(rows), 11)
+        source = (ROOT / 'src/contest_util.c').read_text()
+        self.assertNotIn('gContestResultsTitle_', (ROOT / 'src/graphics.c').read_text())
+        rows = re.findall(r'^const u16 (gContestResultsTitle_\w+)\[\] =\n\{\n(.*?)\n\};', source, re.M | re.S)
+        ranks = ['Normal', 'Super', 'Hyper', 'Master', 'Link']
+        categories = ['Cool', 'Beauty', 'Cute', 'Smart', 'Tough']
+        self.assertEqual([name for name, _ in rows],
+                         [f'gContestResultsTitle_{name}_Tilemap' for name in ranks + categories]
+                         + ['gContestResultsTitle_Tilemap'])
+        self.assertLess(source.index('sSpritePalette_Confetti'), source.index(rows[0][0]))
+        self.assertLess(source.index(rows[-1][0]), source.index('sBgTemplates[]'))
         self.assertEqual([len(re.findall(r'0x[0-9A-F]{4}', body)) for n, body in rows], [16] * 5 + [10] * 6)
         rom = ROOT / 'baserom_jp.gba'
         if rom.is_file():
@@ -75,18 +92,20 @@ class ContestAssetTests(unittest.TestCase):
         self.assertFalse((ROOT / 'data/contest_results.s').exists())
         self.assertFalse((ROOT / 'data/contest/contest_results.inc').exists())
         self.assertNotIn('data/contest_results.o', make + linker)
-        for section in ('src/contest_util.o(.rodata.contest_results_prefix)',
-                        'src/graphics.o(.rodata.contest_results_title_tilemaps)',
-                        'src/contest_util.o(.rodata.contest_results_suffix)'):
-            self.assertEqual(linker.count(section), 1)
-        self.assertLess(linker.index('.rodata.contest_results_prefix'), linker.index('.rodata.contest_results_title_tilemaps'))
-        self.assertLess(linker.index('.rodata.contest_results_title_tilemaps'), linker.index('.rodata.contest_results_suffix'))
+        ewram = (ROOT / 'sym_ewram_jp.txt').read_text()
+        self.assertEqual(linker.count('src/contest_util.o(.text);'), 1)
+        self.assertEqual(linker.count('src/contest_util.o(.rodata);'), 1)
+        self.assertEqual(ewram.count('src/contest_util.o(ewram_data);'), 1)
+        self.assertNotIn('.rodata.contest_results_', linker)
+        self.assertNotIn('.bss.sContestResults', ewram)
+        self.assertIn('static EWRAM_DATA struct ContestResults *sContestResults = NULL;',
+                      (ROOT / 'src/contest_util.c').read_text())
         self.assertIn('$(JP_CONTEST_ASSETS) $(JP_CONTEST_INTERMEDIATES)', make)
-        self.assertIn('rm -f $(JP_CONTEST_RESULTS_ASSETS)', make)
-        rule = make.split('$(C_BUILDDIR)/contest_util.o:', 1)[1].split('\n\n', 1)[0]
-        self.assertIn('$(JP_CONTEST_RESULTS_ASSETS)', rule)
-        self.assertIn('include/util.h', rule)
-        self.assertIn('$(PREPROC) -i $< charmap.txt', rule)
+        self.assertNotIn('JP_CONTEST_RESULTS_ASSETS', make)
+        self.assertNotIn('$(C_BUILDDIR)/contest_util.o:', make)
+        self.assertIn('$(SCANINC) -M $@ -g $(JP_GRAPHICS_GFX_ROOT)', make)
+        self.assertIn('$(PREPROC) -i -g $(JP_GRAPHICS_GFX_ROOT) $< charmap.txt', make)
+        self.assertIn('rm -rf build $(ROM) $(ELF)', make)
         self.assertIn('$(GFX) $< $@ -num_tiles 36 -Wnum_tiles', make)
         for target, parts in COMPOSITES.items():
             self.assertIn(target + ': ' + ' '.join(p + '.4bpp' for p in parts) + ' Makefile\n\tcat $(filter %.4bpp,$^) >$@', make)
@@ -94,6 +113,28 @@ class ContestAssetTests(unittest.TestCase):
         for address in ('16E98', '16FB0', '17178', '17988', '17AB8', '18650',
                         '196CC', '19F34', '1A048', '1A174', '1A2FC', '1C700'):
             self.assertNotIn('gUnknown_8C' + address, source)
+
+    @unittest.skipUnless((ROOT / 'tools/scaninc/scaninc').is_file(), 'requires scaninc')
+    def test_results_dependencies_use_the_normal_graphics_cache(self):
+        cache = 'build/pokeemerald-jp/incgfx/'
+        temp_root = ROOT / '.tmp/agent-work/tests'
+        temp_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='contest-deps-', dir=temp_root) as temp:
+            target = Path(temp) / 'contest_util.d'
+            subprocess.run(['tools/scaninc/scaninc', '-M', str(target), '-g', cache,
+                            '-I', 'include', '-I', 'tools/agbcc/include', '-I', '',
+                            'src/contest_util.c'], cwd=ROOT, check=True)
+            deps = target.read_text()
+        inputs = deps.splitlines()[0].split()
+        for header in ('graphics.h', 'sprite.h', 'bg.h', 'window.h', 'util.h',
+                       'contest_util.h', 'constants/map_event_ids.h'):
+            self.assertIn('include/' + header, inputs)
+        for source, ext in (('graphics/contest/results_screen/text_window.png', '.4bpp'),
+                            ('graphics/contest/results_screen/text_window.pal', '.gbapal'),
+                            ('graphics/interface/blank.pal', '.gbapal')):
+            self.assertIn(cache + source + ext, inputs)
+            self.assertIn(cache + source + ext + ': ' + source + '\n', deps)
+            self.assertNotIn(source + ext, inputs)
 
     @unittest.skipUnless(GFX.is_file() and NM and (ROOT / 'pokeemerald_jp.elf').is_file()
                          and (ROOT / 'baserom_jp.gba').is_file(), 'requires native JP artifacts and gbagfx')

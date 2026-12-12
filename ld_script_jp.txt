@@ -1951,9 +1951,7 @@ SECTIONS {
         src/sound_check.o(.rodata);
         src/secret_base.o(.rodata);
         src/tv.o(.rodata);
-        src/contest_util.o(.rodata.contest_results_prefix);
-        src/graphics.o(.rodata.contest_results_title_tilemaps);
-        src/contest_util.o(.rodata.contest_results_suffix);
+        src/contest_util.o(.rodata);
         src/pokemon_size_record.o(.rodata.pokemon_size_record_data);
         src/strings.o(.rodata.strings_decimal_point);
         src/give_gift_ribbon_to_party.o(.rodata.gift_ribbon_data);

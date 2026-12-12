@@ -1,6 +1,7 @@
 #include "global.h"
 #include "task.h"
 #include "contest_painting.h"
+#include "contest_util.h"
 #include "main.h"
 #include "overworld.h"
 #include "script_pokemon_util.h"
@@ -10,8 +11,7 @@
 #include "bg.h"
 #include "window.h"
 #include "util.h"
-
-static struct ContestResults *sContestResults __attribute__((section(".bss.sContestResults"), aligned(4), used)) = NULL;
+#include "constants/event_objects.h"
 
 #define TAG_TEXT_WINDOW_BASE 3009
 enum {
@@ -27,34 +27,71 @@ enum {
 #define TAG_CONFETTI 3017
 #define TAG_WIRELESS_INDICATOR_WINDOW 22222
 
-void sub_080F7FF8(void);
+struct ContestResultsInternal
+{
+    u8 slidingTextBoxSpriteId;
+    u8 linkTextBoxSpriteId;
+    u8 showResultsTaskId;
+    u8 highlightWinnerTaskId;
+    u8 slidingTextBoxState;
+    u8 numStandingsPrinted;
+    u8 winnerMonSlidingState;
+    u8 confettiCount;
+    u8 winnerMonSpriteId;
+    bool8 destroyConfetti;
+    bool8 pointsFlashing;
+    s16 barLength[CONTESTANT_COUNT];
+    u8 numBarsUpdating;
+};
 
-#define CONTEST_RESULTS_PREFIX __attribute__((section(".rodata.contest_results_prefix")))
+struct ContestMonResults
+{
+    int relativePreliminaryPoints;
+    int relativeRound2Points;
+    u32 barLengthPreliminary;
+    u32 barLengthRound2;
+    bool8 lostPoints;
+    u8 numStars;
+    u8 numHearts;
+};
 
-CONTEST_RESULTS_PREFIX static const u16 sResultsTextWindow_Pal[] = INCGFX_U16("graphics/contest/results_screen/text_window.pal", ".gbapal");
+struct ContestResults
+{
+    struct ContestResultsInternal *data;
+    struct ContestMonResults (*monResults)[CONTESTANT_COUNT];
+    u8 *textTiles;
+    u8 *tilemapBuffers[4];
+    u8 *textWindowTiles;
+};
 
-CONTEST_RESULTS_PREFIX static const u8 sResultsTextWindow_Gfx[] = INCGFX_U8("graphics/contest/results_screen/text_window.png", ".4bpp");
+static EWRAM_DATA struct ContestResults *sContestResults = NULL;
 
-CONTEST_RESULTS_PREFIX static const u16 sMiscBlank_Pal[] = INCGFX_U16("graphics/interface/blank.pal", ".gbapal");
+static void SpriteCB_Confetti(struct Sprite *sprite);
 
-CONTEST_RESULTS_PREFIX static const struct OamData sOamData_ResultsTextWindow =
+static const u16 sResultsTextWindow_Pal[] = INCGFX_U16("graphics/contest/results_screen/text_window.pal", ".gbapal");
+
+static const u8 sResultsTextWindow_Gfx[] = INCGFX_U8("graphics/contest/results_screen/text_window.png", ".4bpp");
+
+static const u16 sMiscBlank_Pal[] = INCGFX_U16("graphics/interface/blank.pal", ".gbapal");
+
+static const struct OamData sOamData_ResultsTextWindow =
 {
     .y = 0,
-    .affineMode = 0,
-    .objMode = 0,
-    .mosaic = 0,
-    .bpp = 0,
-    .shape = 1,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x32),
     .x = 0,
     .matrixNum = 0,
-    .size = 3,
+    .size = SPRITE_SIZE(64x32),
     .tileNum = 0,
     .priority = 3,
     .paletteNum = 2,
     .affineParam = 0,
 };
 
-CONTEST_RESULTS_PREFIX static const struct SpriteTemplate sSpriteTemplate_ResultsTextWindow =
+static const struct SpriteTemplate sSpriteTemplate_ResultsTextWindow =
 {
     .tileTag = TAG_RESULTS_TEXT_WINDOW_LEFT,
     .paletteTag = TAG_TEXT_WINDOW_BASE,
@@ -65,7 +102,7 @@ CONTEST_RESULTS_PREFIX static const struct SpriteTemplate sSpriteTemplate_Result
     .callback = SpriteCallbackDummy,
 };
 
-CONTEST_RESULTS_PREFIX static const struct SpriteSheet sSpriteSheets_ResultsTextWindow[] =
+static const struct SpriteSheet sSpriteSheets_ResultsTextWindow[] =
 {
     { .data = gMiscBlank_Gfx, .size = 0x400, .tag = TAG_RESULTS_TEXT_WINDOW_LEFT },
     { .data = gMiscBlank_Gfx, .size = 0x400, .tag = TAG_RESULTS_TEXT_WINDOW_MIDLEFT },
@@ -77,30 +114,30 @@ CONTEST_RESULTS_PREFIX static const struct SpriteSheet sSpriteSheets_ResultsText
     { .data = gMiscBlank_Gfx, .size = 0x400, .tag = TAG_LINK_TEXT_WINDOW_RIGHT },
 };
 
-CONTEST_RESULTS_PREFIX static const struct SpritePalette sSpritePalette_ResultsTextWindow =
+static const struct SpritePalette sSpritePalette_ResultsTextWindow =
 {
     .data = sMiscBlank_Pal,
     .tag = TAG_TEXT_WINDOW_BASE,
 };
 
-CONTEST_RESULTS_PREFIX static const struct OamData sOamData_Confetti =
+static const struct OamData sOamData_Confetti =
 {
     .y = 0,
-    .affineMode = 0,
-    .objMode = 0,
-    .mosaic = 0,
-    .bpp = 0,
-    .shape = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(8x8),
     .x = 0,
     .matrixNum = 0,
-    .size = 0,
+    .size = SPRITE_SIZE(8x8),
     .tileNum = 0,
     .priority = 0,
     .paletteNum = 0,
     .affineParam = 0,
 };
 
-CONTEST_RESULTS_PREFIX static const struct SpriteTemplate sSpriteTemplate_Confetti =
+static const struct SpriteTemplate sSpriteTemplate_Confetti =
 {
     .tileTag = TAG_CONFETTI,
     .paletteTag = TAG_CONFETTI,
@@ -108,27 +145,90 @@ CONTEST_RESULTS_PREFIX static const struct SpriteTemplate sSpriteTemplate_Confet
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = (SpriteCallback)sub_080F7FF8,
+    .callback = SpriteCB_Confetti,
 };
 
-CONTEST_RESULTS_PREFIX static const struct CompressedSpriteSheet sSpriteSheet_Confetti =
+static const struct CompressedSpriteSheet sSpriteSheet_Confetti =
 {
     .data = gConfetti_Gfx,
     .size = 0x220,
     .tag = TAG_CONFETTI,
 };
 
-CONTEST_RESULTS_PREFIX static const struct CompressedSpritePalette sSpritePalette_Confetti =
+static const struct CompressedSpritePalette sSpritePalette_Confetti =
 {
     .data = gConfetti_Pal,
     .tag = TAG_CONFETTI,
 };
 
-#undef CONTEST_RESULTS_PREFIX
+// JP stores these title tilemaps between the confetti and background templates.
+const u16 gContestResultsTitle_Normal_Tilemap[] =
+{
+    0x0020, 0x0021, 0x0022, 0x0023, 0x0008, 0x0009, 0x000A, 0x0010,
+    0x0030, 0x0031, 0x0032, 0x0033, 0x0018, 0x0019, 0x001A, 0x0010,
+};
 
-#define CONTEST_RESULTS_SUFFIX __attribute__((section(".rodata.contest_results_suffix")))
+const u16 gContestResultsTitle_Super_Tilemap[] =
+{
+    0x0024, 0x0021, 0x0025, 0x0021, 0x0008, 0x0009, 0x000A, 0x0010,
+    0x0034, 0x0031, 0x0035, 0x0031, 0x0018, 0x0019, 0x001A, 0x0010,
+};
 
-CONTEST_RESULTS_SUFFIX static const struct BgTemplate sBgTemplates[] =
+const u16 gContestResultsTitle_Hyper_Tilemap[] =
+{
+    0x0026, 0x0027, 0x0025, 0x0021, 0x0008, 0x0009, 0x000A, 0x0010,
+    0x0036, 0x0037, 0x0035, 0x0031, 0x0018, 0x0019, 0x001A, 0x0010,
+};
+
+const u16 gContestResultsTitle_Master_Tilemap[] =
+{
+    0x0022, 0x0024, 0x0028, 0x0021, 0x0008, 0x0009, 0x000A, 0x0010,
+    0x0032, 0x0034, 0x0038, 0x0031, 0x0018, 0x0019, 0x001A, 0x0010,
+};
+
+const u16 gContestResultsTitle_Link_Tilemap[] =
+{
+    0x0001, 0x0002, 0x0003, 0x0004, 0x0005, 0x0006, 0x0007, 0x0004,
+    0x0011, 0x0012, 0x0013, 0x0014, 0x0015, 0x0016, 0x0017, 0x0014,
+};
+
+const u16 gContestResultsTitle_Cool_Tilemap[] =
+{
+    0x0029, 0x002A, 0x002B, 0x002C, 0x002D, 0x0039, 0x003A, 0x003B,
+    0x003C, 0x003D,
+};
+
+const u16 gContestResultsTitle_Beauty_Tilemap[] =
+{
+    0x1002, 0x1001, 0x102E, 0x1003, 0x102D, 0x1012, 0x1011, 0x103E,
+    0x1013, 0x103D,
+};
+
+const u16 gContestResultsTitle_Cute_Tilemap[] =
+{
+    0x2029, 0x202F, 0x2006, 0x202D, 0x2010, 0x2039, 0x203F, 0x2016,
+    0x203D, 0x2010,
+};
+
+const u16 gContestResultsTitle_Smart_Tilemap[] =
+{
+    0x3029, 0x3003, 0x302B, 0x302D, 0x3010, 0x3039, 0x3013, 0x303B,
+    0x303D, 0x3010,
+};
+
+const u16 gContestResultsTitle_Tough_Tilemap[] =
+{
+    0x4005, 0x402E, 0x4040, 0x4003, 0x402D, 0x4015, 0x403E, 0x4050,
+    0x4013, 0x403D,
+};
+
+const u16 gContestResultsTitle_Tilemap[] =
+{
+    0x000B, 0x000C, 0x000D, 0x000E, 0x000F, 0x001B, 0x001C, 0x001D,
+    0x001E, 0x001F,
+};
+
+static const struct BgTemplate sBgTemplates[] =
 {
     {
         .bg = 0,
@@ -169,7 +269,7 @@ CONTEST_RESULTS_SUFFIX static const struct BgTemplate sBgTemplates[] =
 };
 
 // JP separates each contestant name into two windows.
-CONTEST_RESULTS_SUFFIX static const struct WindowTemplate sWindowTemplates[] =
+static const struct WindowTemplate sWindowTemplates[] =
 {
     {
         .bg = 1,
@@ -246,24 +346,24 @@ CONTEST_RESULTS_SUFFIX static const struct WindowTemplate sWindowTemplates[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-CONTEST_RESULTS_SUFFIX static const struct OamData sOamData_WirelessIndicatorWindow =
+static const struct OamData sOamData_WirelessIndicatorWindow =
 {
     .y = 0,
-    .affineMode = 0,
-    .objMode = 0,
-    .mosaic = 0,
-    .bpp = 0,
-    .shape = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
     .x = 0,
     .matrixNum = 0,
-    .size = 1,
+    .size = SPRITE_SIZE(16x16),
     .tileNum = 0,
     .priority = 0,
     .paletteNum = 0,
     .affineParam = 0,
 };
 
-CONTEST_RESULTS_SUFFIX static const struct SpriteTemplate sSpriteTemplate_WirelessIndicatorWindow =
+static const struct SpriteTemplate sSpriteTemplate_WirelessIndicatorWindow =
 {
     .tileTag = TAG_WIRELESS_INDICATOR_WINDOW,
     .paletteTag = 0,
@@ -274,18 +374,22 @@ CONTEST_RESULTS_SUFFIX static const struct SpriteTemplate sSpriteTemplate_Wirele
     .callback = SpriteCallbackDummy,
 };
 
-CONTEST_RESULTS_SUFFIX static const struct SpriteSheet sSpriteSheet_WirelessIndicatorWindow =
+static const struct SpriteSheet sSpriteSheet_WirelessIndicatorWindow =
 {
     .data = gMiscBlank_Gfx,
     .size = 0x200,
     .tag = TAG_WIRELESS_INDICATOR_WINDOW,
 };
 
-CONTEST_RESULTS_SUFFIX static const u8 sContestLinkTextColors[4] = {3, 4, 5, 14};
+static const u8 sContestantLocalIds[CONTESTANT_COUNT] =
+{
+    LOCALID_CONTESTANT_1,
+    LOCALID_CONTESTANT_2,
+    LOCALID_CONTESTANT_3,
+    LOCALID_CONTESTANT_4,
+};
 
-#undef CONTEST_RESULTS_SUFFIX
-
-__attribute__((naked)) void sub_080F5FBC(void)
+static __attribute__((naked)) void InitContestResultsDisplay(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -424,7 +528,7 @@ __attribute__((naked)) void sub_080F5FBC(void)
     );
 }
 
-__attribute__((naked)) void sub_080F6114(void)
+static __attribute__((naked)) void LoadContestResultsBgGfx(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -453,7 +557,7 @@ __attribute__((naked)) void sub_080F6114(void)
         "	movs r2, #0\n\t"
         "	movs r3, #0\n\t"
         "	bl CopyToBgTilemapBuffer\n\t"
-        "	bl sub_080F7A3C\n\t"
+        "	bl LoadContestResultsTitleBarTilemaps\n\t"
         "	ldr r0, _080F61DC\n\t"
         "	movs r2, #0x80\n\t"
         "	lsls r2, r2, #2\n\t"
@@ -471,13 +575,13 @@ __attribute__((naked)) void sub_080F6114(void)
         "	lsrs r5, r5, #0x18\n\t"
         "	adds r0, r5, #0\n\t"
         "	movs r1, #1\n\t"
-        "	bl sub_080F7BA0\n\t"
+        "	bl GetNumPreliminaryPoints\n\t"
         "	adds r4, r0, #0\n\t"
         "	lsls r4, r4, #0x18\n\t"
         "	lsrs r4, r4, #0x18\n\t"
         "	adds r0, r5, #0\n\t"
         "	movs r1, #1\n\t"
-        "	bl sub_080F7BF4\n\t"
+        "	bl GetNumRound2Points\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	str r0, [sp, #8]\n\t"
@@ -583,7 +687,7 @@ __attribute__((naked)) void sub_080F6114(void)
     );
 }
 
-__attribute__((naked)) void sub_080F626C(void)
+static __attribute__((naked)) void LoadContestMonName(u8 monIndex)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -614,7 +718,7 @@ __attribute__((naked)) void sub_080F626C(void)
         "	ldr r5, _080F62E0\n\t"
         "	adds r0, r6, #0\n\t"
         "	adds r1, r5, #0\n\t"
-        "	bl sub_080F8760\n\t"
+        "	bl AddContestTextPrinter\n\t"
         "	ldr r0, _080F62E8\n\t"
         "	ldrb r0, [r0]\n\t"
         "	cmp r6, r0\n\t"
@@ -633,7 +737,7 @@ __attribute__((naked)) void sub_080F626C(void)
         "	bl StringAppend\n\t"
         "	adds r0, r6, #4\n\t"
         "	ldr r1, _080F62E0\n\t"
-        "	bl sub_080F8760\n\t"
+        "	bl AddContestTextPrinter\n\t"
         "	pop {r4, r5, r6}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
@@ -648,7 +752,7 @@ __attribute__((naked)) void sub_080F626C(void)
     );
 }
 
-__attribute__((naked)) void sub_080F62F8(void)
+static __attribute__((naked)) void LoadAllContestMonNames(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -657,7 +761,7 @@ __attribute__((naked)) void sub_080F62F8(void)
         "_080F62FC:\n\t"
         "	lsls r0, r4, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080F626C\n\t"
+        "	bl LoadContestMonName\n\t"
         "	adds r4, #1\n\t"
         "	cmp r4, #3\n\t"
         "	ble _080F62FC\n\t"
@@ -671,7 +775,7 @@ __attribute__((naked)) void sub_080F62F8(void)
     );
 }
 
-__attribute__((naked)) void sub_080F6318(void)
+static __attribute__((naked)) void CB2_StartShowContestResults(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -684,19 +788,19 @@ __attribute__((naked)) void sub_080F6318(void)
         "	strb r0, [r5, #8]\n\t"
         "	movs r0, #0\n\t"
         "	bl SetVBlankCallback\n\t"
-        "	bl sub_080F8684\n\t"
-        "	bl sub_080F5FBC\n\t"
+        "	bl AllocContestResults\n\t"
+        "	bl InitContestResultsDisplay\n\t"
         "	bl ScanlineEffect_Clear\n\t"
         "	bl ResetPaletteFade\n\t"
         "	bl ResetSpriteData\n\t"
         "	bl ResetTasks\n\t"
         "	bl FreeAllSpritePalettes\n\t"
-        "	bl sub_080F6114\n\t"
-        "	bl sub_080F72C0\n\t"
+        "	bl LoadContestResultsBgGfx\n\t"
+        "	bl LoadAllContestMonIconPalettes\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #1\n\t"
         "	bl LoadAllContestMonIcons\n\t"
-        "	bl sub_080F62F8\n\t"
+        "	bl LoadAllContestMonNames\n\t"
         "	ldr r4, _080F63DC\n\t"
         "	ldr r0, [r4]\n\t"
         "	ldr r0, [r0]\n\t"
@@ -708,8 +812,8 @@ __attribute__((naked)) void sub_080F6318(void)
         "	movs r1, #0\n\t"
         "	movs r2, #0x50\n\t"
         "	bl memset\n\t"
-        "	bl sub_080F760C\n\t"
-        "	bl sub_080F730C\n\t"
+        "	bl CreateResultsTextWindowSprites\n\t"
+        "	bl TryCreateWirelessSprites\n\t"
         "	movs r0, #1\n\t"
         "	rsbs r0, r0, #0\n\t"
         "	movs r1, #0\n\t"
@@ -739,7 +843,7 @@ __attribute__((naked)) void sub_080F6318(void)
         "	ldr r0, _080F63F4\n\t"
         "	movs r1, #0x14\n\t"
         "	bl CreateTask\n\t"
-        "	bl sub_080F8110\n\t"
+        "	bl CalculateContestantsResultData\n\t"
         "	ldr r0, _080F63F8\n\t"
         "	ldrb r1, [r0]\n\t"
         "	movs r0, #2\n\t"
@@ -753,12 +857,12 @@ __attribute__((naked)) void sub_080F6318(void)
         "	.align 2, 0\n\t"
         "_080F63D8: .4byte gPaletteFade\n\t"
         "_080F63DC: .4byte sContestResults\n\t"
-        "_080F63E0: .4byte sub_080F64FC + 1\n\t"
-        "_080F63E4: .4byte sub_080F6418 + 1\n\t"
+        "_080F63E0: .4byte Task_ShowContestResults + 1\n\t"
+        "_080F63E4: .4byte CB2_ShowContestResults + 1\n\t"
         "_080F63E8: .4byte gBattle_WIN1H\n\t"
         "_080F63EC: .4byte gBattle_WIN1V\n\t"
         "_080F63F0: .4byte 0x000080A0\n\t"
-        "_080F63F4: .4byte sub_080F70D8 + 1\n\t"
+        "_080F63F4: .4byte Task_SlideContestResultsBg + 1\n\t"
         "_080F63F8: .4byte gLinkContestFlags\n\t"
         "_080F63FC:\n\t"
         "	movs r0, #0xdf\n\t"
@@ -772,12 +876,12 @@ __attribute__((naked)) void sub_080F6318(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F6414: .4byte sub_080F643C + 1\n\t"
+        "_080F6414: .4byte VBlankCB_ShowContestResults + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6418(void)
+static __attribute__((naked)) void CB2_ShowContestResults(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -797,7 +901,7 @@ __attribute__((naked)) void sub_080F6418(void)
     );
 }
 
-__attribute__((naked)) void sub_080F643C(void)
+static __attribute__((naked)) void VBlankCB_ShowContestResults(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -873,7 +977,7 @@ __attribute__((naked)) void sub_080F643C(void)
     );
 }
 
-__attribute__((naked)) void sub_080F64FC(void)
+static __attribute__((naked)) void Task_ShowContestResults(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1044,7 +1148,7 @@ __attribute__((naked)) void sub_080F64FC(void)
         "	cmp r0, #0\n\t"
         "	beq _080F6690\n\t"
         "	ldr r0, _080F6688\n\t"
-        "	bl sub_080F78E8\n\t"
+        "	bl ShowLinkResultsTextBox\n\t"
         "	ldr r0, _080F668C\n\t"
         "	b _080F66D0\n\t"
         "	.align 2, 0\n\t"
@@ -1052,7 +1156,7 @@ __attribute__((naked)) void sub_080F64FC(void)
         "_080F6680: .4byte gTasks\n\t"
         "_080F6684: .4byte gLinkContestFlags\n\t"
         "_080F6688: .4byte gText_CommunicationStandby\n\t"
-        "_080F668C: .4byte sub_080F66F0 + 1\n\t"
+        "_080F668C: .4byte Task_WaitForLinkPartnersBeforeResults + 1\n\t"
         "_080F6690:\n\t"
         "	movs r0, #0x24\n\t"
         "	bl IncrementGameStat\n\t"
@@ -1093,12 +1197,12 @@ __attribute__((naked)) void sub_080F64FC(void)
         "_080F66E0: .4byte gSpecialVar_ContestRank\n\t"
         "_080F66E4: .4byte gCurContestWinnerIsForArtist\n\t"
         "_080F66E8: .4byte gCurContestWinnerSaveIdx\n\t"
-        "_080F66EC: .4byte sub_080F678C + 1\n\t"
+        "_080F66EC: .4byte Task_AnnouncePreliminaryResults + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F66F0(void)
+static __attribute__((naked)) void Task_WaitForLinkPartnersBeforeResults(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1125,14 +1229,14 @@ __attribute__((naked)) void sub_080F66F0(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F671C: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_080F6720: .4byte sub_080F672C + 1\n\t"
+        "_080F6720: .4byte Task_CommunicateMonIdxsForResults + 1\n\t"
         "_080F6724: .4byte gTasks\n\t"
         "_080F6728: .4byte TaskDummy + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F672C(void)
+static __attribute__((naked)) void Task_CommunicateMonIdxsForResults(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1146,12 +1250,12 @@ __attribute__((naked)) void sub_080F672C(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F6740: .4byte Task_LinkContest_CommunicateMonIdxs + 1\n\t"
-        "_080F6744: .4byte sub_080F6748 + 1\n\t"
+        "_080F6744: .4byte Task_WaitForLinkPartnerMonIdxs + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6748(void)
+static __attribute__((naked)) void Task_WaitForLinkPartnerMonIdxs(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1175,7 +1279,7 @@ __attribute__((naked)) void sub_080F6748(void)
         "	adds r0, r0, r2\n\t"
         "	ldr r1, _080F6788\n\t"
         "	str r1, [r0]\n\t"
-        "	bl sub_080F79B8\n\t"
+        "	bl HideLinkResultsTextBox\n\t"
         "_080F6778:\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
@@ -1183,12 +1287,12 @@ __attribute__((naked)) void sub_080F6748(void)
         "	.align 2, 0\n\t"
         "_080F6780: .4byte gTasks\n\t"
         "_080F6784: .4byte sContestResults\n\t"
-        "_080F6788: .4byte sub_080F678C + 1\n\t"
+        "_080F6788: .4byte Task_AnnouncePreliminaryResults + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F678C(void)
+static __attribute__((naked)) void Task_AnnouncePreliminaryResults(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1214,9 +1318,9 @@ __attribute__((naked)) void sub_080F678C(void)
         "	ldr r0, [r0]\n\t"
         "	ldrb r1, [r0]\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080F739C\n\t"
+        "	bl DrawResultsTextWindow\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080F76E8\n\t"
+        "	bl GetResultsTextWindowX\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	asrs r0, r0, #0x10\n\t"
         "	movs r3, #0x88\n\t"
@@ -1226,7 +1330,7 @@ __attribute__((naked)) void sub_080F678C(void)
         "	b _080F683E\n\t"
         "	.align 2, 0\n\t"
         "_080F67D4: .4byte gTasks\n\t"
-        "_080F67D8: .4byte sub_080F7114 + 1\n\t"
+        "_080F67D8: .4byte Task_FlashStarsAndHearts + 1\n\t"
         "_080F67DC: .4byte gText_AnnouncingResults\n\t"
         "_080F67E0: .4byte sContestResults\n\t"
         "_080F67E4:\n\t"
@@ -1266,9 +1370,9 @@ __attribute__((naked)) void sub_080F678C(void)
         "	ldr r0, [r0]\n\t"
         "	ldrb r1, [r0]\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080F739C\n\t"
+        "	bl DrawResultsTextWindow\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080F76E8\n\t"
+        "	bl GetResultsTextWindowX\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	asrs r0, r0, #0x10\n\t"
         "	ldr r2, _080F6854\n\t"
@@ -1276,7 +1380,7 @@ __attribute__((naked)) void sub_080F678C(void)
         "	lsls r3, r3, #3\n\t"
         "	movs r1, #0x90\n\t"
         "_080F683E:\n\t"
-        "	bl sub_080F7708\n\t"
+        "	bl StartTextBoxSlideIn\n\t"
         "	ldrh r0, [r5, #8]\n\t"
         "	adds r0, #1\n\t"
         "	strh r0, [r5, #8]\n\t"
@@ -1304,12 +1408,12 @@ __attribute__((naked)) void sub_080F678C(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F6878: .4byte sContestResults\n\t"
-        "_080F687C: .4byte sub_080F6880 + 1\n\t"
+        "_080F687C: .4byte Task_ShowPreliminaryResults + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6880(void)
+static __attribute__((naked)) void Task_ShowPreliminaryResults(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1349,7 +1453,7 @@ __attribute__((naked)) void sub_080F6880(void)
         "	lsls r1, r1, #0x18\n\t"
         "	lsrs r1, r1, #0x18\n\t"
         "	movs r0, #0\n\t"
-        "	bl sub_080F8310\n\t"
+        "	bl UpdateContestResultBars\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldr r0, [r0]\n\t"
         "	ldrb r0, [r0, #0x14]\n\t"
@@ -1379,7 +1483,7 @@ __attribute__((naked)) void sub_080F6880(void)
         "_080F68FC:\n\t"
         "	movs r0, #0x88\n\t"
         "	lsls r0, r0, #3\n\t"
-        "	bl sub_080F7760\n\t"
+        "	bl StartTextBoxSlideOut\n\t"
         "	movs r0, #0\n\t"
         "	strh r0, [r4, #8]\n\t"
         "	strh r0, [r4, #0xc]\n\t"
@@ -1390,12 +1494,12 @@ __attribute__((naked)) void sub_080F6880(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F6914: .4byte sub_080F6918 + 1\n\t"
+        "_080F6914: .4byte Task_AnnounceRound2Results + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6918(void)
+static __attribute__((naked)) void Task_AnnounceRound2Results(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1426,16 +1530,16 @@ __attribute__((naked)) void sub_080F6918(void)
         "	ldr r0, [r5]\n\t"
         "	ldrb r1, [r0]\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080F739C\n\t"
+        "	bl DrawResultsTextWindow\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080F76E8\n\t"
+        "	bl GetResultsTextWindowX\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	asrs r0, r0, #0x10\n\t"
         "	ldr r2, _080F6978\n\t"
         "	movs r3, #0x88\n\t"
         "	lsls r3, r3, #3\n\t"
         "	movs r1, #0x90\n\t"
-        "	bl sub_080F7708\n\t"
+        "	bl StartTextBoxSlideIn\n\t"
         "	b _080F698E\n\t"
         "	.align 2, 0\n\t"
         "_080F696C: .4byte sContestResults\n\t"
@@ -1458,12 +1562,12 @@ __attribute__((naked)) void sub_080F6918(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F6994: .4byte gTasks\n\t"
-        "_080F6998: .4byte sub_080F699C + 1\n\t"
+        "_080F6998: .4byte Task_ShowRound2Results + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F699C(void)
+static __attribute__((naked)) void Task_ShowRound2Results(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1503,7 +1607,7 @@ __attribute__((naked)) void sub_080F699C(void)
         "	lsls r1, r1, #0x18\n\t"
         "	lsrs r1, r1, #0x18\n\t"
         "	movs r0, #1\n\t"
-        "	bl sub_080F8310\n\t"
+        "	bl UpdateContestResultBars\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldr r0, [r0]\n\t"
         "	ldrb r0, [r0, #0x14]\n\t"
@@ -1533,7 +1637,7 @@ __attribute__((naked)) void sub_080F699C(void)
         "_080F6A18:\n\t"
         "	movs r0, #0x88\n\t"
         "	lsls r0, r0, #3\n\t"
-        "	bl sub_080F7760\n\t"
+        "	bl StartTextBoxSlideOut\n\t"
         "	movs r0, #0\n\t"
         "	strh r0, [r4, #8]\n\t"
         "	ldr r0, _080F6A30\n\t"
@@ -1543,12 +1647,12 @@ __attribute__((naked)) void sub_080F699C(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F6A30: .4byte sub_080F6A34 + 1\n\t"
+        "_080F6A30: .4byte Task_AnnounceWinner + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6A34(void)
+static __attribute__((naked)) void Task_AnnounceWinner(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1644,7 +1748,7 @@ __attribute__((naked)) void sub_080F6A34(void)
         "	b _080F6BDC\n\t"
         "	.align 2, 0\n\t"
         "_080F6AEC: .4byte gTasks\n\t"
-        "_080F6AF0: .4byte sub_080F7C6C + 1\n\t"
+        "_080F6AF0: .4byte Task_DrawFinalStandingNumber + 1\n\t"
         "_080F6AF4: .4byte gContestFinalStandings\n\t"
         "_080F6AF8:\n\t"
         "	ldr r0, _080F6B54\n\t"
@@ -1693,11 +1797,11 @@ __attribute__((naked)) void sub_080F6A34(void)
         "	lsls r0, r4, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	movs r1, #0xe\n\t"
-        "	bl sub_080F8070\n\t"
+        "	bl BounceMonIconInBox\n\t"
         "	b _080F6C1C\n\t"
         "	.align 2, 0\n\t"
         "_080F6B54: .4byte sContestResults\n\t"
-        "_080F6B58: .4byte sub_080F7D4C + 1\n\t"
+        "_080F6B58: .4byte Task_StartHighlightWinnersBox + 1\n\t"
         "_080F6B5C: .4byte gContestFinalStandings\n\t"
         "_080F6B60:\n\t"
         "	lsls r1, r5, #2\n\t"
@@ -1748,16 +1852,16 @@ __attribute__((naked)) void sub_080F6A34(void)
         "	ldr r0, [r0]\n\t"
         "	ldrb r1, [r0]\n\t"
         "	mov r0, sp\n\t"
-        "	bl sub_080F739C\n\t"
+        "	bl DrawResultsTextWindow\n\t"
         "	mov r0, sp\n\t"
-        "	bl sub_080F76E8\n\t"
+        "	bl GetResultsTextWindowX\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	asrs r0, r0, #0x10\n\t"
         "	ldr r2, _080F6C04\n\t"
         "	movs r3, #0x88\n\t"
         "	lsls r3, r3, #3\n\t"
         "	movs r1, #0x90\n\t"
-        "	bl sub_080F7708\n\t"
+        "	bl StartTextBoxSlideIn\n\t"
         "_080F6BDC:\n\t"
         "	ldr r0, _080F6C08\n\t"
         "	adds r1, r6, r5\n\t"
@@ -1792,12 +1896,12 @@ __attribute__((naked)) void sub_080F6A34(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F6C24: .4byte sub_080F6C28 + 1\n\t"
+        "_080F6C24: .4byte Task_ShowWinnerMonBanner + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6C28(void)
+static __attribute__((naked)) void Task_ShowWinnerMonBanner(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1966,11 +2070,11 @@ __attribute__((naked)) void sub_080F6C28(void)
         "	.align 2, 0\n\t"
         "_080F6D90: .4byte gMultiuseSpriteTemplate\n\t"
         "_080F6D94: .4byte gSprites\n\t"
-        "_080F6D98: .4byte sub_080F7E38 + 1\n\t"
+        "_080F6D98: .4byte SpriteCB_WinnerMonSlideIn + 1\n\t"
         "_080F6D9C: .4byte sContestResults\n\t"
         "_080F6DA0: .4byte sSpriteSheet_Confetti\n\t"
         "_080F6DA4: .4byte sSpritePalette_Confetti\n\t"
-        "_080F6DA8: .4byte sub_080F7F00 + 1\n\t"
+        "_080F6DA8: .4byte Task_CreateConfetti + 1\n\t"
         "_080F6DAC: .4byte gTasks\n\t"
         "_080F6DB0:\n\t"
         "	lsls r0, r7, #2\n\t"
@@ -2058,7 +2162,7 @@ __attribute__((naked)) void sub_080F6C28(void)
         "	.align 2, 0\n\t"
         "_080F6E50: .4byte gSprites\n\t"
         "_080F6E54: .4byte sContestResults\n\t"
-        "_080F6E58: .4byte sub_080F7EB0 + 1\n\t"
+        "_080F6E58: .4byte SpriteCB_WinnerMonSlideOut + 1\n\t"
         "_080F6E5C:\n\t"
         "	ldr r0, _080F6E98\n\t"
         "	ldr r0, [r0]\n\t"
@@ -2122,12 +2226,12 @@ __attribute__((naked)) void sub_080F6C28(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F6ED0: .4byte sContestResults\n\t"
-        "_080F6ED4: .4byte sub_080F6ED8 + 1\n\t"
+        "_080F6ED4: .4byte Task_SetSeenWinnerMon + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6ED8(void)
+static __attribute__((naked)) void Task_SetSeenWinnerMon(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2179,12 +2283,12 @@ __attribute__((naked)) void sub_080F6ED8(void)
         "_080F6F30: .4byte gLinkContestFlags\n\t"
         "_080F6F34: .4byte gContestMons\n\t"
         "_080F6F38: .4byte gTasks\n\t"
-        "_080F6F3C: .4byte sub_080F6F40 + 1\n\t"
+        "_080F6F3C: .4byte Task_TryDisconnectLinkPartners + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6F40(void)
+static __attribute__((naked)) void Task_TryDisconnectLinkPartners(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2207,7 +2311,7 @@ __attribute__((naked)) void sub_080F6F40(void)
         "	cmp r0, #0\n\t"
         "	bne _080F6F92\n\t"
         "	ldr r0, _080F6F7C\n\t"
-        "	bl sub_080F78E8\n\t"
+        "	bl ShowLinkResultsTextBox\n\t"
         "	bl SetCloseLinkCallback\n\t"
         "	ldr r0, _080F6F80\n\t"
         "	str r0, [r4]\n\t"
@@ -2216,7 +2320,7 @@ __attribute__((naked)) void sub_080F6F40(void)
         "_080F6F74: .4byte gLinkContestFlags\n\t"
         "_080F6F78: .4byte gTasks\n\t"
         "_080F6F7C: .4byte gText_CommunicationStandby\n\t"
-        "_080F6F80: .4byte sub_080F6FA0 + 1\n\t"
+        "_080F6F80: .4byte Task_WaitForLinkPartnersDisconnect + 1\n\t"
         "_080F6F84:\n\t"
         "	ldr r0, _080F6F98\n\t"
         "	lsls r1, r2, #2\n\t"
@@ -2231,12 +2335,12 @@ __attribute__((naked)) void sub_080F6F40(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F6F98: .4byte gTasks\n\t"
-        "_080F6F9C: .4byte sub_080F6FE8 + 1\n\t"
+        "_080F6F9C: .4byte Task_TrySetContestInterviewData + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6FA0(void)
+static __attribute__((naked)) void Task_WaitForLinkPartnersDisconnect(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2255,7 +2359,7 @@ __attribute__((naked)) void sub_080F6FA0(void)
         "	beq _080F6FBE\n\t"
         "	bl DestroyWirelessStatusIndicatorSprite\n\t"
         "_080F6FBE:\n\t"
-        "	bl sub_080F79B8\n\t"
+        "	bl HideLinkResultsTextBox\n\t"
         "	ldr r0, _080F6FE0\n\t"
         "	lsls r1, r4, #2\n\t"
         "	adds r1, r1, r4\n\t"
@@ -2271,12 +2375,12 @@ __attribute__((naked)) void sub_080F6FA0(void)
         "_080F6FD8: .4byte gReceivedRemoteLinkPlayers\n\t"
         "_080F6FDC: .4byte gLinkContestFlags\n\t"
         "_080F6FE0: .4byte gTasks\n\t"
-        "_080F6FE4: .4byte sub_080F6FE8 + 1\n\t"
+        "_080F6FE4: .4byte Task_TrySetContestInterviewData + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F6FE8(void)
+static __attribute__((naked)) void Task_TrySetContestInterviewData(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2320,12 +2424,12 @@ __attribute__((naked)) void sub_080F6FE8(void)
         "_080F7034: .4byte gContestFinalStandings\n\t"
         "_080F7038: .4byte gContestPlayerMonIndex\n\t"
         "_080F703C: .4byte gTasks\n\t"
-        "_080F7040: .4byte sub_080F7044 + 1\n\t"
+        "_080F7040: .4byte Task_EndShowContestResults + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F7044(void)
+static __attribute__((naked)) void Task_EndShowContestResults(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2386,7 +2490,7 @@ __attribute__((naked)) void sub_080F7044(void)
         "	bl FreeAllWindowBuffers\n\t"
         "	ldr r0, _080F70D4\n\t"
         "	bl SetMainCallback2\n\t"
-        "	bl sub_080F86F4\n\t"
+        "	bl FreeContestResults\n\t"
         "_080F70CC:\n\t"
         "	pop {r4, r5}\n\t"
         "	pop {r0}\n\t"
@@ -2397,7 +2501,7 @@ __attribute__((naked)) void sub_080F7044(void)
     );
 }
 
-__attribute__((naked)) void sub_080F70D8(void)
+static __attribute__((naked)) void Task_SlideContestResultsBg(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2436,7 +2540,7 @@ __attribute__((naked)) void sub_080F70D8(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7114(void)
+static __attribute__((naked)) void Task_FlashStarsAndHearts(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2544,7 +2648,7 @@ __attribute__((naked)) void sub_080F7114(void)
     );
 }
 
-__attribute__((naked)) void sub_080F71DC(void)
+static __attribute__((naked)) void LoadContestMonIcon(u16 species, u8 monIndex, u8 srcOffset, u8 useDmaNow, u32 personality)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2636,7 +2740,7 @@ __attribute__((naked)) void sub_080F71DC(void)
     );
 }
 
-__attribute__((naked)) void LoadAllContestMonIcons(void)
+static __attribute__((naked)) void LoadAllContestMonIcons(u8 srcOffset, bool8 useDmaNow)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2656,7 +2760,7 @@ __attribute__((naked)) void LoadAllContestMonIcons(void)
         "	str r2, [sp]\n\t"
         "	adds r2, r7, #0\n\t"
         "	adds r3, r6, #0\n\t"
-        "	bl sub_080F71DC\n\t"
+        "	bl LoadContestMonIcon\n\t"
         "	adds r4, #0x40\n\t"
         "	adds r5, #1\n\t"
         "	cmp r5, #3\n\t"
@@ -2671,7 +2775,7 @@ __attribute__((naked)) void LoadAllContestMonIcons(void)
     );
 }
 
-__attribute__((naked)) void sub_080F72C0(void)
+static __attribute__((naked)) void LoadAllContestMonIconPalettes(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2714,7 +2818,7 @@ __attribute__((naked)) void sub_080F72C0(void)
     );
 }
 
-__attribute__((naked)) void sub_080F730C(void)
+static __attribute__((naked)) void TryCreateWirelessSprites(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2784,7 +2888,7 @@ __attribute__((naked)) void sub_080F730C(void)
     );
 }
 
-__attribute__((naked)) void sub_080F739C(void)
+static __attribute__((naked)) void DrawResultsTextWindow(const u8 *text, u8 spriteId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3080,7 +3184,8 @@ __attribute__((naked)) void sub_080F739C(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F75F8: .4byte sResultsTextWindow_Gfx + 0xC0\n\t"
-        "_080F75FC: .4byte SPECIAL_AccessHallOfFamePC\n\t"
+        // Last byte of the eight-byte fill starting at tile offset 0x100.
+        "_080F75FC: .4byte 0x107\n\t"
         "_080F7600: .4byte sResultsTextWindow_Gfx + 0x20\n\t"
         "_080F7604: .4byte 0x04000008\n\t"
         "_080F7608: .4byte sContestResults\n\t"
@@ -3088,7 +3193,7 @@ __attribute__((naked)) void sub_080F739C(void)
     );
 }
 
-__attribute__((naked)) void sub_080F760C(void)
+static __attribute__((naked)) void CreateResultsTextWindowSprites(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3185,7 +3290,7 @@ __attribute__((naked)) void sub_080F760C(void)
         "	ldr r1, [r0]\n\t"
         "	ldrb r0, [r5, #4]\n\t"
         "	strb r0, [r1, #1]\n\t"
-        "	bl sub_080F79B8\n\t"
+        "	bl HideLinkResultsTextBox\n\t"
         "	add sp, #0x20\n\t"
         "	pop {r4, r5, r6}\n\t"
         "	pop {r0}\n\t"
@@ -3200,7 +3305,7 @@ __attribute__((naked)) void sub_080F760C(void)
     );
 }
 
-__attribute__((naked)) void sub_080F76E8(void)
+static __attribute__((naked)) u16 GetResultsTextWindowX(const u8 *text)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3223,7 +3328,7 @@ __attribute__((naked)) void sub_080F76E8(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7708(void)
+static __attribute__((naked)) void StartTextBoxSlideIn(s16 x, u16 y, u16 slideOutTimer, u16 slideIncrement)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3268,12 +3373,12 @@ __attribute__((naked)) void sub_080F7708(void)
         "	.align 2, 0\n\t"
         "_080F7754: .4byte sContestResults\n\t"
         "_080F7758: .4byte gSprites\n\t"
-        "_080F775C: .4byte sub_080F77D4 + 1\n\t"
+        "_080F775C: .4byte SpriteCB_TextBoxSlideIn + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F7760(void)
+static __attribute__((naked)) void StartTextBoxSlideOut(u16 slideIncrement)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3311,12 +3416,12 @@ __attribute__((naked)) void sub_080F7760(void)
         "	.align 2, 0\n\t"
         "_080F77A0: .4byte sContestResults\n\t"
         "_080F77A4: .4byte gSprites\n\t"
-        "_080F77A8: .4byte sub_080F7880 + 1\n\t"
+        "_080F77A8: .4byte SpriteCB_TextBoxSlideOut + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F77AC(void)
+static __attribute__((naked)) void EndTextBoxSlideOut(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3343,7 +3448,7 @@ __attribute__((naked)) void sub_080F77AC(void)
     );
 }
 
-__attribute__((naked)) void sub_080F77D4(void)
+static __attribute__((naked)) void SpriteCB_TextBoxSlideIn(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3405,12 +3510,12 @@ __attribute__((naked)) void sub_080F77D4(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F7840: .4byte gSprites\n\t"
-        "_080F7844: .4byte sub_080F7848 + 1\n\t"
+        "_080F7844: .4byte SpriteCB_EndTextBoxSlideIn + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F7848(void)
+static __attribute__((naked)) void SpriteCB_EndTextBoxSlideIn(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3434,7 +3539,7 @@ __attribute__((naked)) void sub_080F7848(void)
         "	cmp r0, r1\n\t"
         "	bne _080F7874\n\t"
         "	ldrh r0, [r2, #0x3a]\n\t"
-        "	bl sub_080F7760\n\t"
+        "	bl StartTextBoxSlideOut\n\t"
         "_080F7874:\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
@@ -3445,7 +3550,7 @@ __attribute__((naked)) void sub_080F7848(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7880(void)
+static __attribute__((naked)) void SpriteCB_TextBoxSlideOut(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3494,7 +3599,7 @@ __attribute__((naked)) void sub_080F7880(void)
         "	cmp r0, r1\n\t"
         "	bge _080F78DC\n\t"
         "	adds r0, r3, #0\n\t"
-        "	bl sub_080F77AC\n\t"
+        "	bl EndTextBoxSlideOut\n\t"
         "_080F78DC:\n\t"
         "	pop {r4, r5, r6, r7}\n\t"
         "	pop {r0}\n\t"
@@ -3505,7 +3610,7 @@ __attribute__((naked)) void sub_080F7880(void)
     );
 }
 
-__attribute__((naked)) void sub_080F78E8(void)
+static __attribute__((naked)) void ShowLinkResultsTextBox(const u8 *text)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3516,9 +3621,9 @@ __attribute__((naked)) void sub_080F78E8(void)
         "	ldr r0, [r0]\n\t"
         "	ldrb r1, [r0, #1]\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080F739C\n\t"
+        "	bl DrawResultsTextWindow\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080F76E8\n\t"
+        "	bl GetResultsTextWindowX\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	lsrs r0, r0, #0x10\n\t"
         "	ldr r1, [r5]\n\t"
@@ -3611,7 +3716,7 @@ __attribute__((naked)) void sub_080F78E8(void)
     );
 }
 
-__attribute__((naked)) void sub_080F79B8(void)
+static __attribute__((naked)) void HideLinkResultsTextBox(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3679,7 +3784,7 @@ __attribute__((naked)) void sub_080F79B8(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7A3C(void)
+static __attribute__((naked)) void LoadContestResultsTitleBarTilemaps(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3860,7 +3965,7 @@ __attribute__((naked)) void sub_080F7A3C(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7BA0(void)
+static __attribute__((naked)) u8 GetNumPreliminaryPoints(u8 monIndex, bool8 capPoints)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3911,7 +4016,7 @@ __attribute__((naked)) void sub_080F7BA0(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7BF4(void)
+static __attribute__((naked)) s8 GetNumRound2Points(u8 monIndex, bool8 capPoints)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3982,7 +4087,7 @@ __attribute__((naked)) void sub_080F7BF4(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7C6C(void)
+static __attribute__((naked)) void Task_DrawFinalStandingNumber(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4097,7 +4202,7 @@ __attribute__((naked)) void sub_080F7C6C(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7D4C(void)
+static __attribute__((naked)) void Task_StartHighlightWinnersBox(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4162,12 +4267,12 @@ __attribute__((naked)) void sub_080F7D4C(void)
         "_080F7DBC: .4byte gContestFinalStandings\n\t"
         "_080F7DC0: .4byte sContestResults\n\t"
         "_080F7DC4: .4byte gTasks\n\t"
-        "_080F7DC8: .4byte sub_080F7DCC + 1\n\t"
+        "_080F7DC8: .4byte Task_HighlightWinnersBox + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F7DCC(void)
+static __attribute__((naked)) void Task_HighlightWinnersBox(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4229,7 +4334,7 @@ __attribute__((naked)) void sub_080F7DCC(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7E38(void)
+static __attribute__((naked)) void SpriteCB_WinnerMonSlideIn(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4297,7 +4402,7 @@ __attribute__((naked)) void sub_080F7E38(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7EB0(void)
+static __attribute__((naked)) void SpriteCB_WinnerMonSlideOut(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4345,7 +4450,7 @@ __attribute__((naked)) void sub_080F7EB0(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7F00(void)
+static __attribute__((naked)) void Task_CreateConfetti(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4463,7 +4568,7 @@ __attribute__((naked)) void sub_080F7F00(void)
     );
 }
 
-__attribute__((naked)) void sub_080F7FF8(void)
+static __attribute__((naked)) void SpriteCB_Confetti(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4532,7 +4637,7 @@ __attribute__((naked)) void sub_080F7FF8(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8070(void)
+static __attribute__((naked)) void BounceMonIconInBox(u8 monIndex, u8 numFrames)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4564,14 +4669,14 @@ __attribute__((naked)) void sub_080F8070(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F80A8: .4byte sub_080F80B4 + 1\n\t"
+        "_080F80A8: .4byte Task_BounceMonIconInBox + 1\n\t"
         "_080F80AC: .4byte gTasks\n\t"
         "_080F80B0: .4byte gContestMons\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F80B4(void)
+static __attribute__((naked)) void Task_BounceMonIconInBox(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4606,7 +4711,7 @@ __attribute__((naked)) void sub_080F80B4(void)
         "	str r1, [sp]\n\t"
         "	adds r1, r5, #0\n\t"
         "	movs r3, #0\n\t"
-        "	bl sub_080F71DC\n\t"
+        "	bl LoadContestMonIcon\n\t"
         "	ldrh r0, [r4, #0x1e]\n\t"
         "	movs r1, #1\n\t"
         "	eors r0, r1\n\t"
@@ -4623,7 +4728,7 @@ __attribute__((naked)) void sub_080F80B4(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8110(void)
+static __attribute__((naked)) void CalculateContestantsResultData(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4806,7 +4911,7 @@ __attribute__((naked)) void sub_080F8110(void)
         "	lsrs r4, r4, #0x18\n\t"
         "	adds r0, r4, #0\n\t"
         "	movs r1, #1\n\t"
-        "	bl sub_080F7BA0\n\t"
+        "	bl GetNumPreliminaryPoints\n\t"
         "	mov r2, sb\n\t"
         "	ldr r1, [r2]\n\t"
         "	ldr r1, [r1, #4]\n\t"
@@ -4814,7 +4919,7 @@ __attribute__((naked)) void sub_080F8110(void)
         "	strb r0, [r1, #0x11]\n\t"
         "	adds r0, r4, #0\n\t"
         "	movs r1, #1\n\t"
-        "	bl sub_080F7BF4\n\t"
+        "	bl GetNumRound2Points\n\t"
         "	mov r4, sb\n\t"
         "	ldr r1, [r4]\n\t"
         "	ldr r1, [r1, #4]\n\t"
@@ -4892,7 +4997,7 @@ __attribute__((naked)) void sub_080F8110(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8310(void)
+static __attribute__((naked)) void UpdateContestResultBars(bool8 isRound2, u8 numUpdates)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4996,7 +5101,7 @@ __attribute__((naked)) void sub_080F8310(void)
         "	.align 2, 0\n\t"
         "_080F83D4: .4byte sContestResults\n\t"
         "_080F83D8: .4byte 0x000060B3\n\t"
-        "_080F83DC: .4byte sub_080F8538 + 1\n\t"
+        "_080F83DC: .4byte Task_UpdateContestResultBar + 1\n\t"
         "_080F83E0: .4byte 0x0000FFFF\n\t"
         "_080F83E4: .4byte 0x00007FFF\n\t"
         "_080F83E8: .4byte gTasks\n\t"
@@ -5087,7 +5192,7 @@ __attribute__((naked)) void sub_080F8310(void)
         "	.align 2, 0\n\t"
         "_080F8494: .4byte sContestResults\n\t"
         "_080F8498: .4byte 0x000060A3\n\t"
-        "_080F849C: .4byte sub_080F8538 + 1\n\t"
+        "_080F849C: .4byte Task_UpdateContestResultBar + 1\n\t"
         "_080F84A0: .4byte 0x0000FFFF\n\t"
         "_080F84A4: .4byte 0x00007FFF\n\t"
         "_080F84A8: .4byte gTasks\n\t"
@@ -5170,7 +5275,7 @@ __attribute__((naked)) void sub_080F8310(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8538(void)
+static __attribute__((naked)) void Task_UpdateContestResultBar(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5355,7 +5460,7 @@ __attribute__((naked)) void sub_080F8538(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8684(void)
+static __attribute__((naked)) void AllocContestResults(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5409,7 +5514,7 @@ __attribute__((naked)) void sub_080F8684(void)
     );
 }
 
-__attribute__((naked)) void sub_080F86F4(void)
+static __attribute__((naked)) void FreeContestResults(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5461,7 +5566,7 @@ __attribute__((naked)) void sub_080F86F4(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8760(void)
+static __attribute__((naked)) void AddContestTextPrinter(int windowId, u8 *str)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5555,7 +5660,7 @@ __attribute__((naked)) void TryEnterContestMon(void)
     );
 }
 
-__attribute__((naked)) void HasMonWonThisContestBefore(void)
+__attribute__((naked)) u16 HasMonWonThisContestBefore(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5916,7 +6021,7 @@ __attribute__((naked)) void GiveMonContestRibbon(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8AF4(void)
+__attribute__((naked)) void BufferContestantTrainerName(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5938,7 +6043,7 @@ __attribute__((naked)) void sub_080F8AF4(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8B18(void)
+__attribute__((naked)) void BufferContestantMonNickname(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6132,7 +6237,7 @@ __attribute__((naked)) void BufferContestWinnerMonName(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8C54(void)
+__attribute__((naked)) void CB2_SetStartContestCallback(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6147,7 +6252,7 @@ __attribute__((naked)) void sub_080F8C54(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8C64(void)
+static __attribute__((naked)) void Task_StartContest(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6169,7 +6274,7 @@ __attribute__((naked)) void sub_080F8C64(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F8C88: .4byte gPaletteFade\n\t"
-        "_080F8C8C: .4byte sub_080F8C54 + 1\n\t"
+        "_080F8C8C: .4byte CB2_SetStartContestCallback + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -6195,12 +6300,12 @@ __attribute__((naked)) void StartContest(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F8CB8: .4byte sub_080F8C64 + 1\n\t"
+        "_080F8CB8: .4byte Task_StartContest + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F8CBC(void)
+__attribute__((naked)) void BufferContestantMonSpecies(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6221,7 +6326,7 @@ __attribute__((naked)) void sub_080F8CBC(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8CDC(void)
+static __attribute__((naked)) void Task_StartShowContestResults(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6243,7 +6348,7 @@ __attribute__((naked)) void sub_080F8CDC(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F8D00: .4byte gPaletteFade\n\t"
-        "_080F8D04: .4byte sub_080F6318 + 1\n\t"
+        "_080F8D04: .4byte CB2_StartShowContestResults + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -6269,7 +6374,7 @@ __attribute__((naked)) void ShowContestResults(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F8D30: .4byte sub_080F8CDC + 1\n\t"
+        "_080F8D30: .4byte Task_StartShowContestResults + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -6321,13 +6426,13 @@ __attribute__((naked)) void ContestLinkTransfer(u8 category)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F8D80: .4byte Task_LinkContest_Init + 1\n\t"
-        "_080F8D84: .4byte sub_080F8D8C + 1\n\t"
+        "_080F8D84: .4byte Task_StartCommunication + 1\n\t"
         "_080F8D88: .4byte gTasks\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F8D8C(void)
+static __attribute__((naked)) void Task_StartCommunication(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6352,7 +6457,7 @@ __attribute__((naked)) void sub_080F8D8C(void)
         "_080F8DB4: .4byte gLinkContestFlags\n\t"
         "_080F8DB8: .4byte gContestMonPartyIndex\n\t"
         "_080F8DBC: .4byte Task_LinkContest_CommunicateMonsRS + 1\n\t"
-        "_080F8DC0: .4byte sub_080F8DEC + 1\n\t"
+        "_080F8DC0: .4byte Task_StartCommunicateRngRS + 1\n\t"
         "_080F8DC4:\n\t"
         "	ldr r0, _080F8DE0\n\t"
         "	ldrb r0, [r0]\n\t"
@@ -6376,7 +6481,7 @@ __attribute__((naked)) void sub_080F8D8C(void)
     );
 }
 
-__attribute__((naked)) void sub_080F8DEC(void)
+static __attribute__((naked)) void Task_StartCommunicateRngRS(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6390,12 +6495,12 @@ __attribute__((naked)) void sub_080F8DEC(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F8E00: .4byte Task_LinkContest_CommunicateRngRS + 1\n\t"
-        "_080F8E04: .4byte sub_080F8E08 + 1\n\t"
+        "_080F8E04: .4byte Task_StartCommunicateLeaderIdsRS + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F8E08(void)
+static __attribute__((naked)) void Task_StartCommunicateLeaderIdsRS(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6409,12 +6514,12 @@ __attribute__((naked)) void sub_080F8E08(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F8E1C: .4byte Task_LinkContest_CommunicateLeaderIdsRS + 1\n\t"
-        "_080F8E20: .4byte sub_080F8E24 + 1\n\t"
+        "_080F8E20: .4byte Task_StartCommunicateCategoryRS + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F8E24(void)
+static __attribute__((naked)) void Task_StartCommunicateCategoryRS(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6428,12 +6533,12 @@ __attribute__((naked)) void sub_080F8E24(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F8E38: .4byte Task_LinkContest_CommunicateCategoryRS + 1\n\t"
-        "_080F8E3C: .4byte sub_080F8E40 + 1\n\t"
+        "_080F8E3C: .4byte Task_LinkContest_SetUpContestRS + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F8E40(void)
+static __attribute__((naked)) void Task_LinkContest_SetUpContestRS(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6559,12 +6664,12 @@ __attribute__((naked)) void sub_080F8E40(void)
         "_080F8F2C: .4byte gContestLinkLeaderIndex\n\t"
         "_080F8F30: .4byte gSpecialVar_ContestCategory\n\t"
         "_080F8F34: .4byte Task_LinkContest_CommunicateRound1Points + 1\n\t"
-        "_080F8F38: .4byte sub_080F8F3C + 1\n\t"
+        "_080F8F38: .4byte Task_LinkContest_CalculateTurnOrderRS + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F8F3C(void)
+static __attribute__((naked)) void Task_LinkContest_CalculateTurnOrderRS(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6651,7 +6756,7 @@ __attribute__((naked)) void Task_LinkContest_FinalizeConnection(u8 taskId)
         "	.align 2, 0\n\t"
         "_080F8FC0: .4byte gSpecialVar_0x8004\n\t"
         "_080F8FC4: .4byte gTasks\n\t"
-        "_080F8FC8: .4byte sub_080F901C + 1\n\t"
+        "_080F8FC8: .4byte Task_LinkContest_Disconnect + 1\n\t"
         "_080F8FCC:\n\t"
         "	ldr r0, _080F9014\n\t"
         "	adds r4, r0, #2\n\t"
@@ -6692,7 +6797,7 @@ __attribute__((naked)) void Task_LinkContest_FinalizeConnection(u8 taskId)
     );
 }
 
-__attribute__((naked)) void sub_080F901C(void)
+static __attribute__((naked)) void Task_LinkContest_Disconnect(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6713,12 +6818,12 @@ __attribute__((naked)) void sub_080F901C(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080F903C: .4byte gTasks\n\t"
-        "_080F9040: .4byte sub_080F9044 + 1\n\t"
+        "_080F9040: .4byte Task_LinkContest_WaitDisconnect + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F9044(void)
+static __attribute__((naked)) void Task_LinkContest_WaitDisconnect(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6826,9 +6931,9 @@ __attribute__((naked)) void BufferContestTrainerAndMonNames(void)
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
         "	push {lr}\n\t"
-        "	bl sub_080F8AF4\n\t"
-        "	bl sub_080F8B18\n\t"
-        "	bl sub_080F8CBC\n\t"
+        "	bl BufferContestantTrainerName\n\t"
+        "	bl BufferContestantMonNickname\n\t"
+        "	bl BufferContestantMonSpecies\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -7340,7 +7445,7 @@ __attribute__((naked)) void LoadLinkContestPlayerPalettes(void)
         "_080F9498: .4byte gReservedSpritePaletteCount\n\t"
         "_080F949C: .4byte gLinkContestFlags\n\t"
         "_080F94A0: .4byte gNumLinkContestPlayers\n\t"
-        "_080F94A4: .4byte sContestLinkTextColors\n\t"
+        "_080F94A4: .4byte sContestantLocalIds\n\t"
         "_080F94A8: .4byte gSaveBlock1Ptr\n\t"
         "_080F94AC: .4byte gObjectEvents\n\t"
         "_080F94B0: .4byte gSprites\n\t"
@@ -7391,7 +7496,7 @@ __attribute__((naked)) void LoadLinkContestPlayerPalettes(void)
     );
 }
 
-__attribute__((naked)) void GiveMonArtistRibbon(void)
+__attribute__((naked)) bool8 GiveMonArtistRibbon(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -7475,7 +7580,7 @@ __attribute__((naked)) void GiveMonArtistRibbon(void)
     );
 }
 
-__attribute__((naked)) void IsContestDebugActive(void)
+__attribute__((naked)) bool8 IsContestDebugActive(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -7551,7 +7656,7 @@ __attribute__((naked)) void ShowContestEntryMonPic(void)
         "	bl HandleLoadSpecialPokePic_2\n\t"
         "	b _080F9668\n\t"
         "	.align 2, 0\n\t"
-        "_080F9638: .4byte sub_080F9778 + 1\n\t"
+        "_080F9638: .4byte Task_ShowContestEntryMonPic + 1\n\t"
         "_080F963C: .4byte gContestMons\n\t"
         "_080F9640: .4byte gSpecialVar_0x8006\n\t"
         "_080F9644: .4byte gTasks\n\t"
@@ -7699,13 +7804,13 @@ __attribute__((naked)) void HideContestEntryMonPic(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080F9770: .4byte sub_080F9778 + 1\n\t"
+        "_080F9770: .4byte Task_ShowContestEntryMonPic + 1\n\t"
         "_080F9774: .4byte gTasks\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080F9778(void)
+static __attribute__((naked)) void Task_ShowContestEntryMonPic(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

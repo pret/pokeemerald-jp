@@ -102,7 +102,7 @@ src/sound_check.o(ewram_data);
 . = ALIGN(4);
 src/secret_base.o(ewram_data);
 src/tv.o(ewram_data);
-src/contest_util.o(.bss.sContestResults);
+src/contest_util.o(ewram_data);
 src/rotating_gate.o(.bss.sRotatingGate_GateSpriteIds);
 src/rotating_gate.o(.bss.sRotatingGate_PuzzleConfig);
 src/rotating_gate.o(.bss.sRotatingGate_PuzzleCount);
