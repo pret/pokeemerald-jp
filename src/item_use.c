@@ -8,23 +8,23 @@
 #include "constants/global.h"
 #include "constants/items.h"
 
-#define ITEM_USE_DATA __attribute__((section(".rodata.item_use_data"), aligned(4)))
-
 extern void BagMenu_InitListsMenu(u8 taskId);
 
-void UseTMHMYesNo(u8 taskId);
-void UseTMHM(u8 taskId);
+static void UseTMHMYesNo(u8 taskId);
+static void UseTMHM(u8 taskId);
+
+EWRAM_DATA static TaskFunc sItemUseOnFieldCB = NULL;
 
 // UB here if an item with type ITEM_USE_MAIL or ITEM_USE_BAG_MENU uses SetUpItemUseCallback.
 // Never occurs in vanilla, but can occur with improperly created items.
-static const MainCallback sItemUseCallbacks[] ITEM_USE_DATA =
+static const MainCallback sItemUseCallbacks[] =
 {
     [ITEM_USE_PARTY_MENU - 1]  = CB2_ShowPartyMenuForItemUse,
     [ITEM_USE_FIELD - 1]       = CB2_ReturnToField,
     [ITEM_USE_PBLOCK_CASE - 1] = NULL,
 };
 
-static const u8 sClockwiseDirections[] ITEM_USE_DATA =
+static const u8 sClockwiseDirections[] =
 {
     DIR_NORTH,
     DIR_EAST,
@@ -32,13 +32,13 @@ static const u8 sClockwiseDirections[] ITEM_USE_DATA =
     DIR_WEST,
 };
 
-static const struct YesNoFuncTable sUseTMHMYesNoFuncTable ITEM_USE_DATA =
+static const struct YesNoFuncTable sUseTMHMYesNoFuncTable =
 {
     .yesFunc = UseTMHM,
     .noFunc = BagMenu_InitListsMenu,
 };
 
-__attribute__((naked)) void SetUpItemUseCallback(void)
+static __attribute__((naked)) void SetUpItemUseCallback(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -104,7 +104,7 @@ __attribute__((naked)) void SetUpItemUseCallback(void)
     );
 }
 
-__attribute__((naked)) void SetUpItemUseOnFieldCallback(void)
+static __attribute__((naked)) void SetUpItemUseOnFieldCallback(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -129,7 +129,7 @@ __attribute__((naked)) void SetUpItemUseOnFieldCallback(void)
         "	.align 2, 0\n\t"
         "_080FD958: .4byte gTasks\n\t"
         "_080FD95C: .4byte gFieldCallback\n\t"
-        "_080FD960: .4byte MapPostLoadHook_UseItem + 1\n\t"
+        "_080FD960: .4byte FieldCB_UseItemOnField + 1\n\t"
         "_080FD964:\n\t"
         "	ldr r0, _080FD974\n\t"
         "	ldr r1, [r0]\n\t"
@@ -139,12 +139,12 @@ __attribute__((naked)) void SetUpItemUseOnFieldCallback(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080FD974: .4byte gUnknown_2039DC0\n\t"
+        "_080FD974: .4byte sItemUseOnFieldCB\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void MapPostLoadHook_UseItem(void)
+static __attribute__((naked)) void FieldCB_UseItemOnField(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -161,7 +161,7 @@ __attribute__((naked)) void MapPostLoadHook_UseItem(void)
     );
 }
 
-__attribute__((naked)) void Task_CallItemUseOnFieldCallback(void)
+static __attribute__((naked)) void Task_CallItemUseOnFieldCallback(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -182,12 +182,12 @@ __attribute__((naked)) void Task_CallItemUseOnFieldCallback(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080FD9B4: .4byte gUnknown_2039DC0\n\t"
+        "_080FD9B4: .4byte sItemUseOnFieldCB\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void DisplayCannotUseItemMessage(void)
+static __attribute__((naked)) void DisplayCannotUseItemMessage(u8 taskId, bool8 isUsingRegisteredKeyItemOnField, const u8 *str)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -235,12 +235,12 @@ __attribute__((naked)) void DisplayCannotUseItemMessage(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080FDA18: .4byte CleanUpAfterFailingToUseRegisteredKeyItemOnField + 1\n\t"
+        "_080FDA18: .4byte Task_CloseCantUseKeyItemMessage + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void DisplayDadsAdviceCannotUseItemMessage(void)
+static __attribute__((naked)) void DisplayDadsAdviceCannotUseItemMessage(u8 taskId, bool8 isUsingRegisteredKeyItemOnField)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -259,7 +259,7 @@ __attribute__((naked)) void DisplayDadsAdviceCannotUseItemMessage(void)
     );
 }
 
-__attribute__((naked)) void DisplayCannotDismountBikeMessage(void)
+static __attribute__((naked)) void DisplayCannotDismountBikeMessage(u8 taskId, bool8 isUsingRegisteredKeyItemOnField)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -278,7 +278,7 @@ __attribute__((naked)) void DisplayCannotDismountBikeMessage(void)
     );
 }
 
-__attribute__((naked)) void CleanUpAfterFailingToUseRegisteredKeyItemOnField(void)
+static __attribute__((naked)) void Task_CloseCantUseKeyItemMessage(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -336,7 +336,7 @@ __attribute__((naked)) u8 CheckIfItemIsTMHMOrEvolutionStone(u16 itemId)
     );
 }
 
-__attribute__((naked)) void sub_080FDAA8(void)
+static __attribute__((naked)) void CB2_CheckMail(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -376,7 +376,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_Mail(u8 taskId)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080FDAE4: .4byte gUnknown_203CB20\n\t"
-        "_080FDAE8: .4byte sub_080FDAA8 + 1\n\t"
+        "_080FDAE8: .4byte CB2_CheckMail + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -460,7 +460,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_Bike(u8 taskId)
         "	bl SetUpItemUseOnFieldCallback\n\t"
         "	b _080FDBA4\n\t"
         "	.align 2, 0\n\t"
-        "_080FDB94: .4byte gUnknown_2039DC0\n\t"
+        "_080FDB94: .4byte sItemUseOnFieldCB\n\t"
         "_080FDB98: .4byte ItemUseOnFieldCB_Bike + 1\n\t"
         "_080FDB9C:\n\t"
         "	ldrb r1, [r6, #6]\n\t"
@@ -475,7 +475,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_Bike(u8 taskId)
     );
 }
 
-__attribute__((naked)) void ItemUseOnFieldCB_Bike(void)
+static __attribute__((naked)) void ItemUseOnFieldCB_Bike(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -509,7 +509,7 @@ __attribute__((naked)) void ItemUseOnFieldCB_Bike(void)
     );
 }
 
-__attribute__((naked)) void CanFish(void)
+static __attribute__((naked)) bool32 CanFish(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -604,7 +604,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_Rod(u8 taskId)
         "	bl SetUpItemUseOnFieldCallback\n\t"
         "	b _080FDCB2\n\t"
         "	.align 2, 0\n\t"
-        "_080FDC98: .4byte gUnknown_2039DC0\n\t"
+        "_080FDC98: .4byte sItemUseOnFieldCB\n\t"
         "_080FDC9C: .4byte ItemUseOnFieldCB_Rod + 1\n\t"
         "_080FDCA0:\n\t"
         "	ldr r0, _080FDCB8\n\t"
@@ -625,7 +625,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_Rod(u8 taskId)
     );
 }
 
-__attribute__((naked)) void ItemUseOnFieldCB_Rod(void)
+static __attribute__((naked)) void ItemUseOnFieldCB_Rod(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -669,13 +669,13 @@ __attribute__((naked)) void ItemUseOutOfBattle_Itemfinder(u8 var)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080FDD04: .4byte gUnknown_2039DC0\n\t"
+        "_080FDD04: .4byte sItemUseOnFieldCB\n\t"
         "_080FDD08: .4byte ItemUseOnFieldCB_Itemfinder + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void ItemUseOnFieldCB_Itemfinder(void)
+static __attribute__((naked)) void ItemUseOnFieldCB_Itemfinder(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -701,7 +701,7 @@ __attribute__((naked)) void ItemUseOnFieldCB_Itemfinder(void)
         "	.align 2, 0\n\t"
         "_080FDD34: .4byte gMapHeader\n\t"
         "_080FDD38: .4byte gTasks\n\t"
-        "_080FDD3C: .4byte sub_080FDD58 + 1\n\t"
+        "_080FDD3C: .4byte Task_UseItemfinder + 1\n\t"
         "_080FDD40:\n\t"
         "	ldr r1, _080FDD50\n\t"
         "	ldr r2, _080FDD54\n\t"
@@ -713,12 +713,12 @@ __attribute__((naked)) void ItemUseOnFieldCB_Itemfinder(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080FDD50: .4byte gText_ItemFinderNothing\n\t"
-        "_080FDD54: .4byte sub_080FDE20 + 1\n\t"
+        "_080FDD54: .4byte Task_CloseItemfinderMessage + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080FDD58(void)
+static __attribute__((naked)) void Task_UseItemfinder(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -745,7 +745,7 @@ __attribute__((naked)) void sub_080FDD58(void)
         "	ldrsh r0, [r4, r1]\n\t"
         "	movs r2, #2\n\t"
         "	ldrsh r1, [r4, r2]\n\t"
-        "	bl sub_080FE204\n\t"
+        "	bl GetDirectionToHiddenItem\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	cmp r0, #0\n\t"
@@ -754,7 +754,7 @@ __attribute__((naked)) void sub_080FDD58(void)
         "	subs r0, #1\n\t"
         "	adds r0, r0, r1\n\t"
         "	ldrb r0, [r0]\n\t"
-        "	bl sub_080FE278\n\t"
+        "	bl PlayerFaceHiddenItem\n\t"
         "	mov r0, r8\n\t"
         "	subs r0, #8\n\t"
         "	adds r0, r7, r0\n\t"
@@ -764,7 +764,7 @@ __attribute__((naked)) void sub_080FDD58(void)
         "	.align 2, 0\n\t"
         "_080FDDAC: .4byte gTasks + 0x8\n\t"
         "_080FDDB0: .4byte sClockwiseDirections\n\t"
-        "_080FDDB4: .4byte sub_080FE2E8 + 1\n\t"
+        "_080FDDB4: .4byte Task_HiddenItemNearby + 1\n\t"
         "_080FDDB8:\n\t"
         "	bl GetPlayerFacingDirection\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -800,7 +800,7 @@ __attribute__((naked)) void sub_080FDD58(void)
         "	.align 2, 0\n\t"
         "_080FDDF4: .4byte sClockwiseDirections\n\t"
         "_080FDDF8: .4byte gTasks\n\t"
-        "_080FDDFC: .4byte sub_080FE330 + 1\n\t"
+        "_080FDDFC: .4byte Task_StandingOnHiddenItem + 1\n\t"
         "_080FDE00:\n\t"
         "	movs r0, #0x48\n\t"
         "	bl PlaySE\n\t"
@@ -823,7 +823,7 @@ __attribute__((naked)) void sub_080FDD58(void)
     );
 }
 
-__attribute__((naked)) void sub_080FDE20(void)
+static __attribute__((naked)) void Task_CloseItemfinderMessage(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -845,7 +845,7 @@ __attribute__((naked)) void sub_080FDE20(void)
     );
 }
 
-__attribute__((naked)) void ItemfinderCheckForHiddenItems(void)
+static __attribute__((naked)) bool8 ItemfinderCheckForHiddenItems(const struct MapEvents *events, u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -928,7 +928,7 @@ __attribute__((naked)) void ItemfinderCheckForHiddenItems(void)
         "	cmp r2, #5\n\t"
         "	bgt _080FDEE8\n\t"
         "	adds r0, r6, #0\n\t"
-        "	bl sub_080FE134\n\t"
+        "	bl SetDistanceOfClosestHiddenItem\n\t"
         "_080FDEE8:\n\t"
         "	movs r1, #0x80\n\t"
         "	lsls r1, r1, #9\n\t"
@@ -940,7 +940,7 @@ __attribute__((naked)) void ItemfinderCheckForHiddenItems(void)
         "	blt _080FDE7C\n\t"
         "_080FDEF8:\n\t"
         "	adds r0, r6, #0\n\t"
-        "	bl sub_080FE01C\n\t"
+        "	bl CheckForHiddenItemsInMapConnection\n\t"
         "	ldr r0, _080FDF14\n\t"
         "	lsls r1, r6, #2\n\t"
         "	adds r1, r1, r6\n\t"
@@ -968,7 +968,7 @@ __attribute__((naked)) void ItemfinderCheckForHiddenItems(void)
     );
 }
 
-__attribute__((naked)) void sub_080FDF28(void)
+static __attribute__((naked)) bool8 IsHiddenItemPresentAtCoords(const struct MapEvents *events, s16 x, s16 y)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1025,7 +1025,7 @@ __attribute__((naked)) void sub_080FDF28(void)
     );
 }
 
-__attribute__((naked)) void sub_080FDF84(void)
+static __attribute__((naked)) bool8 IsHiddenItemPresentInConnection(const struct MapConnection *connection, int x, int y)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1106,7 +1106,7 @@ __attribute__((naked)) void sub_080FDF84(void)
         "	asrs r1, r1, #0x10\n\t"
         "	lsls r2, r2, #0x10\n\t"
         "	asrs r2, r2, #0x10\n\t"
-        "	bl sub_080FDF28\n\t"
+        "	bl IsHiddenItemPresentAtCoords\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "_080FE016:\n\t"
@@ -1117,7 +1117,7 @@ __attribute__((naked)) void sub_080FDF84(void)
     );
 }
 
-__attribute__((naked)) void sub_080FE01C(void)
+static __attribute__((naked)) void CheckForHiddenItemsInMapConnection(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1211,7 +1211,7 @@ __attribute__((naked)) void sub_080FE01C(void)
         "	beq _080FE0F2\n\t"
         "	adds r1, r5, #0\n\t"
         "	adds r2, r6, #0\n\t"
-        "	bl sub_080FDF84\n\t"
+        "	bl IsHiddenItemPresentInConnection\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	cmp r0, #1\n\t"
@@ -1226,7 +1226,7 @@ __attribute__((naked)) void sub_080FE01C(void)
         "	lsls r2, r2, #0x10\n\t"
         "	asrs r2, r2, #0x10\n\t"
         "	ldr r0, [sp, #4]\n\t"
-        "	bl sub_080FE134\n\t"
+        "	bl SetDistanceOfClosestHiddenItem\n\t"
         "_080FE0F2:\n\t"
         "	movs r1, #0x80\n\t"
         "	lsls r1, r1, #9\n\t"
@@ -1267,7 +1267,7 @@ __attribute__((naked)) void sub_080FE01C(void)
     );
 }
 
-__attribute__((naked)) void sub_080FE134(void)
+static __attribute__((naked)) void SetDistanceOfClosestHiddenItem(u8 taskId, s16 itemDistanceX, s16 itemDistanceY)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1391,7 +1391,7 @@ __attribute__((naked)) void sub_080FE134(void)
     );
 }
 
-__attribute__((naked)) void sub_080FE204(void)
+static __attribute__((naked)) u8 GetDirectionToHiddenItem(s16 itemDistanceX, s16 itemDistanceY)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1469,7 +1469,7 @@ __attribute__((naked)) void sub_080FE204(void)
     );
 }
 
-__attribute__((naked)) void sub_080FE278(void)
+static __attribute__((naked)) void PlayerFaceHiddenItem(u8 direction)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1525,7 +1525,7 @@ __attribute__((naked)) void sub_080FE278(void)
     );
 }
 
-__attribute__((naked)) void sub_080FE2E8(void)
+static __attribute__((naked)) void Task_HiddenItemNearby(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1560,12 +1560,12 @@ __attribute__((naked)) void sub_080FE2E8(void)
         "	.align 2, 0\n\t"
         "_080FE324: .4byte gObjectEvents\n\t"
         "_080FE328: .4byte gText_ItemFinderNearby\n\t"
-        "_080FE32C: .4byte sub_080FDE20 + 1\n\t"
+        "_080FE32C: .4byte Task_CloseItemfinderMessage + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080FE330(void)
+static __attribute__((naked)) void Task_StandingOnHiddenItem(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1605,7 +1605,7 @@ __attribute__((naked)) void sub_080FE330(void)
         "	ldrsh r0, [r4, r2]\n\t"
         "	adds r0, r0, r1\n\t"
         "	ldrb r0, [r0]\n\t"
-        "	bl sub_080FE278\n\t"
+        "	bl PlayerFaceHiddenItem\n\t"
         "	movs r0, #1\n\t"
         "	strh r0, [r4, #4]\n\t"
         "	ldrh r0, [r4, #0xa]\n\t"
@@ -1633,7 +1633,7 @@ __attribute__((naked)) void sub_080FE330(void)
         "_080FE3B0: .4byte gObjectEvents\n\t"
         "_080FE3B4: .4byte sClockwiseDirections\n\t"
         "_080FE3B8: .4byte gText_ItemFinderOnTop\n\t"
-        "_080FE3BC: .4byte sub_080FDE20 + 1\n\t"
+        "_080FE3BC: .4byte Task_CloseItemfinderMessage + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1681,7 +1681,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_PokeblockCase(u8 taskId)
         "	.align 2, 0\n\t"
         "_080FE410: .4byte gTasks\n\t"
         "_080FE414: .4byte gUnknown_203CB20\n\t"
-        "_080FE418: .4byte sub_080FE440 + 1\n\t"
+        "_080FE418: .4byte CB2_OpenPokeblockFromBag + 1\n\t"
         "_080FE41C:\n\t"
         "	ldr r0, _080FE434\n\t"
         "	ldr r1, _080FE438\n\t"
@@ -1698,12 +1698,12 @@ __attribute__((naked)) void ItemUseOutOfBattle_PokeblockCase(u8 taskId)
         "	.align 2, 0\n\t"
         "_080FE434: .4byte gFieldCallback\n\t"
         "_080FE438: .4byte FieldCB_ReturnToFieldNoScript + 1\n\t"
-        "_080FE43C: .4byte sub_080FE454 + 1\n\t"
+        "_080FE43C: .4byte Task_OpenRegisteredPokeblockCase + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080FE440(void)
+static __attribute__((naked)) void CB2_OpenPokeblockFromBag(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1719,7 +1719,7 @@ __attribute__((naked)) void sub_080FE440(void)
     );
 }
 
-__attribute__((naked)) void sub_080FE454(void)
+static __attribute__((naked)) void Task_OpenRegisteredPokeblockCase(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1800,7 +1800,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_CoinCase(u8 taskId)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080FE4F4: .4byte CleanUpAfterFailingToUseRegisteredKeyItemOnField + 1\n\t"
+        "_080FE4F4: .4byte Task_CloseCantUseKeyItemMessage + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1854,12 +1854,12 @@ __attribute__((naked)) void ItemUseOutOfBattle_PowderJar(u8 taskId)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080FE560: .4byte CleanUpAfterFailingToUseRegisteredKeyItemOnField + 1\n\t"
+        "_080FE560: .4byte Task_CloseCantUseKeyItemMessage + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080FE564(void)
+__attribute__((naked)) void ItemUseOutOfBattle_Berry(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1885,10 +1885,10 @@ __attribute__((naked)) void sub_080FE564(void)
         "	bl unknown_ItemMenu_Confirm\n\t"
         "	b _080FE5BC\n\t"
         "	.align 2, 0\n\t"
-        "_080FE594: .4byte gUnknown_2039DC0\n\t"
-        "_080FE598: .4byte sub_080FE5C8 + 1\n\t"
+        "_080FE594: .4byte sItemUseOnFieldCB\n\t"
+        "_080FE598: .4byte ItemUseOnFieldCB_Berry + 1\n\t"
         "_080FE59C: .4byte gFieldCallback\n\t"
-        "_080FE5A0: .4byte MapPostLoadHook_UseItem + 1\n\t"
+        "_080FE5A0: .4byte FieldCB_UseItemOnField + 1\n\t"
         "_080FE5A4: .4byte gUnknown_203CB20\n\t"
         "_080FE5A8: .4byte CB2_ReturnToField + 1\n\t"
         "_080FE5AC:\n\t"
@@ -1908,7 +1908,7 @@ __attribute__((naked)) void sub_080FE564(void)
     );
 }
 
-__attribute__((naked)) void sub_080FE5C8(void)
+static __attribute__((naked)) void ItemUseOnFieldCB_Berry(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1943,7 +1943,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_WailmerPail(u8 taskId)
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r4, r0, #0x18\n\t"
         "	adds r5, r4, #0\n\t"
-        "	bl sub_080FE680\n\t"
+        "	bl TryToWaterSudowoodo\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	cmp r0, #1\n\t"
@@ -1952,8 +1952,8 @@ __attribute__((naked)) void ItemUseOutOfBattle_WailmerPail(u8 taskId)
         "	ldr r0, _080FE618\n\t"
         "	b _080FE62C\n\t"
         "	.align 2, 0\n\t"
-        "_080FE614: .4byte gUnknown_2039DC0\n\t"
-        "_080FE618: .4byte sub_080FE6D0 + 1\n\t"
+        "_080FE614: .4byte sItemUseOnFieldCB\n\t"
+        "_080FE618: .4byte ItemUseOnFieldCB_WailmerPailSudowoodo + 1\n\t"
         "_080FE61C:\n\t"
         "	bl TryToWaterBerryTree\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -1968,8 +1968,8 @@ __attribute__((naked)) void ItemUseOutOfBattle_WailmerPail(u8 taskId)
         "	bl SetUpItemUseOnFieldCallback\n\t"
         "	b _080FE652\n\t"
         "	.align 2, 0\n\t"
-        "_080FE638: .4byte gUnknown_2039DC0\n\t"
-        "_080FE63C: .4byte sub_080FE65C + 1\n\t"
+        "_080FE638: .4byte sItemUseOnFieldCB\n\t"
+        "_080FE63C: .4byte ItemUseOnFieldCB_WailmerPailBerry + 1\n\t"
         "_080FE640:\n\t"
         "	ldr r0, _080FE658\n\t"
         "	lsls r1, r5, #2\n\t"
@@ -1989,7 +1989,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_WailmerPail(u8 taskId)
     );
 }
 
-__attribute__((naked)) void sub_080FE65C(void)
+static __attribute__((naked)) void ItemUseOnFieldCB_WailmerPailBerry(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2011,7 +2011,7 @@ __attribute__((naked)) void sub_080FE65C(void)
     );
 }
 
-__attribute__((naked)) void sub_080FE680(void)
+static __attribute__((naked)) bool8 TryToWaterSudowoodo(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2059,7 +2059,7 @@ __attribute__((naked)) void sub_080FE680(void)
     );
 }
 
-__attribute__((naked)) void sub_080FE6D0(void)
+static __attribute__((naked)) void ItemUseOnFieldCB_WailmerPailSudowoodo(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2076,7 +2076,7 @@ __attribute__((naked)) void sub_080FE6D0(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080FE6F0: .4byte 0x08222A99\n\t"
+        "_080FE6F0: .4byte BattleFrontier_OutsideEast_EventScript_WaterSudowoodo\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2223,7 +2223,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_TMHM(u8 taskId)
         "	.align 2, 0\n\t"
         "_080FE7BC: .4byte gSpecialVar_ItemId\n\t"
         "_080FE7C0: .4byte gText_BootedUpHM\n\t"
-        "_080FE7C4: .4byte sub_080FE7E4 + 1\n\t"
+        "_080FE7C4: .4byte BootUpSoundTMHM + 1\n\t"
         "_080FE7C8:\n\t"
         "	ldr r2, _080FE7DC\n\t"
         "	ldr r3, _080FE7E0\n\t"
@@ -2236,12 +2236,12 @@ __attribute__((naked)) void ItemUseOutOfBattle_TMHM(u8 taskId)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080FE7DC: .4byte gText_BootedUpTM\n\t"
-        "_080FE7E0: .4byte sub_080FE7E4 + 1\n\t"
+        "_080FE7E0: .4byte BootUpSoundTMHM + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080FE7E4(void)
+static __attribute__((naked)) void BootUpSoundTMHM(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2263,12 +2263,12 @@ __attribute__((naked)) void sub_080FE7E4(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080FE808: .4byte gTasks\n\t"
-        "_080FE80C: .4byte task08_0809AD8C + 1\n\t"
+        "_080FE80C: .4byte Task_ShowTMHMContainedMessage + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void task08_0809AD8C(void)
+static __attribute__((naked)) void Task_ShowTMHMContainedMessage(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2317,7 +2317,7 @@ __attribute__((naked)) void task08_0809AD8C(void)
     );
 }
 
-__attribute__((naked)) void UseTMHMYesNo(u8 taskId)
+static __attribute__((naked)) void UseTMHMYesNo(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2335,7 +2335,7 @@ __attribute__((naked)) void UseTMHMYesNo(u8 taskId)
     );
 }
 
-__attribute__((naked)) void UseTMHM(u8 taskId)
+static __attribute__((naked)) void UseTMHM(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2355,7 +2355,7 @@ __attribute__((naked)) void UseTMHM(u8 taskId)
     );
 }
 
-__attribute__((naked)) void sub_080FE8A8(void)
+static __attribute__((naked)) void RemoveUsedItem(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2426,7 +2426,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_Repel(u8 taskId)
         "	.align 2, 0\n\t"
         "_080FE930: .4byte 0x00004021\n\t"
         "_080FE934: .4byte gTasks\n\t"
-        "_080FE938: .4byte sub_080FE974 + 1\n\t"
+        "_080FE938: .4byte Task_StartUseRepel + 1\n\t"
         "_080FE93C:\n\t"
         "	bl CurrentBattlePyramidLocation\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -2457,7 +2457,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_Repel(u8 taskId)
     );
 }
 
-__attribute__((naked)) void sub_080FE974(void)
+static __attribute__((naked)) void Task_StartUseRepel(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2491,12 +2491,12 @@ __attribute__((naked)) void sub_080FE974(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080FE9AC: .4byte gTasks + 0x8\n\t"
-        "_080FE9B0: .4byte sub_080FE9B4 + 1\n\t"
+        "_080FE9B0: .4byte Task_UseRepel + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080FE9B4(void)
+static __attribute__((naked)) void Task_UseRepel(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2517,7 +2517,7 @@ __attribute__((naked)) void sub_080FE9B4(void)
         "	lsrs r1, r1, #0x18\n\t"
         "	adds r0, r4, #0\n\t"
         "	bl VarSet\n\t"
-        "	bl sub_080FE8A8\n\t"
+        "	bl RemoveUsedItem\n\t"
         "	bl CurrentBattlePyramidLocation\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	cmp r0, #0\n\t"
@@ -2549,7 +2549,7 @@ __attribute__((naked)) void sub_080FE9B4(void)
     );
 }
 
-__attribute__((naked)) void sub_080FEA20(void)
+static __attribute__((naked)) void Task_UsedBlackWhiteFlute(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2657,7 +2657,7 @@ __attribute__((naked)) void ItemUseOutOfBattle_BlackWhiteFlute(u8 taskId)
         "_080FEAFC: .4byte gStringVar4\n\t"
         "_080FEB00: .4byte gText_UsedVar2WildRepelled\n\t"
         "_080FEB04: .4byte gTasks\n\t"
-        "_080FEB08: .4byte sub_080FEA20 + 1\n\t"
+        "_080FEB08: .4byte Task_UsedBlackWhiteFlute + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2681,7 +2681,7 @@ __attribute__((naked)) void Task_UseDigEscapeRopeOnField(u8 taskId)
     );
 }
 
-__attribute__((naked)) void re_escape_rope(void)
+static __attribute__((naked)) void ItemUseOnFieldCB_EscapeRope(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2690,7 +2690,7 @@ __attribute__((naked)) void re_escape_rope(void)
         "	lsls r4, r4, #0x18\n\t"
         "	lsrs r4, r4, #0x18\n\t"
         "	bl Overworld_ResetStateAfterDigEscRope\n\t"
-        "	bl sub_080FE8A8\n\t"
+        "	bl RemoveUsedItem\n\t"
         "	ldr r1, _080FEB58\n\t"
         "	lsls r0, r4, #2\n\t"
         "	adds r0, r0, r4\n\t"
@@ -2713,7 +2713,7 @@ __attribute__((naked)) void re_escape_rope(void)
     );
 }
 
-__attribute__((naked)) bool8 CanUseDigOrEscapeRopeOnCurMap()
+__attribute__((naked)) bool8 CanUseDigOrEscapeRopeOnCurMap(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2757,8 +2757,8 @@ __attribute__((naked)) void ItemUseOutOfBattle_EscapeRope(u8 taskId)
         "	bl SetUpItemUseOnFieldCallback\n\t"
         "	b _080FEBBE\n\t"
         "	.align 2, 0\n\t"
-        "_080FEBA4: .4byte gUnknown_2039DC0\n\t"
-        "_080FEBA8: .4byte re_escape_rope + 1\n\t"
+        "_080FEBA4: .4byte sItemUseOnFieldCB\n\t"
+        "_080FEBA8: .4byte ItemUseOnFieldCB_EscapeRope + 1\n\t"
         "_080FEBAC:\n\t"
         "	ldr r0, _080FEBC4\n\t"
         "	lsls r1, r4, #2\n\t"
@@ -2857,7 +2857,7 @@ __attribute__((naked)) void ItemUseInBattle_PokeBall(u8 taskId)
     );
 }
 
-__attribute__((naked)) void sub_080FEC58(void)
+static __attribute__((naked)) void Task_CloseStatIncreaseMessage(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2891,7 +2891,7 @@ __attribute__((naked)) void sub_080FEC58(void)
     );
 }
 
-__attribute__((naked)) void sub_080FEC90(void)
+static __attribute__((naked)) void Task_UseStatIncreaseItem(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2932,7 +2932,7 @@ __attribute__((naked)) void sub_080FEC90(void)
         "	.align 2, 0\n\t"
         "_080FECE0: .4byte gTasks\n\t"
         "_080FECE4: .4byte gSpecialVar_ItemId\n\t"
-        "_080FECE8: .4byte sub_080FEC58 + 1\n\t"
+        "_080FECE8: .4byte Task_CloseStatIncreaseMessage + 1\n\t"
         "_080FECEC:\n\t"
         "	ldrh r0, [r4]\n\t"
         "	bl sub_0806CA3C\n\t"
@@ -2945,7 +2945,7 @@ __attribute__((naked)) void sub_080FEC90(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_080FED04: .4byte sub_080FEC58 + 1\n\t"
+        "_080FED04: .4byte Task_CloseStatIncreaseMessage + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3018,12 +3018,12 @@ __attribute__((naked)) void ItemUseInBattle_StatIncrease(u8 taskId)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080FED94: .4byte gTasks\n\t"
-        "_080FED98: .4byte sub_080FEC90 + 1\n\t"
+        "_080FED98: .4byte Task_UseStatIncreaseItem + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080FED9C(void)
+static __attribute__((naked)) void ItemUseInBattle_ShowPartyMenu(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3072,7 +3072,7 @@ __attribute__((naked)) void ItemUseInBattle_Medicine(u8 taskId)
         "	ldr r2, _080FEDF4\n\t"
         "	ldr r1, _080FEDF8\n\t"
         "	str r1, [r2]\n\t"
-        "	bl sub_080FED9C\n\t"
+        "	bl ItemUseInBattle_ShowPartyMenu\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -3082,7 +3082,7 @@ __attribute__((naked)) void ItemUseInBattle_Medicine(u8 taskId)
     );
 }
 
-__attribute__((naked)) void sub_080FEDFC(void)
+__attribute__((naked)) void ItemUseInBattle_SacredAsh(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3092,7 +3092,7 @@ __attribute__((naked)) void sub_080FEDFC(void)
         "	ldr r2, _080FEE10\n\t"
         "	ldr r1, _080FEE14\n\t"
         "	str r1, [r2]\n\t"
-        "	bl sub_080FED9C\n\t"
+        "	bl ItemUseInBattle_ShowPartyMenu\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -3112,7 +3112,7 @@ __attribute__((naked)) void ItemUseInBattle_PPRecovery(u8 taskId)
         "	ldr r2, _080FEE2C\n\t"
         "	ldr r1, _080FEE30\n\t"
         "	str r1, [r2]\n\t"
-        "	bl sub_080FED9C\n\t"
+        "	bl ItemUseInBattle_ShowPartyMenu\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -3135,7 +3135,7 @@ __attribute__((naked)) void ItemUseInBattle_Escape(u8 taskId)
         "	ands r0, r1\n\t"
         "	cmp r0, #0\n\t"
         "	bne _080FEE84\n\t"
-        "	bl sub_080FE8A8\n\t"
+        "	bl RemoveUsedItem\n\t"
         "	bl CurrentBattlePyramidLocation\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	cmp r0, #0\n\t"

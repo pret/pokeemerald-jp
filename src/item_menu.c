@@ -4687,7 +4687,7 @@ __attribute__((naked)) void ItemMenu_UseOutOfBattle(void)
         "_081ACCDC: .4byte gSpecialVar_ItemId\n\t"
         "_081ACCE0:\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080FE564\n\t"
+        "	bl ItemUseOutOfBattle_Berry\n\t"
         "_081ACCE6:\n\t"
         "	pop {r4, r5}\n\t"
         "	pop {r0}\n\t"
