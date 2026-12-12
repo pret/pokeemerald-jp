@@ -693,7 +693,22 @@ static const u8 sUnsharedColumns[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
     {1, 3, 5, 6, 9},
 };
 
-static const u32 sDuplicateGfx[] = INCBIN_U32("build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/tree_border.png.gbapal", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/bg.png.gbapal", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/dodrio.png.gbapal", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/shiny.pal.gbapal", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/status.png.gbapal", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/berries.png.gbapal", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/berries.png.4bpp.lz", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/cloud.png.gbapal", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/bg.png.4bpp.lz", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/tree_border.png.4bpp.lz", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/status.png.4bpp.lz", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/cloud.png.4bpp.lz", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/dodrio.png.4bpp.lz", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/bg.bin.lz", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/tree_border_right.bin.lz", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/tree_border_left.bin.lz");
+static const u32 sDuplicateGfx[] = INCBIN_U32("graphics/dodrio_berry_picking/tree_border.gbapal",
+                                     "graphics/dodrio_berry_picking/bg.gbapal",
+                                     "graphics/dodrio_berry_picking/dodrio.gbapal",
+                                     "graphics/dodrio_berry_picking/shiny.gbapal",
+                                     "graphics/dodrio_berry_picking/status.gbapal",
+                                     "graphics/dodrio_berry_picking/berries.gbapal",
+                                     "graphics/dodrio_berry_picking/berries.4bpp.lz",
+                                     "graphics/dodrio_berry_picking/cloud.gbapal",
+                                     "graphics/dodrio_berry_picking/bg.4bpp.lz",
+                                     "graphics/dodrio_berry_picking/tree_border.4bpp.lz",
+                                     "graphics/dodrio_berry_picking/status.4bpp.lz",
+                                     "graphics/dodrio_berry_picking/cloud.4bpp.lz",
+                                     "graphics/dodrio_berry_picking/dodrio.4bpp.lz",
+                                     "graphics/dodrio_berry_picking/bg.bin.lz",
+                                     "graphics/dodrio_berry_picking/tree_border_right.bin.lz",
+                                     "graphics/dodrio_berry_picking/tree_border_left.bin.lz");
 
 // Dodrio berry-picking tables and window templates (0x82CB314..0x82CB67C)
 
@@ -1021,7 +1036,8 @@ static const u8 sUnsharedColumns_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
     {1, 3, 5, 6, 9},
 };
 
-static const u16 sBg_Pal[] = INCBIN_U16("build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/tree_border.png.gbapal", "build/pokeemerald-jp/incgfx/graphics/dodrio_berry_picking/bg.png.gbapal");
+static const u16 sBg_Pal[] = INCBIN_U16("graphics/dodrio_berry_picking/tree_border.gbapal",
+                                                         "graphics/dodrio_berry_picking/bg.gbapal");
 static const u16 sDodrioNormal_Pal[] = INCGFX_U16("graphics/dodrio_berry_picking/dodrio.png", ".gbapal");
 static const u16 sDodrioShiny_Pal[] = INCGFX_U16("graphics/dodrio_berry_picking/shiny.pal", ".gbapal");
 static const u16 sStatus_Pal[] = INCGFX_U16("graphics/dodrio_berry_picking/status.png", ".gbapal");

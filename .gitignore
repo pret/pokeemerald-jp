@@ -14,35 +14,10 @@ baserom_jp.gba
 *.8bpp
 *.gbapal
 *.lz
-!graphics/pokemon/**/*.lz
-!graphics/misc/*.lz
-# Generated from graphics/misc/evo_sparkle.png; keep the editable source asset only.
-graphics/misc/evo_sparkle.png.4bpp.lz
-!graphics/cable_car/*.lz
-!graphics/trainers/**/*.lz
-!graphics/battle_frontier/*.lz
-!graphics/unknown_lz/*.lz
-!graphics/battle_frontier/*.gbapal
-!graphics/battle_transitions/*.4bpp
-!graphics/battle_transitions/*.gbapal
-!graphics/battle_transitions/*.lz
 !graphics/pokedex/menu.4bpp
 !graphics/pokedex/interface.4bpp
-!graphics/interface/ui_learn_move.4bpp
-!graphics/interface/ui_learn_move.gbapal
-!graphics/diploma/national.gbapal
-!graphics/diploma/hoenn.gbapal
-!graphics/diploma/tilemap.bin.lz
-!graphics/diploma/tiles.4bpp.lz
-!graphics/trainers/**/*.4bpp
-!graphics/pokemon/**/*.4bpp
-# Pokemon icons rebuild from tracked PNG sources; other raw graphics stay visible.
-graphics/pokemon/**/icon*.png.4bpp
-# Egg Hatch now rebuilds these from tracked PNG/PAL sources via scaninc.
-graphics/pokemon/egg/hatch.png.4bpp
-graphics/pokemon/egg/shard.png.4bpp
-!data/tilesets/**/*.lz
-!data/tilesets/**/*.gbapal
+!graphics/pokemon/unowna/icon.4bpp
+!graphics/unknown_lz/*.lz
 *.rl
 *.latfont
 *.hwjpnfont
@@ -77,59 +52,6 @@ AGENTS.md
 
 # Rebuilt from the four editable unused frame tilemaps.
 graphics/unused/redyellowgreen_frame.bin
-
-# Source-format Frontier graphics are rebuilt by JP_FRONTIER_UI_ASSETS.
-graphics/battle_frontier/*.png.*
-graphics/battle_frontier/*.pal.*
-graphics/battle_frontier/tourney_*.bin.lz
-graphics/battle_frontier/multi_battle_intro_bg_*.bin.lz
-
-# Battle-entry source-format conversions, including the 16-tile VS frame.
-graphics/battle_transitions/*.png*.4bpp
-graphics/battle_transitions/*.png*.4bpp.lz
-graphics/battle_transitions/*.png.gbapal
-graphics/battle_transitions/*.png.gbapal.lz
-graphics/battle_transitions/vs_frame.bin.lz
-
-# Rebuilt animated Pokemon front pictures and Castform's combined forms.
-graphics/pokemon/**/anim_front.png.4bpp
-graphics/pokemon/**/anim_front.png.4bpp.lz
-graphics/pokemon/castform/**/anim_front.4bpp
-graphics/pokemon/castform/anim_front.4bpp.lz
-
-# Rebuilt trainer pictures and palettes.
-graphics/trainers/**/*.png.4bpp
-graphics/trainers/**/*.png.4bpp.lz
-graphics/trainers/**/*.png.gbapal
-graphics/trainers/**/*.png.gbapal.lz
-graphics/trainers/**/*.pal.gbapal
-graphics/trainers/**/*.pal.gbapal.lz
-
-# Rebuilt question-mark and unused character-map pictures, palettes and tilemap.
-graphics/pokemon/question_mark/**/*.png.4bpp
-graphics/pokemon/question_mark/**/*.png.4bpp.lz
-graphics/pokemon/question_mark/**/*.pal.gbapal
-graphics/pokemon/question_mark/**/*.pal.gbapal.lz
-graphics/unused/old_charmap.png.4bpp
-graphics/unused/old_charmap.png.4bpp.lz
-graphics/unused/old_charmap.png.gbapal
-graphics/unused/old_charmap.png.gbapal.lz
-graphics/unused/old_charmap.bin.lz
-
-# Rebuilt Pokemon still pictures, palettes, footprints and Castform aggregates.
-graphics/pokemon/**/*.png.4bpp
-graphics/pokemon/**/*.png.4bpp.lz
-graphics/pokemon/**/*.png.1bpp
-graphics/pokemon/**/*.pal.gbapal
-graphics/pokemon/**/*.pal.gbapal.lz
-graphics/pokemon/castform/**/front.4bpp
-graphics/pokemon/castform/**/back.4bpp
-graphics/pokemon/castform/**/normal.gbapal
-graphics/pokemon/castform/**/shiny.gbapal
-graphics/pokemon/castform/front.4bpp.lz
-graphics/pokemon/castform/back.4bpp.lz
-graphics/pokemon/castform/normal.gbapal.lz
-graphics/pokemon/castform/shiny.gbapal.lz
 
 # Rebuilt from the editable instrument and cry WAV sources.
 sound/direct_sound_samples/**/*.bin

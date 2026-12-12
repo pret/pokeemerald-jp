@@ -557,7 +557,19 @@ BATTLE_ANIM_GRAPHICS const u16 gBattleInterface_BallStatusBarPal[] = INCGFX_U16(
 
 BATTLE_ANIM_GRAPHICS const u16 gBattleInterface_BallDisplayPal[] = INCGFX_U16("graphics/battle_interface/ball_display.png", ".gbapal");
 
-BATTLE_ANIM_GRAPHICS const u8 gHealthboxElementsGfxTable[][32] = INCBIN_U8("build/pokeemerald-jp/incgfx/graphics/battle_interface/hpbar.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/expbar.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/status.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/misc.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/hpbar_anim.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/misc_frameend.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/ball_display.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/ball_caught_indicator.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/status2.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/status3.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/status4.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/healthbox_doubles_frameend.png.4bpp", "build/pokeemerald-jp/incgfx/graphics/battle_interface/healthbox_doubles_frameend_bar.png.4bpp");
+BATTLE_ANIM_GRAPHICS const u8 gHealthboxElementsGfxTable[][32] = INCBIN_U8("graphics/battle_interface/hpbar.4bpp",
+                                                  "graphics/battle_interface/expbar.4bpp",
+                                                  "graphics/battle_interface/status.4bpp",
+                                                  "graphics/battle_interface/misc.4bpp",
+                                                  "graphics/battle_interface/hpbar_anim.4bpp",
+                                                  "graphics/battle_interface/misc_frameend.4bpp",
+                                                  "graphics/battle_interface/ball_display.4bpp",
+                                                  "graphics/battle_interface/ball_caught_indicator.4bpp",
+                                                  "graphics/battle_interface/status2.4bpp", // these three duplicate sets of graphics are for the opponent/partner Pokémon
+                                                  "graphics/battle_interface/status3.4bpp",
+                                                  "graphics/battle_interface/status4.4bpp",
+                                                  "graphics/battle_interface/healthbox_doubles_frameend.4bpp",
+                                                  "graphics/battle_interface/healthbox_doubles_frameend_bar.4bpp");
 
 BATTLE_ANIM_GRAPHICS const u32 gBattleInterfaceGfx_UnusedWindow3[] = INCGFX_U32("graphics/battle_interface/unused_window3.png", ".4bpp.lz");
 

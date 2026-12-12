@@ -6,7 +6,8 @@ const u32 gTitleScreenPressStartGfx[] = INCGFX_U32("graphics/title_screen/press_
 static const u32 sUnusedPokemonLogoTilemap[] = INCGFX_U32("graphics/title_screen/unused_pokemon_logo.bin", ".lz");
 
 const u32 gTitleScreenPokemonLogoTilemap[] = INCGFX_U32("graphics/title_screen/pokemon_logo.bin", ".lz");
-const u16 gTitleScreenBgPalettes[] = INCBIN_U16("build/pokeemerald-jp/incgfx/graphics/title_screen/pokemon_logo.pal.gbapal", "build/pokeemerald-jp/incgfx/graphics/title_screen/rayquaza_and_clouds.pal.gbapal");
+const u16 gTitleScreenBgPalettes[] = INCBIN_U16("graphics/title_screen/pokemon_logo.gbapal",
+                                                        "graphics/title_screen/rayquaza_and_clouds.gbapal");
 const u32 gTitleScreenPokemonLogoGfx[] = INCGFX_U32("graphics/title_screen/pokemon_logo.png", ".8bpp.lz");
 const u32 gTitleScreenEmeraldVersionGfx[] = INCGFX_U32("graphics/title_screen/emerald_version.png", ".8bpp.lz", "-mwidth 8 -mheight 4");
 
