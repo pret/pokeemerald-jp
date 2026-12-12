@@ -53,7 +53,6 @@ struct BattleFrontierStreakInfo
     u16 streak;
 };
 
-// JP state/data live at fixed addresses supplied by ld_script_jp.txt.
 extern struct MatchCallState sMatchCallState;           // 0x0203CA4C
 extern struct BattleFrontierStreakInfo sBattleFrontierStreakInfo; // 0x0203CA54
 
@@ -172,13 +171,6 @@ static void (*const sPopulateMatchCallStringVarFuncs[])(int, u8 *) __attribute__
     [STR_FACILITY_NAME]    = PopulateBattleFrontierFacilityName,
     [STR_FRONTIER_STREAK]  = PopulateBattleFrontierStreak,
 };
-
-
-
-
-
-
-
 
 static const struct MultiTrainerMatchCallText sMultiTrainerMatchCallTexts[] __attribute__((section(".rodata.sMultiTrainerMatchCallTexts"))) =
 {
@@ -1522,6 +1514,29 @@ extern const u8 gBirchDexRatingText_OnANationwideBasis[];
 // JP species-name table entries are POKEMON_NAME_LENGTH + 1 bytes (kana names).
 #define JP_GSPECIES_NAME(species) gSpeciesNames[species]
 
+#define tTimer     data[0]
+#define tSpinStage data[1]
+#define tTileNum   data[2]
+
+static void Task_SpinPokenavIcon(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (++tTimer > 8)
+    {
+        tTimer = 0;
+        if (++tSpinStage > 7)
+            tSpinStage = 0;
+
+        tTileNum = (tSpinStage * 16) + TILE_POKENAV_ICON;
+        WriteSequenceToBgTilemapBuffer(0, tTileNum | ~0xFFF, 1, 15, 4, 4, 17, 1);
+        CopyBgTilemapBufferToVram(0);
+    }
+}
+
+#undef tTimer
+#undef tSpinStage
+#undef tTileNum
+
 static bool32 TrainerIsEligibleForRematch(int matchCallId)
 {
     return gSaveBlock1Ptr->trainerRematches[matchCallId] > 0;
@@ -1835,6 +1850,40 @@ static void PopulateSpeciesFromTrainerLocation(int matchCallId, u8 *destStr)
     destStr[0] = EOS;
 }
 
+// JP byte-exact: JP party layout stores species names as 6-byte JP entries
+// (gSpeciesNames); partyFlags selection differs from US pokeemerald
+// (JP: flags 1/2 use 8-byte entries, 0/3 use 16-byte entries).
+void PopulateSpeciesFromTrainerParty(int matchCallId, u8 *destStr)
+{
+    u16 trainerId;
+    union TrainerMonPtr party;
+    u8 monId;
+    u16 species;
+
+    trainerId = GetLastBeatenRematchTrainerId(sMatchCallTrainers[matchCallId].trainerId);
+    party = gTrainers[trainerId].party;
+    monId = Random() % gTrainers[trainerId].partySize;
+
+    switch (gTrainers[trainerId].partyFlags)
+    {
+    case 0:
+    default:
+        species = party.NoItemDefaultMoves[monId].species;
+        break;
+    case F_TRAINER_PARTY_CUSTOM_MOVESET:
+        species = party.NoItemCustomMoves[monId].species;
+        break;
+    case F_TRAINER_PARTY_HELD_ITEM:
+        species = party.ItemDefaultMoves[monId].species;
+        break;
+    case F_TRAINER_PARTY_CUSTOM_MOVESET | F_TRAINER_PARTY_HELD_ITEM:
+        species = party.ItemCustomMoves[monId].species;
+        break;
+    }
+
+    StringCopy(destStr, gSpeciesNames[species]);
+}
+
 static void PopulateBattleFrontierFacilityName(int matchCallId, u8 *destStr)
 {
     StringCopy(destStr, sBattleFrontierFacilityNames[sBattleFrontierStreakInfo.facilityId]);
@@ -2078,61 +2127,4 @@ void LoadMatchCallWindowGfx(u32 windowId, u32 destOffset, u32 paletteId)
 void DrawMatchCallTextBoxBorder(u32 windowId, u32 tileOffset, u32 paletteId)
 {
     DrawMatchCallTextBoxBorder_Internal(windowId, tileOffset, paletteId);
-}
-
-#define tTimer     data[0]
-#define tSpinStage data[1]
-#define tTileNum   data[2]
-
-static void Task_SpinPokenavIcon(u8 taskId)
-{
-    s16 *data = gTasks[taskId].data;
-    if (++tTimer > 8)
-    {
-        tTimer = 0;
-        if (++tSpinStage > 7)
-            tSpinStage = 0;
-
-        tTileNum = (tSpinStage * 16) + TILE_POKENAV_ICON;
-        WriteSequenceToBgTilemapBuffer(0, tTileNum | ~0xFFF, 1, 15, 4, 4, 17, 1);
-        CopyBgTilemapBufferToVram(0);
-    }
-}
-
-#undef tTimer
-#undef tSpinStage
-#undef tTileNum
-
-// JP byte-exact: JP party layout stores species names as 6-byte JP entries
-// (gSpeciesNames); partyFlags selection differs from US pokeemerald
-// (JP: flags 1/2 use 8-byte entries, 0/3 use 16-byte entries).
-void PopulateSpeciesFromTrainerParty(int matchCallId, u8 *destStr)
-{
-    u16 trainerId;
-    union TrainerMonPtr party;
-    u8 monId;
-    u16 species;
-
-    trainerId = GetLastBeatenRematchTrainerId(sMatchCallTrainers[matchCallId].trainerId);
-    party = gTrainers[trainerId].party;
-    monId = Random() % gTrainers[trainerId].partySize;
-
-    switch (gTrainers[trainerId].partyFlags)
-    {
-    case 0:
-    default:
-        species = party.NoItemDefaultMoves[monId].species;
-        break;
-    case F_TRAINER_PARTY_CUSTOM_MOVESET:
-        species = party.NoItemCustomMoves[monId].species;
-        break;
-    case F_TRAINER_PARTY_HELD_ITEM:
-        species = party.ItemDefaultMoves[monId].species;
-        break;
-    case F_TRAINER_PARTY_CUSTOM_MOVESET | F_TRAINER_PARTY_HELD_ITEM:
-        species = party.ItemCustomMoves[monId].species;
-        break;
-    }
-
-    StringCopy(destStr, gSpeciesNames[species]);
 }

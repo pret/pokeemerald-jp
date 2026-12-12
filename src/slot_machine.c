@@ -55,15 +55,17 @@ static void InitSlotMachine(void);
 static void SlotMachineSetup_InitPalsSpritesTasks(void);
 static void SlotMachineSetup_InitTilemaps(void);
 static void SlotMachineSetup_LoadGfxAndTilemaps(void);
+static void SlotMachineDummyTask(u8 taskId);
+static void CreateSlotMachineSprites(void);
 static void CreateGameplayTasks(void);
-static void SlotMachineDummyTask(u8 taskId) {}
-static void CreateSlotMachineSprites(void)
-{
-    CreateReelSymbolSprites();
-    CreateCreditPayoutNumberSprites();
-    CreateInvisibleFlashMatchLineSprites();
-    CreateReelBackgroundSprite();
-}
+static void CreateSlotMachineTasks(void);
+static void CreateReelTasks(void);
+void CreateDigitalDisplayTask(void);
+void CreateReelSymbolSprites(void);
+void CreateCreditPayoutNumberSprites(void);
+void CreateReelBackgroundSprite(void);
+static const u8 sBiasSymbols[];
+
 enum {
     MATCH_MIDDLE_ROW,
     MATCH_TOP_ROW,
@@ -466,19 +468,6 @@ static void (*const sDecideStop_NoBias[NUM_REELS])(void) =
 __attribute__((section(".rodata.sReelStopShocks")))
 static const u16 sReelStopShocks[] = {2, 4, 4, 4, 8, 0};
 
-static void CreateSlotMachineTasks(void)
-{
-    Task_SlotMachine(CreateTask(Task_SlotMachine, 0));
-}
-
-
-static void Task_SlotMachine(u8 taskId)
-{
-    while (sSlotTasks[sSlotMachine->state](&gTasks[taskId]))
-        ;
-}
-
-
 void LoadPikaPowerMeter(u8 bolts);
 void CreateDigitalDisplayScene(u8 id);
 bool8 IsDigitalDisplayAnimFinished(void);
@@ -724,7 +713,10 @@ bool8 TryStopSlotMachineLights(void);
 bool8 IsPikaPowerBoltAnimating(void);
 void DarkenBetTiles(u8 betLevel);
 void LightenBetTiles(u8 betLevel);
-void CheckMatch(void);
+static void CheckMatch(void);
+static void CheckMatch_CenterRow(void);
+static void CheckMatch_TopAndBottom(void);
+static void CheckMatch_Diagonals(void);
 void AwardPayout(void);
 void FlashSlotMachineLights(void);
 static void Task_FlashSlotMachineLights(u8 taskId);
@@ -829,6 +821,282 @@ static bool8 NeitherMatchNor7Mismatch(u8 sym1, u8 sym2, u8 sym3);
 
 #define tTimer data[0]
 #define tTimer2 data[1]
+
+static void Task_FadeToSlotMachine(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+        gTasks[taskId].tState++;
+        break;
+    case 1:
+        if (!gPaletteFade.active)
+        {
+            SetMainCallback2(CB2_SlotMachineSetup);
+            DestroyTask(taskId);
+        }
+        break;
+    }
+}
+
+void PlaySlotMachine(u8 machineId, MainCallback exitCallback)
+{
+    u8 taskId;
+
+    sSlotMachine = AllocZeroed(sizeof(*sSlotMachine));
+    PlaySlotMachine_Internal(machineId, exitCallback);
+    taskId = CreateTask(Task_FadeToSlotMachine, 0);
+    gTasks[taskId].tState = 0;
+}
+
+static void CB2_SlotMachineSetup(void)
+{
+    switch (gMain.state)
+    {
+        case 0:
+            SlotMachineSetup_InitBgsWindows();
+            InitSlotMachine();
+            gMain.state++;
+            break;
+        case 1:
+            SlotMachineSetup_InitVRAM();
+            gMain.state++;
+            break;
+        case 2:
+            SlotMachineSetup_InitOAM();
+            SlotMachineSetup_InitGpuRegs();
+            gMain.state++;
+            break;
+        case 3:
+            SlotMachineSetup_InitPalsSpritesTasks();
+            gMain.state++;
+            break;
+        case 4:
+            SlotMachineSetup_InitTilemaps();
+            gMain.state++;
+            break;
+        case 5:
+            SlotMachineSetup_LoadGfxAndTilemaps();
+            gMain.state++;
+            break;
+        case 6:
+            SlotMachineSetup_InitVBlank();
+            gMain.state++;
+            break;
+        case 7:
+            BeginNormalPaletteFade(-1, 0, 0x10, 0, RGB_BLACK);
+            ShowBg(0);
+            ShowBg(1);
+            ShowBg(2);
+            ShowBg(3);
+            gMain.state++;
+            break;
+        case 8:
+            AllocDigitalDisplayGfx();
+            gMain.state++;
+            break;
+        case 9:
+            SetDigitalDisplayImagePtrs();
+            gMain.state++;
+            break;
+        case 10:
+            CreateSlotMachineSprites();
+            CreateGameplayTasks();
+            gMain.state++;
+            break;
+        case 11:
+            SetMainCallback2(CB2_SlotMachine);
+            break;
+    }
+}
+
+static void CB2_SlotMachine(void)
+{
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    UpdatePaletteFade();
+}
+
+static void SlotMachine_VBlankCB(void)
+{
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+    SetGpuReg(REG_OFFSET_WIN0H, sSlotMachine->win0h);
+    SetGpuReg(REG_OFFSET_WIN0V, sSlotMachine->win0v);
+    SetGpuReg(REG_OFFSET_WININ, sSlotMachine->winIn);
+    SetGpuReg(REG_OFFSET_WINOUT, sSlotMachine->winOut);
+}
+
+#define tMachineId    data[0]
+#define tExitCallback data[1]
+
+static void PlaySlotMachine_Internal(u8 machineId, MainCallback exitCallback)
+{
+    struct Task *task = &gTasks[CreateTask(SlotMachineDummyTask, 0xFF)];
+    task->tMachineId = machineId;
+    StoreWordInTwoHalfwords(&task->tExitCallback, (intptr_t)exitCallback);
+}
+
+// Extracts and assigns machineId and exit callback from task.
+static void SlotMachine_InitFromTask(void)
+{
+    struct Task *task = &gTasks[FindTaskIdByFunc(SlotMachineDummyTask)];
+    sSlotMachine->machineId = task->tMachineId;
+    LoadWordFromTwoHalfwords((u16 *)&task->tExitCallback, (u32 *)&sSlotMachine->prevMainCb);
+}
+
+#undef tMachineId
+#undef tExitCallback
+
+static void SlotMachineDummyTask(u8 taskId) {}
+
+static void SlotMachineSetup_InitBgsWindows(void)
+{
+    SetVBlankCallback(NULL);
+    SetHBlankCallback(NULL);
+    CpuFill32(0, (void *)VRAM, VRAM_SIZE);
+    ResetBgsAndClearDma3BusyFlags(0);
+    InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
+    InitWindows(sWindowTemplates);
+    DeactivateAllTextPrinters();
+}
+
+static void SlotMachineSetup_InitVBlank(void)
+{
+    SetVBlankCallback(SlotMachine_VBlankCB);
+    EnableInterrupts(INTR_FLAG_VBLANK);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON | DISPCNT_WIN0_ON);
+}
+
+static void SlotMachineSetup_InitVRAM(void)
+{
+    DmaClearLarge16(3, (u16 *)(BG_VRAM), BG_VRAM_SIZE, 0x1000);
+}
+
+static void SlotMachineSetup_InitOAM(void)
+{
+    DmaClear16(3, (u16 *)OAM, OAM_SIZE);
+}
+
+static void SlotMachineSetup_InitGpuRegs(void)
+{
+    SetGpuReg(REG_OFFSET_BG0CNT, 0);
+    SetGpuReg(REG_OFFSET_BG1CNT, 0);
+    SetGpuReg(REG_OFFSET_BG2CNT, 0);
+    SetGpuReg(REG_OFFSET_BG3CNT, 0);
+    SetGpuReg(REG_OFFSET_BG0HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG3HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG3VOFS, 0);
+    SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_OBJ | WININ_WIN0_CLR);
+    SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR);
+    SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG3 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_OBJ);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(9, 8));
+}
+
+// Set up initial state of slot machine
+static void InitSlotMachine(void)
+{
+    u8 i;
+
+    SlotMachine_InitFromTask();
+    sSlotMachine->state = SLOTTASK_UNFADE;
+    sSlotMachine->pikaPowerBolts = 0;
+    sSlotMachine->luckyGame = Random() & 1;
+    sSlotMachine->machineBias = 0;
+    sSlotMachine->matches = 0;
+    sSlotMachine->reelTimeSpinsLeft = 0;
+    sSlotMachine->reelTimeSpinsUsed = 0;
+    sSlotMachine->coins = GetCoins();
+    sSlotMachine->payout = 0;
+    sSlotMachine->netCoinLoss = 0;
+    sSlotMachine->bet = 0;
+    sSlotMachine->currentReel = LEFT_REEL;
+    sSlotMachine->reelSpeed = REEL_NORMAL_SPEED;
+    sSlotMachine->win0h = DISPLAY_WIDTH;
+    sSlotMachine->win0v = DISPLAY_HEIGHT;
+    sSlotMachine->winIn = WININ_WIN0_BG_ALL | WININ_WIN0_OBJ | WININ_WIN0_CLR;
+    sSlotMachine->winOut = WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR;
+    sSlotMachine->backupMapMusic = GetCurrentMapMusic();
+
+    for (i = 0; i < NUM_REELS; i++)
+    {
+        sSlotMachine->reelShockOffsets[i] = 0;
+        sSlotMachine->reelPositions[i] = sInitialReelPositions[i][sSlotMachine->luckyGame] % SYMBOLS_PER_REEL;
+        sSlotMachine->reelPixelOffsets[i] = REEL_HEIGHT - sSlotMachine->reelPositions[i] * REEL_SYMBOL_HEIGHT;
+        sSlotMachine->reelPixelOffsets[i] %= REEL_HEIGHT;
+    }
+    AlertTVThatPlayerPlayedSlotMachine(GetCoins());
+}
+
+static void SlotMachineSetup_InitPalsSpritesTasks(void)
+{
+    ResetPaletteFade();
+    ResetSpriteData();
+    gOamLimit = 0x80;
+    FreeAllSpritePalettes();
+    ResetTasks();
+}
+
+static void SlotMachineSetup_InitTilemaps(void)
+{
+    sSelectedPikaPowerTile = Alloc(8);
+    sReelOverlay_Tilemap = AllocZeroed(14);
+    sReelButtonPress_Tilemap = AllocZeroed(8);
+
+    // several of these are 1 bit off from each other
+    sReelOverlay_Tilemap[0] = 0x2051;
+    sReelOverlay_Tilemap[1] = 0x2851;
+    sReelOverlay_Tilemap[2] = 0x2061;
+    sReelOverlay_Tilemap[3] = 0x2861;
+    sReelOverlay_Tilemap[4] = 0x20BE;
+    sReelOverlay_Tilemap[5] = 0x28BE;
+    sReelOverlay_Tilemap[6] = 0x20BF;
+}
+
+static void SlotMachineSetup_LoadGfxAndTilemaps(void)
+{
+    LoadMenuGfx();
+    LoadMenuAndReelOverlayTilemaps();
+    LoadSlotMachineGfx();
+    LoadMessageBoxGfx(0, 0x200, BG_PLTT_ID(15));
+    LoadUserWindowBorderGfx(0, 0x214, BG_PLTT_ID(14));
+    PutWindowTilemap(WIN_MSG);
+}
+
+static void CreateSlotMachineSprites(void)
+{
+    CreateReelSymbolSprites();
+    CreateCreditPayoutNumberSprites();
+    CreateInvisibleFlashMatchLineSprites();
+    CreateReelBackgroundSprite();
+}
+
+static void CreateGameplayTasks(void)
+{
+    CreatePikaPowerBoltTask();
+    CreateReelTasks();
+    CreateDigitalDisplayTask();
+    CreateSlotMachineTasks();
+}
+
+static void CreateSlotMachineTasks(void)
+{
+    Task_SlotMachine(CreateTask(Task_SlotMachine, 0));
+}
+
+static void Task_SlotMachine(u8 taskId)
+{
+    while (sSlotTasks[sSlotMachine->state](&gTasks[taskId]))
+        ;
+}
 
 static bool8 SlotTask_UnfadeScreen(struct Task *task)
 {
@@ -1301,6 +1569,143 @@ static const u16 sReelTimeExplodeProbability[] = {
     128, 175, 200, 225, 256
 };
 
+static void DrawMachineBias(void)
+{
+    u8 whichBias;
+
+    if (sSlotMachine->reelTimeSpinsLeft == 0)
+    {
+        if (!(sSlotMachine->machineBias & (BIAS_STRAIGHT_7 | BIAS_MIXED_7)))
+        {
+            if (ShouldTrySpecialBias())
+            {
+                whichBias = TrySelectBias_Special();
+                if (whichBias != ARRAY_COUNT(sBiasesSpecial)) // A bias was selected
+                {
+                    sSlotMachine->machineBias |= sBiasesSpecial[whichBias];
+
+                    // ReelTime was not selected; don't add other biases
+                    if (whichBias != 1) return;
+                }
+            }
+
+            whichBias = TrySelectBias_Regular();
+            if (whichBias != ARRAY_COUNT(sBiasesRegular)) // A bias was selected
+                sSlotMachine->machineBias |= sBiasesRegular[whichBias];
+        }
+    }
+}
+
+// Reset `didNotFailBias` to match `machineBias`.
+static void ResetBiasFailure(void)
+{
+    sSlotMachine->didNotFailBias = FALSE;
+    if (sSlotMachine->machineBias)
+        sSlotMachine->didNotFailBias = TRUE;
+}
+
+static u8 GetBiasSymbol(u8 machineBias)
+{
+    u8 i;
+
+    for (i = 0; i < 8; i++)
+    {
+        if (machineBias & 1)
+            return sBiasSymbols[i];
+        machineBias >>= 1;
+    }
+    return 0;
+}
+
+// JP-specific: decides whether this round is lucky. JP indexes the odds table
+// as a flat array (bet + machineId * 3 - 1); US uses [machineId][bet - 1].
+static bool8 ShouldTrySpecialBias(void)
+{
+    u8 rval = Random();
+    if (sSpecialDrawOdds[sSlotMachine->machineId][sSlotMachine->bet - 1] > rval)
+        return TRUE;
+    return FALSE;
+}
+
+// Draws for a Special bias. Note that even when you're given the opportunity to
+// draw a Special bias, you can still miss.
+static u8 TrySelectBias_Special(void)
+{
+    s16 whichBias;
+
+    for (whichBias = 0; whichBias < (int)ARRAY_COUNT(sBiasesSpecial); whichBias++)
+    {
+        s16 rval = Random() & 0xff;
+        s16 value = sBiasProbabilities_Special[whichBias][sSlotMachine->machineId];
+        if (value > rval)
+            break;
+    }
+    return whichBias;
+}
+
+static u8 TrySelectBias_Regular(void)
+{
+    s16 whichBias;
+
+    for (whichBias = 0; whichBias < (int)ARRAY_COUNT(sBiasesRegular); whichBias++)
+    {
+        s16 rval = Random() & 0xff;
+        s16 value = sBiasProbabilities_Regular[whichBias][sSlotMachine->machineId];
+
+        // Boost odds of BIAS_POWER if it's a lucky game.
+        if (whichBias == 0 && sSlotMachine->luckyGame == TRUE)
+        {
+            value += 10;
+            if (value > 0x100)
+                value = 0x100;
+        }
+        // Reduce odds of BIAS_REPLAY if it's a lucky game
+        else if (whichBias == 4 && sSlotMachine->luckyGame == TRUE)
+        {
+            value -= 10;
+            if (value < 0)
+                value = 0;
+        }
+        if (value > rval)
+            break;
+    }
+    return whichBias;
+}
+
+// Return the probability of drawing the given number of ReelTime spins.
+//
+// This depends on whether it is a lucky game and the number of Power bolts you
+// have collected.
+static u8 GetReelTimeSpinProbability(u8 spins)
+{
+    if (sSlotMachine->luckyGame == FALSE)
+        return sReelTimeProbabilities_NormalGame[spins][sSlotMachine->pikaPowerBolts];
+    else
+        return sReelTimeProbabilities_LuckyGame[spins][sSlotMachine->pikaPowerBolts];
+}
+
+// The way this is computed skews the odds much more toward drawing a 0 than
+// intended. It initially checks whether you draw a 0 (using the intended
+// probability). It then tries to draw positive values, but if these draws all
+// miss, you'll still draw a 0.
+static void GetReelTimeDraw(void)
+{
+    u8 rval;
+    s16 spins;
+
+    sSlotMachine->reelTimeDraw = 0;
+    rval = Random();
+    if (rval < GetReelTimeSpinProbability(0))
+        return;
+    for (spins = 5; spins > 0; spins--)
+    {
+        rval = Random();
+        if (rval < GetReelTimeSpinProbability(spins))
+            break;
+    }
+    sSlotMachine->reelTimeDraw = spins;
+}
+
 // Returns true if the ReelTime machine should explode. Each time we check,
 // the odds of explosion increase.
 static bool8 ShouldReelTimeMachineExplode(u16 check)
@@ -1337,6 +1742,33 @@ static const u16 sSlotPayouts[] = {
     [MATCH_RED_7]         = 300,
     [MATCH_BLUE_7]        = 300,
 };
+
+static u16 ReelTimeSpeed(void)
+{
+    u8 i = 0;
+    u8 rval;
+    u8 value;
+    if (sSlotMachine->netCoinLoss > 299) // JP threshold uses SPECIAL_DoContestHallWarp (299)
+        i = 4;
+    else if (sSlotMachine->netCoinLoss > 249)
+        i = 3;
+    else if (sSlotMachine->netCoinLoss > 199)
+        i = 2;
+    else if (sSlotMachine->netCoinLoss > 149)
+        i = 1;
+
+    rval = Random() % 100;
+    value = sReelTimeSpeed_Probabilities[i][0];
+    if (rval < value)
+        return REEL_HALF_SPEED;
+
+    rval = Random() % 100;
+    value = sReelTimeSpeed_Probabilities[i][1] + sQuarterSpeed_ProbabilityBoost[sSlotMachine->reelTimeSpinsUsed];
+    if (rval < value)
+        return REEL_QUARTER_SPEED;
+
+    return REEL_NORMAL_SPEED;
+}
 
 static void CheckMatch(void)
 {
@@ -1393,13 +1825,6 @@ static void CheckMatch_TopAndBottom(void)
         FlashMatchLine(MATCH_BOTTOM_ROW);
     }
 }
-
-
-
-
-
-
-
 
 __attribute__((section(".rodata.sSymbolToMatch")))
 static const u8 sSymbolToMatch[] = {
@@ -1462,11 +1887,7 @@ static u8 GetMatchFromSymbols(u8 sym1, u8 sym2, u8 sym3)
     return MATCH_NONE;
 }
 
-
-
-
-
-
+#undef tTimer2
 #undef tTimer
 #define tTimer data[1]
 
@@ -1535,18 +1956,6 @@ static bool8 PayoutTask_Free(struct Task *task)
         DestroyTask(FindTaskIdByFunc(Task_Payout));
     return FALSE;
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 __attribute__((section(".rodata.sSlotTasks")))
 static const bool8 (*const sSlotTasks[])(struct Task *task) =
@@ -1643,13 +2052,6 @@ static u8 GetReelTimeSymbol(s16 offset)
     return sReelTimeSymbols[newPosition];
 }
 
-
-
-
-
-
-
-
 static void AdvanceSlotReel(u8 reelIndex, s16 value)
 {
     sSlotMachine->reelPixelOffsets[reelIndex] += value;
@@ -1693,14 +2095,6 @@ s16 AdvanceReeltimeReelToNextSymbol(s16 value)
     }
     return offset;
 }
-
-
-
-
-
-
-
-
 
 #define tReelId data[15]
 
@@ -1826,19 +2220,6 @@ static const u8 sBiasSymbols[] = {
     SYMBOL_7_RED    // BIAS_STRAIGHT_7
 };
 
-static u8 GetBiasSymbol(u8 machineBias)
-{
-    u8 i;
-
-    for (i = 0; i < 8; i++)
-    {
-        if (machineBias & 1)
-            return sBiasSymbols[i];
-        machineBias >>= 1;
-    }
-    return 0;
-}
-
 __attribute__((section(".rodata.sDecideStop_Bias_Reel1_Bets")))
 static bool8 (*const sDecideStop_Bias_Reel1_Bets[MAX_BET])(u8 sym1, u8 sym2) =
 {
@@ -1859,7 +2240,16 @@ bool8 DecideStop_Bias_Reel1(void)
     return sDecideStop_Bias_Reel1_Bets[sSlotMachine->bet - 1](sym1, sym2);
 }
 
-
+static bool8 EitherSymbolAtPos_Reel1(s16 pos, u8 sym1, u8 sym2)
+{
+    u8 sym = GetSymbol(LEFT_REEL, pos);
+    if (sym == sym1 || sym == sym2)
+    {
+        sSlotMachine->biasSymbol = sym;
+        return TRUE;
+    }
+    return FALSE;
+}
 
 static bool8 AreCherriesOnScreen_Reel1(s16 turns)
 {
@@ -1962,15 +2352,6 @@ static bool8 DecideStop_Bias_Reel1_Bet2or3(u8 sym1, u8 sym2)
     return FALSE;
 }
 
-
-
-
-
-
-
-
-
-
 __attribute__((section(".rodata.sDecideStop_Bias_Reel2_Bets")))
 static bool8 (*const sDecideStop_Bias_Reel2_Bets[MAX_BET])(void) =
 {
@@ -2047,13 +2428,6 @@ static bool8 DecideStop_Bias_Reel2_Bet3(void)
     return FALSE;
 }
 
-
-
-
-
-
-
-
 __attribute__((section(".rodata.sDecideStop_Bias_Reel3_Bets")))
 static bool8 (*const sDecideStop_Bias_Reel3_Bets[MAX_BET])(u8 biasSymbol) =
 {
@@ -2126,13 +2500,6 @@ static bool8 DecideStop_Bias_Reel3_Bet3(u8 biasSymbol)
     return FALSE;
 }
 
-
-
-
-
-
-
-
 __attribute__((section(".rodata.sDecideStop_NoBias_Reel2_Bets")))
 static void (*const sDecideStop_NoBias_Reel2_Bets[MAX_BET])(void) =
 {
@@ -2152,6 +2519,21 @@ void DecideStop_NoBias_Reel1(void)
     while (AreCherriesOnScreen_Reel1(i) != 0)
         i++;
     sSlotMachine->reelExtraTurns[0] = i;
+}
+
+bool8 IfSymbol7_SwitchColor(u8 *symbol)
+{
+    if (*symbol == SYMBOL_7_RED)
+    {
+        *symbol = SYMBOL_7_BLUE;
+        return TRUE;
+    }
+    if (*symbol == SYMBOL_7_BLUE)
+    {
+        *symbol = SYMBOL_7_RED;
+        return TRUE;
+    }
+    return FALSE;
 }
 
 // If the machine doesn't have a bias, the reel stops immediately.
@@ -2232,30 +2614,6 @@ static void DecideStop_NoBias_Reel2_Bet2(void)
     }
 }
 
-
-
-bool8 IfSymbol7_SwitchColor(u8 *symbol)
-{
-    if (*symbol == SYMBOL_7_RED)
-    {
-        *symbol = SYMBOL_7_BLUE;
-        return TRUE;
-    }
-    if (*symbol == SYMBOL_7_BLUE)
-    {
-        *symbol = SYMBOL_7_RED;
-        return TRUE;
-    }
-    return FALSE;
-}
-
-
-
-
-
-
-
-
 __attribute__((section(".rodata.sDecideStop_NoBias_Reel3_Bets")))
 static void (*const sDecideStop_NoBias_Reel3_Bets[MAX_BET])(void) =
 {
@@ -2263,6 +2621,80 @@ static void (*const sDecideStop_NoBias_Reel3_Bets[MAX_BET])(void) =
     DecideStop_NoBias_Reel3_Bet2,
     DecideStop_NoBias_Reel3_Bet3,
 };
+
+static void DecideStop_NoBias_Reel2_Bet3(void)
+{
+    s16 i;
+    s16 j;
+    u8 reel1BiasSym;
+
+    if (sSlotMachine->winnerRows[0] != 0 && sSlotMachine->machineBias & BIAS_STRAIGHT_7)
+    {
+        // Lined up 7 in middle of reel 1
+        if (sSlotMachine->winnerRows[0] == 2)
+        {
+            DecideStop_NoBias_Reel2_Bet2();
+            return;
+        }
+
+        reel1BiasSym = GetSymbol(LEFT_REEL, sSlotMachine->winnerRows[0] - sSlotMachine->reelExtraTurns[0]);
+        if (IfSymbol7_SwitchColor(&reel1BiasSym))
+        {
+            // Check current screen to see if there is already an opposite-color
+            // 7 lined up for a match.
+            j = 2;
+            if (sSlotMachine->winnerRows[0] == 3)
+                j = 3;
+            for (i = 0; i < 2; i++, j--)
+            {
+                if (reel1BiasSym == GetSymbol(MIDDLE_REEL, j))
+                {
+                    sSlotMachine->winnerRows[1] = j;
+                    sSlotMachine->reelExtraTurns[1] = 0;
+                    return;
+                }
+            }
+
+            // Check if opposite-color 7 will appear in same row as reel 1 in
+            // over the next 4 turns
+            for (j = 1; j <= MAX_EXTRA_TURNS; j++)
+            {
+                if (reel1BiasSym == GetSymbol(MIDDLE_REEL, sSlotMachine->winnerRows[0] - j))
+                {
+                    // If 7 appeared in top row of reel 1
+                    if (sSlotMachine->winnerRows[0] == 1)
+                    {
+                        if (j <= 2)
+                        {
+                            sSlotMachine->winnerRows[1] = 2;
+                            sSlotMachine->reelExtraTurns[1] = j + 1;
+                        }
+                        else
+                        {
+                            sSlotMachine->winnerRows[1] = 1;
+                            sSlotMachine->reelExtraTurns[1] = j;
+                        }
+                    }
+                    // If 7 appeared in bottom row of reel 1
+                    else
+                    {
+                        if (j <= 2)
+                        {
+                            sSlotMachine->winnerRows[1] = 3;
+                            sSlotMachine->reelExtraTurns[1] = j;
+                        }
+                        else
+                        {
+                            sSlotMachine->winnerRows[1] = 2;
+                            sSlotMachine->reelExtraTurns[1] = j - 1;
+                        }
+                    }
+                    return;
+                }
+            }
+        }
+    }
+}
 
 // Returns true if the reel 1 and reel 2 symbols are opposite-color 7's.
 //
@@ -2588,9 +3020,6 @@ static void StopReelButton_Unpress(struct Task *task, u8 taskId)
 // JP packs the 5 match-line colors into a single array; the palette table
 // entries point 2 bytes deeper (a one-color palette), ending with a 0x0000
 // terminator. The color values are JP-specific (differ from the US ROM).
-
-
-
 
 __attribute__((section(".rodata.sLitMatchLinePalTable")))
 static const u16 *const sLitMatchLinePalTable[NUM_MATCH_LINES] = {
@@ -4905,510 +5334,6 @@ void AllocDigitalDisplayGfx(void)
     sImageTable_DigitalDisplay_DPad[1].data = sDigitalDisplayGfxPtr + 0x3080;
     sImageTable_DigitalDisplay_DPad[1].size = 0x180;
 }
-
-// NOTE: these functions are placed at the end of the file on purpose: agbcc's
-// register allocation for LoadReelBackground changes if C code precedes it
-// (the ROM only matches when the ReelTime bias/draw helpers come after it).
-static void DrawMachineBias(void)
-{
-    u8 whichBias;
-
-    if (sSlotMachine->reelTimeSpinsLeft == 0)
-    {
-        if (!(sSlotMachine->machineBias & (BIAS_STRAIGHT_7 | BIAS_MIXED_7)))
-        {
-            if (ShouldTrySpecialBias())
-            {
-                whichBias = TrySelectBias_Special();
-                if (whichBias != ARRAY_COUNT(sBiasesSpecial)) // A bias was selected
-                {
-                    sSlotMachine->machineBias |= sBiasesSpecial[whichBias];
-
-                    // ReelTime was not selected; don't add other biases
-                    if (whichBias != 1) return;
-                }
-            }
-
-            whichBias = TrySelectBias_Regular();
-            if (whichBias != ARRAY_COUNT(sBiasesRegular)) // A bias was selected
-                sSlotMachine->machineBias |= sBiasesRegular[whichBias];
-        }
-    }
-}
-
-// Reset `didNotFailBias` to match `machineBias`.
-static void ResetBiasFailure(void)
-{
-    sSlotMachine->didNotFailBias = FALSE;
-    if (sSlotMachine->machineBias)
-        sSlotMachine->didNotFailBias = TRUE;
-}
-
-// JP-specific: decides whether this round is lucky. JP indexes the odds table
-// as a flat array (bet + machineId * 3 - 1); US uses [machineId][bet - 1].
-static bool8 ShouldTrySpecialBias(void)
-{
-    u8 rval = Random();
-    if (sSpecialDrawOdds[sSlotMachine->machineId][sSlotMachine->bet - 1] > rval)
-        return TRUE;
-    return FALSE;
-}
-
-// Draws for a Special bias. Note that even when you're given the opportunity to
-// draw a Special bias, you can still miss.
-static u8 TrySelectBias_Special(void)
-{
-    s16 whichBias;
-
-    for (whichBias = 0; whichBias < (int)ARRAY_COUNT(sBiasesSpecial); whichBias++)
-    {
-        s16 rval = Random() & 0xff;
-        s16 value = sBiasProbabilities_Special[whichBias][sSlotMachine->machineId];
-        if (value > rval)
-            break;
-    }
-    return whichBias;
-}
-
-static u8 TrySelectBias_Regular(void)
-{
-    s16 whichBias;
-
-    for (whichBias = 0; whichBias < (int)ARRAY_COUNT(sBiasesRegular); whichBias++)
-    {
-        s16 rval = Random() & 0xff;
-        s16 value = sBiasProbabilities_Regular[whichBias][sSlotMachine->machineId];
-
-        // Boost odds of BIAS_POWER if it's a lucky game.
-        if (whichBias == 0 && sSlotMachine->luckyGame == TRUE)
-        {
-            value += 10;
-            if (value > 0x100)
-                value = 0x100;
-        }
-        // Reduce odds of BIAS_REPLAY if it's a lucky game
-        else if (whichBias == 4 && sSlotMachine->luckyGame == TRUE)
-        {
-            value -= 10;
-            if (value < 0)
-                value = 0;
-        }
-        if (value > rval)
-            break;
-    }
-    return whichBias;
-}
-
-// Return the probability of drawing the given number of ReelTime spins.
-//
-// This depends on whether it is a lucky game and the number of Power bolts you
-// have collected.
-static u8 GetReelTimeSpinProbability(u8 spins)
-{
-    if (sSlotMachine->luckyGame == FALSE)
-        return sReelTimeProbabilities_NormalGame[spins][sSlotMachine->pikaPowerBolts];
-    else
-        return sReelTimeProbabilities_LuckyGame[spins][sSlotMachine->pikaPowerBolts];
-}
-
-// The way this is computed skews the odds much more toward drawing a 0 than
-// intended. It initially checks whether you draw a 0 (using the intended
-// probability). It then tries to draw positive values, but if these draws all
-// miss, you'll still draw a 0.
-static void GetReelTimeDraw(void)
-{
-    u8 rval;
-    s16 spins;
-
-    sSlotMachine->reelTimeDraw = 0;
-    rval = Random();
-    if (rval < GetReelTimeSpinProbability(0))
-        return;
-    for (spins = 5; spins > 0; spins--)
-    {
-        rval = Random();
-        if (rval < GetReelTimeSpinProbability(spins))
-            break;
-    }
-    sSlotMachine->reelTimeDraw = spins;
-}
-
-static u16 ReelTimeSpeed(void)
-{
-    u8 i = 0;
-    u8 rval;
-    u8 value;
-    if (sSlotMachine->netCoinLoss > 299) // JP threshold uses SPECIAL_DoContestHallWarp (299)
-        i = 4;
-    else if (sSlotMachine->netCoinLoss > 249)
-        i = 3;
-    else if (sSlotMachine->netCoinLoss > 199)
-        i = 2;
-    else if (sSlotMachine->netCoinLoss > 149)
-        i = 1;
-
-    rval = Random() % 100;
-    value = sReelTimeSpeed_Probabilities[i][0];
-    if (rval < value)
-        return REEL_HALF_SPEED;
-
-    rval = Random() % 100;
-    value = sReelTimeSpeed_Probabilities[i][1] + sQuarterSpeed_ProbabilityBoost[sSlotMachine->reelTimeSpinsUsed];
-    if (rval < value)
-        return REEL_QUARTER_SPEED;
-
-    return REEL_NORMAL_SPEED;
-}
-
-// NOTE: kept at the end of the file (same agbcc position quirk as the
-// ReelTime bias/draw helpers): C code before LoadReelBackground changes its
-// register allocation and breaks byte-matching.
-static bool8 EitherSymbolAtPos_Reel1(s16 pos, u8 sym1, u8 sym2)
-{
-    u8 sym = GetSymbol(LEFT_REEL, pos);
-    if (sym == sym1 || sym == sym2)
-    {
-        sSlotMachine->biasSymbol = sym;
-        return TRUE;
-    }
-    return FALSE;
-}
-
-static void DecideStop_NoBias_Reel2_Bet3(void)
-{
-    s16 i;
-    s16 j;
-    u8 reel1BiasSym;
-
-    if (sSlotMachine->winnerRows[0] != 0 && sSlotMachine->machineBias & BIAS_STRAIGHT_7)
-    {
-        // Lined up 7 in middle of reel 1
-        if (sSlotMachine->winnerRows[0] == 2)
-        {
-            DecideStop_NoBias_Reel2_Bet2();
-            return;
-        }
-
-        reel1BiasSym = GetSymbol(LEFT_REEL, sSlotMachine->winnerRows[0] - sSlotMachine->reelExtraTurns[0]);
-        if (IfSymbol7_SwitchColor(&reel1BiasSym))
-        {
-            // Check current screen to see if there is already an opposite-color
-            // 7 lined up for a match.
-            j = 2;
-            if (sSlotMachine->winnerRows[0] == 3)
-                j = 3;
-            for (i = 0; i < 2; i++, j--)
-            {
-                if (reel1BiasSym == GetSymbol(MIDDLE_REEL, j))
-                {
-                    sSlotMachine->winnerRows[1] = j;
-                    sSlotMachine->reelExtraTurns[1] = 0;
-                    return;
-                }
-            }
-
-            // Check if opposite-color 7 will appear in same row as reel 1 in
-            // over the next 4 turns
-            for (j = 1; j <= MAX_EXTRA_TURNS; j++)
-            {
-                if (reel1BiasSym == GetSymbol(MIDDLE_REEL, sSlotMachine->winnerRows[0] - j))
-                {
-                    // If 7 appeared in top row of reel 1
-                    if (sSlotMachine->winnerRows[0] == 1)
-                    {
-                        if (j <= 2)
-                        {
-                            sSlotMachine->winnerRows[1] = 2;
-                            sSlotMachine->reelExtraTurns[1] = j + 1;
-                        }
-                        else
-                        {
-                            sSlotMachine->winnerRows[1] = 1;
-                            sSlotMachine->reelExtraTurns[1] = j;
-                        }
-                    }
-                    // If 7 appeared in bottom row of reel 1
-                    else
-                    {
-                        if (j <= 2)
-                        {
-                            sSlotMachine->winnerRows[1] = 3;
-                            sSlotMachine->reelExtraTurns[1] = j;
-                        }
-                        else
-                        {
-                            sSlotMachine->winnerRows[1] = 2;
-                            sSlotMachine->reelExtraTurns[1] = j - 1;
-                        }
-                    }
-                    return;
-                }
-            }
-        }
-    }
-}
-
-// NOTE: these setup/entry functions are kept at the end of the file on purpose:
-// agbcc changes LoadReelBackground's register allocation when C code precedes
-// it (byte mismatch otherwise).
-#define tState     data[0]
-
-static void Task_FadeToSlotMachine(u8 taskId)
-{
-    switch (gTasks[taskId].tState)
-    {
-    case 0:
-        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
-        gTasks[taskId].tState++;
-        break;
-    case 1:
-        if (!gPaletteFade.active)
-        {
-            SetMainCallback2(CB2_SlotMachineSetup);
-            DestroyTask(taskId);
-        }
-        break;
-    }
-}
-
-void PlaySlotMachine(u8 machineId, MainCallback exitCallback)
-{
-    u8 taskId;
-
-    sSlotMachine = AllocZeroed(sizeof(*sSlotMachine));
-    PlaySlotMachine_Internal(machineId, exitCallback);
-    taskId = CreateTask(Task_FadeToSlotMachine, 0);
-    gTasks[taskId].tState = 0;
-}
-
-static void CB2_SlotMachineSetup(void)
-{
-    switch (gMain.state)
-    {
-        case 0:
-            SlotMachineSetup_InitBgsWindows();
-            InitSlotMachine();
-            gMain.state++;
-            break;
-        case 1:
-            SlotMachineSetup_InitVRAM();
-            gMain.state++;
-            break;
-        case 2:
-            SlotMachineSetup_InitOAM();
-            SlotMachineSetup_InitGpuRegs();
-            gMain.state++;
-            break;
-        case 3:
-            SlotMachineSetup_InitPalsSpritesTasks();
-            gMain.state++;
-            break;
-        case 4:
-            SlotMachineSetup_InitTilemaps();
-            gMain.state++;
-            break;
-        case 5:
-            SlotMachineSetup_LoadGfxAndTilemaps();
-            gMain.state++;
-            break;
-        case 6:
-            SlotMachineSetup_InitVBlank();
-            gMain.state++;
-            break;
-        case 7:
-            BeginNormalPaletteFade(-1, 0, 0x10, 0, RGB_BLACK);
-            ShowBg(0);
-            ShowBg(1);
-            ShowBg(2);
-            ShowBg(3);
-            gMain.state++;
-            break;
-        case 8:
-            AllocDigitalDisplayGfx();
-            gMain.state++;
-            break;
-        case 9:
-            SetDigitalDisplayImagePtrs();
-            gMain.state++;
-            break;
-        case 10:
-            CreateSlotMachineSprites();
-            CreateGameplayTasks();
-            gMain.state++;
-            break;
-        case 11:
-            SetMainCallback2(CB2_SlotMachine);
-            break;
-    }
-}
-
-static void CB2_SlotMachine(void)
-{
-    RunTasks();
-    AnimateSprites();
-    BuildOamBuffer();
-    UpdatePaletteFade();
-}
-
-static void SlotMachine_VBlankCB(void)
-{
-    LoadOam();
-    ProcessSpriteCopyRequests();
-    TransferPlttBuffer();
-    SetGpuReg(REG_OFFSET_WIN0H, sSlotMachine->win0h);
-    SetGpuReg(REG_OFFSET_WIN0V, sSlotMachine->win0v);
-    SetGpuReg(REG_OFFSET_WININ, sSlotMachine->winIn);
-    SetGpuReg(REG_OFFSET_WINOUT, sSlotMachine->winOut);
-}
-
-#define tMachineId    data[0]
-#define tExitCallback data[1]
-
-static void PlaySlotMachine_Internal(u8 machineId, MainCallback exitCallback)
-{
-    struct Task *task = &gTasks[CreateTask(SlotMachineDummyTask, 0xFF)];
-    task->tMachineId = machineId;
-    StoreWordInTwoHalfwords(&task->tExitCallback, (intptr_t)exitCallback);
-}
-
-// Extracts and assigns machineId and exit callback from task.
-static void SlotMachine_InitFromTask(void)
-{
-    struct Task *task = &gTasks[FindTaskIdByFunc(SlotMachineDummyTask)];
-    sSlotMachine->machineId = task->tMachineId;
-    LoadWordFromTwoHalfwords((u16 *)&task->tExitCallback, (u32 *)&sSlotMachine->prevMainCb);
-}
-
-#undef tMachineId
-#undef tExitCallback
-
-static void SlotMachineSetup_InitBgsWindows(void)
-{
-    SetVBlankCallback(NULL);
-    SetHBlankCallback(NULL);
-    CpuFill32(0, (void *)VRAM, VRAM_SIZE);
-    ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
-    InitWindows(sWindowTemplates);
-    DeactivateAllTextPrinters();
-}
-
-static void SlotMachineSetup_InitVBlank(void)
-{
-    SetVBlankCallback(SlotMachine_VBlankCB);
-    EnableInterrupts(INTR_FLAG_VBLANK);
-    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON | DISPCNT_WIN0_ON);
-}
-
-static void SlotMachineSetup_InitVRAM(void)
-{
-    DmaClearLarge16(3, (u16 *)(BG_VRAM), BG_VRAM_SIZE, 0x1000);
-}
-
-static void SlotMachineSetup_InitOAM(void)
-{
-    DmaClear16(3, (u16 *)OAM, OAM_SIZE);
-}
-
-static void SlotMachineSetup_InitGpuRegs(void)
-{
-    SetGpuReg(REG_OFFSET_BG0CNT, 0);
-    SetGpuReg(REG_OFFSET_BG1CNT, 0);
-    SetGpuReg(REG_OFFSET_BG2CNT, 0);
-    SetGpuReg(REG_OFFSET_BG3CNT, 0);
-    SetGpuReg(REG_OFFSET_BG0HOFS, 0);
-    SetGpuReg(REG_OFFSET_BG0VOFS, 0);
-    SetGpuReg(REG_OFFSET_BG1HOFS, 0);
-    SetGpuReg(REG_OFFSET_BG1VOFS, 0);
-    SetGpuReg(REG_OFFSET_BG2HOFS, 0);
-    SetGpuReg(REG_OFFSET_BG2VOFS, 0);
-    SetGpuReg(REG_OFFSET_BG3HOFS, 0);
-    SetGpuReg(REG_OFFSET_BG3VOFS, 0);
-    SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_OBJ | WININ_WIN0_CLR);
-    SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR);
-    SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG3 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_OBJ);
-    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(9, 8));
-}
-
-// Set up initial state of slot machine
-static void InitSlotMachine(void)
-{
-    u8 i;
-
-    SlotMachine_InitFromTask();
-    sSlotMachine->state = SLOTTASK_UNFADE;
-    sSlotMachine->pikaPowerBolts = 0;
-    sSlotMachine->luckyGame = Random() & 1;
-    sSlotMachine->machineBias = 0;
-    sSlotMachine->matches = 0;
-    sSlotMachine->reelTimeSpinsLeft = 0;
-    sSlotMachine->reelTimeSpinsUsed = 0;
-    sSlotMachine->coins = GetCoins();
-    sSlotMachine->payout = 0;
-    sSlotMachine->netCoinLoss = 0;
-    sSlotMachine->bet = 0;
-    sSlotMachine->currentReel = LEFT_REEL;
-    sSlotMachine->reelSpeed = REEL_NORMAL_SPEED;
-    sSlotMachine->win0h = DISPLAY_WIDTH;
-    sSlotMachine->win0v = DISPLAY_HEIGHT;
-    sSlotMachine->winIn = WININ_WIN0_BG_ALL | WININ_WIN0_OBJ | WININ_WIN0_CLR;
-    sSlotMachine->winOut = WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR;
-    sSlotMachine->backupMapMusic = GetCurrentMapMusic();
-
-    for (i = 0; i < NUM_REELS; i++)
-    {
-        sSlotMachine->reelShockOffsets[i] = 0;
-        sSlotMachine->reelPositions[i] = sInitialReelPositions[i][sSlotMachine->luckyGame] % SYMBOLS_PER_REEL;
-        sSlotMachine->reelPixelOffsets[i] = REEL_HEIGHT - sSlotMachine->reelPositions[i] * REEL_SYMBOL_HEIGHT;
-        sSlotMachine->reelPixelOffsets[i] %= REEL_HEIGHT;
-    }
-    AlertTVThatPlayerPlayedSlotMachine(GetCoins());
-}
-
-static void SlotMachineSetup_InitPalsSpritesTasks(void)
-{
-    ResetPaletteFade();
-    ResetSpriteData();
-    gOamLimit = 0x80;
-    FreeAllSpritePalettes();
-    ResetTasks();
-}
-
-static void SlotMachineSetup_InitTilemaps(void)
-{
-    sSelectedPikaPowerTile = Alloc(8);
-    sReelOverlay_Tilemap = AllocZeroed(14);
-    sReelButtonPress_Tilemap = AllocZeroed(8);
-
-    // several of these are 1 bit off from each other
-    sReelOverlay_Tilemap[0] = 0x2051;
-    sReelOverlay_Tilemap[1] = 0x2851;
-    sReelOverlay_Tilemap[2] = 0x2061;
-    sReelOverlay_Tilemap[3] = 0x2861;
-    sReelOverlay_Tilemap[4] = 0x20BE;
-    sReelOverlay_Tilemap[5] = 0x28BE;
-    sReelOverlay_Tilemap[6] = 0x20BF;
-}
-
-static void SlotMachineSetup_LoadGfxAndTilemaps(void)
-{
-    LoadMenuGfx();
-    LoadMenuAndReelOverlayTilemaps();
-    LoadSlotMachineGfx();
-    LoadMessageBoxGfx(0, 0x200, BG_PLTT_ID(15));
-    LoadUserWindowBorderGfx(0, 0x214, BG_PLTT_ID(14));
-    PutWindowTilemap(WIN_MSG);
-}
-
-static void CreateGameplayTasks(void)
-{
-    CreatePikaPowerBoltTask();
-    CreateReelTasks();
-    CreateDigitalDisplayTask();
-    CreateSlotMachineTasks();
-}
-
-#undef tState
 
 // JP interleaves these module-owned data objects with graphics in ROM.
 #define SLOT_MACHINE_DATA(symbol) __attribute__((section(".rodata.slot_machine_data." #symbol), aligned(1)))

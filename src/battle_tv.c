@@ -9,11 +9,13 @@
 #include "constants/pokemon.h"
 #include "constants/moves.h"
 
-// this file's functions (first batch: JP tail functions)
-// AddMovePoints (0x0817E530) still lives in asm/battle_tv.s; the US static
-// helper is referenced as a global symbol by the still-asm callers there.
-extern void AddMovePoints(u8 caseId, u16 arg1, u8 arg2, u8 arg3);
-s8 IsNotSpecialBattleString(u16 stringId);
+// this file's functions
+static s8 IsNotSpecialBattleString(u16 stringId);
+static void AddMovePoints(u8 caseId, u16 arg1, u8 arg2, u8 arg3);
+static void TrySetBattleSeminarShow(void);
+static void AddPointsOnFainting(bool8 targetFainted);
+static void AddPointsBasedOnWeather(u16 weatherFlags, u16 move, u8 moveSlot);
+static bool8 ShouldCalculateDamage(u16 move, s32 *dmg, u16 *powerOverride);
 
 #define TABLE_END ((u16)-1)
 
@@ -67,9 +69,7 @@ enum {
     FNT_OTHER,
 };
 
-#define BATTLE_TV_DATA __attribute__((section(".rodata.battle_tv_data"), aligned(1)))
-
-static const u16 sVariableDmgMoves[] BATTLE_TV_DATA =
+static const u16 sVariableDmgMoves[] =
 {
     MOVE_COUNTER, MOVE_FISSURE, MOVE_BIDE, MOVE_MIRROR_COAT,
     MOVE_HORN_DRILL, MOVE_FLAIL, MOVE_REVERSAL, MOVE_HIDDEN_POWER,
@@ -83,7 +83,7 @@ static const u16 sVariableDmgMoves[] BATTLE_TV_DATA =
 };
 
 // Indexed by the JP BattleMoveEffect order, which matches the US owner.
-static const u16 sPoints_MoveEffect[] BATTLE_TV_DATA =
+static const u16 sPoints_MoveEffect[] =
 {
     1, 1, 1, 4, 1, 1, 1, 0, 5, 1, 1, 1,
     1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1,
@@ -105,10 +105,10 @@ static const u16 sPoints_MoveEffect[] BATTLE_TV_DATA =
     3, 1, 1, 1, 1, 1, 4, 1, 1, 3,
 };
 
-static const u16 sPoints_Effectiveness[] BATTLE_TV_DATA = { 4, -3, -6 };
-static const u16 sPoints_SetUp[] BATTLE_TV_DATA = { 4, 4, 6, 6, 7, 6, 2 };
+static const u16 sPoints_Effectiveness[] = { 4, -3, -6 };
+static const u16 sPoints_SetUp[] = { 4, 4, 6, 6, 7, 6, 2 };
 
-static const u16 sPoints_RainMoves[] BATTLE_TV_DATA =
+static const u16 sPoints_RainMoves[] =
 {
     MOVE_BUBBLE, 3, MOVE_WHIRLPOOL, 3, MOVE_OCTAZOOKA, 3,
     MOVE_CLAMP, 3, MOVE_WITHDRAW, 3, MOVE_CRABHAMMER, 3,
@@ -124,7 +124,7 @@ static const u16 sPoints_RainMoves[] BATTLE_TV_DATA =
     TABLE_END, 0,
 };
 
-static const u16 sPoints_SunMoves[] BATTLE_TV_DATA =
+static const u16 sPoints_SunMoves[] =
 {
     MOVE_OVERHEAT, 3, MOVE_FLAME_WHEEL, 3, MOVE_FLAMETHROWER, 3,
     MOVE_SACRED_FIRE, 3, MOVE_FIRE_BLAST, 3, MOVE_HEAT_WAVE, 3,
@@ -134,17 +134,17 @@ static const u16 sPoints_SunMoves[] BATTLE_TV_DATA =
     MOVE_MOONLIGHT, 3, MOVE_WEATHER_BALL, 3, TABLE_END, 0,
 };
 
-static const u16 sPoints_SandstormMoves[] BATTLE_TV_DATA =
+static const u16 sPoints_SandstormMoves[] =
 {
     MOVE_WEATHER_BALL, 3, MOVE_SOLAR_BEAM, -3, TABLE_END, 0,
 };
 
-static const u16 sPoints_HailMoves[] BATTLE_TV_DATA =
+static const u16 sPoints_HailMoves[] =
 {
     MOVE_WEATHER_BALL, 3, MOVE_SOLAR_BEAM, -3, TABLE_END, 0,
 };
 
-static const u16 sPoints_ElectricMoves[] BATTLE_TV_DATA =
+static const u16 sPoints_ElectricMoves[] =
 {
     MOVE_THUNDERBOLT, 3, MOVE_THUNDER_PUNCH, 3, MOVE_SPARK, 3,
     MOVE_THUNDER_SHOCK, 3, MOVE_ZAP_CANNON, 3, MOVE_SHOCK_WAVE, 3,
@@ -152,30 +152,30 @@ static const u16 sPoints_ElectricMoves[] BATTLE_TV_DATA =
     TABLE_END, 0,
 };
 
-static const u16 sPoints_StatusDmg[] BATTLE_TV_DATA = { 5, 3, 3, 3, 3, 3, 3 };
-static const u16 sPoints_Status[] BATTLE_TV_DATA = { 5, 5, 5, 5, 5 };
-static const u16 sPoints_Spikes[] BATTLE_TV_DATA = { 4 };
-static const u16 sPoints_WaterSport[] BATTLE_TV_DATA = { 5 };
-static const u16 sPoints_MudSport[] BATTLE_TV_DATA = { 5 };
-static const u16 sPoints_Reflect[] BATTLE_TV_DATA = { 3 };
-static const u16 sPoints_LightScreen[] BATTLE_TV_DATA = { 3 };
-static const u16 sPoints_Safeguard[] BATTLE_TV_DATA = { 4 };
-static const u16 sPoints_Mist[] BATTLE_TV_DATA = { 3 };
-static const u16 sPoints_BreakWall[] BATTLE_TV_DATA = { 6 };
-static const u16 sPoints_CriticalHit[] BATTLE_TV_DATA = { 6 };
-static const u16 sPoints_Faint[] BATTLE_TV_DATA = { 6 };
-static const u16 sPoints_Flinched[] BATTLE_TV_DATA = { 4 };
-static const u16 sPoints_StatIncrease1[] BATTLE_TV_DATA = { 2, 2, 2, 2, 2, 2, 2 };
-static const u16 sPoints_StatIncrease2[] BATTLE_TV_DATA = { 4, 4, 4, 4, 4, 4, 4 };
-static const u16 sPoints_StatDecreaseSelf[] BATTLE_TV_DATA = { -1, -1, -1, -1, -1, -1, -1 };
-static const u16 sPoints_StatDecrease1[] BATTLE_TV_DATA = { 2, 2, 2, 2, 2, 2, 2 };
-static const u16 sPoints_StatDecrease2[] BATTLE_TV_DATA = { 4, 4, 4, 4, 4, 4, 4 };
-static const u16 sPoints_StatIncreaseNotSelf[] BATTLE_TV_DATA = { -2, -2, -2, -2, -2, -2, -2 };
+static const u16 sPoints_StatusDmg[] = { 5, 3, 3, 3, 3, 3, 3 };
+static const u16 sPoints_Status[] = { 5, 5, 5, 5, 5 };
+static const u16 sPoints_Spikes[] = { 4 };
+static const u16 sPoints_WaterSport[] = { 5 };
+static const u16 sPoints_MudSport[] = { 5 };
+static const u16 sPoints_Reflect[] = { 3 };
+static const u16 sPoints_LightScreen[] = { 3 };
+static const u16 sPoints_Safeguard[] = { 4 };
+static const u16 sPoints_Mist[] = { 3 };
+static const u16 sPoints_BreakWall[] = { 6 };
+static const u16 sPoints_CriticalHit[] = { 6 };
+static const u16 sPoints_Faint[] = { 6 };
+static const u16 sPoints_Flinched[] = { 4 };
+static const u16 sPoints_StatIncrease1[] = { 2, 2, 2, 2, 2, 2, 2 };
+static const u16 sPoints_StatIncrease2[] = { 4, 4, 4, 4, 4, 4, 4 };
+static const u16 sPoints_StatDecreaseSelf[] = { -1, -1, -1, -1, -1, -1, -1 };
+static const u16 sPoints_StatDecrease1[] = { 2, 2, 2, 2, 2, 2, 2 };
+static const u16 sPoints_StatDecrease2[] = { 4, 4, 4, 4, 4, 4, 4 };
+static const u16 sPoints_StatIncreaseNotSelf[] = { -2, -2, -2, -2, -2, -2, -2 };
 
 // The JP ROM leaves two bytes between the final u16 table and this pointer table.
-static const u16 sPointsPadding BATTLE_TV_DATA = 0;
+static const u16 sPointsPadding = 0;
 
-static const u16 *const sPointsArray[] BATTLE_TV_DATA =
+static const u16 *const sPointsArray[] =
 {
     [PTS_MOVE_EFFECT]            = sPoints_MoveEffect,
     [PTS_EFFECTIVENESS]          = sPoints_Effectiveness,
@@ -209,7 +209,7 @@ static const u16 *const sPointsArray[] BATTLE_TV_DATA =
 
 // Points are always calculated for these messages, even if the current
 // Pokémon does not have the corresponding move.
-static const u16 sSpecialBattleStrings[] BATTLE_TV_DATA =
+static const u16 sSpecialBattleStrings[] =
 {
     STRINGID_PKMNPERISHCOUNTFELL, STRINGID_PKMNWISHCAMETRUE, STRINGID_PKMNLOSTPPGRUDGE,
     STRINGID_PKMNTOOKFOE, STRINGID_PKMNABSORBEDNUTRIENTS, STRINGID_PKMNANCHOREDITSELF,
@@ -218,130 +218,6 @@ static const u16 sSpecialBattleStrings[] BATTLE_TV_DATA =
     STRINGID_PKMNHURTBYSPIKES, STRINGID_ATTACKERFAINTED, STRINGID_TARGETFAINTED,
     STRINGID_PKMNHITWITHRECOIL, STRINGID_PKMNCRASHED, TABLE_END,
 };
-
-#undef BATTLE_TV_DATA
-
-void AddMovePoints(u8 caseId, u16 arg1, u8 arg2, u8 arg3)
-{
-    struct BattleTvMovePoints *movePoints = &gBattleStruct->tvMovePoints;
-    struct BattleTv *tvPtr = &gBattleStruct->tv;
-    u32 atkSide = GetBattlerSide(gBattlerAttacker);
-    u32 defSide = GetBattlerSide(gBattlerTarget);
-    const u16 *ptr;
-    s32 i;
-
-    switch (caseId)
-    {
-    case PTS_MOVE_EFFECT:
-    case PTS_EFFECTIVENESS:
-    case PTS_CRITICAL_HIT:
-    case PTS_STAT_INCREASE_1:
-    case PTS_STAT_INCREASE_2:
-    case PTS_STAT_DECREASE_SELF:
-    case PTS_STAT_DECREASE_1:
-    case PTS_STAT_DECREASE_2:
-    case PTS_STAT_INCREASE_NOT_SELF:
-        movePoints->points[atkSide][gBattlerPartyIndexes[gBattlerAttacker] * 4 + arg1] += sPointsArray[caseId][arg2];
-        break;
-
-#define move arg1
-    case PTS_RAIN:
-    case PTS_SUN:
-    case PTS_SANDSTORM:
-    case PTS_HAIL:
-    case PTS_ELECTRIC:
-        i = 0;
-        ptr = sPointsArray[caseId];
-        do
-        {
-            if (move == ptr[i])
-            {
-                movePoints->points[atkSide][gBattlerPartyIndexes[gBattlerAttacker] * 4 + arg2] += ptr[i+1];
-                break;
-            }
-            i += 2;
-        } while (ptr[i] != TABLE_END);
-        break;
-#undef move
-
-    case PTS_FAINT:
-        tvPtr->side[arg2 ^ 1].faintCause = FNT_NONE;
-        movePoints->points[arg2][0 * 4 + arg3] += sPointsArray[caseId][arg1];
-        break;
-    case PTS_FAINT_SET_UP:
-        tvPtr->side[arg2].faintCause = FNT_NONE;
-        // fallthrough
-    case PTS_SET_UP:
-        movePoints->points[arg2][0 * 4 + arg3] += sPointsArray[caseId][arg1];
-        break;
-    case PTS_BREAK_WALL:
-        movePoints->points[atkSide][arg2 * 4 + arg3] += sPointsArray[caseId][arg1];
-        break;
-    case PTS_STATUS_DMG:
-    case PTS_STATUS:
-    case PTS_SAFEGUARD:
-    case PTS_MIST:
-    case PTS_FLINCHED:
-        movePoints->points[atkSide ^ BIT_SIDE][arg2 * 4 + arg3] += sPointsArray[caseId][arg1];
-        break;
-    case PTS_SPIKES:
-        movePoints->points[arg1][arg2 * 4 + arg3] += sPointsArray[caseId][0];
-        break;
-
-#define type arg1
-#define power arg2
-    case PTS_WATER_SPORT:
-        // If used fire move during Water Sport
-        if (tvPtr->pos[defSide][0].waterSportMonId != -(tvPtr->pos[defSide][1].waterSportMonId) && type == TYPE_FIRE)
-        {
-            if (tvPtr->pos[defSide][0].waterSportMonId != 0)
-            {
-                u32 id = (tvPtr->pos[defSide][0].waterSportMonId - 1) * 4;
-                movePoints->points[defSide][id + tvPtr->pos[defSide][0].waterSportMoveSlot] += sPointsArray[caseId][0];
-            }
-            if (tvPtr->pos[defSide][1].waterSportMonId != 0)
-            {
-                u32 id = (tvPtr->pos[defSide][1].waterSportMonId - 1) * 4;
-                movePoints->points[defSide][id + tvPtr->pos[defSide][1].waterSportMoveSlot] += sPointsArray[caseId][0];
-            }
-        }
-        break;
-    case PTS_MUD_SPORT:
-        // If used Electric move during Mud Sport
-        if (tvPtr->pos[defSide][0].mudSportMonId != -(tvPtr->pos[defSide][1].mudSportMonId) && type == TYPE_ELECTRIC)
-        {
-            if (tvPtr->pos[defSide][0].mudSportMonId != 0)
-            {
-                u32 id = (tvPtr->pos[defSide][0].mudSportMonId - 1) * 4;
-                movePoints->points[defSide][id + tvPtr->pos[defSide][0].mudSportMoveSlot] += sPointsArray[caseId][0];
-            }
-            if (tvPtr->pos[defSide][1].mudSportMonId != 0)
-            {
-                u32 id = (tvPtr->pos[defSide][1].mudSportMonId - 1) * 4;
-                movePoints->points[defSide][id + tvPtr->pos[defSide][1].mudSportMoveSlot] += sPointsArray[caseId][0];
-            }
-        }
-        break;
-    case PTS_REFLECT:
-        // If hit Reflect with damaging physical move
-        if (IS_TYPE_PHYSICAL(type) && power != 0 && tvPtr->side[defSide].reflectMonId != 0)
-        {
-            u32 id = (tvPtr->side[defSide].reflectMonId - 1) * 4;
-            movePoints->points[defSide][id + tvPtr->side[defSide].reflectMoveSlot] += sPointsArray[caseId][0];
-        }
-        break;
-    case PTS_LIGHT_SCREEN:
-        // If hit Light Screen with damaging special move
-        if (!IS_TYPE_PHYSICAL(type) && power != 0 && tvPtr->side[defSide].lightScreenMonId != 0)
-        {
-            u32 id = (tvPtr->side[defSide].lightScreenMonId - 1) * 4;
-            movePoints->points[defSide][id + tvPtr->side[defSide].lightScreenMoveSlot] += sPointsArray[caseId][0];
-        }
-        break;
-#undef type
-#undef power
-    }
-}
 
 void BattleTv_SetDataBasedOnString(u16 stringId)
 {
@@ -757,7 +633,7 @@ void BattleTv_SetDataBasedOnString(u16 stringId)
 }
 
 
-s8 IsNotSpecialBattleString(u16 stringId)
+static s8 IsNotSpecialBattleString(u16 stringId)
 {
     s32 i = 0;
 
@@ -949,105 +825,129 @@ void TryPutLinkBattleTvShowOnAir(void)
     }
 }
 
-bool8 ShouldCalculateDamage(u16 move, s32 *dmg, u16 *powerOverride)
+static void AddMovePoints(u8 caseId, u16 arg1, u8 arg2, u8 arg3)
 {
-    if (gBattleMoves[move].power == 0)
+    struct BattleTvMovePoints *movePoints = &gBattleStruct->tvMovePoints;
+    struct BattleTv *tvPtr = &gBattleStruct->tv;
+    u32 atkSide = GetBattlerSide(gBattlerAttacker);
+    u32 defSide = GetBattlerSide(gBattlerTarget);
+    const u16 *ptr;
+    s32 i;
+
+    switch (caseId)
     {
-        *dmg = 0;
-        return FALSE;
-    }
-    else
-    {
-        s32 i = 0;
+    case PTS_MOVE_EFFECT:
+    case PTS_EFFECTIVENESS:
+    case PTS_CRITICAL_HIT:
+    case PTS_STAT_INCREASE_1:
+    case PTS_STAT_INCREASE_2:
+    case PTS_STAT_DECREASE_SELF:
+    case PTS_STAT_DECREASE_1:
+    case PTS_STAT_DECREASE_2:
+    case PTS_STAT_INCREASE_NOT_SELF:
+        movePoints->points[atkSide][gBattlerPartyIndexes[gBattlerAttacker] * 4 + arg1] += sPointsArray[caseId][arg2];
+        break;
+
+#define move arg1
+    case PTS_RAIN:
+    case PTS_SUN:
+    case PTS_SANDSTORM:
+    case PTS_HAIL:
+    case PTS_ELECTRIC:
+        i = 0;
+        ptr = sPointsArray[caseId];
         do
         {
-            if (move == sVariableDmgMoves[i])
+            if (move == ptr[i])
+            {
+                movePoints->points[atkSide][gBattlerPartyIndexes[gBattlerAttacker] * 4 + arg2] += ptr[i+1];
                 break;
-            i++;
-        } while (sVariableDmgMoves[i] != TABLE_END);
+            }
+            i += 2;
+        } while (ptr[i] != TABLE_END);
+        break;
+#undef move
 
-        if (sVariableDmgMoves[i] != TABLE_END)
+    case PTS_FAINT:
+        tvPtr->side[arg2 ^ 1].faintCause = FNT_NONE;
+        movePoints->points[arg2][0 * 4 + arg3] += sPointsArray[caseId][arg1];
+        break;
+    case PTS_FAINT_SET_UP:
+        tvPtr->side[arg2].faintCause = FNT_NONE;
+        // fallthrough
+    case PTS_SET_UP:
+        movePoints->points[arg2][0 * 4 + arg3] += sPointsArray[caseId][arg1];
+        break;
+    case PTS_BREAK_WALL:
+        movePoints->points[atkSide][arg2 * 4 + arg3] += sPointsArray[caseId][arg1];
+        break;
+    case PTS_STATUS_DMG:
+    case PTS_STATUS:
+    case PTS_SAFEGUARD:
+    case PTS_MIST:
+    case PTS_FLINCHED:
+        movePoints->points[atkSide ^ BIT_SIDE][arg2 * 4 + arg3] += sPointsArray[caseId][arg1];
+        break;
+    case PTS_SPIKES:
+        movePoints->points[arg1][arg2 * 4 + arg3] += sPointsArray[caseId][0];
+        break;
+
+#define type arg1
+#define power arg2
+    case PTS_WATER_SPORT:
+        // If used fire move during Water Sport
+        if (tvPtr->pos[defSide][0].waterSportMonId != -(tvPtr->pos[defSide][1].waterSportMonId) && type == TYPE_FIRE)
         {
-            *dmg = 0;
-            return FALSE;
+            if (tvPtr->pos[defSide][0].waterSportMonId != 0)
+            {
+                u32 id = (tvPtr->pos[defSide][0].waterSportMonId - 1) * 4;
+                movePoints->points[defSide][id + tvPtr->pos[defSide][0].waterSportMoveSlot] += sPointsArray[caseId][0];
+            }
+            if (tvPtr->pos[defSide][1].waterSportMonId != 0)
+            {
+                u32 id = (tvPtr->pos[defSide][1].waterSportMonId - 1) * 4;
+                movePoints->points[defSide][id + tvPtr->pos[defSide][1].waterSportMoveSlot] += sPointsArray[caseId][0];
+            }
         }
-        else if (move == MOVE_PSYWAVE)
+        break;
+    case PTS_MUD_SPORT:
+        // If used Electric move during Mud Sport
+        if (tvPtr->pos[defSide][0].mudSportMonId != -(tvPtr->pos[defSide][1].mudSportMonId) && type == TYPE_ELECTRIC)
         {
-            *dmg = gBattleMons[gBattlerAttacker].level;
-            *dmg /= 2;
-            return FALSE;
+            if (tvPtr->pos[defSide][0].mudSportMonId != 0)
+            {
+                u32 id = (tvPtr->pos[defSide][0].mudSportMonId - 1) * 4;
+                movePoints->points[defSide][id + tvPtr->pos[defSide][0].mudSportMoveSlot] += sPointsArray[caseId][0];
+            }
+            if (tvPtr->pos[defSide][1].mudSportMonId != 0)
+            {
+                u32 id = (tvPtr->pos[defSide][1].mudSportMonId - 1) * 4;
+                movePoints->points[defSide][id + tvPtr->pos[defSide][1].mudSportMoveSlot] += sPointsArray[caseId][0];
+            }
         }
-        else if (move == MOVE_MAGNITUDE)
+        break;
+    case PTS_REFLECT:
+        // If hit Reflect with damaging physical move
+        if (IS_TYPE_PHYSICAL(type) && power != 0 && tvPtr->side[defSide].reflectMonId != 0)
         {
-            *powerOverride = 10;
-            return TRUE;
+            u32 id = (tvPtr->side[defSide].reflectMonId - 1) * 4;
+            movePoints->points[defSide][id + tvPtr->side[defSide].reflectMoveSlot] += sPointsArray[caseId][0];
         }
-        else
+        break;
+    case PTS_LIGHT_SCREEN:
+        // If hit Light Screen with damaging special move
+        if (!IS_TYPE_PHYSICAL(type) && power != 0 && tvPtr->side[defSide].lightScreenMonId != 0)
         {
-            return TRUE;
+            u32 id = (tvPtr->side[defSide].lightScreenMonId - 1) * 4;
+            movePoints->points[defSide][id + tvPtr->side[defSide].lightScreenMoveSlot] += sPointsArray[caseId][0];
         }
+        break;
+#undef type
+#undef power
     }
 }
 
-void BattleTv_ClearExplosionFaintCause(void)
-{
-    if (gBattleTypeFlags & BATTLE_TYPE_LINK)
-    {
-        struct BattleTv *tvPtr = &gBattleStruct->tv;
-
-        tvPtr->side[B_SIDE_PLAYER].faintCause = FNT_NONE;
-        tvPtr->side[B_SIDE_OPPONENT].faintCause = FNT_NONE;
-
-        tvPtr->side[B_SIDE_PLAYER].faintCauseMonId = 0;
-        tvPtr->side[B_SIDE_OPPONENT].faintCauseMonId = 0;
-
-        tvPtr->side[B_SIDE_PLAYER].explosionMonId = 0;
-        tvPtr->side[B_SIDE_OPPONENT].explosionMonId = 0;
-
-        tvPtr->side[B_SIDE_PLAYER].explosionMoveSlot = 0;
-        tvPtr->side[B_SIDE_OPPONENT].explosionMoveSlot = 0;
-
-        tvPtr->side[B_SIDE_PLAYER].explosion = FALSE;
-        tvPtr->side[B_SIDE_OPPONENT].explosion = FALSE;
-    }
-}
-
-u8 GetBattlerMoveSlotId(u8 battler, u16 move)
-{
-    s32 i;
-    struct Pokemon *party;
-
-    if (GetBattlerSide(battler) == B_SIDE_PLAYER)
-        party = gPlayerParty;
-    else
-        party = gEnemyParty;
-
-    i = 0;
-    while (1)
-    {
-        if (i >= MAX_MON_MOVES)
-            break;
-        if (GetMonData3(&party[gBattlerPartyIndexes[battler]], MON_DATA_MOVE1 + i, NULL) == move)
-            break;
-        i++;
-    }
-
-    return i;
-}
-
-void AddPointsBasedOnWeather(u16 weatherFlags, u16 move, u8 moveSlot)
-{
-    if (weatherFlags & B_WEATHER_RAIN)
-        AddMovePoints(PTS_RAIN, move, moveSlot, 0);
-    else if (weatherFlags & B_WEATHER_SUN)
-        AddMovePoints(PTS_SUN, move, moveSlot, 0);
-    else if (weatherFlags & B_WEATHER_SANDSTORM)
-        AddMovePoints(PTS_SANDSTORM, move, moveSlot, 0);
-    else if (weatherFlags & B_WEATHER_HAIL)
-        AddMovePoints(PTS_HAIL, move, moveSlot, 0);
-}
-
-void AddPointsOnFainting(bool8 targetFainted)
+static void AddPointsOnFainting(bool8 targetFainted)
 {
     struct BattleTv *tvPtr = &gBattleStruct->tv;
     u32 atkSide = GetBattlerSide(gBattlerAttacker);
@@ -1198,7 +1098,7 @@ void AddPointsOnFainting(bool8 targetFainted)
     }
 }
 
-void TrySetBattleSeminarShow(void)
+static void TrySetBattleSeminarShow(void)
 {
     s32 i;
     s32 dmgByMove[MAX_MON_MOVES];
@@ -1285,4 +1185,102 @@ void TrySetBattleSeminarShow(void)
 
     gBattleMoveDamage = dmgByMove[gMoveSelectionCursor[gBattlerAttacker]];
     gCurrentMove = currMoveSaved;
+}
+
+static bool8 ShouldCalculateDamage(u16 move, s32 *dmg, u16 *powerOverride)
+{
+    if (gBattleMoves[move].power == 0)
+    {
+        *dmg = 0;
+        return FALSE;
+    }
+    else
+    {
+        s32 i = 0;
+        do
+        {
+            if (move == sVariableDmgMoves[i])
+                break;
+            i++;
+        } while (sVariableDmgMoves[i] != TABLE_END);
+
+        if (sVariableDmgMoves[i] != TABLE_END)
+        {
+            *dmg = 0;
+            return FALSE;
+        }
+        else if (move == MOVE_PSYWAVE)
+        {
+            *dmg = gBattleMons[gBattlerAttacker].level;
+            *dmg /= 2;
+            return FALSE;
+        }
+        else if (move == MOVE_MAGNITUDE)
+        {
+            *powerOverride = 10;
+            return TRUE;
+        }
+        else
+        {
+            return TRUE;
+        }
+    }
+}
+
+void BattleTv_ClearExplosionFaintCause(void)
+{
+    if (gBattleTypeFlags & BATTLE_TYPE_LINK)
+    {
+        struct BattleTv *tvPtr = &gBattleStruct->tv;
+
+        tvPtr->side[B_SIDE_PLAYER].faintCause = FNT_NONE;
+        tvPtr->side[B_SIDE_OPPONENT].faintCause = FNT_NONE;
+
+        tvPtr->side[B_SIDE_PLAYER].faintCauseMonId = 0;
+        tvPtr->side[B_SIDE_OPPONENT].faintCauseMonId = 0;
+
+        tvPtr->side[B_SIDE_PLAYER].explosionMonId = 0;
+        tvPtr->side[B_SIDE_OPPONENT].explosionMonId = 0;
+
+        tvPtr->side[B_SIDE_PLAYER].explosionMoveSlot = 0;
+        tvPtr->side[B_SIDE_OPPONENT].explosionMoveSlot = 0;
+
+        tvPtr->side[B_SIDE_PLAYER].explosion = FALSE;
+        tvPtr->side[B_SIDE_OPPONENT].explosion = FALSE;
+    }
+}
+
+u8 GetBattlerMoveSlotId(u8 battler, u16 move)
+{
+    s32 i;
+    struct Pokemon *party;
+
+    if (GetBattlerSide(battler) == B_SIDE_PLAYER)
+        party = gPlayerParty;
+    else
+        party = gEnemyParty;
+
+    i = 0;
+    while (1)
+    {
+        if (i >= MAX_MON_MOVES)
+            break;
+        if (GetMonData3(&party[gBattlerPartyIndexes[battler]], MON_DATA_MOVE1 + i, NULL) == move)
+            break;
+        i++;
+    }
+
+    return i;
+}
+
+static void AddPointsBasedOnWeather(u16 weatherFlags, u16 move, u8 moveSlot)
+{
+    if (weatherFlags & B_WEATHER_RAIN)
+        AddMovePoints(PTS_RAIN, move, moveSlot, 0);
+    else if (weatherFlags & B_WEATHER_SUN)
+        AddMovePoints(PTS_SUN, move, moveSlot, 0);
+    else if (weatherFlags & B_WEATHER_SANDSTORM)
+        AddMovePoints(PTS_SANDSTORM, move, moveSlot, 0);
+    else if (weatherFlags & B_WEATHER_HAIL)
+        AddMovePoints(PTS_HAIL, move, moveSlot, 0);
 }

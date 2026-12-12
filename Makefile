@@ -288,51 +288,12 @@ $(C_BUILDDIR)/agb_flash_mx.o: CFLAGS := -O -mthumb-interwork -fhex-asm
 # official agbcc build (matches the US pokeemerald build flags).
 $(C_BUILDDIR)/siirtc.o: CFLAGS := -mthumb-interwork
 
-
-
 # JP byte matching requires agbcc's debug flag for GenerateInitialRentalMons
 # to retain the original 0x180-byte register allocation.
 $(C_BUILDDIR)/battle_tent.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -g
 
-$(C_BUILDDIR)/party_menu.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-
-
-$(C_BUILDDIR)/slot_machine.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-
-
 $(C_BUILDDIR)/librfu_intr.o: CC1 := tools/agbcc/bin/agbcc_arm
 $(C_BUILDDIR)/librfu_intr.o: CFLAGS := -O2 -mthumb-interwork -quiet
-
-
-$(C_BUILDDIR)/battle_transition.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-
-$(C_BUILDDIR)/mystery_event_script.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-
-
-
-$(C_BUILDDIR)/battle_message.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-$(C_BUILDDIR)/cable_car.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-$(C_BUILDDIR)/palette_util.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-$(C_BUILDDIR)/battle_anim_effects_3.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-
-
-$(C_BUILDDIR)/starter_choose.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-
-$(C_BUILDDIR)/battle_tv.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-
-
-$(C_BUILDDIR)/mirage_tower.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-
-$(C_BUILDDIR)/match_call.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -ffunction-sections
-
-
-
-
-
-
-
-
-
 
 # Keep the split newlib data objects sensitive to their shared header and flags.
 $(C_BUILDDIR)/libc/stdio/vfprintf.o \
@@ -4558,56 +4519,9 @@ $(C_BUILDDIR)/libc/stdlib/mallocr.o: src/libc/stdlib/mallocr.c Makefile src/libc
 
 # Shared C text owner and full header/source dependency chains.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-# Rebuild editable native graphic sources through the actual resource cache.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-# These translation units emit their native function order directly.
-
-
-# Ordinary C compilation and dependency scanning, as in pokeemerald.
-# Only actual compiler/ABI options and temporary multi-output source bindings differ.
-# Transitional padding for remaining function-section inputs: GNU as pads
-# executable input sections with Thumb NOPs, while JP stores zero alignment.
-# Ordinary units pass through unchanged; remove this with the remaining
-# compiler/source function sections as native source units are restored.
-# Inspect actual section directives so explicit section attributes in existing
-# source variants receive the same compatibility treatment without a file list.
-C_INPUT_ALIGNMENT = awk '/^[ \t]*\.section[ \t]+/{qualified = ($$2 ~ /^\.text\./)} /^[ \t]*\.text([ \t]|$$)/{qualified = 0} /^\.Lfe[0-9]+:/ && qualified {print "\t.align\t2, 0"} {print}'
-
 define compile_c
 @mkdir -p $(dir $@)
-@set -o pipefail; $(CPP) $(CPPFLAGS) -P -x c $< | $(PREPROC) -i -g $(JP_GRAPHICS_GFX_ROOT) $< charmap.txt | $(CC1) $(CFLAGS) -o - - | $(C_INPUT_ALIGNMENT) | cat - <(printf '.text\n\t.align\t2, 0\n') | $(AS) $(ASFLAGS) -o $@ -
+@set -o pipefail; $(CPP) $(CPPFLAGS) -P -x c $< | $(PREPROC) -i -g $(JP_GRAPHICS_GFX_ROOT) $< charmap.txt | $(CC1) $(CFLAGS) -o - - | cat - <(printf '.text\n\t.align\t2, 0\n') | $(AS) $(ASFLAGS) -o $@ -
 endef
 
 define scan_c
@@ -4623,7 +4537,7 @@ $(C_BUILDDIR)/%.d: $(C_SUBDIR)/%.c Makefile | tools
 
 # The bundled newlib has its own historical compiler and public headers.
 $(C_BUILDDIR)/libc/%.o: CC1 := tools/agbcc/bin/old_agbcc
-$(C_BUILDDIR)/libc/%.o: CFLAGS := -O2 -fno-builtin -ffunction-sections
+$(C_BUILDDIR)/libc/%.o: CFLAGS := -O2 -fno-builtin
 $(C_BUILDDIR)/libc/%.o $(C_BUILDDIR)/libc/%.d: CPPFLAGS := -I tools/agbcc-src/libc/include -I tools/agbcc-src/ginclude -nostdinc -undef
 $(C_BUILDDIR)/libc/mprec.o $(C_BUILDDIR)/libc/mprec.d: CPPFLAGS += -I tools/agbcc-src/libc/stdlib -D__IEEE_LITTLE_ENDIAN
 

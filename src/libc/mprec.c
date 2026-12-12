@@ -86,21 +86,17 @@
 #include <reent.h>
 #include "mprec.h"
 
-#define LIBC_MPREC_DATA __attribute__((section(".rodata.libc_mprec_data"), aligned(4)))
+static const int sPow5SmallPowers[3] = {5, 25, 125};
 
-static const int sPow5SmallPowers[3] LIBC_MPREC_DATA = {5, 25, 125};
-
-const double tens[25] LIBC_MPREC_DATA =
+const double tens[25] =
 {
     1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9,
     1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19,
     1e20, 1e21, 1e22, 1e23, 1e24
 };
 
-const double bigtens[5] LIBC_MPREC_DATA = {1e16, 1e32, 1e64, 1e128, 1e256};
-const double tinytens[5] LIBC_MPREC_DATA = {1e-16, 1e-32, 1e-64, 1e-128, 1e-256};
-
-#undef LIBC_MPREC_DATA
+const double bigtens[5] = {1e16, 1e32, 1e64, 1e128, 1e256};
+const double tinytens[5] = {1e-16, 1e-32, 1e-64, 1e-128, 1e-256};
 
 
 /* reent.c knows this value */
@@ -145,121 +141,6 @@ _DEFUN (Bfree, (ptr, v), struct _reent *ptr _AND _Bigint * v)
       v->_next = ptr->_freelist[v->_k];
       ptr->_freelist[v->_k] = v;
     }
-}
-
-int
-_DEFUN (hi0bits,
-	(x), register ULong x)
-{
-  register int k = 0;
-
-  if (!(x & 0xffff0000))
-    {
-      k = 16;
-      x <<= 16;
-    }
-  if (!(x & 0xff000000))
-    {
-      k += 8;
-      x <<= 8;
-    }
-  if (!(x & 0xf0000000))
-    {
-      k += 4;
-      x <<= 4;
-    }
-  if (!(x & 0xc0000000))
-    {
-      k += 2;
-      x <<= 2;
-    }
-  if (!(x & 0x80000000))
-    {
-      k++;
-      if (!(x & 0x40000000))
-	return 32;
-    }
-  return k;
-}
-
-int
-_DEFUN (lo0bits, (y), ULong *y)
-{
-  register int k;
-  register ULong x = *y;
-
-  if (x & 7)
-    {
-      if (x & 1)
-	return 0;
-      if (x & 2)
-	{
-	  *y = x >> 1;
-	  return 1;
-	}
-      *y = x >> 2;
-      return 2;
-    }
-  k = 0;
-  if (!(x & 0xffff))
-    {
-      k = 16;
-      x >>= 16;
-    }
-  if (!(x & 0xff))
-    {
-      k += 8;
-      x >>= 8;
-    }
-  if (!(x & 0xf))
-    {
-      k += 4;
-      x >>= 4;
-    }
-  if (!(x & 0x3))
-    {
-      k += 2;
-      x >>= 2;
-    }
-  if (!(x & 1))
-    {
-      k++;
-      x >>= 1;
-      if (!x & 1)
-	return 32;
-    }
-  *y = x;
-  return k;
-}
-
-int
-_DEFUN (cmp, (a, b), _Bigint * a _AND _Bigint * b)
-{
-  ULong *xa, *xa0, *xb, *xb0;
-  int i, j;
-
-  i = a->_wds;
-  j = b->_wds;
-#ifdef DEBUG
-  if (i > 1 && !a->_x[i - 1])
-    Bug ("cmp called with a->_x[a->_wds-1] == 0");
-  if (j > 1 && !b->_x[j - 1])
-    Bug ("cmp called with b->_x[b->_wds-1] == 0");
-#endif
-  if (i -= j)
-    return i;
-  xa0 = a->_x;
-  xa = xa0 + j;
-  xb0 = b->_x;
-  xb = xb0 + j;
-  for (;;)
-    {
-      if (*--xa != *--xb)
-	return *xa < *xb ? -1 : 1;
-      if (xa <= xa0)
-	break;
-    }
-  return 0;
 }
 
 // JP byte-exact: agbcc uses a different register allocation than the JP
@@ -424,6 +305,91 @@ __attribute__((naked)) _Bigint *_DEFUN(s2b, (ptr, s, nd0, nd, y9),
         "pop {r4, r5, r6, r7, pc}\n\t"
         ".syntax divided\n\t"
     );
+}
+
+int
+_DEFUN (hi0bits,
+	(x), register ULong x)
+{
+  register int k = 0;
+
+  if (!(x & 0xffff0000))
+    {
+      k = 16;
+      x <<= 16;
+    }
+  if (!(x & 0xff000000))
+    {
+      k += 8;
+      x <<= 8;
+    }
+  if (!(x & 0xf0000000))
+    {
+      k += 4;
+      x <<= 4;
+    }
+  if (!(x & 0xc0000000))
+    {
+      k += 2;
+      x <<= 2;
+    }
+  if (!(x & 0x80000000))
+    {
+      k++;
+      if (!(x & 0x40000000))
+	return 32;
+    }
+  return k;
+}
+
+int
+_DEFUN (lo0bits, (y), ULong *y)
+{
+  register int k;
+  register ULong x = *y;
+
+  if (x & 7)
+    {
+      if (x & 1)
+	return 0;
+      if (x & 2)
+	{
+	  *y = x >> 1;
+	  return 1;
+	}
+      *y = x >> 2;
+      return 2;
+    }
+  k = 0;
+  if (!(x & 0xffff))
+    {
+      k = 16;
+      x >>= 16;
+    }
+  if (!(x & 0xff))
+    {
+      k += 8;
+      x >>= 8;
+    }
+  if (!(x & 0xf))
+    {
+      k += 4;
+      x >>= 4;
+    }
+  if (!(x & 0x3))
+    {
+      k += 2;
+      x >>= 2;
+    }
+  if (!(x & 1))
+    {
+      k++;
+      x >>= 1;
+      if (!x & 1)
+	return 32;
+    }
+  *y = x;
+  return k;
 }
 
 // JP byte-exact mprec helpers (newlib variants with agbcc-incompatible
@@ -823,6 +789,36 @@ __attribute__((naked)) _Bigint *_DEFUN(lshift, (ptr, b, k),
         "pop {r4, r5, r6, r7, pc}\n\t"
         ".syntax divided\n\t"
     );
+}
+
+int
+_DEFUN (cmp, (a, b), _Bigint * a _AND _Bigint * b)
+{
+  ULong *xa, *xa0, *xb, *xb0;
+  int i, j;
+
+  i = a->_wds;
+  j = b->_wds;
+#ifdef DEBUG
+  if (i > 1 && !a->_x[i - 1])
+    Bug ("cmp called with a->_x[a->_wds-1] == 0");
+  if (j > 1 && !b->_x[j - 1])
+    Bug ("cmp called with b->_x[b->_wds-1] == 0");
+#endif
+  if (i -= j)
+    return i;
+  xa0 = a->_x;
+  xa = xa0 + j;
+  xb0 = b->_x;
+  xb = xb0 + j;
+  for (;;)
+    {
+      if (*--xa != *--xb)
+	return *xa < *xb ? -1 : 1;
+      if (xa <= xa0)
+	break;
+    }
+  return 0;
 }
 
 // JP byte-exact mprec helpers: keep naked asm for __mdiff/_ulp/_b2d/

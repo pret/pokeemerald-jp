@@ -2879,64 +2879,7 @@ BATTLE_MESSAGE_WINDOW_TEXT_POINTER_DATA const struct BattleWindowText *const sBa
 
 BATTLE_MESSAGE_RECORDED_TEXT_SPEED_DATA const u8 sRecordedBattleTextSpeeds[] = {8, 4, 1, 0};
 
-void ChooseMoveUsedParticle(u8 *textBuff)
-{
-    s32 counter = 0;
-    u32 i = 0;
-
-    while (counter != MAX_MON_MOVES)
-    {
-        if (sGrammarMoveUsedTable[i] == 0)
-            counter++;
-        if (sGrammarMoveUsedTable[i++] == gBattleMsgDataPtr->currentMove)
-            break;
-    }
-
-    if (counter >= 0)
-    {
-        if (counter <= 2)
-            StringCopy(textBuff, sText_SpaceIs); // is
-        else if (counter <= MAX_MON_MOVES)
-            StringCopy(textBuff, sText_ApostropheS); // 's
-    }
-}
-
-void ChooseTypeOfMoveUsedString(u8 *dst)
-{
-    s32 counter = 0;
-    s32 i = 0;
-
-    while (*dst != EOS)
-        dst++;
-
-    while (counter != MAX_MON_MOVES)
-    {
-        if (sGrammarMoveUsedTable[i] == MOVE_NONE)
-            counter++;
-        if (sGrammarMoveUsedTable[i++] == gBattleMsgDataPtr->currentMove)
-            break;
-    }
-
-    switch (counter)
-    {
-    case 0:
-        StringCopy(dst, sText_ExclamationMark);
-        break;
-    case 1:
-        StringCopy(dst, sText_ExclamationMark2);
-        break;
-    case 2:
-        StringCopy(dst, sText_ExclamationMark3);
-        break;
-    case 3:
-        StringCopy(dst, sText_ExclamationMark4);
-        break;
-    case 4:
-        StringCopy(dst, sText_ExclamationMark5);
-        break;
-    }
-}
-__attribute__((naked, section(".text.battle_message_tail"))) void BufferStringBattle(u16 stringID)
+__attribute__((naked)) void BufferStringBattle(u16 stringID)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3721,7 +3664,7 @@ __attribute__((naked, section(".text.battle_message_tail"))) void BufferStringBa
     );
 }
 
-__attribute__((naked, section(".text.battle_message_tail"))) void TryGetStatusString(const u8 *text)
+__attribute__((naked)) void TryGetStatusString(const u8 *text)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3736,7 +3679,7 @@ __attribute__((naked, section(".text.battle_message_tail"))) void TryGetStatusSt
     );
 }
 
-__attribute__((naked, section(".text.battle_message_tail"))) u32 BattleStringExpandPlaceholdersToDisplayedString(const u8 *src)
+__attribute__((naked)) u32 BattleStringExpandPlaceholdersToDisplayedString(const u8 *src)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3774,7 +3717,7 @@ __attribute__((naked, section(".text.battle_message_tail"))) u32 BattleStringExp
     );
 }
 
-__attribute__((naked, section(".text.battle_message_tail"))) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst)
+__attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5458,7 +5401,7 @@ __attribute__((naked, section(".text.battle_message_tail"))) u32 BattleStringExp
     );
 }
 
-__attribute__((naked, section(".text.battle_message_tail"))) void BattlePutTextOnWindow(const u8 *text, u8 windowId)
+__attribute__((naked)) void BattlePutTextOnWindow(const u8 *text, u8 windowId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5475,7 +5418,7 @@ __attribute__((naked, section(".text.battle_message_tail"))) void BattlePutTextO
     );
 }
 
-__attribute__((naked, section(".text.battle_message_tail"))) void sub_0814F63C(void)
+__attribute__((naked)) void sub_0814F63C(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5503,7 +5446,7 @@ __attribute__((naked, section(".text.battle_message_tail"))) void sub_0814F63C(v
     );
 }
 
-__attribute__((naked, section(".text.battle_message_tail"))) void ExpandBattleTextBuffPlaceholders(void)
+__attribute__((naked)) void ExpandBattleTextBuffPlaceholders(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5844,7 +5787,65 @@ __attribute__((naked, section(".text.battle_message_tail"))) void ExpandBattleTe
     );
 }
 
-__attribute__((naked, section(".text.battle_message_tail2"))) void sub_0814FA04(void)
+void ChooseMoveUsedParticle(u8 *textBuff)
+{
+    s32 counter = 0;
+    u32 i = 0;
+
+    while (counter != MAX_MON_MOVES)
+    {
+        if (sGrammarMoveUsedTable[i] == 0)
+            counter++;
+        if (sGrammarMoveUsedTable[i++] == gBattleMsgDataPtr->currentMove)
+            break;
+    }
+
+    if (counter >= 0)
+    {
+        if (counter <= 2)
+            StringCopy(textBuff, sText_SpaceIs); // is
+        else if (counter <= MAX_MON_MOVES)
+            StringCopy(textBuff, sText_ApostropheS); // 's
+    }
+}
+
+void ChooseTypeOfMoveUsedString(u8 *dst)
+{
+    s32 counter = 0;
+    s32 i = 0;
+
+    while (*dst != EOS)
+        dst++;
+
+    while (counter != MAX_MON_MOVES)
+    {
+        if (sGrammarMoveUsedTable[i] == MOVE_NONE)
+            counter++;
+        if (sGrammarMoveUsedTable[i++] == gBattleMsgDataPtr->currentMove)
+            break;
+    }
+
+    switch (counter)
+    {
+    case 0:
+        StringCopy(dst, sText_ExclamationMark);
+        break;
+    case 1:
+        StringCopy(dst, sText_ExclamationMark2);
+        break;
+    case 2:
+        StringCopy(dst, sText_ExclamationMark3);
+        break;
+    case 3:
+        StringCopy(dst, sText_ExclamationMark4);
+        break;
+    case 4:
+        StringCopy(dst, sText_ExclamationMark5);
+        break;
+    }
+}
+
+__attribute__((naked)) void sub_0814FA04(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6043,7 +6044,7 @@ __attribute__((naked, section(".text.battle_message_tail2"))) void sub_0814FA04(
     );
 }
 
-__attribute__((naked, section(".text.battle_message_tail2"))) void SetPpNumbersPaletteInMoveSelection(void)
+__attribute__((naked)) void SetPpNumbersPaletteInMoveSelection(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6103,7 +6104,7 @@ __attribute__((naked, section(".text.battle_message_tail2"))) void SetPpNumbersP
     );
 }
 
-__attribute__((naked, section(".text.battle_message_tail2"))) void GetCurrentPpToMaxPpState(void)
+__attribute__((naked)) void GetCurrentPpToMaxPpState(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

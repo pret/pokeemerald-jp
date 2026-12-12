@@ -124,8 +124,50 @@ extern void AddTextPrinterParameterized3(u8 windowId, u8 fontId, u8 left, u8 top
 #define PARTY_TMHM_DATA __attribute__((section(".rodata.party_menu_tmhm")))
 
 
+struct PartyMenuBox;
+
 static void Task_ExitPartyMenu(u8 taskId);
 static bool8 ShowPartyMenu(void);
+static void PartyPaletteBufferCopy(u8 palNum);
+static void FreePartyPointers(void);
+static void DisplayPartyPokemonData(u8 slot);
+static void DisplayPartyPokemonDataForChooseHalf(u8 slot);
+static void DisplayPartyPokemonDataForContest(u8 slot);
+static void DisplayPartyPokemonDataForRelearner(u8 slot);
+static void DisplayPartyPokemonDataForWirelessMinigame(u8 slot);
+static void DisplayPartyPokemonDataForBattlePyramidHeldItem(u8 slot);
+static bool8 DisplayPartyPokemonDataForMoveTutorOrEvolutionItem(u8 slot);
+static void DisplayPartyPokemonDataForMultiBattle(u8 slot);
+static u8 GetPartyBoxPaletteFlags(u8 slot, u8 animNum);
+static bool8 PartyBoxPal_ParnterOrDisqualifiedInArena(u8 slot);
+static void DrawCancelConfirmButtons(void);
+static s8 *GetCurrentPartySlotPtr(void);
+static void DrawEmptySlot(u8 windowId);
+static void LoadPartyBoxPalette(struct PartyMenuBox *menuBox, u8 palFlags);
+static void DisplayPartyPokemonBarDetail(u8 windowId, const u8 *str, u8 color, const u8 *align);
+static void DisplayPartyPokemonNickname(struct Pokemon *mon, struct PartyMenuBox *menuBox, u8 c);
+static void DisplayPartyPokemonLevelCheck(struct Pokemon *mon, struct PartyMenuBox *menuBox, u8 c);
+static void DisplayPartyPokemonGenderNidoranCheck(struct Pokemon *mon, struct PartyMenuBox *menuBox, u8 c);
+static void DisplayPartyPokemonGender(u8 gender, u16 species, u8 *nickname, struct PartyMenuBox *menuBox);
+static void DisplayPartyPokemonHPCheck(struct Pokemon *mon, struct PartyMenuBox *menuBox, u8 c);
+static void DisplayPartyPokemonHP(u16 hp, struct PartyMenuBox *menuBox);
+static void DisplayPartyPokemonMaxHPCheck(struct Pokemon *mon, struct PartyMenuBox *menuBox, u8 c);
+static void DisplayPartyPokemonMaxHP(u16 maxhp, struct PartyMenuBox *menuBox);
+static void DisplayPartyPokemonHPBarCheck(struct Pokemon *mon, struct PartyMenuBox *menuBox);
+static void DisplayPartyPokemonHPBar(u16 hp, u16 maxhp, struct PartyMenuBox *menuBox);
+static void DisplayPartyPokemonDescriptionText(u8 stringID, struct PartyMenuBox *menuBox, u8 c);
+static void PrintMessage(const u8 *text);
+static void SetPartyMonFieldSelectionActions(struct Pokemon *mons, u8 slotId);
+static void CreatePartyMonPokeballSprite(struct Pokemon *mon, struct PartyMenuBox *menuBox);
+static void CreatePartyMonPokeballSpriteParameterized(u16 species, struct PartyMenuBox *menuBox);
+static u8 CreatePokeballButtonSprite(u8 x, u8 y);
+static u8 CreateSmallPokeballButtonSprite(u8 x, u8 y);
+static void PartyMenuStartSpriteAnim(u8 spriteId, u8 animNum);
+static void CreatePartyMonStatusSprite(struct Pokemon *mon, struct PartyMenuBox *menuBox);
+static void CreatePartyMonStatusSpriteParameterized(u16 species, u8 status, struct PartyMenuBox *menuBox);
+static void BufferBattlePartyOrder(u8 *partyBattleOrder, u8 flankId);
+static void BufferBattlePartyOrderBySide(u8 *partyBattleOrder, u8 flankId, u8 battler);
+static void UpdatePartyToFieldOrder(void);
 static void CB2_InitPartyMenu(void);
 void reset_brm(void);
 static void SetPartyMonsAllowedInMinigame(void);
@@ -826,8 +868,6 @@ static void Task_ExitPartyMenu(u8 taskId)
         DestroyTask(taskId);
     }
 }
-
-
 
 void reset_brm(void)
 {
@@ -3733,8 +3773,6 @@ static void CursorCb_NoEntry(u8 taskId)
     gTasks[taskId].func = Task_HandleChooseMonInput;
 }
 
-
-
 static void CursorCb_Store(u8 taskId)
 {
     PlaySE(SE_SELECT);
@@ -5700,16 +5738,16 @@ static void TryGiveMailToSelectedMon(u8 taskId)
     gTasks[taskId].func = Task_UpdateHeldItemSpriteAndClosePartyMenu;
 }
 
-void ClearSelectedPartyOrder(void)
-{
-    memset(gSelectedOrderFromParty, 0, MAX_FRONTIER_PARTY_SIZE);
-}
-
 void InitChooseHalfPartyForBattle(u8 unused)
 {
     ClearSelectedPartyOrder();
     InitPartyMenu(PARTY_MENU_TYPE_CHOOSE_HALF, PARTY_LAYOUT_SINGLE, PARTY_ACTION_CHOOSE_MON, FALSE, PARTY_MSG_CHOOSE_MON, Task_HandleChooseMonInput, gMain.savedCallback);
     gPartyMenu.task = Task_ValidateChosenHalfParty;
+}
+
+void ClearSelectedPartyOrder(void)
+{
+    memset(gSelectedOrderFromParty, 0, MAX_FRONTIER_PARTY_SIZE);
 }
 
 static u8 GetPartySlotEntryStatus(s8 slotId)

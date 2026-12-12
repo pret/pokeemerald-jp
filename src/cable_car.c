@@ -70,9 +70,6 @@ static u8 sGroundSegmentY_Down __attribute__((section(".bss.sGroundSegmentY_Down
 
 extern void CB2_LoadCableCar(void);
 
-
-
-
 extern const u32 gCableCarBg_Gfx[];
 extern const u16 gCableCarBg_Pal[];
 extern const u32 gCableCar_Gfx[];
@@ -97,9 +94,7 @@ static void SpriteCB_CableCar(struct Sprite *sprite);
 void SpriteCB_HikerGoingUp(struct Sprite *sprite);
 void SpriteCB_HikerGoingDown(struct Sprite *sprite);
 
-#define CABLE_CAR_TILEMAP_DATA __attribute__((section(".rodata.cable_car_tilemap_data")))
-
-CABLE_CAR_TILEMAP_DATA const struct BgTemplate sCableCarBgTemplates[] =
+const struct BgTemplate sCableCarBgTemplates[] =
 {
     {
         .bg = 0,
@@ -139,21 +134,17 @@ CABLE_CAR_TILEMAP_DATA const struct BgTemplate sCableCarBgTemplates[] =
     },
 };
 
-static CABLE_CAR_TILEMAP_DATA const u16 sGround_Tilemap[] = INCGFX_U16("graphics/cable_car/ground.bin", ".lz");
-static CABLE_CAR_TILEMAP_DATA const u16 sTrees_Tilemap[] = INCGFX_U16("graphics/cable_car/trees.bin", ".lz");
+static const u16 sGround_Tilemap[] = INCGFX_U16("graphics/cable_car/ground.bin", ".lz");
+static const u16 sTrees_Tilemap[] = INCGFX_U16("graphics/cable_car/trees.bin", ".lz");
 
 
-static CABLE_CAR_TILEMAP_DATA const u16 sBgMountains_Tilemap[] = INCGFX_U16("graphics/cable_car/bg_mountains.bin", ".lz");
+static const u16 sBgMountains_Tilemap[] = INCGFX_U16("graphics/cable_car/bg_mountains.bin", ".lz");
 
 
-static CABLE_CAR_TILEMAP_DATA const u16 sPylonTop_Tilemap[] = INCBIN_U16("graphics/cable_car/pylon_top.bin");
-static CABLE_CAR_TILEMAP_DATA const u16 sPylonPole_Tilemap[] = INCGFX_U16("graphics/cable_car/pylon_pole.bin", ".lz");
+static const u16 sPylonTop_Tilemap[] = INCBIN_U16("graphics/cable_car/pylon_top.bin");
+static const u16 sPylonPole_Tilemap[] = INCGFX_U16("graphics/cable_car/pylon_pole.bin", ".lz");
 
-#undef CABLE_CAR_TILEMAP_DATA
-
-#define CABLE_CAR_SPRITE_DATA __attribute__((section(".rodata.cable_car_sprite_data")))
-
-CABLE_CAR_SPRITE_DATA const struct CompressedSpriteSheet sCableCarSpriteSheets[] =
+const struct CompressedSpriteSheet sCableCarSpriteSheets[] =
 {
     { gCableCar_Gfx,      0x800, 1 },
     { gCableCarDoor_Gfx,  0x040, 2 },
@@ -161,13 +152,13 @@ CABLE_CAR_SPRITE_DATA const struct CompressedSpriteSheet sCableCarSpriteSheets[]
     { NULL,                 0, 0 },
 };
 
-CABLE_CAR_SPRITE_DATA const struct SpritePalette sCableCarSpritePalettes[] =
+const struct SpritePalette sCableCarSpritePalettes[] =
 {
     { gCableCar_Pal, 1 },
     { NULL,          0 },
 };
 
-CABLE_CAR_SPRITE_DATA const struct OamData sOam_CableCar =
+const struct OamData sOam_CableCar =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -181,7 +172,7 @@ CABLE_CAR_SPRITE_DATA const struct OamData sOam_CableCar =
     .paletteNum = 0,
 };
 
-CABLE_CAR_SPRITE_DATA const struct OamData sOam_CableCarDoor =
+const struct OamData sOam_CableCarDoor =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -195,7 +186,7 @@ CABLE_CAR_SPRITE_DATA const struct OamData sOam_CableCarDoor =
     .paletteNum = 0,
 };
 
-CABLE_CAR_SPRITE_DATA const struct OamData sOam_Cable =
+const struct OamData sOam_Cable =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -209,7 +200,7 @@ CABLE_CAR_SPRITE_DATA const struct OamData sOam_Cable =
     .paletteNum = 0,
 };
 
-CABLE_CAR_SPRITE_DATA const struct SpriteTemplate sSpriteTemplates_CableCar[] =
+const struct SpriteTemplate sSpriteTemplates_CableCar[] =
 {
     {
         .tileTag = 1,
@@ -231,7 +222,7 @@ CABLE_CAR_SPRITE_DATA const struct SpriteTemplate sSpriteTemplates_CableCar[] =
     },
 };
 
-CABLE_CAR_SPRITE_DATA const struct SpriteTemplate sSpriteTemplate_Cable =
+const struct SpriteTemplate sSpriteTemplate_Cable =
 {
     .tileTag = 3,
     .paletteTag = 1,
@@ -242,34 +233,50 @@ CABLE_CAR_SPRITE_DATA const struct SpriteTemplate sSpriteTemplate_Cable =
     .callback = (void (*)(struct Sprite *))nullsub_58,
 };
 
-CABLE_CAR_SPRITE_DATA const u8 sCableCarPlayerGraphicsIds[] =
+const u8 sCableCarPlayerGraphicsIds[] =
 {
     100, 105,
 };
 
-CABLE_CAR_SPRITE_DATA const u8 sCableCarHikerGraphicsIds[] =
+const u8 sCableCarHikerGraphicsIds[] =
 {
     55, 31, 32, 98,
 };
 
-CABLE_CAR_SPRITE_DATA const s16 sCableCarHikerCoords[][2] =
+const s16 sCableCarHikerCoords[][2] =
 {
     { 0, 80 },
     { 240, 146 },
 };
 
-CABLE_CAR_SPRITE_DATA const u8 sCableCarHikerMovementDelayTable[] =
+const u8 sCableCarHikerMovementDelayTable[] =
 {
     0, 60, 120, 170,
 };
 
-CABLE_CAR_SPRITE_DATA void (*const sCableCarHikerCallbacks[])(struct Sprite *) =
+void (*const sCableCarHikerCallbacks[])(struct Sprite *) =
 {
     SpriteCB_HikerGoingUp,
     SpriteCB_HikerGoingDown,
 };
 
-#undef CABLE_CAR_SPRITE_DATA
+void AnimateGroundGoingUp(void);
+void AnimateGroundGoingDown(void);
+
+static void Task_LoadCableCar(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        SetMainCallback2(CB2_LoadCableCar);
+        DestroyTask(taskId);
+    }
+}
+void CableCar(void)
+{
+    LockPlayerFieldControls();
+    CreateTask(Task_LoadCableCar, 1);
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+}
 
 void CB2_LoadCableCar(void)
 {
@@ -387,21 +394,6 @@ void CB2_LoadCableCar(void)
             sCableCar->bgTaskId = CreateTask(Task_AnimateBgGoingDown, 1);
         break;
     }
-}
-
-static void Task_LoadCableCar(u8 taskId)
-{
-    if (!gPaletteFade.active)
-    {
-        SetMainCallback2(CB2_LoadCableCar);
-        DestroyTask(taskId);
-    }
-}
-void CableCar(void)
-{
-    LockPlayerFieldControls();
-    CreateTask(Task_LoadCableCar, 1);
-    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
 }
 
 void CB2_CableCar(void)
@@ -615,32 +607,6 @@ void VBlankCB_CableCar(void)
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
-}
-
-void AnimateGroundGoingUp(void)
-{
-    sCableCar->groundTimer = (sCableCar->groundTimer + 1) % 96;
-    sCableCar->bg0HorizontalOffset = sCableCar->groundXBase - sCableCar->groundXOffset;
-    sCableCar->bg0VerticalOffset = sCableCar->groundYBase - sCableCar->groundYOffset;
-    sCableCar->groundXOffset++;
-    if ((sCableCar->groundXOffset % 4) == 0)
-        sCableCar->groundYOffset++;
-
-    if (sCableCar->groundXOffset > 16)
-        DrawNextGroundSegmentGoingUp();
-}
-
-void AnimateGroundGoingDown(void)
-{
-    sCableCar->groundTimer = (sCableCar->groundTimer + 1) % 96;
-    sCableCar->bg0HorizontalOffset = sCableCar->groundXBase + sCableCar->groundXOffset;
-    sCableCar->bg0VerticalOffset = sCableCar->groundYBase + sCableCar->groundYOffset;
-    sCableCar->groundXOffset++;
-    if ((sCableCar->groundXOffset % 4) == 0)
-        sCableCar->groundYOffset++;
-
-    if (sCableCar->groundXOffset > 16)
-        DrawNextGroundSegmentGoingDown();
 }
 
 void nullsub_58(void)
@@ -1005,6 +971,32 @@ void BufferNextGroundSegment(void)
     }
 
     sCableCar->groundTilemapOffset = (sCableCar->groundTilemapOffset + 1) % 3;
+}
+
+void AnimateGroundGoingUp(void)
+{
+    sCableCar->groundTimer = (sCableCar->groundTimer + 1) % 96;
+    sCableCar->bg0HorizontalOffset = sCableCar->groundXBase - sCableCar->groundXOffset;
+    sCableCar->bg0VerticalOffset = sCableCar->groundYBase - sCableCar->groundYOffset;
+    sCableCar->groundXOffset++;
+    if ((sCableCar->groundXOffset % 4) == 0)
+        sCableCar->groundYOffset++;
+
+    if (sCableCar->groundXOffset > 16)
+        DrawNextGroundSegmentGoingUp();
+}
+
+void AnimateGroundGoingDown(void)
+{
+    sCableCar->groundTimer = (sCableCar->groundTimer + 1) % 96;
+    sCableCar->bg0HorizontalOffset = sCableCar->groundXBase + sCableCar->groundXOffset;
+    sCableCar->bg0VerticalOffset = sCableCar->groundYBase + sCableCar->groundYOffset;
+    sCableCar->groundXOffset++;
+    if ((sCableCar->groundXOffset % 4) == 0)
+        sCableCar->groundYOffset++;
+
+    if (sCableCar->groundXOffset > 16)
+        DrawNextGroundSegmentGoingDown();
 }
 
 void DrawNextGroundSegmentGoingUp(void)

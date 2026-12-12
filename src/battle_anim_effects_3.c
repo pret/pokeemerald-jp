@@ -16,8 +16,6 @@
 #include "constants/rgb.h"
 #include "constants/songs.h"
 
-#define BATTLE_ANIM_EFFECTS_3_INITIAL_DATA __attribute__((section(".rodata.battle_anim_effects_3_initial_data")))
-
 extern u8 gAnimVisualTaskCount;
 extern const struct SpriteTemplate gThoughtBubbleSpriteTemplate;
 extern const union AffineAnimCmd gSmellingSaltsSquishAffineAnimCmds[];
@@ -117,7 +115,7 @@ void AnimClappingHand(struct Sprite *sprite);
 void AnimClappingHand2(struct Sprite *sprite);
 static void AnimRapidSpin(struct Sprite *sprite);
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gScratchAnimCmds[] =
+const union AnimCmd gScratchAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(16, 4),
@@ -127,12 +125,12 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gScratchAnimCmds[] =
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gScratchAnimTable[] =
+const union AnimCmd *const gScratchAnimTable[] =
 {
     gScratchAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gScratchSpriteTemplate =
+const struct SpriteTemplate gScratchSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SCRATCH,
     .paletteTag = ANIM_TAG_SCRATCH,
@@ -143,7 +141,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gScratchSpriteTem
     .callback = AnimSpriteOnMonPos,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBlackSmokeSpriteTemplate =
+const struct SpriteTemplate gBlackSmokeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_BLACK_SMOKE,
     .paletteTag = ANIM_TAG_BLACK_SMOKE,
@@ -154,7 +152,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBlackSmokeSprite
     .callback = AnimBlackSmoke,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBlackBallSpriteTemplate =
+const struct SpriteTemplate gBlackBallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_BLACK_BALL,
     .paletteTag = ANIM_TAG_BLACK_BALL,
@@ -165,7 +163,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBlackBallSpriteT
     .callback = AnimThrowProjectile,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gOpeningEyeAnimCmds[] =
+const union AnimCmd gOpeningEyeAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 40),
     ANIMCMD_FRAME(16, 8),
@@ -173,12 +171,12 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gOpeningEyeAnimCmds[] =
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gOpeningEyeAnimTable[] =
+const union AnimCmd *const gOpeningEyeAnimTable[] =
 {
     gOpeningEyeAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gOpeningEyeSpriteTemplate =
+const struct SpriteTemplate gOpeningEyeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_OPENING_EYE,
     .paletteTag = ANIM_TAG_OPENING_EYE,
@@ -189,7 +187,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gOpeningEyeSprite
     .callback = AnimSpriteOnMonPos,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gWhiteHaloSpriteTemplate =
+const struct SpriteTemplate gWhiteHaloSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ROUND_WHITE_HALO,
     .paletteTag = ANIM_TAG_ROUND_WHITE_HALO,
@@ -200,7 +198,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gWhiteHaloSpriteT
     .callback = AnimWhiteHalo,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gTealAlertSpriteTemplate =
+const struct SpriteTemplate gTealAlertSpriteTemplate =
 {
     .tileTag = ANIM_TAG_TEAL_ALERT,
     .paletteTag = ANIM_TAG_TEAL_ALERT,
@@ -211,7 +209,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gTealAlertSpriteT
     .callback = AnimTealAlert,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gMeanLookEyeAffineAnimCmds1[] =
+const union AffineAnimCmd gMeanLookEyeAffineAnimCmds1[] =
 {
     AFFINEANIMCMD_FRAME(0x180, 0x180, 0, 0),
     AFFINEANIMCMD_FRAME(-0x20, 0x18, 0, 5),
@@ -219,20 +217,20 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gMeanLookEyeAffineA
     AFFINEANIMCMD_JUMP(1),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gMeanLookEyeAffineAnimCmds2[] =
+const union AffineAnimCmd gMeanLookEyeAffineAnimCmds2[] =
 {
     AFFINEANIMCMD_FRAME(0x30, 0x30, 0, 0),
     AFFINEANIMCMD_FRAME(0x20, 0x20, 0, 6),
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gMeanLookEyeAffineAnimTable[] =
+const union AffineAnimCmd *const gMeanLookEyeAffineAnimTable[] =
 {
     gMeanLookEyeAffineAnimCmds1,
     gMeanLookEyeAffineAnimCmds2,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gMeanLookEyeSpriteTemplate =
+const struct SpriteTemplate gMeanLookEyeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_EYE,
     .paletteTag = ANIM_TAG_EYE,
@@ -243,7 +241,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gMeanLookEyeSprit
     .callback = AnimMeanLookEye,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSpikesSpriteTemplate =
+const struct SpriteTemplate gSpikesSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SPIKES,
     .paletteTag = ANIM_TAG_SPIKES,
@@ -254,7 +252,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSpikesSpriteTemp
     .callback = AnimSpikes,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gLeerAnimCmds[] =
+const union AnimCmd gLeerAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_FRAME(16, 3),
@@ -264,12 +262,12 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gLeerAnimCmds[] =
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gLeerAnimTable[] =
+const union AnimCmd *const gLeerAnimTable[] =
 {
     gLeerAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gLeerSpriteTemplate =
+const struct SpriteTemplate gLeerSpriteTemplate =
 {
     .tileTag = ANIM_TAG_LEER,
     .paletteTag = ANIM_TAG_LEER,
@@ -280,30 +278,30 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gLeerSpriteTempla
     .callback = AnimLeer,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gLetterZAnimCmds[] =
+const union AnimCmd gLetterZAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gLetterZAnimTable[] =
+const union AnimCmd *const gLetterZAnimTable[] =
 {
     gLetterZAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gLetterZAffineAnimCmds[] =
+const union AffineAnimCmd gLetterZAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(-7, -7, -3, 16),
     AFFINEANIMCMD_FRAME(7, 7, 3, 16),
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gLetterZAffineAnimTable[] =
+const union AffineAnimCmd *const gLetterZAffineAnimTable[] =
 {
     gLetterZAffineAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gLetterZSpriteTemplate =
+const struct SpriteTemplate gLetterZSpriteTemplate =
 {
     .tileTag = ANIM_TAG_LETTER_Z,
     .paletteTag = ANIM_TAG_LETTER_Z,
@@ -314,7 +312,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gLetterZSpriteTem
     .callback = AnimLetterZ,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gFangAnimCmds[] =
+const union AnimCmd gFangAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_FRAME(16, 16),
@@ -323,24 +321,24 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gFangAnimCmds[] =
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gFangAnimTable[] =
+const union AnimCmd *const gFangAnimTable[] =
 {
     gFangAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gFangAffineAnimCmds[] =
+const union AffineAnimCmd gFangAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(0x200, 0x200, 0, 0),
     AFFINEANIMCMD_FRAME(-0x20, -0x20, 0, 8),
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gFangAffineAnimTable[] =
+const union AffineAnimCmd *const gFangAffineAnimTable[] =
 {
     gFangAffineAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gFangSpriteTemplate =
+const struct SpriteTemplate gFangSpriteTemplate =
 {
     .tileTag = ANIM_TAG_FANG_ATTACK,
     .paletteTag = ANIM_TAG_FANG_ATTACK,
@@ -351,27 +349,27 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gFangSpriteTempla
     .callback = AnimFang,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSpotlightAffineAnimCmds1[] =
+const union AffineAnimCmd gSpotlightAffineAnimCmds1[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x180, 0, 0),
     AFFINEANIMCMD_FRAME(0x10, 0x0, 0, 20),
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSpotlightAffineAnimCmds2[] =
+const union AffineAnimCmd gSpotlightAffineAnimCmds2[] =
 {
     AFFINEANIMCMD_FRAME(0x140, 0x180, 0, 0),
     AFFINEANIMCMD_FRAME(-0x10, 0x0, 0, 19),
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gSpotlightAffineAnimTable[] =
+const union AffineAnimCmd *const gSpotlightAffineAnimTable[] =
 {
     gSpotlightAffineAnimCmds1,
     gSpotlightAffineAnimCmds2,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSpotlightSpriteTemplate =
+const struct SpriteTemplate gSpotlightSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SPOTLIGHT,
     .paletteTag = ANIM_TAG_SPOTLIGHT,
@@ -382,7 +380,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSpotlightSpriteT
     .callback = AnimSpotlight,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gClappingHandSpriteTemplate =
+const struct SpriteTemplate gClappingHandSpriteTemplate =
 {
     .tileTag = ANIM_TAG_TAG_HAND,
     .paletteTag = ANIM_TAG_TAG_HAND,
@@ -393,7 +391,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gClappingHandSpri
     .callback = AnimClappingHand,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gClappingHand2SpriteTemplate =
+const struct SpriteTemplate gClappingHand2SpriteTemplate =
 {
     .tileTag = ANIM_TAG_TAG_HAND,
     .paletteTag = ANIM_TAG_TAG_HAND,
@@ -404,7 +402,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gClappingHand2Spr
     .callback = AnimClappingHand2,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gRapidSpinAnimCmds[] =
+const union AnimCmd gRapidSpinAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 2),
     ANIMCMD_FRAME(8, 2),
@@ -412,12 +410,12 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gRapidSpinAnimCmds[] =
     ANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gRapidSpinAnimTable[] =
+const union AnimCmd *const gRapidSpinAnimTable[] =
 {
     gRapidSpinAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gRapidSpinSpriteTemplate =
+const struct SpriteTemplate gRapidSpinSpriteTemplate =
 {
     .tileTag = ANIM_TAG_RAPID_SPIN,
     .paletteTag = ANIM_TAG_RAPID_SPIN,
@@ -428,7 +426,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gRapidSpinSpriteT
     .callback = AnimRapidSpin,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd sAffineAnims_Torment[] =
+const union AffineAnimCmd sAffineAnims_Torment[] =
 {
     AFFINEANIMCMD_FRAME(-12, 8, 0, 4),
     AFFINEANIMCMD_FRAME(20, -20, 0, 4),
@@ -436,18 +434,18 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd sAffineAnims_Tormen
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gTriAttackTriangleAnimCmds[] =
+const union AnimCmd gTriAttackTriangleAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gTriAttackTriangleAnimTable[] =
+const union AnimCmd *const gTriAttackTriangleAnimTable[] =
 {
     gTriAttackTriangleAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gTriAttackTriangleAffineAnimCmds[] =
+const union AffineAnimCmd gTriAttackTriangleAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 5, 40),
     AFFINEANIMCMD_FRAME(0, 0, 10, 10),
@@ -456,12 +454,12 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gTriAttackTriangleA
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gTriAttackTriangleAffineAnimTable[] =
+const union AffineAnimCmd *const gTriAttackTriangleAffineAnimTable[] =
 {
     gTriAttackTriangleAffineAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gTriAttackTriangleSpriteTemplate =
+const struct SpriteTemplate gTriAttackTriangleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_TRI_ATTACK_TRIANGLE,
     .paletteTag = ANIM_TAG_TRI_ATTACK_TRIANGLE,
@@ -472,7 +470,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gTriAttackTriangl
     .callback = AnimTriAttackTriangle,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gEclipsingOrbAnimCmds[] =
+const union AnimCmd gEclipsingOrbAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_FRAME(16, 3),
@@ -485,12 +483,12 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gEclipsingOrbAnimCmds[] =
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gEclipsingOrbAnimTable[] =
+const union AnimCmd *const gEclipsingOrbAnimTable[] =
 {
     gEclipsingOrbAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gEclipsingOrbSpriteTemplate =
+const struct SpriteTemplate gEclipsingOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ECLIPSING_ORB,
     .paletteTag = ANIM_TAG_ECLIPSING_ORB,
@@ -501,7 +499,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gEclipsingOrbSpri
     .callback = AnimSpriteOnMonPos,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd DefenseCurlDeformMonAffineAnimCmds[] =
+const union AffineAnimCmd DefenseCurlDeformMonAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(-12, 20, 0, 8),
     AFFINEANIMCMD_FRAME(12, -20, 0, 8),
@@ -509,7 +507,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd DefenseCurlDeformMo
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBatonPassPokeballSpriteTemplate =
+const struct SpriteTemplate gBatonPassPokeballSpriteTemplate =
 {
     .tileTag = ANIM_TAG_POKEBALL,
     .paletteTag = ANIM_TAG_POKEBALL,
@@ -520,7 +518,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBatonPassPokebal
     .callback = AnimBatonPassPokeball,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gWishStarSpriteTemplate =
+const struct SpriteTemplate gWishStarSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GOLD_STARS,
     .paletteTag = ANIM_TAG_GOLD_STARS,
@@ -531,7 +529,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gWishStarSpriteTe
     .callback = AnimWishStar,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gMiniTwinklingStarSpriteTemplate =
+const struct SpriteTemplate gMiniTwinklingStarSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GOLD_STARS,
     .paletteTag = ANIM_TAG_GOLD_STARS,
@@ -542,7 +540,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gMiniTwinklingSta
     .callback = AnimMiniTwinklingStar,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gStockpileDeformMonAffineAnimCmds[] =
+const union AffineAnimCmd gStockpileDeformMonAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(8, -8, 0, 12),
     AFFINEANIMCMD_FRAME(-16, 16, 0, 12),
@@ -551,7 +549,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gStockpileDeformMon
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSpitUpDeformMonAffineAnimCmds[] =
+const union AffineAnimCmd gSpitUpDeformMonAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(0, 6, 0, 20),
     AFFINEANIMCMD_FRAME(0, 0, 0, 20),
@@ -562,7 +560,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSpitUpDeformMonAff
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSwallowBlueOrbSpriteTemplate =
+const struct SpriteTemplate gSwallowBlueOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_BLUE_ORB,
     .paletteTag = ANIM_TAG_BLUE_ORB,
@@ -573,7 +571,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSwallowBlueOrbSp
     .callback = AnimSwallowBlueOrb,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSwallowDeformMonAffineAnimCmds[] =
+const union AffineAnimCmd gSwallowDeformMonAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(0, 6, 0, 20),
     AFFINEANIMCMD_FRAME(0, 0, 0, 20),
@@ -583,7 +581,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSwallowDeformMonAf
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const s8 gMorningSunLightBeamCoordsTable[] =
+const s8 gMorningSunLightBeamCoordsTable[] =
 {
     0xE8,
     0x18,
@@ -591,33 +589,33 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const s8 gMorningSunLightBeamCoordsTable[] =
     0x00,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gGreenStarAnimCmds1[] =
+const union AnimCmd gGreenStarAnimCmds1[] =
 {
     ANIMCMD_FRAME(0, 6),
     ANIMCMD_FRAME(4, 6),
     ANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gGreenStarAnimCmds2[] =
+const union AnimCmd gGreenStarAnimCmds2[] =
 {
     ANIMCMD_FRAME(8, 6),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gGreenStarAnimCmds3[] =
+const union AnimCmd gGreenStarAnimCmds3[] =
 {
     ANIMCMD_FRAME(12, 6),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gGreenStarAnimTable[] =
+const union AnimCmd *const gGreenStarAnimTable[] =
 {
     gGreenStarAnimCmds1,
     gGreenStarAnimCmds2,
     gGreenStarAnimCmds3,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gGreenStarSpriteTemplate =
+const struct SpriteTemplate gGreenStarSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GREEN_STAR,
     .paletteTag = ANIM_TAG_GREEN_STAR,
@@ -628,7 +626,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gGreenStarSpriteT
     .callback = AnimGreenStar,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const s8 gDoomDesireLightBeamCoordTable[] =
+const s8 gDoomDesireLightBeamCoordTable[] =
 {
     0x78,
     0x50,
@@ -636,7 +634,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const s8 gDoomDesireLightBeamCoordTable[] =
     0x00,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const u8 gDoomDesireLightBeamDelayTable[] =
+const u8 gDoomDesireLightBeamDelayTable[] =
 {
     0,
     0,
@@ -645,7 +643,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const u8 gDoomDesireLightBeamDelayTable[] =
     50,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gStrongFrustrationAffineAnimCmds[] =
+const union AffineAnimCmd gStrongFrustrationAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(0, -15, 0, 7),
     AFFINEANIMCMD_FRAME(0, 15, 0, 7),
@@ -653,7 +651,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gStrongFrustrationA
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gWeakFrustrationAngerMarkSpriteTemplate =
+const struct SpriteTemplate gWeakFrustrationAngerMarkSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ANGER,
     .paletteTag = ANIM_TAG_ANGER,
@@ -664,7 +662,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gWeakFrustrationA
     .callback = AnimWeakFrustrationAngerMark,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gSweetScentPetalAnimCmds1[] =
+const union AnimCmd gSweetScentPetalAnimCmds1[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_FRAME(1, 8),
@@ -677,7 +675,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gSweetScentPetalAnimCmds1
     ANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gSweetScentPetalAnimCmds2[] =
+const union AnimCmd gSweetScentPetalAnimCmds2[] =
 {
     ANIMCMD_FRAME(0, 8, .hFlip = TRUE),
     ANIMCMD_FRAME(1, 8, .hFlip = TRUE),
@@ -690,20 +688,20 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gSweetScentPetalAnimCmds2
     ANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gSweetScentPetalAnimCmds3[] =
+const union AnimCmd gSweetScentPetalAnimCmds3[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gSweetScentPetalAnimCmdTable[] =
+const union AnimCmd *const gSweetScentPetalAnimCmdTable[] =
 {
     gSweetScentPetalAnimCmds1,
     gSweetScentPetalAnimCmds2,
     gSweetScentPetalAnimCmds3,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSweetScentPetalSpriteTemplate =
+const struct SpriteTemplate gSweetScentPetalSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PINK_PETAL,
     .paletteTag = ANIM_TAG_PINK_PETAL,
@@ -714,10 +712,10 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSweetScentPetalS
     .callback = AnimSweetScentPetal,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const u16 sUnusedPalette[] =
+const u16 sUnusedPalette[] =
 INCGFX_U16("graphics/battle_anims/unused/unknown.pal", ".gbapal");
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gPainSplitAnimCmds[] =
+const union AnimCmd gPainSplitAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(4, 9),
@@ -725,12 +723,12 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gPainSplitAnimCmds[] =
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gPainSplitAnimCmdTable[] =
+const union AnimCmd *const gPainSplitAnimCmdTable[] =
 {
     gPainSplitAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gPainSplitProjectileSpriteTemplate =
+const struct SpriteTemplate gPainSplitProjectileSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PAIN_SPLIT,
     .paletteTag = ANIM_TAG_PAIN_SPLIT,
@@ -741,7 +739,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gPainSplitProject
     .callback = AnimPainSplitProjectile,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gFlatterConfettiSpriteTemplate =
+const struct SpriteTemplate gFlatterConfettiSpriteTemplate =
 {
     .tileTag = ANIM_TAG_CONFETTI,
     .paletteTag = ANIM_TAG_CONFETTI,
@@ -752,7 +750,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gFlatterConfettiS
     .callback = AnimFlatterConfetti,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gFlatterSpotlightSpriteTemplate =
+const struct SpriteTemplate gFlatterSpotlightSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SPOTLIGHT,
     .paletteTag = ANIM_TAG_SPOTLIGHT,
@@ -763,7 +761,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gFlatterSpotlight
     .callback = AnimFlatterSpotlight,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gReversalOrbSpriteTemplate =
+const struct SpriteTemplate gReversalOrbSpriteTemplate =
 {
     .tileTag = ANIM_TAG_BLUE_ORB,
     .paletteTag = ANIM_TAG_BLUE_ORB,
@@ -774,7 +772,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gReversalOrbSprit
     .callback = AnimReversalOrb,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gDeepInhaleAffineAnimCmds[] =
+const union AffineAnimCmd gDeepInhaleAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(16, 0, 0, 4),
     AFFINEANIMCMD_FRAME(0, -3, 0, 16),
@@ -784,7 +782,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gDeepInhaleAffineAn
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gYawnCloudAffineAnimCmds1[] =
+const union AffineAnimCmd gYawnCloudAffineAnimCmds1[] =
 {
     AFFINEANIMCMD_FRAME(0x80, 0x80, 0, 0),
     AFFINEANIMCMD_FRAME(-8, -8, 0, 8),
@@ -792,7 +790,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gYawnCloudAffineAni
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gYawnCloudAffineAnimCmds2[] =
+const union AffineAnimCmd gYawnCloudAffineAnimCmds2[] =
 {
     AFFINEANIMCMD_FRAME(0xC0, 0xC0, 0, 0),
     AFFINEANIMCMD_FRAME(8, 8, 0, 8),
@@ -800,7 +798,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gYawnCloudAffineAni
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gYawnCloudAffineAnimCmds3[] =
+const union AffineAnimCmd gYawnCloudAffineAnimCmds3[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(8, 8, 0, 8),
@@ -808,14 +806,14 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gYawnCloudAffineAni
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gYawnCloudAffineAnimTable[] =
+const union AffineAnimCmd *const gYawnCloudAffineAnimTable[] =
 {
     gYawnCloudAffineAnimCmds1,
     gYawnCloudAffineAnimCmds2,
     gYawnCloudAffineAnimCmds3,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gYawnCloudSpriteTemplate =
+const struct SpriteTemplate gYawnCloudSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PINK_CLOUD,
     .paletteTag = ANIM_TAG_PINK_CLOUD,
@@ -826,7 +824,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gYawnCloudSpriteT
     .callback = AnimYawnCloud,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSmokeBallEscapeCloudAffineAnimCmds1[] =
+const union AffineAnimCmd gSmokeBallEscapeCloudAffineAnimCmds1[] =
 {
     AFFINEANIMCMD_FRAME(0x80, 0x80, 0, 0),
     AFFINEANIMCMD_FRAME(-4, -6, 0, 16),
@@ -834,7 +832,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSmokeBallEscapeClo
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSmokeBallEscapeCloudAffineAnimCmds2[] =
+const union AffineAnimCmd gSmokeBallEscapeCloudAffineAnimCmds2[] =
 {
     AFFINEANIMCMD_FRAME(0xC0, 0xC0, 0, 0),
     AFFINEANIMCMD_FRAME(4, 6, 0, 16),
@@ -842,7 +840,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSmokeBallEscapeClo
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSmokeBallEscapeCloudAffineAnimCmds3[] =
+const union AffineAnimCmd gSmokeBallEscapeCloudAffineAnimCmds3[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(4, 6, 0, 16),
@@ -850,7 +848,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSmokeBallEscapeClo
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSmokeBallEscapeCloudAffineAnimCmds4[] =
+const union AffineAnimCmd gSmokeBallEscapeCloudAffineAnimCmds4[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(8, 10, 0, 30),
@@ -858,7 +856,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSmokeBallEscapeClo
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gSmokeBallEscapeCloudAffineAnimTable[] =
+const union AffineAnimCmd *const gSmokeBallEscapeCloudAffineAnimTable[] =
 {
     gSmokeBallEscapeCloudAffineAnimCmds1,
     gSmokeBallEscapeCloudAffineAnimCmds2,
@@ -866,7 +864,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gSmokeBallEs
     gSmokeBallEscapeCloudAffineAnimCmds4,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSmokeBallEscapeCloudSpriteTemplate =
+const struct SpriteTemplate gSmokeBallEscapeCloudSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PINK_CLOUD,
     .paletteTag = ANIM_TAG_PINK_CLOUD,
@@ -877,7 +875,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSmokeBallEscapeC
     .callback = AnimSmokeBallEscapeCloud,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gFacadeSquishAffineAnimCmds[] =
+const union AffineAnimCmd gFacadeSquishAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(-16, 16, 0, 6),
     AFFINEANIMCMD_FRAME(16, -16, 0, 12),
@@ -885,7 +883,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gFacadeSquishAffine
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gFacadeSweatDropSpriteTemplate =
+const struct SpriteTemplate gFacadeSweatDropSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SWEAT_DROP,
     .paletteTag = ANIM_TAG_SWEAT_DROP,
@@ -896,7 +894,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gFacadeSweatDropS
     .callback = AnimFacadeSweatDrop,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const u16 gFacadeBlendColors[] =
+const u16 gFacadeBlendColors[] =
 {
     RGB(28, 25,  1),
     RGB(28, 21,  5),
@@ -924,27 +922,27 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const u16 gFacadeBlendColors[] =
     RGB(29, 27,  0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gRoarNoiseLineAnimCmds1[] =
+const union AnimCmd gRoarNoiseLineAnimCmds1[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_FRAME(16, 3),
     ANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gRoarNoiseLineAnimCmds2[] =
+const union AnimCmd gRoarNoiseLineAnimCmds2[] =
 {
     ANIMCMD_FRAME(32, 3),
     ANIMCMD_FRAME(48, 3),
     ANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gRoarNoiseLineAnimTable[] =
+const union AnimCmd *const gRoarNoiseLineAnimTable[] =
 {
     gRoarNoiseLineAnimCmds1,
     gRoarNoiseLineAnimCmds2,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gRoarNoiseLineSpriteTemplate =
+const struct SpriteTemplate gRoarNoiseLineSpriteTemplate =
 {
     .tileTag = ANIM_TAG_NOISE_LINE,
     .paletteTag = ANIM_TAG_NOISE_LINE,
@@ -955,7 +953,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gRoarNoiseLineSpr
     .callback = AnimRoarNoiseLine,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gGlareEyeDotSpriteTemplate =
+const struct SpriteTemplate gGlareEyeDotSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMALL_RED_EYE,
     .paletteTag = ANIM_TAG_SMALL_RED_EYE,
@@ -966,7 +964,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gGlareEyeDotSprit
     .callback = AnimGlareEyeDot,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gAssistPawprintSpriteTemplate =
+const struct SpriteTemplate gAssistPawprintSpriteTemplate =
 {
     .tileTag = ANIM_TAG_PAW_PRINT,
     .paletteTag = ANIM_TAG_PAW_PRINT,
@@ -977,26 +975,26 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gAssistPawprintSp
     .callback = AnimAssistPawprint,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gBarrageBallAffineAnimCmds1[] =
+const union AffineAnimCmd gBarrageBallAffineAnimCmds1[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, -4, 24),
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gBarrageBallAffineAnimCmds2[] =
+const union AffineAnimCmd gBarrageBallAffineAnimCmds2[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -64, 0),
     AFFINEANIMCMD_FRAME(0, 0, 4, 24),
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gBarrageBallAffineAnimTable[] =
+const union AffineAnimCmd *const gBarrageBallAffineAnimTable[] =
 {
     gBarrageBallAffineAnimCmds1,
     gBarrageBallAffineAnimCmds2,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBarrageBallSpriteTemplate =
+const struct SpriteTemplate gBarrageBallSpriteTemplate =
 {
     .tileTag = ANIM_TAG_RED_BALL,
     .paletteTag = ANIM_TAG_RED_BALL,
@@ -1007,7 +1005,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBarrageBallSprit
     .callback = SpriteCallbackDummy,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSmellingSaltsHandSpriteTemplate =
+const struct SpriteTemplate gSmellingSaltsHandSpriteTemplate =
 {
     .tileTag = ANIM_TAG_TAG_HAND,
     .paletteTag = ANIM_TAG_TAG_HAND,
@@ -1018,14 +1016,14 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSmellingSaltsHan
     .callback = AnimSmellingSaltsHand,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSmellingSaltsSquishAffineAnimCmds[] =
+const union AffineAnimCmd gSmellingSaltsSquishAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(0, -16, 0, 6),
     AFFINEANIMCMD_FRAME(0, 16, 0, 6),
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSmellingSaltExclamationSpriteTemplate =
+const struct SpriteTemplate gSmellingSaltExclamationSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SMELLINGSALT_EFFECT,
     .paletteTag = ANIM_TAG_SMELLINGSALT_EFFECT,
@@ -1036,7 +1034,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gSmellingSaltExcl
     .callback = AnimSmellingSaltExclamation,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gHelpingHandClapSpriteTemplate =
+const struct SpriteTemplate gHelpingHandClapSpriteTemplate =
 {
     .tileTag = ANIM_TAG_TAG_HAND,
     .paletteTag = ANIM_TAG_TAG_HAND,
@@ -1047,7 +1045,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gHelpingHandClapS
     .callback = AnimHelpingHandClap,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gForesightMagnifyingGlassSpriteTemplate =
+const struct SpriteTemplate gForesightMagnifyingGlassSpriteTemplate =
 {
     .tileTag = ANIM_TAG_MAGNIFYING_GLASS,
     .paletteTag = ANIM_TAG_MAGNIFYING_GLASS,
@@ -1058,7 +1056,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gForesightMagnify
     .callback = AnimForesightMagnifyingGlass,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gMeteorMashStarSpriteTemplate =
+const struct SpriteTemplate gMeteorMashStarSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GOLD_STARS,
     .paletteTag = ANIM_TAG_GOLD_STARS,
@@ -1069,7 +1067,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gMeteorMashStarSp
     .callback = AnimMeteorMashStar,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate sUnusedStarBurstSpriteTemplate =
+const struct SpriteTemplate sUnusedStarBurstSpriteTemplate =
 {
     .tileTag = ANIM_TAG_GOLD_STARS,
     .paletteTag = ANIM_TAG_GOLD_STARS,
@@ -1080,7 +1078,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate sUnusedStarBurstS
     .callback = AnimParticleBurst,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBlockXSpriteTemplate =
+const struct SpriteTemplate gBlockXSpriteTemplate =
 {
     .tileTag = ANIM_TAG_X_SIGN,
     .paletteTag = ANIM_TAG_X_SIGN,
@@ -1091,7 +1089,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gBlockXSpriteTemp
     .callback = AnimBlockX,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate sUnusedItemBagStealSpriteTemplate =
+const struct SpriteTemplate sUnusedItemBagStealSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ITEM_BAG,
     .paletteTag = ANIM_TAG_ITEM_BAG,
@@ -1102,39 +1100,39 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate sUnusedItemBagSte
     .callback = AnimUnusedItemBagSteal,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd gKnockOffStrikeAnimCmds[] =
+const union AnimCmd gKnockOffStrikeAnimCmds[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(64, 4),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AnimCmd *const gKnockOffStrikeAnimTable[] =
+const union AnimCmd *const gKnockOffStrikeAnimTable[] =
 {
     gKnockOffStrikeAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gKnockOffStrikeAffineanimCmds1[] =
+const union AffineAnimCmd gKnockOffStrikeAffineanimCmds1[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, -4, 8),
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gKnockOffStrikeAffineanimCmds2[] =
+const union AffineAnimCmd gKnockOffStrikeAffineanimCmds2[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 4, 8),
     AFFINEANIMCMD_END,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gKnockOffStrikeAffineAnimTable[] =
+const union AffineAnimCmd *const gKnockOffStrikeAffineAnimTable[] =
 {
     gKnockOffStrikeAffineanimCmds1,
     gKnockOffStrikeAffineanimCmds2,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gKnockOffStrikeSpriteTemplate =
+const struct SpriteTemplate gKnockOffStrikeSpriteTemplate =
 {
     .tileTag = ANIM_TAG_SLAM_HIT_2,
     .paletteTag = ANIM_TAG_SLAM_HIT_2,
@@ -1145,18 +1143,18 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gKnockOffStrikeSp
     .callback = AnimKnockOffStrike,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gRecycleSpriteAffineAnimCmds[] =
+const union AffineAnimCmd gRecycleSpriteAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, -4, 64),
     AFFINEANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd *const gRecycleSpriteAffineAnimTable[] =
+const union AffineAnimCmd *const gRecycleSpriteAffineAnimTable[] =
 {
     gRecycleSpriteAffineAnimCmds,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gRecycleSpriteTemplate =
+const struct SpriteTemplate gRecycleSpriteTemplate =
 {
     .tileTag = ANIM_TAG_RECYCLE,
     .paletteTag = ANIM_TAG_RECYCLE,
@@ -1167,7 +1165,7 @@ BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const struct SpriteTemplate gRecycleSpriteTem
     .callback = AnimRecycle,
 };
 
-BATTLE_ANIM_EFFECTS_3_INITIAL_DATA const union AffineAnimCmd gSlackOffSquishAffineAnimCmds[] =
+const union AffineAnimCmd gSlackOffSquishAffineAnimCmds[] =
 {
     AFFINEANIMCMD_FRAME(0, 16, 0, 4),
     AFFINEANIMCMD_FRAME(-2, 0, 0, 8),
@@ -1367,12 +1365,6 @@ static void AnimMeanLookEye_Step4(struct Sprite *sprite)
     }
 }
 
-void AnimTask_FadeScreenToWhite(u8 taskId)
-{
-    gTasks[taskId].func = FadeScreenToWhite_Step;
-    gAnimVisualTaskCount--;
-}
-
 void AnimTask_SetPsychicBackground(u8 taskId)
 {
     gTasks[taskId].func = SetPsychicBackground_Step;
@@ -1399,477 +1391,14 @@ static void SetPsychicBackground_Step(u8 taskId)
         DestroyTask(taskId);
 }
 
-void AnimTask_IsTargetPlayerSide(u8 taskId)
-{
-    if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_OPPONENT)
-        gBattleAnimArgs[ARG_RET_ID] = FALSE;
-    else
-        gBattleAnimArgs[ARG_RET_ID] = TRUE;
-
-    DestroyAnimVisualTask(taskId);
-}
-
-void AnimTask_IsHealingMove(u8 taskId)
-{
-    if (gAnimMoveDmg > 0)
-        gBattleAnimArgs[ARG_RET_ID] = FALSE;
-    else
-        gBattleAnimArgs[ARG_RET_ID] = TRUE;
-
-    DestroyAnimVisualTask(taskId);
-}
-
-void AnimSpotlight_Step2(struct Sprite *sprite)
-{
-    SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR | WINOUT_WINOBJ_BG_ALL | WINOUT_WINOBJ_OBJ | WINOUT_WINOBJ_CLR);
-#ifdef NON_MATCHING
-    SetGpuReg(REG_OFFSET_DISPCNT, GetGpuReg(REG_OFFSET_DISPCNT) ^ DISPCNT_OBJWIN_ON);
-#else
-    __asm__ volatile(
-        "movs r0, #0\n\t"
-        "bl GetGpuReg\n\t"
-        ".byte 0x01, 0x1c\n\t"  /* adds r1, r0, #0 */
-        ".byte 0x80, 0x22\n\t"  /* movs r2, #0x80 */
-        ".byte 0x12, 0x02\n\t"  /* lsls r2, r2, #8 */
-        ".byte 0x10, 0x1c\n\t"  /* adds r0, r2, #0 */
-        ".byte 0x41, 0x40\n\t"  /* eors r1, r0 */
-        ".byte 0x09, 0x04\n\t"  /* lsls r1, r1, #16 */
-        ".byte 0x09, 0x0c\n\t"  /* lsrs r1, r1, #16 */
-        "movs r0, #0\n\t"
-        "bl SetGpuReg\n\t"
-        : : : "r0", "r1", "r2", "lr");
-#endif
-    DestroyAnimSprite(sprite);
-}
-
-static void AnimSwallowBlueOrb(struct Sprite *sprite)
-{
-    switch (sprite->data[0])
-    {
-    case 0:
-        InitSpritePosToAnimAttacker(sprite, FALSE);
-        sprite->data[1] = 0x900;
-        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
-        sprite->data[0]++;
-        break;
-    case 1:
-        sprite->y2 -= sprite->data[1] >> 8;
-        sprite->data[1] -= 96;
-        if (sprite->y + sprite->y2 > sprite->data[2])
-            DestroyAnimSprite(sprite);
-        break;
-    }
-}
-
-void AnimTask_IsMonInvisible(u8 taskId)
-{
-    gBattleAnimArgs[ARG_RET_ID] = gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].invisible;
-    DestroyAnimVisualTask(taskId);
-}
-
-void AnimTask_CastformGfxDataChange(u8 taskId)
-{
-    HandleSpeciesGfxDataChange(gBattleAnimAttacker, gBattleAnimTarget, TRUE);
-    DestroyAnimVisualTask(taskId);
-}
-
-void AnimTask_MorningSunLightBeam(u8 taskId)
-{
-    struct BattleAnimBgData animBg;
-
-    switch (gTasks[taskId].data[0])
-    {
-    case 0:
-        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND | BLDCNT_TGT1_BG1);
-        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 16));
-        SetAnimBgAttribute(1, BG_ANIM_SCREEN_SIZE, 0);
-        SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
-        if (!IsContest())
-            SetAnimBgAttribute(1, BG_ANIM_CHAR_BASE_BLOCK, 1);
-
-        GetBattleAnimBg1Data(&animBg);
-        AnimLoadCompressedBgTilemapHandleContest(&animBg, &gBattleAnimMaskTilemap_LightBeam, FALSE);
-        if (IsContest())
-        {
-            gBattle_BG1_X = -56;
-            gBattle_BG1_Y = 0;
-        }
-        else
-        {
-            if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
-                gBattle_BG1_X = -135;
-            else
-                gBattle_BG1_X = -10;
-
-            gBattle_BG1_Y = 0;
-        }
-
-        AnimLoadCompressedBgGfx(animBg.bgId, gBattleAnimMaskImage_LightBeam, animBg.tilesOffset);
-        LoadCompressedPalette(gBattleAnimMaskPalette_LightBeam, BG_PLTT_ID(animBg.paletteId), PLTT_SIZE_4BPP);
-
-        gTasks[taskId].data[10] = gBattle_BG1_X;
-        gTasks[taskId].data[11] = gBattle_BG1_Y;
-
-        gTasks[taskId].data[0]++;
-        PlaySE12WithPanning(SE_M_MORNING_SUN, BattleAnimAdjustPanning(SOUND_PAN_ATTACKER));
-        break;
-    case 1:
-        if (gTasks[taskId].data[4]++ > 0)
-        {
-            gTasks[taskId].data[4] = 0;
-            if (++gTasks[taskId].data[1] > 12)
-                gTasks[taskId].data[1] = 12;
-
-            SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
-
-            if (gTasks[taskId].data[1] == 12)
-                gTasks[taskId].data[0]++;
-        }
-        break;
-    case 2:
-        if (--gTasks[taskId].data[1] < 0)
-            gTasks[taskId].data[1] = 0;
-
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
-
-        if (!gTasks[taskId].data[1])
-        {
-            gBattle_BG1_X = gMorningSunLightBeamCoordsTable[gTasks[taskId].data[2]] + gTasks[taskId].data[10];
-            if (++gTasks[taskId].data[2] == 4)
-                gTasks[taskId].data[0] = 4;
-            else
-                gTasks[taskId].data[0] = 3;
-        }
-        break;
-    case 3:
-        if (++gTasks[taskId].data[3] == 4)
-        {
-            gTasks[taskId].data[3] = 0;
-            gTasks[taskId].data[0] = 1;
-            PlaySE12WithPanning(SE_M_MORNING_SUN, BattleAnimAdjustPanning(SOUND_PAN_ATTACKER));
-        }
-        break;
-    case 4:
-        GetBattleAnimBg1Data(&animBg);
-        ClearBattleAnimBg(animBg.bgId);
-        if (!IsContest())
-            SetAnimBgAttribute(1, BG_ANIM_CHAR_BASE_BLOCK, 0);
-
-        SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
-        gBattle_BG1_X = 0;
-        gBattle_BG1_Y = 0;
-        SetGpuReg(REG_OFFSET_BLDCNT, 0);
-        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
-        DestroyAnimVisualTask(taskId);
-        break;
-    }
-}
-
 static void AnimGreenStar_Step1(struct Sprite *sprite);
 static void AnimGreenStar_Step2(struct Sprite *sprite);
 static void AnimGreenStar_Callback(struct Sprite *sprite);
 
-static void AnimGreenStar(struct Sprite *sprite)
+void AnimTask_FadeScreenToWhite(u8 taskId)
 {
-    s16 xOffset;
-    u8 spriteId1;
-    u8 spriteId2;
-
-    xOffset = Random2();
-    xOffset &= 0x3F;
-    if (xOffset > 31)
-        xOffset = 32 - xOffset;
-
-    sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X) + xOffset;
-    sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + 32;
-    sprite->data[1] = gBattleAnimArgs[0];
-    sprite->data[2] = gBattleAnimArgs[1];
-
-    spriteId1 = CreateSprite(&gGreenStarSpriteTemplate, sprite->x, sprite->y, sprite->subpriority + 1);
-    spriteId2 = CreateSprite(&gGreenStarSpriteTemplate, sprite->x, sprite->y, sprite->subpriority + 1);
-    StartSpriteAnim(&gSprites[spriteId1], 1);
-    StartSpriteAnim(&gSprites[spriteId2], 2);
-
-    gSprites[spriteId1].data[1] = gBattleAnimArgs[0];
-    gSprites[spriteId1].data[2] = gBattleAnimArgs[1];
-    gSprites[spriteId2].data[1] = gBattleAnimArgs[0];
-    gSprites[spriteId2].data[2] = gBattleAnimArgs[1];
-    gSprites[spriteId1].data[7] = -1;
-    gSprites[spriteId2].data[7] = -1;
-    gSprites[spriteId1].invisible = TRUE;
-    gSprites[spriteId2].invisible = TRUE;
-    gSprites[spriteId1].callback = AnimGreenStar_Callback;
-    gSprites[spriteId2].callback = AnimGreenStar_Callback;
-
-    sprite->data[6] = spriteId1;
-    sprite->data[7] = spriteId2;
-    sprite->callback = AnimGreenStar_Step1;
-}
-
-static void AnimGreenStar_Step1(struct Sprite *sprite)
-{
-    s16 delta = sprite->data[3] + sprite->data[2];
-    sprite->y2 -= delta >> 8;
-    sprite->data[3] += sprite->data[2];
-    sprite->data[3] &= 0xFF;
-    if (sprite->data[4] == 0 && sprite->y2 < -8)
-    {
-        gSprites[sprite->data[6]].invisible = FALSE;
-        sprite->data[4]++;
-    }
-
-    if (sprite->data[4] == 1 && sprite->y2 < -16)
-    {
-        gSprites[sprite->data[7]].invisible = FALSE;
-        sprite->data[4]++;
-    }
-
-    if (--sprite->data[1] == -1)
-    {
-        sprite->invisible = TRUE;
-        sprite->callback = AnimGreenStar_Step2;
-    }
-}
-
-static void AnimGreenStar_Step2(struct Sprite *sprite)
-{
-    if (gSprites[sprite->data[6]].callback == SpriteCallbackDummy
-     && gSprites[sprite->data[7]].callback == SpriteCallbackDummy)
-    {
-        DestroySprite(&gSprites[sprite->data[6]]);
-        DestroySprite(&gSprites[sprite->data[7]]);
-        DestroyAnimSprite(sprite);
-    }
-}
-
-static void AnimGreenStar_Callback(struct Sprite *sprite)
-{
-    if (!sprite->invisible)
-    {
-        s16 delta = sprite->data[3] + sprite->data[2];
-        sprite->y2 -= delta >> 8;
-        sprite->data[3] += sprite->data[2];
-        sprite->data[3] &= 0xFF;
-        if (--sprite->data[1] == -1)
-        {
-            sprite->invisible = TRUE;
-            sprite->callback = SpriteCallbackDummy;
-        }
-    }
-}
-
-void AnimTask_DoomDesireLightBeam(u8 taskId)
-{
-    struct BattleAnimBgData animBg;
-    u8 position;
-
-    switch (gTasks[taskId].data[0])
-    {
-    case 0:
-        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND | BLDCNT_TGT1_BG1);
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(3, 13));
-        SetAnimBgAttribute(1, BG_ANIM_SCREEN_SIZE, 0);
-        SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
-        if (!IsContest())
-            SetAnimBgAttribute(1, BG_ANIM_CHAR_BASE_BLOCK, 1);
-
-        GetBattleAnimBg1Data(&animBg);
-        AnimLoadCompressedBgTilemapHandleContest(&animBg, &gBattleAnimMaskTilemap_LightBeam, FALSE);
-        if (IsContest())
-        {
-            gBattle_BG1_X = -56;
-            gBattle_BG1_Y = 0;
-        }
-        else
-        {
-            position = GetBattlerPosition(gBattleAnimTarget);
-            if (IsDoubleBattle() == TRUE)
-            {
-                if (position == 1)
-                    gBattle_BG1_X = -155;
-                if (position == 3)
-                    gBattle_BG1_X = -115;
-                if (position == 0)
-                    gBattle_BG1_X = 14;
-                if (position == 2)
-                    gBattle_BG1_X = -20;
-            }
-            else
-            {
-                if (position == 1)
-                    gBattle_BG1_X = -135;
-                if (position == 0)
-                    gBattle_BG1_X = -10;
-            }
-
-            gBattle_BG1_Y = 0;
-        }
-
-        AnimLoadCompressedBgGfx(animBg.bgId, gBattleAnimMaskImage_LightBeam, animBg.tilesOffset);
-        LoadCompressedPalette(gBattleAnimMaskPalette_LightBeam, BG_PLTT_ID(animBg.paletteId), PLTT_SIZE_4BPP);
-        gTasks[taskId].data[10] = gBattle_BG1_X;
-        gTasks[taskId].data[11] = gBattle_BG1_Y;
-        gTasks[taskId].data[0]++;
-        break;
-    case 1:
-        gTasks[taskId].data[3] = 0;
-        if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_OPPONENT)
-            gBattle_BG1_X = gTasks[taskId].data[10] + gDoomDesireLightBeamCoordTable[gTasks[taskId].data[2]];
-        else
-            gBattle_BG1_X = gTasks[taskId].data[10] - gDoomDesireLightBeamCoordTable[gTasks[taskId].data[2]];
-
-        if (++gTasks[taskId].data[2] == 5)
-            gTasks[taskId].data[0] = 5;
-        else
-            gTasks[taskId].data[0]++;
-        break;
-    case 2:
-        if (--gTasks[taskId].data[1] <= 4)
-            gTasks[taskId].data[1] = 5;
-
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(3, gTasks[taskId].data[1]));
-        if (gTasks[taskId].data[1] == 5)
-            gTasks[taskId].data[0]++;
-        break;
-    case 3:
-        if (++gTasks[taskId].data[3] > gDoomDesireLightBeamDelayTable[gTasks[taskId].data[2]])
-            gTasks[taskId].data[0]++;
-        break;
-    case 4:
-        if (++gTasks[taskId].data[1] > 13)
-            gTasks[taskId].data[1] = 13;
-
-        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(3, gTasks[taskId].data[1]));
-        if (gTasks[taskId].data[1] == 13)
-            gTasks[taskId].data[0] = 1;
-        break;
-    case 5:
-        GetBattleAnimBg1Data(&animBg);
-        ClearBattleAnimBg(animBg.bgId);
-        if (!IsContest())
-            SetAnimBgAttribute(1, BG_ANIM_CHAR_BASE_BLOCK, 0);
-
-        SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
-        gBattle_BG1_X = 0;
-        gBattle_BG1_Y = 0;
-        SetGpuReg(REG_OFFSET_BLDCNT, 0);
-        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
-        DestroyAnimVisualTask(taskId);
-        break;
-    }
-}
-
-void AnimTask_TransformMon(u8 taskId)
-{
-    int i, j;
-    u8 position;
-    struct BattleAnimBgData animBg;
-    u8 *dest;
-    u8 *src;
-    u16 *bgTilemap;
-    u16 stretch;
-
-    switch (gTasks[taskId].data[0])
-    {
-    case 0:
-        SetGpuReg(REG_OFFSET_MOSAIC, 0);
-        if (GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker) == 1)
-            SetAnimBgAttribute(1, BG_ANIM_MOSAIC, 1);
-        else
-            SetAnimBgAttribute(2, BG_ANIM_MOSAIC, 1);
-
-        gTasks[taskId].data[10] = gBattleAnimArgs[0];
-        gTasks[taskId].data[0]++;
-        break;
-    case 1:
-        if (gTasks[taskId].data[2]++ > 1)
-        {
-            gTasks[taskId].data[2] = 0;
-            gTasks[taskId].data[1]++;
-            stretch = gTasks[taskId].data[1];
-            SetGpuReg(REG_OFFSET_MOSAIC, (u16)((stretch << 4) | stretch));
-            if (stretch == 15)
-                gTasks[taskId].data[0]++;
-        }
-        break;
-    case 2:
-        HandleSpeciesGfxDataChange(gBattleAnimAttacker, gBattleAnimTarget, gTasks[taskId].data[10]);
-        GetBgDataForTransform(&animBg, gBattleAnimAttacker);
-
-        if (IsContest())
-            position = B_POSITION_PLAYER_LEFT;
-        else
-            position = GetBattlerPosition(gBattleAnimAttacker);
-
-        src = gMonSpritesGfxPtr->sprites.ptr[position] + (gBattleMonForms[gBattleAnimAttacker] << 11);
-        dest = animBg.bgTiles;
-        CpuCopy32(src, dest, MON_PIC_SIZE);
-        LoadBgTiles(1, animBg.bgTiles, 0x800, animBg.tilesOffset);
-        if (IsContest())
-        {
-            if (IsSpeciesNotUnown(gContestResources->moveAnim->species) != IsSpeciesNotUnown(gContestResources->moveAnim->targetSpecies))
-            {
-                bgTilemap = (u16 *)animBg.bgTilemap;
-                for (i = 0; i < 8; i++)
-                {
-                    for (j = 0; j < 4; j++)
-                    {
-                        u16 temp = bgTilemap[j + i * 0x20];
-                        bgTilemap[j + i * 0x20] = bgTilemap[(7 - j) + i * 0x20];
-                        bgTilemap[(7 - j) + i * 0x20] = temp;
-                    }
-                }
-
-                for (i = 0; i < 8; i++)
-                {
-                    for (j = 0; j < 8; j++)
-                    {
-                       bgTilemap[j + i * 0x20] ^= 0x400;
-                    }
-                }
-            }
-
-            if (IsSpeciesNotUnown(gContestResources->moveAnim->targetSpecies))
-                gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].affineAnims = gAffineAnims_BattleSpriteContest;
-            else
-                gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].affineAnims = gAffineAnims_BattleSpriteOpponentSide;
-
-            StartSpriteAffineAnim(&gSprites[gBattlerSpriteIds[gBattleAnimAttacker]], BATTLER_AFFINE_NORMAL);
-        }
-
-        gTasks[taskId].data[0]++;
-        break;
-    case 3:
-        if (gTasks[taskId].data[2]++ > 1)
-        {
-            gTasks[taskId].data[2] = 0;
-            gTasks[taskId].data[1]--;
-            stretch = gTasks[taskId].data[1];
-            SetGpuReg(REG_OFFSET_MOSAIC, (u16)((stretch << 4) | stretch));
-
-            if (stretch == 0)
-                gTasks[taskId].data[0]++;
-        }
-        break;
-    case 4:
-        SetGpuReg(REG_OFFSET_MOSAIC, 0);
-        if (GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker) == 1)
-            SetAnimBgAttribute(1, BG_ANIM_MOSAIC, 0);
-        else
-            SetAnimBgAttribute(2, BG_ANIM_MOSAIC, 0);
-
-        if (!IsContest())
-        {
-            if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_OPPONENT)
-            {
-                if (gTasks[taskId].data[10] == 0)
-                    SetBattlerShadowSpriteCallback(gBattleAnimAttacker, gBattleSpritesDataPtr->battlerData[gBattleAnimAttacker].transformSpecies);
-            }
-        }
-
-        DestroyAnimVisualTask(taskId);
-        break;
-    }
+    gTasks[taskId].func = FadeScreenToWhite_Step;
+    gAnimVisualTaskCount--;
 }
 
 static void FadeScreenToWhite_Step(u8 taskId)
@@ -1997,6 +1526,26 @@ static void AnimFang(struct Sprite *sprite)
 static void AnimSpotlight_Step1(struct Sprite *sprite);
 extern void AnimSpotlight_Step2(struct Sprite *sprite);
 
+void AnimTask_IsTargetPlayerSide(u8 taskId)
+{
+    if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_OPPONENT)
+        gBattleAnimArgs[ARG_RET_ID] = FALSE;
+    else
+        gBattleAnimArgs[ARG_RET_ID] = TRUE;
+
+    DestroyAnimVisualTask(taskId);
+}
+
+void AnimTask_IsHealingMove(u8 taskId)
+{
+    if (gAnimMoveDmg > 0)
+        gBattleAnimArgs[ARG_RET_ID] = FALSE;
+    else
+        gBattleAnimArgs[ARG_RET_ID] = TRUE;
+
+    DestroyAnimVisualTask(taskId);
+}
+
 static void AnimSpotlight(struct Sprite *sprite)
 {
     SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR | WINOUT_WINOBJ_BG_ALL | WINOUT_WINOBJ_OBJ);
@@ -2056,6 +1605,29 @@ static void AnimSpotlight_Step1(struct Sprite *sprite)
 }
 
 void AnimClappingHand_Step(struct Sprite *sprite);
+
+void AnimSpotlight_Step2(struct Sprite *sprite)
+{
+    SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG_ALL | WINOUT_WIN01_OBJ | WINOUT_WIN01_CLR | WINOUT_WINOBJ_BG_ALL | WINOUT_WINOBJ_OBJ | WINOUT_WINOBJ_CLR);
+#ifdef NON_MATCHING
+    SetGpuReg(REG_OFFSET_DISPCNT, GetGpuReg(REG_OFFSET_DISPCNT) ^ DISPCNT_OBJWIN_ON);
+#else
+    __asm__ volatile(
+        "movs r0, #0\n\t"
+        "bl GetGpuReg\n\t"
+        ".byte 0x01, 0x1c\n\t"  /* adds r1, r0, #0 */
+        ".byte 0x80, 0x22\n\t"  /* movs r2, #0x80 */
+        ".byte 0x12, 0x02\n\t"  /* lsls r2, r2, #8 */
+        ".byte 0x10, 0x1c\n\t"  /* adds r0, r2, #0 */
+        ".byte 0x41, 0x40\n\t"  /* eors r1, r0 */
+        ".byte 0x09, 0x04\n\t"  /* lsls r1, r1, #16 */
+        ".byte 0x09, 0x0c\n\t"  /* lsrs r1, r1, #16 */
+        "movs r0, #0\n\t"
+        "bl SetGpuReg\n\t"
+        : : : "r0", "r1", "r2", "lr");
+#endif
+    DestroyAnimSprite(sprite);
+}
 
 void AnimClappingHand(struct Sprite *sprite)
 {
@@ -2693,6 +2265,25 @@ void AnimTask_SpitUpDeformMon(u8 taskId)
     }
 }
 
+static void AnimSwallowBlueOrb(struct Sprite *sprite)
+{
+    switch (sprite->data[0])
+    {
+    case 0:
+        InitSpritePosToAnimAttacker(sprite, FALSE);
+        sprite->data[1] = 0x900;
+        sprite->data[2] = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y_PIC_OFFSET);
+        sprite->data[0]++;
+        break;
+    case 1:
+        sprite->y2 -= sprite->data[1] >> 8;
+        sprite->data[1] -= 96;
+        if (sprite->y + sprite->y2 > sprite->data[2])
+            DestroyAnimSprite(sprite);
+        break;
+    }
+}
+
 void AnimTask_SwallowDeformMon(u8 taskId)
 {
     if (!gTasks[taskId].data[0])
@@ -2704,6 +2295,413 @@ void AnimTask_SwallowDeformMon(u8 taskId)
     {
         if (!RunAffineAnimFromTaskData(&gTasks[taskId]))
             DestroyAnimVisualTask(taskId);
+    }
+}
+
+void AnimTask_TransformMon(u8 taskId)
+{
+    int i, j;
+    u8 position;
+    struct BattleAnimBgData animBg;
+    u8 *dest;
+    u8 *src;
+    u16 *bgTilemap;
+    u16 stretch;
+
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        SetGpuReg(REG_OFFSET_MOSAIC, 0);
+        if (GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker) == 1)
+            SetAnimBgAttribute(1, BG_ANIM_MOSAIC, 1);
+        else
+            SetAnimBgAttribute(2, BG_ANIM_MOSAIC, 1);
+
+        gTasks[taskId].data[10] = gBattleAnimArgs[0];
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        if (gTasks[taskId].data[2]++ > 1)
+        {
+            gTasks[taskId].data[2] = 0;
+            gTasks[taskId].data[1]++;
+            stretch = gTasks[taskId].data[1];
+            SetGpuReg(REG_OFFSET_MOSAIC, (u16)((stretch << 4) | stretch));
+            if (stretch == 15)
+                gTasks[taskId].data[0]++;
+        }
+        break;
+    case 2:
+        HandleSpeciesGfxDataChange(gBattleAnimAttacker, gBattleAnimTarget, gTasks[taskId].data[10]);
+        GetBgDataForTransform(&animBg, gBattleAnimAttacker);
+
+        if (IsContest())
+            position = B_POSITION_PLAYER_LEFT;
+        else
+            position = GetBattlerPosition(gBattleAnimAttacker);
+
+        src = gMonSpritesGfxPtr->sprites.ptr[position] + (gBattleMonForms[gBattleAnimAttacker] << 11);
+        dest = animBg.bgTiles;
+        CpuCopy32(src, dest, MON_PIC_SIZE);
+        LoadBgTiles(1, animBg.bgTiles, 0x800, animBg.tilesOffset);
+        if (IsContest())
+        {
+            if (IsSpeciesNotUnown(gContestResources->moveAnim->species) != IsSpeciesNotUnown(gContestResources->moveAnim->targetSpecies))
+            {
+                bgTilemap = (u16 *)animBg.bgTilemap;
+                for (i = 0; i < 8; i++)
+                {
+                    for (j = 0; j < 4; j++)
+                    {
+                        u16 temp = bgTilemap[j + i * 0x20];
+                        bgTilemap[j + i * 0x20] = bgTilemap[(7 - j) + i * 0x20];
+                        bgTilemap[(7 - j) + i * 0x20] = temp;
+                    }
+                }
+
+                for (i = 0; i < 8; i++)
+                {
+                    for (j = 0; j < 8; j++)
+                    {
+                       bgTilemap[j + i * 0x20] ^= 0x400;
+                    }
+                }
+            }
+
+            if (IsSpeciesNotUnown(gContestResources->moveAnim->targetSpecies))
+                gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].affineAnims = gAffineAnims_BattleSpriteContest;
+            else
+                gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].affineAnims = gAffineAnims_BattleSpriteOpponentSide;
+
+            StartSpriteAffineAnim(&gSprites[gBattlerSpriteIds[gBattleAnimAttacker]], BATTLER_AFFINE_NORMAL);
+        }
+
+        gTasks[taskId].data[0]++;
+        break;
+    case 3:
+        if (gTasks[taskId].data[2]++ > 1)
+        {
+            gTasks[taskId].data[2] = 0;
+            gTasks[taskId].data[1]--;
+            stretch = gTasks[taskId].data[1];
+            SetGpuReg(REG_OFFSET_MOSAIC, (u16)((stretch << 4) | stretch));
+
+            if (stretch == 0)
+                gTasks[taskId].data[0]++;
+        }
+        break;
+    case 4:
+        SetGpuReg(REG_OFFSET_MOSAIC, 0);
+        if (GetBattlerSpriteBGPriorityRank(gBattleAnimAttacker) == 1)
+            SetAnimBgAttribute(1, BG_ANIM_MOSAIC, 0);
+        else
+            SetAnimBgAttribute(2, BG_ANIM_MOSAIC, 0);
+
+        if (!IsContest())
+        {
+            if (GetBattlerSide(gBattleAnimAttacker) == B_SIDE_OPPONENT)
+            {
+                if (gTasks[taskId].data[10] == 0)
+                    SetBattlerShadowSpriteCallback(gBattleAnimAttacker, gBattleSpritesDataPtr->battlerData[gBattleAnimAttacker].transformSpecies);
+            }
+        }
+
+        DestroyAnimVisualTask(taskId);
+        break;
+    }
+}
+
+void AnimTask_IsMonInvisible(u8 taskId)
+{
+    gBattleAnimArgs[ARG_RET_ID] = gSprites[gBattlerSpriteIds[gBattleAnimAttacker]].invisible;
+    DestroyAnimVisualTask(taskId);
+}
+
+void AnimTask_CastformGfxDataChange(u8 taskId)
+{
+    HandleSpeciesGfxDataChange(gBattleAnimAttacker, gBattleAnimTarget, TRUE);
+    DestroyAnimVisualTask(taskId);
+}
+
+void AnimTask_MorningSunLightBeam(u8 taskId)
+{
+    struct BattleAnimBgData animBg;
+
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND | BLDCNT_TGT1_BG1);
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(0, 16));
+        SetAnimBgAttribute(1, BG_ANIM_SCREEN_SIZE, 0);
+        SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
+        if (!IsContest())
+            SetAnimBgAttribute(1, BG_ANIM_CHAR_BASE_BLOCK, 1);
+
+        GetBattleAnimBg1Data(&animBg);
+        AnimLoadCompressedBgTilemapHandleContest(&animBg, &gBattleAnimMaskTilemap_LightBeam, FALSE);
+        if (IsContest())
+        {
+            gBattle_BG1_X = -56;
+            gBattle_BG1_Y = 0;
+        }
+        else
+        {
+            if (GetBattlerSide(gBattleAnimAttacker) != B_SIDE_PLAYER)
+                gBattle_BG1_X = -135;
+            else
+                gBattle_BG1_X = -10;
+
+            gBattle_BG1_Y = 0;
+        }
+
+        AnimLoadCompressedBgGfx(animBg.bgId, gBattleAnimMaskImage_LightBeam, animBg.tilesOffset);
+        LoadCompressedPalette(gBattleAnimMaskPalette_LightBeam, BG_PLTT_ID(animBg.paletteId), PLTT_SIZE_4BPP);
+
+        gTasks[taskId].data[10] = gBattle_BG1_X;
+        gTasks[taskId].data[11] = gBattle_BG1_Y;
+
+        gTasks[taskId].data[0]++;
+        PlaySE12WithPanning(SE_M_MORNING_SUN, BattleAnimAdjustPanning(SOUND_PAN_ATTACKER));
+        break;
+    case 1:
+        if (gTasks[taskId].data[4]++ > 0)
+        {
+            gTasks[taskId].data[4] = 0;
+            if (++gTasks[taskId].data[1] > 12)
+                gTasks[taskId].data[1] = 12;
+
+            SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
+
+            if (gTasks[taskId].data[1] == 12)
+                gTasks[taskId].data[0]++;
+        }
+        break;
+    case 2:
+        if (--gTasks[taskId].data[1] < 0)
+            gTasks[taskId].data[1] = 0;
+
+        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(gTasks[taskId].data[1], 16 - gTasks[taskId].data[1]));
+
+        if (!gTasks[taskId].data[1])
+        {
+            gBattle_BG1_X = gMorningSunLightBeamCoordsTable[gTasks[taskId].data[2]] + gTasks[taskId].data[10];
+            if (++gTasks[taskId].data[2] == 4)
+                gTasks[taskId].data[0] = 4;
+            else
+                gTasks[taskId].data[0] = 3;
+        }
+        break;
+    case 3:
+        if (++gTasks[taskId].data[3] == 4)
+        {
+            gTasks[taskId].data[3] = 0;
+            gTasks[taskId].data[0] = 1;
+            PlaySE12WithPanning(SE_M_MORNING_SUN, BattleAnimAdjustPanning(SOUND_PAN_ATTACKER));
+        }
+        break;
+    case 4:
+        GetBattleAnimBg1Data(&animBg);
+        ClearBattleAnimBg(animBg.bgId);
+        if (!IsContest())
+            SetAnimBgAttribute(1, BG_ANIM_CHAR_BASE_BLOCK, 0);
+
+        SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
+        gBattle_BG1_X = 0;
+        gBattle_BG1_Y = 0;
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        DestroyAnimVisualTask(taskId);
+        break;
+    }
+}
+
+static void AnimGreenStar(struct Sprite *sprite)
+{
+    s16 xOffset;
+    u8 spriteId1;
+    u8 spriteId2;
+
+    xOffset = Random2();
+    xOffset &= 0x3F;
+    if (xOffset > 31)
+        xOffset = 32 - xOffset;
+
+    sprite->x = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_X) + xOffset;
+    sprite->y = GetBattlerSpriteCoord(gBattleAnimAttacker, BATTLER_COORD_Y) + 32;
+    sprite->data[1] = gBattleAnimArgs[0];
+    sprite->data[2] = gBattleAnimArgs[1];
+
+    spriteId1 = CreateSprite(&gGreenStarSpriteTemplate, sprite->x, sprite->y, sprite->subpriority + 1);
+    spriteId2 = CreateSprite(&gGreenStarSpriteTemplate, sprite->x, sprite->y, sprite->subpriority + 1);
+    StartSpriteAnim(&gSprites[spriteId1], 1);
+    StartSpriteAnim(&gSprites[spriteId2], 2);
+
+    gSprites[spriteId1].data[1] = gBattleAnimArgs[0];
+    gSprites[spriteId1].data[2] = gBattleAnimArgs[1];
+    gSprites[spriteId2].data[1] = gBattleAnimArgs[0];
+    gSprites[spriteId2].data[2] = gBattleAnimArgs[1];
+    gSprites[spriteId1].data[7] = -1;
+    gSprites[spriteId2].data[7] = -1;
+    gSprites[spriteId1].invisible = TRUE;
+    gSprites[spriteId2].invisible = TRUE;
+    gSprites[spriteId1].callback = AnimGreenStar_Callback;
+    gSprites[spriteId2].callback = AnimGreenStar_Callback;
+
+    sprite->data[6] = spriteId1;
+    sprite->data[7] = spriteId2;
+    sprite->callback = AnimGreenStar_Step1;
+}
+
+static void AnimGreenStar_Step1(struct Sprite *sprite)
+{
+    s16 delta = sprite->data[3] + sprite->data[2];
+    sprite->y2 -= delta >> 8;
+    sprite->data[3] += sprite->data[2];
+    sprite->data[3] &= 0xFF;
+    if (sprite->data[4] == 0 && sprite->y2 < -8)
+    {
+        gSprites[sprite->data[6]].invisible = FALSE;
+        sprite->data[4]++;
+    }
+
+    if (sprite->data[4] == 1 && sprite->y2 < -16)
+    {
+        gSprites[sprite->data[7]].invisible = FALSE;
+        sprite->data[4]++;
+    }
+
+    if (--sprite->data[1] == -1)
+    {
+        sprite->invisible = TRUE;
+        sprite->callback = AnimGreenStar_Step2;
+    }
+}
+
+static void AnimGreenStar_Step2(struct Sprite *sprite)
+{
+    if (gSprites[sprite->data[6]].callback == SpriteCallbackDummy
+     && gSprites[sprite->data[7]].callback == SpriteCallbackDummy)
+    {
+        DestroySprite(&gSprites[sprite->data[6]]);
+        DestroySprite(&gSprites[sprite->data[7]]);
+        DestroyAnimSprite(sprite);
+    }
+}
+
+static void AnimGreenStar_Callback(struct Sprite *sprite)
+{
+    if (!sprite->invisible)
+    {
+        s16 delta = sprite->data[3] + sprite->data[2];
+        sprite->y2 -= delta >> 8;
+        sprite->data[3] += sprite->data[2];
+        sprite->data[3] &= 0xFF;
+        if (--sprite->data[1] == -1)
+        {
+            sprite->invisible = TRUE;
+            sprite->callback = SpriteCallbackDummy;
+        }
+    }
+}
+
+void AnimTask_DoomDesireLightBeam(u8 taskId)
+{
+    struct BattleAnimBgData animBg;
+    u8 position;
+
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT2_ALL | BLDCNT_EFFECT_BLEND | BLDCNT_TGT1_BG1);
+        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(3, 13));
+        SetAnimBgAttribute(1, BG_ANIM_SCREEN_SIZE, 0);
+        SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
+        if (!IsContest())
+            SetAnimBgAttribute(1, BG_ANIM_CHAR_BASE_BLOCK, 1);
+
+        GetBattleAnimBg1Data(&animBg);
+        AnimLoadCompressedBgTilemapHandleContest(&animBg, &gBattleAnimMaskTilemap_LightBeam, FALSE);
+        if (IsContest())
+        {
+            gBattle_BG1_X = -56;
+            gBattle_BG1_Y = 0;
+        }
+        else
+        {
+            position = GetBattlerPosition(gBattleAnimTarget);
+            if (IsDoubleBattle() == TRUE)
+            {
+                if (position == 1)
+                    gBattle_BG1_X = -155;
+                if (position == 3)
+                    gBattle_BG1_X = -115;
+                if (position == 0)
+                    gBattle_BG1_X = 14;
+                if (position == 2)
+                    gBattle_BG1_X = -20;
+            }
+            else
+            {
+                if (position == 1)
+                    gBattle_BG1_X = -135;
+                if (position == 0)
+                    gBattle_BG1_X = -10;
+            }
+
+            gBattle_BG1_Y = 0;
+        }
+
+        AnimLoadCompressedBgGfx(animBg.bgId, gBattleAnimMaskImage_LightBeam, animBg.tilesOffset);
+        LoadCompressedPalette(gBattleAnimMaskPalette_LightBeam, BG_PLTT_ID(animBg.paletteId), PLTT_SIZE_4BPP);
+        gTasks[taskId].data[10] = gBattle_BG1_X;
+        gTasks[taskId].data[11] = gBattle_BG1_Y;
+        gTasks[taskId].data[0]++;
+        break;
+    case 1:
+        gTasks[taskId].data[3] = 0;
+        if (GetBattlerSide(gBattleAnimTarget) == B_SIDE_OPPONENT)
+            gBattle_BG1_X = gTasks[taskId].data[10] + gDoomDesireLightBeamCoordTable[gTasks[taskId].data[2]];
+        else
+            gBattle_BG1_X = gTasks[taskId].data[10] - gDoomDesireLightBeamCoordTable[gTasks[taskId].data[2]];
+
+        if (++gTasks[taskId].data[2] == 5)
+            gTasks[taskId].data[0] = 5;
+        else
+            gTasks[taskId].data[0]++;
+        break;
+    case 2:
+        if (--gTasks[taskId].data[1] <= 4)
+            gTasks[taskId].data[1] = 5;
+
+        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(3, gTasks[taskId].data[1]));
+        if (gTasks[taskId].data[1] == 5)
+            gTasks[taskId].data[0]++;
+        break;
+    case 3:
+        if (++gTasks[taskId].data[3] > gDoomDesireLightBeamDelayTable[gTasks[taskId].data[2]])
+            gTasks[taskId].data[0]++;
+        break;
+    case 4:
+        if (++gTasks[taskId].data[1] > 13)
+            gTasks[taskId].data[1] = 13;
+
+        SetGpuReg(REG_OFFSET_BLDALPHA, (u16)BLDALPHA_BLEND(3, gTasks[taskId].data[1]));
+        if (gTasks[taskId].data[1] == 13)
+            gTasks[taskId].data[0] = 1;
+        break;
+    case 5:
+        GetBattleAnimBg1Data(&animBg);
+        ClearBattleAnimBg(animBg.bgId);
+        if (!IsContest())
+            SetAnimBgAttribute(1, BG_ANIM_CHAR_BASE_BLOCK, 0);
+
+        SetAnimBgAttribute(1, BG_ANIM_PRIORITY, 1);
+        gBattle_BG1_X = 0;
+        gBattle_BG1_Y = 0;
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        DestroyAnimVisualTask(taskId);
+        break;
     }
 }
 
@@ -3958,22 +3956,6 @@ void AnimTask_FacadeColorBlend(u8 taskId)
     gTasks[taskId].func = AnimTask_FacadeColorBlend_Step;
 }
 
-void AnimTask_StatusClearedEffect(u8 taskId)
-{
-    StartMonScrollingBgMask(
-        taskId,
-        0,
-        0x1A0,
-        gBattleAnimAttacker,
-        gBattleAnimArgs[0],
-        10,
-        2,
-        30,
-        gCureBubblesGfx,
-        gCureBubblesTilemap,
-        (const u32 *)((const u8 *)gCureBubblesTilemap - 0x20));  // == gCureBubblesPal in the JP layout
-}
-
 static void AnimTask_FacadeColorBlend_Step(u8 taskId)
 {
     if (gTasks[taskId].data[1])
@@ -3989,6 +3971,22 @@ static void AnimTask_FacadeColorBlend_Step(u8 taskId)
         BlendPalette(gTasks[taskId].data[2], 16, 0, RGB_BLACK);
         DestroyAnimVisualTask(taskId);
     }
+}
+
+void AnimTask_StatusClearedEffect(u8 taskId)
+{
+    StartMonScrollingBgMask(
+        taskId,
+        0,
+        0x1A0,
+        gBattleAnimAttacker,
+        gBattleAnimArgs[0],
+        10,
+        2,
+        30,
+        gCureBubblesGfx,
+        gCureBubblesTilemap,
+        (const u32 *)((const u8 *)gCureBubblesTilemap - 0x20));  // == gCureBubblesPal in the JP layout
 }
 
 static void AnimRoarNoiseLine(struct Sprite *sprite)

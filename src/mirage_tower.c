@@ -260,62 +260,6 @@ static const struct SpriteTemplate sSpriteTemplate_CeilingCrumbleLarge =
 };
 
 
-void SpriteCB_FallingFossil(struct Sprite *sprite)
-{
-    if (sFallingFossil->disintegrateIdx >= FOSSIL_DISINTEGRATE_LENGTH)
-    {
-        sprite->callback = SpriteCallbackDummy;
-    }
-    else if (sprite->y >= 96)
-    {
-        u8 i;
-
-        for (i = 0; i < 2; i++)
-            UpdateDisintegrationEffect(sFallingFossil->frameImageTiles, sFallingFossil->disintegrateRand[sFallingFossil->disintegrateIdx++], 0, 16, 0);
-
-        StartSpriteAnim(sprite, 0);
-    }
-    else
-    {
-        sprite->y++;
-    }
-}
-
-void UpdateDisintegrationEffect(u8 *dest, u16 counter, u8 bits, u8 size, bool8 mask)
-{
-    u8 heightTiles, height, widthTiles, width;
-    u16 var, baseOffset;
-    u8 col, row;
-    u8 flag, tileMask;
-
-    height = counter / size;
-    sDisintegrationEffectScratch[0] = height;
-
-    width = counter % size;
-    sDisintegrationEffectScratch[1] = width;
-
-    row = height & 7;
-    col = width & 7;
-    sDisintegrationEffectScratch[2] = height & 7;
-    sDisintegrationEffectScratch[3] = width & 7;
-
-    widthTiles = width / 8;
-    heightTiles = height / 8;
-    sDisintegrationEffectScratch[4] = width / 8;
-    sDisintegrationEffectScratch[5] = height / 8;
-
-    var = (size / 8) * (heightTiles * 64) + (widthTiles * 64);
-    sDisintegrationEffectScratch[6] = var;
-
-    baseOffset = var + ((row * 8) + col);
-    baseOffset /= 2;
-    sDisintegrationEffectScratch[7] = var + ((row * 8) + col);
-
-    flag = ((counter % 2) ^ 1);
-    tileMask = (bits << (flag << 2)) | 15 << (((flag ^ 1) << 2));
-    dest[baseOffset + (mask * 32)] &= tileMask;
-}
-
 bool8 IsMirageTowerVisible(void)
 {
     if (!(gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_ROUTE111) && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE111)))
@@ -788,4 +732,60 @@ static void Task_FossilFallAndSink(u8 taskId)
         break;
     }
     gTasks[taskId].tState++;
+}
+
+void SpriteCB_FallingFossil(struct Sprite *sprite)
+{
+    if (sFallingFossil->disintegrateIdx >= FOSSIL_DISINTEGRATE_LENGTH)
+    {
+        sprite->callback = SpriteCallbackDummy;
+    }
+    else if (sprite->y >= 96)
+    {
+        u8 i;
+
+        for (i = 0; i < 2; i++)
+            UpdateDisintegrationEffect(sFallingFossil->frameImageTiles, sFallingFossil->disintegrateRand[sFallingFossil->disintegrateIdx++], 0, 16, 0);
+
+        StartSpriteAnim(sprite, 0);
+    }
+    else
+    {
+        sprite->y++;
+    }
+}
+
+void UpdateDisintegrationEffect(u8 *dest, u16 counter, u8 bits, u8 size, bool8 mask)
+{
+    u8 heightTiles, height, widthTiles, width;
+    u16 var, baseOffset;
+    u8 col, row;
+    u8 flag, tileMask;
+
+    height = counter / size;
+    sDisintegrationEffectScratch[0] = height;
+
+    width = counter % size;
+    sDisintegrationEffectScratch[1] = width;
+
+    row = height & 7;
+    col = width & 7;
+    sDisintegrationEffectScratch[2] = height & 7;
+    sDisintegrationEffectScratch[3] = width & 7;
+
+    widthTiles = width / 8;
+    heightTiles = height / 8;
+    sDisintegrationEffectScratch[4] = width / 8;
+    sDisintegrationEffectScratch[5] = height / 8;
+
+    var = (size / 8) * (heightTiles * 64) + (widthTiles * 64);
+    sDisintegrationEffectScratch[6] = var;
+
+    baseOffset = var + ((row * 8) + col);
+    baseOffset /= 2;
+    sDisintegrationEffectScratch[7] = var + ((row * 8) + col);
+
+    flag = ((counter % 2) ^ 1);
+    tileMask = (bits << (flag << 2)) | 15 << (((flag ^ 1) << 2));
+    dest[baseOffset + (mask * 32)] &= tileMask;
 }
