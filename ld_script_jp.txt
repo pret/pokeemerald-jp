@@ -1780,7 +1780,7 @@ SECTIONS {
         src/mail.o(.rodata.mail_data);
         src/menu_helpers.o(.rodata.menu_helpers_swap_line_data);
         src/heal_location.o(.rodata);
-        src/region_map.o(.rodata.region_map_data);
+        src/region_map.o(.rodata);
         src/image_processing_effects.o(.rodata.image_processing_effects);
         src/decoration.o(.rodata.decoration_data);
         src/graphics.o(.rodata.slot_machine_gfx.gSlotMachineReelSymbol1Tiles);
@@ -2254,8 +2254,7 @@ SECTIONS {
         src/intro.o(.rodata.intro_game_freak_letter_template_data);
         src/intro.o(.rodata.intro_flygon_and_rayquaza_sprite_data);
         src/strings.o(.rodata.gText_Hoenn);
-        src/field_region_map.o(.rodata.sFieldRegionMapBgTemplates);
-        src/field_region_map.o(.rodata.sFieldRegionMapWindowTemplates);
+        src/field_region_map.o(.rodata);
         src/battle_anim_throw.o(.rodata.battle_anim_throw_static_data);
         src/hall_of_fame.o(.rodata.hall_of_fame_static_data);
         src/credits.o(.rodata.credits_static_data);
@@ -2733,7 +2732,7 @@ SECTIONS {
         src/pokemon_summary_screen.o(.rodata.pokemon_summary_layout_data);
         src/pokemon_summary_screen.o(.rodata.pokemon_summary_text_data);
         src/pokemon_summary_screen.o(.rodata.pokemon_summary_sprite_data);
-        src/pokedex_area_region_map.o(.rodata.pokedex_area_region_map_data);
+        src/pokedex_area_region_map.o(.rodata);
         src/battle_pyramid_bag.o(.rodata.battle_pyramid_bag_data);
         src/pokenav.o(.rodata);
         src/graphics.o(.rodata.pokenav_main_graphics);
@@ -2753,10 +2752,6 @@ SECTIONS {
         src/strings.o(.rodata.gText_CallCantBeMadeHere);
         src/pokenav_match_call_gfx.o(.rodata.pokenav_match_call_gfx_resources);
         src/pokenav_match_call_gfx.o(.rodata);
-        src/pokenav_region_map.o(.rodata.pokenav_region_map_info_palette);
-        src/graphics.o(.rodata.region_map_city_graphics.gRegionMapCityZoomTiles_Pal);
-        src/pokenav_region_map.o(.rodata.pokenav_region_map_resources);
-        src/graphics.o(.rodata.region_map_city_graphics.gRegionMapCityZoomText_Gfx);
         src/pokenav_region_map.o(.rodata);
         src/graphics.o(.rodata.pokenav_interface.gPokenavCondition_Pal);
         src/pokenav_conditions_gfx.o(.rodata.pokenav_condition_resources);

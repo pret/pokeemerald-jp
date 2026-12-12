@@ -12,8 +12,6 @@
 #include "constants/heal_locations.h"
 #include "constants/maps.h"
 
-#define REGION_MAP_DATA __attribute__((section(".rodata.region_map_data")))
-
 #define MAP_WIDTH 28
 #define MAP_HEIGHT 15
 #define MAPCURSOR_X_MIN 1
@@ -43,24 +41,38 @@ struct MultiNameFlyDest
     u16 flag;
 };
 
+static EWRAM_DATA struct RegionMap *sRegionMap = NULL;
+
+static EWRAM_DATA struct {
+    void (*callback)(void);
+    u16 state;
+    mapsec_u16_t mapSecId;
+    struct RegionMap regionMap;
+    u8 tileBuffer[0x1c0];
+    u8 nameBuffer[0x26]; // never read
+    bool8 choseFlyLocation;
+} *sFlyMap = NULL;
+
+static bool32 sDrawFlyDestTextWindow;
+
 static void SpriteCB_CursorMapFull(struct Sprite *sprite);
 static void CB_ExitFlyMap(void);
 
-REGION_MAP_DATA static const u16 sRegionMapCursorPal[] = INCGFX_U16("graphics/pokenav/region_map/cursor.pal", ".gbapal");
-REGION_MAP_DATA static const u32 sRegionMapCursorSmallGfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/cursor_small.png", ".4bpp.lz");
-REGION_MAP_DATA static const u32 sRegionMapCursorLargeGfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/cursor_large.png", ".4bpp.lz");
-REGION_MAP_DATA static const u16 sRegionMapBg_Pal[] = INCGFX_U16("graphics/pokenav/region_map/map.pal", ".gbapal");
-REGION_MAP_DATA static const u32 sRegionMapBg_GfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/map.png", ".8bpp.lz", "-num_tiles 233 -Wnum_tiles");
-REGION_MAP_DATA static const u32 sRegionMapBg_TilemapLZ[] = INCGFX_U32("graphics/pokenav/region_map/map.bin", ".lz");
-REGION_MAP_DATA static const u16 sRegionMapPlayerIcon_BrendanPal[] = INCGFX_U16("graphics/pokenav/region_map/brendan_icon.png", ".gbapal");
-REGION_MAP_DATA static const u8 sRegionMapPlayerIcon_BrendanGfx[] = INCGFX_U8("graphics/pokenav/region_map/brendan_icon.png", ".4bpp");
-REGION_MAP_DATA static const u16 sRegionMapPlayerIcon_MayPal[] = INCGFX_U16("graphics/pokenav/region_map/may_icon.png", ".gbapal");
-REGION_MAP_DATA static const u8 sRegionMapPlayerIcon_MayGfx[] = INCGFX_U8("graphics/pokenav/region_map/may_icon.png", ".4bpp");
+static const u16 sRegionMapCursorPal[] = INCGFX_U16("graphics/pokenav/region_map/cursor.pal", ".gbapal");
+static const u32 sRegionMapCursorSmallGfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/cursor_small.png", ".4bpp.lz");
+static const u32 sRegionMapCursorLargeGfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/cursor_large.png", ".4bpp.lz");
+static const u16 sRegionMapBg_Pal[] = INCGFX_U16("graphics/pokenav/region_map/map.pal", ".gbapal");
+static const u32 sRegionMapBg_GfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/map.png", ".8bpp.lz", "-num_tiles 233 -Wnum_tiles");
+static const u32 sRegionMapBg_TilemapLZ[] = INCGFX_U32("graphics/pokenav/region_map/map.bin", ".lz");
+static const u16 sRegionMapPlayerIcon_BrendanPal[] = INCGFX_U16("graphics/pokenav/region_map/brendan_icon.png", ".gbapal");
+static const u8 sRegionMapPlayerIcon_BrendanGfx[] = INCGFX_U8("graphics/pokenav/region_map/brendan_icon.png", ".4bpp");
+static const u16 sRegionMapPlayerIcon_MayPal[] = INCGFX_U16("graphics/pokenav/region_map/may_icon.png", ".gbapal");
+static const u8 sRegionMapPlayerIcon_MayGfx[] = INCGFX_U8("graphics/pokenav/region_map/may_icon.png", ".4bpp");
 
 #include "data/region_map/region_map_layout.h"
 #include "data/region_map/region_map_entries.h"
 
-REGION_MAP_DATA static const mapsec_u16_t sRegionMap_SpecialPlaceLocations[][2] =
+static const mapsec_u16_t sRegionMap_SpecialPlaceLocations[][2] =
 {
     {MAPSEC_UNDERWATER_105,             MAPSEC_ROUTE_105},
     {MAPSEC_UNDERWATER_124,             MAPSEC_ROUTE_124},
@@ -92,14 +104,14 @@ REGION_MAP_DATA static const mapsec_u16_t sRegionMap_SpecialPlaceLocations[][2] 
     {MAPSEC_NONE,                       MAPSEC_NONE}
 };
 
-REGION_MAP_DATA static const mapsec_u16_t sMarineCaveMapSecIds[] =
+static const mapsec_u16_t sMarineCaveMapSecIds[] =
 {
     MAPSEC_MARINE_CAVE,
     MAPSEC_UNDERWATER_MARINE_CAVE,
     MAPSEC_UNDERWATER_MARINE_CAVE
 };
 
-REGION_MAP_DATA static const mapsec_u16_t sTerraOrMarineCaveMapSecIds[ABNORMAL_WEATHER_LOCATIONS] =
+static const mapsec_u16_t sTerraOrMarineCaveMapSecIds[ABNORMAL_WEATHER_LOCATIONS] =
 {
     [ABNORMAL_WEATHER_ROUTE_114_NORTH - 1] = MAPSEC_ROUTE_114,
     [ABNORMAL_WEATHER_ROUTE_114_SOUTH - 1] = MAPSEC_ROUTE_114,
@@ -121,7 +133,7 @@ REGION_MAP_DATA static const mapsec_u16_t sTerraOrMarineCaveMapSecIds[ABNORMAL_W
 
 #define MARINE_CAVE_COORD(location) (ABNORMAL_WEATHER_##location - MARINE_CAVE_LOCATIONS_START)
 
-REGION_MAP_DATA ALIGNED(4) static const struct UCoords16 sMarineCaveLocationCoords[MARINE_CAVE_LOCATIONS] =
+ALIGNED(4) static const struct UCoords16 sMarineCaveLocationCoords[MARINE_CAVE_LOCATIONS] =
 {
     [MARINE_CAVE_COORD(ROUTE_105_NORTH)] = {0, 10},
     [MARINE_CAVE_COORD(ROUTE_105_SOUTH)] = {0, 12},
@@ -133,26 +145,26 @@ REGION_MAP_DATA ALIGNED(4) static const struct UCoords16 sMarineCaveLocationCoor
     [MARINE_CAVE_COORD(ROUTE_129_EAST)]  = {24, 10}
 };
 
-REGION_MAP_DATA static const mapsec_u8_t sMapSecAquaHideoutOld[] =
+static const mapsec_u8_t sMapSecAquaHideoutOld[] =
 {
     MAPSEC_AQUA_HIDEOUT_OLD
 };
 
-REGION_MAP_DATA static const struct OamData sRegionMapCursorOam =
+static const struct OamData sRegionMapCursorOam =
 {
     .shape = SPRITE_SHAPE(16x16),
     .size = SPRITE_SIZE(16x16),
     .priority = 1
 };
 
-REGION_MAP_DATA static const union AnimCmd sRegionMapCursorAnim1[] =
+static const union AnimCmd sRegionMapCursorAnim1[] =
 {
     ANIMCMD_FRAME(0, 20),
     ANIMCMD_FRAME(4, 20),
     ANIMCMD_JUMP(0)
 };
 
-REGION_MAP_DATA static const union AnimCmd sRegionMapCursorAnim2[] =
+static const union AnimCmd sRegionMapCursorAnim2[] =
 {
     ANIMCMD_FRAME( 0, 10),
     ANIMCMD_FRAME(16, 10),
@@ -161,19 +173,19 @@ REGION_MAP_DATA static const union AnimCmd sRegionMapCursorAnim2[] =
     ANIMCMD_JUMP(0)
 };
 
-REGION_MAP_DATA static const union AnimCmd *const sRegionMapCursorAnimTable[] =
+static const union AnimCmd *const sRegionMapCursorAnimTable[] =
 {
     sRegionMapCursorAnim1,
     sRegionMapCursorAnim2
 };
 
-REGION_MAP_DATA static const struct SpritePalette sRegionMapCursorSpritePalette =
+static const struct SpritePalette sRegionMapCursorSpritePalette =
 {
     .data = sRegionMapCursorPal,
     .tag = TAG_CURSOR
 };
 
-REGION_MAP_DATA static const struct SpriteTemplate sRegionMapCursorSpriteTemplate =
+static const struct SpriteTemplate sRegionMapCursorSpriteTemplate =
 {
     .tileTag = TAG_CURSOR,
     .paletteTag = TAG_CURSOR,
@@ -184,39 +196,39 @@ REGION_MAP_DATA static const struct SpriteTemplate sRegionMapCursorSpriteTemplat
     .callback = SpriteCB_CursorMapFull
 };
 
-REGION_MAP_DATA static const struct OamData sRegionMapPlayerIconOam =
+static const struct OamData sRegionMapPlayerIconOam =
 {
     .shape = SPRITE_SHAPE(16x16),
     .size = SPRITE_SIZE(16x16),
     .priority = 2
 };
 
-REGION_MAP_DATA static const union AnimCmd sRegionMapPlayerIconAnim1[] =
+static const union AnimCmd sRegionMapPlayerIconAnim1[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_END
 };
 
-REGION_MAP_DATA static const union AnimCmd *const sRegionMapPlayerIconAnimTable[] =
+static const union AnimCmd *const sRegionMapPlayerIconAnimTable[] =
 {
     sRegionMapPlayerIconAnim1
 };
 
 // Event islands that don't appear on map. (Southern Island does)
-REGION_MAP_DATA static const mapsec_u8_t sMapSecIdsOffMap[] =
+static const mapsec_u8_t sMapSecIdsOffMap[] =
 {
     MAPSEC_BIRTH_ISLAND,
     MAPSEC_FARAWAY_ISLAND,
     MAPSEC_NAVEL_ROCK
 };
 
-REGION_MAP_DATA static const u16 sRegionMapFramePal[] = INCGFX_U16("graphics/pokenav/region_map/frame.png", ".gbapal");
-REGION_MAP_DATA static const u32 sRegionMapFrameGfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/frame.png", ".4bpp.lz");
-REGION_MAP_DATA static const u32 sRegionMapFrameTilemapLZ[] = INCGFX_U32("graphics/pokenav/region_map/frame.bin", ".lz");
-REGION_MAP_DATA static const u16 sFlyTargetIcons_Pal[] = INCGFX_U16("graphics/pokenav/region_map/fly_target_icons.png", ".gbapal");
-REGION_MAP_DATA static const u32 sFlyTargetIcons_Gfx[] = INCGFX_U32("graphics/pokenav/region_map/fly_target_icons.png", ".4bpp.lz");
+static const u16 sRegionMapFramePal[] = INCGFX_U16("graphics/pokenav/region_map/frame.png", ".gbapal");
+static const u32 sRegionMapFrameGfxLZ[] = INCGFX_U32("graphics/pokenav/region_map/frame.png", ".4bpp.lz");
+static const u32 sRegionMapFrameTilemapLZ[] = INCGFX_U32("graphics/pokenav/region_map/frame.bin", ".lz");
+static const u16 sFlyTargetIcons_Pal[] = INCGFX_U16("graphics/pokenav/region_map/fly_target_icons.png", ".gbapal");
+static const u32 sFlyTargetIcons_Gfx[] = INCGFX_U32("graphics/pokenav/region_map/fly_target_icons.png", ".4bpp.lz");
 
-REGION_MAP_DATA static const u8 sMapHealLocations[][3] =
+static const u8 sMapHealLocations[][3] =
 {
     [MAPSEC_LITTLEROOT_TOWN] = {MAP_GROUP(MAP_LITTLEROOT_TOWN), MAP_NUM(MAP_LITTLEROOT_TOWN), HEAL_LOCATION_LITTLEROOT_TOWN_BRENDANS_HOUSE_2F},
     [MAPSEC_OLDALE_TOWN] = {MAP_GROUP(MAP_OLDALE_TOWN), MAP_NUM(MAP_OLDALE_TOWN), HEAL_LOCATION_OLDALE_TOWN},
@@ -270,13 +282,13 @@ REGION_MAP_DATA static const u8 sMapHealLocations[][3] =
     [MAPSEC_ROUTE_134] = {MAP_GROUP(MAP_ROUTE134), MAP_NUM(MAP_ROUTE134), HEAL_LOCATION_NONE},
 };
 
-REGION_MAP_DATA static const u8 *const sEverGrandeCityNames[] =
+static const u8 *const sEverGrandeCityNames[] =
 {
     gText_PokemonLeague,
     gText_PokemonCenter
 };
 
-REGION_MAP_DATA static const struct MultiNameFlyDest sMultiNameFlyDestinations[] =
+static const struct MultiNameFlyDest sMultiNameFlyDestinations[] =
 {
     {
         .name = sEverGrandeCityNames,
@@ -285,7 +297,7 @@ REGION_MAP_DATA static const struct MultiNameFlyDest sMultiNameFlyDestinations[]
     }
 };
 
-REGION_MAP_DATA static const struct BgTemplate sFlyMapBgTemplates[] =
+static const struct BgTemplate sFlyMapBgTemplates[] =
 {
     {
         .bg = 0,
@@ -314,7 +326,7 @@ REGION_MAP_DATA static const struct BgTemplate sFlyMapBgTemplates[] =
 };
 
 // JP uses narrower fly-map name and title windows.
-REGION_MAP_DATA static const struct WindowTemplate sFlyMapWindowTemplates[] =
+static const struct WindowTemplate sFlyMapWindowTemplates[] =
 {
     [WIN_MAPSEC_NAME] = {
         .bg = 0,
@@ -346,13 +358,13 @@ REGION_MAP_DATA static const struct WindowTemplate sFlyMapWindowTemplates[] =
     DUMMY_WIN_TEMPLATE
 };
 
-REGION_MAP_DATA static const struct SpritePalette sFlyTargetIconsSpritePalette =
+static const struct SpritePalette sFlyTargetIconsSpritePalette =
 {
     .data = sFlyTargetIcons_Pal,
     .tag = TAG_FLY_ICON
 };
 
-REGION_MAP_DATA static const mapsec_u16_t sRedOutlineFlyDestinations[][2] =
+static const mapsec_u16_t sRedOutlineFlyDestinations[][2] =
 {
     {
         FLAG_LANDMARK_BATTLE_FRONTIER,
@@ -364,57 +376,57 @@ REGION_MAP_DATA static const mapsec_u16_t sRedOutlineFlyDestinations[][2] =
     }
 };
 
-REGION_MAP_DATA static const struct OamData sFlyDestIcon_OamData =
+static const struct OamData sFlyDestIcon_OamData =
 {
     .shape = SPRITE_SHAPE(8x8),
     .size = SPRITE_SIZE(8x8),
     .priority = 2
 };
 
-REGION_MAP_DATA static const union AnimCmd sFlyDestIcon_Anim_8x8CanFly[] =
+static const union AnimCmd sFlyDestIcon_Anim_8x8CanFly[] =
 {
     ANIMCMD_FRAME( 0, 5),
     ANIMCMD_END
 };
 
-REGION_MAP_DATA static const union AnimCmd sFlyDestIcon_Anim_16x8CanFly[] =
+static const union AnimCmd sFlyDestIcon_Anim_16x8CanFly[] =
 {
     ANIMCMD_FRAME( 1, 5),
     ANIMCMD_END
 };
 
-REGION_MAP_DATA static const union AnimCmd sFlyDestIcon_Anim_8x16CanFly[] =
+static const union AnimCmd sFlyDestIcon_Anim_8x16CanFly[] =
 {
     ANIMCMD_FRAME( 3, 5),
     ANIMCMD_END
 };
 
-REGION_MAP_DATA static const union AnimCmd sFlyDestIcon_Anim_8x8CantFly[] =
+static const union AnimCmd sFlyDestIcon_Anim_8x8CantFly[] =
 {
     ANIMCMD_FRAME( 5, 5),
     ANIMCMD_END
 };
 
-REGION_MAP_DATA static const union AnimCmd sFlyDestIcon_Anim_16x8CantFly[] =
+static const union AnimCmd sFlyDestIcon_Anim_16x8CantFly[] =
 {
     ANIMCMD_FRAME( 6, 5),
     ANIMCMD_END
 };
 
-REGION_MAP_DATA static const union AnimCmd sFlyDestIcon_Anim_8x16CantFly[] =
+static const union AnimCmd sFlyDestIcon_Anim_8x16CantFly[] =
 {
     ANIMCMD_FRAME( 8, 5),
     ANIMCMD_END
 };
 
 // Only used by Battle Frontier
-REGION_MAP_DATA static const union AnimCmd sFlyDestIcon_Anim_RedOutline[] =
+static const union AnimCmd sFlyDestIcon_Anim_RedOutline[] =
 {
     ANIMCMD_FRAME(10, 5),
     ANIMCMD_END
 };
 
-REGION_MAP_DATA static const union AnimCmd *const sFlyDestIcon_Anims[] =
+static const union AnimCmd *const sFlyDestIcon_Anims[] =
 {
     [SPRITE_SHAPE(8x8)]       = sFlyDestIcon_Anim_8x8CanFly,
     [SPRITE_SHAPE(16x8)]      = sFlyDestIcon_Anim_16x8CanFly,
@@ -425,7 +437,7 @@ REGION_MAP_DATA static const union AnimCmd *const sFlyDestIcon_Anims[] =
     [FLYDESTICON_RED_OUTLINE] = sFlyDestIcon_Anim_RedOutline
 };
 
-REGION_MAP_DATA static const struct SpriteTemplate sFlyDestIconSpriteTemplate =
+static const struct SpriteTemplate sFlyDestIconSpriteTemplate =
 {
     .tileTag = TAG_FLY_ICON,
     .paletteTag = TAG_FLY_ICON,
@@ -481,7 +493,7 @@ __attribute__((naked)) void InitRegionMapData(struct RegionMap *regionMap, const
         "	ldr r0, _08122D30\n\t"
         "	b _08122D36\n\t"
         "	.align 2, 0\n\t"
-        "_08122D2C: .4byte gUnknown_2039E10\n\t"
+        "_08122D2C: .4byte sRegionMap\n\t"
         "_08122D30: .4byte ProcessRegionMapInput_Zoomed + 1\n\t"
         "_08122D34:\n\t"
         "	ldr r0, _08122D6C\n\t"
@@ -538,14 +550,14 @@ __attribute__((naked)) void InitRegionMapData(struct RegionMap *regionMap, const
     );
 }
 
-__attribute__((naked)) void sub_08122D94(void)
+__attribute__((naked)) void ShowRegionMapForPokedexAreaScreen(struct RegionMap *regionMap)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
         "	push {r4, lr}\n\t"
         "	ldr r4, _08122DB8\n\t"
         "	str r0, [r4]\n\t"
-        "	bl RegionMap_InitializeStateBasedOnPlayerLocation\n\t"
+        "	bl InitMapBasedOnPlayerLocation\n\t"
         "	ldr r2, [r4]\n\t"
         "	adds r0, r2, #0\n\t"
         "	adds r0, #0x54\n\t"
@@ -560,12 +572,12 @@ __attribute__((naked)) void sub_08122D94(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08122DB8: .4byte gUnknown_2039E10\n\t"
+        "_08122DB8: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) bool8 LoadRegionMapGfx()
+__attribute__((naked)) bool8 LoadRegionMapGfx(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -585,7 +597,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_08122DD8: .4byte gUnknown_2039E10\n\t"
+        "_08122DD8: .4byte sRegionMap\n\t"
         "_08122DDC: .4byte _08122DE0\n\t"
         "_08122DE0:\n\t"
         "	.4byte _08122E00\n\t"
@@ -612,7 +624,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	str r2, [sp]\n\t"
         "	b _08122E5E\n\t"
         "	.align 2, 0\n\t"
-        "_08122E1C: .4byte gUnknown_2039E10\n\t"
+        "_08122E1C: .4byte sRegionMap\n\t"
         "_08122E20: .4byte sRegionMapBg_GfxLZ\n\t"
         "_08122E24:\n\t"
         "	ldr r0, _08122E30\n\t"
@@ -647,7 +659,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	bl DecompressAndCopyTileDataToVram\n\t"
         "	b _08123020\n\t"
         "	.align 2, 0\n\t"
-        "_08122E68: .4byte gUnknown_2039E10\n\t"
+        "_08122E68: .4byte sRegionMap\n\t"
         "_08122E6C: .4byte sRegionMapBg_TilemapLZ\n\t"
         "_08122E70:\n\t"
         "	ldr r0, _08122E7C\n\t"
@@ -682,7 +694,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	b _08123020\n\t"
         "	.align 2, 0\n\t"
         "_08122EB4: .4byte sRegionMapCursorSmallGfxLZ\n\t"
-        "_08122EB8: .4byte gUnknown_2039E10\n\t"
+        "_08122EB8: .4byte sRegionMap\n\t"
         "_08122EBC:\n\t"
         "	ldr r0, _08122ED0\n\t"
         "	ldr r1, _08122ED4\n\t"
@@ -694,9 +706,9 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	b _08123020\n\t"
         "	.align 2, 0\n\t"
         "_08122ED0: .4byte sRegionMapCursorLargeGfxLZ\n\t"
-        "_08122ED4: .4byte gUnknown_2039E10\n\t"
+        "_08122ED4: .4byte sRegionMap\n\t"
         "_08122ED8:\n\t"
-        "	bl RegionMap_InitializeStateBasedOnPlayerLocation\n\t"
+        "	bl InitMapBasedOnPlayerLocation\n\t"
         "	ldr r4, _08122F18\n\t"
         "	ldr r2, [r4]\n\t"
         "	adds r0, r2, #0\n\t"
@@ -714,7 +726,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	ldr r1, [r4]\n\t"
         "	strh r0, [r1]\n\t"
         "	ldrh r0, [r1]\n\t"
-        "	bl get_flagnr_blue_points\n\t"
+        "	bl GetMapsecType\n\t"
         "	ldr r1, [r4]\n\t"
         "	strb r0, [r1, #2]\n\t"
         "	ldr r1, [r4]\n\t"
@@ -724,7 +736,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	bl GetMapName\n\t"
         "	b _08123020\n\t"
         "	.align 2, 0\n\t"
-        "_08122F18: .4byte gUnknown_2039E10\n\t"
+        "_08122F18: .4byte sRegionMap\n\t"
         "_08122F1C:\n\t"
         "	ldr r0, _08122F44\n\t"
         "	ldr r4, [r0]\n\t"
@@ -745,7 +757,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	bl CalcZoomScrollParams\n\t"
         "	b _08123020\n\t"
         "	.align 2, 0\n\t"
-        "_08122F44: .4byte gUnknown_2039E10\n\t"
+        "_08122F44: .4byte sRegionMap\n\t"
         "_08122F48:\n\t"
         "	adds r1, r4, #0\n\t"
         "	adds r1, #0x54\n\t"
@@ -787,7 +799,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	bl CalcZoomScrollParams\n\t"
         "	b _08123020\n\t"
         "_08122F98:\n\t"
-        "	bl RegionMap_GetPositionOfCursorWithinMapSection\n\t"
+        "	bl GetPositionOfCursorWithinMapSec\n\t"
         "	bl UpdateRegionMapVideoRegs\n\t"
         "	ldr r4, _0812301C\n\t"
         "	ldr r0, [r4]\n\t"
@@ -849,7 +861,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	movs r0, #0\n\t"
         "	b _0812302E\n\t"
         "	.align 2, 0\n\t"
-        "_0812301C: .4byte gUnknown_2039E10\n\t"
+        "_0812301C: .4byte sRegionMap\n\t"
         "_08123020:\n\t"
         "	ldr r0, _08123038\n\t"
         "	ldr r1, [r0]\n\t"
@@ -864,7 +876,7 @@ __attribute__((naked)) bool8 LoadRegionMapGfx()
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_08123038: .4byte gUnknown_2039E10\n\t"
+        "_08123038: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -895,7 +907,7 @@ __attribute__((naked)) void BlendRegionMap(u16 color, u32 coeff)
     );
 }
 
-__attribute__((naked)) void FreeRegionMapIconResources()
+__attribute__((naked)) void FreeRegionMapIconResources(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -933,12 +945,12 @@ __attribute__((naked)) void FreeRegionMapIconResources()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081230B4: .4byte gUnknown_2039E10\n\t"
+        "_081230B4: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) u8 DoRegionMapInputCallback()
+__attribute__((naked)) u8 DoRegionMapInputCallback(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -947,25 +959,17 @@ __attribute__((naked)) u8 DoRegionMapInputCallback()
         "	ldr r0, [r0]\n\t"
         "	ldr r0, [r0, #0x18]\n\t"
         "	bl _call_via_r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081230C4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081230CC: .4byte gUnknown_2039E10\n\t"
+        "_081230CC: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void ProcessRegionMapInput_Full(void)
+__attribute__((naked)) static u8 ProcessRegionMapInput_Full(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1051,7 +1055,7 @@ __attribute__((naked)) void ProcessRegionMapInput_Full(void)
         "	movs r4, #4\n\t"
         "	b _0812317E\n\t"
         "	.align 2, 0\n\t"
-        "_0812316C: .4byte gUnknown_2039E10\n\t"
+        "_0812316C: .4byte sRegionMap\n\t"
         "_08123170: .4byte gMain\n\t"
         "_08123174:\n\t"
         "	movs r0, #2\n\t"
@@ -1080,7 +1084,7 @@ __attribute__((naked)) void ProcessRegionMapInput_Full(void)
     );
 }
 
-__attribute__((naked)) void MoveRegionMapCursor_Full(void)
+__attribute__((naked)) static u8 MoveRegionMapCursor_Full(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1097,7 +1101,7 @@ __attribute__((naked)) void MoveRegionMapCursor_Full(void)
         "	movs r0, #2\n\t"
         "	b _08123254\n\t"
         "	.align 2, 0\n\t"
-        "_081231B4: .4byte gUnknown_2039E10\n\t"
+        "_081231B4: .4byte sRegionMap\n\t"
         "_081231B8:\n\t"
         "	adds r0, r1, #0\n\t"
         "	adds r0, #0x7b\n\t"
@@ -1156,11 +1160,11 @@ __attribute__((naked)) void MoveRegionMapCursor_Full(void)
         "	ldrh r0, [r0]\n\t"
         "	adds r1, #0x56\n\t"
         "	ldrh r1, [r1]\n\t"
-        "	bl GetRegionMapSectionIdAt_Internal\n\t"
+        "	bl GetMapSecIdAt\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	lsrs r4, r0, #0x10\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl get_flagnr_blue_points\n\t"
+        "	bl GetMapsecType\n\t"
         "	ldr r1, [r5]\n\t"
         "	strb r0, [r1, #2]\n\t"
         "	ldr r1, [r5]\n\t"
@@ -1173,7 +1177,7 @@ __attribute__((naked)) void MoveRegionMapCursor_Full(void)
         "	movs r2, #0xa\n\t"
         "	bl GetMapName\n\t"
         "_08123248:\n\t"
-        "	bl RegionMap_GetPositionOfCursorWithinMapSection\n\t"
+        "	bl GetPositionOfCursorWithinMapSec\n\t"
         "	ldr r1, [r5]\n\t"
         "	ldr r0, _0812325C\n\t"
         "	str r0, [r1, #0x18]\n\t"
@@ -1188,7 +1192,7 @@ __attribute__((naked)) void MoveRegionMapCursor_Full(void)
     );
 }
 
-__attribute__((naked)) void ProcessRegionMapInput_Zoomed(void)
+__attribute__((naked)) static u8 ProcessRegionMapInput_Zoomed(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1303,7 +1307,7 @@ __attribute__((naked)) void ProcessRegionMapInput_Zoomed(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_08123330: .4byte gUnknown_2039E10\n\t"
+        "_08123330: .4byte sRegionMap\n\t"
         "_08123334: .4byte gMain\n\t"
         "_08123338: .4byte 0x0000FFFF\n\t"
         "_0812333C: .4byte MoveRegionMapCursor_Zoomed + 1\n\t"
@@ -1311,7 +1315,7 @@ __attribute__((naked)) void ProcessRegionMapInput_Zoomed(void)
     );
 }
 
-__attribute__((naked)) void MoveRegionMapCursor_Zoomed(void)
+__attribute__((naked)) static u8 MoveRegionMapCursor_Zoomed(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1391,11 +1395,11 @@ __attribute__((naked)) void MoveRegionMapCursor_Zoomed(void)
         "	strh r3, [r4]\n\t"
         "	strh r1, [r0]\n\t"
         "	adds r0, r3, #0\n\t"
-        "	bl GetRegionMapSectionIdAt_Internal\n\t"
+        "	bl GetMapSecIdAt\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	lsrs r4, r0, #0x10\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl get_flagnr_blue_points\n\t"
+        "	bl GetMapsecType\n\t"
         "	ldr r1, [r5]\n\t"
         "	strb r0, [r1, #2]\n\t"
         "	ldr r1, [r5]\n\t"
@@ -1408,7 +1412,7 @@ __attribute__((naked)) void MoveRegionMapCursor_Zoomed(void)
         "	movs r2, #0xa\n\t"
         "	bl GetMapName\n\t"
         "_081233FA:\n\t"
-        "	bl RegionMap_GetPositionOfCursorWithinMapSection\n\t"
+        "	bl GetPositionOfCursorWithinMapSec\n\t"
         "_081233FE:\n\t"
         "	ldr r0, _08123414\n\t"
         "	ldr r2, [r0]\n\t"
@@ -1421,7 +1425,7 @@ __attribute__((naked)) void MoveRegionMapCursor_Zoomed(void)
         "	movs r0, #3\n\t"
         "	b _0812341E\n\t"
         "	.align 2, 0\n\t"
-        "_08123414: .4byte gUnknown_2039E10\n\t"
+        "_08123414: .4byte sRegionMap\n\t"
         "_08123418: .4byte ProcessRegionMapInput_Zoomed + 1\n\t"
         "_0812341C:\n\t"
         "	movs r0, #2\n\t"
@@ -1433,7 +1437,7 @@ __attribute__((naked)) void MoveRegionMapCursor_Zoomed(void)
     );
 }
 
-__attribute__((naked)) void SetRegionMapDataForZoom()
+__attribute__((naked)) void SetRegionMapDataForZoom(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1502,7 +1506,7 @@ __attribute__((naked)) void SetRegionMapDataForZoom()
         "	ldr r0, _081234A4\n\t"
         "	b _08123506\n\t"
         "	.align 2, 0\n\t"
-        "_081234A0: .4byte gUnknown_2039E10\n\t"
+        "_081234A0: .4byte sRegionMap\n\t"
         "_081234A4: .4byte 0xFFFFF800\n\t"
         "_081234A8:\n\t"
         "	adds r0, r2, #0\n\t"
@@ -1570,7 +1574,7 @@ __attribute__((naked)) void SetRegionMapDataForZoom()
     );
 }
 
-__attribute__((naked)) bool8 UpdateRegionMapZoom()
+__attribute__((naked)) bool8 UpdateRegionMapZoom(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1587,7 +1591,7 @@ __attribute__((naked)) bool8 UpdateRegionMapZoom()
         "	movs r0, #0\n\t"
         "	b _081236C4\n\t"
         "	.align 2, 0\n\t"
-        "_08123538: .4byte gUnknown_2039E10\n\t"
+        "_08123538: .4byte sRegionMap\n\t"
         "_0812353C:\n\t"
         "	adds r0, r1, #1\n\t"
         "	movs r1, #0\n\t"
@@ -1755,7 +1759,7 @@ __attribute__((naked)) bool8 UpdateRegionMapZoom()
         "	str r3, [r2, #0x50]\n\t"
         "	b _08123690\n\t"
         "	.align 2, 0\n\t"
-        "_08123678: .4byte gUnknown_2039E10\n\t"
+        "_08123678: .4byte sRegionMap\n\t"
         "_0812367C: .4byte 0x00007FFF\n\t"
         "_08123680:\n\t"
         "	ldr r0, [r2, #0x4c]\n\t"
@@ -1799,12 +1803,12 @@ __attribute__((naked)) bool8 UpdateRegionMapZoom()
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081236CC: .4byte gUnknown_2039E10\n\t"
+        "_081236CC: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void CalcZoomScrollParams(void)
+__attribute__((naked)) static void CalcZoomScrollParams(s16 scrollX, s16 scrollY, s16 c, s16 d, u16 e, u16 f, u8 rotation)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1904,13 +1908,13 @@ __attribute__((naked)) void CalcZoomScrollParams(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08123790: .4byte gUnknown_2039E10\n\t"
+        "_08123790: .4byte sRegionMap\n\t"
         "_08123794: .4byte gSineTable\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void RegionMap_SetBG2XAndBG2Y(void)
+__attribute__((naked)) static void RegionMap_SetBG2XAndBG2Y(s16 x, s16 y)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1933,12 +1937,12 @@ __attribute__((naked)) void RegionMap_SetBG2XAndBG2Y(void)
         "	strb r0, [r2]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_081237BC: .4byte gUnknown_2039E10\n\t"
+        "_081237BC: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void UpdateRegionMapVideoRegs()
+__attribute__((naked)) void UpdateRegionMapVideoRegs(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1990,7 +1994,7 @@ __attribute__((naked)) void UpdateRegionMapVideoRegs()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0812382C: .4byte gUnknown_2039E10\n\t"
+        "_0812382C: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2033,12 +2037,12 @@ __attribute__((naked)) void PokedexAreaScreen_UpdateRegionMapVariablesAndVideoRe
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08123874: .4byte gUnknown_2039E10\n\t"
+        "_08123874: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void GetRegionMapSectionIdAt_Internal(void)
+__attribute__((naked)) static mapsec_u16_t GetMapSecIdAt(u16 x, u16 y)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2080,7 +2084,7 @@ __attribute__((naked)) void GetRegionMapSectionIdAt_Internal(void)
     );
 }
 
-__attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
+__attribute__((naked)) static void InitMapBasedOnPlayerLocation(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2167,7 +2171,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	strb r0, [r1]\n\t"
         "	b _08123ACA\n\t"
         "	.align 2, 0\n\t"
-        "_0812396C: .4byte gUnknown_2039E10\n\t"
+        "_0812396C: .4byte sRegionMap\n\t"
         "_08123970: .4byte gMapHeader\n\t"
         "_08123974: .4byte gSaveBlock1Ptr\n\t"
         "_08123978:\n\t"
@@ -2212,7 +2216,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	.align 2, 0\n\t"
         "_081239C8: .4byte gMapHeader\n\t"
         "_081239CC: .4byte gSaveBlock1Ptr\n\t"
-        "_081239D0: .4byte gUnknown_2039E10\n\t"
+        "_081239D0: .4byte sRegionMap\n\t"
         "_081239D4:\n\t"
         "	ldr r0, _081239EC\n\t"
         "	ldr r0, [r0]\n\t"
@@ -2227,7 +2231,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	movs r3, #1\n\t"
         "	b _08123ACA\n\t"
         "	.align 2, 0\n\t"
-        "_081239EC: .4byte gUnknown_2039E10\n\t"
+        "_081239EC: .4byte sRegionMap\n\t"
         "_081239F0:\n\t"
         "	ldr r4, _08123A2C\n\t"
         "	ldr r1, [r4]\n\t"
@@ -2259,7 +2263,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	b _08123ACA\n\t"
         "	.align 2, 0\n\t"
         "_08123A2C: .4byte gSaveBlock1Ptr\n\t"
-        "_08123A30: .4byte gUnknown_2039E10\n\t"
+        "_08123A30: .4byte sRegionMap\n\t"
         "_08123A34:\n\t"
         "	ldr r4, _08123A64\n\t"
         "	ldr r0, [r4]\n\t"
@@ -2284,7 +2288,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	adds r5, r0, #0\n\t"
         "	b _08123A96\n\t"
         "	.align 2, 0\n\t"
-        "_08123A64: .4byte gUnknown_2039E10\n\t"
+        "_08123A64: .4byte sRegionMap\n\t"
         "_08123A68: .4byte gMapHeader\n\t"
         "_08123A6C: .4byte gSaveBlock1Ptr\n\t"
         "_08123A70:\n\t"
@@ -2310,7 +2314,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	ldr r4, _08123AB4\n\t"
         "	ldr r0, [r4]\n\t"
         "	ldrb r0, [r0]\n\t"
-        "	bl RegionMap_IsPlayerInCave\n\t"
+        "	bl IsPlayerInAquaHideout\n\t"
         "	adds r1, r0, #0\n\t"
         "	cmp r1, #0\n\t"
         "	beq _08123AB8\n\t"
@@ -2320,7 +2324,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	b _08123ABC\n\t"
         "	.align 2, 0\n\t"
         "_08123AB0: .4byte gSaveBlock1Ptr\n\t"
-        "_08123AB4: .4byte gUnknown_2039E10\n\t"
+        "_08123AB4: .4byte sRegionMap\n\t"
         "_08123AB8:\n\t"
         "	ldr r0, [r4]\n\t"
         "	adds r0, #0x7f\n\t"
@@ -2402,7 +2406,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	b _08123BD2\n\t"
         "	.align 2, 0\n\t"
         "_08123B50: .4byte gRegionMapEntries\n\t"
-        "_08123B54: .4byte gUnknown_2039E10\n\t"
+        "_08123B54: .4byte sRegionMap\n\t"
         "_08123B58:\n\t"
         "	cmp r7, #0x33\n\t"
         "	beq _08123B6A\n\t"
@@ -2471,7 +2475,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	adds r0, #0x54\n\t"
         "	mov r1, sl\n\t"
         "	adds r1, #0x56\n\t"
-        "	bl RegionMap_GetMarineCaveCoords\n\t"
+        "	bl GetMarineCaveCoords\n\t"
         "	b _08123BF8\n\t"
         "_08123BD2:\n\t"
         "	ldr r0, _08123C08\n\t"
@@ -2503,12 +2507,12 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnPlayerLocation(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08123C08: .4byte gUnknown_2039E10\n\t"
+        "_08123C08: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void RegionMap_InitializeStateBasedOnSSTidalLocation(void)
+__attribute__((naked)) static void RegionMap_InitializeStateBasedOnSSTidalLocation(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2556,7 +2560,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnSSTidalLocation(void
         "	strh r0, [r1]\n\t"
         "	b _08123D1C\n\t"
         "	.align 2, 0\n\t"
-        "_08123C6C: .4byte gUnknown_2039E10\n\t"
+        "_08123C6C: .4byte sRegionMap\n\t"
         "_08123C70:\n\t"
         "	ldr r2, _08123C7C\n\t"
         "	ldr r1, [r2]\n\t"
@@ -2564,7 +2568,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnSSTidalLocation(void
         "	strh r0, [r1]\n\t"
         "	b _08123D1C\n\t"
         "	.align 2, 0\n\t"
-        "_08123C7C: .4byte gUnknown_2039E10\n\t"
+        "_08123C7C: .4byte sRegionMap\n\t"
         "_08123C80:\n\t"
         "	ldr r2, _08123C8C\n\t"
         "	ldr r1, [r2]\n\t"
@@ -2572,7 +2576,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnSSTidalLocation(void
         "	strh r0, [r1]\n\t"
         "	b _08123D1C\n\t"
         "	.align 2, 0\n\t"
-        "_08123C8C: .4byte gUnknown_2039E10\n\t"
+        "_08123C8C: .4byte sRegionMap\n\t"
         "_08123C90:\n\t"
         "	ldr r2, _08123C9C\n\t"
         "	ldr r1, [r2]\n\t"
@@ -2580,7 +2584,7 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnSSTidalLocation(void
         "	strh r0, [r1]\n\t"
         "	b _08123D1C\n\t"
         "	.align 2, 0\n\t"
-        "_08123C9C: .4byte gUnknown_2039E10\n\t"
+        "_08123C9C: .4byte sRegionMap\n\t"
         "_08123CA0:\n\t"
         "	mov r0, sp\n\t"
         "	ldrb r0, [r0]\n\t"
@@ -2675,13 +2679,13 @@ __attribute__((naked)) void RegionMap_InitializeStateBasedOnSSTidalLocation(void
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08123D5C: .4byte gUnknown_2039E10\n\t"
+        "_08123D5C: .4byte sRegionMap\n\t"
         "_08123D60: .4byte gRegionMapEntries\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void get_flagnr_blue_points(void)
+__attribute__((naked)) static u8 GetMapsecType(mapsec_u16_t mapSecId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2875,7 +2879,7 @@ __attribute__((naked)) void get_flagnr_blue_points(void)
     );
 }
 
-__attribute__((naked)) void GetRegionMapSectionIdAt(void)
+__attribute__((naked)) mapsec_u16_t GetRegionMapSecIdAt(u16 x, u16 y)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2884,7 +2888,7 @@ __attribute__((naked)) void GetRegionMapSectionIdAt(void)
         "	lsrs r0, r0, #0x10\n\t"
         "	lsls r1, r1, #0x10\n\t"
         "	lsrs r1, r1, #0x10\n\t"
-        "	bl GetRegionMapSectionIdAt_Internal\n\t"
+        "	bl GetMapSecIdAt\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	lsrs r0, r0, #0x10\n\t"
         "	pop {r1}\n\t"
@@ -2929,7 +2933,7 @@ static mapsec_u16_t GetTerraOrMarineCaveMapSecId(void)
     return sTerraOrMarineCaveMapSecIds[idx];
 }
 
-__attribute__((naked)) void RegionMap_GetMarineCaveCoords(void)
+__attribute__((naked)) static void GetMarineCaveCoords(u16 *x, u16 *y)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2969,7 +2973,7 @@ __attribute__((naked)) void RegionMap_GetMarineCaveCoords(void)
     );
 }
 
-__attribute__((naked)) void RegionMap_IsPlayerInCave(void)
+__attribute__((naked)) static bool32 IsPlayerInAquaHideout(mapsec_u8_t mapSecId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3017,7 +3021,7 @@ __attribute__((naked)) mapsec_u16_t CorrectSpecialMapSecId(mapsec_u16_t mapSecId
 
 
 
-__attribute__((naked)) void RegionMap_GetPositionOfCursorWithinMapSection(void)
+__attribute__((naked)) static void GetPositionOfCursorWithinMapSec(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3031,7 +3035,7 @@ __attribute__((naked)) void RegionMap_GetPositionOfCursorWithinMapSection(void)
         "	strb r0, [r1, #3]\n\t"
         "	b _0812403A\n\t"
         "	.align 2, 0\n\t"
-        "_08123FD0: .4byte gUnknown_2039E10\n\t"
+        "_08123FD0: .4byte sRegionMap\n\t"
         "_08123FD4:\n\t"
         "	adds r0, r1, #0\n\t"
         "	adds r0, #0x78\n\t"
@@ -3056,7 +3060,7 @@ __attribute__((naked)) void RegionMap_GetPositionOfCursorWithinMapSection(void)
         "	lsrs r4, r0, #0x10\n\t"
         "	adds r0, r4, #0\n\t"
         "	adds r1, r5, #0\n\t"
-        "	bl GetRegionMapSectionIdAt_Internal\n\t"
+        "	bl GetMapSecIdAt\n\t"
         "	ldr r1, _08124030\n\t"
         "	ldr r1, [r1]\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -3081,7 +3085,7 @@ __attribute__((naked)) void RegionMap_GetPositionOfCursorWithinMapSection(void)
         "	movs r4, #0x1d\n\t"
         "	b _08124014\n\t"
         "	.align 2, 0\n\t"
-        "_08124030: .4byte gUnknown_2039E10\n\t"
+        "_08124030: .4byte sRegionMap\n\t"
         "_08124034:\n\t"
         "	ldr r0, _08124040\n\t"
         "	ldr r0, [r0]\n\t"
@@ -3091,12 +3095,12 @@ __attribute__((naked)) void RegionMap_GetPositionOfCursorWithinMapSection(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08124040: .4byte gUnknown_2039E10\n\t"
+        "_08124040: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void RegionMap_IsMapSecIdInNextRow(void)
+__attribute__((naked)) static bool8 RegionMap_IsMapSecIdInNextRow(u16 y)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3120,7 +3124,7 @@ __attribute__((naked)) void RegionMap_IsMapSecIdInNextRow(void)
         "_08124066:\n\t"
         "	adds r0, r4, #0\n\t"
         "	adds r1, r5, #0\n\t"
-        "	bl GetRegionMapSectionIdAt_Internal\n\t"
+        "	bl GetMapSecIdAt\n\t"
         "	ldr r1, _08124090\n\t"
         "	ldr r1, [r1]\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -3140,7 +3144,7 @@ __attribute__((naked)) void RegionMap_IsMapSecIdInNextRow(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_08124090: .4byte gUnknown_2039E10\n\t"
+        "_08124090: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3185,12 +3189,15 @@ __attribute__((naked)) static void SpriteCB_CursorMapFull(struct Sprite *sprite)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081240D8: .4byte gUnknown_2039E10\n\t"
+        "_081240D8: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-void SpriteCallback_CursorZoomed(void) {}
+static void SpriteCB_CursorMapZoomed(struct Sprite *sprite)
+{
+
+}
 __attribute__((naked)) void CreateRegionMapCursor(u16 tileTag, u16 paletteTag)
 {
     __asm__(".syntax unified\n\t"
@@ -3254,7 +3261,7 @@ __attribute__((naked)) void CreateRegionMapCursor(u16 tileTag, u16 paletteTag)
         "	.align 2, 0\n\t"
         "_08124150: .4byte sRegionMapCursorSpritePalette\n\t"
         "_08124154: .4byte sRegionMapCursorSpriteTemplate\n\t"
-        "_08124158: .4byte gUnknown_2039E10\n\t"
+        "_08124158: .4byte sRegionMap\n\t"
         "_0812415C: .4byte 0xFFFF0000\n\t"
         "_08124160: .4byte SpriteCB_CursorMapFull + 1\n\t"
         "_08124164:\n\t"
@@ -3316,8 +3323,8 @@ __attribute__((naked)) void CreateRegionMapCursor(u16 tileTag, u16 paletteTag)
         "	bl StartSpriteAnim\n\t"
         "	b _08124210\n\t"
         "	.align 2, 0\n\t"
-        "_081241DC: .4byte SpriteCallback_CursorZoomed + 1\n\t"
-        "_081241E0: .4byte gUnknown_2039E10\n\t"
+        "_081241DC: .4byte SpriteCB_CursorMapZoomed + 1\n\t"
+        "_081241E0: .4byte sRegionMap\n\t"
         "_081241E4: .4byte gSprites\n\t"
         "_081241E8:\n\t"
         "	ldrb r1, [r3, #3]\n\t"
@@ -3364,13 +3371,13 @@ __attribute__((naked)) void CreateRegionMapCursor(u16 tileTag, u16 paletteTag)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0812423C: .4byte gUnknown_2039E10\n\t"
+        "_0812423C: .4byte sRegionMap\n\t"
         "_08124240: .4byte SPECIAL_RetrieveLotteryNumber\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void FreeRegionMapCursorSprite(void)
+__attribute__((naked)) static void FreeRegionMapCursorSprite(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3394,12 +3401,12 @@ __attribute__((naked)) void FreeRegionMapCursorSprite(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08124270: .4byte gUnknown_2039E10\n\t"
+        "_08124270: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_08124274(void)
+__attribute__((naked)) static void UNUSED SetUnkCursorSpriteData(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3410,12 +3417,12 @@ __attribute__((naked)) void sub_08124274(void)
         "	strh r0, [r1, #0x34]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_08124280: .4byte gUnknown_2039E10\n\t"
+        "_08124280: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_08124284(void)
+__attribute__((naked)) static void UNUSED ClearUnkCursorSpriteData(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3426,7 +3433,7 @@ __attribute__((naked)) void sub_08124284(void)
         "	strh r0, [r1, #0x34]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_08124290: .4byte gUnknown_2039E10\n\t"
+        "_08124290: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3486,7 +3493,7 @@ __attribute__((naked)) void CreateRegionMapPlayerIcon(u16 tileTag, u16 paletteTa
         "_08124300: .4byte gDummySpriteAffineAnimTable\n\t"
         "_08124304: .4byte SpriteCallbackDummy + 1\n\t"
         "_08124308: .4byte gMapHeader\n\t"
-        "_0812430C: .4byte gUnknown_2039E10\n\t"
+        "_0812430C: .4byte sRegionMap\n\t"
         "_08124310:\n\t"
         "	ldr r0, _08124378\n\t"
         "	ldr r0, [r0]\n\t"
@@ -3542,9 +3549,9 @@ __attribute__((naked)) void CreateRegionMapPlayerIcon(u16 tileTag, u16 paletteTa
         "_08124378: .4byte gSaveBlock2Ptr\n\t"
         "_0812437C: .4byte sRegionMapPlayerIcon_MayGfx\n\t"
         "_08124380: .4byte sRegionMapPlayerIcon_MayPal\n\t"
-        "_08124384: .4byte gUnknown_2039E10\n\t"
+        "_08124384: .4byte sRegionMap\n\t"
         "_08124388: .4byte gSprites\n\t"
-        "_0812438C: .4byte RegionMapPlayerIconSpriteCallback_Full + 1\n\t"
+        "_0812438C: .4byte SpriteCB_PlayerIconMapFull + 1\n\t"
         "_08124390:\n\t"
         "	adds r0, r2, #0\n\t"
         "	adds r0, #0x74\n\t"
@@ -3569,12 +3576,12 @@ __attribute__((naked)) void CreateRegionMapPlayerIcon(u16 tileTag, u16 paletteTa
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081243B8: .4byte RegionMapPlayerIconSpriteCallback_Zoomed + 1\n\t"
+        "_081243B8: .4byte SpriteCB_PlayerIconMapZoomed + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void HideRegionMapPlayerIcon(void)
+__attribute__((naked)) static void HideRegionMapPlayerIcon(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3597,13 +3604,13 @@ __attribute__((naked)) void HideRegionMapPlayerIcon(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081243E0: .4byte gUnknown_2039E10\n\t"
+        "_081243E0: .4byte sRegionMap\n\t"
         "_081243E4: .4byte SpriteCallbackDummy + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void UnhideRegionMapPlayerIcon(void)
+__attribute__((naked)) static void UnhideRegionMapPlayerIcon(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3635,8 +3642,8 @@ __attribute__((naked)) void UnhideRegionMapPlayerIcon(void)
         "	ldr r0, _08124424\n\t"
         "	b _08124450\n\t"
         "	.align 2, 0\n\t"
-        "_08124420: .4byte gUnknown_2039E10\n\t"
-        "_08124424: .4byte RegionMapPlayerIconSpriteCallback_Zoomed + 1\n\t"
+        "_08124420: .4byte sRegionMap\n\t"
+        "_08124424: .4byte SpriteCB_PlayerIconMapZoomed + 1\n\t"
         "_08124428:\n\t"
         "	adds r0, r3, #0\n\t"
         "	adds r0, #0x74\n\t"
@@ -3670,12 +3677,12 @@ __attribute__((naked)) void UnhideRegionMapPlayerIcon(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08124464: .4byte RegionMapPlayerIconSpriteCallback_Full + 1\n\t"
+        "_08124464: .4byte SpriteCB_PlayerIconMapFull + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void RegionMapPlayerIconSpriteCallback_Zoomed(void)
+__attribute__((naked)) static void SpriteCB_PlayerIconMapZoomed(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3731,7 +3738,7 @@ __attribute__((naked)) void RegionMapPlayerIconSpriteCallback_Zoomed(void)
         "	movs r0, #0\n\t"
         "	b _081244D2\n\t"
         "	.align 2, 0\n\t"
-        "_081244CC: .4byte gUnknown_2039E10\n\t"
+        "_081244CC: .4byte sRegionMap\n\t"
         "_081244D0:\n\t"
         "	movs r0, #1\n\t"
         "_081244D2:\n\t"
@@ -3741,7 +3748,7 @@ __attribute__((naked)) void RegionMapPlayerIconSpriteCallback_Zoomed(void)
         "	cmp r0, #1\n\t"
         "	bne _081244E4\n\t"
         "	adds r0, r3, #0\n\t"
-        "	bl RegionMapPlayerIconSpriteCallback\n\t"
+        "	bl SpriteCB_PlayerIcon\n\t"
         "	b _081244F0\n\t"
         "_081244E4:\n\t"
         "	adds r0, r3, #0\n\t"
@@ -3759,12 +3766,12 @@ __attribute__((naked)) void RegionMapPlayerIconSpriteCallback_Zoomed(void)
     );
 }
 
-__attribute__((naked)) void RegionMapPlayerIconSpriteCallback_Full(void)
+__attribute__((naked)) static void SpriteCB_PlayerIconMapFull(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
         "	push {lr}\n\t"
-        "	bl RegionMapPlayerIconSpriteCallback\n\t"
+        "	bl SpriteCB_PlayerIcon\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -3772,7 +3779,7 @@ __attribute__((naked)) void RegionMapPlayerIconSpriteCallback_Full(void)
     );
 }
 
-__attribute__((naked)) void RegionMapPlayerIconSpriteCallback(void)
+__attribute__((naked)) static void SpriteCB_PlayerIcon(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3808,7 +3815,7 @@ __attribute__((naked)) void RegionMapPlayerIconSpriteCallback(void)
         "	strb r0, [r3]\n\t"
         "	b _08124554\n\t"
         "	.align 2, 0\n\t"
-        "_08124544: .4byte gUnknown_2039E10\n\t"
+        "_08124544: .4byte sRegionMap\n\t"
         "_08124548:\n\t"
         "	adds r2, #0x3e\n\t"
         "	ldrb r1, [r2]\n\t"
@@ -3823,7 +3830,7 @@ __attribute__((naked)) void RegionMapPlayerIconSpriteCallback(void)
     );
 }
 
-__attribute__((naked)) void TrySetPlayerIconBlink()
+__attribute__((naked)) void TrySetPlayerIconBlink(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3842,7 +3849,7 @@ __attribute__((naked)) void TrySetPlayerIconBlink()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08124574: .4byte gUnknown_2039E10\n\t"
+        "_08124574: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3916,7 +3923,7 @@ __attribute__((naked)) u8 *GetMapName(u8 *dest, mapsec_u16_t regionMapId, u16 pa
     );
 }
 
-__attribute__((naked)) void sub_081245E8(void)
+__attribute__((naked)) u8 *GetMapNameGeneric(u8 *dest, mapsec_u16_t mapSecId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3949,7 +3956,7 @@ __attribute__((naked)) void sub_081245E8(void)
     );
 }
 
-__attribute__((naked)) void sub_0812461C(void)
+__attribute__((naked)) u8 *GetMapNameHandleAquaHideout(u8 *dest, mapsec_u16_t mapSecId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3958,7 +3965,7 @@ __attribute__((naked)) void sub_0812461C(void)
         "	lsrs r1, r1, #0x10\n\t"
         "	cmp r1, #0x42\n\t"
         "	beq _0812462C\n\t"
-        "	bl sub_081245E8\n\t"
+        "	bl GetMapNameGeneric\n\t"
         "	b _08124632\n\t"
         "_0812462C:\n\t"
         "	ldr r1, _08124638\n\t"
@@ -3972,7 +3979,7 @@ __attribute__((naked)) void sub_0812461C(void)
     );
 }
 
-__attribute__((naked)) void sub_0812463C(void)
+__attribute__((naked)) static void GetMapSecDimensions(mapsec_u16_t mapSecId, u16 *x, u16 *y, u16 *width, u16 *height)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3999,7 +4006,7 @@ __attribute__((naked)) void sub_0812463C(void)
     );
 }
 
-__attribute__((naked)) bool8 IsRegionMapZoomed()
+__attribute__((naked)) bool8 IsRegionMapZoomed(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4009,7 +4016,7 @@ __attribute__((naked)) bool8 IsRegionMapZoomed()
         "	ldrb r0, [r0]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_08124670: .4byte gUnknown_2039E10\n\t"
+        "_08124670: .4byte sRegionMap\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -4044,7 +4051,7 @@ __attribute__((naked)) bool32 IsEventIslandMapSecId(mapsec_u8_t mapSecId)
     );
 }
 
-__attribute__((naked)) void MCB2_FlyMap(void)
+__attribute__((naked)) void CB2_OpenFlyMap(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4119,7 +4126,7 @@ __attribute__((naked)) void MCB2_FlyMap(void)
         "	bl SetMainCallback2\n\t"
         "	b _081248B6\n\t"
         "	.align 2, 0\n\t"
-        "_08124754: .4byte gUnknown_2039E14\n\t"
+        "_08124754: .4byte sFlyMap\n\t"
         "_08124758: .4byte 0x00000A74\n\t"
         "_0812475C: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
         "_08124760:\n\t"
@@ -4175,12 +4182,12 @@ __attribute__((naked)) void MCB2_FlyMap(void)
         "	ldr r1, _081247EC\n\t"
         "	movs r0, #1\n\t"
         "	str r0, [r1]\n\t"
-        "	bl sub_08124910\n\t"
+        "	bl DrawFlyDestTextWindow\n\t"
         "	b _081248A8\n\t"
         "	.align 2, 0\n\t"
-        "_081247E4: .4byte gUnknown_2039E14\n\t"
+        "_081247E4: .4byte sFlyMap\n\t"
         "_081247E8: .4byte 0x00000A4C\n\t"
-        "_081247EC: .4byte gUnknown_3001180\n\t"
+        "_081247EC: .4byte sDrawFlyDestTextWindow\n\t"
         "_081247F0:\n\t"
         "	ldr r0, _081247FC\n\t"
         "	ldr r1, _08124800\n\t"
@@ -4224,7 +4231,7 @@ __attribute__((naked)) void MCB2_FlyMap(void)
         "_08124850: .4byte sRegionMapFramePal\n\t"
         "_08124854: .4byte gText_FlyToWhere\n\t"
         "_08124858:\n\t"
-        "	bl sub_08124A58\n\t"
+        "	bl LoadFlyDestIcons\n\t"
         "	b _081248A8\n\t"
         "_0812485E:\n\t"
         "	movs r0, #1\n\t"
@@ -4236,7 +4243,7 @@ __attribute__((naked)) void MCB2_FlyMap(void)
         "	bl SetVBlankCallback\n\t"
         "	b _081248A8\n\t"
         "	.align 2, 0\n\t"
-        "_08124874: .4byte sub_081248CC + 1\n\t"
+        "_08124874: .4byte VBlankCB_FlyMap + 1\n\t"
         "_08124878:\n\t"
         "	movs r0, #0x50\n\t"
         "	movs r1, #0\n\t"
@@ -4252,7 +4259,7 @@ __attribute__((naked)) void MCB2_FlyMap(void)
         "	movs r0, #2\n\t"
         "	bl ShowBg\n\t"
         "	ldr r0, _081248C0\n\t"
-        "	bl sub_08124900\n\t"
+        "	bl SetFlyMapCallback\n\t"
         "	ldr r0, _081248C4\n\t"
         "	bl SetMainCallback2\n\t"
         "_081248A8:\n\t"
@@ -4269,14 +4276,14 @@ __attribute__((naked)) void MCB2_FlyMap(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081248C0: .4byte sub_08124CFC + 1\n\t"
-        "_081248C4: .4byte sub_081248E0 + 1\n\t"
+        "_081248C0: .4byte CB_FadeInFlyMap + 1\n\t"
+        "_081248C4: .4byte CB2_FlyMap + 1\n\t"
         "_081248C8: .4byte gMain\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_081248CC(void)
+__attribute__((naked)) static void VBlankCB_FlyMap(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4291,7 +4298,7 @@ __attribute__((naked)) void sub_081248CC(void)
     );
 }
 
-__attribute__((naked)) void sub_081248E0(void)
+__attribute__((naked)) static void CB2_FlyMap(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4301,25 +4308,17 @@ __attribute__((naked)) void sub_081248E0(void)
         "	ldr r0, [r0]\n\t"
         "	bl _call_via_r0\n\t"
         "	bl AnimateSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081248F0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
         "	bl BuildOamBuffer\n\t"
         "	bl DoScheduledBgTilemapCopiesToVram\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081248FC: .4byte gUnknown_2039E14\n\t"
+        "_081248FC: .4byte sFlyMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_08124900(void)
+__attribute__((naked)) static void SetFlyMapCallback(void callback(void))
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4330,12 +4329,12 @@ __attribute__((naked)) void sub_08124900(void)
         "	strh r0, [r1, #4]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_0812490C: .4byte gUnknown_2039E14\n\t"
+        "_0812490C: .4byte sFlyMap\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_08124910(void)
+__attribute__((naked)) static void DrawFlyDestTextWindow(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4415,9 +4414,9 @@ __attribute__((naked)) void sub_08124910(void)
         "	str r7, [r0]\n\t"
         "	b _081249CA\n\t"
         "	.align 2, 0\n\t"
-        "_081249B4: .4byte gUnknown_2039E14\n\t"
+        "_081249B4: .4byte sFlyMap\n\t"
         "_081249B8: .4byte sMultiNameFlyDestinations\n\t"
-        "_081249BC: .4byte gUnknown_3001180\n\t"
+        "_081249BC: .4byte sDrawFlyDestTextWindow\n\t"
         "_081249C0:\n\t"
         "	adds r0, r3, #1\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -4456,8 +4455,8 @@ __attribute__((naked)) void sub_08124910(void)
         "	str r7, [r4]\n\t"
         "	b _08124A4A\n\t"
         "	.align 2, 0\n\t"
-        "_08124A0C: .4byte gUnknown_3001180\n\t"
-        "_08124A10: .4byte gUnknown_2039E14\n\t"
+        "_08124A0C: .4byte sDrawFlyDestTextWindow\n\t"
+        "_08124A10: .4byte sFlyMap\n\t"
         "_08124A14:\n\t"
         "	ldr r4, _08124A54\n\t"
         "	ldr r0, [r4]\n\t"
@@ -4488,12 +4487,12 @@ __attribute__((naked)) void sub_08124910(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08124A54: .4byte gUnknown_3001180\n\t"
+        "_08124A54: .4byte sDrawFlyDestTextWindow\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_08124A58(void)
+__attribute__((naked)) static void LoadFlyDestIcons(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4524,15 +4523,15 @@ __attribute__((naked)) void sub_08124A58(void)
         "	bl LoadSpriteSheet\n\t"
         "	ldr r0, _08124AB8\n\t"
         "	bl LoadSpritePalette\n\t"
-        "	bl sub_08124ABC\n\t"
-        "	bl sub_08124BCC\n\t"
+        "	bl CreateFlyDestIcons\n\t"
+        "	bl TryCreateRedOutlineFlyDestIcons\n\t"
         "	add sp, #8\n\t"
         "	pop {r4, r5}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08124AA4: .4byte sFlyTargetIcons_Gfx\n\t"
-        "_08124AA8: .4byte gUnknown_2039E14\n\t"
+        "_08124AA8: .4byte sFlyMap\n\t"
         "_08124AAC: .4byte 0x0000088C\n\t"
         "_08124AB0: .4byte 0xFFFF0000\n\t"
         "_08124AB4: .4byte 0x0000FFFF\n\t"
@@ -4541,7 +4540,7 @@ __attribute__((naked)) void sub_08124A58(void)
     );
 }
 
-__attribute__((naked)) void sub_08124ABC(void)
+__attribute__((naked)) static void CreateFlyDestIcons(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4574,7 +4573,7 @@ __attribute__((naked)) void sub_08124ABC(void)
         "	mov r2, sp\n\t"
         "	adds r2, #6\n\t"
         "	ldr r3, [sp, #0x10]\n\t"
-        "	bl sub_0812463C\n\t"
+        "	bl GetMapSecDimensions\n\t"
         "	mov r3, sl\n\t"
         "	ldrh r0, [r3]\n\t"
         "	adds r0, #1\n\t"
@@ -4642,7 +4641,7 @@ __attribute__((naked)) void sub_08124ABC(void)
         "	.align 2, 0\n\t"
         "_08124B78: .4byte sFlyDestIconSpriteTemplate\n\t"
         "_08124B7C: .4byte gSprites\n\t"
-        "_08124B80: .4byte sub_08124CA4 + 1\n\t"
+        "_08124B80: .4byte SpriteCB_FlyDestIcon + 1\n\t"
         "_08124B84:\n\t"
         "	adds r0, r7, #3\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -4685,7 +4684,7 @@ __attribute__((naked)) void sub_08124ABC(void)
     );
 }
 
-__attribute__((naked)) void sub_08124BCC(void)
+__attribute__((naked)) static void TryCreateRedOutlineFlyDestIcons(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4728,7 +4727,7 @@ __attribute__((naked)) void sub_08124BCC(void)
         "	add r1, sp, #4\n\t"
         "	adds r2, r5, #0\n\t"
         "	add r3, sp, #8\n\t"
-        "	bl sub_0812463C\n\t"
+        "	bl GetMapSecDimensions\n\t"
         "	ldrh r0, [r7]\n\t"
         "	adds r0, #1\n\t"
         "	lsls r0, r0, #3\n\t"
@@ -4792,12 +4791,12 @@ __attribute__((naked)) void sub_08124BCC(void)
         "_08124C94: .4byte sRedOutlineFlyDestinations\n\t"
         "_08124C98: .4byte gSprites\n\t"
         "_08124C9C: .4byte sFlyDestIconSpriteTemplate\n\t"
-        "_08124CA0: .4byte sub_08124CA4 + 1\n\t"
+        "_08124CA0: .4byte SpriteCB_FlyDestIcon + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_08124CA4(void)
+__attribute__((naked)) static void SpriteCB_FlyDestIcon(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4834,7 +4833,7 @@ __attribute__((naked)) void sub_08124CA4(void)
         "	strb r0, [r3]\n\t"
         "	b _08124CF6\n\t"
         "	.align 2, 0\n\t"
-        "_08124CE4: .4byte gUnknown_2039E14\n\t"
+        "_08124CE4: .4byte sFlyMap\n\t"
         "_08124CE8:\n\t"
         "	movs r0, #0x10\n\t"
         "	strh r0, [r2, #0x30]\n\t"
@@ -4851,7 +4850,7 @@ __attribute__((naked)) void sub_08124CA4(void)
     );
 }
 
-__attribute__((naked)) void sub_08124CFC(void)
+__attribute__((naked)) static void CB_FadeInFlyMap(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4866,7 +4865,7 @@ __attribute__((naked)) void sub_08124CFC(void)
         "	beq _08124D2E\n\t"
         "	b _08124D3E\n\t"
         "	.align 2, 0\n\t"
-        "_08124D10: .4byte gUnknown_2039E14\n\t"
+        "_08124D10: .4byte sFlyMap\n\t"
         "_08124D14:\n\t"
         "	movs r0, #1\n\t"
         "	rsbs r0, r0, #0\n\t"
@@ -4886,19 +4885,19 @@ __attribute__((naked)) void sub_08124CFC(void)
         "	cmp r0, #0\n\t"
         "	bne _08124D3E\n\t"
         "	ldr r0, _08124D48\n\t"
-        "	bl sub_08124900\n\t"
+        "	bl SetFlyMapCallback\n\t"
         "_08124D3E:\n\t"
         "	add sp, #4\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08124D48: .4byte sub_08124D4C + 1\n\t"
+        "_08124D48: .4byte CB_HandleFlyMapInput + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_08124D4C(void)
+__attribute__((naked)) static void CB_HandleFlyMapInput(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4919,7 +4918,7 @@ __attribute__((naked)) void sub_08124D4C(void)
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_08124D70: .4byte gUnknown_2039E14\n\t"
+        "_08124D70: .4byte sFlyMap\n\t"
         "_08124D74: .4byte _08124D78\n\t"
         "_08124D78:\n\t"
         "	.4byte _08124DE0\n\t"
@@ -4929,7 +4928,7 @@ __attribute__((naked)) void sub_08124D4C(void)
         "	.4byte _08124D96\n\t"
         "	.4byte _08124DC8\n\t"
         "_08124D90:\n\t"
-        "	bl sub_08124910\n\t"
+        "	bl DrawFlyDestTextWindow\n\t"
         "	b _08124DE0\n\t"
         "_08124D96:\n\t"
         "	ldr r4, _08124DBC\n\t"
@@ -4948,10 +4947,10 @@ __attribute__((naked)) void sub_08124D4C(void)
         "	movs r1, #1\n\t"
         "	strb r1, [r0]\n\t"
         "	ldr r0, _08124DC4\n\t"
-        "	bl sub_08124900\n\t"
+        "	bl SetFlyMapCallback\n\t"
         "	b _08124DE0\n\t"
         "	.align 2, 0\n\t"
-        "_08124DBC: .4byte gUnknown_2039E14\n\t"
+        "_08124DBC: .4byte sFlyMap\n\t"
         "_08124DC0: .4byte 0x00000A72\n\t"
         "_08124DC4: .4byte CB_ExitFlyMap + 1\n\t"
         "_08124DC8:\n\t"
@@ -4964,13 +4963,13 @@ __attribute__((naked)) void sub_08124D4C(void)
         "	movs r1, #0\n\t"
         "	strb r1, [r0]\n\t"
         "	ldr r0, _08124DF0\n\t"
-        "	bl sub_08124900\n\t"
+        "	bl SetFlyMapCallback\n\t"
         "_08124DE0:\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08124DE8: .4byte gUnknown_2039E14\n\t"
+        "_08124DE8: .4byte sFlyMap\n\t"
         "_08124DEC: .4byte 0x00000A72\n\t"
         "_08124DF0: .4byte CB_ExitFlyMap + 1\n\t"
         ".syntax divided\n\t"
@@ -4992,7 +4991,7 @@ __attribute__((naked)) static void CB_ExitFlyMap(void)
         "	beq _08124E26\n\t"
         "	b _08124F02\n\t"
         "	.align 2, 0\n\t"
-        "_08124E08: .4byte gUnknown_2039E14\n\t"
+        "_08124E08: .4byte sFlyMap\n\t"
         "_08124E0C:\n\t"
         "	movs r0, #1\n\t"
         "	rsbs r0, r0, #0\n\t"
@@ -5085,7 +5084,7 @@ __attribute__((naked)) static void CB_ExitFlyMap(void)
         "	b _08124EE2\n\t"
         "	.align 2, 0\n\t"
         "_08124EC0: .4byte sMapHealLocations\n\t"
-        "_08124EC4: .4byte gUnknown_2039E14\n\t"
+        "_08124EC4: .4byte sFlyMap\n\t"
         "_08124EC8:\n\t"
         "	adds r0, r2, r3\n\t"
         "	ldrb r0, [r0]\n\t"
@@ -5122,7 +5121,7 @@ __attribute__((naked)) static void CB_ExitFlyMap(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08124F0C: .4byte CB2_ReturnToPartyMenuFromFlyMap + 1\n\t"
-        "_08124F10: .4byte gUnknown_2039E14\n\t"
+        "_08124F10: .4byte sFlyMap\n\t"
         ".syntax divided\n\t"
     );
 }

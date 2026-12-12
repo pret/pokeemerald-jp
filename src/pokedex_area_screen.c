@@ -213,7 +213,6 @@ void CreateAreaMarkerSprites(void);
 void DestroyAreaMarkerSprites(void);
 void LoadAreaUnknownGraphics(void);
 void CreateAreaUnknownSprites(void);
-void sub_08122D94(struct RegionMap *regionMap);
 void EvolutionScene(struct Pokemon *mon, u16 postEvoSpecies, bool8 canStopEvo, u8 partyId);
 
 void ResetDrawAreaGlowState(void)
@@ -469,7 +468,7 @@ __attribute__((naked)) void BuildAreaGlowTilemap(void)
         "	adds r0, r4, #0\n\t"
         "	adds r1, r6, #0\n\t"
         "	str r3, [sp]\n\t"
-        "	bl GetRegionMapSectionIdAt\n\t"
+        "	bl GetRegionMapSecIdAt\n\t"
         "	ldr r3, [sp]\n\t"
         "	ldr r2, [r3]\n\t"
         "	mov r7, sl\n\t"
@@ -1053,7 +1052,7 @@ void Task_PokedexAreaScreen_0(u8 taskId)
             return;
         break;
     case 5:
-        sub_08122D94(&gUnknown_203A848->regionMap);
+        ShowRegionMapForPokedexAreaScreen(&gUnknown_203A848->regionMap);
         CreateRegionMapPlayerIcon(1, 1);
         PokedexAreaScreen_UpdateRegionMapVariablesAndVideoRegs(0, -8);
         break;

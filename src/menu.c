@@ -7247,7 +7247,7 @@ __attribute__((naked)) void sub_08199FDC(void)
         "	ldr r0, _0819A0AC\n\t"
         "	ldrb r1, [r0, #0x14]\n\t"
         "	adds r0, r5, #0\n\t"
-        "	bl sub_081245E8\n\t"
+        "	bl GetMapNameGeneric\n\t"
         "	b _0819A0DE\n\t"
         "	.align 2, 0\n\t"
         "_0819A0AC: .4byte gMapHeader\n\t"

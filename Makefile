@@ -362,10 +362,11 @@ SONG_SRCS := $(wildcard $(SONG_SUBDIR)/*.s)
 SONG_OBJS := $(patsubst $(SONG_SUBDIR)/%.s,$(OBJ_DIR)/sound/songs/midi/%.o,$(SONG_SRCS))
 
 DATA_ASM_SUBDIR := data
+DATA_ASM_BUILDDIR = $(OBJ_DIR)/$(DATA_ASM_SUBDIR)
 DATA_ASM_SRCS := $(wildcard $(DATA_ASM_SUBDIR)/*.s)
-DATA_OBJS := $(patsubst $(DATA_ASM_SUBDIR)/%.s,$(OBJ_DIR)/data/%.o,$(DATA_ASM_SRCS))
+DATA_ASM_OBJS := $(patsubst $(DATA_ASM_SUBDIR)/%.s,$(DATA_ASM_BUILDDIR)/%.o,$(DATA_ASM_SRCS))
 
-OBJFILE := $(AS_OBJS) $(C_ASM_OBJS) $(C_OBJECTS) $(SONG_OBJS) $(DATA_OBJS)
+OBJFILE := $(AS_OBJS) $(C_ASM_OBJS) $(C_OBJECTS) $(SONG_OBJS) $(DATA_ASM_OBJS)
 OBJFILE_REL := $(patsubst $(OBJ_DIR)/%,%,$(OBJFILE))
 NAME := pokeemerald_jp
 ROM := $(NAME).gba
@@ -593,13 +594,13 @@ $(C_BUILDDIR)/pokemon_storage_system.o: graphics_file_rules.mk src/data/wallpape
 
 # Ordinary data assembly follows the same preprocessing and dependency
 # pipeline as pokeemerald. Source discovery supplies the object inventory.
-DATA_DEPFILES := $(DATA_OBJS:.o=.d)
+DATA_DEPFILES := $(DATA_ASM_OBJS:.o=.d)
 
-$(OBJ_DIR)/data/%.o: $(DATA_ASM_SUBDIR)/%.s Makefile charmap.txt $(PREPROC)
+$(DATA_ASM_BUILDDIR)/%.o: $(DATA_ASM_SUBDIR)/%.s Makefile charmap.txt $(PREPROC)
 	@mkdir -p $(dir $@)
 	@set -o pipefail; $(PREPROC) $< charmap.txt | $(CPP) $(CPPFLAGS) - | $(PREPROC) -ie $< charmap.txt | $(AS) $(ASFLAGS) -o $@ -
 
-$(OBJ_DIR)/data/%.d: $(DATA_ASM_SUBDIR)/%.s Makefile | tools
+$(DATA_ASM_BUILDDIR)/%.d: $(DATA_ASM_SUBDIR)/%.s Makefile | tools
 	@mkdir -p $(dir $@)
 	$(SCANINC) -M $@ -I include -I "" $<
 

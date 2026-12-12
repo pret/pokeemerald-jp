@@ -6,16 +6,13 @@
 #include "palette.h"
 #include "pokedex_area_region_map.h"
 
-// JP EWRAM pointer at 0x0203CBF4, bound via ld alias.
-extern u8 *sPokedexAreaMapBgNum;
+static EWRAM_DATA u8 *sPokedexAreaMapBgNum = NULL;
 
-#define POKEDEX_AREA_MAP_DATA __attribute__((section(".rodata.pokedex_area_region_map_data")))
-
-static const u16 ALIGNED(4) sPokedexAreaMap_Pal[] POKEDEX_AREA_MAP_DATA = INCGFX_U16("graphics/pokedex/region_map.pal", ".gbapal");
-static const u32 sPokedexAreaMap_Gfx[] POKEDEX_AREA_MAP_DATA = INCGFX_U32("graphics/pokedex/region_map.png", ".8bpp.lz", "-num_tiles 232 -Wnum_tiles");
-static const u32 sPokedexAreaMap_Tilemap[] POKEDEX_AREA_MAP_DATA = INCGFX_U32("graphics/pokedex/region_map.bin", ".lz");
-static const u32 sPokedexAreaMapAffine_Gfx[] POKEDEX_AREA_MAP_DATA = INCGFX_U32("graphics/pokedex/region_map_affine.png", ".8bpp.lz", "-num_tiles 233 -Wnum_tiles");
-static const u32 sPokedexAreaMapAffine_Tilemap[] POKEDEX_AREA_MAP_DATA = INCGFX_U32("graphics/pokedex/region_map_affine.bin", ".lz");
+static const u16 ALIGNED(4) sPokedexAreaMap_Pal[] = INCGFX_U16("graphics/pokedex/region_map.pal", ".gbapal");
+static const u32 sPokedexAreaMap_Gfx[] = INCGFX_U32("graphics/pokedex/region_map.png", ".8bpp.lz", "-num_tiles 232 -Wnum_tiles");
+static const u32 sPokedexAreaMap_Tilemap[] = INCGFX_U32("graphics/pokedex/region_map.bin", ".lz");
+static const u32 sPokedexAreaMapAffine_Gfx[] = INCGFX_U32("graphics/pokedex/region_map_affine.png", ".8bpp.lz", "-num_tiles 233 -Wnum_tiles");
+static const u32 sPokedexAreaMapAffine_Tilemap[] = INCGFX_U32("graphics/pokedex/region_map_affine.bin", ".lz");
 
 void LoadPokedexAreaMapGfx(const struct PokedexAreaMapTemplate *template)
 {
@@ -44,7 +41,7 @@ void LoadPokedexAreaMapGfx(const struct PokedexAreaMapTemplate *template)
     ChangeBgX(template->bg, 0, BG_COORD_SET);
     ChangeBgY(template->bg, 0, BG_COORD_SET);
     SetBgAttribute(template->bg, BG_ATTR_PALETTEMODE, 1);
-    CpuCopy32(sPokedexAreaMap_Pal, &gPlttBufferUnfaded[BG_PLTT_ID(7)], 0x60);
+    CpuCopy32(sPokedexAreaMap_Pal, &gPlttBufferUnfaded[BG_PLTT_ID(7)], sizeof(sPokedexAreaMap_Pal));
     *sPokedexAreaMapBgNum = template->bg;
 }
 

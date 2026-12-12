@@ -7531,7 +7531,7 @@ __attribute__((naked)) void BufferMonTrainerMemo(void)
         "	bhi _081C29C4\n\t"
         "	adds r1, r0, #0\n\t"
         "	adds r0, r5, #0\n\t"
-        "	bl sub_0812461C\n\t"
+        "	bl GetMapNameHandleAquaHideout\n\t"
         "	movs r0, #4\n\t"
         "	adds r1, r5, #0\n\t"
         "	bl DynamicPlaceholderTextUtil_SetPlaceholderPtr\n\t"

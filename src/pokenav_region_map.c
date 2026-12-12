@@ -74,19 +74,15 @@ static u32 LoopedTask_RegionMapZoomOut(s32);
 static u32 LoopedTask_RegionMapZoomIn(s32);
 static u32 LoopedTask_ExitRegionMap(s32);
 
-#define POKENAV_REGION_MAP_RESOURCES __attribute__((section(".rodata.pokenav_region_map_resources")))
-
-static const u16 sMapSecInfoWindow_Pal[] __attribute__((section(".rodata.pokenav_region_map_info_palette"))) =
-    INCGFX_U16("graphics/pokenav/region_map/info_window.pal", ".gbapal");
-extern const u16 gRegionMapCityZoomTiles_Pal[];
-static const u32 sRegionMapCityZoomTiles_Gfx[] POKENAV_REGION_MAP_RESOURCES =
-    INCGFX_U32("graphics/pokenav/region_map/zoom_tiles.png", ".4bpp.lz");
+static const u16 sMapSecInfoWindow_Pal[] = INCGFX_U16("graphics/pokenav/region_map/info_window.pal", ".gbapal");
+// In JP the zoom palette and text are interleaved with the city map graphics.
+const u16 gRegionMapCityZoomTiles_Pal[] = INCGFX_U16("graphics/pokenav/region_map/zoom_tiles.png", ".gbapal");
+static const u32 sRegionMapCityZoomTiles_Gfx[] = INCGFX_U32("graphics/pokenav/region_map/zoom_tiles.png", ".4bpp.lz");
 
 #include "data/region_map/city_map_tilemaps.h"
 
-extern const u32 gRegionMapCityZoomText_Gfx[];
+const u32 gRegionMapCityZoomText_Gfx[] = INCGFX_U32("graphics/pokenav/region_map/city_zoom_text.png", ".4bpp.lz");
 
-// JP ROM data tables (defined at fixed addresses in ld_script_jp.txt).
 static const struct BgTemplate sRegionMapBgTemplates[3] =
 {
     {

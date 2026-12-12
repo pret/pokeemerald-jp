@@ -3,19 +3,49 @@
 #define GUARD_DATA_REGION_MAP_REGION_MAP_ENTRIES_H
 
 ## for map_section in map_sections
-{% if map_section.name_owner %}
-REGION_MAP_DATA static const u8 {{ map_section.name_symbol }}[] = _("{{ map_section.name }}");
+{% if existsIn(map_section, "name") and isEmptyString(getVar(map_section.name)) and not existsIn(map_section, "name_clone") %}{{ setVar(map_section.name, map_section.id) }}{{ setVar(concat("symbol_", map_section.name), concat("sMapName_", removePrefix(map_section.id, "MAPSEC_"))) }}{% endif %}
+{% if existsIn(map_section, "name_symbol") %}{{ setVar(concat("symbol_", map_section.name), map_section.name_symbol) }}{% endif %}
+## endfor
+
+## for map_section in map_sections
+{% if existsIn(map_section, "name") %}
+{% if getVar(map_section.name) == map_section.id %}
+static const u8 {{ getVar(concat("symbol_", map_section.name)) }}[] = _("{{ map_section.name }}");
+{% endif %}
+{% if existsIn(map_section, "name_clone") %}
+static const u8 {{ getVar(concat("symbol_", map_section.name)) }}_Clone[] = _("{{ map_section.name }}");
+{% endif %}
 {% endif %}
 ## endfor
 
-REGION_MAP_DATA const struct RegionMapLocation gRegionMapEntries[] = {
+const struct RegionMapLocation gRegionMapEntries[] = {
 ## for map_section in map_sections
     [{{ map_section.id }}] = {
-        .x = {% if existsIn(map_section, "x") %}{{ map_section.x }}{% else %}0{% endif %},
-        .y = {% if existsIn(map_section, "y") %}{{ map_section.y }}{% else %}0{% endif %},
-        .width = {% if existsIn(map_section, "width") %}{{ map_section.width }}{% else %}1{% endif %},
-        .height = {% if existsIn(map_section, "height") %}{{ map_section.height }}{% else %}1{% endif %},
-        .name = {{ map_section.name_symbol }},
+{% if existsIn(map_section, "x") %}
+        .x = {{ map_section.x }},
+{% else %}
+        .x = 0,
+{% endif %}
+{% if existsIn(map_section, "y") %}
+        .y = {{ map_section.y }},
+{% else %}
+        .y = 0,
+{% endif %}
+{% if existsIn(map_section, "width") %}
+        .width = {{ map_section.width }},
+{% else %}
+        .width = 1,
+{% endif %}
+{% if existsIn(map_section, "height") %}
+        .height = {{ map_section.height }},
+{% else %}
+        .height = 1,
+{% endif %}
+{% if existsIn(map_section, "name") %}
+        .name = {{ getVar(concat("symbol_", map_section.name)) }}{% if existsIn(map_section, "name_clone") %}_Clone{% endif %},
+{% else %}
+        .name = (const u8[])_(""),
+{% endif %}
     },
 ## endfor
 };

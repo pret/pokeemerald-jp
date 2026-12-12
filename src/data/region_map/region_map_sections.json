@@ -6,9 +6,7 @@
       "x": 4,
       "y": 11,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_LITTLEROOT_TOWN"
+      "height": 1
     },
     {
       "id": "MAPSEC_OLDALE_TOWN",
@@ -16,9 +14,7 @@
       "x": 4,
       "y": 9,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_OLDALE_TOWN"
+      "height": 1
     },
     {
       "id": "MAPSEC_DEWFORD_TOWN",
@@ -26,9 +22,7 @@
       "x": 2,
       "y": 14,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_DEWFORD_TOWN"
+      "height": 1
     },
     {
       "id": "MAPSEC_LAVARIDGE_TOWN",
@@ -36,9 +30,7 @@
       "x": 5,
       "y": 3,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_LAVARIDGE_TOWN"
+      "height": 1
     },
     {
       "id": "MAPSEC_FALLARBOR_TOWN",
@@ -46,9 +38,7 @@
       "x": 3,
       "y": 0,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_FALLARBOR_TOWN"
+      "height": 1
     },
     {
       "id": "MAPSEC_VERDANTURF_TOWN",
@@ -56,9 +46,7 @@
       "x": 4,
       "y": 6,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_VERDANTURF_TOWN"
+      "height": 1
     },
     {
       "id": "MAPSEC_PACIFIDLOG_TOWN",
@@ -66,9 +54,7 @@
       "x": 17,
       "y": 10,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_PACIFIDLOG_TOWN"
+      "height": 1
     },
     {
       "id": "MAPSEC_PETALBURG_CITY",
@@ -76,9 +62,7 @@
       "x": 1,
       "y": 9,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_PETALBURG_CITY"
+      "height": 1
     },
     {
       "id": "MAPSEC_SLATEPORT_CITY",
@@ -86,9 +70,7 @@
       "x": 8,
       "y": 10,
       "width": 1,
-      "height": 2,
-      "name_owner": true,
-      "name_symbol": "sMapName_SLATEPORT_CITY"
+      "height": 2
     },
     {
       "id": "MAPSEC_MAUVILLE_CITY",
@@ -96,9 +78,7 @@
       "x": 8,
       "y": 6,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_MAUVILLE_CITY"
+      "height": 1
     },
     {
       "id": "MAPSEC_RUSTBORO_CITY",
@@ -106,9 +86,7 @@
       "x": 0,
       "y": 5,
       "width": 1,
-      "height": 2,
-      "name_owner": true,
-      "name_symbol": "sMapName_RUSTBORO_CITY"
+      "height": 2
     },
     {
       "id": "MAPSEC_FORTREE_CITY",
@@ -116,9 +94,7 @@
       "x": 12,
       "y": 0,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_FORTREE_CITY"
+      "height": 1
     },
     {
       "id": "MAPSEC_LILYCOVE_CITY",
@@ -126,9 +102,7 @@
       "x": 18,
       "y": 3,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_LILYCOVE_CITY"
+      "height": 1
     },
     {
       "id": "MAPSEC_MOSSDEEP_CITY",
@@ -136,9 +110,7 @@
       "x": 24,
       "y": 5,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_MOSSDEEP_CITY"
+      "height": 1
     },
     {
       "id": "MAPSEC_SOOTOPOLIS_CITY",
@@ -146,9 +118,7 @@
       "x": 21,
       "y": 7,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_SOOTOPOLIS_CITY"
+      "height": 1
     },
     {
       "id": "MAPSEC_EVER_GRANDE_CITY",
@@ -156,9 +126,7 @@
       "x": 27,
       "y": 8,
       "width": 1,
-      "height": 2,
-      "name_owner": true,
-      "name_symbol": "sMapName_EVER_GRANDE_CITY"
+      "height": 2
     },
     {
       "id": "MAPSEC_ROUTE_101",
@@ -166,9 +134,7 @@
       "x": 4,
       "y": 10,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_101"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_102",
@@ -176,9 +142,7 @@
       "x": 2,
       "y": 9,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_102"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_103",
@@ -186,9 +150,7 @@
       "x": 4,
       "y": 8,
       "width": 4,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_103"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_104",
@@ -196,9 +158,7 @@
       "x": 0,
       "y": 7,
       "width": 1,
-      "height": 3,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_104"
+      "height": 3
     },
     {
       "id": "MAPSEC_ROUTE_105",
@@ -206,9 +166,7 @@
       "x": 0,
       "y": 10,
       "width": 1,
-      "height": 3,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_105"
+      "height": 3
     },
     {
       "id": "MAPSEC_ROUTE_106",
@@ -216,9 +174,7 @@
       "x": 0,
       "y": 13,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_106"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_107",
@@ -226,9 +182,7 @@
       "x": 3,
       "y": 14,
       "width": 3,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_107"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_108",
@@ -236,9 +190,7 @@
       "x": 6,
       "y": 14,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_108"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_109",
@@ -246,9 +198,7 @@
       "x": 8,
       "y": 12,
       "width": 1,
-      "height": 3,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_109"
+      "height": 3
     },
     {
       "id": "MAPSEC_ROUTE_110",
@@ -256,9 +206,7 @@
       "x": 8,
       "y": 7,
       "width": 1,
-      "height": 3,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_110"
+      "height": 3
     },
     {
       "id": "MAPSEC_ROUTE_111",
@@ -266,9 +214,7 @@
       "x": 8,
       "y": 0,
       "width": 1,
-      "height": 6,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_111"
+      "height": 6
     },
     {
       "id": "MAPSEC_ROUTE_112",
@@ -276,9 +222,7 @@
       "x": 6,
       "y": 3,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_112"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_113",
@@ -286,9 +230,7 @@
       "x": 4,
       "y": 0,
       "width": 4,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_113"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_114",
@@ -296,9 +238,7 @@
       "x": 1,
       "y": 0,
       "width": 2,
-      "height": 3,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_114"
+      "height": 3
     },
     {
       "id": "MAPSEC_ROUTE_115",
@@ -306,9 +246,7 @@
       "x": 0,
       "y": 2,
       "width": 1,
-      "height": 3,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_115"
+      "height": 3
     },
     {
       "id": "MAPSEC_ROUTE_116",
@@ -316,9 +254,7 @@
       "x": 1,
       "y": 5,
       "width": 4,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_116"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_117",
@@ -326,9 +262,7 @@
       "x": 5,
       "y": 6,
       "width": 3,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_117"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_118",
@@ -336,9 +270,7 @@
       "x": 10,
       "y": 6,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_118"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_119",
@@ -346,9 +278,7 @@
       "x": 11,
       "y": 0,
       "width": 1,
-      "height": 6,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_119"
+      "height": 6
     },
     {
       "id": "MAPSEC_ROUTE_120",
@@ -356,9 +286,7 @@
       "x": 13,
       "y": 0,
       "width": 1,
-      "height": 4,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_120"
+      "height": 4
     },
     {
       "id": "MAPSEC_ROUTE_121",
@@ -366,9 +294,7 @@
       "x": 14,
       "y": 3,
       "width": 4,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_121"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_122",
@@ -376,9 +302,7 @@
       "x": 16,
       "y": 4,
       "width": 1,
-      "height": 2,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_122"
+      "height": 2
     },
     {
       "id": "MAPSEC_ROUTE_123",
@@ -386,9 +310,7 @@
       "x": 12,
       "y": 6,
       "width": 5,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_123"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_124",
@@ -396,9 +318,7 @@
       "x": 20,
       "y": 3,
       "width": 4,
-      "height": 3,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_124"
+      "height": 3
     },
     {
       "id": "MAPSEC_ROUTE_125",
@@ -406,9 +326,7 @@
       "x": 24,
       "y": 3,
       "width": 2,
-      "height": 2,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_125"
+      "height": 2
     },
     {
       "id": "MAPSEC_ROUTE_126",
@@ -416,9 +334,7 @@
       "x": 20,
       "y": 6,
       "width": 3,
-      "height": 3,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_126"
+      "height": 3
     },
     {
       "id": "MAPSEC_ROUTE_127",
@@ -426,9 +342,7 @@
       "x": 23,
       "y": 6,
       "width": 3,
-      "height": 3,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_127"
+      "height": 3
     },
     {
       "id": "MAPSEC_ROUTE_128",
@@ -436,9 +350,7 @@
       "x": 23,
       "y": 9,
       "width": 4,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_128"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_129",
@@ -446,9 +358,7 @@
       "x": 24,
       "y": 10,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_129"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_130",
@@ -456,9 +366,7 @@
       "x": 21,
       "y": 10,
       "width": 3,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_130"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_131",
@@ -466,9 +374,7 @@
       "x": 18,
       "y": 10,
       "width": 3,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_131"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_132",
@@ -476,9 +382,7 @@
       "x": 15,
       "y": 10,
       "width": 2,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_132"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_133",
@@ -486,9 +390,7 @@
       "x": 12,
       "y": 10,
       "width": 3,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_133"
+      "height": 1
     },
     {
       "id": "MAPSEC_ROUTE_134",
@@ -496,9 +398,7 @@
       "x": 9,
       "y": 10,
       "width": 3,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_134"
+      "height": 1
     },
     {
       "id": "MAPSEC_UNDERWATER_124",
@@ -507,7 +407,6 @@
       "y": 3,
       "width": 4,
       "height": 3,
-      "name_owner": true,
       "name_symbol": "sMapName_UNDERWATER"
     },
     {
@@ -516,9 +415,7 @@
       "x": 20,
       "y": 6,
       "width": 3,
-      "height": 3,
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "height": 3
     },
     {
       "id": "MAPSEC_UNDERWATER_127",
@@ -526,9 +423,7 @@
       "x": 23,
       "y": 6,
       "width": 3,
-      "height": 3,
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "height": 3
     },
     {
       "id": "MAPSEC_UNDERWATER_128",
@@ -536,9 +431,7 @@
       "x": 23,
       "y": 9,
       "width": 4,
-      "height": 1,
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "height": 1
     },
     {
       "id": "MAPSEC_UNDERWATER_SOOTOPOLIS",
@@ -546,9 +439,7 @@
       "x": 21,
       "y": 7,
       "width": 1,
-      "height": 1,
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "height": 1
     },
     {
       "id": "MAPSEC_GRANITE_CAVE",
@@ -556,9 +447,7 @@
       "x": 1,
       "y": 13,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_GRANITE_CAVE"
+      "height": 1
     },
     {
       "id": "MAPSEC_MT_CHIMNEY",
@@ -567,7 +456,6 @@
       "y": 2,
       "width": 1,
       "height": 1,
-      "name_owner": true,
       "name_symbol": "sMapName_MT__CHIMNEY"
     },
     {
@@ -576,9 +464,7 @@
       "x": 16,
       "y": 2,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_SAFARI_ZONE"
+      "height": 1
     },
     {
       "id": "MAPSEC_BATTLE_FRONTIER",
@@ -586,9 +472,7 @@
       "x": 22,
       "y": 12,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_BATTLE_FRONTIER"
+      "height": 1
     },
     {
       "id": "MAPSEC_PETALBURG_WOODS",
@@ -596,9 +480,7 @@
       "x": 0,
       "y": 8,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_PETALBURG_WOODS"
+      "height": 1
     },
     {
       "id": "MAPSEC_RUSTURF_TUNNEL",
@@ -606,9 +488,7 @@
       "x": 2,
       "y": 5,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_RUSTURF_TUNNEL"
+      "height": 1
     },
     {
       "id": "MAPSEC_ABANDONED_SHIP",
@@ -616,9 +496,7 @@
       "x": 6,
       "y": 14,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ABANDONED_SHIP"
+      "height": 1
     },
     {
       "id": "MAPSEC_NEW_MAUVILLE",
@@ -626,9 +504,7 @@
       "x": 8,
       "y": 7,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_NEW_MAUVILLE"
+      "height": 1
     },
     {
       "id": "MAPSEC_METEOR_FALLS",
@@ -636,9 +512,7 @@
       "x": 0,
       "y": 3,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_METEOR_FALLS"
+      "height": 1
     },
     {
       "id": "MAPSEC_METEOR_FALLS2",
@@ -646,9 +520,7 @@
       "x": 1,
       "y": 2,
       "width": 1,
-      "height": 1,
-      "name_owner": false,
-      "name_symbol": "sMapName_METEOR_FALLS"
+      "height": 1
     },
     {
       "id": "MAPSEC_MT_PYRE",
@@ -657,18 +529,17 @@
       "y": 4,
       "width": 1,
       "height": 1,
-      "name_owner": true,
       "name_symbol": "sMapName_MT__PYRE"
     },
     {
       "id": "MAPSEC_AQUA_HIDEOUT_OLD",
       "name": "{AQUA}だん　アジト",
+      "name_clone": true,
       "x": 19,
       "y": 3,
       "width": 1,
       "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName__AQUA__HIDEOUT_Clone"
+      "name_symbol": "sMapName__AQUA__HIDEOUT"
     },
     {
       "id": "MAPSEC_SHOAL_CAVE",
@@ -676,9 +547,7 @@
       "x": 24,
       "y": 4,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_SHOAL_CAVE"
+      "height": 1
     },
     {
       "id": "MAPSEC_SEAFLOOR_CAVERN",
@@ -686,9 +555,7 @@
       "x": 24,
       "y": 9,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_SEAFLOOR_CAVERN"
+      "height": 1
     },
     {
       "id": "MAPSEC_UNDERWATER_SEAFLOOR_CAVERN",
@@ -696,9 +563,7 @@
       "x": 24,
       "y": 9,
       "width": 1,
-      "height": 1,
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "height": 1
     },
     {
       "id": "MAPSEC_VICTORY_ROAD",
@@ -706,9 +571,7 @@
       "x": 27,
       "y": 9,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_VICTORY_ROAD"
+      "height": 1
     },
     {
       "id": "MAPSEC_MIRAGE_ISLAND",
@@ -716,9 +579,7 @@
       "x": 17,
       "y": 10,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_MIRAGE_ISLAND"
+      "height": 1
     },
     {
       "id": "MAPSEC_CAVE_OF_ORIGIN",
@@ -726,9 +587,7 @@
       "x": 21,
       "y": 7,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_CAVE_OF_ORIGIN"
+      "height": 1
     },
     {
       "id": "MAPSEC_SOUTHERN_ISLAND",
@@ -736,9 +595,7 @@
       "x": 12,
       "y": 14,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_SOUTHERN_ISLAND"
+      "height": 1
     },
     {
       "id": "MAPSEC_FIERY_PATH",
@@ -746,9 +603,7 @@
       "x": 6,
       "y": 3,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_FIERY_PATH"
+      "height": 1
     },
     {
       "id": "MAPSEC_FIERY_PATH2",
@@ -756,9 +611,7 @@
       "x": 7,
       "y": 3,
       "width": 1,
-      "height": 1,
-      "name_owner": false,
-      "name_symbol": "sMapName_FIERY_PATH"
+      "height": 1
     },
     {
       "id": "MAPSEC_JAGGED_PASS",
@@ -766,9 +619,7 @@
       "x": 6,
       "y": 3,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_JAGGED_PASS"
+      "height": 1
     },
     {
       "id": "MAPSEC_JAGGED_PASS2",
@@ -776,9 +627,7 @@
       "x": 7,
       "y": 2,
       "width": 1,
-      "height": 1,
-      "name_owner": false,
-      "name_symbol": "sMapName_JAGGED_PASS"
+      "height": 1
     },
     {
       "id": "MAPSEC_SEALED_CHAMBER",
@@ -786,9 +635,7 @@
       "x": 11,
       "y": 10,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_SEALED_CHAMBER"
+      "height": 1
     },
     {
       "id": "MAPSEC_UNDERWATER_SEALED_CHAMBER",
@@ -796,9 +643,7 @@
       "x": 11,
       "y": 10,
       "width": 1,
-      "height": 1,
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "height": 1
     },
     {
       "id": "MAPSEC_SCORCHED_SLAB",
@@ -806,9 +651,7 @@
       "x": 13,
       "y": 0,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_SCORCHED_SLAB"
+      "height": 1
     },
     {
       "id": "MAPSEC_ISLAND_CAVE",
@@ -816,9 +659,7 @@
       "x": 0,
       "y": 10,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ISLAND_CAVE"
+      "height": 1
     },
     {
       "id": "MAPSEC_DESERT_RUINS",
@@ -826,9 +667,7 @@
       "x": 8,
       "y": 3,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_DESERT_RUINS"
+      "height": 1
     },
     {
       "id": "MAPSEC_ANCIENT_TOMB",
@@ -836,15 +675,11 @@
       "x": 13,
       "y": 2,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ANCIENT_TOMB"
+      "height": 1
     },
     {
       "id": "MAPSEC_INSIDE_OF_TRUCK",
-      "name": "トラックのなか",
-      "name_owner": true,
-      "name_symbol": "sMapName_INSIDE_OF_TRUCK"
+      "name": "トラックのなか"
     },
     {
       "id": "MAPSEC_SKY_PILLAR",
@@ -852,675 +687,468 @@
       "x": 19,
       "y": 10,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_SKY_PILLAR"
+      "height": 1
     },
     {
       "id": "MAPSEC_SECRET_BASE",
-      "name": "ひみつきち",
-      "name_owner": true,
-      "name_symbol": "sMapName_SECRET_BASE"
+      "name": "ひみつきち"
     },
     {
       "id": "MAPSEC_DYNAMIC",
-      "name": "とくしゅ",
-      "name_owner": true,
-      "name_symbol": "sMapName_DYNAMIC"
+      "name": "とくしゅ"
     },
     {
       "id": "MAPSEC_PALLET_TOWN",
-      "name": "マサラタウン",
-      "name_owner": true,
-      "name_symbol": "sMapName_PALLET_TOWN"
+      "name": "マサラタウン"
     },
     {
       "id": "MAPSEC_VIRIDIAN_CITY",
-      "name": "トキワシティ",
-      "name_owner": true,
-      "name_symbol": "sMapName_VIRIDIAN_CITY"
+      "name": "トキワシティ"
     },
     {
       "id": "MAPSEC_PEWTER_CITY",
-      "name": "ニビシティ",
-      "name_owner": true,
-      "name_symbol": "sMapName_PEWTER_CITY"
+      "name": "ニビシティ"
     },
     {
       "id": "MAPSEC_CERULEAN_CITY",
-      "name": "ハナダシティ",
-      "name_owner": true,
-      "name_symbol": "sMapName_CERULEAN_CITY"
+      "name": "ハナダシティ"
     },
     {
       "id": "MAPSEC_LAVENDER_TOWN",
-      "name": "シオンタウン",
-      "name_owner": true,
-      "name_symbol": "sMapName_LAVENDER_TOWN"
+      "name": "シオンタウン"
     },
     {
       "id": "MAPSEC_VERMILION_CITY",
-      "name": "クチバシティ",
-      "name_owner": true,
-      "name_symbol": "sMapName_VERMILION_CITY"
+      "name": "クチバシティ"
     },
     {
       "id": "MAPSEC_CELADON_CITY",
-      "name": "タマムシシティ",
-      "name_owner": true,
-      "name_symbol": "sMapName_CELADON_CITY"
+      "name": "タマムシシティ"
     },
     {
       "id": "MAPSEC_FUCHSIA_CITY",
-      "name": "セキチクシティ",
-      "name_owner": true,
-      "name_symbol": "sMapName_FUCHSIA_CITY"
+      "name": "セキチクシティ"
     },
     {
       "id": "MAPSEC_CINNABAR_ISLAND",
-      "name": "グレンじま",
-      "name_owner": true,
-      "name_symbol": "sMapName_CINNABAR_ISLAND"
+      "name": "グレンじま"
     },
     {
       "id": "MAPSEC_INDIGO_PLATEAU",
-      "name": "セキエイこうげん",
-      "name_owner": true,
-      "name_symbol": "sMapName_INDIGO_PLATEAU"
+      "name": "セキエイこうげん"
     },
     {
       "id": "MAPSEC_SAFFRON_CITY",
-      "name": "ヤマブキシティ",
-      "name_owner": true,
-      "name_symbol": "sMapName_SAFFRON_CITY"
+      "name": "ヤマブキシティ"
     },
     {
       "id": "MAPSEC_ROUTE_4_POKECENTER",
       "name": "4ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_4_Clone"
+      "name_clone": true
     },
     {
       "id": "MAPSEC_ROUTE_10_POKECENTER",
       "name": "10ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_10_Clone"
+      "name_clone": true
     },
     {
       "id": "MAPSEC_ROUTE_1",
-      "name": "1ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_1"
+      "name": "1ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_2",
-      "name": "2ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_2"
+      "name": "2ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_3",
-      "name": "3ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_3"
+      "name": "3ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_4",
-      "name": "4ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_4"
+      "name": "4ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_5",
-      "name": "5ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_5"
+      "name": "5ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_6",
-      "name": "6ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_6"
+      "name": "6ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_7",
-      "name": "7ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_7"
+      "name": "7ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_8",
-      "name": "8ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_8"
+      "name": "8ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_9",
-      "name": "9ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_9"
+      "name": "9ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_10",
-      "name": "10ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_10"
+      "name": "10ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_11",
-      "name": "11ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_11"
+      "name": "11ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_12",
-      "name": "12ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_12"
+      "name": "12ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_13",
-      "name": "13ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_13"
+      "name": "13ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_14",
-      "name": "14ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_14"
+      "name": "14ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_15",
-      "name": "15ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_15"
+      "name": "15ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_16",
-      "name": "16ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_16"
+      "name": "16ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_17",
-      "name": "17ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_17"
+      "name": "17ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_18",
-      "name": "18ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_18"
+      "name": "18ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_19",
-      "name": "19ばん　すいどう",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_19"
+      "name": "19ばん　すいどう"
     },
     {
       "id": "MAPSEC_ROUTE_20",
-      "name": "20ばん　すいどう",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_20"
+      "name": "20ばん　すいどう"
     },
     {
       "id": "MAPSEC_ROUTE_21",
-      "name": "21ばん　すいどう",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_21"
+      "name": "21ばん　すいどう"
     },
     {
       "id": "MAPSEC_ROUTE_22",
-      "name": "22ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_22"
+      "name": "22ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_23",
-      "name": "23ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_23"
+      "name": "23ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_24",
-      "name": "24ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_24"
+      "name": "24ばん　どうろ"
     },
     {
       "id": "MAPSEC_ROUTE_25",
-      "name": "25ばん　どうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROUTE_25"
+      "name": "25ばん　どうろ"
     },
     {
       "id": "MAPSEC_VIRIDIAN_FOREST",
-      "name": "トキワのもり",
-      "name_owner": true,
-      "name_symbol": "sMapName_VIRIDIAN_FOREST"
+      "name": "トキワのもり"
     },
     {
       "id": "MAPSEC_MT_MOON",
       "name": "オツキミやま",
-      "name_owner": true,
       "name_symbol": "sMapName_MT__MOON"
     },
     {
       "id": "MAPSEC_S_S_ANNE",
       "name": "サント·アンヌごう",
-      "name_owner": true,
       "name_symbol": "sMapName_S_S__ANNE"
     },
     {
       "id": "MAPSEC_UNDERGROUND_PATH",
-      "name": "ちかつうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_UNDERGROUND_PATH"
+      "name": "ちかつうろ"
     },
     {
       "id": "MAPSEC_UNDERGROUND_PATH_2",
       "name": "ちかつうろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_UNDERGROUND_PATH_Clone"
+      "name_clone": true
     },
     {
       "id": "MAPSEC_DIGLETTS_CAVE",
       "name": "ディグダのあな",
-      "name_owner": true,
       "name_symbol": "sMapName_DIGLETT_S_CAVE"
     },
     {
       "id": "MAPSEC_KANTO_VICTORY_ROAD",
       "name": "チャンピオンロード",
-      "name_owner": true,
-      "name_symbol": "sMapName_VICTORY_ROAD_Clone"
+      "name_clone": true
     },
     {
       "id": "MAPSEC_ROCKET_HIDEOUT",
-      "name": "ロケットだんアジト",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROCKET_HIDEOUT"
+      "name": "ロケットだんアジト"
     },
     {
       "id": "MAPSEC_SILPH_CO",
       "name": "シルフカンパニー",
-      "name_owner": true,
       "name_symbol": "sMapName_SILPH_CO_"
     },
     {
       "id": "MAPSEC_POKEMON_MANSION",
       "name": "ポケモンやしき",
-      "name_owner": true,
       "name_symbol": "sMapName_POK__MON_MANSION"
     },
     {
       "id": "MAPSEC_KANTO_SAFARI_ZONE",
       "name": "サファリゾーン",
-      "name_owner": true,
-      "name_symbol": "sMapName_SAFARI_ZONE_Clone"
+      "name_clone": true
     },
     {
       "id": "MAPSEC_POKEMON_LEAGUE",
       "name": "ポケモンリーグ",
-      "name_owner": true,
       "name_symbol": "sMapName_POK__MON_LEAGUE"
     },
     {
       "id": "MAPSEC_ROCK_TUNNEL",
-      "name": "イワヤマトンネル",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROCK_TUNNEL"
+      "name": "イワヤマトンネル"
     },
     {
       "id": "MAPSEC_SEAFOAM_ISLANDS",
-      "name": "ふたごじま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEAFOAM_ISLANDS"
+      "name": "ふたごじま"
     },
     {
       "id": "MAPSEC_POKEMON_TOWER",
       "name": "ポケモンタワー",
-      "name_owner": true,
       "name_symbol": "sMapName_POK__MON_TOWER"
     },
     {
       "id": "MAPSEC_CERULEAN_CAVE",
-      "name": "ハナダのどうくつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_CERULEAN_CAVE"
+      "name": "ハナダのどうくつ"
     },
     {
       "id": "MAPSEC_POWER_PLANT",
-      "name": "むじんはつでんしょ",
-      "name_owner": true,
-      "name_symbol": "sMapName_POWER_PLANT"
+      "name": "むじんはつでんしょ"
     },
     {
       "id": "MAPSEC_ONE_ISLAND",
-      "name": "1のしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_ONE_ISLAND"
+      "name": "1のしま"
     },
     {
       "id": "MAPSEC_TWO_ISLAND",
-      "name": "2のしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_TWO_ISLAND"
+      "name": "2のしま"
     },
     {
       "id": "MAPSEC_THREE_ISLAND",
-      "name": "3のしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_THREE_ISLAND"
+      "name": "3のしま"
     },
     {
       "id": "MAPSEC_FOUR_ISLAND",
-      "name": "4のしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_FOUR_ISLAND"
+      "name": "4のしま"
     },
     {
       "id": "MAPSEC_FIVE_ISLAND",
-      "name": "5のしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_FIVE_ISLAND"
+      "name": "5のしま"
     },
     {
       "id": "MAPSEC_SEVEN_ISLAND",
-      "name": "7のしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEVEN_ISLAND"
+      "name": "7のしま"
     },
     {
       "id": "MAPSEC_SIX_ISLAND",
-      "name": "6のしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SIX_ISLAND"
+      "name": "6のしま"
     },
     {
       "id": "MAPSEC_KINDLE_ROAD",
-      "name": "ほてりのみち",
-      "name_owner": true,
-      "name_symbol": "sMapName_KINDLE_ROAD"
+      "name": "ほてりのみち"
     },
     {
       "id": "MAPSEC_TREASURE_BEACH",
-      "name": "たからのはま",
-      "name_owner": true,
-      "name_symbol": "sMapName_TREASURE_BEACH"
+      "name": "たからのはま"
     },
     {
       "id": "MAPSEC_CAPE_BRINK",
-      "name": "きわのみさき",
-      "name_owner": true,
-      "name_symbol": "sMapName_CAPE_BRINK"
+      "name": "きわのみさき"
     },
     {
       "id": "MAPSEC_BOND_BRIDGE",
-      "name": "きずなばし",
-      "name_owner": true,
-      "name_symbol": "sMapName_BOND_BRIDGE"
+      "name": "きずなばし"
     },
     {
       "id": "MAPSEC_THREE_ISLE_PORT",
-      "name": "3のしま　みなと",
-      "name_owner": true,
-      "name_symbol": "sMapName_THREE_ISLE_PORT"
+      "name": "3のしま　みなと"
     },
     {
       "id": "MAPSEC_SEVII_ISLE_6",
-      "name": "6ばん　ななしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEVII_ISLE_6"
+      "name": "6ばん　ななしま"
     },
     {
       "id": "MAPSEC_SEVII_ISLE_7",
-      "name": "7ばん　ななしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEVII_ISLE_7"
+      "name": "7ばん　ななしま"
     },
     {
       "id": "MAPSEC_SEVII_ISLE_8",
-      "name": "8ばん　ななしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEVII_ISLE_8"
+      "name": "8ばん　ななしま"
     },
     {
       "id": "MAPSEC_SEVII_ISLE_9",
-      "name": "9ばん　ななしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEVII_ISLE_9"
+      "name": "9ばん　ななしま"
     },
     {
       "id": "MAPSEC_RESORT_GORGEOUS",
-      "name": "ゴージャスリゾート",
-      "name_owner": true,
-      "name_symbol": "sMapName_RESORT_GORGEOUS"
+      "name": "ゴージャスリゾート"
     },
     {
       "id": "MAPSEC_WATER_LABYRINTH",
-      "name": "みずのめいろ",
-      "name_owner": true,
-      "name_symbol": "sMapName_WATER_LABYRINTH"
+      "name": "みずのめいろ"
     },
     {
       "id": "MAPSEC_FIVE_ISLE_MEADOW",
-      "name": "5のしま　あきち",
-      "name_owner": true,
-      "name_symbol": "sMapName_FIVE_ISLE_MEADOW"
+      "name": "5のしま　あきち"
     },
     {
       "id": "MAPSEC_MEMORIAL_PILLAR",
-      "name": "おもいでのとう",
-      "name_owner": true,
-      "name_symbol": "sMapName_MEMORIAL_PILLAR"
+      "name": "おもいでのとう"
     },
     {
       "id": "MAPSEC_OUTCAST_ISLAND",
-      "name": "はずれのしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_OUTCAST_ISLAND"
+      "name": "はずれのしま"
     },
     {
       "id": "MAPSEC_GREEN_PATH",
-      "name": "みどりのさんぽみち",
-      "name_owner": true,
-      "name_symbol": "sMapName_GREEN_PATH"
+      "name": "みどりのさんぽみち"
     },
     {
       "id": "MAPSEC_WATER_PATH",
-      "name": "みずのさんぽみち",
-      "name_owner": true,
-      "name_symbol": "sMapName_WATER_PATH"
+      "name": "みずのさんぽみち"
     },
     {
       "id": "MAPSEC_RUIN_VALLEY",
-      "name": "いせきのたに",
-      "name_owner": true,
-      "name_symbol": "sMapName_RUIN_VALLEY"
+      "name": "いせきのたに"
     },
     {
       "id": "MAPSEC_TRAINER_TOWER",
-      "name": "トレーナータワー",
-      "name_owner": true,
-      "name_symbol": "sMapName_TRAINER_TOWER"
+      "name": "トレーナータワー"
     },
     {
       "id": "MAPSEC_CANYON_ENTRANCE",
-      "name": "けいこくいりぐち",
-      "name_owner": true,
-      "name_symbol": "sMapName_CANYON_ENTRANCE"
+      "name": "けいこくいりぐち"
     },
     {
       "id": "MAPSEC_SEVAULT_CANYON",
-      "name": "しっぽうけいこく",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEVAULT_CANYON"
+      "name": "しっぽうけいこく"
     },
     {
       "id": "MAPSEC_TANOBY_RUINS",
-      "name": "アスカナいせき",
-      "name_owner": true,
-      "name_symbol": "sMapName_TANOBY_RUINS"
+      "name": "アスカナいせき"
     },
     {
       "id": "MAPSEC_SEVII_ISLE_22",
-      "name": "22ばん　ななしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEVII_ISLE_22"
+      "name": "22ばん　ななしま"
     },
     {
       "id": "MAPSEC_SEVII_ISLE_23",
-      "name": "23ばん　ななしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEVII_ISLE_23"
+      "name": "23ばん　ななしま"
     },
     {
       "id": "MAPSEC_SEVII_ISLE_24",
-      "name": "24ばん　ななしま",
-      "name_owner": true,
-      "name_symbol": "sMapName_SEVII_ISLE_24"
+      "name": "24ばん　ななしま"
     },
     {
       "id": "MAPSEC_NAVEL_ROCK_FRLG",
       "name": "へそのいわ",
-      "name_owner": true,
       "name_symbol": "sMapName_NAVEL_ROCK"
     },
     {
       "id": "MAPSEC_MT_EMBER",
       "name": "ともしびやま",
-      "name_owner": true,
       "name_symbol": "sMapName_MT__EMBER"
     },
     {
       "id": "MAPSEC_BERRY_FOREST",
-      "name": "きのみのもり",
-      "name_owner": true,
-      "name_symbol": "sMapName_BERRY_FOREST"
+      "name": "きのみのもり"
     },
     {
       "id": "MAPSEC_ICEFALL_CAVE",
-      "name": "いてだきのどうくつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ICEFALL_CAVE"
+      "name": "いてだきのどうくつ"
     },
     {
       "id": "MAPSEC_ROCKET_WAREHOUSE",
-      "name": "ロケットだんそうこ",
-      "name_owner": true,
-      "name_symbol": "sMapName_ROCKET_WAREHOUSE"
+      "name": "ロケットだんそうこ"
     },
     {
       "id": "MAPSEC_TRAINER_TOWER_2",
       "name": "トレーナータワー",
-      "name_owner": true,
-      "name_symbol": "sMapName_TRAINER_TOWER_Clone"
+      "name_clone": true
     },
     {
       "id": "MAPSEC_DOTTED_HOLE",
-      "name": "てんのあな",
-      "name_owner": true,
-      "name_symbol": "sMapName_DOTTED_HOLE"
+      "name": "てんのあな"
     },
     {
       "id": "MAPSEC_LOST_CAVE",
-      "name": "かえらずのあな",
-      "name_owner": true,
-      "name_symbol": "sMapName_LOST_CAVE"
+      "name": "かえらずのあな"
     },
     {
       "id": "MAPSEC_PATTERN_BUSH",
-      "name": "しるしのはやし",
-      "name_owner": true,
-      "name_symbol": "sMapName_PATTERN_BUSH"
+      "name": "しるしのはやし"
     },
     {
       "id": "MAPSEC_ALTERING_CAVE_FRLG",
       "name": "へんげのどうくつ",
-      "name_owner": true,
       "name_symbol": "sMapName_ALTERING_CAVE"
     },
     {
       "id": "MAPSEC_TANOBY_CHAMBERS",
-      "name": "アスカナのせきしつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_TANOBY_CHAMBERS"
+      "name": "アスカナのせきしつ"
     },
     {
       "id": "MAPSEC_THREE_ISLE_PATH",
-      "name": "3のしま　よこあな",
-      "name_owner": true,
-      "name_symbol": "sMapName_THREE_ISLE_PATH"
+      "name": "3のしま　よこあな"
     },
     {
       "id": "MAPSEC_TANOBY_KEY",
-      "name": "アスカナのかぎ",
-      "name_owner": true,
-      "name_symbol": "sMapName_TANOBY_KEY"
+      "name": "アスカナのかぎ"
     },
     {
       "id": "MAPSEC_BIRTH_ISLAND_FRLG",
       "name": "たんじょうのしま",
-      "name_owner": true,
       "name_symbol": "sMapName_BIRTH_ISLAND"
     },
     {
       "id": "MAPSEC_MONEAN_CHAMBER",
-      "name": "イレスのせきしつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_MONEAN_CHAMBER"
+      "name": "イレスのせきしつ"
     },
     {
       "id": "MAPSEC_LIPTOO_CHAMBER",
-      "name": "ナザンのせきしつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_LIPTOO_CHAMBER"
+      "name": "ナザンのせきしつ"
     },
     {
       "id": "MAPSEC_WEEPTH_CHAMBER",
-      "name": "ユゴのせきしつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_WEEPTH_CHAMBER"
+      "name": "ユゴのせきしつ"
     },
     {
       "id": "MAPSEC_DILFORD_CHAMBER",
-      "name": "アレボカのせきしつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_DILFORD_CHAMBER"
+      "name": "アレボカのせきしつ"
     },
     {
       "id": "MAPSEC_SCUFIB_CHAMBER",
-      "name": "コトーのせきしつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_SCUFIB_CHAMBER"
+      "name": "コトーのせきしつ"
     },
     {
       "id": "MAPSEC_RIXY_CHAMBER",
-      "name": "アヌザのせきしつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_RIXY_CHAMBER"
+      "name": "アヌザのせきしつ"
     },
     {
       "id": "MAPSEC_VIAPOIS_CHAMBER",
-      "name": "オリフのせきしつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_VIAPOIS_CHAMBER"
+      "name": "オリフのせきしつ"
     },
     {
       "id": "MAPSEC_EMBER_SPA",
-      "name": "ともしびおんせん",
-      "name_owner": true,
-      "name_symbol": "sMapName_EMBER_SPA"
+      "name": "ともしびおんせん"
     },
     {
       "id": "MAPSEC_SPECIAL_AREA",
-      "name": "あかみどりとくしゅ",
-      "name_owner": true,
-      "name_symbol": "sMapName_SPECIAL_AREA"
+      "name": "あかみどりとくしゅ"
     },
     {
       "id": "MAPSEC_AQUA_HIDEOUT",
@@ -1528,9 +1156,7 @@
       "x": 19,
       "y": 3,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_AQUA_HIDEOUT"
+      "height": 1
     },
     {
       "id": "MAPSEC_MAGMA_HIDEOUT",
@@ -1538,9 +1164,7 @@
       "x": 6,
       "y": 3,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_MAGMA_HIDEOUT"
+      "height": 1
     },
     {
       "id": "MAPSEC_MIRAGE_TOWER",
@@ -1548,21 +1172,15 @@
       "x": 8,
       "y": 2,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_MIRAGE_TOWER"
+      "height": 1
     },
     {
       "id": "MAPSEC_BIRTH_ISLAND",
-      "name": "たんじょうのしま",
-      "name_owner": false,
-      "name_symbol": "sMapName_BIRTH_ISLAND"
+      "name": "たんじょうのしま"
     },
     {
       "id": "MAPSEC_FARAWAY_ISLAND",
-      "name": "さいはてのことう",
-      "name_owner": true,
-      "name_symbol": "sMapName_FARAWAY_ISLAND"
+      "name": "さいはてのことう"
     },
     {
       "id": "MAPSEC_ARTISAN_CAVE",
@@ -1570,27 +1188,19 @@
       "x": 22,
       "y": 12,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_ARTISAN_CAVE"
+      "height": 1
     },
     {
       "id": "MAPSEC_MARINE_CAVE",
-      "name": "うみのどうくつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_MARINE_CAVE"
+      "name": "うみのどうくつ"
     },
     {
       "id": "MAPSEC_UNDERWATER_MARINE_CAVE",
-      "name": "すいちゅう",
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "name": "すいちゅう"
     },
     {
       "id": "MAPSEC_TERRA_CAVE",
-      "name": "りくのどうくつ",
-      "name_owner": true,
-      "name_symbol": "sMapName_TERRA_CAVE"
+      "name": "りくのどうくつ"
     },
     {
       "id": "MAPSEC_UNDERWATER_105",
@@ -1598,9 +1208,7 @@
       "x": 0,
       "y": 10,
       "width": 1,
-      "height": 3,
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "height": 3
     },
     {
       "id": "MAPSEC_UNDERWATER_125",
@@ -1608,9 +1216,7 @@
       "x": 24,
       "y": 3,
       "width": 2,
-      "height": 2,
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "height": 2
     },
     {
       "id": "MAPSEC_UNDERWATER_129",
@@ -1618,9 +1224,7 @@
       "x": 24,
       "y": 10,
       "width": 2,
-      "height": 1,
-      "name_owner": false,
-      "name_symbol": "sMapName_UNDERWATER"
+      "height": 1
     },
     {
       "id": "MAPSEC_DESERT_UNDERPASS",
@@ -1628,9 +1232,7 @@
       "x": 2,
       "y": 0,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_DESERT_UNDERPASS"
+      "height": 1
     },
     {
       "id": "MAPSEC_ALTERING_CAVE",
@@ -1638,15 +1240,11 @@
       "x": 6,
       "y": 8,
       "width": 1,
-      "height": 1,
-      "name_owner": false,
-      "name_symbol": "sMapName_ALTERING_CAVE"
+      "height": 1
     },
     {
       "id": "MAPSEC_NAVEL_ROCK",
-      "name": "へそのいわ",
-      "name_owner": false,
-      "name_symbol": "sMapName_NAVEL_ROCK"
+      "name": "へそのいわ"
     },
     {
       "id": "MAPSEC_TRAINER_HILL",
@@ -1654,9 +1252,7 @@
       "x": 8,
       "y": 4,
       "width": 1,
-      "height": 1,
-      "name_owner": true,
-      "name_symbol": "sMapName_TRAINER_HILL"
+      "height": 1
     }
   ]
 }

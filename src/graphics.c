@@ -1416,13 +1416,6 @@ POKENAV_INTERFACE_DATA(gPokenavLeftHeader_Pal) const u32 gPokenavLeftHeaderCute_
 POKENAV_INTERFACE_DATA(gPokenavLeftHeader_Pal) const u32 gPokenavLeftHeaderSmart_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/smart.png", ".4bpp.lz");
 POKENAV_INTERFACE_DATA(gPokenavLeftHeader_Pal) const u32 gPokenavLeftHeaderTough_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/tough.png", ".4bpp.lz");
 
-#define REGION_MAP_CITY_GRAPHICS(symbol) __attribute__((section(".rodata.region_map_city_graphics." #symbol)))
-
-REGION_MAP_CITY_GRAPHICS(gRegionMapCityZoomTiles_Pal) const u16 gRegionMapCityZoomTiles_Pal[] = INCGFX_U16("graphics/pokenav/region_map/zoom_tiles.png", ".gbapal");
-REGION_MAP_CITY_GRAPHICS(gRegionMapCityZoomText_Gfx) const u32 gRegionMapCityZoomText_Gfx[] = INCGFX_U32("graphics/pokenav/region_map/city_zoom_text.png", ".4bpp.lz");
-
-#undef REGION_MAP_CITY_GRAPHICS
-
 // JP-only unused menu graphics retained at their original ROM positions.
 #define UNUSED_JP_MENU_SPECIALIZED_PREFIX __attribute__((section(".rodata.unused_jp_menu_specialized_prefix")))
 #define UNUSED_JP_MENU_SPECIALIZED_MIDDLE __attribute__((section(".rodata.unused_jp_menu_specialized_middle")))

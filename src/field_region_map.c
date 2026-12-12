@@ -13,6 +13,16 @@
 #include "window.h"
 #include "constants/rgb.h"
 
+/*
+ *  This is the type of map shown when interacting with the metatiles for
+ *  a wall-mounted Region Map (on the wall of the Pokemon Centers near the PC)
+ *  It does not zoom, and pressing A or B closes the map
+ *
+ *  For the region map in the pokenav, see pokenav_region_map.c
+ *  For the region map in the pokedex, see pokdex_area_screen.c/pokedex_area_region_map.c
+ *  For the fly map, and utility functions all of the maps use, see region_map.c
+ */
+
 enum {
     WIN_MAPSEC_NAME,
     WIN_TITLE,
@@ -23,20 +33,20 @@ enum {
     TAG_CURSOR,
 };
 
-
-// The JP handler pointer remains in its original EWRAM location.
-extern EWRAM_DATA struct {
+static EWRAM_DATA struct {
     MainCallback callback;
     u32 unused;
     struct RegionMap regionMap;
     u16 state;
-} *sFieldRegionMapHandler;
+} *sFieldRegionMapHandler = NULL;
 
-// This is a normal, EOS-terminated UI string with no fixed-size padding.
+static void MCB2_InitRegionMapRegisters(void);
+static void VBCB_FieldUpdateRegionMap(void);
+static void MCB2_FieldUpdateRegionMap(void);
+static void FieldUpdateRegionMap(void);
+static void PrintRegionMapSecName(void);
 
-
- static const struct BgTemplate sFieldRegionMapBgTemplates[] __attribute__((section(".rodata.sFieldRegionMapBgTemplates"))) =
-{
+static const struct BgTemplate sFieldRegionMapBgTemplates[] = {
     {
         .bg = 0,
         .charBaseIndex = 0,
@@ -44,20 +54,19 @@ extern EWRAM_DATA struct {
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
-    },
-    {
+        .baseTile = 0
+    }, {
         .bg = 2,
         .charBaseIndex = 2,
         .mapBaseIndex = 28,
         .screenSize = 2,
         .paletteMode = 1,
         .priority = 2,
-        .baseTile = 0,
-    },
+        .baseTile = 0
+    }
 };
 
- static const struct WindowTemplate sFieldRegionMapWindowTemplates[] __attribute__((section(".rodata.sFieldRegionMapWindowTemplates"))) =
+static const struct WindowTemplate sFieldRegionMapWindowTemplates[] =
 {
     [WIN_MAPSEC_NAME] = {
         .bg = 0,
@@ -66,7 +75,7 @@ extern EWRAM_DATA struct {
         .width = 10,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 1,
+        .baseBlock = 1
     },
     [WIN_TITLE] = {
         .bg = 0,
@@ -75,16 +84,10 @@ extern EWRAM_DATA struct {
         .width = 7,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 21,
+        .baseBlock = 21
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
-
-static void MCB2_InitRegionMapRegisters(void);
-static void VBCB_FieldUpdateRegionMap(void);
-static void MCB2_FieldUpdateRegionMap(void);
-static void FieldUpdateRegionMap(void);
-static void PrintRegionMapSecName(void);
 
 void FieldInitRegionMap(MainCallback callback)
 {
@@ -112,7 +115,7 @@ static void MCB2_InitRegionMapRegisters(void)
     InitBgsFromTemplates(1, sFieldRegionMapBgTemplates, ARRAY_COUNT(sFieldRegionMapBgTemplates));
     InitWindows(sFieldRegionMapWindowTemplates);
     DeactivateAllTextPrinters();
-    LoadUserWindowBorderGfx(0, 0x23, BG_PLTT_ID(13)); // JP variant: tile 0x23
+    LoadUserWindowBorderGfx(0, 0x23, BG_PLTT_ID(13));
     ClearScheduledBgCopiesToVram();
     SetMainCallback2(MCB2_FieldUpdateRegionMap);
     SetVBlankCallback(VBCB_FieldUpdateRegionMap);
@@ -145,10 +148,10 @@ static void FieldUpdateRegionMap(void)
             sFieldRegionMapHandler->state++;
             break;
         case 1:
-            DrawStdFrameWithCustomTileAndPalette(WIN_TITLE, FALSE, 0x23, 0xd); // JP variant: tile 0x23
-            AddTextPrinterParameterized(WIN_TITLE, FONT_NORMAL, gText_Hoenn, 0, 2, 0, NULL); // JP variant: x=0, y=2
+            DrawStdFrameWithCustomTileAndPalette(WIN_TITLE, FALSE, 0x23, 0xd);
+            AddTextPrinterParameterized(WIN_TITLE, FONT_NORMAL, gText_Hoenn, 0, 2, 0, NULL);
             ScheduleBgCopyTilemapToVram(0);
-            DrawStdFrameWithCustomTileAndPalette(WIN_MAPSEC_NAME, FALSE, 0x23, 0xd); // JP variant: tile 0x23
+            DrawStdFrameWithCustomTileAndPalette(WIN_MAPSEC_NAME, FALSE, 0x23, 0xd);
             PrintRegionMapSecName();
             BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
             sFieldRegionMapHandler->state++;
@@ -197,8 +200,7 @@ static void PrintRegionMapSecName(void)
 {
     if (sFieldRegionMapHandler->regionMap.mapSecType != MAPSECTYPE_NONE)
     {
-        // JP variant: no FillWindowPixelBuffer before printing the name
-        AddTextPrinterParameterized(WIN_MAPSEC_NAME, FONT_NORMAL, sFieldRegionMapHandler->regionMap.mapSecName, 0, 2, 0, NULL); // JP variant: y=2
+        AddTextPrinterParameterized(WIN_MAPSEC_NAME, FONT_NORMAL, sFieldRegionMapHandler->regionMap.mapSecName, 0, 2, 0, NULL);
         ScheduleBgCopyTilemapToVram(WIN_MAPSEC_NAME);
     }
     else
