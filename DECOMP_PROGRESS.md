@@ -1,7 +1,6 @@
 # 可复现结构审计进度
 
-> 此文件由 `python3 tools/audit_structure.py --markdown-output DECOMP_PROGRESS.md` 生成。
-> `--output` 只写 JSON，且会拒绝 Markdown 路径，避免误覆盖本报告。
+> 此快照按 JP 源码、ELF 和链接映射统计。历史迁移和审阅工具已移出发行源码树。
 > US 统计参照：Git `731ad5bfd6e6f265508d0efcca0ba42f9dcf5881`；仅使用该提交的真实文件，不混入工作区或未登记的 US 编译产物。
 > US 二进制辅助证据缺失时输出 unavailable/null，而非真实零值；源码归属候选不依赖这些未登记的符号或链接产物。
 
@@ -45,30 +44,15 @@
 | 资产命名 | 被引用的 `graphics/`、`sound/` 路径与 US 同名文件比较；仅生成候选，不自动改名。 |
 | 地图脚本 owner | `scripts.inc` 与 map-table 实际首 owner 名的交集 / 去重首 owner；共享表只属于首次出现地图。 |
 | 地图结构完整 | 同一地图具 `map.json`，且其 scripts/events 为本地图的物理文件与上层 include，或为 map.json 明示、header 精确指向且在 JP `data/` 有真实标签定义的共享 owner；只说明结构已拆分。 |
-| 地图静态语义复核 | 只接受 .tmp/agent-work/audit/map_semantic_reviews.json 中显式复核决定；校验地图源码、生成规则、宏/常量、布局资源、共享调用和 JP ELF/map/ROM 区间。缺证或失效不计当前有效数；无登记仍为 not_recorded。只覆盖条目声明的静态字段/控制流范围，不代表运行时玩法或共享系统全生命周期已验证。 |
+| 地图静态语义复核 | 只接受 已记录的逐批复核决定；校验地图源码、生成规则、宏/常量、布局资源、共享调用和 JP ELF/map/ROM 区间。缺证或失效不计当前有效数；无登记仍为 not_recorded。只覆盖条目声明的静态字段/控制流范围，不代表运行时玩法或共享系统全生命周期已验证。 |
 | 三流地图会合 | 以 `data/event_scripts.s`、`data/map_events.s`（旧树回退 `data/data_b2d_mid26.s`）和 `data/maps.s` 的同图记录连接 scripts、events、地图头/布局/tileset。别名和 baserom 范围均为待办，不构成完成。 |
 | script_data 顶层分区 | US linker 提供 8 个对象的目标 owner 顺序；JP linker map 提供实际范围和锚点。只在 JP 起止标签、末尾位置与 ROM 比对均成立时，才允许拆出一个 owner。 |
 | JP 路径独有 C 清单 | JP src/**/*.c 路径与 US 的差集；包含零函数的文本/数据包装文件。独立于无 US 标准函数 owner 的语义缺口模块清单。 |
 | 无 US 函数 owner 语义缺口清单 | 已证实 JP 地址绑定、非裸汇编、但无 US 标准 C owner 的函数模块；旧 jp_only_c_manifest 字段和 --manifest 保留此兼容口径，不是完整路径独有模块清单。 |
 
-## 复现与输入
+## 构建验证与统计输入
 
-```sh
-python3 tools/audit_structure.py
-python3 tools/audit_structure.py --json --output build/audit-structure.json \
-    --manifest build/jp-only-c-manifest.json
-python3 tools/audit_structure.py --transition-manifest build/transition-file-manifest.json
-python3 tools/audit_structure.py --jp-path-manifest build/jp-exclusive-c-paths.json
-python3 tools/audit_structure.py --map-convergence-manifest build/map-convergence-manifest.json
-python3 tools/audit_structure.py --script-data-manifest build/script-data-manifest.json
-python3 tools/audit_structure.py --markdown-output DECOMP_PROGRESS.md
-# 固定 US 提交重放（默认 HEAD 会在 JSON 中记录解析后的完整 commit/tree）
-python3 tools/audit_structure.py --us-ref 731ad5bfd6e6f265508d0efcca0ba42f9dcf5881 --markdown-output DECOMP_PROGRESS.md
-# 比较另一份 US 工程时显式指定其根目录
-python3 tools/audit_structure.py --us-root /path/to/pokeemerald --markdown-output DECOMP_PROGRESS.md
-```
-
-源码库存、funcmap 和 incbin 清单不需要构建。函数地址指标读取匹配的 `pokeemerald_jp.elf` 与 `pokeemerald_jp.map`；输入 section 补证还读取对应 JP 对象的 STT_FUNC，libc 宏名称展开读取真实 include 链。JSON 记录这些输入 SHA-256、未解析原因和旧/新绑定诊断；缺失证据不按名字猜测。采样这些生成文件时须持有共享构建锁，避免 make clean 窗口。完整报告仍需要匹配的 `baserom_jp.gba` 来解析地图 owner。US 默认从指定 Git 提交的真实 blob 读取，不读取该目录的移植 WIP 或未跟踪生成物；资产命名候选只比较该提交实际包含的路径，缺少生成输出不等于 JP 命名错误。未登记的 US `.sym/.map` 不混入快照；缺少辅助证据明确标记 unavailable/null。只有显式 `--us-worktree` 才使用未验证的活目录。
+正常构建只依赖工程源码、JP 原版 ROM 和安装说明中的工具链。复核地址和归属时使用同一次构建得到的 ELF、链接映射和对象文件。对照 US 源码确定命名与结构，JP ROM 决定实际顺序和长度。地图静态审阅记录单独保存，构建成功只证明产物一致。
 
 涉及源码或链接输入的变更须执行：
 
@@ -712,3 +696,9 @@ make clean、make -j16 和 make compare 均成功，最终为 pokeemerald_jp.gba
 锁内完整冷构建得到 pokeemerald_jp.gba: OK。全部已分配段字节与函数地址、大小及机器码不变。215 处相关重定位中有 214 处保留，一处内部调用由汇编器直接解析，目标已核对。重新核对三批地图依赖中八个 Special 的 18 处源码归属。518 张地图的 79 批静态审阅仍有效。369 项项目回归和 47 项专项检查分别通过，部分用例重叠。
 
 本批新增 C 实现为零。严格 C 10864/15977 = 68.00%，裸汇编地址 4960，独立 JP 汇编 67。累计复核 145 个代码单元，链接输入从 4080 减至 4079。具名选择器余 .text 1454、.rodata 1237、.bss 190。
+
+## 宿主工具与工程边界（2026-12-12）
+
+以 US 工程 acea1ac9 的 make_tools.mk 为准，两边使用相同的 11 个宿主工具。安装入口和兼容脚本共用这一清单，宿主编译器与 GBA 的 CC1 分开。JP 音频从 WAV 经 wav2agb 生成。移除无输入和无调用的 aif2pcm、批量改写脚本以及仅服务于反编译、测试和审阅的本地工具。工具源码由 423 个跟踪文件减至 117 个，路径都能在 US 找到。US 另外的 cpp-toplevel-only.awk 用于预处理链接脚本，当前 JP 还没有使用这条规则。
+
+锁内冷构建通过，ROM、ELF、链接映射和 1569 个生成文件与迁移前逐字节一致。图形转换 19496 次，音频转换 493 次，依赖扫描 336 次，命令及次数与迁移前一致。79 批审阅的 597 条相关依赖逐项核对，518 张地图记录有效。369 项工程回归、127 项地图专项检查均通过，两组含重叠用例。代码和数据布局未变。

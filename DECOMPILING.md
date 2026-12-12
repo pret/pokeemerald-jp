@@ -29,19 +29,21 @@ The authoritative tools for verification are:
 These two are the *only* acceptance test.  Do not rely on checking a
 single object or a single ROM range instead of the full build.
 
-## 2. Picking a target
+## 2. Choosing a compilation unit
 
-Work in link order.  `ld_script_jp.txt` lists every object in ROM address
-order; find the first `asm/*.o(.text)` entry whose functions have not been
-converted yet.  `asm/crt0.o` stays in asm (it is the ROM header plus ARM
-bootstrap code, exactly like pokeemerald's `src/crt0.s`).
+Use `ld_script_jp.txt` and the JP link map to identify the next
+contiguous group in ROM order. Compare its functions, callers, constants
+and assets with the corresponding pokeemerald source. Check code and
+read-only data independently. A shared filename alone does not prove
+ownership. Keep literal pools and jump tables with their functions.
 
-Progress is tracked by:
+Restore file ownership before translating assembly. Keep existing C and
+editable assets. For a confirmed range that still needs work, preserve
+the current assembly or explicit data in its owning module. Leave an
+unidentified range visible until its bounds and references are known.
 
-	python3 tools/decomp_progress.py
-
-Each converted batch must include the updated progress percentage in the
-commit message.
+See [DECOMP_PROGRESS.md](DECOMP_PROGRESS.md) for the address-based C
+count, outstanding assembly and layout coverage.
 
 ## 3. Converting asm to C
 
@@ -73,74 +75,39 @@ For each function in the target asm file:
 
 ## 4. Wiring the new source into the build
 
-The Makefile compiles `src/*.c` and `src/*/*.c` automatically
-(`C_SRCS := $(filter-out $(UNPORTED_SRCS),$(wildcard ...))`).  There are
-therefore exactly three edit points per conversion:
+The Makefile discovers source files through wildcards. Check the object
+list and generated dependencies after moving a file. Keep source order
+consistent with the JP object output. Use ordinary object inputs such as
+`src/link.o(.text)` and `src/link.o(.rodata)` in `ld_script_jp.txt`
+and the appropriate RAM inputs in the symbol scripts. If assembly
+interrupts a C unit, split at verified contiguous boundaries and merge
+the parts when conversion allows it.
 
-1. **`ld_script_jp.txt`**: replace the asm object reference with the C
-   object.  When the converted functions occupy a contiguous range, use
-   the whole object:
-
-	   asm/link_mid_0.o(.text);
-
-   becomes:
-
-	   src/link.o(.text.ProcessRecvCmds);
-
-   (or list several `.text.<function>` sections if the asm file sits
-   between other objects).  Then remove the asm file from
-   `$(ASFILE)`/ld_script.  Paths in ld_script are relative to `build/`
-   (the linker runs with `cd build`), so asm objects are written as
-   `asm/<file>.o` and C objects as `src/<file>.o` - no `build/` prefix.
-2. **`UNPORTED_SRCS` in the Makefile**: if a US `src/` file is copied for
-   reference but its functions are not all converted yet, list it here so
-   the wildcard does not compile it (that would duplicate symbols with
-   the asm objects).  Once fully converted, remove it from the list.
-3. **Remove the converted functions from the asm file**: delete them from
-   `asm/<file>.s`, or delete the whole `.s` file when empty, and drop its
-   `asm/<file>.o(.text)` line from `ld_script_jp.txt`.
-
-Keep converted `.c` files in the same relative path as pokeemerald
-(`src/field_player_avatar.c`, `src/libc/memcpy.c`, ...) so diffs against
-US are trivial.
+Update all callers, declarations and symbol maps together. Remove
+superseded inputs, section attributes and temporary aliases. Keep the
+asset generation rules consistent with the corresponding US module.
 
 ## 5. Verification (mandatory)
 
-Always verify with the full player build, never with a partial check:
+Verify the complete batch with a clean build:
 
+	make clean
 	make -j$(nproc)
 	make compare
 
 `make compare` must print `pokeemerald_jp.gba: OK`.  If it fails:
 
-* use `tools/diff_rom_range.sh <addr> <length>` only to *locate* the
-  diverging bytes;
-* inspect the JP asm for the function and adjust the C (types, casts,
-  loop shape, static vs inline, section names);
-* fix, rebuild, re-run `make compare`.
-
-Only commit once `make compare` passes.
+* locate the first differing byte with `cmp baserom_jp.gba pokeemerald_jp.gba`
+* check the corresponding input in the link map, then inspect the source,
+  object layout, relocations and compiler output
+* fix the cause and repeat the clean build
 
 ## 6. Committing
 
-* Commit in small, self-contained batches (one module or one logical
-  group of functions).
-* Message format:
-
-	  c: convert <module> <what> to C
-
-	  - <per-function notes: JP differences, casts, kept-in-asm notes>
-	  - SHA1 verified byte-exact (make compare)
-
-	  decomp progress: N/12612 = P% (asm -> C)
-
-* Sign with all three authors:
-
-	  Co-authored-by: DeepSeek <deepseek-ai@users.noreply.github.com>
-	  Co-authored-by: Codex <codex@users.noreply.github.com>
-
-* Push only to `origin` (Wokann/pokeemerald-jp).  Never push to the
-  `pret` upstream.
+Commit a complete module or related group after a successful comparison.
+Describe the verified range, ownership changes, remaining exceptions and
+current progress. Count a file move separately from a conversion to C.
+Push JP changes only to `origin` on `dev`.
 
 ## 7. Naming and matching rules
 

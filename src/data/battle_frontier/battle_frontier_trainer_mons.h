@@ -1,5 +1,4 @@
 // Battle Frontier trainer-mon lists, section-annotated for JP ROM placement.
-// Regenerate with pokeemerald-jp-agent/tools/generate_battle_frontier_trainer_mons.py.
 
 // Also used by early Pkmn Breeder, Collector, and Beauty trainers
 #define FRONTIER_MONS_YOUNGSTER_LASS_1 \

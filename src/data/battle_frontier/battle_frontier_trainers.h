@@ -1,5 +1,4 @@
 // Battle Frontier trainer records, generated from verified JP ROM fields.
-// Regenerate with pokeemerald-jp-agent/tools/generate_battle_frontier_trainers.py.
 // Easy Chat uses raw JP group/index values; do not replace with US wording.
 
 const struct BattleFrontierTrainer gBattleFrontierTrainers[FRONTIER_TRAINERS_COUNT] BATTLE_FRONTIER_TRAINERS_DATA =

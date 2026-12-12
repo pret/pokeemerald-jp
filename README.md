@@ -73,21 +73,8 @@ data source and its one-shot mutation tools have been retired.
 See [DECOMP_PROGRESS.md](DECOMP_PROGRESS.md) for current coverage and
 remaining raw ranges; an existing file does not prove semantic review.
 
-Current JP verification tools under `tools/` include:
-
-* `jp_script_text.py` - decode JP text and verify it through the real
-  preprocessor; unknown controls fail instead of being guessed.
-  `python3 tools/jp_script_text.py selftest` exercises the codec.
-* `audit_script_text_sources.py` - audit explicit text objects throughout
-  the recursive EventScript include chain against linked symbols and
-  the JP ROM.
-* `audit_special_table.py` - check Special-table ownership, names and
-  remaining migration evidence.
-* `map_semantic_review.py` - validate recorded map-review evidence.
-* `audit_structure.py` - report source structure, linker owners,
-  references and conversion progress.
-* `decompile_scripts.py` - decode event-script bytes using the JP command
-  table and event macros; review generated results before integration.
+The host tools are listed in `make_tools.mk`. Build them separately with
+`make tools` or let the normal build prepare them automatically.
 
 Set up the build environment and see the skip-already-installed flow in
 [INSTALL.md](INSTALL.md).  If you are contributing decompilation work,

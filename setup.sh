@@ -3,7 +3,7 @@
 #
 #   sh setup.sh
 #
-# Prepares: host tools (build_tools.sh), arm-none-eabi binutils links,
+# Prepares: host tools (make_tools.mk), arm-none-eabi binutils links,
 # and a locally built agbcc (cloned to tools/agbcc-src, installed to
 # tools/agbcc).  Requires a Japanese Emerald ROM named baserom_jp.gba in
 # the project root.
@@ -46,7 +46,7 @@ fi
 echo "    baserom_jp.gba OK"
 
 echo "==> 3/5  Building host tools"
-sh build_tools.sh
+make -f make_tools.mk tools
 
 echo "==> 4/5  Linking arm-none-eabi binutils"
 mkdir -p tools/binutils/bin

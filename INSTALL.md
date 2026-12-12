@@ -63,7 +63,7 @@ toolchain.  Skip `setup.sh` entirely and build directly:
 
 `setup.sh` itself is idempotent: steps it can skip are
 
-* step 3 (`build_tools.sh`) - re-running it is harmless; each tool's
+* step 3 (`make -f make_tools.mk tools`) - re-running it is harmless; each tool's
   `make` is incremental
 * step 4 (binutils links) - skips links that already exist
 * step 5 (agbcc) - skips building/cloning if `tools/agbcc/bin/agbcc`

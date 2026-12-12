@@ -14,9 +14,8 @@ RAMSCRGEN := $(TOOLS_DIR)/ramscrgen/ramscrgen
 RSFONT := $(TOOLS_DIR)/rsfont/rsfont
 SCANINC := $(TOOLS_DIR)/scaninc/scaninc
 WAV2AGB := $(TOOLS_DIR)/wav2agb/wav2agb
-AIF2PCM := $(TOOLS_DIR)/aif2pcm/aif2pcm
 CPP := cpp
-CC := tools/agbcc/bin/agbcc
+CC1 := tools/agbcc/bin/agbcc
 CPPFLAGS := -iquote include -Wno-trigraphs \
 	-I tools/agbcc/include -I tools/agbcc \
 	-nostdinc -undef -std=gnu89
@@ -43,7 +42,7 @@ include make_tools.mk
 .SECONDARY:
 .DELETE_ON_ERROR:
 
-RULES_NO_SCAN += clean clean-mon-icon-assets generated check-map-script-owners check-map-json-events
+RULES_NO_SCAN += clean clean-mon-icon-assets generated
 .PHONY: $(RULES_NO_SCAN)
 
 NODEP ?= 0
@@ -420,12 +419,6 @@ GAMECODE := BPEJ
 .PHONY: all compare
 
 all: $(ROM)
-
-check-map-script-owners:
-	python3 tools/audit_map_script_owners.py --strict
-
-check-map-json-events: $(TOOLS_DIR)/mapjson
-	python3 tools/audit_map_event_generation.py
 
 compare: $(ROM)
 	$(SHA1SUM) rom_jp.sha1
@@ -4747,7 +4740,7 @@ C_INPUT_ALIGNMENT = awk '/^[ \t]*\.section[ \t]+/{qualified = ($$2 ~ /^\.text\./
 
 define compile_c
 @mkdir -p $(dir $@)
-@set -o pipefail; $(CPP) $(CPPFLAGS) -P -x c $< | $(PREPROC) -i -g $(JP_GRAPHICS_GFX_ROOT) $< charmap.txt | $(or $(CC1),$(CC)) $(CFLAGS) -o - - | $(C_INPUT_ALIGNMENT) | cat - <(printf '.text\n\t.align\t2, 0\n') | $(AS) $(ASFLAGS) -o $@ -
+@set -o pipefail; $(CPP) $(CPPFLAGS) -P -x c $< | $(PREPROC) -i -g $(JP_GRAPHICS_GFX_ROOT) $< charmap.txt | $(CC1) $(CFLAGS) -o - - | $(C_INPUT_ALIGNMENT) | cat - <(printf '.text\n\t.align\t2, 0\n') | $(AS) $(ASFLAGS) -o $@ -
 endef
 
 define scan_c

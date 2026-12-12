@@ -1,5 +1,4 @@
 // JP opcode values follow the entry order in data/script_cmd_table.inc.
-// tools/audit_eventscript_sync.py verifies the complete table/header contract.
 #ifndef GUARD_SCR_CMD_CONSTANTS_H
 #define GUARD_SCR_CMD_CONSTANTS_H
 

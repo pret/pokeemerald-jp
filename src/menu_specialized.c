@@ -870,7 +870,7 @@ void InitMoveRelearnerWindows(bool8 useContestWindow)
 
 // JP 0x081D1EE0: prints the eight static hint lines in the move
 // relearner window. The US build calls an empty dummy here instead.
-// Texts (decoded with tools/decode_jp_text.py from the JP ROM):
+// Texts from the JP ROM
 //   0x085F7C50: "たたかうわざ" (battle moves)
 //   0x085F7C5F: "タイプ/" (type/)
 //   0x085F7C64: "PP/"

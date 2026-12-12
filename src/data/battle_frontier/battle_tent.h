@@ -1,5 +1,4 @@
 // Battle Tower Steven/Battle Tent data generated from verified JP ROM fields.
-// Regenerate with pokeemerald-jp-agent/tools/generate_battle_tower_battle_tent_data.py.
 // Trainer names and Easy Chat values remain JP-localized; non-text tables match pret bytes.
 
 struct
