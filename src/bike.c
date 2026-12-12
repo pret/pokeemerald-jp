@@ -11,36 +11,34 @@
 #include "constants/songs.h"
 
 // this file's functions
-// JP: keep both complete bike transition dispatchers, including their literal
-// pools, in the existing linker-selected sections.
-void MovePlayerOnMachBike(u8, u16, u16);
-u8 GetMachBikeTransition(u8 *);
-void MachBikeTransition_FaceDirection(u8);
-void MachBikeTransition_TurnDirection(u8);
-void MachBikeTransition_TrySpeedUp(u8);
-void MachBikeTransition_TrySlowDown(u8);
+static void MovePlayerOnMachBike(u8, u16, u16);
+static u8 GetMachBikeTransition(u8 *);
+static void MachBikeTransition_FaceDirection(u8);
+static void MachBikeTransition_TurnDirection(u8);
+static void MachBikeTransition_TrySpeedUp(u8);
+static void MachBikeTransition_TrySlowDown(u8);
 static void MovePlayerOnAcroBike(u8, u16, u16);
-u8 CheckMovementInputAcroBike(u8 *, u16, u16);
-u8 AcroBikeHandleInputNormal(u8 *, u16, u16);
-u8 AcroBikeHandleInputTurning(u8 *, u16, u16);
-u8 AcroBikeHandleInputWheelieStanding(u8 *, u16, u16);
-u8 AcroBikeHandleInputBunnyHop(u8 *, u16, u16);
-u8 AcroBikeHandleInputWheelieMoving(u8 *, u16, u16);
-u8 AcroBikeHandleInputSidewaysJump(u8 *, u16, u16);
-u8 AcroBikeHandleInputTurnJump(u8 *, u16, u16);
-void AcroBikeTransition_FaceDirection(u8);
-void AcroBikeTransition_TurnDirection(u8);
-void AcroBikeTransition_Moving(u8);
-void AcroBikeTransition_NormalToWheelie(u8);
-void AcroBikeTransition_WheelieToNormal(u8);
-void AcroBikeTransition_WheelieIdle(u8);
-void AcroBikeTransition_WheelieHoppingStanding(u8);
-void AcroBikeTransition_WheelieHoppingMoving(u8);
-void AcroBikeTransition_SideJump(u8);
-void AcroBikeTransition_TurnJump(u8);
-void AcroBikeTransition_WheelieMoving(u8);
-void AcroBikeTransition_WheelieRisingMoving(u8);
-void AcroBikeTransition_WheelieLoweringMoving(u8);
+static u8 CheckMovementInputAcroBike(u8 *, u16, u16);
+static u8 AcroBikeHandleInputNormal(u8 *, u16, u16);
+static u8 AcroBikeHandleInputTurning(u8 *, u16, u16);
+static u8 AcroBikeHandleInputWheelieStanding(u8 *, u16, u16);
+static u8 AcroBikeHandleInputBunnyHop(u8 *, u16, u16);
+static u8 AcroBikeHandleInputWheelieMoving(u8 *, u16, u16);
+static u8 AcroBikeHandleInputSidewaysJump(u8 *, u16, u16);
+static u8 AcroBikeHandleInputTurnJump(u8 *, u16, u16);
+static void AcroBikeTransition_FaceDirection(u8);
+static void AcroBikeTransition_TurnDirection(u8);
+static void AcroBikeTransition_Moving(u8);
+static void AcroBikeTransition_NormalToWheelie(u8);
+static void AcroBikeTransition_WheelieToNormal(u8);
+static void AcroBikeTransition_WheelieIdle(u8);
+static void AcroBikeTransition_WheelieHoppingStanding(u8);
+static void AcroBikeTransition_WheelieHoppingMoving(u8);
+static void AcroBikeTransition_SideJump(u8);
+static void AcroBikeTransition_TurnJump(u8);
+static void AcroBikeTransition_WheelieMoving(u8);
+static void AcroBikeTransition_WheelieRisingMoving(u8);
+static void AcroBikeTransition_WheelieLoweringMoving(u8);
 static void AcroBike_TryHistoryUpdate(u16, u16);
 static u8 AcroBike_GetJumpDirection(void);
 static void Bike_UpdateDirTimerHistory(u8);
@@ -55,6 +53,7 @@ static bool8 WillPlayerCollideWithCollision(u8, u8);
 static void Bike_SetBikeStill(void);
 
 // const rom data
+
 /*
     A bike transition is a type of callback for the bike that actually
     modifies the bicycle's direction or momentum or otherwise movement.
@@ -123,9 +122,6 @@ static const struct BikeHistoryInputInfo sAcroBikeTricksList[] =
     {DIR_WEST, B_BUTTON, 0xF, 0xF, sAcroBikeJumpTimerList, sAcroBikeJumpTimerList, DIR_WEST},
     {DIR_EAST, B_BUTTON, 0xF, 0xF, sAcroBikeJumpTimerList, sAcroBikeJumpTimerList, DIR_EAST},
 };
-// JP: bike jump-movement action lookup used by AcroBikeTransition_SideJump
-// (JP calls sub_08092E84, not GetJumpMovementAction at 0x080922EC)
-extern u8 sub_08092E84(u32);
 
 // code
 void MovePlayerOnBike(u8 direction, u16 newKeys, u16 heldKeys)
@@ -136,8 +132,13 @@ void MovePlayerOnBike(u8 direction, u16 newKeys, u16 heldKeys)
         MovePlayerOnAcroBike(direction, newKeys, heldKeys);
 }
 
+static void MovePlayerOnMachBike(u8 direction, u16 newKeys, u16 heldKeys)
+{
+    sMachBikeTransitions[GetMachBikeTransition(&direction)](direction);
+}
+
 // dirTraveling is a variable that is 0 when the player is standing still.
-u8 GetMachBikeTransition(u8 *dirTraveling)
+static u8 GetMachBikeTransition(u8 *dirTraveling)
 {
     // if the dir updated before this function, get the relevent new direction to check later.
     u8 direction = GetPlayerMovementDirection();
@@ -176,13 +177,13 @@ u8 GetMachBikeTransition(u8 *dirTraveling)
 }
 
 // the difference between face direction and turn direction is that one changes direction while the other does the animation of turning as well as changing direction.
-void MachBikeTransition_FaceDirection(u8 direction)
+static void MachBikeTransition_FaceDirection(u8 direction)
 {
     PlayerFaceDirection(direction);
     Bike_SetBikeStill();
 }
 
-void MachBikeTransition_TurnDirection(u8 direction)
+static void MachBikeTransition_TurnDirection(u8 direction)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -197,7 +198,7 @@ void MachBikeTransition_TurnDirection(u8 direction)
     }
 }
 
-void MachBikeTransition_TrySpeedUp(u8 direction)
+static void MachBikeTransition_TrySpeedUp(u8 direction)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
     u8 collision;
@@ -241,7 +242,7 @@ void MachBikeTransition_TrySpeedUp(u8 direction)
     }
 }
 
-void MachBikeTransition_TrySlowDown(u8 direction)
+static void MachBikeTransition_TrySlowDown(u8 direction)
 {
     u8 collision;
 
@@ -271,12 +272,18 @@ void MachBikeTransition_TrySlowDown(u8 direction)
     }
 }
 
-u8 CheckMovementInputAcroBike(u8 *newDirection, u16 newKeys, u16 heldKeys)
+// the acro bike requires the input handler to be executed before the transition can.
+static void MovePlayerOnAcroBike(u8 newDirection, u16 newKeys, u16 heldKeys)
+{
+    sAcroBikeTransitions[CheckMovementInputAcroBike(&newDirection, newKeys, heldKeys)](newDirection);
+}
+
+static u8 CheckMovementInputAcroBike(u8 *newDirection, u16 newKeys, u16 heldKeys)
 {
     return sAcroBikeInputHandlers[gPlayerAvatar.acroBikeState](newDirection, newKeys, heldKeys);
 }
 
-u8 AcroBikeHandleInputNormal(u8 *newDirection, u16 newKeys, u16 heldKeys)
+static u8 AcroBikeHandleInputNormal(u8 *newDirection, u16 newKeys, u16 heldKeys)
 {
     u8 direction = GetPlayerMovementDirection();
 
@@ -316,7 +323,7 @@ u8 AcroBikeHandleInputNormal(u8 *newDirection, u16 newKeys, u16 heldKeys)
     return ACRO_TRANS_MOVING;
 }
 
-u8 AcroBikeHandleInputTurning(u8 *newDirection, u16 newKeys, u16 heldKeys)
+static u8 AcroBikeHandleInputTurning(u8 *newDirection, u16 newKeys, u16 heldKeys)
 {
     u8 direction;
 
@@ -355,7 +362,7 @@ u8 AcroBikeHandleInputTurning(u8 *newDirection, u16 newKeys, u16 heldKeys)
     return ACRO_TRANS_FACE_DIRECTION;
 }
 
-u8 AcroBikeHandleInputWheelieStanding(u8 *newDirection, u16 newKeys, u16 heldKeys)
+static u8 AcroBikeHandleInputWheelieStanding(u8 *newDirection, u16 newKeys, u16 heldKeys)
 {
     u8 direction;
     struct ObjectEvent *playerObjEvent;
@@ -404,7 +411,7 @@ u8 AcroBikeHandleInputWheelieStanding(u8 *newDirection, u16 newKeys, u16 heldKey
     return ACRO_TRANS_WHEELIE_IDLE;
 }
 
-u8 AcroBikeHandleInputBunnyHop(u8 *newDirection, u16 newKeys, u16 heldKeys)
+static u8 AcroBikeHandleInputBunnyHop(u8 *newDirection, u16 newKeys, u16 heldKeys)
 {
     u8 direction;
     struct ObjectEvent *playerObjEvent;
@@ -451,7 +458,7 @@ u8 AcroBikeHandleInputBunnyHop(u8 *newDirection, u16 newKeys, u16 heldKeys)
     return ACRO_TRANS_WHEELIE_HOPPING_MOVING;
 }
 
-u8 AcroBikeHandleInputWheelieMoving(u8 *newDirection, u16 newKeys, u16 heldKeys)
+static u8 AcroBikeHandleInputWheelieMoving(u8 *newDirection, u16 newKeys, u16 heldKeys)
 {
     u8 direction;
     struct ObjectEvent *playerObjEvent;
@@ -506,7 +513,7 @@ u8 AcroBikeHandleInputWheelieMoving(u8 *newDirection, u16 newKeys, u16 heldKeys)
     return ACRO_TRANS_WHEELIE_MOVING;
 }
 
-u8 AcroBikeHandleInputSidewaysJump(u8 *ptr, u16 newKeys, u16 heldKeys)
+static u8 AcroBikeHandleInputSidewaysJump(u8 *ptr, u16 newKeys, u16 heldKeys)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -516,13 +523,18 @@ u8 AcroBikeHandleInputSidewaysJump(u8 *ptr, u16 newKeys, u16 heldKeys)
     return CheckMovementInputAcroBike(ptr, newKeys, heldKeys);
 }
 
-u8 AcroBikeHandleInputTurnJump(u8 *ptr, u16 newKeys, u16 heldKeys)
+static u8 AcroBikeHandleInputTurnJump(u8 *ptr, u16 newKeys, u16 heldKeys)
 {
     gPlayerAvatar.acroBikeState = ACRO_STATE_NORMAL;
     return CheckMovementInputAcroBike(ptr, newKeys, heldKeys);
 }
 
-void AcroBikeTransition_TurnDirection(u8 direction)
+static void AcroBikeTransition_FaceDirection(u8 direction)
+{
+    PlayerFaceDirection(direction);
+}
+
+static void AcroBikeTransition_TurnDirection(u8 direction)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -531,7 +543,7 @@ void AcroBikeTransition_TurnDirection(u8 direction)
     PlayerFaceDirection(direction);
 }
 
-void AcroBikeTransition_Moving(u8 direction)
+static void AcroBikeTransition_Moving(u8 direction)
 {
     u8 collision;
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
@@ -557,7 +569,7 @@ void AcroBikeTransition_Moving(u8 direction)
     }
 }
 
-void AcroBikeTransition_NormalToWheelie(u8 direction)
+static void AcroBikeTransition_NormalToWheelie(u8 direction)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -566,7 +578,7 @@ void AcroBikeTransition_NormalToWheelie(u8 direction)
     PlayerStartWheelie(direction);
 }
 
-void AcroBikeTransition_WheelieToNormal(u8 direction)
+static void AcroBikeTransition_WheelieToNormal(u8 direction)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -575,7 +587,7 @@ void AcroBikeTransition_WheelieToNormal(u8 direction)
     PlayerEndWheelie(direction);
 }
 
-void AcroBikeTransition_WheelieIdle(u8 direction)
+static void AcroBikeTransition_WheelieIdle(u8 direction)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -584,7 +596,7 @@ void AcroBikeTransition_WheelieIdle(u8 direction)
     PlayerIdleWheelie(direction);
 }
 
-void AcroBikeTransition_WheelieHoppingStanding(u8 direction)
+static void AcroBikeTransition_WheelieHoppingStanding(u8 direction)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -593,7 +605,7 @@ void AcroBikeTransition_WheelieHoppingStanding(u8 direction)
     PlayerStandingHoppingWheelie(direction);
 }
 
-void AcroBikeTransition_WheelieHoppingMoving(u8 direction)
+static void AcroBikeTransition_WheelieHoppingMoving(u8 direction)
 {
     u8 collision;
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
@@ -624,7 +636,7 @@ void AcroBikeTransition_WheelieHoppingMoving(u8 direction)
     PlayerMovingHoppingWheelie(direction);
 }
 
-void AcroBikeTransition_SideJump(u8 direction)
+static void AcroBikeTransition_SideJump(u8 direction)
 {
     u8 collision;
     struct ObjectEvent *playerObjEvent;
@@ -648,20 +660,15 @@ void AcroBikeTransition_SideJump(u8 direction)
     playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
     PlaySE(SE_BIKE_HOP);
     playerObjEvent->facingDirectionLocked = 1;
-    PlayerSetAnimId(sub_08092E84(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetJumpMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void AcroBikeTransition_FaceDirection(u8 direction)
-{
-    PlayerFaceDirection(direction);
-}
-
-void AcroBikeTransition_TurnJump(u8 direction)
+static void AcroBikeTransition_TurnJump(u8 direction)
 {
     PlayerAcroTurnJump(direction);
 }
 
-void AcroBikeTransition_WheelieMoving(u8 direction)
+static void AcroBikeTransition_WheelieMoving(u8 direction)
 {
     u8 collision;
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
@@ -695,7 +702,7 @@ void AcroBikeTransition_WheelieMoving(u8 direction)
     gPlayerAvatar.runningState = MOVING;
 }
 
-void AcroBikeTransition_WheelieRisingMoving(u8 direction)
+static void AcroBikeTransition_WheelieRisingMoving(u8 direction)
 {
     u8 collision;
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
@@ -729,7 +736,7 @@ void AcroBikeTransition_WheelieRisingMoving(u8 direction)
     gPlayerAvatar.runningState = MOVING;
 }
 
-void AcroBikeTransition_WheelieLoweringMoving(u8 direction)
+static void AcroBikeTransition_WheelieLoweringMoving(u8 direction)
 {
     u8 collision;
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
@@ -1052,14 +1059,4 @@ bool32 IsRunningDisallowed(u8 metatile)
         return TRUE;
     else
         return FALSE;
-}
-
-__attribute__((section(".text.bike_stub_face"))) void MovePlayerOnMachBike(u8 direction, u16 newKeys, u16 heldKeys)
-{
-    sMachBikeTransitions[GetMachBikeTransition(&direction)](direction);
-}
-
-__attribute__((section(".text.bike_stub_44"))) static void MovePlayerOnAcroBike(u8 direction, u16 newKeys, u16 heldKeys)
-{
-    sAcroBikeTransitions[CheckMovementInputAcroBike(&direction, newKeys, heldKeys)](direction);
 }

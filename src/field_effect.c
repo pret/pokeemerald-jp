@@ -47,7 +47,6 @@ extern const volatile struct CompressedSpritePalette sMonPaletteTableJP[] asm("g
 void CameraObjectReset2(void);
 u8 sub_08092CF8(u32 direction);
 u8 sub_08092CCC(u32 direction);
-u8 sub_08092E84(u32 direction);
 u8 sub_08092EB0(u32 direction);
 u8 sub_08092F60(u32 direction);
 void MoveEventObjectToMapCoords(struct ObjectEvent *objectEvent, s16 x, s16 y);
@@ -2284,7 +2283,7 @@ static bool8 LavaridgeGymB1FWarpExitEffect_PopOut(struct Task *task, struct Obje
         objectEvent->invisible = FALSE;
         CameraObjectReset();
         PlaySE(SE_M_DIG);
-        ObjectEventSetHeldMovement(objectEvent, sub_08092E84(DIR_EAST));
+        ObjectEventSetHeldMovement(objectEvent, GetJumpMovementAction(DIR_EAST));
     }
     return FALSE;
 }

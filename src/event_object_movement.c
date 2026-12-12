@@ -1193,7 +1193,7 @@ const u8 gJumpInPlaceTurnAroundMovementActions[] =
     [DIR_NORTHEAST] = ANIM_STD_GO_NORTH,
 };
 
-const u8 gJumpMovementActions[] =
+static const u8 sMoveDirectionFastAnimNums[] =
 {
     [DIR_NONE] = ANIM_STD_GO_FAST_SOUTH,
     [DIR_SOUTH] = ANIM_STD_GO_FAST_SOUTH,
@@ -1497,7 +1497,7 @@ static const u8 sJumpInPlaceTurnAroundMovementActions[] =
     [DIR_EAST] = MOVEMENT_ACTION_JUMP_IN_PLACE_LEFT_RIGHT,
 };
 
-static const u8 sJumpMovementActions[] =
+const u8 gJumpMovementActions[] =
 {
     [DIR_NONE] = MOVEMENT_ACTION_JUMP_DOWN,
     [DIR_SOUTH] = MOVEMENT_ACTION_JUMP_DOWN,
@@ -5732,7 +5732,7 @@ __attribute__((naked)) bool8 CopyablePlayerMovement_GoSpeed4(struct ObjectEvent 
         "	adds r3, r5, #0\n\t"
         "	bl ObjectEventMoveDestCoords\n\t"
         "	adds r0, r6, #0\n\t"
-        "	bl sub_08092E84\n\t"
+        "	bl GetJumpMovementAction\n\t"
         "	adds r2, r0, #0\n\t"
         "	lsls r2, r2, #0x18\n\t"
         "	lsrs r2, r2, #0x18\n\t"
@@ -6113,10 +6113,9 @@ u8 GetJumpInPlaceTurnAroundMovementAction(u32 direction)
     return gJumpInPlaceTurnAroundMovementActions[dir];
 }
 
-u8 GetJumpMovementAction(u32 direction)
+u8 GetMoveDirectionFastAnimNum(u8 direction)
 {
-    u8 dir = (u8)direction;
-    return gJumpMovementActions[dir];
+    return sMoveDirectionFastAnimNums[direction];
 }
 
 u8 GetJumpSpecialMovementAction(u32 direction)
@@ -6729,11 +6728,11 @@ u8 sub_08092E58(u8 direction)
     return actions[direction];
 }
 
-u8 sub_08092E84(u8 direction)
+u8 GetJumpMovementAction(u8 direction)
 {
-    u8 actions[ARRAY_COUNT(sJumpMovementActions)];
+    u8 actions[ARRAY_COUNT(gJumpMovementActions)];
 
-    memcpy(actions, sJumpMovementActions, sizeof(actions));
+    memcpy(actions, gJumpMovementActions, sizeof(actions));
     if (direction > DIR_EAST)
         direction = DIR_NONE;
 
@@ -7706,25 +7705,25 @@ bool8 MovementAction_WalkInPlaceNormalRight_Step0(struct ObjectEvent *objectEven
 
 bool8 MovementAction_WalkInPlaceFastDown_Step0(struct ObjectEvent *objectEvent, struct Sprite *sprite)
 {
-    sub_08093EC4(objectEvent, sprite, DIR_SOUTH, GetJumpMovementAction(DIR_SOUTH), 8);
+    sub_08093EC4(objectEvent, sprite, DIR_SOUTH, GetMoveDirectionFastAnimNum(DIR_SOUTH), 8);
     return MovementAction_WalkInPlace_Step1(objectEvent, sprite);
 }
 
 bool8 MovementAction_WalkInPlaceFastUp_Step0(struct ObjectEvent *objectEvent, struct Sprite *sprite)
 {
-    sub_08093EC4(objectEvent, sprite, DIR_NORTH, GetJumpMovementAction(DIR_NORTH), 8);
+    sub_08093EC4(objectEvent, sprite, DIR_NORTH, GetMoveDirectionFastAnimNum(DIR_NORTH), 8);
     return MovementAction_WalkInPlace_Step1(objectEvent, sprite);
 }
 
 bool8 MovementAction_WalkInPlaceFastLeft_Step0(struct ObjectEvent *objectEvent, struct Sprite *sprite)
 {
-    sub_08093EC4(objectEvent, sprite, DIR_WEST, GetJumpMovementAction(DIR_WEST), 8);
+    sub_08093EC4(objectEvent, sprite, DIR_WEST, GetMoveDirectionFastAnimNum(DIR_WEST), 8);
     return MovementAction_WalkInPlace_Step1(objectEvent, sprite);
 }
 
 bool8 MovementAction_WalkInPlaceFastRight_Step0(struct ObjectEvent *objectEvent, struct Sprite *sprite)
 {
-    sub_08093EC4(objectEvent, sprite, DIR_EAST, GetJumpMovementAction(DIR_EAST), 8);
+    sub_08093EC4(objectEvent, sprite, DIR_EAST, GetMoveDirectionFastAnimNum(DIR_EAST), 8);
     return MovementAction_WalkInPlace_Step1(objectEvent, sprite);
 }
 
