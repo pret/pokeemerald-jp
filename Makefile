@@ -200,7 +200,22 @@ $(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJECTS) $(wildcard common_syms/*.t
 $(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt $(RAMSCRGEN) | tools
 	$(RAMSCRGEN) ewram_data $< JAPANESE > $@
 
-LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld
+# Either missing output must refresh both the script and its header dependencies.
+.PRECIOUS: $(OBJ_DIR)/memory.ld $(OBJ_DIR)/memory.d
+$(OBJ_DIR)/memory.ld $(OBJ_DIR)/memory.d &: memory.txt tools/cpp-toplevel-only.awk Makefile | generated
+	@mkdir -p $(OBJ_DIR)
+	@set -o pipefail; \
+	base="$(OBJ_DIR)/memory"; temp="$$base.$$$$"; \
+	trap 'rm -f "$$temp.ld" "$$temp.d"' EXIT; \
+	$(CPP) $(CPPFLAGS) -C -MMD -MP -MQ "$$base.ld" -MQ "$$base.d" -MF "$$temp.d" -x c-header $< \
+	    | awk -f tools/cpp-toplevel-only.awk > "$$temp.ld" && \
+	mv -f "$$temp.ld" "$$base.ld" && mv -f "$$temp.d" "$$base.d"
+
+ifneq ($(NODEP),1)
+-include $(OBJ_DIR)/memory.d
+endif
+
+LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld $(OBJ_DIR)/memory.ld
 
 SYSCALL_LIB := libagbsyscall/libagbsyscall.a
 

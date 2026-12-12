@@ -1,8 +1,9 @@
 ENTRY(Start)
 
+INCLUDE "memory.ld"
+
 SECTIONS {
-    . = 0x2000000;
-    ewram (NOLOAD) :
+    ewram ORIGIN(EWRAM) (NOLOAD) :
     ALIGN(4)
     {
         INCLUDE "sym_ewram.ld"
@@ -10,17 +11,15 @@ SECTIONS {
         src/libc/locale/locale.o(.data);
         src/libc/stdlib/mallocr.o(.data);
         . += 0x2c88;
-    }
-    . = 0x3000000;
-    iwram (NOLOAD) :
+    } > EWRAM
+    iwram ORIGIN(IWRAM) (NOLOAD) :
     ALIGN(4)
     {
         INCLUDE "sym_bss.ld"
         src/m4a.o(.bss.code);
         INCLUDE "sym_common.ld"
-    }
-    . = 0x8000000;
-    .text :
+    } > IWRAM
+    .text ORIGIN(ROM) :
     ALIGN(4)
     {
         src/rom_header.o(.text);
@@ -315,7 +314,7 @@ SECTIONS {
         src/contest_link_util.o(.text);
         src/gym_leader_rematch.o(.text);
         src/battle_transition_frontier.o(.text);
-    } =0
+    } > ROM =0
     script_data :
     ALIGN(4)
     {
@@ -327,7 +326,7 @@ SECTIONS {
         data/battle_ai_scripts.o(script_data);
         data/contest_ai_scripts.o(script_data);
         data/mystery_event_script_cmd_table.o(script_data);
-    } =0
+    } > ROM =0
     libtext :
     ALIGN(4)
     {
@@ -451,7 +450,7 @@ SECTIONS {
         *libc.a:lseekr.o(.text);
         *libc.a:readr.o(.text);
 		*/
-    } =0
+    } > ROM =0
     .rodata :
     ALIGN(4)
     {
@@ -1810,7 +1809,7 @@ SECTIONS {
         data/rom_tail.o(.rodata.rom_tail_second);
         FILL(0xFFFFFFFF);
         . += 0xc0838;
-    } =0
+    } > ROM =0
     /* DWARF debug sections.
     Symbols in the DWARF debugging sections are relative to the beginning
     of the section so we begin them at 0.  */
