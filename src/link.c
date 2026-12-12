@@ -25,7 +25,6 @@
 #include "battle.h"
 #include "link.h"
 #include "link_rfu.h"
-#include "link_graphics.h"
 #include "constants/rgb.h"
 #include "constants/trade.h"
 
@@ -56,10 +55,10 @@ struct LinkTestBGInfo
 static struct BlockTransfer sBlockSend;
 static struct BlockTransfer sBlockRecv[MAX_LINK_PLAYERS];
 static u32 sBlockSendDelayCounter;
-static bool32 sDummy1;
-static bool8 sDummy2;
+static bool32 sDummy1; // Never read
+static bool8 sDummy2; // Never assigned, read in unused function
 static u32 sPlayerDataExchangeStatus;
-static bool32 sDummy3;
+static bool32 sDummy3; // Never read
 static u8 sLinkTestLastBlockSendPos;
 static u8 sLinkTestLastBlockRecvPos[MAX_LINK_PLAYERS];
 static u8 sNumVBlanksWithoutSerialIntr;
@@ -68,6 +67,7 @@ static u16 sSendNonzeroCheck;
 static u16 sRecvNonzeroCheck;
 static u8 sChecksumAvailable;
 static u8 sHandshakePlayerCount;
+
 COMMON_DATA u16 gLinkPartnersHeldKeys[6] = {0};
 COMMON_DATA u32 gLinkDebugSeed = 0;
 COMMON_DATA struct LinkPlayerBlock gLocalLinkPlayerBlock = {0};
@@ -103,25 +103,26 @@ COMMON_DATA u8 gLastSendQueueCount = 0;
 COMMON_DATA struct Link gLink = {0};
 COMMON_DATA u8 gLastRecvQueueCount = 0;
 COMMON_DATA u16 gLinkSavedIme = 0;
-EWRAM_DATA static u8 sLinkTestDebugValuesEnabled = 0;
-EWRAM_DATA static u8 sDummyFlag = FALSE;
+
+static EWRAM_DATA u8 sLinkTestDebugValuesEnabled = 0;
+static EWRAM_DATA u8 sDummyFlag = FALSE;
 EWRAM_DATA u32 gBerryBlenderKeySendAttempts = 0;
 EWRAM_DATA u16 gBlockRecvBuffer[MAX_RFU_PLAYERS][BLOCK_BUFFER_SIZE / 2] = {};
 EWRAM_DATA u8 gBlockSendBuffer[BLOCK_BUFFER_SIZE] = {};
-EWRAM_DATA static bool8 sLinkOpen = FALSE;
+static EWRAM_DATA bool8 sLinkOpen = FALSE;
 EWRAM_DATA u16 gLinkType = 0;
-EWRAM_DATA static u16 sTimeOutCounter = 0;
+static EWRAM_DATA u16 sTimeOutCounter = 0;
 EWRAM_DATA struct LinkPlayer gLocalLinkPlayer = {};
 EWRAM_DATA struct LinkPlayer gLinkPlayers[MAX_RFU_PLAYERS] = {};
-EWRAM_DATA static struct LinkPlayer sSavedLinkPlayers[MAX_RFU_PLAYERS] = {};
+static EWRAM_DATA struct LinkPlayer sSavedLinkPlayers[MAX_RFU_PLAYERS] = {};
 static EWRAM_DATA struct {
     u32 status;
     u8 lastRecvQueueCount;
     u8 lastSendQueueCount;
     bool8 disconnected;
 } sLinkErrorBuffer = {};
-EWRAM_DATA static u16 sReadyCloseLinkAttempts = 0;
-EWRAM_DATA static void *sLinkErrorBgTilemapBuffer = NULL;
+static EWRAM_DATA u16 sReadyCloseLinkAttempts = 0; // never read
+static EWRAM_DATA void *sLinkErrorBgTilemapBuffer = NULL;
 
 STATIC_ASSERT(sizeof(sBlockSend) == 12, LinkBlockTransferJpSize);
 STATIC_ASSERT(sizeof(gLink) == 4032, LinkRuntimeJpSize);
@@ -131,52 +132,68 @@ STATIC_ASSERT(sizeof(gLinkPlayers) == 140, LinkPlayersJpSize);
 STATIC_ASSERT(offsetof(struct LinkPlayer, name) == 8, LinkPlayerNameJpOffset);
 STATIC_ASSERT(offsetof(struct Link, handshakeBuffer) == 4, LinkHandshakeBufferJpOffset);
 
-u32 GetRfuRecvQueueLength(void);
+static void InitLocalLinkPlayer(void);
+static void VBlankCB_LinkError(void);
+static void CB2_LinkTest(void);
+static void ProcessRecvCmds(u8);
+static void LinkCB_SendHeldKeys(void);
+static void ResetBlockSend(void);
+static bool32 InitBlockSend(const void *, size_t);
+static void LinkCB_BlockSendBegin(void);
+static void LinkCB_BlockSend(void);
+static void LinkCB_BlockSendEnd(void);
+static void SetBlockReceivedFlag(u8);
+static u16 LinkTestCalcBlockChecksum(const u16 *, u16);
+static void LinkTest_PrintHex(u32, u8, u8, u8);
+static void LinkCB_RequestPlayerDataExchange(void);
+static void Task_PrintTestData(u8);
 
-void InitLocalLinkPlayer(void);
-void VBlankCB_LinkError(void);
-void CB2_LinkTest(void);
-void ProcessRecvCmds(u8);
-void LinkCB_SendHeldKeys(void);
-void ResetBlockSend(void);
-bool32 InitBlockSend(const void *, size_t);
-void LinkCB_BlockSendBegin(void);
-void LinkCB_BlockSend(void);
-void LinkCB_BlockSendEnd(void);
-void SetBlockReceivedFlag(u8);
-u16 LinkTestCalcBlockChecksum(const u16 *, u16);
-void LinkTest_PrintHex(u32, u8, u8, u8);
-void LinkCB_RequestPlayerDataExchange(void);
-void Task_PrintTestData(u8);
+static void LinkCB_ReadyCloseLink(void);
+static void LinkCB_WaitCloseLink(void);
+static void LinkCB_Standby(void);
+static void LinkCB_StandbyForAll(void);
 
-void LinkCB_ReadyCloseLink(void);
-void LinkCB_WaitCloseLink(void);
-void LinkCB_ReadyCloseLinkWithJP(void);
-void LinkCB_WaitCloseLinkWithJP(void);
-void LinkCB_Standby(void);
-void LinkCB_StandbyForAll(void);
-
-void TrySetLinkErrorBuffer(void);
+static void TrySetLinkErrorBuffer(void);
 static void CB2_PrintErrorMessage(void);
-bool8 IsSioMultiMaster(void);
-void SetWirelessCommType0_Internal(void);
-void DisableSerial(void);
-void EnableSerial(void);
-void CheckMasterOrSlave(void);
-void InitTimer(void);
-void EnqueueSendCmd(u16 *sendCmd);
-void DequeueRecvCmds(u16 (*recvCmds)[CMD_LENGTH]);
+static bool8 IsSioMultiMaster(void);
+static void SetWirelessCommType0_Internal(void);
+static void DisableSerial(void);
+static void EnableSerial(void);
+static void CheckMasterOrSlave(void);
+static void InitTimer(void);
+static void EnqueueSendCmd(u16 *sendCmd);
+static void DequeueRecvCmds(u16 (*recvCmds)[CMD_LENGTH]);
 
-void StartTransfer(void);
-bool8 DoHandshake(void);
-void DoRecv(void);
-void DoSend(void);
-void StopTimer(void);
-void SendRecvDone(void);
+static void StartTransfer(void);
+static bool8 DoHandshake(void);
+static void DoRecv(void);
+static void DoSend(void);
+static void StopTimer(void);
+static void SendRecvDone(void);
 
+static const u16 sWirelessLinkDisplayPal[] = INCGFX_U16("graphics/link/wireless_display.png", ".gbapal");
+static const u32 sWirelessLinkDisplayGfx[] = INCGFX_U32("graphics/link/wireless_display.png", ".4bpp.lz");
+static const u32 sWirelessLinkDisplayTilemap[] = INCGFX_U32("graphics/link/wireless_display.bin", ".lz");
+static const u16 sLinkTestDigitsPal[] = INCGFX_U16("graphics/link/test_digits.png", ".gbapal");
+static const u16 sLinkTestDigitsGfx[] = INCGFX_U16("graphics/link/test_digits.png", ".4bpp");
+
+// Unused link test messages
+ALIGNED(4) static const u8 sText_Connecting[] = _("せつぞく　ちゅうです");
+ALIGNED(4) static const u8 sText_UnableToConnect[] = _("せつぞく　できません");
+ALIGNED(4) static const u8 sText_Checking[] = _("かくにん　ちゅうです");
+ALIGNED(4) static const u8 sText_CheckComplete[] = _("かくにん　できました");
+ALIGNED(4) static const u8 sText_UnableToCheck[] = _("かくにん　できません");
+ALIGNED(4) static const u8 sText_ConfirmCheck[] = _("かくにん　を　かくにん");
+ALIGNED(4) static const u8 sText_CheckFailed[] = _("かくにん　は　しっぱい");
+
+const u8 gText_CommErrorCheckConnections[] = _("　　つうしん　エラーが　はっせいしました\n　　　しゅうへんきき　との　せつぞくを\n　　　　きちんと　かくにん　してから\n　　　でんげんを　いれなおしてください");
+const u8 gText_CommErrorEllipsis[] = _("つうしんエラーが　はっせいしました");
+const u8 gText_MoveCloserToLinkPartner[] = _("　つうしんあいてと　ちかづいて　ください\nしょうがいぶつが　ないように　してください");
+const u8 gText_ABtnRegistrationCounter[] = _("Aボタンで　うけつけに　もどります");
+const u8 gText_ABtnTitleScreen[] = _("Aボタンで　タイトルに　もどります");
+
+static const u8 sUnusedTransparentWhite[] = _("{HIGHLIGHT TRANSPARENT}{COLOR WHITE}");
 static const u16 sCommErrorBg_Gfx[] = INCGFX_U16("graphics/link/comm_error_bg.png", ".4bpp");
-
-
 static const struct BlockRequest sBlockRequests[] = {
     [BLOCK_REQ_SIZE_NONE] = {gBlockSendBuffer, 200},
     [BLOCK_REQ_SIZE_200]  = {gBlockSendBuffer, 200},
@@ -190,8 +207,8 @@ static const u8 sBGControlRegs[] = {
     REG_OFFSET_BG2CNT,
     REG_OFFSET_BG3CNT
 };
-static const char sASCIIGameFreakInc[] __attribute__((aligned(4))) = "GameFreak inc.";
-static const char sASCIITestPrint[] __attribute__((aligned(4))) = "TEST PRINT\nP0\nP1\nP2\nP3";
+static const char sASCIIGameFreakInc[] = "GameFreak inc.";
+static const char sASCIITestPrint[] = "TEST PRINT\nP0\nP1\nP2\nP3";
 static const struct BgTemplate sLinkErrorBgTemplates[] = {
     {
         .bg = 0,
@@ -235,8 +252,8 @@ static const struct WindowTemplate sLinkErrorWindowTemplates[] = {
     }, DUMMY_WIN_TEMPLATE
 };
 
-static const u8 sTextColors[] ALIGNED(1) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
-static const u8 sUnusedData[] ALIGNED(1) = {0x00, 0xFF, 0xFE, 0xFF, 0x00};
+static const u8 sTextColors[] = { TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY };
+static const u8 sUnusedData[] = {0x00, 0xFF, 0xFE, 0xFF, 0x00};
 
 bool8 IsWirelessAdapterConnected(void)
 {
@@ -259,10 +276,10 @@ void Task_DestroySelf(u8 taskId)
     DestroyTask(taskId);
 }
 
-void InitLinkTestBG(u8 paletteNum, u8 bgNum, u8 screenBaseBlock, u8 charBaseBlock, u16 baseChar)
+static void InitLinkTestBG(u8 paletteNum, u8 bgNum, u8 screenBaseBlock, u8 charBaseBlock, u16 baseChar)
 {
-    LoadPalette(gLinkTestDigitsPal, BG_PLTT_ID(paletteNum), PLTT_SIZE_4BPP);
-    DmaCopy16(3, gLinkTestDigitsGfx, (u16 *)BG_CHAR_ADDR(charBaseBlock) + (16 * baseChar), sizeof gLinkTestDigitsGfx);
+    LoadPalette(sLinkTestDigitsPal, BG_PLTT_ID(paletteNum), PLTT_SIZE_4BPP);
+    DmaCopy16(3, sLinkTestDigitsGfx, (u16 *)BG_CHAR_ADDR(charBaseBlock) + (16 * baseChar), sizeof sLinkTestDigitsGfx);
     gLinkTestBGInfo.screenBaseBlock = screenBaseBlock;
     gLinkTestBGInfo.paletteNum = paletteNum;
     gLinkTestBGInfo.baseChar = baseChar;
@@ -282,17 +299,17 @@ void InitLinkTestBG(u8 paletteNum, u8 bgNum, u8 screenBaseBlock, u8 charBaseBloc
     SetGpuReg(REG_OFFSET_BG0VOFS + bgNum * 4, 0);
 }
 
-void UNUSED LoadLinkTestBgGfx(u8 paletteNum, u8 bgNum, u8 screenBaseBlock, u8 charBaseBlock)
+static void UNUSED LoadLinkTestBgGfx(u8 paletteNum, u8 bgNum, u8 screenBaseBlock, u8 charBaseBlock)
 {
-    LoadPalette(gLinkTestDigitsPal, BG_PLTT_ID(paletteNum), PLTT_SIZE_4BPP);
-    DmaCopy16(3, gLinkTestDigitsGfx, (u16 *)BG_CHAR_ADDR(charBaseBlock), sizeof gLinkTestDigitsGfx);
+    LoadPalette(sLinkTestDigitsPal, BG_PLTT_ID(paletteNum), PLTT_SIZE_4BPP);
+    DmaCopy16(3, sLinkTestDigitsGfx, (u16 *)BG_CHAR_ADDR(charBaseBlock), sizeof sLinkTestDigitsGfx);
     gLinkTestBGInfo.screenBaseBlock = screenBaseBlock;
     gLinkTestBGInfo.paletteNum = paletteNum;
     gLinkTestBGInfo.baseChar = 0;
     SetGpuReg(sBGControlRegs[bgNum], BGCNT_SCREENBASE(screenBaseBlock) | BGCNT_CHARBASE(charBaseBlock));
 }
 
-void UNUSED LinkTestScreen(void)
+static void UNUSED LinkTestScreen(void)
 {
     int i;
 
@@ -325,7 +342,7 @@ void SetLocalLinkPlayerId(u8 playerId)
     gLocalLinkPlayer.id = playerId;
 }
 
-void InitLocalLinkPlayer(void)
+static void InitLocalLinkPlayer(void)
 {
     gLocalLinkPlayer.trainerId = gSaveBlock2Ptr->playerTrainerId[0] | (gSaveBlock2Ptr->playerTrainerId[1] << 8) | (gSaveBlock2Ptr->playerTrainerId[2] << 16) | (gSaveBlock2Ptr->playerTrainerId[3] << 24);
     StringCopy(gLocalLinkPlayer.name, gSaveBlock2Ptr->playerName);
@@ -341,14 +358,14 @@ void InitLocalLinkPlayer(void)
     }
 }
 
-void VBlankCB_LinkError(void)
+static void VBlankCB_LinkError(void)
 {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
 
-void InitLink(void)
+static void InitLink(void)
 {
     int i;
 
@@ -359,7 +376,7 @@ void InitLink(void)
     EnableSerial();
 }
 
-void Task_TriggerHandshake(u8 taskId)
+static void Task_TriggerHandshake(u8 taskId)
 {
     if (++gTasks[taskId].data[0] == 5)
     {
@@ -410,7 +427,7 @@ void CloseLink(void)
     DisableSerial();
 }
 
-void TestBlockTransfer(u8 nothing, u8 is, u8 used)
+static void TestBlockTransfer(u8 nothing, u8 is, u8 used)
 {
     u8 i;
     u8 status;
@@ -447,7 +464,7 @@ void TestBlockTransfer(u8 nothing, u8 is, u8 used)
     }
 }
 
-void LinkTestProcessKeyInput(void)
+static void LinkTestProcessKeyInput(void)
 {
     if (JOY_NEW(A_BUTTON))
     {
@@ -479,7 +496,7 @@ void LinkTestProcessKeyInput(void)
     }
 }
 
-void CB2_LinkTest(void)
+static void CB2_LinkTest(void)
 {
     LinkTestProcessKeyInput();
     TestBlockTransfer(1, 1, 0);
@@ -510,7 +527,7 @@ u16 LinkMain2(const u16 *heldKeys)
     return gLinkStatus;
 }
 
-void HandleReceiveRemoteLinkPlayer(u8 who)
+static void HandleReceiveRemoteLinkPlayer(u8 who)
 {
     int i;
     int count;
@@ -527,7 +544,7 @@ void HandleReceiveRemoteLinkPlayer(u8 who)
     }
 }
 
-void ProcessRecvCmds(u8 unused)
+static void ProcessRecvCmds(u8 unused)
 {
     u16 i;
 
@@ -644,7 +661,7 @@ void ProcessRecvCmds(u8 unused)
 }
 
 
-void BuildSendCmd(u16 command)
+static void BuildSendCmd(u16 command)
 {
     switch (command)
     {
@@ -726,7 +743,7 @@ bool32 IsSendingKeysToLink(void)
     return FALSE;
 }
 
-void LinkCB_SendHeldKeys(void)
+static void LinkCB_SendHeldKeys(void)
 {
     if (gReceivedRemoteLinkPlayers == TRUE)
         BuildSendCmd(LINKCMD_SEND_HELD_KEYS);
@@ -756,7 +773,7 @@ u8 GetLinkPlayerCount(void)
     return EXTRACT_PLAYER_COUNT(gLinkStatus);
 }
 
-int AreAnyLinkPlayersUsingVersions(u32 version1, u32 version2)
+static int AreAnyLinkPlayersUsingVersions(u32 version1, u32 version2)
 {
     int i;
     u8 nPlayers;
@@ -771,9 +788,6 @@ int AreAnyLinkPlayersUsingVersions(u32 version1, u32 version2)
     return -1;
 }
 
-// JP variant: occupies US LinkDummy_Return2's slot (which just returns 2),
-// but actually scans the partners' languages.  Returns TRUE if any partner
-// is not Japanese; FALSE if every partner is Japanese.
 bool32 AreAnyLinkPlayersNotJapanese(void)
 {
     struct LinkPlayer *linkPlayer;
@@ -794,7 +808,7 @@ bool32 AreAnyLinkPlayersNotJapanese(void)
     return FALSE;
 }
 
-bool32 UNUSED IsFullLinkGroupWithNoRS(void)
+static bool32 UNUSED IsFullLinkGroupWithNoRS(void)
 {
     if (GetLinkPlayerCount() != MAX_LINK_PLAYERS || AreAnyLinkPlayersUsingVersions(VERSION_RUBY, VERSION_SAPPHIRE) < 0)
     {
@@ -945,7 +959,7 @@ void ResetLinkPlayers(void)
         gLinkPlayers[i] = (struct LinkPlayer){};
 }
 
-void ResetBlockSend(void)
+static void ResetBlockSend(void)
 {
     sBlockSend.active = FALSE;
     sBlockSend.pos = 0;
@@ -953,7 +967,7 @@ void ResetBlockSend(void)
     sBlockSend.src = NULL;
 }
 
-bool32 InitBlockSend(const void *src, size_t size)
+static bool32 InitBlockSend(const void *src, size_t size)
 {
     if (sBlockSend.active)
     {
@@ -980,13 +994,13 @@ bool32 InitBlockSend(const void *src, size_t size)
     return TRUE;
 }
 
-void LinkCB_BlockSendBegin(void)
+static void LinkCB_BlockSendBegin(void)
 {
     if (++sBlockSendDelayCounter > 2)
         gLinkCallback = LinkCB_BlockSend;
 }
 
-void LinkCB_BlockSend(void)
+static void LinkCB_BlockSend(void)
 {
     int i;
     const u8 *src;
@@ -1005,12 +1019,12 @@ void LinkCB_BlockSend(void)
     }
 }
 
-void LinkCB_BlockSendEnd(void)
+static void LinkCB_BlockSendEnd(void)
 {
     gLinkCallback = NULL;
 }
 
-void LinkCB_BerryBlenderSendHeldKeys(void)
+static void LinkCB_BerryBlenderSendHeldKeys(void)
 {
     GetMultiplayerId();
     BuildSendCmd(LINKCMD_BLENDER_SEND_KEYS);
@@ -1031,7 +1045,7 @@ static u32 UNUSED GetBerryBlenderKeySendAttempts(void)
     return gBerryBlenderKeySendAttempts;
 }
 
-void UNUSED SendBerryBlenderNoSpaceForPokeblocks(void)
+static void UNUSED SendBerryBlenderNoSpaceForPokeblocks(void)
 {
     BuildSendCmd(LINKCMD_BLENDER_NO_PBLOCK_SPACE);
 }
@@ -1090,7 +1104,7 @@ u8 GetBlockReceivedStatus(void)
     return (gBlockReceivedStatus[3] << 3) | (gBlockReceivedStatus[2] << 2) | (gBlockReceivedStatus[1] << 1) | (gBlockReceivedStatus[0] << 0);
 }
 
-void SetBlockReceivedFlag(u8 who)
+static void SetBlockReceivedFlag(u8 who)
 {
     if (gWirelessCommType == TRUE)
         Rfu_SetBlockReceivedFlag(who);
@@ -1132,7 +1146,7 @@ void CheckShouldAdvanceLinkState(void)
         gShouldAdvanceLinkState = 1;
 }
 
-u16 LinkTestCalcBlockChecksum(const u16 *src, u16 size)
+static u16 LinkTestCalcBlockChecksum(const u16 *src, u16 size)
 {
     u16 chksum;
     u16 i;
@@ -1144,7 +1158,7 @@ u16 LinkTestCalcBlockChecksum(const u16 *src, u16 size)
     return chksum;
 }
 
-void LinkTest_PrintNumChar(char val, u8 x, u8 y)
+static void LinkTest_PrintNumChar(char val, u8 x, u8 y)
 {
     u16 *vAddr;
 
@@ -1152,7 +1166,7 @@ void LinkTest_PrintNumChar(char val, u8 x, u8 y)
     vAddr[y * 32 + x] = (gLinkTestBGInfo.paletteNum << 12) | (val + 1 + gLinkTestBGInfo.baseChar);
 }
 
-void LinkTest_PrintChar(char val, u8 x, u8 y)
+static void LinkTest_PrintChar(char val, u8 x, u8 y)
 {
     u16 *vAddr;
 
@@ -1160,7 +1174,7 @@ void LinkTest_PrintChar(char val, u8 x, u8 y)
     vAddr[y * 32 + x] = (gLinkTestBGInfo.paletteNum << 12) | (val + gLinkTestBGInfo.baseChar);
 }
 
-void LinkTest_PrintHex(u32 num, u8 x, u8 y, u8 length)
+static void LinkTest_PrintHex(u32 num, u8 x, u8 y, u8 length)
 {
     char buff[16];
     int i;
@@ -1177,7 +1191,7 @@ void LinkTest_PrintHex(u32 num, u8 x, u8 y, u8 length)
     }
 }
 
-void UNUSED LinkTest_PrintInt(int num, u8 x, u8 y, u8 length)
+static void UNUSED LinkTest_PrintInt(int num, u8 x, u8 y, u8 length)
 {
     char buff[16];
     int negX;
@@ -1204,7 +1218,7 @@ void UNUSED LinkTest_PrintInt(int num, u8 x, u8 y, u8 length)
         LinkTest_PrintNumChar(*"\n", negX, y);
 }
 
-void LinkTest_PrintString(const char *str, u8 x, u8 y)
+static void LinkTest_PrintString(const char *str, u8 x, u8 y)
 {
     int xOffset;
     int i;
@@ -1227,7 +1241,7 @@ void LinkTest_PrintString(const char *str, u8 x, u8 y)
     }
 }
 
-void LinkCB_RequestPlayerDataExchange(void)
+static void LinkCB_RequestPlayerDataExchange(void)
 {
     if (gLinkStatus & LINK_STAT_MASTER)
     {
@@ -1236,7 +1250,7 @@ void LinkCB_RequestPlayerDataExchange(void)
     gLinkCallback = NULL;
 }
 
-void Task_PrintTestData(u8 taskId)
+static void Task_PrintTestData(u8 taskId)
 {
     char testTitle[32];
     int i;
@@ -1434,7 +1448,7 @@ void SetCloseLinkCallback(void)
     }
 }
 
-void LinkCB_ReadyCloseLink(void)
+static void LinkCB_ReadyCloseLink(void)
 {
     if (gLastRecvQueueCount == 0)
     {
@@ -1443,7 +1457,7 @@ void LinkCB_ReadyCloseLink(void)
     }
 }
 
-void LinkCB_WaitCloseLink(void)
+static void LinkCB_WaitCloseLink(void)
 {
     int i;
     unsigned count;
@@ -1483,7 +1497,7 @@ void SetLinkStandbyCallback(void)
     }
 }
 
-void LinkCB_Standby(void)
+static void LinkCB_Standby(void)
 {
     if (gLastRecvQueueCount == 0)
     {
@@ -1492,7 +1506,7 @@ void LinkCB_Standby(void)
     }
 }
 
-void LinkCB_StandbyForAll(void)
+static void LinkCB_StandbyForAll(void)
 {
     u8 i;
     u8 linkPlayerCount = GetLinkPlayerCount();
@@ -1512,7 +1526,7 @@ void LinkCB_StandbyForAll(void)
     }
 }
 
-void TrySetLinkErrorBuffer(void)
+static void TrySetLinkErrorBuffer(void)
 {
     // Check if a link error has occurred
     if (sLinkOpen && EXTRACT_LINK_ERRORS(gLinkStatus))
@@ -1593,10 +1607,10 @@ void CB2_LinkError(void)
 static void ErrorMsg_MoveCloserToPartner(void)
 {
     LoadBgTiles(0, sCommErrorBg_Gfx, 0x20, 0);
-    DecompressAndLoadBgGfxUsingHeap(1, gWirelessLinkDisplayGfx, FALSE, 0, 0);
-    CopyToBgTilemapBuffer(1, gWirelessLinkDisplayTilemap, 0, 0);
+    DecompressAndLoadBgGfxUsingHeap(1, sWirelessLinkDisplayGfx, FALSE, 0, 0);
+    CopyToBgTilemapBuffer(1, sWirelessLinkDisplayTilemap, 0, 0);
     CopyBgTilemapBufferToVram(1);
-    LoadPalette(gWirelessLinkDisplayPal, BG_PLTT_ID(0), 0x20);
+    LoadPalette(sWirelessLinkDisplayPal, BG_PLTT_ID(0), sizeof(sWirelessLinkDisplayPal));
     FillWindowPixelBuffer(WIN_LINK_ERROR_TOP, PIXEL_FILL(0));
     FillWindowPixelBuffer(WIN_LINK_ERROR_BOTTOM, PIXEL_FILL(0));
     AddTextPrinterParameterized3(WIN_LINK_ERROR_TOP, FONT_SHORT_COPY_1, 0x18, 5, sTextColors, 0, gText_CommErrorEllipsis);
@@ -1677,7 +1691,7 @@ bool8 GetSioMultiSI(void)
     return (REG_SIOCNT & SIO_MULTI_SI) != 0;
 }
 
-bool8 IsSioMultiMaster(void)
+static bool8 IsSioMultiMaster(void)
 {
     return (REG_SIOCNT & SIO_MULTI_SD) && (REG_SIOCNT & SIO_MULTI_SI) == 0;
 }
@@ -1756,7 +1770,7 @@ void SetWirelessCommType1(void)
         gWirelessCommType = 1;
 }
 
-void SetWirelessCommType0_Internal(void)
+static void SetWirelessCommType0_Internal(void)
 {
     if (gReceivedRemoteLinkPlayers == 0)
         gWirelessCommType = 0;
@@ -1790,7 +1804,7 @@ u8 GetWirelessCommType(void)
     return gWirelessCommType;
 }
 
-void DisableSerial(void)
+static void DisableSerial(void)
 {
     DisableInterrupts(INTR_FLAG_TIMER3 | INTR_FLAG_SERIAL);
     REG_SIOCNT = SIO_MULTI_MODE;
@@ -1801,7 +1815,7 @@ void DisableSerial(void)
     CpuFill32(0, &gLink, sizeof(gLink));
 }
 
-void EnableSerial(void)
+static void EnableSerial(void)
 {
     DisableInterrupts(INTR_FLAG_TIMER3 | INTR_FLAG_SERIAL);
     REG_RCNT = 0;
@@ -1919,7 +1933,7 @@ u32 LinkMain1(u8 *shouldAdvanceLinkState, u16 *sendCmd, u16 (*recvCmds)[CMD_LENG
     return retVal2;
 }
 
-void CheckMasterOrSlave(void)
+static void CheckMasterOrSlave(void)
 {
     u32 terminals;
 
@@ -1934,7 +1948,7 @@ void CheckMasterOrSlave(void)
     }
 }
 
-void InitTimer(void)
+static void InitTimer(void)
 {
     if (gLink.isMaster)
     {
@@ -1944,7 +1958,7 @@ void InitTimer(void)
     }
 }
 
-void EnqueueSendCmd(u16 *sendCmd)
+static void EnqueueSendCmd(u16 *sendCmd)
 {
     u8 i;
     u8 offset;
@@ -1979,7 +1993,7 @@ void EnqueueSendCmd(u16 *sendCmd)
     gLastSendQueueCount = gLink.sendQueue.count;
 }
 
-void DequeueRecvCmds(u16 (*recvCmds)[CMD_LENGTH])
+static void DequeueRecvCmds(u16 (*recvCmds)[CMD_LENGTH])
 {
     u8 i;
     u8 j;
@@ -2104,12 +2118,12 @@ void SerialCB(void)
     }
 }
 
-void StartTransfer(void)
+static void StartTransfer(void)
 {
     REG_SIOCNT |= SIO_START;
 }
 
-bool8 DoHandshake(void)
+static bool8 DoHandshake(void)
 {
     u8 i;
     u8 playerCount;
@@ -2168,7 +2182,7 @@ bool8 DoHandshake(void)
     return FALSE;
 }
 
-void DoRecv(void)
+static void DoRecv(void)
 {
     u16 recv[4];
     u8 i;
@@ -2221,7 +2235,7 @@ void DoRecv(void)
     }
 }
 
-void DoSend(void)
+static void DoSend(void)
 {
     if (gLink.sendCmdIndex == CMD_LENGTH)
     {
@@ -2258,7 +2272,7 @@ void DoSend(void)
     }
 }
 
-void StopTimer(void)
+static void StopTimer(void)
 {
     if (gLink.isMaster)
     {
@@ -2267,7 +2281,7 @@ void StopTimer(void)
     }
 }
 
-void SendRecvDone(void)
+static void SendRecvDone(void)
 {
     if (gLink.recvCmdIndex == CMD_LENGTH)
     {

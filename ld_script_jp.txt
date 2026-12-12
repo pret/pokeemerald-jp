@@ -462,8 +462,6 @@ SECTIONS {
         src/sprite.o(.rodata);
         src/io_reg.o(.rodata);
         src/string_util.o(.rodata);
-        src/link_graphics.o(.rodata);
-        src/strings_link.o(.rodata);
         src/link.o(.rodata);
         src/link_rfu_3.o(.rodata);
         src/link_rfu_2.o(.rodata);
