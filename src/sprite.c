@@ -125,9 +125,16 @@ extern const struct SpriteTemplate gDummySpriteTemplate;
 
 // JP retains the unused DMA request overflow message before sprite data.
 static const u8 sText_DmaRequestOverflow[] = _("DMA　OVER\nDMAてんそう\nリクエストテーブルが\nオーバーしました");
-static const u8 sUnknownData[24] = {
-    0x01, 0x04, 0x10, 0x40, 0x02, 0x04, 0x08, 0x20, 0x02, 0x04, 0x08, 0x20, 0x01, 0x04, 0x10, 0x40,
-    0x02, 0x04, 0x08, 0x20, 0x02, 0x04, 0x08, 0x20,
+
+// Unreferenced data. Also unreferenced in R/S.
+static const u8 sUnknownData[24] =
+{
+    0x01, 0x04, 0x10, 0x40,
+    0x02, 0x04, 0x08, 0x20,
+    0x02, 0x04, 0x08, 0x20,
+    0x01, 0x04, 0x10, 0x40,
+    0x02, 0x04, 0x08, 0x20,
+    0x02, 0x04, 0x08, 0x20,
 };
 
 static const u8 sCenterToCornerVecTable[3][4][2] =
@@ -274,8 +281,8 @@ static struct AffineAnimState sAffineAnimStates[OAM_MATRIX_COUNT];
 static u16 sSpritePaletteTags[16];
 
 // iwram common
-COMMON_DATA ALIGNED(4) u32 gOamMatrixAllocBitmap = 0;
-COMMON_DATA ALIGNED(4) u8 gReservedSpritePaletteCount = 0;
+COMMON_DATA u32 gOamMatrixAllocBitmap = 0;
+COMMON_DATA u8 gReservedSpritePaletteCount = 0;
 
 EWRAM_DATA struct Sprite gSprites[MAX_SPRITES + 1] = {0};
 EWRAM_DATA static u16 sSpritePriorities[MAX_SPRITES] = {0};
@@ -289,7 +296,7 @@ EWRAM_DATA static u8 sSpriteTileAllocBitmap[128] = {0};
 EWRAM_DATA s16 gSpriteCoordOffsetX = 0;
 EWRAM_DATA s16 gSpriteCoordOffsetY = 0;
 EWRAM_DATA struct OamMatrix gOamMatrices[OAM_MATRIX_COUNT] = {0};
-EWRAM_DATA bool8 gAffineAnimsDisabled = 0;
+EWRAM_DATA bool8 gAffineAnimsDisabled = FALSE;
 
 void ResetSpriteData(void)
 {

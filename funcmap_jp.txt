@@ -200,11 +200,11 @@ src/text.c
 0800657c DecompressGlyph_FRLGFemale DecompressGlyph_FRLGFemale
 08006620 GetGlyphWidth_FRLGFemale GetGlyphWidth_FRLGFemale
 08006640 DecompressGlyph_Bold DecompressGlyph_Bold
-sprite.s
+src/sprite.c
 0800668c ResetSpriteData ResetSpriteData
 080066d8 AnimateSprites AnimateSprites
 08006724 BuildOamBuffer BuildOamBuffer
-08006770 sprite.s UpdateOamCoords
+08006770 UpdateOamCoords UpdateOamCoords
 08006834 BuildSpritePriorities BuildSpritePriorities
 08006874 SortSprites SortSprites
 08006a34 CopyMatricesToOamBuffer CopyMatricesToOamBuffer
@@ -224,7 +224,7 @@ sprite.s
 08006f70 CalcCenterToCornerVec CalcCenterToCornerVec
 08006fb4 AllocSpriteTiles AllocSpriteTiles
 080070d0 SpriteTileAllocBitmapOp SpriteTileAllocBitmapOp
-08007140 sprite.s SpriteCallbackDummy
+08007140 SpriteCallbackDummy SpriteCallbackDummy
 08007144 ProcessSpriteCopyRequests ProcessSpriteCopyRequests
 080071a0 RequestSpriteFrameImageCopy RequestSpriteFrameImageCopy
 08007204 RequestSpriteCopy RequestSpriteCopy
@@ -239,12 +239,12 @@ sprite.s
 080073a0 BeginAnim BeginAnim
 08007490 ContinueAnim ContinueAnim
 08007530 AnimCmd_frame AnimCmd_frame
-080075dc sprite.s AnimCmd_end
+080075dc AnimCmd_end AnimCmd_end
 080075f4 AnimCmd_jump AnimCmd_jump
 080076bc AnimCmd_loop AnimCmd_loop
 080076dc BeginAnimLoop BeginAnimLoop
 08007714 ContinueAnimLoop ContinueAnimLoop
-08007734 sprite.s JumpToTopOfAnimLoop
+08007734 JumpToTopOfAnimLoop JumpToTopOfAnimLoop
 080077a8 BeginAffineAnim BeginAffineAnim
 0800783c ContinueAffineAnim ContinueAffineAnim
 080078f0 AffineAnimDelay AffineAnimDelay
@@ -258,9 +258,9 @@ sprite.s
 08007af0 CopyOamMatrix CopyOamMatrix
 08007b10 GetSpriteMatrixNum GetSpriteMatrixNum
 08007b30 SetSpriteMatrixAnchor SetSpriteMatrixAnchor
-08007b40 sub_08007B40 GetAnchorCoord
+08007b40 GetAnchorCoord GetAnchorCoord
 08007b6c UpdateSpriteMatrixAnchorPos UpdateSpriteMatrixAnchorPos
-08007c08 sprite.s SetSpriteOamFlipBits
+08007c08 SetSpriteOamFlipBits SetSpriteOamFlipBits
 08007c7c AffineAnimStateRestartAnim AffineAnimStateRestartAnim
 08007c98 AffineAnimStateStartAnim AffineAnimStateStartAnim
 08007cc0 AffineAnimStateReset AffineAnimStateReset
@@ -268,7 +268,7 @@ sprite.s
 08007d0c DecrementAnimDelayCounter DecrementAnimDelayCounter
 08007d34 DecrementAffineAnimDelayCounter DecrementAffineAnimDelayCounter
 08007d64 ApplyAffineAnimFrameRelativeAndUpdateMatrix ApplyAffineAnimFrameRelativeAndUpdateMatrix
-08007dfc sprite.s ConvertScaleParam
+08007dfc ConvertScaleParam ConvertScaleParam
 08007e14 GetAffineAnimFrame GetAffineAnimFrame
 08007e80 ApplyAffineAnimFrame ApplyAffineAnimFrame
 08007ec0 StartSpriteAnim StartSpriteAnim
@@ -298,9 +298,9 @@ sprite.s
 080084d4 DoLoadSpritePalette DoLoadSpritePalette
 080084ec AllocSpritePalette AllocSpritePalette
 0800851c IndexOfSpritePaletteTag IndexOfSpritePaletteTag
-08008554 sprite.s GetSpritePaletteTagByPaletteNum
+08008554 GetSpritePaletteTagByPaletteNum GetSpritePaletteTagByPaletteNum
 08008564 FreeSpritePaletteByTag FreeSpritePaletteByTag
-0800858c sprite.s SetSubspriteTables
+0800858c SetSubspriteTables SetSubspriteTables
 08008598 AddSpriteToOamBuffer AddSpriteToOamBuffer
 08008604 AddSubspritesToOamBuffer AddSubspritesToOamBuffer
 string_util.s
