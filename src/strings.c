@@ -4,7 +4,6 @@
 #include "item_menu.h"
 #include "constants/songs.h"
 
-#define STRINGS_DECIMAL_POINT __attribute__((section(".rodata.strings_decimal_point"), aligned(1)))
 #define STRINGS_QUESTION_MARKS __attribute__((section(".rodata.strings_question_marks"), aligned(1)))
 #define STRINGS_CONTEST_RESULTS __attribute__((section(".rodata.strings_contest_results"), aligned(1)))
 
@@ -59,11 +58,6 @@
 #define STRINGS_EXPANDED_PLACEHOLDER_TEXT __attribute__((section(".rodata.strings_expanded_placeholder_text"), aligned(1), used))
 #define STRINGS_POKEMON_NAMES_TEXT __attribute__((section(".rodata.strings_pokemon_names_text"), aligned(1), used))
 
-
-
-
-
-STRINGS_DECIMAL_POINT const u8 gText_DecimalPoint[] = _(",");
 STRINGS_QUESTION_MARKS const u8 gText_ThreeQuestionMarks[] = _("？？？");
 STRINGS_CONTEST_RESULTS const u8 gText_CDot[] = _("C,");
 STRINGS_CONTEST_RESULTS const u8 gText_BDot[] = _("B,");

@@ -1,10 +1,8 @@
 #include "global.h"
 #include "battle.h"
 #include "berry.h"
-#include "contest.h"
+#include "daycare.h"
 #include "event_data.h"
-#include "link.h"
-#include "link_rfu.h"
 #include "main.h"
 #include "overworld.h"
 #include "party_menu.h"
@@ -12,131 +10,13 @@
 #include "pokemon.h"
 #include "random.h"
 #include "script.h"
+#include "script_pokemon_util.h"
 #include "string_util.h"
-#include "task.h"
 #include "constants/battle_frontier.h"
 #include "constants/items.h"
-#include "script_pokemon_util.h"
 
-void sub_080F9918(u8 taskId);
-void CB2_ReturnFromChooseHalfParty(void);
-void sub_080F9D48(void);
-
-void GetContestMultiplayerId(void)
-{
-    if ((gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
-        && gNumLinkContestPlayers == CONTESTANT_COUNT
-        && !(gLinkContestFlags & LINK_CONTEST_FLAG_IS_WIRELESS))
-        gSpecialVar_Result = GetMultiplayerId();
-    else
-        gSpecialVar_Result = MAX_LINK_PLAYERS;
-}
-
-void GenerateContestRand(void)
-{
-    u16 random;
-    u16 *result;
-
-    if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_LINK)
-    {
-        gContestRngValue = ISO_RANDOMIZE1(gContestRngValue);
-        random = gContestRngValue >> 16;
-        result = &gSpecialVar_Result;
-    }
-    else
-    {
-        result = &gSpecialVar_Result;
-        random = Random();
-    }
-    *result = random % *result;
-}
-
-// JP symbol; equivalent to GetContestRand.
-u16 sub_080F98CC(void)
-{
-    gContestRngValue = ISO_RANDOMIZE1(gContestRngValue);
-    return gContestRngValue >> 16;
-}
-
-bool8 LinkContestWaitForConnection(void)
-{
-    if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_WIRELESS)
-    {
-        CreateTask(sub_080F9918, 5);
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
-}
-
-// JP symbol; equivalent to Task_LinkContestWaitForConnection.
-void sub_080F9918(u8 taskId)
-{
-    switch (gTasks[taskId].data[0])
-    {
-    case 0:
-        if (IsLinkTaskFinished())
-        {
-            SetLinkStandbyCallback();
-            gTasks[taskId].data[0]++;
-        }
-        break;
-    case 1:
-        gTasks[taskId].data[0]++;
-        break;
-    default:
-        if (IsLinkTaskFinished() == 1)
-        {
-            ScriptContext_Enable();
-            DestroyTask(taskId);
-        }
-        break;
-    }
-}
-
-void LinkContestTryShowWirelessIndicator(void)
-{
-    if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_WIRELESS)
-    {
-        if (gReceivedRemoteLinkPlayers)
-        {
-            LoadWirelessStatusIndicatorSpriteGfx();
-            CreateWirelessStatusIndicatorSprite(8, 8);
-        }
-    }
-}
-
-void LinkContestTryHideWirelessIndicator(void)
-{
-    if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_WIRELESS)
-    {
-        if (gReceivedRemoteLinkPlayers)
-            DestroyWirelessStatusIndicatorSprite();
-    }
-}
-
-bool8 IsContestWithRSPlayer(void)
-{
-    if (gLinkContestFlags & LINK_CONTEST_FLAG_HAS_RS_PLAYER)
-        return TRUE;
-    else
-        return FALSE;
-}
-
-void ClearLinkContestFlags(void)
-{
-    gLinkContestFlags = 0;
-}
-
-bool8 IsWirelessContest(void)
-{
-    if (gLinkContestFlags & LINK_CONTEST_FLAG_IS_WIRELESS)
-        return TRUE;
-    else
-        return FALSE;
-}
+static void CB2_ReturnFromChooseHalfParty(void);
+static void CB2_ReturnFromChooseBattleFrontierParty(void);
 
 void HealPlayerParty(void)
 {
@@ -147,15 +27,15 @@ void HealPlayerParty(void)
 
     for (i = 0; i < gPlayerPartyCount; i++)
     {
-        u16 maxHP = GetMonData3(&gPlayerParty[i], MON_DATA_MAX_HP);
+        u16 maxHP = GetMonData(&gPlayerParty[i], MON_DATA_MAX_HP);
         arg[0] = maxHP;
         arg[1] = maxHP >> 8;
         SetMonData(&gPlayerParty[i], MON_DATA_HP, arg);
-        ppBonuses = GetMonData3(&gPlayerParty[i], MON_DATA_PP_BONUSES);
+        ppBonuses = GetMonData(&gPlayerParty[i], MON_DATA_PP_BONUSES);
 
         for (j = 0; j < MAX_MON_MOVES; j++)
         {
-            arg[0] = CalculatePPWithBonus(GetMonData3(&gPlayerParty[i], MON_DATA_MOVE1 + j), ppBonuses, j);
+            arg[0] = CalculatePPWithBonus(GetMonData(&gPlayerParty[i], MON_DATA_MOVE1 + j), ppBonuses, j);
             SetMonData(&gPlayerParty[i], MON_DATA_PP1 + j, arg);
         }
 
@@ -220,14 +100,14 @@ void HasEnoughMonsForDoubleBattle(void)
     }
 }
 
-bool8 CheckPartyMonHasHeldItem(u16 item)
+static bool8 CheckPartyMonHasHeldItem(u16 item)
 {
     int i;
 
     for (i = 0; i < PARTY_SIZE; i++)
     {
-        u16 species = GetMonData3(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG);
-        if (species != SPECIES_NONE && species != SPECIES_EGG && GetMonData3(&gPlayerParty[i], MON_DATA_HELD_ITEM) == item)
+        u16 species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG);
+        if (species != SPECIES_NONE && species != SPECIES_EGG && GetMonData(&gPlayerParty[i], MON_DATA_HELD_ITEM) == item)
             return TRUE;
     }
     return FALSE;
@@ -272,7 +152,7 @@ void ChooseHalfPartyForBattle(void)
     InitChooseHalfPartyForBattle(0);
 }
 
-void CB2_ReturnFromChooseHalfParty(void)
+static void CB2_ReturnFromChooseHalfParty(void)
 {
     switch (gSelectedOrderFromParty[0])
     {
@@ -289,12 +169,11 @@ void CB2_ReturnFromChooseHalfParty(void)
 
 void ChoosePartyForBattleFrontier(void)
 {
-    gMain.savedCallback = sub_080F9D48;
+    gMain.savedCallback = CB2_ReturnFromChooseBattleFrontierParty;
     InitChooseHalfPartyForBattle(gSpecialVar_0x8004 + 1);
 }
 
-// JP symbol; equivalent to CB2_ReturnFromChooseBattleFrontierParty.
-void sub_080F9D48(void)
+static void CB2_ReturnFromChooseBattleFrontierParty(void)
 {
     switch (gSelectedOrderFromParty[0])
     {

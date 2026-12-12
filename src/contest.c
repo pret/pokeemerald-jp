@@ -7368,7 +7368,7 @@ __attribute__((naked)) void SetLinkAIContestants(u8 contestType, u8 rank, bool32
         "	bge _080DA572\n\t"
         "	ldr r7, _080DA580\n\t"
         "_080DA518:\n\t"
-        "	bl sub_080F98CC\n\t"
+        "	bl GetContestRand\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	lsrs r0, r0, #0x10\n\t"
         "	adds r1, r6, #0\n\t"

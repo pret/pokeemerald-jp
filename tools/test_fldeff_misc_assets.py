@@ -53,10 +53,10 @@ class FldeffMiscAssetTests(unittest.TestCase):
 
     def test_build_chain_explicitly_generates_and_preprocesses_resources(self):
         make = (ROOT / 'Makefile').read_text()
-        rule = re.search(r'(?m)^\$\(C_BUILDDIR\)/fldeff_misc\.o: src/fldeff_misc\.c charmap\.txt[^\n]*\n((?:\t[^\n]*\n)+)', make)
-        self.assertIsNotNone(rule)
-        self.assertIn('$(PREPROC) -i $< charmap.txt', rule.group(1))
-        self.assertIn('$(JP_FLDEFF_MISC_ASSETS)', rule.group(0))
+        self.assertIn('$(C_BUILDDIR)/%.o: $(C_SUBDIR)/%.c Makefile charmap.txt $(PREPROC)\n\t$(compile_c)', make)
+        recipe = make.split('define compile_c\n', 1)[1].split('endef', 1)[0]
+        self.assertIn('$(PREPROC) -i -g $(JP_GRAPHICS_GFX_ROOT) $< charmap.txt', recipe)
+        self.assertIn('$(C_BUILDDIR)/fldeff_misc.o: $(JP_FLDEFF_MISC_ASSETS)', make)
         clean = re.search(r'(?m)^clean: clean-tools\n((?:\t[^\n]*\n)+)', make).group(1)
         self.assertIn('rm -f $(JP_FLDEFF_MISC_ASSETS)', clean)
         for relative, start, size, flags in RESOURCES:
@@ -67,7 +67,7 @@ class FldeffMiscAssetTests(unittest.TestCase):
 
     def test_linker_preserves_the_native_owner_order(self):
         linker = (ROOT / 'ld_script_jp.txt').read_text()
-        owners = ['src/give_gift_ribbon_to_party.o(.rodata.gift_ribbon_data)',
+        owners = ['src/give_gift_ribbon_to_party.o(.rodata)',
                   'src/fldeff_misc.o(.rodata.fldeff_misc_data)',
                   'src/field_special_scene.o(.rodata.field_special_scene_data)',
                   'src/rotating_gate.o(.rodata.rotating_gate_data)']

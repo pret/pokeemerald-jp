@@ -5,6 +5,7 @@
 #include "pokemon.h"
 #include "pokemon_size_record.h"
 #include "string_util.h"
+#include "window.h"
 #include "text.h"
 #include "constants/party_menu.h"
 #include "constants/pokemon_size_record.h"
@@ -18,9 +19,7 @@ struct UnknownStruct
     u16 unk4;
 };
 
-#define POKEMON_SIZE_RECORD_DATA __attribute__((section(".rodata.pokemon_size_record_data")))
-
-static POKEMON_SIZE_RECORD_DATA const struct UnknownStruct sBigMonSizeTable[] =
+static const struct UnknownStruct sBigMonSizeTable[] =
 {
     {  290,   1,      0 },
     {  300,   1,     10 },
@@ -37,15 +36,12 @@ static POKEMON_SIZE_RECORD_DATA const struct UnknownStruct sBigMonSizeTable[] =
     { 1400,   5,   -826 },
     { 1500,   2,   -326 },
     { 1600,   1,   -126 },
-    { 1700,   1,    -26 },
+    { 1700,   1,   -26 },
 };
 
-extern const u8 gText_DecimalPoint[];
-extern const u8 gText_Marco[];
-// JP species-name table uses 5 kana + EOS per entry (6 bytes), unlike US
-extern const u8 gSpeciesNames[][6];
+const u8 gText_DecimalPoint[] = _(",");
 
-#define CM_PER_INCH 2.54
+extern const u8 gText_Marco[];
 
 static u32 GetMonSizeHash(struct Pokemon *pkmn)
 {
@@ -93,9 +89,9 @@ static u32 GetMonSize(u16 species, u16 b)
 
 static void FormatMonSizeRecord(u8 *string, u32 size)
 {
-    u8 decimalPoint[2];
+    u8 decimalPoint[sizeof(gText_DecimalPoint)];
 
-    memcpy(decimalPoint, gText_DecimalPoint, 2);
+    memcpy(decimalPoint, gText_DecimalPoint, sizeof(decimalPoint));
     string = ConvertIntToDecimalStringN(string, size / 10, STR_CONV_MODE_LEFT_ALIGN, 8);
     string = StringAppend(string, decimalPoint);
     ConvertIntToDecimalStringN(string, size % 10, STR_CONV_MODE_LEFT_ALIGN, 1);
