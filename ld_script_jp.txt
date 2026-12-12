@@ -497,11 +497,8 @@ SECTIONS {
         src/berry_blender.o(.rodata);
         src/new_game.o(.rodata);
         src/overworld.o(.rodata);
-        src/graphics.o(.rodata.tileset_general_data);
-        src/tilesets.o(.rodata.tileset_graphics);
-        src/tilesets.o(.rodata.tileset_metatiles);
-        src/tilesets.o(.rodata.tileset_headers);
-        data/maps.o(.rodata.after_tilesets);
+        src/tilesets.o(.rodata);
+        data/maps.o(.rodata);
         src/fieldmap.o(.rodata);
         src/metatile_behavior.o(.rodata);
         src/field_door.o(.rodata);

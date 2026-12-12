@@ -1,4 +1,4 @@
-const struct Tileset gTileset_General TILESET_HEADER_DATA =
+const struct Tileset gTileset_General =
 {
     .isCompressed = TRUE,
     .isSecondary = FALSE,
@@ -9,7 +9,7 @@ const struct Tileset gTileset_General TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_General,
 };
 
-const struct Tileset gTileset_Petalburg TILESET_HEADER_DATA =
+const struct Tileset gTileset_Petalburg =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -20,7 +20,7 @@ const struct Tileset gTileset_Petalburg TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Petalburg,
 };
 
-const struct Tileset gTileset_Rustboro TILESET_HEADER_DATA =
+const struct Tileset gTileset_Rustboro =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -31,7 +31,7 @@ const struct Tileset gTileset_Rustboro TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Rustboro,
 };
 
-const struct Tileset gTileset_Dewford TILESET_HEADER_DATA =
+const struct Tileset gTileset_Dewford =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -42,7 +42,7 @@ const struct Tileset gTileset_Dewford TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Dewford,
 };
 
-const struct Tileset gTileset_Slateport TILESET_HEADER_DATA =
+const struct Tileset gTileset_Slateport =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -53,7 +53,7 @@ const struct Tileset gTileset_Slateport TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Slateport,
 };
 
-const struct Tileset gTileset_Mauville TILESET_HEADER_DATA =
+const struct Tileset gTileset_Mauville =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -64,7 +64,7 @@ const struct Tileset gTileset_Mauville TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Mauville,
 };
 
-const struct Tileset gTileset_Lavaridge TILESET_HEADER_DATA =
+const struct Tileset gTileset_Lavaridge =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -75,7 +75,7 @@ const struct Tileset gTileset_Lavaridge TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Lavaridge,
 };
 
-const struct Tileset gTileset_Fallarbor TILESET_HEADER_DATA =
+const struct Tileset gTileset_Fallarbor =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -86,7 +86,7 @@ const struct Tileset gTileset_Fallarbor TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Fallarbor,
 };
 
-const struct Tileset gTileset_Fortree TILESET_HEADER_DATA =
+const struct Tileset gTileset_Fortree =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -97,7 +97,7 @@ const struct Tileset gTileset_Fortree TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Fortree,
 };
 
-const struct Tileset gTileset_Lilycove TILESET_HEADER_DATA =
+const struct Tileset gTileset_Lilycove =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -108,7 +108,7 @@ const struct Tileset gTileset_Lilycove TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Lilycove,
 };
 
-const struct Tileset gTileset_Mossdeep TILESET_HEADER_DATA =
+const struct Tileset gTileset_Mossdeep =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -119,7 +119,7 @@ const struct Tileset gTileset_Mossdeep TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Mossdeep,
 };
 
-const struct Tileset gTileset_EverGrande TILESET_HEADER_DATA =
+const struct Tileset gTileset_EverGrande =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -130,7 +130,7 @@ const struct Tileset gTileset_EverGrande TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_EverGrande,
 };
 
-const struct Tileset gTileset_Pacifidlog TILESET_HEADER_DATA =
+const struct Tileset gTileset_Pacifidlog =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -141,7 +141,7 @@ const struct Tileset gTileset_Pacifidlog TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Pacifidlog,
 };
 
-const struct Tileset gTileset_Sootopolis TILESET_HEADER_DATA =
+const struct Tileset gTileset_Sootopolis =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -152,7 +152,7 @@ const struct Tileset gTileset_Sootopolis TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Sootopolis,
 };
 
-const struct Tileset gTileset_BattleFrontierOutsideWest TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattleFrontierOutsideWest =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -163,7 +163,7 @@ const struct Tileset gTileset_BattleFrontierOutsideWest TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_BattleFrontierOutsideWest,
 };
 
-const struct Tileset gTileset_BattleFrontierOutsideEast TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattleFrontierOutsideEast =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -174,7 +174,7 @@ const struct Tileset gTileset_BattleFrontierOutsideEast TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_BattleFrontierOutsideEast,
 };
 
-const struct Tileset gTileset_Building TILESET_HEADER_DATA =
+const struct Tileset gTileset_Building =
 {
     .isCompressed = TRUE,
     .isSecondary = FALSE,
@@ -185,7 +185,7 @@ const struct Tileset gTileset_Building TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Building,
 };
 
-const struct Tileset gTileset_Shop TILESET_HEADER_DATA =
+const struct Tileset gTileset_Shop =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -196,7 +196,7 @@ const struct Tileset gTileset_Shop TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_PokemonCenter TILESET_HEADER_DATA =
+const struct Tileset gTileset_PokemonCenter =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -207,7 +207,7 @@ const struct Tileset gTileset_PokemonCenter TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_Cave TILESET_HEADER_DATA =
+const struct Tileset gTileset_Cave =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -218,7 +218,7 @@ const struct Tileset gTileset_Cave TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Cave,
 };
 
-const struct Tileset gTileset_PokemonSchool TILESET_HEADER_DATA =
+const struct Tileset gTileset_PokemonSchool =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -229,7 +229,7 @@ const struct Tileset gTileset_PokemonSchool TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_PokemonFanClub TILESET_HEADER_DATA =
+const struct Tileset gTileset_PokemonFanClub =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -240,7 +240,7 @@ const struct Tileset gTileset_PokemonFanClub TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_Unused1 TILESET_HEADER_DATA =
+const struct Tileset gTileset_Unused1 =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -251,7 +251,7 @@ const struct Tileset gTileset_Unused1 TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_MeteorFalls TILESET_HEADER_DATA =
+const struct Tileset gTileset_MeteorFalls =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -262,7 +262,7 @@ const struct Tileset gTileset_MeteorFalls TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_OceanicMuseum TILESET_HEADER_DATA =
+const struct Tileset gTileset_OceanicMuseum =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -273,7 +273,7 @@ const struct Tileset gTileset_OceanicMuseum TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_CableClub TILESET_HEADER_DATA =
+const struct Tileset gTileset_CableClub =
 {
     .isCompressed = FALSE,
     .isSecondary = TRUE,
@@ -284,7 +284,7 @@ const struct Tileset gTileset_CableClub TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_SeashoreHouse TILESET_HEADER_DATA =
+const struct Tileset gTileset_SeashoreHouse =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -295,7 +295,7 @@ const struct Tileset gTileset_SeashoreHouse TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_PrettyPetalFlowerShop TILESET_HEADER_DATA =
+const struct Tileset gTileset_PrettyPetalFlowerShop =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -306,7 +306,7 @@ const struct Tileset gTileset_PrettyPetalFlowerShop TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_PokemonDayCare TILESET_HEADER_DATA =
+const struct Tileset gTileset_PokemonDayCare =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -317,7 +317,7 @@ const struct Tileset gTileset_PokemonDayCare TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_Facility TILESET_HEADER_DATA =
+const struct Tileset gTileset_Facility =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -328,7 +328,7 @@ const struct Tileset gTileset_Facility TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_BikeShop TILESET_HEADER_DATA =
+const struct Tileset gTileset_BikeShop =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -339,7 +339,7 @@ const struct Tileset gTileset_BikeShop TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_BikeShop,
 };
 
-const struct Tileset gTileset_RusturfTunnel TILESET_HEADER_DATA =
+const struct Tileset gTileset_RusturfTunnel =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -350,7 +350,7 @@ const struct Tileset gTileset_RusturfTunnel TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_SecretBaseBrownCave TILESET_HEADER_DATA =
+const struct Tileset gTileset_SecretBaseBrownCave =
 {
     .isCompressed = FALSE,
     .isSecondary = TRUE,
@@ -361,7 +361,7 @@ const struct Tileset gTileset_SecretBaseBrownCave TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_SecretBaseTree TILESET_HEADER_DATA =
+const struct Tileset gTileset_SecretBaseTree =
 {
     .isCompressed = FALSE,
     .isSecondary = TRUE,
@@ -372,7 +372,7 @@ const struct Tileset gTileset_SecretBaseTree TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_SecretBaseShrub TILESET_HEADER_DATA =
+const struct Tileset gTileset_SecretBaseShrub =
 {
     .isCompressed = FALSE,
     .isSecondary = TRUE,
@@ -383,7 +383,7 @@ const struct Tileset gTileset_SecretBaseShrub TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_SecretBaseBlueCave TILESET_HEADER_DATA =
+const struct Tileset gTileset_SecretBaseBlueCave =
 {
     .isCompressed = FALSE,
     .isSecondary = TRUE,
@@ -394,7 +394,7 @@ const struct Tileset gTileset_SecretBaseBlueCave TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_SecretBaseYellowCave TILESET_HEADER_DATA =
+const struct Tileset gTileset_SecretBaseYellowCave =
 {
     .isCompressed = FALSE,
     .isSecondary = TRUE,
@@ -405,7 +405,7 @@ const struct Tileset gTileset_SecretBaseYellowCave TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_SecretBaseRedCave TILESET_HEADER_DATA =
+const struct Tileset gTileset_SecretBaseRedCave =
 {
     .isCompressed = FALSE,
     .isSecondary = TRUE,
@@ -416,7 +416,7 @@ const struct Tileset gTileset_SecretBaseRedCave TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_InsideOfTruck TILESET_HEADER_DATA =
+const struct Tileset gTileset_InsideOfTruck =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -427,7 +427,7 @@ const struct Tileset gTileset_InsideOfTruck TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_Unused2 TILESET_HEADER_DATA =
+const struct Tileset gTileset_Unused2 =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -438,7 +438,7 @@ const struct Tileset gTileset_Unused2 TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_Contest TILESET_HEADER_DATA =
+const struct Tileset gTileset_Contest =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -449,7 +449,7 @@ const struct Tileset gTileset_Contest TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_LilycoveMuseum TILESET_HEADER_DATA =
+const struct Tileset gTileset_LilycoveMuseum =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -460,7 +460,7 @@ const struct Tileset gTileset_LilycoveMuseum TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_BrendansMaysHouse TILESET_HEADER_DATA =
+const struct Tileset gTileset_BrendansMaysHouse =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -471,7 +471,7 @@ const struct Tileset gTileset_BrendansMaysHouse TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_Lab TILESET_HEADER_DATA =
+const struct Tileset gTileset_Lab =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -482,7 +482,7 @@ const struct Tileset gTileset_Lab TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_Underwater TILESET_HEADER_DATA =
+const struct Tileset gTileset_Underwater =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -493,7 +493,7 @@ const struct Tileset gTileset_Underwater TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_Underwater,
 };
 
-const struct Tileset gTileset_PetalburgGym TILESET_HEADER_DATA =
+const struct Tileset gTileset_PetalburgGym =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -504,7 +504,7 @@ const struct Tileset gTileset_PetalburgGym TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_SootopolisGym TILESET_HEADER_DATA =
+const struct Tileset gTileset_SootopolisGym =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -515,7 +515,7 @@ const struct Tileset gTileset_SootopolisGym TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_SootopolisGym,
 };
 
-const struct Tileset gTileset_GenericBuilding TILESET_HEADER_DATA =
+const struct Tileset gTileset_GenericBuilding =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -526,7 +526,7 @@ const struct Tileset gTileset_GenericBuilding TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_MauvilleGameCorner TILESET_HEADER_DATA =
+const struct Tileset gTileset_MauvilleGameCorner =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -537,7 +537,7 @@ const struct Tileset gTileset_MauvilleGameCorner TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_RustboroGym TILESET_HEADER_DATA =
+const struct Tileset gTileset_RustboroGym =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -548,7 +548,7 @@ const struct Tileset gTileset_RustboroGym TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_DewfordGym TILESET_HEADER_DATA =
+const struct Tileset gTileset_DewfordGym =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -559,7 +559,7 @@ const struct Tileset gTileset_DewfordGym TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_MauvilleGym TILESET_HEADER_DATA =
+const struct Tileset gTileset_MauvilleGym =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -570,7 +570,7 @@ const struct Tileset gTileset_MauvilleGym TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_MauvilleGym,
 };
 
-const struct Tileset gTileset_LavaridgeGym TILESET_HEADER_DATA =
+const struct Tileset gTileset_LavaridgeGym =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -581,7 +581,7 @@ const struct Tileset gTileset_LavaridgeGym TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_TrickHousePuzzle TILESET_HEADER_DATA =
+const struct Tileset gTileset_TrickHousePuzzle =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -592,7 +592,7 @@ const struct Tileset gTileset_TrickHousePuzzle TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_FortreeGym TILESET_HEADER_DATA =
+const struct Tileset gTileset_FortreeGym =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -603,7 +603,7 @@ const struct Tileset gTileset_FortreeGym TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_MossdeepGym TILESET_HEADER_DATA =
+const struct Tileset gTileset_MossdeepGym =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -614,7 +614,7 @@ const struct Tileset gTileset_MossdeepGym TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_InsideShip TILESET_HEADER_DATA =
+const struct Tileset gTileset_InsideShip =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -625,7 +625,7 @@ const struct Tileset gTileset_InsideShip TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_SecretBase TILESET_HEADER_DATA =
+const struct Tileset gTileset_SecretBase =
 {
     .isCompressed = FALSE,
     .isSecondary = FALSE,
@@ -636,10 +636,10 @@ const struct Tileset gTileset_SecretBase TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset *const gTilesetPointer_SecretBase TILESET_HEADER_DATA = &gTileset_SecretBase;
-const struct Tileset *const gTilesetPointer_SecretBaseRedCave TILESET_HEADER_DATA = &gTileset_SecretBaseRedCave;
+const struct Tileset *const gTilesetPointer_SecretBase = &gTileset_SecretBase;
+const struct Tileset *const gTilesetPointer_SecretBaseRedCave = &gTileset_SecretBaseRedCave;
 
-const struct Tileset gTileset_EliteFour TILESET_HEADER_DATA =
+const struct Tileset gTileset_EliteFour =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -650,7 +650,7 @@ const struct Tileset gTileset_EliteFour TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_EliteFour,
 };
 
-const struct Tileset gTileset_BattleFrontier TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattleFrontier =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -661,7 +661,7 @@ const struct Tileset gTileset_BattleFrontier TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_BattlePalace TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattlePalace =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -672,7 +672,7 @@ const struct Tileset gTileset_BattlePalace TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_BattleDome TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattleDome =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -683,7 +683,7 @@ const struct Tileset gTileset_BattleDome TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_BattleDome,
 };
 
-const struct Tileset gTileset_BattleFactory TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattleFactory =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -694,7 +694,7 @@ const struct Tileset gTileset_BattleFactory TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_BattlePike TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattlePike =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -705,7 +705,7 @@ const struct Tileset gTileset_BattlePike TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_BattleArena TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattleArena =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -716,7 +716,7 @@ const struct Tileset gTileset_BattleArena TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_BattlePyramid TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattlePyramid =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -727,7 +727,7 @@ const struct Tileset gTileset_BattlePyramid TILESET_HEADER_DATA =
     .callback = InitTilesetAnim_BattlePyramid,
 };
 
-const struct Tileset gTileset_MirageTower TILESET_HEADER_DATA =
+const struct Tileset gTileset_MirageTower =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -738,7 +738,7 @@ const struct Tileset gTileset_MirageTower TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_MossdeepGameCorner TILESET_HEADER_DATA =
+const struct Tileset gTileset_MossdeepGameCorner =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -749,7 +749,7 @@ const struct Tileset gTileset_MossdeepGameCorner TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_IslandHarbor TILESET_HEADER_DATA =
+const struct Tileset gTileset_IslandHarbor =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -760,7 +760,7 @@ const struct Tileset gTileset_IslandHarbor TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_TrainerHill TILESET_HEADER_DATA =
+const struct Tileset gTileset_TrainerHill =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -771,7 +771,7 @@ const struct Tileset gTileset_TrainerHill TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_NavelRock TILESET_HEADER_DATA =
+const struct Tileset gTileset_NavelRock =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -782,7 +782,7 @@ const struct Tileset gTileset_NavelRock TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_BattleFrontierRankingHall TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattleFrontierRankingHall =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -793,7 +793,7 @@ const struct Tileset gTileset_BattleFrontierRankingHall TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_BattleTent TILESET_HEADER_DATA =
+const struct Tileset gTileset_BattleTent =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -804,7 +804,7 @@ const struct Tileset gTileset_BattleTent TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_MysteryEventsHouse TILESET_HEADER_DATA =
+const struct Tileset gTileset_MysteryEventsHouse =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
@@ -815,7 +815,7 @@ const struct Tileset gTileset_MysteryEventsHouse TILESET_HEADER_DATA =
     .callback = NULL,
 };
 
-const struct Tileset gTileset_UnionRoom TILESET_HEADER_DATA =
+const struct Tileset gTileset_UnionRoom =
 {
     .isCompressed = TRUE,
     .isSecondary = TRUE,
