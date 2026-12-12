@@ -1,221 +1,200 @@
 #include "global.h"
+#include "malloc.h"
+#include "decompress.h"
+#include "util.h"
 #include "link.h"
 #include "link_rfu.h"
-#include "malloc.h"
-#include "mystery_gift.h"
+#include "overworld.h"
 #include "script.h"
-#include "util.h"
+#include "battle_tower.h"
+#include "mystery_event_script.h"
+#include "mystery_gift.h"
+#include "mystery_gift_link.h"
 
-// JP-only mevent server. The original source was mevent_server.c; the
-// assert strings embedded in the ROM preserve its variable names
-// (svr->mainseqno, cmd->parameter/cmd->flag, ME_SEND_BUF_SIZE,
-// func_tbl).
+/*
+    Handles the link connection functions used by the Mystery Gift client/server.
+    Note: MysteryGiftLink is shortened to MGL for internal functions.
+*/
 
-extern u16 gBlockRecvBuffer[MAX_RFU_PLAYERS][BLOCK_BUFFER_SIZE / 2];
-
-#define ME_SEND_BUF_SIZE 0x400
-
-struct MeventServerSub
-{
-    s32 unk0;                       // 0x00
-    u8 unk4;                        // 0x04
-    u8 unk5;                        // 0x05
-    u16 unk6;                       // 0x06
-    u16 unk8;                       // 0x08
-    u16 unkA;                       // 0x0A
-    u16 unkC;                       // 0x0C
-    u16 unkE;                       // 0x0E
-    u16 unk10;                      // 0x10
-    u16 unk12;                      // 0x12
-    u16 unk14;                      // 0x14
-    u16 unk16;                      // 0x16
-    void *unk18;                    // 0x18
-    void *unk1C;                    // 0x1C
-    u32 (*recvFunc)(void *sub);     // 0x20
-    u32 (*sendFunc)(void *sub);     // 0x24
-};
-
-struct MeventBlockHeader
+struct SendRecvHeader
 {
     u16 ident;
     u16 crc;
     u16 size;
 };
 
-bool32 mevent_receive_func(void *data);
-bool32 mevent_send_func(void *data);
+static u32 MGL_Receive(struct MysteryGiftLink *);
+static u32 MGL_Send(struct MysteryGiftLink *);
 
-u32 mevent_srv_sub_recv(struct MeventServerSub *sub)
+u32 MysteryGiftLink_Recv(struct MysteryGiftLink *link)
 {
-    return sub->recvFunc(sub);
+    return link->recvFunc(link);
 }
 
-u32 mevent_srv_sub_send(struct MeventServerSub *sub)
+u32 MysteryGiftLink_Send(struct MysteryGiftLink *link)
 {
-    return sub->sendFunc(sub);
+    return link->sendFunc(link);
 }
 
-void mevent_srv_sub_init(struct MeventServerSub *sub, s32 a, s32 b)
+void MysteryGiftLink_Init(struct MysteryGiftLink *link, u32 sendPlayerId, u32 recvPlayerId)
 {
-    sub->unk4 = a;
-    sub->unk5 = b;
-    sub->unk0 = 0;
-    sub->unk12 = 0;
-    sub->unk14 = 0;
-    sub->unk10 = 0;
-    sub->unkA = 0;
-    sub->unkC = 0;
-    sub->unk8 = 0;
-    sub->unk1C = 0;
-    sub->unk18 = 0;
-    sub->sendFunc = mevent_send_func;
-    sub->recvFunc = mevent_receive_func;
+    link->sendPlayerId = sendPlayerId;
+    link->recvPlayerId = recvPlayerId;
+    link->state = 0;
+    link->sendCRC = 0;
+    link->sendSize = 0;
+    link->sendCounter = 0;
+    link->recvCRC = 0;
+    link->recvSize = 0;
+    link->recvCounter = 0;
+    link->sendBuffer = NULL;
+    link->recvBuffer = NULL;
+    link->sendFunc = MGL_Send;
+    link->recvFunc = MGL_Receive;
 }
 
-void MysteryGiftLink_InitSend(struct MeventServerSub *sub, u32 size, void *buffer, u32 size2)
+void MysteryGiftLink_InitSend(struct MysteryGiftLink *link, u32 ident, const void *src, u32 size)
 {
-    sub->unk0 = 0;
-    sub->unkE = size;
-    sub->unk10 = 0;
-    sub->unk12 = 0;
-    if (size2 != 0)
-        sub->unk14 = size2;
+    link->state = 0;
+    link->sendIdent = ident;
+    link->sendCounter = 0;
+    link->sendCRC = 0;
+    if (size != 0)
+        link->sendSize = size;
     else
-        sub->unk14 = 0x400;
-    sub->unk1C = buffer;
+        link->sendSize = MG_LINK_BUFFER_SIZE;
+    link->sendBuffer = src;
 }
 
-void MysteryGiftLink_InitRecv(struct MeventServerSub *sub, u32 a, void *buffer)
+void MysteryGiftLink_InitRecv(struct MysteryGiftLink *link, u32 ident, void *dest)
 {
-    sub->unk0 = 0;
-    sub->unk6 = a;
-    sub->unk8 = 0;
-    sub->unkA = 0;
-    sub->unkC = 0;
-    sub->unk18 = buffer;
+    link->state = 0;
+    link->recvIdent = ident;
+    link->recvCounter = 0;
+    link->recvCRC = 0;
+    link->recvSize = 0;
+    link->recvBuffer = dest;
 }
 
-void mevent_recv_block(u32 block, void *dst, u32 size)
+static void MGL_ReceiveBlock(u32 playerId, void *dest, size_t size)
 {
-    memcpy(dst, (u8 *)gBlockRecvBuffer + (block << 8), size);
+    memcpy(dest, gBlockRecvBuffer[playerId], size);
 }
 
-bool32 mevent_has_received(u32 block)
+static bool32 MGL_HasReceived(u32 playerId)
 {
-    if ((GetBlockReceivedStatus() >> block) & 1)
+    if ((GetBlockReceivedStatus() >> playerId) & 1)
         return TRUE;
-    return FALSE;
+    else
+        return FALSE;
 }
 
-void mevent_reset_recv(u8 block)
+static void MGL_ResetReceived(u32 playerId)
 {
-    ResetBlockReceivedFlag(block);
+    ResetBlockReceivedFlag(playerId);
 }
 
-bool32 mevent_receive_func(void *data)
+static bool32 MGL_Receive(struct MysteryGiftLink *link)
 {
-    struct MeventServerSub *sub = data;
-    struct MeventBlockHeader header;
+    struct SendRecvHeader header;
 
-    switch (sub->unk0)
+    switch (link->state)
     {
     case 0:
-        if (mevent_has_received(sub->unk5))
+        if (MGL_HasReceived(link->recvPlayerId))
         {
-            mevent_recv_block(sub->unk5, &header, sizeof(header));
-            sub->unkC = header.size;
-            sub->unkA = header.crc;
-            if (sub->unkC > ME_SEND_BUF_SIZE)
+            MGL_ReceiveBlock(link->recvPlayerId, &header, sizeof(header));
+            link->recvSize = header.size;
+            link->recvCRC = header.crc;
+            if (link->recvSize > MG_LINK_BUFFER_SIZE)
             {
                 LinkRfu_FatalError();
                 return FALSE;
             }
-            else if (sub->unk6 != header.ident)
+            else if (link->recvIdent != header.ident)
             {
                 LinkRfu_FatalError();
                 return FALSE;
             }
             else
             {
-                sub->unk8 = 0;
-                mevent_reset_recv(sub->unk5);
-                sub->unk0++;
+                link->recvCounter = 0;
+                MGL_ResetReceived(link->recvPlayerId);
+                link->state++;
             }
         }
         break;
     case 1:
-        if (mevent_has_received(sub->unk5))
+        if (MGL_HasReceived(link->recvPlayerId))
         {
-            u32 blockSize = sub->unk8 * 252;
-
-            if (sub->unkC - blockSize <= 252)
+            size_t blocksize = link->recvCounter * 252;
+            if (link->recvSize - blocksize <= 252)
             {
-                mevent_recv_block(sub->unk5, sub->unk18 + blockSize, sub->unkC - blockSize);
-                sub->unk8++;
-                sub->unk0++;
+                MGL_ReceiveBlock(link->recvPlayerId, link->recvBuffer + blocksize, link->recvSize - blocksize);
+                link->recvCounter++;
+                link->state++;
             }
             else
             {
-                mevent_recv_block(sub->unk5, sub->unk18 + blockSize, 252);
-                sub->unk8++;
+                MGL_ReceiveBlock(link->recvPlayerId, link->recvBuffer + blocksize, 252);
+                link->recvCounter++;
             }
-            mevent_reset_recv(sub->unk5);
+            MGL_ResetReceived(link->recvPlayerId);
         }
         break;
     case 2:
-        if (CalcCRC16WithTable(sub->unk18, sub->unkC) != sub->unkA)
+        if (CalcCRC16WithTable(link->recvBuffer, link->recvSize) != link->recvCRC)
         {
             LinkRfu_FatalError();
             return FALSE;
         }
         else
         {
-            sub->unk0 = 0;
+            link->state = 0;
             return TRUE;
         }
+        break;
     }
 
     return FALSE;
 }
 
-bool32 mevent_send_func(void *data)
+static bool32 MGL_Send(struct MysteryGiftLink *link)
 {
-    struct MeventServerSub *sub = data;
-    struct MeventBlockHeader header;
+    struct SendRecvHeader header;
 
-    switch (sub->unk0)
+    switch (link->state)
     {
     case 0:
         if (IsLinkTaskFinished())
         {
-            header.ident = sub->unkE;
-            header.size = sub->unk14;
-            header.crc = CalcCRC16WithTable(sub->unk1C, sub->unk14);
-            sub->unk12 = header.crc;
-            sub->unk10 = 0;
+            header.ident = link->sendIdent;
+            header.size = link->sendSize;
+            header.crc = CalcCRC16WithTable(link->sendBuffer, link->sendSize);
+            link->sendCRC = header.crc;
+            link->sendCounter = 0;
             SendBlock(0, &header, sizeof(header));
-            sub->unk0++;
+            link->state++;
         }
         break;
     case 1:
         if (IsLinkTaskFinished())
         {
-            if (mevent_has_received(sub->unk4))
+            if (MGL_HasReceived(link->sendPlayerId))
             {
-                u32 blockSize;
-
-                mevent_reset_recv(sub->unk4);
-                blockSize = sub->unk10 * 252;
-                if (sub->unk14 - blockSize <= 252)
+                size_t blocksize;
+                MGL_ResetReceived(link->sendPlayerId);
+                blocksize = 252 * link->sendCounter;
+                if (link->sendSize - blocksize <= 252)
                 {
-                    SendBlock(0, sub->unk1C + blockSize, sub->unk14 - blockSize);
-                    sub->unk10++;
-                    sub->unk0++;
+                    SendBlock(0, link->sendBuffer + blocksize, link->sendSize - blocksize);
+                    link->sendCounter++;
+                    link->state++;
                 }
                 else
                 {
-                    SendBlock(0, sub->unk1C + blockSize, 252);
-                    sub->unk10++;
+                    SendBlock(0, link->sendBuffer + blocksize, 252);
+                    link->sendCounter++;
                 }
             }
         }
@@ -223,17 +202,17 @@ bool32 mevent_send_func(void *data)
     case 2:
         if (IsLinkTaskFinished())
         {
-            if (CalcCRC16WithTable(sub->unk1C, sub->unk14) != sub->unk12)
+            if (CalcCRC16WithTable(link->sendBuffer, link->sendSize) != link->sendCRC)
                 LinkRfu_FatalError();
             else
-                sub->unk0++;
+                link->state++;
         }
         break;
     case 3:
-        if (mevent_has_received(sub->unk4))
+        if (MGL_HasReceived(link->sendPlayerId))
         {
-            mevent_reset_recv(sub->unk4);
-            sub->unk0 = 0;
+            MGL_ResetReceived(link->sendPlayerId);
+            link->state = 0;
             return TRUE;
         }
         break;

@@ -12,8 +12,9 @@
 // must take 500 steps before any more rewards can be received.
 #define MAX_REWARD 5
 
-static const char sAssertFile[];
-static const char sAssertExpr[];
+static const char sAssertFile[] ALIGNED(4) = "menews_jisan.c";
+
+static const char sAssertExpr[] ALIGNED(4) = "0";
 
 static u32 GetRewardItem(struct WonderNewsMetadata *);
 static u32 GetRewardType(struct WonderNewsMetadata *);
@@ -62,7 +63,7 @@ void WonderNews_IncrementStepCounter(void)
     // If the player has reached the reward limit, start counting steps.
     // When they reach 500 steps reset the reward counter to allow them to
     // receive rewards again.
-    if (data->rewardCounter > MAX_REWARD - 1 && ++(*stepCounter) > 0x1F3)
+    if (data->rewardCounter >= MAX_REWARD && ++(*stepCounter) >= 500)
     {
         data->rewardCounter = 0;
         *stepCounter = 0;
@@ -157,7 +158,3 @@ static u32 GetRewardType(struct WonderNewsMetadata *data)
         return NEWS_REWARD_NONE;
     }
 }
-
-static const char sAssertFile[] ALIGNED(4) = "menews_jisan.c";
-
-static const char sAssertExpr[] ALIGNED(4) = "0";

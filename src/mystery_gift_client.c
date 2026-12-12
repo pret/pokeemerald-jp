@@ -8,8 +8,7 @@
 #include "mystery_event_script.h"
 #include "mystery_gift_client.h"
 
-enum
-{
+enum {
     FUNC_INIT,
     FUNC_DONE,
     FUNC_RECV,
@@ -20,264 +19,233 @@ enum
     FUNC_RUN_BUFFER,
 };
 
-struct MeventClientData
-{
-    u32 unk0;
-    u32 result;
-    u32 unk8;
-    u32 unkC;
-    u32 unk10;
-    void *unk14;
-    void *unk18;
-    void *unk1C;
-    void *unk20;
-    struct MysteryGiftLink sub;
-    u32 unk4C;
-};
+EWRAM_DATA static struct MysteryGiftClient *sClient = NULL;
 
-static EWRAM_DATA struct MeventClientData *sClient = NULL;
+static void MysteryGiftClient_Init(struct MysteryGiftClient *, u32, u32);
+static u32 MysteryGiftClient_CallFunc(struct MysteryGiftClient *);
+static void MysteryGiftClient_Free(struct MysteryGiftClient *);
+
 extern const struct MysteryGiftClientCmd gMysteryGiftClientScript_Init[];
 
-static u32 (*const sClientFuncs[])(void *);
-
-void mevent_srv_sub_init(struct MysteryGiftLink *sub, s32 a, s32 b);
-u32 mevent_srv_sub_recv(struct MysteryGiftLink *sub);
-u32 mevent_srv_sub_send(struct MysteryGiftLink *sub);
-void mevent_client_init(void *data, s32 a, s32 b);
-u32 mevent_client_exec(void *data);
-void mevent_client_free_resources(void *data);
-
-void mevent_client_do_init(void *arg)
+void MysteryGiftClient_Create(bool32 isWonderNews)
 {
-    sClient = AllocZeroed(0x50);
-    mevent_client_init(sClient, 1, 0);
-    sClient->unk4C = arg;
+    sClient = AllocZeroed(sizeof(*sClient));
+    MysteryGiftClient_Init(sClient, 1, 0);
+    sClient->isWonderNews = isWonderNews;
 }
 
-u32 mevent_client_do_exec(u16 *result)
+u32 MysteryGiftClient_Run(u16 *endVal)
 {
-    u32 status;
-
+    u32 result;
     if (sClient == NULL)
-        return 6;
-    status = mevent_client_exec(sClient);
-    if (status == 6)
+        return CLI_RET_END;
+    result = MysteryGiftClient_CallFunc(sClient);
+    if (result == CLI_RET_END)
     {
-        *result = sClient->result;
-        mevent_client_free_resources(sClient);
-        Free(sClient);
-        sClient = NULL;
+        *endVal = sClient->param;
+        MysteryGiftClient_Free(sClient);
+        FREE_AND_SET_NULL(sClient);
     }
-    return status;
+    return result;
 }
 
-void mevent_client_inc_flag(void)
+void MysteryGiftClient_AdvanceState(void)
 {
-    sClient->unkC++;
+    sClient->funcState++;
 }
 
-void *mevent_client_get_buffer(void)
+void * MysteryGiftClient_GetMsg(void)
 {
-    return sClient->unk20;
+    return sClient->msg;
 }
 
-void mevent_client_set_param(u32 param)
+void MysteryGiftClient_SetParam(u32 val)
 {
-    sClient->result = param;
+    sClient->param = val;
 }
 
-void mevent_client_init(void *data, s32 a, s32 b)
+static void MysteryGiftClient_Init(struct MysteryGiftClient *client, u32 sendPlayerId, u32 recvPlayerId)
 {
-    struct MeventClientData *cli = data;
-
-    cli->unk0 = 0;
-    cli->unk8 = 0;
-    cli->unkC = 0;
-    cli->unk14 = AllocZeroed(0x400);
-    cli->unk18 = AllocZeroed(0x400);
-    cli->unk1C = AllocZeroed(0x400);
-    cli->unk20 = AllocZeroed(0x40);
-    mevent_srv_sub_init(&cli->sub, a, b);
+    client->unused = 0;
+    client->funcId = FUNC_INIT;
+    client->funcState = 0;
+    client->sendBuffer = AllocZeroed(MG_LINK_BUFFER_SIZE);
+    client->recvBuffer = AllocZeroed(MG_LINK_BUFFER_SIZE);
+    client->script = AllocZeroed(MG_LINK_BUFFER_SIZE);
+    client->msg = AllocZeroed(CLIENT_MAX_MSG_SIZE);
+    MysteryGiftLink_Init(&client->link, sendPlayerId, recvPlayerId);
 }
 
-void mevent_client_free_resources(void *data)
+static void MysteryGiftClient_Free(struct MysteryGiftClient *client)
 {
-    struct MeventClientData *cli = data;
-
-    Free(cli->unk14);
-    Free(cli->unk18);
-    Free(cli->unk1C);
-    Free(cli->unk20);
+    Free(client->sendBuffer);
+    Free(client->recvBuffer);
+    Free(client->script);
+    Free(client->msg);
 }
 
-void mevent_client_jmp_buffer(void *data)
+static void MysteryGiftClient_CopyRecvScript(struct MysteryGiftClient *client)
 {
-    struct MeventClientData *cli = data;
-
-    memcpy(cli->unk1C, cli->unk18, 0x400);
-    cli->unk10 = 0;
+    memcpy(client->script, client->recvBuffer, MG_LINK_BUFFER_SIZE);
+    client->cmdidx = 0;
 }
 
-void mevent_client_send_word(void *data, u32 a, u32 word)
+static void MysteryGiftClient_InitSendWord(struct MysteryGiftClient *client, u32 ident, u32 word)
 {
-    struct MeventClientData *cli = data;
-    u32 zero = 0;
-
-    CpuSet(&zero, cli->unk14, 0x05000100);
-    *(u32 *)cli->unk14 = word;
-    MysteryGiftLink_InitSend(&cli->sub, a, cli->unk14, 4);
+    CpuFill32(0, client->sendBuffer, MG_LINK_BUFFER_SIZE);
+    *(u32 *)client->sendBuffer = word;
+    MysteryGiftLink_InitSend(&client->link, ident, client->sendBuffer, sizeof(word));
 }
 
-u32 mainseq_0(void *data)
+static u32 Client_Init(struct MysteryGiftClient *client)
 {
-    struct MeventClientData *cli = data;
-
-    memcpy(cli->unk1C, gMysteryGiftClientScript_Init, 0x400);
-    cli->unk10 = 0;
-    cli->unk8 = 4;
-    cli->unkC = 0;
-    return 0;
+    memcpy(client->script, gMysteryGiftClientScript_Init, MG_LINK_BUFFER_SIZE);
+    client->cmdidx = 0;
+    client->funcId = FUNC_RUN;
+    client->funcState = 0;
+    return CLI_RET_INIT;
 }
 
-u32 Client_Done(void *data)
+static u32 Client_Done(struct MysteryGiftClient *client)
 {
-    return 6;
+    return CLI_RET_END;
 }
 
-u32 Client_Recv(void *data)
-{
-    struct MeventClientData *cli = data;
 
-    if (mevent_srv_sub_recv(&cli->sub))
+static u32 Client_Recv(struct MysteryGiftClient *client)
+{
+    if (MysteryGiftLink_Recv(&client->link))
     {
-        cli->unk8 = 4;
-        cli->unkC = 0;
+        client->funcId = FUNC_RUN;
+        client->funcState = 0;
     }
-    return 1;
+    return CLI_RET_ACTIVE;
 }
 
-u32 Client_Send(void *data)
+static u32 Client_Send(struct MysteryGiftClient *client)
 {
-    struct MeventClientData *cli = data;
-
-    if (mevent_srv_sub_send(&cli->sub))
+    if (MysteryGiftLink_Send(&client->link))
     {
-        cli->unk8 = 4;
-        cli->unkC = 0;
+        client->funcId = FUNC_RUN;
+        client->funcState = 0;
     }
-    return 1;
+    return CLI_RET_ACTIVE;
 }
 
-u32 mainseq_4(void *data)
+static u32 Client_Run(struct MysteryGiftClient *client)
 {
-    struct MeventClientData *cli = data;
-    struct MysteryGiftClientCmd *cmd = &((struct MysteryGiftClientCmd *)cli->unk1C)[cli->unk10];
-
-    cli->unk10++;
+    // process command
+    struct MysteryGiftClientCmd *cmd = &client->script[client->cmdidx];
+    client->cmdidx++;
     switch (cmd->instr)
     {
     case CLI_NONE:
         break;
     case CLI_RETURN:
-        cli->result = cmd->parameter;
-        cli->unk8 = FUNC_DONE;
-        cli->unkC = 0;
+        client->param = cmd->parameter; // Set for endVal in MysteryGiftClient_Run
+        client->funcId = FUNC_DONE;
+        client->funcState = 0;
         break;
     case CLI_RECV:
-        MysteryGiftLink_InitRecv(&cli->sub, cmd->parameter, cli->unk18);
-        cli->unk8 = FUNC_RECV;
-        cli->unkC = 0;
+        MysteryGiftLink_InitRecv(&client->link, cmd->parameter, client->recvBuffer);
+        client->funcId = FUNC_RECV;
+        client->funcState = 0;
         break;
     case CLI_SEND_LOADED:
-        cli->unk8 = FUNC_SEND;
-        cli->unkC = 0;
+        // Send without a MysteryGiftLink_InitSend
+        // Sends whatever has been loaded already
+        client->funcId = FUNC_SEND;
+        client->funcState = 0;
         break;
     case CLI_SEND_READY_END:
-        MysteryGiftLink_InitSend(&cli->sub, 0x14, cli->unk14, 0);
-        cli->unk8 = FUNC_SEND;
-        cli->unkC = 0;
+        MysteryGiftLink_InitSend(&client->link, MG_LINKID_READY_END, client->sendBuffer, 0);
+        client->funcId = FUNC_SEND;
+        client->funcState = 0;
         break;
     case CLI_SEND_STAT:
-        mevent_client_send_word(cli, 0x12, GetGameStat(cmd->parameter));
-        cli->unk8 = FUNC_SEND;
-        cli->unkC = 0;
+        MysteryGiftClient_InitSendWord(client, MG_LINKID_GAME_STAT, GetGameStat(cmd->parameter));
+        client->funcId = FUNC_SEND;
+        client->funcState = 0;
         break;
     case CLI_COPY_RECV_IF_N:
-        if (cli->result == FALSE)
-            mevent_client_jmp_buffer(cli);
+        if (client->param == FALSE)
+            MysteryGiftClient_CopyRecvScript(client);
         break;
     case CLI_COPY_RECV_IF:
-        if (cli->result == TRUE)
-            mevent_client_jmp_buffer(cli);
+        if (client->param == TRUE)
+            MysteryGiftClient_CopyRecvScript(client);
         break;
     case CLI_COPY_RECV:
-        mevent_client_jmp_buffer(cli);
+        MysteryGiftClient_CopyRecvScript(client);
         break;
     case CLI_YES_NO:
-        memcpy(cli->unk20, cli->unk18, 0x40);
-        cli->unk8 = FUNC_WAIT;
-        cli->unkC = 0;
+        memcpy(client->msg, client->recvBuffer, CLIENT_MAX_MSG_SIZE);
+        client->funcId = FUNC_WAIT;
+        client->funcState = 0;
         return CLI_RET_YES_NO;
     case CLI_PRINT_MSG:
-        memcpy(cli->unk20, cli->unk18, 0x40);
-        cli->unk8 = FUNC_WAIT;
-        cli->unkC = 0;
+        memcpy(client->msg, client->recvBuffer, CLIENT_MAX_MSG_SIZE);
+        client->funcId = FUNC_WAIT;
+        client->funcState = 0;
         return CLI_RET_PRINT_MSG;
     case CLI_COPY_MSG:
-        memcpy(cli->unk20, cli->unk18, 0x40);
-        cli->unk8 = FUNC_WAIT;
-        cli->unkC = 0;
+        memcpy(client->msg, client->recvBuffer, CLIENT_MAX_MSG_SIZE);
+        client->funcId = FUNC_WAIT;
+        client->funcState = 0;
         return CLI_RET_COPY_MSG;
     case CLI_ASK_TOSS:
-        cli->unk8 = FUNC_WAIT;
-        cli->unkC = 0;
+        client->funcId = FUNC_WAIT;
+        client->funcState = 0;
         return CLI_RET_ASK_TOSS;
     case CLI_LOAD_GAME_DATA:
-        MysteryGift_LoadLinkGameData(cli->unk14, cli->unk4C);
-        MysteryGiftLink_InitSend(&cli->sub, 0x11, cli->unk14, 0x64);
+        MysteryGift_LoadLinkGameData(client->sendBuffer, client->isWonderNews);
+        MysteryGiftLink_InitSend(&client->link, MG_LINKID_GAME_DATA, client->sendBuffer, sizeof(struct MysteryGiftLinkGameData));
         break;
     case CLI_LOAD_TOSS_RESPONSE:
-        mevent_client_send_word(cli, 0x13, cli->result);
+        // param here is set by MG_STATE_CLIENT_ASK_TOSS or MG_STATE_CLIENT_ASK_TOSS_UNRECEIVED
+        MysteryGiftClient_InitSendWord(client, MG_LINKID_RESPONSE, client->param);
         break;
     case CLI_SAVE_CARD:
-        SaveWonderCard(cli->unk18);
+        SaveWonderCard(client->recvBuffer);
         break;
     case CLI_SAVE_NEWS:
-        if (!IsWonderNewsSameAsSaved(cli->unk18))
+        if (!IsWonderNewsSameAsSaved(client->recvBuffer))
         {
-            SaveWonderNews(cli->unk18);
-            mevent_client_send_word(cli, 0x13, FALSE);
+            SaveWonderNews(client->recvBuffer);
+            MysteryGiftClient_InitSendWord(client, MG_LINKID_RESPONSE, FALSE);
         }
         else
         {
-            mevent_client_send_word(cli, 0x13, TRUE);
+            // Wonder News has already been saved (or is invalid).
+            // Prepare a signal to indicate it was not saved.
+            MysteryGiftClient_InitSendWord(client, MG_LINKID_RESPONSE, TRUE);
         }
         break;
     case CLI_RUN_MEVENT_SCRIPT:
-        cli->unk8 = FUNC_RUN_MEVENT;
-        cli->unkC = 0;
+        client->funcId = FUNC_RUN_MEVENT;
+        client->funcState = 0;
         break;
     case CLI_SAVE_STAMP:
-        MysteryGift_TrySaveStamp(cli->unk18);
+        MysteryGift_TrySaveStamp(client->recvBuffer);
         break;
     case CLI_SAVE_RAM_SCRIPT:
-        InitRamScript_NoObjectEvent(cli->unk18, sizeof(struct RamScriptData));
+        InitRamScript_NoObjectEvent(client->recvBuffer, sizeof(struct RamScriptData));
         break;
     case CLI_RECV_EREADER_TRAINER:
-        memcpy(&gSaveBlock2Ptr->frontier.ereaderTrainer, cli->unk18, sizeof(gSaveBlock2Ptr->frontier.ereaderTrainer));
+        memcpy(&gSaveBlock2Ptr->frontier.ereaderTrainer, client->recvBuffer, sizeof(gSaveBlock2Ptr->frontier.ereaderTrainer));
         ValidateEReaderTrainer();
         break;
     case CLI_RUN_BUFFER_SCRIPT:
-        memcpy(gDecompressionBuffer, cli->unk18, 0x400);
-        cli->unk8 = FUNC_RUN_BUFFER;
-        cli->unkC = 0;
+        memcpy(gDecompressionBuffer, client->recvBuffer, MG_LINK_BUFFER_SIZE);
+        client->funcId = FUNC_RUN_BUFFER;
+        client->funcState = 0;
         break;
     }
 
     return CLI_RET_ACTIVE;
 }
 
-u32 Client_Wait(struct MysteryGiftClient *client)
+static u32 Client_Wait(struct MysteryGiftClient *client)
 {
     if (client->funcState)
     {
@@ -287,56 +255,48 @@ u32 Client_Wait(struct MysteryGiftClient *client)
     return CLI_RET_ACTIVE;
 }
 
-u32 mainseq_6(void *data)
+static u32 Client_RunMysteryEventScript(struct MysteryGiftClient *client)
 {
-    struct MeventClientData *cli = data;
-
-    switch (cli->unkC)
+    switch (client->funcState)
     {
     case 0:
-        InitMysteryEventScriptContext(cli->unk18);
-        cli->unkC++;
+        InitMysteryEventScriptContext(client->recvBuffer);
+        client->funcState++;
         break;
     case 1:
-        if (!RunMysteryEventScriptContextCommand(&cli->result))
+        if (!RunMysteryEventScriptContextCommand(&client->param))
         {
-            cli->unk8 = FUNC_RUN;
-            cli->unkC = 0;
+            client->funcId = FUNC_RUN;
+            client->funcState = 0;
         }
         break;
     }
     return CLI_RET_ACTIVE;
 }
 
-u32 mainseq_7(void *data)
+static u32 Client_RunBufferScript(struct MysteryGiftClient *client)
 {
-    struct MeventClientData *cli = data;
+    // exec arbitrary code
     u32 (*func)(u32 *, struct SaveBlock2 *, struct SaveBlock1 *) = (void *)gDecompressionBuffer;
-
-    if (func(&cli->result, gSaveBlock2Ptr, gSaveBlock1Ptr) == 1)
+    if (func(&client->param, gSaveBlock2Ptr, gSaveBlock1Ptr) == 1)
     {
-        cli->unk8 = FUNC_RUN;
-        cli->unkC = 0;
+        client->funcId = FUNC_RUN;
+        client->funcState = 0;
     }
     return CLI_RET_ACTIVE;
 }
 
-u32 mevent_client_exec(void *data)
+static u32 MysteryGiftClient_CallFunc(struct MysteryGiftClient *client)
 {
-    struct MeventClientData *cli = data;
-    u32 (*funcs[8])(void *);
-
-    memcpy(funcs, sClientFuncs, sizeof(funcs));
-    return funcs[cli->unk8](data);
+    u32 (*funcs[])(struct MysteryGiftClient *) = {
+        [FUNC_INIT] = Client_Init,
+        [FUNC_DONE] = Client_Done,
+        [FUNC_RECV] = Client_Recv,
+        [FUNC_SEND] = Client_Send,
+        [FUNC_RUN]  = Client_Run,
+        [FUNC_WAIT] = Client_Wait,
+        [FUNC_RUN_MEVENT] = Client_RunMysteryEventScript,
+        [FUNC_RUN_BUFFER] = Client_RunBufferScript
+    };
+    return funcs[client->funcId](client);
 }
-
-static u32 (*const sClientFuncs[])(void *) ALIGNED(4) = {
-    mainseq_0,
-    Client_Done,
-    Client_Recv,
-    Client_Send,
-    mainseq_4,
-    (u32 (*)(void *))Client_Wait,
-    mainseq_6,
-    mainseq_7,
-};

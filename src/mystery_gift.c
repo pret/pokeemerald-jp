@@ -1,52 +1,34 @@
 #include "global.h"
-#include "battle_tower.h"
-#include "event_data.h"
+#include "gba/isagbprint.h"
+#include "util.h"
 #include "main.h"
-#include "mystery_gift.h"
-#include "random.h"
+#include "event_data.h"
+#include "easy_chat.h"
+#include "script.h"
+#include "battle_tower.h"
+#include "wonder_news.h"
 #include "string_util.h"
-#include "text.h"
-#include "constants/flags.h"
+#include "new_game.h"
+#include "mystery_gift.h"
 #include "constants/mystery_gift.h"
+
+static EWRAM_DATA bool32 sStatsEnabled = FALSE;
+
+static void ClearSavedWonderNewsMetadata(void);
+static void ClearSavedWonderNews(void);
+static void ClearSavedWonderCard(void);
+static bool32 ValidateWonderNews(const struct WonderNews *);
+static bool32 ValidateWonderCard(const struct WonderCard *);
+static void ClearSavedWonderCardMetadata(void);
+static void ClearSavedTrainerIds(void);
+static void IncrementCardStatForNewTrainer(u32, u32, u32 *, int);
 
 #define CALC_CRC(data) CalcCRC16WithTable((void *)&(data), sizeof(data))
 
-#define GAME_DATA_VALID_VAR 0x101
-#define GAME_DATA_VALID_GIFT_TYPE_1 (1 << 2)
-#define GAME_DATA_VALID_GIFT_TYPE_2 (1 << 9)
-
-static EWRAM_DATA bool32 sStatsEnabled = FALSE;
-static const u16 sReceivedGiftFlags[]; // 0x082C3304
-extern void WonderNews_Reset(void);
-extern bool32 ValidateSavedRamScript(void);
-extern void ClearRamScript(void);
-extern void ClearMysteryGiftFlags(void);
-extern void ClearMysteryGiftVars(void);
-extern void InitQuestionnaireWords(void);
-static const char sMeventAssertFile[]; // "mevent.c"
-static const char sMeventAssertExpr0[]; // "0"
-
-static bool32 ValidateWonderNews(const struct WonderNews *news);
-static bool32 ValidateWonderCard(const struct WonderCard *card);
-static void ClearSavedWonderNews(void);
-static void ClearSavedWonderCard(void);
-static void ClearSavedWonderCardMetadata(void);
-static void ClearSavedTrainerIds(void);
-static int GetNumStampsInMetadata(const struct WonderCardMetadata *data, int size);
-static bool32 IsStampInMetadata(const struct WonderCardMetadata *metadata, const u16 *stamp, int maxStamps);
-static bool32 ValidateStamp(const u16 *stamp);
-static int GetNumStampsInSavedCard(void);
-static int GetNumStampsInLinkData(const struct MysteryGiftLinkGameData *data);
-static void IncrementCardStat(u32 statType);
-static bool32 RecordTrainerId(u32 trainerId, u32 *trainerIds, int size);
-static void IncrementCardStatForNewTrainer(u32 stat, u32 trainerId, u32 *trainerIds, int size);
-void ClearSavedWonderNewsMetadata(void);
-
 void ClearMysteryGift(void)
 {
-    u32 fill = 0;
-    CpuSet(&fill, &gSaveBlock1Ptr->mysteryGift, 0x0500007A);
-    ClearSavedWonderNewsMetadata();
+    CpuFill32(0, &gSaveBlock1Ptr->mysteryGift, sizeof(gSaveBlock1Ptr->mysteryGift));
+    ClearSavedWonderNewsMetadata(); // Clear is redundant, WonderNews_Reset would be sufficient
     InitQuestionnaireWords();
 }
 
@@ -75,7 +57,7 @@ u16 *GetQuestionnaireWordsPtr(void)
     return gSaveBlock1Ptr->mysteryGift.questionnaireWords;
 }
 
-void DestroyWonderNews(void)
+void ClearSavedWonderNewsAndRelated(void)
 {
     ClearSavedWonderNews();
 }
@@ -86,17 +68,18 @@ bool32 SaveWonderNews(const struct WonderNews *news)
         return FALSE;
 
     ClearSavedWonderNews();
-    memcpy(&gSaveBlock1Ptr->mysteryGift.news, news, sizeof(*news));
-    gSaveBlock1Ptr->mysteryGift.newsCrc = (u16)CALC_CRC(gSaveBlock1Ptr->mysteryGift.news);
+    gSaveBlock1Ptr->mysteryGift.news = *news;
+    gSaveBlock1Ptr->mysteryGift.newsCrc = CALC_CRC(gSaveBlock1Ptr->mysteryGift.news);
     return TRUE;
 }
 
 bool32 ValidateSavedWonderNews(void)
 {
-    if ((u16)CALC_CRC(gSaveBlock1Ptr->mysteryGift.news) != gSaveBlock1Ptr->mysteryGift.newsCrc)
+    if (CALC_CRC(gSaveBlock1Ptr->mysteryGift.news) != gSaveBlock1Ptr->mysteryGift.newsCrc)
         return FALSE;
     if (!ValidateWonderNews(&gSaveBlock1Ptr->mysteryGift.news))
         return FALSE;
+
     return TRUE;
 }
 
@@ -104,6 +87,7 @@ static bool32 ValidateWonderNews(const struct WonderNews *news)
 {
     if (news->id == 0)
         return FALSE;
+
     return TRUE;
 }
 
@@ -112,20 +96,19 @@ bool32 IsSendingSavedWonderNewsAllowed(void)
     const struct WonderNews *news = &gSaveBlock1Ptr->mysteryGift.news;
     if (news->sendType == SEND_TYPE_DISALLOWED)
         return FALSE;
+
     return TRUE;
 }
 
 static void ClearSavedWonderNews(void)
 {
-    u32 fill = 0;
-    CpuSet(&fill, GetSavedWonderNews(), 0x05000038);
+    CpuFill32(0, GetSavedWonderNews(), sizeof(gSaveBlock1Ptr->mysteryGift.news));
     gSaveBlock1Ptr->mysteryGift.newsCrc = 0;
 }
 
-void ClearSavedWonderNewsMetadata(void)
+static void ClearSavedWonderNewsMetadata(void)
 {
-    u32 fill = 0;
-    CpuSet(&fill, GetSavedWonderNewsMetadata(), 0x05000001);
+    CpuFill32(0, GetSavedWonderNewsMetadata(), sizeof(gSaveBlock1Ptr->mysteryGift.newsMetadata));
     WonderNews_Reset();
 }
 
@@ -135,15 +118,17 @@ bool32 IsWonderNewsSameAsSaved(const u8 *news)
     u32 i;
     if (!ValidateSavedWonderNews())
         return FALSE;
+
     for (i = 0; i < sizeof(gSaveBlock1Ptr->mysteryGift.news); i++)
     {
         if (savedNews[i] != news[i])
             return FALSE;
     }
+
     return TRUE;
 }
 
-void DestroyWonderCard(void)
+void ClearSavedWonderCardAndRelated(void)
 {
     ClearSavedWonderCard();
     ClearSavedWonderCardMetadata();
@@ -160,9 +145,9 @@ bool32 SaveWonderCard(const struct WonderCard *card)
     if (!ValidateWonderCard(card))
         return FALSE;
 
-    DestroyWonderCard();
+    ClearSavedWonderCardAndRelated();
     memcpy(&gSaveBlock1Ptr->mysteryGift.card, card, sizeof(struct WonderCard));
-    gSaveBlock1Ptr->mysteryGift.cardCrc = (u16)CALC_CRC(gSaveBlock1Ptr->mysteryGift.card);
+    gSaveBlock1Ptr->mysteryGift.cardCrc = CALC_CRC(gSaveBlock1Ptr->mysteryGift.card);
     metadata = &gSaveBlock1Ptr->mysteryGift.cardMetadata;
     metadata->iconSpecies = (&gSaveBlock1Ptr->mysteryGift.card)->iconSpecies;
     return TRUE;
@@ -170,12 +155,13 @@ bool32 SaveWonderCard(const struct WonderCard *card)
 
 bool32 ValidateSavedWonderCard(void)
 {
-    if (gSaveBlock1Ptr->mysteryGift.cardCrc != (u16)CALC_CRC(gSaveBlock1Ptr->mysteryGift.card))
+    if (gSaveBlock1Ptr->mysteryGift.cardCrc != CALC_CRC(gSaveBlock1Ptr->mysteryGift.card))
         return FALSE;
     if (!ValidateWonderCard(&gSaveBlock1Ptr->mysteryGift.card))
         return FALSE;
     if (!ValidateSavedRamScript())
         return FALSE;
+
     return TRUE;
 }
 
@@ -193,6 +179,7 @@ static bool32 ValidateWonderCard(const struct WonderCard *card)
         return FALSE;
     if (card->maxStamps > MAX_STAMP_CARD_STAMPS)
         return FALSE;
+
     return TRUE;
 }
 
@@ -201,20 +188,19 @@ bool32 IsSendingSavedWonderCardAllowed(void)
     const struct WonderCard *card = &gSaveBlock1Ptr->mysteryGift.card;
     if (card->sendType == SEND_TYPE_DISALLOWED)
         return FALSE;
+
     return TRUE;
 }
 
 static void ClearSavedWonderCard(void)
 {
-    u32 fill = 0;
-    CpuSet(&fill, &gSaveBlock1Ptr->mysteryGift.card, 0x05000029);
+    CpuFill32(0, &gSaveBlock1Ptr->mysteryGift.card, sizeof(gSaveBlock1Ptr->mysteryGift.card));
     gSaveBlock1Ptr->mysteryGift.cardCrc = 0;
 }
 
 static void ClearSavedWonderCardMetadata(void)
 {
-    u32 fill = 0;
-    CpuSet(&fill, GetSavedWonderCardMetadata(), 0x05000009);
+    CpuFill32(0, GetSavedWonderCardMetadata(), sizeof(gSaveBlock1Ptr->mysteryGift.cardMetadata));
     gSaveBlock1Ptr->mysteryGift.cardMetadataCrc = 0;
 }
 
@@ -222,6 +208,7 @@ u16 GetWonderCardFlagID(void)
 {
     if (ValidateSavedWonderCard())
         return gSaveBlock1Ptr->mysteryGift.card.flagId;
+
     return 0;
 }
 
@@ -231,32 +218,66 @@ void DisableWonderCardSending(struct WonderCard *card)
         card->sendType = SEND_TYPE_DISALLOWED;
 }
 
-bool32 IsWonderCardFlagIDInValidRange(u16 flagId)
+static bool32 IsWonderCardFlagIDInValidRange(u16 flagId)
 {
     if (flagId >= WONDER_CARD_FLAG_OFFSET && flagId < WONDER_CARD_FLAG_OFFSET + NUM_WONDER_CARD_FLAGS)
         return TRUE;
+
     return FALSE;
 }
+
+static const u16 sReceivedGiftFlags[] ALIGNED(4) =
+{
+    FLAG_RECEIVED_AURORA_TICKET,
+    FLAG_RECEIVED_MYSTIC_TICKET,
+    FLAG_RECEIVED_OLD_SEA_MAP,
+    FLAG_WONDER_CARD_UNUSED_1,
+    FLAG_WONDER_CARD_UNUSED_2,
+    FLAG_WONDER_CARD_UNUSED_3,
+    FLAG_WONDER_CARD_UNUSED_4,
+    FLAG_WONDER_CARD_UNUSED_5,
+    FLAG_WONDER_CARD_UNUSED_6,
+    FLAG_WONDER_CARD_UNUSED_7,
+    FLAG_WONDER_CARD_UNUSED_8,
+    FLAG_WONDER_CARD_UNUSED_9,
+    FLAG_WONDER_CARD_UNUSED_10,
+    FLAG_WONDER_CARD_UNUSED_11,
+    FLAG_WONDER_CARD_UNUSED_12,
+    FLAG_WONDER_CARD_UNUSED_13,
+    FLAG_WONDER_CARD_UNUSED_14,
+    FLAG_WONDER_CARD_UNUSED_15,
+    FLAG_WONDER_CARD_UNUSED_16,
+    FLAG_WONDER_CARD_UNUSED_17,
+};
+
+static const char sMeventAssertFile[] ALIGNED(4) = "mevent.c";
+
+static const char sMeventAssertExpr0[] ALIGNED(4) = "0";
+
 
 bool32 IsSavedWonderCardGiftNotReceived(void)
 {
     u16 value = GetWonderCardFlagID();
     if (!IsWonderCardFlagIDInValidRange(value))
         return FALSE;
+
+    // If flag is set, player has received gift from this card
     if (FlagGet(sReceivedGiftFlags[value - WONDER_CARD_FLAG_OFFSET]) == TRUE)
         return FALSE;
+
     return TRUE;
 }
 
 static int GetNumStampsInMetadata(const struct WonderCardMetadata *data, int size)
 {
-    int i, numStamps;
-    numStamps = 0;
+    int numStamps = 0;
+    int i;
     for (i = 0; i < size; i++)
     {
-        if (data->stampData[STAMP_ID][i] != 0 && data->stampData[STAMP_SPECIES][i] != 0)
+        if (data->stampData[STAMP_ID][i] && data->stampData[STAMP_SPECIES][i] != SPECIES_NONE)
             numStamps++;
     }
+
     return numStamps;
 }
 
@@ -270,6 +291,7 @@ static bool32 IsStampInMetadata(const struct WonderCardMetadata *metadata, const
         if (metadata->stampData[STAMP_SPECIES][i] == stamp[STAMP_SPECIES])
             return TRUE;
     }
+
     return FALSE;
 }
 
@@ -277,9 +299,9 @@ static bool32 ValidateStamp(const u16 *stamp)
 {
     if (stamp[STAMP_ID] == 0)
         return FALSE;
-    if (stamp[STAMP_SPECIES] == 0)
+    if (stamp[STAMP_SPECIES] == SPECIES_NONE)
         return FALSE;
-    if (stamp[STAMP_SPECIES] > SPECIES_CHIMECHO) // JP last species (US uses SPECIES_DEOXYS)
+    if (stamp[STAMP_SPECIES] >= NUM_SPECIES)
         return FALSE;
     return TRUE;
 }
@@ -318,24 +340,30 @@ bool32 MysteryGift_TrySaveStamp(const u16 *stamp)
             return TRUE;
         }
     }
+
     return FALSE;
 }
+
+#define GAME_DATA_VALID_VAR 0x101
+#define GAME_DATA_VALID_GIFT_TYPE_1 (1 << 2)
+#define GAME_DATA_VALID_GIFT_TYPE_2 (1 << 9)
 
 void MysteryGift_LoadLinkGameData(struct MysteryGiftLinkGameData *data, bool32 isWonderNews)
 {
     int i;
-    u32 fill = 0;
-    CpuSet(&fill, data, 0x05000019);
+    CpuFill32(0, data, sizeof(*data));
     data->validationVar = GAME_DATA_VALID_VAR;
     data->validationFlag1 = 1;
     data->validationFlag2 = 1;
 
     if (isWonderNews)
     {
+        // Despite setting these for News, they are
+        // only ever checked for Cards
         data->validationGiftType1 = GAME_DATA_VALID_GIFT_TYPE_1 | 1;
         data->validationGiftType2 = GAME_DATA_VALID_GIFT_TYPE_2 | 1;
     }
-    else
+    else // Wonder Card
     {
         data->validationGiftType1 = GAME_DATA_VALID_GIFT_TYPE_1;
         data->validationGiftType2 = GAME_DATA_VALID_GIFT_TYPE_2;
@@ -368,38 +396,56 @@ bool32 MysteryGift_ValidateLinkGameData(const struct MysteryGiftLinkGameData *da
 {
     if (data->validationVar != GAME_DATA_VALID_VAR)
         return FALSE;
+
     if (!(data->validationFlag1 & 1))
         return FALSE;
+
     if (!(data->validationFlag2 & 1))
         return FALSE;
+
     if (!isWonderNews)
     {
         if (!(data->validationGiftType1 & GAME_DATA_VALID_GIFT_TYPE_1))
             return FALSE;
+
         if (!(data->validationGiftType2 & (GAME_DATA_VALID_GIFT_TYPE_2 | 0x180)))
             return FALSE;
     }
+
     return TRUE;
 }
 
 u32 MysteryGift_CompareCardFlags(const u16 *flagId, const struct MysteryGiftLinkGameData *data, const void *unused)
 {
+    // Has a Wonder Card already?
     if (data->flagId == 0)
         return HAS_NO_CARD;
+
+    // Has this Wonder Card already?
     if (*flagId == data->flagId)
         return HAS_SAME_CARD;
+
+    // Player has a different Wonder Card
     return HAS_DIFF_CARD;
 }
 
 u32 MysteryGift_CheckStamps(const u16 *stamp, const struct MysteryGiftLinkGameData *data, const void *unused)
 {
     int stampsMissing = data->maxStamps - GetNumStampsInMetadata(&data->cardMetadata, data->maxStamps);
+
+    // Has full stamp card?
     if (stampsMissing == 0)
         return 1;
+
+    // Already has stamp?
     if (IsStampInMetadata(&data->cardMetadata, stamp, data->maxStamps))
         return 3;
+
+    // Only 1 empty stamp left?
     if (stampsMissing == 1)
         return 4;
+
+    // This is a new stamp
     return 2;
 }
 
@@ -411,6 +457,7 @@ bool32 MysteryGift_DoesQuestionnaireMatch(const struct MysteryGiftLinkGameData *
         if (data->questionnaireWords[i] != words[i])
             return FALSE;
     }
+
     return TRUE;
 }
 
@@ -536,10 +583,13 @@ bool32 MysteryGift_TryEnableStatsByFlagId(u16 flagId)
     sStatsEnabled = FALSE;
     if (flagId == 0)
         return FALSE;
+
     if (!ValidateSavedWonderCard())
         return FALSE;
+
     if (gSaveBlock1Ptr->mysteryGift.card.flagId != flagId)
         return FALSE;
+
     sStatsEnabled = TRUE;
     return TRUE;
 }
@@ -577,8 +627,7 @@ void MysteryGift_TryIncrementStat(u32 stat, u32 trainerId)
 
 static void ClearSavedTrainerIds(void)
 {
-    u32 fill = 0;
-    CpuSet(&fill, gSaveBlock1Ptr->mysteryGift.trainerIds, 0x0500000A);
+    CpuFill32(0, gSaveBlock1Ptr->mysteryGift.trainerIds, sizeof(gSaveBlock1Ptr->mysteryGift.trainerIds));
 }
 
 static bool32 RecordTrainerId(u32 trainerId, u32 *trainerIds, int size)
@@ -593,6 +642,7 @@ static bool32 RecordTrainerId(u32 trainerId, u32 *trainerIds, int size)
 
     if (i == size)
     {
+        // New trainer, shift array and insert new id at front
         for (j = size - 1; j > 0; j--)
             trainerIds[j] = trainerIds[j - 1];
 
@@ -601,6 +651,7 @@ static bool32 RecordTrainerId(u32 trainerId, u32 *trainerIds, int size)
     }
     else
     {
+        // Existing trainer, shift back to old slot and move id to front
         for (j = i; j > 0; j--)
             trainerIds[j] = trainerIds[j - 1];
 
@@ -614,31 +665,3 @@ static void IncrementCardStatForNewTrainer(u32 stat, u32 trainerId, u32 *trainer
     if (RecordTrainerId(trainerId, trainerIds, size))
         IncrementCardStat(stat);
 }
-
-static const u16 sReceivedGiftFlags[] ALIGNED(4) =
-{
-    FLAG_RECEIVED_AURORA_TICKET,
-    FLAG_RECEIVED_MYSTIC_TICKET,
-    FLAG_RECEIVED_OLD_SEA_MAP,
-    FLAG_WONDER_CARD_UNUSED_1,
-    FLAG_WONDER_CARD_UNUSED_2,
-    FLAG_WONDER_CARD_UNUSED_3,
-    FLAG_WONDER_CARD_UNUSED_4,
-    FLAG_WONDER_CARD_UNUSED_5,
-    FLAG_WONDER_CARD_UNUSED_6,
-    FLAG_WONDER_CARD_UNUSED_7,
-    FLAG_WONDER_CARD_UNUSED_8,
-    FLAG_WONDER_CARD_UNUSED_9,
-    FLAG_WONDER_CARD_UNUSED_10,
-    FLAG_WONDER_CARD_UNUSED_11,
-    FLAG_WONDER_CARD_UNUSED_12,
-    FLAG_WONDER_CARD_UNUSED_13,
-    FLAG_WONDER_CARD_UNUSED_14,
-    FLAG_WONDER_CARD_UNUSED_15,
-    FLAG_WONDER_CARD_UNUSED_16,
-    FLAG_WONDER_CARD_UNUSED_17,
-};
-
-static const char sMeventAssertFile[] ALIGNED(4) = "mevent.c";
-
-static const char sMeventAssertExpr0[] ALIGNED(4) = "0";

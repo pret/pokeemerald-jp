@@ -9,78 +9,555 @@
 #include "bg.h"
 #include "window.h"
 #include "strings.h"
-#include "list_menu.h"
 #include "menu.h"
 #include "palette.h"
 #include "constants/songs.h"
 #include "sound.h"
-#include "string_util.h"
 #include "mystery_gift_menu.h"
 #include "union_room.h"
 #include "title_screen.h"
 #include "ereader_screen.h"
+#include "international_string_util.h"
+#include "list_menu.h"
+#include "string_util.h"
+#include "mystery_gift.h"
+#include "mystery_gift_view.h"
+#include "save.h"
+#include "link.h"
 #include "mystery_gift_client.h"
 #include "mystery_gift_server.h"
-#include "mystery_gift_view.h"
-#include "constants/cable_club.h"
 #include "event_data.h"
+#include "link_rfu.h"
+#include "wonder_news.h"
+#include "constants/cable_club.h"
 
-// JP menu definitions below follow the physical data stream.
-static const struct BgTemplate sBGTemplates[];
-static const struct WindowTemplate sMainWindows[];
-static const u16 sTextboxBorder_Pal[];
-static const u8 sTextColors_Header[];
-extern const u8 gJPText_MysteryGift[];
-extern const u8 gJPText_DecideStop[];
-static const u8 sUnusedText_Test[];
-EWRAM_DATA static u8 sDownArrowCounterAndYCoordIdx[8] = {};
-EWRAM_DATA bool8 gGiftIsFromEReader = FALSE;
-static const u32 sTextboxBorder_Gfx[];
-static const struct ListMenuTemplate sListMenuTemplate_ThreeOptions;
-static const struct ListMenuItem sListMenuItems_CardsOrNews[];
-static const struct ListMenuItem sListMenuItems_WirelessOrFriend[];
-static const struct WindowTemplate sWindowTemplate_ThreeOptions;
-static const struct WindowTemplate sWindowTemplate_YesNoMsg_Wide;
-static const struct WindowTemplate sWindowTemplate_YesNoMsg;
-static const struct WindowTemplate sWindowTemplate_YesNoBox;
-static const struct WindowTemplate sWindowTemplate_GiftSelect;
-static const struct WindowTemplate sWindowTemplate_GiftSelect_2Options;
-static const struct WindowTemplate sWindowTemplate_GiftSelect_1Option;
-static const struct WindowTemplate sWindowTemplate_GiftSelect_3Options;
-static const struct ListMenuTemplate sListMenu_ReceiveToss;
-static const struct ListMenuTemplate sListMenu_Receive;
-static const struct ListMenuTemplate sListMenu_ReceiveSendToss;
-static const struct ListMenuTemplate sListMenu_ReceiveSend;
-extern void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
-extern bool32 ValidateSavedWonderCard(void);
-extern bool32 ValidateSavedWonderNews(void);
-extern struct WonderCard *GetSavedWonderCard(void);
-extern struct WonderNews *GetSavedWonderNews(void);
-extern void InitWonderCardResources(struct WonderCard *card, u8 *meventBuffer);
-extern void InitWonderNewsResources(struct WonderNews *news);
-extern struct WonderCardMetadata *GetSavedWonderCardMetadata(void);
-extern bool32 FadeToWonderCardMenu(void);
-extern bool32 FadeToWonderNewsMenu(void);
-extern void DestroyWonderCard(void);
-extern void DestroyWonderNews(void);
-extern bool32 FadeOutFromWonderCard(void);
-extern bool32 FadeOutFromWonderNews(void);
-extern void DestroyWonderCardResources(void);
-extern void DestroyWonderNewsResources(void);
-extern void bgid_upload_textbox_1(u8 bgId);
-extern void task_add_00_mystery_gift(void);
-void PrintMysteryGiftOrEReaderTopMenu(u8 isEReader);
-void MG_DrawCheckerboardPattern(u32 bg);
-
-// Window IDs for mystery gift / e-reader screens.
 enum {
     WIN_HEADER,
     WIN_MSG,
-    WIN_UNK,
+    WIN_UNK, // Cleared, but nothing is ever apparently rendered on it
 };
 
-#define DOWN_ARROW_X 208
-#define DOWN_ARROW_Y 20
+#define LIST_MENU_TILE_NUM 10
+#define LIST_MENU_PAL_NUM BG_PLTT_ID(14)
+
+static void LoadMysteryGiftTextboxBorder(u8 bgId);
+static void CreateMysteryGiftTask(void);
+static void Task_MysteryGift(u8 taskId);
+
+EWRAM_DATA static u8 sDownArrowCounterAndYCoordIdx[8] = {};
+EWRAM_DATA bool8 gGiftIsFromEReader = FALSE;
+
+static const u16 sTextboxBorder_Pal[] = INCGFX_U16("graphics/interface/mystery_gift_textbox_border.png", ".gbapal");
+static const u32 sTextboxBorder_Gfx[] = INCGFX_U32("graphics/interface/mystery_gift_textbox_border.png", ".4bpp.lz");
+
+struct MysteryGiftTaskData
+{
+    u16 var; // Multipurpose
+    u16 unused1;
+    u16 unused2;
+    u16 unused3;
+    u8 state;
+    u8 textState;
+    u8 unused4;
+    u8 unused5;
+    bool8 isWonderNews;
+    bool8 sourceIsFriend;
+    u8 msgId;
+    u8 *clientMsg;
+};
+
+static const struct BgTemplate sBGTemplates[] = {
+    {
+        .bg = 0,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 15,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0x000,
+    }, {
+        .bg = 1,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 14,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0x000,
+    }, {
+        .bg = 2,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 13,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0x000,
+    }, {
+        .bg = 3,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 12,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0x000,
+    },
+};
+
+static const struct WindowTemplate sMainWindows[] = {
+    {
+        .bg = 0,
+        .tilemapLeft = 0,
+        .tilemapTop = 0,
+        .width = 30,
+        .height = 2,
+        .paletteNum = 12,
+        .baseBlock = 0x0013,
+    }, {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 15,
+        .width = 28,
+        .height = 4,
+        .paletteNum = 12,
+        .baseBlock = 0x004F,
+    }, {
+        .bg = 0,
+        .tilemapLeft = 0,
+        .tilemapTop = 15,
+        .width = 30,
+        .height = 5,
+        .paletteNum = 13,
+        .baseBlock = 0x004F,
+    },
+    DUMMY_WIN_TEMPLATE,
+};
+
+static const struct WindowTemplate sWindowTemplate_YesNoMsg_Wide = {
+    .bg = 0,
+    .tilemapLeft = 1,
+    .tilemapTop = 15,
+    .width = 28,
+    .height = 4,
+    .paletteNum = 12,
+    .baseBlock = 0x00E5,
+};
+
+static const struct WindowTemplate sWindowTemplate_YesNoMsg = {
+    .bg = 0,
+    .tilemapLeft = 1,
+    .tilemapTop = 15,
+    .width = 20,
+    .height = 4,
+    .paletteNum = 12,
+    .baseBlock = 0x00E5,
+};
+
+static const struct WindowTemplate sWindowTemplate_GiftSelect = {
+    .bg = 0,
+    .tilemapLeft = 1,
+    .tilemapTop = 15,
+    .width = 19,
+    .height = 4,
+    .paletteNum = 12,
+    .baseBlock = 0x00E5,
+};
+
+static const struct WindowTemplate sWindowTemplate_ThreeOptions = {
+    .bg = 0,
+    .tilemapLeft = 8,
+    .tilemapTop = 6,
+    .width = 14,
+    .height = 6,
+    .paletteNum = 12,
+    .baseBlock = 0x0155,
+};
+
+static const struct WindowTemplate sWindowTemplate_YesNoBox = {
+    .bg = 0,
+    .tilemapLeft = 23,
+    .tilemapTop = 15,
+    .width = 5,
+    .height = 4,
+    .paletteNum = 12,
+    .baseBlock = 0x0155,
+};
+
+static const struct WindowTemplate sWindowTemplate_GiftSelect_3Options = {
+    .bg = 0,
+    .tilemapLeft = 22,
+    .tilemapTop = 11,
+    .width = 6,
+    .height = 8,
+    .paletteNum = 12,
+    .baseBlock = 0x0155,
+};
+
+static const struct WindowTemplate sWindowTemplate_GiftSelect_2Options = {
+    .bg = 0,
+    .tilemapLeft = 22,
+    .tilemapTop = 13,
+    .width = 6,
+    .height = 6,
+    .paletteNum = 12,
+    .baseBlock = 0x0155,
+};
+
+static const struct WindowTemplate sWindowTemplate_GiftSelect_1Option = {
+    .bg = 0,
+    .tilemapLeft = 22,
+    .tilemapTop = 15,
+    .width = 6,
+    .height = 4,
+    .paletteNum = 12,
+    .baseBlock = 0x0155,
+};
+
+ALIGNED(4) const u8 gText_WonderCards[] = _("ふしぎなカード");
+
+ALIGNED(4) const u8 gText_WonderNews[] = _("ふしぎなニュース");
+
+ALIGNED(4) const u8 gText_WirelessCommunication[] = _("ジョイスポット");
+
+ALIGNED(4) const u8 gText_Friend2[] = _("ともだち");
+
+ALIGNED(4) const u8 gText_Exit3[] = _("やめる");
+
+static const struct ListMenuItem sListMenuItems_CardsOrNews[] = {
+    { gText_WonderCards, 0 },
+    { gText_WonderNews, 1 },
+    { gText_Exit3, LIST_CANCEL },
+};
+
+static const struct ListMenuItem sListMenuItems_WirelessOrFriend[] = {
+    { gText_WirelessCommunication, 0 },
+    { gText_Friend2, 1 },
+    { gText_Exit3, LIST_CANCEL },
+};
+
+static const struct ListMenuTemplate sListMenuTemplate_ThreeOptions = {
+    .items = NULL,
+    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
+    .itemPrintFunc = NULL,
+    .totalItems = 3,
+    .maxShowed = 3,
+    .windowId = 0,
+    .header_X = 0,
+    .item_X = 11,
+    .cursor_X = 1,
+    .upText_Y = 2,
+    .cursorPal = 2,
+    .fillValue = 1,
+    .cursorShadowPal = 3,
+    .lettersSpacing = 0,
+    .itemVerticalPadding = 0,
+    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
+    .fontId = FONT_NORMAL,
+    .cursorKind = CURSOR_BLACK_ARROW,
+};
+
+ALIGNED(4) const u8 gText_Receive[] = _("よみこむ");
+
+ALIGNED(4) const u8 gText_Send[] = _("おくる");
+
+ALIGNED(4) const u8 gText_Toss[] = _("すてる");
+
+static const struct ListMenuItem sListMenuItems_ReceiveSendToss[] = {
+    { gText_Receive, 0 },
+    { gText_Send, 1 },
+    { gText_Toss, 2 },
+    { gText_Exit3, LIST_CANCEL },
+};
+
+static const struct ListMenuItem sListMenuItems_ReceiveToss[] = {
+    { gText_Receive, 0 },
+    { gText_Toss, 2 },
+    { gText_Exit3, LIST_CANCEL },
+};
+
+static const struct ListMenuItem sListMenuItems_ReceiveSend[] = {
+    { gText_Receive, 0 },
+    { gText_Send, 1 },
+    { gText_Exit3, LIST_CANCEL },
+};
+
+static const struct ListMenuItem sListMenuItems_Receive[] = {
+    { gText_Receive, 0 },
+    { gText_Exit3, LIST_CANCEL },
+};
+
+static const struct ListMenuTemplate sListMenu_ReceiveSendToss = {
+    .items = sListMenuItems_ReceiveSendToss,
+    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
+    .itemPrintFunc = NULL,
+    .totalItems = 4,
+    .maxShowed = 4,
+    .windowId = 0,
+    .header_X = 0,
+    .item_X = 10,
+    .cursor_X = 1,
+    .upText_Y = 1,
+    .cursorPal = 2,
+    .fillValue = 1,
+    .cursorShadowPal = 3,
+    .lettersSpacing = 1,
+    .itemVerticalPadding = 0,
+    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
+    .fontId = FONT_NORMAL,
+    .cursorKind = CURSOR_BLACK_ARROW,
+};
+
+static const struct ListMenuTemplate sListMenu_ReceiveToss = {
+    .items = sListMenuItems_ReceiveToss,
+    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
+    .itemPrintFunc = NULL,
+    .totalItems = 3,
+    .maxShowed = 3,
+    .windowId = 0,
+    .header_X = 0,
+    .item_X = 10,
+    .cursor_X = 1,
+    .upText_Y = 2,
+    .cursorPal = 2,
+    .fillValue = 1,
+    .cursorShadowPal = 3,
+    .lettersSpacing = 0,
+    .itemVerticalPadding = 0,
+    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
+    .fontId = FONT_NORMAL,
+    .cursorKind = CURSOR_BLACK_ARROW,
+};
+
+static const struct ListMenuTemplate sListMenu_ReceiveSend = {
+    .items = sListMenuItems_ReceiveSend,
+    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
+    .itemPrintFunc = NULL,
+    .totalItems = 3,
+    .maxShowed = 3,
+    .windowId = 0,
+    .header_X = 0,
+    .item_X = 10,
+    .cursor_X = 1,
+    .upText_Y = 2,
+    .cursorPal = 2,
+    .fillValue = 1,
+    .cursorShadowPal = 3,
+    .lettersSpacing = 1,
+    .itemVerticalPadding = 0,
+    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
+    .fontId = FONT_NORMAL,
+    .cursorKind = CURSOR_BLACK_ARROW,
+};
+
+static const struct ListMenuTemplate sListMenu_Receive = {
+    .items = sListMenuItems_Receive,
+    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
+    .itemPrintFunc = NULL,
+    .totalItems = 2,
+    .maxShowed = 2,
+    .windowId = 0,
+    .header_X = 0,
+    .item_X = 10,
+    .cursor_X = 1,
+    .upText_Y = 1,
+    .cursorPal = 2,
+    .fillValue = 1,
+    .cursorShadowPal = 3,
+    .lettersSpacing = 1,
+    .itemVerticalPadding = 1,
+    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
+    .fontId = FONT_NORMAL,
+    .cursorKind = CURSOR_BLACK_ARROW,
+};
+
+ALIGNED(4) const u8 gText_VarietyOfEventsImportedWireless[] = _(
+    "ワイヤレスで　いろいろな　できごとを\n"
+    "よみこみます");
+
+ALIGNED(4) const u8 gText_WonderCardsInPossession[] = _(
+    "もっている　ふしぎなカードを\n"
+    "みることが　できます");
+
+ALIGNED(4) const u8 gText_ReadNewsThatArrived[] = _(
+    "おくられてきた　ニュースを\n"
+    "みることが　できます");
+
+ALIGNED(4) const u8 gText_ReturnToTitle[] = _("タイトルに　もどります");
+
+static const u8 *const sUnusedMenuTexts[] = {
+    gText_VarietyOfEventsImportedWireless,
+    gText_WonderCardsInPossession,
+    gText_ReadNewsThatArrived,
+    gText_ReturnToTitle,
+};
+
+ALIGNED(4) const u8 gText_DontHaveCardNewOneInput[] = _(
+    "ふしぎなカードを　もっていないので\n"
+    "あたらしく　カードを　よみこみます");
+
+ALIGNED(4) const u8 gText_DontHaveNewsNewOneInput[] = _(
+    "ふしぎなニュースを　もっていないので\n"
+    "あたらしく　ニュースを　よみこみます");
+
+ALIGNED(4) const u8 gText_WhereShouldCardBeAccessed[] = _(
+    "どちらから　ふしぎなカードを\n"
+    "よみこみ　ますか？");
+
+ALIGNED(4) const u8 gText_WhereShouldNewsBeAccessed[] = _(
+    "どちらから　ふしぎなニュースを\n"
+    "よみこみ　ますか？$　　つうしん　たいき　ちゅう　です\n"
+    ",,,Bボタンで　キャンセル　します");
+
+ALIGNED(4) const u8 gText_Communicating[] = _("つうしん　しています,,,");
+
+ALIGNED(4) const u8 gText_CommunicationCompleted[] = _("つうしんが　しゅうりょう　しました");
+
+ALIGNED(4) const u8 gText_CommunicationError[] = _("つうしんに　しっぱい　しました");
+
+ALIGNED(4) const u8 gText_CommunicationCanceled[] = _("つうしんを　キャンセル　しました");
+
+ALIGNED(4) const u8 gText_ThrowAwayWonderCard[] = _(
+    "いまの　ふしぎなカードを　すてて\n"
+    "あたらしい　カードを　よみこみますか？");
+
+ALIGNED(4) const u8 gText_HaventReceivedCardsGift[] = _(
+    "まだ　カードの　おくりものを　もらって\n"
+    "ませんが　ほんとうに　よみこみますか？");
+
+ALIGNED(4) const u8 gText_WonderCardReceivedFrom[] = _(
+    "{STR_VAR_1}から　ふしぎなカードが\n"
+    "おくられて　きました！");
+
+ALIGNED(4) const u8 gText_WonderNewsReceivedFrom[] = _(
+    "{STR_VAR_1}から　ニュースが\n"
+    "おくられて　きました！");
+
+ALIGNED(4) const u8 gText_WonderCardReceived[] = _(
+    "あたらしい　ふしぎなカードが\n"
+    "おくられて　きました！");
+
+ALIGNED(4) const u8 gText_WonderNewsReceived[] = _(
+    "あたらしい　ニュースが\n"
+    "おくられて　きました！");
+
+ALIGNED(4) const u8 gText_NewStampReceived[] = _(
+    "あたらしい　スタンプが\n"
+    "おくられて　きました！");
+
+ALIGNED(4) const u8 gText_NewTrainerReceived[] = _(
+    "あたらしい　トレーナーが\n"
+    "おくられて　きました！");
+
+ALIGNED(4) const u8 gText_AlreadyHadCard[] = _(
+    "おなじ　ふしぎなカードを\n"
+    "すでに　もっています");
+
+ALIGNED(4) const u8 gText_AlreadyHadNews[] = _(
+    "おなじ　ニュースを\n"
+    "すでに　もっています");
+
+ALIGNED(4) const u8 gText_AlreadyHadStamp[] = _(
+    "おなじ　スタンプを\n"
+    "すでに　もっています");
+
+ALIGNED(4) const u8 gText_NoMoreRoomForStamps[] = _(
+    "スタンプが　いっぱい　なので\n"
+    "もう　おせません！");
+
+ALIGNED(4) const u8 gText_RecordUploadedViaWireless[] = _(
+    "じぶんの　きろくを\n"
+    "ジョイスポットに　よみこませ　ました！");
+
+ALIGNED(4) const u8 gText_CantAcceptCardFromTrainer[] = _(
+    "この　あいて　からは　ふしぎなカードを\n"
+    "うけとれません！");
+
+ALIGNED(4) const u8 gText_CantAcceptNewsFromTrainer[] = _(
+    "この　あいて　からは　ニュースを\n"
+    "うけとれません！");
+
+ALIGNED(4) const u8 gText_NothingSentOver[] = _(
+    "なにも　おくられて\n"
+    "きません　でした");
+
+ALIGNED(4) const u8 gText_WhatToDoWithCards[] = _("カードを　どうしますか？");
+
+ALIGNED(4) const u8 gText_WhatToDoWithNews[] = _("ニュースを　どうしますか？");
+
+ALIGNED(4) const u8 gText_SendingWonderCard[] = _(
+    "ふしぎなカード　を\n"
+    "おくって　います,,,");
+
+ALIGNED(4) const u8 gText_SendingWonderNews[] = _(
+    "ニュースを\n"
+    "おくって　います,,,");
+
+ALIGNED(4) const u8 gText_WonderCardSentTo[] = _(
+    "{STR_VAR_1}に　ふしぎなカードを\n"
+    "おくり　ました！");
+
+ALIGNED(4) const u8 gText_WonderNewsSentTo[] = _(
+    "{STR_VAR_1}に　ニュース　を\n"
+    "おくり　ました！");
+
+ALIGNED(4) const u8 gText_StampSentTo[] = _(
+    "{STR_VAR_1}に　スタンプ　を\n"
+    "おくり　ました！");
+
+ALIGNED(4) const u8 gText_GiftSentTo[] = _("{STR_VAR_1}に　おくりものを　しました！");
+
+ALIGNED(4) const u8 gText_OtherTrainerHasCard[] = _(
+    "あいてが　おなじ\n"
+    "ふしぎなカードを　もっています！");
+
+ALIGNED(4) const u8 gText_OtherTrainerHasNews[] = _(
+    "あいてが　おなじ\n"
+    "ニュースを　もっています！");
+
+ALIGNED(4) const u8 gText_OtherTrainerHasStamp[] = _(
+    "あいてが　おなじ\n"
+    "スタンプを　もっています！");
+
+ALIGNED(4) const u8 gText_OtherTrainerCanceled[] = _(
+    "あいてが　つうしんを　\n"
+    "キャンセル　しました");
+
+ALIGNED(4) const u8 gText_CantSendGiftToTrainer[] = _(
+    "この　あいて　には\n"
+    "ふしぎなおくりものを　わたせません");
+
+ALIGNED(4) const u8 gText_IfThrowAwayCardEventWontHappen[] = _(
+    "カードをすてると　できごとも\n"
+    "なくなりますが　よいですか？");
+
+ALIGNED(4) const u8 gText_OkayToDiscardNews[] = _(
+    "ほんとうに　ニュースを\n"
+    "すてても　よいですか？");
+
+ALIGNED(4) const u8 gText_HaventReceivedGiftOkayToDiscard[] = _(
+    "おくりものを　もらってません\n"
+    "が　ほんとうに　すてますか？");
+
+ALIGNED(4) const u8 gText_DataWillBeSaved[] = _(
+    "レポートを　かいています\n"
+    "しばらく　おまちください");
+
+ALIGNED(4) const u8 gText_SaveCompletedPressA[] = _(
+    "レポートを　かきこみました！\n"
+    "Aボタンを　おしてください");
+
+ALIGNED(4) const u8 gText_WonderCardThrownAway[] = _("ふしぎなカードを　すてました");
+
+ALIGNED(4) const u8 gText_WonderNewsThrownAway[] = _("ニュースを　すてました");
+
+ALIGNED(4) const u8 gText_MysteryGift[] = _("ふしぎなおくりもの");
+
+ALIGNED(4) const u8 gText_PickOKExit[20] = _("{DPAD_UPDOWN}えらぶ　{A_BUTTON}けってい　{B_BUTTON}やめる");
+
+static const u8 sTextColors_Header[] ALIGNED(2) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
+static const u8 sTextColors_Header_Copy[] ALIGNED(2) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
+
+// JP reuses the first three encoded kana as the e-Reader text colors.
+ALIGNED(4) static const u8 sText_Test[]  = _("あいうテスト");
+static const u8 sUnusedText_EonTicket[]  = _("むげんのチケット");
 
 static void VBlankCB_MysteryGiftEReader(void)
 {
@@ -125,7 +602,7 @@ static bool32 HandleMysteryGiftOrEReaderSetup(s32 isEReader)
         SetBgTilemapBuffer(1, Alloc(BG_SCREEN_SIZE));
         SetBgTilemapBuffer(0, Alloc(BG_SCREEN_SIZE));
 
-        bgid_upload_textbox_1(3);
+        LoadMysteryGiftTextboxBorder(3);
         InitWindows(sMainWindows);
         DeactivateAllTextPrinters();
         ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON | DISPCNT_WIN1_ON);
@@ -144,7 +621,7 @@ static bool32 HandleMysteryGiftOrEReaderSetup(s32 isEReader)
         FillBgTilemapBufferRect(1, 0x000, 0, 0, 32, 32, 17);
         FillBgTilemapBufferRect(2, 0x000, 0, 0, 32, 32, 17);
         MG_DrawCheckerboardPattern(3);
-        PrintMysteryGiftOrEReaderTopMenu(isEReader);
+        PrintMysteryGiftOrEReaderHeader(isEReader);
         gMain.state++;
         break;
     case 2:
@@ -172,7 +649,7 @@ void CB2_InitMysteryGift(void)
     {
         SetMainCallback2(CB2_MysteryGiftEReader);
         gGiftIsFromEReader = FALSE;
-        task_add_00_mystery_gift();
+        CreateMysteryGiftTask();
     }
     RunTasks();
 }
@@ -198,7 +675,7 @@ void MainCB_FreeAllBuffersAndReturnToInitTitleScreen(void)
     SetMainCallback2(CB2_InitTitleScreen);
 }
 
-void PrintMysteryGiftOrEReaderTopMenu(u8 isEReader)
+void PrintMysteryGiftOrEReaderHeader(bool8 isEReader)
 {
     FillWindowPixelBuffer(WIN_HEADER, 0);
     if (!isEReader)
@@ -238,7 +715,7 @@ void MG_DrawCheckerboardPattern(u32 bg)
     }
 }
 
-void ClearScreenInBg0(bool32 ignoreTopTwoRows)
+static void ClearScreenInBg0(bool32 ignoreTopTwoRows)
 {
     switch (ignoreTopTwoRows)
     {
@@ -256,18 +733,21 @@ void MG_AddMessageTextPrinter(const u8 *str)
 {
     StringExpandPlaceholders(gStringVar4, str);
     FillWindowPixelBuffer(WIN_MSG, 0x11);
-    AddTextPrinterParameterized4(WIN_MSG, FONT_NORMAL, 2, 2, 0, 1, sUnusedText_Test, 0, gStringVar4);
+    AddTextPrinterParameterized4(WIN_MSG, FONT_NORMAL, 2, 2, 0, 1, sText_Test, 0, gStringVar4);
     DrawTextBorderOuter(WIN_MSG, 0x001, 0xF);
     PutWindowTilemap(WIN_MSG);
     CopyWindowToVram(WIN_MSG, COPYWIN_FULL);
 }
 
-void ClearMessage(void)
+static void ClearMessage(void)
 {
     rbox_fill_rectangle(WIN_MSG);
     ClearWindowTilemap(WIN_MSG);
     CopyWindowToVram(WIN_MSG, COPYWIN_MAP);
 }
+
+#define DOWN_ARROW_X 208
+#define DOWN_ARROW_Y 20
 
 bool32 PrintMysteryGiftMenuMessage(u8 *textState, const u8 *str)
 {
@@ -321,7 +801,7 @@ static bool32 UNUSED HideDownArrowAndWaitButton(u8 *textState)
     return FALSE;
 }
 
-bool32 PrintStringAndWait2Seconds(u8 *counter, const u8 *str)
+static bool32 PrintStringAndWait2Seconds(u8 *counter, const u8 *str)
 {
     if (*counter == 0)
         MG_AddMessageTextPrinter(str);
@@ -338,7 +818,7 @@ bool32 PrintStringAndWait2Seconds(u8 *counter, const u8 *str)
     }
 }
 
-u32 MysteryGift_HandleThreeOptionMenu(u8 *unused0, u16 *unused1, u8 whichMenu)
+static u32 MysteryGift_HandleThreeOptionMenu(u8 *unused0, u16 *unused1, u8 whichMenu)
 {
     struct ListMenuTemplate listMenuTemplate = sListMenuTemplate_ThreeOptions;
     s32 response;
@@ -348,7 +828,7 @@ u32 MysteryGift_HandleThreeOptionMenu(u8 *unused0, u16 *unused1, u8 whichMenu)
     else
         listMenuTemplate.items = sListMenuItems_WirelessOrFriend;
 
-    response = DoMysteryGiftListMenu(&sWindowTemplate_ThreeOptions, &listMenuTemplate, 1, 0xA, 0xE0);
+    response = DoMysteryGiftListMenu(&sWindowTemplate_ThreeOptions, &listMenuTemplate, 1, LIST_MENU_TILE_NUM, LIST_MENU_PAL_NUM);
     if (response != LIST_NOTHING_CHOSEN)
     {
         ClearWindowTilemap(WIN_UNK);
@@ -371,7 +851,7 @@ s8 DoMysteryGiftYesNo(u8 *textState, u16 *windowId, bool8 yesNoBoxPlacement, con
         else
             *windowId = AddWindow(&sWindowTemplate_YesNoMsg);
         FillWindowPixelBuffer(*windowId, 0x11);
-        AddTextPrinterParameterized4(*windowId, FONT_NORMAL, 2, 2, 0, 1, sUnusedText_Test, 0, gStringVar4);
+        AddTextPrinterParameterized4(*windowId, FONT_NORMAL, 2, 2, 0, 1, sText_Test, 0, gStringVar4);
         DrawTextBorderOuter(*windowId, 0x001, 0x0F);
         CopyWindowToVram(*windowId, COPYWIN_GFX);
         PutWindowTilemap(*windowId);
@@ -409,7 +889,7 @@ s8 DoMysteryGiftYesNo(u8 *textState, u16 *windowId, bool8 yesNoBoxPlacement, con
     return MENU_NOTHING_CHOSEN;
 }
 
-s32 HandleGiftSelectMenu(u8 *textState, u16 *windowId, bool32 cannotToss, bool32 cannotSend)
+static s32 HandleGiftSelectMenu(u8 *textState, u16 *windowId, bool32 cannotToss, bool32 cannotSend)
 {
     s32 input;
 
@@ -422,7 +902,7 @@ s32 HandleGiftSelectMenu(u8 *textState, u16 *windowId, bool32 cannotToss, bool32
             StringExpandPlaceholders(gStringVar4, gText_WhatToDoWithNews);
         *windowId = AddWindow(&sWindowTemplate_GiftSelect);
         FillWindowPixelBuffer(*windowId, 0x11);
-        AddTextPrinterParameterized4(*windowId, FONT_NORMAL, 2, 2, 0, 1, sUnusedText_Test, 0, gStringVar4);
+        AddTextPrinterParameterized4(*windowId, FONT_NORMAL, 2, 2, 0, 1, sText_Test, 0, gStringVar4);
         DrawTextBorderOuter(*windowId, 0x001, 0x0F);
         CopyWindowToVram(*windowId, COPYWIN_GFX);
         PutWindowTilemap(*windowId);
@@ -432,16 +912,16 @@ s32 HandleGiftSelectMenu(u8 *textState, u16 *windowId, bool32 cannotToss, bool32
         if (cannotSend)
         {
             if (!cannotToss)
-                input = DoMysteryGiftListMenu(&sWindowTemplate_GiftSelect_2Options, &sListMenu_ReceiveToss, 1, 0xA, 0xE0);
+                input = DoMysteryGiftListMenu(&sWindowTemplate_GiftSelect_2Options, &sListMenu_ReceiveToss, 1, LIST_MENU_TILE_NUM, LIST_MENU_PAL_NUM);
             else
-                input = DoMysteryGiftListMenu(&sWindowTemplate_GiftSelect_1Option, &sListMenu_Receive, 1, 0xA, 0xE0);
+                input = DoMysteryGiftListMenu(&sWindowTemplate_GiftSelect_1Option, &sListMenu_Receive, 1, LIST_MENU_TILE_NUM, LIST_MENU_PAL_NUM);
         }
         else
         {
             if (!cannotToss)
-                input = DoMysteryGiftListMenu(&sWindowTemplate_GiftSelect_3Options, &sListMenu_ReceiveSendToss, 1, 0xA, 0xE0);
+                input = DoMysteryGiftListMenu(&sWindowTemplate_GiftSelect_3Options, &sListMenu_ReceiveSendToss, 1, LIST_MENU_TILE_NUM, LIST_MENU_PAL_NUM);
             else
-                input = DoMysteryGiftListMenu(&sWindowTemplate_GiftSelect_2Options, &sListMenu_ReceiveSend, 1, 0xA, 0xE0);
+                input = DoMysteryGiftListMenu(&sWindowTemplate_GiftSelect_2Options, &sListMenu_ReceiveSend, 1, LIST_MENU_TILE_NUM, LIST_MENU_PAL_NUM);
         }
         if (input != LIST_NOTHING_CHOSEN)
         {
@@ -464,7 +944,7 @@ s32 HandleGiftSelectMenu(u8 *textState, u16 *windowId, bool32 cannotToss, bool32
     return LIST_NOTHING_CHOSEN;
 }
 
-bool32 ValidateCardOrNews(bool32 isWonderNews)
+static bool32 ValidateCardOrNews(bool32 isWonderNews)
 {
     if (!isWonderNews)
         return ValidateSavedWonderCard();
@@ -472,26 +952,26 @@ bool32 ValidateCardOrNews(bool32 isWonderNews)
         return ValidateSavedWonderNews();
 }
 
-bool32 HandleLoadWonderCardOrNews(u8 *state, bool32 isWonderNews)
+static bool32 HandleLoadWonderCardOrNews(u8 *state, bool32 isWonderNews)
 {
     switch (*state)
     {
     case 0:
         if (!isWonderNews)
-            InitWonderCardResources(GetSavedWonderCard(), (u8 *)GetSavedWonderCardMetadata());
+            WonderCard_Init(GetSavedWonderCard(), GetSavedWonderCardMetadata());
         else
-            InitWonderNewsResources(GetSavedWonderNews());
+            WonderNews_Init(GetSavedWonderNews());
         (*state)++;
         break;
     case 1:
         if (!isWonderNews)
         {
-            if (!FadeToWonderCardMenu())
+            if (!WonderCard_Enter())
                 return FALSE;
         }
         else
         {
-            if (!FadeToWonderNewsMenu())
+            if (!WonderNews_Enter())
                 return FALSE;
         }
         *state = 0;
@@ -501,28 +981,28 @@ bool32 HandleLoadWonderCardOrNews(u8 *state, bool32 isWonderNews)
     return FALSE;
 }
 
-bool32 DestroyNewsOrCard(bool32 isWonderNews)
+static bool32 ClearSavedNewsOrCard(bool32 isWonderNews)
 {
     if (!isWonderNews)
-        DestroyWonderCard();
+        ClearSavedWonderCardAndRelated();
     else
-        DestroyWonderNews();
+        ClearSavedWonderNewsAndRelated();
     return TRUE;
 }
 
-bool32 TearDownCardOrNews_ReturnToTopMenu(bool32 isWonderNews)
+static bool32 ExitWonderCardOrNews(bool32 isWonderNews)
 {
     if (!isWonderNews)
     {
-        if (FadeOutFromWonderCard())
-            DestroyWonderCardResources();
+        if (WonderCard_Exit())
+            WonderCard_Destroy();
         else
             return FALSE;
     }
     else
     {
-        if (FadeOutFromWonderNews())
-            DestroyWonderNewsResources();
+        if (WonderNews_Exit())
+            WonderNews_Destroy();
         else
             return FALSE;
     }
@@ -531,23 +1011,23 @@ bool32 TearDownCardOrNews_ReturnToTopMenu(bool32 isWonderNews)
 
 // JP: declared s32 so callers treat the result as already sign-extended
 // (the base ROM's callers do not re-sign-extend this s8 value).
-s32 mevent_message_prompt_discard(u8 *textState, u16 *windowId, bool32 isWonderNews)
-{
-    if (isWonderNews == 0)
-        return DoMysteryGiftYesNo(textState, windowId, 1, gText_IfThrowAwayCardEventWontHappen);
-    else
-        return DoMysteryGiftYesNo(textState, windowId, 1, gText_OkayToDiscardNews);
-}
-
-bool32 mevent_message_was_thrown_away(u8 *state, bool32 isWonderNews)
+static s32 AskDiscardGift(u8 *textState, u16 *windowId, bool32 isWonderNews)
 {
     if (!isWonderNews)
-        return PrintMysteryGiftMenuMessage(state, gText_WonderCardThrownAway);
+        return DoMysteryGiftYesNo(textState, windowId, TRUE, gText_IfThrowAwayCardEventWontHappen);
     else
-        return PrintMysteryGiftMenuMessage(state, gText_WonderNewsThrownAway);
+        return DoMysteryGiftYesNo(textState, windowId, TRUE, gText_OkayToDiscardNews);
 }
 
-bool32 mevent_save_game(u8 *state)
+static bool32 PrintThrownAway(u8 *textState, bool32 isWonderNews)
+{
+    if (!isWonderNews)
+        return PrintMysteryGiftMenuMessage(textState, gText_WonderCardThrownAway);
+    else
+        return PrintMysteryGiftMenuMessage(textState, gText_WonderNewsThrownAway);
+}
+
+static bool32 SaveOnMysteryGiftMenu(u8 *state)
 {
     switch (*state)
     {
@@ -556,7 +1036,7 @@ bool32 mevent_save_game(u8 *state)
         (*state)++;
         break;
     case 1:
-        TrySavingData(0);
+        TrySavingData(SAVE_NORMAL);
         (*state)++;
         break;
     case 2:
@@ -572,53 +1052,95 @@ bool32 mevent_save_game(u8 *state)
         ClearMessage();
         return TRUE;
     }
+
     return FALSE;
 }
 
-
-
-
-
-const u8 *mevent_message(u32 *out, u8 param1, u8 param2, u32 msgId)
+static const u8 * GetClientResultMessage(bool32 *successMsg, bool8 isWonderNews, bool8 sourceIsFriend, u32 msgId)
 {
-    const u8 *ret = NULL;
+    const u8 *msg = NULL;
+    *successMsg = FALSE;
 
-    *out = 0;
     switch (msgId)
     {
-    case 0: *out = 0; ret = gText_NothingSentOver; break;
-    case 1: *out = 0; ret = gText_RecordUploadedViaWireless; break;
-    case 2: *out = 1; ret = gText_WonderCardReceivedFrom; if (param2 == 0) ret = gText_WonderCardReceived; break;
-    case 3: *out = 1; ret = gText_WonderNewsReceivedFrom; if (param2 == 0) ret = gText_WonderNewsReceived; break;
-    case 4: *out = 1; ret = gText_NewStampReceived; break;
-    case 5: *out = 0; ret = gText_AlreadyHadCard; break;
-    case 6: *out = 0; ret = gText_AlreadyHadStamp; break;
-    case 7: *out = 0; ret = gText_AlreadyHadNews; break;
-    case 8: *out = 0; ret = gText_NoMoreRoomForStamps; break;
-    case 9: *out = 0; ret = gText_CommunicationCanceled; break;
-    case 10: *out = 0; ret = gText_CantAcceptNewsFromTrainer; if (param1 == 0) ret = gText_CantAcceptCardFromTrainer; break;
-    case 11: *out = 0; ret = gText_CommunicationError; break;
-    case 12: *out = 1; ret = gText_NewTrainerReceived; break;
-    case 13: *out = 1; break;
-    case 14: *out = 0; break;
+    case CLI_MSG_NOTHING_SENT:
+        *successMsg = FALSE;
+        msg = gText_NothingSentOver;
+        break;
+    case CLI_MSG_RECORD_UPLOADED:
+        *successMsg = FALSE;
+        msg = gText_RecordUploadedViaWireless;
+        break;
+    case CLI_MSG_CARD_RECEIVED:
+        *successMsg = TRUE;
+        msg = !sourceIsFriend ? gText_WonderCardReceived : gText_WonderCardReceivedFrom;
+        break;
+    case CLI_MSG_NEWS_RECEIVED:
+        *successMsg = TRUE;
+        msg = !sourceIsFriend ? gText_WonderNewsReceived : gText_WonderNewsReceivedFrom;
+        break;
+    case CLI_MSG_STAMP_RECEIVED:
+        *successMsg = TRUE;
+        msg = gText_NewStampReceived;
+        break;
+    case CLI_MSG_HAD_CARD:
+        *successMsg = FALSE;
+        msg = gText_AlreadyHadCard;
+        break;
+    case CLI_MSG_HAD_STAMP:
+        *successMsg = FALSE;
+        msg = gText_AlreadyHadStamp;
+        break;
+    case CLI_MSG_HAD_NEWS:
+        *successMsg = FALSE;
+        msg = gText_AlreadyHadNews;
+        break;
+    case CLI_MSG_NO_ROOM_STAMPS:
+        *successMsg = FALSE;
+        msg = gText_NoMoreRoomForStamps;
+        break;
+    case CLI_MSG_COMM_CANCELED:
+        *successMsg = FALSE;
+        msg = gText_CommunicationCanceled;
+        break;
+    case CLI_MSG_CANT_ACCEPT:
+        *successMsg = FALSE;
+        msg = !isWonderNews ? gText_CantAcceptCardFromTrainer : gText_CantAcceptNewsFromTrainer;
+        break;
+    case CLI_MSG_COMM_ERROR:
+        *successMsg = FALSE;
+        msg = gText_CommunicationError;
+        break;
+    case CLI_MSG_TRAINER_RECEIVED:
+        *successMsg = TRUE;
+        msg = gText_NewTrainerReceived;
+        break;
+    case CLI_MSG_BUFFER_SUCCESS:
+        *successMsg = TRUE;
+        // msg is NULL, use buffer
+        break;
+    case CLI_MSG_BUFFER_FAILURE:
+        *successMsg = FALSE;
+        // msg is NULL, use buffer
+        break;
     }
-    return ret;
+
+    return msg;
 }
 
-bool32 PrintMGSuccessMessage(u8 *state, const u8 *str, u16 *counter)
+static bool32 PrintSuccessMessage(u8 *state, const u8 *msg, u16 *timer)
 {
     switch (*state)
     {
     case 0:
-        if (str != NULL)
-            MG_AddMessageTextPrinter(str);
-        PlayFanfare(0x172);
-        *counter = 0;
+        if (msg != NULL)
+            MG_AddMessageTextPrinter(msg);
+        PlayFanfare(MUS_OBTAIN_ITEM);
+        *timer = 0;
         (*state)++;
         break;
     case 1:
-        (*counter)++;
-        if (*counter > 240)
+        if (++(*timer) > 240)
             (*state)++;
         break;
     case 2:
@@ -633,46 +1155,73 @@ bool32 PrintMGSuccessMessage(u8 *state, const u8 *str, u16 *counter)
     return FALSE;
 }
 
-const u8 *mevent_message_stamp_card_etc_send_status(u32 *out, u8 unused, u32 status)
+static const u8 * GetServerResultMessage(bool32 *wonderSuccess, bool8 sourceIsFriend, u32 msgId)
 {
-    const u8 *ret = gText_CommunicationError;
-
-    *out = 0;
-    switch (status)
+    const u8 *result = gText_CommunicationError;
+    *wonderSuccess = FALSE;
+    switch (msgId)
     {
-    case 0: ret = gText_NothingSentOver; break;
-    case 1: ret = gText_RecordUploadedViaWireless; break;
-    case 2: ret = gText_WonderCardSentTo; *out = 1; break;
-    case 3: ret = gText_WonderNewsSentTo; *out = 1; break;
-    case 4: ret = gText_StampSentTo; break;
-    case 5: ret = gText_OtherTrainerHasCard; break;
-    case 6: ret = gText_OtherTrainerHasStamp; break;
-    case 7: ret = gText_OtherTrainerHasNews; break;
-    case 8: ret = gText_NoMoreRoomForStamps; break;
-    case 9: ret = gText_OtherTrainerCanceled; break;
-    case 10: ret = gText_CantSendGiftToTrainer; break;
-    case 11: ret = gText_CommunicationError; break;
-    case 12: ret = gText_GiftSentTo; break;
-    case 13: ret = gText_GiftSentTo; break;
-    case 14: ret = gText_CantSendGiftToTrainer; break;
-    default: break;
+    case SVR_MSG_NOTHING_SENT:
+        result = gText_NothingSentOver;
+        break;
+    case SVR_MSG_RECORD_UPLOADED:
+        result = gText_RecordUploadedViaWireless;
+        break;
+    case SVR_MSG_CARD_SENT:
+        result = gText_WonderCardSentTo;
+        *wonderSuccess = TRUE;
+        break;
+    case SVR_MSG_NEWS_SENT:
+        result = gText_WonderNewsSentTo;
+        *wonderSuccess = TRUE;
+        break;
+    case SVR_MSG_STAMP_SENT:
+        result = gText_StampSentTo;
+        break;
+    case SVR_MSG_HAS_CARD:
+        result = gText_OtherTrainerHasCard;
+        break;
+    case SVR_MSG_HAS_STAMP:
+        result = gText_OtherTrainerHasStamp;
+        break;
+    case SVR_MSG_HAS_NEWS:
+        result = gText_OtherTrainerHasNews;
+        break;
+    case SVR_MSG_NO_ROOM_STAMPS:
+        result = gText_NoMoreRoomForStamps;
+        break;
+    case SVR_MSG_CLIENT_CANCELED:
+        result = gText_OtherTrainerCanceled;
+        break;
+    case SVR_MSG_CANT_SEND_GIFT_1:
+        result = gText_CantSendGiftToTrainer;
+        break;
+    case SVR_MSG_COMM_ERROR:
+        result = gText_CommunicationError;
+        break;
+    case SVR_MSG_GIFT_SENT_1:
+        result = gText_GiftSentTo;
+        break;
+    case SVR_MSG_GIFT_SENT_2:
+        result = gText_GiftSentTo;
+        break;
+    case SVR_MSG_CANT_SEND_GIFT_2:
+        result = gText_CantSendGiftToTrainer;
+        break;
     }
-    return ret;
+    return result;
 }
 
-bool32 PrintMGSendStatus(u8 *state, u16 *counter, u8 unused, u32 status)
+static bool32 PrintServerResultMessage(u8 *state, u16 *timer, bool8 sourceIsFriend, u32 msgId)
 {
-    u32 out;
-    const u8 *str = mevent_message_stamp_card_etc_send_status(&out, unused, status);
-
-    if (out != 0)
-        return PrintMGSuccessMessage(state, str, counter);
+    bool32 wonderSuccess;
+    const u8 *str = GetServerResultMessage(&wonderSuccess, sourceIsFriend, msgId);
+    if (wonderSuccess)
+        return PrintSuccessMessage(state, str, timer);
     else
         return PrintMysteryGiftMenuMessage(state, str);
 }
 
-// States for task00_mystery_gift.  Mirrors the US MG_STATE_* enum; JP uses
-// the same values (0..37).
 enum {
     MG_STATE_TO_MAIN_MENU,
     MG_STATE_MAIN_MENU,
@@ -714,63 +1263,25 @@ enum {
     MG_STATE_EXIT,
 };
 
-struct MysteryGiftTaskData
+static void CreateMysteryGiftTask(void)
 {
-    u16 var; // Multipurpose
-    u16 unused1;
-    u16 unused2;
-    u16 unused3;
-    u8 state;
-    u8 textState;
-    u8 unused4;
-    u8 unused5;
-    bool8 isWonderNews;
-    bool8 sourceIsFriend;
-    u8 msgId;
-    u8 *clientMsg;
-};
-
-// JP: still in asm/mevent*.s; revert to C names as they are converted.
-extern void mevent_client_do_init(u8 isWonderNews);
-extern u32 mevent_client_do_exec(u16 *var);
-extern const u8 *mevent_client_get_buffer(void);
-extern void mevent_client_set_param(u32 param);
-extern void mevent_client_inc_flag(void);
-extern void mevent_srv_new_wcard(void);
-extern void mevent_srv_init_wnews(void);
-extern u32 mevent_srv_common_do_exec(u16 *var);
-extern void WonderNews_SetReward(u32 newsType);
-extern bool32 IsSavedWonderCardGiftNotReceived(void);
-extern bool32 IsSendingSavedWonderCardAllowed(void);
-extern bool32 IsSendingSavedWonderNewsAllowed(void);
-extern u32 WonderNews_GetInput(u16 newKeys);
-extern void WonderNews_RemoveScrollIndicatorArrowPair(void);
-extern void WonderNews_AddScrollIndicatorArrowPair(void);
-
-// JP: text bound via ld_script_jp.txt.
-
-void task00_mystery_gift(u8 taskId);
-
-void task_add_00_mystery_gift(void)
-{
-    u8 taskId = CreateTask(task00_mystery_gift, 0);
+    u8 taskId = CreateTask(Task_MysteryGift, 0);
     struct MysteryGiftTaskData *data = (void *)gTasks[taskId].data;
-
     data->state = MG_STATE_TO_MAIN_MENU;
     data->textState = 0;
     data->unused4 = 0;
     data->unused5 = 0;
-    data->isWonderNews = FALSE;
-    data->sourceIsFriend = FALSE;
+    data->isWonderNews = 0;
+    data->sourceIsFriend = 0;
     data->var = 0;
     data->unused1 = 0;
     data->unused2 = 0;
     data->unused3 = 0;
     data->msgId = 0;
-    data->clientMsg = AllocZeroed(0x40);
+    data->clientMsg = AllocZeroed(CLIENT_MAX_MSG_SIZE);
 }
 
-void task00_mystery_gift(u8 taskId)
+static void Task_MysteryGift(u8 taskId)
 {
     struct MysteryGiftTaskData *data = (void *)gTasks[taskId].data;
     u32 successMsg, input;
@@ -873,7 +1384,7 @@ void task00_mystery_gift(u8 taskId)
         {
             ClearScreenInBg0(TRUE);
             data->state = MG_STATE_CLIENT_COMMUNICATING;
-            mevent_client_do_init(data->isWonderNews);
+            MysteryGiftClient_Create(data->isWonderNews);
         }
         else if (gSpecialVar_Result == LINKUP_FAILED)
         {
@@ -887,7 +1398,7 @@ void task00_mystery_gift(u8 taskId)
         data->state = MG_STATE_CLIENT_LINK;
         break;
     case MG_STATE_CLIENT_LINK:
-        switch (mevent_client_do_exec(&data->var) - 2)
+        switch (MysteryGiftClient_Run(&data->var) - 2)
         {
         case 4: // link end
             Rfu_SetCloseLinkCallback();
@@ -895,8 +1406,8 @@ void task00_mystery_gift(u8 taskId)
             data->state = MG_STATE_CLIENT_LINK_END;
             break;
         case 3: // copy message
-            memcpy(data->clientMsg, mevent_client_get_buffer(), 0x40);
-            mevent_client_inc_flag();
+            memcpy(data->clientMsg, MysteryGiftClient_GetMsg(), CLIENT_MAX_MSG_SIZE);
+            MysteryGiftClient_AdvanceState();
             break;
         case 1: // print message
             data->state = MG_STATE_CLIENT_MESSAGE;
@@ -911,26 +1422,26 @@ void task00_mystery_gift(u8 taskId)
         }
         break;
     case MG_STATE_CLIENT_YES_NO:
-        input = DoMysteryGiftYesNo(&data->textState, &data->var, FALSE, mevent_client_get_buffer());
+        input = DoMysteryGiftYesNo(&data->textState, &data->var, FALSE, MysteryGiftClient_GetMsg());
         switch (input)
         {
         case 0: // Yes
-            mevent_client_set_param(FALSE);
-            mevent_client_inc_flag();
+            MysteryGiftClient_SetParam(FALSE);
+            MysteryGiftClient_AdvanceState();
             data->state = MG_STATE_CLIENT_COMMUNICATING;
             break;
         case 1: // No
         case MENU_B_PRESSED:
-            mevent_client_set_param(TRUE);
-            mevent_client_inc_flag();
+            MysteryGiftClient_SetParam(TRUE);
+            MysteryGiftClient_AdvanceState();
             data->state = MG_STATE_CLIENT_COMMUNICATING;
             break;
         }
         break;
     case MG_STATE_CLIENT_MESSAGE:
-        if (PrintMysteryGiftMenuMessage(&data->textState, mevent_client_get_buffer()))
+        if (PrintMysteryGiftMenuMessage(&data->textState, MysteryGiftClient_GetMsg()))
         {
-            mevent_client_inc_flag();
+            MysteryGiftClient_AdvanceState();
             data->state = MG_STATE_CLIENT_COMMUNICATING;
         }
         break;
@@ -945,15 +1456,15 @@ void task00_mystery_gift(u8 taskId)
                 data->state = MG_STATE_CLIENT_ASK_TOSS_UNRECEIVED;
             else
             {
-                mevent_client_set_param(FALSE);
-                mevent_client_inc_flag();
+                MysteryGiftClient_SetParam(FALSE);
+                MysteryGiftClient_AdvanceState();
                 data->state = MG_STATE_CLIENT_COMMUNICATING;
             }
             break;
         case 1: // No
         case MENU_B_PRESSED:
-            mevent_client_set_param(TRUE);
-            mevent_client_inc_flag();
+            MysteryGiftClient_SetParam(TRUE);
+            MysteryGiftClient_AdvanceState();
             data->state = MG_STATE_CLIENT_COMMUNICATING;
             break;
         }
@@ -965,14 +1476,14 @@ void task00_mystery_gift(u8 taskId)
         switch (input)
         {
         case 0: // Yes
-            mevent_client_set_param(FALSE);
-            mevent_client_inc_flag();
+            MysteryGiftClient_SetParam(FALSE);
+            MysteryGiftClient_AdvanceState();
             data->state = MG_STATE_CLIENT_COMMUNICATING;
             break;
         case 1: // No
         case MENU_B_PRESSED:
-            mevent_client_set_param(TRUE);
-            mevent_client_inc_flag();
+            MysteryGiftClient_SetParam(TRUE);
+            MysteryGiftClient_AdvanceState();
             data->state = MG_STATE_CLIENT_COMMUNICATING;
             break;
         }
@@ -993,11 +1504,11 @@ void task00_mystery_gift(u8 taskId)
         }
         break;
     case MG_STATE_CLIENT_RESULT_MSG:
-        msg = mevent_message(&successMsg, data->isWonderNews, data->sourceIsFriend, data->msgId);
+        msg = GetClientResultMessage(&successMsg, data->isWonderNews, data->sourceIsFriend, data->msgId);
         if (msg == NULL)
             msg = data->clientMsg;
         if (successMsg)
-            input = PrintMGSuccessMessage(&data->textState, msg, &data->var);
+            input = PrintSuccessMessage(&data->textState, msg, &data->var);
         else
             input = PrintMysteryGiftMenuMessage(&data->textState, msg);
         // input var re-used, here it is TRUE if the message is finished
@@ -1017,7 +1528,7 @@ void task00_mystery_gift(u8 taskId)
         }
         break;
     case MG_STATE_SAVE_LOAD_GIFT:
-        if (mevent_save_game(&data->textState))
+        if (SaveOnMysteryGiftMenu(&data->textState))
             data->state = MG_STATE_LOAD_GIFT;
         break;
     case MG_STATE_LOAD_GIFT:
@@ -1089,7 +1600,7 @@ void task00_mystery_gift(u8 taskId)
     }
     case MG_STATE_ASK_TOSS:
         // Player is attempting to discard a saved Wonder Card/News
-        switch (mevent_message_prompt_discard(&data->textState, &data->var, data->isWonderNews))
+        switch (AskDiscardGift(&data->textState, &data->var, data->isWonderNews))
         {
         case 0: // Yes
             if (!data->isWonderNews && IsSavedWonderCardGiftNotReceived() == TRUE)
@@ -1119,30 +1630,30 @@ void task00_mystery_gift(u8 taskId)
         }
         break;
     case MG_STATE_TOSS:
-        if (TearDownCardOrNews_ReturnToTopMenu(data->isWonderNews))
+        if (ExitWonderCardOrNews(data->isWonderNews))
         {
-            DestroyNewsOrCard(data->isWonderNews);
+            ClearSavedNewsOrCard(data->isWonderNews);
             data->state = MG_STATE_TOSS_SAVE;
         }
         break;
     case MG_STATE_TOSS_SAVE:
-        if (mevent_save_game(&data->textState))
+        if (SaveOnMysteryGiftMenu(&data->textState))
             data->state = MG_STATE_TOSSED;
         break;
     case MG_STATE_TOSSED:
-        if (mevent_message_was_thrown_away(&data->textState, data->isWonderNews))
+        if (PrintThrownAway(&data->textState, data->isWonderNews))
             data->state = MG_STATE_TO_MAIN_MENU;
         break;
     case MG_STATE_GIFT_INPUT_EXIT:
-        if (TearDownCardOrNews_ReturnToTopMenu(data->isWonderNews))
+        if (ExitWonderCardOrNews(data->isWonderNews))
             data->state = MG_STATE_TO_MAIN_MENU;
         break;
     case MG_STATE_RECEIVE:
-        if (TearDownCardOrNews_ReturnToTopMenu(data->isWonderNews))
+        if (ExitWonderCardOrNews(data->isWonderNews))
             data->state = MG_STATE_SOURCE_PROMPT;
         break;
     case MG_STATE_SEND:
-        if (TearDownCardOrNews_ReturnToTopMenu(data->isWonderNews))
+        if (ExitWonderCardOrNews(data->isWonderNews))
         {
             switch (data->isWonderNews)
             {
@@ -1177,17 +1688,17 @@ void task00_mystery_gift(u8 taskId)
         if (!data->isWonderNews)
         {
             MG_AddMessageTextPrinter(gText_SendingWonderCard);
-            mevent_srv_new_wcard();
+            MysterGiftServer_CreateForCard();
         }
         else
         {
             MG_AddMessageTextPrinter(gText_SendingWonderNews);
-            mevent_srv_init_wnews();
+            MysterGiftServer_CreateForNews();
         }
         data->state = MG_STATE_SERVER_LINK;
         break;
     case MG_STATE_SERVER_LINK:
-        if (mevent_srv_common_do_exec(&data->var) == SVR_RET_END)
+        if (MysterGiftServer_Run(&data->var) == SVR_RET_END)
         {
             data->msgId = data->var;
             data->state = MG_STATE_SERVER_LINK_END;
@@ -1206,7 +1717,7 @@ void task00_mystery_gift(u8 taskId)
         }
         break;
     case MG_STATE_SERVER_RESULT_MSG:
-        if (PrintMGSendStatus(&data->textState, &data->var, data->sourceIsFriend, data->msgId))
+        if (PrintServerResultMessage(&data->textState, &data->var, data->sourceIsFriend, data->msgId))
         {
             if (data->sourceIsFriend == TRUE && data->msgId == SVR_MSG_NEWS_SENT)
             {
@@ -1239,326 +1750,7 @@ u16 GetMysteryGiftBaseBlock(void)
     return 0x1A9;
 }
 
-void bgid_upload_textbox_1(u8 bgId)
+static void LoadMysteryGiftTextboxBorder(u8 bgId)
 {
     DecompressAndLoadBgGfxUsingHeap(bgId, sTextboxBorder_Gfx, 0x100, 0, 0);
 }
-
-
-static const u16 sTextboxBorder_Pal[] ALIGNED(4) = INCGFX_U16("graphics/interface/mystery_gift_textbox_border.png", ".gbapal");
-
-static const u32 sTextboxBorder_Gfx[] ALIGNED(4) = INCGFX_U32("graphics/interface/mystery_gift_textbox_border.png", ".4bpp.lz");
-
-static const struct BgTemplate sBGTemplates[] ALIGNED(4) = {
-    {
-        .bg = 0,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 15,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 0,
-        .baseTile = 0x000,
-    }, {
-        .bg = 1,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 14,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 1,
-        .baseTile = 0x000,
-    }, {
-        .bg = 2,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 13,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 2,
-        .baseTile = 0x000,
-    }, {
-        .bg = 3,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 12,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 3,
-        .baseTile = 0x000,
-    },
-};
-
-static const struct WindowTemplate sMainWindows[] ALIGNED(4) = {
-    {
-        .bg = 0,
-        .tilemapLeft = 0,
-        .tilemapTop = 0,
-        .width = 30,
-        .height = 2,
-        .paletteNum = 12,
-        .baseBlock = 0x0013,
-    }, {
-        .bg = 0,
-        .tilemapLeft = 1,
-        .tilemapTop = 15,
-        .width = 28,
-        .height = 4,
-        .paletteNum = 12,
-        .baseBlock = 0x004F,
-    }, {
-        .bg = 0,
-        .tilemapLeft = 0,
-        .tilemapTop = 15,
-        .width = 30,
-        .height = 5,
-        .paletteNum = 13,
-        .baseBlock = 0x004F,
-    },
-    DUMMY_WIN_TEMPLATE,
-};
-
-static const struct WindowTemplate sWindowTemplate_YesNoMsg_Wide ALIGNED(4) = {
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 15,
-    .width = 28,
-    .height = 4,
-    .paletteNum = 12,
-    .baseBlock = 0x00E5,
-};
-
-static const struct WindowTemplate sWindowTemplate_YesNoMsg ALIGNED(4) = {
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 15,
-    .width = 20,
-    .height = 4,
-    .paletteNum = 12,
-    .baseBlock = 0x00E5,
-};
-
-static const struct WindowTemplate sWindowTemplate_GiftSelect ALIGNED(4) = {
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 15,
-    .width = 19,
-    .height = 4,
-    .paletteNum = 12,
-    .baseBlock = 0x00E5,
-};
-
-static const struct WindowTemplate sWindowTemplate_ThreeOptions ALIGNED(4) = {
-    .bg = 0,
-    .tilemapLeft = 8,
-    .tilemapTop = 6,
-    .width = 14,
-    .height = 6,
-    .paletteNum = 12,
-    .baseBlock = 0x0155,
-};
-
-static const struct WindowTemplate sWindowTemplate_YesNoBox ALIGNED(4) = {
-    .bg = 0,
-    .tilemapLeft = 23,
-    .tilemapTop = 15,
-    .width = 5,
-    .height = 4,
-    .paletteNum = 12,
-    .baseBlock = 0x0155,
-};
-
-static const struct WindowTemplate sWindowTemplate_GiftSelect_3Options ALIGNED(4) = {
-    .bg = 0,
-    .tilemapLeft = 22,
-    .tilemapTop = 11,
-    .width = 6,
-    .height = 8,
-    .paletteNum = 12,
-    .baseBlock = 0x0155,
-};
-
-static const struct WindowTemplate sWindowTemplate_GiftSelect_2Options ALIGNED(4) = {
-    .bg = 0,
-    .tilemapLeft = 22,
-    .tilemapTop = 13,
-    .width = 6,
-    .height = 6,
-    .paletteNum = 12,
-    .baseBlock = 0x0155,
-};
-
-static const struct WindowTemplate sWindowTemplate_GiftSelect_1Option ALIGNED(4) = {
-    .bg = 0,
-    .tilemapLeft = 22,
-    .tilemapTop = 15,
-    .width = 6,
-    .height = 4,
-    .paletteNum = 12,
-    .baseBlock = 0x0155,
-};
-
-#include "data/strings/mystery_gift_menu_items.h"
-
-
-static const struct ListMenuItem sListMenuItems_CardsOrNews[] ALIGNED(4) = {
-    { gText_WonderCards, 0 },
-    { gText_WonderNews, 1 },
-    { gText_MysteryGiftCancel2, LIST_CANCEL },
-};
-
-static const struct ListMenuItem sListMenuItems_WirelessOrFriend[] ALIGNED(4) = {
-    { gText_WirelessCommunication, 0 },
-    { gText_Friend2, 1 },
-    { gText_MysteryGiftCancel2, LIST_CANCEL },
-};
-
-static const struct ListMenuTemplate sListMenuTemplate_ThreeOptions ALIGNED(4) = {
-    .items = NULL,
-    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
-    .itemPrintFunc = NULL,
-    .totalItems = 3,
-    .maxShowed = 3,
-    .windowId = 0,
-    .header_X = 0,
-    .item_X = 11,
-    .cursor_X = 1,
-    .upText_Y = 2,
-    .cursorPal = 2,
-    .fillValue = 1,
-    .cursorShadowPal = 3,
-    .lettersSpacing = 0,
-    .itemVerticalPadding = 0,
-    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
-    .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
-};
-
-#include "data/strings/mystery_gift_menu_actions.h"
-
-
-static const struct ListMenuItem sListMenuItems_ReceiveSendToss[] ALIGNED(4) = {
-    { gText_Receive, 0 },
-    { gText_Send, 1 },
-    { gText_Toss, 2 },
-    { gText_MysteryGiftCancel2, LIST_CANCEL },
-};
-
-static const struct ListMenuItem sListMenuItems_ReceiveToss[] ALIGNED(4) = {
-    { gText_Receive, 0 },
-    { gText_Toss, 2 },
-    { gText_MysteryGiftCancel2, LIST_CANCEL },
-};
-
-static const struct ListMenuItem sListMenuItems_ReceiveSend[] ALIGNED(4) = {
-    { gText_Receive, 0 },
-    { gText_Send, 1 },
-    { gText_MysteryGiftCancel2, LIST_CANCEL },
-};
-
-static const struct ListMenuItem sListMenuItems_Receive[] ALIGNED(4) = {
-    { gText_Receive, 0 },
-    { gText_MysteryGiftCancel2, LIST_CANCEL },
-};
-
-static const struct ListMenuTemplate sListMenu_ReceiveSendToss ALIGNED(4) = {
-    .items = sListMenuItems_ReceiveSendToss,
-    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
-    .itemPrintFunc = NULL,
-    .totalItems = 4,
-    .maxShowed = 4,
-    .windowId = 0,
-    .header_X = 0,
-    .item_X = 10,
-    .cursor_X = 1,
-    .upText_Y = 1,
-    .cursorPal = 2,
-    .fillValue = 1,
-    .cursorShadowPal = 3,
-    .lettersSpacing = 1,
-    .itemVerticalPadding = 0,
-    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
-    .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
-};
-
-static const struct ListMenuTemplate sListMenu_ReceiveToss ALIGNED(4) = {
-    .items = sListMenuItems_ReceiveToss,
-    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
-    .itemPrintFunc = NULL,
-    .totalItems = 3,
-    .maxShowed = 3,
-    .windowId = 0,
-    .header_X = 0,
-    .item_X = 10,
-    .cursor_X = 1,
-    .upText_Y = 2,
-    .cursorPal = 2,
-    .fillValue = 1,
-    .cursorShadowPal = 3,
-    .lettersSpacing = 0,
-    .itemVerticalPadding = 0,
-    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
-    .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
-};
-
-static const struct ListMenuTemplate sListMenu_ReceiveSend ALIGNED(4) = {
-    .items = sListMenuItems_ReceiveSend,
-    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
-    .itemPrintFunc = NULL,
-    .totalItems = 3,
-    .maxShowed = 3,
-    .windowId = 0,
-    .header_X = 0,
-    .item_X = 10,
-    .cursor_X = 1,
-    .upText_Y = 2,
-    .cursorPal = 2,
-    .fillValue = 1,
-    .cursorShadowPal = 3,
-    .lettersSpacing = 1,
-    .itemVerticalPadding = 0,
-    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
-    .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
-};
-
-static const struct ListMenuTemplate sListMenu_Receive ALIGNED(4) = {
-    .items = sListMenuItems_Receive,
-    .moveCursorFunc = ListMenuDefaultCursorMoveFunc,
-    .itemPrintFunc = NULL,
-    .totalItems = 2,
-    .maxShowed = 2,
-    .windowId = 0,
-    .header_X = 0,
-    .item_X = 10,
-    .cursor_X = 1,
-    .upText_Y = 1,
-    .cursorPal = 2,
-    .fillValue = 1,
-    .cursorShadowPal = 3,
-    .lettersSpacing = 1,
-    .itemVerticalPadding = 1,
-    .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
-    .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
-};
-
-#include "data/strings/mystery_gift_menu_info.h"
-
-
-static const u8 *const sUnusedMenuTexts[] ALIGNED(4) = {
-    gText_VarietyOfEventsImportedWireless,
-    gText_WonderCardsInPossession,
-    gText_ReadNewsThatArrived,
-    gText_ReturnToTitle,
-};
-
-#include "data/strings/mystery_gift_menu_messages.h"
-
-
-static const u8 sTextColors_Header[] ALIGNED(2) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
-static const u8 sTextColors_Header_Copy[] ALIGNED(2) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
-
-
-
-// JP reuses the first three encoded kana as the e-Reader text colors.
-ALIGNED(4) static const u8 sUnusedText_Test[]  = _("あいうテスト");
-static const u8 sUnusedText_EonTicket[]  = _("むげんのチケット");
