@@ -263,13 +263,13 @@ GFX_DIRS := $(CASTFORMGFXDIR) $(wildcard $(CASTFORMGFXDIR)/*/) \
 %.png: ;
 %.pal: ;
 
-%.1bpp:   %.png | tools ; $(GFX) $< $@
-%.4bpp:   %.png | tools ; $(GFX) $< $@
-%.8bpp:   %.png | tools ; $(GFX) $< $@
-%.gbapal: %.pal | tools ; $(GFX) $< $@
-%.gbapal: %.png | tools ; $(GFX) $< $@
-%.lz:     %     | tools ; $(GFX) $< $@
-%.rl:     %     | tools ; $(GFX) $< $@
+%.1bpp:   %.png $(GFX) | tools ; $(GFX) $< $@
+%.4bpp:   %.png $(GFX) | tools ; $(GFX) $< $@
+%.8bpp:   %.png $(GFX) | tools ; $(GFX) $< $@
+%.gbapal: %.pal $(GFX) | tools ; $(GFX) $< $@
+%.gbapal: %.png $(GFX) | tools ; $(GFX) $< $@
+%.lz:     %     $(GFX) | tools ; $(GFX) $< $@
+%.rl:     %     $(GFX) | tools ; $(GFX) $< $@
 
 $(C_BUILDDIR)/libc/reent/impure.o: src/libc/reent/impure.c Makefile src/libc/rom_init.h tools/agbcc-src/libc/include/reent.h tools/agbcc-src/libc/include/sys/reent.h tools/agbcc-src/libc/include/malloc.h tools/agbcc-src/libc/include/_ansi.h
 
