@@ -1,7 +1,7 @@
 AS := tools/binutils/bin/arm-none-eabi-as
 LD := tools/binutils/bin/arm-none-eabi-ld
 OBJCOPY := tools/binutils/bin/arm-none-eabi-objcopy
-SHA1SUM := sha1sum -c
+SHA1SUM := $(shell command -v sha1sum >/dev/null 2>&1 && printf 'sha1sum' || printf 'shasum -a 1') -c
 TOOLS_DIR := tools
 BIN2C := $(TOOLS_DIR)/bin2c/bin2c
 GBAFIX := $(TOOLS_DIR)/gbafix/gbafix
@@ -50,8 +50,8 @@ NODEP ?= 0
 SETUP_PREREQS ?= 1
 ifneq (,$(MAKECMDGOALS))
   ifeq (,$(filter-out $(RULES_NO_SCAN),$(MAKECMDGOALS)))
-    NODEP := 1
-    SETUP_PREREQS := 0
+    override NODEP := 1
+    override SETUP_PREREQS := 0
   endif
 endif
 
