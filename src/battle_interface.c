@@ -558,7 +558,7 @@ static const u16 sStatusIconColors[5] =
 
 
 // JP byte-exact safari-ball text rendering on healthboxes (naked asm:
-// JP uses RenderTextFont9 and GetHealthboxElementGfxPtr, unlike US).
+// JP uses RenderTextHandleBold and GetHealthboxElementGfxPtr, unlike US).
 
 
 // JP 0x08074320: agbcc cannot retain the ROM's r8/r5 loop allocation and
@@ -961,7 +961,7 @@ static void UpdateLvlInHealthbox(u8 healthboxSpriteId, u8 lvl)
         xPos++;
     }
 
-    RenderTextFont9(gMonSpritesGfxPtr->barFontGfx, FONT_BOLD, text);
+    RenderTextHandleBold(gMonSpritesGfxPtr->barFontGfx, FONT_BOLD, text);
     for (i = 0; i < count; i++)
     {
         CpuCopy32(&gMonSpritesGfxPtr->barFontGfx[i * 64] + 32,
@@ -1002,7 +1002,7 @@ void UpdateHpTextInHealthbox(u8 healthboxSpriteId, s16 value, u8 maxOrCurrent)
         }
 
         ConvertIntToDecimalStringN(text + 6, value, STR_CONV_MODE_RIGHT_ALIGN, 3);
-        RenderTextFont9(gMonSpritesGfxPtr->barFontGfx, FONT_BOLD, text);
+        RenderTextHandleBold(gMonSpritesGfxPtr->barFontGfx, FONT_BOLD, text);
 
         for (i = 0; i < 3; i++)
         {
@@ -1036,7 +1036,7 @@ static void UpdateHpTextInHealthboxInDoubles(u8 healthboxSpriteId, s16 value, u8
         txtPtr = ConvertIntToDecimalStringN(text + 6, value, STR_CONV_MODE_RIGHT_ALIGN, 3);
         if (!maxOrCurrent)
             StringCopy(txtPtr, gText_Slash);
-        RenderTextFont9(gMonSpritesGfxPtr->barFontGfx, FONT_BOLD, text);
+        RenderTextHandleBold(gMonSpritesGfxPtr->barFontGfx, FONT_BOLD, text);
 
         for (i = var; i < var + 3; i++)
         {
@@ -1087,7 +1087,7 @@ static void PrintSafariMonInfo(u8 healthboxSpriteId, struct Pokemon *mon)
     var = 5;
     nature = GetNature(mon);
     StringCopy(&text[6], gNatureNamePointers[nature]);
-    RenderTextFont9(barFontGfx, FONT_BOLD, text);
+    RenderTextHandleBold(barFontGfx, FONT_BOLD, text);
 
     for (j = 6, i = 0; i < var; i++, j++)
     {
@@ -1119,7 +1119,7 @@ static void PrintSafariMonInfo(u8 healthboxSpriteId, struct Pokemon *mon)
     ConvertIntToDecimalStringN(&text[9], gBattleStruct->safariEscapeFactor, STR_CONV_MODE_RIGHT_ALIGN, 2);
     text[5] = CHAR_SPACE;
     text[8] = CHAR_SLASH;
-    RenderTextFont9(gMonSpritesGfxPtr->barFontGfx, FONT_BOLD, text);
+    RenderTextHandleBold(gMonSpritesGfxPtr->barFontGfx, FONT_BOLD, text);
 
     j = healthBarSpriteId; // Needed to match for some reason.
     for (j = 0; j < 5; j++)
@@ -1823,7 +1823,7 @@ __attribute__((naked)) void UpdateNickInHealthbox(u8 healthboxSpriteId, struct P
         "	adds r0, r7, #0\n\t"
         "	movs r1, #7\n\t"
         "	adds r2, r4, #0\n\t"
-        "	bl RenderTextFont9\n\t"
+        "	bl RenderTextHandleBold\n\t"
         "	movs r6, #3\n\t"
         "	cmp sb, r8\n\t"
         "	bhs _08073C72\n\t"
@@ -2260,7 +2260,7 @@ void AddTextPrinterAndCreateWindowOnHealthbox(u8 healthboxSpriteId)
 
     barFontGfx = &gMonSpritesGfxPtr->barFontGfx[0x520 + (GetBattlerPosition(gSprites[healthboxSpriteId].hMain_Battler) * 384)];
     var = 7;
-    RenderTextFont9(barFontGfx, FONT_BOLD, (u8 *)gText_SafariBalls);
+    RenderTextHandleBold(barFontGfx, FONT_BOLD, (u8 *)gText_SafariBalls);
 
     for (j = 3, i = 0; i < var; i++, j++)
     {
@@ -2344,7 +2344,7 @@ __attribute__((naked)) void UpdateLeftNoOfBallsTextOnHealthbox(u8 healthboxSprit
         "adds r0, r7, #0\n\t"
         "movs r1, #7\n\t"
         "mov r2, r8\n\t"
-        "bl RenderTextFont9\n\t"
+        "bl RenderTextHandleBold\n\t"
         "adds r7, #0x20\n\t"
         "movs r5, #4\n\t"
         "_08074390:\n\t"

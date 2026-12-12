@@ -7,7 +7,8 @@
 // loaded at once but not copied to vram yet.
 #define TEXT_SKIP_DRAW 0xFF
 
-enum {
+enum
+{
     FONT_SMALL,
     FONT_NORMAL,
     FONT_SHORT,
@@ -16,12 +17,11 @@ enum {
     FONT_SHORT_COPY_3,
     FONT_BRAILLE,
     FONT_BOLD, // JP glyph set only
-    FONT_NARROW, // US-only, absent from the JP ROM font table
-    FONT_SMALL_NARROW, // US-only, very similar to FONT_SMALL, some glyphs are narrower
 };
 
 // Return values for font functions
-enum {
+enum
+{
     RENDER_PRINT,
     RENDER_FINISH,
     RENDER_REPEAT, // Run render function again, if e.g. a control code is encountered.
@@ -29,7 +29,8 @@ enum {
 };
 
 // Text printer states read by RenderText / FontFunc_Braille
-enum {
+enum
+{
     RENDER_STATE_HANDLE_CHAR,
     RENDER_STATE_WAIT,
     RENDER_STATE_CLEAR,
@@ -39,7 +40,8 @@ enum {
     RENDER_STATE_PAUSE,
 };
 
-enum {
+enum
+{
     FONTATTR_MAX_LETTER_WIDTH,
     FONTATTR_MAX_LETTER_HEIGHT,
     FONTATTR_LETTER_SPACING,
@@ -135,6 +137,8 @@ extern TextFlags gTextFlags;
 extern bool8 gDisableTextPrinters;
 extern struct TextGlyph gCurGlyph;
 
+struct Window;
+
 void DeactivateAllTextPrinters(void);
 bool16 AddTextPrinterParameterized(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 y, u8 speed, TextPrinterCallback callback);
 bool16 AddTextPrinter(struct TextPrinterTemplate *printerTemplate, u8 speed, TextPrinterCallback callback);
@@ -156,7 +160,6 @@ bool16 TextPrinterWait(struct TextPrinter *textPrinter);
 void DrawDownArrow(u8 windowId, u16 x, u16 y, u8 bgColor, bool8 drawArrow, u8 *counter, u8 *yCoordIndex);
 s32 GetStringWidth(u8 fontId, const u8 *str, s16 letterSpacing);
 u8 RenderTextHandleBold(u8 *pixels, u8 fontId, u8 *str);
-u8 RenderTextFont9(u8 *pixels, u8 fontId, u8 *str);
 u8 DrawKeypadIcon(u8 windowId, u8 keypadIconId, u16 x, u16 y);
 u8 GetKeypadIconTileOffset(u8 keypadIconId);
 u8 GetKeypadIconWidth(u8 keypadIconId);

@@ -4,6 +4,7 @@
 extern const u16 gFontNormalLatinGlyphs[];
 extern const u8 gFontNormalLatinGlyphWidths[];
 extern const u16 gFontNormalJapaneseGlyphs[];
+extern const u16 gFontBoldJapaneseGlyphs[];
 extern const u16 gFontSmallLatinGlyphs[];
 extern const u8 gFontSmallLatinGlyphWidths[];
 extern const u16 gFontSmallJapaneseGlyphs[];

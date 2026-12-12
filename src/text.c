@@ -12,7 +12,6 @@
 #include "menu.h"
 #include "dynamic_placeholder_text_util.h"
 #include "fonts.h"
-#include "text_glyphs.h"
 
 static u16 RenderText(struct TextPrinter *);
 static u32 RenderFont(struct TextPrinter *);
@@ -22,26 +21,35 @@ static u16 FontFunc_Short(struct TextPrinter *);
 static u16 FontFunc_ShortCopy1(struct TextPrinter *);
 static u16 FontFunc_ShortCopy2(struct TextPrinter *);
 static u16 FontFunc_ShortCopy3(struct TextPrinter *);
+static void DecompressGlyph_Small(u16 glyphId);
+static u32 GetGlyphWidth_Small(u16 glyphId, bool32 isJapanese);
+static void DecompressGlyph_Normal(u16 glyphId);
+static u32 GetGlyphWidth_Normal(u16 glyphId, bool32 isJapanese);
+static void DecompressGlyph_Short(u16 glyphId);
+static u32 GetGlyphWidth_Short(u16 glyphId, bool32 isJapanese);
+static void DecompressGlyph_ShortCopy1(u16 glyphId);
+static u32 GetGlyphWidth_ShortCopy1(u16 glyphId, bool32 isJapanese);
+static void DecompressGlyph_FRLGMale(u16 glyphId);
+static u32 GetGlyphWidth_FRLGMale(u16 glyphId, bool32 isJapanese);
+static void DecompressGlyph_FRLGFemale(u16 glyphId);
+static u32 GetGlyphWidth_FRLGFemale(u16 glyphId, bool32 isJapanese);
+static void DecompressGlyph_Bold(u16 glyphId);
 
-EWRAM_DATA static struct TextPrinter sTempTextPrinter = {0};
-EWRAM_DATA static struct TextPrinter sTextPrinters[WINDOWS_MAX] = {0};
+static EWRAM_DATA struct TextPrinter sTempTextPrinter = {0};
+static EWRAM_DATA struct TextPrinter sTextPrinters[WINDOWS_MAX] = {0};
+
 static u16 sFontHalfRowLookupTable[0x51];
 static u16 sLastTextBgColor;
 static u16 sLastTextFgColor;
 static u16 sLastTextShadowColor;
-COMMON_DATA ALIGNED(4) const struct FontInfo *gFonts = NULL;
-COMMON_DATA ALIGNED(4) bool8 gDisableTextPrinters = 0;
-COMMON_DATA ALIGNED(16) struct TextGlyph gCurGlyph = {0};
-COMMON_DATA ALIGNED(4) TextFlags gTextFlags = {0};
-struct KeypadIcon
+
+COMMON_DATA const struct FontInfo *gFonts = NULL;
+COMMON_DATA bool8 gDisableTextPrinters = FALSE;
+COMMON_DATA struct TextGlyph gCurGlyph = {0};
+COMMON_DATA TextFlags gTextFlags = {0};
+
+static const u8 sFontHalfRowOffsets[] =
 {
-    u16 tileOffset;
-    u8 width;
-    u8 height;
-};
-
-
-static const u8 sFontHalfRowOffsets[] = {
     0x00, 0x01, 0x02, 0x00, 0x03, 0x04, 0x05, 0x03, 0x06, 0x07, 0x08, 0x06, 0x00, 0x01, 0x02, 0x00,
     0x09, 0x0A, 0x0B, 0x09, 0x0C, 0x0D, 0x0E, 0x0C, 0x0F, 0x10, 0x11, 0x0F, 0x09, 0x0A, 0x0B, 0x09,
     0x12, 0x13, 0x14, 0x12, 0x15, 0x16, 0x17, 0x15, 0x18, 0x19, 0x1A, 0x18, 0x12, 0x13, 0x14, 0x12,
@@ -57,39 +65,57 @@ static const u8 sFontHalfRowOffsets[] = {
     0x00, 0x01, 0x02, 0x00, 0x03, 0x04, 0x05, 0x03, 0x06, 0x07, 0x08, 0x06, 0x00, 0x01, 0x02, 0x00,
     0x09, 0x0A, 0x0B, 0x09, 0x0C, 0x0D, 0x0E, 0x0C, 0x0F, 0x10, 0x11, 0x0F, 0x09, 0x0A, 0x0B, 0x09,
     0x12, 0x13, 0x14, 0x12, 0x15, 0x16, 0x17, 0x15, 0x18, 0x19, 0x1A, 0x18, 0x12, 0x13, 0x14, 0x12,
-    0x00, 0x01, 0x02, 0x00, 0x03, 0x04, 0x05, 0x03, 0x06, 0x07, 0x08, 0x06, 0x00, 0x01, 0x02, 0x00,
+    0x00, 0x01, 0x02, 0x00, 0x03, 0x04, 0x05, 0x03, 0x06, 0x07, 0x08, 0x06, 0x00, 0x01, 0x02, 0x00
 };
+
 static const u8 sDownArrowTiles[] = INCGFX_U8("graphics/fonts/down_arrow.png", ".4bpp");
 static const u8 sDarkDownArrowTiles[] = INCGFX_U8("graphics/fonts/down_arrow_alt.png", ".4bpp");
 static const u8 sUnusedFRLGBlankedDownArrow[] = INCGFX_U8("graphics/fonts/unused_frlg_blanked_down_arrow.png", ".4bpp");
 static const u8 sUnusedFRLGDownArrow[] = INCGFX_U8("graphics/fonts/unused_frlg_down_arrow.png", ".4bpp");
 static const u8 sDownArrowYCoords[] = { 0, 1, 2, 1 };
-static const u8 sWindowVerticalScrollSpeeds[] = { 1, 2, 4, 0 };
-static const struct GlyphWidthFunc sGlyphWidthFuncs[] = {
-    { FONT_SMALL, GetGlyphWidth_Small },
-    { FONT_NORMAL, GetGlyphWidth_Normal },
-    { FONT_SHORT, GetGlyphWidth_Short },
+static const u8 sWindowVerticalScrollSpeeds[] = {
+    [OPTIONS_TEXT_SPEED_SLOW] = 1,
+    [OPTIONS_TEXT_SPEED_MID] = 2,
+    [OPTIONS_TEXT_SPEED_FAST] = 4,
+    [3] = 0,
+};
+
+static const struct GlyphWidthFunc sGlyphWidthFuncs[] =
+{
+    { FONT_SMALL,        GetGlyphWidth_Small },
+    { FONT_NORMAL,       GetGlyphWidth_Normal },
+    { FONT_SHORT,        GetGlyphWidth_Short },
     { FONT_SHORT_COPY_1, GetGlyphWidth_ShortCopy1 },
     { FONT_SHORT_COPY_2, GetGlyphWidth_FRLGMale },
     { FONT_SHORT_COPY_3, GetGlyphWidth_FRLGFemale },
 };
-static const struct KeypadIcon sKeypadIcons[] = {
-    [CHAR_A_BUTTON] = { 0x00,  8, 12 },
-    [CHAR_B_BUTTON] = { 0x01,  8, 12 },
-    [CHAR_L_BUTTON] = { 0x02, 16, 12 },
-    [CHAR_R_BUTTON] = { 0x04, 16, 12 },
-    [CHAR_START_BUTTON] = { 0x06, 24, 12 },
-    [CHAR_SELECT_BUTTON] = { 0x09, 24, 12 },
-    [CHAR_DPAD_UP] = { 0x0C,  8, 12 },
-    [CHAR_DPAD_DOWN] = { 0x0D,  8, 12 },
-    [CHAR_DPAD_LEFT] = { 0x0E,  8, 12 },
-    [CHAR_DPAD_RIGHT] = { 0x0F,  8, 12 },
-    [CHAR_DPAD_UPDOWN] = { 0x20,  8, 12 },
+
+struct
+{
+    u16 tileOffset;
+    u8 width;
+    u8 height;
+} static const sKeypadIcons[] =
+{
+    [CHAR_A_BUTTON]       = { 0x00,  8, 12 },
+    [CHAR_B_BUTTON]       = { 0x01,  8, 12 },
+    [CHAR_L_BUTTON]       = { 0x02, 16, 12 },
+    [CHAR_R_BUTTON]       = { 0x04, 16, 12 },
+    [CHAR_START_BUTTON]   = { 0x06, 24, 12 },
+    [CHAR_SELECT_BUTTON]  = { 0x09, 24, 12 },
+    [CHAR_DPAD_UP]        = { 0x0C,  8, 12 },
+    [CHAR_DPAD_DOWN]      = { 0x0D,  8, 12 },
+    [CHAR_DPAD_LEFT]      = { 0x0E,  8, 12 },
+    [CHAR_DPAD_RIGHT]     = { 0x0F,  8, 12 },
+    [CHAR_DPAD_UPDOWN]    = { 0x20,  8, 12 },
     [CHAR_DPAD_LEFTRIGHT] = { 0x21,  8, 12 },
-    [CHAR_DPAD_NONE] = { 0x22,  8, 12 },
+    [CHAR_DPAD_NONE]      = { 0x22,  8, 12 }
 };
+
 static const u8 sKeypadIconTiles[] = INCGFX_U8("graphics/fonts/keypad_icons.png", ".4bpp");
-static const struct FontInfo sFontInfos[] = {
+
+static const struct FontInfo sFontInfos[] =
+{
     [FONT_SMALL] = {
         .fontFunction = FontFunc_Small,
         .maxLetterWidth = 8,
@@ -179,15 +205,17 @@ static const struct FontInfo sFontInfos[] = {
         .shadowColor = 15,
     },
 };
-static const u8 sMenuCursorDimensions[][2] = {
-    [FONT_SMALL] = { 8, 12 },
-    [FONT_NORMAL] = { 8, 16 },
-    [FONT_SHORT] = { 6, 12 },
+
+static const u8 sMenuCursorDimensions[][2] =
+{
+    [FONT_SMALL]        = { 8, 12 },
+    [FONT_NORMAL]       = { 8, 16 },
+    [FONT_SHORT]        = { 6, 12 },
     [FONT_SHORT_COPY_1] = { 6, 12 },
     [FONT_SHORT_COPY_2] = { 6, 12 },
     [FONT_SHORT_COPY_3] = { 6, 12 },
-    [FONT_BRAILLE] = { 8, 16 },
-    [FONT_BOLD] = { 0, 0 },
+    [FONT_BRAILLE]      = { 8, 16 },
+    [FONT_BOLD]         = { 0, 0 },
 };
 
 static void SetFontsPointer(const struct FontInfo *fonts)
@@ -480,7 +508,7 @@ void DecompressGlyphTile(const void *src_, void *dest_)
     }
 }
 
-u8 GetLastTextColor(u8 colorType)
+static u8 GetLastTextColor(u8 colorType)
 {
     switch (colorType)
     {
@@ -2507,7 +2535,7 @@ static u16 RenderText(struct TextPrinter *textPrinter)
                 m4aMPlayContinue(&gMPlayInfo_BGM);
                 return RENDER_REPEAT;
             case EXT_CTRL_CODE_CLEAR:
-            case EXT_CTRL_CODE_SKIP:
+            case EXT_CTRL_CODE_SKIP_TO:
             case EXT_CTRL_CODE_CLEAR_TO:
                 textPrinter->printerTemplate.currentChar++;
                 return RENDER_REPEAT;
@@ -2673,7 +2701,7 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
             case EXT_CTRL_CODE_SHIFT_RIGHT:
             case EXT_CTRL_CODE_SHIFT_DOWN:
             case EXT_CTRL_CODE_CLEAR:
-            case EXT_CTRL_CODE_SKIP:
+            case EXT_CTRL_CODE_SKIP_TO:
             case EXT_CTRL_CODE_CLEAR_TO:
             case EXT_CTRL_CODE_MIN_LETTER_SPACING:
                 ++strPos;
@@ -2809,7 +2837,7 @@ s32 GetStringWidth(u8 fontId, const u8 *str, s16 letterSpacing)
                     localLetterSpacing = GetFontAttribute(*str, FONTATTR_LETTER_SPACING);
                 break;
             case EXT_CTRL_CODE_CLEAR:
-            case EXT_CTRL_CODE_SKIP:
+            case EXT_CTRL_CODE_SKIP_TO:
             case EXT_CTRL_CODE_CLEAR_TO:
                 ++str;
                 break;
@@ -2845,7 +2873,8 @@ s32 GetStringWidth(u8 fontId, const u8 *str, s16 letterSpacing)
         return lineWidth;
     return width;
 }
-u8 RenderTextFont9(u8 *pixels, u8 fontId, u8 *str)
+
+u8 RenderTextHandleBold(u8 *pixels, u8 fontId, u8 *str)
 {
     u8 shadowColor;
     u8 *strLocal;
@@ -2858,11 +2887,11 @@ u8 RenderTextFont9(u8 *pixels, u8 fontId, u8 *str)
 
     SaveTextColors(&colorBackup[0], &colorBackup[1], &colorBackup[2]);
 
-    fgColor = 1;
-    bgColor = 0;
-    shadowColor = 3;
+    fgColor = TEXT_COLOR_WHITE;
+    bgColor = TEXT_COLOR_TRANSPARENT;
+    shadowColor = TEXT_COLOR_LIGHT_GRAY;
 
-    GenerateFontHalfRowLookupTable(1, 0, 3);
+    GenerateFontHalfRowLookupTable(TEXT_COLOR_WHITE, TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_GRAY);
     strLocal = str;
     strPos = 0;
 
@@ -2905,7 +2934,7 @@ u8 RenderTextFont9(u8 *pixels, u8 fontId, u8 *str)
             case EXT_CTRL_CODE_SHIFT_RIGHT:
             case EXT_CTRL_CODE_SHIFT_DOWN:
             case EXT_CTRL_CODE_CLEAR:
-            case EXT_CTRL_CODE_SKIP:
+            case EXT_CTRL_CODE_SKIP_TO:
             case EXT_CTRL_CODE_CLEAR_TO:
             case EXT_CTRL_CODE_MIN_LETTER_SPACING:
                 ++strPos;
@@ -2934,13 +2963,13 @@ u8 RenderTextFont9(u8 *pixels, u8 fontId, u8 *str)
         default:
             {
                 u8 f = fontId;
-                if (f == 1)
-                    goto decompressSmall;
-                if (f != 7)
-                    goto decompressSmall;
+                if (f == FONT_NORMAL)
+                    goto decompressNormal;
+                if (f != FONT_BOLD)
+                    goto decompressNormal;
                 DecompressGlyph_Bold(temp);
                 goto decompressed;
-decompressSmall:
+decompressNormal:
                 DecompressGlyph_Normal(temp);
 decompressed:
                 CpuCopy32(gCurGlyph.gfxBufferTop, pixels, 0x20);
@@ -3028,4 +3057,183 @@ u8 GetFontAttribute(u8 fontId, u8 attributeId)
 u8 GetMenuCursorDimensionByFont(u8 fontId, u8 whichDimension)
 {
     return sMenuCursorDimensions[fontId][whichDimension];
+}
+
+static void DecompressGlyph_Small(u16 glyphId)
+{
+    const u8 *glyphs = ((const u8 *)gFontSmallJapaneseGlyphs) + (0x200 * (glyphId >> 4)) + (0x10 * (glyphId & 0xF));
+    DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
+    DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+    gCurGlyph.width = 8;
+    gCurGlyph.height = 12;
+}
+
+static u32 GetGlyphWidth_Small(u16 glyphId, bool32 isJapanese)
+{
+    return 8;
+}
+
+static void DecompressGlyph_Normal(u16 glyphId)
+{
+    const u8 *glyphs = ((const u8 *)gFontNormalJapaneseGlyphs) + (0x200 * (glyphId >> 4)) + (0x10 * (glyphId & 0xF));
+    DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
+    DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+    gCurGlyph.width = 8;
+    gCurGlyph.height = 16;
+}
+
+static u32 GetGlyphWidth_Normal(u16 glyphId, bool32 isJapanese)
+{
+    return 8;
+}
+
+static void DecompressGlyph_Short(u16 glyphId)
+{
+    if (glyphId == 0)
+    {
+        u8 color = GetLastTextColor(2);
+        s32 i = 0;
+        u8 *buf = (u8 *)gCurGlyph.gfxBufferTop;
+        u32 v = (color << 4) | color;
+        for (; i < 0x80; i++)
+        {
+            *(u8 *)((u32)i + (u32)buf) = v;
+            gCurGlyph.width = 10;
+            gCurGlyph.height = 12;
+        }
+    }
+    else
+    {
+        u32 hi = (glyphId >> 3) * 0x200;
+        u32 lo = (glyphId & 7) * 0x20;
+        const u8 *glyphs = ((const u8 *)gFontShortJapaneseGlyphs) + hi + lo;
+        DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
+        DecompressGlyphTile(glyphs + 0x10, (u8 *)gCurGlyph.gfxBufferTop + 0x20);
+        DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+        DecompressGlyphTile(glyphs + 0x110, (u8 *)gCurGlyph.gfxBufferBottom + 0x20);
+        gCurGlyph.width = gFontShortJapaneseGlyphWidths[glyphId];
+        gCurGlyph.height = 12;
+    }
+}
+
+static u32 GetGlyphWidth_Short(u16 glyphId, bool32 isJapanese)
+{
+    if (glyphId == 0)
+        return 10;
+    return gFontShortJapaneseGlyphWidths[glyphId];
+}
+
+static void DecompressGlyph_ShortCopy1(u16 glyphId)
+{
+    if (glyphId == 0)
+    {
+        u8 color = GetLastTextColor(2);
+        s32 i = 0;
+        u8 *buf = (u8 *)gCurGlyph.gfxBufferTop;
+        u32 v = (color << 4) | color;
+        for (; i < 0x80; i++)
+        {
+            *(u8 *)((u32)i + (u32)buf) = v;
+            gCurGlyph.width = 10;
+            gCurGlyph.height = 12;
+        }
+    }
+    else
+    {
+        u32 hi = (glyphId >> 3) * 0x200;
+        u32 lo = (glyphId & 7) * 0x20;
+        const u8 *glyphs = ((const u8 *)gFontShortJapaneseGlyphs) + hi + lo;
+        DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
+        DecompressGlyphTile(glyphs + 0x10, (u8 *)gCurGlyph.gfxBufferTop + 0x20);
+        DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+        DecompressGlyphTile(glyphs + 0x110, (u8 *)gCurGlyph.gfxBufferBottom + 0x20);
+        gCurGlyph.width = 10;
+        gCurGlyph.height = 12;
+    }
+}
+
+static u32 GetGlyphWidth_ShortCopy1(u16 glyphId, bool32 isJapanese)
+{
+    return 10;
+}
+
+static void DecompressGlyph_FRLGMale(u16 glyphId)
+{
+    if (glyphId == 0)
+    {
+        u8 color = GetLastTextColor(2);
+        s32 i = 0;
+        u8 *buf = (u8 *)gCurGlyph.gfxBufferTop;
+        u32 v = (color << 4) | color;
+        for (; i < 0x80; i++)
+        {
+            *(u8 *)((u32)i + (u32)buf) = v;
+            gCurGlyph.width = 10;
+            gCurGlyph.height = 12;
+        }
+    }
+    else
+    {
+        u32 hi = (glyphId >> 3) * 0x200;
+        u32 lo = (glyphId & 7) * 0x20;
+        const u8 *glyphs = ((const u8 *)gFontFRLGMaleJapaneseGlyphs) + hi + lo;
+        DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
+        DecompressGlyphTile(glyphs + 0x10, (u8 *)gCurGlyph.gfxBufferTop + 0x20);
+        DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+        DecompressGlyphTile(glyphs + 0x110, (u8 *)gCurGlyph.gfxBufferBottom + 0x20);
+        gCurGlyph.width = gFontFRLGMaleJapaneseGlyphWidths[glyphId];
+        gCurGlyph.height = 12;
+    }
+}
+
+static u32 GetGlyphWidth_FRLGMale(u16 glyphId, bool32 isJapanese)
+{
+    if (glyphId == 0)
+        return 10;
+    return gFontFRLGMaleJapaneseGlyphWidths[glyphId];
+}
+
+static void DecompressGlyph_FRLGFemale(u16 glyphId)
+{
+    if (glyphId == 0)
+    {
+        u8 color = GetLastTextColor(2);
+        s32 i = 0;
+        u8 *buf = (u8 *)gCurGlyph.gfxBufferTop;
+        u32 v = (color << 4) | color;
+        for (; i < 0x80; i++)
+        {
+            *(u8 *)((u32)i + (u32)buf) = v;
+            gCurGlyph.width = 10;
+            gCurGlyph.height = 12;
+        }
+    }
+    else
+    {
+        u32 hi = (glyphId >> 3) * 0x200;
+        u32 lo = (glyphId & 7) * 0x20;
+        const u8 *glyphs = ((const u8 *)gFontFRLGFemaleJapaneseGlyphs) + hi + lo;
+        DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
+        DecompressGlyphTile(glyphs + 0x10, (u8 *)gCurGlyph.gfxBufferTop + 0x20);
+        DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+        DecompressGlyphTile(glyphs + 0x110, (u8 *)gCurGlyph.gfxBufferBottom + 0x20);
+        gCurGlyph.width = gFontFRLGFemaleJapaneseGlyphWidths[glyphId];
+        gCurGlyph.height = 12;
+    }
+}
+
+static u32 GetGlyphWidth_FRLGFemale(u16 glyphId, bool32 isJapanese)
+{
+    if (glyphId == 0)
+        return 10;
+    return gFontFRLGFemaleJapaneseGlyphWidths[glyphId];
+}
+
+static void DecompressGlyph_Bold(u16 glyphId)
+{
+    const u8 *glyphs = ((const u8 *)gFontBoldJapaneseGlyphs) + (0x200 * (glyphId >> 4)) + (0x10 * (glyphId & 0xF));
+    DecompressGlyphTile(glyphs, gCurGlyph.gfxBufferTop);
+    DecompressGlyphTile(glyphs + 0x100, gCurGlyph.gfxBufferBottom);
+    gCurGlyph.width = 8;
+    gCurGlyph.height = 12;
 }

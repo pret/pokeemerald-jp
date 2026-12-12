@@ -2972,7 +2972,7 @@ static __attribute__((naked)) void DrawResultsTextWindow(const u8 *text, u8 spri
         "	ldr r0, [r0, #8]\n\t"
         "	movs r1, #1\n\t"
         "	adds r2, r4, #0\n\t"
-        "	bl RenderTextFont9\n\t"
+        "	bl RenderTextHandleBold\n\t"
         "	adds r0, r5, #0\n\t"
         "	bl StringLength\n\t"
         "	lsls r0, r0, #0x18\n\t"
