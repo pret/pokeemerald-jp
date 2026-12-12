@@ -55,8 +55,10 @@ Map scripts and local text live in `data/maps/<Map>/scripts.inc`.
 Shared scripts and text use `data/scripts/` and `data/text/`. The
 explicit includes preserve JP physical order even when it differs
 from US. Map JSON is the source for generated event, header and
-connection includes; the build regenerates these in their canonical
-map directories. Layout data is collected in `data/layouts/layouts.inc`.
+connection includes. Edit the JSON and templates. Run `make generated`
+to regenerate maps, layouts, constants and data headers without building
+the ROM. A normal build generates them before dependency scanning.
+`make clean-generated` removes these derived files.
 
 Assembly text uses `tools/preproc` and `charmap.txt` to reproduce the
 original game encoding. C text uses `_` or `__` according to the

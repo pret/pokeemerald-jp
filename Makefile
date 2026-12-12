@@ -36,13 +36,14 @@ CFLAGS := -mthumb-interwork -O2 -fhex-asm
 .DEFAULT_GOAL := all
 
 # Build host tools through the same dedicated makefile chain as pokeemerald.
+AUTO_GEN_TARGETS :=
 include make_tools.mk
 
 .SUFFIXES:
 .SECONDARY:
 .DELETE_ON_ERROR:
 
-RULES_NO_SCAN += clean clean-mon-icon-assets generated
+RULES_NO_SCAN += clean clean-generated clean-mon-icon-assets generated
 .PHONY: $(RULES_NO_SCAN)
 
 NODEP ?= 0
@@ -251,6 +252,7 @@ JP_RAYQUAZA_SCENE_DATA := $(addprefix $(JP_RAYQUAZA_SCENE_DIR)/,scene_3/rayquaza
 $(foreach ray_scene_asset,$(JP_RAYQUAZA_SCENE_DATA),$(eval $(ray_scene_asset) := defined))
 
 C_SUBDIR := src
+DATA_SRC_SUBDIR = src/data
 
 ASM_SUBDIR := asm
 ASFILE := $(wildcard $(ASM_SUBDIR)/*.s)
@@ -276,48 +278,6 @@ C_DEFAULT_CPP_OBJECTS := $(filter-out $(C_BUILDDIR)/libc/%,$(C_OBJECTS))
 $(C_OBJECTS): Makefile
 # Track the compiler's public headers as well as the project include graph.
 $(C_DEFAULT_CPP_OBJECTS): $(C_SDK_HEADERS)
-
-# Generate world and facility encounters and slot constants from the shared JSON.
-JP_GENERATED_WILD_ENCOUNTER_HEADERS := src/data/wild_encounters.h include/constants/wild_encounter.h
-
-src/data/wild_encounters.h: src/data/wild_encounters.json src/data/wild_encounters.json.txt | tools
-	$(JSONPROC) $^ $@
-
-include/constants/wild_encounter.h: src/data/wild_encounters.json src/data/wild_encounters.constants.json.txt | tools
-	$(JSONPROC) $^ $@
-
-$(C_BUILDDIR)/wild_encounter.o $(C_BUILDDIR)/wild_encounter.d: $(JP_GENERATED_WILD_ENCOUNTER_HEADERS)
-# Dependency scanners must be able to open the generated public constants.
-$(C_OBJECTS:.o=.d): | include/constants/wild_encounter.h
-
-JP_GENERATED_HEAL_LOCATION_HEADERS := src/data/heal_locations.h include/constants/heal_locations.h
-
-src/data/heal_locations.h: src/data/heal_locations.json src/data/heal_locations.json.txt | tools
-	$(JSONPROC) $^ $@
-
-include/constants/heal_locations.h: src/data/heal_locations.json src/data/heal_locations.constants.json.txt | tools
-	$(JSONPROC) $^ $@
-
-$(C_BUILDDIR)/heal_location.o: $(JP_GENERATED_HEAL_LOCATION_HEADERS)
-
-$(OBJ_DIR)/data/event_scripts.o $(OBJ_DIR)/data/event_scripts.d: include/constants/heal_locations.h
-
-JP_GENERATED_REGION_MAP_HEADERS := src/data/region_map/region_map_entries.h include/constants/region_map_sections.h
-src/data/region_map/region_map_entries.h: src/data/region_map/region_map_sections.json src/data/region_map/region_map_sections.json.txt | tools
-	$(JSONPROC) $^ $@
-
-include/constants/region_map_sections.h: src/data/region_map/region_map_sections.json src/data/region_map/region_map_sections.constants.json.txt | tools
-	$(JSONPROC) $^ $@
-
-$(C_BUILDDIR)/region_map.d: $(JP_GENERATED_REGION_MAP_HEADERS) include/constants/heal_locations.h
-
-
-$(C_BUILDDIR)/region_map.o: $(JP_GENERATED_REGION_MAP_HEADERS) include/constants/heal_locations.h
-
-$(OBJ_DIR)/data/event_scripts.d: include/constants/region_map_sections.h
-
-$(OBJ_DIR)/data/event_scripts.o: include/constants/region_map_sections.h
-
 
 # Match the official flash library builds: agb_flash uses -O (not -O2).
 $(C_BUILDDIR)/agb_flash.o: CFLAGS := -O -mthumb-interwork -fhex-asm
@@ -423,13 +383,8 @@ all: $(ROM)
 compare: $(ROM)
 	$(SHA1SUM) rom_jp.sha1
 
-clean: clean-tools
+clean: clean-tools clean-generated
 	rm -rf build $(ROM) $(ELF)
-	rm -f $(MAP_GROUPS)
-	rm -f $(MAP_EVENTS)
-	rm -f $(JP_GENERATED_WILD_ENCOUNTER_HEADERS)
-	rm -f $(JP_GENERATED_HEAL_LOCATION_HEADERS)
-	rm -f $(JP_GENERATED_REGION_MAP_HEADERS)
 	rm -f $(JP_SLOT_MACHINE_INTERMEDIATES)
 	rm -f $(JP_MON_MARKINGS_ASSETS)
 	rm -f $(JP_USE_POKEBLOCK_ASSETS) $(JP_USE_POKEBLOCK_INTERMEDIATES)
@@ -456,7 +411,6 @@ clean: clean-tools
 # All build artifacts wait for the host-tool chain, so a fresh checkout can
 # safely use `make -j` without racing the C/asset rules against tool builds.
 $(OBJFILE) $(ELF) $(ROM): | tools
-$(OBJFILE): | include/constants/region_map_sections.h
 
 # Match pokeemerald's generic LZ77 asset rule; generated dependencies
 # track the resources required by each source file.
@@ -599,12 +553,6 @@ ifneq ($(NODEP),1)
 -include $(wildcard $(ASM_DEPFILES))
 endif
 
-$(C_BUILDDIR)/pokenav_region_map.d: include/constants/region_map_sections.h
-
-
-$(C_BUILDDIR)/field_specials.d: include/constants/heal_locations.h
-
-
 $(C_BUILDDIR)/pokenav_conditions_gfx_tail.o: CPPFLAGS += -DPOKENAV_CONDITIONS_GFX_TAIL
 
 
@@ -721,11 +669,18 @@ $(C_BUILDDIR)/mon_markings.o: src/mon_markings.c charmap.txt $(JP_MON_MARKINGS_C
 
 include graphics_file_rules.mk
 include map_data_rules.mk
+include json_data_rules.mk
 include audio_rules.mk
 
-AUTO_GEN_TARGETS += $(JP_GENERATED_WILD_ENCOUNTER_HEADERS) $(JP_GENERATED_HEAL_LOCATION_HEADERS) $(JP_GENERATED_REGION_MAP_HEADERS)
+# Allow a direct 'make generated' before any host executables exist.
+$(AUTO_GEN_TARGETS): | tools
+
 generated: $(AUTO_GEN_TARGETS)
 	@:
+
+clean-generated:
+	@rm -f $(AUTO_GEN_TARGETS)
+	@echo "rm -f <AUTO_GEN_TARGETS>"
 
 JP_MON_ICON_GFX := graphics/pokemon/abra/icon.png.4bpp \
 	graphics/pokemon/absol/icon.png.4bpp \
