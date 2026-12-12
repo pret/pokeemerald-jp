@@ -433,7 +433,6 @@ clean: clean-tools
 	rm -f $(JP_SLOT_MACHINE_INTERMEDIATES)
 	rm -f $(JP_MON_MARKINGS_ASSETS)
 	rm -f $(JP_USE_POKEBLOCK_ASSETS) $(JP_USE_POKEBLOCK_INTERMEDIATES)
-	rm -f $(JP_FLDEFF_MISC_ASSETS)
 	rm -f $(JP_BATTLE_ANIM_FAMILY_ASSETS) $(JP_BATTLE_ANIM_FAMILY_INTERMEDIATES)
 	rm -f $(JP_EVOLUTION_SCENE_ASSETS) $(JP_EVOLUTION_SCENE_INTERMEDIATES) $(JP_EVOLUTION_SPARKLE_ASSETS) $(JP_EVOLUTION_SPARKLE_INTERMEDIATES)
 	rm -f $(JP_BATTLE_ENTRY_ASSETS) $(JP_BATTLE_ENTRY_INTERMEDIATES)
@@ -475,9 +474,6 @@ graphics/easy_chat/%.png.gbapal: graphics/easy_chat/%.png | tools
 	$(GFX) $< $@
 
 graphics/easy_chat/%.pal.gbapal: graphics/easy_chat/%.pal | tools
-	$(GFX) $< $@
-
-graphics/rotating_gates/%.png.4bpp: graphics/rotating_gates/%.png | tools
 	$(GFX) $< $@
 
 graphics/battle_frontier/factory_screen/%.png.4bpp: graphics/battle_frontier/factory_screen/%.png | tools
@@ -1170,49 +1166,6 @@ clean: clean-mon-icon-assets
 .PHONY: clean-mon-icon-assets
 clean-mon-icon-assets:
 	rm -f $(JP_MON_ICON_ASSETS)
-
-JP_FLDEFF_MISC_ASSETS := graphics/field_effects/pics/secret_power_cave.png_mwidth_2__mheight_2.4bpp \
-	graphics/field_effects/palettes/secret_power_cave.pal.gbapal \
-	graphics/field_effects/pics/secret_power_shrub.png_mwidth_2__mheight_2.4bpp \
-	graphics/field_effects/pics/secret_power_tree.png_mwidth_2__mheight_2.4bpp \
-	graphics/field_effects/palettes/secret_power_plant.pal.gbapal \
-	graphics/field_effects/pics/sand_pillar/0.png.4bpp \
-	graphics/field_effects/pics/sand_pillar/1.png.4bpp \
-	graphics/field_effects/pics/sand_pillar/2.png.4bpp \
-	graphics/field_effects/pics/record_mix_lights.png_mwidth_4__mheight_1.4bpp \
-	graphics/field_effects/palettes/record_mix_lights.pal.gbapal
-
-graphics/field_effects/pics/secret_power_cave.png_mwidth_2__mheight_2.4bpp: graphics/field_effects/pics/secret_power_cave.png | tools
-	$(GFX) $< $@ -mwidth 2 -mheight 2
-
-graphics/field_effects/palettes/secret_power_cave.pal.gbapal: graphics/field_effects/palettes/secret_power_cave.pal | tools
-	$(GFX) $< $@
-
-graphics/field_effects/pics/secret_power_shrub.png_mwidth_2__mheight_2.4bpp: graphics/field_effects/pics/secret_power_shrub.png | tools
-	$(GFX) $< $@ -mwidth 2 -mheight 2
-
-graphics/field_effects/pics/secret_power_tree.png_mwidth_2__mheight_2.4bpp: graphics/field_effects/pics/secret_power_tree.png | tools
-	$(GFX) $< $@ -mwidth 2 -mheight 2
-
-graphics/field_effects/palettes/secret_power_plant.pal.gbapal: graphics/field_effects/palettes/secret_power_plant.pal | tools
-	$(GFX) $< $@
-
-graphics/field_effects/pics/sand_pillar/0.png.4bpp: graphics/field_effects/pics/sand_pillar/0.png | tools
-	$(GFX) $< $@
-
-graphics/field_effects/pics/sand_pillar/1.png.4bpp: graphics/field_effects/pics/sand_pillar/1.png | tools
-	$(GFX) $< $@
-
-graphics/field_effects/pics/sand_pillar/2.png.4bpp: graphics/field_effects/pics/sand_pillar/2.png | tools
-	$(GFX) $< $@
-
-graphics/field_effects/pics/record_mix_lights.png_mwidth_4__mheight_1.4bpp: graphics/field_effects/pics/record_mix_lights.png | tools
-	$(GFX) $< $@ -mwidth 4 -mheight 1
-
-graphics/field_effects/palettes/record_mix_lights.pal.gbapal: graphics/field_effects/palettes/record_mix_lights.pal | tools
-	$(GFX) $< $@
-
-$(C_BUILDDIR)/fldeff_misc.o: $(JP_FLDEFF_MISC_ASSETS) include/fldeff_misc.h include/constants/field_effects.h include/event_object_movement.h
 
 JP_BATTLE_ANIM_FAMILY_ASSETS := graphics/interface/blank.png.4bpp.lz \
 	graphics/battle_anims/sprites/bubble.png.4bpp.lz \

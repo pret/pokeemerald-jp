@@ -18,8 +18,6 @@
 #define GATE_ROT_ACW(arm, longArm) GATE_ROT(ROTATE_ANTICLOCKWISE, arm, longArm)
 #define GATE_ROT_NONE 255
 
-#define ROTATING_GATE_DATA __attribute__((section(".rodata.rotating_gate_data")))
-
 static void SpriteCallback_RotatingGate(struct Sprite *sprite);
 static u8 RotatingGate_CreateGate(u8 gateId, s16 deltaX, s16 deltaY);
 static void RotatingGate_HideGatesOutsideViewport(struct Sprite *sprite);
@@ -80,7 +78,7 @@ struct RotatingGatePuzzle
 };
 
 // Fortree
-static const struct RotatingGatePuzzle sRotatingGate_FortreePuzzleConfig[] ROTATING_GATE_DATA =
+static const struct RotatingGatePuzzle sRotatingGate_FortreePuzzleConfig[] =
 {
     { 6,  7, GATE_SHAPE_T2, GATE_ORIENTATION_90},
     { 9, 15, GATE_SHAPE_T2, GATE_ORIENTATION_180},
@@ -93,7 +91,7 @@ static const struct RotatingGatePuzzle sRotatingGate_FortreePuzzleConfig[] ROTAT
 };
 
 // Trick House
-static const struct RotatingGatePuzzle sRotatingGate_TrickHousePuzzleConfig[] ROTATING_GATE_DATA =
+static const struct RotatingGatePuzzle sRotatingGate_TrickHousePuzzleConfig[] =
 {
     {14,  5, GATE_SHAPE_T1, GATE_ORIENTATION_90},
     {10,  6, GATE_SHAPE_L2, GATE_ORIENTATION_180},
@@ -113,16 +111,16 @@ static const struct RotatingGatePuzzle sRotatingGate_TrickHousePuzzleConfig[] RO
 
 STATIC_ASSERT(MAX_GATES <= (2 * NUM_TEMP_VARS), TooManyRotatingGates);
 
-static const u8 sRotatingGateTiles_1[] ROTATING_GATE_DATA = INCGFX_U8("graphics/rotating_gates/l1.png", ".4bpp");
-static const u8 sRotatingGateTiles_2[] ROTATING_GATE_DATA = INCGFX_U8("graphics/rotating_gates/l2.png", ".4bpp");
-static const u8 sRotatingGateTiles_3[] ROTATING_GATE_DATA = INCGFX_U8("graphics/rotating_gates/l3.png", ".4bpp");
-static const u8 sRotatingGateTiles_4[] ROTATING_GATE_DATA = INCGFX_U8("graphics/rotating_gates/l4.png", ".4bpp");
-static const u8 sRotatingGateTiles_5[] ROTATING_GATE_DATA = INCGFX_U8("graphics/rotating_gates/t1.png", ".4bpp");
-static const u8 sRotatingGateTiles_6[] ROTATING_GATE_DATA = INCGFX_U8("graphics/rotating_gates/t2.png", ".4bpp");
-static const u8 sRotatingGateTiles_7[] ROTATING_GATE_DATA = INCGFX_U8("graphics/rotating_gates/t3.png", ".4bpp");
-static const u8 sRotatingGateTiles_8[] ROTATING_GATE_DATA = INCGFX_U8("graphics/rotating_gates/t4.png", ".4bpp");
+static const u8 sRotatingGateTiles_1[] = INCGFX_U8("graphics/rotating_gates/l1.png", ".4bpp");
+static const u8 sRotatingGateTiles_2[] = INCGFX_U8("graphics/rotating_gates/l2.png", ".4bpp");
+static const u8 sRotatingGateTiles_3[] = INCGFX_U8("graphics/rotating_gates/l3.png", ".4bpp");
+static const u8 sRotatingGateTiles_4[] = INCGFX_U8("graphics/rotating_gates/l4.png", ".4bpp");
+static const u8 sRotatingGateTiles_5[] = INCGFX_U8("graphics/rotating_gates/t1.png", ".4bpp");
+static const u8 sRotatingGateTiles_6[] = INCGFX_U8("graphics/rotating_gates/t2.png", ".4bpp");
+static const u8 sRotatingGateTiles_7[] = INCGFX_U8("graphics/rotating_gates/t3.png", ".4bpp");
+static const u8 sRotatingGateTiles_8[] = INCGFX_U8("graphics/rotating_gates/t4.png", ".4bpp");
 
-static const struct OamData sOamData_RotatingGateLarge ROTATING_GATE_DATA =
+static const struct OamData sOamData_RotatingGateLarge =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -139,7 +137,7 @@ static const struct OamData sOamData_RotatingGateLarge ROTATING_GATE_DATA =
     .affineParam = 0,
 };
 
-static const struct OamData sOamData_RotatingGateRegular ROTATING_GATE_DATA =
+static const struct OamData sOamData_RotatingGateRegular =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -156,7 +154,7 @@ static const struct OamData sOamData_RotatingGateRegular ROTATING_GATE_DATA =
     .affineParam = 0,
 };
 
-static const struct SpriteSheet sRotatingGatesGraphicsTable[] ROTATING_GATE_DATA =
+static const struct SpriteSheet sRotatingGatesGraphicsTable[] =
 {
     {sRotatingGateTiles_1, sizeof(sRotatingGateTiles_1), ROTATING_GATE_TILE_TAG + GATE_SHAPE_L1},
     {sRotatingGateTiles_2, sizeof(sRotatingGateTiles_2), ROTATING_GATE_TILE_TAG + GATE_SHAPE_L2},
@@ -169,165 +167,165 @@ static const struct SpriteSheet sRotatingGatesGraphicsTable[] ROTATING_GATE_DATA
     {NULL},
 };
 
-static const union AnimCmd sSpriteAnim_RotatingGateLarge[] ROTATING_GATE_DATA =
+static const union AnimCmd sSpriteAnim_RotatingGateLarge[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sSpriteAnim_RotatingGateRegular[] ROTATING_GATE_DATA =
+static const union AnimCmd sSpriteAnim_RotatingGateRegular[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_RotatingGateLarge[] ROTATING_GATE_DATA =
+static const union AnimCmd *const sSpriteAnimTable_RotatingGateLarge[] =
 {
     sSpriteAnim_RotatingGateLarge,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_RotatingGateRegular[] ROTATING_GATE_DATA =
+static const union AnimCmd *const sSpriteAnimTable_RotatingGateRegular[] =
 {
     sSpriteAnim_RotatingGateRegular,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_Rotated0[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_Rotated0[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_Rotated90[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_Rotated90[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -64, 0),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_Rotated180[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_Rotated180[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -128, 0),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_Rotated270[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_Rotated270[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 64, 0),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise0to90[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise0to90[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -4, 16),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise90to180[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise90to180[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -64, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -4, 16),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise180to270[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise180to270[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -128, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -4, 16),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise270to360[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise270to360[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 64, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -4, 16),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise360to270[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise360to270[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 4, 16),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise270to180[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise270to180[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 64, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 4, 16),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise180to90[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise180to90[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -128, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 4, 16),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise90to0[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise90to0[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -64, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 4, 16),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise0to90Faster[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise0to90Faster[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -8, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise90to180Faster[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise90to180Faster[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -64, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -8, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise180to270Faster[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise180to270Faster[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -128, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -8, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise270to360Faster[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingClockwise270to360Faster[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 64, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -8, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise360to270Faster[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise360to270Faster[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 8, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise270to180Faster[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise270to180Faster[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 64, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 8, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise180to90Faster[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise180to90Faster[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -128, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 8, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise90to0Faster[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_RotatingAnticlockwise90to0Faster[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, -64, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 8, 8),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sSpriteAffineAnimTable_RotatingGate[] ROTATING_GATE_DATA =
+static const union AffineAnimCmd *const sSpriteAffineAnimTable_RotatingGate[] =
 {
     sSpriteAffineAnim_Rotated0,
     sSpriteAffineAnim_Rotated90,
@@ -351,7 +349,7 @@ static const union AffineAnimCmd *const sSpriteAffineAnimTable_RotatingGate[] RO
     sSpriteAffineAnim_RotatingClockwise270to360Faster,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_RotatingGateLarge ROTATING_GATE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_RotatingGateLarge =
 {
     .tileTag = ROTATING_GATE_TILE_TAG,
     .paletteTag = TAG_NONE,
@@ -362,7 +360,7 @@ static const struct SpriteTemplate sSpriteTemplate_RotatingGateLarge ROTATING_GA
     .callback = SpriteCallback_RotatingGate,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_RotatingGateRegular ROTATING_GATE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_RotatingGateRegular =
 {
     .tileTag = ROTATING_GATE_TILE_TAG,
     .paletteTag = TAG_NONE,
@@ -373,7 +371,7 @@ static const struct SpriteTemplate sSpriteTemplate_RotatingGateRegular ROTATING_
     .callback = SpriteCallback_RotatingGate,
 };
 
-static const u8 sRotatingGate_RotationInfoNorth[4 * 4] ROTATING_GATE_DATA =
+static const u8 sRotatingGate_RotationInfoNorth[4 * 4] =
 {
     GATE_ROT_NONE,                 GATE_ROT_NONE,                 GATE_ROT_NONE,                  GATE_ROT_NONE,
     GATE_ROT_CW(GATE_ARM_WEST, 1), GATE_ROT_CW(GATE_ARM_WEST, 0), GATE_ROT_ACW(GATE_ARM_EAST, 0), GATE_ROT_ACW(GATE_ARM_EAST, 1),
@@ -381,7 +379,7 @@ static const u8 sRotatingGate_RotationInfoNorth[4 * 4] ROTATING_GATE_DATA =
     GATE_ROT_NONE,                 GATE_ROT_NONE,                 GATE_ROT_NONE,                  GATE_ROT_NONE,
 };
 
-static const u8 sRotatingGate_RotationInfoSouth[4 * 4] ROTATING_GATE_DATA =
+static const u8 sRotatingGate_RotationInfoSouth[4 * 4] =
 {
     GATE_ROT_NONE,                  GATE_ROT_NONE,                  GATE_ROT_NONE,                 GATE_ROT_NONE,
     GATE_ROT_NONE,                  GATE_ROT_NONE,                  GATE_ROT_NONE,                 GATE_ROT_NONE,
@@ -389,7 +387,7 @@ static const u8 sRotatingGate_RotationInfoSouth[4 * 4] ROTATING_GATE_DATA =
     GATE_ROT_NONE,                  GATE_ROT_NONE,                  GATE_ROT_NONE,                 GATE_ROT_NONE,
 };
 
-static const u8 sRotatingGate_RotationInfoWest[4 * 4] ROTATING_GATE_DATA =
+static const u8 sRotatingGate_RotationInfoWest[4 * 4] =
 {
     GATE_ROT_NONE, GATE_ROT_ACW(GATE_ARM_NORTH, 1), GATE_ROT_NONE, GATE_ROT_NONE,
     GATE_ROT_NONE, GATE_ROT_ACW(GATE_ARM_NORTH, 0), GATE_ROT_NONE, GATE_ROT_NONE,
@@ -397,7 +395,7 @@ static const u8 sRotatingGate_RotationInfoWest[4 * 4] ROTATING_GATE_DATA =
     GATE_ROT_NONE, GATE_ROT_CW(GATE_ARM_SOUTH, 1),  GATE_ROT_NONE, GATE_ROT_NONE,
 };
 
-static const u8 sRotatingGate_RotationInfoEast[4 * 4] ROTATING_GATE_DATA =
+static const u8 sRotatingGate_RotationInfoEast[4 * 4] =
 {
     GATE_ROT_NONE, GATE_ROT_NONE, GATE_ROT_CW(GATE_ARM_NORTH, 1),  GATE_ROT_NONE,
     GATE_ROT_NONE, GATE_ROT_NONE, GATE_ROT_CW(GATE_ARM_NORTH, 0),  GATE_ROT_NONE,
@@ -405,17 +403,17 @@ static const u8 sRotatingGate_RotationInfoEast[4 * 4] ROTATING_GATE_DATA =
     GATE_ROT_NONE, GATE_ROT_NONE, GATE_ROT_ACW(GATE_ARM_SOUTH, 1), GATE_ROT_NONE,
 };
 
-static const struct Coords8 sRotatingGate_ArmPositionsClockwiseRotation[] ROTATING_GATE_DATA =
+static const struct Coords8 sRotatingGate_ArmPositionsClockwiseRotation[] =
 {
     { 0, -1 }, { 1, -2 }, { 0, 0 }, { 1, 0 }, { -1, 0 }, { -1, 1 }, { -1, -1 }, { -2, -1 },
 };
 
-static const struct Coords8 sRotatingGate_ArmPositionsAntiClockwiseRotation[] ROTATING_GATE_DATA =
+static const struct Coords8 sRotatingGate_ArmPositionsAntiClockwiseRotation[] =
 {
     { -1, -1 }, { -1, -2 }, { 0, -1 }, { 1, -1 }, { 0, 0 }, { 0, 1 }, { -1, 0 }, { -2, 0 },
 };
 
-static const u8 sRotatingGate_ArmLayout[][4 * 2] ROTATING_GATE_DATA =
+static const u8 sRotatingGate_ArmLayout[][4 * 2] =
 {
     { 1, 0, 1, 0, 0, 0, 0, 0 },
     { 1, 1, 1, 0, 0, 0, 0, 0 },
@@ -431,9 +429,9 @@ static const u8 sRotatingGate_ArmLayout[][4 * 2] ROTATING_GATE_DATA =
     { 1, 1, 1, 1, 1, 1, 0, 0 },
 };
 
-static u8 sRotatingGate_GateSpriteIds[ROTATING_GATE_PUZZLE_MAX] __attribute__((section(".bss.sRotatingGate_GateSpriteIds"), aligned(1), used)) = {0};
-static const struct RotatingGatePuzzle *sRotatingGate_PuzzleConfig __attribute__((section(".bss.sRotatingGate_PuzzleConfig"), aligned(4), used)) = NULL;
-static u8 sRotatingGate_PuzzleCount __attribute__((section(".bss.sRotatingGate_PuzzleCount"), aligned(1), used)) = 0;
+static EWRAM_DATA u8 sRotatingGate_GateSpriteIds[ROTATING_GATE_PUZZLE_MAX] = {0};
+static EWRAM_DATA const struct RotatingGatePuzzle *sRotatingGate_PuzzleConfig = NULL;
+static EWRAM_DATA u8 sRotatingGate_PuzzleCount = 0;
 
 static s32 GetCurrentMapRotatingGatePuzzleType(void)
 {

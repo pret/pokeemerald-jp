@@ -1954,10 +1954,9 @@ SECTIONS {
         src/contest_util.o(.rodata);
         src/pokemon_size_record.o(.rodata);
         src/give_gift_ribbon_to_party.o(.rodata);
-        src/fldeff_misc.o(.rodata.fldeff_misc_data);
-        src/field_special_scene.o(.rodata.field_special_scene_data);
-        . = ALIGN(4);
-        src/rotating_gate.o(.rodata.rotating_gate_data);
+        src/fldeff_misc.o(.rodata);
+        src/field_special_scene.o(.rodata);
+        src/rotating_gate.o(.rodata);
         src/item_use.o(.rodata.item_use_data);
         src/battle_anim_effects_1.o(.rodata);
         src/battle_anim_effects_2.o(.rodata);

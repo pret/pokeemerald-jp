@@ -42,16 +42,15 @@ enum
     EXIT_PORTHOLE,
 };
 
-// JP: these tables live in the JP data section; wired via ld_script_jp.txt
-static const s8 sTruckCamera_HorizontalTable[] __attribute__((section(".rodata.field_special_scene_data"), aligned(1))) = {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, -1, -1, -1, 0};
+static const s8 sTruckCamera_HorizontalTable[] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 2, 2, -1, -1, -1, 0};
 
-static const u8 sSSTidalSailEastMovementScript[] __attribute__((section(".rodata.field_special_scene_data"), aligned(1))) =
+static const u8 sSSTidalSailEastMovementScript[] =
 {
     MOVEMENT_ACTION_WALK_FAST_RIGHT,
     MOVEMENT_ACTION_STEP_END
 };
 
-static const u8 sSSTidalSailWestMovementScript[] __attribute__((section(".rodata.field_special_scene_data"), aligned(1))) =
+static const u8 sSSTidalSailWestMovementScript[] =
 {
     MOVEMENT_ACTION_WALK_FAST_LEFT,
     MOVEMENT_ACTION_STEP_END
@@ -77,7 +76,7 @@ static s16 GetTruckCameraBobbingY(int time)
 // Box 1 has 30 added to the time so it jumps earlier, and
 // box 2 has the return value multiplied by less, so it doesn't
 // jump as high.
-s16 GetTruckBoxYMovement(int time)
+static s16 GetTruckBoxYMovement(int time)
 {
     if (!((time + 120) % 180))
         return -1;
@@ -354,7 +353,7 @@ void Task_HandlePorthole(u8 taskId)
     }
 }
 
-void ShowSSTidalWhileSailing(void)
+static void ShowSSTidalWhileSailing(void)
 {
     // JP: uses AddPseudoEventObject + GetJumpInPlaceMovementAction instead of
     // the US CreateObjectGraphicsSprite + GetFaceDirectionAnimNum pair.
