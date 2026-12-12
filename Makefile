@@ -46,7 +46,7 @@ include make_tools.mk
 .SECONDARY:
 .DELETE_ON_ERROR:
 
-RULES_NO_SCAN += clean clean-generated generated
+RULES_NO_SCAN += libagbsyscall clean clean-generated generated
 .PHONY: $(RULES_NO_SCAN)
 
 NODEP ?= 0
@@ -176,6 +176,7 @@ compare: $(ROM)
 	$(SHA1SUM) rom_jp.sha1
 
 clean: clean-tools clean-generated
+	@$(MAKE) clean -C libagbsyscall
 	rm -rf build $(ROM) $(ELF)
 	rm -f $(JP_DIRECT_SOUND_ASSETS)
 	rm -f $(foreach dir,$(patsubst %/,%,$(GFX_DIRS)),$(dir)/*.4bpp $(dir)/*.gbapal)
@@ -201,8 +202,17 @@ $(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt $(RAMSCRGEN) | tools
 
 LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld
 
-$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt $(LD_SCRIPT_DEPS) tools/agbcc/lib/libgcc.a $(GBAFIX) $(LD)
-	cd $(OBJ_DIR) && ../../$(LD) -T ../../ld_script_jp.txt -Map ../../$*.map -o ../../$@ $(OBJFILE_REL) -L ../../tools/agbcc/lib -lgcc
+SYSCALL_LIB := libagbsyscall/libagbsyscall.a
+
+libagbsyscall:
+	@$(MAKE) -C libagbsyscall TOOLCHAIN=$(TOOLCHAIN) MODERN=$(MODERN)
+
+# The submake checks member inputs while the ELF depends on the archive timestamp.
+$(SYSCALL_LIB): libagbsyscall
+	@test -s $@
+
+$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt $(LD_SCRIPT_DEPS) tools/agbcc/lib/libgcc.a $(SYSCALL_LIB) $(GBAFIX) $(LD)
+	cd $(OBJ_DIR) && ../../$(LD) -T ../../ld_script_jp.txt -Map ../../$*.map -o ../../$@ $(OBJFILE_REL) -L ../../tools/agbcc/lib -lgcc -L../../libagbsyscall -lagbsyscall
 	$(GBAFIX) -t"$(TITLE)" -c$(GAMECODE) -m01 --silent $@
 
 $(OBJ_DIR)/asm/%.o: $(ASM_SUBDIR)/%.s Makefile

@@ -1,17 +1,7 @@
 #include "global.h"
 #include "gba/syscall.h"
 
-#ifndef NONMATCHING
-__attribute__((naked)) u16 ArcTan2(s16 x, s16 y)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0xa\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
+#ifdef NONMATCHING
 u16 ArcTan2(s16 x, s16 y)
 {
     // Integer approximation of atan2 in 0..0xFFFF (full circle).
@@ -28,20 +18,7 @@ u16 ArcTan2(s16 x, s16 y)
         angle += 65536;
     return (u16)angle;
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void BgAffineSet(struct BgAffineSrcData *src, struct BgAffineDstData *dest, s32 count)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0xe\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void BgAffineSet(struct BgAffineSrcData *src, struct BgAffineDstData *dest, s32 count)
 {
     s32 i;
@@ -57,20 +34,7 @@ void BgAffineSet(struct BgAffineSrcData *src, struct BgAffineDstData *dest, s32 
         dest[i].dy = (s16)(cy - sy);
     }
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void CpuFastSet(const void *src, void *dest, u32 control)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0xc\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void CpuFastSet(const void *src, void *dest, u32 control)
 {
     u32 count = control & 0x1FFFFF;
@@ -88,20 +52,7 @@ void CpuFastSet(const void *src, void *dest, u32 control)
             *d32++ = *s32++;
     }
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void CpuSet(const void *src, void *dest, u32 control)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0xb\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void CpuSet(const void *src, void *dest, u32 control)
 {
     u32 count = control & 0x1FFFFF;
@@ -119,38 +70,12 @@ void CpuSet(const void *src, void *dest, u32 control)
             *d16++ = *s16++;
     }
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) s32 Div(s32 num, s32 denom)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #6\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 s32 Div(s32 num, s32 denom)
 {
     return num / denom;
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void LZ77UnCompVram(const u32 *src, void *dest)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0x12\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void LZ77UnCompVram(const u32 *src, void *dest)
 {
     const u8 *s = (const u8 *)src + 4;
@@ -187,20 +112,7 @@ void LZ77UnCompVram(const u32 *src, void *dest)
         }
     }
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void LZ77UnCompWram(const u32 *src, void *dest)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0x11\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void LZ77UnCompWram(const u32 *src, void *dest)
 {
     const u8 *s = (const u8 *)src + 4;
@@ -236,41 +148,13 @@ void LZ77UnCompWram(const u32 *src, void *dest)
         }
     }
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) int MultiBoot(struct MultiBootParam *mp)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	movs r1, #1\n\t"
-        "	svc #0x25\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 int MultiBoot(struct MultiBootParam *mp)
 {
     (void)mp;
     return 0;
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void ObjAffineSet(struct ObjAffineSrcData *src, void *dest, s32 count, s32 offset)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0xf\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void ObjAffineSet(struct ObjAffineSrcData *src, void *dest, s32 count, s32 offset)
 {
     s32 i;
@@ -283,20 +167,7 @@ void ObjAffineSet(struct ObjAffineSrcData *src, void *dest, s32 count, s32 offse
         d += (offset / 2);
     }
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void RLUnCompVram(const u32 *src, void *dest)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0x15\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void RLUnCompVram(const u32 *src, void *dest)
 {
     const u8 *s = (const u8 *)src + 4;
@@ -328,20 +199,7 @@ void RLUnCompVram(const u32 *src, void *dest)
         }
     }
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void RLUnCompWram(const u32 *src, void *dest)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0x14\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void RLUnCompWram(const u32 *src, void *dest)
 {
     const u8 *s = (const u8 *)src + 4;
@@ -371,68 +229,20 @@ void RLUnCompWram(const u32 *src, void *dest)
         }
     }
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void RegisterRamReset(u32 resetFlags)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #1\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void RegisterRamReset(u32 resetFlags)
 {
     register u32 r0 asm("r0") = resetFlags;
     __asm__ volatile("svc #1" :: "r"(r0));
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void SoftReset(u32 resetFlags)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r3, _082959F4\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r3]\n\t"
-        "	ldr r1, _082959F8\n\t"
-        "	mov sp, r1\n\t"
-        "	svc #1\n\t"
-        "	svc #0\n\t"
-        "	movs r0, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_082959F4: .4byte 0x04000208\n\t"
-        "_082959F8: .4byte gUnknown_3007F00\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void SoftReset(u32 resetFlags)
 {
     (void)resetFlags;
     __asm__("svc #0");
     __builtin_unreachable();
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) u16 Sqrt(u32 num)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #8\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 u16 Sqrt(u32 num)
 {
     u32 res = 0;
@@ -454,26 +264,9 @@ u16 Sqrt(u32 num)
     }
     return res;
 }
-#endif
 
-
-#ifndef NONMATCHING
-__attribute__((naked)) void VBlankIntrWait()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	movs r2, #0\n\t"
-        "	svc #5\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-#else
 void VBlankIntrWait(void)
 {
     __asm__ volatile("movs r2, #0\n\tsvc #5");
 }
 #endif
-
-
