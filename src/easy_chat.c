@@ -10,59 +10,9 @@
 #include "constants/easy_chat.h"
 #include "constants/species.h"
 
-#define EASY_CHAT_QUIZ_LADY_DATA __attribute__((section(".rodata.easy_chat_quiz_lady_data"), aligned(4)))
-#define EASY_CHAT_SCREEN_TEMPLATES_DATA __attribute__((section(".rodata.easy_chat_screen_templates_data"), aligned(4)))
-#define EASY_CHAT_MYSTERY_GIFT_PHRASES_DATA __attribute__((section(".rodata.easy_chat_mystery_gift_phrases_data"), aligned(4)))
-#define EASY_CHAT_BERRY_MASTER_WIFE_PHRASES_DATA __attribute__((section(".rodata.easy_chat_berry_master_wife_phrases_data"), aligned(4)))
-#define EASY_CHAT_TRIANGLE_CURSOR_PAL_DATA __attribute__((section(".rodata.easy_chat_triangle_cursor_pal_data"), aligned(4)))
-#define EASY_CHAT_TRIANGLE_CURSOR_GFX_DATA __attribute__((section(".rodata.easy_chat_triangle_cursor_gfx_data"), aligned(4)))
-#define EASY_CHAT_SCROLL_INDICATOR_GFX_DATA __attribute__((section(".rodata.easy_chat_scroll_indicator_gfx_data"), aligned(1)))
-#define EASY_CHAT_START_SELECT_BUTTONS_GFX_DATA __attribute__((section(".rodata.easy_chat_start_select_buttons_gfx_data"), aligned(1)))
-#define EASY_CHAT_RS_INTERVIEW_FRAME_PAL_DATA __attribute__((section(".rodata.easy_chat_rs_interview_frame_pal_data"), aligned(1)))
-#define EASY_CHAT_RS_INTERVIEW_FRAME_GFX_DATA __attribute__((section(".rodata.easy_chat_rs_interview_frame_gfx_data"), aligned(1)))
-#define EASY_CHAT_TEXT_INPUT_FRAME_ORANGE_PAL_DATA __attribute__((section(".rodata.easy_chat_text_input_frame_orange_pal_data"), aligned(1)))
-#define EASY_CHAT_TEXT_INPUT_FRAME_GREEN_PAL_DATA __attribute__((section(".rodata.easy_chat_text_input_frame_green_pal_data"), aligned(1)))
-#define EASY_CHAT_TEXT_INPUT_FRAME_GFX_DATA __attribute__((section(".rodata.easy_chat_text_input_frame_gfx_data"), aligned(1)))
-#define EASY_CHAT_TITLE_TEXT_PAL_DATA __attribute__((section(".rodata.easy_chat_title_text_pal_data"), aligned(1)))
-#define EASY_CHAT_TEXT_PAL_DATA __attribute__((section(".rodata.easy_chat_text_pal_data"), aligned(1)))
-#define EASY_CHAT_PHRASE_FRAME_DIMENSIONS_DATA __attribute__((section(".rodata.easy_chat_phrase_frame_dimensions_data"), aligned(1)))
-#define EASY_CHAT_BG_TEMPLATES_DATA __attribute__((section(".rodata.easy_chat_bg_templates_data"), aligned(1)))
-#define EASY_CHAT_WINDOW_TEMPLATES_DATA __attribute__((section(".rodata.easy_chat_window_templates_data"), aligned(1)))
-#define EASY_CHAT_YES_NO_WINDOW_TEMPLATE_DATA __attribute__((section(".rodata.easy_chat_yes_no_window_template_data"), aligned(1)))
-#define EASY_CHAT_KEYBOARD_ALPHABET_DATA __attribute__((section(".rodata.easy_chat_keyboard_alphabet_data"), aligned(1)))
-#define EASY_CHAT_SPRITE_SHEETS_DATA __attribute__((section(".rodata.easy_chat_sprite_sheets_data"), aligned(1)))
-#define EASY_CHAT_SPRITE_PALETTES_DATA __attribute__((section(".rodata.easy_chat_sprite_palettes_data"), aligned(1)))
-#define EASY_CHAT_COMPRESSED_SPRITE_SHEETS_DATA __attribute__((section(".rodata.easy_chat_compressed_sprite_sheets_data"), aligned(1)))
-#define EASY_CHAT_SPRITE_METADATA_DATA __attribute__((section(".rodata.easy_chat_sprite_metadata_data"), aligned(1)))
-#define EASY_CHAT_GROUP_POKEMON_DATA __attribute__((section(".rodata.easy_chat_group_pokemon_data"), aligned(1)))
-#define EASY_CHAT_GROUP_TRAINER_DATA __attribute__((section(".rodata.easy_chat_group_trainer_data"), aligned(1)))
-#define EASY_CHAT_GROUP_STATUS_DATA __attribute__((section(".rodata.easy_chat_group_status_data"), aligned(1)))
-#define EASY_CHAT_GROUP_BATTLE_DATA __attribute__((section(".rodata.easy_chat_group_battle_data"), aligned(1)))
-#define EASY_CHAT_GROUP_GREETINGS_DATA __attribute__((section(".rodata.easy_chat_group_greetings_data"), aligned(1)))
-#define EASY_CHAT_GROUP_PEOPLE_DATA __attribute__((section(".rodata.easy_chat_group_people_data"), aligned(1)))
-#define EASY_CHAT_GROUP_VOICES_DATA __attribute__((section(".rodata.easy_chat_group_voices_data"), aligned(1)))
-#define EASY_CHAT_GROUP_SPEECH_DATA __attribute__((section(".rodata.easy_chat_group_speech_data"), aligned(1)))
-#define EASY_CHAT_GROUP_ENDINGS_DATA __attribute__((section(".rodata.easy_chat_group_endings_data"), aligned(1)))
-#define EASY_CHAT_GROUP_FEELINGS_DATA __attribute__((section(".rodata.easy_chat_group_feelings_data"), aligned(1)))
-#define EASY_CHAT_GROUP_CONDITIONS_DATA __attribute__((section(".rodata.easy_chat_group_conditions_data"), aligned(1)))
-#define EASY_CHAT_GROUP_ACTIONS_DATA __attribute__((section(".rodata.easy_chat_group_actions_data"), aligned(1)))
-#define EASY_CHAT_GROUP_LIFESTYLE_DATA __attribute__((section(".rodata.easy_chat_group_lifestyle_data"), aligned(1)))
-#define EASY_CHAT_GROUP_HOBBIES_DATA __attribute__((section(".rodata.easy_chat_group_hobbies_data"), aligned(1)))
-#define EASY_CHAT_GROUP_TIME_DATA __attribute__((section(".rodata.easy_chat_group_time_data"), aligned(1)))
-#define EASY_CHAT_GROUP_MISC_DATA __attribute__((section(".rodata.easy_chat_group_misc_data"), aligned(1)))
-#define EASY_CHAT_GROUP_ADJECTIVES_DATA __attribute__((section(".rodata.easy_chat_group_adjectives_data"), aligned(1)))
-#define EASY_CHAT_GROUP_EVENTS_DATA __attribute__((section(".rodata.easy_chat_group_events_data"), aligned(1)))
-#define EASY_CHAT_GROUP_MOVE_1_DATA __attribute__((section(".rodata.easy_chat_group_move_1_data"), aligned(1)))
-#define EASY_CHAT_GROUP_MOVE_2_DATA __attribute__((section(".rodata.easy_chat_group_move_2_data"), aligned(1)))
-#define EASY_CHAT_GROUP_TRENDY_SAYING_DATA __attribute__((section(".rodata.easy_chat_group_trendy_saying_data"), aligned(1)))
-#define EASY_CHAT_GROUP_POKEMON_NATIONAL_DATA __attribute__((section(".rodata.easy_chat_group_pokemon_national_data"), aligned(1)))
-#define EASY_CHAT_GROUPS_DATA __attribute__((section(".rodata.easy_chat_groups_data"), aligned(1)))
-#define EASY_CHAT_WORDS_BY_LETTER_DATA __attribute__((section(".rodata.easy_chat_words_by_letter_data"), aligned(1)))
-#define EASY_CHAT_GROUP_NAMES_DATA __attribute__((section(".rodata.easy_chat_group_names_data"), aligned(1)))
-#define EASY_CHAT_FOOTER_OPTION_X_OFFSETS_DATA __attribute__((section(".rodata.easy_chat_footer_option_x_offsets_data"), aligned(1)))
-#define EASY_CHAT_RESTRICTED_WORD_SPECIES_DATA __attribute__((section(".rodata.easy_chat_restricted_word_species_data"), aligned(4)))
-
-extern struct EasyChatScreen *sEasyChatScreen;
+static EWRAM_DATA struct EasyChatScreen *sEasyChatScreen = NULL;
+static EWRAM_DATA struct EasyChatScreenControl *sScreenControl = NULL;
+static EWRAM_DATA struct EasyChatScreenWordData *sWordData = NULL;
 
 void sub_0811E734(struct Sprite *sprite);
 
@@ -120,7 +70,95 @@ enum
     GFXTAG_BUTTON_WINDOW,
 };
 
-static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] EASY_CHAT_SCREEN_TEMPLATES_DATA =
+// State values for sEasyChatScreen->inputState
+enum {
+    INPUTSTATE_PHRASE,
+    INPUTSTATE_MAIN_SCREEN_BUTTONS,
+    INPUTSTATE_KEYBOARD,
+    INPUTSTATE_WORD_SELECT,
+    INPUTSTATE_EXIT_PROMPT,
+    INPUTSTATE_DELETE_ALL_YES_NO,
+    INPUTSTATE_CONFIRM_WORDS_YES_NO,
+    INPUTSTATE_QUIZ_QUESTION,
+    INPUTSTATE_WAIT_FOR_MSG,
+    INPUTSTATE_START_CONFIRM_LYRICS,
+    INPUTSTATE_CONFIRM_LYRICS_YES_NO,
+};
+
+// Task states for the 'main' task, Task_EasyChatScreen
+enum {
+    MAINSTATE_FADE_IN,
+    MAINSTATE_HANDLE_INPUT,
+    MAINSTATE_RUN_FUNC,
+    MAINSTATE_TO_QUIZ_LADY,
+    MAINSTATE_EXIT,
+    MAINSTATE_WAIT_FADE_IN,
+};
+
+// IDs for supplementary Easy Chat functions
+enum {
+    ECFUNC_NONE,
+    ECFUNC_REPRINT_PHRASE,
+    ECFUNC_UPDATE_MAIN_CURSOR,
+    ECFUNC_UPDATE_MAIN_CURSOR_ON_BUTTONS,
+    ECFUNC_PROMPT_DELETE_ALL,
+    ECFUNC_PROMPT_EXIT,
+    ECFUNC_PROMPT_CONFIRM,
+    ECFUNC_CLOSE_PROMPT,
+    ECFUNC_CLOSE_PROMPT_AFTER_DELETE,
+    ECFUNC_OPEN_KEYBOARD,
+    ECFUNC_CLOSE_KEYBOARD,
+    ECFUNC_OPEN_WORD_SELECT,
+    ECFUNC_CLOSE_WORD_SELECT,
+    ECFUNC_PROMPT_CONFIRM_LYRICS,
+    ECFUNC_RETURN_TO_KEYBOARD,
+    ECFUNC_UPDATE_KEYBOARD_CURSOR,
+    ECFUNC_GROUP_NAMES_SCROLL_DOWN,
+    ECFUNC_GROUP_NAMES_SCROLL_UP,
+    ECFUNC_UPDATE_WORD_SELECT_CURSOR,
+    ECFUNC_WORD_SELECT_SCROLL_UP,
+    ECFUNC_WORD_SELECT_SCROLL_DOWN,
+    ECFUNC_WORD_SELECT_PAGE_UP,
+    ECFUNC_WORD_SELECT_PAGE_DOWN,
+    ECFUNC_SWITCH_KEYBOARD_MODE,
+    ECFUNC_EXIT,
+    ECFUNC_QUIZ_QUESTION,
+    ECFUNC_QUIZ_ANSWER,
+    ECFUNC_SET_QUIZ_QUESTION,
+    ECFUNC_SET_QUIZ_ANSWER,
+    ECFUNC_MSG_CREATE_QUIZ,
+    ECFUNC_MSG_SELECT_ANSWER,
+    ECFUNC_MSG_SONG_TOO_SHORT,
+    ECFUNC_MSG_CANT_DELETE_LYRICS,
+    ECFUNC_MSG_COMBINE_TWO_WORDS,
+    ECFUNC_MSG_CANT_EXIT,
+};
+
+static const struct
+{
+    u16 funcId;
+    MainCallback callback;
+} sQuizLadyEasyChatScreens[] =
+{
+    {
+        .funcId = ECFUNC_QUIZ_ANSWER,
+        .callback = DoQuizAnswerEasyChatScreen,
+    },
+    {
+        .funcId = ECFUNC_QUIZ_QUESTION,
+        .callback = DoQuizQuestionEasyChatScreen,
+    },
+    {
+        .funcId = ECFUNC_SET_QUIZ_ANSWER,
+        .callback = DoQuizSetAnswerEasyChatScreen,
+    },
+    {
+        .funcId = ECFUNC_SET_QUIZ_QUESTION,
+        .callback = DoQuizSetQuestionEasyChatScreen,
+    },
+};
+
+static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
 {
     {
         .type = EASY_CHAT_TYPE_PROFILE,
@@ -376,18 +414,18 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] EASY_CHAT_
     },
 };
 
-static const u16 sMysteryGiftPhrase[NUM_QUESTIONNAIRE_WORDS] EASY_CHAT_MYSTERY_GIFT_PHRASES_DATA =
+static const u16 sMysteryGiftPhrase[NUM_QUESTIONNAIRE_WORDS] =
 {
     0x143A, 0x1817, 0x2023, 0x200F,
 };
 
 // JP-only alternate questionnaire phrase. Its word IDs are deliberately retained byte-exact.
-static const u16 sMysteryGiftPhrase_JpAlternate[NUM_QUESTIONNAIRE_WORDS] EASY_CHAT_MYSTERY_GIFT_PHRASES_DATA =
+static const u16 sMysteryGiftPhrase_JpAlternate[NUM_QUESTIONNAIRE_WORDS] =
 {
     0x0A33, 0x140C, 0x143A, 0x0209,
 };
 
-static const u16 sBerryMasterWifePhrases[5][2] EASY_CHAT_BERRY_MASTER_WIFE_PHRASES_DATA =
+static const u16 sBerryMasterWifePhrases[5][2] =
 {
     {0x1421, 0x0618},
     {0x061F, 0x2204},
@@ -396,55 +434,57 @@ static const u16 sBerryMasterWifePhrases[5][2] EASY_CHAT_BERRY_MASTER_WIFE_PHRAS
     {0x281E, 0x2818},
 };
 
-// JP selects these tile-column rows with its fourFooterOptions flag.
-static const u8 sFooterOptionXOffsets[2][4] EASY_CHAT_FOOTER_OPTION_X_OFFSETS_DATA =
-{
-    {3, 10, 17, 17},
-    {3, 10, 15, 21},
-};
-
-static const u16 sRestrictedWordSpecies[] EASY_CHAT_RESTRICTED_WORD_SPECIES_DATA =
-{
-    SPECIES_DEOXYS,
-};
-
-static const u16 sTriangleCursor_Pal[16] EASY_CHAT_TRIANGLE_CURSOR_PAL_DATA =
+static const u16 sTriangleCursor_Pal[16] =
 INCGFX_U16("graphics/easy_chat/triangle_cursor.png", ".gbapal");
 
-static const u32 sTriangleCursor_Gfx[] EASY_CHAT_TRIANGLE_CURSOR_GFX_DATA =
+const u16 gEasyChatRectangleCursor_Pal[] = INCGFX_U16("graphics/easy_chat/rectangle_cursor.png", ".gbapal");
+
+static const u32 sTriangleCursor_Gfx[] =
 INCGFX_U32("graphics/easy_chat/triangle_cursor.png", ".4bpp");
 
-static const u32 sScrollIndicator_Gfx[] EASY_CHAT_SCROLL_INDICATOR_GFX_DATA =
+// JP retains this unused palette between the Easy Chat cursor graphics.
+const u16 gEasyChatUnusedCursor_Pal[] = INCGFX_U16("graphics/easy_chat/unused_cursor.pal", ".gbapal");
+const u32 gEasyChatRectangleCursor_Gfx[] = INCGFX_U32("graphics/easy_chat/rectangle_cursor.png", ".4bpp.lz");
+
+static const u32 sScrollIndicator_Gfx[] =
     INCGFX_U32("graphics/easy_chat/scroll_indicator.png", ".4bpp");
 
-static const u32 sStartSelectButtons_Gfx[] EASY_CHAT_START_SELECT_BUTTONS_GFX_DATA =
+static const u32 sStartSelectButtons_Gfx[] =
     INCGFX_U32("graphics/easy_chat/start_select_buttons.png", ".4bpp");
+
+const u16 gEasyChatButtonWindow_Pal[] = INCGFX_U16("graphics/easy_chat/button_window.png", ".gbapal");
+const u32 gEasyChatMode_Gfx[] = INCGFX_U32("graphics/easy_chat/mode.png", ".4bpp.lz");
+const u32 gEasyChatButtonWindow_Gfx[] = INCGFX_U32("graphics/easy_chat/button_window.png", ".4bpp.lz");
 
 // In Ruby/Sapphire Easy Chat screens had a black background, and when the player
 // and interviewer were present on screen the interview frame was shown behind them.
 // In Emerald the filled background leaves this retained resource unused.
-static const u16 sRSInterviewFrame_Pal[] EASY_CHAT_RS_INTERVIEW_FRAME_PAL_DATA =
+static const u16 sRSInterviewFrame_Pal[] =
     INCGFX_U16("graphics/easy_chat/interview_frame.png", ".gbapal");
 
-static const u32 sRSInterviewFrame_Gfx[] EASY_CHAT_RS_INTERVIEW_FRAME_GFX_DATA =
+static const u32 sRSInterviewFrame_Gfx[] =
     INCGFX_U32("graphics/easy_chat/interview_frame.png", ".4bpp.lz");
 
-static const u16 sTextInputFrameOrange_Pal[] EASY_CHAT_TEXT_INPUT_FRAME_ORANGE_PAL_DATA =
+const u16 gEasyChatMode_Pal[] = INCGFX_U16("graphics/easy_chat/mode.png", ".gbapal");
+const u32 gEasyChatWindow_Gfx[] = INCGFX_U32("graphics/easy_chat/window.png", ".4bpp.lz");
+const u32 gEasyChatWindow_Tilemap[] = INCGFX_U32("graphics/easy_chat/window.bin", ".lz");
+
+static const u16 sTextInputFrameOrange_Pal[] =
     INCGFX_U16("graphics/easy_chat/text_input_frame_orange.pal", ".gbapal");
 
-static const u16 sTextInputFrameGreen_Pal[] EASY_CHAT_TEXT_INPUT_FRAME_GREEN_PAL_DATA =
+static const u16 sTextInputFrameGreen_Pal[] =
     INCGFX_U16("graphics/easy_chat/text_input_frame_green.pal", ".gbapal");
 
-static const u32 sTextInputFrame_Gfx[] EASY_CHAT_TEXT_INPUT_FRAME_GFX_DATA =
+static const u32 sTextInputFrame_Gfx[] =
     INCGFX_U32("graphics/easy_chat/text_input_frame.png", ".4bpp.lz");
 
-static const u16 sTitleText_Pal[] EASY_CHAT_TITLE_TEXT_PAL_DATA =
+static const u16 sTitleText_Pal[] =
     INCGFX_U16("graphics/easy_chat/title_text.pal", ".gbapal");
 
-static const u16 sText_Pal[] EASY_CHAT_TEXT_PAL_DATA =
+static const u16 sText_Pal[] =
     INCGFX_U16("graphics/easy_chat/text.pal", ".gbapal");
 
-static const struct EasyChatPhraseFrameDimensions sPhraseFrameDimensions[] EASY_CHAT_PHRASE_FRAME_DIMENSIONS_DATA =
+static const struct EasyChatPhraseFrameDimensions sPhraseFrameDimensions[] =
 {
     // JP text uses a distinct, byte-exact set of frame dimensions.
     [FRAMEID_GENERAL_2x2] = {
@@ -512,7 +552,7 @@ static const struct EasyChatPhraseFrameDimensions sPhraseFrameDimensions[] EASY_
     },
 };
 
-static const struct BgTemplate sEasyChatBgTemplates[] EASY_CHAT_BG_TEMPLATES_DATA =
+static const struct BgTemplate sEasyChatBgTemplates[] =
 {
     {
         .bg = 0,
@@ -552,7 +592,7 @@ static const struct BgTemplate sEasyChatBgTemplates[] EASY_CHAT_BG_TEMPLATES_DAT
     },
 };
 
-static const struct WindowTemplate sEasyChatWindowTemplates[] EASY_CHAT_WINDOW_TEMPLATES_DATA =
+static const struct WindowTemplate sEasyChatWindowTemplates[] =
 {
     [WIN_TITLE] = {
         .bg = 1,
@@ -584,7 +624,7 @@ static const struct WindowTemplate sEasyChatWindowTemplates[] EASY_CHAT_WINDOW_T
     DUMMY_WIN_TEMPLATE,
 };
 
-static const struct WindowTemplate sEasyChatYesNoWindowTemplate EASY_CHAT_YES_NO_WINDOW_TEMPLATE_DATA =
+static const struct WindowTemplate sEasyChatYesNoWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 22,
@@ -595,7 +635,14 @@ static const struct WindowTemplate sEasyChatYesNoWindowTemplate EASY_CHAT_YES_NO
     .baseBlock = 0x62,
 };
 
-static const u8 *const sEasyChatKeyboardAlphabet[NUM_ALPHABET_ROWS] EASY_CHAT_KEYBOARD_ALPHABET_DATA =
+// JP selects these tile-column rows with its fourFooterOptions flag.
+static const u8 sFooterOptionXOffsets[2][4] =
+{
+    {3, 10, 17, 17},
+    {3, 10, 15, 21},
+};
+
+static const u8 *const sEasyChatKeyboardAlphabet[NUM_ALPHABET_ROWS] =
 {
     gText_EasyChatKeyboard_Hiragana1,
     gText_EasyChatKeyboard_Hiragana2,
@@ -603,7 +650,7 @@ static const u8 *const sEasyChatKeyboardAlphabet[NUM_ALPHABET_ROWS] EASY_CHAT_KE
     gText_EasyChatKeyboard_Hiragana4,
 };
 
-static const struct SpriteSheet sSpriteSheets[] EASY_CHAT_SPRITE_SHEETS_DATA =
+static const struct SpriteSheet sSpriteSheets[] =
 {
     {
         .data = sTriangleCursor_Gfx,
@@ -623,7 +670,7 @@ static const struct SpriteSheet sSpriteSheets[] EASY_CHAT_SPRITE_SHEETS_DATA =
     {0},
 };
 
-static const struct SpritePalette sSpritePalettes[] EASY_CHAT_SPRITE_PALETTES_DATA =
+static const struct SpritePalette sSpritePalettes[] =
 {
     {
         .data = sTriangleCursor_Pal,
@@ -644,7 +691,7 @@ static const struct SpritePalette sSpritePalettes[] EASY_CHAT_SPRITE_PALETTES_DA
     {0},
 };
 
-static const struct CompressedSpriteSheet sCompressedSpriteSheets[] EASY_CHAT_COMPRESSED_SPRITE_SHEETS_DATA =
+static const struct CompressedSpriteSheet sCompressedSpriteSheets[] =
 {
     {
         .data = sRSInterviewFrame_Gfx,
@@ -668,7 +715,7 @@ static const struct CompressedSpriteSheet sCompressedSpriteSheets[] EASY_CHAT_CO
     },
 };
 
-static const struct OamData sOamData_TriangleCursor EASY_CHAT_SPRITE_METADATA_DATA = {
+static const struct OamData sOamData_TriangleCursor = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -684,7 +731,7 @@ static const struct OamData sOamData_TriangleCursor EASY_CHAT_SPRITE_METADATA_DA
     .affineParam = 0,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_TriangleCursor EASY_CHAT_SPRITE_METADATA_DATA =
+static const struct SpriteTemplate sSpriteTemplate_TriangleCursor =
 {
     .tileTag = PALTAG_TRIANGLE_CURSOR,
     .paletteTag = GFXTAG_TRIANGLE_CURSOR,
@@ -695,7 +742,7 @@ static const struct SpriteTemplate sSpriteTemplate_TriangleCursor EASY_CHAT_SPRI
     .callback = sub_0811E734,
 };
 
-static const struct OamData sOamData_RectangleCursor EASY_CHAT_SPRITE_METADATA_DATA = {
+static const struct OamData sOamData_RectangleCursor = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -711,34 +758,34 @@ static const struct OamData sOamData_RectangleCursor EASY_CHAT_SPRITE_METADATA_D
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_RectangleCursor_OnGroup[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_RectangleCursor_OnGroup[] = {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_RectangleCursor_OnButton[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_RectangleCursor_OnButton[] = {
     ANIMCMD_FRAME(32, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_RectangleCursor_OnOthers[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_RectangleCursor_OnOthers[] = {
     ANIMCMD_FRAME(64, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_RectangleCursor_OnLetter[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_RectangleCursor_OnLetter[] = {
     ANIMCMD_FRAME(96, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_RectangleCursor[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd *const sAnims_RectangleCursor[] = {
     sAnim_RectangleCursor_OnGroup,
     sAnim_RectangleCursor_OnButton,
     sAnim_RectangleCursor_OnOthers,
     sAnim_RectangleCursor_OnLetter,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_RectangleCursor EASY_CHAT_SPRITE_METADATA_DATA =
+static const struct SpriteTemplate sSpriteTemplate_RectangleCursor =
 {
     .tileTag = GFXTAG_RECTANGLE_CURSOR,
     .paletteTag = PALTAG_RECTANGLE_CURSOR,
@@ -749,7 +796,7 @@ static const struct SpriteTemplate sSpriteTemplate_RectangleCursor EASY_CHAT_SPR
     .callback = sub_0811E734,
 };
 
-static const struct OamData sOamData_ModeWindow EASY_CHAT_SPRITE_METADATA_DATA = {
+static const struct OamData sOamData_ModeWindow = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -765,35 +812,35 @@ static const struct OamData sOamData_ModeWindow EASY_CHAT_SPRITE_METADATA_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_ModeWindow_Hidden[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_ModeWindow_Hidden[] = {
     ANIMCMD_FRAME(96, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_ModeWindow_ToGroup[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_ModeWindow_ToGroup[] = {
     ANIMCMD_FRAME(64, 4),
     ANIMCMD_FRAME(32, 4),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_ModeWindow_ToAlphabet[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_ModeWindow_ToAlphabet[] = {
     ANIMCMD_FRAME(64, 4),
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_ModeWindow_ToHidden[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_ModeWindow_ToHidden[] = {
     ANIMCMD_FRAME(64, 4),
     ANIMCMD_FRAME(96, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_ModeWindow_Transition[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_ModeWindow_Transition[] = {
     ANIMCMD_FRAME(64, 4),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_ModeWindow[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd *const sAnims_ModeWindow[] = {
     sAnim_ModeWindow_Hidden,
     sAnim_ModeWindow_ToGroup,
     sAnim_ModeWindow_ToAlphabet,
@@ -801,7 +848,7 @@ static const union AnimCmd *const sAnims_ModeWindow[] EASY_CHAT_SPRITE_METADATA_
     sAnim_ModeWindow_Transition,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ModeWindow EASY_CHAT_SPRITE_METADATA_DATA =
+static const struct SpriteTemplate sSpriteTemplate_ModeWindow =
 {
     .tileTag = GFXTAG_MODE_WINDOW,
     .paletteTag = PALTAG_MISC_UI,
@@ -812,7 +859,7 @@ static const struct SpriteTemplate sSpriteTemplate_ModeWindow EASY_CHAT_SPRITE_M
     .callback = SpriteCallbackDummy,
 };
 
-static const struct OamData sOamData_ButtonWindow EASY_CHAT_SPRITE_METADATA_DATA = {
+static const struct OamData sOamData_ButtonWindow = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -828,7 +875,7 @@ static const struct OamData sOamData_ButtonWindow EASY_CHAT_SPRITE_METADATA_DATA
     .affineParam = 0,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ButtonWindow EASY_CHAT_SPRITE_METADATA_DATA =
+static const struct SpriteTemplate sSpriteTemplate_ButtonWindow =
 {
     .tileTag = GFXTAG_BUTTON_WINDOW,
     .paletteTag = PALTAG_MISC_UI,
@@ -839,7 +886,7 @@ static const struct SpriteTemplate sSpriteTemplate_ButtonWindow EASY_CHAT_SPRITE
     .callback = SpriteCallbackDummy,
 };
 
-static const struct OamData sOamData_StartSelectButton EASY_CHAT_SPRITE_METADATA_DATA = {
+static const struct OamData sOamData_StartSelectButton = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -855,7 +902,7 @@ static const struct OamData sOamData_StartSelectButton EASY_CHAT_SPRITE_METADATA
     .affineParam = 0,
 };
 
-static const struct OamData sOamData_ScrollIndicator EASY_CHAT_SPRITE_METADATA_DATA = {
+static const struct OamData sOamData_ScrollIndicator = {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -871,22 +918,22 @@ static const struct OamData sOamData_ScrollIndicator EASY_CHAT_SPRITE_METADATA_D
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_Frame0[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_Frame0[] = {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Frame1[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd sAnim_Frame1[] = {
     ANIMCMD_FRAME(4, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_TwoFrame[] EASY_CHAT_SPRITE_METADATA_DATA = {
+static const union AnimCmd *const sAnims_TwoFrame[] = {
     sAnim_Frame0,
     sAnim_Frame1,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_StartSelectButton EASY_CHAT_SPRITE_METADATA_DATA =
+static const struct SpriteTemplate sSpriteTemplate_StartSelectButton =
 {
     .tileTag = GFXTAG_START_SELECT_BUTTONS,
     .paletteTag = PALTAG_MISC_UI,
@@ -897,7 +944,7 @@ static const struct SpriteTemplate sSpriteTemplate_StartSelectButton EASY_CHAT_S
     .callback = SpriteCallbackDummy,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ScrollIndicator EASY_CHAT_SPRITE_METADATA_DATA =
+static const struct SpriteTemplate sSpriteTemplate_ScrollIndicator =
 {
     .tileTag = GFXTAG_SCROLL_INDICATOR,
     .paletteTag = PALTAG_MISC_UI,
@@ -910,7 +957,30 @@ static const struct SpriteTemplate sSpriteTemplate_ScrollIndicator EASY_CHAT_SPR
 
 #include "data/easy_chat/easy_chat_groups.h"
 #include "data/easy_chat/easy_chat_words_by_letter.h"
-static const u8 *const sEasyChatGroupNamePointers[EC_NUM_GROUPS] EASY_CHAT_GROUP_NAMES_DATA = {
+const u8 gEasyChatGroupName_Pokemon[] = _("ポケモン");
+const u8 gEasyChatGroupName_Trainer[] = _("トレーナー");
+const u8 gEasyChatGroupName_Status[] = _("ステータス");
+const u8 gEasyChatGroupName_Battle[] = _("バトル");
+const u8 gEasyChatGroupName_Greetings[] = _("あいさつ");
+const u8 gEasyChatGroupName_People[] = _("ひと");
+const u8 gEasyChatGroupName_Voices[] = _("こえ");
+const u8 gEasyChatGroupName_Speech[] = _("かいわ");
+const u8 gEasyChatGroupName_Endings[] = _("むすび");
+const u8 gEasyChatGroupName_Feelings[] = _("きもち");
+const u8 gEasyChatGroupName_Conditions[] = _("じょうたい");
+const u8 gEasyChatGroupName_Actions[] = _("こうどう");
+const u8 gEasyChatGroupName_Lifestyle[] = _("せいかつ");
+const u8 gEasyChatGroupName_Hobbies[] = _("しゅみ");
+const u8 gEasyChatGroupName_Time[] = _("じかん");
+const u8 gEasyChatGroupName_Misc[] = _("あれこれ");
+const u8 gEasyChatGroupName_Adjectives[] = _("くりかえし");
+const u8 gEasyChatGroupName_Events[] = _("イベント");
+const u8 gEasyChatGroupName_Move1[] = _("わざ1");
+const u8 gEasyChatGroupName_Move2[] = _("わざ2");
+const u8 gEasyChatGroupName_TrendySaying[] = _("ナウイことば");
+const u8 gEasyChatGroupName_Pokemon2[] = _("ポケモン2");
+
+static const u8 *const sEasyChatGroupNamePointers[EC_NUM_GROUPS] = {
     [EC_GROUP_POKEMON]          = gEasyChatGroupName_Pokemon,
     [EC_GROUP_TRAINER]          = gEasyChatGroupName_Trainer,
     [EC_GROUP_STATUS]           = gEasyChatGroupName_Status,
@@ -935,99 +1005,16 @@ static const u8 *const sEasyChatGroupNamePointers[EC_NUM_GROUPS] EASY_CHAT_GROUP
     [EC_GROUP_POKEMON_NATIONAL] = gEasyChatGroupName_Pokemon2,
 };
 
-// State values for sEasyChatScreen->inputState
-enum {
-    INPUTSTATE_PHRASE,
-    INPUTSTATE_MAIN_SCREEN_BUTTONS,
-    INPUTSTATE_KEYBOARD,
-    INPUTSTATE_WORD_SELECT,
-    INPUTSTATE_EXIT_PROMPT,
-    INPUTSTATE_DELETE_ALL_YES_NO,
-    INPUTSTATE_CONFIRM_WORDS_YES_NO,
-    INPUTSTATE_QUIZ_QUESTION,
-    INPUTSTATE_WAIT_FOR_MSG,
-    INPUTSTATE_START_CONFIRM_LYRICS,
-    INPUTSTATE_CONFIRM_LYRICS_YES_NO,
-};
+const u8 gText_ThreeQuestionMarks[] = _("？？？");
 
-// Task states for the 'main' task, Task_EasyChatScreen
-enum {
-    MAINSTATE_FADE_IN,
-    MAINSTATE_HANDLE_INPUT,
-    MAINSTATE_RUN_FUNC,
-    MAINSTATE_TO_QUIZ_LADY,
-    MAINSTATE_EXIT,
-    MAINSTATE_WAIT_FADE_IN,
-};
-
-// IDs for supplementary Easy Chat functions
-enum {
-    ECFUNC_NONE,
-    ECFUNC_REPRINT_PHRASE,
-    ECFUNC_UPDATE_MAIN_CURSOR,
-    ECFUNC_UPDATE_MAIN_CURSOR_ON_BUTTONS,
-    ECFUNC_PROMPT_DELETE_ALL,
-    ECFUNC_PROMPT_EXIT,
-    ECFUNC_PROMPT_CONFIRM,
-    ECFUNC_CLOSE_PROMPT,
-    ECFUNC_CLOSE_PROMPT_AFTER_DELETE,
-    ECFUNC_OPEN_KEYBOARD,
-    ECFUNC_CLOSE_KEYBOARD,
-    ECFUNC_OPEN_WORD_SELECT,
-    ECFUNC_CLOSE_WORD_SELECT,
-    ECFUNC_PROMPT_CONFIRM_LYRICS,
-    ECFUNC_RETURN_TO_KEYBOARD,
-    ECFUNC_UPDATE_KEYBOARD_CURSOR,
-    ECFUNC_GROUP_NAMES_SCROLL_DOWN,
-    ECFUNC_GROUP_NAMES_SCROLL_UP,
-    ECFUNC_UPDATE_WORD_SELECT_CURSOR,
-    ECFUNC_WORD_SELECT_SCROLL_UP,
-    ECFUNC_WORD_SELECT_SCROLL_DOWN,
-    ECFUNC_WORD_SELECT_PAGE_UP,
-    ECFUNC_WORD_SELECT_PAGE_DOWN,
-    ECFUNC_SWITCH_KEYBOARD_MODE,
-    ECFUNC_EXIT,
-    ECFUNC_QUIZ_QUESTION,
-    ECFUNC_QUIZ_ANSWER,
-    ECFUNC_SET_QUIZ_QUESTION,
-    ECFUNC_SET_QUIZ_ANSWER,
-    ECFUNC_MSG_CREATE_QUIZ,
-    ECFUNC_MSG_SELECT_ANSWER,
-    ECFUNC_MSG_SONG_TOO_SHORT,
-    ECFUNC_MSG_CANT_DELETE_LYRICS,
-    ECFUNC_MSG_COMBINE_TWO_WORDS,
-    ECFUNC_MSG_CANT_EXIT,
-};
-
-static const struct
+static const u16 sRestrictedWordSpecies[] =
 {
-    u16 funcId;
-    MainCallback callback;
-} sQuizLadyEasyChatScreens[] EASY_CHAT_QUIZ_LADY_DATA =
-{
-    {
-        .funcId = ECFUNC_QUIZ_ANSWER,
-        .callback = DoQuizAnswerEasyChatScreen,
-    },
-    {
-        .funcId = ECFUNC_QUIZ_QUESTION,
-        .callback = DoQuizQuestionEasyChatScreen,
-    },
-    {
-        .funcId = ECFUNC_SET_QUIZ_ANSWER,
-        .callback = DoQuizSetAnswerEasyChatScreen,
-    },
-    {
-        .funcId = ECFUNC_SET_QUIZ_QUESTION,
-        .callback = DoQuizSetQuestionEasyChatScreen,
-    },
+    SPECIES_DEOXYS,
 };
 
 // Task/sprite data aliases matching the US easy_chat.c field names.
 #define tState        data[0]
 #define sAnimateCursor data[1]
-
-extern struct EasyChatScreenControl *sScreenControl;
 
 __attribute__((naked)) void DoEasyChatScreen(u8 type, u16 *words, MainCallback exitCallback, u8 displayedPersonType)
 {
@@ -12171,7 +12158,7 @@ __attribute__((naked)) bool8 InitEasyChatScreenWordData(void)
         "	movs r0, #1\n\t"
         "	b _0811F80E\n\t"
         "	.align 2, 0\n\t"
-        "_0811F804: .4byte gUnknown_2039DEC\n\t"
+        "_0811F804: .4byte sWordData\n\t"
         "_0811F808: .4byte 0x00002CE8\n\t"
         "_0811F80C:\n\t"
         "	movs r0, #0\n\t"
@@ -12200,7 +12187,7 @@ __attribute__((naked)) void sub_0811F814(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0811F82C: .4byte gUnknown_2039DEC\n\t"
+        "_0811F82C: .4byte sWordData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -12312,7 +12299,7 @@ __attribute__((naked)) void SetUnlockedEasyChatGroups(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0811F8FC: .4byte gUnknown_2039DEC\n\t"
+        "_0811F8FC: .4byte sWordData\n\t"
         "_0811F900: .4byte 0x00000864\n\t"
         "_0811F904: .4byte 0x00000866\n\t"
         ".syntax divided\n\t"
@@ -12328,7 +12315,7 @@ __attribute__((naked)) void sub_0811F908(void)
         "	ldrb r0, [r0]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_0811F910: .4byte gUnknown_2039DEC\n\t"
+        "_0811F910: .4byte sWordData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -12351,7 +12338,7 @@ __attribute__((naked)) void sub_0811F914(void)
         "	ldrb r0, [r1]\n\t"
         "	b _0811F936\n\t"
         "	.align 2, 0\n\t"
-        "_0811F930: .4byte gUnknown_2039DEC\n\t"
+        "_0811F930: .4byte sWordData\n\t"
         "_0811F934:\n\t"
         "	movs r0, #0x16\n\t"
         "_0811F936:\n\t"
@@ -12495,7 +12482,7 @@ __attribute__((naked)) void SetUnlockedWordsByAlphabet(void)
         "	b _0811FA56\n\t"
         "	.align 2, 0\n\t"
         "_0811FA18: .4byte gEasyChatWordsByLetterPointers\n\t"
-        "_0811FA1C: .4byte gUnknown_2039DEC\n\t"
+        "_0811FA1C: .4byte sWordData\n\t"
         "_0811FA20: .4byte 0x0000FFFF\n\t"
         "_0811FA24:\n\t"
         "	ldr r0, _0811FA50\n\t"
@@ -12521,7 +12508,7 @@ __attribute__((naked)) void SetUnlockedWordsByAlphabet(void)
         "	strh r0, [r2]\n\t"
         "	b _0811FA7E\n\t"
         "	.align 2, 0\n\t"
-        "_0811FA50: .4byte gUnknown_2039DEC\n\t"
+        "_0811FA50: .4byte sWordData\n\t"
         "_0811FA54:\n\t"
         "	movs r4, #1\n\t"
         "_0811FA56:\n\t"
@@ -12592,7 +12579,7 @@ __attribute__((naked)) void SetSelectedWordGroup(bool32 groupMode, u16 word)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0811FAC8: .4byte gUnknown_2039DEC\n\t"
+        "_0811FAC8: .4byte sWordData\n\t"
         "_0811FACC: .4byte 0x00002CE4\n\t"
         ".syntax divided\n\t"
     );
@@ -12619,7 +12606,7 @@ __attribute__((naked)) void sub_0811FAD0(void)
         "	ldrh r0, [r1]\n\t"
         "	b _0811FAFE\n\t"
         "	.align 2, 0\n\t"
-        "_0811FAF0: .4byte gUnknown_2039DEC\n\t"
+        "_0811FAF0: .4byte sWordData\n\t"
         "_0811FAF4: .4byte 0x00002CE4\n\t"
         "_0811FAF8: .4byte 0x00002AE4\n\t"
         "_0811FAFC:\n\t"
@@ -12644,7 +12631,7 @@ __attribute__((naked)) void sub_0811FB08(void)
         "	ldrh r0, [r0]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_0811FB14: .4byte gUnknown_2039DEC\n\t"
+        "_0811FB14: .4byte sWordData\n\t"
         "_0811FB18: .4byte 0x00002CE4\n\t"
         ".syntax divided\n\t"
     );
@@ -12717,7 +12704,7 @@ __attribute__((naked)) u16 SetSelectedWordGroup_GroupMode(u16 word)
         "	b _0811FBF0\n\t"
         "	.align 2, 0\n\t"
         "_0811FB94: .4byte gEasyChatGroups\n\t"
-        "_0811FB98: .4byte gUnknown_2039DEC\n\t"
+        "_0811FB98: .4byte sWordData\n\t"
         "_0811FB9C: .4byte 0x00002AE4\n\t"
         "_0811FBA0: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
         "_0811FBA4:\n\t"
@@ -12771,7 +12758,7 @@ __attribute__((naked)) u16 SetSelectedWordGroup_GroupMode(u16 word)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_0811FC04: .4byte gUnknown_2039DEC\n\t"
+        "_0811FC04: .4byte sWordData\n\t"
         "_0811FC08: .4byte 0x00002AE4\n\t"
         "_0811FC0C: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
         ".syntax divided\n\t"
@@ -12837,7 +12824,7 @@ __attribute__((naked)) void sub_0811FC10(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_0811FC78: .4byte gUnknown_2039DEC\n\t"
+        "_0811FC78: .4byte sWordData\n\t"
         "_0811FC7C: .4byte 0x00002AE4\n\t"
         ".syntax divided\n\t"
     );
@@ -12866,7 +12853,7 @@ __attribute__((naked)) bool8 IsEasyChatGroupUnlocked2(u8 groupId)
         "	movs r0, #1\n\t"
         "	b _0811FCB2\n\t"
         "	.align 2, 0\n\t"
-        "_0811FCA4: .4byte gUnknown_2039DEC\n\t"
+        "_0811FCA4: .4byte sWordData\n\t"
         "_0811FCA8:\n\t"
         "	adds r1, #2\n\t"
         "	adds r2, #1\n\t"

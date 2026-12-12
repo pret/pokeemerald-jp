@@ -418,15 +418,6 @@ $(OBJFILE) $(ELF) $(ROM): | tools
 %.4bpp: %.png | tools
 	$(GFX) $< $@
 
-graphics/easy_chat/%.png.4bpp: graphics/easy_chat/%.png | tools
-	$(GFX) $< $@
-
-graphics/easy_chat/%.png.gbapal: graphics/easy_chat/%.png | tools
-	$(GFX) $< $@
-
-graphics/easy_chat/%.pal.gbapal: graphics/easy_chat/%.pal | tools
-	$(GFX) $< $@
-
 graphics/battle_frontier/factory_screen/%.png.4bpp: graphics/battle_frontier/factory_screen/%.png | tools
 	$(GFX) $< $@
 
@@ -4005,36 +3996,6 @@ $(JP_GRAPHICS_GFX_ROOT)graphics/battle_interface/healthbox_doubles_opponent.png_
 
 
 $(JP_GRAPHICS_GFX_ROOT)graphics/battle_interface/healthbox_safari.png_mwidth_8__mheight_8.4bpp.lz: $(JP_GRAPHICS_GFX_ROOT)graphics/battle_interface/healthbox_safari.png_mwidth_8__mheight_8.4bpp $(GFX)
-	@mkdir -p $(dir $@)
-	$(GFX) $< $@
-
-
-$(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/interview_frame.png.4bpp.lz: $(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/interview_frame.png.4bpp $(GFX)
-	@mkdir -p $(dir $@)
-	$(GFX) $< $@
-
-
-$(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/text_input_frame.png.4bpp.lz: $(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/text_input_frame.png.4bpp $(GFX)
-	@mkdir -p $(dir $@)
-	$(GFX) $< $@
-
-
-$(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/rectangle_cursor.png.4bpp.lz: $(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/rectangle_cursor.png.4bpp $(GFX)
-	@mkdir -p $(dir $@)
-	$(GFX) $< $@
-
-
-$(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/mode.png.4bpp.lz: $(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/mode.png.4bpp $(GFX)
-	@mkdir -p $(dir $@)
-	$(GFX) $< $@
-
-
-$(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/window.png.4bpp.lz: $(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/window.png.4bpp $(GFX)
-	@mkdir -p $(dir $@)
-	$(GFX) $< $@
-
-
-$(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/button_window.png.4bpp.lz: $(JP_GRAPHICS_GFX_ROOT)graphics/easy_chat/button_window.png.4bpp $(GFX)
 	@mkdir -p $(dir $@)
 	$(GFX) $< $@
 

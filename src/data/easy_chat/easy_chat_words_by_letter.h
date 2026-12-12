@@ -3,7 +3,7 @@
 #define DOUBLE_SPECIES_NAME EC_EMPTY_WORD, 2,
 
 // JP input groups follow the kana syllabary rather than the US alphabet.
-const u16 gEasyChatWordsByLetter_Others[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_Others[] = {
     EC_WORD_EXCL,
     EC_WORD_EXCL_EXCL,
     EC_WORD_QUES_EXCL,
@@ -17,7 +17,7 @@ const u16 gEasyChatWordsByLetter_Others[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_KTHX_BYE,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseA[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseA[] = {
     EC_WORD_HIGHS,
     EC_WORD_UH_OH,
     EC_POKEMON_NATIONAL(EKANS),
@@ -110,7 +110,7 @@ const u16 gEasyChatWordsByLetter_JapaneseA[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_NOT_VERY,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseI[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseI[] = {
     EC_MOVE(CUT),
     EC_WORD_GOOD,
     EC_POKEMON_NATIONAL(EEVEE),
@@ -175,7 +175,7 @@ const u16 gEasyChatWordsByLetter_JapaneseI[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_MOVE(ROCK_SLIDE),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseU[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseU[] = {
     EC_POKEMON_NATIONAL(ARCANINE),
     EC_WORD_URGH,
     EC_WORD_HMM,
@@ -212,7 +212,7 @@ const u16 gEasyChatWordsByLetter_JapaneseU[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_CRIES,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseE[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseE[] = {
     DOUBLE_SPECIES_NAME
     EC_POKEMON_NATIONAL(SKARMORY),
     EC_POKEMON(SKARMORY),
@@ -240,7 +240,7 @@ const u16 gEasyChatWordsByLetter_JapaneseE[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_MOVE(SMOKESCREEN),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseO[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseO[] = {
     EC_WORD_OI_OI_OI,
     EC_MOVE(PURSUIT),
     EC_MOVE(DOUBLE_SLAP),
@@ -320,7 +320,7 @@ const u16 gEasyChatWordsByLetter_JapaneseO[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_MOVE(GRUDGE),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseKa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseKa[] = {
     EC_WORD_OR,
     EC_POKEMON_NATIONAL(GROWLITHE),
     EC_WORD_CARDS,
@@ -426,7 +426,7 @@ const u16 gEasyChatWordsByLetter_JapaneseKa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_PERFECTION,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseKi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseKi[] = {
     EC_WORD_SPIRIT,
     EC_MOVE(FOCUS_ENERGY),
     EC_MOVE(FOCUS_PUNCH),
@@ -496,7 +496,7 @@ const u16 gEasyChatWordsByLetter_JapaneseKi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_FRIDAY,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseKu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseKu[] = {
     EC_WORD_GRASS,
     DOUBLE_SPECIES_NAME
     EC_POKEMON_NATIONAL(GLOOM),
@@ -536,7 +536,7 @@ const u16 gEasyChatWordsByLetter_JapaneseKu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_KID,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseKe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseKe[] = {
     DOUBLE_SPECIES_NAME
     EC_POKEMON_NATIONAL(ABRA),
     EC_POKEMON(ABRA),
@@ -557,7 +557,7 @@ const u16 gEasyChatWordsByLetter_JapaneseKe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON_NATIONAL(TAUROS),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseKo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseKo[] = {
     EC_WORD_COME_ON,
     DOUBLE_SPECIES_NAME
     EC_POKEMON_NATIONAL(MAGIKARP),
@@ -652,7 +652,7 @@ const u16 gEasyChatWordsByLetter_JapaneseKo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_COMPLETE,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseSa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseSa[] = {
     EC_WORD_THE,
     EC_WORD_MISS,
     EC_POKEMON(GARDEVOIR),
@@ -713,7 +713,7 @@ const u16 gEasyChatWordsByLetter_JapaneseSa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_WALK,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseShi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseShi[] = {
     EC_WORD_JOY,
     DOUBLE_SPECIES_NAME
     EC_POKEMON_NATIONAL(SEADRA),
@@ -806,7 +806,7 @@ const u16 gEasyChatWordsByLetter_JapaneseShi[] EASY_CHAT_WORDS_BY_LETTER_DATA = 
     EC_WORD_OVERGROW,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseSu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseSu[] = {
     EC_POKEMON_NATIONAL(SUICUNE),
     EC_WORD_SWIFT_SWIM,
     EC_MOVE(ABSORB),
@@ -855,7 +855,7 @@ const u16 gEasyChatWordsByLetter_JapaneseSu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_KEEN_EYE,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseSe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseSe[] = {
     EC_WORD_OTHER,
     EC_WORD_NATURE,
     EC_WORD_LIVING,
@@ -874,7 +874,7 @@ const u16 gEasyChatWordsByLetter_JapaneseSe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_CENTER,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseSo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseSo[] = {
     EC_WORD_ARE,
     EC_WORD_THESE_WERE,
     EC_POKEMON(WYNAUT),
@@ -900,7 +900,7 @@ const u16 gEasyChatWordsByLetter_JapaneseSo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_KIDDING,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseTa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseTa[] = {
     EC_WORD_WAS,
     EC_WORD_WERE,
     EC_POKEMON(SHIFTRY),
@@ -981,7 +981,7 @@ const u16 gEasyChatWordsByLetter_JapaneseTa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON(BELDUM),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseChi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseChi[] = {
     EC_WORD_SMALL,
     EC_MOVE2(MINIMIZE),
     EC_WORD_TCH,
@@ -1009,7 +1009,7 @@ const u16 gEasyChatWordsByLetter_JapaneseChi[] EASY_CHAT_WORDS_BY_LETTER_DATA = 
     EC_POKEMON(SWABLU),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseTsu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseTsu[] = {
     EC_WORD_FINAL,
     EC_WORD_LINK,
     EC_WORD_USE,
@@ -1044,7 +1044,7 @@ const u16 gEasyChatWordsByLetter_JapaneseTsu[] EASY_CHAT_WORDS_BY_LETTER_DATA = 
     EC_MOVE2(VINE_WHIP),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseTe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseTe[] = {
     EC_POKEMON_NATIONAL(DIGLETT),
     EC_WORD_WEREN_T,
     EC_WORD_HAVE,
@@ -1100,7 +1100,7 @@ const u16 gEasyChatWordsByLetter_JapaneseTe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_PHONE,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseTo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseTo[] = {
     EC_WORD_UP,
     EC_WORD_ITEM,
     EC_WORD_MUST_BE,
@@ -1189,7 +1189,7 @@ const u16 gEasyChatWordsByLetter_JapaneseTo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON(NUMEL),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseNa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseNa[] = {
     EC_WORD_HEY_QUES,
     EC_WORD_NONE,
     EC_WORD_NICE,
@@ -1239,7 +1239,7 @@ const u16 gEasyChatWordsByLetter_JapaneseNa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_OPPOSITE,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseNi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseNi[] = {
     EC_MOVE2(NEEDLE_ARM),
     EC_WORD_ESCAPE,
     EC_WORD_RUN_AWAY,
@@ -1265,7 +1265,7 @@ const u16 gEasyChatWordsByLetter_JapaneseNi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_POPULAR,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseNu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseNu[] = {
     EC_WORD_PLUSH_DOLL,
     EC_POKEMON_NATIONAL(QUAGSIRE),
     EC_POKEMON(SHEDINJA),
@@ -1274,7 +1274,7 @@ const u16 gEasyChatWordsByLetter_JapaneseNu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_SLIMY,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseNe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseNe[] = {
     EC_WORD_EVER,
     DOUBLE_SPECIES_NAME
     EC_POKEMON_NATIONAL(NATU),
@@ -1302,7 +1302,7 @@ const u16 gEasyChatWordsByLetter_JapaneseNe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_MOVE2(CONFUSION),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseNo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseNo[] = {
     EC_WORD_OF,
     EC_WORD_BELONGS_TO,
     EC_WORD_NO,
@@ -1322,7 +1322,7 @@ const u16 gEasyChatWordsByLetter_JapaneseNo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_MOVE2(CURSE),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseHa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseHa[] = {
     EC_WORD_HAH,
     EC_WORD_HI,
     EC_WORD_VERSION,
@@ -1417,7 +1417,7 @@ const u16 gEasyChatWordsByLetter_JapaneseHa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON(HUNTAIL),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseHi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseHi[] = {
     EC_POKEMON_NATIONAL(CLEFFA),
     EC_WORD_AIYEEH,
     EC_POKEMON_NATIONAL(WEEDLE),
@@ -1471,7 +1471,7 @@ const u16 gEasyChatWordsByLetter_JapaneseHi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON(FEEBAS),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseFu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseFu[] = {
     EC_WORD_FIGHT,
     EC_POKEMON_NATIONAL(MOLTRES),
     EC_WORD_FASHION,
@@ -1541,7 +1541,7 @@ const u16 gEasyChatWordsByLetter_JapaneseFu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_MOVE2(ERUPTION),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseHe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseHe[] = {
     EC_WORD_HEY,
     EC_POKEMON(CORPHISH),
     EC_WORD_BABY,
@@ -1573,7 +1573,7 @@ const u16 gEasyChatWordsByLetter_JapaneseHe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_MOVE2(TRANSFORM),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseHo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseHo[] = {
     EC_MOVE2(POISON_TAIL),
     EC_WORD_POINTS,
     EC_POKEMON_NATIONAL(HO_OH),
@@ -1631,7 +1631,7 @@ const u16 gEasyChatWordsByLetter_JapaneseHo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_REALLY,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseMa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseMa[] = {
     EC_WORD_OH_DEAR,
     EC_WORD_IN,
     EC_WORD_GIVE_UP,
@@ -1702,7 +1702,7 @@ const u16 gEasyChatWordsByLetter_JapaneseMa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON_NATIONAL(MANTINE),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseMi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseMi[] = {
     EC_WORD_PARTNER,
     EC_MOVE2(SUBSTITUTE),
     EC_WORD_RIGHT,
@@ -1742,7 +1742,7 @@ const u16 gEasyChatWordsByLetter_JapaneseMi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_WE_RE,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseMu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseMu[] = {
     EC_WORD_MOOD,
     EC_POKEMON_NATIONAL(MISDREAVUS),
     EC_WORD_OLDEN,
@@ -1757,7 +1757,7 @@ const u16 gEasyChatWordsByLetter_JapaneseMu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_MMM,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseMe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseMe[] = {
     EC_MOVE2(CALM_MIND),
     EC_WORD_MAIL,
     EC_MOVE2(MEGA_DRAIN),
@@ -1785,7 +1785,7 @@ const u16 gEasyChatWordsByLetter_JapaneseMe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_IMMUNITY,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseMo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseMo[] = {
     EC_WORD_ALMOST,
     EC_WORD_BLAZE,
     EC_WORD_NEARLY,
@@ -1808,7 +1808,7 @@ const u16 gEasyChatWordsByLetter_JapaneseMo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON_NATIONAL(TANGELA),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseYa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseYa[] = {
     EC_WORD_HOO_HAH,
     EC_WORD_PROMISE,
     EC_WORD_KIND,
@@ -1835,7 +1835,7 @@ const u16 gEasyChatWordsByLetter_JapaneseYa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON_NATIONAL(YANMA),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseYu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseYu[] = {
     EC_POKEMON(SNORUNT),
     EC_WORD_TAKE,
     EC_WORD_UNION,
@@ -1850,7 +1850,7 @@ const u16 gEasyChatWordsByLetter_JapaneseYu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON(KADABRA),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseYo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseYo[] = {
     EC_WORD_WITHOUT,
     EC_WORD_YO,
     EC_MOVE2(ACID),
@@ -1881,7 +1881,7 @@ const u16 gEasyChatWordsByLetter_JapaneseYo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_WEAKENED,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseRa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseRa[] = {
     EC_POKEMON_NATIONAL(RAIKOU),
     EC_WORD_WEEK,
     DOUBLE_SPECIES_NAME
@@ -1917,7 +1917,7 @@ const u16 gEasyChatWordsByLetter_JapaneseRa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON(LANTURN),
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseRi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseRi[] = {
     EC_WORD_LEADER,
     EC_MOVE2(LEAF_BLADE),
     EC_POKEMON_NATIONAL(CHARMELEON),
@@ -1937,7 +1937,7 @@ const u16 gEasyChatWordsByLetter_JapaneseRi[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_SHIELD_DUST,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseRu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseRu[] = {
     EC_POKEMON_NATIONAL(JYNX),
     EC_WORD_ROOM,
     EC_WORD_RULE,
@@ -1951,7 +1951,7 @@ const u16 gEasyChatWordsByLetter_JapaneseRu[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_HAPPILY,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseRe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseRe[] = {
     DOUBLE_SPECIES_NAME
     EC_POKEMON_NATIONAL(MAGNETON),
     EC_POKEMON(MAGNETON),
@@ -1971,7 +1971,7 @@ const u16 gEasyChatWordsByLetter_JapaneseRe[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_RENTAL,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseRo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseRo[] = {
     EC_MOVE2(SKULL_BASH),
     DOUBLE_SPECIES_NAME
     EC_POKEMON_NATIONAL(VULPIX),
@@ -1983,7 +1983,7 @@ const u16 gEasyChatWordsByLetter_JapaneseRo[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_WORD_QUESTION,
 };
 
-const u16 gEasyChatWordsByLetter_JapaneseWa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const u16 gEasyChatWordsByLetter_JapaneseWa[] = {
     EC_WORD_YAY,
     EC_WORD_WORLD,
     EC_WORD_AWW,
@@ -2018,9 +2018,9 @@ const u16 gEasyChatWordsByLetter_JapaneseWa[] EASY_CHAT_WORDS_BY_LETTER_DATA = {
     EC_POKEMON(MACHOP),
 };
 
-static const u16 sEasyChatWordsByLetterPadding[] EASY_CHAT_WORDS_BY_LETTER_DATA = {0};
+static const u16 sEasyChatWordsByLetterPadding[] = {0};
 
-const struct EasyChatWordsByLetter gEasyChatWordsByLetterPointers[EC_NUM_ALPHABET_GROUPS + 18] EASY_CHAT_WORDS_BY_LETTER_DATA = {
+const struct EasyChatWordsByLetter gEasyChatWordsByLetterPointers[EC_NUM_ALPHABET_GROUPS + 18] = {
     {
         .words = gEasyChatWordsByLetter_Others,
         .numWords = ARRAY_COUNT(gEasyChatWordsByLetter_Others),

@@ -23,7 +23,7 @@
 #include "easy_chat_group_trendy_saying.h"
 #include "easy_chat_group_pokemon2.h"
 
-const struct EasyChatGroup gEasyChatGroups[] EASY_CHAT_GROUPS_DATA = {
+const struct EasyChatGroup gEasyChatGroups[] = {
     [EC_GROUP_POKEMON] =
     {
         .wordData = {.valueList = gEasyChatGroup_Pokemon},

@@ -4,7 +4,6 @@
 #include "item_menu.h"
 #include "constants/songs.h"
 
-#define STRINGS_QUESTION_MARKS __attribute__((section(".rodata.strings_question_marks"), aligned(1)))
 #define STRINGS_CONTEST_RESULTS __attribute__((section(".rodata.strings_contest_results"), aligned(1)))
 
 
@@ -38,7 +37,6 @@
 #define STRINGS_MAIN_MENU __attribute__((section(".rodata.strings_main_menu")))
 #define STRINGS_EASY_CHAT_MESSAGES __attribute__((section(".rodata.strings_easy_chat_messages"), aligned(1)))
 #define STRINGS_EASY_CHAT __attribute__((section(".rodata.strings_easy_chat")))
-#define STRINGS_EASY_CHAT_GROUP_NAMES __attribute__((section(".rodata.easy_chat_group_names_data"), aligned(1)))
 #define STRINGS_SCRIPT_MENU_TEXT __attribute__((section(".rodata.strings_script_menu_text"), aligned(1)))
 #define STRINGS_ELEVATOR_TEXT __attribute__((section(".rodata.strings_elevator_text"), aligned(1)))
 #define STRINGS_MENU_PRICE_TEXT __attribute__((section(".rodata.strings_menu_price_text"), aligned(1)))
@@ -58,7 +56,6 @@
 #define STRINGS_EXPANDED_PLACEHOLDER_TEXT __attribute__((section(".rodata.strings_expanded_placeholder_text"), aligned(1), used))
 #define STRINGS_POKEMON_NAMES_TEXT __attribute__((section(".rodata.strings_pokemon_names_text"), aligned(1), used))
 
-STRINGS_QUESTION_MARKS const u8 gText_ThreeQuestionMarks[] = _("？？？");
 STRINGS_CONTEST_RESULTS const u8 gText_CDot[] = _("C,");
 STRINGS_CONTEST_RESULTS const u8 gText_BDot[] = _("B,");
 STRINGS_CONTEST_RESULTS const u8 gText_AnnouncingResults[] = _("けっか　はっぴょう！");
@@ -2227,29 +2224,6 @@ STRINGS_POKENAV_SHARED_TEXT const u8 gText_RibbonsF700[] = _("リボン　{DYNAM
 STRINGS_POKENAV_SHARED_TEXT const u8 gText_PokemonMaleLv2[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW 5 1 6}♂{COLOR_HIGHLIGHT_SHADOW 2 1 3}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
 STRINGS_POKENAV_SHARED_TEXT const u8 gText_PokemonFemaleLv2[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW 7 1 8}♀{COLOR_HIGHLIGHT_SHADOW 2 1 3}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
 STRINGS_POKENAV_SHARED_TEXT const u8 gText_PokemonNoGenderLv2[] = _("{DYNAMIC 0}　　/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
-
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Pokemon[] = _("ポケモン");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Trainer[] = _("トレーナー");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Status[] = _("ステータス");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Battle[] = _("バトル");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Greetings[] = _("あいさつ");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_People[] = _("ひと");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Voices[] = _("こえ");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Speech[] = _("かいわ");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Endings[] = _("むすび");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Feelings[] = _("きもち");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Conditions[] = _("じょうたい");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Actions[] = _("こうどう");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Lifestyle[] = _("せいかつ");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Hobbies[] = _("しゅみ");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Time[] = _("じかん");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Misc[] = _("あれこれ");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Adjectives[] = _("くりかえし");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Events[] = _("イベント");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Move1[] = _("わざ1");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Move2[] = _("わざ2");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_TrendySaying[] = _("ナウイことば");
-STRINGS_EASY_CHAT_GROUP_NAMES const u8 gEasyChatGroupName_Pokemon2[] = _("ポケモン2");
 
 STRINGS_EASY_CHAT const u8 gText_CombineFourWordsOrPhrases[] = _("4つの　ことばを　くみあわせて");
 STRINGS_EASY_CHAT const u8 gText_AndMakeYourProfile[] = _("プロフィールを　つくろう！");

@@ -1,7 +1,7 @@
 #include "constants/species.h"
 
 // Retain the JP kana order and two trailing alignment bytes.
-const u16 gEasyChatGroup_Pokemon2[] EASY_CHAT_GROUP_POKEMON_NATIONAL_DATA = {
+const u16 gEasyChatGroup_Pokemon2[] = {
     SPECIES_EKANS,
     SPECIES_ARBOK,
     SPECIES_SEAKING,
@@ -255,4 +255,4 @@ const u16 gEasyChatGroup_Pokemon2[] EASY_CHAT_GROUP_POKEMON_NATIONAL_DATA = {
     SPECIES_MACHOP,
 };
 
-const u8 sEasyChatGroupPokemon2Padding[] EASY_CHAT_GROUP_POKEMON_NATIONAL_DATA = {0, 0};
+const u8 sEasyChatGroupPokemon2Padding[] = {0, 0};

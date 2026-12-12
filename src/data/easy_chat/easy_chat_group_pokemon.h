@@ -1,4 +1,4 @@
-const u16 gEasyChatGroup_Pokemon[] EASY_CHAT_GROUP_POKEMON_DATA = {
+const u16 gEasyChatGroup_Pokemon[] = {
     SPECIES_ARMALDO,
     SPECIES_BEAUTIFLY,
     SPECIES_MEDITITE,
