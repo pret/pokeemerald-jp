@@ -244,7 +244,7 @@ int main(int argc, char **argv)
             output
                 << "ifndef " << gfx_var_name << "\n"
                 << gfx_var_name << " := defined\n"
-                << gfx_rule.first << ": " << gfx_rule.second.first << "\n" << gfx_rule.second.second
+                << gfx_rule.first << ": " << gfx_rule.second.first << " $(GFX)\n" << gfx_rule.second.second
                 << "endif\n";
         }
 

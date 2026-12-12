@@ -17,7 +17,7 @@ endif
 all: mid2agb$(EXE)
 	@:
 
-mid2agb$(EXE): $(SRCS) $(HEADERS)
+mid2agb$(EXE): $(SRCS) $(HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS)
 
 clean:

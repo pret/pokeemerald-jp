@@ -19,7 +19,7 @@ endif
 all: jsonproc$(EXE)
 	@:
 
-jsonproc$(EXE): $(SRCS) $(HEADERS)
+jsonproc$(EXE): $(SRCS) $(HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(INCLUDES) $(SRCS) -o $@ $(LDFLAGS)
 
 clean:

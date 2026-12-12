@@ -12,7 +12,7 @@ endif
 all: gbafix$(EXE)
 	@:
 
-gbafix$(EXE): $(SRCS)
+gbafix$(EXE): $(SRCS) Makefile
 	$(CC) $(SRCS) -o $@ $(LDFLAGS)
 
 clean:

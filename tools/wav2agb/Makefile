@@ -16,7 +16,7 @@ BINARY = wav2agb$(EXE)
 all: $(BINARY)
 	@:
 
-$(BINARY): $(SRCS) $(HEADERS)
+$(BINARY): $(SRCS) $(HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS)
 
 clean:

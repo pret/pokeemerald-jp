@@ -17,7 +17,7 @@ endif
 all: ramscrgen$(EXE)
 	@:
 
-ramscrgen$(EXE): $(SRCS) $(HEADERS)
+ramscrgen$(EXE): $(SRCS) $(HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS)
 
 clean:
