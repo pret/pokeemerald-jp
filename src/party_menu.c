@@ -231,20 +231,21 @@ static void CB2_ReturnToPartyMenuFromWritingMail(void);
 static void Task_DisplayGaveMailFromPartyMessage(u8 taskId);
 void DoEasyChatScreen(u8 type, u16 *words, MainCallback exitCallback, u8 displayedPersonType);
 void sub_081C47A0(u8 location, MainCallback callback); // GoToBattlePyramidBagMenu
-static struct PartyMenuInternal *sPartyMenuInternal __attribute__((section(".bss.sPartyMenuInternal"), aligned(4), used)) = NULL;
-struct PartyMenu gPartyMenu __attribute__((section(".bss.gPartyMenu"), aligned(4), used)) = {0};
-static struct PartyMenuBox *sPartyMenuBoxes __attribute__((section(".bss.sPartyMenuBoxes"), aligned(4), used)) = NULL;
-static u8 *sPartyBgGfxTilemap __attribute__((section(".bss.sPartyBgGfxTilemap"), aligned(4), used)) = NULL;
-static u8 *sPartyBgTilemapBuffer __attribute__((section(".bss.sPartyBgTilemapBuffer"), aligned(4), used)) = NULL;
-bool8 gPartyMenuUseExitCallback __attribute__((section(".bss.gPartyMenuUseExitCallback"), aligned(1), used)) = 0;
-u8 gSelectedMonPartyId __attribute__((section(".bss.gSelectedMonPartyId"), aligned(1), used)) = 0;
-MainCallback gPostMenuFieldCallback __attribute__((section(".bss.gPostMenuFieldCallback"), aligned(4), used)) = NULL;
-static u16 *sSlot1TilemapBuffer __attribute__((section(".bss.sSlot1TilemapBuffer"), aligned(4), used)) = 0;
-static u16 *sSlot2TilemapBuffer __attribute__((section(".bss.sSlot2TilemapBuffer"), aligned(4), used)) = 0;
-u8 gSelectedOrderFromParty[MAX_FRONTIER_PARTY_SIZE] __attribute__((section(".bss.gSelectedOrderFromParty"), aligned(1), used)) = {0};
-static u16 sPartyMenuItemId __attribute__((section(".bss.sPartyMenuItemId"), aligned(2), used)) = 0;
-u8 gBattlePartyCurrentOrder[PARTY_SIZE / 2] __attribute__((section(".bss.gBattlePartyCurrentOrder"), aligned(1), used)) = {0};
-void (*gItemUseCB)(u8, TaskFunc) __attribute__((section(".bss.gItemUseCB"), aligned(4), used)) = NULL;
+static EWRAM_DATA struct PartyMenuInternal *sPartyMenuInternal = NULL;
+EWRAM_DATA struct PartyMenu gPartyMenu = {0};
+static EWRAM_DATA struct PartyMenuBox *sPartyMenuBoxes = NULL;
+static EWRAM_DATA u8 *sPartyBgGfxTilemap = NULL;
+static EWRAM_DATA u8 *sPartyBgTilemapBuffer = NULL;
+EWRAM_DATA bool8 gPartyMenuUseExitCallback = 0;
+EWRAM_DATA u8 gSelectedMonPartyId = 0;
+EWRAM_DATA MainCallback gPostMenuFieldCallback = NULL;
+static EWRAM_DATA u16 *sSlot1TilemapBuffer = 0; // for switching party slots
+static EWRAM_DATA u16 *sSlot2TilemapBuffer = 0; //
+EWRAM_DATA u8 gSelectedOrderFromParty[MAX_FRONTIER_PARTY_SIZE] = {0};
+static EWRAM_DATA u16 sPartyMenuItemId = 0;
+static EWRAM_DATA u16 sUnused = 0;
+EWRAM_DATA u8 gBattlePartyCurrentOrder[PARTY_SIZE / 2] = {0}; // bits 0-3 are the current pos of Slot 1, 4-7 are Slot 2, and so on
+COMMON_DATA void (*gItemUseCB)(u8, TaskFunc) = NULL;
 
 STATIC_ASSERT(sizeof(gPartyMenu) == 20, PartyMenuRuntimeJpSize);
 STATIC_ASSERT(offsetof(struct PartyMenu, data) == 14, PartyMenuDataJpOffset);

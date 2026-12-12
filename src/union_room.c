@@ -193,19 +193,20 @@ enum {
     LG_STATE_SHUTDOWN = 23,
 };
 
-static u8 sUnionRoomPlayerName[RFU_USER_NAME_LENGTH] __attribute__((section(".bss.sUnionRoomPlayerName"), aligned(1), used)) = {};
-u8 gPlayerCurrActivity __attribute__((section(".bss.gPlayerCurrActivity"), aligned(1), used)) = 0;
-static u8 sPlayerActivityGroupSize __attribute__((section(".bss.sPlayerActivityGroupSize"), aligned(1), used)) = 0;
-static union
+static EWRAM_DATA u8 sUnionRoomPlayerName[RFU_USER_NAME_LENGTH] = {};
+EWRAM_DATA u8 gPlayerCurrActivity = 0;
+static EWRAM_DATA u8 sPlayerActivityGroupSize = 0;
+static EWRAM_DATA union
 {
     struct WirelessLink_Leader *leader;
     struct WirelessLink_Group *group;
     struct WirelessLink_URoom *uRoom;
-} sWirelessLinkMain __attribute__((section(".bss.sWirelessLinkMain"), aligned(4), used)) = {};
-struct RfuGameCompatibilityData gRfuPartnerCompatibilityData __attribute__((section(".bss.gRfuPartnerCompatibilityData"), aligned(4), used)) = {};
-u16 gUnionRoomOfferedSpecies __attribute__((section(".bss.gUnionRoomOfferedSpecies"), aligned(2), used)) = 0;
-u8 gUnionRoomRequestedMonType __attribute__((section(".bss.gUnionRoomRequestedMonType"), aligned(1), used)) = 0;
-static struct UnionRoomTrade sUnionRoomTrade __attribute__((section(".bss.sUnionRoomTrade"), aligned(4), used)) = {};
+} sWirelessLinkMain = {};
+static EWRAM_DATA u32 sUnused = 0;
+EWRAM_DATA struct RfuGameCompatibilityData gRfuPartnerCompatibilityData = {};
+EWRAM_DATA u16 gUnionRoomOfferedSpecies = 0;
+EWRAM_DATA u8 gUnionRoomRequestedMonType = 0;
+static EWRAM_DATA struct UnionRoomTrade sUnionRoomTrade = {};
 static struct WirelessLink_Leader *sLeader;
 static struct WirelessLink_Group *sGroup;
 static struct WirelessLink_URoom *sURoom;

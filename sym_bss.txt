@@ -1,0 +1,136 @@
+	.include "src/main.o"
+	.include "src/malloc.o"
+	.include "src/dma3_manager.o"
+	.include "src/gpu_regs.o"
+	.include "src/bg.o"
+	.include "src/text.o"
+	.include "src/sprite.o"
+	.include "src/link.o"
+	.include "src/link_rfu_3.o"
+	.include "src/link_rfu_2.o"
+	.include "src/union_room.o"
+	.include "src/wireless_communication_status_screen.o"
+	.include "src/dodrio_berry_picking.o"
+	.include "src/rtc.o"
+	.include "src/main_menu.o"
+	.include "src/digit_obj_util.o"
+	.include "src/egg_hatch.o"
+@ Unidentified JP BSS bytes 0x03000DE4-0x03000DE8; not assumed alignment.
+	.space 0x4
+	.include "src/berry_blender.o"
+	.include "src/play_time.o"
+	.include "src/overworld.o"
+	.include "src/field_camera.o"
+	.include "src/script.o"
+	.include "src/scrcmd.o"
+	.include "src/tileset_anims.o"
+	.include "src/sound.o"
+	.include "src/field_weather.o"
+	.include "src/field_effect.o"
+	.include "src/pokemon_storage_system.o"
+	.include "src/fldeff_cut.o"
+	.include "src/script_menu.o"
+	.include "src/record_mixing.o"
+	.include "src/tv.o"
+	.align 2
+gUnknown_3001178:
+	.space 0x4
+sMessageNextTask:
+	.space 0x4
+	.include "src/region_map.o"
+	.space 0x4
+	.include "src/slot_machine.o"
+	.include "src/contest_painting.o"
+sStarterLabelWindowId:
+	.space 0x4
+gUnknown_30011FC:
+	.space 0x2
+gUnknown_30011FE:
+	.space 0x2
+gUnknown_3001200:
+	.space 0x2
+gUnknown_3001202:
+	.space 0x2
+gUnknown_3001204:
+	.space 0x4
+gUnknown_3001208:
+	.space 0x2
+gUnknown_300120A:
+	.space 0x1
+gUnknown_300120B:
+	.space 0x5
+gUnknown_3001210:
+	.space 0x30
+gUnknown_3001240:
+	.space 0x30
+gUnknown_3001270:
+	.space 0x4
+sIsSummaryAnim:
+	.space 0x4
+gUnknown_3001278:
+	.space 0x4
+gUnknown_300127C:
+	.space 0x4
+gUnknown_3001280:
+	.space 0x4
+gUnknown_3001284:
+	.space 0x4
+gUnknown_3001288:
+	.space 0x1
+gUnknown_3001289:
+	.space 0x1
+gUnknown_300128A:
+	.space 0x2
+gUnknown_300128C:
+	.space 0x4
+gUnknown_3001290:
+	.space 0x4
+sRandMonId:
+	.space 0x4
+MultiBoot_required_data:
+	.space 0x8
+	.include "src/mirage_tower.o"
+	.include "src/pokenav_conditions_gfx_tail.o"
+	.space 0x3
+	.include "src/pokenav_ribbons_summary.o"
+	.space 0x4
+sSendRecvMgr:
+	.space 0x18
+sJoyNewOrRepeated:
+	.space 0x2
+sJoyNew:
+	.space 0x2
+sSendRecvStatus:
+	.space 0x2
+sCounter1:
+	.space 0x2
+sCounter2:
+	.space 0x4
+sSavedIme:
+	.space 0x2
+sSavedIe:
+	.space 0x2
+sSavedTm3Cnt:
+	.space 0x2
+sSavedSioCnt:
+	.space 0x2
+sSavedRCnt:
+	.space 0x4
+sPlayerToMewDeltaX:
+	.space 0x2
+sPlayerToMewDeltaY:
+	.space 0x2
+sMewDirectionCandidates:
+	.space 0x4
+gUnknown_30012F8:
+	.space 0x40
+	.include "data/sound_data.o"
+	.include "src/agb_flash.o"
+	.space 0x4
+sLocked:
+	.space 0x2
+gUnknown_3001A78:
+	.space 0x18
+gUnknown_3001A90:
+	.space 0x10
+	.include "src/libc/arm/syscalls.o"

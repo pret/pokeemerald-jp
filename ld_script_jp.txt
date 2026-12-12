@@ -5,13 +5,19 @@ SECTIONS {
     ewram (NOLOAD) :
     ALIGN(4)
     {
-        INCLUDE "../../sym_ewram_jp.txt"
+        INCLUDE "sym_ewram.ld"
+        src/libc/reent/impure.o(.data);
+        src/libc/locale/locale.o(.data);
+        src/libc/stdlib/mallocr.o(.data);
+        . += 0x2c88;
     }
     . = 0x3000000;
     iwram (NOLOAD) :
     ALIGN(4)
     {
-        INCLUDE "../../sym_iwram_jp.txt"
+        INCLUDE "sym_bss.ld"
+        src/m4a.o(.bss.code);
+        INCLUDE "sym_common.ld"
     }
     . = 0x8000000;
     .text :

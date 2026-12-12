@@ -2,7 +2,6 @@
 #include "gba/gba.h"
 #include "multiboot.h"
 
-// JP ROM-resident RAM (bound in sym_iwram_jp.txt).
 extern IWRAM_DATA u16 MultiBoot_required_data[MULTIBOOT_NCHILD];
 
 static int MultiBootSend(struct MultiBootParam *mp, u16 data);

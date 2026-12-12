@@ -2,13 +2,9 @@
 #include <locale.h>
 #include "../rom_init.h"
 
-#define LIBC_LOCALE_RUNTIME_DATA __attribute__((section(".ewram.libc_locale_runtime"), aligned(4)))
-
-int __mb_cur_max LIBC_LOCALE_RUNTIME_DATA = 1;
-char lc_ctype[8] LIBC_LOCALE_RUNTIME_DATA = "C";
-char last_lc_ctype[8] LIBC_LOCALE_RUNTIME_DATA = "C";
-
-#undef LIBC_LOCALE_RUNTIME_DATA
+int __mb_cur_max = 1;
+char lc_ctype[8] = "C";
+char last_lc_ctype[8] = "C";
 
 #define LIBC_LOCALE_INIT_DATA __attribute__((section(".rodata.libc_locale_init"), aligned(4)))
 

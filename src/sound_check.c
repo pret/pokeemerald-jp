@@ -17,7 +17,7 @@ static EWRAM_DATA bool8 sSoundCheckCryState = FALSE;
 static EWRAM_DATA s32 sSoundCheckState[9] = {0};
 static EWRAM_DATA bool8 sSoundCheckReverseCry = FALSE;
 static EWRAM_DATA bool8 sSoundCheckStereoState = FALSE;
-static COMMON_DATA struct MusicPlayerInfo *sSoundCheckCryPlayer = NULL;
+COMMON_DATA struct MusicPlayerInfo *sSoundCheckCryPlayer = NULL;
 
 #include "data/sound_check.h"
 

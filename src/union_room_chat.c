@@ -209,7 +209,7 @@ enum {
     CHAT_MESSAGE_DISBAND,
 };
 
-// Chat state, EWRAM 0x02022938 (see sym_ewram_jp.txt).
+// Chat state, EWRAM 0x02022938.
 static EWRAM_DATA struct UnionRoomChat *sChat = NULL;
 
 static void SetChatFunction(u16 funcId);

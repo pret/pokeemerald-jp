@@ -54,13 +54,13 @@ struct FallAnim_Fossil
     u16 disintegrateIdx;
 };
 
-static u8 *sMirageTowerGfxBuffer __attribute__((section(".bss.sMirageTowerGfxBuffer"), aligned(4), used)) = NULL;
-static u8 *sMirageTowerTilemapBuffer __attribute__((section(".bss.sMirageTowerTilemapBuffer"), aligned(4), used)) = NULL;
-static struct FallAnim_Fossil *sFallingFossil __attribute__((section(".bss.sFallingFossil"), aligned(4), used)) = NULL;
-static struct FallAnim_Tower *sFallingTower __attribute__((section(".bss.sFallingTower"), aligned(4), used)) = NULL;
-static struct BgRegOffsets *sBgShakeOffsets __attribute__((section(".bss.sBgShakeOffsets"), aligned(4), used)) = NULL;
-static struct MirageTowerPulseBlend *sMirageTowerPulseBlend __attribute__((section(".bss.sMirageTowerPulseBlend"), aligned(4), used)) = NULL;
-static u16 sDisintegrationEffectScratch[8] __attribute__((section(".bss.sDisintegrationEffectScratch"), aligned(2), used)) = {0};
+EWRAM_DATA static u8 *sMirageTowerGfxBuffer = NULL;
+EWRAM_DATA static u8 *sMirageTowerTilemapBuffer = NULL;
+EWRAM_DATA static struct FallAnim_Fossil *sFallingFossil = NULL;
+EWRAM_DATA static struct FallAnim_Tower *sFallingTower = NULL;
+EWRAM_DATA static struct BgRegOffsets *sBgShakeOffsets = NULL;
+EWRAM_DATA static struct MirageTowerPulseBlend *sMirageTowerPulseBlend = NULL;
+static u16 sDebug_DisintegrationData[8];
 
 #define TAG_CEILING_CRUMBLE 4000
 
@@ -763,27 +763,27 @@ void UpdateDisintegrationEffect(u8 *dest, u16 counter, u8 bits, u8 size, bool8 m
     u8 flag, tileMask;
 
     height = counter / size;
-    sDisintegrationEffectScratch[0] = height;
+    sDebug_DisintegrationData[0] = height;
 
     width = counter % size;
-    sDisintegrationEffectScratch[1] = width;
+    sDebug_DisintegrationData[1] = width;
 
     row = height & 7;
     col = width & 7;
-    sDisintegrationEffectScratch[2] = height & 7;
-    sDisintegrationEffectScratch[3] = width & 7;
+    sDebug_DisintegrationData[2] = height & 7;
+    sDebug_DisintegrationData[3] = width & 7;
 
     widthTiles = width / 8;
     heightTiles = height / 8;
-    sDisintegrationEffectScratch[4] = width / 8;
-    sDisintegrationEffectScratch[5] = height / 8;
+    sDebug_DisintegrationData[4] = width / 8;
+    sDebug_DisintegrationData[5] = height / 8;
 
     var = (size / 8) * (heightTiles * 64) + (widthTiles * 64);
-    sDisintegrationEffectScratch[6] = var;
+    sDebug_DisintegrationData[6] = var;
 
     baseOffset = var + ((row * 8) + col);
     baseOffset /= 2;
-    sDisintegrationEffectScratch[7] = var + ((row * 8) + col);
+    sDebug_DisintegrationData[7] = var + ((row * 8) + col);
 
     flag = ((counter % 2) ^ 1);
     tileMask = (bits << (flag << 2)) | 15 << (((flag ^ 1) << 2));

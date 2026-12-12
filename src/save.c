@@ -24,18 +24,20 @@ u8 TryWriteSector(u8, u8 *);
 u8 HandleWriteSector(u16, const struct SaveSectorLocation *);
 u8 HandleReplaceSector(u16, const struct SaveSectorLocation *);
 
-u16 gLastWrittenSector __attribute__((section(".bss.gLastWrittenSector"), aligned(2), used)) = 0;
-u32 gLastSaveCounter __attribute__((section(".bss.gLastSaveCounter"), aligned(4), used)) = 0;
-u16 gLastKnownGoodSector __attribute__((section(".bss.gLastKnownGoodSector"), aligned(2), used)) = 0;
-u32 gDamagedSaveSectors __attribute__((section(".bss.gDamagedSaveSectors"), aligned(4), used)) = 0;
-u32 gSaveCounter __attribute__((section(".bss.gSaveCounter"), aligned(4), used)) = 0;
-struct SaveSector *gReadWriteSector __attribute__((section(".bss.gReadWriteSector"), aligned(4), used)) = NULL;
-u16 gIncrementalSectorId __attribute__((section(".bss.gIncrementalSectorId"), aligned(2), used)) = 0;
-u16 gSaveFileStatus __attribute__((section(".bss.gSaveFileStatus"), aligned(2), used)) = 0;
-MainCallback gGameContinueCallback __attribute__((section(".bss.gGameContinueCallback"), aligned(4), used)) = NULL;
-struct SaveSectorLocation gRamSaveSectorLocations[NUM_SECTORS_PER_SLOT] __attribute__((section(".bss.gRamSaveSectorLocations"), aligned(4), used)) = {0};
-u16 gSaveAttemptStatus __attribute__((section(".bss.gSaveAttemptStatus"), aligned(2), used)) = 0;
-struct SaveSector gSaveDataBuffer __attribute__((section(".bss.gSaveDataBuffer"), aligned(4), used)) = {0};
+COMMON_DATA u16 gLastWrittenSector = 0;
+COMMON_DATA u32 gLastSaveCounter = 0;
+COMMON_DATA u16 gLastKnownGoodSector = 0;
+COMMON_DATA u32 gDamagedSaveSectors = 0;
+COMMON_DATA u32 gSaveCounter = 0;
+COMMON_DATA struct SaveSector *gReadWriteSector = NULL; // Pointer to a buffer for reading/writing a sector
+COMMON_DATA u16 gIncrementalSectorId = 0;
+COMMON_DATA u16 gSaveUnusedVar = 0;
+COMMON_DATA u16 gSaveFileStatus = 0;
+COMMON_DATA MainCallback gGameContinueCallback = NULL;
+COMMON_DATA struct SaveSectorLocation gRamSaveSectorLocations[NUM_SECTORS_PER_SLOT] = {0};
+COMMON_DATA u16 gSaveUnusedVar2 = 0;
+COMMON_DATA u16 gSaveAttemptStatus = 0;
+EWRAM_DATA struct SaveSector gSaveDataBuffer = {0}; // Buffer used for reading/writing sectors
 extern IWRAM_DATA u8 gSoftResetDisabled;
 
 STATIC_ASSERT(sizeof(gSaveDataBuffer) == SECTOR_SIZE, SaveSectorBufferJpSize);

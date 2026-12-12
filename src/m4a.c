@@ -1,15 +1,22 @@
 #include "global.h"
 #include "gba/m4a_internal.h"
 
-// JP keeps the cry objects in fixed IWRAM slots.
-#define CRY_DATA(name) __attribute__((section(".bss." #name)))
+#define BSS_CODE __attribute__((section(".bss.code")))
 
-CRY_DATA(gPokemonCrySongs) struct PokemonCrySong gPokemonCrySongs[MAX_POKEMON_CRIES] = {0};
-CRY_DATA(gPokemonCryMusicPlayers) struct MusicPlayerInfo gPokemonCryMusicPlayers[MAX_POKEMON_CRIES] = {0};
-CRY_DATA(gPokemonCryTracks) struct MusicPlayerTrack gPokemonCryTracks[MAX_POKEMON_CRIES * 2] = {0};
-CRY_DATA(gPokemonCrySong) struct PokemonCrySong gPokemonCrySong = {0};
+BSS_CODE ALIGNED(4) char SoundMainRAM_Buffer[0x800] = {0};
 
-#undef CRY_DATA
+COMMON_DATA struct SoundInfo gSoundInfo = {0};
+COMMON_DATA struct PokemonCrySong gPokemonCrySongs[MAX_POKEMON_CRIES] = {0};
+COMMON_DATA struct MusicPlayerInfo gPokemonCryMusicPlayers[MAX_POKEMON_CRIES] = {0};
+COMMON_DATA MPlayFunc gMPlayJumpTable[36] = {0};
+COMMON_DATA struct CgbChannel gCgbChans[4] = {0};
+COMMON_DATA struct MusicPlayerTrack gPokemonCryTracks[MAX_POKEMON_CRIES * 2] = {0};
+COMMON_DATA struct PokemonCrySong gPokemonCrySong = {0};
+COMMON_DATA struct MusicPlayerInfo gMPlayInfo_BGM = {0};
+COMMON_DATA struct MusicPlayerInfo gMPlayInfo_SE1 = {0};
+COMMON_DATA struct MusicPlayerInfo gMPlayInfo_SE2 = {0};
+COMMON_DATA u8 gMPlayMemAccArea[0x10] = {0};
+COMMON_DATA struct MusicPlayerInfo gMPlayInfo_SE3 = {0};
 
 __attribute__((naked)) void ply_patt(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
 {
@@ -1353,19 +1360,19 @@ __attribute__((naked)) void m4aSoundInit(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0828E678: .4byte 0x0828D669\n\t"
-        "_0828E67C: .4byte 0x03001B50\n\t"
+        "_0828E678: .4byte SoundMainRAM\n\t"
+        "_0828E67C: .4byte SoundMainRAM_Buffer\n\t"
         "_0828E680: .4byte 0x04000200\n\t"
-        "_0828E684: .4byte 0x03006120\n\t"
-        "_0828E688: .4byte 0x03007250\n\t"
+        "_0828E684: .4byte gSoundInfo\n\t"
+        "_0828E688: .4byte gCgbChans\n\t"
         "_0828E68C: .4byte 0x0094C500\n\t"
         "_0828E690: .4byte 0x00000004\n\t"
         "_0828E694: .4byte gMPlayTable\n\t"
-        "_0828E698: .4byte 0x03007590\n\t"
-        "_0828E69C: .4byte 0x03007490\n\t"
+        "_0828E698: .4byte gMPlayMemAccArea\n\t"
+        "_0828E69C: .4byte gPokemonCrySong\n\t"
         "_0828E6A0: .4byte gPokemonCrySongTemplate\n\t"
-        "_0828E6A4: .4byte 0x03007140\n\t"
-        "_0828E6A8: .4byte 0x03007350\n\t"
+        "_0828E6A4: .4byte gPokemonCryMusicPlayers\n\t"
+        "_0828E6A8: .4byte gPokemonCryTracks\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1603,7 +1610,7 @@ __attribute__((naked)) void m4aMPlayAllStop(void)
         "	.align 2, 0\n\t"
         "_0828E824: .4byte 0x00000004\n\t"
         "_0828E828: .4byte gMPlayTable\n\t"
-        "_0828E82C: .4byte 0x03007140\n\t"
+        "_0828E82C: .4byte gPokemonCryMusicPlayers\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1656,7 +1663,7 @@ __attribute__((naked)) void m4aMPlayAllContinue(void)
         "	.align 2, 0\n\t"
         "_0828E874: .4byte 0x00000004\n\t"
         "_0828E878: .4byte gMPlayTable\n\t"
-        "_0828E87C: .4byte 0x03007140\n\t"
+        "_0828E87C: .4byte gPokemonCryMusicPlayers\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1884,7 +1891,7 @@ __attribute__((naked)) void MPlayExtender(struct CgbChannel *cgbChans)
         "_0828E9F0: .4byte 0x04000063\n\t"
         "_0828E9F4: .4byte 0x03007FF0\n\t"
         "_0828E9F8: .4byte 0x68736D53\n\t"
-        "_0828E9FC: .4byte 0x030071C0\n\t"
+        "_0828E9FC: .4byte gMPlayJumpTable\n\t"
         "_0828EA00: .4byte 0x0828F8F1\n\t"
         "_0828EA04: .4byte 0x0828E52D\n\t"
         "_0828EA08: .4byte 0x0828E541\n\t"
@@ -1924,7 +1931,7 @@ __attribute__((naked)) void ClearChain(void *x)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0828EA4C: .4byte 0x03007248\n\t"
+        "_0828EA4C: .4byte gMPlayJumpTable + 0x88\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1940,7 +1947,7 @@ __attribute__((naked)) void Clear64byte(void *addr)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0828EA60: .4byte 0x0300724C\n\t"
+        "_0828EA60: .4byte gMPlayJumpTable + 0x8C\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2055,7 +2062,7 @@ __attribute__((naked)) void SoundInit(struct SoundInfo *soundInfo)
         "_0828EB48: .4byte 0x050003EC\n\t"
         "_0828EB4C: .4byte 0x0828E2C1\n\t"
         "_0828EB50: .4byte 0x0828FBF9\n\t"
-        "_0828EB54: .4byte 0x030071C0\n\t"
+        "_0828EB54: .4byte gMPlayJumpTable\n\t"
         "_0828EB58: .4byte 0x68736D53\n\t"
         ".syntax divided\n\t"
     );
@@ -4209,7 +4216,7 @@ __attribute__((naked)) void ply_memacc(struct MusicPlayerInfo *arg0, struct Musi
         "	bl _call_via_r2\n\t"
         "	b _0828FA42\n\t"
         "	.align 2, 0\n\t"
-        "_0828FA38: .4byte 0x030071C4\n\t"
+        "_0828FA38: .4byte gMPlayJumpTable + 0x4\n\t"
         "_0828FA3C:\n\t"
         "	ldr r0, [r6, #0x40]\n\t"
         "	adds r0, #4\n\t"
@@ -4255,7 +4262,7 @@ __attribute__((naked)) void ply_xxx(struct MusicPlayerInfo *arg0, struct MusicPl
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0828FA78: .4byte 0x030071C0\n\t"
+        "_0828FA78: .4byte gMPlayJumpTable\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -4635,7 +4642,7 @@ __attribute__((naked)) void SetPokemonCryPitch(s16 val)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0828FD2C: .4byte 0x03007490\n\t"
+        "_0828FD2C: .4byte gPokemonCrySong\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -4703,7 +4710,7 @@ __attribute__((naked)) void SetPokemonCryChorus(s8 val)
         "	strb r0, [r2, #0x19]\n\t"
         "	b _0828FD92\n\t"
         "	.align 2, 0\n\t"
-        "_0828FD88: .4byte 0x03007490\n\t"
+        "_0828FD88: .4byte gPokemonCrySong\n\t"
         "_0828FD8C:\n\t"
         "	ldr r1, _0828FD94\n\t"
         "	movs r0, #1\n\t"
@@ -4711,7 +4718,7 @@ __attribute__((naked)) void SetPokemonCryChorus(s8 val)
         "_0828FD92:\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_0828FD94: .4byte 0x03007490\n\t"
+        "_0828FD94: .4byte gPokemonCrySong\n\t"
         ".syntax divided\n\t"
     );
 }

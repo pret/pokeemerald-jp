@@ -207,8 +207,8 @@ const struct PokenavCallbacks PokenavMenuCallbacks[15] =
     },
 };
 
-u8 gNextLoopedTaskId __attribute__((section(".bss.gNextLoopedTaskId"), aligned(1), used)) = 0;
-struct PokenavResources *gPokenavResources __attribute__((section(".bss.gPokenavResources"), aligned(4), used)) = NULL;
+EWRAM_DATA u8 gNextLoopedTaskId = 0;
+EWRAM_DATA struct PokenavResources *gPokenavResources = NULL;
 
 // code
 u32 CreateLoopedTask(LoopedTask loopedTask, u32 priority)

@@ -20,19 +20,15 @@ typedef struct
     int pos;
 } poslog;
 
-#define LIBC_MONITOR_RUNTIME_DATA __attribute__((section(".iwram.libc_monitor_runtime"), aligned(4)))
-
 // JP inline assembly references these SDK runtime objects by symbol.
-char *heap_end LIBC_MONITOR_RUNTIME_DATA = 0;
-int monitor_stdin LIBC_MONITOR_RUNTIME_DATA = 0;
-int monitor_stdout LIBC_MONITOR_RUNTIME_DATA = 0;
-int monitor_stderr LIBC_MONITOR_RUNTIME_DATA = 0;
-poslog openfiles[MAX_OPEN_FILES] LIBC_MONITOR_RUNTIME_DATA = {0};
+static char *heap_end;
+static int monitor_stdin;
+static int monitor_stdout;
+static int monitor_stderr;
+static poslog openfiles[MAX_OPEN_FILES];
 
 LIBC_INIT_ASSERT(sizeof(poslog) == 8, LibcMonitorPoslogJpSize);
 LIBC_INIT_ASSERT(sizeof(openfiles) == 0xA0, LibcMonitorOpenFilesJpSize);
-
-#undef LIBC_MONITOR_RUNTIME_DATA
 
 int findslot(int fd)
 {

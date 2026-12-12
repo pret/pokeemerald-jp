@@ -3,16 +3,16 @@
 #include "constants/rgb.h"
 
 // These JP IWRAM slots retain their fixed addresses and reserved sizes.
-u8 gCanvasColumnStart __attribute__((section(".bss.gCanvasColumnStart"), aligned(1), used)) = 0;
-u16 *gCanvasPixels __attribute__((section(".bss.gCanvasPixels"), aligned(4), used)) = NULL;
-u8 gCanvasRowEnd __attribute__((section(".bss.gCanvasRowEnd"), aligned(1), used)) = 0;
-u8 gCanvasHeight __attribute__((section(".bss.gCanvasHeight"), aligned(1), used)) = 0;
-u8 gCanvasColumnEnd __attribute__((section(".bss.gCanvasColumnEnd"), aligned(1), used)) = 0;
-u8 gCanvasRowStart __attribute__((section(".bss.gCanvasRowStart"), aligned(1), used)) = 0;
-u8 gCanvasMonPersonality __attribute__((section(".bss.gCanvasMonPersonality"), aligned(1), used)) = 0;
-u8 gCanvasWidth __attribute__((section(".bss.gCanvasWidth"), aligned(1), used)) = 0;
-u16 *gCanvasPalette __attribute__((section(".bss.gCanvasPalette"), aligned(4), used)) = NULL;
-u16 gCanvasPaletteStart __attribute__((section(".bss.gCanvasPaletteStart"), aligned(2), used)) = 0;
+COMMON_DATA u8 gCanvasColumnStart = 0;
+COMMON_DATA u16 *gCanvasPixels = NULL;
+COMMON_DATA u8 gCanvasRowEnd = 0;
+COMMON_DATA u8 gCanvasHeight = 0;
+COMMON_DATA u8 gCanvasColumnEnd = 0;
+COMMON_DATA u8 gCanvasRowStart = 0;
+COMMON_DATA u8 gCanvasMonPersonality = 0;
+COMMON_DATA u8 gCanvasWidth = 0;
+COMMON_DATA u16 *gCanvasPalette = NULL;
+COMMON_DATA u16 gCanvasPaletteStart = 0;
 
 #define IMAGE_PROCESSING_EFFECTS_DATA __attribute__((section(".rodata.image_processing_effects"), aligned(4)))
 #include "data/pointillism_points.h"

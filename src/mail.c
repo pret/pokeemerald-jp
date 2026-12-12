@@ -83,7 +83,6 @@ struct MailGraphics
     u16 textShadow;
 };
 
-// JP note: the EWRAM pointer is fixed by sym_ewram_jp.txt.
 extern struct MailRead *sMailRead;
 
 // JP mail-reader data keeps its native 0x0857AEB4-0x0857B0B8 order.

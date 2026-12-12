@@ -23,7 +23,6 @@
 static void Task_ContinueTaskAfterMessagePrints(u8 taskId);
 static void Task_CallYesOrNoCallback(u8 taskId);
 
-// JP ROM-resident RAM (bound in sym_iwram_jp.txt / sym_ewram_jp.txt).
 extern EWRAM_DATA struct YesNoFuncTable sYesNo;
 extern EWRAM_DATA u8 sMessageWindowId;
 extern IWRAM_DATA TaskFunc sMessageNextTask;

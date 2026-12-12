@@ -1,0 +1,439 @@
+	.include "src/malloc.o"
+	.include "src/decompress.o"
+	.include "src/main.o"
+	.include "src/window.o"
+	.include "src/text.o"
+	.include "src/sprite.o"
+	.include "src/string_util.o"
+	.include "src/link.o"
+	.include "src/link_rfu_3.o"
+	.include "src/link_rfu_2.o"
+	.include "src/union_room.o"
+	.include "src/mystery_gift_menu.o"
+	.include "src/union_room_player_avatar.o"
+	.include "src/union_room_battle.o"
+	.include "src/mystery_gift.o"
+	.include "src/mystery_gift_view.o"
+	.include "src/mystery_gift_server.o"
+	.include "src/mystery_gift_client.o"
+	.include "src/union_room_chat.o"
+	.include "src/berry_crush.o"
+	.include "src/berry_powder.o"
+	.include "src/dodrio_berry_picking.o"
+	.include "src/pokemon_jump.o"
+	.include "src/main_menu.o"
+	.include "src/battle_controllers.o"
+	.include "src/digit_obj_util.o"
+	.include "src/battle_main.o"
+	.include "src/pokemon.o"
+	.include "src/random.o"
+	.include "src/daycare.o"
+	.include "src/load_save.o"
+	.include "src/trade.o"
+	.include "src/berry_blender.o"
+	.include "src/new_game.o"
+	.include "src/overworld.o"
+	.include "src/fieldmap.o"
+	.include "src/field_camera.o"
+	.include "src/field_player_avatar.o"
+	.include "src/event_object_movement.o"
+	.include "src/field_message_box.o"
+	.include "src/scrcmd.o"
+	.include "src/field_control_avatar.o"
+	.include "src/event_data.o"
+	.include "src/start_menu.o"
+	.include "src/tileset_anims.o"
+	.include "src/palette.o"
+	.include "src/sound.o"
+	.include "src/battle_anim.o"
+	.include "src/battle_anim_mons.o"
+@ Unidentified JP RAM [0x020380E8, 0x020380F4).
+	.space 0xc
+	.include "src/field_weather.o"
+	.include "src/field_weather_effect.o"
+	.include "src/battle_setup.o"
+	.include "src/trainer_see.o"
+	.include "src/wild_encounter.o"
+	.include "src/field_effect.o"
+	.include "src/scanline_effect.o"
+	.include "src/option_menu.o"
+	.include "src/pokedex.o"
+	.include "src/trainer_card.o"
+	.include "src/frontier_pass.o"
+	.include "src/pokemon_storage_system.o"
+	.include "src/script_movement.o"
+	.include "src/fldeff_cut.o"
+	.include "src/map_name_popup.o"
+	.include "src/item.o"
+	.include "src/contest.o"
+	.include "src/shop.o"
+	.include "src/fldeff_escalator.o"
+	.include "src/script_menu.o"
+	.include "src/naming_screen.o"
+	.include "src/money.o"
+	.include "src/record_mixing.o"
+	.include "src/sound_check.o"
+	.include "src/secret_base.o"
+	.include "src/tv.o"
+	.include "src/contest_util.o"
+	.include "src/rotating_gate.o"
+	.include "src/safari_zone.o"
+	.include "src/item_use.o"
+	.include "src/battle_anim_effects_1.o"
+	.include "src/battle_anim_dragon.o"
+	.include "src/battle_anim_utility_funcs.o"
+	.include "src/easy_chat.o"
+sMenu:
+	.space 0x4
+gUnknown_2039DF4:
+	.space 0x4
+gUnknown_2039DF8:
+	.space 0x4
+gUnknown_2039DFC:
+	.space 0x4
+sMailRead:
+	.space 0x4
+sYesNo:
+	.space 0x8
+sMessageWindowId:
+	.space 0x4
+	.include "src/region_map.o"
+gCurDecorationItems:
+	.space 0x4
+gUnknown_2039E1C:
+	.space 0x1
+gUnknown_2039E1D:
+	.space 0x1
+gUnknown_2039E1E:
+	.space 0x10
+gUnknown_2039E2E:
+	.space 0xc
+gUnknown_2039E3A:
+	.space 0x2
+gUnknown_2039E3C:
+	.space 0x2
+gCurDecorationIndex:
+	.space 0x1
+gUnknown_2039E3F:
+	.space 0x9
+gUnknown_2039E48:
+	.space 0xc
+gUnknown_2039E54:
+	.space 0x4
+gUnknown_2039E58:
+	.space 0x4
+gUnknown_2039E5C:
+	.space 0x8a4
+gUnknown_203A700:
+	.space 0x2
+gUnknown_203A702:
+	.space 0x2
+gUnknown_203A704:
+	.space 0x1
+gUnknown_203A705:
+	.space 0x1
+gUnknown_203A706:
+	.space 0x2
+gUnknown_203A708:
+	.space 0x8
+gUnknown_203A710:
+	.space 0x80
+gUnknown_203A790:
+	.space 0x4
+	.include "src/slot_machine.o"
+gUnknown_203A804:
+	.space 0x4
+gUnknown_203A808:
+	.space 0x4
+	.include "src/fldeff_misc.o"
+gUnknown_203A814:
+	.space 0x6
+gUnknown_203A81A:
+	.space 0x2
+gUnknown_203A81C:
+	.space 0x4
+gBikeCyclingChallenge:
+	.space 0x1
+gBikeCollisions:
+	.space 0x3
+sBikeCyclingTimer:
+	.space 0x4
+gUnknown_203A828:
+	.space 0x1
+gUnknown_203A829:
+	.space 0x1
+gUnknown_203A82A:
+	.space 0x2
+gUnknown_203A82C:
+	.space 0x2
+gUnknown_203A82E:
+	.space 0x2
+gUnknown_203A830:
+	.space 0x4
+gUnknown_203A834:
+	.space 0x2
+gUnknown_203A836:
+	.space 0x2
+gUnknown_203A838:
+	.space 0x1
+gUnknown_203A839:
+	.space 0x1
+gUnknown_203A83A:
+	.space 0x1
+gUnknown_203A83B:
+	.space 0x1
+gUnknown_203A83C:
+	.space 0x4
+gRecordsWindowId:
+	.space 0x4
+sTilemapBuffer:
+	.space 0x4
+gUnknown_203A848:
+	.space 0x4
+gUnknown_203A84C:
+	.space 0x4
+gUnknown_203A850:
+	.space 0x4
+gUnknown_203A854:
+	.space 0x4
+gUnknown_203A858:
+	.space 0x4
+	.include "src/pokedex_cry_screen.o"
+sCoinsWindowId:
+	.space 0x4
+gUnknown_203A86C:
+	.space 0x4
+gUnknown_203A870:
+	.space 0x4
+gBattleMsgDataPtr:
+	.space 0x4
+	.include "src/cable_car.o"
+	.space 0x2
+gUnknown_203A884:
+	.space 0x4
+	.include "src/save.o"
+	.space 0x4
+	.include "src/mystery_event_script.o"
+sMoveRelearnerStruct:
+	.space 0x4
+sMoveRelearnerMenuState:
+	.space 0x8
+gDecorationInventories:
+	.space 0x40
+sLocationHistory:
+	.space 0x6
+sRoamerLocation:
+	.space 0x2
+gFacilityTrainers:
+	.space 0x4
+gFacilityTrainerMons:
+	.space 0x4
+gUnknown_203B95C:
+	.space 0x4
+gUnknown_203B960:
+	.space 0x4
+gUnknown_203B964:
+	.space 0x4
+gUnknown_203B968:
+	.space 0x2
+gUnknown_203B96A:
+	.space 0x2
+gUnknown_203B96C:
+	.space 0x4
+gUnknown_203B970:
+	.space 0x4
+gUnknown_203B974:
+	.space 0x4
+gUnknown_203B978:
+	.space 0x4
+gUnknown_203B97C:
+	.space 0x4
+gUnknown_203B980:
+	.space 0x4
+gPlayerPCItemPageInfo:
+	.space 0x2
+gUnknown_203B986:
+	.space 0x2
+gUnknown_203B988:
+	.space 0x8
+gUnknown_203B990:
+	.space 0x4
+gUnknown_203B994:
+	.space 0x4
+gUnknown_203B998:
+	.space 0x4
+	.include "src/field_region_map.o"
+gUnknown_203B9A0:
+	.space 0x4
+gUnknown_203B9A4:
+	.space 0x4
+gUnknown_203B9A8:
+	.space 0x4
+gUnknown_203B9AC:
+	.space 0x2
+gUnknown_203B9AE:
+	.space 0x2
+gHasHallOfFameRecords:
+	.space 0x1
+gUnknown_203B9B1:
+	.space 0x3
+gUnknown_203B9B4:
+	.space 0x4
+sWinNumberDigit:
+	.space 0x2
+sOtIdDigit:
+	.space 0x2
+sDiplomaTilemapPtr:
+	.space 0x4
+sBerryTag:
+	.space 0x4
+gUnknown_203B9C4:
+	.space 0x4
+sSaveFailedType:
+	.space 0x2
+sClockInfo:
+	.space 0x10
+sWindowIds:
+	.space 0x6
+sIsRegisteelPuzzle:
+	.space 0x4
+gUnknown_203B9E4:
+	.space 0x4
+gUnknown_203B9E8:
+	.space 0x8
+gIntroCredits_MovingSceneryVBase:
+	.space 0x2
+gIntroCredits_MovingSceneryVOffset:
+	.space 0x2
+gIntroCredits_MovingSceneryState:
+	.space 0x4
+	.include "src/recorded_battle.o"
+	.space 0x3
+sCreatingSpriteTemplate:
+	.space 0x18
+sSpritePics:
+	.space 0x60
+gUnknown_203CA30:
+	.space 0x4
+gUnknown_203CA34:
+	.space 0x4
+gUnknown_203CA38:
+	.space 0x4
+gUnknown_203CA3C:
+	.space 0x4
+gUnknown_203CA40:
+	.space 0x4
+gUnknown_203CA44:
+	.space 0x4
+gUnknown_203CA48:
+	.space 0x4
+sMatchCallState:
+	.space 0x8
+sBattleFrontierStreakInfo:
+	.space 0x4
+sStartMenuWindowId:
+	.space 0x1
+sMapNamePopupWindowId:
+	.space 0x3
+gUnknown_203CA5C:
+	.space 0xc
+gUnknown_203CA68:
+	.space 0x2
+gUnknown_203CA6A:
+	.space 0x1
+gUnknown_203CA6B:
+	.space 0x1
+gUnknown_203CA6C:
+	.space 0x4
+gUnknown_203CA70:
+	.space 0x4
+gUnknown_203CA74:
+	.space 0x4
+gUnknown_203CA78:
+	.space 0x80
+gUnknown_203CAF8:
+	.space 0x4
+gUnknown_203CAFC:
+	.space 0x4
+gUnknown_203CB00:
+	.space 0x4
+gUnknown_203CB04:
+	.space 0x4
+gUnknown_203CB08:
+	.space 0x4
+gUnknown_203CB0C:
+	.space 0x4
+gUnknown_203CB10:
+	.space 0x4
+gUnknown_203CB14:
+	.space 0x4
+gUnknown_203CB18:
+	.space 0x4
+sRotatingTilePuzzle:
+	.space 0x4
+gUnknown_203CB20:
+	.space 0x4
+gBagPosition:
+	.space 0x5
+gUnknown_203CB29:
+	.space 0x1
+gUnknown_203CB2A:
+	.space 0x2
+gUnknown_203CB2C:
+	.space 0xa
+gUnknown_203CB36:
+	.space 0x6
+gUnknown_203CB3C:
+	.space 0x4
+gUnknown_203CB40:
+	.space 0x4
+gUnknown_203CB44:
+	.space 0x4
+gSpecialVar_ItemId:
+	.space 0x4
+gUnknown_203CB4C:
+	.space 0x4
+sMysteryGiftLinkMenu:
+	.space 0x8
+gTempScrollArrowTemplate:
+	.space 0x10
+sStringPointers:
+	.space 0x20
+gItemIconDecompressionBuffer:
+	.space 0x4
+gItemIcon4x4Buffer:
+	.space 0x4
+	.include "src/party_menu.o"
+	.space 0x1
+	.include "src/mirage_tower.o"
+gUnknown_203CBE8:
+	.space 0x4
+gLastViewedMonIndex:
+	.space 0x1
+gUnknown_203CBED:
+	.space 0x3
+gUnknown_203CBF0:
+	.space 0x4
+	.include "src/pokedex_area_region_map.o"
+gUnknown_203CBF8:
+	.space 0x4
+gUnknown_203CBFC:
+	.space 0x8
+gUnknown_203CC04:
+	.space 0x4
+	.include "src/pokenav.o"
+	.include "src/pokenav_list.o"
+sMailboxWindowIds:
+	.space 0x4
+sMailboxList:
+	.space 0x4
+sGrassSpriteId:
+	.space 0x4
+gUnknown_203CC20:
+	.space 0x4
+gUnknown_203CC24:
+	.space 0x4
+gTrainerHillVBlankCounter:
+	.space 0x4
+gUnknown_203CC2C:
+	.space 0x4

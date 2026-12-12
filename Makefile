@@ -468,13 +468,18 @@ graphics/interface/%.png.gbapal: graphics/interface/%.png | tools
 $(ROM): $(ELF)
 	$(OBJCOPY) -O binary $< $@
 
-COMMON_SYM_SOURCES := $(wildcard sym*common.txt)
-COMMON_LD_FILES := $(patsubst %.txt,$(OBJ_DIR)/%.ld,$(COMMON_SYM_SOURCES))
+$(OBJ_DIR)/sym_bss.ld: sym_bss.txt | tools
+	$(RAMSCRGEN) .bss $< JAPANESE > $@
 
-$(COMMON_LD_FILES): $(OBJ_DIR)/%.ld: %.txt $(C_OBJECTS) | tools
+$(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJECTS) $(wildcard common_syms/*.txt) | tools
 	$(RAMSCRGEN) COMMON $< JAPANESE -c $(C_BUILDDIR),common_syms > $@
 
-$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt sym_ewram_jp.txt sym_iwram_jp.txt $(COMMON_LD_FILES)
+$(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt | tools
+	$(RAMSCRGEN) ewram_data $< JAPANESE > $@
+
+LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld
+
+$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt $(LD_SCRIPT_DEPS)
 	cd $(OBJ_DIR) && ../../$(LD) -T ../../ld_script_jp.txt -Map ../../$*.map -o ../../$@ $(OBJFILE_REL) -L ../../tools/agbcc/lib -lgcc
 	$(GBAFIX) -t"$(TITLE)" -c$(GAMECODE) -m01 --silent $@
 
@@ -4538,7 +4543,7 @@ $(C_BUILDDIR)/%.d: $(C_SUBDIR)/%.c Makefile | tools
 # The bundled newlib has its own historical compiler and public headers.
 $(C_BUILDDIR)/libc/%.o: CC1 := tools/agbcc/bin/old_agbcc
 $(C_BUILDDIR)/libc/%.o: CFLAGS := -O2 -fno-builtin
-$(C_BUILDDIR)/libc/%.o $(C_BUILDDIR)/libc/%.d: CPPFLAGS := -I tools/agbcc-src/libc/include -I tools/agbcc-src/ginclude -nostdinc -undef
+$(C_BUILDDIR)/libc/%.o $(C_BUILDDIR)/libc/%.d: CPPFLAGS := -I tools/agbcc-src/libc/include -I tools/agbcc-src/ginclude -nostdinc -undef -iquote include
 $(C_BUILDDIR)/libc/mprec.o $(C_BUILDDIR)/libc/mprec.d: CPPFLAGS += -I tools/agbcc-src/libc/stdlib -D__IEEE_LITTLE_ENDIAN
 
 $(C_BUILDDIR)/libc/%.d: $(C_SUBDIR)/libc/%.c Makefile | tools

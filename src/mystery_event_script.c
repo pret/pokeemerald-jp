@@ -28,7 +28,7 @@ extern ScrCmdFunc gMysteryEventScriptCmdTableEnd[];
 #define mStatus data[2]
 #define mValid data[3]
 
-static struct ScriptContext sMysteryEventScriptContext __attribute__((section(".bss.sMysteryEventScriptContext"), used)) = {0};
+EWRAM_DATA static struct ScriptContext sMysteryEventScriptContext = {0};
 
 static bool32 CheckCompatibility(u16 unk0, u32 unk1, u16 unk2, u32 version)
 {

@@ -15,9 +15,7 @@ extern mbinptr __malloc_av_[NAV * 2 + 2];
 
 #define DEFAULT_TRIM_THRESHOLD (128L * 1024L)
 #define DEFAULT_TOP_PAD 0
-#define LIBC_MALLOC_RUNTIME_DATA __attribute__((section(".ewram.libc_malloc_runtime"), aligned(4)))
-
-mbinptr __malloc_av_[NAV * 2 + 2] LIBC_MALLOC_RUNTIME_DATA = {
+mbinptr __malloc_av_[NAV * 2 + 2] = {
  0, 0,
  IAV(0), IAV(1), IAV(2), IAV(3), IAV(4), IAV(5), IAV(6), IAV(7),
  IAV(8), IAV(9), IAV(10), IAV(11), IAV(12), IAV(13), IAV(14), IAV(15),
@@ -36,14 +34,12 @@ mbinptr __malloc_av_[NAV * 2 + 2] LIBC_MALLOC_RUNTIME_DATA = {
  IAV(112), IAV(113), IAV(114), IAV(115), IAV(116), IAV(117), IAV(118), IAV(119),
  IAV(120), IAV(121), IAV(122), IAV(123), IAV(124), IAV(125), IAV(126), IAV(127)
 };
-unsigned long __malloc_trim_threshold LIBC_MALLOC_RUNTIME_DATA = DEFAULT_TRIM_THRESHOLD;
-unsigned long __malloc_top_pad LIBC_MALLOC_RUNTIME_DATA = DEFAULT_TOP_PAD;
-char *__malloc_sbrk_base LIBC_MALLOC_RUNTIME_DATA = (char *)(-1);
-unsigned long __malloc_max_sbrked_mem LIBC_MALLOC_RUNTIME_DATA = 0;
-unsigned long __malloc_max_total_mem LIBC_MALLOC_RUNTIME_DATA = 0;
-struct mallinfo __malloc_current_mallinfo LIBC_MALLOC_RUNTIME_DATA = {0};
-
-#undef LIBC_MALLOC_RUNTIME_DATA
+unsigned long __malloc_trim_threshold = DEFAULT_TRIM_THRESHOLD;
+unsigned long __malloc_top_pad = DEFAULT_TOP_PAD;
+char *__malloc_sbrk_base = (char *)(-1);
+unsigned long __malloc_max_sbrked_mem = 0;
+unsigned long __malloc_max_total_mem = 0;
+struct mallinfo __malloc_current_mallinfo = {0};
 
 #define LIBC_MALLOC_INIT_DATA __attribute__((section(".rodata.libc_malloc_init"), aligned(4)))
 

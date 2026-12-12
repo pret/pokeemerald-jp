@@ -32,8 +32,8 @@ POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) static const u32 sRibbonIconsBig_Gfx[]
 struct RibbonGfxData { u16 tileNumOffset; u16 palNumOffset; };
 struct RibbonData { u8 numBits; u8 numRibbons; u8 ribbonId; bool8 isGiftRibbon; };
 extern const struct RibbonData sRibbonData[16]; // ROM 0x085F5E14, 17 entries (loop runs i<=16)
-static u32 sRibbonDraw_Total __attribute__((section(".bss.sRibbonDraw_Total"), aligned(4), used)) = 0;
-static u32 sRibbonDraw_Current __attribute__((section(".bss.sRibbonDraw_Current"), aligned(4), used)) = 0;
+static u32 sRibbonDraw_Total;
+static u32 sRibbonDraw_Current;
 extern const struct ScanlineEffectParams sConditionGraphScanline[];
 extern const u8 sConditionToLineLength[];
 extern const u32 sConditionPokeball_Gfx[];

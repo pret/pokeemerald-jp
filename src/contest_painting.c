@@ -23,16 +23,16 @@
 
 #define CONTEST_PAINTING_DATA __attribute__((section(".rodata.contest_painting_data")))
 
-u16 (*gContestMonPixels)[][32] __attribute__((section(".bss.gContestMonPixels"), aligned(4), used)) = {0};
-struct ImageProcessingContext gImageProcessingContext __attribute__((section(".bss.gImageProcessingContext"), aligned(4), used)) = {0};
-struct ContestWinner *gContestPaintingWinner __attribute__((section(".bss.gContestPaintingWinner"), aligned(4), used)) = {0};
-u16 *gContestPaintingMonPalette __attribute__((section(".bss.gContestPaintingMonPalette"), aligned(4), used)) = NULL;
+COMMON_DATA u16 (*gContestMonPixels)[][32] = {0};
+COMMON_DATA struct ImageProcessingContext gImageProcessingContext = {0};
+COMMON_DATA struct ContestWinner *gContestPaintingWinner = {0};
+COMMON_DATA u16 *gContestPaintingMonPalette = NULL;
 
-static u8 sHoldState __attribute__((section(".bss.sHoldState"), aligned(1), used)) = 0;
-static u16 sMosaicVal __attribute__((section(".bss.sMosaicVal"), aligned(2), used)) = 0;
-static u16 sFadeCounter __attribute__((section(".bss.sFadeCounter"), aligned(2), used)) = 0;
-static bool8 sVarsInitialized __attribute__((section(".bss.sVarsInitialized"), aligned(1), used)) = 0;
-static u8 sWindowId __attribute__((section(".bss.sWindowId"), aligned(1), used)) = 0;
+static u8 sHoldState;
+static u16 sMosaicVal;
+static u16 sFadeCounter;
+static bool8 sVarsInitialized;
+static u8 sWindowId;
 
 static void ShowContestPainting(void);
 static void HoldContestPainting(void);

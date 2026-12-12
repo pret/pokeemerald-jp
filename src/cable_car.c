@@ -60,13 +60,13 @@ struct CableCar
     u16 *pylonPoleTilemap;
 };
 
-static struct CableCar *sCableCar __attribute__((section(".bss.sCableCar"), aligned(4), used)) = NULL;
-static u8 sGroundX_Up __attribute__((section(".bss.sGroundX_Up"), aligned(1), used)) = 0;
-static u8 sGroundY_Up __attribute__((section(".bss.sGroundY_Up"), aligned(1), used)) = 0;
-static u8 sGroundSegmentY_Up __attribute__((section(".bss.sGroundSegmentY_Up"), aligned(1), used)) = 0;
-static u8 sGroundX_Down __attribute__((section(".bss.sGroundX_Down"), aligned(1), used)) = 0;
-static u8 sGroundY_Down __attribute__((section(".bss.sGroundY_Down"), aligned(1), used)) = 0;
-static u8 sGroundSegmentY_Down __attribute__((section(".bss.sGroundSegmentY_Down"), aligned(1), used)) = 0;
+static EWRAM_DATA struct CableCar *sCableCar = NULL;
+static EWRAM_DATA u8 sGroundX_Up = 0;
+static EWRAM_DATA u8 sGroundY_Up = 0;
+static EWRAM_DATA u8 sGroundSegmentY_Up = 0;
+static EWRAM_DATA u8 sGroundX_Down = 0;
+static EWRAM_DATA u8 sGroundY_Down = 0;
+static EWRAM_DATA u8 sGroundSegmentY_Down = 0;
 
 extern void CB2_LoadCableCar(void);
 

@@ -1,21 +1,21 @@
 #include "gba/gba.h"
 #include "gba/flash_internal.h"
 
-static u8 sTimerNum __attribute__((section(".bss.sTimerNum"), aligned(1), used)) = 0;
-static u16 sTimerCount __attribute__((section(".bss.sTimerCount"), aligned(2), used)) = 0;
-static vu16 *sTimerReg __attribute__((section(".bss.sTimerReg"), aligned(4), used)) = NULL;
-static u16 sSavedIme __attribute__((section(".bss.sSavedIme"), aligned(2), used)) = 0;
+static u8 sTimerNum;
+static u16 sTimerCount;
+static vu16 *sTimerReg;
+static u16 sSavedIme;
 
-u8 gFlashTimeoutFlag __attribute__((section(".bss.gFlashTimeoutFlag"), aligned(1), used)) = 0;
-u8 (*PollFlashStatus)(u8 *) __attribute__((section(".bss.PollFlashStatus"), aligned(4), used)) = NULL;
-u16 (*WaitForFlashWrite)(u8 phase, u8 *addr, u8 lastData) __attribute__((section(".bss.WaitForFlashWrite"), aligned(4), used)) = NULL;
-u16 (*ProgramFlashSector)(u16 sectorNum, u8 *src) __attribute__((section(".bss.ProgramFlashSector"), aligned(4), used)) = NULL;
-const struct FlashType *gFlash __attribute__((section(".bss.gFlash"), aligned(4), used)) = NULL;
-u16 (*ProgramFlashByte)(u16 sectorNum, u32 offset, u8 data) __attribute__((section(".bss.ProgramFlashByte"), aligned(4), used)) = NULL;
-u16 gFlashNumRemainingBytes __attribute__((section(".bss.gFlashNumRemainingBytes"), aligned(2), used)) = 0;
-u16 (*EraseFlashChip)() __attribute__((section(".bss.EraseFlashChip"), aligned(4), used)) = NULL;
-u16 (*EraseFlashSector)(u16 sectorNum) __attribute__((section(".bss.EraseFlashSector"), aligned(4), used)) = NULL;
-const u16 *gFlashMaxTime __attribute__((section(".bss.gFlashMaxTime"), aligned(4), used)) = NULL;
+COMMON_DATA u8 gFlashTimeoutFlag = 0;
+COMMON_DATA u8 (*PollFlashStatus)(u8 *) = NULL;
+COMMON_DATA u16 (*WaitForFlashWrite)(u8 phase, u8 *addr, u8 lastData) = NULL;
+COMMON_DATA u16 (*ProgramFlashSector)(u16 sectorNum, u8 *src) = NULL;
+COMMON_DATA const struct FlashType *gFlash = NULL;
+COMMON_DATA u16 (*ProgramFlashByte)(u16 sectorNum, u32 offset, u8 data) = NULL;
+COMMON_DATA u16 gFlashNumRemainingBytes = 0;
+COMMON_DATA u16 (*EraseFlashChip)() = NULL;
+COMMON_DATA u16 (*EraseFlashSector)(u16 sectorNum) = 0;
+COMMON_DATA const u16 *gFlashMaxTime = NULL;
 
 void SetReadFlash1(u16 *dest);
 
