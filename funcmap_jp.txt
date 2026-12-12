@@ -110,14 +110,14 @@ src/bg.c
 08002a24 GetBgType GetBgType
 08002a78 IsInvalidBg32 IsInvalidBg32
 08002a8c IsTileMapOutsideWram IsTileMapOutsideWram
-blit.s
+src/blit.c
 08002ab8 BlitBitmapRect4BitWithoutColorKey BlitBitmapRect4BitWithoutColorKey
-08002afc blit.s BlitBitmapRect4Bit
-08002cdc blit.s FillBitmapRect4Bit
-08002d98 blit.s BlitBitmapRect4BitTo8Bit
+08002afc BlitBitmapRect4Bit BlitBitmapRect4Bit
+08002cdc FillBitmapRect4Bit FillBitmapRect4Bit
+08002d98 BlitBitmapRect4BitTo8Bit BlitBitmapRect4BitTo8Bit
 08002fe8 FillBitmapRect8Bit FillBitmapRect8Bit
-window.s
-0800308c window.s nullsub_9
+src/window.c
+0800308c DummyWindowBgTilemap DummyWindowBgTilemap
 08003090 InitWindows InitWindows
 08003250 AddWindow AddWindow
 080033a8 AddWindowWithoutTileMap AddWindowWithoutTileMap
@@ -132,21 +132,21 @@ window.s
 08003874 BlitBitmapToWindow BlitBitmapToWindow
 080038ac BlitBitmapRectToWindow BlitBitmapRectToWindow
 0800396c BlitBitmapRectToWindowWithColorKey BlitBitmapRectToWindowWithColorKey
-08003a34 window.s FillWindowPixelRect
+08003a34 FillWindowPixelRect FillWindowPixelRect
 08003ac0 CopyToWindowPixelBuffer CopyToWindowPixelBuffer
 08003b18 FillWindowPixelBuffer FillWindowPixelBuffer
-08003b64 window.s ScrollWindow
+08003b64 ScrollWindow ScrollWindow
 08003f28 CallWindowFunction CallWindowFunction
 08003f78 SetWindowAttribute SetWindowAttribute
-0800401c window.s GetWindowAttribute
-08004100 window.s GetNumActiveWindowsOnBg
-0800412c window.s nullsub_8
+0800401c GetWindowAttribute GetWindowAttribute
+08004100 GetNumActiveWindowsOnBg GetNumActiveWindowsOnBg
+0800412c DummyWindowBgTilemap8Bit DummyWindowBgTilemap8Bit
 08004130 AddWindow8Bit AddWindow8Bit
 08004238 FillWindowPixelBuffer8Bit FillWindowPixelBuffer8Bit
 08004278 FillWindowPixelRect8Bit FillWindowPixelRect8Bit
 08004304 BlitBitmapRectToWindow4BitTo8Bit BlitBitmapRectToWindow4BitTo8Bit
 080043d0 CopyWindowToVram8Bit CopyWindowToVram8Bit
-08004448 window.s GetNumActiveWindowsOnBg8Bit
+08004448 GetNumActiveWindowsOnBg8Bit GetNumActiveWindowsOnBg8Bit
 text.s
 08004474 text.s SetFontsPointer
 08004480 text.s DeactivateAllTextPrinters

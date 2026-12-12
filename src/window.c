@@ -4,18 +4,19 @@
 #include "bg.h"
 #include "blit.h"
 
-COMMON_DATA ALIGNED(4) u8 gTransparentTileNumber = 0;
-COMMON_DATA ALIGNED(16) void *gWindowBgTilemapBuffers[NUM_BACKGROUNDS] = {0};
+// This global is set to 0 and never changed.
+COMMON_DATA u8 gTransparentTileNumber = 0;
+COMMON_DATA void *gWindowBgTilemapBuffers[NUM_BACKGROUNDS] = {0};
 extern u32 gWindowTileAutoAllocEnabled;
+
 EWRAM_DATA struct Window gWindows[WINDOWS_MAX] = {0};
 EWRAM_DATA static struct Window *sWindowPtr = NULL;
 EWRAM_DATA static u16 sWindowSize = 0;
 
-
-static const struct WindowTemplate sDummyWindowTemplate = DUMMY_WIN_TEMPLATE;
-
 static u8 GetNumActiveWindowsOnBg(u8 bgId);
 static u8 GetNumActiveWindowsOnBg8Bit(u8 bgId);
+
+static const struct WindowTemplate sDummyWindowTemplate = DUMMY_WIN_TEMPLATE;
 
 static void DummyWindowBgTilemap(void)
 {
