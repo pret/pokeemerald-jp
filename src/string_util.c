@@ -5,10 +5,10 @@
 
 // JP keeps the first three placeholder buffers at 20 bytes.
 ALIGNED(4) EWRAM_DATA u8 gStringVar1[0x14] = {0};
-ALIGNED(4) EWRAM_DATA u8 gStringVar2[0x14] = {0};
-ALIGNED(4) EWRAM_DATA u8 gStringVar3[0x14] = {0};
-ALIGNED(4) EWRAM_DATA u8 gStringVar4[0x3e8] = {0};
-static ALIGNED(4) EWRAM_DATA u8 sUnknownStringVar[0x10] = {0};
+EWRAM_DATA u8 gStringVar2[0x14] = {0};
+EWRAM_DATA u8 gStringVar3[0x14] = {0};
+EWRAM_DATA u8 gStringVar4[0x3E8] = {0};
+EWRAM_DATA static u8 sUnknownStringVar[16] = {0};
 
 static const u8 sDigits[] = __("0123456789ABCDEF");
 
@@ -25,14 +25,11 @@ static const s32 sPowersOfTen[] =
      100000000,
     1000000000,
 };
-typedef const u8 *(*ExpandPlaceholderFunc)(void);
-static const ExpandPlaceholderFunc sPlaceholderFuncs[];
-
 
 u8 *StringCopy_Nickname(u8 *dest, const u8 *src)
 {
     u8 i;
-    u32 limit = 5;
+    u32 limit = POKEMON_NAME_LENGTH;
 
     for (i = 0; i < limit; i++)
     {
@@ -44,11 +41,10 @@ u8 *StringCopy_Nickname(u8 *dest, const u8 *src)
     return &dest[i];
 }
 
-
 u8 *StringGet_Nickname(u8 *str)
 {
     u8 i;
-    u32 limit = 5; // JP nicknames are 5 characters long
+    u32 limit = POKEMON_NAME_LENGTH;
 
     for (i = 0; i < limit; i++)
         if (str[i] == EOS)
@@ -58,10 +54,10 @@ u8 *StringGet_Nickname(u8 *str)
     return &str[i];
 }
 
-u8 *StringCopy7(u8 *dest, const u8 *src)
+u8 *StringCopy_PlayerName(u8 *dest, const u8 *src)
 {
     s32 i;
-    s32 limit = 5;
+    s32 limit = 5; // JP player names use five characters in a seven-character field.
 
     for (i = 0; i < limit; i++)
     {
@@ -72,7 +68,6 @@ u8 *StringCopy7(u8 *dest, const u8 *src)
     dest[i] = EOS;
     return &dest[i];
 }
-
 
 u8 *StringCopy(u8 *dest, const u8 *src)
 {
@@ -498,30 +493,32 @@ static const u8 *ExpandPlaceholder_Groudon(void)
     return gText_ExpandedPlaceholder_Groudon;
 }
 
-static const ExpandPlaceholderFunc sPlaceholderFuncs[]  =
-{
-    [PLACEHOLDER_ID_UNKNOWN]      = ExpandPlaceholder_UnknownStringVar,
-    [PLACEHOLDER_ID_PLAYER]       = ExpandPlaceholder_PlayerName,
-    [PLACEHOLDER_ID_STRING_VAR_1] = ExpandPlaceholder_StringVar1,
-    [PLACEHOLDER_ID_STRING_VAR_2] = ExpandPlaceholder_StringVar2,
-    [PLACEHOLDER_ID_STRING_VAR_3] = ExpandPlaceholder_StringVar3,
-    [PLACEHOLDER_ID_KUN]          = ExpandPlaceholder_KunChan,
-    [PLACEHOLDER_ID_RIVAL]        = ExpandPlaceholder_RivalName,
-    [PLACEHOLDER_ID_VERSION]      = ExpandPlaceholder_Version,
-    [PLACEHOLDER_ID_AQUA]         = ExpandPlaceholder_Aqua,
-    [PLACEHOLDER_ID_MAGMA]        = ExpandPlaceholder_Magma,
-    [PLACEHOLDER_ID_ARCHIE]       = ExpandPlaceholder_Archie,
-    [PLACEHOLDER_ID_MAXIE]        = ExpandPlaceholder_Maxie,
-    [PLACEHOLDER_ID_KYOGRE]       = ExpandPlaceholder_Kyogre,
-    [PLACEHOLDER_ID_GROUDON]      = ExpandPlaceholder_Groudon,
-};
-
 const u8 *GetExpandedPlaceholder(u32 id)
 {
-    if (id > PLACEHOLDER_ID_GROUDON)
+    typedef const u8 *(*ExpandPlaceholderFunc)(void);
+
+    static const ExpandPlaceholderFunc funcs[] =
+    {
+        [PLACEHOLDER_ID_UNKNOWN]      = ExpandPlaceholder_UnknownStringVar,
+        [PLACEHOLDER_ID_PLAYER]       = ExpandPlaceholder_PlayerName,
+        [PLACEHOLDER_ID_STRING_VAR_1] = ExpandPlaceholder_StringVar1,
+        [PLACEHOLDER_ID_STRING_VAR_2] = ExpandPlaceholder_StringVar2,
+        [PLACEHOLDER_ID_STRING_VAR_3] = ExpandPlaceholder_StringVar3,
+        [PLACEHOLDER_ID_KUN]          = ExpandPlaceholder_KunChan,
+        [PLACEHOLDER_ID_RIVAL]        = ExpandPlaceholder_RivalName,
+        [PLACEHOLDER_ID_VERSION]      = ExpandPlaceholder_Version,
+        [PLACEHOLDER_ID_AQUA]         = ExpandPlaceholder_Aqua,
+        [PLACEHOLDER_ID_MAGMA]        = ExpandPlaceholder_Magma,
+        [PLACEHOLDER_ID_ARCHIE]       = ExpandPlaceholder_Archie,
+        [PLACEHOLDER_ID_MAXIE]        = ExpandPlaceholder_Maxie,
+        [PLACEHOLDER_ID_KYOGRE]       = ExpandPlaceholder_Kyogre,
+        [PLACEHOLDER_ID_GROUDON]      = ExpandPlaceholder_Groudon,
+    };
+
+    if (id >= ARRAY_COUNT(funcs))
         return gText_ExpandedPlaceholder_Empty;
     else
-        return sPlaceholderFuncs[id]();
+        return funcs[id]();
 }
 
 u8 *StringFill(u8 *dest, u8 c, u16 n)

@@ -1066,7 +1066,7 @@ void InitLinkBattleVsScreen(u8 taskId)
             name = gLinkPlayers[0].name;
             for (i = MAX_LINK_PLAYERS - 1; i >= 0; i--)
             {
-                StringCopy7(buffer, name);
+                StringCopy_PlayerName(buffer, name);
                 switch (*(u16 *)(name + 0x10))
                 {
                 case 0:
@@ -1098,10 +1098,10 @@ void InitLinkBattleVsScreen(u8 taskId)
             if (gLinkPlayers[playerId].id != 0)
                 opponentId = playerId, playerId = opponentId_copy;
 
-            StringCopy7(buffer, gLinkPlayers[playerId].name);
+            StringCopy_PlayerName(buffer, gLinkPlayers[playerId].name);
             sub_0814FA04(buffer, B_WIN_VS_PLAYER);
 
-            StringCopy7(buffer, gLinkPlayers[opponentId].name);
+            StringCopy_PlayerName(buffer, gLinkPlayers[opponentId].name);
             sub_0814FA04(buffer, B_WIN_VS_OPPONENT);
 
             DrawLinkBattleParticipantPokeballs(taskId, playerId, 1, 2, 7);

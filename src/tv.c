@@ -19289,7 +19289,7 @@ __attribute__((naked)) void DoTVShowPokemonContestLiveUpdates2(void)
         "_080F5F40:\n\t"
         "	ldr r0, _080F5F68\n\t"
         "	adds r1, r4, #2\n\t"
-        "	bl StringCopy7\n\t"
+        "	bl StringCopy_PlayerName\n\t"
         "_080F5F48:\n\t"
         "	ldr r0, _080F5F6C\n\t"
         "	adds r1, r4, #0\n\t"

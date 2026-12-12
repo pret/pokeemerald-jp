@@ -704,7 +704,7 @@ static void Task_TryBecomeLinkLeader(u8 taskId)
                     }
                     else
                     {
-                        StringCopy7(gStringVar1, data->playerList->players[data->playerCount - 1].rfu.name);
+                        StringCopy_PlayerName(gStringVar1, data->playerList->players[data->playerCount - 1].rfu.name);
                         StringExpandPlaceholders(gStringVar4, sText_AnOKWasSentToPlayer);
                         data->state = LL_STATE_ACCEPTED_FINAL_MEMBER;
                     }
@@ -980,7 +980,7 @@ bool8 Leader_SetStateIfMemberListChanged(struct WirelessLink_Leader *data, u32 j
     case UNION_ROOM_SPAWN_IN:
         PlaySE(SE_PC_LOGIN);
         RedrawListMenu(data->listTaskId);
-        StringCopy7(gStringVar2, &data->playerList->players[data->playerCount].rfu.name);
+        StringCopy_PlayerName(gStringVar2, &data->playerList->players[data->playerCount].rfu.name);
         Leader_GetAcceptNewMemberPrompt(gStringVar4, gPlayerCurrActivity);
         data->state = joinedState;
         break;
@@ -1215,7 +1215,7 @@ static void Task_TryJoinLinkGroup(u8 taskId)
         GetYouAskedToJoinGroupPleaseWaitMessage(gStringVar4, gPlayerCurrActivity);
         if (PrintOnTextbox(&data->textState, gStringVar4))
         {
-            StringCopy7(gStringVar1, &data->playerList->players[data->leaderId].rfu.name);
+            StringCopy_PlayerName(gStringVar1, &data->playerList->players[data->leaderId].rfu.name);
             data->state = LG_STATE_MAIN;
         }
         break;
@@ -1421,7 +1421,7 @@ static void AskToJoinRfuGroup(struct WirelessLink_Group *data, s32 id)
     LoadWirelessStatusIndicatorSpriteGfx();
     CreateWirelessStatusIndicatorSprite(0, 0);
     RedrawListMenu(data->listTaskId);
-    StringCopy7(gStringVar1, &data->playerList->players[data->leaderId].rfu.name);
+    StringCopy_PlayerName(gStringVar1, &data->playerList->players[data->leaderId].rfu.name);
     UpdateGameData_SetActivity(sLinkGroupToURoomActivity[gSpecialVar_0x8004], 0, TRUE);
     CreateTask_RfuReconnectWithParent(data->playerList->players[data->leaderId].rfu.name, ReadAsU16(data->playerList->players[data->leaderId].rfu.data.compatibility.playerTrainerId));
 }
@@ -2107,7 +2107,7 @@ static void Task_SendMysteryGift(u8 taskId)
                 data->playerList->players[data->playerCount].newPlayerCountdown = 0;
                 RedrawListMenu(data->listTaskId);
                 data->playerCount++;
-                StringCopy7(gStringVar1, &data->playerList->players[data->playerCount - 1].rfu.name);
+                StringCopy_PlayerName(gStringVar1, &data->playerList->players[data->playerCount - 1].rfu.name);
                 StringExpandPlaceholders(gStringVar4, sText_AnOKWasSentToPlayer);
                 data->state = 9;
                 LinkRfu_StopManagerAndFinalizeSlots();

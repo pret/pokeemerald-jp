@@ -57,7 +57,7 @@ __attribute__((naked)) void CopyFriendsApprenticeChallengeText(void)
         "	lsls r0, r0, #1\n\t"
         "	adds r1, r1, r0\n\t"
         "	mov r0, r8\n\t"
-        "	bl StringCopy7\n\t"
+        "	bl StringCopy_PlayerName\n\t"
         "	ldr r0, _0819F91C\n\t"
         "	ldr r1, [r7]\n\t"
         "	adds r1, r1, r4\n\t"
