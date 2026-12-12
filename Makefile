@@ -15,7 +15,10 @@ RSFONT := $(TOOLS_DIR)/rsfont/rsfont
 SCANINC := $(TOOLS_DIR)/scaninc/scaninc
 WAV2AGB := $(TOOLS_DIR)/wav2agb/wav2agb
 CPP := cpp
-CC1 := tools/agbcc/bin/agbcc
+AGBCC := tools/agbcc/bin/agbcc
+AGBCC_ARM := tools/agbcc/bin/agbcc_arm
+OLD_AGBCC := tools/agbcc/bin/old_agbcc
+CC1 := $(AGBCC)
 CPPFLAGS := -iquote include -Wno-trigraphs \
 	-I tools/agbcc/include -I tools/agbcc \
 	-nostdinc -undef -std=gnu89
@@ -100,9 +103,13 @@ C_OBJECTS += $(C_BUILDDIR)/pokenav_conditions_gfx_tail.o
 
 C_DEPFILES := $(C_OBJECTS:.o=.d)
 C_SDK_HEADERS := $(wildcard tools/agbcc/include/*.h tools/agbcc/include/*/*.h)
-C_DEFAULT_CPP_OBJECTS := $(filter-out $(C_BUILDDIR)/libc/%,$(C_OBJECTS))
+C_LIBC_OBJS := $(filter $(C_BUILDDIR)/libc/%,$(C_OBJECTS))
+C_DEFAULT_CPP_OBJECTS := $(filter-out $(C_LIBC_OBJS),$(C_OBJECTS))
 
 $(C_OBJECTS): Makefile
+$(filter-out $(C_BUILDDIR)/librfu_intr.o,$(C_DEFAULT_CPP_OBJECTS)): $(AGBCC)
+$(C_BUILDDIR)/librfu_intr.o: $(AGBCC_ARM)
+$(C_LIBC_OBJS): $(OLD_AGBCC)
 # Track the compiler's public headers as well as the project include graph.
 $(C_DEFAULT_CPP_OBJECTS): $(C_SDK_HEADERS)
 
@@ -119,7 +126,7 @@ $(C_BUILDDIR)/siirtc.o: CFLAGS := -mthumb-interwork
 # to retain the original 0x180-byte register allocation.
 $(C_BUILDDIR)/battle_tent.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -g
 
-$(C_BUILDDIR)/librfu_intr.o: CC1 := tools/agbcc/bin/agbcc_arm
+$(C_BUILDDIR)/librfu_intr.o: CC1 := $(AGBCC_ARM)
 $(C_BUILDDIR)/librfu_intr.o: CFLAGS := -O2 -mthumb-interwork -quiet
 
 # Keep the split newlib data objects sensitive to their shared header and flags.
@@ -178,22 +185,23 @@ clean: clean-tools clean-generated
 # All build artifacts wait for the host-tool chain, so a fresh checkout can
 # safely use `make -j` without racing the C/asset rules against tool builds.
 $(OBJFILE) $(ELF) $(ROM): | tools
+$(OBJFILE): $(AS)
 
-$(ROM): $(ELF)
+$(ROM): $(ELF) $(OBJCOPY)
 	$(OBJCOPY) -O binary $< $@
 
-$(OBJ_DIR)/sym_bss.ld: sym_bss.txt | tools
+$(OBJ_DIR)/sym_bss.ld: sym_bss.txt $(RAMSCRGEN) | tools
 	$(RAMSCRGEN) .bss $< JAPANESE > $@
 
-$(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJECTS) $(wildcard common_syms/*.txt) | tools
+$(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJECTS) $(wildcard common_syms/*.txt) $(RAMSCRGEN) | tools
 	$(RAMSCRGEN) COMMON $< JAPANESE -c $(C_BUILDDIR),common_syms > $@
 
-$(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt | tools
+$(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt $(RAMSCRGEN) | tools
 	$(RAMSCRGEN) ewram_data $< JAPANESE > $@
 
 LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld
 
-$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt $(LD_SCRIPT_DEPS)
+$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt $(LD_SCRIPT_DEPS) tools/agbcc/lib/libgcc.a $(GBAFIX) $(LD)
 	cd $(OBJ_DIR) && ../../$(LD) -T ../../ld_script_jp.txt -Map ../../$*.map -o ../../$@ $(OBJFILE_REL) -L ../../tools/agbcc/lib -lgcc
 	$(GBAFIX) -t"$(TITLE)" -c$(GAMECODE) -m01 --silent $@
 
@@ -228,7 +236,7 @@ $(DATA_ASM_BUILDDIR)/%.o: $(DATA_ASM_SUBDIR)/%.s Makefile charmap.txt $(PREPROC)
 	@mkdir -p $(dir $@)
 	@set -o pipefail; $(PREPROC) $< charmap.txt | $(CPP) $(CPPFLAGS) - | $(PREPROC) -ie $< charmap.txt | $(AS) $(ASFLAGS) -o $@ -
 
-$(DATA_ASM_BUILDDIR)/%.d: $(DATA_ASM_SUBDIR)/%.s Makefile | tools
+$(DATA_ASM_BUILDDIR)/%.d: $(DATA_ASM_SUBDIR)/%.s Makefile $(SCANINC) | tools
 	@mkdir -p $(dir $@)
 	$(SCANINC) -M $@ -I include -I "" $<
 
@@ -290,11 +298,11 @@ endef
 $(C_BUILDDIR)/%.o: $(C_SUBDIR)/%.c Makefile charmap.txt $(PREPROC)
 	$(compile_c)
 
-$(C_BUILDDIR)/%.d: $(C_SUBDIR)/%.c Makefile | tools
+$(C_BUILDDIR)/%.d: $(C_SUBDIR)/%.c Makefile $(SCANINC) | tools
 	$(scan_c)
 
 # The bundled newlib has its own historical compiler and public headers.
-$(C_BUILDDIR)/libc/%.o: CC1 := tools/agbcc/bin/old_agbcc
+$(C_BUILDDIR)/libc/%.o: CC1 := $(OLD_AGBCC)
 $(C_BUILDDIR)/libc/%.o: CFLAGS := -O2 -fno-builtin
 $(C_BUILDDIR)/libc/%.o $(C_BUILDDIR)/libc/%.d: CPPFLAGS := -I tools/agbcc-src/libc/include -I tools/agbcc-src/ginclude -nostdinc -undef -iquote include
 $(C_BUILDDIR)/libc/mprec.o $(C_BUILDDIR)/libc/mprec.d: CPPFLAGS += -I tools/agbcc-src/libc/stdlib -D__IEEE_LITTLE_ENDIAN
@@ -307,13 +315,13 @@ $(C_BUILDDIR)/libc/%.d: $(C_SUBDIR)/libc/%.c Makefile | tools
 $(C_BUILDDIR)/libisagbprn_%.o: $(C_SUBDIR)/libisagbprn.c Makefile charmap.txt $(PREPROC)
 	$(compile_c)
 
-$(C_BUILDDIR)/libisagbprn_%.d: $(C_SUBDIR)/libisagbprn.c Makefile | tools
+$(C_BUILDDIR)/libisagbprn_%.d: $(C_SUBDIR)/libisagbprn.c Makefile $(SCANINC) | tools
 	$(scan_c)
 
 $(C_BUILDDIR)/pokenav_conditions_gfx_tail.o: $(C_SUBDIR)/pokenav_conditions_gfx.c Makefile charmap.txt $(PREPROC)
 	$(compile_c)
 
-$(C_BUILDDIR)/pokenav_conditions_gfx_tail.d: $(C_SUBDIR)/pokenav_conditions_gfx.c Makefile | tools
+$(C_BUILDDIR)/pokenav_conditions_gfx_tail.d: $(C_SUBDIR)/pokenav_conditions_gfx.c Makefile $(SCANINC) | tools
 	$(scan_c)
 
 ifneq ($(NODEP),1)
