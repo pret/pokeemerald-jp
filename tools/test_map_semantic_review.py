@@ -230,6 +230,10 @@ class MapSemanticReviewTests(unittest.TestCase):
         self.assertEqual(report['status'], 'invalid_manifest')
         self.assert_not_approved(report)
 
+    def test_map_rule_change_revokes_the_record(self):
+        self.put('map_data_rules.mk', 'changed map generator rule\n')
+        self.assert_not_approved(self.progress())
+
     def test_consumed_make_variable_change_is_detected(self):
         path = self.root / 'Makefile'
         path.write_text(path.read_text().replace('TEST_CC := original', 'TEST_CC := changed'))

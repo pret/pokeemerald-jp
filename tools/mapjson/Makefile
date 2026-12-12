@@ -4,7 +4,7 @@ CXXFLAGS := -Wall -std=c++11 -O2
 
 SRCS := json11.cpp mapjson.cpp
 
-HEADERS := mapjson.h
+HEADERS := json11.h mapjson.h
 
 ifeq ($(OS),Windows_NT)
 EXE := .exe
@@ -17,7 +17,7 @@ endif
 all: mapjson$(EXE)
 	@:
 
-mapjson$(EXE): $(SRCS) $(HEADERS)
+mapjson$(EXE): $(SRCS) $(HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS)
 
 clean:

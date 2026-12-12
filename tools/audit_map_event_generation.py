@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify that every tracked map events.inc is reproducible from map.json."""
+"""Verify that each map header, connection list and event table is reproducible from map.json."""
 
 from __future__ import annotations
 
@@ -29,18 +29,19 @@ def tracked_event_sources(root: Path) -> list[tuple[Path, Path]]:
 def make_event_targets(root: Path) -> set[str]:
     """Read the expanded Makefile target set without running a build."""
     result = subprocess.run(
-        ["make", "-pn"],
+        ["make", "-pn", "SETUP_PREREQS=0", "NODEP=1",
+         "--eval=.PHONY: show-map-targets", "show-map-targets"],
         cwd=root,
         check=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         text=True,
     )
-    prefix = "JP_STRUCTURED_MAP_EVENTS :="
+    prefix = "MAP_EVENTS :="
     for line in result.stdout.splitlines():
         if line.startswith(prefix):
             return set(line.removeprefix(prefix).split())
-    raise RuntimeError("JP_STRUCTURED_MAP_EVENTS is not defined in Makefile")
+    raise RuntimeError("MAP_EVENTS is not defined in Makefile")
 
 
 def first_difference(expected: bytes, actual: bytes) -> str:
@@ -76,7 +77,8 @@ def verify_generation(root: Path, sources: list[tuple[Path, Path]]) -> list[str]
             output_dir = temp_root / map_json.parent.name
             output_dir.mkdir()
             result = subprocess.run(
-                [str(MAPJSON), "events", "emerald", str(map_json), str(output_dir)],
+                [str(MAPJSON), "map", "emerald", str(map_json),
+                 "data/layouts/layouts.json", str(output_dir)],
                 cwd=root,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
@@ -88,18 +90,20 @@ def verify_generation(root: Path, sources: list[tuple[Path, Path]]) -> list[str]
                     f"{result.stdout}{result.stderr}"
                 )
 
-            generated = output_dir / "events.inc"
-            if not generated.is_file():
-                raise RuntimeError(
-                    f"mapjson did not produce {generated.relative_to(temp_root)}"
-                )
-            expected_bytes = events.read_bytes()
-            generated_bytes = generated.read_bytes()
-            if expected_bytes != generated_bytes:
-                stale_sources.append(
-                    f"{events.relative_to(root)}: "
-                    f"{first_difference(expected_bytes, generated_bytes)}"
-                )
+            for name in ("events.inc", "header.inc", "connections.inc"):
+                generated = output_dir / name
+                expected = events.with_name(name)
+                if not generated.is_file():
+                    raise RuntimeError(f"mapjson did not produce {generated.relative_to(temp_root)}")
+                if not expected.is_file():
+                    raise RuntimeError(f"missing generated source: {expected.relative_to(root)}")
+                expected_bytes = expected.read_bytes()
+                generated_bytes = generated.read_bytes()
+                if expected_bytes != generated_bytes:
+                    stale_sources.append(
+                        f"{expected.relative_to(root)}: "
+                        f"{first_difference(expected_bytes, generated_bytes)}"
+                    )
     return stale_sources
 
 
@@ -115,7 +119,7 @@ def main() -> int:
     if stale_sources:
         print(
             "map event generation audit failed: regenerated output differs for "
-            f"{len(stale_sources)} map(s):",
+            f"{len(stale_sources)} file(s):",
             file=sys.stderr,
         )
         for stale_source in stale_sources:
@@ -124,7 +128,7 @@ def main() -> int:
 
     print(
         f"map event generation: {len(sources)} map.json sources, "
-        "all events.inc outputs byte-identical"
+        "all events.inc, header.inc and connections.inc outputs byte-identical"
     )
     return 0
 

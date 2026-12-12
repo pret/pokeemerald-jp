@@ -391,9 +391,7 @@ void process_map(string map_filepath, string layouts_filepath, string output_dir
     write_text_file(out_dir + "connections.inc", connections_text);
 }
 
-// JP is migrating map events before its complete layout table is available.
-// Keep the canonical map.json schema and generator, but allow the event-only
-// output to be rebuilt without an unrelated layouts.json dependency.
+// The standalone event audit can also check maps without a layout table.
 void process_map_events(string map_filepath, string output_dir) {
     string mapdata_err;
     Json map_data = Json::parse(read_text_file(map_filepath), mapdata_err);
@@ -610,8 +608,11 @@ string generate_layout_headers_text(Json layouts_data) {
 
     text << get_generated_warning("data/layouts/layouts.json", true);
 
+    bool first = true;
     for (auto &layout : layouts_data["layouts"].array_items()) {
         if (layout == Json::object()) continue;
+        if (!first) text << "\n";
+        first = false;
         string layoutName = json_to_string(layout, "name");
         string border_label = layoutName + "_Border";
         string blockdata_label = layoutName + "_Blockdata";
@@ -632,7 +633,6 @@ string generate_layout_headers_text(Json layouts_data) {
                  << "\t.byte " << json_to_string(layout, "border_height") << "\n"
                  << "\t.2byte 0\n";
         }
-        text << "\n";
     }
 
     return text.str();

@@ -39,6 +39,37 @@ CFLAGS := -mthumb-interwork -O2 -fhex-asm
 # Build host tools through the same dedicated makefile chain as pokeemerald.
 include make_tools.mk
 
+.SUFFIXES:
+.SECONDARY:
+.DELETE_ON_ERROR:
+
+RULES_NO_SCAN += clean clean-mon-icon-assets generated check-map-script-owners check-map-json-events
+.PHONY: $(RULES_NO_SCAN)
+
+NODEP ?= 0
+SETUP_PREREQS ?= 1
+ifneq (,$(MAKECMDGOALS))
+  ifeq (,$(filter-out $(RULES_NO_SCAN),$(MAKECMDGOALS)))
+    NODEP := 1
+    SETUP_PREREQS := 0
+  endif
+endif
+
+# Build the host tools and generate JSON sources before scaninc reads them.
+# A restart after remaking .d files already has both sets of prerequisites.
+ifeq ($(SETUP_PREREQS),1)
+ifndef MAKE_RESTARTS
+  $(shell $(MAKE) -f make_tools.mk >&2)
+  ifneq ($(.SHELLSTATUS),0)
+    $(error Errors occurred while building tools)
+  endif
+  $(shell $(MAKE) generated >&2)
+  ifneq ($(.SHELLSTATUS),0)
+    $(error Errors occurred while generating map-related sources)
+  endif
+endif
+endif
+
 # Build flavor.  Keep the current decompilation build under
 # build/pokeemerald-jp/; alternate builds (e.g. BUILD_NAME=pokeemerald-jp-rev10)
 # get their own subdirectory under build/, like pokefirered's BUILD_NAME.
@@ -289,507 +320,6 @@ $(OBJ_DIR)/data/event_scripts.d: include/constants/region_map_sections.h
 $(OBJ_DIR)/data/event_scripts.o: include/constants/region_map_sections.h
 
 
-
-# Maps already migrated to the canonical map.json event-data structure.
-# Layout metadata and every map header/connection now share their local JSON
-# source of truth; this list only controls the remaining event-data migration.
-JP_STRUCTURED_MAPS := Route101 Route102 Route103 Route104 Route104_MrBrineysHouse Route104_PrettyPetalFlowerShop Route105 Route106 Route107 Route108 Route109 Route111_WinstrateFamilysHouse Route111_OldLadysRestStop Route112_CableCarStation MtChimney_CableCarStation Route114_FossilManiacsHouse Route114_FossilManiacsTunnel Route114_LanettesHouse Route116_TunnelersRestHouse Route117_PokemonDayCare Route121_SafariZoneEntrance MeteorFalls_1F_1R MeteorFalls_1F_2R MeteorFalls_B1F_1R MeteorFalls_B1F_2R RusturfTunnel Underwater_SootopolisCity DesertRuins GraniteCave_1F GraniteCave_B1F GraniteCave_B2F GraniteCave_StevensRoom PetalburgWoods MtChimney JaggedPass FieryPath MtPyre_1F MtPyre_2F MtPyre_3F MtPyre_4F MtPyre_5F MtPyre_6F MtPyre_Exterior MtPyre_Summit AquaHideout_1F AquaHideout_B1F AquaHideout_B2F Underwater_SeafloorCavern SeafloorCavern_Entrance SeafloorCavern_Room1 SeafloorCavern_Room2 SeafloorCavern_Room3 SeafloorCavern_Room4 SeafloorCavern_Room5 SeafloorCavern_Room6 SeafloorCavern_Room7 SeafloorCavern_Room8 SeafloorCavern_Room9 CaveOfOrigin_Entrance CaveOfOrigin_B1F VictoryRoad_1F VictoryRoad_B1F VictoryRoad_B2F Route123 Route124 Route125 Route126 Route127 Route128 Route129 Route130 Route131 Route132 Route133 Route134 \
-	Underwater_Route105 Underwater_Route124 Underwater_Route125 Underwater_Route126 \
-	Underwater_Route127 Underwater_Route128 Underwater_Route129 Underwater_Route134 \
-	LittlerootTown_BrendansHouse_1F LittlerootTown_BrendansHouse_2F \
-	LittlerootTown_MaysHouse_1F LittlerootTown_MaysHouse_2F \
-	LittlerootTown_ProfessorBirchsLab \
-	OldaleTown OldaleTown_House1 OldaleTown_House2 OldaleTown_Mart \
-	OldaleTown_PokemonCenter_1F \
-	OldaleTown_PokemonCenter_2F \
-	DewfordTown \
-	DewfordTown_PokemonCenter_1F \
-	DewfordTown_PokemonCenter_2F \
-	DewfordTown_Gym \
-	DewfordTown_Hall \
-	DewfordTown_House1 \
-	DewfordTown_House2 \
-	LavaridgeTown \
-	LavaridgeTown_HerbShop \
-	LavaridgeTown_Gym_1F \
-	LavaridgeTown_Gym_B1F \
-	LavaridgeTown_House \
-	LavaridgeTown_Mart \
-	LavaridgeTown_PokemonCenter_1F \
-	LavaridgeTown_PokemonCenter_2F \
-	FallarborTown \
-	FallarborTown_Mart \
-	FallarborTown_BattleTentLobby \
-	FallarborTown_BattleTentCorridor \
-	FallarborTown_BattleTentBattleRoom \
-	FallarborTown_PokemonCenter_1F \
-	FallarborTown_PokemonCenter_2F \
-	FallarborTown_CozmosHouse \
-	FallarborTown_MoveRelearnersHouse \
-	VerdanturfTown \
-	VerdanturfTown_BattleTentLobby \
-	VerdanturfTown_BattleTentCorridor \
-	VerdanturfTown_BattleTentBattleRoom \
-	VerdanturfTown_Mart \
-	VerdanturfTown_PokemonCenter_1F \
-	VerdanturfTown_PokemonCenter_2F \
-	VerdanturfTown_WandasHouse \
-	VerdanturfTown_FriendshipRatersHouse \
-	VerdanturfTown_House \
-	PacifidlogTown \
-	PacifidlogTown_PokemonCenter_1F \
-	PacifidlogTown_PokemonCenter_2F \
-	PacifidlogTown_House1 \
-	PacifidlogTown_House2 \
-	PacifidlogTown_House3 \
-	PacifidlogTown_House4 \
-	PacifidlogTown_House5 \
-	PetalburgCity \
-	PetalburgCity_WallysHouse \
-	PetalburgCity_Gym \
-	PetalburgCity_House1 \
-	PetalburgCity_House2 \
-	PetalburgCity_PokemonCenter_1F \
-	PetalburgCity_PokemonCenter_2F \
-	PetalburgCity_Mart \
-	SlateportCity \
-	SlateportCity_SternsShipyard_1F \
-	SlateportCity_SternsShipyard_2F \
-	SlateportCity_BattleTentLobby \
-	SlateportCity_BattleTentCorridor \
-	SlateportCity_BattleTentBattleRoom \
-	SlateportCity_NameRatersHouse \
-	SlateportCity_PokemonFanClub \
-	SlateportCity_OceanicMuseum_1F \
-	SlateportCity_OceanicMuseum_2F \
-	SlateportCity_Harbor \
-	SlateportCity_House \
-	SlateportCity_PokemonCenter_1F \
-	SlateportCity_PokemonCenter_2F \
-	SlateportCity_Mart \
-	MauvilleCity \
-	MauvilleCity_Gym \
-	MauvilleCity_BikeShop \
-	MauvilleCity_House1 \
-	MauvilleCity_GameCorner \
-	MauvilleCity_House2 \
-	MauvilleCity_PokemonCenter_1F \
-	MauvilleCity_PokemonCenter_2F \
-	MauvilleCity_Mart \
-	RustboroCity \
-	RustboroCity_DevonCorp_1F \
-	RustboroCity_DevonCorp_2F \
-	RustboroCity_DevonCorp_3F \
-	RustboroCity_Gym \
-	RustboroCity_PokemonSchool \
-	RustboroCity_PokemonCenter_1F \
-	RustboroCity_PokemonCenter_2F \
-	RustboroCity_Mart \
-	RustboroCity_Flat1_1F \
-	RustboroCity_Flat1_2F \
-	RustboroCity_House1 \
-	RustboroCity_CuttersHouse \
-	RustboroCity_House2 \
-	RustboroCity_Flat2_1F \
-	RustboroCity_Flat2_2F \
-	RustboroCity_Flat2_3F \
-	RustboroCity_House3 \
-	FortreeCity \
-	FortreeCity_House1 \
-	FortreeCity_Gym \
-	FortreeCity_PokemonCenter_1F \
-	FortreeCity_PokemonCenter_2F \
-	FortreeCity_Mart \
-	FortreeCity_House2 \
-	FortreeCity_House3 \
-	FortreeCity_House4 \
-	FortreeCity_House5 \
-	FortreeCity_DecorationShop \
-	LilycoveCity \
-	LilycoveCity_CoveLilyMotel_1F \
-	LilycoveCity_CoveLilyMotel_2F \
-	LilycoveCity_LilycoveMuseum_1F \
-	LilycoveCity_LilycoveMuseum_2F \
-	LilycoveCity_ContestLobby \
-	LilycoveCity_ContestHall \
-	LilycoveCity_PokemonCenter_1F \
-	LilycoveCity_PokemonCenter_2F \
-	LilycoveCity_UnusedMart \
-	LilycoveCity_PokemonTrainerFanClub \
-	LilycoveCity_Harbor \
-	LilycoveCity_MoveDeletersHouse \
-	LilycoveCity_House1 \
-	LilycoveCity_House2 \
-	LilycoveCity_House3 \
-	LilycoveCity_House4 \
-	LilycoveCity_DepartmentStore_1F \
-	LilycoveCity_DepartmentStore_2F \
-	LilycoveCity_DepartmentStore_3F \
-	LilycoveCity_DepartmentStore_4F \
-	LilycoveCity_DepartmentStore_5F \
-	LilycoveCity_DepartmentStoreRooftop \
-	LilycoveCity_DepartmentStoreElevator \
-	MossdeepCity \
-	MossdeepCity_Gym \
-	MossdeepCity_House1 \
-	MossdeepCity_House2 \
-	MossdeepCity_PokemonCenter_1F \
-	MossdeepCity_PokemonCenter_2F \
-	MossdeepCity_Mart \
-	MossdeepCity_House3 \
-	MossdeepCity_StevensHouse \
-	MossdeepCity_House4 \
-	MossdeepCity_SpaceCenter_1F \
-	MossdeepCity_SpaceCenter_2F \
-	MossdeepCity_GameCorner_1F \
-	MossdeepCity_GameCorner_B1F \
-	SootopolisCity \
-	SootopolisCity_Gym_1F \
-	SootopolisCity_Gym_B1F \
-	SootopolisCity_PokemonCenter_1F \
-	SootopolisCity_PokemonCenter_2F \
-	SootopolisCity_Mart \
-	SootopolisCity_House1 \
-	SootopolisCity_House2 \
-	SootopolisCity_House3 \
-	SootopolisCity_House4 \
-	SootopolisCity_House5 \
-	SootopolisCity_House6 \
-	SootopolisCity_House7 \
-	SootopolisCity_LotadAndSeedotHouse \
-	SootopolisCity_MysteryEventsHouse_1F \
-	SootopolisCity_MysteryEventsHouse_B1F \
-	EverGrandeCity_SidneysRoom \
-	EverGrandeCity_PhoebesRoom \
-	EverGrandeCity_GlaciasRoom \
-	EverGrandeCity_DrakesRoom \
-	EverGrandeCity_ChampionsRoom \
-	EverGrandeCity_Hall1 \
-	EverGrandeCity_Hall2 \
-	EverGrandeCity_Hall3 \
-	EverGrandeCity_Hall4 \
-	EverGrandeCity_Hall5 \
-	EverGrandeCity_PokemonLeague_1F \
-	EverGrandeCity_HallOfFame \
-	EverGrandeCity_PokemonCenter_1F \
-	EverGrandeCity_PokemonCenter_2F \
-	EverGrandeCity_PokemonLeague_2F \
-	EverGrandeCity \
-	LittlerootTown
-JP_STRUCTURED_MAPS += Route110
-JP_STRUCTURED_MAPS += Route111
-JP_STRUCTURED_MAPS += Route112
-JP_STRUCTURED_MAPS += Route113
-JP_STRUCTURED_MAPS += Route114
-JP_STRUCTURED_MAPS += Route115
-JP_STRUCTURED_MAPS += Route116
-JP_STRUCTURED_MAPS += Route117
-JP_STRUCTURED_MAPS += Route118
-JP_STRUCTURED_MAPS += Route119
-JP_STRUCTURED_MAPS += Route120
-JP_STRUCTURED_MAPS += Route121
-JP_STRUCTURED_MAPS += Route122
-JP_STRUCTURED_MAPS += ShoalCave_LowTideEntranceRoom ShoalCave_LowTideInnerRoom ShoalCave_LowTideStairsRoom ShoalCave_LowTideLowerRoom ShoalCave_HighTideEntranceRoom ShoalCave_HighTideInnerRoom NewMauville_Entrance NewMauville_Inside
-JP_STRUCTURED_MAPS += AbandonedShip_Deck AbandonedShip_Corridors_1F AbandonedShip_Rooms_1F AbandonedShip_Corridors_B1F \
-	AbandonedShip_Rooms_B1F AbandonedShip_Rooms2_B1F AbandonedShip_Underwater1 AbandonedShip_Room_B1F \
-	AbandonedShip_Rooms2_1F AbandonedShip_CaptainsOffice AbandonedShip_Underwater2 \
-	AbandonedShip_HiddenFloorCorridors AbandonedShip_HiddenFloorRooms
-JP_STRUCTURED_MAPS += IslandCave AncientTomb Underwater_SealedChamber \
-	SealedChamber_OuterRoom SealedChamber_InnerRoom ScorchedSlab
-JP_STRUCTURED_MAPS += CaveOfOrigin_1F CaveOfOrigin_UnusedRubySapphireMap1 \
-	CaveOfOrigin_UnusedRubySapphireMap2 CaveOfOrigin_UnusedRubySapphireMap3
-JP_STRUCTURED_MAPS += AquaHideout_UnusedRubyMap1 AquaHideout_UnusedRubyMap2 AquaHideout_UnusedRubyMap3
-JP_STRUCTURED_MAPS += SkyPillar_Entrance SkyPillar_Outside SkyPillar_1F SkyPillar_2F SkyPillar_3F SkyPillar_4F
-JP_STRUCTURED_MAPS += ShoalCave_LowTideIceRoom
-JP_STRUCTURED_MAPS += SkyPillar_5F SkyPillar_Top
-JP_STRUCTURED_MAPS += MagmaHideout_1F MagmaHideout_2F_1R MagmaHideout_2F_2R MagmaHideout_3F_1R \
-	MagmaHideout_3F_2R MagmaHideout_4F MagmaHideout_3F_3R MagmaHideout_2F_3R
-JP_STRUCTURED_MAPS += MirageTower_1F MirageTower_2F MirageTower_3F MirageTower_4F
-JP_STRUCTURED_MAPS += DesertUnderpass
-JP_STRUCTURED_MAPS += ArtisanCave_B1F ArtisanCave_1F
-JP_STRUCTURED_MAPS += Underwater_MarineCave MarineCave_Entrance MarineCave_End
-JP_STRUCTURED_MAPS += TerraCave_Entrance TerraCave_End
-JP_STRUCTURED_MAPS += AlteringCave
-JP_STRUCTURED_MAPS += MeteorFalls_StevensCave
-JP_STRUCTURED_MAPS += SecretBase_RedCave1 SecretBase_BrownCave1 SecretBase_BlueCave1 SecretBase_YellowCave1 SecretBase_Tree1 SecretBase_Shrub1 \
-	SecretBase_RedCave2 SecretBase_BrownCave2 SecretBase_BlueCave2 SecretBase_YellowCave2 SecretBase_Tree2 SecretBase_Shrub2 \
-	SecretBase_RedCave3 SecretBase_BrownCave3 SecretBase_BlueCave3 SecretBase_YellowCave3 SecretBase_Tree3 SecretBase_Shrub3 \
-	SecretBase_RedCave4 SecretBase_BrownCave4 SecretBase_BlueCave4 SecretBase_YellowCave4 SecretBase_Tree4 SecretBase_Shrub4
-JP_STRUCTURED_MAPS += BattleColosseum_2P TradeCenter RecordCorner BattleColosseum_4P
-# Contest Hall's alternate layouts share ContestHall_MapEvents. Keep their
-# empty, map.json-generated events.inc stubs tracked; data/map_events.s emits
-# the aggregate once, and the empty stubs add no ROM data.
-JP_STRUCTURED_MAPS += ContestHall ContestHallBeauty ContestHallCool ContestHallCute ContestHallSmart ContestHallTough \
-	UnusedContestHall1 UnusedContestHall2 UnusedContestHall3 UnusedContestHall4 UnusedContestHall5 UnusedContestHall6
-JP_STRUCTURED_MAPS += InsideOfTruck
-JP_STRUCTURED_MAPS += SSTidalCorridor SSTidalLowerDeck SSTidalRooms
-JP_STRUCTURED_MAPS += BattlePyramidSquare01 BattlePyramidSquare02 BattlePyramidSquare03 BattlePyramidSquare04 \
-	BattlePyramidSquare05 BattlePyramidSquare06 BattlePyramidSquare07 BattlePyramidSquare08 \
-	BattlePyramidSquare09 BattlePyramidSquare10 BattlePyramidSquare11 BattlePyramidSquare12 \
-	BattlePyramidSquare13 BattlePyramidSquare14 BattlePyramidSquare15 BattlePyramidSquare16
-JP_STRUCTURED_MAPS += UnionRoom
-JP_STRUCTURED_MAPS += SafariZone_Northwest SafariZone_North SafariZone_Southwest SafariZone_South
-JP_STRUCTURED_MAPS += BattleFrontier_OutsideWest BattleFrontier_BattleTowerLobby BattleFrontier_BattleTowerElevator \
-	BattleFrontier_BattleTowerCorridor BattleFrontier_BattleTowerBattleRoom
-JP_STRUCTURED_MAPS += SouthernIsland_Exterior SouthernIsland_Interior
-JP_STRUCTURED_MAPS += SafariZone_RestHouse SafariZone_Northeast SafariZone_Southeast
-JP_STRUCTURED_MAPS += BattleFrontier_OutsideEast BattleFrontier_BattleTowerMultiPartnerRoom \
-	BattleFrontier_BattleTowerMultiCorridor BattleFrontier_BattleTowerMultiBattleRoom
-JP_STRUCTURED_MAPS += BattleFrontier_BattleDomeLobby BattleFrontier_BattleDomeCorridor \
-	BattleFrontier_BattleDomePreBattleRoom BattleFrontier_BattleDomeBattleRoom
-JP_STRUCTURED_MAPS += BattleFrontier_BattlePalaceLobby BattleFrontier_BattlePalaceCorridor \
-	BattleFrontier_BattlePalaceBattleRoom
-JP_STRUCTURED_MAPS += BattleFrontier_BattlePyramidLobby BattleFrontier_BattlePyramidFloor \
-	BattleFrontier_BattlePyramidTop
-JP_STRUCTURED_MAPS += BattleFrontier_BattleArenaLobby BattleFrontier_BattleArenaCorridor \
-	BattleFrontier_BattleArenaBattleRoom
-JP_STRUCTURED_MAPS += BattleFrontier_BattleFactoryLobby BattleFrontier_BattleFactoryPreBattleRoom \
-	BattleFrontier_BattleFactoryBattleRoom BattleFrontier_BattlePikeLobby \
-	BattleFrontier_BattlePikeCorridor BattleFrontier_BattlePikeThreePathRoom \
-	BattleFrontier_BattlePikeRoomNormal BattleFrontier_BattlePikeRoomFinal \
-	BattleFrontier_BattlePikeRoomWildMons BattleFrontier_RankingHall \
-	BattleFrontier_Lounge1 BattleFrontier_ExchangeServiceCorner BattleFrontier_Lounge2 \
-	BattleFrontier_Lounge3 BattleFrontier_Lounge4 BattleFrontier_ScottsHouse \
-	BattleFrontier_Lounge5 BattleFrontier_Lounge6 BattleFrontier_Lounge7 \
-	BattleFrontier_ReceptionGate BattleFrontier_Lounge8 BattleFrontier_Lounge9 \
-	BattleFrontier_PokemonCenter_1F BattleFrontier_PokemonCenter_2F BattleFrontier_Mart
-JP_STRUCTURED_MAPS += FarawayIsland_Entrance FarawayIsland_Interior BirthIsland_Exterior BirthIsland_Harbor
-JP_STRUCTURED_MAPS += TrainerHill_Entrance TrainerHill_1F TrainerHill_2F TrainerHill_3F TrainerHill_4F TrainerHill_Roof TrainerHill_Elevator
-JP_STRUCTURED_MAPS += NavelRock_Exterior NavelRock_Harbor NavelRock_Entrance NavelRock_B1F NavelRock_Fork \
-	NavelRock_Up1 NavelRock_Up2 NavelRock_Up3 NavelRock_Up4 NavelRock_Top \
-	NavelRock_Down01 NavelRock_Down02 NavelRock_Down03 NavelRock_Down04 NavelRock_Down05 \
-	NavelRock_Down06 NavelRock_Down07 NavelRock_Down08 NavelRock_Down09 NavelRock_Down10 \
-	NavelRock_Down11 NavelRock_Bottom
-JP_STRUCTURED_MAPS += Route104_Prototype Route104_PrototypePrettyPetalFlowerShop
-JP_STRUCTURED_MAPS += Route109_SeashoreHouse
-JP_STRUCTURED_MAPS += Route110_TrickHouseEntrance Route110_TrickHouseEnd Route110_TrickHouseCorridor \
-	Route110_TrickHousePuzzle1 Route110_TrickHousePuzzle2 Route110_TrickHousePuzzle3 \
-	Route110_TrickHousePuzzle4 Route110_TrickHousePuzzle5 Route110_TrickHousePuzzle6 \
-	Route110_TrickHousePuzzle7 Route110_TrickHousePuzzle8
-JP_STRUCTURED_MAPS += Route110_SeasideCyclingRoadSouthEntrance Route110_SeasideCyclingRoadNorthEntrance
-JP_STRUCTURED_MAPS += Route113_GlassWorkshop
-JP_STRUCTURED_MAPS += Route123_BerryMastersHouse
-JP_STRUCTURED_MAPS += Route119_WeatherInstitute_1F Route119_WeatherInstitute_2F Route119_House
-JP_STRUCTURED_MAPS += Route124_DivingTreasureHuntersHouse
-JP_STRUCTURED_MAP_EVENTS := $(JP_STRUCTURED_MAPS:%=data/maps/%/events.inc)
-
-$(JP_STRUCTURED_MAP_EVENTS): data/maps/%/events.inc: data/maps/%/map.json | tools
-	$(MAPJSON) events emerald $< $(@D)
-
-# Match pokeemerald's aggregate map hierarchy. These four files are generated
-# together from canonical group order; data/maps.s consumes headers, groups,
-# and connections while data/map_events.s consumes events.
-JP_MAP_GROUP_AGGREGATES := data/maps/connections.inc data/maps/events.inc data/maps/groups.inc data/maps/headers.inc
-
-$(JP_MAP_GROUP_AGGREGATES) &: data/maps/map_groups.json | tools
-	$(MAPJSON) groups emerald $< data/maps include/constants
-
-# These maps also own local headers and connections. The JP layout table is
-# still centralized, so the local generator directly references its existing
-# gMapLayout_* labels while keeping canonical sources beside each map.json.
-JP_STRUCTURED_MAP_METADATA_MAPS := CaveOfOrigin_B1F VictoryRoad_1F VictoryRoad_B1F VictoryRoad_B2F Underwater_Route124 Underwater_Route126 \
-	Underwater_Route127 Underwater_Route128 Underwater_Route129 \
-	Underwater_Route105 Underwater_Route125
-JP_STRUCTURED_MAP_METADATA_MAPS += ShoalCave_LowTideEntranceRoom ShoalCave_LowTideInnerRoom ShoalCave_LowTideStairsRoom ShoalCave_LowTideLowerRoom ShoalCave_HighTideEntranceRoom ShoalCave_HighTideInnerRoom NewMauville_Entrance NewMauville_Inside
-JP_STRUCTURED_MAP_METADATA_MAPS += AbandonedShip_Deck AbandonedShip_Corridors_1F AbandonedShip_Rooms_1F AbandonedShip_Corridors_B1F \
-	AbandonedShip_Rooms_B1F AbandonedShip_Rooms2_B1F AbandonedShip_Underwater1 AbandonedShip_Room_B1F \
-	AbandonedShip_Rooms2_1F AbandonedShip_CaptainsOffice AbandonedShip_Underwater2 \
-	AbandonedShip_HiddenFloorCorridors AbandonedShip_HiddenFloorRooms
-JP_STRUCTURED_MAP_METADATA_MAPS += IslandCave AncientTomb Underwater_Route134 Underwater_SealedChamber \
-	SealedChamber_OuterRoom SealedChamber_InnerRoom ScorchedSlab
-JP_STRUCTURED_MAP_METADATA_MAPS += PetalburgCity SlateportCity MauvilleCity RustboroCity FortreeCity \
-	LilycoveCity MossdeepCity SootopolisCity EverGrandeCity
-JP_STRUCTURED_MAP_METADATA_MAPS += LittlerootTown OldaleTown DewfordTown LavaridgeTown FallarborTown \
-	VerdanturfTown PacifidlogTown
-JP_STRUCTURED_MAP_METADATA_MAPS += Route101 Route102 Route103 Route104 Route105 Route106 Route107 Route108 \
-	Route109 Route110
-JP_STRUCTURED_MAP_METADATA_MAPS += Route111 Route112 Route113 Route114 Route115 Route116 Route117 Route118 \
-	Route119 Route120
-JP_STRUCTURED_MAP_METADATA_MAPS += Route121 Route122 Route123 Route124 Route125 Route126 Route127 Route128
-JP_STRUCTURED_MAP_METADATA_MAPS += Route129 Route130 Route131 Route132 Route133 Route134
-JP_STRUCTURED_MAP_METADATA_MAPS += LittlerootTown_BrendansHouse_1F LittlerootTown_BrendansHouse_2F \
-	LittlerootTown_MaysHouse_1F LittlerootTown_MaysHouse_2F LittlerootTown_ProfessorBirchsLab
-JP_STRUCTURED_MAP_METADATA_MAPS += OldaleTown_House1 OldaleTown_House2 OldaleTown_PokemonCenter_1F \
-	OldaleTown_PokemonCenter_2F OldaleTown_Mart
-JP_STRUCTURED_MAP_METADATA_MAPS += DewfordTown_House1 DewfordTown_PokemonCenter_1F DewfordTown_PokemonCenter_2F \
-	DewfordTown_Gym DewfordTown_Hall DewfordTown_House2
-JP_STRUCTURED_MAP_METADATA_MAPS += LavaridgeTown_HerbShop LavaridgeTown_Gym_1F LavaridgeTown_Gym_B1F \
-	LavaridgeTown_House LavaridgeTown_Mart LavaridgeTown_PokemonCenter_1F LavaridgeTown_PokemonCenter_2F
-JP_STRUCTURED_MAP_METADATA_MAPS += FallarborTown_Mart FallarborTown_BattleTentLobby FallarborTown_BattleTentCorridor \
-	FallarborTown_BattleTentBattleRoom FallarborTown_PokemonCenter_1F FallarborTown_PokemonCenter_2F \
-	FallarborTown_CozmosHouse FallarborTown_MoveRelearnersHouse
-JP_STRUCTURED_MAP_METADATA_MAPS += VerdanturfTown_BattleTentLobby VerdanturfTown_BattleTentCorridor \
-	VerdanturfTown_BattleTentBattleRoom VerdanturfTown_Mart VerdanturfTown_PokemonCenter_1F \
-	VerdanturfTown_PokemonCenter_2F VerdanturfTown_WandasHouse VerdanturfTown_FriendshipRatersHouse \
-	VerdanturfTown_House
-JP_STRUCTURED_MAP_METADATA_MAPS += PacifidlogTown_PokemonCenter_1F PacifidlogTown_PokemonCenter_2F \
-	PacifidlogTown_House1 PacifidlogTown_House2 PacifidlogTown_House3 PacifidlogTown_House4 \
-	PacifidlogTown_House5
-JP_STRUCTURED_MAP_METADATA_MAPS += PetalburgCity_WallysHouse PetalburgCity_Gym PetalburgCity_House1 \
-	PetalburgCity_House2 PetalburgCity_PokemonCenter_1F PetalburgCity_PokemonCenter_2F \
-	PetalburgCity_Mart
-JP_STRUCTURED_MAP_METADATA_MAPS += SlateportCity_SternsShipyard_1F SlateportCity_SternsShipyard_2F \
-	SlateportCity_BattleTentLobby SlateportCity_BattleTentCorridor SlateportCity_BattleTentBattleRoom \
-	SlateportCity_NameRatersHouse SlateportCity_PokemonFanClub SlateportCity_OceanicMuseum_1F \
-	SlateportCity_OceanicMuseum_2F SlateportCity_Harbor SlateportCity_House \
-	SlateportCity_PokemonCenter_1F SlateportCity_PokemonCenter_2F SlateportCity_Mart
-JP_STRUCTURED_MAP_METADATA_MAPS += MauvilleCity_Gym MauvilleCity_BikeShop MauvilleCity_House1 \
-	MauvilleCity_GameCorner MauvilleCity_House2 MauvilleCity_PokemonCenter_1F \
-	MauvilleCity_PokemonCenter_2F MauvilleCity_Mart
-JP_STRUCTURED_MAP_METADATA_MAPS += RustboroCity_DevonCorp_1F RustboroCity_DevonCorp_2F \
-	RustboroCity_DevonCorp_3F RustboroCity_Gym RustboroCity_PokemonSchool \
-	RustboroCity_PokemonCenter_1F RustboroCity_PokemonCenter_2F RustboroCity_Mart \
-	RustboroCity_Flat1_1F RustboroCity_Flat1_2F RustboroCity_House1 \
-	RustboroCity_CuttersHouse RustboroCity_House2 RustboroCity_Flat2_1F \
-	RustboroCity_Flat2_2F RustboroCity_Flat2_3F RustboroCity_House3
-JP_STRUCTURED_MAP_METADATA_MAPS += FortreeCity_House1 FortreeCity_Gym \
-	FortreeCity_PokemonCenter_1F FortreeCity_PokemonCenter_2F FortreeCity_Mart \
-	FortreeCity_House2 FortreeCity_House3 FortreeCity_House4 FortreeCity_House5 \
-	FortreeCity_DecorationShop
-JP_STRUCTURED_MAP_METADATA_MAPS += LilycoveCity_CoveLilyMotel_1F LilycoveCity_CoveLilyMotel_2F \
-	LilycoveCity_LilycoveMuseum_1F LilycoveCity_LilycoveMuseum_2F \
-	LilycoveCity_ContestLobby LilycoveCity_ContestHall LilycoveCity_PokemonCenter_1F \
-	LilycoveCity_PokemonCenter_2F LilycoveCity_UnusedMart \
-	LilycoveCity_PokemonTrainerFanClub LilycoveCity_Harbor LilycoveCity_MoveDeletersHouse \
-	LilycoveCity_House1 LilycoveCity_House2 LilycoveCity_House3 LilycoveCity_House4 \
-	LilycoveCity_DepartmentStore_1F LilycoveCity_DepartmentStore_2F \
-	LilycoveCity_DepartmentStore_3F LilycoveCity_DepartmentStore_4F \
-	LilycoveCity_DepartmentStore_5F LilycoveCity_DepartmentStoreRooftop \
-	LilycoveCity_DepartmentStoreElevator
-JP_STRUCTURED_MAP_METADATA_MAPS += MossdeepCity_Gym MossdeepCity_House1 MossdeepCity_House2 \
-	MossdeepCity_PokemonCenter_1F MossdeepCity_PokemonCenter_2F MossdeepCity_Mart \
-	MossdeepCity_House3 MossdeepCity_StevensHouse MossdeepCity_House4 \
-	MossdeepCity_SpaceCenter_1F MossdeepCity_SpaceCenter_2F \
-	MossdeepCity_GameCorner_1F MossdeepCity_GameCorner_B1F
-JP_STRUCTURED_MAP_METADATA_MAPS += SootopolisCity_Gym_1F SootopolisCity_Gym_B1F \
-	SootopolisCity_PokemonCenter_1F SootopolisCity_PokemonCenter_2F SootopolisCity_Mart \
-	SootopolisCity_House1 SootopolisCity_House2 SootopolisCity_House3 SootopolisCity_House4 \
-	SootopolisCity_House5 SootopolisCity_House6 SootopolisCity_House7 \
-	SootopolisCity_LotadAndSeedotHouse SootopolisCity_MysteryEventsHouse_1F \
-	SootopolisCity_MysteryEventsHouse_B1F
-JP_STRUCTURED_MAP_METADATA_MAPS += EverGrandeCity_SidneysRoom EverGrandeCity_PhoebesRoom \
-	EverGrandeCity_GlaciasRoom EverGrandeCity_DrakesRoom EverGrandeCity_ChampionsRoom \
-	EverGrandeCity_Hall1 EverGrandeCity_Hall2 EverGrandeCity_Hall3 EverGrandeCity_Hall4 \
-	EverGrandeCity_Hall5 EverGrandeCity_PokemonLeague_1F EverGrandeCity_HallOfFame \
-	EverGrandeCity_PokemonCenter_1F EverGrandeCity_PokemonCenter_2F \
-	EverGrandeCity_PokemonLeague_2F
-JP_STRUCTURED_MAP_METADATA_MAPS += Route104_MrBrineysHouse Route104_PrettyPetalFlowerShop
-JP_STRUCTURED_MAP_METADATA_MAPS += Route111_WinstrateFamilysHouse Route111_OldLadysRestStop
-JP_STRUCTURED_MAP_METADATA_MAPS += Route112_CableCarStation MtChimney_CableCarStation
-JP_STRUCTURED_MAP_METADATA_MAPS += Route114_FossilManiacsHouse Route114_FossilManiacsTunnel \
-	Route114_LanettesHouse
-JP_STRUCTURED_MAP_METADATA_MAPS += Route116_TunnelersRestHouse
-JP_STRUCTURED_MAP_METADATA_MAPS += Route117_PokemonDayCare
-JP_STRUCTURED_MAP_METADATA_MAPS += Route121_SafariZoneEntrance
-JP_STRUCTURED_MAP_METADATA_MAPS += MeteorFalls_1F_1R MeteorFalls_1F_2R MeteorFalls_B1F_1R \
-	MeteorFalls_B1F_2R
-JP_STRUCTURED_MAP_METADATA_MAPS += RusturfTunnel
-JP_STRUCTURED_MAP_METADATA_MAPS += Underwater_SootopolisCity
-JP_STRUCTURED_MAP_METADATA_MAPS += DesertRuins
-JP_STRUCTURED_MAP_METADATA_MAPS += GraniteCave_1F GraniteCave_B1F GraniteCave_B2F \
-	GraniteCave_StevensRoom
-JP_STRUCTURED_MAP_METADATA_MAPS += PetalburgWoods
-JP_STRUCTURED_MAP_METADATA_MAPS += MtChimney JaggedPass FieryPath
-JP_STRUCTURED_MAP_METADATA_MAPS += MtPyre_1F MtPyre_2F MtPyre_3F MtPyre_4F MtPyre_5F \
-	MtPyre_6F MtPyre_Exterior MtPyre_Summit
-JP_STRUCTURED_MAP_METADATA_MAPS += AquaHideout_1F AquaHideout_B1F AquaHideout_B2F
-JP_STRUCTURED_MAP_METADATA_MAPS += Underwater_SeafloorCavern SeafloorCavern_Entrance \
-	SeafloorCavern_Room1 SeafloorCavern_Room2 SeafloorCavern_Room3 SeafloorCavern_Room4
-JP_STRUCTURED_MAP_METADATA_MAPS += SeafloorCavern_Room5 SeafloorCavern_Room6 \
-	SeafloorCavern_Room7 SeafloorCavern_Room8 SeafloorCavern_Room9
-JP_STRUCTURED_MAP_METADATA_MAPS += CaveOfOrigin_Entrance CaveOfOrigin_1F \
-	CaveOfOrigin_UnusedRubySapphireMap1 CaveOfOrigin_UnusedRubySapphireMap2 \
-	CaveOfOrigin_UnusedRubySapphireMap3
-JP_STRUCTURED_MAP_METADATA_MAPS += AquaHideout_UnusedRubyMap1 AquaHideout_UnusedRubyMap2 \
-	AquaHideout_UnusedRubyMap3
-JP_STRUCTURED_MAP_METADATA_MAPS += SkyPillar_Entrance SkyPillar_Outside SkyPillar_1F \
-	SkyPillar_2F SkyPillar_3F SkyPillar_4F
-JP_STRUCTURED_MAP_METADATA_MAPS += ShoalCave_LowTideIceRoom
-JP_STRUCTURED_MAP_METADATA_MAPS += SkyPillar_5F SkyPillar_Top
-JP_STRUCTURED_MAP_METADATA_MAPS += MagmaHideout_1F MagmaHideout_2F_1R MagmaHideout_2F_2R \
-	MagmaHideout_3F_1R MagmaHideout_3F_2R MagmaHideout_4F MagmaHideout_3F_3R \
-	MagmaHideout_2F_3R
-JP_STRUCTURED_MAP_METADATA_MAPS += MirageTower_1F MirageTower_2F MirageTower_3F MirageTower_4F
-JP_STRUCTURED_MAP_METADATA_MAPS += DesertUnderpass
-JP_STRUCTURED_MAP_METADATA_MAPS += ArtisanCave_B1F ArtisanCave_1F
-JP_STRUCTURED_MAP_METADATA_MAPS += Underwater_MarineCave MarineCave_Entrance MarineCave_End
-JP_STRUCTURED_MAP_METADATA_MAPS += TerraCave_Entrance TerraCave_End
-JP_STRUCTURED_MAP_METADATA_MAPS += AlteringCave
-JP_STRUCTURED_MAP_METADATA_MAPS += MeteorFalls_StevensCave
-JP_STRUCTURED_MAP_METADATA_MAPS += SecretBase_RedCave1 SecretBase_BrownCave1 SecretBase_BlueCave1 SecretBase_YellowCave1 SecretBase_Tree1 SecretBase_Shrub1 \
-	SecretBase_RedCave2 SecretBase_BrownCave2 SecretBase_BlueCave2 SecretBase_YellowCave2 SecretBase_Tree2 SecretBase_Shrub2 \
-	SecretBase_RedCave3 SecretBase_BrownCave3 SecretBase_BlueCave3 SecretBase_YellowCave3 SecretBase_Tree3 SecretBase_Shrub3 \
-	SecretBase_RedCave4 SecretBase_BrownCave4 SecretBase_BlueCave4 SecretBase_YellowCave4 SecretBase_Tree4 SecretBase_Shrub4
-JP_STRUCTURED_MAP_METADATA_MAPS += BattleColosseum_2P TradeCenter RecordCorner BattleColosseum_4P
-JP_STRUCTURED_MAP_METADATA_MAPS += ContestHall UnusedContestHall1 UnusedContestHall2 UnusedContestHall3 UnusedContestHall4 UnusedContestHall5 UnusedContestHall6 \
-	ContestHallBeauty ContestHallTough ContestHallCool ContestHallSmart ContestHallCute
-JP_STRUCTURED_MAP_METADATA_MAPS += InsideOfTruck
-JP_STRUCTURED_MAP_METADATA_MAPS += SSTidalCorridor SSTidalLowerDeck SSTidalRooms
-JP_STRUCTURED_MAP_METADATA_MAPS += BattlePyramidSquare01 BattlePyramidSquare02 BattlePyramidSquare03 BattlePyramidSquare04 \
-	BattlePyramidSquare05 BattlePyramidSquare06 BattlePyramidSquare07 BattlePyramidSquare08 \
-	BattlePyramidSquare09 BattlePyramidSquare10 BattlePyramidSquare11 BattlePyramidSquare12 \
-	BattlePyramidSquare13 BattlePyramidSquare14 BattlePyramidSquare15 BattlePyramidSquare16
-JP_STRUCTURED_MAP_METADATA_MAPS += UnionRoom
-JP_STRUCTURED_MAP_METADATA_MAPS += SafariZone_Northwest SafariZone_North SafariZone_Southwest SafariZone_South
-JP_STRUCTURED_MAP_METADATA_MAPS += BattleFrontier_OutsideWest BattleFrontier_BattleTowerLobby BattleFrontier_BattleTowerElevator \
-	BattleFrontier_BattleTowerCorridor BattleFrontier_BattleTowerBattleRoom
-JP_STRUCTURED_MAP_METADATA_MAPS += SouthernIsland_Exterior SouthernIsland_Interior
-JP_STRUCTURED_MAP_METADATA_MAPS += SafariZone_RestHouse SafariZone_Northeast SafariZone_Southeast
-JP_STRUCTURED_MAP_METADATA_MAPS += BattleFrontier_OutsideEast BattleFrontier_BattleTowerMultiPartnerRoom \
-	BattleFrontier_BattleTowerMultiCorridor BattleFrontier_BattleTowerMultiBattleRoom
-JP_STRUCTURED_MAP_METADATA_MAPS += BattleFrontier_BattleDomeLobby BattleFrontier_BattleDomeCorridor \
-	BattleFrontier_BattleDomePreBattleRoom BattleFrontier_BattleDomeBattleRoom
-JP_STRUCTURED_MAP_METADATA_MAPS += BattleFrontier_BattlePalaceLobby BattleFrontier_BattlePalaceCorridor \
-	BattleFrontier_BattlePalaceBattleRoom
-JP_STRUCTURED_MAP_METADATA_MAPS += BattleFrontier_BattlePyramidLobby BattleFrontier_BattlePyramidFloor \
-	BattleFrontier_BattlePyramidTop
-JP_STRUCTURED_MAP_METADATA_MAPS += BattleFrontier_BattleArenaLobby BattleFrontier_BattleArenaCorridor \
-	BattleFrontier_BattleArenaBattleRoom
-JP_STRUCTURED_MAP_METADATA_MAPS += BattleFrontier_BattleFactoryLobby BattleFrontier_BattleFactoryPreBattleRoom \
-	BattleFrontier_BattleFactoryBattleRoom BattleFrontier_BattlePikeLobby \
-	BattleFrontier_BattlePikeCorridor BattleFrontier_BattlePikeThreePathRoom \
-	BattleFrontier_BattlePikeRoomNormal BattleFrontier_BattlePikeRoomFinal \
-	BattleFrontier_BattlePikeRoomWildMons BattleFrontier_RankingHall \
-	BattleFrontier_Lounge1 BattleFrontier_ExchangeServiceCorner BattleFrontier_Lounge2 \
-	BattleFrontier_Lounge3 BattleFrontier_Lounge4 BattleFrontier_ScottsHouse \
-	BattleFrontier_Lounge5 BattleFrontier_Lounge6 BattleFrontier_Lounge7 \
-	BattleFrontier_ReceptionGate BattleFrontier_Lounge8 BattleFrontier_Lounge9 \
-	BattleFrontier_PokemonCenter_1F BattleFrontier_PokemonCenter_2F BattleFrontier_Mart
-JP_STRUCTURED_MAP_METADATA_MAPS += FarawayIsland_Entrance FarawayIsland_Interior BirthIsland_Exterior BirthIsland_Harbor
-JP_STRUCTURED_MAP_METADATA_MAPS += TrainerHill_Entrance TrainerHill_1F TrainerHill_2F TrainerHill_3F TrainerHill_4F TrainerHill_Roof TrainerHill_Elevator
-JP_STRUCTURED_MAP_METADATA_MAPS += NavelRock_Exterior NavelRock_Harbor NavelRock_Entrance NavelRock_B1F NavelRock_Fork \
-	NavelRock_Up1 NavelRock_Up2 NavelRock_Up3 NavelRock_Up4 NavelRock_Top \
-	NavelRock_Down01 NavelRock_Down02 NavelRock_Down03 NavelRock_Down04 NavelRock_Down05 \
-	NavelRock_Down06 NavelRock_Down07 NavelRock_Down08 NavelRock_Down09 NavelRock_Down10 \
-	NavelRock_Down11 NavelRock_Bottom
-JP_STRUCTURED_MAP_METADATA_MAPS += Route104_Prototype Route104_PrototypePrettyPetalFlowerShop
-JP_STRUCTURED_MAP_METADATA_MAPS += Route109_SeashoreHouse
-JP_STRUCTURED_MAP_METADATA_MAPS += Route110_TrickHouseEntrance Route110_TrickHouseEnd Route110_TrickHouseCorridor \
-	Route110_TrickHousePuzzle1 Route110_TrickHousePuzzle2 Route110_TrickHousePuzzle3 \
-	Route110_TrickHousePuzzle4 Route110_TrickHousePuzzle5 Route110_TrickHousePuzzle6 \
-	Route110_TrickHousePuzzle7 Route110_TrickHousePuzzle8
-JP_STRUCTURED_MAP_METADATA_MAPS += Route110_SeasideCyclingRoadSouthEntrance Route110_SeasideCyclingRoadNorthEntrance
-JP_STRUCTURED_MAP_METADATA_MAPS += Route113_GlassWorkshop
-JP_STRUCTURED_MAP_METADATA_MAPS += Route123_BerryMastersHouse
-JP_STRUCTURED_MAP_METADATA_MAPS += Route119_WeatherInstitute_1F Route119_WeatherInstitute_2F Route119_House
-JP_STRUCTURED_MAP_METADATA_MAPS += Route124_DivingTreasureHuntersHouse
-JP_STRUCTURED_MAP_HEADERS := $(JP_STRUCTURED_MAP_METADATA_MAPS:%=data/maps/%/header.inc)
-JP_STRUCTURED_MAP_CONNECTIONS := $(JP_STRUCTURED_MAP_METADATA_MAPS:%=data/maps/%/connections.inc)
-JP_STRUCTURED_MAP_METADATA := $(JP_STRUCTURED_MAP_HEADERS) $(JP_STRUCTURED_MAP_CONNECTIONS)
-
-data/maps/%/header.inc data/maps/%/connections.inc &: data/maps/%/map.json tools/jp_map_metadata.py
-	python3 tools/jp_map_metadata.py $< $(@D)
-
-# Keep generated map metadata on its actual aggregate so changed map.json
-# files cannot race their generated inputs during parallel assembly.
-$(OBJ_DIR)/data/maps.o: $(JP_STRUCTURED_MAP_METADATA) $(JP_MAP_GROUP_AGGREGATES)
-$(OBJ_DIR)/data/map_events.o: data/maps/events.inc $(JP_STRUCTURED_MAP_EVENTS)
-data/layouts/layouts.inc data/layouts/layouts_table.inc include/constants/layouts.h &: data/layouts/layouts.json tools/jp_generate_layouts.py tools/mapjson/mapjson
-	python3 tools/jp_generate_layouts.py
-
-
-
-
 # Match the official flash library builds: agb_flash uses -O (not -O2).
 $(C_BUILDDIR)/agb_flash.o: CFLAGS := -O -mthumb-interwork -fhex-asm
 $(C_BUILDDIR)/agb_flash_1m.o: CFLAGS := -O -mthumb-interwork -fhex-asm
@@ -887,14 +417,14 @@ ELF := $(NAME).elf
 TITLE := POKEMON EMER
 GAMECODE := BPEJ
 
-.PHONY: all compare clean check-map-script-owners check-map-json-events
+.PHONY: all compare
 
 all: $(ROM)
 
 check-map-script-owners:
 	python3 tools/audit_map_script_owners.py --strict
 
-check-map-json-events:
+check-map-json-events: $(TOOLS_DIR)/mapjson
 	python3 tools/audit_map_event_generation.py
 
 compare: $(ROM)
@@ -902,8 +432,8 @@ compare: $(ROM)
 
 clean: clean-tools
 	rm -rf build $(ROM) $(ELF)
-	rm -f $(JP_MAP_GROUP_AGGREGATES)
-	rm -f $(JP_STRUCTURED_MAP_EVENTS)
+	rm -f $(MAP_GROUPS)
+	rm -f $(MAP_EVENTS)
 	rm -f $(JP_GENERATED_WILD_ENCOUNTER_HEADERS)
 	rm -f $(JP_GENERATED_HEAL_LOCATION_HEADERS)
 	rm -f $(JP_GENERATED_REGION_MAP_HEADERS)
@@ -1076,7 +606,9 @@ $(OBJ_DIR)/sound/songs/midi/%.o: $(SONG_SUBDIR)/%.s Makefile
 
 
 ASM_DEPFILES := $(AS_OBJS:.o=.d) $(C_ASM_OBJS:.o=.d) $(SONG_OBJS:.o=.d)
+ifneq ($(NODEP),1)
 -include $(wildcard $(ASM_DEPFILES))
+endif
 
 $(C_BUILDDIR)/pokenav_region_map.d: include/constants/region_map_sections.h
 
@@ -1146,14 +678,7 @@ $(OBJ_DIR)/data/%.d: $(DATA_ASM_SUBDIR)/%.s Makefile | tools
 	@mkdir -p $(dir $@)
 	$(SCANINC) -M $@ -I include -I "" $<
 
-# Generate the complete JSON-derived include graph before scanning it.
-# scaninc cannot discover nested includes that do not exist yet.
-$(DATA_DEPFILES): | $(JP_MAP_GROUP_AGGREGATES) $(JP_STRUCTURED_MAP_METADATA) \
-	$(JP_STRUCTURED_MAP_EVENTS) $(JP_GENERATED_WILD_ENCOUNTER_HEADERS) \
-	$(JP_GENERATED_HEAL_LOCATION_HEADERS) $(JP_GENERATED_REGION_MAP_HEADERS) \
-	data/layouts/layouts.inc data/layouts/layouts_table.inc include/constants/layouts.h
-
-ifeq ($(filter clean clean-tools,$(MAKECMDGOALS)),)
+ifneq ($(NODEP),1)
 -include $(filter-out $(MAKEFILE_LIST),$(DATA_DEPFILES))
 endif
 
@@ -1205,8 +730,13 @@ $(C_BUILDDIR)/mon_markings.o: src/mon_markings.c charmap.txt $(JP_MON_MARKINGS_C
 
 
 
-include audio_rules.mk
 include graphics_file_rules.mk
+include map_data_rules.mk
+include audio_rules.mk
+
+AUTO_GEN_TARGETS += $(JP_GENERATED_WILD_ENCOUNTER_HEADERS) $(JP_GENERATED_HEAL_LOCATION_HEADERS) $(JP_GENERATED_REGION_MAP_HEADERS)
+generated: $(AUTO_GEN_TARGETS)
+	@:
 
 JP_MON_ICON_GFX := graphics/pokemon/abra/icon.png.4bpp \
 	graphics/pokemon/absol/icon.png.4bpp \
@@ -5256,4 +4786,6 @@ $(C_BUILDDIR)/pokenav_conditions_gfx_tail.o: $(C_SUBDIR)/pokenav_conditions_gfx.
 $(C_BUILDDIR)/pokenav_conditions_gfx_tail.d: $(C_SUBDIR)/pokenav_conditions_gfx.c Makefile | tools
 	$(scan_c)
 
+ifneq ($(NODEP),1)
 -include $(filter-out $(MAKEFILE_LIST),$(C_DEPFILES))
+endif

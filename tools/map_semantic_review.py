@@ -20,6 +20,7 @@ REQUIRED_COMPONENTS = ('map.json', 'scripts.inc', 'events.inc', 'header.inc', 'c
 REQUIRED_NATIVE_ROLES = {'scripts', 'events', 'header', 'connections', 'layout', 'border', 'blockdata', 'default_layout_table'}
 REQUIRED_CONTEXT = {
     'asm/macros/map.inc', 'asm/macros/event.inc',
+    'make_tools.mk', 'map_data_rules.mk', 'tools/mapjson/Makefile',
     'tools/jp_map_metadata.py', 'tools/jp_generate_layouts.py',
     'tools/mapjson/mapjson.cpp', 'tools/mapjson/mapjson.h',
     'tools/mapjson/json11.cpp', 'tools/mapjson/json11.h',
@@ -34,11 +35,9 @@ REQUIRED_CONTEXT = {
     'include/constants/comparison_operators.h',
 }
 MAKE_PREFIXES = (
-    'JP_STRUCTURED_MAPS', 'JP_STRUCTURED_MAP_METADATA_MAPS',
-    '$(JP_STRUCTURED_MAP_EVENTS):', '$(JP_MAP_GROUP_AGGREGATES) &:',
-    'data/maps/%/header.inc data/maps/%/connections.inc &:',
-    'data/layouts/layouts.inc data/layouts/layouts_table.inc include/constants/layouts.h &:',
-    '$(OBJ_DIR)/data/maps.o:', '$(OBJ_DIR)/data/map_events.o:',
+    'include make_tools.mk', 'include map_data_rules.mk', 'MAPJSON :=',
+    'DATA_ASM_SUBDIR :=', 'OBJ_DIR :=', 'generated:', 'RULES_NO_SCAN +=',
+    'NODEP ?=', 'SETUP_PREREQS ?=', '  $(shell $(MAKE)',
 )
 LINKER_INPUTS = ('data/event_scripts.o', 'data/map_events.o', 'data/maps.o')
 TEXT_CONTEXT = {'charmap.txt', 'include/constants/characters.h', 'tools/preproc/Makefile',

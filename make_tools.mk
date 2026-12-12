@@ -8,7 +8,8 @@ TOOLS_DIR := tools
 TOOL_NAMES := aif2pcm bin2c gbafix gbagfx jsonproc mapjson mid2agb preproc ramscrgen rsfont scaninc wav2agb
 TOOLDIRS := $(TOOL_NAMES:%=$(TOOLS_DIR)/%)
 
-.PHONY: tools clean-tools $(TOOLDIRS)
+RULES_NO_SCAN += tools clean-tools $(TOOLDIRS)
+.PHONY: $(RULES_NO_SCAN)
 
 tools: $(TOOLDIRS)
 
