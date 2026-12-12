@@ -1,56 +1,80 @@
 #include "global.h"
 #include "battle.h"
-#include "battle_main.h"
-#include "battle_setup.h"
-#include "bg.h"
-#include "event_object_movement.h"
-#include "fieldmap.h"
-#include "gba/isagbprint.h"
-#include "gpu_regs.h"
-#include "link.h"
-#include "main.h"
-#include "malloc.h"
-#include "menu.h"
-#include "overworld.h"
-#include "palette.h"
-#include "party_menu.h"
-#include "pokemon.h"
-#include "scanline_effect.h"
-#include "script.h"
-#include "strings.h"
 #include "task.h"
 #include "text.h"
-#include "text_window.h"
-#include "task.h"
-#include "union_room.h"
+#include "main.h"
+#include "bg.h"
+#include "palette.h"
+#include "gpu_regs.h"
+#include "malloc.h"
+#include "menu.h"
 #include "window.h"
-#include "constants/battle.h"
-#include "constants/event_objects.h"
-#include "constants/event_object_movement.h"
-#include "constants/game_stat.h"
+#include "text_window.h"
+#include "scanline_effect.h"
+#include "overworld.h"
+#include "strings.h"
+#include "party_menu.h"
+#include "battle_setup.h"
+#include "link.h"
+#include "union_room.h"
+#include "union_room_battle.h"
 #include "constants/rgb.h"
 #include "constants/trainers.h"
-
-static const struct BgTemplate sBgTemplates[];
-static const struct WindowTemplate sWindowTemplates[];
-static const u8 sTextColors[];
-static EWRAM_DATA struct UnionRoomBattle *sURoomBattleData = NULL;
 
 struct UnionRoomBattle
 {
     s16 textState;
 };
 
+static EWRAM_DATA struct UnionRoomBattle *sBattle = NULL;
+
+static const struct BgTemplate sBgTemplates[] = {
+    {
+        .bg = 0,
+        .charBaseIndex = 3,
+        .mapBaseIndex = 31
+    }
+};
+
+static const struct WindowTemplate sWindowTemplates[] = {
+    {
+        .bg = 0,
+        .tilemapLeft = 3,
+        .tilemapTop = 15,
+        .width = 24,
+        .height = 4,
+        .paletteNum = 14,
+        .baseBlock = 0x014
+    },
+    DUMMY_WIN_TEMPLATE
+};
+
+static const u8 sTextColors[] = { TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY };
+
+const u8 gText_CommStandbyAwaitingOtherPlayer[] = _(
+    "つうしんたいきちゅう\n"
+    "あいての　せんたくを　まっています…");
+
+const u8 gText_BattleWasRefused[] = _("たいせんを　ことわられました{PAUSE 60}");
+
+const u8 gText_RefusedBattle[] = _("たいせんを　ことわりました{PAUSE 60}");
+
 static void CB2_SetUpPartiesAndStartBattle(void)
 {
     s32 i;
     StartUnionRoomBattle(BATTLE_TYPE_LINK | BATTLE_TYPE_TRAINER);
     for (i = 0; i < UNION_ROOM_PARTY_SIZE; i++)
+    {
         gEnemyParty[i] = gPlayerParty[gSelectedOrderFromParty[i] - 1];
+    }
     for (i = 0; i < PARTY_SIZE; i++)
+    {
         ZeroMonData(&gPlayerParty[i]);
+    }
     for (i = 0; i < UNION_ROOM_PARTY_SIZE; i++)
+    {
         gPlayerParty[i] = gEnemyParty[i];
+    }
     IncrementGameStat(GAME_STAT_NUM_UNION_ROOM_BATTLES);
     CalculatePlayerPartyCount();
     gTrainerBattleOpponent_A = TRAINER_UNION_ROOM;
@@ -100,12 +124,12 @@ void CB2_UnionRoomBattle(void)
     {
     case 0:
         SetGpuReg(REG_OFFSET_DISPCNT, 0x0000);
-        sURoomBattleData = AllocZeroed(sizeof(struct UnionRoomBattle));
+        sBattle = AllocZeroed(sizeof(struct UnionRoomBattle));
         ResetSpriteData();
         FreeAllSpritePalettes();
         ResetTasks();
         ResetBgsAndClearDma3BusyFlags(0);
-        InitBgsFromTemplates(0, sBgTemplates, 1);
+        InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
         ResetTempTileDataBuffers();
         if (!InitWindows(sWindowTemplates))
             return;
@@ -121,7 +145,7 @@ void CB2_UnionRoomBattle(void)
         gMain.state++;
         break;
     case 1:
-        if (PrintUnionRoomBattleMessage(&sURoomBattleData->textState, gText_CommStandbyAwaitingOtherPlayer, 0))
+        if (PrintUnionRoomBattleMessage(&sBattle->textState, gText_CommStandbyAwaitingOtherPlayer, 0))
         {
             gMain.state++;
         }
@@ -191,7 +215,7 @@ void CB2_UnionRoomBattle(void)
         }
         break;
     case 7:
-        if (PrintUnionRoomBattleMessage(&sURoomBattleData->textState, gText_RefusedBattle, 1))
+        if (PrintUnionRoomBattleMessage(&sBattle->textState, gText_RefusedBattle, 1))
         {
             SetMainCallback2(CB2_ReturnToField);
         }
@@ -203,7 +227,7 @@ void CB2_UnionRoomBattle(void)
         }
         break;
     case 9:
-        if (PrintUnionRoomBattleMessage(&sURoomBattleData->textState, gText_BattleWasRefused, 1))
+        if (PrintUnionRoomBattleMessage(&sBattle->textState, gText_BattleWasRefused, 1))
         {
             SetMainCallback2(CB2_ReturnToField);
         }
@@ -215,16 +239,3 @@ void CB2_UnionRoomBattle(void)
     BuildOamBuffer();
     UpdatePaletteFade();
 }
-
-static const struct BgTemplate sBgTemplates[] = {
-    { .bg = 0, .charBaseIndex = 3, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0x000 },
-};
-
-static const struct WindowTemplate sWindowTemplates[] = {
-    { .bg = 0, .tilemapLeft = 3, .tilemapTop = 15, .width = 24, .height = 4, .paletteNum = 14, .baseBlock = 0x0014 },
-    DUMMY_WIN_TEMPLATE,
-};
-
-static const u8 sTextColors[] = { TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY };
-
-#include "data/strings/union_room_battle.h"
