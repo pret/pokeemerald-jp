@@ -1,12 +1,9 @@
-	.include "asm/macros.inc"
-	.include "asm/macros/contest_ai_script.inc"
-	.include "constants/constants.inc"
-
-@ Keep these C headers after the JP assembly constants so their macros do not
-@ rewrite .set declarations from contest_constants.inc during preprocessing.
 #include "config.h"
 #include "constants/global.h"
 #include "constants/contest.h"
+	.include "asm/macros.inc"
+	.include "asm/macros/contest_ai_script.inc"
+	.include "constants/constants.inc"
 
 	.section script_data, "aw", %progbits
 

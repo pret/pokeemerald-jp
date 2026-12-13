@@ -59,14 +59,12 @@
 #include "constants/vars.h"
 #include "constants/weather.h"
 
-	.section script_data, "aw", %progbits
 	.include "asm/macros.inc"
-
-#include "constants/tms_hms.inc"
-
 	.include "asm/macros/event.inc"
-	.include "constants/gba_constants.inc"
-	.include "constants/global.inc"
+	.include "constants/constants.inc"
+	.include "constants/tms_hms.inc"
+
+	.section script_data, "aw", %progbits
 
 	.set ALLOCATE_SCRIPT_CMD_TABLE, 1
 	.include "data/script_cmd_table.inc"

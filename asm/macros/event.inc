@@ -16,13 +16,6 @@
 	.byte SCR_OP_NOP1
 	.endm
 
-	@ Retains the byte pattern found in JP's not-yet-structured 0x08277FF2-
-	@ 0x0828A43F data. This is raw data, not the FRLG setworldmapflag command.
-	.macro jp_raw_01_u16 value:req
-	.byte SCR_OP_NOP1
-	.2byte \value
-	.endm
-
 	@ Terminates script execution.
 	.macro end
 	.byte SCR_OP_END
@@ -284,20 +277,13 @@
 	.endm
 
 	@ Calls a function listed in the table in data/specials.inc.
-.macro special function:req
+	.macro special function:req
 	.byte SCR_OP_SPECIAL
 	.2byte SPECIAL_\function
 	.if SPECIAL_WAITSTATE_\function
 	waitstate implicit=1
 	.endif
-.endm
-
-@ Calls a special without applying its table-defined implicit waitstate.
-@ Use only for a JP script whose original byte stream proves that exception.
-.macro special_no_wait function:req
-	.byte SCR_OP_SPECIAL
-	.2byte SPECIAL_\function
-.endm
+	.endm
 
 	@ Calls a function listed in the table in data/specials.inc.
 	@ That function's output (if any) will be written to the variable specified by 'output'.
@@ -660,32 +646,6 @@
 			.2byte \localId
 			map \map
 		.endif
-	.endm
-
-	@ JP retains these dedicated cross-map movement macros.
-	.macro applymovement_at localId:req, movements:req, map:req
-	.byte SCR_OP_APPLYMOVEMENTAT
-	.2byte \localId
-	.4byte \movements
-	map \map
-	.endm
-
-	.macro waitmovement_at localId:req, map:req
-	.byte SCR_OP_WAITMOVEMENTAT
-	.2byte \localId
-	map \map
-	.endm
-
-	.macro removeobject_at localId:req, map:req
-	.byte SCR_OP_REMOVEOBJECTAT
-	.2byte \localId
-	map \map
-	.endm
-
-	.macro addobject_at localId:req, map:req
-	.byte SCR_OP_ADDOBJECTAT
-	.2byte \localId
-	map \map
 	.endm
 
 	@ Attempts to despawn the specified (localId) object on the specified map.
@@ -1669,12 +1629,21 @@
 	.4byte \value
 	.endm
 
-	@ JP 0xCD implements setmonobedient, not the US modern-fateful command.
+	.macro setmonobedient partySlot:req
+	.byte SCR_OP_SETMONOBEDIENT
+	.2byte \partySlot
+	.endm
+
+	.macro checkmonobedience partySlot:req
+	.byte SCR_OP_CHECKMONOBEDIENCE
+	.2byte \partySlot
+	.endm
+
+	@ JP uses 0xCD and 0xCE for obedience checks.
 	.macro setmodernfatefulencounter slot:req
 	.error "setmodernfatefulencounter is not supported by the JP script engine"
 	.endm
 
-	@ JP 0xCE implements checkmonobedience, not the US modern-fateful command.
 	.macro checkmodernfatefulencounter slot:req
 	.error "checkmodernfatefulencounter is not supported by the JP script engine"
 	.endm
@@ -2022,100 +1991,6 @@
 	setvar VAR_0x8005, \level
 	setvar VAR_0x8006, \item
 	special CreateEnemyEventMon
-	.endm
-
-@ ==================================================================
-@ JP-only script commands (the JP engine has dedicated opcodes where
-@ US pokeemerald uses multi-command macro sequences or has no command
-@ at all).  Argument layouts are taken from the JP asm/scrcmd.s
-@ handlers (ScriptRead* + direct ctx byte reads).
-@ ==================================================================
-	.macro killscript
-	.byte SCR_OP_ENDRAM
-	.endm
-
-	.macro writebytetoaddr value:req, address:req
-	.byte SCR_OP_SETPTR
-	.byte \value
-	.4byte \address
-	.endm
-
-	.macro loadbytefromaddr address:req
-	.byte SCR_OP_LOADBYTEFROMPTR
-	.4byte \address
-	.endm
-
-	.macro compare_local_to_addr local:req, address:req
-	.byte SCR_OP_COMPARE_LOCAL_TO_PTR
-	.byte \local
-	.4byte \address
-	.endm
-
-	.macro compare_addr_to_local address:req, local:req
-	.byte SCR_OP_COMPARE_PTR_TO_LOCAL
-	.4byte \address
-	.byte \local
-	.endm
-
-	.macro compare_addr_to_value address:req, value:req
-	.byte SCR_OP_COMPARE_PTR_TO_VALUE
-	.4byte \address
-	.byte \value
-	.endm
-
-	.macro compare_addr_to_addr address1:req, address2:req
-	.byte SCR_OP_COMPARE_PTR_TO_PTR
-	.4byte \address1
-	.4byte \address2
-	.endm
-
-	.macro showobject_at localId:req, map:req
-	.byte SCR_OP_SHOWOBJECTAT
-	.2byte \localId
-	map \map
-	.endm
-
-	.macro hideobject_at localId:req, map:req
-	.byte SCR_OP_HIDEOBJECTAT
-	.2byte \localId
-	map \map
-	.endm
-
-	.macro setmonobedient partySlot:req
-	.byte SCR_OP_SETMONOBEDIENT
-	.2byte \partySlot
-	.endm
-
-	.macro checkmonobedience partySlot:req
-	.byte SCR_OP_CHECKMONOBEDIENCE
-	.2byte \partySlot
-	.endm
-
-	.macro mossdeepgym1 a:req
-	.byte SCR_OP_MOVEROTATINGTILEOBJECTS
-	.2byte \a
-	.endm
-
-	.macro mossdeepgym3 a:req
-	.byte SCR_OP_INITROTATINGTILEPUZZLE
-	.2byte \a
-	.endm
-
-	.macro buffercontesttype
-	.byte SCR_OP_FREEROTATINGTILEPUZZLE
-	.endm
-
-	.macro cmdD8
-	selectapproachingtrainer
-	.endm
-
-	.macro cmdD9
-	.byte SCR_OP_LOCKFORTRAINER
-	.endm
-
-	.macro cmdDB address:req
-	.byte SCR_OP_MESSAGEINSTANT
-	.4byte \address
 	.endm
 
 	@ Applies a movement to an object and waits for it to finish.

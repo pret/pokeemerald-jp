@@ -6,13 +6,10 @@
 #include "constants/moves.h"
 #include "constants/battle_move_effects.h"
 #include "constants/hold_effects.h"
+#include "constants/pokemon.h"
 	.include "asm/macros.inc"
 	.include "asm/macros/battle_ai_script.inc"
 	.include "constants/constants.inc"
-
-@ Keep this after constants/constants.inc: its C macros would otherwise
-@ substitute the JP assembly .set names provided by pokemon_data_constants.inc.
-#include "constants/pokemon.h"
 
 	.section script_data, "aw", %progbits
 

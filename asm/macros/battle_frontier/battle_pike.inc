@@ -3,6 +3,7 @@
 	setvar VAR_0x8004, BATTLE_PIKE_FUNC_SET_ROOM_TYPE
 	special CallBattlePikeFunction
 	.endm
+
 	@ Get the value of some PIKE_DATA_*. See GetBattlePikeData for the data types that can be retrieved
 	.macro pike_get data:req
 	setvar VAR_0x8004, BATTLE_PIKE_FUNC_GET_DATA
