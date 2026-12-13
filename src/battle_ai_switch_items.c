@@ -10,12 +10,12 @@
 #include "random.h"
 #include "util.h"
 
-// Forward declarations for the readable C branches (NONMATCHING).
-bool8 HasSuperEffectiveMoveAgainstOpponents(bool8 noRng);
-bool8 FindMonWithFlagsAndSuperEffective(u8 flags, u8 moduloPercent);
-bool8 ShouldUseItem(void);
+// this file's functions
+static bool8 HasSuperEffectiveMoveAgainstOpponents(bool8 noRng);
+static bool8 FindMonWithFlagsAndSuperEffective(u8 flags, u8 moduloPercent);
+static bool8 ShouldUseItem(void);
 
-bool8 ShouldSwitchIfPerishSong(void)
+static bool8 ShouldSwitchIfPerishSong(void)
 {
     if (gStatuses3[gActiveBattler] & STATUS3_PERISH_SONG
         && gDisableStructs[gActiveBattler].perishSongTimer == 0)
@@ -24,10 +24,13 @@ bool8 ShouldSwitchIfPerishSong(void)
         BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SWITCH, 0);
         return TRUE;
     }
-    return FALSE;
+    else
+    {
+        return FALSE;
+    }
 }
 
-bool8 ShouldSwitchIfWonderGuard(void)
+static bool8 ShouldSwitchIfWonderGuard(void)
 {
     u8 opposingPosition;
     u8 opposingBattler;
@@ -112,7 +115,7 @@ bool8 ShouldSwitchIfWonderGuard(void)
     return FALSE;
 }
 
-bool8 FindMonThatAbsorbsOpponentsMove(void)
+static bool8 FindMonThatAbsorbsOpponentsMove(void)
 {
     u8 battlerIn1, battlerIn2;
     u8 absorbingTypeAbility;
@@ -214,7 +217,7 @@ bool8 FindMonThatAbsorbsOpponentsMove(void)
 }
 
 
-bool8 ShouldSwitchIfNaturalCure(void)
+static bool8 ShouldSwitchIfNaturalCure(void)
 {
     if (!(gBattleMons[gActiveBattler].status1 & STATUS1_SLEEP))
         return FALSE;
@@ -255,7 +258,7 @@ bool8 ShouldSwitchIfNaturalCure(void)
 }
 
 
-bool8 HasSuperEffectiveMoveAgainstOpponents(bool8 noRng)
+static bool8 HasSuperEffectiveMoveAgainstOpponents(bool8 noRng)
 {
     u8 opposingPosition;
     u8 opposingBattler;
@@ -263,7 +266,7 @@ bool8 HasSuperEffectiveMoveAgainstOpponents(bool8 noRng)
     u8 moveFlags;
     u16 move;
 
-    opposingPosition = BATTLE_OPPOSITE((u8)GetBattlerPosition(gActiveBattler));
+    opposingPosition = BATTLE_OPPOSITE(GetBattlerPosition(gActiveBattler));
     opposingBattler = GetBattlerAtPosition(opposingPosition);
 
     if (!(gAbsentBattlerFlags & gBitTable[opposingBattler]))
@@ -312,7 +315,7 @@ bool8 HasSuperEffectiveMoveAgainstOpponents(bool8 noRng)
 }
 
 
-bool8 AreStatsRaised(void)
+static bool8 AreStatsRaised(void)
 {
     u8 buffedStatsValue = 0;
     s32 i;
@@ -327,7 +330,7 @@ bool8 AreStatsRaised(void)
 }
 
 
-bool8 FindMonWithFlagsAndSuperEffective(u8 flags, u8 moduloPercent)
+static bool8 FindMonWithFlagsAndSuperEffective(u8 flags, u8 moduloPercent)
 {
     u8 battlerIn1, battlerIn2;
     u8 battlerSide;
@@ -431,7 +434,7 @@ bool8 FindMonWithFlagsAndSuperEffective(u8 flags, u8 moduloPercent)
 }
 
 
-bool8 ShouldSwitch(void)
+static bool8 ShouldSwitch(void)
 {
     u8 battlerIn1, battlerIn2;
     u8 battlerSide;
@@ -613,7 +616,7 @@ void AI_TrySwitchOrUseItem(void)
 }
 
 
-void ModulateByTypeEffectiveness(u8 atkType, u8 defType1, u8 defType2, u8 *var)
+static void ModulateByTypeEffectiveness(u8 atkType, u8 defType1, u8 defType2, u8 *var)
 {
     s32 i = 0;
 
@@ -626,8 +629,10 @@ void ModulateByTypeEffectiveness(u8 atkType, u8 defType1, u8 defType2, u8 *var)
         }
         else if (TYPE_EFFECT_ATK_TYPE(i) == atkType)
         {
+            // Check type1.
             if (TYPE_EFFECT_DEF_TYPE(i) == defType1)
                 *var = (*var * TYPE_EFFECT_MULTIPLIER(i)) / TYPE_MUL_NORMAL;
+            // Check type2.
             if (TYPE_EFFECT_DEF_TYPE(i) == defType2 && defType1 != defType2)
                 *var = (*var * TYPE_EFFECT_MULTIPLIER(i)) / TYPE_MUL_NORMAL;
         }
@@ -804,7 +809,7 @@ u8 GetMostSuitableMonToSwitchInto(void)
 }
 
 
-u8 GetAI_ItemType(u8 itemId, const u8 *itemEffect) // NOTE: should take u16 as item Id argument
+static u8 GetAI_ItemType(u8 itemId, const u8 *itemEffect) // NOTE: should take u16 as item Id argument
 {
     if (itemId == ITEM_FULL_RESTORE)
         return AI_ITEM_FULL_RESTORE;
@@ -820,7 +825,7 @@ u8 GetAI_ItemType(u8 itemId, const u8 *itemEffect) // NOTE: should take u16 as i
         return AI_ITEM_NOT_RECOGNIZABLE;
 }
 
-bool8 ShouldUseItem(void)
+static bool8 ShouldUseItem(void)
 {
     struct Pokemon *party;
     s32 i;

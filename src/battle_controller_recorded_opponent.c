@@ -44,7 +44,6 @@
 #define SwitchIn_TryShinyAnim sub_08186DB0
 #define CompleteOnFinishedStatusAnimation sub_08186E78
 #define CompleteOnFinishedBattleAnimation sub_08186EA8
-#define GetUnionRoomTrainerPic sub_08068688
 #define InitAndRunAnimFastLinearTranslation StartAnimLinearTranslation
 
 extern void sub_08186214(void);
@@ -62,7 +61,6 @@ extern void sub_08186E78(void);
 extern void sub_08186EA8(void);
 extern void StartHealthboxSlideIn(u8 battler);
 extern void UpdateHpTextInHealthbox(u8 healthboxSpriteId, s16 value, u8 maxOrCurrent);
-extern u16 sub_08068688(void);
 extern void PlayCry_ByMode(u16 species, s8 pan, u8 mode);
 
 static void RecordedOpponentHandleGetMonData(void);

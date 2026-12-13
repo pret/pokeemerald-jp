@@ -331,7 +331,7 @@ __attribute__((naked)) void sub_081C4718(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081C4728: .4byte sub_0805996C + 1\n\t"
+        "_081C4728: .4byte CB2_SetUpReshowBattleScreenAfterMenu2 + 1\n\t"
         ".syntax divided\n\t"
     );
 }

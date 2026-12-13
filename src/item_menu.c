@@ -61,7 +61,7 @@ __attribute__((naked)) void CB2_BagMenuFromStartMenu()
     );
 }
 
-__attribute__((naked)) void sub_081AA928(void)
+__attribute__((naked)) void CB2_BagMenuFromBattle(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -76,7 +76,7 @@ __attribute__((naked)) void sub_081AA928(void)
         "	bl GoToBagMenu\n\t"
         "	b _081AA94C\n\t"
         "	.align 2, 0\n\t"
-        "_081AA940: .4byte sub_0805996C + 1\n\t"
+        "_081AA940: .4byte CB2_SetUpReshowBattleScreenAfterMenu2 + 1\n\t"
         "_081AA944:\n\t"
         "	ldr r1, _081AA950\n\t"
         "	movs r0, #1\n\t"
@@ -85,7 +85,7 @@ __attribute__((naked)) void sub_081AA928(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081AA950: .4byte sub_0805996C + 1\n\t"
+        "_081AA950: .4byte CB2_SetUpReshowBattleScreenAfterMenu2 + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -6602,7 +6602,7 @@ __attribute__((naked)) void DoWallyTutorialBagMenu()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081ADBA0: .4byte sub_0805996C + 1\n\t"
+        "_081ADBA0: .4byte CB2_SetUpReshowBattleScreenAfterMenu2 + 1\n\t"
         ".syntax divided\n\t"
     );
 }

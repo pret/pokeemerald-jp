@@ -5705,7 +5705,7 @@ __attribute__((naked)) void sub_081A4108(void)
     );
 }
 
-__attribute__((naked)) u8 GetFrontierBrainTrainerPicIndex()
+static __attribute__((naked)) void SetFacilityBrainObjectEvent(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -6584,7 +6584,7 @@ __attribute__((naked)) void sub_081A482C(void)
     );
 }
 
-__attribute__((naked)) void PrintHyphens(void)
+__attribute__((naked)) u8 GetFrontierBrainTrainerPicIndex(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -8059,7 +8059,7 @@ static void (*const sFrontierUtilFuncs[])(void) __attribute__((aligned(4), used)
     [FRONTIER_UTIL_FUNC_SAVE_BATTLE] = PrintAligned,
     [FRONTIER_UTIL_FUNC_BUFFER_TRAINER_NAME] = (void (*)(void))GetFrontierBrainTrainerClass,
     [FRONTIER_UTIL_FUNC_RESET_SKETCH_MOVES] = sub_081A4108,
-    [FRONTIER_UTIL_FUNC_SET_BRAIN_OBJECT] = (void (*)(void))GetFrontierBrainTrainerPicIndex,
+    [FRONTIER_UTIL_FUNC_SET_BRAIN_OBJECT] = SetFacilityBrainObjectEvent,
 };
 
 static const struct WindowTemplate sTowerResultsWindowTemplate __attribute__((aligned(2), used)) =

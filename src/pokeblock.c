@@ -530,7 +530,7 @@ __attribute__((naked)) void sub_08135944(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08135954: .4byte sub_0805996C + 1\n\t"
+        "_08135954: .4byte CB2_SetUpReshowBattleScreenAfterMenu2 + 1\n\t"
         ".syntax divided\n\t"
     );
 }

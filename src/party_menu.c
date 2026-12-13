@@ -9,6 +9,7 @@
 #include "battle_interface.h"
 #include "data.h"
 #include "battle.h"
+#include "battle_controllers.h"
 #include "constants/field_effects.h"
 #include "constants/field_weather.h"
 #include "decompress.h"
@@ -531,7 +532,6 @@ void ChoosePartyMon(void);
 static void Task_ChoosePartyMon(u8 taskId);
 void ChooseMonForMoveRelearner(void);
 static void Task_ChooseMonForMoveRelearner(u8 taskId);
-void SetCB2ToReshowScreenAfterMenu2(void); // CB2_SetUpReshowBattleScreenAfterMenu
 extern u8 gContestMonPartyIndex;
 static void CB2_ChooseMonForMoveRelearner(void);
 void DoBattlePyramidMonsHaveHeldItem(void);
@@ -5915,7 +5915,7 @@ static u8 GetPartyLayoutFromBattleType(void)
 
 void OpenPartyMenuInBattle(u8 partyAction)
 {
-    InitPartyMenu(PARTY_MENU_TYPE_IN_BATTLE, GetPartyLayoutFromBattleType(), partyAction, FALSE, PARTY_MSG_CHOOSE_MON, Task_HandleChooseMonInput, SetCB2ToReshowScreenAfterMenu2);
+    InitPartyMenu(PARTY_MENU_TYPE_IN_BATTLE, GetPartyLayoutFromBattleType(), partyAction, FALSE, PARTY_MSG_CHOOSE_MON, Task_HandleChooseMonInput, CB2_SetUpReshowBattleScreenAfterMenu);
     ReshowBattleScreenDummy(); // ReshowBattleScreenDummy
     UpdatePartyToBattleOrder();
 }
@@ -6261,11 +6261,10 @@ static void UNUSED SwitchAliveMonIntoLeadSlot(void)
     }
 }
 
-void SetCB2ToReshowScreenAfterMenu2(void);
 
 void sub_081B8DE0(void)
 {
-    SetMainCallback2(SetCB2ToReshowScreenAfterMenu2);
+    SetMainCallback2(CB2_SetUpReshowBattleScreenAfterMenu);
 }
 
 void ShowPartyMenuToShowcaseMultiBattleParty(void)

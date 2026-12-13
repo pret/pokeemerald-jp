@@ -4239,7 +4239,7 @@ __attribute__((naked)) void SetDeoxysStats()
     );
 }
 
-__attribute__((naked)) void sub_08068688(void)
+__attribute__((naked)) u16 GetUnionRoomTrainerPic(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -10109,7 +10109,7 @@ __attribute__((naked)) void CreateSecretBaseEnemyParty(struct SecretBase *secret
     );
 }
 
-__attribute__((naked)) u8 GetSecretBaseTrainerClass()
+__attribute__((naked)) u8 GetSecretBaseTrainerPicIndex(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -10145,7 +10145,7 @@ __attribute__((naked)) u8 GetSecretBaseTrainerClass()
     );
 }
 
-__attribute__((naked)) u8 GetSecretBaseTrainerPicIndex()
+__attribute__((naked)) u8 GetSecretBaseTrainerClass(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

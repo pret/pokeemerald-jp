@@ -4649,7 +4649,7 @@ __attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst
         "	ands r0, r1\n\t"
         "	cmp r0, #0\n\t"
         "	beq _0814F108\n\t"
-        "	bl GetSecretBaseTrainerPicIndex\n\t"
+        "	bl GetSecretBaseTrainerClass\n\t"
         "	b _0814F5B8\n\t"
         "	.align 2, 0\n\t"
         "_0814F104: .4byte 0x02022C90\n\t"
@@ -5949,7 +5949,7 @@ __attribute__((naked)) void BattlePutTextOnWindow(const u8 *text, u8 windowId)
     );
 }
 
-__attribute__((naked)) void SetPpNumbersPaletteInMoveSelection(void)
+__attribute__((naked)) void SetPPNumbersPaletteInMoveSelection(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

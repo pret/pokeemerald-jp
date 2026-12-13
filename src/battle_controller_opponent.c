@@ -1,363 +1,226 @@
 #include "global.h"
+#include "battle.h"
+#include "battle_ai_script_commands.h"
+#include "battle_anim.h"
+#include "battle_arena.h"
 #include "battle_controllers.h"
-#include "constants/battle.h"
+#include "battle_message.h"
+#include "battle_interface.h"
+#include "battle_setup.h"
+#include "battle_tower.h"
+#include "battle_tv.h"
+#include "bg.h"
+#include "data.h"
+#include "frontier_util.h"
+#include "item.h"
+#include "link.h"
+#include "main.h"
+#include "m4a.h"
+#include "palette.h"
+#include "pokeball.h"
+#include "pokemon.h"
+#include "random.h"
+#include "reshow_battle_screen.h"
+#include "sound.h"
+#include "string_util.h"
+#include "task.h"
+#include "text.h"
+#include "util.h"
+#include "window.h"
+#include "constants/battle_anim.h"
+#include "constants/items.h"
+#include "constants/moves.h"
+#include "constants/songs.h"
+#include "constants/trainers.h"
+#include "trainer_hill.h"
 
+static void OpponentHandleGetMonData(void);
+static void OpponentHandleGetRawMonData(void);
+static void OpponentHandleSetMonData(void);
+static void OpponentHandleSetRawMonData(void);
+static void OpponentHandleLoadMonSprite(void);
+static void OpponentHandleSwitchInAnim(void);
+static void OpponentHandleReturnMonToBall(void);
+static void OpponentHandleDrawTrainerPic(void);
+static void OpponentHandleTrainerSlide(void);
+static void OpponentHandleTrainerSlideBack(void);
+static void OpponentHandleFaintAnimation(void);
+static void OpponentHandlePaletteFade(void);
+static void OpponentHandleSuccessBallThrowAnim(void);
+static void OpponentHandleBallThrow(void);
+static void OpponentHandlePause(void);
+static void OpponentHandleMoveAnimation(void);
+static void OpponentHandlePrintString(void);
+static void OpponentHandlePrintSelectionString(void);
+static void OpponentHandleChooseAction(void);
+static void OpponentHandleYesNoBox(void);
+static void OpponentHandleChooseMove(void);
+static void OpponentHandleChooseItem(void);
+static void OpponentHandleChoosePokemon(void);
+static void OpponentHandleCmd23(void);
+static void OpponentHandleHealthBarUpdate(void);
+static void OpponentHandleExpUpdate(void);
+static void OpponentHandleStatusIconUpdate(void);
+static void OpponentHandleStatusAnimation(void);
+static void OpponentHandleStatusXor(void);
+static void OpponentHandleDataTransfer(void);
+static void OpponentHandleDMA3Transfer(void);
+static void OpponentHandlePlayBGM(void);
+static void OpponentHandleCmd32(void);
+static void OpponentHandleTwoReturnValues(void);
+static void OpponentHandleChosenMonReturnValue(void);
+static void OpponentHandleOneReturnValue(void);
+static void OpponentHandleOneReturnValue_Duplicate(void);
+static void OpponentHandleClearUnkVar(void);
+static void OpponentHandleSetUnkVar(void);
+static void OpponentHandleClearUnkFlag(void);
+static void OpponentHandleToggleUnkFlag(void);
+static void OpponentHandleHitAnimation(void);
+static void OpponentHandleCantSwitch(void);
+static void OpponentHandlePlaySE(void);
+static void OpponentHandlePlayFanfareOrBGM(void);
+static void OpponentHandleFaintingCry(void);
+static void OpponentHandleIntroSlide(void);
+static void OpponentHandleIntroTrainerBallThrow(void);
+static void OpponentHandleDrawPartyStatusSummary(void);
+static void OpponentHandleHidePartyStatusSummary(void);
+static void OpponentHandleEndBounceEffect(void);
+static void OpponentHandleSpriteInvisibility(void);
+static void OpponentHandleBattleAnimation(void);
+static void OpponentHandleLinkStandbyMsg(void);
+static void OpponentHandleResetActionMoveSelection(void);
+static void OpponentHandleEndLinkBattle(void);
+static void OpponentCmdEnd(void);
 
-void OpponentHandleGetMonData(void);
-void OpponentHandleGetRawMonData(void);
-void OpponentHandleSetMonData(void);
-void OpponentHandleSetRawMonData(void);
-void OpponentHandleLoadMonSprite(void);
-void OpponentHandleSwitchInAnim(void);
-void OpponentHandleReturnMonToBall(void);
-void OpponentHandleDrawTrainerPic(void);
-void OpponentHandleTrainerSlide(void);
-void OpponentHandleTrainerSlideBack(void);
-void OpponentHandleFaintAnimation(void);
-void OpponentHandlePaletteFade(void);
-void OpponentHandlePause(void);
-void OpponentHandleSuccessBallThrowAnim(void);
-void OpponentHandleChosenMonReturnValue(void);
-void OpponentHandleMoveAnimation(void);
-void OpponentHandlePrintString(void);
-void OpponentHandleCmd23(void);
-void OpponentHandleChooseAction(void);
-void OpponentHandleCmd32(void);
-void OpponentHandleChooseMove(void);
-void OpponentHandleCmd40(void);
-void OpponentHandleChoosePokemon(void);
-void OpponentHandleCmd42(void);
-void OpponentHandleHealthBarUpdate(void);
-void OpponentHandleDMA3Transfer(void);
-void OpponentHandleStatusIconUpdate(void);
-void OpponentHandleStatusAnimation(void);
-void OpponentHandleDataTransfer(void);
-void OpponentHandleEndBounceEffect(void);
-void OpponentHandleExpUpdate(void);
-void OpponentHandleLinkStandbyMsg(void);
-void OpponentHandleOneReturnValue(void);
-void OpponentHandleOneReturnValue_Duplicate(void);
-void OpponentHandlePlayBGM(void);
-void OpponentHandlePrintSelectionString(void);
-void OpponentHandleResetActionMoveSelection(void);
-void OpponentHandleStatusXor(void);
-void OpponentHandleTwoReturnValues(void);
-void OpponentHandleUnknownYesNoBox(void);
-void sub_0806212C(void);
-void sub_08062154(void);
-void OpponentCmdEnd(void);
-void OpponentHandlePlaySE(void);
-void OpponentHandlePlayFanfareOrBGM(void);
-void OpponentHandleFaintingCry(void);
-void nullsub_26(void);
-void OpponentHandleIntroTrainerBallThrow(void);
-void sub_080624FC(void);
-void sub_08062658(void);
-void sub_080626A8(void);
-void OpponentHandleSpriteInvisibility(void);
-void OpponentHandleBattleAnimation(void);
-void sub_0806277C(void);
-void sub_08062788(void);
-void OpponentHandleCmd55(void);
-void sub_080627D8(void);
+static void OpponentBufferRunCommand(void);
+static void OpponentBufferExecCompleted(void);
+static void SwitchIn_HandleSoundAndEnd(void);
+static u32 GetOpponentMonData(u8 monId, u8 *dst);
+static void SetOpponentMonData(u8 monId);
+static void StartSendOutAnim(u8 battler, bool8 dontClearSubstituteBit);
+static void DoSwitchOutAnimation(void);
+static void OpponentDoMoveAnimation(void);
+static void SpriteCB_FreeOpponentSprite(struct Sprite *sprite);
+static void Task_StartSendOutAnim(u8 taskId);
+static void EndDrawPartyStatusSummary(void);
 
-// The JP controller protocol uses a different command-slot order from the US build.
-// Keep this dispatch order byte-identical until individual command handlers are converted.
 static void (*const sOpponentBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
 {
-    /* 00 */ OpponentHandleGetMonData,
-    /* 01 */ OpponentHandleGetRawMonData,
-    /* 02 */ OpponentHandleSetMonData,
-    /* 03 */ OpponentHandleSetRawMonData,
-    /* 04 */ OpponentHandleLoadMonSprite,
-    /* 05 */ OpponentHandleSwitchInAnim,
-    /* 06 */ OpponentHandleReturnMonToBall,
-    /* 07 */ OpponentHandleDrawTrainerPic,
-    /* 08 */ OpponentHandleTrainerSlide,
-    /* 09 */ OpponentHandleTrainerSlideBack,
-    /* 10 */ OpponentHandleFaintAnimation,
-    /* 11 */ OpponentHandlePaletteFade,
-    /* 12 */ OpponentHandlePause,
-    /* 13 */ OpponentHandleSuccessBallThrowAnim,
-    /* 14 */ OpponentHandleChosenMonReturnValue,
-    /* 15 */ OpponentHandleMoveAnimation,
-    /* 16 */ OpponentHandlePrintString,
-    /* 17 */ OpponentHandleCmd23,
-    /* 18 */ OpponentHandleChooseAction,
-    /* 19 */ OpponentHandleCmd32,
-    /* 20 */ OpponentHandleChooseMove,
-    /* 21 */ OpponentHandleCmd40,
-    /* 22 */ OpponentHandleChoosePokemon,
-    /* 23 */ OpponentHandleCmd42,
-    /* 24 */ OpponentHandleHealthBarUpdate,
-    /* 25 */ OpponentHandleDMA3Transfer,
-    /* 26 */ OpponentHandleStatusIconUpdate,
-    /* 27 */ OpponentHandleStatusAnimation,
-    /* 28 */ OpponentHandleDataTransfer,
-    /* 29 */ OpponentHandleEndBounceEffect,
-    /* 30 */ OpponentHandleExpUpdate,
-    /* 31 */ OpponentHandleLinkStandbyMsg,
-    /* 32 */ OpponentHandleOneReturnValue,
-    /* 33 */ OpponentHandleOneReturnValue_Duplicate,
-    /* 34 */ OpponentHandlePlayBGM,
-    /* 35 */ OpponentHandlePrintSelectionString,
-    /* 36 */ OpponentHandleResetActionMoveSelection,
-    /* 37 */ OpponentHandleStatusXor,
-    /* 38 */ OpponentHandleTwoReturnValues,
-    /* 39 */ OpponentHandleUnknownYesNoBox,
-    /* 40 */ sub_0806212C,
-    /* 41 */ sub_08062154,
-    /* 42 */ OpponentCmdEnd,
-    /* 43 */ OpponentHandlePlaySE,
-    /* 44 */ OpponentHandlePlayFanfareOrBGM,
-    /* 45 */ OpponentHandleFaintingCry,
-    /* 46 */ nullsub_26,
-    /* 47 */ OpponentHandleIntroTrainerBallThrow,
-    /* 48 */ sub_080624FC,
-    /* 49 */ sub_08062658,
-    /* 50 */ sub_080626A8,
-    /* 51 */ OpponentHandleSpriteInvisibility,
-    /* 52 */ OpponentHandleBattleAnimation,
-    /* 53 */ sub_0806277C,
-    /* 54 */ sub_08062788,
-    /* 55 */ OpponentHandleCmd55,
-    /* 56 */ sub_080627D8,
+    [CONTROLLER_GETMONDATA]               = OpponentHandleGetMonData,
+    [CONTROLLER_GETRAWMONDATA]            = OpponentHandleGetRawMonData,
+    [CONTROLLER_SETMONDATA]               = OpponentHandleSetMonData,
+    [CONTROLLER_SETRAWMONDATA]            = OpponentHandleSetRawMonData,
+    [CONTROLLER_LOADMONSPRITE]            = OpponentHandleLoadMonSprite,
+    [CONTROLLER_SWITCHINANIM]             = OpponentHandleSwitchInAnim,
+    [CONTROLLER_RETURNMONTOBALL]          = OpponentHandleReturnMonToBall,
+    [CONTROLLER_DRAWTRAINERPIC]           = OpponentHandleDrawTrainerPic,
+    [CONTROLLER_TRAINERSLIDE]             = OpponentHandleTrainerSlide,
+    [CONTROLLER_TRAINERSLIDEBACK]         = OpponentHandleTrainerSlideBack,
+    [CONTROLLER_FAINTANIMATION]           = OpponentHandleFaintAnimation,
+    [CONTROLLER_PALETTEFADE]              = OpponentHandlePaletteFade,
+    [CONTROLLER_SUCCESSBALLTHROWANIM]     = OpponentHandleSuccessBallThrowAnim,
+    [CONTROLLER_BALLTHROWANIM]            = OpponentHandleBallThrow,
+    [CONTROLLER_PAUSE]                    = OpponentHandlePause,
+    [CONTROLLER_MOVEANIMATION]            = OpponentHandleMoveAnimation,
+    [CONTROLLER_PRINTSTRING]              = OpponentHandlePrintString,
+    [CONTROLLER_PRINTSTRINGPLAYERONLY]    = OpponentHandlePrintSelectionString,
+    [CONTROLLER_CHOOSEACTION]             = OpponentHandleChooseAction,
+    [CONTROLLER_YESNOBOX]                 = OpponentHandleYesNoBox,
+    [CONTROLLER_CHOOSEMOVE]               = OpponentHandleChooseMove,
+    [CONTROLLER_OPENBAG]                  = OpponentHandleChooseItem,
+    [CONTROLLER_CHOOSEPOKEMON]            = OpponentHandleChoosePokemon,
+    [CONTROLLER_23]                       = OpponentHandleCmd23,
+    [CONTROLLER_HEALTHBARUPDATE]          = OpponentHandleHealthBarUpdate,
+    [CONTROLLER_EXPUPDATE]                = OpponentHandleExpUpdate,
+    [CONTROLLER_STATUSICONUPDATE]         = OpponentHandleStatusIconUpdate,
+    [CONTROLLER_STATUSANIMATION]          = OpponentHandleStatusAnimation,
+    [CONTROLLER_STATUSXOR]                = OpponentHandleStatusXor,
+    [CONTROLLER_DATATRANSFER]             = OpponentHandleDataTransfer,
+    [CONTROLLER_DMA3TRANSFER]             = OpponentHandleDMA3Transfer,
+    [CONTROLLER_PLAYBGM]                  = OpponentHandlePlayBGM,
+    [CONTROLLER_32]                       = OpponentHandleCmd32,
+    [CONTROLLER_TWORETURNVALUES]          = OpponentHandleTwoReturnValues,
+    [CONTROLLER_CHOSENMONRETURNVALUE]     = OpponentHandleChosenMonReturnValue,
+    [CONTROLLER_ONERETURNVALUE]           = OpponentHandleOneReturnValue,
+    [CONTROLLER_ONERETURNVALUE_DUPLICATE] = OpponentHandleOneReturnValue_Duplicate,
+    [CONTROLLER_CLEARUNKVAR]              = OpponentHandleClearUnkVar,
+    [CONTROLLER_SETUNKVAR]                = OpponentHandleSetUnkVar,
+    [CONTROLLER_CLEARUNKFLAG]             = OpponentHandleClearUnkFlag,
+    [CONTROLLER_TOGGLEUNKFLAG]            = OpponentHandleToggleUnkFlag,
+    [CONTROLLER_HITANIMATION]             = OpponentHandleHitAnimation,
+    [CONTROLLER_CANTSWITCH]               = OpponentHandleCantSwitch,
+    [CONTROLLER_PLAYSE]                   = OpponentHandlePlaySE,
+    [CONTROLLER_PLAYFANFAREORBGM]         = OpponentHandlePlayFanfareOrBGM,
+    [CONTROLLER_FAINTINGCRY]              = OpponentHandleFaintingCry,
+    [CONTROLLER_INTROSLIDE]               = OpponentHandleIntroSlide,
+    [CONTROLLER_INTROTRAINERBALLTHROW]    = OpponentHandleIntroTrainerBallThrow,
+    [CONTROLLER_DRAWPARTYSTATUSSUMMARY]   = OpponentHandleDrawPartyStatusSummary,
+    [CONTROLLER_HIDEPARTYSTATUSSUMMARY]   = OpponentHandleHidePartyStatusSummary,
+    [CONTROLLER_ENDBOUNCE]                = OpponentHandleEndBounceEffect,
+    [CONTROLLER_SPRITEINVISIBILITY]       = OpponentHandleSpriteInvisibility,
+    [CONTROLLER_BATTLEANIMATION]          = OpponentHandleBattleAnimation,
+    [CONTROLLER_LINKSTANDBYMSG]           = OpponentHandleLinkStandbyMsg,
+    [CONTROLLER_RESETACTIONMOVESELECTION] = OpponentHandleResetActionMoveSelection,
+    [CONTROLLER_ENDLINKBATTLE]            = OpponentHandleEndLinkBattle,
+    [CONTROLLER_TERMINATOR_NOP]           = OpponentCmdEnd
 };
 
-// Unknown unused data.
-static const u8 sUnused[] =
-{
-    0xB0, 0xB0, 0xC8, 0x98, 0x28, 0x28, 0x28, 0x20,
-};
+// unknown unused data
+static const u8 sUnused[] = {0xB0, 0xB0, 0xC8, 0x98, 0x28, 0x28, 0x28, 0x20};
 
-void sub_0805ED7C(void) {}
-__attribute__((naked)) void SetControllerToOpponent(void)
+static void OpponentDummy(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0805ED90\n\t"
-        "	ldr r0, _0805ED94\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0805ED98\n\t"
-        "	str r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0805ED90: .4byte gBattlerControllerFuncs\n\t"
-        "_0805ED94: .4byte gActiveBattler\n\t"
-        "_0805ED98: .4byte OpponentBufferRunCommand + 1\n\t"
-        ".syntax divided\n\t"
-    );
 }
 
-__attribute__((naked)) void OpponentBufferRunCommand(void)
+void SetControllerToOpponent(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0805EDD0\n\t"
-        "	ldr r1, _0805EDD4\n\t"
-        "	ldr r0, _0805EDD8\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0805EDE8\n\t"
-        "	ldr r0, _0805EDDC\n\t"
-        "	lsls r1, r3, #9\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0x38\n\t"
-        "	bhi _0805EDE4\n\t"
-        "	ldr r0, _0805EDE0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	b _0805EDE8\n\t"
-        "	.align 2, 0\n\t"
-        "_0805EDD0: .4byte gBattleControllerExecFlags\n\t"
-        "_0805EDD4: .4byte gBitTable\n\t"
-        "_0805EDD8: .4byte gActiveBattler\n\t"
-        "_0805EDDC: .4byte gBattleBufferA\n\t"
-        "_0805EDE0: .4byte sOpponentBufferCommands\n\t"
-        "_0805EDE4:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805EDE8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    gBattlerControllerFuncs[gActiveBattler] = OpponentBufferRunCommand;
 }
 
-__attribute__((naked)) void OpponentHandleIntroSlide(void)
+static void OpponentBufferRunCommand(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0805EE14\n\t"
-        "	ldr r1, _0805EE18\n\t"
-        "	ldr r0, _0805EE1C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0805EE20\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0805EE10\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805EE10:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805EE14: .4byte gSprites\n\t"
-        "_0805EE18: .4byte gBattlerSpriteIds\n\t"
-        "_0805EE1C: .4byte gActiveBattler\n\t"
-        "_0805EE20: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gBattleControllerExecFlags & gBitTable[gActiveBattler])
+    {
+        if (gBattleBufferA[gActiveBattler][0] < ARRAY_COUNT(sOpponentBufferCommands))
+            sOpponentBufferCommands[gBattleBufferA[gActiveBattler][0]]();
+        else
+            OpponentBufferExecCompleted();
+    }
 }
 
-__attribute__((naked)) void OpponentHandleChooseItem(void)
+static void CompleteOnBattlerSpriteCallbackDummy(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0805EE4C\n\t"
-        "	ldr r1, _0805EE50\n\t"
-        "	ldr r0, _0805EE54\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0805EE58\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0805EE48\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805EE48:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805EE4C: .4byte gSprites\n\t"
-        "_0805EE50: .4byte gBattlerSpriteIds\n\t"
-        "_0805EE54: .4byte gActiveBattler\n\t"
-        "_0805EE58: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy)
+        OpponentBufferExecCompleted();
 }
 
-__attribute__((naked)) void sub_0805EE5C(void)
+static void CompleteOnBankSpriteCallbackDummy2(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _0805EEB4\n\t"
-        "	ldr r6, _0805EEB8\n\t"
-        "	ldr r4, _0805EEBC\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r2, r0, #2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0805EEC0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0805EEAE\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	bl FreeTrainerFrontPicPalette\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl FreeSpriteOamMatrix\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl DestroySprite\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805EEAE:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805EEB4: .4byte gSprites\n\t"
-        "_0805EEB8: .4byte gBattlerSpriteIds\n\t"
-        "_0805EEBC: .4byte gActiveBattler\n\t"
-        "_0805EEC0: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy)
+        OpponentBufferExecCompleted();
 }
 
-__attribute__((naked)) void sub_0805EEC4(void)
+static void FreeTrainerSpriteAfterSlide(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0805EF04\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r3, _0805EF08\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0805EEFC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805EEFC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805EF04: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805EF08: .4byte gActiveBattler\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy)
+    {
+        FreeTrainerFrontPicPalette(gSprites[gBattlerSpriteIds[gActiveBattler]].oam.affineParam);
+        FreeSpriteOamMatrix(&gSprites[gBattlerSpriteIds[gActiveBattler]]);
+        DestroySprite(&gSprites[gBattlerSpriteIds[gActiveBattler]]);
+        OpponentBufferExecCompleted();
+    }
 }
 
-__attribute__((naked)) void sub_0805EF0C(void)
+static void Intro_DelayAndEnd(void)
+{
+    if (--gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].introEndDelay == (u8)-1)
+    {
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].introEndDelay = 0;
+        OpponentBufferExecCompleted();
+    }
+}
+
+static __attribute__((naked)) void Intro_WaitForShinyAnimAndHealthbox(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -638,7001 +501,1744 @@ __attribute__((naked)) void sub_0805EF0C(void)
         "_0805F13C: .4byte gBattleSpritesDataPtr\n\t"
         "_0805F140: .4byte gActiveBattler\n\t"
         "_0805F144: .4byte gBattlerControllerFuncs\n\t"
-        "_0805F148: .4byte sub_0805EEC4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0805F14C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r5, _0805F334\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _0805F338\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r3, r2, #1\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r6, #0xc4\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F192\n\t"
-        "	ldr r0, _0805F33C\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _0805F340\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl TryShinyAnimation\n\t"
-        "_0805F192:\n\t"
-        "	ldr r0, _0805F344\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0805F348\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F1DA\n\t"
-        "	bl IsDoubleBattle\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F1DA\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	eors r3, r1\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	lsls r2, r3, #1\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F1DA\n\t"
-        "	ldr r0, _0805F33C\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _0805F340\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl TryShinyAnimation\n\t"
-        "_0805F1DA:\n\t"
-        "	ldr r2, _0805F334\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, _0805F338\n\t"
-        "	mov r8, r1\n\t"
-        "	ldrb r4, [r1]\n\t"
-        "	ldr r5, [r0, #4]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r0, r5\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r6, #8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F2BC\n\t"
-        "	movs r7, #2\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	eors r1, r4\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F2BC\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F2A0\n\t"
-        "	bl IsDoubleBattle\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F270\n\t"
-        "	ldr r0, _0805F344\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F270\n\t"
-        "	ldr r4, _0805F34C\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	eors r1, r0\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0805F33C\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	ldr r2, _0805F340\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl UpdateHealthboxAttribute\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	eors r0, r7\n\t"
-        "	bl StartHealthboxSlideIn\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	eors r0, r7\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl SetHealthboxSpriteVisible\n\t"
-        "_0805F270:\n\t"
-        "	ldr r5, _0805F34C\n\t"
-        "	ldr r4, _0805F338\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0805F33C\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	ldr r2, _0805F340\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl UpdateHealthboxAttribute\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl StartHealthboxSlideIn\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl SetHealthboxSpriteVisible\n\t"
-        "_0805F2A0:\n\t"
-        "	ldr r3, _0805F334\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r0, _0805F338\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, [r2, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	mov sb, r3\n\t"
-        "_0805F2BC:\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r4, _0805F338\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldr r3, [r0, #4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	bne _0805F37E\n\t"
-        "	movs r1, #2\n\t"
-        "	eors r1, r2\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F37E\n\t"
-        "	bl IsCryPlayingOrClearCrySongs\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F37E\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r4, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F360\n\t"
-        "	ldr r0, _0805F344\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x42\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x42\n\t"
-        "	bne _0805F354\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetBattlerPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0805F360\n\t"
-        "	ldr r0, _0805F350\n\t"
-        "	bl m4aMPlayContinue\n\t"
-        "	b _0805F360\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F334: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805F338: .4byte gActiveBattler\n\t"
-        "_0805F33C: .4byte gBattlerPartyIndexes\n\t"
-        "_0805F340: .4byte gEnemyParty\n\t"
-        "_0805F344: .4byte gBattleTypeFlags\n\t"
-        "_0805F348: .4byte 0x00008040\n\t"
-        "_0805F34C: .4byte gHealthboxSpriteIds\n\t"
-        "_0805F350: .4byte gMPlayInfo_BGM\n\t"
-        "_0805F354:\n\t"
-        "	ldr r0, _0805F3D8\n\t"
-        "	ldr r1, _0805F3DC\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	bl m4aMPlayVolumeControl\n\t"
-        "_0805F360:\n\t"
-        "	ldr r0, _0805F3E0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _0805F3E4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, [r2, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "_0805F37E:\n\t"
-        "	bl IsDoubleBattle\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F39E\n\t"
-        "	bl IsDoubleBattle\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F3FC\n\t"
-        "	ldr r0, _0805F3E8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F3FC\n\t"
-        "_0805F39E:\n\t"
-        "	ldr r2, _0805F3EC\n\t"
-        "	ldr r0, _0805F3F0\n\t"
-        "	ldr r1, _0805F3E4\n\t"
-        "	ldrb r4, [r1]\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0805F3F4\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0805F45A\n\t"
-        "	ldr r0, _0805F3F8\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0805F45A\n\t"
-        "	movs r1, #1\n\t"
-        "	mov sl, r1\n\t"
-        "	b _0805F45A\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F3D8: .4byte gMPlayInfo_BGM\n\t"
-        "_0805F3DC: .4byte 0x0000FFFF\n\t"
-        "_0805F3E0: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805F3E4: .4byte gActiveBattler\n\t"
-        "_0805F3E8: .4byte gBattleTypeFlags\n\t"
-        "_0805F3EC: .4byte gSprites\n\t"
-        "_0805F3F0: .4byte gBattleControllerData\n\t"
-        "_0805F3F4: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0805F3F8: .4byte gBattlerSpriteIds\n\t"
-        "_0805F3FC:\n\t"
-        "	ldr r2, _0805F554\n\t"
-        "	ldr r7, _0805F558\n\t"
-        "	ldr r0, _0805F55C\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r0, _0805F560\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0805F45A\n\t"
-        "	ldr r6, _0805F564\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r5, [r0]\n\t"
-        "	cmp r5, r4\n\t"
-        "	bne _0805F45A\n\t"
-        "	movs r0, #2\n\t"
-        "	eors r3, r0\n\t"
-        "	adds r0, r3, r7\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	cmp r4, r5\n\t"
-        "	bne _0805F45A\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0805F45A\n\t"
-        "	movs r0, #1\n\t"
-        "	mov sl, r0\n\t"
-        "_0805F45A:\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0805F544\n\t"
-        "	mov r0, sl\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F544\n\t"
-        "	bl IsDoubleBattle\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F4BE\n\t"
-        "	ldr r0, _0805F568\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F4BE\n\t"
-        "	ldr r1, _0805F558\n\t"
-        "	ldr r5, _0805F55C\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	movs r4, #2\n\t"
-        "	eors r0, r4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0805F554\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	eors r4, r0\n\t"
-        "	ldr r1, _0805F56C\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _0805F570\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetBattlerShadowSpriteCallback\n\t"
-        "_0805F4BE:\n\t"
-        "	ldr r1, _0805F558\n\t"
-        "	ldr r4, _0805F55C\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0805F554\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldrb r5, [r4]\n\t"
-        "	ldr r1, _0805F56C\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _0805F570\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SetBattlerShadowSpriteCallback\n\t"
-        "	ldr r3, _0805F574\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r2, [r0, #8]\n\t"
-        "	ldrb r1, [r2, #9]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #9]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #1]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #1]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r1, _0805F578\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0805F57C\n\t"
-        "	str r1, [r0]\n\t"
-        "_0805F544:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F554: .4byte gSprites\n\t"
-        "_0805F558: .4byte gBattleControllerData\n\t"
-        "_0805F55C: .4byte gActiveBattler\n\t"
-        "_0805F560: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0805F564: .4byte gBattlerSpriteIds\n\t"
-        "_0805F568: .4byte gBattleTypeFlags\n\t"
-        "_0805F56C: .4byte gBattlerPartyIndexes\n\t"
-        "_0805F570: .4byte gEnemyParty\n\t"
-        "_0805F574: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805F578: .4byte gBattlerControllerFuncs\n\t"
-        "_0805F57C: .4byte sub_0805EF0C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0805F580(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r2, _0805F63C\n\t"
-        "	ldr r0, _0805F640\n\t"
-        "	ldr r1, _0805F644\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0x24\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F5CC\n\t"
-        "	ldr r0, _0805F648\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r2, r3, #1\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F5CC\n\t"
-        "	ldr r0, _0805F64C\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _0805F650\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl TryShinyAnimation\n\t"
-        "_0805F5CC:\n\t"
-        "	ldr r2, _0805F63C\n\t"
-        "	ldr r0, _0805F640\n\t"
-        "	ldr r5, _0805F644\n\t"
-        "	ldrb r3, [r5]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0805F654\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0805F634\n\t"
-        "	ldr r4, _0805F648\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F634\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r4, _0805F658\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805F634:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F63C: .4byte gSprites\n\t"
-        "_0805F640: .4byte gBattlerSpriteIds\n\t"
-        "_0805F644: .4byte gActiveBattler\n\t"
-        "_0805F648: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805F64C: .4byte gBattlerPartyIndexes\n\t"
-        "_0805F650: .4byte gEnemyParty\n\t"
-        "_0805F654: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0805F658: .4byte 0x000027F9\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0805F65C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _0805F69C\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r5, _0805F6A0\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl MoveBattleBar\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl SetHealthboxSpriteVisible\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r1, r4, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0805F6A4\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl UpdateHpTextInHealthbox\n\t"
-        "	b _0805F6A8\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F69C: .4byte gActiveBattler\n\t"
-        "_0805F6A0: .4byte gHealthboxSpriteIds\n\t"
-        "_0805F6A4:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805F6A8:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleCmd38(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0805F6E4\n\t"
-        "	ldr r0, _0805F6E8\n\t"
-        "	ldr r1, _0805F6EC\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F6DE\n\t"
-        "	ldr r0, _0805F6F0\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl SetHealthboxSpriteInvisible\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805F6DE:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F6E4: .4byte gSprites\n\t"
-        "_0805F6E8: .4byte gBattlerSpriteIds\n\t"
-        "_0805F6EC: .4byte gActiveBattler\n\t"
-        "_0805F6F0: .4byte gHealthboxSpriteIds\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0805F6F4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _0805F754\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r6, _0805F758\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F74E\n\t"
-        "	ldr r5, _0805F75C\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _0805F760\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl FreeSpriteOamMatrix\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	bl HideBattlerShadowSprite\n\t"
-        "	ldr r1, _0805F764\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl SetHealthboxSpriteInvisible\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805F74E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F754: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805F758: .4byte gActiveBattler\n\t"
-        "_0805F75C: .4byte gBattlerSpriteIds\n\t"
-        "_0805F760: .4byte gSprites\n\t"
-        "_0805F764: .4byte gHealthboxSpriteIds\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleBallThrow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl IsTextPrinterActive\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F77A\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805F77A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleHitAnimation(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r1, _0805F7BC\n\t"
-        "	ldr r0, _0805F7C0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _0805F7C4\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bne _0805F7CC\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	subs r0, #5\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, _0805F7C8\n\t"
-        "	strb r3, [r0]\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	b _0805F7F6\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F7BC: .4byte gBattlerSpriteIds\n\t"
-        "_0805F7C0: .4byte gActiveBattler\n\t"
-        "_0805F7C4: .4byte gSprites\n\t"
-        "_0805F7C8: .4byte gDoingBattleAnim\n\t"
-        "_0805F7CC:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F7F0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	lsls r0, r2, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	movs r1, #1\n\t"
-        "	eors r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "_0805F7F0:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "_0805F7F6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0805F7FC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, _0805F850\n\t"
-        "	ldr r0, _0805F854\n\t"
-        "	ldr r4, _0805F858\n\t"
-        "	ldrb r3, [r4]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0805F85C\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0805F848\n\t"
-        "	ldr r0, _0805F860\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F83C\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	movs r3, #6\n\t"
-        "	bl InitAndLaunchSpecialAnimation\n\t"
-        "_0805F83C:\n\t"
-        "	ldr r0, _0805F864\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0805F868\n\t"
-        "	str r0, [r1]\n\t"
-        "_0805F848:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F850: .4byte gSprites\n\t"
-        "_0805F854: .4byte gHealthboxSpriteIds\n\t"
-        "_0805F858: .4byte gActiveBattler\n\t"
-        "_0805F85C: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0805F860: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805F864: .4byte gBattlerControllerFuncs\n\t"
-        "_0805F868: .4byte sub_0805F86C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0805F86C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0805F8CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, _0805F8D0\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F8C6\n\t"
-        "	bl IsCryPlayingOrClearCrySongs\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805F8C6\n\t"
-        "	ldr r2, _0805F8D4\n\t"
-        "	ldr r1, _0805F8D8\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0805F8DC\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0805F8B6\n\t"
-        "	ldr r0, _0805F8E0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0805F8C6\n\t"
-        "_0805F8B6:\n\t"
-        "	ldr r0, _0805F8E4\n\t"
-        "	ldr r1, _0805F8E8\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	bl m4aMPlayVolumeControl\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805F8C6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F8CC: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805F8D0: .4byte gActiveBattler\n\t"
-        "_0805F8D4: .4byte gSprites\n\t"
-        "_0805F8D8: .4byte gBattlerSpriteIds\n\t"
-        "_0805F8DC: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0805F8E0: .4byte SpriteCallbackDummy_2 + 1\n\t"
-        "_0805F8E4: .4byte gMPlayInfo_BGM\n\t"
-        "_0805F8E8: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0805F8EC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r4, _0805F9B0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r5, _0805F9B4\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805F9A8\n\t"
-        "	ldr r7, _0805F9B8\n\t"
-        "	ldr r6, _0805F9BC\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0805F9C0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0805F9A8\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldr r4, _0805F9C4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r4, _0805F9C8\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0805F9CC\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	ldr r2, _0805F9D0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl UpdateHealthboxAttribute\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl StartHealthboxSlideIn\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl SetHealthboxSpriteVisible\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl CopyBattleSpriteInvisibility\n\t"
-        "	ldr r1, _0805F9D4\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0805F9D8\n\t"
-        "	str r1, [r0]\n\t"
-        "_0805F9A8:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805F9B0: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805F9B4: .4byte gActiveBattler\n\t"
-        "_0805F9B8: .4byte gSprites\n\t"
-        "_0805F9BC: .4byte gBattlerSpriteIds\n\t"
-        "_0805F9C0: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0805F9C4: .4byte 0x000027F9\n\t"
-        "_0805F9C8: .4byte gHealthboxSpriteIds\n\t"
-        "_0805F9CC: .4byte gBattlerPartyIndexes\n\t"
-        "_0805F9D0: .4byte gEnemyParty\n\t"
-        "_0805F9D4: .4byte gBattlerControllerFuncs\n\t"
-        "_0805F9D8: .4byte sub_0805F7FC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0805F9DC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _0805FA80\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r5, _0805FA84\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r3, r2, #1\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x88\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805FA0E\n\t"
-        "	ldr r0, _0805FA88\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _0805FA8C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl TryShinyAnimation\n\t"
-        "_0805FA0E:\n\t"
-        "	ldr r4, _0805FA90\n\t"
-        "	ldr r0, _0805FA94\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r3, r0, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0805FA98\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0805FA78\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805FA78\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldrb r4, [r5]\n\t"
-        "	ldr r1, _0805FA88\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _0805FA8C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetBattlerShadowSpriteCallback\n\t"
-        "	ldr r1, _0805FA9C\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0805FAA0\n\t"
-        "	str r1, [r0]\n\t"
-        "_0805FA78:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FA80: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805FA84: .4byte gActiveBattler\n\t"
-        "_0805FA88: .4byte gBattlerPartyIndexes\n\t"
-        "_0805FA8C: .4byte gEnemyParty\n\t"
-        "_0805FA90: .4byte gSprites\n\t"
-        "_0805FA94: .4byte gBattleControllerData\n\t"
-        "_0805FA98: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0805FA9C: .4byte gBattlerControllerFuncs\n\t"
-        "_0805FAA0: .4byte sub_0805F8EC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleCmd37(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0805FACC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _0805FAD0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, [r2, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805FAC6\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805FAC6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FACC: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805FAD0: .4byte gActiveBattler\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleCmd39(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0805FAFC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _0805FB00\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, [r2, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805FAF6\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_0805FAF6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FAFC: .4byte gBattleSpritesDataPtr\n\t"
-        "_0805FB00: .4byte gActiveBattler\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentBufferExecCompleted(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _0805FB44\n\t"
-        "	ldr r4, _0805FB48\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0805FB4C\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0805FB50\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805FB58\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #4\n\t"
-        "	mov r2, sp\n\t"
-        "	bl PrepareBufferDataTransferLink\n\t"
-        "	ldr r1, _0805FB54\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x38\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _0805FB6A\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FB44: .4byte gBattlerControllerFuncs\n\t"
-        "_0805FB48: .4byte gActiveBattler\n\t"
-        "_0805FB4C: .4byte OpponentBufferRunCommand + 1\n\t"
-        "_0805FB50: .4byte gBattleTypeFlags\n\t"
-        "_0805FB54: .4byte gBattleBufferA\n\t"
-        "_0805FB58:\n\t"
-        "	ldr r2, _0805FB74\n\t"
-        "	ldr r1, _0805FB78\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	bics r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "_0805FB6A:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FB74: .4byte gBattleControllerExecFlags\n\t"
-        "_0805FB78: .4byte gBitTable\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleGetMonData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x100\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r1, _0805FBA8\n\t"
-        "	ldr r0, _0805FBAC\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r0, r2, #9\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0805FBB4\n\t"
-        "	ldr r0, _0805FBB0\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	mov r1, sp\n\t"
-        "	bl GetOpponentMonData\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	b _0805FBD6\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FBA8: .4byte gBattleBufferA\n\t"
-        "_0805FBAC: .4byte gActiveBattler\n\t"
-        "_0805FBB0: .4byte gBattlerPartyIndexes\n\t"
-        "_0805FBB4:\n\t"
-        "	ldrb r4, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "_0805FBB8:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0805FBCE\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r1, r2, r6\n\t"
-        "	bl GetOpponentMonData\n\t"
-        "	adds r6, r6, r0\n\t"
-        "_0805FBCE:\n\t"
-        "	lsrs r4, r4, #1\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _0805FBB8\n\t"
-        "_0805FBD6:\n\t"
-        "	lsls r1, r6, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r2, sp\n\t"
-        "	bl BtlController_EmitDataTransfer\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	add sp, #0x100\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetOpponentMonData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x90\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r2, _0805FC24\n\t"
-        "	ldr r3, _0805FC28\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r1, r2, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x3b\n\t"
-        "	bls _0805FC1A\n\t"
-        "	bl _08060386\n\t"
-        "_0805FC1A:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0805FC2C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FC24: .4byte gBattleBufferA\n\t"
-        "_0805FC28: .4byte gActiveBattler\n\t"
-        "_0805FC2C: .4byte _0805FC30\n\t"
-        "_0805FC30:\n\t"
-        "	.4byte _0805FD20\n\t"
-        "	.4byte _0805FF44\n\t"
-        "	.4byte _0805FF54\n\t"
-        "	.4byte _0805FF64\n\t"
-        "	.4byte _0805FFCC\n\t"
-        "	.4byte _0805FFCC\n\t"
-        "	.4byte _0805FFCC\n\t"
-        "	.4byte _0805FFCC\n\t"
-        "	.4byte _0805FFE8\n\t"
-        "	.4byte _08060024\n\t"
-        "	.4byte _08060024\n\t"
-        "	.4byte _08060024\n\t"
-        "	.4byte _08060024\n\t"
-        "	.4byte _08060386\n\t"
-        "	.4byte _08060386\n\t"
-        "	.4byte _08060386\n\t"
-        "	.4byte _08060386\n\t"
-        "	.4byte _08060040\n\t"
-        "	.4byte _08060050\n\t"
-        "	.4byte _08060080\n\t"
-        "	.4byte _08060090\n\t"
-        "	.4byte _080600A0\n\t"
-        "	.4byte _080600B0\n\t"
-        "	.4byte _080600C0\n\t"
-        "	.4byte _080600D0\n\t"
-        "	.4byte _080600E0\n\t"
-        "	.4byte _080600F0\n\t"
-        "	.4byte _08060100\n\t"
-        "	.4byte _08060110\n\t"
-        "	.4byte _08060120\n\t"
-        "	.4byte _08060130\n\t"
-        "	.4byte _08060140\n\t"
-        "	.4byte _08060190\n\t"
-        "	.4byte _080601A0\n\t"
-        "	.4byte _080601B0\n\t"
-        "	.4byte _080601C0\n\t"
-        "	.4byte _080601D0\n\t"
-        "	.4byte _080601E0\n\t"
-        "	.4byte _080601F0\n\t"
-        "	.4byte _08060200\n\t"
-        "	.4byte _08060210\n\t"
-        "	.4byte _08060244\n\t"
-        "	.4byte _08060254\n\t"
-        "	.4byte _08060264\n\t"
-        "	.4byte _08060274\n\t"
-        "	.4byte _08060284\n\t"
-        "	.4byte _08060294\n\t"
-        "	.4byte _080602A4\n\t"
-        "	.4byte _080602B4\n\t"
-        "	.4byte _080602D4\n\t"
-        "	.4byte _080602E4\n\t"
-        "	.4byte _080602F4\n\t"
-        "	.4byte _08060304\n\t"
-        "	.4byte _08060314\n\t"
-        "	.4byte _08060324\n\t"
-        "	.4byte _08060334\n\t"
-        "	.4byte _08060344\n\t"
-        "	.4byte _08060354\n\t"
-        "	.4byte _08060364\n\t"
-        "	.4byte _08060374\n\t"
-        "_0805FD20:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _0805FF34\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	movs r6, #0\n\t"
-        "	add r0, sp, #0x24\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r1, #0x3b\n\t"
-        "	add r1, sp\n\t"
-        "	mov sl, r1\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #0x2b\n\t"
-        "	str r2, [sp, #0x80]\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, #0x2a\n\t"
-        "	str r0, [sp, #0x7c]\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r1, #0x68\n\t"
-        "	str r1, [sp, #0x8c]\n\t"
-        "	adds r2, #5\n\t"
-        "	str r2, [sp, #0x84]\n\t"
-        "	adds r0, #0x12\n\t"
-        "	str r0, [sp, #0x88]\n\t"
-        "	mov r8, r4\n\t"
-        "	add r4, sp, #0xc\n\t"
-        "_0805FD6C:\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0xd\n\t"
-        "	mov r0, r8\n\t"
-        "	bl GetMonData3\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0x11\n\t"
-        "	mov r0, r8\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r2, r6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _0805FD6C\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _0805FF34\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x15\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sl\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r2, [sp, #0x80]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x19\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #0x44]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x27\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r3, sp\n\t"
-        "	movs r5, #0x1f\n\t"
-        "	ands r0, r5\n\t"
-        "	ldrb r2, [r3, #0x14]\n\t"
-        "	movs r1, #0x20\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0x14]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r3, sp\n\t"
-        "	movs r6, #0x1f\n\t"
-        "	ands r0, r6\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	ldrh r2, [r3, #0x14]\n\t"
-        "	ldr r1, _0805FF38\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strh r1, [r3, #0x14]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x29\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r3, sp\n\t"
-        "	ands r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldrb r2, [r3, #0x15]\n\t"
-        "	movs r1, #0x7d\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0x15]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2a\n\t"
-        "	bl GetMonData3\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #0xf\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	ldr r2, _0805FF3C\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2b\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r3, sp\n\t"
-        "	ands r0, r6\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrh r2, [r3, #0x16]\n\t"
-        "	ldr r1, _0805FF40\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strh r1, [r3, #0x16]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r3, sp\n\t"
-        "	ands r0, r5\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldrb r2, [r3, #0x17]\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0x17]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #0x48]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x37\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #0x4c]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x38\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, [sp, #0x7c]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x39\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1, #0x28]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1, #0x2c]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3b\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3d\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3e\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sp\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r3, sp\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	ldrb r2, [r3, #0x17]\n\t"
-        "	movs r1, #0x41\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0x17]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r3, sp\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	ldrb r2, [r3, #0x17]\n\t"
-        "	movs r1, #0x7f\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0x17]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #0x54]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	ldr r2, [sp, #0x8c]\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r0, [sp, #0x84]\n\t"
-        "	ldr r1, [sp, #0x8c]\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	ldr r2, [sp, #0x88]\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r6, #0\n\t"
-        "_0805FF24:\n\t"
-        "	adds r0, r7, r6\n\t"
-        "	adds r1, r2, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0x57\n\t"
-        "	bls _0805FF24\n\t"
-        "	b _08060386\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FF34: .4byte gEnemyParty\n\t"
-        "_0805FF38: .4byte 0xFFFFFC1F\n\t"
-        "_0805FF3C: .4byte 0xFFF07FFF\n\t"
-        "_0805FF40: .4byte 0xFFFFFE0F\n\t"
-        "_0805FF44:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0805FF50\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FF50: .4byte gEnemyParty\n\t"
-        "_0805FF54:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0805FF60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FF60: .4byte gEnemyParty\n\t"
-        "_0805FF64:\n\t"
-        "	movs r6, #0\n\t"
-        "	add r2, sp, #0x58\n\t"
-        "	mov sb, r2\n\t"
-        "	add r0, sp, #0x60\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _0805FFC8\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	mov r8, sb\n\t"
-        "_0805FF7A:\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0xd\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0x11\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r1, r2, r6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "	add r8, r0\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _0805FF7A\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0805FFC8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x15\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r1, sb\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "	mov r2, sb\n\t"
-        "	movs r6, #0\n\t"
-        "_0805FFB8:\n\t"
-        "	adds r0, r7, r6\n\t"
-        "	adds r1, r2, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	bls _0805FFB8\n\t"
-        "	b _08060386\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FFC8: .4byte gEnemyParty\n\t"
-        "_0805FFCC:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0805FFE4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r1, #9\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0805FFE4: .4byte gEnemyParty\n\t"
-        "_0805FFE8:\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r2, _08060020\n\t"
-        "	mov r8, r2\n\t"
-        "_0805FFF4:\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0x11\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r7, r6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _0805FFF4\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060020\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x15\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r7, r6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r6, #1\n\t"
-        "	b _08060386\n\t"
-        "	.align 2, 0\n\t"
-        "_08060020: .4byte gEnemyParty\n\t"
-        "_08060024:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806003C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r1, #8\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_0806003C: .4byte gEnemyParty\n\t"
-        "_08060040:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806004C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	b _0806005A\n\t"
-        "	.align 2, 0\n\t"
-        "_0806004C: .4byte gEnemyParty\n\t"
-        "_08060050:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806007C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x19\n\t"
-        "_0806005A:\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	strb r1, [r7]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	lsrs r0, r0, #8\n\t"
-        "	strb r0, [r7, #1]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	strb r0, [r7, #2]\n\t"
-        "	movs r6, #3\n\t"
-        "	b _08060386\n\t"
-        "	.align 2, 0\n\t"
-        "_0806007C: .4byte gEnemyParty\n\t"
-        "_08060080:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806008C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1a\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_0806008C: .4byte gEnemyParty\n\t"
-        "_08060090:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806009C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1b\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_0806009C: .4byte gEnemyParty\n\t"
-        "_080600A0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080600AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1c\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080600AC: .4byte gEnemyParty\n\t"
-        "_080600B0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080600BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1d\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080600BC: .4byte gEnemyParty\n\t"
-        "_080600C0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080600CC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080600CC: .4byte gEnemyParty\n\t"
-        "_080600D0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080600DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080600DC: .4byte gEnemyParty\n\t"
-        "_080600E0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080600EC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x20\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080600EC: .4byte gEnemyParty\n\t"
-        "_080600F0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080600FC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x22\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080600FC: .4byte gEnemyParty\n\t"
-        "_08060100:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806010C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x23\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_0806010C: .4byte gEnemyParty\n\t"
-        "_08060110:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806011C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x24\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_0806011C: .4byte gEnemyParty\n\t"
-        "_08060120:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806012C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x25\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_0806012C: .4byte gEnemyParty\n\t"
-        "_08060130:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806013C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x26\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_0806013C: .4byte gEnemyParty\n\t"
-        "_08060140:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _0806018C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x27\n\t"
-        "	bl GetMonData3\n\t"
-        "	strb r0, [r7]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	bl GetMonData3\n\t"
-        "	strb r0, [r7, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x29\n\t"
-        "	bl GetMonData3\n\t"
-        "	strb r0, [r7, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2a\n\t"
-        "	bl GetMonData3\n\t"
-        "	strb r0, [r7, #3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2b\n\t"
-        "	bl GetMonData3\n\t"
-        "	strb r0, [r7, #4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	bl GetMonData3\n\t"
-        "	strb r0, [r7, #5]\n\t"
-        "	movs r6, #6\n\t"
-        "	b _08060386\n\t"
-        "	.align 2, 0\n\t"
-        "_0806018C: .4byte gEnemyParty\n\t"
-        "_08060190:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806019C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x27\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_0806019C: .4byte gEnemyParty\n\t"
-        "_080601A0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080601AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x28\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080601AC: .4byte gEnemyParty\n\t"
-        "_080601B0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080601BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x29\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080601BC: .4byte gEnemyParty\n\t"
-        "_080601C0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080601CC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2a\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080601CC: .4byte gEnemyParty\n\t"
-        "_080601D0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080601DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2b\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080601DC: .4byte gEnemyParty\n\t"
-        "_080601E0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080601EC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080601EC: .4byte gEnemyParty\n\t"
-        "_080601F0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080601FC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	b _0806021A\n\t"
-        "	.align 2, 0\n\t"
-        "_080601FC: .4byte gEnemyParty\n\t"
-        "_08060200:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806020C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #9\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0806020C: .4byte gEnemyParty\n\t"
-        "_08060210:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060240\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x37\n\t"
-        "_0806021A:\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	strb r1, [r7]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	lsrs r0, r0, #8\n\t"
-        "	strb r0, [r7, #1]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	strb r0, [r7, #2]\n\t"
-        "	lsrs r0, r1, #0x18\n\t"
-        "	strb r0, [r7, #3]\n\t"
-        "	movs r6, #4\n\t"
-        "	b _08060386\n\t"
-        "	.align 2, 0\n\t"
-        "_08060240: .4byte gEnemyParty\n\t"
-        "_08060244:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060250\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x38\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_08060250: .4byte gEnemyParty\n\t"
-        "_08060254:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060260\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x39\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_08060260: .4byte gEnemyParty\n\t"
-        "_08060264:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060270\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_08060270: .4byte gEnemyParty\n\t"
-        "_08060274:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060280\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x3b\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_08060280: .4byte gEnemyParty\n\t"
-        "_08060284:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060290\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_08060290: .4byte gEnemyParty\n\t"
-        "_08060294:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080602A0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x3d\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080602A0: .4byte gEnemyParty\n\t"
-        "_080602A4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080602B0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x3e\n\t"
-        "	b _080602BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080602B0: .4byte gEnemyParty\n\t"
-        "_080602B4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080602D0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x3f\n\t"
-        "_080602BE:\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	strb r0, [r7]\n\t"
-        "	lsrs r0, r0, #8\n\t"
-        "	strb r0, [r7, #1]\n\t"
-        "	movs r6, #2\n\t"
-        "	b _08060386\n\t"
-        "	.align 2, 0\n\t"
-        "_080602D0: .4byte gEnemyParty\n\t"
-        "_080602D4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080602E0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x16\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080602E0: .4byte gEnemyParty\n\t"
-        "_080602E4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080602F0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x17\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_080602F0: .4byte gEnemyParty\n\t"
-        "_080602F4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060300\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x18\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_08060300: .4byte gEnemyParty\n\t"
-        "_08060304:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060310\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x21\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_08060310: .4byte gEnemyParty\n\t"
-        "_08060314:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060320\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2f\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_08060320: .4byte gEnemyParty\n\t"
-        "_08060324:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060330\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x30\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_08060330: .4byte gEnemyParty\n\t"
-        "_08060334:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060340\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x32\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_08060340: .4byte gEnemyParty\n\t"
-        "_08060344:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060350\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x33\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_08060350: .4byte gEnemyParty\n\t"
-        "_08060354:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060360\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x34\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_08060360: .4byte gEnemyParty\n\t"
-        "_08060364:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060370\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x35\n\t"
-        "	b _0806037E\n\t"
-        "	.align 2, 0\n\t"
-        "_08060370: .4byte gEnemyParty\n\t"
-        "_08060374:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060398\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x36\n\t"
-        "_0806037E:\n\t"
-        "	bl GetMonData3\n\t"
-        "	strb r0, [r7]\n\t"
-        "	movs r6, #1\n\t"
-        "_08060386:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	add sp, #0x90\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08060398: .4byte gEnemyParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleGetRawMonData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x58\n\t"
-        "	ldr r2, _08060414\n\t"
-        "	ldr r5, _08060418\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r3, _0806041C\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, _08060420\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	adds r6, r4, r0\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r0, r3, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	mov ip, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r2, r1\n\t"
-        "	bhs _080603F2\n\t"
-        "	adds r3, r0, #0\n\t"
-        "_080603D8:\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	adds r0, r6, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r2, r0\n\t"
-        "	blo _080603D8\n\t"
-        "_080603F2:\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl BtlController_EmitDataTransfer\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	add sp, #0x58\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08060414: .4byte gBattlerPartyIndexes\n\t"
-        "_08060418: .4byte gActiveBattler\n\t"
-        "_0806041C: .4byte gBattleBufferA\n\t"
-        "_08060420: .4byte gEnemyParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleSetMonData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r1, _08060448\n\t"
-        "	ldr r0, _0806044C\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r0, r2, #9\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08060454\n\t"
-        "	ldr r0, _08060450\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	bl SetOpponentMonData\n\t"
-        "	b _08060472\n\t"
-        "	.align 2, 0\n\t"
-        "_08060448: .4byte gBattleBufferA\n\t"
-        "_0806044C: .4byte gActiveBattler\n\t"
-        "_08060450: .4byte gBattlerPartyIndexes\n\t"
-        "_08060454:\n\t"
-        "	ldrb r4, [r1]\n\t"
-        "	movs r5, #0\n\t"
-        "_08060458:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08060466\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SetOpponentMonData\n\t"
-        "_08060466:\n\t"
-        "	lsrs r4, r4, #1\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #5\n\t"
-        "	bls _08060458\n\t"
-        "_08060472:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetOpponentMonData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x38\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r3, _080604B4\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	ldr r2, _080604B8\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	subs r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	cmp r0, #0x3b\n\t"
-        "	bls _080604AA\n\t"
-        "	bl _08060D88\n\t"
-        "_080604AA:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080604BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080604B4: .4byte gActiveBattler\n\t"
-        "_080604B8: .4byte gBattleBufferA + 3\n\t"
-        "_080604BC: .4byte _080604C0\n\t"
-        "_080604C0:\n\t"
-        "	.4byte _080605B0\n\t"
-        "	.4byte _08060748\n\t"
-        "	.4byte _08060764\n\t"
-        "	.4byte _08060780\n\t"
-        "	.4byte _080607D4\n\t"
-        "	.4byte _080607D4\n\t"
-        "	.4byte _080607D4\n\t"
-        "	.4byte _080607D4\n\t"
-        "	.4byte _080607F4\n\t"
-        "	.4byte _0806085C\n\t"
-        "	.4byte _0806085C\n\t"
-        "	.4byte _0806085C\n\t"
-        "	.4byte _0806085C\n\t"
-        "	.4byte _08060D88\n\t"
-        "	.4byte _08060D88\n\t"
-        "	.4byte _08060D88\n\t"
-        "	.4byte _08060D88\n\t"
-        "	.4byte _08060884\n\t"
-        "	.4byte _080608A0\n\t"
-        "	.4byte _080608BC\n\t"
-        "	.4byte _080608D8\n\t"
-        "	.4byte _080608F4\n\t"
-        "	.4byte _08060910\n\t"
-        "	.4byte _0806092C\n\t"
-        "	.4byte _08060948\n\t"
-        "	.4byte _08060964\n\t"
-        "	.4byte _08060980\n\t"
-        "	.4byte _0806099C\n\t"
-        "	.4byte _080609B8\n\t"
-        "	.4byte _080609D4\n\t"
-        "	.4byte _080609F0\n\t"
-        "	.4byte _08060A0C\n\t"
-        "	.4byte _08060A80\n\t"
-        "	.4byte _08060A9C\n\t"
-        "	.4byte _08060AB8\n\t"
-        "	.4byte _08060AD4\n\t"
-        "	.4byte _08060AF0\n\t"
-        "	.4byte _08060B0C\n\t"
-        "	.4byte _08060B28\n\t"
-        "	.4byte _08060B44\n\t"
-        "	.4byte _08060B60\n\t"
-        "	.4byte _08060B7C\n\t"
-        "	.4byte _08060B98\n\t"
-        "	.4byte _08060BB4\n\t"
-        "	.4byte _08060BD0\n\t"
-        "	.4byte _08060BEC\n\t"
-        "	.4byte _08060C08\n\t"
-        "	.4byte _08060C24\n\t"
-        "	.4byte _08060C40\n\t"
-        "	.4byte _08060C5C\n\t"
-        "	.4byte _08060C78\n\t"
-        "	.4byte _08060C94\n\t"
-        "	.4byte _08060CB0\n\t"
-        "	.4byte _08060CCC\n\t"
-        "	.4byte _08060CE8\n\t"
-        "	.4byte _08060D04\n\t"
-        "	.4byte _08060D20\n\t"
-        "	.4byte _08060D3C\n\t"
-        "	.4byte _08060D58\n\t"
-        "	.4byte _08060D74\n\t"
-        "_080605B0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _08060744\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	adds r2, #0x2e\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #0x3b\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #0x2b\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	adds r0, #0x19\n\t"
-        "	str r0, [sp, #0x28]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [sp, #0x2c]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [sp, #0x30]\n\t"
-        "	subs r0, #0x22\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	subs r0, #2\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	adds r0, r7, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	adds r0, r7, #4\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r7, #6\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	mov sb, r4\n\t"
-        "	adds r6, r7, #0\n\t"
-        "	adds r6, #0x24\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	adds r4, #0xc\n\t"
-        "_08060616:\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0xd\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x11\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r6, #1\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r0, #1\n\t"
-        "	add r8, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #3\n\t"
-        "	ble _08060616\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _08060744\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x15\n\t"
-        "	mov r2, sl\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x19\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r0, [r7, #0x14]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x27\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r0, [r7, #0x14]\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrb r0, [r7, #0x15]\n\t"
-        "	lsls r0, r0, #0x19\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x29\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, [r7, #0x14]\n\t"
-        "	lsls r0, r0, #0xc\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2a\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r0, [r7, #0x16]\n\t"
-        "	lsls r0, r0, #0x17\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2b\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrb r0, [r7, #0x17]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x37\n\t"
-        "	ldr r2, [sp, #0x30]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x38\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x39\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3b\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3d\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3e\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060744: .4byte gEnemyParty\n\t"
-        "_08060748:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060760\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060760: .4byte gEnemyParty\n\t"
-        "_08060764:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806077C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_0806077C: .4byte gEnemyParty\n\t"
-        "_08060780:\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #0xc\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, _080607D0\n\t"
-        "	adds r7, r1, r0\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r6, #8\n\t"
-        "_08060798:\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0xd\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r1, #0x11\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r6, #1\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r0, #1\n\t"
-        "	add r8, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #3\n\t"
-        "	ble _08060798\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080607D0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x15\n\t"
-        "	mov r2, sb\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_080607D0: .4byte gEnemyParty\n\t"
-        "_080607D4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080607EC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _080607F0\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r1, r3, #1\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r1, #9\n\t"
-        "	b _08060872\n\t"
-        "	.align 2, 0\n\t"
-        "_080607EC: .4byte gEnemyParty\n\t"
-        "_080607F0: .4byte gBattleBufferA\n\t"
-        "_080607F4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _08060858\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	str r3, [sp, #0x34]\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x12\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	adds r0, r3, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x13\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	adds r0, r3, #3\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	adds r0, r3, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x15\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060858: .4byte gEnemyParty\n\t"
-        "_0806085C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806087C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, _08060880\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r1, r3, #1\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r1, #8\n\t"
-        "_08060872:\n\t"
-        "	adds r3, #3\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_0806087C: .4byte gEnemyParty\n\t"
-        "_08060880: .4byte gBattleBufferA\n\t"
-        "_08060884:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806089C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #1\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_0806089C: .4byte gEnemyParty\n\t"
-        "_080608A0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080608B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x19\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_080608B8: .4byte gEnemyParty\n\t"
-        "_080608BC:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080608D4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x1a\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_080608D4: .4byte gEnemyParty\n\t"
-        "_080608D8:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080608F0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x1b\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_080608F0: .4byte gEnemyParty\n\t"
-        "_080608F4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806090C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x1c\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_0806090C: .4byte gEnemyParty\n\t"
-        "_08060910:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060928\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x1d\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060928: .4byte gEnemyParty\n\t"
-        "_0806092C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060944\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060944: .4byte gEnemyParty\n\t"
-        "_08060948:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060960\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060960: .4byte gEnemyParty\n\t"
-        "_08060964:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0806097C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x20\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_0806097C: .4byte gEnemyParty\n\t"
-        "_08060980:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060998\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x22\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060998: .4byte gEnemyParty\n\t"
-        "_0806099C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080609B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x23\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_080609B4: .4byte gEnemyParty\n\t"
-        "_080609B8:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080609D0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x24\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_080609D0: .4byte gEnemyParty\n\t"
-        "_080609D4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _080609EC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x25\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_080609EC: .4byte gEnemyParty\n\t"
-        "_080609F0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060A08\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x26\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060A08: .4byte gEnemyParty\n\t"
-        "_08060A0C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _08060A7C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x27\n\t"
-        "	str r3, [sp, #0x34]\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	adds r0, r3, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x29\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	adds r0, r3, #3\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2a\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	adds r0, r3, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2b\n\t"
-        "	bl SetMonData\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	adds r0, r3, #5\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _08060B1A\n\t"
-        "	.align 2, 0\n\t"
-        "_08060A7C: .4byte gEnemyParty\n\t"
-        "_08060A80:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060A98\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x27\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060A98: .4byte gEnemyParty\n\t"
-        "_08060A9C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060AB4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x28\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060AB4: .4byte gEnemyParty\n\t"
-        "_08060AB8:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060AD0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x29\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060AD0: .4byte gEnemyParty\n\t"
-        "_08060AD4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060AEC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x2a\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060AEC: .4byte gEnemyParty\n\t"
-        "_08060AF0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060B08\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x2b\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060B08: .4byte gEnemyParty\n\t"
-        "_08060B0C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060B24\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "_08060B1A:\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060B24: .4byte gEnemyParty\n\t"
-        "_08060B28:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060B40\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060B40: .4byte gEnemyParty\n\t"
-        "_08060B44:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060B5C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #9\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060B5C: .4byte gEnemyParty\n\t"
-        "_08060B60:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060B78\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x37\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060B78: .4byte gEnemyParty\n\t"
-        "_08060B7C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060B94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x38\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060B94: .4byte gEnemyParty\n\t"
-        "_08060B98:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060BB0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x39\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060BB0: .4byte gEnemyParty\n\t"
-        "_08060BB4:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060BCC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060BCC: .4byte gEnemyParty\n\t"
-        "_08060BD0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060BE8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x3b\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060BE8: .4byte gEnemyParty\n\t"
-        "_08060BEC:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060C04\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060C04: .4byte gEnemyParty\n\t"
-        "_08060C08:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060C20\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x3d\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060C20: .4byte gEnemyParty\n\t"
-        "_08060C24:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060C3C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x3e\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060C3C: .4byte gEnemyParty\n\t"
-        "_08060C40:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060C58\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060C58: .4byte gEnemyParty\n\t"
-        "_08060C5C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060C74\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x16\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060C74: .4byte gEnemyParty\n\t"
-        "_08060C78:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060C90\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x17\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060C90: .4byte gEnemyParty\n\t"
-        "_08060C94:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060CAC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060CAC: .4byte gEnemyParty\n\t"
-        "_08060CB0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060CC8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x21\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060CC8: .4byte gEnemyParty\n\t"
-        "_08060CCC:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060CE4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x2f\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060CE4: .4byte gEnemyParty\n\t"
-        "_08060CE8:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060D00\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x30\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060D00: .4byte gEnemyParty\n\t"
-        "_08060D04:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060D1C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x32\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060D1C: .4byte gEnemyParty\n\t"
-        "_08060D20:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060D38\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x33\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060D38: .4byte gEnemyParty\n\t"
-        "_08060D3C:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060D54\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x34\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060D54: .4byte gEnemyParty\n\t"
-        "_08060D58:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060D70\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x35\n\t"
-        "	bl SetMonData\n\t"
-        "	b _08060D88\n\t"
-        "	.align 2, 0\n\t"
-        "_08060D70: .4byte gEnemyParty\n\t"
-        "_08060D74:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _08060D98\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r1, #0x36\n\t"
-        "	bl SetMonData\n\t"
-        "_08060D88:\n\t"
-        "	add sp, #0x38\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08060D98: .4byte gEnemyParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleSetRawMonData(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r1, _08060E00\n\t"
-        "	ldr r7, _08060E04\n\t"
-        "	ldrb r2, [r7]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	muls r3, r0, r3\n\t"
-        "	ldr r4, _08060E08\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _08060E0C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r5, r3, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r0, r4, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	cmp r3, r2\n\t"
-        "	bhs _08060DF4\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_08060DD2:\n\t"
-        "	adds r1, r5, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r0, #3\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	blo _08060DD2\n\t"
-        "_08060DF4:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08060E00: .4byte gBattlerPartyIndexes\n\t"
-        "_08060E04: .4byte gActiveBattler\n\t"
-        "_08060E08: .4byte gBattleBufferA\n\t"
-        "_08060E0C: .4byte gEnemyParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleLoadMonSprite(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	ldr r6, _08060F40\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, _08060F44\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r7, #0x64\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	ldr r2, _08060F48\n\t"
-        "	mov sl, r2\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	ldr r2, _08060F44\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	add r0, sl\n\t"
-        "	bl BattleLoadOpponentMonSpriteGfx\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	bl GetBattlerPosition\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	bl SetMultiuseSpriteTemplateToPokemon\n\t"
-        "	ldr r0, _08060F4C\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetBattlerSpriteCoord\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	bl GetBattlerSpriteDefault_Y\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	bl GetBattlerSpriteSubpriority\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r4, _08060F50\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r5, _08060F54\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _08060F58\n\t"
-        "	strh r1, [r0, #0x24]\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r2, [r0, #0x2e]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0, #0x32]\n\t"
-        "	ldrb r3, [r6]\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	adds r4, r2, r4\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _08060F5C\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldrb r4, [r6]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	ldr r2, _08060F44\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetBattlerShadowSpriteCallback\n\t"
-        "	ldr r1, _08060F60\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08060F64\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08060F40: .4byte gActiveBattler\n\t"
-        "_08060F44: .4byte gBattlerPartyIndexes\n\t"
-        "_08060F48: .4byte gEnemyParty\n\t"
-        "_08060F4C: .4byte gMultiuseSpriteTemplate\n\t"
-        "_08060F50: .4byte gBattlerSpriteIds\n\t"
-        "_08060F54: .4byte gSprites\n\t"
-        "_08060F58: .4byte 0x0000FF10\n\t"
-        "_08060F5C: .4byte gBattleMonForms\n\t"
-        "_08060F60: .4byte gBattlerControllerFuncs\n\t"
-        "_08060F64: .4byte sub_0805F580 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleSwitchInAnim(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08060FB0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r1, _08060FB4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	movs r1, #6\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _08060FB8\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r2, r0, #1\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r3, _08060FBC\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r1, r3, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r1, r0, #9\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl sub_08060FC8\n\t"
-        "	ldr r1, _08060FC0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08060FC4\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08060FB0: .4byte gActiveBattler\n\t"
-        "_08060FB4: .4byte gBattleStruct\n\t"
-        "_08060FB8: .4byte gBattlerPartyIndexes\n\t"
-        "_08060FBC: .4byte gBattleBufferA\n\t"
-        "_08060FC0: .4byte gBattlerControllerFuncs\n\t"
-        "_08060FC4: .4byte sub_0805F9DC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08060FC8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sl\n\t"
-        "	mov r5, sb\n\t"
-        "	mov r4, r8\n\t"
-        "	push {r4, r5, r6}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ClearTemporarySpeciesSpriteData\n\t"
-        "	ldr r0, _08061130\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _08061134\n\t"
-        "	lsls r1, r6, #9\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	mov sb, r1\n\t"
-        "	mov r1, sb\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldr r5, _08061138\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _0806113C\n\t"
-        "	bl CreateInvisibleSpriteWithCallback\n\t"
-        "	ldr r1, _08061140\n\t"
-        "	mov sl, r1\n\t"
-        "	add sl, r6\n\t"
-        "	mov r1, sl\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	mov r1, sb\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl BattleLoadOpponentMonSpriteGfx\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetBattlerPosition\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	bl SetMultiuseSpriteTemplateToPokemon\n\t"
-        "	ldr r0, _08061144\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetBattlerSpriteCoord\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetBattlerSpriteDefault_Y\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetBattlerSpriteSubpriority\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r4, _08061148\n\t"
-        "	adds r4, r6, r4\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldr r5, _0806114C\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r6, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0, #0x32]\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r3, r6, #4\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _08061150\n\t"
-        "	adds r6, r6, r1\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08061154\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0xfe\n\t"
-        "	bl DoPokeballSendOutAnimation\n\t"
-        "	mov r1, sl\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r1, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061130: .4byte gBattlerPartyIndexes\n\t"
-        "_08061134: .4byte gBattleBufferA\n\t"
-        "_08061138: .4byte gEnemyParty\n\t"
-        "_0806113C: .4byte SpriteCB_WaitForBattlerBallReleaseAnim + 1\n\t"
-        "_08061140: .4byte gBattleControllerData\n\t"
-        "_08061144: .4byte gMultiuseSpriteTemplate\n\t"
-        "_08061148: .4byte gBattlerSpriteIds\n\t"
-        "_0806114C: .4byte gSprites\n\t"
-        "_08061150: .4byte gBattleMonForms\n\t"
-        "_08061154: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleReturnMonToBall(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r1, _0806118C\n\t"
-        "	ldr r6, _08061190\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r0, r2, #9\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080611A0\n\t"
-        "	ldr r0, _08061194\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r3, [r0, #4]\n\t"
-        "	ldr r1, _08061198\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0806119C\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _080611DC\n\t"
-        "	.align 2, 0\n\t"
-        "_0806118C: .4byte gBattleBufferA\n\t"
-        "_08061190: .4byte gActiveBattler\n\t"
-        "_08061194: .4byte gBattleSpritesDataPtr\n\t"
-        "_08061198: .4byte gBattlerControllerFuncs\n\t"
-        "_0806119C: .4byte OpponentHandleHidePartyStatusSummary + 1\n\t"
-        "_080611A0:\n\t"
-        "	ldr r5, _080611E4\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _080611E8\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl FreeSpriteOamMatrix\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	bl HideBattlerShadowSprite\n\t"
-        "	ldr r1, _080611EC\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl SetHealthboxSpriteInvisible\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_080611DC:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080611E4: .4byte gBattlerSpriteIds\n\t"
-        "_080611E8: .4byte gSprites\n\t"
-        "_080611EC: .4byte gHealthboxSpriteIds\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleHidePartyStatusSummary(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _08061210\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	ldr r5, _08061214\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	ldr r1, [r4, #4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061218\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08061246\n\t"
-        "	b _0806126E\n\t"
-        "	.align 2, 0\n\t"
-        "_08061210: .4byte gBattleSpritesDataPtr\n\t"
-        "_08061214: .4byte gActiveBattler\n\t"
-        "_08061218:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061232\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r3, #5\n\t"
-        "	bl InitAndLaunchSpecialAnimation\n\t"
-        "_08061232:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	b _0806126E\n\t"
-        "_08061246:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0806126E\n\t"
-        "	strb r0, [r3, #4]\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitAndLaunchSpecialAnimation\n\t"
-        "	ldr r1, _08061274\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08061278\n\t"
-        "	str r1, [r0]\n\t"
-        "_0806126E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061274: .4byte gBattlerControllerFuncs\n\t"
-        "_08061278: .4byte sub_0805F6F4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleDrawTrainerPic(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	ldr r0, _08061298\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x14\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806129C\n\t"
-        "	bl GetSecretBaseTrainerClass\n\t"
-        "	b _08061346\n\t"
-        "	.align 2, 0\n\t"
-        "_08061298: .4byte gBattleTypeFlags\n\t"
-        "_0806129C:\n\t"
-        "	ldr r3, _080612AC\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	ldr r0, _080612B0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080612B4\n\t"
-        "	bl PrintHyphens\n\t"
-        "	b _08061346\n\t"
-        "	.align 2, 0\n\t"
-        "_080612AC: .4byte gTrainerBattleOpponent_A\n\t"
-        "_080612B0: .4byte 0x000003FE\n\t"
-        "_080612B4:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x13\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080612F4\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080612EC\n\t"
-        "	ldr r0, _080612D8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080612DC\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	bl GetTrainerHillTrainerFrontSpriteId\n\t"
-        "	b _08061346\n\t"
-        "	.align 2, 0\n\t"
-        "_080612D8: .4byte gActiveBattler\n\t"
-        "_080612DC:\n\t"
-        "	ldr r0, _080612E8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetTrainerHillTrainerFrontSpriteId\n\t"
-        "	b _08061346\n\t"
-        "	.align 2, 0\n\t"
-        "_080612E8: .4byte gTrainerBattleOpponent_B\n\t"
-        "_080612EC:\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	bl GetTrainerHillTrainerFrontSpriteId\n\t"
-        "	b _08061346\n\t"
-        "_080612F4:\n\t"
-        "	ldr r0, _08061314\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061338\n\t"
-        "	ldr r0, _08061318\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08061330\n\t"
-        "	ldr r0, _0806131C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08061320\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	bl GetFrontierTrainerFrontSpriteId\n\t"
-        "	b _08061346\n\t"
-        "	.align 2, 0\n\t"
-        "_08061314: .4byte 0x003F0100\n\t"
-        "_08061318: .4byte 0x00808000\n\t"
-        "_0806131C: .4byte gActiveBattler\n\t"
-        "_08061320:\n\t"
-        "	ldr r0, _0806132C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetFrontierTrainerFrontSpriteId\n\t"
-        "	b _08061346\n\t"
-        "	.align 2, 0\n\t"
-        "_0806132C: .4byte gTrainerBattleOpponent_B\n\t"
-        "_08061330:\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	bl GetFrontierTrainerFrontSpriteId\n\t"
-        "	b _08061346\n\t"
-        "_08061338:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806134C\n\t"
-        "	bl GetMonCountForBattleMode\n\t"
-        "_08061346:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	b _0806137E\n\t"
-        "_0806134C:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08061374\n\t"
-        "	ldr r0, _08061368\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08061374\n\t"
-        "	ldr r1, _0806136C\n\t"
-        "	ldr r0, _08061370\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	b _08061378\n\t"
-        "	.align 2, 0\n\t"
-        "_08061368: .4byte gActiveBattler\n\t"
-        "_0806136C: .4byte gTrainers\n\t"
-        "_08061370: .4byte gTrainerBattleOpponent_B\n\t"
-        "_08061374:\n\t"
-        "	ldr r1, _080613A0\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "_08061378:\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r4, [r0, #3]\n\t"
-        "_0806137E:\n\t"
-        "	ldr r0, _080613A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080613A8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080613B0\n\t"
-        "	ldr r0, _080613AC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl GetBattlerPosition\n\t"
-        "	movs r1, #2\n\t"
-        "	ands r1, r0\n\t"
-        "	movs r7, #0xc8\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080613B2\n\t"
-        "	movs r7, #0x98\n\t"
-        "	b _080613B2\n\t"
-        "	.align 2, 0\n\t"
-        "_080613A0: .4byte gTrainers\n\t"
-        "_080613A4: .4byte gBattleTypeFlags\n\t"
-        "_080613A8: .4byte 0x00008040\n\t"
-        "_080613AC: .4byte gActiveBattler\n\t"
-        "_080613B0:\n\t"
-        "	movs r7, #0xb0\n\t"
-        "_080613B2:\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r5, _08061498\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	mov r0, r8\n\t"
-        "	bl DecompressTrainerFrontPic\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl GetBattlerPosition\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	bl SetMultiuseSpriteTemplateToTrainerBack\n\t"
-        "	ldr r6, _0806149C\n\t"
-        "	mov sb, r7\n\t"
-        "	ldr r1, _080614A0\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r4, #8\n\t"
-        "	subs r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x12\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	lsls r0, r0, #0xe\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl GetBattlerSpriteSubpriority\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r6, _080614A4\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r4, _080614A8\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080614AC\n\t"
-        "	strh r1, [r0, #0x24]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldr r1, _080614B0\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r2, r1, #4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r3, [r2, #5]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r3\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r2, #5]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0, #6]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080614B4\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _080614B8\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080614BC\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061498: .4byte gActiveBattler\n\t"
-        "_0806149C: .4byte gMultiuseSpriteTemplate\n\t"
-        "_080614A0: .4byte 0x082D8D70\n\t"
-        "_080614A4: .4byte gBattlerSpriteIds\n\t"
-        "_080614A8: .4byte gSprites\n\t"
-        "_080614AC: .4byte 0x0000FF10\n\t"
-        "_080614B0: .4byte gTrainerFrontPicPaletteTable\n\t"
-        "_080614B4: .4byte SpriteCB_TrainerSlideIn + 1\n\t"
-        "_080614B8: .4byte gBattlerControllerFuncs\n\t"
-        "_080614BC: .4byte OpponentHandleIntroSlide + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleTrainerSlide(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	ldr r0, _080614DC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x14\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080614E0\n\t"
-        "	bl GetSecretBaseTrainerClass\n\t"
-        "	b _0806158A\n\t"
-        "	.align 2, 0\n\t"
-        "_080614DC: .4byte gBattleTypeFlags\n\t"
-        "_080614E0:\n\t"
-        "	ldr r3, _080614F0\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	ldr r0, _080614F4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080614F8\n\t"
-        "	bl PrintHyphens\n\t"
-        "	b _0806158A\n\t"
-        "	.align 2, 0\n\t"
-        "_080614F0: .4byte gTrainerBattleOpponent_A\n\t"
-        "_080614F4: .4byte 0x000003FE\n\t"
-        "_080614F8:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x13\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061538\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08061530\n\t"
-        "	ldr r0, _0806151C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08061520\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	bl GetTrainerHillTrainerFrontSpriteId\n\t"
-        "	b _0806158A\n\t"
-        "	.align 2, 0\n\t"
-        "_0806151C: .4byte gActiveBattler\n\t"
-        "_08061520:\n\t"
-        "	ldr r0, _0806152C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetTrainerHillTrainerFrontSpriteId\n\t"
-        "	b _0806158A\n\t"
-        "	.align 2, 0\n\t"
-        "_0806152C: .4byte gTrainerBattleOpponent_B\n\t"
-        "_08061530:\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	bl GetTrainerHillTrainerFrontSpriteId\n\t"
-        "	b _0806158A\n\t"
-        "_08061538:\n\t"
-        "	ldr r0, _08061558\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806157C\n\t"
-        "	ldr r0, _0806155C\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08061574\n\t"
-        "	ldr r0, _08061560\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08061564\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	bl GetFrontierTrainerFrontSpriteId\n\t"
-        "	b _0806158A\n\t"
-        "	.align 2, 0\n\t"
-        "_08061558: .4byte 0x003F0100\n\t"
-        "_0806155C: .4byte 0x00808000\n\t"
-        "_08061560: .4byte gActiveBattler\n\t"
-        "_08061564:\n\t"
-        "	ldr r0, _08061570\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetFrontierTrainerFrontSpriteId\n\t"
-        "	b _0806158A\n\t"
-        "	.align 2, 0\n\t"
-        "_08061570: .4byte gTrainerBattleOpponent_B\n\t"
-        "_08061574:\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	bl GetFrontierTrainerFrontSpriteId\n\t"
-        "	b _0806158A\n\t"
-        "_0806157C:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061590\n\t"
-        "	bl GetMonCountForBattleMode\n\t"
-        "_0806158A:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _080615C2\n\t"
-        "_08061590:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080615B8\n\t"
-        "	ldr r0, _080615AC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080615B8\n\t"
-        "	ldr r1, _080615B0\n\t"
-        "	ldr r0, _080615B4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	b _080615BC\n\t"
-        "	.align 2, 0\n\t"
-        "_080615AC: .4byte gActiveBattler\n\t"
-        "_080615B0: .4byte gTrainers\n\t"
-        "_080615B4: .4byte gTrainerBattleOpponent_B\n\t"
-        "_080615B8:\n\t"
-        "	ldr r1, _080616A8\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "_080615BC:\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "_080615C2:\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r6, _080616AC\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	bl DecompressTrainerFrontPic\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	bl GetBattlerPosition\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	bl SetMultiuseSpriteTemplateToTrainerBack\n\t"
-        "	ldr r0, _080616B0\n\t"
-        "	ldr r2, _080616B4\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #8\n\t"
-        "	subs r2, r2, r1\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #0xe\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	movs r3, #0x1e\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r5, _080616B8\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r4, _080616BC\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x60\n\t"
-        "	strh r1, [r0, #0x24]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0, #0x20]\n\t"
-        "	adds r1, #0x20\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080616C0\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldr r1, _080616C4\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r2, r1, #4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r3, [r2, #5]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r3\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r2, #5]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r3, r8\n\t"
-        "	strh r3, [r0, #6]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080616C8\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _080616CC\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080616D0\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080616A8: .4byte gTrainers\n\t"
-        "_080616AC: .4byte gActiveBattler\n\t"
-        "_080616B0: .4byte gMultiuseSpriteTemplate\n\t"
-        "_080616B4: .4byte 0x082D8D70\n\t"
-        "_080616B8: .4byte gBattlerSpriteIds\n\t"
-        "_080616BC: .4byte gSprites\n\t"
-        "_080616C0: .4byte 0x0000FFFE\n\t"
-        "_080616C4: .4byte gTrainerFrontPicPaletteTable\n\t"
-        "_080616C8: .4byte SpriteCB_TrainerSlideIn + 1\n\t"
-        "_080616CC: .4byte gBattlerControllerFuncs\n\t"
-        "_080616D0: .4byte OpponentHandleChooseItem + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleTrainerSlideBack(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _08061764\n\t"
-        "	ldr r4, _08061768\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r5, _0806176C\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl SetSpritePrimaryCoordsFromSecondaryCoords\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0x23\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	strh r1, [r0, #0x32]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0, #0x22]\n\t"
-        "	strh r1, [r0, #0x36]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08061770\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _08061774\n\t"
-        "	bl StoreSpriteCallbackInData6\n\t"
-        "	ldr r1, _08061778\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0806177C\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061764: .4byte gBattlerSpriteIds\n\t"
-        "_08061768: .4byte gActiveBattler\n\t"
-        "_0806176C: .4byte gSprites\n\t"
-        "_08061770: .4byte StartAnimLinearTranslation + 1\n\t"
-        "_08061774: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08061778: .4byte gBattlerControllerFuncs\n\t"
-        "_0806177C: .4byte sub_0805EE5C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleFaintAnimation(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _080617CC\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	ldr r5, _080617D0\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r3, r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080617D4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080617B4\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r3, #5\n\t"
-        "	bl InitAndLaunchSpecialAnimation\n\t"
-        "_080617B4:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	adds r1, #1\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	b _08061810\n\t"
-        "	.align 2, 0\n\t"
-        "_080617CC: .4byte gBattleSpritesDataPtr\n\t"
-        "_080617D0: .4byte gActiveBattler\n\t"
-        "_080617D4:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08061810\n\t"
-        "	strb r0, [r3, #4]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl PlaySE12WithPanning\n\t"
-        "	ldr r2, _08061818\n\t"
-        "	ldr r1, _0806181C\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, #0x1c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _08061820\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _08061824\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08061828\n\t"
-        "	str r1, [r0]\n\t"
-        "_08061810:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061818: .4byte gSprites\n\t"
-        "_0806181C: .4byte gBattlerSpriteIds\n\t"
-        "_08061820: .4byte SpriteCB_FaintOpponentMon + 1\n\t"
-        "_08061824: .4byte gBattlerControllerFuncs\n\t"
-        "_08061828: .4byte OpponentHandleCmd38 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandlePaletteFade(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandlePause(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleSuccessBallThrowAnim(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleChosenMonReturnValue(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleMoveAnimation(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _08061940\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	bl IsBattleSEPlaying\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806186E\n\t"
-        "	b _08061982\n\t"
-        "_0806186E:\n\t"
-        "	ldr r0, _08061944\n\t"
-        "	mov ip, r0\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldr r5, _08061948\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #3\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	strb r1, [r5]\n\t"
-        "	ldr r4, _0806194C\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #5\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	orrs r3, r1\n\t"
-        "	strh r3, [r4]\n\t"
-        "	ldr r4, _08061950\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #6\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #7\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	orrs r3, r1\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	orrs r3, r1\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #9\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	orrs r3, r1\n\t"
-        "	str r3, [r4]\n\t"
-        "	ldr r3, _08061954\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r2, #0xa\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r3]\n\t"
-        "	ldr r4, _08061958\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #0xc\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #0xd\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	orrs r3, r1\n\t"
-        "	strh r3, [r4]\n\t"
-        "	ldr r3, _0806195C\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #0x10\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	str r2, [r3]\n\t"
-        "	ldr r3, _08061960\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	str r2, [r1]\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	bl IsMoveWithoutAnimation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _08061964\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	b _08061982\n\t"
-        "	.align 2, 0\n\t"
-        "_08061940: .4byte gActiveBattler\n\t"
-        "_08061944: .4byte gBattleBufferA\n\t"
-        "_08061948: .4byte gAnimMoveTurn\n\t"
-        "_0806194C: .4byte gAnimMovePower\n\t"
-        "_08061950: .4byte gAnimMoveDmg\n\t"
-        "_08061954: .4byte gAnimFriendship\n\t"
-        "_08061958: .4byte gWeatherMoveAnim\n\t"
-        "_0806195C: .4byte gAnimDisableStructPtr\n\t"
-        "_08061960: .4byte gTransformedPersonalities\n\t"
-        "_08061964:\n\t"
-        "	ldr r0, _08061988\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r3, [r0, #4]\n\t"
-        "	ldr r1, _0806198C\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08061990\n\t"
-        "	str r1, [r0]\n\t"
-        "_08061982:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061988: .4byte gBattleSpritesDataPtr\n\t"
-        "_0806198C: .4byte gBattlerControllerFuncs\n\t"
-        "_08061990: .4byte OpponentDoMoveAnimation + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentDoMoveAnimation(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	ldr r2, _080619E0\n\t"
-        "	ldr r6, _080619E4\n\t"
-        "	ldrb r3, [r6]\n\t"
-        "	lsls r1, r3, #9\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	adds r5, r2, #2\n\t"
-        "	mov sb, r5\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r4, r0\n\t"
-        "	adds r2, #0xb\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r7, _080619E8\n\t"
-        "	ldr r5, [r7]\n\t"
-        "	ldr r1, [r5, #4]\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0, #4]\n\t"
-        "	cmp r2, #1\n\t"
-        "	beq _08061A2C\n\t"
-        "	cmp r2, #1\n\t"
-        "	bgt _080619EC\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080619F6\n\t"
-        "	b _08061B08\n\t"
-        "	.align 2, 0\n\t"
-        "_080619E0: .4byte gBattleBufferA\n\t"
-        "_080619E4: .4byte gActiveBattler\n\t"
-        "_080619E8: .4byte gBattleSpritesDataPtr\n\t"
-        "_080619EC:\n\t"
-        "	cmp r2, #2\n\t"
-        "	beq _08061A56\n\t"
-        "	cmp r2, #3\n\t"
-        "	beq _08061ACC\n\t"
-        "	b _08061B08\n\t"
-        "_080619F6:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08061A18\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r3, #5\n\t"
-        "	bl InitAndLaunchSpecialAnimation\n\t"
-        "_08061A18:\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	b _08061B08\n\t"
-        "_08061A2C:\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08061B08\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetBattlerSpriteAffineMode\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DoMoveAnim\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	b _08061B08\n\t"
-        "_08061A56:\n\t"
-        "	ldr r0, _08061ABC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	ldr r0, _08061AC0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08061B08\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBattlerSpriteAffineMode\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061AA4\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _08061AA4\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r3, #6\n\t"
-        "	bl InitAndLaunchSpecialAnimation\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #9\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08061AA4:\n\t"
-        "	ldr r0, _08061AC4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _08061AC8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, [r2, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #3\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	b _08061B08\n\t"
-        "	.align 2, 0\n\t"
-        "_08061ABC: .4byte gAnimScriptCallback\n\t"
-        "_08061AC0: .4byte gAnimScriptActive\n\t"
-        "_08061AC4: .4byte gBattleSpritesDataPtr\n\t"
-        "_08061AC8: .4byte gActiveBattler\n\t"
-        "_08061ACC:\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08061B08\n\t"
-        "	bl CopyAllBattleSpritesInvisibilities\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r2, r0, #9\n\t"
-        "	mov r3, sl\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	add r2, sb\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	orrs r1, r2\n\t"
-        "	bl TrySetBehindSubstituteSpriteBit\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r4, [r0, #4]\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_08061B08:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandlePrintString(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _08061B58\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08061B5C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r5, _08061B60\n\t"
-        "	ldrb r4, [r5]\n\t"
-        "	lsls r4, r4, #9\n\t"
-        "	ldr r0, _08061B64\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl BufferStringBattle\n\t"
-        "	ldr r0, _08061B68\n\t"
-        "	movs r1, #0\n\t"
-        "	bl BattlePutTextOnWindow\n\t"
-        "	ldr r1, _08061B6C\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08061B70\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	bl BattleArena_DeductSkillPoints\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061B58: .4byte gBattle_BG0_X\n\t"
-        "_08061B5C: .4byte gBattle_BG0_Y\n\t"
-        "_08061B60: .4byte gActiveBattler\n\t"
-        "_08061B64: .4byte gBattleBufferA + 2\n\t"
-        "_08061B68: .4byte gDisplayedStringBattle\n\t"
-        "_08061B6C: .4byte gBattlerControllerFuncs\n\t"
-        "_08061B70: .4byte OpponentHandleBallThrow + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleCmd23(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleChooseAction(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl AI_TrySwitchOrUseItem\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleCmd32(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleChooseMove(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _08061BC4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0xa\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061BC8\n\t"
-        "	bl ChooseMoveAndTargetInBattlePalace\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "_08061BBA:\n\t"
-        "	bl BtlController_EmitTwoReturnValues\n\t"
-        "_08061BBE:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	b _08061D3A\n\t"
-        "	.align 2, 0\n\t"
-        "_08061BC4: .4byte gBattleTypeFlags\n\t"
-        "_08061BC8:\n\t"
-        "	ldr r0, _08061BF8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	ldr r1, _08061BFC\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r0, #0x93\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ands r2, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08061CA8\n\t"
-        "	movs r0, #0xf\n\t"
-        "	bl BattleAI_SetupAIData\n\t"
-        "	bl BattleAI_ChooseMoveOrAction\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #5\n\t"
-        "	beq _08061C06\n\t"
-        "	cmp r4, #5\n\t"
-        "	bgt _08061C00\n\t"
-        "	cmp r4, #4\n\t"
-        "	beq _08061C0C\n\t"
-        "	b _08061C24\n\t"
-        "	.align 2, 0\n\t"
-        "_08061BF8: .4byte gActiveBattler\n\t"
-        "_08061BFC: .4byte gBattleBufferA + 4\n\t"
-        "_08061C00:\n\t"
-        "	cmp r4, #6\n\t"
-        "	beq _08061C14\n\t"
-        "	b _08061C24\n\t"
-        "_08061C06:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #4\n\t"
-        "	b _08061C10\n\t"
-        "_08061C0C:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "_08061C10:\n\t"
-        "	movs r2, #0\n\t"
-        "	b _08061BBA\n\t"
-        "_08061C14:\n\t"
-        "	ldr r0, _08061C20\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xf\n\t"
-        "	b _08061BBA\n\t"
-        "	.align 2, 0\n\t"
-        "_08061C20: .4byte gBattlerTarget\n\t"
-        "_08061C24:\n\t"
-        "	ldr r3, _08061C94\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r2, r5, r0\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061C46\n\t"
-        "	ldr r0, _08061C98\n\t"
-        "	ldr r1, _08061C9C\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08061C46:\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061C80\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetBattlerAtPosition\n\t"
-        "	ldr r5, _08061C98\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldr r0, _08061CA0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _08061CA4\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08061C80\n\t"
-        "	movs r0, #2\n\t"
-        "	bl GetBattlerAtPosition\n\t"
-        "	strb r0, [r5]\n\t"
-        "_08061C80:\n\t"
-        "	ldr r0, _08061C98\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r4, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl BtlController_EmitTwoReturnValues\n\t"
-        "	b _08061BBE\n\t"
-        "	.align 2, 0\n\t"
-        "_08061C94: .4byte gBattleMoves\n\t"
-        "_08061C98: .4byte gBattlerTarget\n\t"
-        "_08061C9C: .4byte gActiveBattler\n\t"
-        "_08061CA0: .4byte gAbsentBattlerFlags\n\t"
-        "_08061CA4: .4byte gBitTable\n\t"
-        "_08061CA8:\n\t"
-        "	movs r6, #3\n\t"
-        "_08061CAA:\n\t"
-        "	bl Random\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ands r4, r6\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08061CAA\n\t"
-        "	ldr r1, _08061CE4\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061CEC\n\t"
-        "	ldr r0, _08061CE8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r4, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl BtlController_EmitTwoReturnValues\n\t"
-        "	b _08061D36\n\t"
-        "	.align 2, 0\n\t"
-        "_08061CE4: .4byte gBattleMoves\n\t"
-        "_08061CE8: .4byte gActiveBattler\n\t"
-        "_08061CEC:\n\t"
-        "	ldr r0, _08061D1C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061D20\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #2\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl GetBattlerAtPosition\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	orrs r2, r4\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl BtlController_EmitTwoReturnValues\n\t"
-        "	b _08061D36\n\t"
-        "	.align 2, 0\n\t"
-        "_08061D1C: .4byte gBattleTypeFlags\n\t"
-        "_08061D20:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetBattlerAtPosition\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	orrs r2, r4\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl BtlController_EmitTwoReturnValues\n\t"
-        "_08061D36:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_08061D3A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleCmd40(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08061D64\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	ldr r1, _08061D68\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0xc0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl BtlController_EmitOneReturnValue\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061D64: .4byte gActiveBattler\n\t"
-        "_08061D68: .4byte gBattleStruct\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleChoosePokemon(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _08061DAC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _08061DB0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0xa5\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bne _08061E38\n\t"
-        "	bl GetMostSuitableMonToSwitchInto\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #6\n\t"
-        "	bne _08061E3E\n\t"
-        "	ldr r0, _08061DB4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08061DB8\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetBattlerAtPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	b _08061DCC\n\t"
-        "	.align 2, 0\n\t"
-        "_08061DAC: .4byte gActiveBattler\n\t"
-        "_08061DB0: .4byte gBattleStruct\n\t"
-        "_08061DB4: .4byte gBattleTypeFlags\n\t"
-        "_08061DB8:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetBattlerAtPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r0, #3\n\t"
-        "	bl GetBattlerAtPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_08061DCC:\n\t"
-        "	ldr r0, _08061DE8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08061DEC\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061DF8\n\t"
-        "	ldr r0, _08061DF0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08061DF4\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r6, #3\n\t"
-        "	b _08061DFC\n\t"
-        "	.align 2, 0\n\t"
-        "_08061DE8: .4byte gBattleTypeFlags\n\t"
-        "_08061DEC: .4byte 0x00808000\n\t"
-        "_08061DF0: .4byte gActiveBattler\n\t"
-        "_08061DF4:\n\t"
-        "	movs r0, #3\n\t"
-        "	b _08061DFA\n\t"
-        "_08061DF8:\n\t"
-        "	movs r0, #0\n\t"
-        "_08061DFA:\n\t"
-        "	movs r6, #6\n\t"
-        "_08061DFC:\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	b _08061E02\n\t"
-        "_08061E00:\n\t"
-        "	adds r4, #1\n\t"
-        "_08061E02:\n\t"
-        "	cmp r4, r6\n\t"
-        "	bge _08061E3E\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, _08061E30\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x39\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08061E00\n\t"
-        "	ldr r1, _08061E34\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08061E00\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08061E00\n\t"
-        "	b _08061E3E\n\t"
-        "	.align 2, 0\n\t"
-        "_08061E30: .4byte gEnemyParty\n\t"
-        "_08061E34: .4byte gBattlerPartyIndexes\n\t"
-        "_08061E38:\n\t"
-        "	ldrb r4, [r1]\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08061E3E:\n\t"
-        "	ldr r0, _08061E64\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _08061E68\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	strb r4, [r0]\n\t"
-        "	lsls r1, r4, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BtlController_EmitChosenMonReturnValue\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061E64: .4byte gActiveBattler\n\t"
-        "_08061E68: .4byte gBattleStruct\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleCmd42(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleHealthBarUpdate(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r0, #0\n\t"
-        "	bl LoadBattleBarGfx\n\t"
-        "	ldr r3, _08061EF0\n\t"
-        "	ldr r0, _08061EF4\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	lsls r2, r4, #9\n\t"
-        "	adds r0, r3, #3\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r7, r0, #0x10\n\t"
-        "	ldr r0, _08061EF8\n\t"
-        "	cmp r7, r0\n\t"
-        "	beq _08061F08\n\t"
-        "	ldr r6, _08061EFC\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r5, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r4, _08061F00\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x39\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldr r1, _08061F04\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	str r7, [sp]\n\t"
-        "	mov r2, r8\n\t"
-        "	bl SetBattleBarStruct\n\t"
-        "	b _08061F32\n\t"
-        "	.align 2, 0\n\t"
-        "_08061EF0: .4byte gBattleBufferA\n\t"
-        "_08061EF4: .4byte gActiveBattler\n\t"
-        "_08061EF8: .4byte 0x00007FFF\n\t"
-        "_08061EFC: .4byte gBattlerPartyIndexes\n\t"
-        "_08061F00: .4byte gEnemyParty\n\t"
-        "_08061F04: .4byte gHealthboxSpriteIds\n\t"
-        "_08061F08:\n\t"
-        "	ldr r1, _08061F50\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _08061F54\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldr r1, _08061F58\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	str r7, [sp]\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetBattleBarStruct\n\t"
-        "_08061F32:\n\t"
-        "	ldr r1, _08061F5C\n\t"
-        "	ldr r0, _08061F60\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08061F64\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061F50: .4byte gBattlerPartyIndexes\n\t"
-        "_08061F54: .4byte gEnemyParty\n\t"
-        "_08061F58: .4byte gHealthboxSpriteIds\n\t"
-        "_08061F5C: .4byte gBattlerControllerFuncs\n\t"
-        "_08061F60: .4byte gActiveBattler\n\t"
-        "_08061F64: .4byte sub_0805F65C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleDMA3Transfer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleStatusIconUpdate(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08061FD0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl IsBattleSEPlaying\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08061FC8\n\t"
-        "	ldr r0, _08061FD4\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _08061FD8\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	ldr r2, _08061FDC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #9\n\t"
-        "	bl UpdateHealthboxAttribute\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldr r0, _08061FE0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, _08061FE4\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08061FE8\n\t"
-        "	str r1, [r0]\n\t"
-        "_08061FC8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08061FD0: .4byte gActiveBattler\n\t"
-        "_08061FD4: .4byte gHealthboxSpriteIds\n\t"
-        "_08061FD8: .4byte gBattlerPartyIndexes\n\t"
-        "_08061FDC: .4byte gEnemyParty\n\t"
-        "_08061FE0: .4byte gBattleSpritesDataPtr\n\t"
-        "_08061FE4: .4byte gBattlerControllerFuncs\n\t"
-        "_08061FE8: .4byte OpponentHandleCmd37 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleStatusAnimation(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _08062044\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl IsBattleSEPlaying\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0806203C\n\t"
-        "	ldr r4, _08062048\n\t"
-        "	ldrb r3, [r5]\n\t"
-        "	lsls r3, r3, #9\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r2, r4, #3\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	orrs r1, r2\n\t"
-        "	adds r2, r4, #4\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	orrs r1, r2\n\t"
-        "	adds r4, #5\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	orrs r1, r2\n\t"
-        "	bl InitAndLaunchChosenStatusAnimation\n\t"
-        "	ldr r1, _0806204C\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08062050\n\t"
-        "	str r1, [r0]\n\t"
-        "_0806203C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08062044: .4byte gActiveBattler\n\t"
-        "_08062048: .4byte gBattleBufferA\n\t"
-        "_0806204C: .4byte gBattlerControllerFuncs\n\t"
-        "_08062050: .4byte OpponentHandleCmd37 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleDataTransfer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleEndBounceEffect(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleExpUpdate(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleLinkStandbyMsg(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleOneReturnValue(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
+        "_0805F148: .4byte Intro_DelayAndEnd + 1\n\t"
+        ".syntax divided\n\t"
+    );
+}
+
+static void Intro_TryShinyAnimShowHealthbox(void)
+{
+    bool32 bgmRestored = FALSE;
+    bool32 battlerAnimsDone = FALSE;
+
+    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].triedShinyMonAnim
+     && !gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].ballAnimActive
+     && !gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].finishedShinyMonAnim)
+        TryShinyAnimation(gActiveBattler, &gEnemyParty[gBattlerPartyIndexes[gActiveBattler]]);
+
+    if (!(gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
+     && !(gBattleTypeFlags & BATTLE_TYPE_MULTI)
+     && IsDoubleBattle()
+     && !gBattleSpritesDataPtr->healthBoxesData[BATTLE_PARTNER(gActiveBattler)].triedShinyMonAnim
+     && !gBattleSpritesDataPtr->healthBoxesData[BATTLE_PARTNER(gActiveBattler)].ballAnimActive
+     && !gBattleSpritesDataPtr->healthBoxesData[BATTLE_PARTNER(gActiveBattler)].finishedShinyMonAnim)
+        TryShinyAnimation(BATTLE_PARTNER(gActiveBattler), &gEnemyParty[gBattlerPartyIndexes[BATTLE_PARTNER(gActiveBattler)]]);
+
+    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].ballAnimActive && !gBattleSpritesDataPtr->healthBoxesData[BATTLE_PARTNER(gActiveBattler)].ballAnimActive)
+    {
+        if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].healthboxSlideInStarted)
+        {
+            if (IsDoubleBattle() && !(gBattleTypeFlags & BATTLE_TYPE_MULTI))
+            {
+                UpdateHealthboxAttribute(gHealthboxSpriteIds[BATTLE_PARTNER(gActiveBattler)], &gEnemyParty[gBattlerPartyIndexes[BATTLE_PARTNER(gActiveBattler)]], HEALTHBOX_ALL);
+                StartHealthboxSlideIn(BATTLE_PARTNER(gActiveBattler));
+                SetHealthboxSpriteVisible(gHealthboxSpriteIds[BATTLE_PARTNER(gActiveBattler)]);
+            }
+            UpdateHealthboxAttribute(gHealthboxSpriteIds[gActiveBattler], &gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], HEALTHBOX_ALL);
+            StartHealthboxSlideIn(gActiveBattler);
+            SetHealthboxSpriteVisible(gHealthboxSpriteIds[gActiveBattler]);
+        }
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].healthboxSlideInStarted = TRUE;
+    }
+
+    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].waitForCry
+        && gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].healthboxSlideInStarted
+        && !gBattleSpritesDataPtr->healthBoxesData[BATTLE_PARTNER(gActiveBattler)].waitForCry
+        && !IsCryPlayingOrClearCrySongs())
+    {
+        if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].bgmRestored)
+        {
+            if (gBattleTypeFlags & BATTLE_TYPE_MULTI && gBattleTypeFlags & BATTLE_TYPE_LINK)
+            {
+                if (GetBattlerPosition(gActiveBattler) == 1)
+                    m4aMPlayContinue(&gMPlayInfo_BGM);
+            }
+            else
+            {
+                m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 0x100);
+            }
+        }
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].bgmRestored = TRUE;
+        bgmRestored = TRUE;
+    }
+
+    if (!IsDoubleBattle() || (IsDoubleBattle() && (gBattleTypeFlags & BATTLE_TYPE_MULTI)))
+    {
+        if (gSprites[gBattleControllerData[gActiveBattler]].callback == SpriteCallbackDummy
+            && gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy)
+        {
+            battlerAnimsDone = TRUE;
+        }
+    }
+    else
+    {
+        if (gSprites[gBattleControllerData[gActiveBattler]].callback == SpriteCallbackDummy
+            && gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy
+            && gSprites[gBattleControllerData[BATTLE_PARTNER(gActiveBattler)]].callback == SpriteCallbackDummy
+            && gSprites[gBattlerSpriteIds[BATTLE_PARTNER(gActiveBattler)]].callback == SpriteCallbackDummy)
+        {
+            battlerAnimsDone = TRUE;
+        }
+    }
+
+    if (bgmRestored && battlerAnimsDone)
+    {
+        if (IsDoubleBattle() && !(gBattleTypeFlags & BATTLE_TYPE_MULTI))
+        {
+            DestroySprite(&gSprites[gBattleControllerData[BATTLE_PARTNER(gActiveBattler)]]);
+            SetBattlerShadowSpriteCallback(BATTLE_PARTNER(gActiveBattler), GetMonData(&gEnemyParty[gBattlerPartyIndexes[BATTLE_PARTNER(gActiveBattler)]], MON_DATA_SPECIES));
+        }
+
+        DestroySprite(&gSprites[gBattleControllerData[gActiveBattler]]);
+        SetBattlerShadowSpriteCallback(gActiveBattler, GetMonData(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_SPECIES));
+        gBattleSpritesDataPtr->animationData->introAnimActive = FALSE;
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].bgmRestored = FALSE;
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].healthboxSlideInStarted = FALSE;
+
+        gBattlerControllerFuncs[gActiveBattler] = Intro_WaitForShinyAnimAndHealthbox;
+    }
+}
+
+static void TryShinyAnimAfterMonAnim(void)
+{
+    if (gSprites[gBattlerSpriteIds[gActiveBattler]].x2 == 0
+        && !gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].triedShinyMonAnim
+        && !gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].finishedShinyMonAnim)
+        TryShinyAnimation(gActiveBattler, &gEnemyParty[gBattlerPartyIndexes[gActiveBattler]]);
 
-__attribute__((naked)) void OpponentHandleOneReturnValue_Duplicate(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    if (gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy
+     && gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].finishedShinyMonAnim)
+    {
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].triedShinyMonAnim = FALSE;
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].finishedShinyMonAnim = FALSE;
+        FreeSpriteTilesByTag(ANIM_TAG_GOLD_STARS);
+        FreeSpritePaletteByTag(ANIM_TAG_GOLD_STARS);
+        OpponentBufferExecCompleted();
+    }
+}
 
-__attribute__((naked)) void OpponentHandlePlayBGM(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+static void CompleteOnHealthbarDone(void)
+{
+    s16 hpValue = MoveBattleBar(gActiveBattler, gHealthboxSpriteIds[gActiveBattler], HEALTH_BAR, 0);
+    SetHealthboxSpriteVisible(gHealthboxSpriteIds[gActiveBattler]);
+    if (hpValue != -1)
+        UpdateHpTextInHealthbox(gHealthboxSpriteIds[gActiveBattler], hpValue, HP_CURRENT);
+    else
+        OpponentBufferExecCompleted();
+}
+
+static void HideHealthboxAfterMonFaint(void)
+{
+    if (!gSprites[gBattlerSpriteIds[gActiveBattler]].inUse)
+    {
+        SetHealthboxSpriteInvisible(gHealthboxSpriteIds[gActiveBattler]);
+        OpponentBufferExecCompleted();
+    }
 }
 
-__attribute__((naked)) void OpponentHandlePrintSelectionString(void)
+static void FreeMonSpriteAfterSwitchOutAnim(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].specialAnimActive)
+    {
+        FreeSpriteOamMatrix(&gSprites[gBattlerSpriteIds[gActiveBattler]]);
+        DestroySprite(&gSprites[gBattlerSpriteIds[gActiveBattler]]);
+        HideBattlerShadowSprite(gActiveBattler);
+        SetHealthboxSpriteInvisible(gHealthboxSpriteIds[gActiveBattler]);
+        OpponentBufferExecCompleted();
+    }
 }
 
-__attribute__((naked)) void OpponentHandleResetActionMoveSelection(void)
+static void CompleteOnInactiveTextPrinter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleStatusXor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _080620D8\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080620D8: .4byte gUnusedControllerStruct\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleTwoReturnValues(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r3, _08062108\n\t"
-        "	ldr r1, _0806210C\n\t"
-        "	ldr r0, _08062110\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0x7f\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08062108: .4byte gUnusedControllerStruct\n\t"
-        "_0806210C: .4byte gBattleBufferA\n\t"
-        "_08062110: .4byte gActiveBattler\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleUnknownYesNoBox(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _08062128\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08062128: .4byte gUnusedControllerStruct\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!IsTextPrinterActive(B_WIN_MSG))
+        OpponentBufferExecCompleted();
 }
 
-__attribute__((naked)) void sub_0806212C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r3, _08062150\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x1f\n\t"
-        "	movs r0, #1\n\t"
-        "	eors r1, r0\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08062150: .4byte gUnusedControllerStruct\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08062154(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r3, _0806217C\n\t"
-        "	ldr r2, _08062180\n\t"
-        "	ldr r4, _08062184\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08062188\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	b _080621B2\n\t"
-        "	.align 2, 0\n\t"
-        "_0806217C: .4byte gSprites\n\t"
-        "_08062180: .4byte gBattlerSpriteIds\n\t"
-        "_08062184: .4byte gActiveBattler\n\t"
-        "_08062188:\n\t"
-        "	ldr r1, _080621B8\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl DoHitAnimHealthboxEffect\n\t"
-        "	ldr r1, _080621BC\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080621C0\n\t"
-        "	str r1, [r0]\n\t"
-        "_080621B2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080621B8: .4byte gDoingBattleAnim\n\t"
-        "_080621BC: .4byte gBattlerControllerFuncs\n\t"
-        "_080621C0: .4byte OpponentHandleHitAnimation + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentCmdEnd(void)
+static void DoHitAnimBlinkSpriteEffect(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandlePlaySE(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0806220C\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl GetBattlerSide\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	movs r3, #0x3f\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080621E4\n\t"
-        "	movs r3, #0xc0\n\t"
-        "_080621E4:\n\t"
-        "	ldr r2, _08062210\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsls r1, r3, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	bl PlaySE12WithPanning\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0806220C: .4byte gActiveBattler\n\t"
-        "_08062210: .4byte gBattleBufferA\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandlePlayFanfareOrBGM(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _08062248\n\t"
-        "	ldr r5, _0806224C\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r3, r0, #9\n\t"
-        "	adds r0, r4, #3\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08062250\n\t"
-        "	bl BattleStopLowHpSound\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r4, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	bl PlayBGM\n\t"
-        "	b _08062264\n\t"
-        "	.align 2, 0\n\t"
-        "_08062248: .4byte gBattleBufferA\n\t"
-        "_0806224C: .4byte gActiveBattler\n\t"
-        "_08062250:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	bl PlayFanfare\n\t"
-        "_08062264:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleFaintingCry(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _080622A0\n\t"
-        "	ldr r0, _080622A4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _080622A8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x19\n\t"
-        "	movs r2, #5\n\t"
-        "	bl PlayCry_ByMode\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080622A0: .4byte gBattlerPartyIndexes\n\t"
-        "_080622A4: .4byte gActiveBattler\n\t"
-        "_080622A8: .4byte gEnemyParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void nullsub_26(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _080622D4\n\t"
-        "	ldr r0, _080622D8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl HandleIntroSlide\n\t"
-        "	ldr r2, _080622DC\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080622D4: .4byte gBattleBufferA\n\t"
-        "_080622D8: .4byte gActiveBattler\n\t"
-        "_080622DC: .4byte gIntroSlideFlags\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleIntroTrainerBallThrow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _080623C0\n\t"
-        "	ldr r6, _080623C4\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _080623C8\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl SetSpritePrimaryCoordsFromSecondaryCoords\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x23\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	strh r1, [r0, #0x32]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0, #0x22]\n\t"
-        "	strh r1, [r0, #0x36]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080623CC\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080623D0\n\t"
-        "	bl StoreSpriteCallbackInData6\n\t"
-        "	ldr r0, _080623D4\n\t"
-        "	movs r1, #5\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r4, _080623D8\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldr r3, _080623DC\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080623A2\n\t"
-        "	ldr r0, _080623E0\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080623E4\n\t"
-        "	str r1, [r0]\n\t"
-        "_080623A2:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r2, [r0, #8]\n\t"
-        "	ldrb r0, [r2, #9]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #9]\n\t"
-        "	ldr r1, _080623E8\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080623EC\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080623C0: .4byte gBattlerSpriteIds\n\t"
-        "_080623C4: .4byte gActiveBattler\n\t"
-        "_080623C8: .4byte gSprites\n\t"
-        "_080623CC: .4byte StartAnimLinearTranslation + 1\n\t"
-        "_080623D0: .4byte sub_080623F0 + 1\n\t"
-        "_080623D4: .4byte OpponentHandleDrawPartyStatusSummary + 1\n\t"
-        "_080623D8: .4byte gTasks\n\t"
-        "_080623DC: .4byte gBattleSpritesDataPtr\n\t"
-        "_080623E0: .4byte gBattlerStatusSummaryTaskId\n\t"
-        "_080623E4: .4byte Task_HidePartyStatusSummary + 1\n\t"
-        "_080623E8: .4byte gBattlerControllerFuncs\n\t"
-        "_080623EC: .4byte 0x0805ED7D\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080623F0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrh r0, [r4, #6]\n\t"
-        "	bl FreeTrainerFrontPicPalette\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteOamMatrix\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleDrawPartyStatusSummary(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r7, _08062470\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r1, _08062474\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	strb r0, [r7]\n\t"
-        "	bl IsDoubleBattle\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08062450\n\t"
-        "	ldr r0, _08062478\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08062450\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08062484\n\t"
-        "_08062450:\n\t"
-        "	ldr r0, _0806247C\n\t"
-        "	ldrb r1, [r7]\n\t"
-        "	lsls r2, r1, #9\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, _08062480\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_08060FC8\n\t"
-        "	b _080624C4\n\t"
-        "	.align 2, 0\n\t"
-        "_08062470: .4byte gActiveBattler\n\t"
-        "_08062474: .4byte gTasks\n\t"
-        "_08062478: .4byte gBattleTypeFlags\n\t"
-        "_0806247C: .4byte gBattleBufferA\n\t"
-        "_08062480: .4byte gBattlerPartyIndexes\n\t"
-        "_08062484:\n\t"
-        "	ldr r4, _080624E8\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	lsls r1, r0, #9\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r6, _080624EC\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_08060FC8\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	movs r5, #2\n\t"
-        "	eors r0, r5\n\t"
-        "	strb r0, [r7]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	lsls r1, r0, #9\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_08060FC8\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	eors r0, r5\n\t"
-        "	strb r0, [r7]\n\t"
-        "_080624C4:\n\t"
-        "	ldr r1, _080624F0\n\t"
-        "	ldr r2, _080624F4\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080624F8\n\t"
-        "	str r1, [r0]\n\t"
-        "	mov r0, sb\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r0, r8\n\t"
-        "	bl DestroyTask\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080624E8: .4byte gBattleBufferA\n\t"
-        "_080624EC: .4byte gBattlerPartyIndexes\n\t"
-        "_080624F0: .4byte gBattlerControllerFuncs\n\t"
-        "_080624F4: .4byte gActiveBattler\n\t"
-        "_080624F8: .4byte sub_0805F14C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080624FC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r1, _08062524\n\t"
-        "	ldr r0, _08062528\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r0, r2, #9\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806252C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl GetBattlerSide\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0806252C\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	b _080625F6\n\t"
-        "	.align 2, 0\n\t"
-        "_08062524: .4byte gBattleBufferA\n\t"
-        "_08062528: .4byte gActiveBattler\n\t"
-        "_0806252C:\n\t"
-        "	ldr r4, _08062584\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r3, _08062588\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #1\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _0806258C\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	lsls r0, r2, #9\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r7, r3, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08062598\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	ldrb r2, [r3, #1]\n\t"
-        "	lsls r1, r2, #0x1b\n\t"
-        "	lsrs r0, r1, #0x1c\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _08062590\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #1]\n\t"
-        "	b _080625F6\n\t"
-        "	.align 2, 0\n\t"
-        "_08062584: .4byte gBattleSpritesDataPtr\n\t"
-        "_08062588: .4byte gActiveBattler\n\t"
-        "_0806258C: .4byte gBattleBufferA\n\t"
-        "_08062590:\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "_08062598:\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	lsls r3, r0, #9\n\t"
-        "	ldr r4, _080625FC\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	subs r2, r4, #3\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	subs r4, #2\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	bl CreatePartyStatusSummarySprites\n\t"
-        "	ldr r2, _08062600\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r6, _08062604\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r3, [r0, #5]\n\t"
-        "	ldrb r2, [r5]\n\t"
-        "	lsls r0, r2, #9\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080625EA\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x5d\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "_080625EA:\n\t"
-        "	ldr r0, _08062608\n\t"
-        "	ldrb r1, [r7]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0806260C\n\t"
-        "	str r0, [r1]\n\t"
-        "_080625F6:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080625FC: .4byte gBattleBufferA + 4\n\t"
-        "_08062600: .4byte gBattlerStatusSummaryTaskId\n\t"
-        "_08062604: .4byte gBattleSpritesDataPtr\n\t"
-        "_08062608: .4byte gBattlerControllerFuncs\n\t"
-        "_0806260C: .4byte sub_08062610 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08062610(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08062650\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r3, _08062654\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	strb r2, [r0, #5]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #0x5c\n\t"
-        "	bls _08062648\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "_08062648:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08062650: .4byte gBattleSpritesDataPtr\n\t"
-        "_08062654: .4byte gActiveBattler\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    u8 spriteId = gBattlerSpriteIds[gActiveBattler];
 
-__attribute__((naked)) void sub_08062658(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08062694\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08062698\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806268A\n\t"
-        "	ldr r2, _0806269C\n\t"
-        "	ldr r0, _080626A0\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _080626A4\n\t"
-        "	str r1, [r0]\n\t"
-        "_0806268A:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08062694: .4byte gBattleSpritesDataPtr\n\t"
-        "_08062698: .4byte gActiveBattler\n\t"
-        "_0806269C: .4byte gTasks\n\t"
-        "_080626A0: .4byte gBattlerStatusSummaryTaskId\n\t"
-        "_080626A4: .4byte Task_HidePartyStatusSummary + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSprites[spriteId].data[1] == 32)
+    {
+        gSprites[spriteId].data[1] = 0;
+        gSprites[spriteId].invisible = FALSE;
+        gDoingBattleAnim = FALSE;
+        OpponentBufferExecCompleted();
+    }
+    else
+    {
+        if ((gSprites[spriteId].data[1] % 4) == 0)
+            gSprites[spriteId].invisible ^= 1;
+        gSprites[spriteId].data[1]++;
+    }
 }
 
-__attribute__((naked)) void sub_080626A8(void)
+static void SwitchIn_ShowSubstitute(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OpponentHandleSpriteInvisibility(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08062704\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl IsBattlerSpritePresent\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080626FA\n\t"
-        "	ldr r3, _08062708\n\t"
-        "	ldr r0, _0806270C\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r0, _08062710\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl CopyBattleSpriteInvisibility\n\t"
-        "_080626FA:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08062704: .4byte gActiveBattler\n\t"
-        "_08062708: .4byte gSprites\n\t"
-        "_0806270C: .4byte gBattlerSpriteIds\n\t"
-        "_08062710: .4byte gBattleBufferA\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSprites[gHealthboxSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy)
+    {
+        if (gBattleSpritesDataPtr->battlerData[gActiveBattler].behindSubstitute)
+            InitAndLaunchSpecialAnimation(gActiveBattler, gActiveBattler, gActiveBattler, B_ANIM_MON_TO_SUBSTITUTE);
+        gBattlerControllerFuncs[gActiveBattler] = SwitchIn_HandleSoundAndEnd;
+    }
 }
 
-__attribute__((naked)) void OpponentHandleBattleAnimation(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r6, _08062758\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	bl IsBattleSEPlaying\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0806276C\n\t"
-        "	ldr r5, _0806275C\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	lsls r1, r2, #9\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	adds r0, r5, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	adds r5, #3\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r4, r0\n\t"
-        "	str r4, [sp]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl TryHandleLaunchBattleTableAnimation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08062760\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	b _0806276C\n\t"
-        "	.align 2, 0\n\t"
-        "_08062758: .4byte gActiveBattler\n\t"
-        "_0806275C: .4byte gBattleBufferA\n\t"
-        "_08062760:\n\t"
-        "	ldr r0, _08062774\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _08062778\n\t"
-        "	str r0, [r1]\n\t"
-        "_0806276C:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08062774: .4byte gBattlerControllerFuncs\n\t"
-        "_08062778: .4byte OpponentHandleCmd39 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0806277C(void)
+static void SwitchIn_HandleSoundAndEnd(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08062788(void)
+    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].specialAnimActive && !IsCryPlayingOrClearCrySongs())
+    {
+        if (gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy
+         || gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy_2)
+        {
+            m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 0x100);
+            OpponentBufferExecCompleted();
+        }
+    }
+}
+
+static void SwitchIn_ShowHealthbox(void)
+{
+    if (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].finishedShinyMonAnim
+     && gSprites[gBattlerSpriteIds[gActiveBattler]].callback == SpriteCallbackDummy)
+    {
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].triedShinyMonAnim = FALSE;
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].finishedShinyMonAnim = FALSE;
+        FreeSpriteTilesByTag(ANIM_TAG_GOLD_STARS);
+        FreeSpritePaletteByTag(ANIM_TAG_GOLD_STARS);
+        StartSpriteAnim(&gSprites[gBattlerSpriteIds[gActiveBattler]], 0);
+        UpdateHealthboxAttribute(gHealthboxSpriteIds[gActiveBattler], &gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], HEALTHBOX_ALL);
+        StartHealthboxSlideIn(gActiveBattler);
+        SetHealthboxSpriteVisible(gHealthboxSpriteIds[gActiveBattler]);
+        CopyBattleSpriteInvisibility(gActiveBattler);
+        gBattlerControllerFuncs[gActiveBattler] = SwitchIn_ShowSubstitute;
+    }
+}
+
+static void SwitchIn_TryShinyAnim(void)
+{
+    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].triedShinyMonAnim
+     && !gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].ballAnimActive)
+        TryShinyAnimation(gActiveBattler, &gEnemyParty[gBattlerPartyIndexes[gActiveBattler]]);
+
+    if (gSprites[gBattleControllerData[gActiveBattler]].callback == SpriteCallbackDummy
+     && !gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].ballAnimActive)
+    {
+        DestroySprite(&gSprites[gBattleControllerData[gActiveBattler]]);
+        SetBattlerShadowSpriteCallback(gActiveBattler, GetMonData(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_SPECIES));
+        gBattlerControllerFuncs[gActiveBattler] = SwitchIn_ShowHealthbox;
+    }
+}
+
+static void CompleteOnFinishedStatusAnimation(void)
+{
+    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].statusAnimActive)
+        OpponentBufferExecCompleted();
+}
+
+static void CompleteOnFinishedBattleAnimation(void)
+{
+    if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animFromTableActive)
+        OpponentBufferExecCompleted();
+}
+
+static void OpponentBufferExecCompleted(void)
+{
+    gBattlerControllerFuncs[gActiveBattler] = OpponentBufferRunCommand;
+    if (gBattleTypeFlags & BATTLE_TYPE_LINK)
+    {
+        u8 playerId = GetMultiplayerId();
+
+        PrepareBufferDataTransferLink(B_COMM_CONTROLLER_IS_DONE, 4, &playerId);
+        gBattleBufferA[gActiveBattler][0] = CONTROLLER_TERMINATOR_NOP;
+    }
+    else
+    {
+        gBattleControllerExecFlags &= ~gBitTable[gActiveBattler];
+    }
+}
+
+static void OpponentHandleGetMonData(void)
+{
+    u8 monData[sizeof(struct Pokemon) * 2 + 56]; // this allows to get full data of two Pokémon, trying to get more will result in overwriting data
+    u32 size = 0;
+    u8 monToCheck;
+    s32 i;
+
+    if (gBattleBufferA[gActiveBattler][2] == 0)
+    {
+        size += GetOpponentMonData(gBattlerPartyIndexes[gActiveBattler], monData);
+    }
+    else
+    {
+        monToCheck = gBattleBufferA[gActiveBattler][2];
+        for (i = 0; i < PARTY_SIZE; i++)
+        {
+            if (monToCheck & 1)
+                size += GetOpponentMonData(i, monData + size);
+            monToCheck >>= 1;
+        }
+    }
+    BtlController_EmitDataTransfer(B_COMM_TO_ENGINE, size, monData);
+    OpponentBufferExecCompleted();
+}
+
+static u32 GetOpponentMonData(u8 monId, u8 *dst)
+{
+    struct BattlePokemon battleMon;
+    struct MovePPInfo moveData;
+    u8 nickname[POKEMON_NAME_BUFFER_SIZE];
+    u8 *src;
+    s16 data16;
+    u32 data32;
+    s32 size = 0;
+
+    switch (gBattleBufferA[gActiveBattler][1])
+    {
+    case REQUEST_ALL_BATTLE:
+        battleMon.species = GetMonData(&gEnemyParty[monId], MON_DATA_SPECIES);
+        battleMon.item = GetMonData(&gEnemyParty[monId], MON_DATA_HELD_ITEM);
+        for (size = 0; size < MAX_MON_MOVES; size++)
+        {
+            battleMon.moves[size] = GetMonData(&gEnemyParty[monId], MON_DATA_MOVE1 + size);
+            battleMon.pp[size] = GetMonData(&gEnemyParty[monId], MON_DATA_PP1 + size);
+        }
+        battleMon.ppBonuses = GetMonData(&gEnemyParty[monId], MON_DATA_PP_BONUSES);
+        battleMon.friendship = GetMonData(&gEnemyParty[monId], MON_DATA_FRIENDSHIP);
+        battleMon.experience = GetMonData(&gEnemyParty[monId], MON_DATA_EXP);
+        battleMon.hpIV = GetMonData(&gEnemyParty[monId], MON_DATA_HP_IV);
+        battleMon.attackIV = GetMonData(&gEnemyParty[monId], MON_DATA_ATK_IV);
+        battleMon.defenseIV = GetMonData(&gEnemyParty[monId], MON_DATA_DEF_IV);
+        battleMon.speedIV = GetMonData(&gEnemyParty[monId], MON_DATA_SPEED_IV);
+        battleMon.spAttackIV = GetMonData(&gEnemyParty[monId], MON_DATA_SPATK_IV);
+        battleMon.spDefenseIV = GetMonData(&gEnemyParty[monId], MON_DATA_SPDEF_IV);
+        battleMon.personality = GetMonData(&gEnemyParty[monId], MON_DATA_PERSONALITY);
+        battleMon.status1 = GetMonData(&gEnemyParty[monId], MON_DATA_STATUS);
+        battleMon.level = GetMonData(&gEnemyParty[monId], MON_DATA_LEVEL);
+        battleMon.hp = GetMonData(&gEnemyParty[monId], MON_DATA_HP);
+        battleMon.maxHP = GetMonData(&gEnemyParty[monId], MON_DATA_MAX_HP);
+        battleMon.attack = GetMonData(&gEnemyParty[monId], MON_DATA_ATK);
+        battleMon.defense = GetMonData(&gEnemyParty[monId], MON_DATA_DEF);
+        battleMon.speed = GetMonData(&gEnemyParty[monId], MON_DATA_SPEED);
+        battleMon.spAttack = GetMonData(&gEnemyParty[monId], MON_DATA_SPATK);
+        battleMon.spDefense = GetMonData(&gEnemyParty[monId], MON_DATA_SPDEF);
+        battleMon.isEgg = GetMonData(&gEnemyParty[monId], MON_DATA_IS_EGG);
+        battleMon.abilityNum = GetMonData(&gEnemyParty[monId], MON_DATA_ABILITY_NUM);
+        battleMon.otId = GetMonData(&gEnemyParty[monId], MON_DATA_OT_ID);
+        GetMonData(&gEnemyParty[monId], MON_DATA_NICKNAME, nickname);
+        StringCopy_Nickname(battleMon.nickname, nickname);
+        GetMonData(&gEnemyParty[monId], MON_DATA_OT_NAME, battleMon.otName);
+        src = (u8 *)&battleMon;
+        for (size = 0; size < sizeof(battleMon); size++)
+            dst[size] = src[size];
+        break;
+    case REQUEST_SPECIES_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_SPECIES);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_HELDITEM_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_HELD_ITEM);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_MOVES_PP_BATTLE:
+        for (size = 0; size < MAX_MON_MOVES; size++)
+        {
+            moveData.moves[size] = GetMonData(&gEnemyParty[monId], MON_DATA_MOVE1 + size);
+            moveData.pp[size] = GetMonData(&gEnemyParty[monId], MON_DATA_PP1 + size);
+        }
+        moveData.ppBonuses = GetMonData(&gEnemyParty[monId], MON_DATA_PP_BONUSES);
+        src = (u8 *)(&moveData);
+        for (size = 0; size < sizeof(moveData); size++)
+            dst[size] = src[size];
+        break;
+    case REQUEST_MOVE1_BATTLE:
+    case REQUEST_MOVE2_BATTLE:
+    case REQUEST_MOVE3_BATTLE:
+    case REQUEST_MOVE4_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_MOVE1 + gBattleBufferA[gActiveBattler][1] - REQUEST_MOVE1_BATTLE);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_PP_DATA_BATTLE:
+        for (size = 0; size < MAX_MON_MOVES; size++)
+            dst[size] = GetMonData(&gEnemyParty[monId], MON_DATA_PP1 + size);
+        dst[size] = GetMonData(&gEnemyParty[monId], MON_DATA_PP_BONUSES);
+        size++;
+        break;
+    case REQUEST_PPMOVE1_BATTLE:
+    case REQUEST_PPMOVE2_BATTLE:
+    case REQUEST_PPMOVE3_BATTLE:
+    case REQUEST_PPMOVE4_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_PP1 + gBattleBufferA[gActiveBattler][1] - REQUEST_PPMOVE1_BATTLE);
+        size = 1;
+        break;
+    case REQUEST_OTID_BATTLE:
+        data32 = GetMonData(&gEnemyParty[monId], MON_DATA_OT_ID);
+        dst[0] = (data32 & 0x000000FF);
+        dst[1] = (data32 & 0x0000FF00) >> 8;
+        dst[2] = (data32 & 0x00FF0000) >> 16;
+        size = 3;
+        break;
+    case REQUEST_EXP_BATTLE:
+        data32 = GetMonData(&gEnemyParty[monId], MON_DATA_EXP);
+        dst[0] = (data32 & 0x000000FF);
+        dst[1] = (data32 & 0x0000FF00) >> 8;
+        dst[2] = (data32 & 0x00FF0000) >> 16;
+        size = 3;
+        break;
+    case REQUEST_HP_EV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_HP_EV);
+        size = 1;
+        break;
+    case REQUEST_ATK_EV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_ATK_EV);
+        size = 1;
+        break;
+    case REQUEST_DEF_EV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_DEF_EV);
+        size = 1;
+        break;
+    case REQUEST_SPEED_EV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_SPEED_EV);
+        size = 1;
+        break;
+    case REQUEST_SPATK_EV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_SPATK_EV);
+        size = 1;
+        break;
+    case REQUEST_SPDEF_EV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_SPDEF_EV);
+        size = 1;
+        break;
+    case REQUEST_FRIENDSHIP_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_FRIENDSHIP);
+        size = 1;
+        break;
+    case REQUEST_POKERUS_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_POKERUS);
+        size = 1;
+        break;
+    case REQUEST_MET_LOCATION_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_MET_LOCATION);
+        size = 1;
+        break;
+    case REQUEST_MET_LEVEL_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_MET_LEVEL);
+        size = 1;
+        break;
+    case REQUEST_MET_GAME_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_MET_GAME);
+        size = 1;
+        break;
+    case REQUEST_POKEBALL_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_POKEBALL);
+        size = 1;
+        break;
+    case REQUEST_ALL_IVS_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_HP_IV);
+        dst[1] = GetMonData(&gEnemyParty[monId], MON_DATA_ATK_IV);
+        dst[2] = GetMonData(&gEnemyParty[monId], MON_DATA_DEF_IV);
+        dst[3] = GetMonData(&gEnemyParty[monId], MON_DATA_SPEED_IV);
+        dst[4] = GetMonData(&gEnemyParty[monId], MON_DATA_SPATK_IV);
+        dst[5] = GetMonData(&gEnemyParty[monId], MON_DATA_SPDEF_IV);
+        size = 6;
+        break;
+    case REQUEST_HP_IV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_HP_IV);
+        size = 1;
+        break;
+    case REQUEST_ATK_IV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_ATK_IV);
+        size = 1;
+        break;
+    case REQUEST_DEF_IV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_DEF_IV);
+        size = 1;
+        break;
+    case REQUEST_SPEED_IV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_SPEED_IV);
+        size = 1;
+        break;
+    case REQUEST_SPATK_IV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_SPATK_IV);
+        size = 1;
+        break;
+    case REQUEST_SPDEF_IV_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_SPDEF_IV);
+        size = 1;
+        break;
+    case REQUEST_PERSONALITY_BATTLE:
+        data32 = GetMonData(&gEnemyParty[monId], MON_DATA_PERSONALITY);
+        dst[0] = (data32 & 0x000000FF);
+        dst[1] = (data32 & 0x0000FF00) >> 8;
+        dst[2] = (data32 & 0x00FF0000) >> 16;
+        dst[3] = (data32 & 0xFF000000) >> 24;
+        size = 4;
+        break;
+    case REQUEST_CHECKSUM_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_CHECKSUM);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_STATUS_BATTLE:
+        data32 = GetMonData(&gEnemyParty[monId], MON_DATA_STATUS);
+        dst[0] = (data32 & 0x000000FF);
+        dst[1] = (data32 & 0x0000FF00) >> 8;
+        dst[2] = (data32 & 0x00FF0000) >> 16;
+        dst[3] = (data32 & 0xFF000000) >> 24;
+        size = 4;
+        break;
+    case REQUEST_LEVEL_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_LEVEL);
+        size = 1;
+        break;
+    case REQUEST_HP_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_HP);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_MAX_HP_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_MAX_HP);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_ATK_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_ATK);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_DEF_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_DEF);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_SPEED_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_SPEED);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_SPATK_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_SPATK);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_SPDEF_BATTLE:
+        data16 = GetMonData(&gEnemyParty[monId], MON_DATA_SPDEF);
+        dst[0] = data16;
+        dst[1] = data16 >> 8;
+        size = 2;
+        break;
+    case REQUEST_COOL_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_COOL);
+        size = 1;
+        break;
+    case REQUEST_BEAUTY_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_BEAUTY);
+        size = 1;
+        break;
+    case REQUEST_CUTE_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_CUTE);
+        size = 1;
+        break;
+    case REQUEST_SMART_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_SMART);
+        size = 1;
+        break;
+    case REQUEST_TOUGH_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_TOUGH);
+        size = 1;
+        break;
+    case REQUEST_SHEEN_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_SHEEN);
+        size = 1;
+        break;
+    case REQUEST_COOL_RIBBON_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_COOL_RIBBON);
+        size = 1;
+        break;
+    case REQUEST_BEAUTY_RIBBON_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_BEAUTY_RIBBON);
+        size = 1;
+        break;
+    case REQUEST_CUTE_RIBBON_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_CUTE_RIBBON);
+        size = 1;
+        break;
+    case REQUEST_SMART_RIBBON_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_SMART_RIBBON);
+        size = 1;
+        break;
+    case REQUEST_TOUGH_RIBBON_BATTLE:
+        dst[0] = GetMonData(&gEnemyParty[monId], MON_DATA_TOUGH_RIBBON);
+        size = 1;
+        break;
+    }
+
+    return size;
+}
+
+static void OpponentHandleGetRawMonData(void)
+{
+    struct BattlePokemon battleMon;
+    u8 *src = (u8 *)&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]] + gBattleBufferA[gActiveBattler][1];
+    u8 *dst = (u8 *)&battleMon + gBattleBufferA[gActiveBattler][1];
+    u8 i;
+
+    for (i = 0; i < gBattleBufferA[gActiveBattler][2]; i++)
+        dst[i] = src[i];
+
+    BtlController_EmitDataTransfer(B_COMM_TO_ENGINE, gBattleBufferA[gActiveBattler][2], dst);
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleSetMonData(void)
+{
+    u8 monToCheck;
+    u8 i;
+
+    if (gBattleBufferA[gActiveBattler][2] == 0)
+    {
+        SetOpponentMonData(gBattlerPartyIndexes[gActiveBattler]);
+    }
+    else
+    {
+        monToCheck = gBattleBufferA[gActiveBattler][2];
+        for (i = 0; i < PARTY_SIZE; i++)
+        {
+            if (monToCheck & 1)
+                SetOpponentMonData(i);
+            monToCheck >>= 1;
+        }
+    }
+    OpponentBufferExecCompleted();
+}
+
+static void SetOpponentMonData(u8 monId)
+{
+    struct BattlePokemon *battlePokemon = (struct BattlePokemon *)&gBattleBufferA[gActiveBattler][3];
+    struct MovePPInfo *moveData = (struct MovePPInfo *)&gBattleBufferA[gActiveBattler][3];
+    s32 i;
+
+    switch (gBattleBufferA[gActiveBattler][1])
+    {
+    case REQUEST_ALL_BATTLE:
+        {
+            u8 iv;
+
+            SetMonData(&gEnemyParty[monId], MON_DATA_SPECIES, &battlePokemon->species);
+            SetMonData(&gEnemyParty[monId], MON_DATA_HELD_ITEM, &battlePokemon->item);
+            for (i = 0; i < MAX_MON_MOVES; i++)
+            {
+                SetMonData(&gEnemyParty[monId], MON_DATA_MOVE1 + i, &battlePokemon->moves[i]);
+                SetMonData(&gEnemyParty[monId], MON_DATA_PP1 + i, &battlePokemon->pp[i]);
+            }
+            SetMonData(&gEnemyParty[monId], MON_DATA_PP_BONUSES, &battlePokemon->ppBonuses);
+            SetMonData(&gEnemyParty[monId], MON_DATA_FRIENDSHIP, &battlePokemon->friendship);
+            SetMonData(&gEnemyParty[monId], MON_DATA_EXP, &battlePokemon->experience);
+            iv = battlePokemon->hpIV;
+            SetMonData(&gEnemyParty[monId], MON_DATA_HP_IV, &iv);
+            iv = battlePokemon->attackIV;
+            SetMonData(&gEnemyParty[monId], MON_DATA_ATK_IV, &iv);
+            iv = battlePokemon->defenseIV;
+            SetMonData(&gEnemyParty[monId], MON_DATA_DEF_IV, &iv);
+            iv = battlePokemon->speedIV;
+            SetMonData(&gEnemyParty[monId], MON_DATA_SPEED_IV, &iv);
+            iv = battlePokemon->spAttackIV;
+            SetMonData(&gEnemyParty[monId], MON_DATA_SPATK_IV, &iv);
+            iv = battlePokemon->spDefenseIV;
+            SetMonData(&gEnemyParty[monId], MON_DATA_SPDEF_IV, &iv);
+            SetMonData(&gEnemyParty[monId], MON_DATA_PERSONALITY, &battlePokemon->personality);
+            SetMonData(&gEnemyParty[monId], MON_DATA_STATUS, &battlePokemon->status1);
+            SetMonData(&gEnemyParty[monId], MON_DATA_LEVEL, &battlePokemon->level);
+            SetMonData(&gEnemyParty[monId], MON_DATA_HP, &battlePokemon->hp);
+            SetMonData(&gEnemyParty[monId], MON_DATA_MAX_HP, &battlePokemon->maxHP);
+            SetMonData(&gEnemyParty[monId], MON_DATA_ATK, &battlePokemon->attack);
+            SetMonData(&gEnemyParty[monId], MON_DATA_DEF, &battlePokemon->defense);
+            SetMonData(&gEnemyParty[monId], MON_DATA_SPEED, &battlePokemon->speed);
+            SetMonData(&gEnemyParty[monId], MON_DATA_SPATK, &battlePokemon->spAttack);
+            SetMonData(&gEnemyParty[monId], MON_DATA_SPDEF, &battlePokemon->spDefense);
+        }
+        break;
+    case REQUEST_SPECIES_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPECIES, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_HELDITEM_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_HELD_ITEM, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_MOVES_PP_BATTLE:
+        for (i = 0; i < MAX_MON_MOVES; i++)
+        {
+            SetMonData(&gEnemyParty[monId], MON_DATA_MOVE1 + i, &moveData->moves[i]);
+            SetMonData(&gEnemyParty[monId], MON_DATA_PP1 + i, &moveData->pp[i]);
+        }
+        SetMonData(&gEnemyParty[monId], MON_DATA_PP_BONUSES, &moveData->ppBonuses);
+        break;
+    case REQUEST_MOVE1_BATTLE:
+    case REQUEST_MOVE2_BATTLE:
+    case REQUEST_MOVE3_BATTLE:
+    case REQUEST_MOVE4_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_MOVE1 + gBattleBufferA[gActiveBattler][1] - REQUEST_MOVE1_BATTLE, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_PP_DATA_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_PP1, &gBattleBufferA[gActiveBattler][3]);
+        SetMonData(&gEnemyParty[monId], MON_DATA_PP2, &gBattleBufferA[gActiveBattler][4]);
+        SetMonData(&gEnemyParty[monId], MON_DATA_PP3, &gBattleBufferA[gActiveBattler][5]);
+        SetMonData(&gEnemyParty[monId], MON_DATA_PP4, &gBattleBufferA[gActiveBattler][6]);
+        SetMonData(&gEnemyParty[monId], MON_DATA_PP_BONUSES, &gBattleBufferA[gActiveBattler][7]);
+        break;
+    case REQUEST_PPMOVE1_BATTLE:
+    case REQUEST_PPMOVE2_BATTLE:
+    case REQUEST_PPMOVE3_BATTLE:
+    case REQUEST_PPMOVE4_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_PP1 + gBattleBufferA[gActiveBattler][1] - REQUEST_PPMOVE1_BATTLE, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_OTID_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_OT_ID, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_EXP_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_EXP, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_HP_EV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_HP_EV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_ATK_EV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_ATK_EV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_DEF_EV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_DEF_EV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SPEED_EV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPEED_EV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SPATK_EV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPATK_EV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SPDEF_EV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPDEF_EV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_FRIENDSHIP_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_FRIENDSHIP, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_POKERUS_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_POKERUS, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_MET_LOCATION_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_MET_LOCATION, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_MET_LEVEL_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_MET_LEVEL, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_MET_GAME_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_MET_GAME, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_POKEBALL_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_POKEBALL, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_ALL_IVS_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_HP_IV, &gBattleBufferA[gActiveBattler][3]);
+        SetMonData(&gEnemyParty[monId], MON_DATA_ATK_IV, &gBattleBufferA[gActiveBattler][4]);
+        SetMonData(&gEnemyParty[monId], MON_DATA_DEF_IV, &gBattleBufferA[gActiveBattler][5]);
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPEED_IV, &gBattleBufferA[gActiveBattler][6]);
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPATK_IV, &gBattleBufferA[gActiveBattler][7]);
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPDEF_IV, &gBattleBufferA[gActiveBattler][8]);
+        break;
+    case REQUEST_HP_IV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_HP_IV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_ATK_IV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_ATK_IV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_DEF_IV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_DEF_IV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SPEED_IV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPEED_IV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SPATK_IV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPATK_IV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SPDEF_IV_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPDEF_IV, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_PERSONALITY_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_PERSONALITY, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_CHECKSUM_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_CHECKSUM, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_STATUS_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_STATUS, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_LEVEL_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_LEVEL, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_HP_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_HP, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_MAX_HP_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_MAX_HP, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_ATK_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_ATK, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_DEF_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_DEF, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SPEED_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPEED, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SPATK_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPATK, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SPDEF_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SPDEF, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_COOL_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_COOL, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_BEAUTY_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_BEAUTY, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_CUTE_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_CUTE, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SMART_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SMART, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_TOUGH_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_TOUGH, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SHEEN_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SHEEN, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_COOL_RIBBON_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_COOL_RIBBON, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_BEAUTY_RIBBON_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_BEAUTY_RIBBON, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_CUTE_RIBBON_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_CUTE_RIBBON, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_SMART_RIBBON_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_SMART_RIBBON, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    case REQUEST_TOUGH_RIBBON_BATTLE:
+        SetMonData(&gEnemyParty[monId], MON_DATA_TOUGH_RIBBON, &gBattleBufferA[gActiveBattler][3]);
+        break;
+    }
+}
+
+static void OpponentHandleSetRawMonData(void)
+{
+    u8 *dst = (u8 *)&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]] + gBattleBufferA[gActiveBattler][1];
+    u8 i;
+
+    for (i = 0; i < gBattleBufferA[gActiveBattler][2]; i++)
+        dst[i] = gBattleBufferA[gActiveBattler][3 + i];
+
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleLoadMonSprite(void)
+{
+    u16 species = GetMonData(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_SPECIES);
+
+    BattleLoadOpponentMonSpriteGfx(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], gActiveBattler);
+    SetMultiuseSpriteTemplateToPokemon(species, GetBattlerPosition(gActiveBattler));
+
+    gBattlerSpriteIds[gActiveBattler] = CreateSprite(&gMultiuseSpriteTemplate,
+                                               GetBattlerSpriteCoord(gActiveBattler, BATTLER_COORD_X_2),
+                                               GetBattlerSpriteDefault_Y(gActiveBattler),
+                                               GetBattlerSpriteSubpriority(gActiveBattler));
+
+    gSprites[gBattlerSpriteIds[gActiveBattler]].x2 = -DISPLAY_WIDTH;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].data[0] = gActiveBattler;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].data[2] = species;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].oam.paletteNum = gActiveBattler;
+    StartSpriteAnim(&gSprites[gBattlerSpriteIds[gActiveBattler]], gBattleMonForms[gActiveBattler]);
+
+    SetBattlerShadowSpriteCallback(gActiveBattler, GetMonData(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_SPECIES));
+
+    gBattlerControllerFuncs[gActiveBattler] = TryShinyAnimAfterMonAnim;
+}
+
+static void OpponentHandleSwitchInAnim(void)
+{
+    *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = PARTY_SIZE;
+    gBattlerPartyIndexes[gActiveBattler] = gBattleBufferA[gActiveBattler][1];
+    StartSendOutAnim(gActiveBattler, gBattleBufferA[gActiveBattler][2]);
+    gBattlerControllerFuncs[gActiveBattler] = SwitchIn_TryShinyAnim;
+}
+
+static void StartSendOutAnim(u8 battler, bool8 dontClearSubstituteBit)
+{
+    u16 species;
+
+    ClearTemporarySpeciesSpriteData(battler, dontClearSubstituteBit);
+    gBattlerPartyIndexes[battler] = gBattleBufferA[battler][1];
+    species = GetMonData(&gEnemyParty[gBattlerPartyIndexes[battler]], MON_DATA_SPECIES);
+    gBattleControllerData[battler] = CreateInvisibleSpriteWithCallback(SpriteCB_WaitForBattlerBallReleaseAnim);
+    BattleLoadOpponentMonSpriteGfx(&gEnemyParty[gBattlerPartyIndexes[battler]], battler);
+    SetMultiuseSpriteTemplateToPokemon(species, GetBattlerPosition(battler));
+
+    gBattlerSpriteIds[battler] = CreateSprite(&gMultiuseSpriteTemplate,
+                                        GetBattlerSpriteCoord(battler, BATTLER_COORD_X_2),
+                                        GetBattlerSpriteDefault_Y(battler),
+                                        GetBattlerSpriteSubpriority(battler));
+
+    gSprites[gBattlerSpriteIds[battler]].data[0] = battler;
+    gSprites[gBattlerSpriteIds[battler]].data[2] = species;
+
+    gSprites[gBattleControllerData[battler]].data[1] = gBattlerSpriteIds[battler];
+    gSprites[gBattleControllerData[battler]].data[2] = battler;
+
+    gSprites[gBattlerSpriteIds[battler]].oam.paletteNum = battler;
+
+    StartSpriteAnim(&gSprites[gBattlerSpriteIds[battler]], gBattleMonForms[battler]);
+
+    gSprites[gBattlerSpriteIds[battler]].invisible = TRUE;
+    gSprites[gBattlerSpriteIds[battler]].callback = SpriteCallbackDummy;
+
+    gSprites[gBattleControllerData[battler]].data[0] = DoPokeballSendOutAnimation(0, POKEBALL_OPPONENT_SENDOUT);
+}
+
+static void OpponentHandleReturnMonToBall(void)
+{
+    if (gBattleBufferA[gActiveBattler][1] == 0)
+    {
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 0;
+        gBattlerControllerFuncs[gActiveBattler] = DoSwitchOutAnimation;
+    }
+    else
+    {
+        FreeSpriteOamMatrix(&gSprites[gBattlerSpriteIds[gActiveBattler]]);
+        DestroySprite(&gSprites[gBattlerSpriteIds[gActiveBattler]]);
+        HideBattlerShadowSprite(gActiveBattler);
+        SetHealthboxSpriteInvisible(gHealthboxSpriteIds[gActiveBattler]);
+        OpponentBufferExecCompleted();
+    }
+}
+
+static void DoSwitchOutAnimation(void)
+{
+    switch (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState)
+    {
+    case 0:
+        if (gBattleSpritesDataPtr->battlerData[gActiveBattler].behindSubstitute)
+            InitAndLaunchSpecialAnimation(gActiveBattler, gActiveBattler, gActiveBattler, B_ANIM_SUBSTITUTE_TO_MON);
+
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 1;
+        break;
+    case 1:
+        if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].specialAnimActive)
+        {
+            gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 0;
+            InitAndLaunchSpecialAnimation(gActiveBattler, gActiveBattler, gActiveBattler, B_ANIM_SWITCH_OUT_OPPONENT_MON);
+            gBattlerControllerFuncs[gActiveBattler] = FreeMonSpriteAfterSwitchOutAnim;
+        }
+        break;
+    }
+}
+
+#define sSpeedX data[0]
+
+static void OpponentHandleDrawTrainerPic(void)
+{
+    u32 trainerPicId;
+    s16 xPos;
+
+    if (gBattleTypeFlags & BATTLE_TYPE_SECRET_BASE)
+    {
+        trainerPicId = GetSecretBaseTrainerPicIndex();
+    }
+    else if (gTrainerBattleOpponent_A == TRAINER_FRONTIER_BRAIN)
+    {
+        trainerPicId = GetFrontierBrainTrainerPicIndex();
+    }
+    else if (gBattleTypeFlags & BATTLE_TYPE_TRAINER_HILL)
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
+        {
+            if (gActiveBattler == 1)
+                trainerPicId = GetTrainerHillTrainerFrontSpriteId(gTrainerBattleOpponent_A);
+            else
+                trainerPicId = GetTrainerHillTrainerFrontSpriteId(gTrainerBattleOpponent_B);
+        }
+        else
+        {
+            trainerPicId = GetTrainerHillTrainerFrontSpriteId(gTrainerBattleOpponent_A);
+        }
+    }
+    else if (gBattleTypeFlags & BATTLE_TYPE_FRONTIER)
+    {
+        if (gBattleTypeFlags & (BATTLE_TYPE_TWO_OPPONENTS | BATTLE_TYPE_TOWER_LINK_MULTI))
+        {
+            if (gActiveBattler == 1)
+                trainerPicId = GetFrontierTrainerFrontSpriteId(gTrainerBattleOpponent_A);
+            else
+                trainerPicId = GetFrontierTrainerFrontSpriteId(gTrainerBattleOpponent_B);
+        }
+        else
+        {
+            trainerPicId = GetFrontierTrainerFrontSpriteId(gTrainerBattleOpponent_A);
+        }
+    }
+    else if (gBattleTypeFlags & BATTLE_TYPE_EREADER_TRAINER)
+    {
+        trainerPicId = GetEreaderTrainerFrontSpriteId();
+    }
+    else if (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
+    {
+        if (gActiveBattler != 1)
+            trainerPicId = gTrainers[gTrainerBattleOpponent_B].trainerPic;
+        else
+            trainerPicId = gTrainers[gTrainerBattleOpponent_A].trainerPic;
+    }
+    else
+    {
+        trainerPicId = gTrainers[gTrainerBattleOpponent_A].trainerPic;
+    }
+
+    if (gBattleTypeFlags & (BATTLE_TYPE_MULTI | BATTLE_TYPE_TWO_OPPONENTS))
+    {
+        if ((GetBattlerPosition(gActiveBattler) & BIT_FLANK) != 0) // second mon
+            xPos = 152;
+        else // first mon
+            xPos = 200;
+    }
+    else
+    {
+        xPos = 176;
+    }
+
+    DecompressTrainerFrontPic(trainerPicId, gActiveBattler);
+    SetMultiuseSpriteTemplateToTrainerBack(trainerPicId, GetBattlerPosition(gActiveBattler));
+    gBattlerSpriteIds[gActiveBattler] = CreateSprite(&gMultiuseSpriteTemplate,
+                                               xPos,
+                                               (8 - gTrainerFrontPicCoords[trainerPicId].size) * 4 + 40,
+                                               GetBattlerSpriteSubpriority(gActiveBattler));
+
+    gSprites[gBattlerSpriteIds[gActiveBattler]].x2 = -DISPLAY_WIDTH;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].sSpeedX = 2;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].oam.paletteNum = IndexOfSpritePaletteTag(gTrainerFrontPicPaletteTable[trainerPicId].tag);
+    gSprites[gBattlerSpriteIds[gActiveBattler]].oam.affineParam = trainerPicId;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].callback = SpriteCB_TrainerSlideIn;
+
+    gBattlerControllerFuncs[gActiveBattler] = CompleteOnBattlerSpriteCallbackDummy;
+}
+
+static void OpponentHandleTrainerSlide(void)
+{
+    u32 trainerPicId;
+
+    if (gBattleTypeFlags & BATTLE_TYPE_SECRET_BASE)
+    {
+        trainerPicId = GetSecretBaseTrainerPicIndex();
+    }
+    else if (gTrainerBattleOpponent_A == TRAINER_FRONTIER_BRAIN)
+    {
+        trainerPicId = GetFrontierBrainTrainerPicIndex();
+    }
+    else if (gBattleTypeFlags & BATTLE_TYPE_TRAINER_HILL)
+    {
+        if (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
+        {
+            if (gActiveBattler == 1)
+                trainerPicId = GetTrainerHillTrainerFrontSpriteId(gTrainerBattleOpponent_A);
+            else
+                trainerPicId = GetTrainerHillTrainerFrontSpriteId(gTrainerBattleOpponent_B);
+        }
+        else
+        {
+            trainerPicId = GetTrainerHillTrainerFrontSpriteId(gTrainerBattleOpponent_A);
+        }
+    }
+    else if (gBattleTypeFlags & BATTLE_TYPE_FRONTIER)
+    {
+        if (gBattleTypeFlags & (BATTLE_TYPE_TWO_OPPONENTS | BATTLE_TYPE_TOWER_LINK_MULTI))
+        {
+            if (gActiveBattler == 1)
+                trainerPicId = GetFrontierTrainerFrontSpriteId(gTrainerBattleOpponent_A);
+            else
+                trainerPicId = GetFrontierTrainerFrontSpriteId(gTrainerBattleOpponent_B);
+        }
+        else
+        {
+            trainerPicId = GetFrontierTrainerFrontSpriteId(gTrainerBattleOpponent_A);
+        }
+    }
+    else if (gBattleTypeFlags & BATTLE_TYPE_EREADER_TRAINER)
+    {
+        trainerPicId = GetEreaderTrainerFrontSpriteId();
+    }
+    else if (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
+    {
+        if (gActiveBattler != 1)
+            trainerPicId = gTrainers[gTrainerBattleOpponent_B].trainerPic;
+        else
+            trainerPicId = gTrainers[gTrainerBattleOpponent_A].trainerPic;
+    }
+    else
+    {
+        trainerPicId = gTrainers[gTrainerBattleOpponent_A].trainerPic;
+    }
+
+    DecompressTrainerFrontPic(trainerPicId, gActiveBattler);
+    SetMultiuseSpriteTemplateToTrainerBack(trainerPicId, GetBattlerPosition(gActiveBattler));
+    gBattlerSpriteIds[gActiveBattler] = CreateSprite(&gMultiuseSpriteTemplate, 176, (8 - gTrainerFrontPicCoords[trainerPicId].size) * 4 + 40, 0x1E);
+
+    gSprites[gBattlerSpriteIds[gActiveBattler]].x2 = 96;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].x += 32;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].sSpeedX = -2;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].oam.paletteNum = IndexOfSpritePaletteTag(gTrainerFrontPicPaletteTable[trainerPicId].tag);
+    gSprites[gBattlerSpriteIds[gActiveBattler]].oam.affineParam = trainerPicId;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].callback = SpriteCB_TrainerSlideIn;
+
+    gBattlerControllerFuncs[gActiveBattler] = CompleteOnBankSpriteCallbackDummy2;
+}
+
+#undef sSpeedX
+
+static void OpponentHandleTrainerSlideBack(void)
+{
+    SetSpritePrimaryCoordsFromSecondaryCoords(&gSprites[gBattlerSpriteIds[gActiveBattler]]);
+    gSprites[gBattlerSpriteIds[gActiveBattler]].data[0] = 35;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].data[2] = 280;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].data[4] = gSprites[gBattlerSpriteIds[gActiveBattler]].y;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].callback = StartAnimLinearTranslation;
+    StoreSpriteCallbackInData6(&gSprites[gBattlerSpriteIds[gActiveBattler]], SpriteCallbackDummy);
+    gBattlerControllerFuncs[gActiveBattler] = FreeTrainerSpriteAfterSlide;
+}
+
+static void OpponentHandleFaintAnimation(void)
+{
+    if (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState == 0)
+    {
+        if (gBattleSpritesDataPtr->battlerData[gActiveBattler].behindSubstitute)
+            InitAndLaunchSpecialAnimation(gActiveBattler, gActiveBattler, gActiveBattler, B_ANIM_SUBSTITUTE_TO_MON);
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState++;
+    }
+    else
+    {
+        if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].specialAnimActive)
+        {
+            gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 0;
+            PlaySE12WithPanning(SE_FAINT, SOUND_PAN_TARGET);
+            gSprites[gBattlerSpriteIds[gActiveBattler]].callback = SpriteCB_FaintOpponentMon;
+            gBattlerControllerFuncs[gActiveBattler] = HideHealthboxAfterMonFaint;
+        }
+    }
+}
+
+static void OpponentHandlePaletteFade(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleSuccessBallThrowAnim(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleBallThrow(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandlePause(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleMoveAnimation(void)
+{
+    if (!IsBattleSEPlaying(gActiveBattler))
+    {
+        u16 move = gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8);
+
+        gAnimMoveTurn = gBattleBufferA[gActiveBattler][3];
+        gAnimMovePower = gBattleBufferA[gActiveBattler][4] | (gBattleBufferA[gActiveBattler][5] << 8);
+        gAnimMoveDmg = gBattleBufferA[gActiveBattler][6] | (gBattleBufferA[gActiveBattler][7] << 8) | (gBattleBufferA[gActiveBattler][8] << 16) | (gBattleBufferA[gActiveBattler][9] << 24);
+        gAnimFriendship = gBattleBufferA[gActiveBattler][10];
+        gWeatherMoveAnim = gBattleBufferA[gActiveBattler][12] | (gBattleBufferA[gActiveBattler][13] << 8);
+        gAnimDisableStructPtr = (struct DisableStruct *)&gBattleBufferA[gActiveBattler][16];
+        gTransformedPersonalities[gActiveBattler] = gAnimDisableStructPtr->transformedMonPersonality;
+        if (IsMoveWithoutAnimation(move, gAnimMoveTurn)) // always returns FALSE
+        {
+            OpponentBufferExecCompleted();
+        }
+        else
+        {
+            gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 0;
+            gBattlerControllerFuncs[gActiveBattler] = OpponentDoMoveAnimation;
+        }
+    }
+}
+
+static void OpponentDoMoveAnimation(void)
+{
+    u16 move = gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8);
+    u8 multihit = gBattleBufferA[gActiveBattler][11];
+
+    switch (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState)
+    {
+    case 0:
+        if (gBattleSpritesDataPtr->battlerData[gActiveBattler].behindSubstitute
+            && !gBattleSpritesDataPtr->battlerData[gActiveBattler].flag_x8)
+        {
+            gBattleSpritesDataPtr->battlerData[gActiveBattler].flag_x8 = 1;
+            InitAndLaunchSpecialAnimation(gActiveBattler, gActiveBattler, gActiveBattler, B_ANIM_SUBSTITUTE_TO_MON);
+        }
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 1;
+        break;
+    case 1:
+        if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].specialAnimActive)
+        {
+            SetBattlerSpriteAffineMode(ST_OAM_AFFINE_OFF);
+            DoMoveAnim(move);
+            gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 2;
+        }
+        break;
+    case 2:
+        gAnimScriptCallback();
+        if (!gAnimScriptActive)
+        {
+            SetBattlerSpriteAffineMode(ST_OAM_AFFINE_NORMAL);
+            if (gBattleSpritesDataPtr->battlerData[gActiveBattler].behindSubstitute && multihit < 2)
+            {
+                InitAndLaunchSpecialAnimation(gActiveBattler, gActiveBattler, gActiveBattler, B_ANIM_MON_TO_SUBSTITUTE);
+                gBattleSpritesDataPtr->battlerData[gActiveBattler].flag_x8 = 0;
+            }
+            gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 3;
+        }
+        break;
+    case 3:
+        if (!gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].specialAnimActive)
+        {
+            CopyAllBattleSpritesInvisibilities();
+            TrySetBehindSubstituteSpriteBit(gActiveBattler, gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8));
+            gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].animationState = 0;
+            OpponentBufferExecCompleted();
+        }
+        break;
+    }
+}
+
+static void OpponentHandlePrintString(void)
+{
+    u16 *stringId;
+
+    gBattle_BG0_X = 0;
+    gBattle_BG0_Y = 0;
+    stringId = (u16 *)(&gBattleBufferA[gActiveBattler][2]);
+    BufferStringBattle(*stringId);
+    BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MSG);
+    gBattlerControllerFuncs[gActiveBattler] = CompleteOnInactiveTextPrinter;
+    BattleArena_DeductSkillPoints(gActiveBattler, *stringId);
+}
+
+static void OpponentHandlePrintSelectionString(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleChooseAction(void)
+{
+    AI_TrySwitchOrUseItem();
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleYesNoBox(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleChooseMove(void)
+{
+    if (gBattleTypeFlags & BATTLE_TYPE_PALACE)
+    {
+        BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_EXEC_SCRIPT, ChooseMoveAndTargetInBattlePalace());
+        OpponentBufferExecCompleted();
+    }
+    else
+    {
+        u8 chosenMoveId;
+        struct ChooseMoveStruct *moveInfo = (struct ChooseMoveStruct *)(&gBattleBufferA[gActiveBattler][4]);
+
+        if (gBattleTypeFlags & (BATTLE_TYPE_TRAINER | BATTLE_TYPE_FIRST_BATTLE | BATTLE_TYPE_SAFARI | BATTLE_TYPE_ROAMER))
+        {
+
+            BattleAI_SetupAIData(ALL_MOVES_MASK);
+            chosenMoveId = BattleAI_ChooseMoveOrAction();
+
+            switch (chosenMoveId)
+            {
+            case AI_CHOICE_WATCH:
+                BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SAFARI_WATCH_CAREFULLY, 0);
+                break;
+            case AI_CHOICE_FLEE:
+                BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_RUN, 0);
+                break;
+            case 6:
+                BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_UNK_15, gBattlerTarget);
+                break;
+            default:
+                if (gBattleMoves[moveInfo->moves[chosenMoveId]].target & (MOVE_TARGET_USER_OR_SELECTED | MOVE_TARGET_USER))
+                    gBattlerTarget = gActiveBattler;
+                if (gBattleMoves[moveInfo->moves[chosenMoveId]].target & MOVE_TARGET_BOTH)
+                {
+                    gBattlerTarget = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
+                    if (gAbsentBattlerFlags & gBitTable[gBattlerTarget])
+                        gBattlerTarget = GetBattlerAtPosition(B_POSITION_PLAYER_RIGHT);
+                }
+                BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_EXEC_SCRIPT, (chosenMoveId) | (gBattlerTarget << 8));
+                break;
+            }
+            OpponentBufferExecCompleted();
+        }
+        else
+        {
+            u16 move;
+            do
+            {
+                chosenMoveId = MOD(Random(), MAX_MON_MOVES);
+                move = moveInfo->moves[chosenMoveId];
+            } while (move == MOVE_NONE);
+
+            if (gBattleMoves[move].target & (MOVE_TARGET_USER_OR_SELECTED | MOVE_TARGET_USER))
+                BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_EXEC_SCRIPT, (chosenMoveId) | (gActiveBattler << 8));
+            else if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
+                BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_EXEC_SCRIPT, (chosenMoveId) | (GetBattlerAtPosition(Random() & 2) << 8));
+            else
+                BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_EXEC_SCRIPT, (chosenMoveId) | (GetBattlerAtPosition(B_POSITION_PLAYER_LEFT) << 8));
+
+            OpponentBufferExecCompleted();
+        }
+    }
+}
+
+static void OpponentHandleChooseItem(void)
+{
+    BtlController_EmitOneReturnValue(B_COMM_TO_ENGINE, *(gBattleStruct->chosenItem + (gActiveBattler / 2) * 2));
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleChoosePokemon(void)
+{
+    s32 chosenMonId;
+
+    if (*(gBattleStruct->AI_monToSwitchIntoId + gActiveBattler) == PARTY_SIZE)
+    {
+        chosenMonId = GetMostSuitableMonToSwitchInto();
+
+        if (chosenMonId == PARTY_SIZE)
+        {
+            s32 battler1, battler2, firstId, lastId;
+
+            if (!(gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
+            {
+                battler2 = battler1 = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);
+            }
+            else
+            {
+                battler1 = GetBattlerAtPosition(B_POSITION_OPPONENT_LEFT);
+                battler2 = GetBattlerAtPosition(B_POSITION_OPPONENT_RIGHT);
+            }
+
+            if (gBattleTypeFlags & (BATTLE_TYPE_TWO_OPPONENTS | BATTLE_TYPE_TOWER_LINK_MULTI))
+            {
+                if (gActiveBattler == 1)
+                    firstId = 0, lastId = PARTY_SIZE / 2;
+                else
+                    firstId = PARTY_SIZE / 2, lastId = PARTY_SIZE;
+            }
+            else
+            {
+                firstId = 0, lastId = PARTY_SIZE;
+            }
+
+            for (chosenMonId = firstId; chosenMonId < lastId; chosenMonId++)
+            {
+                if (GetMonData(&gEnemyParty[chosenMonId], MON_DATA_HP) != 0
+                    && chosenMonId != gBattlerPartyIndexes[battler1]
+                    && chosenMonId != gBattlerPartyIndexes[battler2])
+                {
+                    break;
+                }
+            }
+        }
+    }
+    else
+    {
+        chosenMonId = *(gBattleStruct->AI_monToSwitchIntoId + gActiveBattler);
+        *(gBattleStruct->AI_monToSwitchIntoId + gActiveBattler) = PARTY_SIZE;
+    }
+
+
+    *(gBattleStruct->monToSwitchIntoId + gActiveBattler) = chosenMonId;
+    BtlController_EmitChosenMonReturnValue(B_COMM_TO_ENGINE, chosenMonId, NULL);
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleCmd23(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleHealthBarUpdate(void)
+{
+    s16 hpVal;
+
+    LoadBattleBarGfx(0);
+    hpVal = (gBattleBufferA[gActiveBattler][3] << 8) | gBattleBufferA[gActiveBattler][2];
+
+    if (hpVal != INSTANT_HP_BAR_DROP)
+    {
+        u32 maxHP = GetMonData(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_MAX_HP);
+        u32 curHP = GetMonData(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_HP);
+
+        SetBattleBarStruct(gActiveBattler, gHealthboxSpriteIds[gActiveBattler], maxHP, curHP, hpVal);
+    }
+    else
+    {
+        u32 maxHP = GetMonData(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_MAX_HP);
+
+        SetBattleBarStruct(gActiveBattler, gHealthboxSpriteIds[gActiveBattler], maxHP, 0, hpVal);
+    }
+
+    gBattlerControllerFuncs[gActiveBattler] = CompleteOnHealthbarDone;
+}
+
+static void OpponentHandleExpUpdate(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleStatusIconUpdate(void)
+{
+    if (!IsBattleSEPlaying(gActiveBattler))
+    {
+        u8 battler;
+
+        UpdateHealthboxAttribute(gHealthboxSpriteIds[gActiveBattler], &gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], HEALTHBOX_STATUS_ICON);
+        battler = gActiveBattler;
+        gBattleSpritesDataPtr->healthBoxesData[battler].statusAnimActive = 0;
+        gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedStatusAnimation;
+    }
+}
+
+static void OpponentHandleStatusAnimation(void)
+{
+    if (!IsBattleSEPlaying(gActiveBattler))
+    {
+        InitAndLaunchChosenStatusAnimation(gBattleBufferA[gActiveBattler][1],
+                        gBattleBufferA[gActiveBattler][2] | (gBattleBufferA[gActiveBattler][3] << 8) | (gBattleBufferA[gActiveBattler][4] << 16) | (gBattleBufferA[gActiveBattler][5] << 24));
+        gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedStatusAnimation;
+    }
+}
+
+static void OpponentHandleStatusXor(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleDataTransfer(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleDMA3Transfer(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandlePlayBGM(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleCmd32(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleTwoReturnValues(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleChosenMonReturnValue(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleOneReturnValue(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleOneReturnValue_Duplicate(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleClearUnkVar(void)
+{
+    gUnusedControllerStruct.unk = 0;
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleSetUnkVar(void)
+{
+    gUnusedControllerStruct.unk = gBattleBufferA[gActiveBattler][1];
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleClearUnkFlag(void)
+{
+    gUnusedControllerStruct.flag = 0;
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleToggleUnkFlag(void)
+{
+    gUnusedControllerStruct.flag ^= 1;
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleHitAnimation(void)
+{
+    if (gSprites[gBattlerSpriteIds[gActiveBattler]].invisible == TRUE)
+    {
+        OpponentBufferExecCompleted();
+    }
+    else
+    {
+        gDoingBattleAnim = TRUE;
+        gSprites[gBattlerSpriteIds[gActiveBattler]].data[1] = 0;
+        DoHitAnimHealthboxEffect(gActiveBattler);
+        gBattlerControllerFuncs[gActiveBattler] = DoHitAnimBlinkSpriteEffect;
+    }
+}
+
+static void OpponentHandleCantSwitch(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandlePlaySE(void)
+{
+    s8 pan;
+
+    if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
+        pan = SOUND_PAN_ATTACKER;
+    else
+        pan = SOUND_PAN_TARGET;
+
+    PlaySE12WithPanning(gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8), pan);
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandlePlayFanfareOrBGM(void)
+{
+    if (gBattleBufferA[gActiveBattler][3])
+    {
+        BattleStopLowHpSound();
+        PlayBGM(gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8));
+    }
+    else
+    {
+        PlayFanfare(gBattleBufferA[gActiveBattler][1] | (gBattleBufferA[gActiveBattler][2] << 8));
+    }
+
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleFaintingCry(void)
+{
+    u16 species = GetMonData(&gEnemyParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_SPECIES);
+
+    PlayCry_ByMode(species, 25, CRY_MODE_FAINT);
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleIntroSlide(void)
+{
+    HandleIntroSlide(gBattleBufferA[gActiveBattler][1]);
+    gIntroSlideFlags |= 1;
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleIntroTrainerBallThrow(void)
+{
+    u8 taskId;
+
+    SetSpritePrimaryCoordsFromSecondaryCoords(&gSprites[gBattlerSpriteIds[gActiveBattler]]);
+
+    gSprites[gBattlerSpriteIds[gActiveBattler]].data[0] = 35;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].data[2] = 280;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].data[4] = gSprites[gBattlerSpriteIds[gActiveBattler]].y;
+    gSprites[gBattlerSpriteIds[gActiveBattler]].callback = StartAnimLinearTranslation;
+
+    StoreSpriteCallbackInData6(&gSprites[gBattlerSpriteIds[gActiveBattler]], SpriteCB_FreeOpponentSprite);
+
+    taskId = CreateTask(Task_StartSendOutAnim, 5);
+    gTasks[taskId].data[0] = gActiveBattler;
+
+    if (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].partyStatusSummaryShown)
+        gTasks[gBattlerStatusSummaryTaskId[gActiveBattler]].func = Task_HidePartyStatusSummary;
+
+    gBattleSpritesDataPtr->animationData->introAnimActive = TRUE;
+    gBattlerControllerFuncs[gActiveBattler] = OpponentDummy;
+}
+
+static void SpriteCB_FreeOpponentSprite(struct Sprite *sprite)
+{
+    FreeTrainerFrontPicPalette(sprite->oam.affineParam);
+    FreeSpriteOamMatrix(sprite);
+    DestroySprite(sprite);
+}
+
+static void Task_StartSendOutAnim(u8 taskId)
+{
+    u8 savedActiveBank = gActiveBattler;
+
+    gActiveBattler = gTasks[taskId].data[0];
+    if (!IsDoubleBattle() || (gBattleTypeFlags & BATTLE_TYPE_MULTI))
+    {
+        gBattleBufferA[gActiveBattler][1] = gBattlerPartyIndexes[gActiveBattler];
+        StartSendOutAnim(gActiveBattler, FALSE);
+    }
+    else if ((gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS))
+    {
+        gBattleBufferA[gActiveBattler][1] = gBattlerPartyIndexes[gActiveBattler];
+        StartSendOutAnim(gActiveBattler, FALSE);
+    }
+    else
+    {
+        gBattleBufferA[gActiveBattler][1] = gBattlerPartyIndexes[gActiveBattler];
+        StartSendOutAnim(gActiveBattler, FALSE);
+        gActiveBattler ^= BIT_FLANK;
+        gBattleBufferA[gActiveBattler][1] = gBattlerPartyIndexes[gActiveBattler];
+        StartSendOutAnim(gActiveBattler, FALSE);
+        gActiveBattler ^= BIT_FLANK;
+    }
+    gBattlerControllerFuncs[gActiveBattler] = Intro_TryShinyAnimShowHealthbox;
+    gActiveBattler = savedActiveBank;
+    DestroyTask(taskId);
+}
+
+static void OpponentHandleDrawPartyStatusSummary(void)
+{
+    if (gBattleBufferA[gActiveBattler][1] != 0 && GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
+    {
+        OpponentBufferExecCompleted();
+    }
+    else
+    {
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].partyStatusSummaryShown = 1;
+
+        if (gBattleBufferA[gActiveBattler][2] != 0)
+        {
+            if (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].opponentDrawPartyStatusSummaryDelay < 2)
+            {
+                gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].opponentDrawPartyStatusSummaryDelay++;
+                return;
+            }
+            else
+            {
+                gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].opponentDrawPartyStatusSummaryDelay = 0;
+            }
+        }
+
+        gBattlerStatusSummaryTaskId[gActiveBattler] = CreatePartyStatusSummarySprites(gActiveBattler, (struct HpAndStatus *)&gBattleBufferA[gActiveBattler][4], gBattleBufferA[gActiveBattler][1], gBattleBufferA[gActiveBattler][2]);
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].partyStatusDelayTimer = 0;
+
+        if (gBattleBufferA[gActiveBattler][2] != 0)
+            gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].partyStatusDelayTimer = 93;
+
+        gBattlerControllerFuncs[gActiveBattler] = EndDrawPartyStatusSummary;
+    }
+}
+
+static void EndDrawPartyStatusSummary(void)
+{
+    if (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].partyStatusDelayTimer++ > 92)
+    {
+        gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].partyStatusDelayTimer = 0;
+        OpponentBufferExecCompleted();
+    }
+}
+
+static void OpponentHandleHidePartyStatusSummary(void)
+{
+    if (gBattleSpritesDataPtr->healthBoxesData[gActiveBattler].partyStatusSummaryShown)
+        gTasks[gBattlerStatusSummaryTaskId[gActiveBattler]].func = Task_HidePartyStatusSummary;
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleEndBounceEffect(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleSpriteInvisibility(void)
+{
+    if (IsBattlerSpritePresent(gActiveBattler))
+    {
+        gSprites[gBattlerSpriteIds[gActiveBattler]].invisible = gBattleBufferA[gActiveBattler][1];
+        CopyBattleSpriteInvisibility(gActiveBattler);
+    }
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleBattleAnimation(void)
+{
+    if (!IsBattleSEPlaying(gActiveBattler))
+    {
+        u8 animationId = gBattleBufferA[gActiveBattler][1];
+        u16 argument = gBattleBufferA[gActiveBattler][2] | (gBattleBufferA[gActiveBattler][3] << 8);
+
+        if (TryHandleLaunchBattleTableAnimation(gActiveBattler, gActiveBattler, gActiveBattler, animationId, argument))
+            OpponentBufferExecCompleted();
+        else
+            gBattlerControllerFuncs[gActiveBattler] = CompleteOnFinishedBattleAnimation;
+    }
+}
+
+static void OpponentHandleLinkStandbyMsg(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleResetActionMoveSelection(void)
+{
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentHandleEndLinkBattle(void)
+{
+    if (gBattleTypeFlags & BATTLE_TYPE_LINK && !(gBattleTypeFlags & BATTLE_TYPE_IS_MASTER))
+    {
+        gMain.inBattle = FALSE;
+        gMain.callback1 = gPreBattleCallback1;
+        SetMainCallback2(gMain.savedCallback);
+    }
+    OpponentBufferExecCompleted();
+}
+
+static void OpponentCmdEnd(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
 }
-
-__attribute__((naked)) void OpponentHandleCmd55(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080627C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #6\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080627BE\n\t"
-        "	ldr r2, _080627CC\n\t"
-        "	ldr r0, _080627D0\n\t"
-        "	adds r3, r2, r0\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r0, _080627D4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_080627BE:\n\t"
-        "	bl OpponentBufferExecCompleted\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080627C8: .4byte gBattleTypeFlags\n\t"
-        "_080627CC: .4byte gMain\n\t"
-        "_080627D0: .4byte 0x00000439\n\t"
-        "_080627D4: .4byte gPreBattleCallback1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void sub_080627D8(void) {}

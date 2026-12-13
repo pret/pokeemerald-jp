@@ -43,7 +43,6 @@ void sub_0816AA0C(u8 taskId);
 u32 CopyWallyMonData(u8 monId, u8 *dst);
 void SetWallyMonData(u8 monId);
 
-extern void SetCB2ToReshowScreenAfterMenu(u8 cursorPosition, u8 baseTileNum);
 extern void ReshowBattleScreenDummy(void);
 extern u8 *StringCopy_Nickname(u8 *dest, const u8 *src);
 extern void SpriteCB_TrainerSlideIn(struct Sprite *sprite);
@@ -122,7 +121,7 @@ void WallyHandleActions(void)
         {
             PlaySE(SE_SELECT);
             ActionSelectionDestroyCursorAt(0);
-            SetCB2ToReshowScreenAfterMenu(1, 0);
+            ActionSelectionCreateCursorAt(1, 0);
             gBattleStruct->wallyWaitFrames = B_WAIT_TIME_LONG;
             gBattleStruct->wallyBattleState++;
         }
@@ -1103,7 +1102,7 @@ void WallyHandleChooseAction(void)
     for (i = 0; i < 4; i++)
         ActionSelectionDestroyCursorAt(i);
 
-    SetCB2ToReshowScreenAfterMenu(gActionSelectionCursor[gActiveBattler], 0);
+    ActionSelectionCreateCursorAt(gActionSelectionCursor[gActiveBattler], 0);
     BattleStringExpandPlaceholdersToDisplayedString(gText_WhatWillWallyDo);
     BattlePutTextOnWindow(gDisplayedStringBattle, 1);
 }

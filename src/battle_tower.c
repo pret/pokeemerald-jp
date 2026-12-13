@@ -721,7 +721,8 @@ void sub_081620D4(void);
 void AwardBattleTowerRibbons(void);
 void SaveBattleTowerProgress(void);
 void sub_0816383C(void);
-void SpriteCB_Null6(void);
+static void BattleTowerNop1(void);
+static void BattleTowerNop2(void);
 void sub_081641C8(void);
 void sub_08164718(void);
 void sub_08164A54(void);
@@ -741,8 +742,8 @@ static void (*const sBattleTowerFuncs[])(void) =
     [BATTLE_TOWER_FUNC_GIVE_RIBBONS]        = AwardBattleTowerRibbons,
     [BATTLE_TOWER_FUNC_SAVE]                = SaveBattleTowerProgress,
     [BATTLE_TOWER_FUNC_GET_OPPONENT_INTRO]  = sub_0816383C,
-    [BATTLE_TOWER_FUNC_NOP]                 = SpriteCB_Null6,
-    [BATTLE_TOWER_FUNC_NOP2]                = (void (*)(void))GetEreaderTrainerFrontSpriteId,
+    [BATTLE_TOWER_FUNC_NOP]                 = BattleTowerNop1,
+    [BATTLE_TOWER_FUNC_NOP2]                = BattleTowerNop2,
     [BATTLE_TOWER_FUNC_LOAD_PARTNERS]       = sub_081641C8,
     [BATTLE_TOWER_FUNC_PARTNER_MSG]         = sub_08164718,
     [BATTLE_TOWER_FUNC_LOAD_LINK_OPPONENTS] = sub_08164A54,
@@ -2346,7 +2347,7 @@ __attribute__((naked)) u8 GetFrontierTrainerFrontSpriteId(u16 trainerId)
         "	ldr r0, _081629E4\n\t"
         "	cmp r4, r0\n\t"
         "	bne _081629E8\n\t"
-        "	bl PrintHyphens\n\t"
+        "	bl GetFrontierBrainTrainerPicIndex\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	b _08162ACE\n\t"
@@ -5160,15 +5161,14 @@ __attribute__((naked)) void SaveBattleTowerProgress(void)
     );
 }
 
-void SpriteCB_Null6(void) {}
-__attribute__((naked)) u8 GetEreaderTrainerFrontSpriteId()
+static void BattleTowerNop1(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+
+}
+
+static void BattleTowerNop2(void)
+{
+
 }
 
 __attribute__((naked)) void sub_08164008(void)
@@ -7303,7 +7303,7 @@ __attribute__((naked)) void FillEReaderTrainerWithPlayerData(void)
     );
 }
 
-__attribute__((naked)) void GetMonCountForBattleMode(void)
+__attribute__((naked)) u8 GetEreaderTrainerFrontSpriteId(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
