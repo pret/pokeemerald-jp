@@ -391,8 +391,6 @@ static const u8 *const sLvlUpStatStrings[] =
     gText_SpAtk, gText_SpDef, gText_Speed,
 };
 
-extern void sub_08198D44(const struct WindowTemplate *template, u8 arg1, u8 arg2, u8 arg3);
-
 static void MailboxMenu_MoveCursorFunc(s32, bool8, struct ListMenu *);
 static void ConditionGraph_CalcRightHalf(struct ConditionGraph *);
 static void ConditionGraph_CalcLeftHalf(struct ConditionGraph *);
@@ -1014,11 +1012,9 @@ bool16 MoveRelearnerRunTextPrinters(void)
     return IsTextPrinterActive(RELEARNERWIN_MSG);
 }
 
-// JP 0x081D2264: the JP build calls the JP-only 4-arg helper
-// sub_08198D44 with (template, 1, 1, 0xE) instead of the US
 void MoveRelearnerCreateYesNoMenu(void)
 {
-    sub_08198D44(&sMoveRelearnerYesNoMenuTemplate, 1, 1, 0xE);
+    CreateYesNoMenu(&sMoveRelearnerYesNoMenuTemplate, 1, 1, 0xE);
 }
 
 //----------------

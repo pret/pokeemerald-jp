@@ -1859,7 +1859,7 @@ __attribute__((naked)) void sub_08166B50(void)
         "	movs r1, #1\n\t"
         "	movs r2, #0x91\n\t"
         "	movs r3, #0xe\n\t"
-        "	bl sub_08198D44\n\t"
+        "	bl CreateYesNoMenu\n\t"
         "	add sp, #0x4c\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"

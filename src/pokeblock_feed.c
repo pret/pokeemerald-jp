@@ -48,7 +48,6 @@ u8 CreatePokeblockCaseSpriteForFeeding(void);
 u8 CreateMonSprite(struct Pokemon *mon);
 void LaunchPokeblockFeedTask(void);
 
-extern s16 sub_0813700C(const struct Pokeblock *pokeblock, u8 field);
 extern s16 PokeblockGetGain(u8 nature, const struct Pokeblock *pokeblock);
 extern void sub_081370B4(const struct Pokeblock *pokeblock, u8 *dest);
 extern u8 sub_08136484(s16 x, s16 y, u8 subpriority);
@@ -798,7 +797,7 @@ void HandleInitWindows(void)
 
 void SetPokeblockSpritePal(u8 pokeblockCaseId)
 {
-    u8 colorId = sub_0813700C(&gSaveBlock1Ptr->pokeblocks[pokeblockCaseId], PBLOCK_COLOR);
+    u8 colorId = GetPokeblockData(&gSaveBlock1Ptr->pokeblocks[pokeblockCaseId], PBLOCK_COLOR);
 
     sPokeblockSpritePal.data = sPokeblocksPals[colorId - 1];
     sPokeblockSpritePal.tag = 0x39E2;

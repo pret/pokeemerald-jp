@@ -29,6 +29,7 @@
 #include "pokedex.h"
 #include "apprentice.h"
 #include "frontier_util.h"
+#include "pokedex.h"
 #include "save.h"
 #include "link_rfu.h"
 #include "main.h"
@@ -45,7 +46,6 @@
 #include "union_room_chat.h"
 #include "constants/items.h"
 
-
 extern const u8 EventScript_ResetAllMapFlags[];
 
 static void ClearFrontierRecord(void);
@@ -58,7 +58,7 @@ EWRAM_DATA bool8 gEnableContestDebugging = FALSE;
 static const struct ContestWinner sContestWinnerPicDummy =
 {
     .monName = _(""),
-    .trainerName = _(""),
+    .trainerName = _("")
 };
 
 void SetTrainerId(u32 trainerId, u8 *dst)

@@ -4346,7 +4346,7 @@ __attribute__((naked)) void sub_08198BB4(void)
     );
 }
 
-__attribute__((naked)) void CreateYesNoMenuAtPos(void)
+__attribute__((naked)) void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4499,29 +4499,9 @@ __attribute__((naked)) void CreateYesNoMenuAtPos(void)
     );
 }
 
-__attribute__((naked)) void sub_08198D44(void)
+void CreateYesNoMenu(const struct WindowTemplate *window, u8 fontId, u16 baseTileNum, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateYesNoMenuAtPos\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateYesNoMenuAtPos(window, fontId, 0, 2, baseTileNum, paletteNum, 0);
 }
 
 s8 Menu_ProcessInputNoWrapClearOnChoose(void)

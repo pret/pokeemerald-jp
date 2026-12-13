@@ -47,10 +47,6 @@ static const u32 sStarterCircle_Gfx[] = INCGFX_U32("graphics/starter_choose/star
 static u16 sStarterLabelWindowId;
 extern const u8 *sub_080BFB68(u16 nationalDexNum);
 extern const u8 gText_Pokemon4[];
-// JP note: the JP yes/no menu entry (menu_helpers asm, 0x08198D44) takes
-// (window, u8 mode, u16 tileNum, u8 paletteNum), unlike the US
-// CreateYesNoMenu signature.
-extern void sub_08198D44(const struct WindowTemplate *window, u8 mode, u16 tileNum, u8 paletteNum);
 
 static void CB2_StarterChoose(void);
 void CreateStarterPokemonLabel(u8 selection);
@@ -549,7 +545,7 @@ static void Task_AskConfirmStarter(u8 taskId)
     FillWindowPixelBuffer(0, PIXEL_FILL(1));
     AddTextPrinterParameterized(0, FONT_NORMAL, gText_ConfirmStarterChoice, 0, 2, 0, NULL);
     ScheduleBgCopyTilemapToVram(0);
-    sub_08198D44(&sStarterWindowTemplate_ConfirmStarter, 1, 0x298, 0xD);
+    CreateYesNoMenu(&sStarterWindowTemplate_ConfirmStarter, 1, 0x298, 0xD);
     gTasks[taskId].func = Task_HandleConfirmStarterInput;
 }
 

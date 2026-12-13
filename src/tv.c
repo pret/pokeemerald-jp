@@ -4,6 +4,7 @@
 #include "fieldmap.h"
 #include "shop.h"
 #include "tv.h"
+#include "event_data.h"
 #include "strings.h"
 #include "event_scripts.h"
 #include "string_util.h"
@@ -6605,27 +6606,9 @@ __attribute__((naked)) void IncrementDailyWildBattles(void)
     );
 }
 
-__attribute__((naked)) void sub_080EF7F0(void)
+void IncrementDailyBerryBlender(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080EF810\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EF810: .4byte 0x000040E8\n\t"
-        ".syntax divided\n\t"
-    );
+    VarSet(VAR_DAILY_BLENDER, VarGet(VAR_DAILY_BLENDER) + 1);
 }
 
 __attribute__((naked)) void IncrementDailyPlantedBerries(void)

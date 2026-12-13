@@ -12,6 +12,8 @@
 #include "strings.h"
 #include "constants/characters.h"
 
+#define POKEBLOCK_MAX_FEEL 99
+
 struct PokeblockSavedData
 {
     MainCallback callback;
@@ -1304,7 +1306,7 @@ __attribute__((naked)) void sub_08135F30(void)
         "	mov r2, sb\n\t"
         "	ldr r0, [r2]\n\t"
         "	adds r0, r0, r4\n\t"
-        "	bl sub_08136F14\n\t"
+        "	bl GetHighestPokeblocksFlavorLevel\n\t"
         "	adds r1, r0, #0\n\t"
         "	lsls r1, r1, #0x18\n\t"
         "	lsrs r1, r1, #0x18\n\t"
@@ -1416,7 +1418,7 @@ __attribute__((naked)) void sub_08136010(void)
         "	lsls r1, r4, #0x18\n\t"
         "	lsrs r1, r1, #0x18\n\t"
         "	mov r0, r8\n\t"
-        "	bl sub_0813700C\n\t"
+        "	bl GetPokeblockData\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	adds r7, r4, #0\n\t"
         "	cmp r0, #0\n\t"
@@ -1469,7 +1471,7 @@ __attribute__((naked)) void sub_08136010(void)
         "	bls _08136046\n\t"
         "	ldr r4, _081360DC\n\t"
         "	mov r0, r8\n\t"
-        "	bl sub_08136F4C\n\t"
+        "	bl GetPokeblocksFeel\n\t"
         "	adds r1, r0, #0\n\t"
         "	lsls r1, r1, #0x18\n\t"
         "	lsrs r1, r1, #0x18\n\t"
@@ -3394,60 +3396,28 @@ __attribute__((naked)) void ClearPokeblocks()
     );
 }
 
-__attribute__((naked)) void sub_08136F14(void)
+u8 GetHighestPokeblocksFlavorLevel(const struct Pokeblock *pokeblock)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0813700C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "_08136F24:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl sub_0813700C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhs _08136F3C\n\t"
-        "	adds r5, r0, #0\n\t"
-        "_08136F3C:\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	cmp r1, #4\n\t"
-        "	bls _08136F24\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 maxFlavor = GetPokeblockData(pokeblock, PBLOCK_SPICY);
+
+    for (i = PBLOCK_SPICY; i < FLAVOR_COUNT; i++)
+    {
+        u8 currFlavor = GetPokeblockData(pokeblock, PBLOCK_SPICY + i);
+        if (maxFlavor < currFlavor)
+            maxFlavor = currFlavor;
+    }
+
+    return maxFlavor;
 }
 
-__attribute__((naked)) void sub_08136F4C(void)
+u8 GetPokeblocksFeel(const struct Pokeblock *pokeblock)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #6\n\t"
-        "	bl sub_0813700C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x63\n\t"
-        "	bls _08136F5E\n\t"
-        "	movs r0, #0x63\n\t"
-        "_08136F5E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 feel = GetPokeblockData(pokeblock, PBLOCK_FEEL);
+    if (feel > POKEBLOCK_MAX_FEEL)
+        feel = POKEBLOCK_MAX_FEEL;
+
+    return feel;
 }
 
 __attribute__((naked)) s8 GetFirstFreePokeblockSlot(void)
@@ -3559,56 +3529,24 @@ __attribute__((naked)) void sub_08136FD8(void)
     );
 }
 
-__attribute__((naked)) void sub_0813700C(void)
+s16 GetPokeblockData(const struct Pokeblock *pokeblock, u8 field)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0813701C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _0813704E\n\t"
-        "_0813701C:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08137024\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	b _0813704E\n\t"
-        "_08137024:\n\t"
-        "	cmp r1, #2\n\t"
-        "	bne _0813702C\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	b _0813704E\n\t"
-        "_0813702C:\n\t"
-        "	cmp r1, #3\n\t"
-        "	bne _08137034\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	b _0813704E\n\t"
-        "_08137034:\n\t"
-        "	cmp r1, #4\n\t"
-        "	bne _0813703C\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	b _0813704E\n\t"
-        "_0813703C:\n\t"
-        "	cmp r1, #5\n\t"
-        "	bne _08137044\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	b _0813704E\n\t"
-        "_08137044:\n\t"
-        "	cmp r2, #6\n\t"
-        "	beq _0813704C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0813704E\n\t"
-        "_0813704C:\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "_0813704E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (field == PBLOCK_COLOR)
+        return pokeblock->color;
+    if (field == PBLOCK_SPICY)
+        return pokeblock->spicy;
+    if (field == PBLOCK_DRY)
+        return pokeblock->dry;
+    if (field == PBLOCK_SWEET)
+        return pokeblock->sweet;
+    if (field == PBLOCK_BITTER)
+        return pokeblock->bitter;
+    if (field == PBLOCK_SOUR)
+        return pokeblock->sour;
+    if (field == PBLOCK_FEEL)
+        return pokeblock->feel;
+
+    return 0;
 }
 
 __attribute__((naked)) s16 PokeblockGetGain(u8 nature, const struct Pokeblock *pokeblock)
@@ -3634,7 +3572,7 @@ __attribute__((naked)) s16 PokeblockGetGain(u8 nature, const struct Pokeblock *p
         "	lsrs r5, r0, #0x18\n\t"
         "	mov r0, r8\n\t"
         "	adds r1, r5, #0\n\t"
-        "	bl sub_0813700C\n\t"
+        "	bl GetPokeblockData\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	asrs r1, r0, #0x10\n\t"
         "	cmp r1, #0\n\t"
@@ -3675,7 +3613,7 @@ __attribute__((naked)) void sub_081370B4(void)
         "	push {r4, lr}\n\t"
         "	adds r4, r1, #0\n\t"
         "	movs r1, #0\n\t"
-        "	bl sub_0813700C\n\t"
+        "	bl GetPokeblockData\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	ldr r1, _081370D4\n\t"
         "	lsrs r0, r0, #0x16\n\t"
@@ -3738,46 +3676,16 @@ __attribute__((naked)) void sub_081370D8(void)
     );
 }
 
-__attribute__((naked)) void sub_08137124(void)
+u8 GetPokeblocksFlavor(const struct Pokeblock *pokeblock)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r6, #0\n\t"
-        "_0813712C:\n\t"
-        "	adds r1, r7, #1\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_0813700C\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r1, r6, #1\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_0813700C\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsls r1, r6, #0x10\n\t"
-        "	cmp r4, r0\n\t"
-        "	bge _08137152\n\t"
-        "	lsrs r7, r1, #0x10\n\t"
-        "_08137152:\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #4\n\t"
-        "	ble _0813712C\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 bestFlavor = 0;
+    s16 i;
+
+    for (i = 0; i < FLAVOR_COUNT; i++)
+    {
+        if (GetPokeblockData(pokeblock, bestFlavor + 1) < GetPokeblockData(pokeblock, i + 1))
+            bestFlavor = i;
+    }
+
+    return bestFlavor;
 }
