@@ -28,6 +28,7 @@ void GetDaycareMonNicknames(void);
 u8 GetDaycareState(void);
 void SetDaycareCompatibilityString(void);
 bool8 NameHasGenderSymbol(const u8 *name, u8 genderRatio);
+u8 *AppendGenderSymbol(u8 *name, u8 gender);
 void ShowDaycareLevelMenu(void);
 void ChooseSendDaycareMon(void);
 

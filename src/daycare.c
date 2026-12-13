@@ -1,31 +1,41 @@
 #include "global.h"
-#include "daycare.h"
 #include "pokemon.h"
-#include "constants/moves.h"
-#include "constants/pokemon.h"
-#include "constants/species.h"
-#include "list_menu.h"
-#include "strings.h"
+#include "battle.h"
+#include "daycare.h"
+#include "string_util.h"
+#include "mail.h"
+#include "pokemon_storage_system.h"
+#include "event_data.h"
+#include "random.h"
+#include "main.h"
+#include "egg_hatch.h"
 #include "text.h"
+#include "menu.h"
+#include "international_string_util.h"
+#include "script.h"
+#include "strings.h"
+#include "task.h"
 #include "window.h"
+#include "party_menu.h"
+#include "list_menu.h"
+#include "overworld.h"
+#include "constants/items.h"
+#include "constants/moves.h"
+#include "constants/region_map_sections.h"
 
+extern const struct Evolution gEvolutionTable[][EVOS_PER_MON];
 
+static void ClearDaycareMonMail(struct DaycareMail *mail);
+static void SetInitialEggData(struct Pokemon *mon, u16 species, struct DayCare *daycare);
+static u8 GetDaycareCompatibilityScore(struct DayCare *daycare);
 static void DaycarePrintMonInfo(u8 windowId, u32 daycareSlotId, u8 y);
 
-// This local {LV} string has one physical padding byte after EOS in the JP ROM.
-
-
-// Indices are assigned to VAR_RESULT by Task_HandleDaycareLevelMenuInput.
-
-
+// RAM buffers used to assist with BuildEggMoveset()
 EWRAM_DATA static u16 sHatchedEggLevelUpMoves[EGG_LVL_UP_MOVES_ARRAY_COUNT] = {0};
 EWRAM_DATA static u16 sHatchedEggFatherMoves[MAX_MON_MOVES] = {0};
 EWRAM_DATA static u16 sHatchedEggFinalMoves[MAX_MON_MOVES] = {0};
 EWRAM_DATA static u16 sHatchedEggEggMoves[EGG_MOVES_ARRAY_COUNT] = {0};
 EWRAM_DATA static u16 sHatchedEggMotherMoves[MAX_MON_MOVES] = {0};
-STATIC_ASSERT(sizeof(sHatchedEggLevelUpMoves) == 100, DaycareLevelUpMovesJpSize);
-STATIC_ASSERT(sizeof(sHatchedEggEggMoves) == 20, DaycareEggMovesJpSize);
-
 
 #include "data/pokemon/egg_moves.h"
 
@@ -89,1392 +99,514 @@ const u8 gText_NewLine2[] = _("\n");
 
 const u8 gText_Exit4[] = _("やめる");
 
-const u8 gDaycareText_LevelSymbol[4] = _("{LV_2}");
+// JP stores one padding byte after the terminator.
+static const u8 sDaycareLevelSymbol[4] = _("{LV_2}");
 
-__attribute__((naked)) u8 *GetMonNickname2(struct Pokemon *mon, u8 *dest)
+u8 *GetMonNickname2(struct Pokemon *mon, u8 *dest)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	mov r2, sp\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 nickname[POKEMON_NAME_BUFFER_SIZE];
+    GetMonData(mon, MON_DATA_NICKNAME, nickname);
+    return StringCopy_Nickname(dest, nickname);
 }
 
-__attribute__((naked)) u8 *GetBoxMonNickname(struct BoxPokemon *mon, u8 *dest)
+u8 *GetBoxMonNickname(struct BoxPokemon *mon, u8 *dest)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	mov r2, sp\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl StringCopy_Nickname\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 nickname[POKEMON_NAME_BUFFER_SIZE];
+    GetBoxMonData(mon, MON_DATA_NICKNAME, nickname);
+    return StringCopy_Nickname(dest, nickname);
 }
 
-__attribute__((naked)) u8 CountPokemonInDaycare(struct DayCare *daycare)
+u8 CountPokemonInDaycare(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #0\n\t"
-        "_0806F4F8:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806F50E\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_0806F50E:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _0806F4F8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, count;
+    count = 0;
+
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        if (GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES) != 0)
+            count++;
+    }
+
+    return count;
 }
 
-__attribute__((naked)) void InitDaycareMailRecordMixing(struct DayCare *daycare, struct RecordMixingDaycareMail *mixMail)
+void InitDaycareMailRecordMixing(struct DayCare *daycare, struct RecordMixingDaycareMail *mixMail)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	mov sb, r0\n\t"
-        "	mov sl, r1\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r6, sl\n\t"
-        "	adds r6, #0x74\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "_0806F53A:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806F568\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0806F568\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	b _0806F56E\n\t"
-        "_0806F568:\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	mov r1, r8\n\t"
-        "_0806F56E:\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #1\n\t"
-        "	bls _0806F53A\n\t"
-        "	mov r0, sl\n\t"
-        "	str r7, [r0, #0x70]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 numDaycareMons = 0;
+
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        if (GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES) != SPECIES_NONE)
+        {
+            numDaycareMons++;
+            if (GetBoxMonData(&daycare->mons[i].mon, MON_DATA_HELD_ITEM) == ITEM_NONE)
+                mixMail->cantHoldItem[i] = FALSE;
+            else
+                mixMail->cantHoldItem[i] = TRUE;
+        }
+        else
+        {
+            // Daycare slot empty
+            mixMail->cantHoldItem[i] = TRUE;
+        }
+    }
+
+    mixMail->numDaycareMons = numDaycareMons;
 }
 
-__attribute__((naked)) void Daycare_FindEmptySpot(void)
+static s8 Daycare_FindEmptySpot(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r4, #0\n\t"
-        "_0806F592:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0806F5A8\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	b _0806F5B6\n\t"
-        "_0806F5A8:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _0806F592\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_0806F5B6:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        if (GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES) == SPECIES_NONE)
+            return i;
+    }
+
+    return -1;
 }
 
-__attribute__((naked)) void StorePokemonInDaycare(void)
+static void StorePokemonInDaycare(struct Pokemon *mon, struct DaycareMon *daycareMon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	bl MonHasMail\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806F614\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x74\n\t"
-        "	ldr r1, _0806F640\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x7c\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetMonNickname2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x40\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0806F644\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r2, r0, #3\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x50\n\t"
-        "	ldr r2, _0806F648\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldm r1!, {r2, r3, r6}\n\t"
-        "	stm r0!, {r2, r3, r6}\n\t"
-        "	ldm r1!, {r2, r3, r6}\n\t"
-        "	stm r0!, {r2, r3, r6}\n\t"
-        "	ldm r1!, {r2, r3, r6}\n\t"
-        "	stm r0!, {r2, r3, r6}\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl TakeMailFromMon\n\t"
-        "_0806F614:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x50\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl BoxMonRestorePP\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x88\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ZeroMonData\n\t"
-        "	bl CompactPartySlots\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F640: .4byte gSaveBlock2Ptr\n\t"
-        "_0806F644: .4byte gSaveBlock1Ptr\n\t"
-        "_0806F648: .4byte 0x00002BE0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (MonHasMail(mon))
+    {
+        u8 mailId;
+
+        StringCopy(daycareMon->mail.otName, gSaveBlock2Ptr->playerName);
+        GetMonNickname2(mon, daycareMon->mail.monName);
+        mailId = GetMonData(mon, MON_DATA_MAIL);
+        daycareMon->mail.message = gSaveBlock1Ptr->mail[mailId];
+        TakeMailFromMon(mon);
+    }
+
+    daycareMon->mon = mon->box;
+    BoxMonRestorePP(&daycareMon->mon);
+    daycareMon->steps = 0;
+    ZeroMonData(mon);
+    CompactPartySlots();
+    CalculatePlayerPartyCount();
 }
 
-__attribute__((naked)) void StorePokemonInEmptyDaycareSlot(void)
+static void StorePokemonInEmptyDaycareSlot(struct Pokemon *mon, struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Daycare_FindEmptySpot\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StorePokemonInDaycare\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 slotId = Daycare_FindEmptySpot(daycare);
+    StorePokemonInDaycare(mon, &daycare->mons[slotId]);
 }
 
-__attribute__((naked)) void StoreSelectedPokemonInDaycare()
+void StoreSelectedPokemonInDaycare(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetCursorSelectionMonId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _0806F694\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0806F698\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _0806F69C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StorePokemonInEmptyDaycareSlot\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F694: .4byte gPlayerParty\n\t"
-        "_0806F698: .4byte gSaveBlock1Ptr\n\t"
-        "_0806F69C: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 monId = GetCursorSelectionMonId();
+    StorePokemonInEmptyDaycareSlot(&gPlayerParty[monId], &gSaveBlock1Ptr->daycare);
 }
 
-__attribute__((naked)) void ShiftDaycareSlots(void)
+// Shifts the second daycare Pokémon slot into the first slot.
+static void ShiftDaycareSlots(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #0x8c\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806F6F6\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _0806F6F6\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x50\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ZeroBoxMonData\n\t"
-        "	adds r4, #0x50\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x50\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x38\n\t"
-        "	bl memcpy\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r2, #0x88\n\t"
-        "	movs r0, #0x8a\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r5, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r0, [r2]\n\t"
-        "	str r6, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearDaycareMonMail\n\t"
-        "_0806F6F6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    // This condition is only satisfied when the player takes out the first Pokémon from the daycare.
+    if (GetBoxMonData(&daycare->mons[1].mon, MON_DATA_SPECIES) != SPECIES_NONE
+        && GetBoxMonData(&daycare->mons[0].mon, MON_DATA_SPECIES) == SPECIES_NONE)
+    {
+        daycare->mons[0].mon = daycare->mons[1].mon;
+        ZeroBoxMonData(&daycare->mons[1].mon);
+
+        daycare->mons[0].mail = daycare->mons[1].mail;
+        daycare->mons[0].steps = daycare->mons[1].steps;
+        daycare->mons[1].steps = 0;
+        ClearDaycareMonMail(&daycare->mons[1].mail);
+    }
 }
 
-__attribute__((naked)) void ApplyDaycareExperience(void)
+static void ApplyDaycareExperience(struct Pokemon *mon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r7, _0806F718\n\t"
-        "_0806F704:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl TryIncrementMonLevel\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806F740\n\t"
-        "	movs r6, #1\n\t"
-        "	adds r5, #1\n\t"
-        "	b _0806F72C\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F718: .4byte 0x0000FFFF\n\t"
-        "_0806F71C:\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r0, r7\n\t"
-        "	bne _0806F72C\n\t"
-        "	ldr r0, _0806F74C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DeleteFirstMoveAndGiveMoveToMon\n\t"
-        "_0806F72C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl MonTryLearningNewMove\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0806F71C\n\t"
-        "	cmp r5, #0x63\n\t"
-        "	ble _0806F704\n\t"
-        "_0806F740:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CalculateMonStats\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F74C: .4byte gMoveToLearn\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    bool8 firstMove;
+    u16 learnedMove;
+
+    for (i = 0; i < MAX_LEVEL; i++)
+    {
+        // Add the mon's gained daycare experience level by level until it can't level up anymore.
+        if (TryIncrementMonLevel(mon))
+        {
+            // Teach the mon new moves it learned while in the daycare.
+            firstMove = TRUE;
+            while ((learnedMove = MonTryLearningNewMove(mon, firstMove)) != 0)
+            {
+                firstMove = FALSE;
+                if (learnedMove == MON_HAS_MAX_MOVES)
+                    DeleteFirstMoveAndGiveMoveToMon(mon, gMoveToLearn);
+            }
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    // Re-calculate the mons stats at its new level.
+    CalculateMonStats(mon);
 }
 
-__attribute__((naked)) void TakeSelectedPokemonFromDaycare(void)
+static u16 TakeSelectedPokemonFromDaycare(struct DaycareMon *daycareMon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x68\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r1, _0806F7EC\n\t"
-        "	bl GetBoxMonNickname\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl BoxMonToMon\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x38\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0x64\n\t"
-        "	beq _0806F79E\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x19\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x88\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [sp, #0x64]\n\t"
-        "	add r2, sp, #0x64\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x19\n\t"
-        "	bl SetMonData\n\t"
-        "	mov r0, sp\n\t"
-        "	bl ApplyDaycareExperience\n\t"
-        "_0806F79E:\n\t"
-        "	ldr r0, _0806F7F0\n\t"
-        "	movs r1, #0xfa\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x70\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0806F7CC\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #0x50\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GiveMailToMon\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearDaycareMonMail\n\t"
-        "_0806F7CC:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ZeroBoxMonData\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x88\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl CompactPartySlots\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	add sp, #0x68\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F7EC: .4byte gStringVar1\n\t"
-        "_0806F7F0: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 species;
+    u32 experience;
+    struct Pokemon pokemon;
+
+    GetBoxMonNickname(&daycareMon->mon, gStringVar1);
+    species = GetBoxMonData(&daycareMon->mon, MON_DATA_SPECIES);
+    BoxMonToMon(&daycareMon->mon, &pokemon);
+
+    if (GetMonData(&pokemon, MON_DATA_LEVEL) != MAX_LEVEL)
+    {
+        experience = GetMonData(&pokemon, MON_DATA_EXP) + daycareMon->steps;
+        SetMonData(&pokemon, MON_DATA_EXP, &experience);
+        ApplyDaycareExperience(&pokemon);
+    }
+
+    gPlayerParty[PARTY_SIZE - 1] = pokemon;
+    if (daycareMon->mail.message.itemId)
+    {
+        GiveMailToMon(&gPlayerParty[PARTY_SIZE - 1], &daycareMon->mail.message);
+        ClearDaycareMonMail(&daycareMon->mail);
+    }
+
+    ZeroBoxMonData(&daycareMon->mon);
+    daycareMon->steps = 0;
+    CompactPartySlots();
+    CalculatePlayerPartyCount();
+    return species;
 }
 
-__attribute__((naked)) void TakeSelectedPokemonMonFromDaycareShiftSlots(void)
+static u16 TakeSelectedPokemonMonFromDaycareShiftSlots(struct DayCare *daycare, u8 slotId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	bl TakeSelectedPokemonFromDaycare\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ShiftDaycareSlots\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 species = TakeSelectedPokemonFromDaycare(&daycare->mons[slotId]);
+    ShiftDaycareSlots(daycare);
+    return species;
 }
 
-__attribute__((naked)) u16 TakePokemonFromDaycare()
+u16 TakePokemonFromDaycare(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0806F838\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0806F83C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0806F840\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl TakeSelectedPokemonMonFromDaycareShiftSlots\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F838: .4byte gSaveBlock1Ptr\n\t"
-        "_0806F83C: .4byte 0x00003030\n\t"
-        "_0806F840: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
+    return TakeSelectedPokemonMonFromDaycareShiftSlots(&gSaveBlock1Ptr->daycare, gSpecialVar_0x8004);
 }
 
-__attribute__((naked)) void GetLevelAfterDaycareSteps(void)
+static u8 GetLevelAfterDaycareSteps(struct BoxPokemon *mon, u32 steps)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x54\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x50\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x19\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	str r0, [sp, #0x50]\n\t"
-        "	add r2, sp, #0x50\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x19\n\t"
-        "	bl SetBoxMonData\n\t"
-        "	mov r0, sp\n\t"
-        "	bl GetLevelFromBoxMonExp\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	add sp, #0x54\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct BoxPokemon tempMon = *mon;
+
+    u32 experience = GetBoxMonData(mon, MON_DATA_EXP) + steps;
+    SetBoxMonData(&tempMon, MON_DATA_EXP,  &experience);
+    return GetLevelFromBoxMonExp(&tempMon);
 }
 
-__attribute__((naked)) void GetNumLevelsGainedFromSteps(void)
+static u8 GetNumLevelsGainedFromSteps(struct DaycareMon *daycareMon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	bl GetLevelFromBoxMonExp\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x88\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetLevelAfterDaycareSteps\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 levelBefore;
+    u8 levelAfter;
+
+    levelBefore = GetLevelFromBoxMonExp(&daycareMon->mon);
+    levelAfter = GetLevelAfterDaycareSteps(&daycareMon->mon, daycareMon->steps);
+    return levelAfter - levelBefore;
 }
 
-__attribute__((naked)) void GetNumLevelsGainedForDaycareMon(void)
+static u8 GetNumLevelsGainedForDaycareMon(struct DaycareMon *daycareMon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	bl GetNumLevelsGainedFromSteps\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0806F8D8\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, _0806F8DC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetBoxMonNickname\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F8D8: .4byte gStringVar2\n\t"
-        "_0806F8DC: .4byte gStringVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 numLevelsGained = GetNumLevelsGainedFromSteps(daycareMon);
+    ConvertIntToDecimalStringN(gStringVar2, numLevelsGained, STR_CONV_MODE_LEFT_ALIGN, 2);
+    GetBoxMonNickname(&daycareMon->mon, gStringVar1);
+    return numLevelsGained;
 }
 
-__attribute__((naked)) void GetDaycareCostForSelectedMon(void)
+static u32 PrepareDaycareCostStringForSelectedMon(struct DaycareMon *daycareMon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	bl GetNumLevelsGainedFromSteps\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _0806F910\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetBoxMonNickname\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	adds r4, #0x64\n\t"
-        "	ldr r0, _0806F914\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F910: .4byte gStringVar1\n\t"
-        "_0806F914: .4byte gStringVar2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void PrepareDaycareCostStringForMon(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r2, #0x8c\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetDaycareCostForSelectedMon\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 cost;
+
+    u8 numLevelsGained = GetNumLevelsGainedFromSteps(daycareMon);
+    GetBoxMonNickname(&daycareMon->mon, gStringVar1);
+    cost = 100 + 100 * numLevelsGained;
+    ConvertIntToDecimalStringN(gStringVar2, cost, STR_CONV_MODE_LEFT_ALIGN, 5);
+    return cost;
 }
 
-
-__attribute__((naked)) void GetDaycareCostAndPrepareString(void)
+static u16 PrepareDaycareCostStringForMon(struct DayCare *daycare, u8 slotId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0806F94C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0806F950\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0806F954\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl PrepareDaycareCostStringForMon\n\t"
-        "	ldr r1, _0806F958\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F94C: .4byte gSaveBlock1Ptr\n\t"
-        "_0806F950: .4byte 0x00003030\n\t"
-        "_0806F954: .4byte gSpecialVar_0x8004\n\t"
-        "_0806F958: .4byte gSpecialVar_0x8005\n\t"
-        ".syntax divided\n\t"
-    );
+    return PrepareDaycareCostStringForSelectedMon(&daycare->mons[slotId]);
 }
 
-__attribute__((naked)) void Debug_AddDaycareSteps(void)
+void GetDaycareCostAndPrepareString(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _0806F97C\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, _0806F980\n\t"
-        "	adds r3, r2, r1\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	ldr r1, _0806F984\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F97C: .4byte gSaveBlock1Ptr\n\t"
-        "_0806F980: .4byte 0x000030B8\n\t"
-        "_0806F984: .4byte 0x00003144\n\t"
-        ".syntax divided\n\t"
-    );
+    gSpecialVar_0x8005 = PrepareDaycareCostStringForMon(&gSaveBlock1Ptr->daycare, gSpecialVar_0x8004);
 }
 
-__attribute__((naked)) u8 GetNumLevelsGainedFromDaycare()
+static void UNUSED Debug_AddDaycareSteps(u16 numSteps)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _0806F9AC\n\t"
-        "	ldr r5, _0806F9B0\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	movs r4, #0x8c\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	ldr r0, _0806F9B4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0806F9B8\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0806F9CE\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F9AC: .4byte gSaveBlock1Ptr\n\t"
-        "_0806F9B0: .4byte gSpecialVar_0x8004\n\t"
-        "_0806F9B4: .4byte 0x00003030\n\t"
-        "_0806F9B8:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	muls r1, r4, r1\n\t"
-        "	ldr r0, _0806F9D4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetNumLevelsGainedForDaycareMon\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_0806F9CE:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0806F9D4: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock1Ptr->daycare.mons[0].steps += numSteps;
+    gSaveBlock1Ptr->daycare.mons[1].steps += numSteps;
 }
 
-__attribute__((naked)) void ClearDaycareMonMail(void)
+u8 GetNumLevelsGainedFromDaycare(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #7\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x2b\n\t"
-        "_0806F9E2:\n\t"
-        "	strb r3, [r1]\n\t"
-        "	subs r1, #1\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _0806F9E2\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x2c\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x36\n\t"
-        "_0806F9F6:\n\t"
-        "	strb r3, [r1]\n\t"
-        "	subs r1, #1\n\t"
-        "	cmp r1, r2\n\t"
-        "	bge _0806F9F6\n\t"
-        "	bl ClearMail\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (GetBoxMonData(&gSaveBlock1Ptr->daycare.mons[gSpecialVar_0x8004].mon, MON_DATA_SPECIES) != 0)
+        return GetNumLevelsGainedForDaycareMon(&gSaveBlock1Ptr->daycare.mons[gSpecialVar_0x8004]);
+
+    return 0;
 }
 
-__attribute__((naked)) void ClearDaycareMon(void)
+static void ClearDaycareMonMail(struct DaycareMail *mail)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl ZeroBoxMonData\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x88\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r4, #0x50\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearDaycareMonMail\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < PLAYER_NAME_LENGTH + 1; i++)
+        mail->otName[i] = 0;
+    for (i = 0; i < POKEMON_NAME_STORAGE_LENGTH + 1; i++)
+        mail->monName[i] = 0;
+
+    ClearMail(&mail->message);
 }
 
-__attribute__((naked)) void ClearAllDaycareData(void)
+static void ClearDaycareMon(struct DaycareMon *daycareMon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r6, #0x8c\n\t"
-        "_0806FA30:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	bl ClearDaycareMon\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _0806FA30\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r2, #0x8e\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    ZeroBoxMonData(&daycareMon->mon);
+    daycareMon->steps = 0;
+    ClearDaycareMonMail(&daycareMon->mail);
 }
 
-__attribute__((naked)) void GetEggSpecies(void)
+static void UNUSED ClearAllDaycareData(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _0806FA88\n\t"
-        "	mov ip, r0\n\t"
-        "_0806FA6E:\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r6, #1\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #9\n\t"
-        "	movs r5, #0x28\n\t"
-        "	mov r3, ip\n\t"
-        "	adds r3, #0x28\n\t"
-        "_0806FA7C:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrh r0, [r3, #4]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0806FA8C\n\t"
-        "	lsrs r2, r4, #0x10\n\t"
-        "	b _0806FAB8\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FA88: .4byte gEvolutionTable\n\t"
-        "_0806FA8C:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #4\n\t"
-        "	bgt _0806FAA2\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	add r0, ip\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0806FA8C\n\t"
-        "	lsrs r2, r4, #0x10\n\t"
-        "	movs r7, #1\n\t"
-        "_0806FAA2:\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _0806FAB8\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r5, #0x28\n\t"
-        "	adds r3, #0x28\n\t"
-        "	adds r6, #1\n\t"
-        "	ldr r0, _0806FAD8\n\t"
-        "	cmp r6, r0\n\t"
-        "	ble _0806FA7C\n\t"
-        "_0806FAB8:\n\t"
-        "	movs r0, #0xce\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _0806FACA\n\t"
-        "	movs r0, #1\n\t"
-        "	add r8, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #4\n\t"
-        "	ble _0806FA6E\n\t"
-        "_0806FACA:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FAD8: .4byte SPECIAL_BufferTMHMMoveName\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+        ClearDaycareMon(&daycare->mons[i]);
+
+    daycare->offspringPersonality = 0;
+    daycare->stepCounter = 0;
 }
 
-__attribute__((naked)) void GetSlotToInheritNature(void)
+// Determines what the species of an Egg would be based on the given species.
+// It determines this by working backwards through the evolution chain of the
+// given species.
+static u16 GetEggSpecies(u16 species)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	movs r7, #1\n\t"
-        "	rsbs r7, r7, #0\n\t"
-        "	movs r4, #0\n\t"
-        "_0806FAE8:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	bl GetBoxMonGender\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	bne _0806FAFC\n\t"
-        "	adds r7, r4, #0\n\t"
-        "_0806FAFC:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #1\n\t"
-        "	ble _0806FAE8\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #0\n\t"
-        "_0806FB06:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	add r1, sp\n\t"
-        "	str r0, [r1]\n\t"
-        "	cmp r0, #0x84\n\t"
-        "	bne _0806FB20\n\t"
-        "	adds r5, #1\n\t"
-        "	adds r7, r4, #0\n\t"
-        "_0806FB20:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #1\n\t"
-        "	ble _0806FB06\n\t"
-        "	cmp r5, #2\n\t"
-        "	bne _0806FB3A\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _0806FB5C\n\t"
-        "	movs r7, #1\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _0806FB3A\n\t"
-        "	movs r7, #0\n\t"
-        "_0806FB3A:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0xc3\n\t"
-        "	bne _0806FB56\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _0806FB5C\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _0806FB60\n\t"
-        "_0806FB56:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0806FB62\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FB5C: .4byte 0x7FFE0000\n\t"
-        "_0806FB60:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "_0806FB62:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    int i, j, k;
+    bool8 found;
+
+    // Working backwards up to 5 times seems arbitrary, since the maximum number
+    // of times would only be 3 for 3-stage evolutions.
+    for (i = 0; i < EVOS_PER_MON; i++)
+    {
+        found = FALSE;
+        for (j = 1; j < NUM_SPECIES; j++)
+        {
+            for (k = 0; k < EVOS_PER_MON; k++)
+            {
+                if (gEvolutionTable[j][k].targetSpecies == species)
+                {
+                    species = j;
+                    found = TRUE;
+                    break;
+                }
+            }
+
+            if (found)
+                break;
+        }
+
+        if (j == NUM_SPECIES)
+            break;
+    }
+
+    return species;
 }
 
-__attribute__((naked)) void _TriggerPendingDaycareEgg(void)
+static s32 GetParentToInheritNature(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _0806FBB0\n\t"
-        "	ldrh r0, [r0, #0x24]\n\t"
-        "	bl SeedRng2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetSlotToInheritNature\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bge _0806FBB8\n\t"
-        "	bl Random2\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r5, r5, r1\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _0806FBB4\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r0, #1\n\t"
-        "	orrs r4, r0\n\t"
-        "	str r4, [r5]\n\t"
-        "	b _0806FC04\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FBB0: .4byte gMain\n\t"
-        "_0806FBB4: .4byte 0x0000FFFE\n\t"
-        "_0806FBB8:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	bl GetNatureFromPersonality\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "_0806FBCE:\n\t"
-        "	bl Random2\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	orrs r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetNatureFromPersonality\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r7, r0\n\t"
-        "	bne _0806FBF2\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0806FBFC\n\t"
-        "_0806FBF2:\n\t"
-        "	adds r6, #1\n\t"
-        "	movs r0, #0x96\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	cmp r6, r0\n\t"
-        "	ble _0806FBCE\n\t"
-        "_0806FBFC:\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	str r4, [r0]\n\t"
-        "_0806FC04:\n\t"
-        "	movs r0, #0x86\n\t"
-        "	bl FlagSet\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 species[DAYCARE_MON_COUNT];
+    s32 i;
+    s32 dittoCount;
+    s32 parent = -1;
+
+    // search for female gender
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        if (GetBoxMonGender(&daycare->mons[i].mon) == MON_FEMALE)
+            parent = i;
+    }
+
+    // search for ditto
+    for (dittoCount = 0, i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        species[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES);
+        if (species[i] == SPECIES_DITTO)
+            dittoCount++, parent = i;
+    }
+
+    // coin flip on ...two Dittos
+    if (dittoCount == DAYCARE_MON_COUNT)
+    {
+        if (Random() >= USHRT_MAX / 2)
+            parent = 0;
+        else
+            parent = 1;
+    }
+
+    // Don't inherit nature if not holding Everstone
+    if (GetBoxMonData(&daycare->mons[parent].mon, MON_DATA_HELD_ITEM) != ITEM_EVERSTONE
+        || Random() >= USHRT_MAX / 2)
+    {
+        return -1;
+    }
+
+    return parent;
 }
 
-__attribute__((naked)) void _TriggerPendingDaycareMaleEgg(void)
+static void _TriggerPendingDaycareEgg(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r0, #0x86\n\t"
-        "	bl FlagSet\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 parent;
+    s32 natureTries = 0;
+
+    SeedRng2(gMain.vblankCounter2);
+    parent = GetParentToInheritNature(daycare);
+
+    // don't inherit nature
+    if (parent < 0)
+    {
+        daycare->offspringPersonality = (Random2() << 16) | ((Random() % 0xfffe) + 1);
+    }
+    // inherit nature
+    else
+    {
+        u8 wantedNature = GetNatureFromPersonality(GetBoxMonData(&daycare->mons[parent].mon, MON_DATA_PERSONALITY, NULL));
+        u32 personality;
+
+        do
+        {
+            personality = (Random2() << 16) | (Random());
+            if (wantedNature == GetNatureFromPersonality(personality) && personality != 0)
+                break; // found a personality with the same nature
+
+            natureTries++;
+        } while (natureTries <= 2400);
+
+        daycare->offspringPersonality = personality;
+    }
+
+    FlagSet(FLAG_PENDING_DAYCARE_EGG);
 }
 
-__attribute__((naked)) void TriggerPendingDaycareEgg()
+// Functionally unused
+static void _TriggerPendingDaycareMaleEgg(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0806FC4C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0806FC50\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl _TriggerPendingDaycareEgg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FC4C: .4byte gSaveBlock1Ptr\n\t"
-        "_0806FC50: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    daycare->offspringPersonality = (Random()) | (EGG_GENDER_MALE);
+    FlagSet(FLAG_PENDING_DAYCARE_EGG);
 }
 
-__attribute__((naked)) void TriggerPendingDaycareMaleEgg(void)
+void TriggerPendingDaycareEgg(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0806FC68\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0806FC6C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl _TriggerPendingDaycareMaleEgg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FC68: .4byte gSaveBlock1Ptr\n\t"
-        "_0806FC6C: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    _TriggerPendingDaycareEgg(&gSaveBlock1Ptr->daycare);
 }
 
-__attribute__((naked)) void RemoveIVIndexFromList(void)
+static void UNUSED TriggerPendingDaycareMaleEgg(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "_0806FC82:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #5\n\t"
-        "	ble _0806FC82\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #0\n\t"
-        "_0806FC96:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0806FCA8\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r3, #1\n\t"
-        "_0806FCA8:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #5\n\t"
-        "	ble _0806FC96\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    _TriggerPendingDaycareMaleEgg(&gSaveBlock1Ptr->daycare);
 }
 
-__attribute__((naked)) void InheritIVs(void)
+// Removes the selected index from the given IV list and shifts the remaining
+// elements to the left.
+static void RemoveIVIndexFromList(u8 *ivs, u8 selectedIv)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r5, #0\n\t"
-        "	add r1, sp, #4\n\t"
-        "	add r7, sp, #0xc\n\t"
-        "	adds r2, r1, #0\n\t"
-        "_0806FCCE:\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strb r5, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #5\n\t"
-        "	bls _0806FCCE\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "_0806FCE0:\n\t"
-        "	bl Random\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r4, r1, r5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #6\n\t"
-        "	subs r1, r1, r5\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r4]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl RemoveIVIndexFromList\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #2\n\t"
-        "	bls _0806FCE0\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #1\n\t"
-        "_0806FD10:\n\t"
-        "	bl Random\n\t"
-        "	adds r1, r7, r5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ands r0, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #2\n\t"
-        "	bls _0806FD10\n\t"
-        "	movs r5, #0\n\t"
-        "_0806FD2A:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _0806FE06\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0806FD40\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FD40: .4byte _0806FD44\n\t"
-        "_0806FD44:\n\t"
-        "	.4byte _0806FD5C\n\t"
-        "	.4byte _0806FD7A\n\t"
-        "	.4byte _0806FD94\n\t"
-        "	.4byte _0806FDAE\n\t"
-        "	.4byte _0806FDC8\n\t"
-        "	.4byte _0806FDE8\n\t"
-        "_0806FD5C:\n\t"
-        "	adds r0, r7, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0x27\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r1, #0x27\n\t"
-        "	bl SetMonData\n\t"
-        "	b _0806FE06\n\t"
-        "_0806FD7A:\n\t"
-        "	add r4, sp, #0x10\n\t"
-        "	adds r0, r7, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0x28\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	strb r0, [r4]\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r1, #0x28\n\t"
-        "	b _0806FDE0\n\t"
-        "_0806FD94:\n\t"
-        "	add r4, sp, #0x10\n\t"
-        "	adds r0, r7, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0x29\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	strb r0, [r4]\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r1, #0x29\n\t"
-        "	b _0806FDE0\n\t"
-        "_0806FDAE:\n\t"
-        "	add r4, sp, #0x10\n\t"
-        "	adds r0, r7, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0x2a\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	strb r0, [r4]\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r1, #0x2a\n\t"
-        "	b _0806FDE0\n\t"
-        "_0806FDC8:\n\t"
-        "	add r4, sp, #0x10\n\t"
-        "	adds r0, r7, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0x2b\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	strb r0, [r4]\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r1, #0x2b\n\t"
-        "_0806FDE0:\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl SetMonData\n\t"
-        "	b _0806FE06\n\t"
-        "_0806FDE8:\n\t"
-        "	add r4, sp, #0x10\n\t"
-        "	adds r0, r7, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	strb r0, [r4]\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl SetMonData\n\t"
-        "_0806FE06:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #2\n\t"
-        "	bls _0806FD2A\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+    u8 temp[NUM_STATS];
+
+    ivs[selectedIv] = 0xFF;
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        temp[i] = ivs[i];
+    }
+
+    j = 0;
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        if (temp[i] != 0xFF)
+            ivs[j++] = temp[i];
+    }
 }
 
-__attribute__((naked)) void GetEggMoves(void)
+static void InheritIVs(struct Pokemon *egg, struct DayCare *daycare)
+{
+    u8 i;
+    u8 selectedIvs[INHERITED_IV_COUNT];
+    u8 availableIVs[NUM_STATS];
+    u8 whichParents[INHERITED_IV_COUNT];
+    u8 iv;
+
+    // Initialize a list of IV indices.
+    for (i = 0; i < NUM_STATS; i++)
+    {
+        availableIVs[i] = i;
+    }
+
+    // Select the 3 IVs that will be inherited.
+    for (i = 0; i < INHERITED_IV_COUNT; i++)
+    {
+        // Randomly pick an IV from the available list and stop from being chosen again.
+        // BUG: Instead of removing the IV that was just picked, this
+        // removes position 0 (HP) then position 1 (DEF), then position 2. This is why HP and DEF
+        // have a lower chance to be inherited in Emerald and why the IV picked for inheritance can
+        // be repeated. Amusingly, FRLG and RS also got this wrong. They remove selectedIvs[i], which
+        // is not an index! This means that it can sometimes remove the wrong stat.
+        #ifndef BUGFIX
+        selectedIvs[i] = availableIVs[Random() % (NUM_STATS - i)];
+        RemoveIVIndexFromList(availableIVs, i);
+        #else
+        u8 index = Random() % (NUM_STATS - i);
+        selectedIvs[i] = availableIVs[index];
+        RemoveIVIndexFromList(availableIVs, index);
+        #endif
+    }
+
+    // Determine which parent each of the selected IVs should inherit from.
+    for (i = 0; i < INHERITED_IV_COUNT; i++)
+    {
+        whichParents[i] = Random() % DAYCARE_MON_COUNT;
+    }
+
+    // Set each of inherited IVs on the egg mon.
+    for (i = 0; i < INHERITED_IV_COUNT; i++)
+    {
+        switch (selectedIvs[i])
+        {
+            case 0:
+                iv = GetBoxMonData(&daycare->mons[whichParents[i]].mon, MON_DATA_HP_IV);
+                SetMonData(egg, MON_DATA_HP_IV, &iv);
+                break;
+            case 1:
+                iv = GetBoxMonData(&daycare->mons[whichParents[i]].mon, MON_DATA_ATK_IV);
+                SetMonData(egg, MON_DATA_ATK_IV, &iv);
+                break;
+            case 2:
+                iv = GetBoxMonData(&daycare->mons[whichParents[i]].mon, MON_DATA_DEF_IV);
+                SetMonData(egg, MON_DATA_DEF_IV, &iv);
+                break;
+            case 3:
+                iv = GetBoxMonData(&daycare->mons[whichParents[i]].mon, MON_DATA_SPEED_IV);
+                SetMonData(egg, MON_DATA_SPEED_IV, &iv);
+                break;
+            case 4:
+                iv = GetBoxMonData(&daycare->mons[whichParents[i]].mon, MON_DATA_SPATK_IV);
+                SetMonData(egg, MON_DATA_SPATK_IV, &iv);
+                break;
+            case 5:
+                iv = GetBoxMonData(&daycare->mons[whichParents[i]].mon, MON_DATA_SPDEF_IV);
+                SetMonData(egg, MON_DATA_SPDEF_IV, &iv);
+                break;
+        }
+    }
+}
+
+// Counts the number of egg moves a Pokémon learns and stores the moves in
+// the given array.
+static __attribute__((naked)) u8 GetEggMoves(struct Pokemon *pokemon, u16 *eggMoves)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1566,2031 +698,662 @@ __attribute__((naked)) void GetEggMoves(void)
     );
 }
 
-__attribute__((naked)) void BuildEggMoveset(void)
+static void BuildEggMoveset(struct Pokemon *egg, struct BoxPokemon *father, struct BoxPokemon *mother)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	mov sl, r1\n\t"
-        "	mov sb, r2\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r5, _0806FFCC\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r4, _0806FFD0\n\t"
-        "	ldr r3, _0806FFD4\n\t"
-        "_0806FEE8:\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _0806FEE8\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r2, _0806FFD8\n\t"
-        "	movs r1, #0\n\t"
-        "_0806FF06:\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #9\n\t"
-        "	bls _0806FF06\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r2, _0806FFDC\n\t"
-        "	movs r1, #0\n\t"
-        "_0806FF1C:\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #0x31\n\t"
-        "	bls _0806FF1C\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _0806FFDC\n\t"
-        "	bl GetLevelUpMovesBySpecies\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r1, _0806FFD0\n\t"
-        "	mov r8, r1\n\t"
-        "_0806FF4A:\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	adds r5, #0xd\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	ldr r1, _0806FFCC\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _0806FF4A\n\t"
-        "	ldr r1, _0806FFD8\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl GetEggMoves\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r6, #0\n\t"
-        "_0806FF86:\n\t"
-        "	ldr r0, _0806FFD0\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0806FFFC\n\t"
-        "	movs r5, #0\n\t"
-        "	cmp r5, r8\n\t"
-        "	bhs _0806FFEE\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	ldr r2, _0806FFE0\n\t"
-        "_0806FF9E:\n\t"
-        "	ldr r0, _0806FFD8\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0806FFE4\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	bl GiveMoveToMon\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0806FFEE\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl DeleteFirstMoveAndGiveMoveToMon\n\t"
-        "	b _0806FFEE\n\t"
-        "	.align 2, 0\n\t"
-        "_0806FFCC: .4byte sHatchedEggMotherMoves\n\t"
-        "_0806FFD0: .4byte sHatchedEggFatherMoves\n\t"
-        "_0806FFD4: .4byte sHatchedEggFinalMoves\n\t"
-        "_0806FFD8: .4byte sHatchedEggEggMoves\n\t"
-        "_0806FFDC: .4byte sHatchedEggLevelUpMoves\n\t"
-        "_0806FFE0: .4byte 0x0000FFFF\n\t"
-        "_0806FFE4:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, r8\n\t"
-        "	blo _0806FF9E\n\t"
-        "_0806FFEE:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r3, _08070118\n\t"
-        "	mov sb, r3\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _0806FF86\n\t"
-        "_0806FFFC:\n\t"
-        "	movs r6, #0\n\t"
-        "_0806FFFE:\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r6, #1\n\t"
-        "	mov r8, r6\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08070060\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _08070118\n\t"
-        "	adds r4, r2, r0\n\t"
-        "	ldr r6, _0807011C\n\t"
-        "	mov sb, r0\n\t"
-        "_0807001A:\n\t"
-        "	ldr r3, _08070120\n\t"
-        "	adds r0, r5, r3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl ItemIdToBattleMoveId\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08070056\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl CanMonLearnTMHM\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08070056\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl GiveMoveToMon\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r6\n\t"
-        "	bne _08070056\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl DeleteFirstMoveAndGiveMoveToMon\n\t"
-        "_08070056:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #0x39\n\t"
-        "	bls _0807001A\n\t"
-        "_08070060:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _0806FFFE\n\t"
-        "	movs r6, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldr r3, _08070124\n\t"
-        "	mov sl, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080700CA\n\t"
-        "	mov r4, sb\n\t"
-        "	ldr r0, _08070128\n\t"
-        "	mov sb, r0\n\t"
-        "	mov ip, sl\n\t"
-        "_08070080:\n\t"
-        "	movs r5, #0\n\t"
-        "	lsls r2, r6, #1\n\t"
-        "	adds r6, #1\n\t"
-        "	mov r8, r6\n\t"
-        "	adds r3, r2, r4\n\t"
-        "_0807008A:\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	add r0, sb\n\t"
-        "	ldrh r2, [r3]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080700AC\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080700AC\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	add r1, ip\n\t"
-        "	strh r2, [r1]\n\t"
-        "_080700AC:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _0807008A\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #3\n\t"
-        "	bhi _080700CA\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08070080\n\t"
-        "_080700CA:\n\t"
-        "	movs r6, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08070154\n\t"
-        "_080700D4:\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r3, r6, #1\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhs _0807013C\n\t"
-        "	ldr r2, _0807011C\n\t"
-        "_080700E2:\n\t"
-        "	ldr r1, _0807012C\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08070130\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	mov r3, sl\n\t"
-        "	adds r4, r0, r3\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08070130\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	bl GiveMoveToMon\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0807013C\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl DeleteFirstMoveAndGiveMoveToMon\n\t"
-        "	b _0807013C\n\t"
-        "	.align 2, 0\n\t"
-        "_08070118: .4byte sHatchedEggFatherMoves\n\t"
-        "_0807011C: .4byte 0x0000FFFF\n\t"
-        "_08070120: .4byte SPECIAL_FoundAbandonedShipRoom4Key\n\t"
-        "_08070124: .4byte sHatchedEggFinalMoves\n\t"
-        "_08070128: .4byte sHatchedEggMotherMoves\n\t"
-        "_0807012C: .4byte sHatchedEggLevelUpMoves\n\t"
-        "_08070130:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	cmp r5, r0\n\t"
-        "	blo _080700E2\n\t"
-        "_0807013C:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #3\n\t"
-        "	bhi _08070154\n\t"
-        "	ldr r0, _08070164\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	mov sl, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080700D4\n\t"
-        "_08070154:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070164: .4byte sHatchedEggFinalMoves\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 numSharedParentMoves;
+    u32 numLevelUpMoves;
+    u16 numEggMoves;
+    u16 i, j;
+
+    numSharedParentMoves = 0;
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        sHatchedEggMotherMoves[i] = MOVE_NONE;
+        sHatchedEggFatherMoves[i] = MOVE_NONE;
+        sHatchedEggFinalMoves[i] = MOVE_NONE;
+    }
+    for (i = 0; i < EGG_MOVES_ARRAY_COUNT; i++)
+        sHatchedEggEggMoves[i] = MOVE_NONE;
+    for (i = 0; i < EGG_LVL_UP_MOVES_ARRAY_COUNT; i++)
+        sHatchedEggLevelUpMoves[i] = MOVE_NONE;
+
+    numLevelUpMoves = GetLevelUpMovesBySpecies(GetMonData(egg, MON_DATA_SPECIES), sHatchedEggLevelUpMoves);
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        sHatchedEggFatherMoves[i] = GetBoxMonData(father, MON_DATA_MOVE1 + i);
+        sHatchedEggMotherMoves[i] = GetBoxMonData(mother, MON_DATA_MOVE1 + i);
+    }
+
+    numEggMoves = GetEggMoves(egg, sHatchedEggEggMoves);
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (sHatchedEggFatherMoves[i] != MOVE_NONE)
+        {
+            for (j = 0; j < numEggMoves; j++)
+            {
+                if (sHatchedEggFatherMoves[i] == sHatchedEggEggMoves[j])
+                {
+                    if (GiveMoveToMon(egg, sHatchedEggFatherMoves[i]) == MON_HAS_MAX_MOVES)
+                        DeleteFirstMoveAndGiveMoveToMon(egg, sHatchedEggFatherMoves[i]);
+                    break;
+                }
+            }
+        }
+        else
+        {
+            break;
+        }
+    }
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (sHatchedEggFatherMoves[i] != MOVE_NONE)
+        {
+            for (j = 0; j < NUM_TECHNICAL_MACHINES + NUM_HIDDEN_MACHINES; j++)
+            {
+                if (sHatchedEggFatherMoves[i] == ItemIdToBattleMoveId(ITEM_TM01 + j) && CanMonLearnTMHM(egg, j))
+                {
+                    if (GiveMoveToMon(egg, sHatchedEggFatherMoves[i]) == MON_HAS_MAX_MOVES)
+                        DeleteFirstMoveAndGiveMoveToMon(egg, sHatchedEggFatherMoves[i]);
+                }
+            }
+        }
+    }
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (sHatchedEggFatherMoves[i] == MOVE_NONE)
+            break;
+        for (j = 0; j < MAX_MON_MOVES; j++)
+        {
+            if (sHatchedEggFatherMoves[i] == sHatchedEggMotherMoves[j] && sHatchedEggFatherMoves[i] != MOVE_NONE)
+                sHatchedEggFinalMoves[numSharedParentMoves++] = sHatchedEggFatherMoves[i];
+        }
+    }
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (sHatchedEggFinalMoves[i] == MOVE_NONE)
+            break;
+        for (j = 0; j < numLevelUpMoves; j++)
+        {
+            if (sHatchedEggLevelUpMoves[j] != MOVE_NONE && sHatchedEggFinalMoves[i] == sHatchedEggLevelUpMoves[j])
+            {
+                if (GiveMoveToMon(egg, sHatchedEggFinalMoves[i]) == MON_HAS_MAX_MOVES)
+                    DeleteFirstMoveAndGiveMoveToMon(egg, sHatchedEggFinalMoves[i]);
+                break;
+            }
+        }
+    }
 }
 
-void RemoveEggFromDayCare(struct DayCare *daycare)
+static void RemoveEggFromDayCare(struct DayCare *daycare)
 {
     daycare->offspringPersonality = 0;
     daycare->stepCounter = 0;
 }
 
-
-__attribute__((naked)) void RejectEggFromDayCare()
+void RejectEggFromDayCare(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08070194\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08070198\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl RemoveEggFromDayCare\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070194: .4byte gSaveBlock1Ptr\n\t"
-        "_08070198: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    RemoveEggFromDayCare(&gSaveBlock1Ptr->daycare);
 }
 
-__attribute__((naked)) void AlterEggSpeciesWithIncenseItem(void)
+static void AlterEggSpeciesWithIncenseItem(u16 *species, struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	movs r7, #0xb4\n\t"
-        "	lsls r7, r7, #1\n\t"
-        "	cmp r1, r7\n\t"
-        "	beq _080701B4\n\t"
-        "	movs r0, #0xaf\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080701F6\n\t"
-        "_080701B4:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x8c\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r0, r7\n\t"
-        "	bne _080701E0\n\t"
-        "	cmp r6, #0xdd\n\t"
-        "	beq _080701E0\n\t"
-        "	cmp r2, #0xdd\n\t"
-        "	beq _080701E0\n\t"
-        "	movs r0, #0xca\n\t"
-        "	strh r0, [r4]\n\t"
-        "_080701E0:\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	movs r0, #0xaf\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080701F6\n\t"
-        "	cmp r6, #0xdc\n\t"
-        "	beq _080701F6\n\t"
-        "	cmp r2, #0xdc\n\t"
-        "	beq _080701F6\n\t"
-        "	movs r0, #0xb7\n\t"
-        "	strh r0, [r4]\n\t"
-        "_080701F6:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 motherItem, fatherItem;
+    if (*species == SPECIES_WYNAUT || *species == SPECIES_AZURILL)
+    {
+        motherItem = GetBoxMonData(&daycare->mons[0].mon, MON_DATA_HELD_ITEM);
+        fatherItem = GetBoxMonData(&daycare->mons[1].mon, MON_DATA_HELD_ITEM);
+        if (*species == SPECIES_WYNAUT && motherItem != ITEM_LAX_INCENSE && fatherItem != ITEM_LAX_INCENSE)
+        {
+            *species = SPECIES_WOBBUFFET;
+        }
+
+        if (*species == SPECIES_AZURILL && motherItem != ITEM_SEA_INCENSE && fatherItem != ITEM_SEA_INCENSE)
+        {
+            *species = SPECIES_MARILL;
+        }
+    }
 }
 
-__attribute__((naked)) void GiveVoltTackleIfLightBall(void)
+static void GiveVoltTackleIfLightBall(struct Pokemon *mon, struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, #0x8c\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r5, #0xca\n\t"
-        "	beq _0807021E\n\t"
-        "	cmp r0, #0xca\n\t"
-        "	bne _0807023A\n\t"
-        "_0807021E:\n\t"
-        "	movs r4, #0xac\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GiveMoveToMon\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _08070240\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0807023A\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DeleteFirstMoveAndGiveMoveToMon\n\t"
-        "_0807023A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070240: .4byte 0xFFFF0000\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 motherItem = GetBoxMonData(&daycare->mons[0].mon, MON_DATA_HELD_ITEM);
+    u32 fatherItem = GetBoxMonData(&daycare->mons[1].mon, MON_DATA_HELD_ITEM);
+
+    if (motherItem == ITEM_LIGHT_BALL || fatherItem == ITEM_LIGHT_BALL)
+    {
+        if (GiveMoveToMon(mon, MOVE_VOLT_TACKLE) == MON_HAS_MAX_MOVES)
+            DeleteFirstMoveAndGiveMoveToMon(mon, MOVE_VOLT_TACKLE);
+    }
 }
 
-__attribute__((naked)) void DetermineEggSpeciesAndParentSlots(void)
+static u16 DetermineEggSpeciesAndParentSlots(struct DayCare *daycare, u8 *parentSlots)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "_08070256:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	adds r5, r7, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	add r1, sp\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x84\n\t"
-        "	bne _0807027E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	eors r0, r1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	strb r4, [r6, #1]\n\t"
-        "	b _08070296\n\t"
-        "_0807027E:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetBoxMonGender\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	bne _08070296\n\t"
-        "	strb r4, [r6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	eors r0, r1\n\t"
-        "	strb r0, [r6, #1]\n\t"
-        "_08070296:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _08070256\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetEggSpecies\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x1d\n\t"
-        "	bne _080702C8\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080702C8\n\t"
-        "	movs r4, #0x20\n\t"
-        "_080702C8:\n\t"
-        "	ldr r0, _0807031C\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080702E4\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080702E4\n\t"
-        "	movs r4, #0xc1\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "_080702E4:\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0x84\n\t"
-        "	bne _0807030C\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	bl GetBoxMonGender\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	beq _0807030C\n\t"
-        "	ldrb r1, [r6, #1]\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	strb r0, [r6, #1]\n\t"
-        "	strb r1, [r6]\n\t"
-        "_0807030C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0807031C: .4byte 0x183\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 species[DAYCARE_MON_COUNT];
+    u16 eggSpecies;
+
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        species[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES);
+        if (species[i] == SPECIES_DITTO)
+        {
+            parentSlots[0] = i ^ 1;
+            parentSlots[1] = i;
+        }
+        else if (GetBoxMonGender(&daycare->mons[i].mon) == MON_FEMALE)
+        {
+            parentSlots[0] = i;
+            parentSlots[1] = i ^ 1;
+        }
+    }
+
+    eggSpecies = GetEggSpecies(species[parentSlots[0]]);
+    if (eggSpecies == SPECIES_NIDORAN_F && daycare->offspringPersonality & EGG_GENDER_MALE)
+    {
+        eggSpecies = SPECIES_NIDORAN_M;
+    }
+    if (eggSpecies == SPECIES_ILLUMISE && daycare->offspringPersonality & EGG_GENDER_MALE)
+    {
+        eggSpecies = SPECIES_VOLBEAT;
+    }
+
+    // Make Ditto the "mother" slot if the other daycare mon is male.
+    if (species[parentSlots[1]] == SPECIES_DITTO && GetBoxMonGender(&daycare->mons[parentSlots[0]].mon) != MON_FEMALE)
+    {
+        u8 ditto = parentSlots[1];
+        parentSlots[1] = parentSlots[0];
+        parentSlots[0] = ditto;
+    }
+
+    return eggSpecies;
 }
 
-__attribute__((naked)) void _GiveEggFromDaycare(void)
+static void _GiveEggFromDaycare(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x6c\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	add r5, sp, #0x64\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl DetermineEggSpeciesAndParentSlots\n\t"
-        "	add r4, sp, #0x68\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl AlterEggSpeciesWithIncenseItem\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl SetInitialEggData\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl InheritIVs\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	movs r2, #0x8c\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	muls r2, r0, r2\n\t"
-        "	adds r2, r6, r2\n\t"
-        "	mov r0, sp\n\t"
-        "	bl BuildEggMoveset\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	cmp r0, #0xac\n\t"
-        "	bne _08070370\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl GiveVoltTackleIfLightBall\n\t"
-        "_08070370:\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #0x6a\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r0, _080703A8\n\t"
-        "	movs r1, #0xfa\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	bl CompactPartySlots\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl RemoveEggFromDayCare\n\t"
-        "	add sp, #0x6c\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080703A8: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
+    struct Pokemon egg;
+    u16 species;
+    u8 parentSlots[DAYCARE_MON_COUNT];
+    bool8 isEgg;
+
+    species = DetermineEggSpeciesAndParentSlots(daycare, parentSlots);
+    AlterEggSpeciesWithIncenseItem(&species, daycare);
+    SetInitialEggData(&egg, species, daycare);
+    InheritIVs(&egg, daycare);
+    BuildEggMoveset(&egg, &daycare->mons[parentSlots[1]].mon, &daycare->mons[parentSlots[0]].mon);
+
+    if (species == SPECIES_PICHU)
+        GiveVoltTackleIfLightBall(&egg, daycare);
+
+    isEgg = TRUE;
+    SetMonData(&egg, MON_DATA_IS_EGG, &isEgg);
+    gPlayerParty[PARTY_SIZE - 1] = egg;
+    CompactPartySlots();
+    CalculatePlayerPartyCount();
+    RemoveEggFromDayCare(daycare);
 }
 
-__attribute__((naked)) void CreateEgg(struct Pokemon *mon, u16 species, bool8 setHotSpringsLocation)
+void CreateEgg(struct Pokemon *mon, u16 species, bool8 setHotSpringsLocation)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #5\n\t"
-        "	movs r3, #0x20\n\t"
-        "	bl CreateMon\n\t"
-        "	movs r0, #0x12\n\t"
-        "	add r0, sp\n\t"
-        "	mov r8, r0\n\t"
-        "	strb r4, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0x26\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r2, _08070444\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl SetMonData\n\t"
-        "	lsls r2, r5, #3\n\t"
-        "	subs r2, r2, r5\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	ldr r0, _08070448\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0x24\n\t"
-        "	mov r2, r8\n\t"
-        "	bl SetMonData\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _08070428\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #0x13\n\t"
-        "	movs r0, #0xfd\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0x23\n\t"
-        "	bl SetMonData\n\t"
-        "_08070428:\n\t"
-        "	add r2, sp, #0x14\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl SetMonData\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070444: .4byte gText_EggNickname\n\t"
-        "_08070448: .4byte gSpeciesInfo + 0x11\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 metLevel;
+    u16 ball;
+    metloc_u8_t metLocation;
+    u8 isEgg;
+
+    CreateMon(mon, species, EGG_HATCH_LEVEL, USE_RANDOM_IVS, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    metLevel = 0;
+    ball = ITEM_POKE_BALL;
+    SetMonData(mon, MON_DATA_POKEBALL, &ball);
+    SetMonData(mon, MON_DATA_NICKNAME, gText_EggNickname);
+    SetMonData(mon, MON_DATA_FRIENDSHIP, &gSpeciesInfo[species].eggCycles);
+    SetMonData(mon, MON_DATA_MET_LEVEL, &metLevel);
+    if (setHotSpringsLocation)
+    {
+        metLocation = METLOC_SPECIAL_EGG;
+        SetMonData(mon, MON_DATA_MET_LOCATION, &metLocation);
+    }
+
+    isEgg = TRUE;
+    SetMonData(mon, MON_DATA_IS_EGG, &isEgg);
 }
 
-__attribute__((naked)) void SetInitialEggData(void)
+static void SetInitialEggData(struct Pokemon *mon, u16 species, struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #5\n\t"
-        "	movs r3, #0x20\n\t"
-        "	bl CreateMon\n\t"
-        "	movs r0, #0x12\n\t"
-        "	add r0, sp\n\t"
-        "	mov r8, r0\n\t"
-        "	strb r4, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x26\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	bl SetMonData\n\t"
-        "	ldr r2, _080704C8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl SetMonData\n\t"
-        "	lsls r2, r5, #3\n\t"
-        "	subs r2, r2, r5\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	ldr r0, _080704CC\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x24\n\t"
-        "	mov r2, r8\n\t"
-        "	bl SetMonData\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080704C8: .4byte gText_EggNickname\n\t"
-        "_080704CC: .4byte gSpeciesInfo + 0x11\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 personality;
+    u16 ball;
+    u8 metLevel;
+
+    personality = daycare->offspringPersonality;
+    CreateMon(mon, species, EGG_HATCH_LEVEL, USE_RANDOM_IVS, TRUE, personality, OT_ID_PLAYER_ID, 0);
+    metLevel = 0;
+    ball = ITEM_POKE_BALL;
+    SetMonData(mon, MON_DATA_POKEBALL, &ball);
+    SetMonData(mon, MON_DATA_NICKNAME, gText_EggNickname);
+    SetMonData(mon, MON_DATA_FRIENDSHIP, &gSpeciesInfo[species].eggCycles);
+    SetMonData(mon, MON_DATA_MET_LEVEL, &metLevel);
 }
 
-__attribute__((naked)) void GiveEggFromDaycare()
+void GiveEggFromDaycare(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080704E4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080704E8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl _GiveEggFromDaycare\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080704E4: .4byte gSaveBlock1Ptr\n\t"
-        "_080704E8: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    _GiveEggFromDaycare(&gSaveBlock1Ptr->daycare);
 }
 
-__attribute__((naked)) void _DoEggActions_CheckHatch(void)
+static bool8 TryProduceOrHatchEgg(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_080704F6:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08070516\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0x88\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r7, #1\n\t"
-        "_08070516:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #1\n\t"
-        "	bls _080704F6\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0807055C\n\t"
-        "	cmp r7, #2\n\t"
-        "	bne _0807055C\n\t"
-        "	subs r1, #4\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0807055C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetDaycareCompatibilityScore\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _080705B4\n\t"
-        "	bl __udivsi3\n\t"
-        "	cmp r4, r0\n\t"
-        "	bls _0807055C\n\t"
-        "	bl TriggerPendingDaycareEgg\n\t"
-        "_0807055C:\n\t"
-        "	movs r0, #0x8e\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r6, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080705E8\n\t"
-        "	bl GetEggStepsToSubtract\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _080705B8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhs _080705E8\n\t"
-        "	ldr r4, _080705BC\n\t"
-        "_08070584:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080705DC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080705DC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080705D0\n\t"
-        "	cmp r0, r6\n\t"
-        "	blo _080705C0\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	b _080705C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080705B4: .4byte 0x0000FFFF\n\t"
-        "_080705B8: .4byte gPlayerPartyCount\n\t"
-        "_080705BC: .4byte gPlayerParty\n\t"
-        "_080705C0:\n\t"
-        "	subs r0, r1, #1\n\t"
-        "_080705C2:\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	b _080705DC\n\t"
-        "_080705D0:\n\t"
-        "	ldr r0, _080705D8\n\t"
-        "	strh r5, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080705EA\n\t"
-        "	.align 2, 0\n\t"
-        "_080705D8: .4byte gSpecialVar_0x8004\n\t"
-        "_080705DC:\n\t"
-        "	adds r4, #0x64\n\t"
-        "	adds r5, #1\n\t"
-        "	ldr r0, _080705F4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	blo _08070584\n\t"
-        "_080705E8:\n\t"
-        "	movs r0, #0\n\t"
-        "_080705EA:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080705F4: .4byte gPlayerPartyCount\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i, validEggs = 0;
+
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        if (GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SANITY_HAS_SPECIES))
+            daycare->mons[i].steps++, validEggs++;
+    }
+
+    // Check if an egg should be produced
+    if (daycare->offspringPersonality == 0 && validEggs == DAYCARE_MON_COUNT && (daycare->mons[1].steps & 0xFF) == 0xFF)
+    {
+        u8 compatibility = GetDaycareCompatibilityScore(daycare);
+        if (compatibility > (Random() * 100u) / USHRT_MAX)
+            TriggerPendingDaycareEgg();
+    }
+
+    // Try to hatch Egg
+    if (++daycare->stepCounter == 255)
+    {
+        u32 eggCycles;
+        u8 toSub = GetEggCyclesToSubtract();
+
+        for (i = 0; i < gPlayerPartyCount; i++)
+        {
+            if (!GetMonData(&gPlayerParty[i], MON_DATA_IS_EGG))
+                continue;
+            if (GetMonData(&gPlayerParty[i], MON_DATA_SANITY_IS_BAD_EGG))
+                continue;
+
+            eggCycles = GetMonData(&gPlayerParty[i], MON_DATA_FRIENDSHIP);
+            if (eggCycles != 0)
+            {
+                if (eggCycles >= toSub)
+                    eggCycles -= toSub;
+                else
+                    eggCycles -= 1;
+
+                SetMonData(&gPlayerParty[i], MON_DATA_FRIENDSHIP, &eggCycles);
+            }
+            else
+            {
+                gSpecialVar_0x8004 = i;
+                return TRUE;
+            }
+        }
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) bool8 ShouldEggHatch()
+bool8 ShouldEggHatch(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08070610\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08070614\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl _DoEggActions_CheckHatch\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08070610: .4byte gSaveBlock1Ptr\n\t"
-        "_08070614: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    return TryProduceOrHatchEgg(&gSaveBlock1Ptr->daycare);
 }
 
-bool8 IsEggPending(struct DayCare *daycare)
+static bool8 IsEggPending(struct DayCare *daycare)
 {
     return (daycare->offspringPersonality != 0);
 }
 
-
-__attribute__((naked)) void _GetDaycareMonNicknames(void)
+// gStringVar1 = first mon's nickname
+// gStringVar2 = second mon's nickname
+// gStringVar3 = first mon trainer's name
+static void _GetDaycareMonNicknames(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08070656\n\t"
-        "	ldr r1, _08070674\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetBoxMonNickname\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	mov r2, sp\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	ldr r0, _08070678\n\t"
-        "	mov r1, sp\n\t"
-        "	bl StringCopy\n\t"
-        "_08070656:\n\t"
-        "	adds r4, #0x8c\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0807066C\n\t"
-        "	ldr r1, _0807067C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetBoxMonNickname\n\t"
-        "_0807066C:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070674: .4byte gStringVar1\n\t"
-        "_08070678: .4byte gStringVar3\n\t"
-        "_0807067C: .4byte gStringVar2\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 otName[max(12, PLAYER_NAME_LENGTH + 1)];
+    if (GetBoxMonData(&daycare->mons[0].mon, MON_DATA_SPECIES) != 0)
+    {
+        GetBoxMonNickname(&daycare->mons[0].mon, gStringVar1);
+        GetBoxMonData(&daycare->mons[0].mon, MON_DATA_OT_NAME, otName);
+        StringCopy(gStringVar3, otName);
+    }
+
+    if (GetBoxMonData(&daycare->mons[1].mon, MON_DATA_SPECIES) != 0)
+    {
+        GetBoxMonNickname(&daycare->mons[1].mon, gStringVar2);
+    }
 }
 
-__attribute__((naked)) u16 GetSelectedMonNicknameAndSpecies(void)
+u16 GetSelectedMonNicknameAndSpecies(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl GetCursorSelectionMonId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r5, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r4, _080706B4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080706B8\n\t"
-        "	bl GetBoxMonNickname\n\t"
-        "	bl GetCursorSelectionMonId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080706B4: .4byte gPlayerParty\n\t"
-        "_080706B8: .4byte gStringVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    GetBoxMonNickname(&gPlayerParty[GetCursorSelectionMonId()].box, gStringVar1);
+    return GetBoxMonData(&gPlayerParty[GetCursorSelectionMonId()].box, MON_DATA_SPECIES);
 }
 
-__attribute__((naked)) void GetDaycareMonNicknames()
+void GetDaycareMonNicknames(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080706D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080706D4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl _GetDaycareMonNicknames\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080706D0: .4byte gSaveBlock1Ptr\n\t"
-        "_080706D4: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    _GetDaycareMonNicknames(&gSaveBlock1Ptr->daycare);
 }
 
-__attribute__((naked)) u8 GetDaycareState()
+u8 GetDaycareState(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080706F0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080706F4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl IsEggPending\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080706F8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0807071A\n\t"
-        "	.align 2, 0\n\t"
-        "_080706F0: .4byte gSaveBlock1Ptr\n\t"
-        "_080706F4: .4byte 0x00003030\n\t"
-        "_080706F8:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08070710\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl CountPokemonInDaycare\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08070714\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0807071A\n\t"
-        "	.align 2, 0\n\t"
-        "_08070710: .4byte 0x00003030\n\t"
-        "_08070714:\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_0807071A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 numMons;
+    if (IsEggPending(&gSaveBlock1Ptr->daycare))
+    {
+        return DAYCARE_EGG_WAITING;
+    }
+
+    numMons = CountPokemonInDaycare(&gSaveBlock1Ptr->daycare);
+    if (numMons != 0)
+    {
+        return numMons + 1; // DAYCARE_ONE_MON or DAYCARE_TWO_MONS
+    }
+
+    return DAYCARE_NO_MONS;
 }
 
-__attribute__((naked)) void GetDaycarePokemonCount(void)
+static u8 UNUSED GetDaycarePokemonCount(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0807073C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08070740\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl CountPokemonInDaycare\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08070738\n\t"
-        "	movs r0, #0\n\t"
-        "_08070738:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0807073C: .4byte gSaveBlock1Ptr\n\t"
-        "_08070740: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 ret = CountPokemonInDaycare(&gSaveBlock1Ptr->daycare);
+    if (ret)
+        return ret;
+
+    return 0;
 }
 
-__attribute__((naked)) void EggGroupsOverlap(void)
+// Determine if the two given egg group lists contain any of the
+// same egg groups.
+static bool8 EggGroupsOverlap(u16 *eggGroups1, u16 *eggGroups2)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r1, r0, #0\n\t"
-        "_0807074C:\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r2, r5, #0\n\t"
-        "_08070752:\n\t"
-        "	ldrh r6, [r2]\n\t"
-        "	cmp r0, r6\n\t"
-        "	bne _0807075C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0807076E\n\t"
-        "_0807075C:\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #1\n\t"
-        "	ble _08070752\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #1\n\t"
-        "	ble _0807074C\n\t"
-        "	movs r0, #0\n\t"
-        "_0807076E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+
+    for (i = 0; i < EGG_GROUPS_PER_MON; i++)
+    {
+        for (j = 0; j < EGG_GROUPS_PER_MON; j++)
+        {
+            if (eggGroups1[i] == eggGroups2[j])
+                return TRUE;
+        }
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) void GetDaycareCompatibilityScore(void)
+static u8 GetDaycareCompatibilityScore(struct DayCare *daycare)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x30\n\t"
-        "	str r0, [sp, #0x1c]\n\t"
-        "	movs r7, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, #8\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	mov sb, r1\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r2, #0x14\n\t"
-        "	str r2, [sp, #0x24]\n\t"
-        "	subs r0, #6\n\t"
-        "	ldr r1, _08070828\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r5, [sp, #0x20]\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r6, sp\n\t"
-        "	str r2, [sp, #0x28]\n\t"
-        "	mov r2, sb\n\t"
-        "	str r2, [sp, #0x2c]\n\t"
-        "_080707A6:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	strh r0, [r5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	stm r1!, {r0}\n\t"
-        "	str r1, [sp, #0x2c]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl GetGenderFromSpeciesAndPersonality\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	stm r2!, {r0}\n\t"
-        "	str r2, [sp, #0x28]\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	strh r0, [r6]\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r0, [r0, #0x15]\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r5, #2\n\t"
-        "	movs r2, #4\n\t"
-        "	add r8, r2\n\t"
-        "	adds r6, #4\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #1\n\t"
-        "	bls _080707A6\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	beq _08070824\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	beq _08070824\n\t"
-        "	cmp r1, #0xd\n\t"
-        "	bne _0807082C\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bne _08070830\n\t"
-        "_08070824:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08070884\n\t"
-        "	.align 2, 0\n\t"
-        "_08070828: .4byte gSpeciesInfo\n\t"
-        "_0807082C:\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bne _0807083C\n\t"
-        "_08070830:\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0807087E\n\t"
-        "	b _08070882\n\t"
-        "_0807083C:\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08070824\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08070824\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	beq _08070824\n\t"
-        "	add r1, sp, #4\n\t"
-        "	mov r0, sp\n\t"
-        "	bl EggGroupsOverlap\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08070824\n\t"
-        "	ldr r0, [sp, #0x20]\n\t"
-        "	ldrh r1, [r0, #2]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08070874\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08070882\n\t"
-        "	movs r0, #0x46\n\t"
-        "	b _08070884\n\t"
-        "_08070874:\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08070882\n\t"
-        "_0807087E:\n\t"
-        "	movs r0, #0x14\n\t"
-        "	b _08070884\n\t"
-        "_08070882:\n\t"
-        "	movs r0, #0x32\n\t"
-        "_08070884:\n\t"
-        "	add sp, #0x30\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+    u16 eggGroups[DAYCARE_MON_COUNT][EGG_GROUPS_PER_MON];
+    u16 species[DAYCARE_MON_COUNT];
+    u32 trainerIds[DAYCARE_MON_COUNT];
+    u32 genders[DAYCARE_MON_COUNT];
+
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        u32 personality;
+
+        species[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_SPECIES);
+        trainerIds[i] = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_OT_ID);
+        personality = GetBoxMonData(&daycare->mons[i].mon, MON_DATA_PERSONALITY);
+        genders[i] = GetGenderFromSpeciesAndPersonality(species[i], personality);
+        eggGroups[i][0] = gSpeciesInfo[species[i]].eggGroups[0];
+        eggGroups[i][1] = gSpeciesInfo[species[i]].eggGroups[1];
+    }
+
+    // check unbreedable egg group
+    if (eggGroups[0][0] == EGG_GROUP_NO_EGGS_DISCOVERED || eggGroups[1][0] == EGG_GROUP_NO_EGGS_DISCOVERED)
+        return PARENTS_INCOMPATIBLE;
+    // two Ditto can't breed
+    if (eggGroups[0][0] == EGG_GROUP_DITTO && eggGroups[1][0] == EGG_GROUP_DITTO)
+        return PARENTS_INCOMPATIBLE;
+
+    // one parent is Ditto
+    if (eggGroups[0][0] == EGG_GROUP_DITTO || eggGroups[1][0] == EGG_GROUP_DITTO)
+    {
+        if (trainerIds[0] == trainerIds[1])
+            return PARENTS_LOW_COMPATIBILITY;
+
+        return PARENTS_MED_COMPATIBILITY;
+    }
+    // neither parent is Ditto
+    else
+    {
+        if (genders[0] == genders[1])
+            return PARENTS_INCOMPATIBLE;
+        if (genders[0] == MON_GENDERLESS || genders[1] == MON_GENDERLESS)
+            return PARENTS_INCOMPATIBLE;
+        if (!EggGroupsOverlap(eggGroups[0], eggGroups[1]))
+            return PARENTS_INCOMPATIBLE;
+
+        if (species[0] == species[1])
+        {
+            if (trainerIds[0] == trainerIds[1])
+                return PARENTS_MED_COMPATIBILITY; // same species, same trainer
+
+            return PARENTS_MAX_COMPATIBILITY; // same species, different trainers
+        }
+        else
+        {
+            if (trainerIds[0] != trainerIds[1])
+                return PARENTS_MED_COMPATIBILITY; // different species, different trainers
+
+            return PARENTS_LOW_COMPATIBILITY; // different species, same trainer
+        }
+    }
 }
 
-__attribute__((naked)) void GetDaycareCompatibilityScoreFromSave(void)
+static u8 GetDaycareCompatibilityScoreFromSave(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080708AC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080708B0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetDaycareCompatibilityScore\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080708AC: .4byte gSaveBlock1Ptr\n\t"
-        "_080708B0: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    return GetDaycareCompatibilityScore(&gSaveBlock1Ptr->daycare);
 }
 
-__attribute__((naked)) void SetDaycareCompatibilityString()
+void SetDaycareCompatibilityString(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetDaycareCompatibilityScoreFromSave\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080708C8\n\t"
-        "	movs r1, #3\n\t"
-        "_080708C8:\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	bne _080708CE\n\t"
-        "	movs r1, #2\n\t"
-        "_080708CE:\n\t"
-        "	cmp r0, #0x32\n\t"
-        "	bne _080708D4\n\t"
-        "	movs r1, #1\n\t"
-        "_080708D4:\n\t"
-        "	cmp r2, #0x46\n\t"
-        "	bne _080708DA\n\t"
-        "	movs r1, #0\n\t"
-        "_080708DA:\n\t"
-        "	ldr r0, _080708EC\n\t"
-        "	ldr r2, _080708F0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080708EC: .4byte gStringVar4\n\t"
-        "_080708F0: .4byte sCompatibilityMessages\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 whichString;
+    u8 relationshipScore;
+
+    relationshipScore = GetDaycareCompatibilityScoreFromSave();
+    whichString = 0;
+    if (relationshipScore == PARENTS_INCOMPATIBLE)
+        whichString = 3;
+    if (relationshipScore == PARENTS_LOW_COMPATIBILITY)
+        whichString = 2;
+    if (relationshipScore == PARENTS_MED_COMPATIBILITY)
+        whichString = 1;
+    if (relationshipScore == PARENTS_MAX_COMPATIBILITY)
+        whichString = 0;
+
+    StringCopy(gStringVar4, sCompatibilityMessages[whichString]);
 }
 
-__attribute__((naked)) bool8 NameHasGenderSymbol(const u8 *name, u8 genderRatio)
+bool8 NameHasGenderSymbol(const u8 *name, u8 genderRatio)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	mov r2, sp\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08070938\n\t"
-        "_08070910:\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xb5\n\t"
-        "	bne _0807091E\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0807091E:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xb6\n\t"
-        "	bne _0807092A\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "_0807092A:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _08070910\n\t"
-        "_08070938:\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0807094C\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0807094C\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08070960\n\t"
-        "_0807094C:\n\t"
-        "	cmp r5, #0xfe\n\t"
-        "	bne _08070964\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08070964\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08070964\n\t"
-        "_08070960:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08070966\n\t"
-        "_08070964:\n\t"
-        "	movs r0, #0\n\t"
-        "_08070966:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 symbolsCount[GENDER_COUNT];
+    symbolsCount[MALE] = symbolsCount[FEMALE] = 0;
+
+    for (i = 0; name[i] != EOS; i++)
+    {
+        if (name[i] == CHAR_MALE)
+            symbolsCount[MALE]++;
+        if (name[i] == CHAR_FEMALE)
+            symbolsCount[FEMALE]++;
+    }
+
+    if (genderRatio == MON_MALE   && symbolsCount[MALE] != 0 && symbolsCount[FEMALE] == 0)
+        return TRUE;
+    if (genderRatio == MON_FEMALE && symbolsCount[FEMALE] != 0 && symbolsCount[MALE] == 0)
+        return TRUE;
+
+    return FALSE;
 }
 
-__attribute__((naked)) void AppendGenderSymbol(void)
+u8 *AppendGenderSymbol(u8 *name, u8 gender)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08070990\n\t"
-        "	movs r1, #0\n\t"
-        "	bl NameHasGenderSymbol\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080709AC\n\t"
-        "	ldr r1, _0807098C\n\t"
-        "	b _080709AE\n\t"
-        "	.align 2, 0\n\t"
-        "_0807098C: .4byte gText_MaleSymbol4\n\t"
-        "_08070990:\n\t"
-        "	cmp r1, #0xfe\n\t"
-        "	bne _080709AC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xfe\n\t"
-        "	bl NameHasGenderSymbol\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080709AC\n\t"
-        "	ldr r1, _080709A8\n\t"
-        "	b _080709AE\n\t"
-        "	.align 2, 0\n\t"
-        "_080709A8: .4byte gText_FemaleSymbol4\n\t"
-        "_080709AC:\n\t"
-        "	ldr r1, _080709BC\n\t"
-        "_080709AE:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080709BC: .4byte gText_GenderlessSymbol\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gender == MON_MALE)
+    {
+        if (!NameHasGenderSymbol(name, MON_MALE))
+            return StringAppend(name, gText_MaleSymbol4);
+    }
+    else if (gender == MON_FEMALE)
+    {
+        if (!NameHasGenderSymbol(name, MON_FEMALE))
+            return StringAppend(name, gText_FemaleSymbol4);
+    }
+
+    return StringAppend(name, gText_GenderlessSymbol);
 }
 
-__attribute__((naked)) void AppendMonGenderSymbol(void)
+static u8 *AppendMonGenderSymbol(u8 *name, struct BoxPokemon *boxMon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl GetBoxMonGender\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AppendGenderSymbol\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    return AppendGenderSymbol(name, GetBoxMonGender(boxMon));
 }
 
-__attribute__((naked)) void GetDaycareLevelMenuText(void)
+static void UNUSED GetDaycareLevelMenuText(struct DayCare *daycare, u8 *dest)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x28\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r7]\n\t"
-        "	movs r6, #0\n\t"
-        "	add r0, sp, #0x14\n\t"
-        "	mov sb, r0\n\t"
-        "_080709F4:\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	add r4, r8\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl GetBoxMonNickname\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl AppendMonGenderSymbol\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #1\n\t"
-        "	bls _080709F4\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _08070A58\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	bl StringAppend\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	ldr r1, _08070A5C\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	add sp, #0x28\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070A58: .4byte gText_NewLine2\n\t"
-        "_08070A5C: .4byte gText_Exit4\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 monNames[DAYCARE_MON_COUNT][POKEMON_NAME_BUFFER_SIZE];
+    u8 i;
+
+    *dest = EOS;
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        GetBoxMonNickname(&daycare->mons[i].mon, monNames[i]);
+        AppendMonGenderSymbol(monNames[i], &daycare->mons[i].mon);
+    }
+
+    StringCopy(dest, monNames[0]);
+    StringAppend(dest, gText_NewLine2);
+    StringAppend(dest, monNames[1]);
+    StringAppend(dest, gText_NewLine2);
+    StringAppend(dest, gText_Exit4);
 }
 
-__attribute__((naked)) void GetDaycareLevelMenuLevelText(void)
+static void UNUSED GetDaycareLevelMenuLevelText(struct DayCare *daycare, u8 *dest)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r5, #0\n\t"
-        "_08070A6E:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldr r1, _08070ABC\n\t"
-        "	bl StringAppend\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	muls r2, r0, r2\n\t"
-        "	adds r0, r6, r2\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r1, #0x88\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl GetLevelAfterDaycareSteps\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl StringAppend\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldr r1, _08070AC0\n\t"
-        "	bl StringAppend\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #1\n\t"
-        "	bls _08070A6E\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070ABC: .4byte gDaycareText_LevelSymbol\n\t"
-        "_08070AC0: .4byte gText_NewLine2\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 level;
+    u8 text[20];
+
+    *dest = EOS;
+    for (i = 0; i < DAYCARE_MON_COUNT; i++)
+    {
+        StringAppend(dest, sDaycareLevelSymbol);
+        level = GetLevelAfterDaycareSteps(&daycare->mons[i].mon, daycare->mons[i].steps);
+        ConvertIntToDecimalStringN(text, level, STR_CONV_MODE_LEFT_ALIGN, 3);
+        StringAppend(dest, text);
+        StringAppend(dest, gText_NewLine2);
+    }
 }
 
-__attribute__((naked)) void DaycareAddTextPrinter(void)
+static void DaycareAddTextPrinter(u8 windowId, const u8 *text, u32 x, u32 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r5, #0\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r6, #1\n\t"
-        "	movs r4, #1\n\t"
-        "	strb r4, [r0, #5]\n\t"
-        "	strb r2, [r0, #6]\n\t"
-        "	strb r3, [r0, #7]\n\t"
-        "	strb r2, [r0, #8]\n\t"
-        "	strb r3, [r0, #9]\n\t"
-        "	mov r3, sp\n\t"
-        "	ldrb r1, [r3, #0xc]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	ldr r3, _08070B34\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r5, [r0, #0xa]\n\t"
-        "	strb r4, [r0, #0xb]\n\t"
-        "	mov r3, sp\n\t"
-        "	ldrb r1, [r3, #0xc]\n\t"
-        "	movs r4, #0xf\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x20\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrb r0, [r1, #0xd]\n\t"
-        "	ands r2, r0\n\t"
-        "	orrs r2, r6\n\t"
-        "	strb r2, [r1, #0xd]\n\t"
-        "	ands r2, r4\n\t"
-        "	movs r0, #0x30\n\t"
-        "	orrs r2, r0\n\t"
-        "	strb r2, [r1, #0xd]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070B34: .4byte gTextFlags\n\t"
-        ".syntax divided\n\t"
-    );
+    struct TextPrinterTemplate printer;
+
+    printer.currentChar = text;
+    printer.windowId = windowId;
+    printer.fontId = FONT_NORMAL;
+    printer.x = x;
+    printer.y = y;
+    printer.currentX = x;
+    printer.currentY = y;
+    printer.unk = 0;
+    gTextFlags.useAlternateDownArrow = 0;
+    printer.letterSpacing = 0;
+    printer.lineSpacing = 1;
+    printer.fgColor = 2;
+    printer.bgColor = 1;
+    printer.shadowColor = 3;
+
+    AddTextPrinter(&printer, TEXT_SKIP_DRAW, NULL);
 }
 
-__attribute__((naked)) void DaycarePrintMonNick(void)
+static void DaycarePrintMonNickname(struct DayCare *daycare, u8 windowId, u32 daycareSlotId, u32 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl GetBoxMonNickname\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl AppendMonGenderSymbol\n\t"
-        "	adds r6, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0xc\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl DaycareAddTextPrinter\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 nickname[POKEMON_NAME_BUFFER_SIZE];
+    GetBoxMonNickname(&daycare->mons[daycareSlotId].mon, nickname);
+    AppendMonGenderSymbol(nickname, &daycare->mons[daycareSlotId].mon);
+    DaycareAddTextPrinter(windowId, nickname, 12, y + 2);
 }
 
-__attribute__((naked)) void DaycarePrintMonLvl(void)
+static void DaycarePrintMonLvl(struct DayCare *daycare, u8 windowId, u32 daycareSlotId, u32 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	mov r8, r3\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r1, _08070BD4\n\t"
-        "	mov r0, sp\n\t"
-        "	bl strcpy\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	adds r4, #0x88\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	bl GetLevelAfterDaycareSteps\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	add r4, sp, #0xc\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0x59\n\t"
-        "	mov r3, r8\n\t"
-        "	bl DaycareAddTextPrinter\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070BD4: .4byte gDaycareText_LevelSymbol\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 level;
+    u8 lvlText[12];
+    u8 intText[8];
+
+    strcpy((char *)lvlText, (const char *)sDaycareLevelSymbol);
+    level = GetLevelAfterDaycareSteps(&daycare->mons[daycareSlotId].mon, daycare->mons[daycareSlotId].steps);
+    ConvertIntToDecimalStringN(intText, level, STR_CONV_MODE_LEFT_ALIGN, 3);
+    StringAppend(lvlText, intText);
+    DaycareAddTextPrinter(windowId, lvlText, 89, y);
 }
 
-__attribute__((naked)) void DaycarePrintMonInfo(u8 windowId, u32 daycareSlotId, u8 y)
+static void DaycarePrintMonInfo(u8 windowId, u32 daycareSlotId, u8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	cmp r6, #1\n\t"
-        "	bhi _08070C10\n\t"
-        "	ldr r0, _08070C1C\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, _08070C20\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl DaycarePrintMonNick\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl DaycarePrintMonLvl\n\t"
-        "_08070C10:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070C1C: .4byte gSaveBlock1Ptr\n\t"
-        "_08070C20: .4byte 0x00003030\n\t"
-        ".syntax divided\n\t"
-    );
+    if (daycareSlotId < (unsigned) DAYCARE_MON_COUNT)
+    {
+        DaycarePrintMonNickname(&gSaveBlock1Ptr->daycare, windowId, daycareSlotId, y);
+        DaycarePrintMonLvl(&gSaveBlock1Ptr->daycare, windowId, daycareSlotId, y);
+    }
 }
 
-__attribute__((naked)) void Task_HandleDaycareLevelMenuInput(void)
+#define tMenuListTaskId     data[0]
+#define tWindowId           data[1]
+
+static void Task_HandleDaycareLevelMenuInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r1, _08070C54\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _08070C58\n\t"
-        "	ldrh r2, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08070CA4\n\t"
-        "	cmp r1, #1\n\t"
-        "	bls _08070C5C\n\t"
-        "	cmp r1, #5\n\t"
-        "	beq _08070C68\n\t"
-        "	b _08070C6E\n\t"
-        "	.align 2, 0\n\t"
-        "_08070C54: .4byte gTasks\n\t"
-        "_08070C58: .4byte gMain\n\t"
-        "_08070C5C:\n\t"
-        "	ldr r0, _08070C64\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _08070C6E\n\t"
-        "	.align 2, 0\n\t"
-        "_08070C64: .4byte gSpecialVar_Result\n\t"
-        "_08070C68:\n\t"
-        "	ldr r1, _08070C9C\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08070C6E:\n\t"
-        "	ldr r0, _08070CA0\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	b _08070CD4\n\t"
-        "	.align 2, 0\n\t"
-        "_08070C9C: .4byte gSpecialVar_Result\n\t"
-        "_08070CA0: .4byte gTasks\n\t"
-        "_08070CA4:\n\t"
-        "	movs r1, #2\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08070CD4\n\t"
-        "	ldr r0, _08070CDC\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "_08070CD4:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070CDC: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 input = ListMenu_ProcessInput(gTasks[taskId].tMenuListTaskId);
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        switch (input)
+        {
+        case 0:
+        case 1:
+            gSpecialVar_Result = input;
+            break;
+        case DAYCARE_LEVEL_MENU_EXIT:
+            gSpecialVar_Result = DAYCARE_EXITED_LEVEL_MENU;
+            break;
+        }
+        DestroyListMenuTask(gTasks[taskId].tMenuListTaskId, NULL, NULL);
+        ClearStdWindowAndFrame(gTasks[taskId].tWindowId, TRUE);
+        RemoveWindow(gTasks[taskId].tWindowId);
+        DestroyTask(taskId);
+        ScriptContext_Enable();
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        gSpecialVar_Result = DAYCARE_EXITED_LEVEL_MENU;
+        DestroyListMenuTask(gTasks[taskId].tMenuListTaskId, NULL, NULL);
+        ClearStdWindowAndFrame(gTasks[taskId].tWindowId, TRUE);
+        RemoveWindow(gTasks[taskId].tWindowId);
+        DestroyTask(taskId);
+        ScriptContext_Enable();
+    }
 }
 
-__attribute__((naked)) void ShowDaycareLevelMenu()
+void ShowDaycareLevelMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	ldr r0, _08070D40\n\t"
-        "	bl AddWindow\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawStdWindowFrame\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _08070D44\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r4, [r0, #0x10]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ListMenuInit\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldr r0, _08070D48\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _08070D4C\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r5, [r1, #8]\n\t"
-        "	strh r4, [r1, #0xa]\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070D40: .4byte sDaycareLevelMenuWindowTemplate\n\t"
-        "_08070D44: .4byte sDaycareListMenuLevelTemplate\n\t"
-        "_08070D48: .4byte Task_HandleDaycareLevelMenuInput + 1\n\t"
-        "_08070D4C: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    struct ListMenuTemplate menuTemplate;
+    u8 windowId;
+    u8 listMenuTaskId;
+    u8 daycareMenuTaskId;
+
+    windowId = AddWindow(&sDaycareLevelMenuWindowTemplate);
+    DrawStdWindowFrame(windowId, FALSE);
+
+    menuTemplate = sDaycareListMenuLevelTemplate;
+    menuTemplate.windowId = windowId;
+    listMenuTaskId = ListMenuInit(&menuTemplate, 0, 0);
+
+    CopyWindowToVram(windowId, COPYWIN_FULL);
+
+    daycareMenuTaskId = CreateTask(Task_HandleDaycareLevelMenuInput, 3);
+    gTasks[daycareMenuTaskId].tMenuListTaskId = listMenuTaskId;
+    gTasks[daycareMenuTaskId].tWindowId = windowId;
 }
 
-__attribute__((naked)) void ChooseSendDaycareMon()
+#undef tMenuListTaskId
+#undef tWindowId
+
+void ChooseSendDaycareMon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ChooseMonForDaycare\n\t"
-        "	ldr r1, _08070D60\n\t"
-        "	ldr r0, _08070D64\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08070D60: .4byte gMain\n\t"
-        "_08070D64: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    ChooseMonForDaycare();
+    gMain.savedCallback = CB2_ReturnToField;
 }

@@ -6,6 +6,7 @@
 #include "strings.h"
 #include "evolution_scene.h"
 #include "data.h"
+#include "daycare.h"
 
 #include "AgbRfu_LinkManager.h"
 #include "bg.h"
