@@ -1,9 +1,9 @@
 #include "global.h"
-#include "bg.h"
-#include "palette.h"
+#include "text.h"
 #include "text_window.h"
 #include "window.h"
-
+#include "palette.h"
+#include "bg.h"
 #include "graphics.h"
 
 const u8 gTextWindowFrame1_Gfx[] = INCGFX_U8("graphics/text_window/1.png", ".4bpp");
@@ -56,7 +56,7 @@ static const u16 sTextWindowPalettes[][16] =
     INCGFX_U16("graphics/text_window/text_pal1.pal", ".gbapal"),
     INCGFX_U16("graphics/text_window/text_pal2.pal", ".gbapal"),
     INCGFX_U16("graphics/text_window/text_pal3.pal", ".gbapal"),
-    INCGFX_U16("graphics/text_window/text_pal4.pal", ".gbapal"),
+    INCGFX_U16("graphics/text_window/text_pal4.pal", ".gbapal")
 };
 
 const u16 gMessageBox_Pal[] = INCGFX_U16("graphics/text_window/message_box.png", ".gbapal");
@@ -82,9 +82,10 @@ static const struct TilesPal sWindowFrames[WINDOW_FRAMES_COUNT] =
     {sTextWindowFrame17_Gfx, sTextWindowFrame17_Pal},
     {sTextWindowFrame18_Gfx, sTextWindowFrame18_Pal},
     {sTextWindowFrame19_Gfx, sTextWindowFrame19_Pal},
-    {sTextWindowFrame20_Gfx, sTextWindowFrame20_Pal},
+    {sTextWindowFrame20_Gfx, sTextWindowFrame20_Pal}
 };
 
+// code
 const struct TilesPal *GetWindowFrameTilesPal(u8 id)
 {
     if (id >= WINDOW_FRAMES_COUNT)
@@ -123,14 +124,14 @@ void DrawTextBorderOuter(u8 windowId, u16 tileNum, u8 palNum)
     u16 width = GetWindowAttribute(windowId, WINDOW_WIDTH);
     u16 height = GetWindowAttribute(windowId, WINDOW_HEIGHT);
 
-    FillBgTilemapBufferRect(bgLayer, tileNum + 0, tilemapLeft - 1,     tilemapTop - 1,        1,      1,      palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 1, tilemapLeft,         tilemapTop - 1,        width,  1,      palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 2, tilemapLeft + width, tilemapTop - 1,        1,      1,      palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 3, tilemapLeft - 1,     tilemapTop,            1,      height, palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 5, tilemapLeft + width, tilemapTop,            1,      height, palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 6, tilemapLeft - 1,     tilemapTop + height,   1,      1,      palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 7, tilemapLeft,         tilemapTop + height,   width,  1,      palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 8, tilemapLeft + width, tilemapTop + height,   1,      1,      palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 0, tilemapLeft - 1,      tilemapTop - 1,         1,      1,      palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 1, tilemapLeft,          tilemapTop - 1,         width,  1,      palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 2, tilemapLeft + width,  tilemapTop - 1,         1,      1,      palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 3, tilemapLeft - 1,      tilemapTop,             1,      height, palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 5, tilemapLeft + width,  tilemapTop,             1,      height, palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 6, tilemapLeft - 1,      tilemapTop + height,    1,      1,      palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 7, tilemapLeft,          tilemapTop + height,    width,  1,      palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 8, tilemapLeft + width,  tilemapTop + height,    1,      1,      palNum);
 }
 
 void DrawTextBorderInner(u8 windowId, u16 tileNum, u8 palNum)
@@ -141,14 +142,14 @@ void DrawTextBorderInner(u8 windowId, u16 tileNum, u8 palNum)
     u16 width = GetWindowAttribute(windowId, WINDOW_WIDTH);
     u16 height = GetWindowAttribute(windowId, WINDOW_HEIGHT);
 
-    FillBgTilemapBufferRect(bgLayer, tileNum + 0, tilemapLeft,             tilemapTop,                1,          1,          palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 1, tilemapLeft + 1,         tilemapTop,                width - 2,  1,          palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 2, tilemapLeft + width - 1, tilemapTop,                1,          1,          palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 3, tilemapLeft,             tilemapTop + 1,            1,          height - 2, palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 5, tilemapLeft + width - 1, tilemapTop + 1,            1,          height - 2, palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 6, tilemapLeft,             tilemapTop + height - 1,   1,          1,          palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 7, tilemapLeft + 1,         tilemapTop + height - 1,   width - 2,  1,          palNum);
-    FillBgTilemapBufferRect(bgLayer, tileNum + 8, tilemapLeft + width - 1, tilemapTop + height - 1,   1,          1,          palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 0, tilemapLeft,              tilemapTop,                 1,          1,          palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 1, tilemapLeft + 1,          tilemapTop,                 width - 2,  1,          palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 2, tilemapLeft + width - 1,  tilemapTop,                 1,          1,          palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 3, tilemapLeft,              tilemapTop + 1,             1,          height - 2, palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 5, tilemapLeft + width - 1,  tilemapTop + 1,             1,          height - 2, palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 6, tilemapLeft,              tilemapTop + height - 1,    1,          1,          palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 7, tilemapLeft + 1,          tilemapTop + height - 1,    width -     2,  1,      palNum);
+    FillBgTilemapBufferRect(bgLayer, tileNum + 8, tilemapLeft + width - 1,  tilemapTop + height - 1,    1,          1,          palNum);
 }
 
 void rbox_fill_rectangle(u8 windowId)
@@ -192,6 +193,7 @@ const u16 *GetOverworldTextboxPalettePtr(void)
     return gMessageBox_Pal;
 }
 
+// Effectively LoadUserWindowBorderGfx but specifying the bg directly instead of a window from that bg
 void LoadUserWindowBorderGfxOnBg(u8 bg, u16 destOffset, u8 palOffset)
 {
     LoadBgTiles(bg, sWindowFrames[gSaveBlock2Ptr->optionsWindowFrameType].tiles, 0x120, destOffset);
