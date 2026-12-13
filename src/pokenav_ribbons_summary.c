@@ -55,28 +55,6 @@ static const u32 sRibbonIconsBig_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/ic
 struct RibbonGfxData { u16 tileNumOffset; u16 palNumOffset; };
 static u32 sRibbonDraw_Total;
 static u32 sRibbonDraw_Current;
-extern const struct ScanlineEffectParams sConditionGraphScanline[];
-extern const u8 sConditionToLineLength[];
-extern const u32 sConditionPokeball_Gfx[];
-extern const u32 sConditionPokeballPlaceholder_Gfx[];
-extern const u16 sConditionSparkle_Gfx[];
-extern const u32 sConditionSparkle_Pal[];
-extern const struct OamData sOam_ConditionMonPic;
-extern const struct OamData sOam_ConditionSelectionIcon;
-extern const union AnimCmd sAnim_ConditionSelectionIcon_Selected[];
-extern const union AnimCmd sAnim_ConditionSelectionIcon_Unselected[];
-extern const union AnimCmd *const sAnims_ConditionSelectionIcon;
-extern const struct OamData sOam_ConditionSparkle;
-extern const union AnimCmd sAnim_ConditionSparkle[];
-extern const union AnimCmd *const sAnims_ConditionSparkle;
-extern const struct SpriteTemplate sSpriteTemplate_ConditionSparkle;
-extern const s16 sConditionSparkleCoords[];
-extern const u8 *const sLvlUpStatStrings[];
-extern const struct WindowTemplate sWindowTemplates_MailboxMenu[];
-extern const u8 sEmptyItemName[];
-extern const struct WindowTemplate sMoveRelearnerWindowTemplates[];
-extern const struct WindowTemplate sMoveRelearnerYesNoMenuTemplate;
-extern const struct ListMenuTemplate sMoveRelearnerMovesListTemplate[];
 
 enum
 {
@@ -116,7 +94,7 @@ static u32 LoopedTask_MoveRibbonsCursorExpanded(s32);
 static u32 LoopedTask_ShrinkExpandedRibbon(s32);
 static u32 LoopedTask_ExitRibbonsSummaryMenu(s32);
 
-const LoopedTask sRibbonsSummaryMenuLoopTaskFuncs[] =
+static const LoopedTask sRibbonsSummaryMenuLoopTaskFuncs[] =
 {
     [RIBBONS_SUMMARY_FUNC_NONE]                 = NULL,
     [RIBBONS_SUMMARY_FUNC_SWITCH_MONS]          = LoopedTask_SwitchRibbonsSummaryMon,
@@ -126,7 +104,7 @@ const LoopedTask sRibbonsSummaryMenuLoopTaskFuncs[] =
     [RIBBONS_SUMMARY_FUNC_EXIT]                 = LoopedTask_ExitRibbonsSummaryMenu
 };
 
-const struct WindowTemplate sRibbonCountWindowTemplate =
+static const struct WindowTemplate sRibbonCountWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 12,
@@ -140,7 +118,7 @@ const struct WindowTemplate sRibbonCountWindowTemplate =
 const u8 sPlayerNameTextColors[] = {4, 2, 3};
 
 // JP window layout differs from pokeemerald (width 12, baseBlock 0x54).
-const struct WindowTemplate sRibbonSummaryMonNameWindowTemplate =
+static const struct WindowTemplate sRibbonSummaryMonNameWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 14,
@@ -152,7 +130,7 @@ const struct WindowTemplate sRibbonSummaryMonNameWindowTemplate =
 };
 
 // JP has two actual list index windows (pokeemerald has one + sentinel).
-const struct WindowTemplate sRibbonMonListIndexWindowTemplate[] =
+static const struct WindowTemplate sRibbonMonListIndexWindowTemplate[] =
 {
     {
         .bg = 2,
@@ -218,12 +196,12 @@ const struct RibbonGfxData sRibbonGfxData[] =
 #define PALTAG_RIBBON_ICONS_4 18
 #define PALTAG_RIBBON_ICONS_5 19
 
-const struct CompressedSpriteSheet sSpriteSheet_RibbonIconsBig =
+static const struct CompressedSpriteSheet sSpriteSheet_RibbonIconsBig =
 {
     sRibbonIconsBig_Gfx, 0x1800, GFXTAG_RIBBON_ICONS_BIG
 };
 
-const struct SpritePalette sSpritePalettes_RibbonIcons[] =
+static const struct SpritePalette sSpritePalettes_RibbonIcons[] =
 {
     {sRibbonIcons1_Pal, PALTAG_RIBBON_ICONS_1},
     {sRibbonIcons2_Pal, PALTAG_RIBBON_ICONS_2},
@@ -233,7 +211,7 @@ const struct SpritePalette sSpritePalettes_RibbonIcons[] =
     {},
 };
 
-const struct OamData sOamData_RibbonIconBig =
+static const struct OamData sOamData_RibbonIconBig =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -250,34 +228,34 @@ const struct OamData sOamData_RibbonIconBig =
     .affineParam = 0,
 };
 
-const union AffineAnimCmd sAffineAnim_RibbonIconBig_Normal[] =
+static const union AffineAnimCmd sAffineAnim_RibbonIconBig_Normal[] =
 {
     AFFINEANIMCMD_FRAME(128, 128, 0, 0),
     AFFINEANIMCMD_END
 };
 
-const union AffineAnimCmd sAffineAnim_RibbonIconBig_ZoomIn[] =
+static const union AffineAnimCmd sAffineAnim_RibbonIconBig_ZoomIn[] =
 {
     AFFINEANIMCMD_FRAME(128, 128, 0, 0),
     AFFINEANIMCMD_FRAME(32, 32, 0, 4),
     AFFINEANIMCMD_END
 };
 
-const union AffineAnimCmd sAffineAnim_RibbonIconBig_ZoomOut[] =
+static const union AffineAnimCmd sAffineAnim_RibbonIconBig_ZoomOut[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_FRAME(-32, -32, 0, 4),
     AFFINEANIMCMD_END
 };
 
-const union AffineAnimCmd *const sAffineAnims_RibbonIconBig[] =
+static const union AffineAnimCmd *const sAffineAnims_RibbonIconBig[] =
 {
     sAffineAnim_RibbonIconBig_Normal,
     sAffineAnim_RibbonIconBig_ZoomIn,
     sAffineAnim_RibbonIconBig_ZoomOut
 };
 
-const struct SpriteTemplate sSpriteTemplate_RibbonIconBig =
+static const struct SpriteTemplate sSpriteTemplate_RibbonIconBig =
 {
     .tileTag = GFXTAG_RIBBON_ICONS_BIG,
     .paletteTag = PALTAG_RIBBON_ICONS_1,

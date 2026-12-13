@@ -222,12 +222,12 @@ const u16 gConditionGraphData_Pal[] = INCGFX_U16("graphics/pokenav/condition/gra
 const u16 gConditionText_Pal[] = INCGFX_U16("graphics/pokenav/condition/text.pal", ".gbapal");
 const u32 gPokenavCondition_Gfx[] = INCGFX_U32("graphics/pokenav/condition/graph.png", ".4bpp.lz", "-num_tiles 121");
 const u32 gPokenavCondition_Tilemap[] = INCGFX_U32("graphics/pokenav/condition/graph.bin", ".lz");
-const u32 sConditionGraphData_Gfx[] = INCGFX_U32("graphics/pokenav/condition/graph_data.png", ".4bpp.lz");
-const u32 sConditionGraphData_Tilemap[] = INCGFX_U32("graphics/pokenav/condition/graph_data.bin", ".lz");
+static const u32 sConditionGraphData_Gfx[] = INCGFX_U32("graphics/pokenav/condition/graph_data.png", ".4bpp.lz");
+static const u32 sConditionGraphData_Tilemap[] = INCGFX_U32("graphics/pokenav/condition/graph_data.bin", ".lz");
 const u16 gPokenavOptions_Tilemap[] = INCBIN_U16("graphics/pokenav/options/options.bin");
-const u16 sMonMarkings_Pal[] = INCGFX_U16("graphics/pokenav/condition/mon_markings.pal", ".gbapal");
+static const u16 sMonMarkings_Pal[] = INCGFX_U16("graphics/pokenav/condition/mon_markings.pal", ".gbapal");
 
-const struct BgTemplate sMenuBgTemplates[3] =
+static const struct BgTemplate sMenuBgTemplates[3] =
 {
     {
         .bg = 1,
@@ -259,7 +259,7 @@ const struct BgTemplate sMenuBgTemplates[3] =
 };
 
 // JP window layouts differ from pokeemerald (width/baseBlock).
-const struct WindowTemplate sMonNameGenderWindowTemplate =
+static const struct WindowTemplate sMonNameGenderWindowTemplate =
 {
     .bg = 1,
     .tilemapLeft = 13,
@@ -270,7 +270,7 @@ const struct WindowTemplate sMonNameGenderWindowTemplate =
     .baseBlock = 2
 };
 
-const struct WindowTemplate sListIndexWindowTemplate =
+static const struct WindowTemplate sListIndexWindowTemplate =
 {
     .bg = 1,
     .tilemapLeft = 1,
@@ -281,7 +281,7 @@ const struct WindowTemplate sListIndexWindowTemplate =
     .baseBlock = 0x32
 };
 
-const struct WindowTemplate sUnusedWindowTemplate1 =
+static const struct WindowTemplate sUnusedWindowTemplate1 =
 {
     .bg = 1,
     .tilemapLeft = 1,
@@ -292,7 +292,7 @@ const struct WindowTemplate sUnusedWindowTemplate1 =
     .baseBlock = 0x40
 };
 
-const struct WindowTemplate sUnusedWindowTemplate2 =
+static const struct WindowTemplate sUnusedWindowTemplate2 =
 {
     .bg = 1,
     .tilemapLeft = 13,
@@ -303,7 +303,7 @@ const struct WindowTemplate sUnusedWindowTemplate2 =
     .baseBlock = 0x40
 };
 
-const LoopedTask sLoopedTaskFuncs[] =
+static const LoopedTask sLoopedTaskFuncs[] =
 {
     [CONDITION_FUNC_NONE]           = NULL,
     [CONDITION_FUNC_SLIDE_MON_IN]   = LoopedTask_TransitionMons,

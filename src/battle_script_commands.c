@@ -818,7 +818,7 @@ static const u16 sWeightToDamageTable[] =
     0xFFFF, 0xFFFF,
 };
 
-const u16 sPickupItems[] =
+static const u16 sPickupItems[] =
 {
     ITEM_POTION,
     ITEM_ANTIDOTE,
@@ -840,7 +840,7 @@ const u16 sPickupItems[] =
     ITEM_MAX_ELIXIR,
 };
 
-const u16 sRarePickupItems[] =
+static const u16 sRarePickupItems[] =
 {
     ITEM_HYPER_POTION,
     ITEM_NUGGET,

@@ -32,7 +32,7 @@ const u16 sBridgeReflectionVerticalOffsets[] =
     12, 28, 44,
 };
 
-const u8 sShadowEffectTemplateIds[] =
+static const u8 sShadowEffectTemplateIds[] =
 {
     FLDEFFOBJ_SHADOW_S,
     FLDEFFOBJ_SHADOW_M,
@@ -278,7 +278,6 @@ void ShowWarpArrowSprite(u8 spriteId, u8 direction, s16 x, s16 y)
 #undef sPrevX
 #undef sPrevY
 
-extern const u8 sShadowEffectTemplateIds[4];
 extern const u16 gShadowVerticalOffsets[4];
 
 // Sprite data for FLDEFF_SHADOW

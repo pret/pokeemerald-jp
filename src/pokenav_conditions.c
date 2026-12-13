@@ -62,20 +62,12 @@ static void ConditionGraphDrawMonPic(s16, u8);
 
 
 
-extern const struct BgTemplate sMenuBgTemplates[3];
 extern const u32 gPokenavCondition_Gfx[];
-extern const u32 sConditionGraphData_Gfx[];
 extern const u32 gPokenavCondition_Tilemap[];
 extern const u16 gPokenavOptions_Tilemap[];
 extern const u16 gPokenavCondition_Pal[];
 extern const u16 gConditionText_Pal[];
-extern const u32 sConditionGraphData_Tilemap[];
 extern const u16 gConditionGraphData_Pal[];
-extern const struct WindowTemplate sMonNameGenderWindowTemplate;
-extern const struct WindowTemplate sListIndexWindowTemplate;
-extern const struct WindowTemplate sUnusedWindowTemplate1;
-extern const struct WindowTemplate sUnusedWindowTemplate2;
-extern const LoopedTask sLoopedTaskFuncs[];
 void VBlankCB_PokenavConditionGraph(void);
 
 

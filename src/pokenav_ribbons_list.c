@@ -211,7 +211,7 @@ void FreeRibbonsMonMenu(void);
 u32 LoopedTask_RibbonsListReturnToMainMenu(s32 state);
 u32 LoopedTask_RibbonsListOpenSummary(s32 state);
 
-const LoopedTask sMonRibbonListLoopTaskFuncs[] =
+static const LoopedTask sMonRibbonListLoopTaskFuncs[] =
 {
     BuildPartyMonRibbonList,
     InitBoxMonRibbonList,
@@ -223,7 +223,7 @@ static const u32 sMonRibbonListFrameTiles[] = INCGFX_U32("graphics/pokenav/ribbo
 static const u32 sMonRibbonListFrameTilemap[] = INCGFX_U32("graphics/pokenav/ribbons/list_bg.bin", ".lz");
 static const u16 sMonRibbonListUi_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/list_ui.pal", ".gbapal");
 
-const struct BgTemplate sMonRibbonListBgTemplates[] =
+static const struct BgTemplate sMonRibbonListBgTemplates[] =
 {
     {
         .bg = 1,
@@ -243,7 +243,7 @@ const struct BgTemplate sMonRibbonListBgTemplates[] =
         .baseTile = 0
     }
 };
-const LoopedTask sRibbonsMonMenuLoopTaskFuncs[] =
+static const LoopedTask sRibbonsMonMenuLoopTaskFuncs[] =
 {
     [RIBBONS_MON_LIST_FUNC_NONE]                 = NULL,
     [RIBBONS_MON_LIST_FUNC_MOVE_UP]              = LoopedTask_RibbonsListMoveCursorUp,
@@ -254,7 +254,7 @@ const LoopedTask sRibbonsMonMenuLoopTaskFuncs[] =
     [RIBBONS_MON_LIST_FUNC_OPEN_RIBBONS_SUMMARY] = LoopedTask_RibbonsListOpenSummary
 };
 
-const struct WindowTemplate sRibbonsMonListWindowTemplate =
+static const struct WindowTemplate sRibbonsMonListWindowTemplate =
 {
     .bg = 1,
     .tilemapLeft = 1,

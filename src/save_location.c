@@ -17,7 +17,7 @@ static bool32 IsCurMapInLocationList(const u16 *list)
     return FALSE;
 }
 
-const u16 sSaveLocationPokeCenterList[] =
+static const u16 sSaveLocationPokeCenterList[] =
 {
     MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
     MAP_OLDALE_TOWN_POKEMON_CENTER_2F,
@@ -60,13 +60,13 @@ const u16 sSaveLocationPokeCenterList[] =
     LIST_END,
 };
 
-const u16 sSaveLocationReloadLocList[] =
+static const u16 sSaveLocationReloadLocList[] =
 {
     MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY,
     LIST_END,
 };
 
-const u16 sEmptyMapList[] =
+static const u16 sEmptyMapList[] =
 {
     LIST_END,
 };

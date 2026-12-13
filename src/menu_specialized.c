@@ -32,7 +32,7 @@ extern const struct CompressedSpriteSheet gMonFrontPicTable[];
 EWRAM_DATA static u8 sMailboxWindowIds[MAILBOXWIN_COUNT] = {0};
 EWRAM_DATA static struct ListMenuItem *sMailboxList = NULL;
 
-const struct WindowTemplate sWindowTemplates_MailboxMenu[MAILBOXWIN_COUNT] =
+static const struct WindowTemplate sWindowTemplates_MailboxMenu[MAILBOXWIN_COUNT] =
 {
     [MAILBOXWIN_TITLE] = {
         .bg = 0,
@@ -70,7 +70,7 @@ const struct ScanlineEffectParams sConditionGraphScanline =
     .initState = 1,
 };
 
-const u8 sConditionToLineLength[MAX_CONDITION + 1] =
+static const u8 sConditionToLineLength[MAX_CONDITION + 1] =
 {
     0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x09, 0x0A, 0x0A, 0x0B, 0x0B, 0x0C, 0x0C, 0x0D, 0x0D, 0x0D,
     0x0D, 0x0E, 0x0E, 0x0E, 0x0E, 0x0F, 0x0F, 0x0F, 0x0F, 0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11,
@@ -91,7 +91,7 @@ const u8 sConditionToLineLength[MAX_CONDITION + 1] =
 };
 
 // JP window layouts differ from pokeemerald (width/baseBlock/left).
-const struct WindowTemplate sMoveRelearnerWindowTemplates[6] =
+static const struct WindowTemplate sMoveRelearnerWindowTemplates[6] =
 {
     [RELEARNERWIN_DESC_BATTLE] = {
         .bg = 1,
@@ -141,7 +141,7 @@ const struct WindowTemplate sMoveRelearnerWindowTemplates[6] =
     DUMMY_WIN_TEMPLATE
 };
 
-const struct WindowTemplate sMoveRelearnerYesNoMenuTemplate =
+static const struct WindowTemplate sMoveRelearnerYesNoMenuTemplate =
 {
     .bg = 0,
     .tilemapLeft = 22,
@@ -242,33 +242,33 @@ static const u16 sUnusedJpMenuSpecializedPal09[] = INCGFX_U16("graphics/unused/j
 static const u32 sUnusedJpMenuSpecializedTiles15[] = INCGFX_U32("graphics/unused/jp/menu_specialized/tiles_15.png", ".4bpp");
 static const u16 sUnusedJpMenuSpecializedPal10[] = INCGFX_U16("graphics/unused/jp/menu_specialized/palette_10.pal", ".gbapal");
 
-const struct OamData sOam_ConditionMonPic =
+static const struct OamData sOam_ConditionMonPic =
 {
     .shape = SPRITE_SHAPE(64x64),
     .size = SPRITE_SIZE(64x64),
     .priority = 1,
 };
 
-const struct OamData sOam_ConditionSelectionIcon =
+static const struct OamData sOam_ConditionSelectionIcon =
 {
     .shape = SPRITE_SHAPE(16x16),
     .size = SPRITE_SIZE(16x16),
     .priority = 2,
 };
 
-const union AnimCmd sAnim_ConditionSelectionIcon_Selected[] =
+static const union AnimCmd sAnim_ConditionSelectionIcon_Selected[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_END,
 };
 
-const union AnimCmd sAnim_ConditionSelectionIcon_Unselected[] =
+static const union AnimCmd sAnim_ConditionSelectionIcon_Unselected[] =
 {
     ANIMCMD_FRAME(4, 5),
     ANIMCMD_END,
 };
 
-const union AnimCmd *const sAnims_ConditionSelectionIcon[] =
+static const union AnimCmd *const sAnims_ConditionSelectionIcon[] =
 {
     sAnim_ConditionSelectionIcon_Selected,
     sAnim_ConditionSelectionIcon_Unselected,
@@ -337,13 +337,13 @@ const struct SpritePalette sConditionSparklePalDescriptor =
     .tag = 104,
 };
 
-const struct OamData sOam_ConditionSparkle =
+static const struct OamData sOam_ConditionSparkle =
 {
     .shape = SPRITE_SHAPE(16x16),
     .size = SPRITE_SIZE(16x16),
 };
 
-const union AnimCmd sAnim_ConditionSparkle[] =
+static const union AnimCmd sAnim_ConditionSparkle[] =
 {
     ANIMCMD_FRAME(0, 5), ANIMCMD_FRAME(4, 5),
     ANIMCMD_FRAME(8, 5), ANIMCMD_FRAME(12, 5),
@@ -351,7 +351,7 @@ const union AnimCmd sAnim_ConditionSparkle[] =
     ANIMCMD_FRAME(24, 5), ANIMCMD_END,
 };
 
-const union AnimCmd *const sAnims_ConditionSparkle[] =
+static const union AnimCmd *const sAnims_ConditionSparkle[] =
 {
     &sAnim_ConditionSparkle[0], &sAnim_ConditionSparkle[2],
     &sAnim_ConditionSparkle[4], &sAnim_ConditionSparkle[6],
@@ -359,7 +359,7 @@ const union AnimCmd *const sAnims_ConditionSparkle[] =
     &sAnim_ConditionSparkle[12],
 };
 
-const struct SpriteTemplate sSpriteTemplate_ConditionSparkle =
+static const struct SpriteTemplate sSpriteTemplate_ConditionSparkle =
 {
     .tileTag = 104,
     .paletteTag = 104,
@@ -370,7 +370,7 @@ const struct SpriteTemplate sSpriteTemplate_ConditionSparkle =
     .callback = SpriteCB_ConditionSparkle,
 };
 
-const s16 sConditionSparkleCoords[MAX_CONDITION_SPARKLES][2] =
+static const s16 sConditionSparkleCoords[MAX_CONDITION_SPARKLES][2] =
 {
     {0, -35}, {20, -28}, {33, -10}, {33, 10}, {20, 28},
     {0, 35}, {-20, 28}, {-33, 10}, {-33, -10}, {-20, -28},
@@ -385,7 +385,7 @@ const u8 gText_SpDef[] = _("とくぼう");
 const u8 gText_Plus[] = _("{PLUS}");
 const u8 gText_Dash[] = _("ー");
 
-const u8 *const sLvlUpStatStrings[] =
+static const u8 *const sLvlUpStatStrings[] =
 {
     gText_MaxHP, gText_Attack, gText_Defense,
     gText_SpAtk, gText_SpDef, gText_Speed,

@@ -111,14 +111,14 @@ const u8 sStarterPokeballCoords[STARTER_MON_COUNT][2] =
     {180, 64},
 };
 
-const u8 sStarterLabelCoords[STARTER_MON_COUNT][2] =
+static const u8 sStarterLabelCoords[STARTER_MON_COUNT][2] =
 {
     {3, 9},
     {17, 10},
     {12, 4},
 };
 
-const u16 sStarterMon[STARTER_MON_COUNT] =
+static const u16 sStarterMon[STARTER_MON_COUNT] =
 {
     SPECIES_TREECKO,
     SPECIES_TORCHIC,

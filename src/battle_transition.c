@@ -750,7 +750,7 @@ const struct SpriteTemplate sSpriteTemplate_Pokeball =
     .callback = SpriteCB_FldEffPokeballTrail,
 };
 
-const struct OamData sOam_UnusedBrendanLass =
+static const struct OamData sOam_UnusedBrendanLass =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -767,23 +767,23 @@ const struct OamData sOam_UnusedBrendanLass =
     .affineParam = 0,
 };
 
-const struct SpriteFrameImage sImageTable_UnusedBrendan[] =
+static const struct SpriteFrameImage sImageTable_UnusedBrendan[] =
 {
     {sUnusedBrendan_Gfx, 0x800},
 };
 
-const struct SpriteFrameImage sImageTable_UnusedLass[] =
+static const struct SpriteFrameImage sImageTable_UnusedLass[] =
 {
     {sUnusedLass_Gfx, 0x800},
 };
 
-const union AnimCmd sSpriteAnim_UnusedBrendanLass[] =
+static const union AnimCmd sSpriteAnim_UnusedBrendanLass[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-const union AnimCmd *const sSpriteAnimTable_UnusedBrendanLass[] =
+static const union AnimCmd *const sSpriteAnimTable_UnusedBrendanLass[] =
 {
     sSpriteAnim_UnusedBrendanLass,
 };

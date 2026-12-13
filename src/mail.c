@@ -150,7 +150,7 @@ const u16 sMailBgColors[][2] =
     { 0x45FC, 0x38D4 },
 };
 
-const struct MailGraphics sMailGraphics[] =
+static const struct MailGraphics sMailGraphics[] =
 {
     {
         .palette = gMailPalette_Orange,
@@ -257,7 +257,7 @@ static const struct MailLineLayout sLineLayouts_Wide[] =
     { .numEasyChatWords = 3, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
 };
 
-const struct MailLayout sMailLayouts_Wide[] =
+static const struct MailLayout sMailLayouts_Wide[] =
 {
     { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
     { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
@@ -282,7 +282,7 @@ static const struct MailLineLayout sLineLayouts_Tall[] =
     { .numEasyChatWords = 1, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
 };
 
-const struct MailLayout sMailLayouts_Tall[] =
+static const struct MailLayout sMailLayouts_Tall[] =
 {
     { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
     { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },

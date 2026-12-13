@@ -31,7 +31,7 @@ static const ALIGNED(4) u8 sMonMarkings_Gfx[] = INCGFX_U8("graphics/interface/mo
 // JP retains an unused confirmation string immediately after the marking tiles.
 static const u8 sText_Confirm[] = _("けってい");
 
-const struct OamData sOamData_MenuWindow =
+static const struct OamData sOamData_MenuWindow =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -48,7 +48,7 @@ const struct OamData sOamData_MenuWindow =
     .affineParam = 0,
 };
 
-const struct OamData sOamData_8x8 =
+static const struct OamData sOamData_8x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -125,7 +125,7 @@ static const union AnimCmd sAnim_OKCancelText[] =
     ANIMCMD_END,
 };
 
-const union AnimCmd *const sAnims_MenuSprite[] =
+static const union AnimCmd *const sAnims_MenuSprite[] =
 {
     sAnim_Marking_CircleOff,
     sAnim_Marking_CircleOn,
@@ -151,13 +151,13 @@ static const union AnimCmd sAnim_MenuWindow_LowerHalf[] =
     ANIMCMD_END,
 };
 
-const union AnimCmd *const sAnims_MenuWindow[] =
+static const union AnimCmd *const sAnims_MenuWindow[] =
 {
     sAnim_MenuWindow_UpperHalf,
     sAnim_MenuWindow_LowerHalf,
 };
 
-const struct OamData sOamData_MarkingCombo =
+static const struct OamData sOamData_MarkingCombo =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -270,7 +270,7 @@ static const union AnimCmd sAnim_MarkingCombo_AllOn[] =
     ANIMCMD_END,
 };
 
-const union AnimCmd *const sAnims_MarkingCombo[] =
+static const union AnimCmd *const sAnims_MarkingCombo[] =
 {
     sAnim_MarkingCombo_AllOff,
     sAnim_MarkingCombo_Circle,

@@ -27,19 +27,18 @@ struct RotatingTilePuzzle
     bool8 isTrickHouse; /*0x41*/
 };
 
-const u8 sMovement_ShiftRight[] = {0x94, 0x0B, 0x95, 0xFE};
-const u8 sMovement_ShiftDown[] = {0x94, 0x08, 0x95, 0xFE};
-const u8 sMovement_ShiftLeft[] = {0x94, 0x0A, 0x95, 0xFE};
-const u8 sMovement_ShiftUp[] = {0x94, 0x09, 0x95, 0xFE};
-const u8 sMovement_FaceRight[] = {0x03, 0xFE};
-const u8 sMovement_FaceDown[] = {0x00, 0xFE};
-const u8 sMovement_FaceLeft[] = {0x02, 0xFE};
-const u8 sMovement_FaceUp[] = {0x01, 0xFE};
+static const u8 sMovement_ShiftRight[] = {0x94, 0x0B, 0x95, 0xFE};
+static const u8 sMovement_ShiftDown[] = {0x94, 0x08, 0x95, 0xFE};
+static const u8 sMovement_ShiftLeft[] = {0x94, 0x0A, 0x95, 0xFE};
+static const u8 sMovement_ShiftUp[] = {0x94, 0x09, 0x95, 0xFE};
+static const u8 sMovement_FaceRight[] = {0x03, 0xFE};
+static const u8 sMovement_FaceDown[] = {0x00, 0xFE};
+static const u8 sMovement_FaceLeft[] = {0x02, 0xFE};
+static const u8 sMovement_FaceUp[] = {0x01, 0xFE};
 
 static void SaveRotatingTileObject(u8, u8);
 static void TurnUnsavedRotatingTileObject(u8, u8);
 
-// EWRAM pointer at 0x0203CB1C, bound via ld alias.
 EWRAM_DATA static struct RotatingTilePuzzle *sRotatingTilePuzzle = NULL;
 
 void InitRotatingTilePuzzle(bool8 isTrickHouse)

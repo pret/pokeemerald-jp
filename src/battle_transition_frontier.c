@@ -45,38 +45,38 @@ static const u32 sLogoCircles_Gfx[] = INCGFX_U32("graphics/battle_transitions/fr
 static const u16 sLogo_Pal[] = INCGFX_U16("graphics/battle_transitions/frontier_logo_circles.png", ".gbapal");
 static const u8 sFiller[0x1C0] = {0};
 
-const struct OamData sOamData_LogoCircles =
+static const struct OamData sOamData_LogoCircles =
 {
     .shape = SPRITE_SHAPE(64x64),
     .size = SPRITE_SIZE(64x64),
     .priority = 1
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_LogoCircles =
+static const struct CompressedSpriteSheet sSpriteSheet_LogoCircles =
 {
     .data = sLogoCircles_Gfx,
     .size = 0x1800,
     .tag = PALTAG_LOGO_CIRCLES
 };
 
-const struct SpritePalette sSpritePalette_LogoCircles =
+static const struct SpritePalette sSpritePalette_LogoCircles =
 {
     .data = sLogo_Pal,
     .tag = PALTAG_LOGO_CIRCLES
 };
 
-const union AnimCmd sAnim_LogoCircle_Top[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-const union AnimCmd sAnim_LogoCircle_Left[] = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
-const union AnimCmd sAnim_LogoCircle_Right[] = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_LogoCircle_Top[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_LogoCircle_Left[] = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_LogoCircle_Right[] = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
 
-const union AnimCmd *const sAnimTable_LogoCircles[] =
+static const union AnimCmd *const sAnimTable_LogoCircles[] =
 {
     sAnim_LogoCircle_Top,
     sAnim_LogoCircle_Left,
     sAnim_LogoCircle_Right
 };
 
-const struct SpriteTemplate sSpriteTemplate_LogoCircles =
+static const struct SpriteTemplate sSpriteTemplate_LogoCircles =
 {
     .tileTag = PALTAG_LOGO_CIRCLES,
     .paletteTag = PALTAG_LOGO_CIRCLES,

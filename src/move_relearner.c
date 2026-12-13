@@ -74,8 +74,8 @@ enum {
 #define MAX_RELEARNER_MOVES max(MAX_LEVEL_UP_MOVES, 25)
 
 // The UI art is byte-identical to pokeemerald's graphics/interface asset.
-const u16 sUI_Pal[16] = INCGFX_U16("graphics/interface/ui_learn_move.png", ".gbapal");
-const u8 sUI_Tiles[0x180] = INCGFX_U8("graphics/interface/ui_learn_move.png", ".4bpp");
+static const u16 sUI_Pal[16] = INCGFX_U16("graphics/interface/ui_learn_move.png", ".gbapal");
+static const u8 sUI_Tiles[0x180] = INCGFX_U8("graphics/interface/ui_learn_move.png", ".4bpp");
 
 const u8 gText_TeachWhichMoveToPkmn[] __attribute__((used)) = _("{STR_VAR_1}に　どのわざを　おぼえさせる？");
 const u8 gText_MoveRelearnerTeachMoveConfirm[] __attribute__((used)) = _("{STR_VAR_2}を　おぼえさせますか？");

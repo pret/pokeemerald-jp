@@ -211,9 +211,9 @@ void FreeRibbonsMonMenu(void);
 u32 LoopedTask_RibbonsListReturnToMainMenu(s32 state);
 u32 LoopedTask_RibbonsListOpenSummary(s32 state);
 
-const u32 sSearchMonDataIds[] = {MON_DATA_COOL, MON_DATA_BEAUTY, MON_DATA_CUTE, MON_DATA_SMART, MON_DATA_TOUGH};
+static const u32 sSearchMonDataIds[] = {MON_DATA_COOL, MON_DATA_BEAUTY, MON_DATA_CUTE, MON_DATA_SMART, MON_DATA_TOUGH};
 
-const LoopedTask sConditionSearchLoopedTaskFuncs[] =
+static const LoopedTask sConditionSearchLoopedTaskFuncs[] =
 {
     BuildPartyMonSearchResults,
     InitBoxMonSearchResults,
@@ -226,7 +226,7 @@ static const u32 sConditionSearchResultTiles[] = INCGFX_U32("graphics/pokenav/co
 static const u32 sConditionSearchResultTilemap[] = INCGFX_U32("graphics/pokenav/condition/search_results.bin", ".lz");
 static const u16 sListBg_Pal[] = INCGFX_U16("graphics/pokenav/condition/search_results_list.pal", ".gbapal");
 
-const struct BgTemplate sConditionSearchResultBgTemplates[] =
+static const struct BgTemplate sConditionSearchResultBgTemplates[] =
 {
     {
         .bg = 1,
@@ -246,7 +246,7 @@ const struct BgTemplate sConditionSearchResultBgTemplates[] =
         .baseTile = 0
     }
 };
-const LoopedTask sSearchResultLoopTaskFuncs[] =
+static const LoopedTask sSearchResultLoopTaskFuncs[] =
 {
     [CONDITION_SEARCH_FUNC_NONE]       = NULL,
     [CONDITION_SEARCH_FUNC_MOVE_UP]    = LoopedTask_MoveSearchListCursorUp,
@@ -257,7 +257,7 @@ const LoopedTask sSearchResultLoopTaskFuncs[] =
     [CONDITION_SEARCH_FUNC_SELECT_MON] = LoopedTask_SelectSearchResult
 };
 
-const struct WindowTemplate sSearchResultListMenuWindowTemplate =
+static const struct WindowTemplate sSearchResultListMenuWindowTemplate =
 {
     .bg = 1,
     .tilemapLeft = 1,

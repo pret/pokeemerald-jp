@@ -48,7 +48,7 @@ static void (*const sTasksForAnimations[])(void) =
 };
 
 #define RAYQUAZA_SCENE_OAM(name, dimensions) \
-const struct OamData name = \
+static const struct OamData name = \
 { \
     .shape = SPRITE_SHAPE(dimensions), \
     .size = SPRITE_SIZE(dimensions), \
@@ -66,7 +66,7 @@ RAYQUAZA_SCENE_OAM(sOam_32x8, 32x8);
 
 #undef RAYQUAZA_SCENE_OAM
 
-const union AnimCmd sAnim_DuoFightPre_Groudon_Head[] =
+static const union AnimCmd sAnim_DuoFightPre_Groudon_Head[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_FRAME(64, 30),
@@ -75,7 +75,7 @@ const union AnimCmd sAnim_DuoFightPre_Groudon_Head[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFightPre_Groudon_Body[] =
+static const union AnimCmd sAnim_DuoFightPre_Groudon_Body[] =
 {
     ANIMCMD_FRAME(192, 30),
     ANIMCMD_FRAME(256, 30),
@@ -84,7 +84,7 @@ const union AnimCmd sAnim_DuoFightPre_Groudon_Body[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFightPre_Groudon[] =
+static const union AnimCmd *const sAnims_DuoFightPre_Groudon[] =
 {
     sAnim_DuoFightPre_Groudon_Head,
     sAnim_DuoFightPre_Groudon_Body
@@ -101,13 +101,13 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Groudon =
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFightPre_GroudonShoulderKyogreDorsalFin[] =
+static const union AnimCmd sAnim_DuoFightPre_GroudonShoulderKyogreDorsalFin[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_DuoFightPre_GroudonShoulderKyogreDorsalFin[] =
+static const union AnimCmd *const sAnims_DuoFightPre_GroudonShoulderKyogreDorsalFin[] =
 {
     sAnim_DuoFightPre_GroudonShoulderKyogreDorsalFin
 };
@@ -123,13 +123,13 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonShoulder =
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFightPre_GroudonClaw[] =
+static const union AnimCmd sAnim_DuoFightPre_GroudonClaw[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_DuoFightPre_GroudonClaw[] =
+static const union AnimCmd *const sAnims_DuoFightPre_GroudonClaw[] =
 {
     sAnim_DuoFightPre_GroudonClaw
 };
@@ -145,43 +145,43 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonClaw =
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_TopLeft[] =
+static const union AnimCmd sAnim_DuoFightPre_Kyogre_TopLeft[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_TopRight[] =
+static const union AnimCmd sAnim_DuoFightPre_Kyogre_TopRight[] =
 {
     ANIMCMD_FRAME(8, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_FaceLeft[] =
+static const union AnimCmd sAnim_DuoFightPre_Kyogre_FaceLeft[] =
 {
     ANIMCMD_FRAME(16, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_FaceRight[] =
+static const union AnimCmd sAnim_DuoFightPre_Kyogre_FaceRight[] =
 {
     ANIMCMD_FRAME(24, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_ChinLeft[] =
+static const union AnimCmd sAnim_DuoFightPre_Kyogre_ChinLeft[] =
 {
     ANIMCMD_FRAME(32, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_ChinRight[] =
+static const union AnimCmd sAnim_DuoFightPre_Kyogre_ChinRight[] =
 {
     ANIMCMD_FRAME(40, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftPectoralFin[] =
+static const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftPectoralFin[] =
 {
     ANIMCMD_FRAME(48, 36),
     ANIMCMD_FRAME(64, 36),
@@ -190,7 +190,7 @@ const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftPectoralFin[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftShoulder[] =
+static const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftShoulder[] =
 {
     ANIMCMD_FRAME(56, 36),
     ANIMCMD_FRAME(72, 36),
@@ -199,7 +199,7 @@ const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftShoulder[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_RightShoulder[] =
+static const union AnimCmd sAnim_DuoFightPre_Kyogre_RightShoulder[] =
 {
     ANIMCMD_FRAME(96, 36),
     ANIMCMD_FRAME(104, 36),
@@ -209,7 +209,7 @@ const union AnimCmd sAnim_DuoFightPre_Kyogre_RightShoulder[] =
 };
 
 // Edge of the right pectoral fin is its own sprite (see KyogrePectoralFin)
-const union AnimCmd *const sAnims_DuoFightPre_Kyogre[] =
+static const union AnimCmd *const sAnims_DuoFightPre_Kyogre[] =
 {
     sAnim_DuoFightPre_Kyogre_TopLeft,
     sAnim_DuoFightPre_Kyogre_TopRight,
@@ -233,7 +233,7 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Kyogre =
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFightPre_KyogrePectoralFin[] =
+static const union AnimCmd sAnim_DuoFightPre_KyogrePectoralFin[] =
 {
     ANIMCMD_FRAME(0, 36),
     ANIMCMD_FRAME(2, 36),
@@ -242,7 +242,7 @@ const union AnimCmd sAnim_DuoFightPre_KyogrePectoralFin[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFightPre_KyogrePectoralFin[] =
+static const union AnimCmd *const sAnims_DuoFightPre_KyogrePectoralFin[] =
 {
     sAnim_DuoFightPre_KyogrePectoralFin
 };
@@ -307,7 +307,7 @@ const struct BgTemplate sBgTemplates_DuoFight[] =
     },
 };
 
-const union AnimCmd sAnim_DuoFight_Groudon_Head[] =
+static const union AnimCmd sAnim_DuoFight_Groudon_Head[] =
 {
     ANIMCMD_FRAME(0, 20),
     ANIMCMD_FRAME(64, 20),
@@ -316,7 +316,7 @@ const union AnimCmd sAnim_DuoFight_Groudon_Head[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFight_Groudon_Body[] =
+static const union AnimCmd sAnim_DuoFight_Groudon_Body[] =
 {
     ANIMCMD_FRAME(192, 20),
     ANIMCMD_FRAME(256, 20),
@@ -325,7 +325,7 @@ const union AnimCmd sAnim_DuoFight_Groudon_Body[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFight_Groudon[] =
+static const union AnimCmd *const sAnims_DuoFight_Groudon[] =
 {
     sAnim_DuoFight_Groudon_Head,
     sAnim_DuoFight_Groudon_Body
@@ -352,13 +352,13 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_Groudon =
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFight_GroudonShoulderKyogreDorsalFin[] =
+static const union AnimCmd sAnim_DuoFight_GroudonShoulderKyogreDorsalFin[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_DuoFight_GroudonShoulderKyogreDorsalFin[] =
+static const union AnimCmd *const sAnims_DuoFight_GroudonShoulderKyogreDorsalFin[] =
 {
     sAnim_DuoFight_GroudonShoulderKyogreDorsalFin
 };
@@ -379,13 +379,13 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonShoulder =
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFight_GroudonClaw[] =
+static const union AnimCmd sAnim_DuoFight_GroudonClaw[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_DuoFight_GroudonClaw[] =
+static const union AnimCmd *const sAnims_DuoFight_GroudonClaw[] =
 {
     sAnim_DuoFight_GroudonClaw
 };
@@ -406,43 +406,43 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonClaw =
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_TopLeft[] =
+static const union AnimCmd sAnim_DuoFight_Kyogre_TopLeft[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_TopRight[] =
+static const union AnimCmd sAnim_DuoFight_Kyogre_TopRight[] =
 {
     ANIMCMD_FRAME(8, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_FaceLeft[] =
+static const union AnimCmd sAnim_DuoFight_Kyogre_FaceLeft[] =
 {
     ANIMCMD_FRAME(16, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_FaceRight[] =
+static const union AnimCmd sAnim_DuoFight_Kyogre_FaceRight[] =
 {
     ANIMCMD_FRAME(24, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_ChinLeft[] =
+static const union AnimCmd sAnim_DuoFight_Kyogre_ChinLeft[] =
 {
     ANIMCMD_FRAME(32, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_ChinRight[] =
+static const union AnimCmd sAnim_DuoFight_Kyogre_ChinRight[] =
 {
     ANIMCMD_FRAME(40, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_LeftPectoralFin[] =
+static const union AnimCmd sAnim_DuoFight_Kyogre_LeftPectoralFin[] =
 {
     ANIMCMD_FRAME(48, 24),
     ANIMCMD_FRAME(64, 24),
@@ -451,7 +451,7 @@ const union AnimCmd sAnim_DuoFight_Kyogre_LeftPectoralFin[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_LeftShoulder[] =
+static const union AnimCmd sAnim_DuoFight_Kyogre_LeftShoulder[] =
 {
     ANIMCMD_FRAME(56, 24),
     ANIMCMD_FRAME(72, 24),
@@ -460,7 +460,7 @@ const union AnimCmd sAnim_DuoFight_Kyogre_LeftShoulder[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_RightShoulder[] =
+static const union AnimCmd sAnim_DuoFight_Kyogre_RightShoulder[] =
 {
     ANIMCMD_FRAME(96, 24),
     ANIMCMD_FRAME(104, 24),
@@ -469,7 +469,7 @@ const union AnimCmd sAnim_DuoFight_Kyogre_RightShoulder[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFight_Kyogre[] =
+static const union AnimCmd *const sAnims_DuoFight_Kyogre[] =
 {
     sAnim_DuoFight_Kyogre_TopLeft,
     sAnim_DuoFight_Kyogre_TopRight,
@@ -503,7 +503,7 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_Kyogre =
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFight_KyogrePectoralFin[] =
+static const union AnimCmd sAnim_DuoFight_KyogrePectoralFin[] =
 {
     ANIMCMD_FRAME(0, 24),
     ANIMCMD_FRAME(2, 24),
@@ -512,7 +512,7 @@ const union AnimCmd sAnim_DuoFight_KyogrePectoralFin[] =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFight_KyogrePectoralFin[] =
+static const union AnimCmd *const sAnims_DuoFight_KyogrePectoralFin[] =
 {
     sAnim_DuoFight_KyogrePectoralFin
 };
@@ -580,18 +580,18 @@ const struct BgTemplate sBgTemplates_TakesFlight[] =
     }
 };
 
-const union AnimCmd sAnim_TakesFlight_Smoke[] =
+static const union AnimCmd sAnim_TakesFlight_Smoke[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_TakesFlight_Smoke[] =
+static const union AnimCmd *const sAnims_TakesFlight_Smoke[] =
 {
     sAnim_TakesFlight_Smoke
 };
 
-const union AffineAnimCmd sAffineAnim_TakesFlight_Smoke[] =
+static const union AffineAnimCmd sAffineAnim_TakesFlight_Smoke[] =
 {
     AFFINEANIMCMD_FRAME(-64, -64, 0, 1),
     AFFINEANIMCMD_FRAME(32, 32, 0, 14),
@@ -599,7 +599,7 @@ const union AffineAnimCmd sAffineAnim_TakesFlight_Smoke[] =
     AFFINEANIMCMD_JUMP(0)
 };
 
-const union AffineAnimCmd *const sAffineAnims_TakesFlight_Smoke[] =
+static const union AffineAnimCmd *const sAffineAnims_TakesFlight_Smoke[] =
 {
     sAffineAnim_TakesFlight_Smoke
 };
@@ -679,26 +679,26 @@ const struct BgTemplate sBgTemplates_Descends[] =
     }
 };
 
-const union AnimCmd sAnim_Descends_Rayquaza[] =
+static const union AnimCmd sAnim_Descends_Rayquaza[] =
 {
     ANIMCMD_FRAME(0, 32),
     ANIMCMD_FRAME(64, 32),
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_Descends_Rayquaza[] =
+static const union AnimCmd *const sAnims_Descends_Rayquaza[] =
 {
     sAnim_Descends_Rayquaza
 };
 
-const union AnimCmd sAnim_Descends_RayquazaTail[] =
+static const union AnimCmd sAnim_Descends_RayquazaTail[] =
 {
     ANIMCMD_FRAME(0, 32),
     ANIMCMD_FRAME(8, 32),
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_Descends_RayquazaTail[] =
+static const union AnimCmd *const sAnims_Descends_RayquazaTail[] =
 {
     sAnim_Descends_RayquazaTail
 };
@@ -748,70 +748,70 @@ const struct BgTemplate sBgTemplates_Charges[] =
     { .bg = 3, .charBaseIndex = 3, .mapBaseIndex = 28, .screenSize = 0, .paletteMode = 0, .priority = 3, .baseTile = 0 }
 };
 
-const union AnimCmd sAnim_ChasesAway_Groudon_Still[] =
+static const union AnimCmd sAnim_ChasesAway_Groudon_Still[] =
 {
     ANIMCMD_FRAME(0, 1), ANIMCMD_END
 };
 
-const union AnimCmd sAnim_ChasesAway_Groudon_Moving[] =
+static const union AnimCmd sAnim_ChasesAway_Groudon_Moving[] =
 {
     ANIMCMD_FRAME(0, 48), ANIMCMD_FRAME(64, 32), ANIMCMD_FRAME(0, 48),
     ANIMCMD_FRAME(128, 32), ANIMCMD_JUMP(0)
 };
 
-const union AnimCmd *const sAnims_ChasesAway_Groudon[] =
+static const union AnimCmd *const sAnims_ChasesAway_Groudon[] =
 {
     sAnim_ChasesAway_Groudon_Still, sAnim_ChasesAway_Groudon_Moving
 };
 
-const union AnimCmd sAnim_ChasesAway_GroudonTail[] =
+static const union AnimCmd sAnim_ChasesAway_GroudonTail[] =
 {
     ANIMCMD_FRAME(0, 1), ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_ChasesAway_GroudonTail[] =
+static const union AnimCmd *const sAnims_ChasesAway_GroudonTail[] =
 {
     sAnim_ChasesAway_GroudonTail
 };
 
-const union AnimCmd sAnim_ChasesAway_Kyogre_Front[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Kyogre_Back[] = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Kyogre_Tail[] = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_Kyogre_Front[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_Kyogre_Back[] = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_Kyogre_Tail[] = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
 
-const union AnimCmd *const sAnims_ChasesAway_Kyogre[] =
+static const union AnimCmd *const sAnims_ChasesAway_Kyogre[] =
 {
     sAnim_ChasesAway_Kyogre_Front, sAnim_ChasesAway_Kyogre_Back, sAnim_ChasesAway_Kyogre_Tail
 };
 
-const union AnimCmd sAnim_ChasesAway_Rayquaza_FlyingDown[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Rayquaza_Arriving[] = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Rayquaza_Floating[] = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Rayquaza_Shouting[] = { ANIMCMD_FRAME(192, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_Rayquaza_FlyingDown[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_Rayquaza_Arriving[] = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_Rayquaza_Floating[] = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_Rayquaza_Shouting[] = { ANIMCMD_FRAME(192, 1), ANIMCMD_END };
 
-const union AnimCmd *const sAnims_ChasesAway_Rayquaza[] =
+static const union AnimCmd *const sAnims_ChasesAway_Rayquaza[] =
 {
     sAnim_ChasesAway_Rayquaza_FlyingDown, sAnim_ChasesAway_Rayquaza_Arriving,
     sAnim_ChasesAway_Rayquaza_Floating, sAnim_ChasesAway_Rayquaza_Shouting
 };
 
-const union AnimCmd sAnim_ChasesAway_RayquazaTail_FlyingDown[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_RayquazaTail_Arriving[] = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_RayquazaTail_Floating[] = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_RayquazaTail_Shouting[] = { ANIMCMD_FRAME(48, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_RayquazaTail_FlyingDown[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_RayquazaTail_Arriving[] = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_RayquazaTail_Floating[] = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
+static const union AnimCmd sAnim_ChasesAway_RayquazaTail_Shouting[] = { ANIMCMD_FRAME(48, 1), ANIMCMD_END };
 
-const union AnimCmd *const sAnims_ChasesAway_RayquazaTail[] =
+static const union AnimCmd *const sAnims_ChasesAway_RayquazaTail[] =
 {
     sAnim_ChasesAway_RayquazaTail_FlyingDown, sAnim_ChasesAway_RayquazaTail_Arriving,
     sAnim_ChasesAway_RayquazaTail_Floating, sAnim_ChasesAway_RayquazaTail_Shouting
 };
 
-const union AnimCmd sAnim_ChasesAway_KyogreSplash[] =
+static const union AnimCmd sAnim_ChasesAway_KyogreSplash[] =
 {
     ANIMCMD_FRAME(0, 8), ANIMCMD_FRAME(4, 8), ANIMCMD_FRAME(8, 8),
     ANIMCMD_FRAME(12, 8), ANIMCMD_FRAME(16, 8), ANIMCMD_FRAME(20, 8), ANIMCMD_JUMP(0)
 };
 
-const union AnimCmd *const sAnims_ChasesAway_KyogreSplash[] =
+static const union AnimCmd *const sAnims_ChasesAway_KyogreSplash[] =
 {
     sAnim_ChasesAway_KyogreSplash
 };

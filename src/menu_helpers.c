@@ -68,17 +68,17 @@ static const union AnimCmd *const sAnims_SwapLine[] =
     sAnim_SwapLine_LeftArrow,
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_SwapLine =
+static const struct CompressedSpriteSheet sSpriteSheet_SwapLine =
 {
     gSwapLineGfx, 0x100, TAG_SWAP_LINE,
 };
 
-const struct CompressedSpritePalette sSpritePalette_SwapLine =
+static const struct CompressedSpritePalette sSpritePalette_SwapLine =
 {
     gSwapLinePal, TAG_SWAP_LINE,
 };
 
-const struct SpriteTemplate sSpriteTemplate_SwapLine =
+static const struct SpriteTemplate sSpriteTemplate_SwapLine =
 {
     .tileTag = TAG_SWAP_LINE,
     .paletteTag = TAG_SWAP_LINE,
