@@ -56,7 +56,7 @@ static void GenerateInitialRentalMons(void);
  *
  */
 
-extern u16 sRandMonId;
+static u16 sRandMonId;
 
 // JP asm name for the still-asm frontier save helper; US: SaveGameFrontier.
 void sub_081A482C(void);

@@ -35,7 +35,7 @@ struct BerryTagScreenStruct
     u16 unused;
 };
 
-extern struct BerryTagScreenStruct *sBerryTag;
+static EWRAM_DATA struct BerryTagScreenStruct *sBerryTag = NULL;
 #define BG_TILE 0x42
 #define tBerryY data[0]
 #define tBgOp data[1]

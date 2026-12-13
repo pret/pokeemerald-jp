@@ -10,9 +10,7 @@ struct ConfettiUtilWork
     struct ConfettiUtil *array;
 };
 
-extern struct ConfettiUtilWork *gUnknown_203A884;
-
-#define sWork gUnknown_203A884
+static EWRAM_DATA struct ConfettiUtilWork *sWork = NULL;
 
 bool32 ConfettiUtil_Init(u8 count)
 {

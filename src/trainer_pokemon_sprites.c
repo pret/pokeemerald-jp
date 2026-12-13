@@ -24,8 +24,8 @@ struct PicData
     u8 active;
 };
 
-extern EWRAM_DATA struct SpriteTemplate sCreatingSpriteTemplate;
-extern EWRAM_DATA struct PicData sSpritePics[PICS_COUNT];
+static EWRAM_DATA struct SpriteTemplate sCreatingSpriteTemplate = {};
+static EWRAM_DATA struct PicData sSpritePics[PICS_COUNT] = {};
 
 static const struct PicData sDummyPicData = {};
 

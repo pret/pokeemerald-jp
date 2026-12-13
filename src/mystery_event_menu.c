@@ -25,7 +25,7 @@
 #include "strings.h"
 #include "string_util.h"
 
-extern u8 gUnknown_203B9C4;
+static EWRAM_DATA u8 sUnused = 0; // set but unused
 
 void CB2_MysteryEventMenu(void);
 static void PrintMysteryMenuText(u8 windowId, const u8 *text, u8 x, u8 y, s32 speed);
@@ -306,7 +306,7 @@ void CB2_MysteryEventMenu(void)
         if (!IsTextPrinterActive(WIN_MSG))
         {
             gMain.state++;
-            gUnknown_203B9C4 = 0;
+            sUnused = 0;
         }
         break;
     case 14:

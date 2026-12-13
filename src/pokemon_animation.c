@@ -3,9 +3,8 @@
 #include "sprite.h"
 #include "task.h"
 #include "main.h"
+#include "constants/battle.h"
 #include "constants/rgb.h"
-
-extern bool32 sIsSummaryAnim;
 
 // JP records retain two trailing bytes for their byte-exact four-byte stride.
 struct ShakeYellowFlashData
@@ -947,8 +946,10 @@ struct PokemonAnimData
     s16 unused;
 };
 
-extern struct PokemonAnimData gUnknown_3001240[];
-extern u8 gUnknown_3001270;
+static struct PokemonAnimData sAnims[MAX_BATTLERS_COUNT];
+static u8 sAnimIdx;
+static bool32 sIsSummaryAnim;
+
 void SpriteCB_SetDummyOnAnimEnd(struct Sprite *sprite);
 extern void SpriteCB_SetDummyOnAnimEnd_Thumb(struct Sprite *sprite) __asm__("SpriteCB_SetDummyOnAnimEnd + 1");
 extern void CircleCounterclockwise_Thumb(struct Sprite *sprite) __asm__("CircleCounterclockwise + 1");
@@ -1141,20 +1142,20 @@ bool32 sub_0817F5D0(u8 id)
     }
     else
     {
-        gUnknown_3001240[id].rotation = 0;
-        gUnknown_3001240[id].delay = 0;
-        gUnknown_3001240[id].runs = 1;
-        gUnknown_3001240[id].speed = 0;
-        gUnknown_3001240[id].data = 0;
+        sAnims[id].rotation = 0;
+        sAnims[id].delay = 0;
+        sAnims[id].runs = 1;
+        sAnims[id].speed = 0;
+        sAnims[id].data = 0;
         return TRUE;
     }
 }
 
 u8 AddNewAnim(void)
 {
-    gUnknown_3001270 = (gUnknown_3001270 + 1) % 4;
-    sub_0817F5D0(gUnknown_3001270);
-    return gUnknown_3001270;
+    sAnimIdx = (sAnimIdx + 1) % MAX_BATTLERS_COUNT;
+    sub_0817F5D0(sAnimIdx);
+    return sAnimIdx;
 }
 
 void ResetSpriteAfterAnim(struct Sprite *sprite)
@@ -1505,25 +1506,25 @@ void Twist(struct Sprite *sprite)
 {
     s16 id = sprite->data[0];
 
-    if (gUnknown_3001240[id].delay != 0)
+    if (sAnims[id].delay != 0)
     {
-        gUnknown_3001240[id].delay--;
+        sAnims[id].delay--;
     }
     else
     {
-        if (sprite->data[2] == 0 && gUnknown_3001240[id].data == 0)
+        if (sprite->data[2] == 0 && sAnims[id].data == 0)
         {
             HandleStartAffineAnim(sprite);
-            gUnknown_3001240[id].data++;
+            sAnims[id].data++;
         }
 
-        if (sprite->data[2] > gUnknown_3001240[id].rotation)
+        if (sprite->data[2] > sAnims[id].rotation)
         {
             HandleSetAffineData(sprite, 256, 256, 0);
-            if (gUnknown_3001240[id].runs > 1)
+            if (sAnims[id].runs > 1)
             {
-                gUnknown_3001240[id].runs--;
-                gUnknown_3001240[id].delay = 10;
+                sAnims[id].runs--;
+                sAnims[id].delay = 10;
                 sprite->data[2] = 0;
             }
             else
@@ -1546,8 +1547,8 @@ void Anim_Twist(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 512;
-    gUnknown_3001240[id].delay = 0;
+    sAnims[id].rotation = 512;
+    sAnims[id].delay = 0;
     Twist(sprite);
     sprite->callback = Twist;
 }
@@ -1559,7 +1560,7 @@ void Spin(struct Sprite *sprite)
     if (sprite->data[2] == 0)
         HandleStartAffineAnim(sprite);
 
-    if (sprite->data[2] > gUnknown_3001240[id].delay)
+    if (sprite->data[2] > sAnims[id].delay)
     {
         HandleSetAffineData(sprite, 256, 256, 0);
         ResetSpriteAfterAnim(sprite);
@@ -1567,7 +1568,7 @@ void Spin(struct Sprite *sprite)
     }
     else
     {
-        sprite->data[6] = (65536 / gUnknown_3001240[id].data) * sprite->data[2];
+        sprite->data[6] = (65536 / sAnims[id].data) * sprite->data[2];
         HandleSetAffineData(sprite, 256, 256, sprite->data[6]);
     }
 
@@ -1578,8 +1579,8 @@ void Anim_Spin_Long(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].delay = 60;
-    gUnknown_3001240[id].data = 20;
+    sAnims[id].delay = 60;
+    sAnims[id].data = 20;
     Spin(sprite);
     sprite->callback = Spin;
 }
@@ -1592,7 +1593,7 @@ void CircleCounterclockwise(struct Sprite *sprite)
 
     TryFlipX(sprite);
 
-    if (sprite->data[2] > gUnknown_3001240[id].rotation)
+    if (sprite->data[2] > sAnims[id].rotation)
     {
         sprite->x2 = 0;
         sprite->y2 = 0;
@@ -1602,20 +1603,20 @@ void CircleCounterclockwise(struct Sprite *sprite)
     {
         s16 index = (sprite->data[2] + 192) % 256;
 
-        sprite->x2 = -(Cos(index, gUnknown_3001240[id].data * 2));
-        sprite->y2 = Sin(index, gUnknown_3001240[id].data) + gUnknown_3001240[id].data;
+        sprite->x2 = -(Cos(index, sAnims[id].data * 2));
+        sprite->y2 = Sin(index, sAnims[id].data) + sAnims[id].data;
     }
 
-    sprite->data[2] += gUnknown_3001240[id].speed;
+    sprite->data[2] += sAnims[id].speed;
     TryFlipX(sprite);
 }
 void Anim_CircleCounterclockwise(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 512;
-    gUnknown_3001240[id].data = 6;
-    gUnknown_3001240[id].speed = 24;
+    sAnims[id].rotation = 512;
+    sAnims[id].data = 6;
+    sAnims[id].speed = 24;
     CircleCounterclockwise(sprite);
     sprite->callback = CircleCounterclockwise_Thumb;
 }
@@ -2002,10 +2003,10 @@ void BounceRotateToSides(struct Sprite *sprite)
 
     TryFlipX(sprite);
     structId = sprite->data[0];
-    var = gUnknown_3001240[structId].rotation;
-    r9 = sBounceRotateToSidesData[gUnknown_3001240[structId].data][sprite->data[4]][0];
-    r10 = sBounceRotateToSidesData[gUnknown_3001240[structId].data][sprite->data[4]][1] - r9;
-    arrId = gUnknown_3001240[structId].data;
+    var = sAnims[structId].rotation;
+    r9 = sBounceRotateToSidesData[sAnims[structId].data][sprite->data[4]][0];
+    r10 = sBounceRotateToSidesData[sAnims[structId].data][sprite->data[4]][1] - r9;
+    arrId = sAnims[structId].data;
     r7 = sprite->data[3];
 
     if (sprite->data[2] == 0)
@@ -2048,8 +2049,8 @@ void Anim_BounceRotateToSides(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 4096;
-    gUnknown_3001240[id].data = sprite->data[6];
+    sAnims[id].rotation = 4096;
+    sAnims[id].data = sprite->data[6];
     BounceRotateToSides(sprite);
     sprite->callback = BounceRotateToSides;
 }
@@ -2483,16 +2484,16 @@ void Anim_TumblingFrontFlip(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].speed = 2;
+    sAnims[id].speed = 2;
     TumblingFrontFlip(sprite);
     sprite->callback = TumblingFrontFlip;
 }
 
 void TumblingFrontFlip(struct Sprite *sprite)
 {
-    if (gUnknown_3001240[sprite->data[0]].delay != 0)
+    if (sAnims[sprite->data[0]].delay != 0)
     {
-        gUnknown_3001240[sprite->data[0]].delay--;
+        sAnims[sprite->data[0]].delay--;
     }
     else
     {
@@ -2501,7 +2502,7 @@ void TumblingFrontFlip(struct Sprite *sprite)
         {
             sprite->data[2]++;
             HandleStartAffineAnim(sprite);
-            sprite->data[7] = gUnknown_3001240[sprite->data[0]].speed;
+            sprite->data[7] = sAnims[sprite->data[0]].speed;
             sprite->data[3] = -1;
             sprite->data[4] = -1;
             sprite->data[5] = 0;
@@ -2528,12 +2529,12 @@ void TumblingFrontFlip(struct Sprite *sprite)
         {
             sprite->x2 = 0;
             sprite->y2 = 0;
-            if (gUnknown_3001240[sprite->data[0]].runs > 1)
+            if (sAnims[sprite->data[0]].runs > 1)
             {
-                gUnknown_3001240[sprite->data[0]].runs--;
+                sAnims[sprite->data[0]].runs--;
                 sprite->data[5] = 0;
                 sprite->data[6] = 0;
-                gUnknown_3001240[sprite->data[0]].delay = 10;
+                sAnims[sprite->data[0]].delay = 10;
             }
             else
             {
@@ -2630,13 +2631,13 @@ void SwingConcave(struct Sprite *sprite)
         HandleStartAffineAnim(sprite);
 
     TryFlipX(sprite);
-    if (sprite->data[2] > gUnknown_3001240[sprite->data[0]].data)
+    if (sprite->data[2] > sAnims[sprite->data[0]].data)
     {
         HandleSetAffineData(sprite, 256, 256, 0);
         sprite->x2 = 0;
-        if (gUnknown_3001240[sprite->data[0]].runs > 1)
+        if (sAnims[sprite->data[0]].runs > 1)
         {
-            gUnknown_3001240[sprite->data[0]].runs--;
+            sAnims[sprite->data[0]].runs--;
             sprite->data[2] = 0;
         }
         else
@@ -2647,7 +2648,7 @@ void SwingConcave(struct Sprite *sprite)
     }
     else
     {
-        s16 index = (sprite->data[2] * 256) / gUnknown_3001240[sprite->data[0]].data;
+        s16 index = (sprite->data[2] * 256) / sAnims[sprite->data[0]].data;
 
         sprite->x2 = -(Sin(index, 10));
         HandleSetAffineData(sprite, 256, 256, Sin(index, 3276));
@@ -2661,7 +2662,7 @@ void Anim_SwingConcave_FastShort(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].data = 50;
+    sAnims[id].data = 50;
     SwingConcave(sprite);
     sprite->callback = SwingConcave;
 }
@@ -2672,13 +2673,13 @@ void SwingConvex(struct Sprite *sprite)
         HandleStartAffineAnim(sprite);
 
     TryFlipX(sprite);
-    if (sprite->data[2] > gUnknown_3001240[sprite->data[0]].data)
+    if (sprite->data[2] > sAnims[sprite->data[0]].data)
     {
         HandleSetAffineData(sprite, 256, 256, 0);
         sprite->x2 = 0;
-        if (gUnknown_3001240[sprite->data[0]].runs > 1)
+        if (sAnims[sprite->data[0]].runs > 1)
         {
-            gUnknown_3001240[sprite->data[0]].runs--;
+            sAnims[sprite->data[0]].runs--;
             sprite->data[2] = 0;
         }
         else
@@ -2689,7 +2690,7 @@ void SwingConvex(struct Sprite *sprite)
     }
     else
     {
-        s16 index = (sprite->data[2] * 256) / gUnknown_3001240[sprite->data[0]].data;
+        s16 index = (sprite->data[2] * 256) / sAnims[sprite->data[0]].data;
 
         sprite->x2 = -(Sin(index, 10));
         HandleSetAffineData(sprite, 256, 256, -(Sin(index, 3276)));
@@ -2703,7 +2704,7 @@ void Anim_SwingConvex_FastShort(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].data = 50;
+    sAnims[id].data = 50;
     SwingConvex(sprite);
     sprite->callback = SwingConvex;
 }
@@ -2774,9 +2775,9 @@ void RotateUpSlamDown_2(struct Sprite *sprite)
 }
 void DeepVerticalSquishBounce(struct Sprite *sprite)
 {
-    if (gUnknown_3001240[sprite->data[0]].delay != 0)
+    if (sAnims[sprite->data[0]].delay != 0)
     {
-        gUnknown_3001240[sprite->data[0]].delay--;
+        sAnims[sprite->data[0]].delay--;
     }
     else
     {
@@ -2810,10 +2811,10 @@ void DeepVerticalSquishBounce(struct Sprite *sprite)
 
             if (sprite->data[4] == 128)
             {
-                if (gUnknown_3001240[sprite->data[0]].runs > 1)
+                if (sAnims[sprite->data[0]].runs > 1)
                 {
-                    gUnknown_3001240[sprite->data[0]].runs--;
-                    gUnknown_3001240[sprite->data[0]].delay = 10;
+                    sAnims[sprite->data[0]].runs--;
+                    sAnims[sprite->data[0]].delay = 10;
                     sprite->data[4] = 0;
                     sprite->data[5] = 0;
                 }
@@ -2826,7 +2827,7 @@ void DeepVerticalSquishBounce(struct Sprite *sprite)
             }
         }
 
-        sprite->data[4] += gUnknown_3001240[sprite->data[0]].rotation;
+        sprite->data[4] += sAnims[sprite->data[0]].rotation;
     }
 }
 
@@ -2834,7 +2835,7 @@ void Anim_DeepVerticalSquishBounce(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 4;
+    sAnims[id].rotation = 4;
     DeepVerticalSquishBounce(sprite);
     sprite->callback = DeepVerticalSquishBounce;
 }
@@ -2878,7 +2879,7 @@ void Anim_HorizontalJumpsVerticalStretch(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].data = -1;
+    sAnims[id].data = -1;
     HandleStartAffineAnim(sprite);
     sprite->data[3] = 0;
     HorizontalJumpsVerticalStretch_0(sprite);
@@ -2890,9 +2891,9 @@ void HorizontalJumpsVerticalStretch_0(struct Sprite *sprite)
     extern s16 Sin(s16 index, s16 amplitude);
     extern void HorizontalJumpsVerticalStretch_1_Thumb(struct Sprite *sprite) __asm__("HorizontalJumpsVerticalStretch_1 + 1");
 
-    if (gUnknown_3001240[sprite->data[0]].delay != 0)
+    if (sAnims[sprite->data[0]].delay != 0)
     {
-        gUnknown_3001240[sprite->data[0]].delay--;
+        sAnims[sprite->data[0]].delay--;
     }
     else
     {
@@ -2907,7 +2908,7 @@ void HorizontalJumpsVerticalStretch_0(struct Sprite *sprite)
         }
         else
         {
-            s32 var = 8 * gUnknown_3001240[sprite->data[0]].data;
+            s32 var = 8 * sAnims[sprite->data[0]].data;
 
             sprite->x2 = var * (counter % 128) / 128;
             sprite->y2 = -(Sin(counter % 128, 8));
@@ -2935,7 +2936,7 @@ void HorizontalJumpsVerticalStretch_1(struct Sprite *sprite)
         if (sprite->data[2] >= 16 && sprite->data[2] <= 31)
         {
             sprite->data[3] += 8;
-            sprite->x2 -= gUnknown_3001240[sprite->data[0]].data;
+            sprite->x2 -= sAnims[sprite->data[0]].data;
         }
 
         yDelta = 0;
@@ -2963,10 +2964,10 @@ void HorizontalJumpsVerticalStretch_2(struct Sprite *sprite)
     counter = sprite->data[2];
     if (counter > 128)
     {
-        if (gUnknown_3001240[sprite->data[0]].runs > 1)
+        if (sAnims[sprite->data[0]].runs > 1)
         {
-            gUnknown_3001240[sprite->data[0]].runs--;
-            gUnknown_3001240[sprite->data[0]].delay = 10;
+            sAnims[sprite->data[0]].runs--;
+            sAnims[sprite->data[0]].delay = 10;
             sprite->data[3] = 0;
             sprite->data[2] = 0;
             sprite->data[4] = 0;
@@ -2983,7 +2984,7 @@ void HorizontalJumpsVerticalStretch_2(struct Sprite *sprite)
     }
     else
     {
-        s32 var = gUnknown_3001240[sprite->data[0]].data;
+        s32 var = sAnims[sprite->data[0]].data;
 
         sprite->x2 = var * ((counter % 128) * 8) / 128 + 8 * -var;
         sprite->y2 = -(Sin(counter % 128, 8));
@@ -3007,9 +3008,9 @@ void RotateToSides(struct Sprite *sprite)
         sprite->x2 = 0;
         sprite->y2 = 0;
         HandleSetAffineData(sprite, 256, 256, 0);
-        if (gUnknown_3001240[sprite->data[0]].runs > 1)
+        if (sAnims[sprite->data[0]].runs > 1)
         {
-            gUnknown_3001240[sprite->data[0]].runs--;
+            sAnims[sprite->data[0]].runs--;
             sprite->data[2] = 0;
             sprite->data[7] = 0;
         }
@@ -3028,7 +3029,7 @@ void RotateToSides(struct Sprite *sprite)
         sprite->x2 = -(Sin(sprite->data[7], 16));
         rotation = Sin(sprite->data[7], 32);
         HandleSetAffineData(sprite, 256, 256, rotation << 8);
-        sprite->data[7] += gUnknown_3001240[sprite->data[0]].rotation;
+        sprite->data[7] += sAnims[sprite->data[0]].rotation;
         TryFlipX(sprite);
     }
 }
@@ -3037,7 +3038,7 @@ void Anim_RotateToSides_Fast(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 4;
+    sAnims[id].rotation = 4;
     RotateToSides(sprite);
     sprite->callback = RotateToSides;
 }
@@ -3815,8 +3816,8 @@ void Anim_BounceRotateToSides_Small(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 2048;
-    gUnknown_3001240[id].data = sprite->data[6];
+    sAnims[id].rotation = 2048;
+    sAnims[id].data = sprite->data[6];
     BounceRotateToSides(sprite);
     sprite->callback = BounceRotateToSides;
 }
@@ -3869,9 +3870,9 @@ void Anim_Twist_Twice(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 1024;
-    gUnknown_3001240[id].delay = 0;
-    gUnknown_3001240[id].runs = 2;
+    sAnims[id].rotation = 1024;
+    sAnims[id].delay = 0;
+    sAnims[id].runs = 2;
     Twist(sprite);
     sprite->callback = Twist;
 }
@@ -3880,9 +3881,9 @@ void Anim_CircleCounterclockwise_Slow(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 512;
-    gUnknown_3001240[id].data = 3;
-    gUnknown_3001240[id].speed = 12;
+    sAnims[id].rotation = 512;
+    sAnims[id].data = 3;
+    sAnims[id].speed = 12;
     CircleCounterclockwise(sprite);
     sprite->callback = CircleCounterclockwise;
 }
@@ -3912,8 +3913,8 @@ void Anim_Spin(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].delay = 60;
-    gUnknown_3001240[id].data = 30;
+    sAnims[id].delay = 60;
+    sAnims[id].data = 30;
     Spin(sprite);
     sprite->callback = Spin;
 }
@@ -3922,8 +3923,8 @@ void Anim_TumblingFrontFlip_Twice(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].speed = 1;
-    gUnknown_3001240[id].runs = 2;
+    sAnims[id].speed = 1;
+    sAnims[id].runs = 2;
     TumblingFrontFlip(sprite);
     sprite->callback = TumblingFrontFlip;
 }
@@ -3932,8 +3933,8 @@ void Anim_DeepVerticalSquishBounce_Twice(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 4;
-    gUnknown_3001240[id].runs = 2;
+    sAnims[id].rotation = 4;
+    sAnims[id].runs = 2;
     DeepVerticalSquishBounce(sprite);
     sprite->callback = DeepVerticalSquishBounce;
 }
@@ -3942,8 +3943,8 @@ void Anim_HorizontalJumpsVerticalStretch_Twice(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].data = 1;
-    gUnknown_3001240[id].runs = 2;
+    sAnims[id].data = 1;
+    sAnims[id].runs = 2;
     HandleStartAffineAnim(sprite);
     sprite->data[3] = 0;
     HorizontalJumpsVerticalStretch_0(sprite);
@@ -3954,7 +3955,7 @@ void Anim_RotateToSides(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 2;
+    sAnims[id].rotation = 2;
     RotateToSides(sprite);
     sprite->callback = RotateToSides;
 }
@@ -3963,8 +3964,8 @@ void Anim_RotateToSides_Twice(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 4;
-    gUnknown_3001240[id].runs = 2;
+    sAnims[id].rotation = 4;
+    sAnims[id].runs = 2;
     RotateToSides(sprite);
     sprite->callback = RotateToSides;
 }
@@ -3973,7 +3974,7 @@ void Anim_SwingConcave(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].data = 100;
+    sAnims[id].data = 100;
     SwingConcave(sprite);
     sprite->callback = SwingConcave;
 }
@@ -3982,8 +3983,8 @@ void Anim_SwingConcave_Fast(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].data = 50;
-    gUnknown_3001240[id].runs = 2;
+    sAnims[id].data = 50;
+    sAnims[id].runs = 2;
     SwingConcave(sprite);
     sprite->callback = SwingConcave;
 }
@@ -3992,7 +3993,7 @@ void Anim_SwingConvex(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].data = 100;
+    sAnims[id].data = 100;
     SwingConvex(sprite);
     sprite->callback = SwingConvex;
 }
@@ -4001,8 +4002,8 @@ void Anim_SwingConvex_Fast(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].data = 50;
-    gUnknown_3001240[id].runs = 2;
+    sAnims[id].data = 50;
+    sAnims[id].runs = 2;
     SwingConvex(sprite);
     sprite->callback = SwingConvex;
 }
@@ -4337,9 +4338,9 @@ void Anim_CircleCounterclockwise_Long(struct Sprite *sprite)
 {
     u8 id = sprite->data[0] = AddNewAnim();
 
-    gUnknown_3001240[id].rotation = 1024;
-    gUnknown_3001240[id].data = 6;
-    gUnknown_3001240[id].speed = 24;
+    sAnims[id].rotation = 1024;
+    sAnims[id].data = 6;
+    sAnims[id].speed = 24;
     CircleCounterclockwise(sprite);
     sprite->callback = CircleCounterclockwise;
 }

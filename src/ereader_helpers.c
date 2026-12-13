@@ -43,17 +43,17 @@ static void DisableTm3(void);
 static void SetUpTransferManager(size_t, const void *, void *);
 static void StartTm3(void);
 
-extern struct SendRecvMgr sSendRecvMgr;
-extern u16 sJoyNewOrRepeated;
-extern u16 sJoyNew;
-extern u16 sSendRecvStatus;
-extern u16 sCounter1;
-extern u32 sCounter2;
-extern u16 sSavedIme;
-extern u16 sSavedIe;
-extern u16 sSavedTm3Cnt;
-extern u16 sSavedSioCnt;
-extern u16 sSavedRCnt;
+static struct SendRecvMgr sSendRecvMgr;
+static u16 sJoyNewOrRepeated;
+static u16 sJoyNew;
+static u16 sSendRecvStatus;
+static u16 sCounter1;
+static u32 sCounter2;
+static u16 sSavedIme;
+static u16 sSavedIe;
+static u16 sSavedTm3Cnt;
+static u16 sSavedSioCnt;
+static u16 sSavedRCnt;
 
 #include "constants/easy_chat.h"
 #include "constants/pokemon.h"

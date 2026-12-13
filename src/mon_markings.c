@@ -290,7 +290,7 @@ const union AnimCmd *const sAnims_MarkingCombo[] =
     sAnim_MarkingCombo_AllOn,
 };
 
-extern struct MonMarkingsMenu *sMenu;
+static EWRAM_DATA struct MonMarkingsMenu *sMenu = NULL;
 
 #define sMarkingId data[0]
 #define sCursorYOffset data[0]

@@ -44,7 +44,7 @@ static const u32 sStarterCircle_Gfx[] = INCGFX_U32("graphics/starter_choose/star
 
 // This IWRAM slot is owned by the JP IWRAM layout rather than this ROM-data
 // owner.
-extern u16 sStarterLabelWindowId;
+static u16 sStarterLabelWindowId;
 extern const u8 *sub_080BFB68(u16 nationalDexNum);
 extern const u8 gText_Pokemon4[];
 // JP note: the JP yes/no menu entry (menu_helpers asm, 0x08198D44) takes

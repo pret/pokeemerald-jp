@@ -10246,7 +10246,7 @@ __attribute__((naked)) void PlayerHandleHealthBarUpdate(void)
         "	.align 2, 0\n\t"
         "_0805C0B4: .4byte gBattleBufferA\n\t"
         "_0805C0B8: .4byte gActiveBattler\n\t"
-        "_0805C0BC: .4byte gUnknown_203CA3C\n\t"
+        "_0805C0BC: .4byte gPlayerPartyLostHP\n\t"
         "_0805C0C0: .4byte 0x00007FFF\n\t"
         "_0805C0C4: .4byte gBattlerPartyIndexes\n\t"
         "_0805C0C8: .4byte gPlayerParty\n\t"

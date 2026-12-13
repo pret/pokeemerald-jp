@@ -5,6 +5,12 @@
 #include "decompress.h"
 #include "intro_credits_graphics.h"
 
+static EWRAM_DATA s16 UNUSED sUnkVar = 0; // Never read, only set to 0
+static EWRAM_DATA u16 sSavedTaskId = 0;
+EWRAM_DATA bool8 gHasHallOfFameRecords = 0;
+static EWRAM_DATA bool8 sUsedSpeedUp = 0; // Never read
+static EWRAM_DATA struct CreditsData *sCreditsData = {0};
+
 #define TAG_MON_BG 1001
 #define MONBG_OFFSET (MON_PIC_SIZE * 3)
 
@@ -299,9 +305,9 @@ __attribute__((naked)) void CB2_Credits(void)
         "_08175434: .4byte gMain\n\t"
         "_08175438: .4byte gHasHallOfFameRecords\n\t"
         "_0817543C: .4byte gTasks\n\t"
-        "_08175440: .4byte gUnknown_203B9AE\n\t"
+        "_08175440: .4byte sSavedTaskId\n\t"
         "_08175444: .4byte Task_CreditsMain + 1\n\t"
-        "_08175448: .4byte gUnknown_203B9B1\n\t"
+        "_08175448: .4byte sUsedSpeedUp\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -549,9 +555,9 @@ __attribute__((naked)) void CB2_StartCreditsSequence(void)
         "_08175634: .4byte 0x081753CD\n\t"
         "_08175638: .4byte SPECIAL_GiveFrontierBattlePoints\n\t"
         "_0817563C: .4byte CB2_Credits + 1\n\t"
-        "_08175640: .4byte gUnknown_203B9B1\n\t"
-        "_08175644: .4byte gUnknown_203B9B4\n\t"
-        "_08175648: .4byte gUnknown_203B9AE\n\t"
+        "_08175640: .4byte sUsedSpeedUp\n\t"
+        "_08175644: .4byte sCreditsData\n\t"
+        "_08175648: .4byte sSavedTaskId\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -640,7 +646,7 @@ __attribute__((naked)) void Task_CreditsMain(void)
         "	ldr r0, _081756E4\n\t"
         "	b _08175702\n\t"
         "	.align 2, 0\n\t"
-        "_081756E0: .4byte gUnknown_203B9AC\n\t"
+        "_081756E0: .4byte sUnkVar\n\t"
         "_081756E4: .4byte Task_ReadyBikeScene + 1\n\t"
         "_081756E8:\n\t"
         "	cmp r0, #2\n\t"
@@ -1468,7 +1474,7 @@ __attribute__((naked)) void Task_UpdatePage(void)
         "	b _08175F0A\n\t"
         "	.align 2, 0\n\t"
         "_08175D34: .4byte gPaletteFade\n\t"
-        "_08175D38: .4byte gUnknown_203B9AC\n\t"
+        "_08175D38: .4byte sUnkVar\n\t"
         "_08175D3C:\n\t"
         "	lsls r0, r6, #2\n\t"
         "	adds r0, r0, r6\n\t"
@@ -1709,7 +1715,7 @@ __attribute__((naked)) void Task_UpdatePage(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08175F18: .4byte gUnknown_203B9B4\n\t"
+        "_08175F18: .4byte sCreditsData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1970,7 +1976,7 @@ __attribute__((naked)) void Task_ShowMons(void)
         "	movs r1, #0x40\n\t"
         "	b _0817610A\n\t"
         "	.align 2, 0\n\t"
-        "_081760E8: .4byte gUnknown_203B9B4\n\t"
+        "_081760E8: .4byte sCreditsData\n\t"
         "_081760EC: .4byte Task_CreditsMain + 1\n\t"
         "_081760F0: .4byte sMonSpritePos\n\t"
         "_081760F4: .4byte gSprites\n\t"
@@ -2005,7 +2011,7 @@ __attribute__((naked)) void Task_ShowMons(void)
         "	b _08176150\n\t"
         "	.align 2, 0\n\t"
         "_08176130: .4byte gSprites\n\t"
-        "_08176134: .4byte gUnknown_203B9B4\n\t"
+        "_08176134: .4byte sCreditsData\n\t"
         "_08176138: .4byte gTasks\n\t"
         "_0817613C:\n\t"
         "	ldrh r1, [r2, #0xe]\n\t"
@@ -4254,7 +4260,7 @@ __attribute__((naked)) void DeterminePokemonToShow(void)
         "	.align 2, 0\n\t"
         "_081772AC: .4byte 0x00004023\n\t"
         "_081772B0: .4byte 0x181\n\t"
-        "_081772B4: .4byte gUnknown_203B9B4\n\t"
+        "_081772B4: .4byte sCreditsData\n\t"
         "_081772B8: .4byte 0x00000382\n\t"
         "_081772BC:\n\t"
         "	adds r1, #0x7c\n\t"
@@ -4269,7 +4275,7 @@ __attribute__((naked)) void DeterminePokemonToShow(void)
         "	movs r7, #0\n\t"
         "	b _081772DC\n\t"
         "	.align 2, 0\n\t"
-        "_081772D0: .4byte gUnknown_203B9B4\n\t"
+        "_081772D0: .4byte sCreditsData\n\t"
         "_081772D4: .4byte 0x00000382\n\t"
         "_081772D8:\n\t"
         "	cmp r6, #0x37\n\t"
@@ -4361,7 +4367,7 @@ __attribute__((naked)) void DeterminePokemonToShow(void)
         "	ldr r0, [r1]\n\t"
         "	b _081773C4\n\t"
         "	.align 2, 0\n\t"
-        "_08177380: .4byte gUnknown_203B9B4\n\t"
+        "_08177380: .4byte sCreditsData\n\t"
         "_08177384:\n\t"
         "	movs r4, #0\n\t"
         "	ldrh r0, [r2]\n\t"

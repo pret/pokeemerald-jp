@@ -19,8 +19,9 @@
 #include "recorded_battle.h"
 #include "util.h"
 
-extern const u8 *gUnknown_203A804;
-extern u8 gUnknown_203A808;
+EWRAM_DATA const u8 *gAIScriptPtr = NULL;
+EWRAM_DATA static u8 sBattler_AI = 0;
+
 extern bool8 BattleAIStackPop(void);
 extern const u8 *const gBattleAI_ScriptsTable[];
 
@@ -315,7 +316,7 @@ void BattleAI_SetupAIData(u8 defaultScoreMoves)
     }
 
     gBattleResources->AI_ScriptsStack->size = 0;
-    gUnknown_203A808 = gActiveBattler;
+    sBattler_AI = gActiveBattler;
 
     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
     {
@@ -325,7 +326,7 @@ void BattleAI_SetupAIData(u8 defaultScoreMoves)
     }
     else
     {
-        gBattlerTarget = BATTLE_OPPOSITE(gUnknown_203A808);
+        gBattlerTarget = BATTLE_OPPOSITE(sBattler_AI);
     }
 
     if (gBattleTypeFlags & BATTLE_TYPE_RECORDED)
@@ -389,7 +390,7 @@ u8 ChooseMoveOrAction_Singles(void)
 
     for (i = 1; i < MAX_MON_MOVES; i++)
     {
-        if (gBattleMons[gUnknown_203A808].moves[i] != MOVE_NONE)
+        if (gBattleMons[sBattler_AI].moves[i] != MOVE_NONE)
         {
             if (currentMoveArray[0] == gBattleResources->ai->score[i])
             {
@@ -424,7 +425,7 @@ u8 ChooseMoveOrAction_Doubles(void)
 
     for (i = 0; i < MAX_BATTLERS_COUNT; i++)
     {
-        if (i == gUnknown_203A808 || gBattleMons[i].hp == 0)
+        if (i == sBattler_AI || gBattleMons[i].hp == 0)
         {
             actionOrMoveIndex[i] = 0xFF;
             bestMovePointsForTarget[i] = -1;
@@ -438,7 +439,7 @@ u8 ChooseMoveOrAction_Doubles(void)
 
             gBattlerTarget = i;
 
-            if ((i & BIT_SIDE) != (gUnknown_203A808 & BIT_SIDE))
+            if ((i & BIT_SIDE) != (sBattler_AI & BIT_SIDE))
                 RecordLastUsedMoveByTarget();
 
             gBattleResources->ai->aiLogicId = 0;
@@ -471,7 +472,7 @@ u8 ChooseMoveOrAction_Doubles(void)
                 mostViableMovesNo = 1;
                 for (j = 1; j < MAX_MON_MOVES; j++)
                 {
-                    if (gBattleMons[gUnknown_203A808].moves[j] != MOVE_NONE)
+                    if (gBattleMons[sBattler_AI].moves[j] != MOVE_NONE)
                     {
                         if (mostViableMovesScores[0] == gBattleResources->ai->score[j])
                         {
@@ -490,7 +491,7 @@ u8 ChooseMoveOrAction_Doubles(void)
                 actionOrMoveIndex[i] = mostViableMovesIndices[Random() % mostViableMovesNo];
                 bestMovePointsForTarget[i] = mostViableMovesScores[0];
 
-                if (i == BATTLE_PARTNER(gUnknown_203A808) && bestMovePointsForTarget[i] < 100)
+                if (i == BATTLE_PARTNER(sBattler_AI) && bestMovePointsForTarget[i] < 100)
                 {
                     bestMovePointsForTarget[i] = -1;
                     mostViableMovesScores[0] = mostViableMovesScores[0];
@@ -531,16 +532,16 @@ void BattleAI_DoAIProcessing(void)
         case 3:
             break;
         case 0:
-            gUnknown_203A804 = gBattleAI_ScriptsTable[gBattleResources->ai->aiLogicId];
-            if (gBattleMons[gUnknown_203A808].pp[gBattleResources->ai->movesetIndex] == 0)
+            gAIScriptPtr = gBattleAI_ScriptsTable[gBattleResources->ai->aiLogicId];
+            if (gBattleMons[sBattler_AI].pp[gBattleResources->ai->movesetIndex] == 0)
                 gBattleResources->ai->moveConsidered = 0;
             else
-                gBattleResources->ai->moveConsidered = gBattleMons[gUnknown_203A808].moves[gBattleResources->ai->movesetIndex];
+                gBattleResources->ai->moveConsidered = gBattleMons[sBattler_AI].moves[gBattleResources->ai->movesetIndex];
             gBattleResources->ai->aiState++;
             break;
         case 1:
             if (gBattleResources->ai->moveConsidered != 0)
-                sBattleAICmdTable[*gUnknown_203A804]();
+                sBattleAICmdTable[*gAIScriptPtr]();
             else
             {
                 gBattleResources->ai->score[gBattleResources->ai->movesetIndex] = 0;
@@ -666,110 +667,110 @@ void BattleAICmd_if_random_less_than(void)
 {
     u16 random = Random();
 
-    if (random % 256 < gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (random % 256 < gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_random_greater_than(void)
 {
     u16 random = Random();
 
-    if (random % 256 > gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (random % 256 > gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_random_equal(void)
 {
     u16 random = Random();
 
-    if (random % 256 == gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (random % 256 == gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_random_not_equal(void)
 {
     u16 random = Random();
 
-    if (random % 256 != gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (random % 256 != gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_score(void)
 {
-    gBattleResources->ai->score[gBattleResources->ai->movesetIndex] += gUnknown_203A804[1];
+    gBattleResources->ai->score[gBattleResources->ai->movesetIndex] += gAIScriptPtr[1];
 
     if (gBattleResources->ai->score[gBattleResources->ai->movesetIndex] < 0)
         gBattleResources->ai->score[gBattleResources->ai->movesetIndex] = 0;
 
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_if_hp_less_than(void)
 {
     u16 battler;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) < gUnknown_203A804[2])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) < gAIScriptPtr[2])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
-        gUnknown_203A804 += 7;
+        gAIScriptPtr += 7;
 }
 
 void BattleAICmd_if_hp_more_than(void)
 {
     u16 battler;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) > gUnknown_203A804[2])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) > gAIScriptPtr[2])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
-        gUnknown_203A804 += 7;
+        gAIScriptPtr += 7;
 }
 
 void BattleAICmd_if_hp_equal(void)
 {
     u16 battler;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) == gUnknown_203A804[2])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) == gAIScriptPtr[2])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
-        gUnknown_203A804 += 7;
+        gAIScriptPtr += 7;
 }
 
 void BattleAICmd_if_hp_not_equal(void)
 {
     u16 battler;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) != gUnknown_203A804[2])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+    if ((u32)(100 * gBattleMons[battler].hp / gBattleMons[battler].maxHP) != gAIScriptPtr[2])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
-        gUnknown_203A804 += 7;
+        gAIScriptPtr += 7;
 }
 
 void BattleAICmd_if_status(void)
@@ -777,17 +778,17 @@ void BattleAICmd_if_status(void)
     u16 battler;
     u32 status;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    status = T1_READ_32(gUnknown_203A804 + 2);
+    status = T1_READ_32(gAIScriptPtr + 2);
 
     if (gBattleMons[battler].status1 & status)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
     else
-        gUnknown_203A804 += 10;
+        gAIScriptPtr += 10;
 }
 
 void BattleAICmd_if_not_status(void)
@@ -795,17 +796,17 @@ void BattleAICmd_if_not_status(void)
     u16 battler;
     u32 status;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    status = T1_READ_32(gUnknown_203A804 + 2);
+    status = T1_READ_32(gAIScriptPtr + 2);
 
     if (!(gBattleMons[battler].status1 & status))
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
     else
-        gUnknown_203A804 += 10;
+        gAIScriptPtr += 10;
 }
 
 void BattleAICmd_if_status2(void)
@@ -813,17 +814,17 @@ void BattleAICmd_if_status2(void)
     u16 battler;
     u32 status;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    status = T1_READ_32(gUnknown_203A804 + 2);
+    status = T1_READ_32(gAIScriptPtr + 2);
 
     if (gBattleMons[battler].status2 & status)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
     else
-        gUnknown_203A804 += 10;
+        gAIScriptPtr += 10;
 }
 
 void BattleAICmd_if_not_status2(void)
@@ -831,17 +832,17 @@ void BattleAICmd_if_not_status2(void)
     u16 battler;
     u32 status;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    status = T1_READ_32(gUnknown_203A804 + 2);
+    status = T1_READ_32(gAIScriptPtr + 2);
 
     if (!(gBattleMons[battler].status2 & status))
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
     else
-        gUnknown_203A804 += 10;
+        gAIScriptPtr += 10;
 }
 
 void BattleAICmd_if_status3(void)
@@ -849,17 +850,17 @@ void BattleAICmd_if_status3(void)
     u16 battler;
     u32 status;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    status = T1_READ_32(gUnknown_203A804 + 2);
+    status = T1_READ_32(gAIScriptPtr + 2);
 
     if (gStatuses3[battler] & status)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
     else
-        gUnknown_203A804 += 10;
+        gAIScriptPtr += 10;
 }
 
 void BattleAICmd_if_not_status3(void)
@@ -867,17 +868,17 @@ void BattleAICmd_if_not_status3(void)
     u16 battler;
     u32 status;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    status = T1_READ_32(gUnknown_203A804 + 2);
+    status = T1_READ_32(gAIScriptPtr + 2);
 
     if (!(gStatuses3[battler] & status))
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
     else
-        gUnknown_203A804 += 10;
+        gAIScriptPtr += 10;
 }
 
 void BattleAICmd_if_side_affecting(void)
@@ -885,18 +886,18 @@ void BattleAICmd_if_side_affecting(void)
     u16 battler;
     u32 side, status;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
     side = GET_BATTLER_SIDE(battler);
-    status = T1_READ_32(gUnknown_203A804 + 2);
+    status = T1_READ_32(gAIScriptPtr + 2);
 
     if (gSideStatuses[side] & status)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
     else
-        gUnknown_203A804 += 10;
+        gAIScriptPtr += 10;
 }
 
 void BattleAICmd_if_not_side_affecting(void)
@@ -904,174 +905,174 @@ void BattleAICmd_if_not_side_affecting(void)
     u16 battler;
     u32 side, status;
 
-    if (gUnknown_203A804[1] == 1)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == 1)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
     side = GET_BATTLER_SIDE(battler);
-    status = T1_READ_32(gUnknown_203A804 + 2);
+    status = T1_READ_32(gAIScriptPtr + 2);
 
     if (!(gSideStatuses[side] & status))
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
     else
-        gUnknown_203A804 += 10;
+        gAIScriptPtr += 10;
 }
 
 void BattleAICmd_if_less_than(void)
 {
-    if (gBattleResources->ai->funcResult < gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (gBattleResources->ai->funcResult < gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_more_than(void)
 {
-    if (gBattleResources->ai->funcResult > gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (gBattleResources->ai->funcResult > gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_equal(void)
 {
-    if (gBattleResources->ai->funcResult == gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (gBattleResources->ai->funcResult == gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_not_equal(void)
 {
-    if (gBattleResources->ai->funcResult != gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (gBattleResources->ai->funcResult != gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_less_than_ptr(void)
 {
-    const u8 *value = T1_READ_PTR(gUnknown_203A804 + 1);
+    const u8 *value = T1_READ_PTR(gAIScriptPtr + 1);
 
     if (gBattleResources->ai->funcResult < *value)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 5);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 5);
     else
-        gUnknown_203A804 += 9;
+        gAIScriptPtr += 9;
 }
 
 void BattleAICmd_if_more_than_ptr(void)
 {
-    const u8 *value = T1_READ_PTR(gUnknown_203A804 + 1);
+    const u8 *value = T1_READ_PTR(gAIScriptPtr + 1);
 
     if (gBattleResources->ai->funcResult > *value)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 5);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 5);
     else
-        gUnknown_203A804 += 9;
+        gAIScriptPtr += 9;
 }
 
 void BattleAICmd_if_equal_ptr(void)
 {
-    const u8 *value = T1_READ_PTR(gUnknown_203A804 + 1);
+    const u8 *value = T1_READ_PTR(gAIScriptPtr + 1);
 
     if (gBattleResources->ai->funcResult == *value)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 5);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 5);
     else
-        gUnknown_203A804 += 9;
+        gAIScriptPtr += 9;
 }
 
 void BattleAICmd_if_not_equal_ptr(void)
 {
-    const u8 *value = T1_READ_PTR(gUnknown_203A804 + 1);
+    const u8 *value = T1_READ_PTR(gAIScriptPtr + 1);
 
     if (gBattleResources->ai->funcResult != *value)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 5);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 5);
     else
-        gUnknown_203A804 += 9;
+        gAIScriptPtr += 9;
 }
 
 void BattleAICmd_if_move(void)
 {
-    u16 move = T1_READ_16(gUnknown_203A804 + 1);
+    u16 move = T1_READ_16(gAIScriptPtr + 1);
 
     if (gBattleResources->ai->moveConsidered == move)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
-        gUnknown_203A804 += 7;
+        gAIScriptPtr += 7;
 }
 
 void BattleAICmd_if_not_move(void)
 {
-    u16 move = T1_READ_16(gUnknown_203A804 + 1);
+    u16 move = T1_READ_16(gAIScriptPtr + 1);
 
     if (gBattleResources->ai->moveConsidered != move)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     else
-        gUnknown_203A804 += 7;
+        gAIScriptPtr += 7;
 }
 
 void BattleAICmd_if_in_bytes(void)
 {
-    const u8 *ptr = T1_READ_PTR(gUnknown_203A804 + 1);
+    const u8 *ptr = T1_READ_PTR(gAIScriptPtr + 1);
 
     while (*ptr != 0xFF)
     {
         if (gBattleResources->ai->funcResult == *ptr)
         {
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 5);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 5);
             return;
         }
         ptr++;
     }
-    gUnknown_203A804 += 9;
+    gAIScriptPtr += 9;
 }
 
 void BattleAICmd_if_not_in_bytes(void)
 {
-    const u8 *ptr = T1_READ_PTR(gUnknown_203A804 + 1);
+    const u8 *ptr = T1_READ_PTR(gAIScriptPtr + 1);
 
     while (*ptr != 0xFF)
     {
         if (gBattleResources->ai->funcResult == *ptr)
         {
-            gUnknown_203A804 += 9;
+            gAIScriptPtr += 9;
             return;
         }
         ptr++;
     }
-    gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 5);
+    gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 5);
 }
 
 void BattleAICmd_if_in_hwords(void)
 {
-    const u16 *ptr = (const u16 *)T1_READ_PTR(gUnknown_203A804 + 1);
+    const u16 *ptr = (const u16 *)T1_READ_PTR(gAIScriptPtr + 1);
 
     while (*ptr != 0xFFFF)
     {
         if (gBattleResources->ai->funcResult == *ptr)
         {
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 5);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 5);
             return;
         }
         ptr++;
     }
-    gUnknown_203A804 += 9;
+    gAIScriptPtr += 9;
 }
 
 void BattleAICmd_if_not_in_hwords(void)
 {
-    const u16 *ptr = (const u16 *)T1_READ_PTR(gUnknown_203A804 + 1);
+    const u16 *ptr = (const u16 *)T1_READ_PTR(gAIScriptPtr + 1);
 
     while (*ptr != 0xFFFF)
     {
         if (gBattleResources->ai->funcResult == *ptr)
         {
-            gUnknown_203A804 += 9;
+            gAIScriptPtr += 9;
             return;
         }
         ptr++;
     }
-    gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 5);
+    gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 5);
 }
 
 void BattleAICmd_if_user_has_attacking_move(void)
@@ -1080,15 +1081,15 @@ void BattleAICmd_if_user_has_attacking_move(void)
 
     for (i = 0; i < MAX_MON_MOVES; i++)
     {
-        if (gBattleMons[gUnknown_203A808].moves[i] != 0
-            && gBattleMoves[gBattleMons[gUnknown_203A808].moves[i]].power != 0)
+        if (gBattleMons[sBattler_AI].moves[i] != 0
+            && gBattleMoves[gBattleMons[sBattler_AI].moves[i]].power != 0)
             break;
     }
 
     if (i == MAX_MON_MOVES)
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
     else
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
 }
 
 void BattleAICmd_if_user_has_no_attacking_moves(void)
@@ -1097,37 +1098,37 @@ void BattleAICmd_if_user_has_no_attacking_moves(void)
 
     for (i = 0; i < MAX_MON_MOVES; i++)
     {
-        if (gBattleMons[gUnknown_203A808].moves[i] != 0
-         && gBattleMoves[gBattleMons[gUnknown_203A808].moves[i]].power != 0)
+        if (gBattleMons[sBattler_AI].moves[i] != 0
+         && gBattleMoves[gBattleMons[sBattler_AI].moves[i]].power != 0)
             break;
     }
 
     if (i != MAX_MON_MOVES)
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
     else
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
 }
 
 void BattleAICmd_get_turn_count(void)
 {
     gBattleResources->ai->funcResult = gBattleResults.battleTurnCounter;
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_get_type(void)
 {
-    u8 typeVar = gUnknown_203A804[1];
+    u8 typeVar = gAIScriptPtr[1];
 
     switch (typeVar)
     {
     case AI_TYPE1_USER:
-        gBattleResources->ai->funcResult = gBattleMons[gUnknown_203A808].types[0];
+        gBattleResources->ai->funcResult = gBattleMons[sBattler_AI].types[0];
         break;
     case AI_TYPE1_TARGET:
         gBattleResources->ai->funcResult = gBattleMons[gBattlerTarget].types[0];
         break;
     case AI_TYPE2_USER:
-        gBattleResources->ai->funcResult = gBattleMons[gUnknown_203A808].types[1];
+        gBattleResources->ai->funcResult = gBattleMons[sBattler_AI].types[1];
         break;
     case AI_TYPE2_TARGET:
         gBattleResources->ai->funcResult = gBattleMons[gBattlerTarget].types[1];
@@ -1137,7 +1138,7 @@ void BattleAICmd_get_type(void)
         break;
     }
 
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 u8 BattleAI_GetWantedBattler(u8 wantedBattler)
@@ -1145,12 +1146,12 @@ u8 BattleAI_GetWantedBattler(u8 wantedBattler)
     switch (wantedBattler)
     {
     case AI_USER:
-        return gUnknown_203A808;
+        return sBattler_AI;
     case AI_TARGET:
     default:
         return gBattlerTarget;
     case AI_USER_PARTNER:
-        return BATTLE_PARTNER(gUnknown_203A808);
+        return BATTLE_PARTNER(sBattler_AI);
     case AI_TARGET_PARTNER:
         return BATTLE_PARTNER(gBattlerTarget);
     }
@@ -1158,20 +1159,20 @@ u8 BattleAI_GetWantedBattler(u8 wantedBattler)
 
 void BattleAICmd_is_of_type(void)
 {
-    u8 battler = BattleAI_GetWantedBattler(gUnknown_203A804[1]);
+    u8 battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
 
-    if (IS_BATTLER_OF_TYPE(battler, gUnknown_203A804[2]))
+    if (IS_BATTLER_OF_TYPE(battler, gAIScriptPtr[2]))
         gBattleResources->ai->funcResult = TRUE;
     else
         gBattleResources->ai->funcResult = FALSE;
 
-    gUnknown_203A804 += 3;
+    gAIScriptPtr += 3;
 }
 
 void BattleAICmd_get_considered_move_power(void)
 {
     gBattleResources->ai->funcResult = gBattleMoves[gBattleResources->ai->moveConsidered].power;
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_get_how_powerful_move_is(void)
@@ -1199,17 +1200,17 @@ void BattleAICmd_get_how_powerful_move_is(void)
         {
             for (i = 0; sIgnoredPowerfulMoveEffects[i] != IGNORED_MOVES_END; i++)
             {
-                if (gBattleMoves[gBattleMons[gUnknown_203A808].moves[checkedMove]].effect == sIgnoredPowerfulMoveEffects[i])
+                if (gBattleMoves[gBattleMons[sBattler_AI].moves[checkedMove]].effect == sIgnoredPowerfulMoveEffects[i])
                     break;
             }
 
-            if (gBattleMons[gUnknown_203A808].moves[checkedMove] != MOVE_NONE
+            if (gBattleMons[sBattler_AI].moves[checkedMove] != MOVE_NONE
              && sIgnoredPowerfulMoveEffects[i] == IGNORED_MOVES_END
-             && gBattleMoves[gBattleMons[gUnknown_203A808].moves[checkedMove]].power > 1)
+             && gBattleMoves[gBattleMons[sBattler_AI].moves[checkedMove]].power > 1)
             {
-                gCurrentMove = gBattleMons[gUnknown_203A808].moves[checkedMove];
-                AI_CalcDmg(gUnknown_203A808, gBattlerTarget);
-                TypeCalc(gCurrentMove, gUnknown_203A808, gBattlerTarget);
+                gCurrentMove = gBattleMons[sBattler_AI].moves[checkedMove];
+                AI_CalcDmg(sBattler_AI, gBattlerTarget);
+                TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
                 moveDmgs[checkedMove] = gBattleMoveDamage * gBattleResources->ai->simulatedRNG[checkedMove] / 100;
                 if (moveDmgs[checkedMove] == 0)
                     moveDmgs[checkedMove] = 1;
@@ -1236,48 +1237,48 @@ void BattleAICmd_get_how_powerful_move_is(void)
         gBattleResources->ai->funcResult = 0;
     }
 
-    gUnknown_203A804++;
+    gAIScriptPtr++;
 }
 void BattleAICmd_get_last_used_battler_move(void)
 {
-    if (gUnknown_203A804[1] == AI_USER)
-        gBattleResources->ai->funcResult = gLastMoves[gUnknown_203A808];
+    if (gAIScriptPtr[1] == AI_USER)
+        gBattleResources->ai->funcResult = gLastMoves[sBattler_AI];
     else
         gBattleResources->ai->funcResult = gLastMoves[gBattlerTarget];
 
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_if_equal_(void)
 {
-    if (gUnknown_203A804[1] == gBattleResources->ai->funcResult)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (gAIScriptPtr[1] == gBattleResources->ai->funcResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_not_equal_(void)
 {
-    if (gUnknown_203A804[1] != gBattleResources->ai->funcResult)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (gAIScriptPtr[1] != gBattleResources->ai->funcResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_user_goes(void)
 {
-    if (GetWhoStrikesFirst(gUnknown_203A808, gBattlerTarget, TRUE) == gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (GetWhoStrikesFirst(sBattler_AI, gBattlerTarget, TRUE) == gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_user_doesnt_go(void)
 {
-    if (GetWhoStrikesFirst(gUnknown_203A808, gBattlerTarget, TRUE) != gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (GetWhoStrikesFirst(sBattler_AI, gBattlerTarget, TRUE) != gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_nullsub_2B(void) {}
@@ -1292,8 +1293,8 @@ void BattleAICmd_count_usable_party_mons(void)
 
     gBattleResources->ai->funcResult = 0;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
@@ -1327,27 +1328,27 @@ void BattleAICmd_count_usable_party_mons(void)
         }
     }
 
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_get_considered_move(void)
 {
     gBattleResources->ai->funcResult = gBattleResources->ai->moveConsidered;
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_get_considered_move_effect(void)
 {
     gBattleResources->ai->funcResult = gBattleMoves[gBattleResources->ai->moveConsidered].effect;
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_get_ability(void)
 {
     u8 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
@@ -1356,7 +1357,7 @@ void BattleAICmd_get_ability(void)
         if (gBattleResources->battleHistory->abilities[battler] != ABILITY_NONE)
         {
             gBattleResources->ai->funcResult = gBattleResources->battleHistory->abilities[battler];
-            gUnknown_203A804 += 2;
+            gAIScriptPtr += 2;
             return;
         }
 
@@ -1365,7 +1366,7 @@ void BattleAICmd_get_ability(void)
          || gBattleMons[battler].ability == ABILITY_ARENA_TRAP)
         {
             gBattleResources->ai->funcResult = gBattleMons[battler].ability;
-            gUnknown_203A804 += 2;
+            gAIScriptPtr += 2;
             return;
         }
 
@@ -1393,15 +1394,15 @@ void BattleAICmd_get_ability(void)
         gBattleResources->ai->funcResult = gBattleMons[battler].ability;
     }
 
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_check_ability(void)
 {
-    u32 battler = BattleAI_GetWantedBattler(gUnknown_203A804[1]);
-    u32 ability = gUnknown_203A804[2];
+    u32 battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
+    u32 ability = gAIScriptPtr[2];
 
-    if (gUnknown_203A804[1] == AI_TARGET || gUnknown_203A804[1] == AI_TARGET_PARTNER)
+    if (gAIScriptPtr[1] == AI_TARGET || gAIScriptPtr[1] == AI_TARGET_PARTNER)
     {
         if (gBattleResources->battleHistory->abilities[battler] != ABILITY_NONE)
         {
@@ -1447,12 +1448,12 @@ void BattleAICmd_check_ability(void)
 
     if (ability == ABILITY_NONE)
         gBattleResources->ai->funcResult = 2;
-    else if (ability == gUnknown_203A804[2])
+    else if (ability == gAIScriptPtr[2])
         gBattleResources->ai->funcResult = 1;
     else
         gBattleResources->ai->funcResult = 0;
 
-    gUnknown_203A804 += 3;
+    gAIScriptPtr += 3;
 }
 
 void BattleAICmd_get_highest_type_effectiveness(void)
@@ -1471,11 +1472,11 @@ void BattleAICmd_get_highest_type_effectiveness(void)
     for (i = 0; i < MAX_MON_MOVES; i++)
     {
         gBattleMoveDamage = 40;
-        gCurrentMove = gBattleMons[gUnknown_203A808].moves[i];
+        gCurrentMove = gBattleMons[sBattler_AI].moves[i];
 
         if (gCurrentMove != MOVE_NONE)
         {
-            TypeCalc(gCurrentMove, gUnknown_203A808, gBattlerTarget);
+            TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
 
             if (gBattleMoveDamage == 120)
                 gBattleMoveDamage = AI_EFFECTIVENESS_x2;
@@ -1494,7 +1495,7 @@ void BattleAICmd_get_highest_type_effectiveness(void)
         }
     }
 
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_if_type_effectiveness(void)
@@ -1509,7 +1510,7 @@ void BattleAICmd_if_type_effectiveness(void)
 
     gBattleMoveDamage = AI_EFFECTIVENESS_x1;
     gCurrentMove = gBattleResources->ai->moveConsidered;
-    TypeCalc(gCurrentMove, gUnknown_203A808, gBattlerTarget);
+    TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
 
     if (gBattleMoveDamage == 120)
         gBattleMoveDamage = AI_EFFECTIVENESS_x2;
@@ -1525,10 +1526,10 @@ void BattleAICmd_if_type_effectiveness(void)
 
     damageVar = gBattleMoveDamage;
 
-    if (damageVar == gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (damageVar == gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_nullsub_33(void) {}
@@ -1541,10 +1542,10 @@ void BattleAICmd_if_status_in_party(void)
     u32 statusToCompareTo;
     u8 battler;
 
-    switch (gUnknown_203A804[1])
+    switch (gAIScriptPtr[1])
     {
     case AI_USER:
-        battler = gUnknown_203A808;
+        battler = sBattler_AI;
         break;
     default:
         battler = gBattlerTarget;
@@ -1552,7 +1553,7 @@ void BattleAICmd_if_status_in_party(void)
     }
 
     party = (GetBattlerSide(battler) == B_SIDE_PLAYER) ? gPlayerParty : gEnemyParty;
-    statusToCompareTo = T1_READ_32(gUnknown_203A804 + 2);
+    statusToCompareTo = T1_READ_32(gAIScriptPtr + 2);
 
     for (i = 0; i < PARTY_SIZE; i++)
     {
@@ -1562,12 +1563,12 @@ void BattleAICmd_if_status_in_party(void)
 
         if (species != SPECIES_NONE && species != SPECIES_EGG && hp != 0 && status == statusToCompareTo)
         {
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
             return;
         }
     }
 
-    gUnknown_203A804 += 10;
+    gAIScriptPtr += 10;
 }
 
 void BattleAICmd_if_status_not_in_party(void)
@@ -1577,10 +1578,10 @@ void BattleAICmd_if_status_not_in_party(void)
     u32 statusToCompareTo;
     u8 battler;
 
-    switch (gUnknown_203A804[1])
+    switch (gAIScriptPtr[1])
     {
     case AI_USER:
-        battler = gUnknown_203A808;
+        battler = sBattler_AI;
         break;
     default:
         battler = gBattlerTarget;
@@ -1588,7 +1589,7 @@ void BattleAICmd_if_status_not_in_party(void)
     }
 
     party = (GetBattlerSide(battler) == B_SIDE_PLAYER) ? gPlayerParty : gEnemyParty;
-    statusToCompareTo = T1_READ_32(gUnknown_203A804 + 2);
+    statusToCompareTo = T1_READ_32(gAIScriptPtr + 2);
 
     for (i = 0; i < PARTY_SIZE; i++)
     {
@@ -1598,14 +1599,14 @@ void BattleAICmd_if_status_not_in_party(void)
 
         if (species != SPECIES_NONE && species != SPECIES_EGG && hp != 0 && status == statusToCompareTo)
         {
-            gUnknown_203A804 += 10;
+            gAIScriptPtr += 10;
 #ifdef UBFIX
             return;
 #endif
         }
     }
 
-    gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 6);
+    gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 6);
 }
 void BattleAICmd_get_weather(void)
 {
@@ -1618,90 +1619,90 @@ void BattleAICmd_get_weather(void)
     if (gBattleWeather & B_WEATHER_HAIL)
         gBattleResources->ai->funcResult = AI_WEATHER_HAIL;
 
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_if_effect(void)
 {
-    if (gBattleMoves[gBattleResources->ai->moveConsidered].effect == gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (gBattleMoves[gBattleResources->ai->moveConsidered].effect == gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_not_effect(void)
 {
-    if (gBattleMoves[gBattleResources->ai->moveConsidered].effect != gUnknown_203A804[1])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+    if (gBattleMoves[gBattleResources->ai->moveConsidered].effect != gAIScriptPtr[1])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void BattleAICmd_if_stat_level_less_than(void)
 {
     u32 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if (gBattleMons[battler].statStages[gUnknown_203A804[2]] < gUnknown_203A804[3])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+    if (gBattleMons[battler].statStages[gAIScriptPtr[2]] < gAIScriptPtr[3])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
     else
-        gUnknown_203A804 += 8;
+        gAIScriptPtr += 8;
 }
 
 void BattleAICmd_if_stat_level_more_than(void)
 {
     u32 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if (gBattleMons[battler].statStages[gUnknown_203A804[2]] > gUnknown_203A804[3])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+    if (gBattleMons[battler].statStages[gAIScriptPtr[2]] > gAIScriptPtr[3])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
     else
-        gUnknown_203A804 += 8;
+        gAIScriptPtr += 8;
 }
 
 void BattleAICmd_if_stat_level_equal(void)
 {
     u32 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if (gBattleMons[battler].statStages[gUnknown_203A804[2]] == gUnknown_203A804[3])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+    if (gBattleMons[battler].statStages[gAIScriptPtr[2]] == gAIScriptPtr[3])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
     else
-        gUnknown_203A804 += 8;
+        gAIScriptPtr += 8;
 }
 
 void BattleAICmd_if_stat_level_not_equal(void)
 {
     u32 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if (gBattleMons[battler].statStages[gUnknown_203A804[2]] != gUnknown_203A804[3])
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+    if (gBattleMons[battler].statStages[gAIScriptPtr[2]] != gAIScriptPtr[3])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
     else
-        gUnknown_203A804 += 8;
+        gAIScriptPtr += 8;
 }
 
 void BattleAICmd_if_can_faint(void)
 {
     if (gBattleMoves[gBattleResources->ai->moveConsidered].power < 2)
     {
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
         return;
     }
 
@@ -1711,8 +1712,8 @@ void BattleAICmd_if_can_faint(void)
     gMoveResultFlags = 0;
     gCritMultiplier = 1;
     gCurrentMove = gBattleResources->ai->moveConsidered;
-    AI_CalcDmg(gUnknown_203A808, gBattlerTarget);
-    TypeCalc(gCurrentMove, gUnknown_203A808, gBattlerTarget);
+    AI_CalcDmg(sBattler_AI, gBattlerTarget);
+    TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
 
     gBattleMoveDamage = gBattleMoveDamage * gBattleResources->ai->simulatedRNG[gBattleResources->ai->movesetIndex] / 100;
 
@@ -1720,16 +1721,16 @@ void BattleAICmd_if_can_faint(void)
         gBattleMoveDamage = 1;
 
     if (gBattleMons[gBattlerTarget].hp <= gBattleMoveDamage)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
     else
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
 }
 
 void BattleAICmd_if_cant_faint(void)
 {
     if (gBattleMoves[gBattleResources->ai->moveConsidered].power < 2)
     {
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
         return;
     }
 
@@ -1739,55 +1740,55 @@ void BattleAICmd_if_cant_faint(void)
     gMoveResultFlags = 0;
     gCritMultiplier = 1;
     gCurrentMove = gBattleResources->ai->moveConsidered;
-    AI_CalcDmg(gUnknown_203A808, gBattlerTarget);
-    TypeCalc(gCurrentMove, gUnknown_203A808, gBattlerTarget);
+    AI_CalcDmg(sBattler_AI, gBattlerTarget);
+    TypeCalc(gCurrentMove, sBattler_AI, gBattlerTarget);
 
     gBattleMoveDamage = gBattleMoveDamage * gBattleResources->ai->simulatedRNG[gBattleResources->ai->movesetIndex] / 100;
 
     if (gBattleMons[gBattlerTarget].hp > gBattleMoveDamage)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
     else
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
 }
 
 void BattleAICmd_if_has_move(void)
 {
     s32 i;
-    const u16 *movePtr = (const u16 *)(gUnknown_203A804 + 2);
+    const u16 *movePtr = (const u16 *)(gAIScriptPtr + 2);
 
-    switch (gUnknown_203A804[1])
+    switch (gAIScriptPtr[1])
     {
     case AI_USER:
         for (i = 0; i < MAX_MON_MOVES; i++)
         {
-            if (gBattleMons[gUnknown_203A808].moves[i] == *movePtr)
+            if (gBattleMons[sBattler_AI].moves[i] == *movePtr)
                 break;
         }
 
         if (i == MAX_MON_MOVES)
-            gUnknown_203A804 += 8;
+            gAIScriptPtr += 8;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
         break;
     case AI_USER_PARTNER:
-        if (gBattleMons[BATTLE_PARTNER(gUnknown_203A808)].hp == 0)
+        if (gBattleMons[BATTLE_PARTNER(sBattler_AI)].hp == 0)
         {
-            gUnknown_203A804 += 8;
+            gAIScriptPtr += 8;
             break;
         }
         else
         {
             for (i = 0; i < MAX_MON_MOVES; i++)
             {
-                if (gBattleMons[BATTLE_PARTNER(gUnknown_203A808)].moves[i] == *movePtr)
+                if (gBattleMons[BATTLE_PARTNER(sBattler_AI)].moves[i] == *movePtr)
                     break;
             }
         }
 
         if (i == MAX_MON_MOVES)
-            gUnknown_203A804 += 8;
+            gAIScriptPtr += 8;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
         break;
     case AI_TARGET:
     case AI_TARGET_PARTNER:
@@ -1798,9 +1799,9 @@ void BattleAICmd_if_has_move(void)
         }
 
         if (i == MAX_MON_MOVES)
-            gUnknown_203A804 += 8;
+            gAIScriptPtr += 8;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
         break;
     }
 }
@@ -1808,22 +1809,22 @@ void BattleAICmd_if_has_move(void)
 void BattleAICmd_if_doesnt_have_move(void)
 {
     s32 i;
-    const u16 *movePtr = (const u16 *)(gUnknown_203A804 + 2);
+    const u16 *movePtr = (const u16 *)(gAIScriptPtr + 2);
 
-    switch (gUnknown_203A804[1])
+    switch (gAIScriptPtr[1])
     {
     case AI_USER:
     case AI_USER_PARTNER:
         for (i = 0; i < MAX_MON_MOVES; i++)
         {
-            if (gBattleMons[gUnknown_203A808].moves[i] == *movePtr)
+            if (gBattleMons[sBattler_AI].moves[i] == *movePtr)
                 break;
         }
 
         if (i != MAX_MON_MOVES)
-            gUnknown_203A804 += 8;
+            gAIScriptPtr += 8;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
         break;
     case AI_TARGET:
     case AI_TARGET_PARTNER:
@@ -1834,9 +1835,9 @@ void BattleAICmd_if_doesnt_have_move(void)
         }
 
         if (i != MAX_MON_MOVES)
-            gUnknown_203A804 += 8;
+            gAIScriptPtr += 8;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
         break;
     }
 }
@@ -1845,35 +1846,35 @@ void BattleAICmd_if_has_move_with_effect(void)
 {
     s32 i;
 
-    switch (gUnknown_203A804[1])
+    switch (gAIScriptPtr[1])
     {
     case AI_USER:
     case AI_USER_PARTNER:
         for (i = 0; i < MAX_MON_MOVES; i++)
         {
-            if (gBattleMons[gUnknown_203A808].moves[i] != MOVE_NONE
-             && gBattleMoves[gBattleMons[gUnknown_203A808].moves[i]].effect == gUnknown_203A804[2])
+            if (gBattleMons[sBattler_AI].moves[i] != MOVE_NONE
+             && gBattleMoves[gBattleMons[sBattler_AI].moves[i]].effect == gAIScriptPtr[2])
                 break;
         }
 
         if (i == MAX_MON_MOVES)
-            gUnknown_203A804 += 7;
+            gAIScriptPtr += 7;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
         break;
     case AI_TARGET:
     case AI_TARGET_PARTNER:
         for (i = 0; i < MAX_MON_MOVES; i++)
         {
-            if (gBattleMons[gUnknown_203A808].moves[i] != MOVE_NONE
-             && gBattleMoves[gBattleResources->battleHistory->usedMoves[gBattlerTarget].moves[i]].effect == gUnknown_203A804[2])
+            if (gBattleMons[sBattler_AI].moves[i] != MOVE_NONE
+             && gBattleMoves[gBattleResources->battleHistory->usedMoves[gBattlerTarget].moves[i]].effect == gAIScriptPtr[2])
                 break;
         }
 
         if (i == MAX_MON_MOVES)
-            gUnknown_203A804 += 7;
+            gAIScriptPtr += 7;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
         break;
     }
 }
@@ -1882,35 +1883,35 @@ void BattleAICmd_if_doesnt_have_move_with_effect(void)
 {
     s32 i;
 
-    switch (gUnknown_203A804[1])
+    switch (gAIScriptPtr[1])
     {
     case AI_USER:
     case AI_USER_PARTNER:
         for (i = 0; i < MAX_MON_MOVES; i++)
         {
-            if (gBattleMons[gUnknown_203A808].moves[i] != MOVE_NONE
-             && gBattleMoves[gBattleMons[gUnknown_203A808].moves[i]].effect == gUnknown_203A804[2])
+            if (gBattleMons[sBattler_AI].moves[i] != MOVE_NONE
+             && gBattleMoves[gBattleMons[sBattler_AI].moves[i]].effect == gAIScriptPtr[2])
                 break;
         }
 
         if (i != MAX_MON_MOVES)
-            gUnknown_203A804 += 7;
+            gAIScriptPtr += 7;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
         break;
     case AI_TARGET:
     case AI_TARGET_PARTNER:
         for (i = 0; i < MAX_MON_MOVES; i++)
         {
             if (gBattleResources->battleHistory->usedMoves[gBattlerTarget].moves[i] != MOVE_NONE
-             && gBattleMoves[gBattleResources->battleHistory->usedMoves[gBattlerTarget].moves[i]].effect == gUnknown_203A804[2])
+             && gBattleMoves[gBattleResources->battleHistory->usedMoves[gBattlerTarget].moves[i]].effect == gAIScriptPtr[2])
                 break;
         }
 
         if (i != MAX_MON_MOVES)
-            gUnknown_203A804 += 7;
+            gAIScriptPtr += 7;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
         break;
     }
 }
@@ -1919,49 +1920,49 @@ void BattleAICmd_if_any_move_disabled_or_encored(void)
 {
     u8 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
-    if (gUnknown_203A804[2] == 0)
+    if (gAIScriptPtr[2] == 0)
     {
         if (gDisableStructs[battler].disabledMove == MOVE_NONE)
-            gUnknown_203A804 += 7;
+            gAIScriptPtr += 7;
         else
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
     }
-    else if (gUnknown_203A804[2] != 1)
+    else if (gAIScriptPtr[2] != 1)
     {
-        gUnknown_203A804 += 7;
+        gAIScriptPtr += 7;
     }
     else
     {
         if (gDisableStructs[battler].encoredMove != MOVE_NONE)
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 3);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
         else
-            gUnknown_203A804 += 7;
+            gAIScriptPtr += 7;
     }
 }
 
 void BattleAICmd_if_curr_move_disabled_or_encored(void)
 {
-    switch (gUnknown_203A804[1])
+    switch (gAIScriptPtr[1])
     {
     case 0:
         if (gDisableStructs[gActiveBattler].disabledMove == gBattleResources->ai->moveConsidered)
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
         else
-            gUnknown_203A804 += 6;
+            gAIScriptPtr += 6;
         break;
     case 1:
         if (gDisableStructs[gActiveBattler].encoredMove == gBattleResources->ai->moveConsidered)
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
         else
-            gUnknown_203A804 += 6;
+            gAIScriptPtr += 6;
         break;
     default:
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
         break;
     }
 }
@@ -1976,9 +1977,9 @@ void BattleAICmd_if_random_safari_flee(void)
     u8 safariFleeRate = gBattleStruct->safariEscapeFactor * 5;
 
     if ((u8)(Random() % 100) < safariFleeRate)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
     else
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
 }
 
 void BattleAICmd_watch(void)
@@ -1990,8 +1991,8 @@ void BattleAICmd_get_hold_effect(void)
 {
     u8 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
@@ -2000,117 +2001,117 @@ void BattleAICmd_get_hold_effect(void)
     else
         gBattleResources->ai->funcResult = GetItemHoldEffect(gBattleMons[battler].item);
 
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_if_holds_item(void)
 {
-    u8 battler = BattleAI_GetWantedBattler(gUnknown_203A804[1]);
+    u8 battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
     u16 item;
     u8 itemLo;
     u8 itemHi;
 
-    if ((battler & BIT_SIDE) == (gUnknown_203A808 & BIT_SIDE))
+    if ((battler & BIT_SIDE) == (sBattler_AI & BIT_SIDE))
         item = gBattleMons[battler].item;
     else
         item = gBattleResources->battleHistory->itemEffects[battler];
 
-    itemHi = gUnknown_203A804[2];
-    itemLo = gUnknown_203A804[3];
+    itemHi = gAIScriptPtr[2];
+    itemLo = gAIScriptPtr[3];
 
     if ((itemLo | itemHi) == item)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 4);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
     else
-        gUnknown_203A804 += 8;
+        gAIScriptPtr += 8;
 }
 
 void BattleAICmd_get_gender(void)
 {
     u8 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
     gBattleResources->ai->funcResult = GetGenderFromSpeciesAndPersonality(gBattleMons[battler].species, gBattleMons[battler].personality);
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_is_first_turn_for(void)
 {
     u8 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
     gBattleResources->ai->funcResult = gDisableStructs[battler].isFirstTurn;
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_get_stockpile_count(void)
 {
     u8 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
     gBattleResources->ai->funcResult = gDisableStructs[battler].stockpileCounter;
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_is_double_battle(void)
 {
     gBattleResources->ai->funcResult = gBattleTypeFlags & BATTLE_TYPE_DOUBLE;
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_get_used_held_item(void)
 {
     u8 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
     gBattleResources->ai->funcResult = *(u8 *)&gBattleStruct->usedHeldItems[battler];
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_get_move_type_from_result(void)
 {
     gBattleResources->ai->funcResult = gBattleMoves[gBattleResources->ai->funcResult].type;
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_get_move_power_from_result(void)
 {
     gBattleResources->ai->funcResult = gBattleMoves[gBattleResources->ai->funcResult].power;
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_get_move_effect_from_result(void)
 {
     gBattleResources->ai->funcResult = gBattleMoves[gBattleResources->ai->funcResult].effect;
-    gUnknown_203A804 += 1;
+    gAIScriptPtr += 1;
 }
 
 void BattleAICmd_get_protect_count(void)
 {
     u8 battler;
 
-    if (gUnknown_203A804[1] == AI_USER)
-        battler = gUnknown_203A808;
+    if (gAIScriptPtr[1] == AI_USER)
+        battler = sBattler_AI;
     else
         battler = gBattlerTarget;
 
     gBattleResources->ai->funcResult = gDisableStructs[battler].protectUses;
-    gUnknown_203A804 += 2;
+    gAIScriptPtr += 2;
 }
 
 void BattleAICmd_nullsub_53(void) {}
@@ -2122,13 +2123,13 @@ void BattleAICmd_nullsub_2A(void) {}
 
 void BattleAICmd_call(void)
 {
-    sub_081339A0(gUnknown_203A804 + 5);
-    gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+    sub_081339A0(gAIScriptPtr + 5);
+    gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
 }
 
 void BattleAICmd_goto(void)
 {
-    gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+    gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
 }
 
 void BattleAICmd_end(void)
@@ -2139,25 +2140,25 @@ void BattleAICmd_end(void)
 
 void BattleAICmd_if_level_cond(void)
 {
-    switch (gUnknown_203A804[1])
+    switch (gAIScriptPtr[1])
     {
     case 0:
-        if (gBattleMons[gUnknown_203A808].level > gBattleMons[gBattlerTarget].level)
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+        if (gBattleMons[sBattler_AI].level > gBattleMons[gBattlerTarget].level)
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
         else
-            gUnknown_203A804 += 6;
+            gAIScriptPtr += 6;
         break;
     case 1:
-        if (gBattleMons[gUnknown_203A808].level < gBattleMons[gBattlerTarget].level)
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+        if (gBattleMons[sBattler_AI].level < gBattleMons[gBattlerTarget].level)
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
         else
-            gUnknown_203A804 += 6;
+            gAIScriptPtr += 6;
         break;
     case 2:
-        if (gBattleMons[gUnknown_203A808].level == gBattleMons[gBattlerTarget].level)
-            gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+        if (gBattleMons[sBattler_AI].level == gBattleMons[gBattlerTarget].level)
+            gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
         else
-            gUnknown_203A804 += 6;
+            gAIScriptPtr += 6;
         break;
     }
 }
@@ -2165,35 +2166,35 @@ void BattleAICmd_if_level_cond(void)
 void BattleAICmd_if_target_taunted(void)
 {
     if (gDisableStructs[gBattlerTarget].tauntTimer != 0)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
     else
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
 }
 
 void BattleAICmd_if_target_not_taunted(void)
 {
     if (gDisableStructs[gBattlerTarget].tauntTimer == 0)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
     else
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
 }
 
 void BattleAICmd_if_target_is_ally(void)
 {
-    if ((gUnknown_203A808 & BIT_SIDE) == (gBattlerTarget & BIT_SIDE))
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 1);
+    if ((sBattler_AI & BIT_SIDE) == (gBattlerTarget & BIT_SIDE))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
     else
-        gUnknown_203A804 += 5;
+        gAIScriptPtr += 5;
 }
 
 void BattleAICmd_if_flash_fired(void)
 {
-    u8 battler = BattleAI_GetWantedBattler(gUnknown_203A804[1]);
+    u8 battler = BattleAI_GetWantedBattler(gAIScriptPtr[1]);
 
     if (gBattleResources->flags->flags[battler] & RESOURCE_FLAG_FLASH_FIRE)
-        gUnknown_203A804 = T1_READ_PTR(gUnknown_203A804 + 2);
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
     else
-        gUnknown_203A804 += 6;
+        gAIScriptPtr += 6;
 }
 
 void sub_081339A0(const u8 *var)
@@ -2203,5 +2204,5 @@ void sub_081339A0(const u8 *var)
 
 void AIStackPushVar_cursor(void)
 {
-    gBattleResources->AI_ScriptsStack->ptr[gBattleResources->AI_ScriptsStack->size++] = gUnknown_203A804;
+    gBattleResources->AI_ScriptsStack->ptr[gBattleResources->AI_ScriptsStack->size++] = gAIScriptPtr;
 }

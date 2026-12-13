@@ -17,6 +17,9 @@
 #include "constants/species.h"
 #include "constants/trainers.h"
 
+EWRAM_DATA const struct BattleFrontierTrainer *gFacilityTrainers = NULL;
+EWRAM_DATA const struct FacilityMon *gFacilityTrainerMons = NULL;
+
 const u16 gBattleFrontierHeldItems[] =
 {
     [BATTLE_FRONTIER_ITEM_NONE]           = ITEM_NONE,

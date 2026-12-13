@@ -160,9 +160,7 @@ static const struct OamData sUnusedOam2 __attribute__((aligned(4), used)) =
     .affineParam = 0,
 };
 
-// JP note: the EWRAM state structs and all static tables live in the JP
-// ROM data region; they are bound via ld aliases (sMoveRelearner*).
-extern struct
+static EWRAM_DATA struct
 {
     u8 state;
     u8 heartSpriteIds[16];                               /*0x001*/
@@ -176,13 +174,13 @@ extern struct
     u8 moveListScrollArrowTask;                          /*0x113*/
     u8 moveDisplayArrowTask;                             /*0x114*/
     u16 scrollOffset;                                    /*0x116*/
-} *sMoveRelearnerStruct;
+} *sMoveRelearnerStruct = {0};
 
-extern struct {
+static EWRAM_DATA struct {
     u16 listOffset;
     u16 listRow;
     bool8 showContestInfo;
-} sMoveRelearnerMenuState;
+} sMoveRelearnerMenuState = {0};
 
 static const struct SpriteSheet sMoveRelearnerSpriteSheet =
 {

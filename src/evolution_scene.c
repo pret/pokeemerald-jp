@@ -27,8 +27,6 @@
 #include "constants/pokemon.h"
 #include "constants/rgb.h"
 
-extern u16 *gUnknown_203A850;
-
 struct EvoInfo
 {
     u8 preEvoSpriteId;
@@ -38,7 +36,9 @@ struct EvoInfo
     u16 savedPalette[48];
 };
 
-extern struct EvoInfo *gUnknown_203A84C;
+static EWRAM_DATA struct EvoInfo *sEvoStructPtr = NULL;
+static EWRAM_DATA u16 *sBgAnimPal = NULL;
+
 extern struct Evolution gEvolutionTable[][EVOS_PER_MON];
 extern u8 *StringCopy_Nickname(u8 *dest, const u8 *src);
 extern void sub_0813DAB4(void);
@@ -53,9 +53,6 @@ extern void CB2_TradeEvolutionSceneUpdate(void);
 extern void sub_0813FEB4(void);
 extern void sub_0813FFB0(u8 taskId);
 extern void sub_0814023C(void);
-
-#define sEvoStructPtr gUnknown_203A84C
-#define sBgAnimPal gUnknown_203A850
 
 ALIGNED(1) static const u16 sUnusedPal1[] = INCGFX_U16("graphics/evolution_scene/unused_1.pal", ".gbapal");
 ALIGNED(1) static const u32 sBgAnim_Gfx[] = INCGFX_U32("graphics/evolution_scene/bg.png", ".4bpp.lz");
@@ -675,7 +672,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	bl _0813F26C\n\t"
         "	.align 2, 0\n\t"
         "_0813E790: .4byte gSprites\n\t"
-        "_0813E794: .4byte gUnknown_203A84C\n\t"
+        "_0813E794: .4byte sEvoStructPtr\n\t"
         "_0813E798: .4byte gTasks\n\t"
         "_0813E79C:\n\t"
         "	ldr r0, _0813E7CC\n\t"
@@ -722,7 +719,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	adds r4, r4, r1\n\t"
         "	b _0813EC58\n\t"
         "	.align 2, 0\n\t"
-        "_0813E800: .4byte gUnknown_203A84C\n\t"
+        "_0813E800: .4byte sEvoStructPtr\n\t"
         "_0813E804: .4byte gTasks\n\t"
         "_0813E808:\n\t"
         "	ldr r0, _0813E830\n\t"
@@ -743,7 +740,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	adds r1, r1, r0\n\t"
         "	b _0813ED1A\n\t"
         "	.align 2, 0\n\t"
-        "_0813E830: .4byte gUnknown_203A84C\n\t"
+        "_0813E830: .4byte sEvoStructPtr\n\t"
         "_0813E834: .4byte gTasks\n\t"
         "_0813E838:\n\t"
         "	bl IsSEPlaying\n\t"
@@ -826,7 +823,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	bl _0813F26C\n\t"
         "	.align 2, 0\n\t"
         "_0813E8E8: .4byte gBattleCommunication\n\t"
-        "_0813E8EC: .4byte gUnknown_203A84C\n\t"
+        "_0813E8EC: .4byte sEvoStructPtr\n\t"
         "_0813E8F0:\n\t"
         "	ldr r4, _0813E920\n\t"
         "	ldrb r0, [r4, #2]\n\t"
@@ -852,7 +849,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	b _0813ED1A\n\t"
         "	.align 2, 0\n\t"
         "_0813E920: .4byte gBattleCommunication\n\t"
-        "_0813E924: .4byte gUnknown_203A84C\n\t"
+        "_0813E924: .4byte sEvoStructPtr\n\t"
         "_0813E928:\n\t"
         "	ldr r2, _0813E964\n\t"
         "	ldr r1, [r2]\n\t"
@@ -884,7 +881,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	adds r1, r1, r5\n\t"
         "	b _0813ED1A\n\t"
         "	.align 2, 0\n\t"
-        "_0813E964: .4byte gUnknown_203A84C\n\t"
+        "_0813E964: .4byte sEvoStructPtr\n\t"
         "_0813E968: .4byte gBattleCommunication\n\t"
         "_0813E96C:\n\t"
         "	bl LaunchTask_PreEvoSparklesSet2\n\t"
@@ -972,7 +969,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	b _0813ED1A\n\t"
         "	.align 2, 0\n\t"
         "_0813EA20: .4byte gPlttBufferUnfaded + 0x40\n\t"
-        "_0813EA24: .4byte gUnknown_203A84C\n\t"
+        "_0813EA24: .4byte sEvoStructPtr\n\t"
         "_0813EA28: .4byte gTasks\n\t"
         "_0813EA2C:\n\t"
         "	ldr r0, _0813EA50\n\t"
@@ -994,7 +991,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	b _0813EC5A\n\t"
         "	.align 2, 0\n\t"
         "_0813EA50: .4byte gPaletteFade\n\t"
-        "_0813EA54: .4byte gUnknown_203A84C\n\t"
+        "_0813EA54: .4byte sEvoStructPtr\n\t"
         "_0813EA58:\n\t"
         "	bl IsCryFinished\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -1178,7 +1175,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	b _0813F26C\n\t"
         "	.align 2, 0\n\t"
         "_0813EBF0: .4byte gPaletteFade\n\t"
-        "_0813EBF4: .4byte gUnknown_203A84C\n\t"
+        "_0813EBF4: .4byte sEvoStructPtr\n\t"
         "_0813EBF8: .4byte gCB2_AfterEvolution\n\t"
         "_0813EBFC:\n\t"
         "	ldr r0, _0813EC30\n\t"
@@ -1236,7 +1233,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	b _0813F26C\n\t"
         "	.align 2, 0\n\t"
         "_0813EC68: .4byte gPaletteFade\n\t"
-        "_0813EC6C: .4byte gUnknown_203A84C\n\t"
+        "_0813EC6C: .4byte sEvoStructPtr\n\t"
         "_0813EC70:\n\t"
         "	ldr r0, _0813EC9C\n\t"
         "	ldr r0, [r0]\n\t"
@@ -1260,7 +1257,7 @@ __attribute__((naked)) void Task_EvolutionScene(u8 taskId)
         "	bl StringExpandPlaceholders\n\t"
         "	b _0813ECB4\n\t"
         "	.align 2, 0\n\t"
-        "_0813EC9C: .4byte gUnknown_203A84C\n\t"
+        "_0813EC9C: .4byte sEvoStructPtr\n\t"
         "_0813ECA0: .4byte gTasks\n\t"
         "_0813ECA4: .4byte gStringVar4\n\t"
         "_0813ECA8: .4byte gText_EllipsisQuestionMark\n\t"
@@ -2126,7 +2123,7 @@ __attribute__((naked)) void Task_TradeEvolutionScene(u8 taskId)
         "	.align 2, 0\n\t"
         "_0813F430: .4byte gPaletteFade\n\t"
         "_0813F434: .4byte gSprites\n\t"
-        "_0813F438: .4byte gUnknown_203A84C\n\t"
+        "_0813F438: .4byte sEvoStructPtr\n\t"
         "_0813F43C: .4byte gBattleCommunication\n\t"
         "_0813F440: .4byte gTasks\n\t"
         "_0813F444: .4byte 0x00000603\n\t"
@@ -2158,7 +2155,7 @@ __attribute__((naked)) void Task_TradeEvolutionScene(u8 taskId)
         "	bl _0813FD8C\n\t"
         "	.align 2, 0\n\t"
         "_0813F480: .4byte gBattleCommunication\n\t"
-        "_0813F484: .4byte gUnknown_203A84C\n\t"
+        "_0813F484: .4byte sEvoStructPtr\n\t"
         "_0813F488:\n\t"
         "	ldr r4, _0813F4B0\n\t"
         "	ldrb r0, [r4, #2]\n\t"
@@ -2180,7 +2177,7 @@ __attribute__((naked)) void Task_TradeEvolutionScene(u8 taskId)
         "	b _0813F768\n\t"
         "	.align 2, 0\n\t"
         "_0813F4B0: .4byte gBattleCommunication\n\t"
-        "_0813F4B4: .4byte gUnknown_203A84C\n\t"
+        "_0813F4B4: .4byte sEvoStructPtr\n\t"
         "_0813F4B8:\n\t"
         "	ldr r2, _0813F4EC\n\t"
         "	ldr r1, [r2]\n\t"
@@ -2208,7 +2205,7 @@ __attribute__((naked)) void Task_TradeEvolutionScene(u8 taskId)
         "_0813F4E8:\n\t"
         "	b _0813F768\n\t"
         "	.align 2, 0\n\t"
-        "_0813F4EC: .4byte gUnknown_203A84C\n\t"
+        "_0813F4EC: .4byte sEvoStructPtr\n\t"
         "_0813F4F0: .4byte gBattleCommunication\n\t"
         "_0813F4F4:\n\t"
         "	bl LaunchTask_PreEvoSparklesSet2\n\t"
@@ -2286,7 +2283,7 @@ __attribute__((naked)) void Task_TradeEvolutionScene(u8 taskId)
         "	bl memcpy\n\t"
         "	b _0813F7AE\n\t"
         "	.align 2, 0\n\t"
-        "_0813F594: .4byte gUnknown_203A84C\n\t"
+        "_0813F594: .4byte sEvoStructPtr\n\t"
         "_0813F598: .4byte gTasks\n\t"
         "_0813F59C: .4byte gPlttBufferUnfaded + 0x40\n\t"
         "_0813F5A0:\n\t"
@@ -2454,7 +2451,7 @@ __attribute__((naked)) void Task_TradeEvolutionScene(u8 taskId)
         "	bl SetMainCallback2\n\t"
         "	b _0813FD8C\n\t"
         "	.align 2, 0\n\t"
-        "_0813F718: .4byte gUnknown_203A84C\n\t"
+        "_0813F718: .4byte sEvoStructPtr\n\t"
         "_0813F71C: .4byte gTextFlags\n\t"
         "_0813F720: .4byte gCB2_AfterEvolution\n\t"
         "_0813F724:\n\t"
@@ -2504,7 +2501,7 @@ __attribute__((naked)) void Task_TradeEvolutionScene(u8 taskId)
         "	.align 2, 0\n\t"
         "_0813F778: .4byte gBattleCommunication\n\t"
         "_0813F77C: .4byte gSprites\n\t"
-        "_0813F780: .4byte gUnknown_203A84C\n\t"
+        "_0813F780: .4byte sEvoStructPtr\n\t"
         "_0813F784: .4byte 0x0004001C\n\t"
         "_0813F788: .4byte 0x00007FFF\n\t"
         "_0813F78C:\n\t"
@@ -2532,7 +2529,7 @@ __attribute__((naked)) void Task_TradeEvolutionScene(u8 taskId)
         "	b _0813FD8C\n\t"
         "	.align 2, 0\n\t"
         "_0813F7B8: .4byte gPaletteFade\n\t"
-        "_0813F7BC: .4byte gUnknown_203A84C\n\t"
+        "_0813F7BC: .4byte sEvoStructPtr\n\t"
         "_0813F7C0:\n\t"
         "	ldr r0, _0813F7F4\n\t"
         "	ldr r0, [r0]\n\t"
@@ -2559,7 +2556,7 @@ __attribute__((naked)) void Task_TradeEvolutionScene(u8 taskId)
         "	strh r1, [r0, #0x1a]\n\t"
         "	b _0813FD54\n\t"
         "	.align 2, 0\n\t"
-        "_0813F7F4: .4byte gUnknown_203A84C\n\t"
+        "_0813F7F4: .4byte sEvoStructPtr\n\t"
         "_0813F7F8: .4byte gStringVar4\n\t"
         "_0813F7FC: .4byte gText_EllipsisQuestionMark\n\t"
         "_0813F800: .4byte gTasks\n\t"
@@ -3338,7 +3335,7 @@ __attribute__((naked)) void sub_0813FEB4(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0813FF68: .4byte gUnknown_203A850\n\t"
+        "_0813FF68: .4byte sBgAnimPal\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3479,7 +3476,7 @@ void sub_0814023C(void)
     SetBgAttribute(1, BG_ATTR_PRIORITY, GetBattleBgTemplateData(1, 5));
     SetBgAttribute(2, BG_ATTR_PRIORITY, GetBattleBgTemplateData(2, 5));
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_BG3_ON | DISPCNT_BG0_ON | DISPCNT_OBJ_1D_MAP);
-    Free(gUnknown_203A850);
+    Free(sBgAnimPal);
 }
 
 // Kept naked: the original normalizes the unused species argument before the

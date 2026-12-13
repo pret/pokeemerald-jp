@@ -6,6 +6,12 @@
 #include "constants/game_stat.h"
 #include "constants/moves.h"
 
+static EWRAM_DATA u16 sUnusedPitchTableIndex = 0;
+static EWRAM_DATA struct MauvilleManStoryteller *sStorytellerPtr = NULL;
+static EWRAM_DATA u8 sStorytellerWindowId = 0;
+
+static u8 sSelectedStory;
+
 struct Story
 {
     u8 stat;
@@ -1321,7 +1327,7 @@ __attribute__((naked)) void Task_BardSong(void)
         "_08120CC4: .4byte gSaveBlock1Ptr\n\t"
         "_08120CC8: .4byte 0x00002E28\n\t"
         "_08120CCC: .4byte gStringVar4\n\t"
-        "_08120CD0: .4byte gUnknown_2039DF4\n\t"
+        "_08120CD0: .4byte sUnusedPitchTableIndex\n\t"
         "_08120CD4:\n\t"
         "	adds r1, #1\n\t"
         "	adds r0, r3, #1\n\t"
@@ -1730,7 +1736,7 @@ __attribute__((naked)) void StorytellerSetup(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08120F90: .4byte gUnknown_2039DF8\n\t"
+        "_08120F90: .4byte sStorytellerPtr\n\t"
         "_08120F94: .4byte gSaveBlock1Ptr\n\t"
         "_08120F98: .4byte 0x00002E28\n\t"
         ".syntax divided\n\t"
@@ -1754,7 +1760,7 @@ __attribute__((naked)) void Storyteller_ResetFlag(void)
         "	strb r2, [r0, #1]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_08120FB4: .4byte gUnknown_2039DF8\n\t"
+        "_08120FB4: .4byte sStorytellerPtr\n\t"
         "_08120FB8: .4byte gSaveBlock1Ptr\n\t"
         "_08120FBC: .4byte 0x00002E28\n\t"
         ".syntax divided\n\t"
@@ -1837,7 +1843,7 @@ __attribute__((naked)) void GetFreeStorySlot(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_08121050: .4byte gUnknown_2039DF8\n\t"
+        "_08121050: .4byte sStorytellerPtr\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1863,7 +1869,7 @@ __attribute__((naked)) void StorytellerGetRecordedTrainerStat(void)
         "	orrs r0, r1\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_08121074: .4byte gUnknown_2039DF8\n\t"
+        "_08121074: .4byte sStorytellerPtr\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1886,7 +1892,7 @@ __attribute__((naked)) void StorytellerSetRecordedTrainerStat(void)
         "	strb r1, [r2, #3]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_08121094: .4byte gUnknown_2039DF8\n\t"
+        "_08121094: .4byte sStorytellerPtr\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1911,7 +1917,7 @@ __attribute__((naked)) void HasTrainerStatIncreased(void)
         "	movs r0, #0\n\t"
         "	b _081210C2\n\t"
         "	.align 2, 0\n\t"
-        "_081210BC: .4byte gUnknown_2039DF8\n\t"
+        "_081210BC: .4byte sStorytellerPtr\n\t"
         "_081210C0:\n\t"
         "	movs r0, #1\n\t"
         "_081210C2:\n\t"
@@ -1946,7 +1952,7 @@ __attribute__((naked)) void GetStoryByStattellerPlayerName(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081210F4: .4byte gUnknown_2039DF8\n\t"
+        "_081210F4: .4byte sStorytellerPtr\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1975,7 +1981,7 @@ __attribute__((naked)) void StorytellerSetPlayerName(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08121124: .4byte gUnknown_2039DF8\n\t"
+        "_08121124: .4byte sStorytellerPtr\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2035,7 +2041,7 @@ __attribute__((naked)) void StorytellerRecordNewStat(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0812119C: .4byte gUnknown_2039DF8\n\t"
+        "_0812119C: .4byte sStorytellerPtr\n\t"
         "_081211A0: .4byte gSaveBlock2Ptr\n\t"
         "_081211A4: .4byte gStringVar1\n\t"
         "_081211A8: .4byte gStringVar2\n\t"
@@ -2168,8 +2174,8 @@ __attribute__((naked)) void StorytellerInitializeRandomStat(void)
         "	.align 2, 0\n\t"
         "_0812128C: .4byte sNumStories\n\t"
         "_08121290: .4byte sStorytellerStories\n\t"
-        "_08121294: .4byte gUnknown_2039DF8\n\t"
-        "_08121298: .4byte gUnknown_3001178\n\t"
+        "_08121294: .4byte sStorytellerPtr\n\t"
+        "_08121298: .4byte sSelectedStory\n\t"
         "_0812129C:\n\t"
         "	bl GetFreeStorySlot\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -2231,7 +2237,7 @@ __attribute__((naked)) void StorytellerDisplayStory(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08121310: .4byte gUnknown_2039DF8\n\t"
+        "_08121310: .4byte sStorytellerPtr\n\t"
         "_08121314: .4byte gStringVar1\n\t"
         "_08121318: .4byte gStringVar2\n\t"
         "_0812131C: .4byte gStringVar3\n\t"
@@ -2332,8 +2338,8 @@ __attribute__((naked)) void PrintStoryList(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081213E0: .4byte gUnknown_2039DFC\n\t"
-        "_081213E4: .4byte gUnknown_2039DF8\n\t"
+        "_081213E0: .4byte sStorytellerWindowId\n\t"
+        "_081213E4: .4byte sStorytellerPtr\n\t"
         "_081213E8: .4byte gText_Exit\n\t"
         ".syntax divided\n\t"
     );
@@ -2407,8 +2413,8 @@ __attribute__((naked)) void Task_StoryListMenu(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_0812146C: .4byte gSpecialVar_Result\n\t"
-        "_08121470: .4byte gUnknown_3001178\n\t"
-        "_08121474: .4byte gUnknown_2039DFC\n\t"
+        "_08121470: .4byte sSelectedStory\n\t"
+        "_08121474: .4byte sStorytellerWindowId\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2440,7 +2446,7 @@ __attribute__((naked)) void Script_StorytellerDisplayStory(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0812149C: .4byte gUnknown_3001178\n\t"
+        "_0812149C: .4byte sSelectedStory\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2462,7 +2468,7 @@ __attribute__((naked)) void StorytellerGetFreeStorySlot(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081214BC: .4byte gUnknown_2039DF8\n\t"
+        "_081214BC: .4byte sStorytellerPtr\n\t"
         "_081214C0: .4byte gSaveBlock1Ptr\n\t"
         "_081214C4: .4byte 0x00002E28\n\t"
         ".syntax divided\n\t"
@@ -2492,10 +2498,10 @@ __attribute__((naked)) void StorytellerUpdateStat(void)
         "	movs r0, #0\n\t"
         "	b _0812150E\n\t"
         "	.align 2, 0\n\t"
-        "_081214F0: .4byte gUnknown_2039DF8\n\t"
+        "_081214F0: .4byte sStorytellerPtr\n\t"
         "_081214F4: .4byte gSaveBlock1Ptr\n\t"
         "_081214F8: .4byte 0x00002E28\n\t"
-        "_081214FC: .4byte gUnknown_3001178\n\t"
+        "_081214FC: .4byte sSelectedStory\n\t"
         "_08121500: .4byte 0x00002E2C\n\t"
         "_08121504:\n\t"
         "	ldrb r0, [r5]\n\t"
@@ -2527,7 +2533,7 @@ __attribute__((naked)) void HasStorytellerAlreadyRecorded(void)
         "	movs r0, #1\n\t"
         "	b _0812153A\n\t"
         "	.align 2, 0\n\t"
-        "_0812152C: .4byte gUnknown_2039DF8\n\t"
+        "_0812152C: .4byte sStorytellerPtr\n\t"
         "_08121530: .4byte gSaveBlock1Ptr\n\t"
         "_08121534: .4byte 0x00002E28\n\t"
         "_08121538:\n\t"
@@ -2557,7 +2563,7 @@ __attribute__((naked)) void Script_StorytellerInitializeRandomStat(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_0812155C: .4byte gUnknown_2039DF8\n\t"
+        "_0812155C: .4byte sStorytellerPtr\n\t"
         "_08121560: .4byte gSaveBlock1Ptr\n\t"
         "_08121564: .4byte 0x00002E28\n\t"
         ".syntax divided\n\t"

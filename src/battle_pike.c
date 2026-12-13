@@ -10,6 +10,12 @@
 #include "constants/pokemon.h"
 #include "constants/species.h"
 
+static u8 sRoomType;
+static u8 sStatusMon;
+static bool8 sInWildMonRoom;
+static u32 sStatusFlags;
+static u8 sNpcId;
+
 struct PikeRoomNPC
 {
     u16 graphicsId;
@@ -66,7 +72,7 @@ __attribute__((naked)) void SetRoomType(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081A6E04: .4byte gUnknown_3001288\n\t"
+        "_081A6E04: .4byte sRoomType\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -90,7 +96,7 @@ __attribute__((naked)) void SetupRoomEventObjects(void)
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_081A6E24: .4byte gUnknown_3001288\n\t"
+        "_081A6E24: .4byte sRoomType\n\t"
         "_081A6E28: .4byte _081A6E2C\n\t"
         "_081A6E2C:\n\t"
         "	.4byte _081A6E50\n\t"
@@ -126,7 +132,7 @@ __attribute__((naked)) void SetupRoomEventObjects(void)
         "	movs r7, #0xe2\n\t"
         "	b _081A6E98\n\t"
         "	.align 2, 0\n\t"
-        "_081A6E78: .4byte gUnknown_3001289\n\t"
+        "_081A6E78: .4byte sStatusMon\n\t"
         "_081A6E7C:\n\t"
         "	movs r5, #0x30\n\t"
         "	b _081A6E9A\n\t"
@@ -525,7 +531,7 @@ __attribute__((naked)) void GetRoomType(void)
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
         "_081A7178: .4byte gSpecialVar_Result\n\t"
-        "_081A717C: .4byte gUnknown_3001288\n\t"
+        "_081A717C: .4byte sRoomType\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -539,7 +545,7 @@ __attribute__((naked)) void sub_081A7180(void)
         "	strb r0, [r1]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_081A7188: .4byte gUnknown_300128A\n\t"
+        "_081A7188: .4byte sInWildMonRoom\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -553,7 +559,7 @@ __attribute__((naked)) void sub_081A718C(void)
         "	strb r0, [r1]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_081A7194: .4byte gUnknown_300128A\n\t"
+        "_081A7194: .4byte sInWildMonRoom\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -615,7 +621,7 @@ __attribute__((naked)) void GetRoomInflictedStatus(void)
         "	beq _081A7218\n\t"
         "	b _081A7242\n\t"
         "	.align 2, 0\n\t"
-        "_081A7200: .4byte gUnknown_300128C\n\t"
+        "_081A7200: .4byte sStatusFlags\n\t"
         "_081A7204:\n\t"
         "	cmp r0, #0x40\n\t"
         "	beq _081A7230\n\t"
@@ -671,7 +677,7 @@ __attribute__((naked)) void GetRoomInflictedStatusMon(void)
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
         "_081A7258: .4byte gSpecialVar_Result\n\t"
-        "_081A725C: .4byte gUnknown_3001289\n\t"
+        "_081A725C: .4byte sStatusMon\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -724,7 +730,7 @@ __attribute__((naked)) void BufferNPCMessage(void)
         "_081A72A8: .4byte gSaveBlock2Ptr\n\t"
         "_081A72AC: .4byte 0x00000CB2\n\t"
         "_081A72B0: .4byte sNPCTable\n\t"
-        "_081A72B4: .4byte gUnknown_3001290\n\t"
+        "_081A72B4: .4byte sNpcId\n\t"
         "_081A72B8:\n\t"
         "	cmp r0, #0xa\n\t"
         "	bhi _081A72D4\n\t"
@@ -737,7 +743,7 @@ __attribute__((naked)) void BufferNPCMessage(void)
         "	b _081A72E0\n\t"
         "	.align 2, 0\n\t"
         "_081A72CC: .4byte sNPCTable\n\t"
-        "_081A72D0: .4byte gUnknown_3001290\n\t"
+        "_081A72D0: .4byte sNpcId\n\t"
         "_081A72D4:\n\t"
         "	ldr r1, _081A72F4\n\t"
         "	ldr r0, _081A72F8\n\t"
@@ -756,7 +762,7 @@ __attribute__((naked)) void BufferNPCMessage(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_081A72F4: .4byte sNPCTable\n\t"
-        "_081A72F8: .4byte gUnknown_3001290\n\t"
+        "_081A72F8: .4byte sNpcId\n\t"
         "_081A72FC: .4byte sNPCSpeeches\n\t"
         ".syntax divided\n\t"
     );
@@ -1098,7 +1104,7 @@ __attribute__((naked)) void TryInflictRandomStatus(void)
         "	.align 2, 0\n\t"
         "_081A7550: .4byte gSaveBlock2Ptr\n\t"
         "_081A7554: .4byte 0x00000CB2\n\t"
-        "_081A7558: .4byte gUnknown_300128C\n\t"
+        "_081A7558: .4byte sStatusFlags\n\t"
         "_081A755C:\n\t"
         "	cmp r0, #0x3b\n\t"
         "	bhi _081A7564\n\t"
@@ -1195,14 +1201,14 @@ __attribute__((naked)) void TryInflictRandomStatus(void)
         "	beq _081A7624\n\t"
         "	b _081A7650\n\t"
         "	.align 2, 0\n\t"
-        "_081A7610: .4byte gUnknown_300128C\n\t"
+        "_081A7610: .4byte sStatusFlags\n\t"
         "_081A7614: .4byte gPlayerParty\n\t"
         "_081A7618:\n\t"
         "	ldr r1, _081A7620\n\t"
         "	movs r0, #1\n\t"
         "	b _081A7654\n\t"
         "	.align 2, 0\n\t"
-        "_081A7620: .4byte gUnknown_3001289\n\t"
+        "_081A7620: .4byte sStatusMon\n\t"
         "_081A7624:\n\t"
         "	bl Random\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -1215,13 +1221,13 @@ __attribute__((naked)) void TryInflictRandomStatus(void)
         "	strb r2, [r0]\n\t"
         "	b _081A7656\n\t"
         "	.align 2, 0\n\t"
-        "_081A763C: .4byte gUnknown_3001289\n\t"
+        "_081A763C: .4byte sStatusMon\n\t"
         "_081A7640:\n\t"
         "	ldr r0, _081A7648\n\t"
         "	strb r1, [r0]\n\t"
         "	b _081A7656\n\t"
         "	.align 2, 0\n\t"
-        "_081A7648: .4byte gUnknown_3001289\n\t"
+        "_081A7648: .4byte sStatusMon\n\t"
         "_081A764C:\n\t"
         "	movs r0, #0\n\t"
         "	b _081A76D6\n\t"
@@ -1301,9 +1307,9 @@ __attribute__((naked)) void TryInflictRandomStatus(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081A76E8: .4byte gUnknown_3001289\n\t"
+        "_081A76E8: .4byte sStatusMon\n\t"
         "_081A76EC: .4byte gPlayerParty\n\t"
-        "_081A76F0: .4byte gUnknown_300128C\n\t"
+        "_081A76F0: .4byte sStatusFlags\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1595,7 +1601,7 @@ __attribute__((naked)) void GetNPCRoomGraphicsId(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081A78FC: .4byte gUnknown_3001290\n\t"
+        "_081A78FC: .4byte sNpcId\n\t"
         "_081A7900: .4byte sNPCTable\n\t"
         ".syntax divided\n\t"
     );
@@ -1609,7 +1615,7 @@ __attribute__((naked)) void sub_081A7904(void)
         "	ldrb r0, [r0]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_081A790C: .4byte gUnknown_300128A\n\t"
+        "_081A790C: .4byte sInWildMonRoom\n\t"
         ".syntax divided\n\t"
     );
 }

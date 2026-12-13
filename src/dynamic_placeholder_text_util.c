@@ -4,7 +4,7 @@
 #include "string_util.h"
 
 // EWRAM @ 0x0203CB68
-extern const u8 *sStringPointers[8];
+static EWRAM_DATA const u8 *sStringPointers[8] = {};
 
 void DynamicPlaceholderTextUtil_Reset(void)
 {

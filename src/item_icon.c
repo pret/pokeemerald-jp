@@ -6,8 +6,8 @@
 #include "sprite.h"
 #include "constants/items.h"
 
-extern u8 *gItemIconDecompressionBuffer;
-extern u8 *gItemIcon4x4Buffer;
+EWRAM_DATA u8 *gItemIconDecompressionBuffer = NULL;
+EWRAM_DATA u8 *gItemIcon4x4Buffer = NULL;
 
 #include "data/item_icon_table.h"
 

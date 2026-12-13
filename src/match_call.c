@@ -53,8 +53,8 @@ struct BattleFrontierStreakInfo
     u16 streak;
 };
 
-extern struct MatchCallState sMatchCallState;           // 0x0203CA4C
-extern struct BattleFrontierStreakInfo sBattleFrontierStreakInfo; // 0x0203CA54
+static EWRAM_DATA struct MatchCallState sMatchCallState = {0};
+static EWRAM_DATA struct BattleFrontierStreakInfo sBattleFrontierStreakInfo = {0};
 
 // JP ROM sizes of the Match Call UI assets.
 #define MATCH_CALL_WINDOW_GFX_LENGTH 0x100

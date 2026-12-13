@@ -46,12 +46,6 @@ extern const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS];
 #include "window.h"
 #include "list_menu.h"
 #include "constants/moves.h"
-extern u32 sBikeCyclingTimer;
-extern u8 gUnknown_203A82A;
-extern u16 gUnknown_203A82C;
-extern u16 gUnknown_203A82E;
-extern u8 gUnknown_203A839;
-extern u8 gUnknown_203A83A;
 static const u8 sAbnormalWeatherMapNumbers[16];
 static const u8 sPokeMarts[12][3];
 extern u16 ItemIdToBattleMoveId(u16 itemId);
@@ -85,6 +79,23 @@ extern void GetEreaderTrainerName(u8 *dest);
 #include "constants/characters.h"
 #include "constants/map_types.h"
 #include "constants/battle_frontier.h"
+
+EWRAM_DATA bool8 gBikeCyclingChallenge = FALSE;
+EWRAM_DATA u8 gBikeCollisions = 0;
+static EWRAM_DATA u32 sBikeCyclingTimer = 0;
+static EWRAM_DATA u8 sSlidingDoorNextFrameCounter = 0;
+static EWRAM_DATA u8 sSlidingDoorFrame = 0;
+static EWRAM_DATA u8 sTutorMoveAndElevatorWindowId = 0;
+static EWRAM_DATA u16 sLilycoveDeptStore_NeverRead = 0;
+static EWRAM_DATA u16 sLilycoveDeptStore_DefaultFloorChoice = 0;
+static EWRAM_DATA struct ListMenuItem *sScrollableMultichoice_ListMenuItem = NULL;
+static EWRAM_DATA u16 sScrollableMultichoice_ScrollOffset = 0;
+static EWRAM_DATA u16 sFrontierExchangeCorner_NeverRead = 0;
+static EWRAM_DATA u8 sScrollableMultichoice_ItemSpriteId = 0;
+static EWRAM_DATA u8 sBattlePointsWindowId = 0;
+static EWRAM_DATA u8 sFrontierExchangeCorner_ItemIconWindowId = 0;
+static EWRAM_DATA u8 sPCBoxToSendMon = 0;
+static EWRAM_DATA u32 sBattleTowerMultiBattleTypeFlags = 0;
 
 #define GFXTAG_MULTICHOICE_SCROLL_ARROWS 2000
 #define PALTAG_MULTICHOICE_SCROLL_ARROWS 100
@@ -1307,8 +1318,8 @@ __attribute__((naked)) void PetalburgGymSlideOpenRoomDoors(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08138974: .4byte gUnknown_203A828\n\t"
-        "_08138978: .4byte gUnknown_203A829\n\t"
+        "_08138974: .4byte sSlidingDoorNextFrameCounter\n\t"
+        "_08138978: .4byte sSlidingDoorFrame\n\t"
         "_0813897C: .4byte Task_PetalburgGym + 1\n\t"
         ".syntax divided\n\t"
     );
@@ -1364,8 +1375,8 @@ __attribute__((naked)) void Task_PetalburgGym(void)
         "	b _081389E0\n\t"
         "	.align 2, 0\n\t"
         "_081389C8: .4byte sSlidingDoorNextFrameDelay\n\t"
-        "_081389CC: .4byte gUnknown_203A829\n\t"
-        "_081389D0: .4byte gUnknown_203A828\n\t"
+        "_081389CC: .4byte sSlidingDoorFrame\n\t"
+        "_081389D0: .4byte sSlidingDoorNextFrameCounter\n\t"
         "_081389D4: .4byte gSpecialVar_0x8004\n\t"
         "_081389D8: .4byte sPetalburgGymSlidingDoorMetatiles\n\t"
         "_081389DC:\n\t"
@@ -2599,37 +2610,37 @@ void SetDeptStoreFloor(void)
 
 u16 GetDeptStoreDefaultFloorChoice(void)
 {
-    gUnknown_203A82C = 0;
-    gUnknown_203A82E = 0;
+    sLilycoveDeptStore_NeverRead = 0;
+    sLilycoveDeptStore_DefaultFloorChoice = 0;
 
     if (gSaveBlock1Ptr->dynamicWarp.mapGroup == MAP_GROUP(MAP_LILYCOVE_CITY_DEPARTMENT_STORE_1F))
     {
         switch (gSaveBlock1Ptr->dynamicWarp.mapNum)
         {
         case MAP_NUM(MAP_LILYCOVE_CITY_DEPARTMENT_STORE_5F):
-            gUnknown_203A82C = 0;
-            gUnknown_203A82E = 0;
+            sLilycoveDeptStore_NeverRead = 0;
+            sLilycoveDeptStore_DefaultFloorChoice = 0;
             break;
         case MAP_NUM(MAP_LILYCOVE_CITY_DEPARTMENT_STORE_4F):
-            gUnknown_203A82C = 0;
-            gUnknown_203A82E = 1;
+            sLilycoveDeptStore_NeverRead = 0;
+            sLilycoveDeptStore_DefaultFloorChoice = 1;
             break;
         case MAP_NUM(MAP_LILYCOVE_CITY_DEPARTMENT_STORE_3F):
-            gUnknown_203A82C = 0;
-            gUnknown_203A82E = 2;
+            sLilycoveDeptStore_NeverRead = 0;
+            sLilycoveDeptStore_DefaultFloorChoice = 2;
             break;
         case MAP_NUM(MAP_LILYCOVE_CITY_DEPARTMENT_STORE_2F):
-            gUnknown_203A82C = 0;
-            gUnknown_203A82E = 3;
+            sLilycoveDeptStore_NeverRead = 0;
+            sLilycoveDeptStore_DefaultFloorChoice = 3;
             break;
         case MAP_NUM(MAP_LILYCOVE_CITY_DEPARTMENT_STORE_1F):
-            gUnknown_203A82C = 0;
-            gUnknown_203A82E = 4;
+            sLilycoveDeptStore_NeverRead = 0;
+            sLilycoveDeptStore_DefaultFloorChoice = 4;
             break;
         }
     }
 
-    return gUnknown_203A82E;
+    return sLilycoveDeptStore_DefaultFloorChoice;
 }
 
 // Kept externally visible while the Department Store elevator routines remain
@@ -2876,7 +2887,7 @@ __attribute__((naked)) void ShowDeptStoreElevatorFloorSelect(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08139C38: .4byte gUnknown_203A82A\n\t"
+        "_08139C38: .4byte sTutorMoveAndElevatorWindowId\n\t"
         "_08139C3C: .4byte sWindowTemplate_ElevatorFloor\n\t"
         "_08139C40: .4byte gText_ElevatorNowOn\n\t"
         "_08139C44: .4byte sDeptStoreFloorNames\n\t"
@@ -2887,8 +2898,8 @@ __attribute__((naked)) void ShowDeptStoreElevatorFloorSelect(void)
 
 void CloseDeptStoreElevatorWindow(void)
 {
-    ClearStdWindowAndFrameToTransparent(gUnknown_203A82A, TRUE);
-    RemoveWindow(gUnknown_203A82A);
+    ClearStdWindowAndFrameToTransparent(sTutorMoveAndElevatorWindowId, TRUE);
+    RemoveWindow(sTutorMoveAndElevatorWindowId);
 }
 
 __attribute__((naked)) void sub_08139C68(void)
@@ -3870,10 +3881,10 @@ __attribute__((naked)) void sub_0813A318(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_0813A410: .4byte gTasks\n\t"
-        "_0813A414: .4byte gUnknown_203A834\n\t"
-        "_0813A418: .4byte gUnknown_203A838\n\t"
-        "_0813A41C: .4byte gUnknown_203A830\n\t"
-        "_0813A420: .4byte gUnknown_203A836\n\t"
+        "_0813A414: .4byte sScrollableMultichoice_ScrollOffset\n\t"
+        "_0813A418: .4byte sScrollableMultichoice_ItemSpriteId\n\t"
+        "_0813A41C: .4byte sScrollableMultichoice_ListMenuItem\n\t"
+        "_0813A420: .4byte sFrontierExchangeCorner_NeverRead\n\t"
         "_0813A424: .4byte sScrollableMultichoiceOptions\n\t"
         "_0813A428: .4byte gSpecialVar_0x8004\n\t"
         "_0813A42C: .4byte gUnknown_3005F10\n\t"
@@ -3914,7 +3925,7 @@ __attribute__((naked)) void sub_0813A434(void)
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
         "_0813A468: .4byte gUnknown_3005F10\n\t"
-        "_0813A46C: .4byte gUnknown_203A830\n\t"
+        "_0813A46C: .4byte sScrollableMultichoice_ListMenuItem\n\t"
         "_0813A470: .4byte sub_0813A474 + 1\n\t"
         ".syntax divided\n\t"
     );
@@ -3977,8 +3988,8 @@ __attribute__((naked)) void sub_0813A474(void)
         "	.align 2, 0\n\t"
         "_0813A4E4: .4byte sub_0813A4F4 + 1\n\t"
         "_0813A4E8: .4byte gTasks\n\t"
-        "_0813A4EC: .4byte gUnknown_203A834\n\t"
-        "_0813A4F0: .4byte gUnknown_203A836\n\t"
+        "_0813A4EC: .4byte sScrollableMultichoice_ScrollOffset\n\t"
+        "_0813A4F0: .4byte sFrontierExchangeCorner_NeverRead\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -4117,7 +4128,7 @@ __attribute__((naked)) void sub_0813A578(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_0813A600: .4byte gTasks\n\t"
-        "_0813A604: .4byte gUnknown_203A830\n\t"
+        "_0813A604: .4byte sScrollableMultichoice_ListMenuItem\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -4298,7 +4309,7 @@ __attribute__((naked)) void sub_0813A69C(void)
         "	.align 2, 0\n\t"
         "_0813A734: .4byte gTasks\n\t"
         "_0813A738: .4byte sScrollableMultichoice_ScrollArrowsTemplate\n\t"
-        "_0813A73C: .4byte gUnknown_203A834\n\t"
+        "_0813A73C: .4byte sScrollableMultichoice_ScrollOffset\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -4563,7 +4574,7 @@ __attribute__((naked)) void ShowBattlePointsWindow(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0813A974: .4byte gUnknown_203A839\n\t"
+        "_0813A974: .4byte sBattlePointsWindowId\n\t"
         "_0813A978: .4byte sBattlePoints_WindowTemplate\n\t"
         "_0813A97C: .4byte gText_BP\n\t"
         "_0813A980: .4byte gStringVar1\n\t"
@@ -4607,15 +4618,15 @@ __attribute__((naked)) void UpdateBattlePointsWindow(void)
         "_0813A9C4: .4byte gStringVar1\n\t"
         "_0813A9C8: .4byte gSaveBlock2Ptr\n\t"
         "_0813A9CC: .4byte 0x00000EB8\n\t"
-        "_0813A9D0: .4byte gUnknown_203A839\n\t"
+        "_0813A9D0: .4byte sBattlePointsWindowId\n\t"
         ".syntax divided\n\t"
     );
 }
 
 void CloseBattlePointsWindow(void)
 {
-    ClearStdWindowAndFrameToTransparent(gUnknown_203A839, TRUE);
-    RemoveWindow(gUnknown_203A839);
+    ClearStdWindowAndFrameToTransparent(sBattlePointsWindowId, TRUE);
+    RemoveWindow(sBattlePointsWindowId);
 }
 
 void TakeFrontierBattlePoints(void)
@@ -4658,7 +4669,7 @@ __attribute__((naked)) void ShowFrontierExchangeCornerItemIconWindow(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0813AA88: .4byte gUnknown_203A83A\n\t"
+        "_0813AA88: .4byte sFrontierExchangeCorner_ItemIconWindowId\n\t"
         "_0813AA8C: .4byte sFrontierExchangeCorner_ItemIconWindowTemplate\n\t"
         ".syntax divided\n\t"
     );
@@ -4666,8 +4677,8 @@ __attribute__((naked)) void ShowFrontierExchangeCornerItemIconWindow(void)
 
 void CloseFrontierExchangeCornerItemIconWindow(void)
 {
-    ClearStdWindowAndFrameToTransparent(gUnknown_203A83A, TRUE);
-    RemoveWindow(gUnknown_203A83A);
+    ClearStdWindowAndFrameToTransparent(sFrontierExchangeCorner_ItemIconWindowId, TRUE);
+    RemoveWindow(sFrontierExchangeCorner_ItemIconWindowId);
 }
 
 __attribute__((naked)) void sub_0813AAAC(void)
@@ -4790,7 +4801,7 @@ __attribute__((naked)) void sub_0813AAAC(void)
         "	b _0813AC0E\n\t"
         "	.align 2, 0\n\t"
         "_0813ABA0: .4byte 0x0000157C\n\t"
-        "_0813ABA4: .4byte gUnknown_203A838\n\t"
+        "_0813ABA4: .4byte sScrollableMultichoice_ItemSpriteId\n\t"
         "_0813ABA8:\n\t"
         "	ldr r1, _0813ABD8\n\t"
         "	lsls r0, r5, #2\n\t"
@@ -4905,7 +4916,7 @@ __attribute__((naked)) void sub_0813AC20(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_0813AC84: .4byte 0x0000157C\n\t"
-        "_0813AC88: .4byte gUnknown_203A838\n\t"
+        "_0813AC88: .4byte sScrollableMultichoice_ItemSpriteId\n\t"
         "_0813AC8C: .4byte gSprites\n\t"
         ".syntax divided\n\t"
     );
@@ -4941,7 +4952,7 @@ __attribute__((naked)) void sub_0813AC90(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0813ACC0: .4byte gUnknown_203A838\n\t"
+        "_0813ACC0: .4byte sScrollableMultichoice_ItemSpriteId\n\t"
         "_0813ACC4: .4byte gSprites\n\t"
         ".syntax divided\n\t"
     );
@@ -5028,7 +5039,7 @@ __attribute__((naked)) void sub_0813AD2C(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0813AD64: .4byte gUnknown_203A82A\n\t"
+        "_0813AD64: .4byte sTutorMoveAndElevatorWindowId\n\t"
         "_0813AD68: .4byte sBattleFrontierTutor_WindowTemplate\n\t"
         ".syntax divided\n\t"
     );
@@ -5078,7 +5089,7 @@ __attribute__((naked)) void sub_0813AD6C(void)
         "	bl AddTextPrinterParameterized\n\t"
         "	b _0813ADE4\n\t"
         "	.align 2, 0\n\t"
-        "_0813ADC0: .4byte gUnknown_203A82A\n\t"
+        "_0813ADC0: .4byte sTutorMoveAndElevatorWindowId\n\t"
         "_0813ADC4: .4byte sBattleFrontier_TutorMoveDescriptions2\n\t"
         "_0813ADC8:\n\t"
         "	ldrb r0, [r4]\n\t"
@@ -5107,8 +5118,8 @@ __attribute__((naked)) void sub_0813AD6C(void)
 
 void CloseBattleFrontierTutorWindow(void)
 {
-    ClearStdWindowAndFrameToTransparent(gUnknown_203A82A, TRUE);
-    RemoveWindow(gUnknown_203A82A);
+    ClearStdWindowAndFrameToTransparent(sTutorMoveAndElevatorWindowId, TRUE);
+    RemoveWindow(sTutorMoveAndElevatorWindowId);
 }
 
 __attribute__((naked)) void ScrollableMultichoice_RedrawPersistentMenu(void)
@@ -5356,7 +5367,7 @@ __attribute__((naked)) void ScrollableMultichoice_ClosePersistentMenu(void)
         "	.align 2, 0\n\t"
         "_0813AFF4: .4byte sub_0813A608 + 1\n\t"
         "_0813AFF8: .4byte gTasks\n\t"
-        "_0813AFFC: .4byte gUnknown_203A830\n\t"
+        "_0813AFFC: .4byte sScrollableMultichoice_ListMenuItem\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5628,7 +5639,7 @@ __attribute__((naked)) void set_unknown_box_id(void)
         "	strb r0, [r1]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_0813B244: .4byte gUnknown_203A83B\n\t"
+        "_0813B244: .4byte sPCBoxToSendMon\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5641,7 +5652,7 @@ __attribute__((naked)) u16 GetPCBoxToSendMon(void)
         "	ldrb r0, [r0]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_0813B250: .4byte gUnknown_203A83B\n\t"
+        "_0813B250: .4byte sPCBoxToSendMon\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -6007,7 +6018,7 @@ __attribute__((naked)) void BattleTowerReconnectLink(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0813B590: .4byte gUnknown_203A83C\n\t"
+        "_0813B590: .4byte sBattleTowerMultiBattleTypeFlags\n\t"
         "_0813B594: .4byte gBattleTypeFlags\n\t"
         "_0813B598: .4byte gReceivedRemoteLinkPlayers\n\t"
         "_0813B59C: .4byte Task_ReconnectWithLinkPlayers + 1\n\t"
@@ -6310,7 +6321,7 @@ __attribute__((naked)) void sub_0813B5B4(void)
         "	.align 2, 0\n\t"
         "_0813B804: .4byte gWirelessCommType\n\t"
         "_0813B808: .4byte gBattleTypeFlags\n\t"
-        "_0813B80C: .4byte gUnknown_203A83C\n\t"
+        "_0813B80C: .4byte sBattleTowerMultiBattleTypeFlags\n\t"
         ".syntax divided\n\t"
     );
 }

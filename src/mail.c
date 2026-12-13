@@ -83,7 +83,7 @@ struct MailGraphics
     u16 textShadow;
 };
 
-extern struct MailRead *sMailRead;
+static EWRAM_DATA struct MailRead *sMailRead = NULL;
 
 // JP mail-reader data keeps its native 0x0857AEB4-0x0857B0B8 order.
 

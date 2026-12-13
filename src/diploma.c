@@ -28,7 +28,7 @@ static const u32 sDiplomaTilemap[] = INCGFX_U32("graphics/diploma/tilemap.bin", 
 static const u32 sDiplomaTiles[] = INCGFX_U32("graphics/diploma/tiles.png", ".4bpp.lz");
 
 extern const u16 gStandardMenuPalette[];
-extern u8 *sDiplomaTilemapPtr;
+EWRAM_DATA static u8 *sDiplomaTilemapPtr = NULL;
 extern const u8 gText_Diploma_1[];
 extern const u8 gText_Diploma_2[];
 extern const u8 gText_Diploma_3[];

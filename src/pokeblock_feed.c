@@ -48,18 +48,12 @@ u8 CreatePokeblockCaseSpriteForFeeding(void);
 u8 CreateMonSprite(struct Pokemon *mon);
 void LaunchPokeblockFeedTask(void);
 
-extern u8 *gUnknown_203B9E4;
-extern struct CompressedSpritePalette gUnknown_203B9E8;
-extern u8 gUnknown_203B968;
-extern s16 gUnknown_203B96A;
 extern s16 sub_0813700C(const struct Pokeblock *pokeblock, u8 field);
 extern s16 PokeblockGetGain(u8 nature, const struct Pokeblock *pokeblock);
 extern void sub_081370B4(const struct Pokeblock *pokeblock, u8 *dest);
 extern u8 sub_08136484(s16 x, s16 y, u8 subpriority);
 extern void PlayCry_Normal(u16 species, s8 pan);
 
-#define sPokeblockFeed ((struct PokeblockFeed *)gUnknown_203B9E4)
-#define sPokeblockSpritePal gUnknown_203B9E8
 #define sSpeed data[0]
 #define sAccel data[1]
 #define sSpecies data[2]
@@ -124,6 +118,9 @@ struct PokeblockFeed
     s16 loadGfxState;
     u8 unused4;
 };
+
+EWRAM_DATA static struct PokeblockFeed *sPokeblockFeed = NULL;
+EWRAM_DATA static struct CompressedSpritePalette sPokeblockSpritePal = {0};
 
 // The animation the Pokémon does during the feeding scene depends on their nature.
 // The below values are offsets into sMonPokeblockAnims of the animation data for that nature.
@@ -631,7 +628,7 @@ bool8 TransitionToPokeblockFeedScene(void)
     switch (gMain.state)
     {
     case 0:
-        gUnknown_203B9E4 = AllocZeroed(sizeof(*sPokeblockFeed));
+        sPokeblockFeed = AllocZeroed(sizeof(*sPokeblockFeed));
         SetVBlankHBlankCallbacksToNull();
         ClearScheduledBgCopiesToVram();
         gMain.state++;
@@ -662,7 +659,7 @@ bool8 TransitionToPokeblockFeedScene(void)
         gMain.state++;
         break;
     case 7:
-        if (LoadMonAndSceneGfx(&gPlayerParty[gUnknown_203B968]))
+        if (LoadMonAndSceneGfx(&gPlayerParty[gPokeblockMonId]))
             gMain.state++;
         break;
     case 8:
@@ -670,7 +667,7 @@ bool8 TransitionToPokeblockFeedScene(void)
         gMain.state++;
         break;
     case 9:
-        sPokeblockFeed->monSpriteId = CreateMonSprite(&gPlayerParty[gUnknown_203B968]);
+        sPokeblockFeed->monSpriteId = CreateMonSprite(&gPlayerParty[gPokeblockMonId]);
         gMain.state++;
         break;
     case 10:
@@ -717,7 +714,7 @@ void HandleInitBackgrounds(void)
     ResetVramOamAndBgCntRegs();
     ResetBgsAndClearDma3BusyFlags(0);
     InitBgsFromTemplates(0, sBackgroundTemplates, ARRAY_COUNT(sBackgroundTemplates));
-    SetBgTilemapBuffer(1, gUnknown_203B9E4 + 0x48);
+    SetBgTilemapBuffer(1, sPokeblockFeed->tilemapBuffer);
     ResetAllBgsCoordinates();
     ScheduleBgCopyTilemapToVram(1);
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
@@ -803,8 +800,8 @@ void SetPokeblockSpritePal(u8 pokeblockCaseId)
 {
     u8 colorId = sub_0813700C(&gSaveBlock1Ptr->pokeblocks[pokeblockCaseId], PBLOCK_COLOR);
 
-    gUnknown_203B9E8.data = sPokeblocksPals[colorId - 1];
-    gUnknown_203B9E8.tag = 0x39E2;
+    sPokeblockSpritePal.data = sPokeblocksPals[colorId - 1];
+    sPokeblockSpritePal.tag = 0x39E2;
 }
 
 #define STATE_START_THROW  255
@@ -867,16 +864,16 @@ void Task_WaitForAtePokeblockText(u8 taskId)
 
 void Task_HandleMonAtePokeblock(u8 taskId)
 {
-    struct Pokemon *mon = &gPlayerParty[gUnknown_203B968];
+    struct Pokemon *mon = &gPlayerParty[gPokeblockMonId];
     struct Pokeblock *pokeblock = &gSaveBlock1Ptr->pokeblocks[gSpecialVar_ItemId];
 
-    gUnknown_203B96A = PokeblockGetGain(GetNature(mon), pokeblock);
+    gPokeblockGain = PokeblockGetGain(GetNature(mon), pokeblock);
     GetMonNickname(mon, gStringVar1);
     sub_081370B4(pokeblock, gStringVar2);
 
-    if (gUnknown_203B96A == 0)
+    if (gPokeblockGain == 0)
         StringExpandPlaceholders(gStringVar4, gText_Var1AteTheVar2);
-    else if (gUnknown_203B96A > 0)
+    else if (gPokeblockGain > 0)
         StringExpandPlaceholders(gStringVar4, gText_Var1HappilyAteVar2);
     else
         StringExpandPlaceholders(gStringVar4, gText_Var1DisdainfullyAteVar2);
@@ -895,7 +892,7 @@ void Task_ReturnAfterPaletteFade(u8 taskId)
         SetMainCallback2(gMain.savedCallback);
         DestroyTask(taskId);
         FreeAllWindowBuffers();
-        Free(gUnknown_203B9E4);
+        Free(sPokeblockFeed);
         FreeMonSpritesGfx();
     }
 }

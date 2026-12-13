@@ -18,13 +18,13 @@
 #include "constants/trainers.h"
 #include <stddef.h>
 
+static bool8 sPerformedRentalSwap;
 
 static void (*const sBattleFactoryFunctions[17])(void);
 static const u8 sRequiredMoveCounts[FACTORY_NUM_STYLES - 1];
 static const u16 *const sMoveStyles[FACTORY_NUM_STYLES - 1];
 static const u8 sFixedIVTable[8][2];
 extern u16 gSpecialVar_0x8004;
-extern u8 gUnknown_3001284;
 
 // JP asm name for the still-asm frontier save helper; US: SaveGameFrontier.
 void sub_081A482C(void);
@@ -175,7 +175,7 @@ __attribute__((naked)) void InitFactoryChallenge(void)
         "_081A5D20: .4byte 0x00000CDC\n\t"
         "_081A5D24: .4byte sWinStreakFlags\n\t"
         "_081A5D28: .4byte 0x00000DE2\n\t"
-        "_081A5D2C: .4byte gUnknown_3001284\n\t"
+        "_081A5D2C: .4byte sPerformedRentalSwap\n\t"
         "_081A5D30: .4byte gSaveBlock1Ptr\n\t"
         "_081A5D34: .4byte 0x0000FFFF\n\t"
         "_081A5D38: .4byte gFrontierTempParty\n\t"
@@ -390,7 +390,7 @@ __attribute__((naked)) void SetBattleFactoryData(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081A5EC8: .4byte gUnknown_3001284\n\t"
+        "_081A5EC8: .4byte sPerformedRentalSwap\n\t"
         "_081A5ECC: .4byte 0x00000DF2\n\t"
         "_081A5ED0: .4byte gSpecialVar_0x8006\n\t"
         ".syntax divided\n\t"
@@ -420,7 +420,7 @@ void sub_081A5F30(void)
 
 void SetPerformedRentalSwap(void)
 {
-    gUnknown_3001284 = TRUE;
+    sPerformedRentalSwap = TRUE;
 }
 
 void sub_081A5F48(void)

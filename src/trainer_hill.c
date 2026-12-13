@@ -13,6 +13,14 @@
 #include "constants/tms_hms.h"
 #include "constants/trainer_hill.h"
 
+static EWRAM_DATA struct {
+    u8 floorId;
+    struct TrainerHillChallenge challenge;
+    struct TrainerHillFloor floors[NUM_TRAINER_HILL_FLOORS];
+} *sHillData = NULL;
+static EWRAM_DATA struct FloorTrainers *sFloorTrainers = NULL;
+EWRAM_DATA u32 *gTrainerHillVBlankCounter = NULL;
+
 #include "data/battle_frontier/trainer_hill.h"
 
 void TrainerHillStartChallenge(void);
@@ -319,7 +327,7 @@ __attribute__((naked)) u8 GetTrainerHillOpponentClass(u16 trainerId)
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
         "_081D4BAC: .4byte gFacilityClassToTrainerClass\n\t"
-        "_081D4BB0: .4byte gUnknown_203CC24\n\t"
+        "_081D4BB0: .4byte sFloorTrainers\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -351,7 +359,7 @@ __attribute__((naked)) void GetTrainerHillTrainerName(u8 *dst, u16 trainerId)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081D4BE0: .4byte gUnknown_203CC24\n\t"
+        "_081D4BE0: .4byte sFloorTrainers\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -392,7 +400,7 @@ __attribute__((naked)) u8 GetTrainerHillTrainerFrontSpriteId(u16 trainerId)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081D4C28: .4byte gUnknown_203CC20\n\t"
+        "_081D4C28: .4byte sHillData\n\t"
         "_081D4C2C: .4byte gFacilityClassToPicIndex\n\t"
         ".syntax divided\n\t"
     );
@@ -488,8 +496,8 @@ __attribute__((naked)) void InitTrainerHillBattleStruct()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081D4CE0: .4byte gUnknown_203CC24\n\t"
-        "_081D4CE4: .4byte gUnknown_203CC20\n\t"
+        "_081D4CE0: .4byte sFloorTrainers\n\t"
+        "_081D4CE4: .4byte sHillData\n\t"
         "_081D4CE8: .4byte gSaveBlock1Ptr\n\t"
         "_081D4CEC: .4byte 0x00003D64\n\t"
         ".syntax divided\n\t"
@@ -513,7 +521,7 @@ __attribute__((naked)) void FreeDataStruct(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081D4D08: .4byte gUnknown_203CC24\n\t"
+        "_081D4D08: .4byte sFloorTrainers\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -542,7 +550,7 @@ __attribute__((naked)) void SetUpDataStruct(void)
         "	bl TryReadTrainerHill\n\t"
         "	b _081D4D54\n\t"
         "	.align 2, 0\n\t"
-        "_081D4D38: .4byte gUnknown_203CC20\n\t"
+        "_081D4D38: .4byte sHillData\n\t"
         "_081D4D3C: .4byte 0x00000ECC\n\t"
         "_081D4D40: .4byte gMapHeader\n\t"
         "_081D4D44:\n\t"
@@ -580,7 +588,7 @@ __attribute__((naked)) void FreeTrainerHillBattleStruct()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081D4D7C: .4byte gUnknown_203CC20\n\t"
+        "_081D4D7C: .4byte sHillData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -636,7 +644,7 @@ __attribute__((naked)) void CopyTrainerHillTrainerText(u8 which, u16 trainerId)
         "	bl FrontierSpeechToString\n\t"
         "	b _081D4E60\n\t"
         "	.align 2, 0\n\t"
-        "_081D4DE0: .4byte gUnknown_203CC20\n\t"
+        "_081D4DE0: .4byte sHillData\n\t"
         "_081D4DE4:\n\t"
         "	ldr r1, _081D4E0C\n\t"
         "	lsls r0, r2, #4\n\t"
@@ -657,7 +665,7 @@ __attribute__((naked)) void CopyTrainerHillTrainerText(u8 which, u16 trainerId)
         "	bl FrontierSpeechToString\n\t"
         "	b _081D4E60\n\t"
         "	.align 2, 0\n\t"
-        "_081D4E0C: .4byte gUnknown_203CC20\n\t"
+        "_081D4E0C: .4byte sHillData\n\t"
         "_081D4E10:\n\t"
         "	ldr r1, _081D4E38\n\t"
         "	lsls r0, r2, #4\n\t"
@@ -678,7 +686,7 @@ __attribute__((naked)) void CopyTrainerHillTrainerText(u8 which, u16 trainerId)
         "	bl FrontierSpeechToString\n\t"
         "	b _081D4E60\n\t"
         "	.align 2, 0\n\t"
-        "_081D4E38: .4byte gUnknown_203CC20\n\t"
+        "_081D4E38: .4byte sHillData\n\t"
         "_081D4E3C:\n\t"
         "	ldr r1, _081D4E6C\n\t"
         "	lsls r0, r2, #4\n\t"
@@ -703,7 +711,7 @@ __attribute__((naked)) void CopyTrainerHillTrainerText(u8 which, u16 trainerId)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081D4E6C: .4byte gUnknown_203CC20\n\t"
+        "_081D4E6C: .4byte sHillData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -878,7 +886,7 @@ __attribute__((naked)) void sub_081D4F78(void)
         "	strh r0, [r1]\n\t"
         "	b _081D5014\n\t"
         "	.align 2, 0\n\t"
-        "_081D4FB0: .4byte gUnknown_203CC20\n\t"
+        "_081D4FB0: .4byte sHillData\n\t"
         "_081D4FB4: .4byte gSaveBlock1Ptr\n\t"
         "_081D4FB8: .4byte 0x00003D6E\n\t"
         "_081D4FBC: .4byte gSpecialVar_Result\n\t"
@@ -1198,7 +1206,7 @@ __attribute__((naked)) void sub_081D51F4(void)
         "	movs r0, #0\n\t"
         "	b _081D5228\n\t"
         "	.align 2, 0\n\t"
-        "_081D5218: .4byte gUnknown_203CC20\n\t"
+        "_081D5218: .4byte sHillData\n\t"
         "_081D521C: .4byte gStringVar1\n\t"
         "_081D5220: .4byte gSpecialVar_Result\n\t"
         "_081D5224:\n\t"
@@ -1287,7 +1295,7 @@ __attribute__((naked)) void sub_081D5238(void)
         "	.align 2, 0\n\t"
         "_081D52C4: .4byte gSaveBlock1Ptr\n\t"
         "_081D52C8: .4byte 0x00003D6D\n\t"
-        "_081D52CC: .4byte gUnknown_203CC20\n\t"
+        "_081D52CC: .4byte sHillData\n\t"
         "_081D52D0: .4byte 0x00003D6E\n\t"
         "_081D52D4: .4byte gSpecialVar_Result\n\t"
         "_081D52D8: .4byte gMapHeader\n\t"
@@ -1420,7 +1428,7 @@ __attribute__((naked)) void sub_081D5360(void)
         "	.align 2, 0\n\t"
         "_081D53AC: .4byte gSaveBlock1Ptr\n\t"
         "_081D53B0: .4byte 0x00003D6D\n\t"
-        "_081D53B4: .4byte gUnknown_203CC20\n\t"
+        "_081D53B4: .4byte sHillData\n\t"
         "_081D53B8: .4byte 0x00003D68\n\t"
         "_081D53BC: .4byte 0x00034BBF\n\t"
         "_081D53C0: .4byte 0x00003D6E\n\t"
@@ -1622,7 +1630,7 @@ __attribute__((naked)) void PrintOnTrainerHillRecordsWindow()
         "_081D5564: .4byte sRecordWinColors\n\t"
         "_081D5568: .4byte gText_TimeBoard\n\t"
         "_081D556C: .4byte gText_TimeCleared\n\t"
-        "_081D5570: .4byte gUnknown_203CC20\n\t"
+        "_081D5570: .4byte sHillData\n\t"
         "_081D5574: .4byte gSaveBlock1Ptr\n\t"
         "_081D5578: .4byte 0x00003D68\n\t"
         "_081D557C: .4byte gStringVar1\n\t"
@@ -1713,7 +1721,7 @@ __attribute__((naked)) void PrintOnTrainerHillRecordsWindow()
         "_081D5636:\n\t"
         "	b _081D56C2\n\t"
         "	.align 2, 0\n\t"
-        "_081D5638: .4byte gUnknown_203CC20\n\t"
+        "_081D5638: .4byte sHillData\n\t"
         "_081D563C: .4byte gFacilityClassToTrainerClass\n\t"
         "_081D5640: .4byte sRecordWinColors\n\t"
         "_081D5644: .4byte gTrainerClassNames\n\t"
@@ -1963,7 +1971,7 @@ __attribute__((naked)) void sub_081D56F0(void)
         "_081D5820: .4byte 0x00000CB4\n\t"
         "_081D5824: .4byte 0x0000FFFF\n\t"
         "_081D5828: .4byte 0x05000180\n\t"
-        "_081D582C: .4byte gUnknown_203CC20\n\t"
+        "_081D582C: .4byte sHillData\n\t"
         "_081D5830: .4byte sTrainerObjectEventTemplate\n\t"
         "_081D5834: .4byte 0x000003BA\n\t"
         "_081D5838: .4byte 0x000003BB\n\t"
@@ -2022,7 +2030,7 @@ __attribute__((naked)) void sub_081D5840(void)
         "	.align 2, 0\n\t"
         "_081D589C: .4byte gSaveBlock1Ptr\n\t"
         "_081D58A0: .4byte 0x00003D6D\n\t"
-        "_081D58A4: .4byte gUnknown_203CC20\n\t"
+        "_081D58A4: .4byte sHillData\n\t"
         "_081D58A8: .4byte 0x00003D6E\n\t"
         "_081D58AC: .4byte 0x05000180\n\t"
         ".syntax divided\n\t"
@@ -2077,7 +2085,7 @@ __attribute__((naked)) void sub_081D58B0(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081D5908: .4byte gUnknown_203CC20\n\t"
+        "_081D5908: .4byte sHillData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2128,7 +2136,7 @@ __attribute__((naked)) void GenerateTrainerHillFloorLayout(u16 *mapArg)
         "	.align 2, 0\n\t"
         "_081D5964: .4byte gSaveBlock1Ptr\n\t"
         "_081D5968: .4byte 0x00003D6D\n\t"
-        "_081D596C: .4byte gUnknown_203CC20\n\t"
+        "_081D596C: .4byte sHillData\n\t"
         "_081D5970: .4byte 0x00003D6E\n\t"
         "_081D5974:\n\t"
         "	mov r0, sb\n\t"
@@ -2674,7 +2682,7 @@ __attribute__((naked)) void sub_081D5C68(void)
         "	.align 2, 0\n\t"
         "_081D5D14: .4byte sTrainerPartySlots\n\t"
         "_081D5D18: .4byte gEnemyParty\n\t"
-        "_081D5D1C: .4byte gUnknown_203CC20\n\t"
+        "_081D5D1C: .4byte sHillData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2771,7 +2779,7 @@ __attribute__((naked)) u8 GetTrainerEncounterMusicIdInTrainerHill(u16 trainerId)
         "	ldrb r0, [r1, #1]\n\t"
         "	b _081D5DC6\n\t"
         "	.align 2, 0\n\t"
-        "_081D5DB0: .4byte gUnknown_203CC20\n\t"
+        "_081D5DB0: .4byte sHillData\n\t"
         "_081D5DB4: .4byte gFacilityClassToTrainerClass\n\t"
         "_081D5DB8: .4byte sTrainerClassesAndMusic\n\t"
         "_081D5DBC:\n\t"
@@ -2856,7 +2864,7 @@ __attribute__((naked)) u8 GetNumFloorsInTrainerHillChallenge(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081D5E48: .4byte gUnknown_203CC20\n\t"
+        "_081D5E48: .4byte sHillData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3076,7 +3084,7 @@ __attribute__((naked)) void sub_081D5F40(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081D5F94: .4byte gUnknown_203CC20\n\t"
+        "_081D5F94: .4byte sHillData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3130,7 +3138,7 @@ __attribute__((naked)) void sub_081D5F98(void)
         "	movs r0, #1\n\t"
         "	b _081D5FFA\n\t"
         "	.align 2, 0\n\t"
-        "_081D5FF0: .4byte gUnknown_203CC20\n\t"
+        "_081D5FF0: .4byte sHillData\n\t"
         "_081D5FF4: .4byte 0x00000864\n\t"
         "_081D5FF8:\n\t"
         "	movs r0, #0\n\t"

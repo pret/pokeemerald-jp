@@ -83,20 +83,10 @@
 	.include "src/battle_anim_dragon.o"
 	.include "src/battle_anim_utility_funcs.o"
 	.include "src/easy_chat.o"
-sMenu:
-	.space 0x4
-gUnknown_2039DF4:
-	.space 0x4
-gUnknown_2039DF8:
-	.space 0x4
-gUnknown_2039DFC:
-	.space 0x4
-sMailRead:
-	.space 0x4
-sYesNo:
-	.space 0x8
-sMessageWindowId:
-	.space 0x4
+	.include "src/mon_markings.o"
+	.include "src/mauville_old_man.o"
+	.include "src/mail.o"
+	.include "src/menu_helpers.o"
 	.include "src/region_map.o"
 gCurDecorationItems:
 	.space 0x4
@@ -141,10 +131,7 @@ gUnknown_203A710:
 gUnknown_203A790:
 	.space 0x4
 	.include "src/slot_machine.o"
-gUnknown_203A804:
-	.space 0x4
-gUnknown_203A808:
-	.space 0x4
+	.include "src/battle_ai_script_commands.o"
 	.include "src/fldeff_misc.o"
 gUnknown_203A814:
 	.space 0x6
@@ -152,100 +139,25 @@ gUnknown_203A81A:
 	.space 0x2
 gUnknown_203A81C:
 	.space 0x4
-gBikeCyclingChallenge:
-	.space 0x1
-gBikeCollisions:
-	.space 0x3
-sBikeCyclingTimer:
-	.space 0x4
-gUnknown_203A828:
-	.space 0x1
-gUnknown_203A829:
-	.space 0x1
-gUnknown_203A82A:
-	.space 0x2
-gUnknown_203A82C:
-	.space 0x2
-gUnknown_203A82E:
-	.space 0x2
-gUnknown_203A830:
-	.space 0x4
-gUnknown_203A834:
-	.space 0x2
-gUnknown_203A836:
-	.space 0x2
-gUnknown_203A838:
-	.space 0x1
-gUnknown_203A839:
-	.space 0x1
-gUnknown_203A83A:
-	.space 0x1
-gUnknown_203A83B:
-	.space 0x1
-gUnknown_203A83C:
-	.space 0x4
-gRecordsWindowId:
-	.space 0x4
-sTilemapBuffer:
-	.space 0x4
-gUnknown_203A848:
-	.space 0x4
-gUnknown_203A84C:
-	.space 0x4
-gUnknown_203A850:
-	.space 0x4
-gUnknown_203A854:
-	.space 0x4
-gUnknown_203A858:
-	.space 0x4
+	.include "src/field_specials.o"
+	.include "src/battle_records.o"
+	.include "src/pokedex_area_screen.o"
+	.include "src/evolution_scene.o"
+	.include "src/roulette.o"
 	.include "src/pokedex_cry_screen.o"
-sCoinsWindowId:
-	.space 0x4
-gUnknown_203A86C:
-	.space 0x4
-gUnknown_203A870:
-	.space 0x4
-gBattleMsgDataPtr:
-	.space 0x4
+	.include "src/coins.o"
+	.include "src/battle_transition.o"
+	.include "src/battle_message.o"
 	.include "src/cable_car.o"
-	.space 0x2
-gUnknown_203A884:
-	.space 0x4
+	.include "src/confetti_util.o"
 	.include "src/save.o"
 	.space 0x4
 	.include "src/mystery_event_script.o"
-sMoveRelearnerStruct:
-	.space 0x4
-sMoveRelearnerMenuState:
-	.space 0x8
-gDecorationInventories:
-	.space 0x40
-sLocationHistory:
-	.space 0x6
-sRoamerLocation:
-	.space 0x2
-gFacilityTrainers:
-	.space 0x4
-gFacilityTrainerMons:
-	.space 0x4
-gUnknown_203B95C:
-	.space 0x4
-gUnknown_203B960:
-	.space 0x4
-gUnknown_203B964:
-	.space 0x4
-gUnknown_203B968:
-	.space 0x2
-gUnknown_203B96A:
-	.space 0x2
-gUnknown_203B96C:
-	.space 0x4
-gUnknown_203B970:
-	.space 0x4
-gUnknown_203B974:
-	.space 0x4
-gUnknown_203B978:
-	.space 0x4
+	.include "src/move_relearner.o"
+	.include "src/decoration_inventory.o"
+	.include "src/roamer.o"
+	.include "src/battle_tower.o"
+	.include "src/use_pokeblock.o"
 gUnknown_203B97C:
 	.space 0x4
 gUnknown_203B980:
@@ -263,74 +175,21 @@ gUnknown_203B994:
 gUnknown_203B998:
 	.space 0x4
 	.include "src/field_region_map.o"
-gUnknown_203B9A0:
-	.space 0x4
-gUnknown_203B9A4:
-	.space 0x4
-gUnknown_203B9A8:
-	.space 0x4
-gUnknown_203B9AC:
-	.space 0x2
-gUnknown_203B9AE:
-	.space 0x2
-gHasHallOfFameRecords:
-	.space 0x1
-gUnknown_203B9B1:
-	.space 0x3
-gUnknown_203B9B4:
-	.space 0x4
-sWinNumberDigit:
-	.space 0x2
-sOtIdDigit:
-	.space 0x2
-sDiplomaTilemapPtr:
-	.space 0x4
-sBerryTag:
-	.space 0x4
-gUnknown_203B9C4:
-	.space 0x4
-sSaveFailedType:
-	.space 0x2
-sClockInfo:
-	.space 0x10
-sWindowIds:
-	.space 0x6
-sIsRegisteelPuzzle:
-	.space 0x4
-gUnknown_203B9E4:
-	.space 0x4
-gUnknown_203B9E8:
-	.space 0x8
-gIntroCredits_MovingSceneryVBase:
-	.space 0x2
-gIntroCredits_MovingSceneryVOffset:
-	.space 0x2
-gIntroCredits_MovingSceneryState:
-	.space 0x4
+	.include "src/hall_of_fame.o"
+	.include "src/credits.o"
+	.include "src/lottery_corner.o"
+	.include "src/diploma.o"
+	.include "src/berry_tag_screen.o"
+	.include "src/mystery_event_menu.o"
+	.include "src/save_failed_screen.o"
+	.include "src/braille_puzzles.o"
+	.include "src/pokeblock_feed.o"
+	.include "src/intro_credits_graphics.o"
 	.include "src/recorded_battle.o"
-	.space 0x3
-sCreatingSpriteTemplate:
-	.space 0x18
-sSpritePics:
-	.space 0x60
-gUnknown_203CA30:
-	.space 0x4
-gUnknown_203CA34:
-	.space 0x4
-gUnknown_203CA38:
-	.space 0x4
-gUnknown_203CA3C:
-	.space 0x4
-gUnknown_203CA40:
-	.space 0x4
-gUnknown_203CA44:
-	.space 0x4
-gUnknown_203CA48:
-	.space 0x4
-sMatchCallState:
-	.space 0x8
-sBattleFrontierStreakInfo:
-	.space 0x4
+	.include "src/trainer_pokemon_sprites.o"
+	.include "src/lilycove_lady.o"
+	.include "src/battle_dome.o"
+	.include "src/match_call.o"
 sStartMenuWindowId:
 	.space 0x1
 sMapNamePopupWindowId:
@@ -351,26 +210,8 @@ gUnknown_203CA74:
 	.space 0x4
 gUnknown_203CA78:
 	.space 0x80
-gUnknown_203CAF8:
-	.space 0x4
-gUnknown_203CAFC:
-	.space 0x4
-gUnknown_203CB00:
-	.space 0x4
-gUnknown_203CB04:
-	.space 0x4
-gUnknown_203CB08:
-	.space 0x4
-gUnknown_203CB0C:
-	.space 0x4
-gUnknown_203CB10:
-	.space 0x4
-gUnknown_203CB14:
-	.space 0x4
-gUnknown_203CB18:
-	.space 0x4
-sRotatingTilePuzzle:
-	.space 0x4
+	.include "src/battle_factory_screen.o"
+	.include "src/rotating_tile_puzzle.o"
 gUnknown_203CB20:
 	.space 0x4
 gBagPosition:
@@ -393,27 +234,12 @@ gSpecialVar_ItemId:
 	.space 0x4
 gUnknown_203CB4C:
 	.space 0x4
-sMysteryGiftLinkMenu:
-	.space 0x8
-gTempScrollArrowTemplate:
-	.space 0x10
-sStringPointers:
-	.space 0x20
-gItemIconDecompressionBuffer:
-	.space 0x4
-gItemIcon4x4Buffer:
-	.space 0x4
+	.include "src/list_menu.o"
+	.include "src/dynamic_placeholder_text_util.o"
+	.include "src/item_icon.o"
 	.include "src/party_menu.o"
-	.space 0x1
 	.include "src/mirage_tower.o"
-gUnknown_203CBE8:
-	.space 0x4
-gLastViewedMonIndex:
-	.space 0x1
-gUnknown_203CBED:
-	.space 0x3
-gUnknown_203CBF0:
-	.space 0x4
+	.include "src/pokemon_summary_screen.o"
 	.include "src/pokedex_area_region_map.o"
 gUnknown_203CBF8:
 	.space 0x4
@@ -423,17 +249,7 @@ gUnknown_203CC04:
 	.space 0x4
 	.include "src/pokenav.o"
 	.include "src/pokenav_list.o"
-sMailboxWindowIds:
-	.space 0x4
-sMailboxList:
-	.space 0x4
-sGrassSpriteId:
-	.space 0x4
-gUnknown_203CC20:
-	.space 0x4
-gUnknown_203CC24:
-	.space 0x4
-gTrainerHillVBlankCounter:
-	.space 0x4
-gUnknown_203CC2C:
-	.space 0x4
+	.include "src/menu_specialized.o"
+	.include "src/faraway_island.o"
+	.include "src/trainer_hill.o"
+	.include "src/rayquaza_scene.o"

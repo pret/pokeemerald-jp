@@ -40,7 +40,7 @@ static void SaveRotatingTileObject(u8, u8);
 static void TurnUnsavedRotatingTileObject(u8, u8);
 
 // EWRAM pointer at 0x0203CB1C, bound via ld alias.
-extern struct RotatingTilePuzzle *sRotatingTilePuzzle;
+EWRAM_DATA static struct RotatingTilePuzzle *sRotatingTilePuzzle = NULL;
 
 void InitRotatingTilePuzzle(bool8 isTrickHouse)
 {

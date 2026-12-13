@@ -29,8 +29,8 @@
 
 extern const struct CompressedSpriteSheet gMonFrontPicTable[];
 
-extern EWRAM_DATA u8 sMailboxWindowIds[MAILBOXWIN_COUNT];
-extern EWRAM_DATA struct ListMenuItem *sMailboxList;
+EWRAM_DATA static u8 sMailboxWindowIds[MAILBOXWIN_COUNT] = {0};
+EWRAM_DATA static struct ListMenuItem *sMailboxList = NULL;
 
 const struct WindowTemplate sWindowTemplates_MailboxMenu[MAILBOXWIN_COUNT] =
 {

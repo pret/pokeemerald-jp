@@ -17,10 +17,10 @@ static bool8 ShouldMewMoveWest(struct ObjectEvent *, u8);
 static u8 GetRandomMewDirectionCandidate(u8);
 static bool8 CanMewMoveToCoords(s16, s16);
 
-extern EWRAM_DATA u8 sGrassSpriteId;
-extern s16 sPlayerToMewDeltaX;
-extern s16 sPlayerToMewDeltaY;
-extern u8 sMewDirectionCandidates[4];
+static EWRAM_DATA u8 sGrassSpriteId = 0;
+static s16 sPlayerToMewDeltaX;
+static s16 sPlayerToMewDeltaY;
+static u8 sMewDirectionCandidates[4];
 
 extern const struct SpritePalette gSpritePalette_GeneralFieldEffect1;
 extern const struct SpriteTemplate *const gFieldEffectObjectTemplatePointers[];

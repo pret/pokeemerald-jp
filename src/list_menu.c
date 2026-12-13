@@ -53,7 +53,9 @@ struct MysteryGiftLinkMenu
     u8 windowId;
     u8 listTaskId;
 };
-extern struct MysteryGiftLinkMenu sMysteryGiftLinkMenu;
+
+static EWRAM_DATA struct MysteryGiftLinkMenu sMysteryGiftLinkMenu = {0};
+EWRAM_DATA struct ScrollArrowsTemplate gTempScrollArrowTemplate = {0};
 
 void Task_RedArrowCursor(void) {}
 static void ListMenuCallSelectionChangedCallback(struct ListMenu *list, u8 onInit);

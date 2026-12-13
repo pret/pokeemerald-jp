@@ -82,9 +82,11 @@ enum
     CLOCK_WIN_ID
 };
 
-extern EWRAM_DATA u16 sSaveFailedType;
-extern EWRAM_DATA u16 sClockInfo[2];
-extern EWRAM_DATA u8 sWindowIds[2];
+static EWRAM_DATA u16 sSaveFailedType = {0};
+static EWRAM_DATA u16 sClockInfo[2] = {0};
+static EWRAM_DATA u8 sUnused1[12] = {0};
+static EWRAM_DATA u8 sWindowIds[2] = {0};
+static EWRAM_DATA u8 sUnused2[4] = {0};
 
 static void CB2_SaveFailedScreen(void);
 static void CB2_WipeSave(void);

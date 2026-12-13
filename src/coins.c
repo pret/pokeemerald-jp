@@ -7,7 +7,7 @@
 #include "menu.h"
 #include "constants/coins.h"
 
-extern u8 sCoinsWindowId;
+static EWRAM_DATA u8 sCoinsWindowId = 0;
 
 void PrintCoinsString(u32 coinAmount)
 {

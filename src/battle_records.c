@@ -30,8 +30,8 @@ static void Task_ExitTrainerHillRecords(u8 taskId);
 static void RemoveTrainerHillRecordsWindow(u8 windowId);
 static void CB2_ShowTrainerHillRecords(void);
 
-extern u8 gRecordsWindowId;
-extern u8 *sTilemapBuffer;
+EWRAM_DATA u8 gRecordsWindowId = 0;
+EWRAM_DATA static u8 *sTilemapBuffer = NULL;
 
 // JP keeps the trainer-hill window graphics and window templates in ROM.
 

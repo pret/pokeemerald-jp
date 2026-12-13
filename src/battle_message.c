@@ -16,6 +16,9 @@
 #include "constants/trainers.h"
 #include "constants/weather.h"
 
+static EWRAM_DATA u8 sBattlerAbilities[MAX_BATTLERS_COUNT] = {0};
+EWRAM_DATA struct BattleMsgData *gBattleMsgDataPtr = NULL;
+
 struct BattleWindowText
 {
     u8 fillValue;
@@ -2374,7 +2377,6 @@ static const u8 sText_TwoLinkTrainersWantToBattlePause[] __attribute__((aligned(
 extern void TryGetStatusString(const u8 *text);
 extern void ChooseMoveUsedParticle(u8 *dest);
 extern void ChooseTypeOfMoveUsedString(u8 *dest);
-extern u8 sBattlerAbilities[MAX_BATTLERS_COUNT];
 
 extern const u8 sText_GotAwaySafely[];
 extern const u8 sText_PlayerDefeatedLinkTrainer[];
@@ -2952,7 +2954,7 @@ __attribute__((naked)) void BufferStringBattle(u16 stringID)
         "	ldr r0, [r0]\n\t"
         "	mov pc, r0\n\t"
         "	.align 2, 0\n\t"
-        "_0814E22C: .4byte 0x0203A874\n\t"
+        "_0814E22C: .4byte gBattleMsgDataPtr\n\t"
         "_0814E230: .4byte 0x02023D08\n\t"
         "_0814E234: .4byte 0x02022D0C\n\t"
         "_0814E238: .4byte 0x02023EAC\n\t"
@@ -2961,7 +2963,7 @@ __attribute__((naked)) void BufferStringBattle(u16 stringID)
         "_0814E244: .4byte 0x02024140\n\t"
         "_0814E248: .4byte 0x02023EB3\n\t"
         "_0814E24C: .4byte 0x02022C0C\n\t"
-        "_0814E250: .4byte 0x0203A870\n\t"
+        "_0814E250: .4byte sBattlerAbilities\n\t"
         "_0814E254: .4byte 0x02022C1C\n\t"
         "_0814E258: .4byte 0x0814E25C\n\t"
         "_0814E25C:\n\t"
@@ -3406,7 +3408,7 @@ __attribute__((naked)) void BufferStringBattle(u16 stringID)
         "	bl StringCopy\n\t"
         "	b _0814E5EA\n\t"
         "	.align 2, 0\n\t"
-        "_0814E5CC: .4byte 0x0203A874\n\t"
+        "_0814E5CC: .4byte gBattleMsgDataPtr\n\t"
         "_0814E5D0: .4byte 0x02022C1C\n\t"
         "_0814E5D4: .4byte 0x02024140\n\t"
         "_0814E5D8: .4byte sATypeMove_Table\n\t"
@@ -4522,7 +4524,7 @@ __attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst
         "	ldrh r0, [r2]\n\t"
         "	b _0814EFA2\n\t"
         "	.align 2, 0\n\t"
-        "_0814EF70: .4byte 0x0203A874\n\t"
+        "_0814EF70: .4byte gBattleMsgDataPtr\n\t"
         "_0814EF74:\n\t"
         "	ldr r0, _0814EF94\n\t"
         "	ldr r2, [r0]\n\t"
@@ -4542,7 +4544,7 @@ __attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst
         "	adds r4, r0, r1\n\t"
         "	b _0814F5DC\n\t"
         "	.align 2, 0\n\t"
-        "_0814EF94: .4byte 0x0203A874\n\t"
+        "_0814EF94: .4byte gBattleMsgDataPtr\n\t"
         "_0814EF98: .4byte 0x02024140\n\t"
         "_0814EF9C: .4byte sATypeMove_Table\n\t"
         "_0814EFA0:\n\t"
@@ -4670,14 +4672,14 @@ __attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst
         "	ldr r0, _0814F0AC\n\t"
         "	b _0814F0D4\n\t"
         "	.align 2, 0\n\t"
-        "_0814F0A8: .4byte 0x0203A870\n\t"
+        "_0814F0A8: .4byte sBattlerAbilities\n\t"
         "_0814F0AC: .4byte 0x02023EAF\n\t"
         "_0814F0B0:\n\t"
         "	ldr r1, _0814F0B8\n\t"
         "	ldr r0, _0814F0BC\n\t"
         "	b _0814F0D4\n\t"
         "	.align 2, 0\n\t"
-        "_0814F0B8: .4byte 0x0203A870\n\t"
+        "_0814F0B8: .4byte sBattlerAbilities\n\t"
         "_0814F0BC: .4byte 0x02023EB0\n\t"
         "_0814F0C0:\n\t"
         "	ldr r1, _0814F0C8\n\t"
@@ -4685,7 +4687,7 @@ __attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst
         "	ldrb r0, [r0, #0x17]\n\t"
         "	b _0814F0D6\n\t"
         "	.align 2, 0\n\t"
-        "_0814F0C8: .4byte 0x0203A870\n\t"
+        "_0814F0C8: .4byte sBattlerAbilities\n\t"
         "_0814F0CC: .4byte 0x02024118\n\t"
         "_0814F0D0:\n\t"
         "	ldr r1, _0814F0E4\n\t"
@@ -4701,7 +4703,7 @@ __attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst
         "	adds r4, r0, r1\n\t"
         "	b _0814F5DC\n\t"
         "	.align 2, 0\n\t"
-        "_0814F0E4: .4byte 0x0203A870\n\t"
+        "_0814F0E4: .4byte sBattlerAbilities\n\t"
         "_0814F0E8: .4byte 0x02023EB2\n\t"
         "_0814F0EC: .4byte gAbilityNames\n\t"
         "_0814F0F0:\n\t"

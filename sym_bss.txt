@@ -15,8 +15,6 @@
 	.include "src/main_menu.o"
 	.include "src/digit_obj_util.o"
 	.include "src/egg_hatch.o"
-@ Unidentified JP BSS bytes 0x03000DE4-0x03000DE8; not assumed alignment.
-	.space 0x4
 	.include "src/berry_blender.o"
 	.include "src/play_time.o"
 	.include "src/overworld.o"
@@ -32,96 +30,25 @@
 	.include "src/script_menu.o"
 	.include "src/record_mixing.o"
 	.include "src/tv.o"
-	.align 2
-gUnknown_3001178:
-	.space 0x4
-sMessageNextTask:
-	.space 0x4
+	.include "src/mauville_old_man.o"
+	.include "src/menu_helpers.o"
 	.include "src/region_map.o"
-	.space 0x4
 	.include "src/slot_machine.o"
 	.include "src/contest_painting.o"
-sStarterLabelWindowId:
-	.space 0x4
-gUnknown_30011FC:
-	.space 0x2
-gUnknown_30011FE:
-	.space 0x2
-gUnknown_3001200:
-	.space 0x2
-gUnknown_3001202:
-	.space 0x2
-gUnknown_3001204:
-	.space 0x4
-gUnknown_3001208:
-	.space 0x2
-gUnknown_300120A:
-	.space 0x1
-gUnknown_300120B:
-	.space 0x5
-gUnknown_3001210:
-	.space 0x30
-gUnknown_3001240:
-	.space 0x30
-gUnknown_3001270:
-	.space 0x4
-sIsSummaryAnim:
-	.space 0x4
-gUnknown_3001278:
-	.space 0x4
-gUnknown_300127C:
-	.space 0x4
-gUnknown_3001280:
-	.space 0x4
-gUnknown_3001284:
-	.space 0x4
-gUnknown_3001288:
-	.space 0x1
-gUnknown_3001289:
-	.space 0x1
-gUnknown_300128A:
-	.space 0x2
-gUnknown_300128C:
-	.space 0x4
-gUnknown_3001290:
-	.space 0x4
-sRandMonId:
-	.space 0x4
-MultiBoot_required_data:
-	.space 0x8
+	.include "src/starter_choose.o"
+	.include "src/pokedex_area_screen.o"
+	.include "src/battle_transition.o"
+	.include "src/pokemon_animation.o"
+	.include "src/battle_factory_screen.o"
+	.include "src/battle_factory.o"
+	.include "src/battle_pike.o"
+	.include "src/battle_tent.o"
+	.include "src/multiboot.o"
 	.include "src/mirage_tower.o"
 	.include "src/pokenav_conditions_gfx.o"
-	.space 0x3
 	.include "src/pokenav_ribbons_summary.o"
-	.space 0x4
-sSendRecvMgr:
-	.space 0x18
-sJoyNewOrRepeated:
-	.space 0x2
-sJoyNew:
-	.space 0x2
-sSendRecvStatus:
-	.space 0x2
-sCounter1:
-	.space 0x2
-sCounter2:
-	.space 0x4
-sSavedIme:
-	.space 0x2
-sSavedIe:
-	.space 0x2
-sSavedTm3Cnt:
-	.space 0x2
-sSavedSioCnt:
-	.space 0x2
-sSavedRCnt:
-	.space 0x4
-sPlayerToMewDeltaX:
-	.space 0x2
-sPlayerToMewDeltaY:
-	.space 0x2
-sMewDirectionCandidates:
-	.space 0x4
+	.include "src/ereader_helpers.o"
+	.include "src/faraway_island.o"
 	.include "src/m4a_1.o"
 	.include "data/sound_data.o"
 	.include "src/agb_flash.o"
