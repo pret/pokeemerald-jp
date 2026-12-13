@@ -4812,19 +4812,20 @@ text_window.s
 080985a0 GetTextWindowPalette GetTextWindowPalette
 080985ec text_window.s GetOverworldTextboxPalettePtr
 080985f4 LoadUserWindowBorderGfxOnBg LoadUserWindowBorderGfxOnBg
-script.s
-08098640 script.s InitScriptContext
-0809867c script.s SetupBytecodeScript
+src/script_vm.c
+08098640 InitScriptContext InitScriptContext
+0809867c SetupBytecodeScript SetupBytecodeScript
 08098688 SetupNativeScript SetupNativeScript
 08098690 StopScript StopScript
 08098698 RunScriptCommand RunScriptCommand
 08098720 ScriptPush ScriptPush
-08098748 script.s ScriptPop
+08098748 ScriptPop ScriptPop
 0809876c ScriptJump ScriptJump
 08098770 ScriptCall ScriptCall
 08098784 ScriptReturn ScriptReturn
-08098794 script.s ScriptReadHalfword
+08098794 ScriptReadHalfword ScriptReadHalfword
 080987ac ScriptReadWord ScriptReadWord
+src/script.c
 080987dc LockPlayerFieldControls LockPlayerFieldControls
 080987e8 UnlockPlayerFieldControls UnlockPlayerFieldControls
 080987f4 ArePlayerFieldControlsLocked ArePlayerFieldControlsLocked

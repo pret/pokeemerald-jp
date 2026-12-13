@@ -67,7 +67,6 @@ static EWRAM_DATA u16 sMovingNpcId = 0;
 static EWRAM_DATA u16 sMovingNpcMapGroup = 0;
 static EWRAM_DATA u16 sMovingNpcMapNum = 0;
 static EWRAM_DATA u16 sFieldEffectScriptId = 0;
-void *const gNullScriptPtr = NULL;
 
 static const u8 sScriptConditionTable[COMPARISON_OPERATORS_COUNT][3] =
 {
