@@ -1,4 +1,5 @@
 #include "global.h"
+#include "malloc.h"
 #include "strings.h"
 #include "battle_tower.h"
 #include "text.h"
@@ -243,7 +244,7 @@ __attribute__((naked)) void CallTrainerHillFunction()
         "	adds r0, r0, r1\n\t"
         "	ldr r0, [r0]\n\t"
         "	bl _call_via_r0\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -392,7 +393,7 @@ __attribute__((naked)) u8 GetTrainerHillTrainerFrontSpriteId(u16 trainerId)
         "	adds r1, r1, r0\n\t"
         "	adds r3, r3, r1\n\t"
         "	ldrb r4, [r3, #0x18]\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	ldr r0, _081D4C2C\n\t"
         "	adds r4, r4, r0\n\t"
         "	ldrb r0, [r4]\n\t"
@@ -487,7 +488,7 @@ __attribute__((naked)) void InitTrainerHillBattleStruct()
         "	ldr r1, _081D4CEC\n\t"
         "	adds r0, r0, r1\n\t"
         "	bl SetTrainerHillVBlankCounter\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	pop {r3, r4, r5}\n\t"
         "	mov r8, r3\n\t"
         "	mov sb, r4\n\t"
@@ -504,26 +505,9 @@ __attribute__((naked)) void InitTrainerHillBattleStruct()
     );
 }
 
-__attribute__((naked)) void FreeDataStruct(void)
+void FreeTrainerHillBattleStruct(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081D4D08\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D4D02\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_081D4D02:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4D08: .4byte sFloorTrainers\n\t"
-        ".syntax divided\n\t"
-    );
+    TRY_FREE_AND_SET_NULL(sFloorTrainers);
 }
 
 __attribute__((naked)) void SetUpDataStruct(void)
@@ -571,26 +555,9 @@ __attribute__((naked)) void SetUpDataStruct(void)
     );
 }
 
-__attribute__((naked)) void FreeTrainerHillBattleStruct()
+static void UNUSED FreeDataStruct(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081D4D7C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D4D76\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_081D4D76:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4D7C: .4byte sHillData\n\t"
-        ".syntax divided\n\t"
-    );
+    TRY_FREE_AND_SET_NULL(sHillData);
 }
 
 __attribute__((naked)) void CopyTrainerHillTrainerText(u8 which, u16 trainerId)
@@ -706,7 +673,7 @@ __attribute__((naked)) void CopyTrainerHillTrainerText(u8 which, u16 trainerId)
         "	adds r0, #0x34\n\t"
         "	bl FrontierSpeechToString\n\t"
         "_081D4E60:\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	pop {r4, r5, r6}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
@@ -1214,7 +1181,7 @@ __attribute__((naked)) void sub_081D51F4(void)
         "	movs r0, #1\n\t"
         "_081D5228:\n\t"
         "	strh r0, [r1]\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -1304,7 +1271,7 @@ __attribute__((naked)) void sub_081D5238(void)
         "	movs r0, #0\n\t"
         "	strh r0, [r1]\n\t"
         "_081D52E2:\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
@@ -1792,7 +1759,7 @@ __attribute__((naked)) void PrintOnTrainerHillRecordsWindow()
         "	movs r0, #0\n\t"
         "	movs r1, #3\n\t"
         "	bl CopyWindowToVram\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	add sp, #0x20\n\t"
         "	pop {r3, r4, r5}\n\t"
         "	mov r8, r3\n\t"
@@ -1955,7 +1922,7 @@ __attribute__((naked)) void sub_081D56F0(void)
         "	lsrs r7, r6, #0x18\n\t"
         "	cmp r7, #1\n\t"
         "	bls _081D575C\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "_081D5806:\n\t"
         "	add sp, #8\n\t"
         "	pop {r3, r4, r5}\n\t"
@@ -2021,7 +1988,7 @@ __attribute__((naked)) void sub_081D5840(void)
         "	bl ClearAllEventObjects\n\t"
         "	movs r5, #0\n\t"
         "_081D588E:\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	adds r0, r5, #0\n\t"
         "	add sp, #4\n\t"
         "	pop {r4, r5}\n\t"
@@ -2131,7 +2098,7 @@ __attribute__((naked)) void GenerateTrainerHillFloorLayout(u16 *mapArg)
         "	bne _081D5974\n\t"
         "_081D5958:\n\t"
         "	bl RunOnLoadMapScript\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	b _081D59FC\n\t"
         "	.align 2, 0\n\t"
         "_081D5964: .4byte gSaveBlock1Ptr\n\t"
@@ -2143,7 +2110,7 @@ __attribute__((naked)) void GenerateTrainerHillFloorLayout(u16 *mapArg)
         "	cmp r0, #5\n\t"
         "	bne _081D5984\n\t"
         "	bl InitMapFromSavedGame\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	b _081D59FC\n\t"
         "_081D5984:\n\t"
         "	bl GetFloorId\n\t"
@@ -2205,7 +2172,7 @@ __attribute__((naked)) void GenerateTrainerHillFloorLayout(u16 *mapArg)
         "	cmp r6, #0xf\n\t"
         "	ble _081D59CA\n\t"
         "	bl RunOnLoadMapScript\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "_081D59FC:\n\t"
         "	pop {r3, r4}\n\t"
         "	mov r8, r3\n\t"
@@ -2670,7 +2637,7 @@ __attribute__((naked)) void sub_081D5C68(void)
         "	cmp r5, r0\n\t"
         "	blt _081D5CB2\n\t"
         "_081D5D02:\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "_081D5D06:\n\t"
         "	pop {r3, r4, r5}\n\t"
         "	mov r8, r3\n\t"
@@ -2766,7 +2733,7 @@ __attribute__((naked)) u8 GetTrainerEncounterMusicIdInTrainerHill(u16 trainerId)
         "	adds r1, r1, r0\n\t"
         "	adds r3, r3, r1\n\t"
         "	ldrb r4, [r3, #0x18]\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	movs r2, #0\n\t"
         "	ldr r0, _081D5DB4\n\t"
         "	adds r4, r4, r0\n\t"
@@ -2858,7 +2825,7 @@ __attribute__((naked)) u8 GetNumFloorsInTrainerHillChallenge(void)
         "	ldr r0, _081D5E48\n\t"
         "	ldr r0, [r0]\n\t"
         "	ldrb r4, [r0, #6]\n\t"
-        "	bl FreeTrainerHillBattleStruct\n\t"
+        "	bl FreeDataStruct\n\t"
         "	adds r0, r4, #0\n\t"
         "	pop {r4}\n\t"
         "	pop {r1}\n\t"

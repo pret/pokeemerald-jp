@@ -12,19 +12,11 @@
 #include "battle_scripts.h"
 #include "constants/battle_string_ids.h"
 
-// JP asm names for helpers still in asm/party_menu.s; US names:
-// GetPartyIdFromBattlePartyId and SwitchPartyMonSlots.
-u8 GetPartyIdFromBattlePartyId(u8 battlerId);
-void SwitchPartyMonSlots(u8 partyId, u8 arg1);
-// JP calls the trainer-hill data free helper directly; US battle_util2
-// calls FreeTrainerHillBattleStruct which wraps this same function.
-void FreeDataStruct(void);
-
 void AllocateBattleResources(void)
 {
     if (gBattleResources != NULL) {
         // There was an assert here.
-        // But it didn't compile. 
+        // But it didn't compile.
     }
 
     if (gBattleTypeFlags & BATTLE_TYPE_TRAINER_HILL)
@@ -58,7 +50,7 @@ void AllocateBattleResources(void)
 void FreeBattleResources(void)
 {
     if (gBattleTypeFlags & BATTLE_TYPE_TRAINER_HILL)
-        FreeDataStruct();
+        FreeTrainerHillBattleStruct();
 
     if (gBattleResources != NULL)
     {

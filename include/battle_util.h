@@ -78,6 +78,7 @@ void OpponentSwitchInResetSentPokesToOpponentValue(u8 battler);
 void UpdateSentPokesToOpponentValue(u8 battler);
 void BattleScriptPush(const u8 *bsPtr);
 void BattleScriptPushCursor(void);
+void BattleScriptPop(void);
 u8 TrySetCantSelectMoveBattleScript(void);
 u8 CheckMoveLimitations(u8 battler, u8 unusableMoves, u8 check);
 bool8 AreAllMovesUnusable(void);

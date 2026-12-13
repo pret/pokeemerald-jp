@@ -1,41 +1,53 @@
 #include "global.h"
 #include "battle.h"
 #include "battle_anim.h"
-#include "battle_controllers.h"
-#include "battle_main.h"
-#include "battle_message.h"
-#include "battle_scripts.h"
-#include "battle_script_commands.h"
+#include "battle_arena.h"
+#include "battle_pyramid.h"
 #include "battle_util.h"
+#include "pokemon.h"
+#include "international_string_util.h"
 #include "item.h"
-#include "link.h"
-#include "random.h"
-#include "sound.h"
-#include "safari_zone.h"
 #include "util.h"
-#include "constants/battle_script_commands.h"
-#include "constants/battle.h"
-#include "constants/global.h"
+#include "battle_scripts.h"
+#include "random.h"
+#include "text.h"
+#include "safari_zone.h"
+#include "sound.h"
+#include "sprite.h"
+#include "string_util.h"
+#include "task.h"
+#include "trig.h"
+#include "window.h"
+#include "battle_message.h"
+#include "battle_ai_script_commands.h"
+#include "battle_controllers.h"
+#include "event_data.h"
+#include "link.h"
+#include "field_weather.h"
 #include "constants/abilities.h"
 #include "constants/battle_anim.h"
 #include "constants/battle_move_effects.h"
-#include "constants/battle_pyramid.h"
+#include "constants/battle_script_commands.h"
 #include "constants/battle_string_ids.h"
-#include "constants/characters.h"
 #include "constants/hold_effects.h"
 #include "constants/items.h"
 #include "constants/moves.h"
 #include "constants/songs.h"
+#include "constants/species.h"
 #include "constants/weather.h"
 
+/*
+NOTE: The data and functions in this file up until (but not including) sSoundMovesTable
+are actually part of battle_main.c. They needed to be moved to this file in order to
+match the ROM; this is also why sSoundMovesTable's declaration is in the middle of
+functions instead of at the top of the file with the other declarations.
+*/
 
+extern const u8 *const gBattleScriptsForMoveEffects[];
 extern const u8 *const gBattlescriptsForBallThrow[];
 extern const u8 *const gBattlescriptsForRunningByItem[];
 extern const u8 *const gBattlescriptsForUsingItem[];
-extern const u8 *const gBattleScriptsForMoveEffects[];
 extern const u8 *const gBattlescriptsForSafariActions[];
-void RunBattleScriptCommands(void);
-
 
 enum
 {
@@ -51,7 +63,6 @@ enum
     ENDTURN_HAIL,
     ENDTURN_FIELD_COUNT,
 };
-
 
 enum
 {
@@ -77,7 +88,6 @@ enum
     ENDTURN_BATTLER_COUNT
 };
 
-
 enum
 {
     CANCELER_FLAGS,
@@ -97,7 +107,6 @@ enum
     CANCELER_END,
 };
 
-
 enum
 {
     ITEM_NO_EFFECT,
@@ -108,30 +117,31 @@ enum
     ITEM_STATS_CHANGE,
 };
 
-
-// JP duplicate of BattleScriptPop; retain the legacy symbol.
-
-
-
-static const u8 sPkblToEscapeFactor[][3]  =
-{
-    {0, 0, 0},
-    {3, 5, 0},
-    {2, 3, 0},
-    {1, 2, 0},
-    {1, 1, 0},
+static const u8 sPkblToEscapeFactor[][3] = {
+    {
+        [B_MSG_MON_CURIOUS]    = 0,
+        [B_MSG_MON_ENTHRALLED] = 0,
+        [B_MSG_MON_IGNORED]    = 0
+    },{
+        [B_MSG_MON_CURIOUS]    = 3,
+        [B_MSG_MON_ENTHRALLED] = 5,
+        [B_MSG_MON_IGNORED]    = 0
+    },{
+        [B_MSG_MON_CURIOUS]    = 2,
+        [B_MSG_MON_ENTHRALLED] = 3,
+        [B_MSG_MON_IGNORED]    = 0
+    },{
+        [B_MSG_MON_CURIOUS]    = 1,
+        [B_MSG_MON_ENTHRALLED] = 2,
+        [B_MSG_MON_IGNORED]    = 0
+    },{
+        [B_MSG_MON_CURIOUS]    = 1,
+        [B_MSG_MON_ENTHRALLED] = 1,
+        [B_MSG_MON_IGNORED]    = 0
+    }
 };
-
-static const u8 sGoNearCounterToCatchFactor[]  = {4, 3, 2, 1};
-
-static const u8 sGoNearCounterToEscapeFactor[]  = {4, 4, 4, 4, 0};
-
-static const u16 sSoundMovesTable[]  =
-{
-    MOVE_GROWL, MOVE_ROAR, MOVE_SING, MOVE_SUPERSONIC, MOVE_SCREECH, MOVE_SNORE,
-    MOVE_UPROAR, MOVE_METAL_SOUND, MOVE_GRASS_WHISTLE, MOVE_HYPER_VOICE, 0xFFFF, 0,
-};
-
+static const u8 sGoNearCounterToCatchFactor[] = {4, 3, 2, 1};
+static const u8 sGoNearCounterToEscapeFactor[] = {4, 4, 4, 4};
 
 void HandleAction_UseMove(void)
 {
@@ -164,7 +174,7 @@ void HandleAction_UseMove(void)
     }
     else if (gBattleMons[gBattlerAttacker].status2 & STATUS2_MULTIPLETURNS || gBattleMons[gBattlerAttacker].status2 & STATUS2_RECHARGE)
     {
-        gCurrentMove = gChosenMove = gLastPrintedMoves[gBattlerAttacker];
+        gCurrentMove = gChosenMove = gLockedMoves[gBattlerAttacker];
     }
     // encore forces you to use the same move
     else if (gDisableStructs[gBattlerAttacker].encoredMove != MOVE_NONE
@@ -349,7 +359,6 @@ void HandleAction_UseMove(void)
     gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;
 }
 
-
 void HandleAction_Switch(void)
 {
     gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];
@@ -367,7 +376,6 @@ void HandleAction_Switch(void)
     if (gBattleResults.playerSwitchesCounter < 255)
         gBattleResults.playerSwitchesCounter++;
 }
-
 
 __attribute__((naked)) void HandleAction_UseItem(void)
 {
@@ -737,13 +745,8 @@ __attribute__((naked)) void HandleAction_UseItem(void)
     );
 }
 
-
 bool8 TryRunFromBattle(u8 battler)
 {
-    // Keep the JP ability branch's long-lived battle-mon values in r8/r9/sl.
-    register struct BattlePokemon *battleMon asm("r8");
-    register struct BattlePokemon *battleMons asm("sl");
-    register u32 battleMonSize asm("r9");
     bool8 effect = FALSE;
     u8 holdEffect;
     u8 pyramidMultiplier;
@@ -762,18 +765,13 @@ bool8 TryRunFromBattle(u8 battler)
         gProtectStructs[battler].fleeType = FLEE_ITEM;
         effect++;
     }
-    else if ((battleMons = gBattleMons,
-              battleMonSize = sizeof *battleMons,
-              battleMon = (struct BattlePokemon *)((u8 *)battleMons + battleMonSize * battler))->ability == ABILITY_RUN_AWAY)
+    else if (gBattleMons[battler].ability == ABILITY_RUN_AWAY)
     {
-        if ((s8)CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
+        if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
         {
             gBattleStruct->runTries++;
             pyramidMultiplier = GetPyramidRunMultiplier();
-            {
-                register struct BattlePokemon *battleMonPtr asm("r2") = battleMon;
-                speedVar = (battleMonPtr->speed * pyramidMultiplier) / ((struct BattlePokemon *)((u8 *)battleMons + battleMonSize * BATTLE_OPPOSITE(battler)))->speed + (gBattleStruct->runTries * 30);
-            }
+            speedVar = (gBattleMons[battler].speed * pyramidMultiplier) / (gBattleMons[BATTLE_OPPOSITE(battler)].speed) + (gBattleStruct->runTries * 30);
             if (speedVar > (Random() & 0xFF))
             {
                 gLastUsedAbility = ABILITY_RUN_AWAY;
@@ -796,7 +794,7 @@ bool8 TryRunFromBattle(u8 battler)
     {
         if (!(gBattleTypeFlags & BATTLE_TYPE_DOUBLE))
         {
-            if ((s8)CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
+            if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE)
             {
                 pyramidMultiplier = GetPyramidRunMultiplier();
                 speedVar = (gBattleMons[battler].speed * pyramidMultiplier) / (gBattleMons[BATTLE_OPPOSITE(battler)].speed) + (gBattleStruct->runTries * 30);
@@ -809,7 +807,7 @@ bool8 TryRunFromBattle(u8 battler)
                 if (speedVar > (Random() & 0xFF))
                     effect++;
             }
-            else
+            else // same speed or faster
             {
                 effect++;
             }
@@ -826,7 +824,6 @@ bool8 TryRunFromBattle(u8 battler)
 
     return effect;
 }
-
 
 void HandleAction_Run(void)
 {
@@ -882,7 +879,6 @@ void HandleAction_Run(void)
     }
 }
 
-
 void HandleAction_WatchesCarefully(void)
 {
     gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];
@@ -891,7 +887,6 @@ void HandleAction_WatchesCarefully(void)
     gBattlescriptCurrInstr = gBattlescriptsForSafariActions[0];
     gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;
 }
-
 
 void HandleAction_SafariZoneBallThrow(void)
 {
@@ -903,7 +898,6 @@ void HandleAction_SafariZoneBallThrow(void)
     gBattlescriptCurrInstr = gBattlescriptsForBallThrow[ITEM_SAFARI_BALL];
     gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;
 }
-
 
 void HandleAction_ThrowPokeblock(void)
 {
@@ -928,7 +922,6 @@ void HandleAction_ThrowPokeblock(void)
     gBattlescriptCurrInstr = gBattlescriptsForSafariActions[2];
     gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;
 }
-
 
 void HandleAction_GoNear(void)
 {
@@ -957,7 +950,6 @@ void HandleAction_GoNear(void)
     gCurrentActionFuncId = B_ACTION_EXEC_SCRIPT;
 }
 
-
 void HandleAction_SafariZoneRun(void)
 {
     gBattlerAttacker = gBattlerByTurnOrder[gCurrentTurnActionNumber];
@@ -965,7 +957,6 @@ void HandleAction_SafariZoneRun(void)
     gCurrentTurnActionNumber = gBattlersCount;
     gBattleOutcome = B_OUTCOME_RAN;
 }
-
 
 void HandleAction_WallyBallThrow(void)
 {
@@ -980,33 +971,14 @@ void HandleAction_WallyBallThrow(void)
     gActionsByTurnOrder[1] = B_ACTION_FINISHED;
 }
 
-
-__attribute__((naked)) void HandleAction_TryFinish(void)
+void HandleAction_TryFinish(void)
 {
-    __asm__(".syntax unified\n\t"
-        "	push {lr}\n\t"
-        "	bl HandleFaintedMonActions\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0803EF00\n\t"
-        "	ldr r0, _0803EF04\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x4d\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _0803EF08\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0803EF00:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0803EF04: .4byte gBattleStruct\n\t"
-        "_0803EF08: .4byte gCurrentActionFuncId\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!HandleFaintedMonActions())
+    {
+        gBattleStruct->faintedActionsState = 0;
+        gCurrentActionFuncId = B_ACTION_FINISHED;
+    }
 }
-
 
 void HandleAction_NothingIsFainted(void)
 {
@@ -1018,7 +990,6 @@ void HandleAction_NothingIsFainted(void)
                     | HITMARKER_OBEYS | HITMARKER_WAKE_UP_CLEAR | HITMARKER_SYNCHRONIZE_EFFECT
                     | HITMARKER_CHARGING | HITMARKER_NEVER_SET);
 }
-
 
 void HandleAction_ActionFinished(void)
 {
@@ -1038,7 +1009,7 @@ void HandleAction_ActionFinished(void)
     gBattleScripting.animTurn = 0;
     gBattleScripting.animTargetsHit = 0;
     gLastLandedMoves[gBattlerAttacker] = 0;
-    gLastResultingMoves[gBattlerAttacker] = 0; // JP: uses gLastResultingMoves (US: gLastHitByType)
+    gLastHitByType[gBattlerAttacker] = 0;
     gBattleStruct->dynamicMoveType = 0;
     gDynamicBasePower = 0;
     gBattleScripting.moveendState = 0;
@@ -1048,6 +1019,13 @@ void HandleAction_ActionFinished(void)
     gBattleResources->battleScriptsStack->size = 0;
 }
 
+#define SOUND_MOVES_END 0xFFFF
+
+static const u16 sSoundMovesTable[] =
+{
+    MOVE_GROWL, MOVE_ROAR, MOVE_SING, MOVE_SUPERSONIC, MOVE_SCREECH, MOVE_SNORE,
+    MOVE_UPROAR, MOVE_METAL_SOUND, MOVE_GRASS_WHISTLE, MOVE_HYPER_VOICE, SOUND_MOVES_END, 0
+};
 
 u8 GetBattlerForBattleScript(u8 caseId)
 {
@@ -1070,6 +1048,8 @@ u8 GetBattlerForBattleScript(u8 caseId)
         ret = gBattleScripting.battler;
         break;
     case BS_FAINTED:
+        ret = gBattlerFainted;
+        break;
     case BS_FAINTED_LINK_MULTIPLE_1:
         ret = gBattlerFainted;
         break;
@@ -1092,7 +1072,6 @@ u8 GetBattlerForBattleScript(u8 caseId)
     }
     return ret;
 }
-
 
 void PressurePPLose(u8 target, u8 attacker, u16 move)
 {
@@ -1120,7 +1099,6 @@ void PressurePPLose(u8 target, u8 attacker, u16 move)
         MarkBattlerForControllerExec(gActiveBattler);
     }
 }
-
 
 void PressurePPLoseOnUsingImprison(u8 attacker)
 {
@@ -1154,7 +1132,6 @@ void PressurePPLoseOnUsingImprison(u8 attacker)
     }
 }
 
-
 void PressurePPLoseOnUsingPerishSong(u8 attacker)
 {
     int i, j;
@@ -1186,8 +1163,7 @@ void PressurePPLoseOnUsingPerishSong(u8 attacker)
     }
 }
 
-
-void MarkAllBattlersForControllerExec(void)
+static void UNUSED MarkAllBattlersForControllerExec(void)
 {
     int i;
 
@@ -1203,7 +1179,6 @@ void MarkAllBattlersForControllerExec(void)
     }
 }
 
-
 void MarkBattlerForControllerExec(u8 battler)
 {
     if (gBattleTypeFlags & BATTLE_TYPE_LINK)
@@ -1211,7 +1186,6 @@ void MarkBattlerForControllerExec(u8 battler)
     else
         MARK_BATTLE_CONTROLLER_ACTIVE_ON_LOCAL(battler);
 }
-
 
 void MarkBattlerReceivedLinkData(u8 battler)
 {
@@ -1222,7 +1196,6 @@ void MarkBattlerReceivedLinkData(u8 battler)
 
     MARK_BATTLE_CONTROLLER_MESSAGE_SYNCHRONIZED_OVER_LINK(battler);
 }
-
 
 void CancelMultiTurnMoves(u8 battler)
 {
@@ -1236,7 +1209,6 @@ void CancelMultiTurnMoves(u8 battler)
     gDisableStructs[battler].rolloutTimer = 0;
     gDisableStructs[battler].furyCutterCounter = 0;
 }
-
 
 bool8 WasUnableToUseMove(u8 battler)
 {
@@ -1254,14 +1226,12 @@ bool8 WasUnableToUseMove(u8 battler)
         return FALSE;
 }
 
-
 void PrepareStringBattle(u16 stringId, u8 battler)
 {
     gActiveBattler = battler;
     BtlController_EmitPrintString(B_COMM_TO_CONTROLLER, stringId);
     MarkBattlerForControllerExec(gActiveBattler);
 }
-
 
 void ResetSentPokesToOpponentValue(void)
 {
@@ -1277,7 +1247,6 @@ void ResetSentPokesToOpponentValue(void)
     for (i = 1; i < gBattlersCount; i += 2)
         gSentPokesToOpponent[(i & BIT_FLANK) >> 1] = bits;
 }
-
 
 void OpponentSwitchInResetSentPokesToOpponentValue(u8 battler)
 {
@@ -1298,7 +1267,6 @@ void OpponentSwitchInResetSentPokesToOpponentValue(u8 battler)
     }
 }
 
-
 void UpdateSentPokesToOpponentValue(u8 battler)
 {
     if (GetBattlerSide(battler) == B_SIDE_OPPONENT)
@@ -1313,24 +1281,20 @@ void UpdateSentPokesToOpponentValue(u8 battler)
     }
 }
 
-
 void BattleScriptPush(const u8 *bsPtr)
 {
     gBattleResources->battleScriptsStack->ptr[gBattleResources->battleScriptsStack->size++] = bsPtr;
 }
-
 
 void BattleScriptPushCursor(void)
 {
     gBattleResources->battleScriptsStack->ptr[gBattleResources->battleScriptsStack->size++] = gBattlescriptCurrInstr;
 }
 
-
 void BattleScriptPop(void)
 {
     gBattlescriptCurrInstr = gBattleResources->battleScriptsStack->ptr[--gBattleResources->battleScriptsStack->size];
 }
-
 
 u8 TrySetCantSelectMoveBattleScript(void)
 {
@@ -1438,7 +1402,6 @@ u8 TrySetCantSelectMoveBattleScript(void)
     return limitations;
 }
 
-
 u8 CheckMoveLimitations(u8 battler, u8 unusableMoves, u8 check)
 {
     u8 holdEffect;
@@ -1482,7 +1445,6 @@ u8 CheckMoveLimitations(u8 battler, u8 unusableMoves, u8 check)
     return unusableMoves;
 }
 
-
 bool8 AreAllMovesUnusable(void)
 {
     u8 unusable = CheckMoveLimitations(gActiveBattler, 0, MOVE_LIMITATIONS_ALL);
@@ -1499,7 +1461,6 @@ bool8 AreAllMovesUnusable(void)
 
     return (unusable == ALL_MOVES_MASK);
 }
-
 
 u8 GetImprisonedMovesCount(u8 battler, u16 move)
 {
@@ -1524,7 +1485,6 @@ u8 GetImprisonedMovesCount(u8 battler, u16 move)
 
     return imprisonedMoves;
 }
-
 
 u8 DoFieldEndTurnEffects(void)
 {
@@ -1573,11 +1533,7 @@ u8 DoFieldEndTurnEffects(void)
                     {
                         gSideStatuses[side] &= ~SIDE_STATUS_REFLECT;
                         BattleScriptExecute(BattleScript_SideStatusWoreOff);
-                        gBattleTextBuff1[0] = B_BUFF_PLACEHOLDER_BEGIN;
-                        gBattleTextBuff1[1] = B_BUFF_MOVE;
-                        gBattleTextBuff1[2] = MOVE_REFLECT;
-                        gBattleTextBuff1[3] = 0;
-                        gBattleTextBuff1[4] |= B_BUFF_EOS;
+                        PREPARE_MOVE_BUFFER(gBattleTextBuff1, MOVE_REFLECT);
                         effect++;
                     }
                 }
@@ -1603,11 +1559,7 @@ u8 DoFieldEndTurnEffects(void)
                         gSideStatuses[side] &= ~SIDE_STATUS_LIGHTSCREEN;
                         BattleScriptExecute(BattleScript_SideStatusWoreOff);
                         gBattleCommunication[MULTISTRING_CHOOSER] = side;
-                        gBattleTextBuff1[0] = B_BUFF_PLACEHOLDER_BEGIN;
-                        gBattleTextBuff1[1] = B_BUFF_MOVE;
-                        gBattleTextBuff1[2] = MOVE_LIGHT_SCREEN;
-                        gBattleTextBuff1[3] = 0;
-                        gBattleTextBuff1[4] |= B_BUFF_EOS;
+                        PREPARE_MOVE_BUFFER(gBattleTextBuff1, MOVE_LIGHT_SCREEN);
                         effect++;
                     }
                 }
@@ -1631,11 +1583,7 @@ u8 DoFieldEndTurnEffects(void)
                     gSideStatuses[side] &= ~SIDE_STATUS_MIST;
                     BattleScriptExecute(BattleScript_SideStatusWoreOff);
                     gBattleCommunication[MULTISTRING_CHOOSER] = side;
-                    gBattleTextBuff1[0] = B_BUFF_PLACEHOLDER_BEGIN;
-                    gBattleTextBuff1[1] = B_BUFF_MOVE;
-                    gBattleTextBuff1[2] = MOVE_MIST;
-                    gBattleTextBuff1[3] = 0;
-                    gBattleTextBuff1[4] |= B_BUFF_EOS;
+                    PREPARE_MOVE_BUFFER(gBattleTextBuff1, MOVE_MIST);
                     effect++;
                 }
                 gBattleStruct->turnSideTracker++;
@@ -1793,7 +1741,6 @@ u8 DoFieldEndTurnEffects(void)
     return (gBattleMainFunc != BattleTurnPassed);
 }
 
-
 u8 DoBattlerEndTurnEffects(void)
 {
     u8 effect = 0;
@@ -1894,6 +1841,8 @@ u8 DoBattlerEndTurnEffects(void)
             case ENDTURN_NIGHTMARES:  // spooky nightmares
                 if ((gBattleMons[gActiveBattler].status2 & STATUS2_NIGHTMARE) && gBattleMons[gActiveBattler].hp != 0)
                 {
+                    // R/S does not perform this sleep check, which causes the nightmare effect to
+                    // persist even after the affected Pokémon has been awakened by Shed Skin.
                     if (gBattleMons[gActiveBattler].status1 & STATUS1_SLEEP)
                     {
                         gBattleMoveDamage = gBattleMons[gActiveBattler].maxHP / 4;
@@ -1926,6 +1875,7 @@ u8 DoBattlerEndTurnEffects(void)
                     gBattleMons[gActiveBattler].status2 -= STATUS2_WRAPPED_TURN(1);
                     if (gBattleMons[gActiveBattler].status2 & STATUS2_WRAPPED)  // damaged by wrap
                     {
+                        // This is the only way I could get this array access to match.
                         gBattleScripting.animArg1 = *(gBattleStruct->wrappedMove + gActiveBattler * 2 + 0);
                         gBattleScripting.animArg2 = *(gBattleStruct->wrappedMove + gActiveBattler * 2 + 1);
                         gBattleTextBuff1[0] = B_BUFF_PLACEHOLDER_BEGIN;
@@ -2111,7 +2061,6 @@ u8 DoBattlerEndTurnEffects(void)
     gHitMarker &= ~(HITMARKER_GRUDGE | HITMARKER_IGNORE_BIDE);
     return 0;
 }
-
 
 bool8 HandleWishPerishSongOnTurnEnd(void)
 {
@@ -2302,7 +2251,6 @@ void TryClearRageStatuses(void)
             gBattleMons[i].status2 &= ~STATUS2_RAGE;
     }
 }
-
 
 u8 AtkCanceler_UnableToUseMove(void)
 {
@@ -2581,7 +2529,6 @@ u8 AtkCanceler_UnableToUseMove(void)
     return effect;
 }
 
-
 bool8 HasNoMonsToSwitch(u8 battler, u8 partyIdBattlerOn1, u8 partyIdBattlerOn2)
 {
     u8 playerId, flankId;
@@ -2601,9 +2548,9 @@ bool8 HasNoMonsToSwitch(u8 battler, u8 partyIdBattlerOn1, u8 partyIdBattlerOn2)
         playerId = ((battler & BIT_FLANK) / 2);
         for (i = playerId * MULTI_PARTY_SIZE; i < playerId * MULTI_PARTY_SIZE + MULTI_PARTY_SIZE; i++)
         {
-            if (GetMonData2(&party[i], MON_DATA_HP) != 0
-             && GetMonData2(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE
-             && GetMonData2(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG)
+            if (GetMonData(&party[i], MON_DATA_HP) != 0
+             && GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE
+             && GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG)
                 break;
         }
         return (i == playerId * MULTI_PARTY_SIZE + MULTI_PARTY_SIZE);
@@ -2641,9 +2588,9 @@ bool8 HasNoMonsToSwitch(u8 battler, u8 partyIdBattlerOn1, u8 partyIdBattlerOn2)
 
         for (i = playerId * MULTI_PARTY_SIZE; i < playerId * MULTI_PARTY_SIZE + MULTI_PARTY_SIZE; i++)
         {
-            if (GetMonData2(&party[i], MON_DATA_HP) != 0
-             && GetMonData2(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE
-             && GetMonData2(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG)
+            if (GetMonData(&party[i], MON_DATA_HP) != 0
+             && GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE
+             && GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG)
                 break;
         }
         return (i == playerId * MULTI_PARTY_SIZE + MULTI_PARTY_SIZE);
@@ -2659,9 +2606,9 @@ bool8 HasNoMonsToSwitch(u8 battler, u8 partyIdBattlerOn1, u8 partyIdBattlerOn2)
 
         for (i = playerId; i < playerId + MULTI_PARTY_SIZE; i++)
         {
-            if (GetMonData2(&party[i], MON_DATA_HP) != 0
-             && GetMonData2(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE
-             && GetMonData2(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG)
+            if (GetMonData(&party[i], MON_DATA_HP) != 0
+             && GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE
+             && GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG)
                 break;
         }
         return (i == playerId + 3);
@@ -2688,9 +2635,9 @@ bool8 HasNoMonsToSwitch(u8 battler, u8 partyIdBattlerOn1, u8 partyIdBattlerOn2)
 
         for (i = 0; i < PARTY_SIZE; i++)
         {
-            if (GetMonData2(&party[i], MON_DATA_HP) != 0
-             && GetMonData2(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE
-             && GetMonData2(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG
+            if (GetMonData(&party[i], MON_DATA_HP) != 0
+             && GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_NONE
+             && GetMonData(&party[i], MON_DATA_SPECIES_OR_EGG) != SPECIES_EGG
              && i != partyIdBattlerOn1 && i != partyIdBattlerOn2
              && i != *(gBattleStruct->monToSwitchIntoId + flankId) && i != playerId[gBattleStruct->monToSwitchIntoId])
                 break;
@@ -2698,7 +2645,6 @@ bool8 HasNoMonsToSwitch(u8 battler, u8 partyIdBattlerOn1, u8 partyIdBattlerOn2)
         return (i == PARTY_SIZE);
     }
 }
-
 
 u8 CastformDataTypeChange(u8 battler)
 {
@@ -2734,7 +2680,6 @@ u8 CastformDataTypeChange(u8 battler)
     }
     return formChange;
 }
-
 
 u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveArg)
 {
@@ -2968,12 +2913,12 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
         case ABILITYEFFECT_MOVES_BLOCK: // 2
             if (gLastUsedAbility == ABILITY_SOUNDPROOF)
             {
-                for (i = 0; sSoundMovesTable[i] != 0xFFFF; i++)
+                for (i = 0; sSoundMovesTable[i] != SOUND_MOVES_END; i++)
                 {
                     if (sSoundMovesTable[i] == move)
                         break;
                 }
-                if (sSoundMovesTable[i] != 0xFFFF)
+                if (sSoundMovesTable[i] != SOUND_MOVES_END)
                 {
                     if (gBattleMons[gBattlerAttacker].status2 & STATUS2_MULTIPLETURNS)
                         gHitMarker |= HITMARKER_NO_PPDEDUCT;
@@ -3507,7 +3452,6 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
     return effect;
 }
 
-
 void BattleScriptExecute(const u8 *BS_ptr)
 {
     gBattlescriptCurrInstr = BS_ptr;
@@ -3515,7 +3459,6 @@ void BattleScriptExecute(const u8 *BS_ptr)
     gBattleMainFunc = RunBattleScriptCommands_PopCallbacksStack;
     gCurrentActionFuncId = 0;
 }
-
 
 void BattleScriptPushCursorAndCallback(const u8 *BS_ptr)
 {
@@ -4122,13 +4065,11 @@ void ClearFuryCutterDestinyBondGrudge(u8 battler)
     gStatuses3[battler] &= ~STATUS3_GRUDGE;
 }
 
-
 void HandleAction_RunBattleScript(void)
 {
     if (gBattleControllerExecFlags == 0)
         gBattleScriptingCommandsTable[*gBattlescriptCurrInstr]();
 }
-
 
 u8 GetMoveTarget(u16 move, u8 setTarget)
 {
@@ -4215,17 +4156,15 @@ u8 GetMoveTarget(u16 move, u8 setTarget)
     return targetBattler;
 }
 
-
-bool32 IsBattlerModernFatefulEncounter(u8 battler)
+static bool32 IsBattlerModernFatefulEncounter(u8 battler)
 {
     if (GetBattlerSide(battler) == B_SIDE_OPPONENT)
         return TRUE;
-    if (GetMonData3(&gPlayerParty[gBattlerPartyIndexes[battler]], MON_DATA_SPECIES, NULL) != SPECIES_DEOXYS
-        && GetMonData3(&gPlayerParty[gBattlerPartyIndexes[battler]], MON_DATA_SPECIES, NULL) != SPECIES_MEW)
+    if (GetMonData(&gPlayerParty[gBattlerPartyIndexes[battler]], MON_DATA_SPECIES, NULL) != SPECIES_DEOXYS
+        && GetMonData(&gPlayerParty[gBattlerPartyIndexes[battler]], MON_DATA_SPECIES, NULL) != SPECIES_MEW)
             return TRUE;
-    return GetMonData3(&gPlayerParty[gBattlerPartyIndexes[battler]], MON_DATA_MODERN_FATEFUL_ENCOUNTER, NULL);
+    return GetMonData(&gPlayerParty[gBattlerPartyIndexes[battler]], MON_DATA_MODERN_FATEFUL_ENCOUNTER, NULL);
 }
-
 
 u8 IsMonDisobedient(void)
 {
@@ -4240,7 +4179,6 @@ u8 IsMonDisobedient(void)
 
     if (IsBattlerModernFatefulEncounter(gBattlerAttacker)) // only false if illegal Mew or Deoxys
     {
-        u8 badgeFlag;
         if (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER && GetBattlerPosition(gBattlerAttacker) == 2)
             return DISOBEDIENCE_OBEDIENT;
         if (gBattleTypeFlags & BATTLE_TYPE_FRONTIER)
@@ -4249,20 +4187,16 @@ u8 IsMonDisobedient(void)
             return DISOBEDIENCE_OBEDIENT;
         if (!IsOtherTrainer(gBattleMons[gBattlerAttacker].otId, gBattleMons[gBattlerAttacker].otName))
             return DISOBEDIENCE_OBEDIENT;
-        badgeFlag = FlagGet(FLAG_BADGE08_GET);
-        if (badgeFlag)
+        if (FlagGet(FLAG_BADGE08_GET))
             return DISOBEDIENCE_OBEDIENT;
 
         obedienceLevel = 10;
 
-        badgeFlag = FlagGet(FLAG_BADGE02_GET);
-        if (badgeFlag)
+        if (FlagGet(FLAG_BADGE02_GET))
             obedienceLevel = 30;
-        badgeFlag = FlagGet(FLAG_BADGE04_GET);
-        if (badgeFlag)
+        if (FlagGet(FLAG_BADGE04_GET))
             obedienceLevel = 50;
-        badgeFlag = FlagGet(FLAG_BADGE06_GET);
-        if (badgeFlag)
+        if (FlagGet(FLAG_BADGE06_GET))
             obedienceLevel = 70;
     }
 

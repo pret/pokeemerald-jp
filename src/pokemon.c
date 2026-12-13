@@ -7,6 +7,7 @@
 #include "constants/hold_effects.h"
 #include "constants/items.h"
 #include "constants/moves.h"
+#include "constants/opponents.h"
 #include "constants/pokedex.h"
 #include "constants/trainers.h"
 #include "constants/union_room.h"
@@ -10754,32 +10755,12 @@ __attribute__((naked)) void CopyPlayerPartyMonToBattleData(u8 battler, u8 partyI
     );
 }
 
-__attribute__((naked)) bool8 ExecuteTableBasedItemEffect(struct Pokemon *mon, u16 item, u8 partyIndex, u8 moveIndex)
+bool8 ExecuteTableBasedItemEffect(struct Pokemon *mon, u16 item, u8 partyIndex, u8 moveIndex)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	bl sub_0806B7EC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    return PokemonUseItemEffects(mon, item, partyIndex, moveIndex, FALSE);
 }
 
-__attribute__((naked)) void sub_0806B7EC(void)
+__attribute__((naked)) bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item, u8 partyIndex, u8 moveIndex, bool8 usedByAI)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -10991,36 +10972,22 @@ __attribute__((naked)) void sub_0806B7EC(void)
         "	.align 2, 0\n\t"
         "_0806B99C: .4byte gSaveBlock1Ptr\n\t"
         "_0806B9A0: .4byte 0x00003214\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) const u8 *GetTrainerNameFromId(u16 trainerId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
+        "_0806B9A4:\n\t"
         "	mov r0, r8\n\t"
         "	movs r2, #0\n\t"
         "	ldr r3, [sp, #0x10]\n\t"
         "	bl BeginEvolutionScene\n\t"
         "	movs r0, #0\n\t"
-        "	bl sub_0806C820\n\t"
+        "	bl _0806C820\n\t"
         "_0806B9B4:\n\t"
         "	movs r0, #1\n\t"
-        "	bl sub_0806C820\n\t"
+        "	bl _0806C820\n\t"
         "_0806B9BA:\n\t"
         "	str r0, [sp, #0x24]\n\t"
         "_0806B9BC:\n\t"
         "	movs r5, #0\n\t"
         "	str r5, [sp, #0x1c]\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item, u8 partyIndex, u8 moveIndex, bool8 usedByAI)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
+        "_0806B9C0:\n\t"
         "	ldr r0, [sp, #0x1c]\n\t"
         "	cmp r0, #5\n\t"
         "	bls _0806B9CA\n\t"
@@ -12324,7 +12291,7 @@ __attribute__((naked)) bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item
         "	lsrs r1, r0, #0x10\n\t"
         "	cmp r1, #0\n\t"
         "	beq _0806C46E\n\t"
-        "	bl GetTrainerNameFromId\n\t"
+        "	bl _0806B9A4\n\t"
         "_0806C46E:\n\t"
         "	ldr r1, [sp, #0x2c]\n\t"
         "	adds r1, #1\n\t"
@@ -12793,17 +12760,10 @@ __attribute__((naked)) bool8 PokemonUseItemEffects(struct Pokemon *mon, u16 item
         "	str r2, [sp, #0x1c]\n\t"
         "	cmp r2, #5\n\t"
         "	bgt _0806C81E\n\t"
-        "	bl PokemonUseItemEffects\n\t"
+        "	bl _0806B9C0\n\t"
         "_0806C81E:\n\t"
         "	ldr r0, [sp, #0x20]\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0806C820(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
+        "_0806C820:\n\t"
         "	add sp, #0x44\n\t"
         "	pop {r3, r4, r5}\n\t"
         "	mov r8, r3\n\t"
@@ -17753,28 +17713,11 @@ __attribute__((naked)) const u8 *GetTrainerClassNameFromId(u16 trainerId)
     );
 }
 
-__attribute__((naked)) void sub_0806EB38(void)
+const u8 *GetTrainerNameFromId(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _0806EB50\n\t"
-        "	cmp r1, r0\n\t"
-        "	bls _0806EB46\n\t"
-        "	movs r1, #0\n\t"
-        "_0806EB46:\n\t"
-        "	lsls r0, r1, #5\n\t"
-        "	ldr r1, _0806EB54\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0806EB50: .4byte 0x00000356\n\t"
-        "_0806EB54: .4byte 0x082E3840\n\t"
-        ".syntax divided\n\t"
-    );
+    if (trainerId >= TRAINERS_COUNT)
+        trainerId = TRAINER_NONE;
+    return gTrainers[trainerId].trainerName;
 }
 
 __attribute__((naked)) bool8 HasTwoFramesAnimation(u16 species)

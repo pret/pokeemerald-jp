@@ -2263,7 +2263,7 @@ bool8 ScrCmd_buffertrainername(struct ScriptContext *ctx)
     u8 stringVarIndex = ScriptReadByte(ctx);
     u16 trainerClassId = VarGet(ScriptReadHalfword(ctx));
 
-    StringCopy(sScriptStringVars[stringVarIndex], (const u8 *)sub_0806EB38(trainerClassId));
+    StringCopy(sScriptStringVars[stringVarIndex], GetTrainerNameFromId(trainerClassId));
     return FALSE;
 }
 
