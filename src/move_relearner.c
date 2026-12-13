@@ -77,35 +77,35 @@ enum {
 const u16 sUI_Pal[16] = INCGFX_U16("graphics/interface/ui_learn_move.png", ".gbapal");
 const u8 sUI_Tiles[0x180] = INCGFX_U8("graphics/interface/ui_learn_move.png", ".4bpp");
 
-const u8 gText_TeachWhichMoveToPkmn[] __attribute__((aligned(1), used)) = _("{STR_VAR_1}に　どのわざを　おぼえさせる？");
-const u8 gText_MoveRelearnerTeachMoveConfirm[] __attribute__((aligned(1), used)) = _("{STR_VAR_2}を　おぼえさせますか？");
-const u8 gText_MoveRelearnerPkmnLearnedMove[] __attribute__((aligned(1), used)) = _(
+const u8 gText_TeachWhichMoveToPkmn[] __attribute__((used)) = _("{STR_VAR_1}に　どのわざを　おぼえさせる？");
+const u8 gText_MoveRelearnerTeachMoveConfirm[] __attribute__((used)) = _("{STR_VAR_2}を　おぼえさせますか？");
+const u8 gText_MoveRelearnerPkmnLearnedMove[] __attribute__((used)) = _(
     "{STR_VAR_1}は　あたらしく\n"
     "{STR_VAR_2}を　おぼえた！");
-const u8 gText_MoveRelearnerPkmnTryingToLearnMove[] __attribute__((aligned(1), used)) = _(
+const u8 gText_MoveRelearnerPkmnTryingToLearnMove[] __attribute__((used)) = _(
     "{STR_VAR_1}は　あたらしく　\n"
     "{STR_VAR_2}を　おぼえたい⋯！\p"
     "しかし　{STR_VAR_1}は　わざを　4つ\n"
     "おぼえているので　せいいっぱいだ！\p"
     "{STR_VAR_2}の　かわりに　ほかの　わざを\n"
     "わすれさせますか？");
-const u8 gText_MoveRelearnerStopTryingToTeachMove[] __attribute__((aligned(1), used)) = _(
+const u8 gText_MoveRelearnerStopTryingToTeachMove[] __attribute__((used)) = _(
     "それでは⋯⋯　{STR_VAR_2}を\n"
     "おぼえるのを　あきらめますか？");
-const u8 gText_MoveRelearnerAndPoof[] __attribute__((aligned(1), used)) = _(
+const u8 gText_MoveRelearnerAndPoof[] __attribute__((used)) = _(
     "{PAUSE 32}1　{PAUSE 15}2の　{PAUSE 15}⋯{PAUSE 15}⋯{PAUSE 15}⋯　"
     "{PAUSE 15}{PLAY_SE SE_BALL_BOUNCE_1}ポカン！\p");
-const u8 gText_MoveRelearnerPkmnForgotMoveAndLearnedNew[] __attribute__((aligned(1), used)) = _(
+const u8 gText_MoveRelearnerPkmnForgotMoveAndLearnedNew[] __attribute__((used)) = _(
     "{STR_VAR_1}は　{STR_VAR_3}の　つかいかたを\n"
     "きれいに　わすれた！\p"
     "そして⋯！\p"
     "{STR_VAR_1}は　あたらしく\n"
     "{STR_VAR_2}を　おぼえた！");
-const u8 gText_MoveRelearnedPkmnDidNotLearnMove[] __attribute__((aligned(1), used)) = _("{STR_VAR_1}は　{STR_VAR_2}を　おぼえずに　おわった！");
-const u8 gText_MoveRelearnerGiveUp[] __attribute__((aligned(1), used)) = _(
+const u8 gText_MoveRelearnedPkmnDidNotLearnMove[] __attribute__((used)) = _("{STR_VAR_1}は　{STR_VAR_2}を　おぼえずに　おわった！");
+const u8 gText_MoveRelearnerGiveUp[] __attribute__((used)) = _(
     "{STR_VAR_1}に　わざを　おぼえさせるのを\n"
     "あきらめますか？");
-const u8 gText_MoveRelearnerWhichMoveToForget[] __attribute__((aligned(1), used)) = _(
+const u8 gText_MoveRelearnerWhichMoveToForget[] __attribute__((used)) = _(
     "どの　わざを\n"
     "わすれさせたい？\p");
 

@@ -421,6 +421,8 @@ SECTIONS {
     .rodata :
     ALIGN(4)
     {
+        src/rom_header.o(.rodata);
+        src/rom_header_gf.o(.rodata);
         src/main.o(.rodata);
         src/malloc.o(.rodata);
         src/bg.o(.rodata);
@@ -457,7 +459,6 @@ SECTIONS {
         src/battle_main.o(.rodata);
         src/battle_util.o(.rodata);
         src/battle_script_commands.o(.rodata);
-        . = ALIGN(4);
         src/battle_controller_player.o(.rodata);
         src/battle_anim_smokescreen.o(.rodata);
         src/battle_controller_opponent.o(.rodata);
@@ -506,7 +507,6 @@ SECTIONS {
         src/wild_encounter.o(.rodata);
         src/field_effect.o(.rodata);
         src/option_menu.o(.rodata);
-        . = ALIGN(4);
         src/pokedex.o(.rodata);
         src/trainer_card.o(.rodata);
         src/frontier_pass.o(.rodata);
@@ -526,7 +526,6 @@ SECTIONS {
         src/money.o(.rodata);
         src/contest_effect.o(.rodata);
         src/record_mixing.o(.rodata);
-        . = ALIGN(4);
         src/sound_check.o(.rodata);
         src/secret_base.o(.rodata);
         src/tv.o(.rodata);
@@ -558,7 +557,6 @@ SECTIONS {
         src/battle_intro.o(.rodata);
         src/bike.o(.rodata);
         src/easy_chat.o(.rodata);
-        . = ALIGN(4);
         src/mon_markings.o(.rodata);
         src/mauville_old_man.o(.rodata);
         src/mail.o(.rodata);
@@ -570,7 +568,6 @@ SECTIONS {
         src/slot_machine.o(.rodata);
         src/contest_painting.o(.rodata);
         src/battle_ai_script_commands.o(.rodata);
-        . = ALIGN(4);
         src/trader.o(.rodata);
         src/starter_choose.o(.rodata);
         src/wallclock.o(.rodata);
@@ -581,7 +578,6 @@ SECTIONS {
         src/battle_records.o(.rodata);
         src/pokedex_area_screen.o(.rodata);
         src/evolution_scene.o(.rodata);
-        . = ALIGN(4);
         src/roulette.o(.rodata);
         src/pokedex_cry_screen.o(.rodata);
         src/landmark.o(.rodata);
@@ -597,7 +593,6 @@ SECTIONS {
         src/move_relearner.o(.rodata);
         src/roamer.o(.rodata);
         src/battle_tower.o(.rodata);
-        . = ALIGN(4);
         src/use_pokeblock.o(.rodata);
         src/battle_controller_wally.o(.rodata);
         src/player_pc.o(.rodata);
@@ -609,7 +604,6 @@ SECTIONS {
         src/lottery_corner.o(.rodata);
         src/diploma.o(.rodata);
         src/strings.o(.rodata);
-        . = ALIGN(4);
         src/berry_tag_screen.o(.rodata);
         src/mystery_event_menu.o(.rodata);
         src/save_failed_screen.o(.rodata);
@@ -633,7 +627,6 @@ SECTIONS {
         src/apprentice.o(.rodata);
         src/frontier_util.o(.rodata);
         src/battle_arena.o(.rodata);
-        . = ALIGN(4);
         src/battle_factory.o(.rodata);
         src/battle_pike.o(.rodata);
         src/rotating_tile_puzzle.o(.rodata);
@@ -644,7 +637,6 @@ SECTIONS {
         src/item_icon.o(.rodata);
         src/party_menu.o(.rodata);
         src/battle_tent.o(.rodata);
-        . = ALIGN(4);
         src/braille.o(.rodata);
         src/berry_fix_graphics.o(.rodata);
         src/battle_controller_player_partner.o(.rodata);
@@ -673,7 +665,6 @@ SECTIONS {
         src/walda_phrase.o(.rodata);
         . = ALIGN(4);
         src/gym_leader_rematch.o(.rodata);
-        . = ALIGN(4);
         src/battle_transition_frontier.o(.rodata);
         src/mystery_event_msg.o(.rodata);
         data/mystery_gift.o(.rodata);

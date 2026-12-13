@@ -36,16 +36,16 @@ extern const u8 gText_Diploma_National[];
 extern const u8 gText_Diploma_Hoenn[];
 extern const u8 gText_Diploma_4[];
 
-const u8 gText_Diploma_1[] __attribute__((aligned(1), used)) = _("プレイヤー");
-const u8 gText_Diploma_2[] __attribute__((aligned(1), used)) = _("さま");
-const u8 gText_Diploma_Hoenn[] __attribute__((aligned(1), used)) = _("ホウエン");
-const u8 gText_Diploma_National[] __attribute__((aligned(1), used)) = _("ぜんこく");
-const u8 gText_Diploma_3[] __attribute__((aligned(1), used)) = _(
+const u8 gText_Diploma_1[] __attribute__((used)) = _("プレイヤー");
+const u8 gText_Diploma_2[] __attribute__((used)) = _("さま");
+const u8 gText_Diploma_Hoenn[] __attribute__((used)) = _("ホウエン");
+const u8 gText_Diploma_National[] __attribute__((used)) = _("ぜんこく");
+const u8 gText_Diploma_3[] __attribute__((used)) = _(
     "　　　　　ポケモンずかんを\n"
     "みごと　かんせい　させた\n"
     "いだいなこうせきを　たたえ\n"
     "ここに　しょうめい　します");
-const u8 gText_Diploma_4[] __attribute__((aligned(1), used)) = _("{COLOR 4}{SHADOW 5}ゲームフリーク");
+const u8 gText_Diploma_4[] __attribute__((used)) = _("{COLOR 4}{SHADOW 5}ゲームフリーク");
 
 const u8 gText_Diploma_NameTemplate[] = {0xFC, 0x01, 0x04, 0xFC, 0x03, 0x05, EOS, 0};
 

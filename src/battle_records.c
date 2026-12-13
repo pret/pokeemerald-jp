@@ -35,11 +35,11 @@ EWRAM_DATA static u8 *sTilemapBuffer = NULL;
 
 // JP keeps the trainer-hill window graphics and window templates in ROM.
 
-static const u32 sTrainerHillWindowTileset[] ALIGNED(1) = INCGFX_U32("graphics/trainer_hill/records_window.png", ".4bpp");
-static const u16 sTrainerHillWindowPalette[] ALIGNED(1) = INCGFX_U16("graphics/trainer_hill/records_window.png", ".gbapal");
-static const u32 sTrainerHillWindowTilemap[] ALIGNED(1) = INCBIN_U32("graphics/trainer_hill/records_window.bin");
+static const u32 sTrainerHillWindowTileset[] = INCGFX_U32("graphics/trainer_hill/records_window.png", ".4bpp");
+static const u16 sTrainerHillWindowPalette[] = INCGFX_U16("graphics/trainer_hill/records_window.png", ".gbapal");
+static const u32 sTrainerHillWindowTilemap[] = INCBIN_U32("graphics/trainer_hill/records_window.bin");
 
-static const struct BgTemplate sTrainerHillRecordsBgTemplates[] ALIGNED(1) =
+static const struct BgTemplate sTrainerHillRecordsBgTemplates[] =
 {
     {
         .bg = 0,
@@ -61,7 +61,7 @@ static const struct BgTemplate sTrainerHillRecordsBgTemplates[] ALIGNED(1) =
     }
 };
 
-static const struct WindowTemplate sTrainerHillRecordsWindowTemplates[] ALIGNED(1) =
+static const struct WindowTemplate sTrainerHillRecordsWindowTemplates[] =
 {
     {
         .bg = 0,
@@ -75,7 +75,7 @@ static const struct WindowTemplate sTrainerHillRecordsWindowTemplates[] ALIGNED(
     DUMMY_WIN_TEMPLATE
 };
 
-static const struct WindowTemplate sLinkBattleRecordsWindow ALIGNED(1) =
+static const struct WindowTemplate sLinkBattleRecordsWindow =
 {
     .bg = 0,
     .tilemapLeft = 2,
@@ -86,12 +86,12 @@ static const struct WindowTemplate sLinkBattleRecordsWindow ALIGNED(1) =
     .baseBlock = 1
 };
 
-ALIGNED(1) const u8 gText_PlayersBattleResults[] = _("{PLAYER}　の　たいせん　せいせき");
-ALIGNED(1) const u8 gText_TotalRecordWLD[] = _("{STR_VAR_1}しょう　{STR_VAR_2}はい　{STR_VAR_3}ひきわけ");
-ALIGNED(1) const u8 gText_WinLoseDraw[] = _("かち　　　　まけ　　　ひきわけ");
+const u8 gText_PlayersBattleResults[] = _("{PLAYER}　の　たいせん　せいせき");
+const u8 gText_TotalRecordWLD[] = _("{STR_VAR_1}しょう　{STR_VAR_2}はい　{STR_VAR_3}ひきわけ");
+const u8 gText_WinLoseDraw[] = _("かち　　　　まけ　　　ひきわけ");
 
-static const u8 sText_DashesNoPlayer[] ALIGNED(1) = _("ーーーーー");
-static const u8 sText_DashesNoScore[] ALIGNED(1) = _("ーーーー");
+static const u8 sText_DashesNoPlayer[] = _("ーーーーー");
+static const u8 sText_DashesNoScore[] = _("ーーーー");
 
 // code
 static void ClearLinkBattleRecord(struct LinkBattleRecord *record)

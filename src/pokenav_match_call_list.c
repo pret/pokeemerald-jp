@@ -51,7 +51,7 @@ static const u8 sMatchCallOptionsHasCheckPage[] =
     MATCH_CALL_OPTION_CANCEL
 };
 
-ALIGNED(1) const u8 gText_CallCantBeMadeHere[] = _("ここでは　よびだすことが　できないようだ");
+const u8 gText_CallCantBeMadeHere[] = _("ここでは　よびだすことが　できないようだ");
 
 extern void MatchCall_GetNameAndDesc(u32 headerId, const u8 **className, const u8 **trainerName);
 extern bool32 MatchCall_GetEnabled(u32 rematchIndex);

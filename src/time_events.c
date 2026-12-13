@@ -53,7 +53,7 @@ bool8 IsMirageIslandPresent(void)
 
 void UpdateShoalTideFlag(void)
 {
-    static const u8 tide[] ALIGNED(1) =
+    static const u8 tide[] =
     {
         1, // 00
         1, // 01

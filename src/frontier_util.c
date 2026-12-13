@@ -7336,7 +7336,7 @@ __attribute__((naked)) void CopyFrontierBrainText(void)
     );
 }
 
-static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __attribute__((aligned(1), used)) =
+static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __attribute__((used)) =
 {
     [FRONTIER_FACILITY_TOWER] = {35, 70, 35, 1},
     [FRONTIER_FACILITY_DOME] = {4, 9, 5, 0},
@@ -7750,7 +7750,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
     },
 };
 
-static const u8 sBattlePointAwards[30][NUM_FRONTIER_FACILITIES][FRONTIER_MODE_COUNT] __attribute__((aligned(1), used)) =
+static const u8 sBattlePointAwards[30][NUM_FRONTIER_FACILITIES][FRONTIER_MODE_COUNT] __attribute__((used)) =
 {
     {
         [FRONTIER_FACILITY_TOWER] = {1, 2, 3, 3},
@@ -8161,38 +8161,38 @@ static const struct WindowTemplate sRankingHallRecordsWindowTemplate __attribute
     .baseBlock = 1,
 };
 
-ALIGNED(1) const u8 gText_3Dashes[] = _("ーーー");
-ALIGNED(1) const u8 gText_SingleBattleRoomResults[] = _("　{PLAYER}　の　シングル　バトルルーム　せいせき");
-ALIGNED(1) const u8 gText_DoubleBattleRoomResults[] = _("　　{PLAYER}　の　ダブル　バトルルーム　せいせき");
-ALIGNED(1) const u8 gText_MultiBattleRoomResults[] = _("　　{PLAYER}　の　マルチ　バトルルーム　せいせき");
-ALIGNED(1) const u8 gText_LinkMultiBattleRoomResults[] = _("{PLAYER}　の　つうしんマルチ　バトルルーム　せいせき");
-ALIGNED(1) const u8 gText_SingleBattleTourneyResults[] = _("{PLAYER}　の　シングル　バトルトーナメント　せいせき");
-ALIGNED(1) const u8 gText_DoubleBattleTourneyResults[] = _("{PLAYER}　の　ダブル　バトルトーナメント　せいせき");
-ALIGNED(1) const u8 gText_SingleBattleHallResults[] = _("{PLAYER}　の　シングル　バトルホール　せいせき");
-ALIGNED(1) const u8 gText_DoubleBattleHallResults[] = _("{PLAYER}　の　ダブル　バトルホール　せいせき");
-ALIGNED(1) const u8 gText_BattleChoiceResults[] = _("{PLAYER}　の　バトルゲーム　せいせき");
-ALIGNED(1) const u8 gText_SetKOTourneyResults[] = _("{PLAYER}　の　かちぬきチームバトル　せいせき");
-ALIGNED(1) const u8 gText_BattleSwapSingleResults[] = _("{PLAYER}　の　バトルトレード　シングル　せいせき");
-ALIGNED(1) const u8 gText_BattleSwapDoubleResults[] = _("{PLAYER}　の　バトルトレード　ダブル　せいせき");
-ALIGNED(1) const u8 gText_BattleQuestResults[] = _("{PLAYER}　の　バトルアドベンチャー　せいせき");
-ALIGNED(1) const u8 gText_Lv502[] = _("レベル　50");
-ALIGNED(1) const u8 gText_OpenLv[] = _("オープンレベル");
-ALIGNED(1) const u8 gText_WinStreak[] = _("{STR_VAR_1}れんしょう");
-ALIGNED(1) const u8 gText_Current[] = _("げんざい");
-ALIGNED(1) const u8 gText_Record[] = _("さいこう");
-ALIGNED(1) const u8 gText_Prev[] = _("ぜんかい");
-ALIGNED(1) const u8 gText_FrontierBattle[] = _("バトル");
-ALIGNED(1) const u8 gText_RentalSwap[] = _("レンタル/こうかん");
-ALIGNED(1) const u8 gText_Total[] = _("つうさん");
-ALIGNED(1) const u8 gText_ClearStreak[] = _("{STR_VAR_1}れんぱ");
-ALIGNED(1) const u8 gText_Championships[] = _("{STR_VAR_1}かい　ゆうしょう");
-ALIGNED(1) const u8 gText_RoomsCleared[] = _("{STR_VAR_1}へや　とっぱ");
-ALIGNED(1) const u8 gText_TimesCleared[] = _("{STR_VAR_1}かい　クリア");
-ALIGNED(1) const u8 gText_KOsInARow[] = _("{STR_VAR_1}にんぬき");
-ALIGNED(1) const u8 gText_TimesVar1[] = _("{STR_VAR_1}かい");
-ALIGNED(1) const u8 gText_FloorsCleared[] = _("{STR_VAR_1}だん　せいは");
+const u8 gText_3Dashes[] = _("ーーー");
+const u8 gText_SingleBattleRoomResults[] = _("　{PLAYER}　の　シングル　バトルルーム　せいせき");
+const u8 gText_DoubleBattleRoomResults[] = _("　　{PLAYER}　の　ダブル　バトルルーム　せいせき");
+const u8 gText_MultiBattleRoomResults[] = _("　　{PLAYER}　の　マルチ　バトルルーム　せいせき");
+const u8 gText_LinkMultiBattleRoomResults[] = _("{PLAYER}　の　つうしんマルチ　バトルルーム　せいせき");
+const u8 gText_SingleBattleTourneyResults[] = _("{PLAYER}　の　シングル　バトルトーナメント　せいせき");
+const u8 gText_DoubleBattleTourneyResults[] = _("{PLAYER}　の　ダブル　バトルトーナメント　せいせき");
+const u8 gText_SingleBattleHallResults[] = _("{PLAYER}　の　シングル　バトルホール　せいせき");
+const u8 gText_DoubleBattleHallResults[] = _("{PLAYER}　の　ダブル　バトルホール　せいせき");
+const u8 gText_BattleChoiceResults[] = _("{PLAYER}　の　バトルゲーム　せいせき");
+const u8 gText_SetKOTourneyResults[] = _("{PLAYER}　の　かちぬきチームバトル　せいせき");
+const u8 gText_BattleSwapSingleResults[] = _("{PLAYER}　の　バトルトレード　シングル　せいせき");
+const u8 gText_BattleSwapDoubleResults[] = _("{PLAYER}　の　バトルトレード　ダブル　せいせき");
+const u8 gText_BattleQuestResults[] = _("{PLAYER}　の　バトルアドベンチャー　せいせき");
+const u8 gText_Lv502[] = _("レベル　50");
+const u8 gText_OpenLv[] = _("オープンレベル");
+const u8 gText_WinStreak[] = _("{STR_VAR_1}れんしょう");
+const u8 gText_Current[] = _("げんざい");
+const u8 gText_Record[] = _("さいこう");
+const u8 gText_Prev[] = _("ぜんかい");
+const u8 gText_FrontierBattle[] = _("バトル");
+const u8 gText_RentalSwap[] = _("レンタル/こうかん");
+const u8 gText_Total[] = _("つうさん");
+const u8 gText_ClearStreak[] = _("{STR_VAR_1}れんぱ");
+const u8 gText_Championships[] = _("{STR_VAR_1}かい　ゆうしょう");
+const u8 gText_RoomsCleared[] = _("{STR_VAR_1}へや　とっぱ");
+const u8 gText_TimesCleared[] = _("{STR_VAR_1}かい　クリア");
+const u8 gText_KOsInARow[] = _("{STR_VAR_1}にんぬき");
+const u8 gText_TimesVar1[] = _("{STR_VAR_1}かい");
+const u8 gText_FloorsCleared[] = _("{STR_VAR_1}だん　せいは");
 
-static const u8 sFrontierBrainObjEventGfx[NUM_FRONTIER_FACILITIES][2] __attribute__((aligned(1), used)) =
+static const u8 sFrontierBrainObjEventGfx[NUM_FRONTIER_FACILITIES][2] __attribute__((used)) =
 {
     [FRONTIER_FACILITY_TOWER]   = {OBJ_EVENT_GFX_ANABEL,  TRUE},
     [FRONTIER_FACILITY_DOME]    = {OBJ_EVENT_GFX_TUCKER,  FALSE},

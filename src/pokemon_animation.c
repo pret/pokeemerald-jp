@@ -166,7 +166,7 @@ void Anim_ShakeGlowBlue_Fast(struct Sprite *sprite);
 void Anim_ShakeGlowBlue(struct Sprite *sprite);
 void Anim_ShakeGlowBlue_Slow(struct Sprite *sprite);
 
-static const u8 sSpeciesToBackAnimSet[] ALIGNED(1) =
+static const u8 sSpeciesToBackAnimSet[] =
 {
     [SPECIES_BULBASAUR]  = BACK_ANIM_DIP_RIGHT_SIDE,
     [SPECIES_IVYSAUR]    = BACK_ANIM_H_SLIDE,
@@ -557,7 +557,7 @@ static const u8 sSpeciesToBackAnimSet[] ALIGNED(1) =
 };
 
 // Equivalent to struct YellowFlashData, but doesn't match as a struct
-static const u8 sYellowFlashData[][2] ALIGNED(1) =
+static const u8 sYellowFlashData[][2] =
 {
     {FALSE,  5},
     { TRUE,  1},
@@ -741,7 +741,7 @@ static void (*const sMonAnimFunctions[])(struct Sprite *sprite) ALIGNED(4) =
 // Each back anim set has 3 possible animations depending on nature.
 // Each of the 3 animations is a slight variation of the others.
 // BACK_ANIM_NONE is skipped below. GetSpeciesBackAnimSet subtracts 1 from the back anim id.
-static const u8 sBackAnimationIds[] ALIGNED(1) =
+static const u8 sBackAnimationIds[] =
 {
     [(BACK_ANIM_H_VIBRATE - 1) * 3]               = ANIM_H_VIBRATE_FASTEST, ANIM_H_VIBRATE_FAST, ANIM_H_VIBRATE,
     [(BACK_ANIM_H_SLIDE - 1) * 3]                 = ANIM_H_SLIDE_FAST, ANIM_H_SLIDE, ANIM_H_SLIDE_SLOW,
@@ -770,7 +770,7 @@ static const u8 sBackAnimationIds[] ALIGNED(1) =
     [(BACK_ANIM_SHAKE_GLOW_BLUE - 1) * 3]         = ANIM_SHAKE_GLOW_BLUE_FAST, ANIM_SHAKE_GLOW_BLUE, ANIM_SHAKE_GLOW_BLUE_SLOW,
 };
 
-static const u8 sBackAnimNatureModTable[NUM_NATURES] ALIGNED(1) =
+static const u8 sBackAnimNatureModTable[NUM_NATURES] =
 {
     [NATURE_HARDY]   = 0,
     [NATURE_LONELY]  = 2,
@@ -817,7 +817,7 @@ static const union AffineAnimCmd *const sMonAffineAnims[] ALIGNED(4) =
     sMonAffineAnim_1,
 };
 
-static const s8 sZigzagData[][3] ALIGNED(1) =
+static const s8 sZigzagData[][3] =
 {
     {-1, -1, 6},
     { 2,  0, 6},
@@ -831,7 +831,7 @@ static const s8 sZigzagData[][3] ALIGNED(1) =
     { 0,  0, 0},
 };
 
-static const s8 sBounceRotateToSidesData[][8][3] ALIGNED(1) =
+static const s8 sBounceRotateToSidesData[][8][3] =
 {
     {
         { 0,  8,  8},
@@ -855,7 +855,7 @@ static const s8 sBounceRotateToSidesData[][8][3] ALIGNED(1) =
     },
 };
 
-static const s8 sTriangleDownData[][3] ALIGNED(1) =
+static const s8 sTriangleDownData[][3] =
 {
 //   x    y   timer
     {1,   1, 12},

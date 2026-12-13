@@ -163,14 +163,14 @@ void sub_081D200C(u32 chosenMove, bool8 onInit);
 
 // JP 0x085F7C80: geometry (item_X/upText_Y/fontId) differs from pokeemerald.
 
-ALIGNED(1) const u8 gText_MoveRelearnerBattleMoves[] = _("たたかうわざ");
-ALIGNED(1) const u8 gText_MoveRelearnerContestMovesTitle[] = _("コンテストわざ");
-ALIGNED(1) const u8 gText_MoveRelearnerType[] = _("タイプ/");
-ALIGNED(1) const u8 gText_MoveRelearnerPP[] = _("PP/");
-ALIGNED(1) const u8 gText_MoveRelearnerPower[] = _("いりょく/");
-ALIGNED(1) const u8 gText_MoveRelearnerAccuracy[] = _("めいちゅう/");
-ALIGNED(1) const u8 gText_MoveRelearnerAppeal[] = _("アピール");
-ALIGNED(1) const u8 gText_MoveRelearnerJam[] = _("ぼうがい");
+const u8 gText_MoveRelearnerBattleMoves[] = _("たたかうわざ");
+const u8 gText_MoveRelearnerContestMovesTitle[] = _("コンテストわざ");
+const u8 gText_MoveRelearnerType[] = _("タイプ/");
+const u8 gText_MoveRelearnerPP[] = _("PP/");
+const u8 gText_MoveRelearnerPower[] = _("いりょく/");
+const u8 gText_MoveRelearnerAccuracy[] = _("めいちゅう/");
+const u8 gText_MoveRelearnerAppeal[] = _("アピール");
+const u8 gText_MoveRelearnerJam[] = _("ぼうがい");
 
 const struct ListMenuTemplate sMoveRelearnerMovesListTemplate =
 {
@@ -376,14 +376,14 @@ const s16 sConditionSparkleCoords[MAX_CONDITION_SPARKLES][2] =
     {0, 35}, {-20, 28}, {-33, 10}, {-33, -10}, {-20, -28},
 };
 
-ALIGNED(1) const u8 gText_MaxHP[] = _("さいだいHP");
-ALIGNED(1) const u8 gText_Attack[] = _("こうげき");
-ALIGNED(1) const u8 gText_Defense[] = _("ぼうぎょ");
-ALIGNED(1) const u8 gText_Speed[] = _("すばやさ");
-ALIGNED(1) const u8 gText_SpAtk[] = _("とくこう");
-ALIGNED(1) const u8 gText_SpDef[] = _("とくぼう");
-ALIGNED(1) const u8 gText_Plus[] = _("{PLUS}");
-ALIGNED(1) const u8 gText_Dash[] = _("ー");
+const u8 gText_MaxHP[] = _("さいだいHP");
+const u8 gText_Attack[] = _("こうげき");
+const u8 gText_Defense[] = _("ぼうぎょ");
+const u8 gText_Speed[] = _("すばやさ");
+const u8 gText_SpAtk[] = _("とくこう");
+const u8 gText_SpDef[] = _("とくぼう");
+const u8 gText_Plus[] = _("{PLUS}");
+const u8 gText_Dash[] = _("ー");
 
 const u8 *const sLvlUpStatStrings[] =
 {

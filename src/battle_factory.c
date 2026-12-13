@@ -1083,7 +1083,7 @@ void SetMonMoveAvoidReturn(struct Pokemon *mon, u16 moveArg, u8 moveSlot)
 
 
 
-static const u8 sRequiredMoveCounts[FACTORY_NUM_STYLES - 1] __attribute__((aligned(1), used)) = {
+static const u8 sRequiredMoveCounts[FACTORY_NUM_STYLES - 1] __attribute__((used)) = {
     [FACTORY_STYLE_PREPARATION - 1]   = 3,
     [FACTORY_STYLE_SLOW_STEADY - 1]   = 3,
     [FACTORY_STYLE_ENDURANCE - 1]     = 3,
@@ -1194,7 +1194,7 @@ static const u32 sWinStreakMasks[][2] __attribute__((aligned(4), used)) =
     {~(STREAK_FACTORY_DOUBLES_50), ~(STREAK_FACTORY_DOUBLES_OPEN)},
 };
 
-static const u8 sFixedIVTable[][2] __attribute__((aligned(1), used)) =
+static const u8 sFixedIVTable[][2] __attribute__((used)) =
 {
     {3, 6},
     {6, 9},

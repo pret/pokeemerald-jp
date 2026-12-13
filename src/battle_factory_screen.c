@@ -41,30 +41,30 @@ struct SwapScreenAction
 
 // Keep the JP Battle Factory screen resources in pokeemerald's final hierarchy.
 // The assets retain their original JP palette and tile streams.
-ALIGNED(1) static const u16 sPokeballGray_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_gray.pal", ".gbapal");
-ALIGNED(1) static const u16 sPokeballSelected_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_selected.pal", ".gbapal");
-ALIGNED(1) static const u16 sInterface_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/interface.pal", ".gbapal");
-ALIGNED(1) static const u8 sPokeball_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/pokeball.png", ".4bpp");
-ALIGNED(1) static const u8 sArrow_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/arrow.png", ".4bpp");
-ALIGNED(1) static const u8 sMenuHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_left.png", ".4bpp");
-ALIGNED(1) static const u8 sMenuHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_right.png", ".4bpp");
-ALIGNED(1) static const u8 sActionBoxLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_left.png", ".4bpp");
-ALIGNED(1) static const u8 sActionBoxRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_right.png", ".4bpp");
-ALIGNED(1) static const u8 sActionHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_left.png", ".4bpp");
-ALIGNED(1) static const u8 sActionHighlightMiddle_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_middle.png", ".4bpp");
-ALIGNED(1) static const u8 sActionHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_right.png", ".4bpp");
-ALIGNED(1) static const u8 sMonPicBgAnim_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/mon_pic_bg_anim.png", ".4bpp");
+static const u16 sPokeballGray_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_gray.pal", ".gbapal");
+static const u16 sPokeballSelected_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_selected.pal", ".gbapal");
+static const u16 sInterface_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/interface.pal", ".gbapal");
+static const u8 sPokeball_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/pokeball.png", ".4bpp");
+static const u8 sArrow_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/arrow.png", ".4bpp");
+static const u8 sMenuHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_left.png", ".4bpp");
+static const u8 sMenuHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_right.png", ".4bpp");
+static const u8 sActionBoxLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_left.png", ".4bpp");
+static const u8 sActionBoxRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_right.png", ".4bpp");
+static const u8 sActionHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_left.png", ".4bpp");
+static const u8 sActionHighlightMiddle_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_middle.png", ".4bpp");
+static const u8 sActionHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_right.png", ".4bpp");
+static const u8 sMonPicBgAnim_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/mon_pic_bg_anim.png", ".4bpp");
 
 // The JP menu uses two 4bpp palette banks.
-ALIGNED(1) const u16 gFrontierFactoryMenu_Gfx[] = INCGFX_U16("graphics/battle_frontier/factory_screen/menu.png", ".4bpp");
-ALIGNED(1) const u16 gFrontierFactoryMenu_Tilemap[] = INCBIN_U16("graphics/battle_frontier/factory_screen/menu.bin");
+const u16 gFrontierFactoryMenu_Gfx[] = INCGFX_U16("graphics/battle_frontier/factory_screen/menu.png", ".4bpp");
+const u16 gFrontierFactoryMenu_Tilemap[] = INCBIN_U16("graphics/battle_frontier/factory_screen/menu.bin");
 
-ALIGNED(1) static const u8 sMonPicBg_Tilemap[] = INCBIN_U8("graphics/battle_frontier/factory_screen/mon_pic_bg.bin");
-ALIGNED(1) static const u16 sMonPicBg_Gfx[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".4bpp");
+static const u8 sMonPicBg_Tilemap[] = INCBIN_U8("graphics/battle_frontier/factory_screen/mon_pic_bg.bin");
+static const u16 sMonPicBg_Gfx[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".4bpp");
 
-ALIGNED(1) const u16 gFrontierFactoryMenu_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/menu.png", ".gbapal");
+const u16 gFrontierFactoryMenu_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/menu.png", ".gbapal");
 
-ALIGNED(1) static const u16 sMonPicBg_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".gbapal");
+static const u16 sMonPicBg_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".gbapal");
 
 enum
 {
@@ -88,7 +88,7 @@ enum
     GFXTAG_MON_PIC_BG_ANIM,
 };
 
-ALIGNED(1) static const struct SpriteSheet sSelect_SpriteSheets[] =
+static const struct SpriteSheet sSelect_SpriteSheets[] =
 {
     {sArrow_Gfx,              sizeof(sArrow_Gfx),              GFXTAG_ARROW},
     {sMenuHighlightLeft_Gfx,  sizeof(sMenuHighlightLeft_Gfx),  GFXTAG_MENU_HIGHLIGHT_LEFT},
@@ -97,13 +97,13 @@ ALIGNED(1) static const struct SpriteSheet sSelect_SpriteSheets[] =
     {},
 };
 
-ALIGNED(1) static const struct CompressedSpriteSheet sSelect_BallGfx[] =
+static const struct CompressedSpriteSheet sSelect_BallGfx[] =
 {
     {gPokeballSelection_Gfx, 0x800, GFXTAG_BALL},
     {},
 };
 
-ALIGNED(1) static const struct SpritePalette sSelect_SpritePalettes[] =
+static const struct SpritePalette sSelect_SpritePalettes[] =
 {
     {sPokeballGray_Pal,     PALTAG_BALL_GRAY},
     {sPokeballSelected_Pal, PALTAG_BALL_SELECTED},
@@ -11506,18 +11506,18 @@ __attribute__((naked)) void Swap_ShowMonSprite(void)
     );
 }
 
-ALIGNED(1) const u8 gText_RentalPkmn2[] = _("ポケモンレンタル");
-ALIGNED(1) const u8 gText_SelectFirstPkmn[] = _("1ばんめのポケモンを　えらんでください");
-ALIGNED(1) const u8 gText_SelectSecondPkmn[] = _("2ばんめのポケモンを　えらんでください");
-ALIGNED(1) const u8 gText_SelectThirdPkmn[] = _("3ばんめのポケモンを　えらんでください");
-ALIGNED(1) const u8 gText_Rent[] = _("レンタルする");
-ALIGNED(1) const u8 gText_Summary[] = _("つよさをみる");
-ALIGNED(1) const u8 gText_Others2[] = _("べつのにする");
-ALIGNED(1) const u8 gText_Deselect[] = _("はずす");
-ALIGNED(1) const u8 gText_TheseThreePkmnOkay[] = _("いじょうの　3ひきで　よろしいですか？");
-ALIGNED(1) const u8 gText_Yes2[] = _("はい");
-ALIGNED(1) const u8 gText_No2[] = _("いいえ");
-const u8 gText_CantSelectSamePkmn[] __attribute__((aligned(1), used)) = _("おなじポケモンは　えらべません");
+const u8 gText_RentalPkmn2[] = _("ポケモンレンタル");
+const u8 gText_SelectFirstPkmn[] = _("1ばんめのポケモンを　えらんでください");
+const u8 gText_SelectSecondPkmn[] = _("2ばんめのポケモンを　えらんでください");
+const u8 gText_SelectThirdPkmn[] = _("3ばんめのポケモンを　えらんでください");
+const u8 gText_Rent[] = _("レンタルする");
+const u8 gText_Summary[] = _("つよさをみる");
+const u8 gText_Others2[] = _("べつのにする");
+const u8 gText_Deselect[] = _("はずす");
+const u8 gText_TheseThreePkmnOkay[] = _("いじょうの　3ひきで　よろしいですか？");
+const u8 gText_Yes2[] = _("はい");
+const u8 gText_No2[] = _("いいえ");
+const u8 gText_CantSelectSamePkmn[] __attribute__((used)) = _("おなじポケモンは　えらべません");
 
 static u8 (*const sSelect_MenuOptionFuncs[])(void) __attribute__((aligned(4), used)) =
 {
@@ -11618,9 +11618,9 @@ static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((alig
 
 __attribute__((aligned(2), used)) static const u16 sSelectText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal");
 
-static const u8 sMenuOptionTextColors[] __attribute__((aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
+static const u8 sMenuOptionTextColors[] __attribute__((used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
 
-static const u8 sSpeciesNameTextColors[] __attribute__((aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
+static const u8 sSpeciesNameTextColors[] __attribute__((used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
 
 static const struct OamData sOam_Select_Pokeball __attribute__((aligned(4), used)) =
 {
@@ -12099,22 +12099,22 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_MonPicBgAnim __attribute
     .callback = SpriteCallbackDummy
 };
 
-ALIGNED(1) const u8 gText_PkmnSwap[] = _("ポケモンこうかん　　　　　");
-ALIGNED(1) const u8 gText_SelectPkmnToSwap[] = _("てばなすポケモンを　えらんでください");
-ALIGNED(1) const u8 gText_SelectPkmnToAccept[] = _("うけとるポケモンを　えらんでください");
-ALIGNED(1) const u8 gText_Swap[] = _("てばなす");
-ALIGNED(1) const u8 gText_Summary2[] = _("つよさをみる");
-ALIGNED(1) const u8 gText_Rechoose[] = _("べつのにする");
-ALIGNED(1) const u8 gText_QuitSwapping[] = _("こうかんを　ちゅうし　しますか？");
-ALIGNED(1) const u8 gText_Yes3[] = _("はい");
-ALIGNED(1) const u8 gText_No3[] = _("いいえ");
-ALIGNED(1) const u8 gText_PkmnForSwap[] = _("てばなすポケモン");
-ALIGNED(1) const u8 gText_Cancel3[] = _("ちゅうし");
-ALIGNED(1) const u8 gText_Swap2[] = _("てばなす");
-ALIGNED(1) const u8 gText_Accept[] = _("うけとる");
-ALIGNED(1) const u8 gText_AcceptThisPkmn[] = _("このポケモンを　うけとりますか？");
-ALIGNED(1) const u8 gText_4Spaces[] = _("　　　　");
-const u8 gText_SamePkmnInPartyAlready[] __attribute__((aligned(1), used)) = _("てもちに　おなじ　ポケモンが　います！");
+const u8 gText_PkmnSwap[] = _("ポケモンこうかん　　　　　");
+const u8 gText_SelectPkmnToSwap[] = _("てばなすポケモンを　えらんでください");
+const u8 gText_SelectPkmnToAccept[] = _("うけとるポケモンを　えらんでください");
+const u8 gText_Swap[] = _("てばなす");
+const u8 gText_Summary2[] = _("つよさをみる");
+const u8 gText_Rechoose[] = _("べつのにする");
+const u8 gText_QuitSwapping[] = _("こうかんを　ちゅうし　しますか？");
+const u8 gText_Yes3[] = _("はい");
+const u8 gText_No3[] = _("いいえ");
+const u8 gText_PkmnForSwap[] = _("てばなすポケモン");
+const u8 gText_Cancel3[] = _("ちゅうし");
+const u8 gText_Swap2[] = _("てばなす");
+const u8 gText_Accept[] = _("うけとる");
+const u8 gText_AcceptThisPkmn[] = _("このポケモンを　うけとりますか？");
+const u8 gText_4Spaces[] = _("　　　　");
+const u8 gText_SamePkmnInPartyAlready[] __attribute__((used)) = _("てもちに　おなじ　ポケモンが　います！");
 
 static const TaskFunc sSwap_MenuOptionFuncs[] __attribute__((aligned(4), used)) =
 {
@@ -12251,9 +12251,9 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligne
 
 __attribute__((aligned(2), used)) static const u16 sSwapText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal");
 
-static const u8 sSwapMenuOptionsTextColors[] __attribute__((aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
+static const u8 sSwapMenuOptionsTextColors[] __attribute__((used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
 
-static const u8 sSwapSpeciesNameTextColors[] __attribute__((aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
+static const u8 sSwapSpeciesNameTextColors[] __attribute__((used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
 
 static const struct SwapScreenAction sSwap_PlayerScreenActions[] __attribute__((aligned(4), used)) =
 {

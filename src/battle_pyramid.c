@@ -4178,7 +4178,7 @@ static const struct PyramidFloorTemplate sPyramidFloorTemplates[] __attribute__(
     }
 };
 
-static const u8 sPyramidFloorTemplateOptions[][2] __attribute__((aligned(1), used)) =
+static const u8 sPyramidFloorTemplateOptions[][2] __attribute__((used)) =
 {
     // Floor 0
     {40,  0},
@@ -4223,7 +4223,7 @@ static const u8 sPyramidFloorTemplateOptions[][2] __attribute__((aligned(1), use
     {100, 15}
 };
 
-static const u8 sFloorTemplateOffsets[FRONTIER_STAGES_PER_CHALLENGE] __attribute__((aligned(1), used)) =
+static const u8 sFloorTemplateOffsets[FRONTIER_STAGES_PER_CHALLENGE] __attribute__((used)) =
 {
     0, 4, 9, 14, 19, 24, 29
 };
@@ -4276,7 +4276,7 @@ static const u16 sPickupItemsLvlOpen[TOTAL_PYRAMID_ROUNDS][PICKUP_ITEMS_PER_ROUN
     {ITEM_HYPER_POTION, ITEM_X_DEFEND, ITEM_LUM_BERRY, ITEM_ETHER, ITEM_LEPPA_BERRY, ITEM_REVIVE, ITEM_QUICK_CLAW, ITEM_KINGS_ROCK, ITEM_FULL_RESTORE, ITEM_MAX_ELIXIR},
 };
 
-static const u8 sPickupItemSlots[][2] __attribute__((aligned(1), used)) =
+static const u8 sPickupItemSlots[][2] __attribute__((used)) =
 {
     // Floor 0
     { 31, 0},
@@ -4350,7 +4350,7 @@ static const u8 sPickupItemSlots[][2] __attribute__((aligned(1), used)) =
     {100, 9},
 };
 
-static const u8 sPickupItemOffsets[FRONTIER_STAGES_PER_CHALLENGE] __attribute__((aligned(1), used)) = {0, 9, 18, 27, 36, 45, 54};
+static const u8 sPickupItemOffsets[FRONTIER_STAGES_PER_CHALLENGE] __attribute__((used)) = {0, 9, 18, 27, 36, 45, 54};
 
 static const struct PyramidTrainerEncounterMusic sTrainerClassEncounterMusic[54] __attribute__((aligned(4), used)) =
 {
@@ -4410,7 +4410,7 @@ static const struct PyramidTrainerEncounterMusic sTrainerClassEncounterMusic[54]
     {TRAINER_CLASS_SCHOOL_KID, TRAINER_ENCOUNTER_MUSIC_MALE},
 };
 
-static const u8 sTrainerTextGroups[50][2] __attribute__((aligned(1), used)) =
+static const u8 sTrainerTextGroups[50][2] __attribute__((used)) =
 {
     {FACILITY_CLASS_AROMA_LADY, 3},
     {FACILITY_CLASS_RUIN_MANIAC, 4},
@@ -4714,7 +4714,7 @@ static const u8 *const *const *const sPostBattleTexts[] __attribute__((aligned(4
     sPostBattleHintTexts6,
 };
 
-static const u8 sHintTextTypes[] __attribute__((aligned(1), used)) =
+static const u8 sHintTextTypes[] __attribute__((used)) =
 {
     HINT_EXIT_SHORT_REMAINING_TRAINERS,
     HINT_EXIT_SHORT_REMAINING_ITEMS,
@@ -4752,7 +4752,7 @@ static const u16 sShortStreakRewardItems[] __attribute__((aligned(2), used)) = {
 
 static const u16 sLongStreakRewardItems[] __attribute__((aligned(2), used)) = {ITEM_BRIGHT_POWDER, ITEM_WHITE_HERB, ITEM_QUICK_CLAW, ITEM_LEFTOVERS, ITEM_MENTAL_HERB, ITEM_KINGS_ROCK, ITEM_FOCUS_BAND, ITEM_SCOPE_LENS, ITEM_CHOICE_BAND};
 
-static const u8 sBorderedSquareIds[][4] __attribute__((aligned(1), used)) =
+static const u8 sBorderedSquareIds[][4] __attribute__((used)) =
 {
     {1,   4, -1, -1},
     {0,   2,  5, -1},
@@ -4772,4 +4772,4 @@ static const u8 sBorderedSquareIds[][4] __attribute__((aligned(1), used)) =
     {11, 14, -1, -1},
 };
 
-static const u8 sPickupPercentages[PICKUP_ITEMS_PER_ROUND] __attribute__((aligned(1), used)) = {30, 40, 50, 60, 70, 80, 85, 90, 95, 100};
+static const u8 sPickupPercentages[PICKUP_ITEMS_PER_ROUND] __attribute__((used)) = {30, 40, 50, 60, 70, 80, 85, 90, 95, 100};

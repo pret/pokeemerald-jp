@@ -70,12 +70,12 @@ static const struct WindowTemplate sYesNo_WindowTemplates =
     .baseBlock = 0x146,
 };
 
-ALIGNED(1) const u8 gText_YesNo[] = _("はい\nいいえ");
+const u8 gText_YesNo[] = _("はい\nいいえ");
 
 static const u16 sHofPC_TopBar_Pal[] =
 INCGFX_U16("graphics/interface/hof_pc_topbar.pal", ".gbapal");
 
-ALIGNED(1) static const u8 sTextColors[] =
+static const u8 sTextColors[] =
 {
     TEXT_DYNAMIC_COLOR_6,
     TEXT_COLOR_WHITE,
@@ -116,10 +116,10 @@ static const struct MenuInfoIcon sMenuInfoIcons[] =
 };
 
 // JP menu-info graphics retain their localized icon widths and palette data.
-ALIGNED(1) const u16 gMenuInfoElements1_Pal[] = INCGFX_U16("graphics/interface/menu_info1.pal", ".gbapal");
-ALIGNED(1) const u16 gMenuInfoElements2_Pal[] = INCGFX_U16("graphics/interface/menu_info2.pal", ".gbapal");
-ALIGNED(1) const u16 gMenuInfoElements3_Pal[] = INCGFX_U16("graphics/interface/menu_info3.pal", ".gbapal");
-ALIGNED(1) const u8 gMenuInfoElements_Gfx[] = INCGFX_U8("graphics/interface/menu_info.png", ".4bpp");
+const u16 gMenuInfoElements1_Pal[] = INCGFX_U16("graphics/interface/menu_info1.pal", ".gbapal");
+const u16 gMenuInfoElements2_Pal[] = INCGFX_U16("graphics/interface/menu_info2.pal", ".gbapal");
+const u16 gMenuInfoElements3_Pal[] = INCGFX_U16("graphics/interface/menu_info3.pal", ".gbapal");
+const u8 gMenuInfoElements_Gfx[] = INCGFX_U8("graphics/interface/menu_info.png", ".4bpp");
 
 __attribute__((naked)) void InitStandardTextBoxWindows()
 {

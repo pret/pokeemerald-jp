@@ -1,7 +1,3 @@
-#ifndef ALIGNED(1)
-#define ALIGNED(1)
-#endif
-
 const u32 gBallGfx_Poke[] = INCGFX_U32("graphics/balls/poke.png", ".4bpp.lz");
 const u32 gBallPal_Poke[] = INCGFX_U32("graphics/balls/poke.png", ".gbapal.lz");
 
@@ -37,9 +33,5 @@ const u32 gBallPal_Luxury[] = INCGFX_U32("graphics/balls/luxury.png", ".gbapal.l
 
 const u32 gBallGfx_Premier[] = INCGFX_U32("graphics/balls/premier.png", ".4bpp.lz");
 const u32 gBallPal_Premier[] = INCGFX_U32("graphics/balls/premier.png", ".gbapal.lz");
-
-#ifndef ALIGNED(1)
-#define ALIGNED(1)
-#endif
 
 const u32 gOpenPokeballGfx[] = INCGFX_U32("graphics/balls/open.png", ".4bpp.lz");

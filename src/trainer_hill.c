@@ -162,13 +162,13 @@ static const u16 *const *const sPrizeListSets[] =
 static const u16 sEReader_Pal[] = INCGFX_U16("graphics/trainer_hill/ereader.pal", ".gbapal");
 static const u8 sRecordWinColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
 
-ALIGNED(1) const u8 gText_TimeBoard[] = _("タイムボード");
-ALIGNED(1) const u8 gText_TimeCleared[] = _("クリアタイム");
-ALIGNED(1) const u8 gText_XMinYDotZSec[] = _("{STR_VAR_1}ふん　{STR_VAR_2}びょう　{STR_VAR_3}");
-ALIGNED(1) const u8 gText_TrainerHill1F[] = _("1F");
-ALIGNED(1) const u8 gText_TrainerHill2F[] = _("2F");
-ALIGNED(1) const u8 gText_TrainerHill3F[] = _("3F");
-ALIGNED(1) const u8 gText_TrainerHill4F[] = _("4F");
+const u8 gText_TimeBoard[] = _("タイムボード");
+const u8 gText_TimeCleared[] = _("クリアタイム");
+const u8 gText_XMinYDotZSec[] = _("{STR_VAR_1}ふん　{STR_VAR_2}びょう　{STR_VAR_3}");
+const u8 gText_TrainerHill1F[] = _("1F");
+const u8 gText_TrainerHill2F[] = _("2F");
+const u8 gText_TrainerHill3F[] = _("3F");
+const u8 gText_TrainerHill4F[] = _("4F");
 
 // Unused
 static const u8 *const sFloorStrings[] =

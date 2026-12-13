@@ -38,22 +38,22 @@ static void SpriteCB_Sparkle_Dummy(struct Sprite *sprite)
 {
 }
 
-static const u16 sEvoSparkle_Pal[] ALIGNED(1) = INCGFX_U16("graphics/misc/evo_sparkle.png", ".gbapal");
-static const u32 sEvoSparkle_Gfx[] ALIGNED(1) = INCGFX_U32("graphics/misc/evo_sparkle.png", ".4bpp.lz");
+static const u16 sEvoSparkle_Pal[] = INCGFX_U16("graphics/misc/evo_sparkle.png", ".gbapal");
+static const u32 sEvoSparkle_Gfx[] = INCGFX_U32("graphics/misc/evo_sparkle.png", ".4bpp.lz");
 
-static const struct CompressedSpriteSheet sEvoSparkleSpriteSheets[] ALIGNED(1) =
+static const struct CompressedSpriteSheet sEvoSparkleSpriteSheets[] =
 {
     {sEvoSparkle_Gfx, 0x20, TAG_SPARKLE},
     {NULL, 0, 0},
 };
 
-static const struct SpritePalette sEvoSparkleSpritePals[] ALIGNED(1) =
+static const struct SpritePalette sEvoSparkleSpritePals[] =
 {
     {sEvoSparkle_Pal, TAG_SPARKLE},
     {NULL, 0},
 };
 
-static const struct OamData sOamData_EvoSparkle ALIGNED(1) =
+static const struct OamData sOamData_EvoSparkle =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -70,18 +70,18 @@ static const struct OamData sOamData_EvoSparkle ALIGNED(1) =
     .affineParam = 0,
 };
 
-static const union AnimCmd sSpriteAnim_EvoSparkle[] ALIGNED(1) =
+static const union AnimCmd sSpriteAnim_EvoSparkle[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_EvoSparkle[] ALIGNED(1) =
+static const union AnimCmd *const sSpriteAnimTable_EvoSparkle[] =
 {
     sSpriteAnim_EvoSparkle,
 };
 
-static const struct SpriteTemplate sEvoSparkleSpriteTemplate ALIGNED(1) =
+static const struct SpriteTemplate sEvoSparkleSpriteTemplate =
 {
     .tileTag = TAG_SPARKLE,
     .paletteTag = TAG_SPARKLE,
@@ -92,13 +92,13 @@ static const struct SpriteTemplate sEvoSparkleSpriteTemplate ALIGNED(1) =
     .callback = SpriteCB_Sparkle_Dummy,
 };
 
-static const u16 sEvoSparkleMatrices[] ALIGNED(1) =
+static const u16 sEvoSparkleMatrices[] =
 {
     0x3C0, 0x380, 0x340, 0x300, 0x2C0, 0x280,
     0x240, 0x200, 0x1C0, 0x180, 0x140, 0x100,
 };
 
-static const s16 sUnused[] ALIGNED(1) =
+static const s16 sUnused[] =
 {
     -4, 0x10,
     -3, 0x30,

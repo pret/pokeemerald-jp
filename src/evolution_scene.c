@@ -56,31 +56,31 @@ extern void sub_0813FEB4(void);
 extern void sub_0813FFB0(u8 taskId);
 extern void sub_0814023C(void);
 
-ALIGNED(1) static const u16 sUnusedPal1[] = INCGFX_U16("graphics/evolution_scene/unused_1.pal", ".gbapal");
-ALIGNED(1) static const u32 sBgAnim_Gfx[] = INCGFX_U32("graphics/evolution_scene/bg.png", ".4bpp.lz");
-ALIGNED(1) static const u32 sBgAnim_Inner_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_inner.bin", ".lz");
-ALIGNED(1) static const u32 sBgAnim_Outer_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_outer.bin", ".lz");
-ALIGNED(1) static const u16 sBgAnim_Intro_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim_intro.pal", ".gbapal");
-ALIGNED(1) static const u16 sUnusedPal2[] = INCGFX_U16("graphics/evolution_scene/unused_2.pal", ".gbapal");
-ALIGNED(1) static const u16 sUnusedPal3[] = INCGFX_U16("graphics/evolution_scene/unused_3.pal", ".gbapal");
-ALIGNED(1) static const u16 sUnusedPal4[] = INCGFX_U16("graphics/evolution_scene/unused_4.pal", ".gbapal");
-ALIGNED(1) static const u16 sBgAnim_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim.pal", ".gbapal");
+static const u16 sUnusedPal1[] = INCGFX_U16("graphics/evolution_scene/unused_1.pal", ".gbapal");
+static const u32 sBgAnim_Gfx[] = INCGFX_U32("graphics/evolution_scene/bg.png", ".4bpp.lz");
+static const u32 sBgAnim_Inner_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_inner.bin", ".lz");
+static const u32 sBgAnim_Outer_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_outer.bin", ".lz");
+static const u16 sBgAnim_Intro_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim_intro.pal", ".gbapal");
+static const u16 sUnusedPal2[] = INCGFX_U16("graphics/evolution_scene/unused_2.pal", ".gbapal");
+static const u16 sUnusedPal3[] = INCGFX_U16("graphics/evolution_scene/unused_3.pal", ".gbapal");
+static const u16 sUnusedPal4[] = INCGFX_U16("graphics/evolution_scene/unused_4.pal", ".gbapal");
+static const u16 sBgAnim_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim.pal", ".gbapal");
 
-ALIGNED(1) const u8 gText_CommunicationStandby5[] = _("つうしんたいきちゅうです");
-ALIGNED(1) const u8 gText_UnusedColoredYesNo[] = _(
+const u8 gText_CommunicationStandby5[] = _("つうしんたいきちゅうです");
+const u8 gText_UnusedColoredYesNo[] = _(
     "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}はい\n"
     "いいえ");
-ALIGNED(1) const u8 gText_UnusedTextColors[] = _("{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}");
+const u8 gText_UnusedTextColors[] = _("{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}");
 
 // The JP slots retain leading space glyphs and their six zero padding bytes.
-ALIGNED(1) const u8 gText_UnusedArrowPatterns[3][10] =
+const u8 gText_UnusedArrowPatterns[3][10] =
 {
     _("▶\n　"),
     _("　\n▶"),
     _("　\n　"),
 };
 
-ALIGNED(1) static const u8 sBgAnim_PaletteControl[][4] =
+static const u8 sBgAnim_PaletteControl[][4] =
 {
     {  0, 12, 1, 6 },
     { 13, 36, 5, 2 },
@@ -88,7 +88,7 @@ ALIGNED(1) static const u8 sBgAnim_PaletteControl[][4] =
     { 37, 49, 1, 6 },
 };
 
-ALIGNED(1) static const u8 sBgAnim_PalIndexes[][16] = {
+static const u8 sBgAnim_PalIndexes[][16] = {
     {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0 },
     {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  2,  0,  0 },
     {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  2,  3,  0,  0 },

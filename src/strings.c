@@ -4,24 +4,24 @@
 #include "item_menu.h"
 #include "constants/songs.h"
 
-const u8 gText_ExpandedPlaceholder_Empty[] __attribute__((aligned(1), used)) = _("");
-const u8 gText_ExpandedPlaceholder_Kun[] __attribute__((aligned(1), used)) = _("くん");
-const u8 gText_ExpandedPlaceholder_Chan[] __attribute__((aligned(1), used)) = _("ちゃん");
-const u8 gText_ExpandedPlaceholder_Sapphire[] __attribute__((aligned(1), used)) = _("サファイア");
-const u8 gText_ExpandedPlaceholder_Ruby[] __attribute__((aligned(1), used)) = _("ルビー");
-const u8 gText_ExpandedPlaceholder_Emerald[] __attribute__((aligned(1), used)) = _("エメラルド");
-const u8 gText_ExpandedPlaceholder_Aqua[] __attribute__((aligned(1), used)) = _("アクア");
-const u8 gText_ExpandedPlaceholder_Magma[] __attribute__((aligned(1), used)) = _("マグマ");
-const u8 gText_ExpandedPlaceholder_Archie[] __attribute__((aligned(1), used)) = _("アオギリ");
-const u8 gText_ExpandedPlaceholder_Maxie[] __attribute__((aligned(1), used)) = _("マツブサ");
-const u8 gText_ExpandedPlaceholder_Kyogre[] __attribute__((aligned(1), used)) = _("カイオーガ");
-const u8 gText_ExpandedPlaceholder_Groudon[] __attribute__((aligned(1), used)) = _("グラードン");
-const u8 gText_ExpandedPlaceholder_Brendan[] __attribute__((aligned(1), used)) = _("ユウキ");
-const u8 gText_ExpandedPlaceholder_May[] __attribute__((aligned(1), used)) = _("ハルカ");
+const u8 gText_ExpandedPlaceholder_Empty[] __attribute__((used)) = _("");
+const u8 gText_ExpandedPlaceholder_Kun[] __attribute__((used)) = _("くん");
+const u8 gText_ExpandedPlaceholder_Chan[] __attribute__((used)) = _("ちゃん");
+const u8 gText_ExpandedPlaceholder_Sapphire[] __attribute__((used)) = _("サファイア");
+const u8 gText_ExpandedPlaceholder_Ruby[] __attribute__((used)) = _("ルビー");
+const u8 gText_ExpandedPlaceholder_Emerald[] __attribute__((used)) = _("エメラルド");
+const u8 gText_ExpandedPlaceholder_Aqua[] __attribute__((used)) = _("アクア");
+const u8 gText_ExpandedPlaceholder_Magma[] __attribute__((used)) = _("マグマ");
+const u8 gText_ExpandedPlaceholder_Archie[] __attribute__((used)) = _("アオギリ");
+const u8 gText_ExpandedPlaceholder_Maxie[] __attribute__((used)) = _("マツブサ");
+const u8 gText_ExpandedPlaceholder_Kyogre[] __attribute__((used)) = _("カイオーガ");
+const u8 gText_ExpandedPlaceholder_Groudon[] __attribute__((used)) = _("グラードン");
+const u8 gText_ExpandedPlaceholder_Brendan[] __attribute__((used)) = _("ユウキ");
+const u8 gText_ExpandedPlaceholder_May[] __attribute__((used)) = _("ハルカ");
 
-const u8 gText_EggNickname[] __attribute__((aligned(1), used)) = _("タマゴ");
-const u8 gText_Pokemon[] __attribute__((aligned(1), used)) = _("ポケモン");
-const u8 gText_ProfBirchMatchCallName[] __attribute__((aligned(1), used)) = _("オダマキ");
+const u8 gText_EggNickname[] __attribute__((used)) = _("タマゴ");
+const u8 gText_Pokemon[] __attribute__((used)) = _("ポケモン");
+const u8 gText_ProfBirchMatchCallName[] __attribute__((used)) = _("オダマキ");
 
 // Font 0 renders the JP character-transform hint as ゛゜大小.
 

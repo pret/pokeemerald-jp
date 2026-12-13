@@ -87,7 +87,7 @@ static EWRAM_DATA struct MailRead *sMailRead = NULL;
 
 // JP mail-reader data keeps its native 0x0857AEB4-0x0857B0B8 order.
 
-const struct BgTemplate sMailBgTemplates[] ALIGNED(1) =
+const struct BgTemplate sMailBgTemplates[] =
 {
     {
         .bg = 0,
@@ -118,7 +118,7 @@ const struct BgTemplate sMailBgTemplates[] ALIGNED(1) =
     },
 };
 
-const struct WindowTemplate sMailWindowTemplates[] ALIGNED(1) =
+const struct WindowTemplate sMailWindowTemplates[] =
 {
     {
         .bg = 0,
@@ -142,15 +142,15 @@ const struct WindowTemplate sMailWindowTemplates[] ALIGNED(1) =
 };
 
 // The fourth byte is the original alignment byte before the u16 table.
-const u8 sMailTextColors[4] ALIGNED(1) = { 0, 10, 11, 0 };
+const u8 sMailTextColors[4] = { 0, 10, 11, 0 };
 
-const u16 sMailBgColors[][2] ALIGNED(1) =
+const u16 sMailBgColors[][2] =
 {
     { 0x6ACD, 0x51A5 },
     { 0x45FC, 0x38D4 },
 };
 
-const struct MailGraphics sMailGraphics[] ALIGNED(1) =
+const struct MailGraphics sMailGraphics[] =
 {
     {
         .palette = gMailPalette_Orange,
@@ -250,14 +250,14 @@ const struct MailGraphics sMailGraphics[] ALIGNED(1) =
     },
 };
 
-static const struct MailLineLayout sLineLayouts_Wide[] ALIGNED(1) =
+static const struct MailLineLayout sLineLayouts_Wide[] =
 {
     { .numEasyChatWords = 3, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
     { .numEasyChatWords = 3, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
     { .numEasyChatWords = 3, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
 };
 
-const struct MailLayout sMailLayouts_Wide[] ALIGNED(1) =
+const struct MailLayout sMailLayouts_Wide[] =
 {
     { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
     { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
@@ -273,7 +273,7 @@ const struct MailLayout sMailLayouts_Wide[] ALIGNED(1) =
     { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Wide },
 };
 
-static const struct MailLineLayout sLineLayouts_Tall[] ALIGNED(1) =
+static const struct MailLineLayout sLineLayouts_Tall[] =
 {
     { .numEasyChatWords = 2, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
     { .numEasyChatWords = 2, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
@@ -282,7 +282,7 @@ static const struct MailLineLayout sLineLayouts_Tall[] ALIGNED(1) =
     { .numEasyChatWords = 1, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
 };
 
-const struct MailLayout sMailLayouts_Tall[] ALIGNED(1) =
+const struct MailLayout sMailLayouts_Tall[] =
 {
     { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
     { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
@@ -298,7 +298,7 @@ const struct MailLayout sMailLayouts_Tall[] ALIGNED(1) =
     { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
 };
 
-const u8 sMailFromText[] ALIGNED(1) = _("　より");
+const u8 sMailFromText[] = _("　より");
 
 static void CB2_InitMailRead(void);
 static void BufferMailText(void);

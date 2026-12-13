@@ -289,12 +289,12 @@ static const u16 sQuizLadyPrizes[] =
 
 // Favor Lady data
 
-ALIGNED(1) const u8 gText_FavorLady_Slippery[] = _("すべすべ");
-ALIGNED(1) const u8 gText_FavorLady_Roundish[] = _("まるまる");
-ALIGNED(1) const u8 gText_FavorLady_Whamish[] = _("バキバキ");
-ALIGNED(1) const u8 gText_FavorLady_Shiny[] = _("ピカピカ");
-ALIGNED(1) const u8 gText_FavorLady_Sticky[] = _("ねばねば");
-ALIGNED(1) const u8 gText_FavorLady_Pointy[] = _("ちくちく");
+const u8 gText_FavorLady_Slippery[] = _("すべすべ");
+const u8 gText_FavorLady_Roundish[] = _("まるまる");
+const u8 gText_FavorLady_Whamish[] = _("バキバキ");
+const u8 gText_FavorLady_Shiny[] = _("ピカピカ");
+const u8 gText_FavorLady_Sticky[] = _("ねばねば");
+const u8 gText_FavorLady_Pointy[] = _("ちくちく");
 
 static const u8 *const sFavorLadyRequests[] =
 {
@@ -438,12 +438,12 @@ static const u16 sFavorLadyPrizes[] =
     ITEM_PP_MAX
 };
 
-ALIGNED(1) const u8 gText_QuizLady_Lady[] = _("おねえ");
-ALIGNED(1) const u8 gText_ContestLady_Handsome[] = _("ハンサム");
-ALIGNED(1) const u8 gText_ContestLady_Vinny[] = _("ジョバンニ");
-ALIGNED(1) const u8 gText_ContestLady_Moreme[] = _("もあもあ");
-ALIGNED(1) const u8 gText_ContestLady_Ironhard[] = _("てつ");
-ALIGNED(1) const u8 gText_ContestLady_Muscle[] = _("きんにくん");
+const u8 gText_QuizLady_Lady[] = _("おねえ");
+const u8 gText_ContestLady_Handsome[] = _("ハンサム");
+const u8 gText_ContestLady_Vinny[] = _("ジョバンニ");
+const u8 gText_ContestLady_Moreme[] = _("もあもあ");
+const u8 gText_ContestLady_Ironhard[] = _("てつ");
+const u8 gText_ContestLady_Muscle[] = _("きんにくん");
 
 static const u8 *const sContestLadyMonNames[] =
 {
@@ -454,11 +454,11 @@ static const u8 *const sContestLadyMonNames[] =
     [CONTEST_CATEGORY_TOUGH]  = gText_ContestLady_Muscle
 };
 
-ALIGNED(1) const u8 gText_ContestLady_Coolness[] = _("かっこよ");
-ALIGNED(1) const u8 gText_ContestLady_Beauty[] = _("うつくし");
-ALIGNED(1) const u8 gText_ContestLady_Cuteness[] = _("かわい");
-ALIGNED(1) const u8 gText_ContestLady_Smartness[] = _("かしこ");
-ALIGNED(1) const u8 gText_ContestLady_Toughness[] = _("たくまし");
+const u8 gText_ContestLady_Coolness[] = _("かっこよ");
+const u8 gText_ContestLady_Beauty[] = _("うつくし");
+const u8 gText_ContestLady_Cuteness[] = _("かわい");
+const u8 gText_ContestLady_Smartness[] = _("かしこ");
+const u8 gText_ContestLady_Toughness[] = _("たくまし");
 
 static const u8 *const sContestLadyCategoryNames[] =
 {

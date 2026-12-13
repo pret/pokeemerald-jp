@@ -40,7 +40,7 @@ static void Task_EnterCaveTransition2(u8 taskId);
 static void Task_EnterCaveTransition3(u8 taskId);
 static void Task_EnterCaveTransition4(u8 taskId);
 
-static const struct FlashStruct sTransitionTypes[] ALIGNED(1) =
+static const struct FlashStruct sTransitionTypes[] =
 {
     {MAP_TYPE_TOWN,        MAP_TYPE_UNDERGROUND,  TRUE, FALSE, DoEnterCaveTransition},
     {MAP_TYPE_CITY,        MAP_TYPE_UNDERGROUND,  TRUE, FALSE, DoEnterCaveTransition},
@@ -61,11 +61,11 @@ static const struct FlashStruct sTransitionTypes[] ALIGNED(1) =
     {},
 };
 
-static const u16 sCaveTransitionPalette_White[] ALIGNED(1) = INCGFX_U16("graphics/cave_transition/white.pal", ".gbapal");
-static const u16 sCaveTransitionPalette_Black[] ALIGNED(1) = INCGFX_U16("graphics/cave_transition/black.pal", ".gbapal");
-static const u16 sCaveTransitionPalette_Enter[] ALIGNED(1) = INCGFX_U16("graphics/cave_transition/enter.pal", ".gbapal");
-static const u32 sCaveTransitionTilemap[] ALIGNED(1) = INCGFX_U32("graphics/cave_transition/tilemap.bin", ".lz");
-static const u32 sCaveTransitionTiles[] ALIGNED(1) = INCGFX_U32("graphics/cave_transition/tiles.png", ".4bpp.lz");
+static const u16 sCaveTransitionPalette_White[] = INCGFX_U16("graphics/cave_transition/white.pal", ".gbapal");
+static const u16 sCaveTransitionPalette_Black[] = INCGFX_U16("graphics/cave_transition/black.pal", ".gbapal");
+static const u16 sCaveTransitionPalette_Enter[] = INCGFX_U16("graphics/cave_transition/enter.pal", ".gbapal");
+static const u32 sCaveTransitionTilemap[] = INCGFX_U32("graphics/cave_transition/tilemap.bin", ".lz");
+static const u32 sCaveTransitionTiles[] = INCGFX_U32("graphics/cave_transition/tiles.png", ".4bpp.lz");
 
 bool8 SetUpFieldMove_Flash(void)
 {

@@ -36,32 +36,32 @@ enum
     WIN_LOADING,
 };
 
-ALIGNED(1) const u8 gText_LinkStandby2[] = _(
+const u8 gText_LinkStandby2[] = _(
     "つうしん　たいき　ちゅう　です\n"
     "⋯⋯Bボタンで　キャンセル　します");
-ALIGNED(1) const u8 gText_PressAToLoadEvent[] = _(
+const u8 gText_PressAToLoadEvent[] = _(
     "Aボタンで　できごとを　よみこみます\n"
     "⋯⋯Bボタンで　キャンセル　します");
-ALIGNED(1) const u8 gText_LoadingEvent[] = _("できごとを　よみこみちゅう！！");
-ALIGNED(1) const u8 gText_DontRemoveCableTurnOff[] = _(
+const u8 gText_LoadingEvent[] = _("できごとを　よみこみちゅう！！");
+const u8 gText_DontRemoveCableTurnOff[] = _(
     "つうしんケーブルを　ぬかないで　ください\n"
     "でんげんを　きらないで　ください");
-ALIGNED(1) const u8 gText_EventSafelyLoaded[] = _(
+const u8 gText_EventSafelyLoaded[] = _(
     "できごとの　よみこみが\n"
     "せいじょうに　しゅうりょう　しました");
-ALIGNED(1) const u8 gText_MysteryEventIncorrectDevice[] = _(
+const u8 gText_MysteryEventIncorrectDevice[] = _(
     "せつぞく　できない　ききの　ようです\n"
     "ただしい　ききと　やりなおしてください");
-ALIGNED(1) const u8 gText_LoadErrorEndingSession[] = _(
+const u8 gText_LoadErrorEndingSession[] = _(
     "エラーがはっせいしました\n"
     "しゅうりょうします");
-ALIGNED(1) const u8 gText_MysteryEventPressA[] = _("Aボタンを　おしてください");
-ALIGNED(1) const u8 gText_MysteryEventConnected[] = _("つながりました");
-ALIGNED(1) const u8 gText_MysteryEventDataReceived[] = _("データを　じゅしんしました");
-ALIGNED(1) const u8 gText_MysteryEventSaveFailed[] = _("セーブできませんでした");
-ALIGNED(1) const u8 gText_MysteryEventSaveSucceeded[] = _("セーブできました");
-ALIGNED(1) const u8 gText_MysteryEventLoadFailed[] = _("ロードできませんでした");
-ALIGNED(1) const u8 gText_MysteryEventLoadSucceeded[] = _("ロードできました");
+const u8 gText_MysteryEventPressA[] = _("Aボタンを　おしてください");
+const u8 gText_MysteryEventConnected[] = _("つながりました");
+const u8 gText_MysteryEventDataReceived[] = _("データを　じゅしんしました");
+const u8 gText_MysteryEventSaveFailed[] = _("セーブできませんでした");
+const u8 gText_MysteryEventSaveSucceeded[] = _("セーブできました");
+const u8 gText_MysteryEventLoadFailed[] = _("ロードできませんでした");
+const u8 gText_MysteryEventLoadSucceeded[] = _("ロードできました");
 
 static const struct BgTemplate sBgTemplates[] =
 {

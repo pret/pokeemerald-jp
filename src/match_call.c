@@ -1074,12 +1074,12 @@ static void (*const sPopulateMatchCallStringVarFuncs[])(int, u8 *) =
     [STR_FRONTIER_STREAK]  = PopulateBattleFrontierStreak,
 };
 
-ALIGNED(1) const u8 gText_Kira[] = _("ナツ");
-ALIGNED(1) const u8 gText_Amy[] = _("クミ");
-ALIGNED(1) const u8 gText_John[] = _("ゲン");
-ALIGNED(1) const u8 gText_Roy[] = _("コウ");
-ALIGNED(1) const u8 gText_Gabby[] = _("マリ");
-ALIGNED(1) const u8 gText_Anna[] = _("ミホ");
+const u8 gText_Kira[] = _("ナツ");
+const u8 gText_Amy[] = _("クミ");
+const u8 gText_John[] = _("ゲン");
+const u8 gText_Roy[] = _("コウ");
+const u8 gText_Gabby[] = _("マリ");
+const u8 gText_Anna[] = _("ミホ");
 
 static const struct MultiTrainerMatchCallText sMultiTrainerMatchCallTexts[] =
 {

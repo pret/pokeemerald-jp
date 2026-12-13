@@ -46,7 +46,7 @@ static void MCB2_FieldUpdateRegionMap(void);
 static void FieldUpdateRegionMap(void);
 static void PrintRegionMapSecName(void);
 
-ALIGNED(1) const u8 gText_Hoenn[] = _("ホウエンちほう");
+const u8 gText_Hoenn[] = _("ホウエンちほう");
 
 static const struct BgTemplate sFieldRegionMapBgTemplates[] = {
     {

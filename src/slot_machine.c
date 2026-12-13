@@ -4965,7 +4965,7 @@ void AllocDigitalDisplayGfx(void)
 // JP interleaves graphics with the reel and display tables.
 #include "data/graphics/slot_machine.h"
 
-static const struct BgTemplate sBgTemplates[4] ALIGNED(1) =
+static const struct BgTemplate sBgTemplates[4] =
 {
     {
         .bg = 0,
@@ -5005,7 +5005,7 @@ static const struct BgTemplate sBgTemplates[4] ALIGNED(1) =
     },
 };
 
-static const struct WindowTemplate sWindowTemplates[] ALIGNED(1) =
+static const struct WindowTemplate sWindowTemplates[] =
 {
     {
         .bg = 0,
@@ -5213,42 +5213,42 @@ static void (*const sDigitalDisplayTasks[])(struct Task *task) =
     DigitalDisplay_Idle,
 };
 
-static const u8 sReelTimeAuraColors[] ALIGNED(1) =
+static const u8 sReelTimeAuraColors[] =
 {
     16, 0,
 };
 
-static const u16 sReelTimeDuckOffsets[] ALIGNED(1) =
+static const u16 sReelTimeDuckOffsets[] =
 {
     0, 0x40, 0x80, 0xC0,
 };
 
-static const s16 sDigitalDisplaySmokeXOffsets[] ALIGNED(1) =
+static const s16 sDigitalDisplaySmokeXOffsets[] =
 {
     4, -4, 4, -4,
 };
 
-static const s16 sDigitalDisplaySmokeYOffsets[] ALIGNED(1) =
+static const s16 sDigitalDisplaySmokeYOffsets[] =
 {
     4, 4, -4, -4,
 };
 
-static const s16 sDigitalDisplayRegBonusXOffsets[] ALIGNED(1) =
+static const s16 sDigitalDisplayRegBonusXOffsets[] =
 {
      0, -40, 0, 0, 48, 0, 24, 0,
 };
 
-static const s16 sDigitalDisplayRegBonusYOffsets[] ALIGNED(1) =
+static const s16 sDigitalDisplayRegBonusYOffsets[] =
 {
     -32, 0, -32, -48, 0, -48, 0, -48,
 };
 
-static const s16 sDigitalDisplayRegBonusDelays[] ALIGNED(1) =
+static const s16 sDigitalDisplayRegBonusDelays[] =
 {
     16, 12, 16, 0, 0, 4, 8, 8,
 };
 
-static const s16 sDigitalDisplayBigBonusOffsets[] ALIGNED(1) =
+static const s16 sDigitalDisplayBigBonusOffsets[] =
 {
     160, 192, 224, 104, 80, 64, 48, 24,
 };
@@ -5277,14 +5277,14 @@ static const u8 sReelTimeSymbols[] = {
     1, 0, 5, 4, 3, 2, 0
 };
 
-static const s16 sInitialReelPositions[NUM_REELS][2] ALIGNED(1) =
+static const s16 sInitialReelPositions[NUM_REELS][2] =
 {
     [LEFT_REEL]   = {0,  6},
     [MIDDLE_REEL] = {0, 10},
     [RIGHT_REEL]  = {0,  2}
 };
 
-static const u8 sSpecialDrawOdds[NUM_SLOT_MACHINE_IDS][MAX_BET] ALIGNED(1) =
+static const u8 sSpecialDrawOdds[NUM_SLOT_MACHINE_IDS][MAX_BET] =
 {
     [SLOT_MACHINE_UNLUCKIEST] = {1, 1, 12},
     [SLOT_MACHINE_UNLUCKIER]  = {1, 1, 14},
@@ -5294,7 +5294,7 @@ static const u8 sSpecialDrawOdds[NUM_SLOT_MACHINE_IDS][MAX_BET] ALIGNED(1) =
     [SLOT_MACHINE_LUCKIEST]   = {3, 3, 16}
 };
 
-static const u8 sBiasProbabilities_Special[][NUM_SLOT_MACHINE_IDS] ALIGNED(1) =
+static const u8 sBiasProbabilities_Special[][NUM_SLOT_MACHINE_IDS] =
 {
     {
         // Probabilities for BIAS_STRAIGHT_7
@@ -5325,7 +5325,7 @@ static const u8 sBiasProbabilities_Special[][NUM_SLOT_MACHINE_IDS] ALIGNED(1) =
     }
 };
 
-static const u8 sBiasProbabilities_Regular[][NUM_SLOT_MACHINE_IDS] ALIGNED(1) =
+static const u8 sBiasProbabilities_Regular[][NUM_SLOT_MACHINE_IDS] =
 {
     {
         // Probabilities for BIAS_POWER
@@ -5374,7 +5374,7 @@ static const u8 sBiasProbabilities_Regular[][NUM_SLOT_MACHINE_IDS] ALIGNED(1) =
     }
 };
 
-static const u8 sReelTimeProbabilities_NormalGame[][17] ALIGNED(1) =
+static const u8 sReelTimeProbabilities_NormalGame[][17] =
 {
     {243, 243, 243,  80,  80,  80,  80,  40,  40,  40,  40,  40,  40,   5,   5,   5,   5},  // 0 spins
     {  5,   5,   5, 150, 150, 150, 150, 130, 130, 130, 130, 130, 130, 100, 100, 100,   5},  // 1 spin
@@ -5384,7 +5384,7 @@ static const u8 sReelTimeProbabilities_NormalGame[][17] ALIGNED(1) =
     {  1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   1,   6}   // 5 spins
 };
 
-static const u8 sReelTimeProbabilities_LuckyGame[][17] ALIGNED(1) =
+static const u8 sReelTimeProbabilities_LuckyGame[][17] =
 {
     { 243, 243, 243, 200, 200, 200, 200, 160, 160, 160, 160, 160, 160,  70,  70,  70,   5},  // 0 spins
     {   5,   5,   5,  25,  25,  25,  25,   5,   5,   5,   5,   5,   5,   2,   2,   2,   6},  // 1 spin
@@ -5398,7 +5398,7 @@ static const u16 sReelTimeExplodeProbability[] = {
     128, 175, 200, 225, 256
 };
 
-static const u16 sReelTimeSpeed_Probabilities[][2] ALIGNED(1) =
+static const u16 sReelTimeSpeed_Probabilities[][2] =
 {
     {10,  5},
     {10, 10},
@@ -5407,7 +5407,7 @@ static const u16 sReelTimeSpeed_Probabilities[][2] ALIGNED(1) =
     {10, 35}
 };
 
-static const u16 sQuarterSpeed_ProbabilityBoost[] ALIGNED(1) =
+static const u16 sQuarterSpeed_ProbabilityBoost[] =
 {
     0, 5, 10, 15, 20
 };
@@ -5423,12 +5423,12 @@ static const u8 sBiasSymbols[] = {
     SYMBOL_7_RED    // BIAS_STRAIGHT_7
 };
 
-static const u16 sBiasesSpecial[] ALIGNED(1) =
+static const u16 sBiasesSpecial[] =
 {
     BIAS_STRAIGHT_7, BIAS_REELTIME, BIAS_MIXED_7
 };
 
-static const u16 sBiasesRegular[] ALIGNED(1) =
+static const u16 sBiasesRegular[] =
 {
     BIAS_POWER, BIAS_AZURILL, BIAS_LOTAD, BIAS_CHERRY, BIAS_REPLAY
 };
@@ -5468,7 +5468,7 @@ static const u16 sSlotPayouts[] = {
     [MATCH_BLUE_7]        = 300,
 };
 
-static const s16 sDigitalDisplay_SpriteCoords[][2] ALIGNED(1) =
+static const s16 sDigitalDisplay_SpriteCoords[][2] =
 {
     [DIG_DISPINFO_INSERT] = { 208, 56},
     [DIG_DISPINFO_STOP_S] = { 184,  0},
@@ -5507,7 +5507,7 @@ static const s16 sDigitalDisplay_SpriteCoords[][2] ALIGNED(1) =
     [DIG_DISPINFO_A_BUTTON_START] = { 0, 0} // Initially offscreen
 };
 
-static const SpriteCallback sDigitalDisplay_SpriteCallbacks[] ALIGNED(1) =
+static const SpriteCallback sDigitalDisplay_SpriteCallbacks[] =
 {
     [DIG_DISPINFO_INSERT]            = SpriteCB_DigitalDisplay_Static,
     [DIG_DISPINFO_STOP_S]            = SpriteCB_DigitalDisplay_Stop,
@@ -5634,7 +5634,7 @@ static void (*const sDigitalDisplaySceneExitCallbacks[])(void) = {
     [DIG_DISPLAY_BONUS_BIG]  = EndDigitalDisplayScene_Win
 };
 
-static const struct OamData sOam_8x8 ALIGNED(1) =
+static const struct OamData sOam_8x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -5651,7 +5651,7 @@ static const struct OamData sOam_8x8 ALIGNED(1) =
     .affineParam = 0,
 };
 
-static const struct OamData sOam_8x16 ALIGNED(1) =
+static const struct OamData sOam_8x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -5668,7 +5668,7 @@ static const struct OamData sOam_8x16 ALIGNED(1) =
     .affineParam = 0,
 };
 
-static const struct OamData sOam_16x16 ALIGNED(1) =
+static const struct OamData sOam_16x16 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -5685,7 +5685,7 @@ static const struct OamData sOam_16x16 ALIGNED(1) =
     .affineParam = 0,
 };
 
-static const struct OamData sOam_16x32 ALIGNED(1) =
+static const struct OamData sOam_16x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -5702,7 +5702,7 @@ static const struct OamData sOam_16x32 ALIGNED(1) =
     .affineParam = 0,
 };
 
-static const struct OamData sOam_32x32 ALIGNED(1) =
+static const struct OamData sOam_32x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -5719,7 +5719,7 @@ static const struct OamData sOam_32x32 ALIGNED(1) =
     .affineParam = 0,
 };
 
-static const struct OamData sOam_32x64 ALIGNED(1) =
+static const struct OamData sOam_32x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -5736,7 +5736,7 @@ static const struct OamData sOam_32x64 ALIGNED(1) =
     .affineParam = 0,
 };
 
-static const struct OamData sOam_64x32 ALIGNED(1) =
+static const struct OamData sOam_64x32 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -5753,7 +5753,7 @@ static const struct OamData sOam_64x32 ALIGNED(1) =
     .affineParam = 0,
 };
 
-static const struct OamData sOam_64x64 ALIGNED(1) =
+static const struct OamData sOam_64x64 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -5770,7 +5770,7 @@ static const struct OamData sOam_64x64 ALIGNED(1) =
     .affineParam = 0,
 };
 
-static const struct SpriteFrameImage sImageTable_ReelTimeNumbers[] ALIGNED(1) =
+static const struct SpriteFrameImage sImageTable_ReelTimeNumbers[] =
 {
     { gSlotMachineReelTimeNumber0, 0x80 },
     { gSlotMachineReelTimeNumber1, 0x80 },
@@ -5780,159 +5780,159 @@ static const struct SpriteFrameImage sImageTable_ReelTimeNumbers[] ALIGNED(1) =
     { gSlotMachineReelTimeNumber5, 0x80 },
 };
 
-static const struct SpriteFrameImage sImageTable_ReelTimeShadow[] ALIGNED(1) =
+static const struct SpriteFrameImage sImageTable_ReelTimeShadow[] =
 { {gSlotMachineReelTimeShadow, 0x200} };
 
-static const struct SpriteFrameImage sImageTable_ReelTimeNumberGap[] ALIGNED(1) =
+static const struct SpriteFrameImage sImageTable_ReelTimeNumberGap[] =
 { {gSlotMachineReelTimeNumberGap_Gfx, 0x40} };
 
-static const struct SpriteFrameImage sImageTable_ReelTimeBolt[] ALIGNED(1) =
+static const struct SpriteFrameImage sImageTable_ReelTimeBolt[] =
 {
     { gSlotMachineReelTimeBolt0, 0x100 },
     { gSlotMachineReelTimeBolt1, 0x100 },
 };
 
-static const struct SpriteFrameImage sImageTable_ReelTimePikachuAura[] ALIGNED(1) =
+static const struct SpriteFrameImage sImageTable_ReelTimePikachuAura[] =
 { {gSlotMachineReelTimePikaAura, 0x400} };
 
-static const struct SpriteFrameImage sImageTable_ReelTimeExplosion[] ALIGNED(1) =
+static const struct SpriteFrameImage sImageTable_ReelTimeExplosion[] =
 {
     { gSlotMachineReelTimeExplosion0, 0x200 },
     { gSlotMachineReelTimeExplosion1, 0x200 },
 };
 
-static const struct SpriteFrameImage sImageTable_ReelTimeDuck[] ALIGNED(1) =
+static const struct SpriteFrameImage sImageTable_ReelTimeDuck[] =
 { {gSlotMachineReelTimeDuck, 0x20} };
 
-static const struct SpriteFrameImage sImageTable_ReelTimeSmoke[] ALIGNED(1) =
+static const struct SpriteFrameImage sImageTable_ReelTimeSmoke[] =
 { {gSlotMachineReelTimeSmoke, 0x80} };
 
-static const struct SpriteFrameImage sImageTable_PikaPowerBolt[] ALIGNED(1) =
+static const struct SpriteFrameImage sImageTable_PikaPowerBolt[] =
 { {gSlotMachinePikaPowerBolt, 0x20} };
 
-static const union AnimCmd sAnim_SingleFrame[] ALIGNED(1) =
+static const union AnimCmd sAnim_SingleFrame[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ReelTimeDuck[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimeDuck[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_ReelTimePikachu_Still[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimePikachu_Still[] =
 {
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ReelTimePikachu_ChargingSlow[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimePikachu_ChargingSlow[] =
 {
     ANIMCMD_FRAME(1, 16),
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_ReelTimePikachu_ChargingMedium[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimePikachu_ChargingMedium[] =
 {
     ANIMCMD_FRAME(1, 8),
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_ReelTimePikachu_ChargingFast[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimePikachu_ChargingFast[] =
 {
     ANIMCMD_FRAME(1, 4),
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_ReelTimePikachu_Cheering[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimePikachu_Cheering[] =
 {
     ANIMCMD_FRAME(2, 32),
     ANIMCMD_FRAME(3, 32),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_ReelTimePikachu_FellOver[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimePikachu_FellOver[] =
 {
     ANIMCMD_FRAME(4, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ReelTimeNumber_0[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimeNumber_0[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ReelTimeNumber_1[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimeNumber_1[] =
 {
     ANIMCMD_FRAME(1, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ReelTimeNumber_2[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimeNumber_2[] =
 {
     ANIMCMD_FRAME(2, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ReelTimeNumber_3[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimeNumber_3[] =
 {
     ANIMCMD_FRAME(3, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ReelTimeNumber_4[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimeNumber_4[] =
 {
     ANIMCMD_FRAME(4, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ReelTimeNumber_5[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimeNumber_5[] =
 {
     ANIMCMD_FRAME(5, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_ReelTimeBolt[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimeBolt[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(1, 4),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_ReelTimeExplosion[] ALIGNED(1) =
+static const union AnimCmd sAnim_ReelTimeExplosion[] =
 {
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_FRAME(1, 16),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_AButton_Flashing[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_AButton_Flashing[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_FRAME(1, 30),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_AButton_Static[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_AButton_Static[] =
 {
     ANIMCMD_FRAME(1, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_DPad_Flashing[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_DPad_Flashing[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_FRAME(1, 30),
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_Pokeball_Rocking[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_Pokeball_Rocking[] =
 {
     ANIMCMD_FRAME(0, 16),
     ANIMCMD_FRAME(1, 16),
@@ -5941,53 +5941,53 @@ static const union AnimCmd sAnim_DigitalDisplay_Pokeball_Rocking[] ALIGNED(1) =
     ANIMCMD_JUMP(0)
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_Pokeball_Static[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_Pokeball_Static[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_Number_1[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_Number_1[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_Number_2[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_Number_2[] =
 {
     ANIMCMD_FRAME(1, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_Number_3[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_Number_3[] =
 {
     ANIMCMD_FRAME(2, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_Number_4[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_Number_4[] =
 {
     ANIMCMD_FRAME(3, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd sAnim_DigitalDisplay_Number_5[] ALIGNED(1) =
+static const union AnimCmd sAnim_DigitalDisplay_Number_5[] =
 {
     ANIMCMD_FRAME(4, 1),
     ANIMCMD_END
 };
 
-static const union AnimCmd *const sAnims_SingleFrame[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_SingleFrame[] =
 {
     sAnim_SingleFrame
 };
 
-static const union AnimCmd *const sAnims_ReelTimeDuck[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_ReelTimeDuck[] =
 {
     sAnim_ReelTimeDuck
 };
 
-static const union AnimCmd *const sAnims_ReelTimePikachu[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_ReelTimePikachu[] =
 {
     sAnim_ReelTimePikachu_Still,
     sAnim_ReelTimePikachu_ChargingSlow,
@@ -5997,7 +5997,7 @@ static const union AnimCmd *const sAnims_ReelTimePikachu[] ALIGNED(1) =
     sAnim_ReelTimePikachu_FellOver
 };
 
-static const union AnimCmd *const sAnims_ReelTimeNumbers[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_ReelTimeNumbers[] =
 {
     sAnim_ReelTimeNumber_0,
     sAnim_ReelTimeNumber_1,
@@ -6007,34 +6007,34 @@ static const union AnimCmd *const sAnims_ReelTimeNumbers[] ALIGNED(1) =
     sAnim_ReelTimeNumber_5
 };
 
-static const union AnimCmd *const sAnims_ReelTimeBolt[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_ReelTimeBolt[] =
 {
     sAnim_ReelTimeBolt
 };
 
-static const union AnimCmd *const sAnims_ReelTimeExplosion[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_ReelTimeExplosion[] =
 {
     sAnim_ReelTimeExplosion
 };
 
-static const union AnimCmd *const sAnims_DigitalDisplay_AButton[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_DigitalDisplay_AButton[] =
 {
     sAnim_DigitalDisplay_AButton_Flashing,
     sAnim_DigitalDisplay_AButton_Static
 };
 
-static const union AnimCmd *const sAnims_DigitalDisplay_DPad[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_DigitalDisplay_DPad[] =
 {
     sAnim_DigitalDisplay_DPad_Flashing
 };
 
-static const union AnimCmd *const sAnims_DigitalDisplay_Pokeball[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_DigitalDisplay_Pokeball[] =
 {
     sAnim_DigitalDisplay_Pokeball_Rocking,
     sAnim_DigitalDisplay_Pokeball_Static
 };
 
-static const union AnimCmd *const sAnims_DigitalDisplay_Number[] ALIGNED(1) =
+static const union AnimCmd *const sAnims_DigitalDisplay_Number[] =
 {
     sAnim_DigitalDisplay_Number_1,
     sAnim_DigitalDisplay_Number_2,
@@ -6043,7 +6043,7 @@ static const union AnimCmd *const sAnims_DigitalDisplay_Number[] ALIGNED(1) =
     sAnim_DigitalDisplay_Number_5
 };
 
-static const union AffineAnimCmd sAffineAnim_ReelTimeSmoke[] ALIGNED(1) =
+static const union AffineAnimCmd sAffineAnim_ReelTimeSmoke[] =
 {
     AFFINEANIMCMD_FRAME(16, 16, 0, 0),
     AFFINEANIMCMD_LOOP(0),
@@ -6052,12 +6052,12 @@ static const union AffineAnimCmd sAffineAnim_ReelTimeSmoke[] ALIGNED(1) =
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd *const sAffineAnims_ReelTimeSmoke[] ALIGNED(1) =
+static const union AffineAnimCmd *const sAffineAnims_ReelTimeSmoke[] =
 {
     sAffineAnim_ReelTimeSmoke
 };
 
-static const union AffineAnimCmd sAffineAnim_PikaPowerBolt[] ALIGNED(1) =
+static const union AffineAnimCmd sAffineAnim_PikaPowerBolt[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 8, 32),
     AFFINEANIMCMD_FRAME(0, 0, 6, 32),
@@ -6071,12 +6071,12 @@ static const union AffineAnimCmd sAffineAnim_PikaPowerBolt[] ALIGNED(1) =
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd *const sAffineAnims_PikaPowerBolt[] ALIGNED(1) =
+static const union AffineAnimCmd *const sAffineAnims_PikaPowerBolt[] =
 {
     sAffineAnim_PikaPowerBolt
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelSymbol ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelSymbol =
 {
     .tileTag = GFXTAG_SYMBOLS_START,
     .paletteTag = PALTAG_REEL,
@@ -6087,7 +6087,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelSymbol ALIGNED(1) =
     .callback = SpriteCB_ReelSymbol
 };
 
-static const struct SpriteTemplate sSpriteTemplate_CoinNumber ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_CoinNumber =
 {
     .tileTag = GFXTAG_NUMBERS_START,
     .paletteTag = PALTAG_MISC,
@@ -6098,7 +6098,7 @@ static const struct SpriteTemplate sSpriteTemplate_CoinNumber ALIGNED(1) =
     .callback = SpriteCB_CoinNumber
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelBackground ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelBackground =
 {
     .tileTag = GFXTAG_REEL_BG,
     .paletteTag = PALTAG_REEL,
@@ -6109,7 +6109,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelBackground ALIGNED(1) =
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimePikachu ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimePikachu =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_REEL_TIME_PIKACHU,
@@ -6120,7 +6120,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimePikachu ALIGNED(1) =
     .callback = SpriteCB_ReelTimePikachu
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimeMachineAntennae ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimeMachineAntennae =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_REEL_TIME_MISC,
@@ -6131,7 +6131,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimeMachineAntennae ALIGN
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimeMachine ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimeMachine =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_REEL_TIME_MACHINE,
@@ -6142,7 +6142,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimeMachine ALIGNED(1) =
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_BrokenReelTimeMachine ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_BrokenReelTimeMachine =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_REEL_TIME_MACHINE,
@@ -6153,7 +6153,7 @@ static const struct SpriteTemplate sSpriteTemplate_BrokenReelTimeMachine ALIGNED
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimeNumbers ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimeNumbers =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_MISC,
@@ -6164,7 +6164,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimeNumbers ALIGNED(1) =
     .callback = SpriteCB_ReelTimeNumbers
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimeShadow ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimeShadow =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_MISC,
@@ -6175,7 +6175,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimeShadow ALIGNED(1) =
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimeNumberGap ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimeNumberGap =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_MISC,
@@ -6186,7 +6186,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimeNumberGap ALIGNED(1) 
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimeBolt ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimeBolt =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_MISC,
@@ -6197,7 +6197,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimeBolt ALIGNED(1) =
     .callback = SpriteCB_ReelTimeBolt
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimePikachuAura ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimePikachuAura =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_PIKA_AURA,
@@ -6208,7 +6208,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimePikachuAura ALIGNED(1
     .callback = SpriteCB_ReelTimePikachuAura
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimeExplosion ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimeExplosion =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_EXPLOSION,
@@ -6219,7 +6219,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimeExplosion ALIGNED(1) 
     .callback = SpriteCB_ReelTimeExplosion
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimeDuck ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimeDuck =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_MISC,
@@ -6230,7 +6230,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimeDuck ALIGNED(1) =
     .callback = SpriteCB_ReelTimeDuck
 };
 
-static const struct SpriteTemplate sSpriteTemplate_ReelTimeSmoke ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_ReelTimeSmoke =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_MISC,
@@ -6241,7 +6241,7 @@ static const struct SpriteTemplate sSpriteTemplate_ReelTimeSmoke ALIGNED(1) =
     .callback = SpriteCB_ReelTimeSmoke
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Reel ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Reel =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6252,7 +6252,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Reel ALIGNED(1
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Time ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Time =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6263,7 +6263,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Time ALIGNED(1
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Insert ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Insert =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6274,7 +6274,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Insert ALIGNED
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Stop ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Stop =
 {
     .tileTag = GFXTAG_STOP,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6285,7 +6285,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Stop ALIGNED(1
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Win ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Win =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6296,7 +6296,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Win ALIGNED(1)
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Lose ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Lose =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6307,7 +6307,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Lose ALIGNED(1
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Bonus ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Bonus =
 {
     .tileTag = GFXTAG_BONUS,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6318,7 +6318,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Bonus ALIGNED(
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Big ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Big =
 {
     .tileTag = GFXTAG_BIG,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6329,7 +6329,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Big ALIGNED(1)
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Reg ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Reg =
 {
     .tileTag = GFXTAG_REG,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6340,7 +6340,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Reg ALIGNED(1)
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_AButton ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_AButton =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6351,7 +6351,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_AButton ALIGNE
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Smoke ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Smoke =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6362,7 +6362,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Smoke ALIGNED(
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Number ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Number =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6373,7 +6373,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Number ALIGNED
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Pokeball ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Pokeball =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6384,7 +6384,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_Pokeball ALIGN
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_DPad ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_DPad =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_DIG_DISPLAY,
@@ -6395,7 +6395,7 @@ static const struct SpriteTemplate sSpriteTemplate_DigitalDisplay_DPad ALIGNED(1
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_PikaPowerBolt ALIGNED(1) =
+static const struct SpriteTemplate sSpriteTemplate_PikaPowerBolt =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_MISC,
@@ -6406,7 +6406,7 @@ static const struct SpriteTemplate sSpriteTemplate_PikaPowerBolt ALIGNED(1) =
     .callback = SpriteCB_PikaPowerBolt
 };
 
-static const struct Subsprite sSubsprites_ReelBackground[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_ReelBackground[] =
 {
     {
         .x = -64,
@@ -6442,12 +6442,12 @@ static const struct Subsprite sSubsprites_ReelBackground[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_ReelBackground[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_ReelBackground[] =
 {
     {ARRAY_COUNT(sSubsprites_ReelBackground), sSubsprites_ReelBackground}
 };
 
-static const struct Subsprite sSubsprites_ReelTimeMachineAntennae[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_ReelTimeMachineAntennae[] =
 {
     {
         .x = -32,
@@ -6499,12 +6499,12 @@ static const struct Subsprite sSubsprites_ReelTimeMachineAntennae[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_ReelTimeMachineAntennae[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_ReelTimeMachineAntennae[] =
 {
     {ARRAY_COUNT(sSubsprites_ReelTimeMachineAntennae), sSubsprites_ReelTimeMachineAntennae}
 };
 
-static const struct Subsprite sSubsprites_ReelTimeMachine[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_ReelTimeMachine[] =
 {
     {
         .x = -32,
@@ -6532,12 +6532,12 @@ static const struct Subsprite sSubsprites_ReelTimeMachine[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_ReelTimeMachine[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_ReelTimeMachine[] =
 {
     {ARRAY_COUNT(sSubsprites_ReelTimeMachine), sSubsprites_ReelTimeMachine}
 };
 
-static const struct Subsprite sSubsprites_BrokenReelTimeMachine[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_BrokenReelTimeMachine[] =
 {
     {
         .x = -32,
@@ -6581,12 +6581,12 @@ static const struct Subsprite sSubsprites_BrokenReelTimeMachine[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_BrokenReelTimeMachine[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_BrokenReelTimeMachine[] =
 {
     {ARRAY_COUNT(sSubsprites_BrokenReelTimeMachine), sSubsprites_BrokenReelTimeMachine}
 };
 
-static const struct Subsprite sSubsprites_ReelTimeShadow[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_ReelTimeShadow[] =
 {
     {
         .x = -32,
@@ -6622,12 +6622,12 @@ static const struct Subsprite sSubsprites_ReelTimeShadow[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_ReelTimeShadow[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_ReelTimeShadow[] =
 {
     {ARRAY_COUNT(sSubsprites_ReelTimeShadow), sSubsprites_ReelTimeShadow}
 };
 
-static const struct Subsprite sSubsprites_ReelTimeNumberGap[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_ReelTimeNumberGap[] =
 {
     {
         .x = -8,
@@ -6655,12 +6655,12 @@ static const struct Subsprite sSubsprites_ReelTimeNumberGap[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_ReelTimeNumberGap[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_ReelTimeNumberGap[] =
 {
     {ARRAY_COUNT(sSubsprites_ReelTimeNumberGap), sSubsprites_ReelTimeNumberGap}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_Reel[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_Reel[] =
 {
     {
         .x = -32,
@@ -6704,12 +6704,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_Reel[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Reel[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Reel[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_Reel), sSubsprites_DigitalDisplay_Reel}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_Time[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_Time[] =
 {
     {
         .x = -32,
@@ -6745,12 +6745,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_Time[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Time[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Time[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_Time), sSubsprites_DigitalDisplay_Time}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_Insert[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_Insert[] =
 {
     {
         .x = -32,
@@ -6786,12 +6786,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_Insert[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Insert[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Insert[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_Insert), sSubsprites_DigitalDisplay_Insert}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_Unused1[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_Unused1[] =
 {
     {
         .x = -32,
@@ -6827,12 +6827,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_Unused1[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Unused1[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Unused1[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_Unused1), sSubsprites_DigitalDisplay_Unused1}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_Win[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_Win[] =
 {
     {
         .x = -32,
@@ -6884,12 +6884,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_Win[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Win[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Win[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_Win), sSubsprites_DigitalDisplay_Win}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_SmokeBig[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_SmokeBig[] =
 {
     {
         .x = -16,
@@ -6901,7 +6901,7 @@ static const struct Subsprite sSubsprites_DigitalDisplay_SmokeBig[] ALIGNED(1) =
     }
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_SmokeSmall[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_SmokeSmall[] =
 {
     {
         .x = -8,
@@ -6913,13 +6913,13 @@ static const struct Subsprite sSubsprites_DigitalDisplay_SmokeSmall[] ALIGNED(1)
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Smoke[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Smoke[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_SmokeBig),   sSubsprites_DigitalDisplay_SmokeBig},
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_SmokeSmall), sSubsprites_DigitalDisplay_SmokeSmall}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_Pokeball[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_Pokeball[] =
 {
     {
         .x = -24,
@@ -7019,12 +7019,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_Pokeball[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Pokeball[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_Pokeball[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_Pokeball), sSubsprites_DigitalDisplay_Pokeball}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_DPad[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_DPad[] =
 {
     {
         .x = -16,
@@ -7052,12 +7052,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_DPad[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_DPad[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_DPad[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_DPad), sSubsprites_DigitalDisplay_DPad}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_StopS[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_StopS[] =
 {
     {
         .x = -8,
@@ -7077,12 +7077,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_StopS[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_StopS[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_StopS[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_StopS), sSubsprites_DigitalDisplay_StopS}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_StopT[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_StopT[] =
 {
     {
         .x = -8,
@@ -7102,12 +7102,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_StopT[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_StopT[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_StopT[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_StopT), sSubsprites_DigitalDisplay_StopT}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_StopO[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_StopO[] =
 {
     {
         .x = -8,
@@ -7127,12 +7127,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_StopO[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_StopO[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_StopO[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_StopO), sSubsprites_DigitalDisplay_StopO}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_StopP[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_StopP[] =
 {
     {
         .x = -8,
@@ -7152,12 +7152,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_StopP[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_StopP[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_StopP[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_StopP), sSubsprites_DigitalDisplay_StopP}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_BonusB[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_BonusB[] =
 {
     {
         .x = -8,
@@ -7177,12 +7177,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_BonusB[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusB[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusB[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_BonusB), sSubsprites_DigitalDisplay_BonusB}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_BonusO[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_BonusO[] =
 {
     {
         .x = -4,
@@ -7202,12 +7202,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_BonusO[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusO[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusO[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_BonusO), sSubsprites_DigitalDisplay_BonusO}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_BonusN[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_BonusN[] =
 {
     {
         .x = -8,
@@ -7227,12 +7227,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_BonusN[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusN[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusN[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_BonusN), sSubsprites_DigitalDisplay_BonusN}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_BonusU[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_BonusU[] =
 {
     {
         .x = -4,
@@ -7252,12 +7252,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_BonusU[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusU[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusU[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_BonusU), sSubsprites_DigitalDisplay_BonusU}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_BonusS[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_BonusS[] =
 {
     {
         .x = -8,
@@ -7277,12 +7277,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_BonusS[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusS[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BonusS[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_BonusS), sSubsprites_DigitalDisplay_BonusS}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_BigB[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_BigB[] =
 {
     {
         .x = -12,
@@ -7334,12 +7334,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_BigB[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BigB[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BigB[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_BigB), sSubsprites_DigitalDisplay_BigB}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_BigI[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_BigI[] =
 {
     {
         .x = -8,
@@ -7367,12 +7367,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_BigI[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BigI[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BigI[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_BigI), sSubsprites_DigitalDisplay_BigI}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_BigG[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_BigG[] =
 {
     {
         .x = -12,
@@ -7424,12 +7424,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_BigG[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BigG[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_BigG[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_BigG), sSubsprites_DigitalDisplay_BigG}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_RegR[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_RegR[] =
 {
     {
         .x = -12,
@@ -7481,12 +7481,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_RegR[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_RegR[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_RegR[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_RegR), sSubsprites_DigitalDisplay_RegR}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_RegE[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_RegE[] =
 {
     {
         .x = -8,
@@ -7514,12 +7514,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_RegE[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_RegE[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_RegE[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_RegE), sSubsprites_DigitalDisplay_RegE}
 };
 
-static const struct Subsprite sSubsprites_DigitalDisplay_RegG[] ALIGNED(1) =
+static const struct Subsprite sSubsprites_DigitalDisplay_RegG[] =
 {
     {
         .x = -12,
@@ -7571,12 +7571,12 @@ static const struct Subsprite sSubsprites_DigitalDisplay_RegG[] ALIGNED(1) =
     }
 };
 
-static const struct SubspriteTable sSubspriteTable_DigitalDisplay_RegG[] ALIGNED(1) =
+static const struct SubspriteTable sSubspriteTable_DigitalDisplay_RegG[] =
 {
     {ARRAY_COUNT(sSubsprites_DigitalDisplay_RegG), sSubsprites_DigitalDisplay_RegG}
 };
 
-static const struct SpriteTemplate *const sSpriteTemplates_DigitalDisplay[NUM_DIG_DISPLAY_SPRITES] ALIGNED(1) =
+static const struct SpriteTemplate *const sSpriteTemplates_DigitalDisplay[NUM_DIG_DISPLAY_SPRITES] =
 {
     [DIG_SPRITE_REEL]      = &sSpriteTemplate_DigitalDisplay_Reel,
     [DIG_SPRITE_TIME]      = &sSpriteTemplate_DigitalDisplay_Time,
@@ -7606,7 +7606,7 @@ static const struct SpriteTemplate *const sSpriteTemplates_DigitalDisplay[NUM_DI
     [DIG_SPRITE_EMPTY]     = &gDummySpriteTemplate
 };
 
-static const struct SubspriteTable *const sSubspriteTables_DigitalDisplay[NUM_DIG_DISPLAY_SPRITES] ALIGNED(1) =
+static const struct SubspriteTable *const sSubspriteTables_DigitalDisplay[NUM_DIG_DISPLAY_SPRITES] =
 {
     [DIG_SPRITE_REEL]      = sSubspriteTable_DigitalDisplay_Reel,
     [DIG_SPRITE_TIME]      = sSubspriteTable_DigitalDisplay_Time,
@@ -7636,7 +7636,7 @@ static const struct SubspriteTable *const sSubspriteTables_DigitalDisplay[NUM_DI
     [DIG_SPRITE_EMPTY]     = NULL
 };
 
-static const struct SpriteSheet sSlotMachineSpriteSheets[22] ALIGNED(1) =
+static const struct SpriteSheet sSlotMachineSpriteSheets[22] =
 {
     { .data = gSlotMachineReelSymbol1Tiles, .size = 0x200, .tag = GFXTAG_7_RED },
     { .data = gSlotMachineReelSymbol2Tiles, .size = 0x200, .tag = GFXTAG_7_BLUE },
@@ -7664,26 +7664,26 @@ static const struct SpriteSheet sSlotMachineSpriteSheets[22] ALIGNED(1) =
     {},
 };
 
-static const u8 *const sReelBackground_Tilemap ALIGNED(1) =
+static const u8 *const sReelBackground_Tilemap =
 gSlotMachineReelBackground_Tilemap;
 
-ALIGNED(1) const u16 gSlotMachineReelSymbols_Pal[] = INCGFX_U16("graphics/slot_machine/reel_symbols/1.png", ".gbapal");
+const u16 gSlotMachineReelSymbols_Pal[] = INCGFX_U16("graphics/slot_machine/reel_symbols/1.png", ".gbapal");
 
-ALIGNED(1) const u16 gSlotMachineReelTimePikachu_Pal[] = INCGFX_U16("graphics/slot_machine/reel_time_pikachu.png", ".gbapal");
+const u16 gSlotMachineReelTimePikachu_Pal[] = INCGFX_U16("graphics/slot_machine/reel_time_pikachu.png", ".gbapal");
 
-ALIGNED(1) const u16 gSlotMachineReelTimeMisc_Pal[] = INCGFX_U16("graphics/slot_machine/shadow.png", ".gbapal");
+const u16 gSlotMachineReelTimeMisc_Pal[] = INCGFX_U16("graphics/slot_machine/shadow.png", ".gbapal");
 
-ALIGNED(1) const u16 gSlotMachineReelTimeMachine_Pal[] = INCGFX_U16("graphics/slot_machine/reel_time_machine.png", ".gbapal");
+const u16 gSlotMachineReelTimeMachine_Pal[] = INCGFX_U16("graphics/slot_machine/reel_time_machine.png", ".gbapal");
 
-ALIGNED(1) const u16 gSlotMachineMisc_Pal[] = INCGFX_U16("graphics/slot_machine/smoke.png", ".gbapal");
+const u16 gSlotMachineMisc_Pal[] = INCGFX_U16("graphics/slot_machine/smoke.png", ".gbapal");
 
-ALIGNED(1) const u16 gSlotMachineReelTimeExplosion_Pal[] = INCGFX_U16("graphics/slot_machine/reel_time_explosion/0.png", ".gbapal");
+const u16 gSlotMachineReelTimeExplosion_Pal[] = INCGFX_U16("graphics/slot_machine/reel_time_explosion/0.png", ".gbapal");
 
-ALIGNED(1) const u16 gSlotMachineDigitalDisplay_Pal[] = INCGFX_U16("graphics/slot_machine/digital_display.png", ".gbapal");
+const u16 gSlotMachineDigitalDisplay_Pal[] = INCGFX_U16("graphics/slot_machine/digital_display.png", ".gbapal");
 
-ALIGNED(1) const u16 gSlotMachineMenu_Pal[] = INCGFX_U16("graphics/slot_machine/menu.png", ".gbapal");
+const u16 gSlotMachineMenu_Pal[] = INCGFX_U16("graphics/slot_machine/menu.png", ".gbapal");
 
-static const u16 sUnusedColors[] ALIGNED(1) =
+static const u16 sUnusedColors[] =
 {
     RGB(27, 27, 27),
     RGB(8, 11, 26),
@@ -7697,19 +7697,19 @@ static const u16 sUnusedColors[] ALIGNED(1) =
     RGB(29, 15, 0),
 };
 
-static const u16 sMiddleRowLit_Pal[] ALIGNED(1) =
+static const u16 sMiddleRowLit_Pal[] =
 {RGB(17, 28, 31)};
 
-static const u16 sTopRowLit_Pal[] ALIGNED(1) =
+static const u16 sTopRowLit_Pal[] =
 {RGB(31, 29, 16)};
 
-static const u16 sBottomRowt_Pal[] ALIGNED(1) =
+static const u16 sBottomRowt_Pal[] =
 {RGB(31, 29, 16)};
 
-static const u16 sNWSEDiagLit_Pal[] ALIGNED(1) =
+static const u16 sNWSEDiagLit_Pal[] =
 {RGB(31, 21, 18)};
 
-static const u16 sNESWDiagLit_Pal[] ALIGNED(1) =
+static const u16 sNESWDiagLit_Pal[] =
 {RGB(31, 21, 18)};
 
 static const u16 *const sLitMatchLinePalTable[NUM_MATCH_LINES] = {
@@ -7746,13 +7746,13 @@ static const u8 sBetToMatchLineIds[MAX_BET][2] =
 
 static const u8 sMatchLinesPerBet[MAX_BET] = { 1, 2, 2 };
 
-static const u16 sFlashingLightsInside_Pal[] ALIGNED(1) =
+static const u16 sFlashingLightsInside_Pal[] =
 INCGFX_U16("graphics/slot_machine/flashing_lights_inside.pal", ".gbapal");
 
-static const u16 sFlashingLightsMiddle_Pal[] ALIGNED(1) =
+static const u16 sFlashingLightsMiddle_Pal[] =
 INCGFX_U16("graphics/slot_machine/flashing_lights_middle.pal", ".gbapal");
 
-static const u16 sFlashingLightsOutside_Pal[] ALIGNED(1) =
+static const u16 sFlashingLightsOutside_Pal[] =
 INCGFX_U16("graphics/slot_machine/flashing_lights_outside.pal", ".gbapal");
 
 static const u16 *const sFlashingLightsPalTable[] = {
@@ -7763,16 +7763,16 @@ static const u16 *const sFlashingLightsPalTable[] = {
 
 static const u16 *const sSlotMachineMenu_Pal = {gSlotMachineMenu_Pal + 16};
 
-static const u16 sPokeballShining0_Pal[] ALIGNED(1) =
+static const u16 sPokeballShining0_Pal[] =
 INCGFX_U16("graphics/slot_machine/pokeball_shining_0.pal", ".gbapal");
 
-static const u16 sPokeballShining1_Pal[] ALIGNED(1) =
+static const u16 sPokeballShining1_Pal[] =
 INCGFX_U16("graphics/slot_machine/pokeball_shining_1.pal", ".gbapal");
 
-static const u16 sPokeballShining2_Pal[] ALIGNED(1) =
+static const u16 sPokeballShining2_Pal[] =
 INCGFX_U16("graphics/slot_machine/pokeball_shining_2.pal", ".gbapal");
 
-static const u16 *const sPokeballShiningPalTable[] ALIGNED(1) =
+static const u16 *const sPokeballShiningPalTable[] =
 {
     sPokeballShining0_Pal,          // Streak on left side of ball
     sPokeballShining1_Pal,          // Streak in middle of ball
@@ -7780,16 +7780,16 @@ static const u16 *const sPokeballShiningPalTable[] ALIGNED(1) =
     gSlotMachineDigitalDisplay_Pal, // Back to normal
 };
 
-static const u16 *const sDigitalDisplay_Pal ALIGNED(1) =
+static const u16 *const sDigitalDisplay_Pal =
 gSlotMachineDigitalDisplay_Pal;
 
-static const u16 sUnkPalette[16] ALIGNED(1) =
+static const u16 sUnkPalette[16] =
 {
     [1] = RGB_WHITEALPHA,
     [3] = RGB(8, 8, 8),
 };
 
-static const struct SpritePalette sSlotMachineSpritePalettes[] ALIGNED(1) =
+static const struct SpritePalette sSlotMachineSpritePalettes[] =
 {
     { .data = gSlotMachineReelSymbols_Pal,       .tag = PALTAG_REEL},
     { .data = gSlotMachineReelTimePikachu_Pal,   .tag = PALTAG_REEL_TIME_PIKACHU},
@@ -7802,30 +7802,30 @@ static const struct SpritePalette sSlotMachineSpritePalettes[] ALIGNED(1) =
     {}
 };
 
-ALIGNED(1) const u32 gSlotMachineDigitalDisplay_Gfx[] = INCGFX_U32("graphics/slot_machine/digital_display.png", ".4bpp.lz");
+const u32 gSlotMachineDigitalDisplay_Gfx[] = INCGFX_U32("graphics/slot_machine/digital_display.png", ".4bpp.lz");
 
-static const u32 sReelTimeGfx[] ALIGNED(1) =
+static const u32 sReelTimeGfx[] =
 INCGFX_U32("graphics/slot_machine/reel_time_gfx.4bpp", ".lz");
 
-ALIGNED(1) const u32 gSlotMachineMenu_Gfx[] = INCGFX_U32("graphics/slot_machine/menu.png", ".4bpp.lz");
+const u32 gSlotMachineMenu_Gfx[] = INCGFX_U32("graphics/slot_machine/menu.png", ".4bpp.lz");
 
-ALIGNED(1) const u16 gSlotMachineMenu_Tilemap[] = INCBIN_U16("graphics/slot_machine/menu.bin");
+const u16 gSlotMachineMenu_Tilemap[] = INCBIN_U16("graphics/slot_machine/menu.bin");
 
 static const u16 sReelTimeWindow_Tilemap[] = INCBIN_U16("graphics/slot_machine/reel_time_window.bin");
 
-ALIGNED(1) const u16 gSlotMachineInfoBox_Tilemap[] = INCBIN_U16("graphics/slot_machine/info_box.bin");
+const u16 gSlotMachineInfoBox_Tilemap[] = INCBIN_U16("graphics/slot_machine/info_box.bin");
 
 static const u16 sEmptyTilemap[] = {0};
 
-ALIGNED(1) const u8 gText_QuitTheGame[] = _("ゲームを　やめますか？");
-ALIGNED(1) const u8 gText_YouveGot9999Coins[] = _(
+const u8 gText_QuitTheGame[] = _("ゲームを　やめますか？");
+const u8 gText_YouveGot9999Coins[] = _(
     "コインが　9999まい\n"
     "たまって　います");
-ALIGNED(1) const u8 gText_YouveRunOutOfCoins[] = _(
+const u8 gText_YouveRunOutOfCoins[] = _(
     "コインが　ありません\n"
     "ゲームを　しゅうりょうします");
-ALIGNED(1) const u8 gText_YouDontHaveThreeCoins[] = _("コインが　3まい　ありません！");
-ALIGNED(1) const u8 gText_ReelTimeHelp[] = __(
+const u8 gText_YouDontHaveThreeCoins[] = _("コインが　3まい　ありません！");
+const u8 gText_ReelTimeHelp[] = __(
     "BDタイム\n"
     "じっくり　ねらえば　どんな　マークも\n"
     "とめられる　チャンスゲームだ！\n"

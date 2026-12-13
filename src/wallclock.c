@@ -88,9 +88,9 @@ const u32 gWallClock_Gfx[] ALIGNED(4) = INCGFX_U32("graphics/wallclock/clock.png
 
 static const u32 sHand_Gfx[] = INCGFX_U32("graphics/wallclock/hand.png", ".4bpp.lz");
 
-ALIGNED(1) const u8 gText_IsThisTheCorrectTime[] = _("この　じかんで　よろしいですか？");
-ALIGNED(1) const u8 gText_Cancel4[] = _("けってい");
-ALIGNED(1) const u8 gText_Confirm3[] = _("もどる　");
+const u8 gText_IsThisTheCorrectTime[] = _("この　じかんで　よろしいですか？");
+const u8 gText_Cancel4[] = _("けってい");
+const u8 gText_Confirm3[] = _("もどる　");
 
 static const u16 sTextPrompt_Pal[] = INCGFX_U16("graphics/wallclock/text_prompt.pal", ".gbapal"); // for "Cancel" or "Confirm"
 

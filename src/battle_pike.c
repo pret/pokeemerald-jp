@@ -3902,7 +3902,7 @@ static const u16 sNPCSpeeches[][EASY_CHAT_BATTLE_WORDS_COUNT] __attribute__((ali
     {EC_WORD_HUH_QUES, EC_WORD_HUH_QUES, EC_WORD_EXCL, EC_MOVE2(TOXIC), EC_WORD_BEING, EC_WORD_DON_T},
 };
 
-static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __attribute__((aligned(1), used)) =
+static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __attribute__((used)) =
 {
     [FRONTIER_FACILITY_TOWER] = {35, 70, 35, 1},
     [FRONTIER_FACILITY_DOME] = {4, 9, 5, 0},
@@ -3946,7 +3946,7 @@ static void (*const sBattlePikeFunctions[])(void) __attribute__((aligned(4), use
     [BATTLE_PIKE_FUNC_INIT] = InitPikeChallenge,
 };
 
-static const u8 sRoomTypeHints[] __attribute__((aligned(1), used)) = {
+static const u8 sRoomTypeHints[] __attribute__((used)) = {
     PIKE_HINT_PEOPLE,     // PIKE_ROOM_SINGLE_BATTLE
     PIKE_HINT_PEOPLE,     // PIKE_ROOM_HEAL_FULL
     PIKE_HINT_WHISPERING, // PIKE_ROOM_NPC
@@ -3958,7 +3958,7 @@ static const u8 sRoomTypeHints[] __attribute__((aligned(1), used)) = {
     PIKE_HINT_BRAIN,      // PIKE_ROOM_BRAIN
 };
 
-static const u8 sNumMonsToHealBeforePikeQueen[][3] __attribute__((aligned(1), used)) =
+static const u8 sNumMonsToHealBeforePikeQueen[][3] __attribute__((used)) =
 {
     {2, 1, 0},
     {2, 0, 1},

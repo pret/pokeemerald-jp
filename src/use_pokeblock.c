@@ -33,10 +33,10 @@ enum
 #define TAG_UP_DOWN   0
 #define TAG_CONDITION 1
 
-ALIGNED(1) const u16 gUsePokeblockUpDown_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/updown.png", ".gbapal");
-ALIGNED(1) const u8 gUsePokeblockUpDown_Gfx[] = INCGFX_U8("graphics/pokeblock/use_screen/updown.png", ".4bpp");
-ALIGNED(1) const u32 gUsePokeblockCondition_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/condition.png", ".4bpp.lz");
-ALIGNED(1) const u16 gUsePokeblockCondition_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/condition.png", ".gbapal");
+const u16 gUsePokeblockUpDown_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/updown.png", ".gbapal");
+const u8 gUsePokeblockUpDown_Gfx[] = INCGFX_U8("graphics/pokeblock/use_screen/updown.png", ".4bpp");
+const u32 gUsePokeblockCondition_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/condition.png", ".4bpp.lz");
+const u16 gUsePokeblockCondition_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/condition.png", ".gbapal");
 const u16 gUnusedPokenavMenu_Pal[16] ALIGNED(4) =
 {
     RGB(0, 12, 0), RGB(29, 31, 29), RGB(2, 28, 21), RGB(1, 31, 30),
@@ -115,7 +115,7 @@ const u16 gUnusedPokenavBackdrop_Pal[16] ALIGNED(4) =
 const u16 gUnusedPokenavBackdrop_Gfx[] ALIGNED(4) = INCGFX_U16("graphics/pokenav/unused/backdrop.png", ".4bpp");
 const u32 gUnusedPokenavBackdrop_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/pokenav/unused/backdrop.bin", ".lz");
 
-static const u32 sMonFrame_Pal[] ALIGNED(1) = INCBIN_U32("graphics/pokeblock/use_screen/mon_frame_pal.bin");
+static const u32 sMonFrame_Pal[] = INCBIN_U32("graphics/pokeblock/use_screen/mon_frame_pal.bin");
 
 const u16 gUnusedPokenavMonFrame_Pal[16] ALIGNED(4) =
 {
@@ -125,10 +125,10 @@ const u16 gUnusedPokenavMonFrame_Pal[16] ALIGNED(4) =
     RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
 };
 
-static const u32 sMonFrame_Gfx[] ALIGNED(1) = INCGFX_U32("graphics/pokeblock/use_screen/mon_frame.png", ".4bpp");
-static const u32 sMonFrame_Tilemap[] ALIGNED(1) = INCGFX_U32("graphics/pokeblock/use_screen/mon_frame.bin", ".lz");
+static const u32 sMonFrame_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/mon_frame.png", ".4bpp");
+static const u32 sMonFrame_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/mon_frame.bin", ".lz");
 
-ALIGNED(1) const u16 gUsePokeblockGraph_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/graph.png", ".gbapal");
+const u16 gUsePokeblockGraph_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/graph.png", ".gbapal");
 const u16 gUnusedPokenavGraphAlternate_Pal[2][16] ALIGNED(4) =
 {
     {
@@ -144,8 +144,8 @@ const u16 gUnusedPokenavGraphAlternate_Pal[2][16] ALIGNED(4) =
         RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(23, 27, 30),
     },
 };
-ALIGNED(1) const u32 gUsePokeblockGraph_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.png", ".4bpp.lz", "-num_tiles 125");
-ALIGNED(1) const u32 gUsePokeblockGraph_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.bin", ".lz");
+const u32 gUsePokeblockGraph_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.png", ".4bpp.lz", "-num_tiles 125");
+const u32 gUsePokeblockGraph_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.bin", ".lz");
 const u16 gUnusedPokenavConditionFrameCorner_Tilemap[2][2] ALIGNED(4) =
 {
     {0x22F3, 0x22F4},
@@ -159,7 +159,7 @@ const u16 gUnusedPokenavConditionFrame_Tilemap[4][9] ALIGNED(4) =
     {0x22FB, 0x22FC, 0x22FC, 0x22FC, 0x22FC, 0x22FC, 0x22FC, 0x22FC, 0x26FB},
 };
 // JP uses an 11-column tilemap patch; the US owner retains this palette name.
-ALIGNED(1) const u16 gUsePokeblockNatureWin_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/nature.pal", ".gbapal");
+const u16 gUsePokeblockNatureWin_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/nature.pal", ".gbapal");
 const u16 gUnusedPokenavGraph_Pal[16] ALIGNED(4) =
 {
     RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
@@ -168,7 +168,7 @@ const u16 gUnusedPokenavGraph_Pal[16] ALIGNED(4) =
     RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
 };
 
-static const u32 sGraphData_Tilemap[] ALIGNED(1) = INCGFX_U32("graphics/pokeblock/use_screen/graph_data.bin", ".lz");
+static const u32 sGraphData_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/graph_data.bin", ".lz");
 
 void SpriteCB_Condition(struct Sprite *sprite);
 

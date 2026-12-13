@@ -17,8 +17,6 @@
 #include "constants/songs.h"
 #include "overworld.h"
 #include "fieldmap.h"
-
-
 extern void CB2_ShowDiploma(void);
 extern void CB2_ReturnToField(void);
 extern void CB2_ViewWallClock(void);
@@ -47,7 +45,6 @@ extern const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS];
 
 #include "window.h"
 #include "list_menu.h"
-COMMON_DATA struct ListMenuTemplate gScrollableMultichoice_ListMenuTemplate = {0};
 #include "constants/moves.h"
 static const u8 sAbnormalWeatherMapNumbers[16];
 static const u8 sPokeMarts[12][3];
@@ -82,6 +79,8 @@ extern void GetEreaderTrainerName(u8 *dest);
 #include "constants/characters.h"
 #include "constants/map_types.h"
 #include "constants/battle_frontier.h"
+
+COMMON_DATA struct ListMenuTemplate gScrollableMultichoice_ListMenuTemplate = {0};
 
 EWRAM_DATA bool8 gBikeCyclingChallenge = FALSE;
 EWRAM_DATA u8 gBikeCollisions = 0;
@@ -7439,7 +7438,7 @@ static const u16 sPokemonCenters_CurrentMap[] ALIGNED(2) =
     MAP_UNDEFINED,
 };
 
-const u8 sFanClubCounterIncrements[4] ALIGNED(1) =
+const u8 sFanClubCounterIncrements[4] =
 {
     [FANCOUNTER_DEFEATED_DRAKE]    = 2,
     [FANCOUNTER_BATTLED_AT_BASE]   = 1,
@@ -7447,7 +7446,7 @@ const u8 sFanClubCounterIncrements[4] ALIGNED(1) =
     [FANCOUNTER_USED_BATTLE_TOWER] = 1,
 };
 
-const u8 sFanClubGainOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] ALIGNED(1) =
+const u8 sFanClubGainOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] =
 {
     FANCLUB_MEMBER1,
     FANCLUB_MEMBER2,
@@ -7459,7 +7458,7 @@ const u8 sFanClubGainOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] ALIGNED(1) =
     FANCLUB_MEMBER8,
 };
 
-const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] ALIGNED(1) =
+const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] =
 {
     FANCLUB_MEMBER1,
     FANCLUB_MEMBER6,

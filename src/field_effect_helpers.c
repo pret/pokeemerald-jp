@@ -75,7 +75,7 @@ const u16 sBobbingIntervals[] =
 };
 
 // The JP ROM retains this unused duplicate of event_object_movement's tables.
-static const s8 sFigure8XOffsets[FIGURE_8_LENGTH] __attribute__((aligned(1), used)) =
+static const s8 sFigure8XOffsets[FIGURE_8_LENGTH] __attribute__((used)) =
 {
     1, 2, 2, 2, 2, 2, 2, 2,
     2, 2, 2, 1, 2, 2, 1, 2,
@@ -88,7 +88,7 @@ static const s8 sFigure8XOffsets[FIGURE_8_LENGTH] __attribute__((aligned(1), use
     0, 1, 0, 0, 0, 0, 0, 0,
 };
 
-static const s8 sFigure8YOffsets[FIGURE_8_LENGTH] __attribute__((aligned(1), used)) =
+static const s8 sFigure8YOffsets[FIGURE_8_LENGTH] __attribute__((used)) =
 {
      0,  0,  1,  0,  0,  1,  0,  0,
      1,  0,  1,  1,  0,  1,  1,  0,
