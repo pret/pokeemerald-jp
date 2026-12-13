@@ -1,15 +1,19 @@
 #include "global.h"
+#include "pokemon.h"
+#include "text.h"
 #include "malloc.h"
 #include "bg.h"
 #include "dodrio_berry_picking.h"
+#include "dynamic_placeholder_text_util.h"
 #include "event_data.h"
 #include "gpu_regs.h"
+#include "international_string_util.h"
 #include "item.h"
 #include "link.h"
 #include "link_rfu.h"
 #include "m4a.h"
 #include "palette.h"
-#include "pokemon.h"
+#include "minigame_countdown.h"
 #include "random.h"
 #include "save.h"
 #include "script.h"
@@ -17,7 +21,6 @@
 #include "string_util.h"
 #include "strings.h"
 #include "task.h"
-#include "text.h"
 #include "text_window.h"
 #include "window.h"
 #include "constants/items.h"
@@ -39,17 +42,39 @@
 #define MAX_FALL_DIST 10 // The number of times a berry needs to fall before hitting the ground
 #define EAT_FALL_DIST 7 // The number of times a berry needs to fall to be available to eat
 
-#define NUM_BERRY_COLUMNS 11
-#define NUM_STATUS_SQUARES 10
+enum {
+    BG_INTERFACE,
+    BG_TREE_LEFT,
+    BG_TREE_RIGHT,
+    BG_SCENERY
+};
 
 enum {
-    BERRY_BLUE,
-    BERRY_GREEN,
-    BERRY_GOLD,
-    BERRY_MISSED,
-    BERRY_PRIZE,
-    BERRY_IN_ROW,
-    NUM_BERRY_IDS
+    FUNC_INTRO,
+    FUNC_INIT_COUNTDOWN,
+    FUNC_COUNTDOWN,
+    FUNC_WAIT_START,
+    FUNC_PLAY_GAME,
+    FUNC_INIT_RESULTS,
+    FUNC_RESULTS,
+    FUNC_ASK_PLAY_AGAIN,
+    FUNC_END_LINK,
+    FUNC_EXIT,
+    FUNC_RESET_GAME,
+    FUNC_WAIT_END_GAME,
+};
+
+enum {
+    GFXFUNC_LOAD,
+    GFXFUNC_SHOW_NAMES,
+    GFXFUNC_SHOW_RESULTS,
+    GFXFUNC_MSG_PLAY_AGAIN,
+    GFXFUNC_MSG_SAVING,
+    GFXFUNC_MSG_COMM_STANDBY,
+    GFXFUNC_ERASE_MSG,
+    GFXFUNC_MSG_PLAYER_DROPPED,
+    GFXFUNC_STOP,
+    GFXFUNC_IDLE,
 };
 
 enum {
@@ -57,83 +82,6 @@ enum {
     PACKET_GAME_STATE,
     PACKET_PICK_STATE,
     PACKET_READY_END,
-};
-
-enum {
-    STATUS_YELLOW,
-    STATUS_GRAY,
-    STATUS_RED,
-};
-
-struct ReadyToStartPacket
-{
-    u8 id;
-    u8 filler[3];
-    u8 ready;
-};
-
-struct StatusBar
-{
-    u8 unused[12];
-    bool8 entered[NUM_STATUS_SQUARES];
-    s16 yChange[NUM_STATUS_SQUARES];
-    u16 spriteIds[NUM_STATUS_SQUARES];
-    u16 flashTimer;
-}; // size = 0x40
-
-struct PickStatePacket
-{
-    u8 id;
-    u8 ALIGNED(4) pickState;
-};
-
-struct ReadyToEndPacket
-{
-    u8 id;
-    bool32 ready;
-};
-
-struct GameStatePacket
-{
-    u8 id;
-    u8 fallDist_Col0:4;
-    u8 fallDist_Col1:4;
-    u16 fallDist_Col2:4;
-    u16 fallDist_Col3:4;
-    u16 fallDist_Col4:4;
-    u16 fallDist_Col5:4;
-    u16 fallDist_Col6:4;
-    u16 fallDist_Col7:4;
-    u16 fallDist_Col8:4;
-    u16 fallDist_Col9:4;
-    u16 berryId_Col0:2;
-    u16 berryId_Col1:2;
-    u16 berryId_Col2:2;
-    u16 berryId_Col3:2;
-    u16 berryId_Col4:2;
-    u16 berryId_Col5:2;
-    u16 berryId_Col6:2;
-    u16 berryId_Col7:2;
-    u8 berryId_Col8:2;
-    u8 berryId_Col9:2;
-    u8 pickState_Player1:2;
-    u8 pickState_Player2:2;
-    u8 pickState_Player3:2;
-    u8 pickState_Player4:2;
-    u8 pickState_Player5:2;
-    bool8 ateBerry_Player1:1;
-    bool8 ateBerry_Player2:1;
-    bool8 ateBerry_Player3:1;
-    bool8 ateBerry_Player4:1;
-    bool8 ateBerry_Player5:1;
-    u8 numGraySquares:5;
-    bool8 allReadyToEnd:1;
-    bool8 berriesFalling:1;
-    bool8 missedBerry_Player1:1;
-    bool8 missedBerry_Player2:1;
-    bool8 missedBerry_Player3:1;
-    bool8 missedBerry_Player4:1;
-    bool8 missedBerry_Player5:1;
 };
 
 enum {
@@ -152,6 +100,21 @@ enum {
 };
 
 enum {
+    BERRY_BLUE,
+    BERRY_GREEN,
+    BERRY_GOLD,
+    BERRY_MISSED,
+    BERRY_PRIZE,
+    BERRY_IN_ROW,
+    NUM_BERRY_IDS
+};
+
+#define NUM_BERRY_TYPES  4 // Blue, Green, Gold, and 'missed'
+
+ // Eaten anim comes after the normal & missed versions of other berries
+#define ANIM_EATEN (BERRY_MISSED * 2)
+
+enum {
     BERRYSTATE_NONE,
     BERRYSTATE_PICKED,   // Berry has been picked by a Dodrio, replaced with blue hit sprite (still falling)
     BERRYSTATE_EATEN,    // Berry has been eaten (after being picked), berry is gone now
@@ -166,12 +129,22 @@ enum {
     INPUTSTATE_BAD_MISS,
 };
 
+// Colors for status bar squares
+// Colored gray when a berry is missed
+// Flash red when few yellow squares remain
 enum {
-    PRIZE_RECEIVED,
-    PRIZE_FILLED_BAG,
-    PRIZE_NO_ROOM,
-    NO_PRIZE,
+    STATUS_YELLOW,
+    STATUS_GRAY,
+    STATUS_RED,
 };
+
+#define NUM_STATUS_SQUARES 10
+
+// Berries fall in predefined columns.
+// A total of 10 are available, though fewer will be used with < 5 players
+// The 11th column is a repeat of the 1st column wrapped around, so only
+// the values 0-9 are unique 'valid' columns
+#define NUM_BERRY_COLUMNS 11
 
 #define GFXTAG_DODRIO    0
 #define GFXTAG_STATUS    1
@@ -186,19 +159,9 @@ enum {
 #define PALTAG_CLOUD         6
 #define PALTAG_COUNTDOWN     8
 
+#define NUM_CLOUDS 2
+
 #define PLAYER_NONE 0xFF
-
-#define tState data[0]
-
-#define NUM_GFX_FUNCS 10
-
-enum
-{
-    COLORID_GRAY,
-    COLORID_RED,
-    COLORID_BLUE,
-    COLORID_GREEN,
-};
 
 struct DodrioGame_Gfx
 {
@@ -213,6 +176,15 @@ struct DodrioGame_Gfx
     u8 ALIGNED(4) playAgainState;
     void (*func)(void);
 }; // size = 0x302C
+
+struct StatusBar
+{
+    u8 unused[12];
+    bool8 entered[NUM_STATUS_SQUARES];
+    s16 yChange[NUM_STATUS_SQUARES];
+    u16 spriteIds[NUM_STATUS_SQUARES];
+    u16 flashTimer;
+}; // size = 0x40
 
 struct DodrioGame_Berries
 {
@@ -238,12 +210,11 @@ struct DodrioGame_Player
 
 // Because Dodrio is required for this minigame,
 // the only relevant information about the selected
-// Pokemon is whether or not it's shiny
+// Pokémon is whether or not it's shiny
 struct DodrioGame_MonInfo
 {
-    u8 isShiny;
-    u8 filler[3];
-}; // size = 0x4 (JP layout)
+    bool8 isShiny;
+};
 
 struct DodrioGame_ScoreResults
 {
@@ -312,17 +283,12 @@ EWRAM_DATA static u16 *sBerrySpriteIds[NUM_BERRY_COLUMNS] = {NULL};
 EWRAM_DATA static u16 *sBerryIconSpriteIds[NUM_BERRY_TYPES] = {NULL};
 EWRAM_DATA static struct StatusBar *sStatusBar = NULL;
 EWRAM_DATA static struct DodrioGame_Gfx *sGfx = NULL;
+
 static bool32 sExitingGame;
 
-extern const union AffineAnimCmd *const gDummySpriteAffineAnimTable[];
-
-
-void StartDodrioBerryPicking(u16 partyId, MainCallback exitCallback);
 static void ResetTasksAndSprites(void);
-static void InitDodrioGame(struct DodrioGame *game);
-static void Task_StartDodrioGame(u8 taskId);
-static void Task_DodrioGame_Leader(u8 taskId);
-static void Task_DodrioGame_Member(u8 taskId);
+static void InitDodrioGame(struct DodrioGame *);
+static void Task_StartDodrioGame(u8);
 static void DoGameIntro(void);
 static void InitCountdown(void);
 static void DoCountdown(void);
@@ -331,7 +297,6 @@ static void PlayGame_Leader(void);
 static void PlayGame_Member(void);
 static void WaitEndGame_Leader(void);
 static void WaitEndGame_Member(void);
-static bool32 AllLinkBlocksReceived(void);
 static void InitResults_Leader(void);
 static void InitResults_Member(void);
 static void DoResults(void);
@@ -339,10 +304,8 @@ static void AskPlayAgain(void);
 static void EndLink(void);
 static void ExitGame(void);
 static void ResetGame(void);
-static void Task_NewGameIntro(u8 taskId);
-static void Task_CommunicateMonInfo(u8 taskId);
-static void RecvLinkData_Gameplay(void);
-static void RecvLinkData_ReadyToEnd(void);
+static void Task_NewGameIntro(u8);
+static void Task_CommunicateMonInfo(u8);
 static void RecvLinkData_Leader(void);
 static void SendLinkData_Leader(void);
 static void RecvLinkData_Member(void);
@@ -351,132 +314,105 @@ static void HandleSound_Leader(void);
 static void HandleSound_Member(void);
 static void CB2_DodrioGame(void);
 static void VBlankCB_DodrioGame(void);
-static void InitMonInfo(struct DodrioGame_MonInfo *monInfo, struct Pokemon *mon);
-static void CreateTask_(TaskFunc func, u8 priority);
-static void CreateDodrioGameTask(TaskFunc func);
-static void SetGameFunc(u8 funcId);
+static void InitMonInfo(struct DodrioGame_MonInfo *, struct Pokemon *);
+static void CreateTask_(TaskFunc, u8);
+static void CreateDodrioGameTask(TaskFunc);
+static void SetGameFunc(u8);
 static bool32 SlideTreeBordersOut(void);
 static void InitFirstWaveOfBerries(void);
-static void HandlePickBerries(void);
-static bool32 TryPickBerry(u8 playerId, u8 pickState, u8 column);
+static bool32 TryPickBerry(u8, u8, u8);
 static void UpdateFallingBerries(void);
-static void UpdateBerrySprites(void);
-static void UpdateAllDodrioAnims(void);
-static void SetAllDodrioDisabled(void);
 static void UpdateGame_Leader(void);
 static void UpdateGame_Member(void);
-static void GetActiveBerryColumns(u8 numPlayers, u8 *berryStart, u8 *berryEnd);
+static void GetActiveBerryColumns(u8, u8 *, u8 *);
 static bool32 AllPlayersReadyToStart(void);
 static void ResetReadyToStart(void);
 static bool32 ReadyToEndGame_Leader(void);
 static bool32 ReadyToEndGame_Member(void);
-static void TryIncrementDifficulty(u8 playerId);
-static u8 GetPlayerIdAtColumn(u8 column);
-static u8 GetNewBerryId(u8 playerId, u8 column);
-static u8 GetNewBerryIdByDifficulty(u8 difficulty, u8 column);
-static bool32 IsTotalBerriesMissedOver10(u16 berryResults[MAX_RFU_PLAYERS][NUM_BERRY_IDS]);
-static void IncrementBerryResult(u8 berryIdArg, u8 column, u8 playerId);
-static void UpdateBerriesPickedInRow(bool32 picked);
+static void TryIncrementDifficulty(u8);
+static u8 GetPlayerIdAtColumn(u8);
+static u8 GetNewBerryId(u8, u8);
+static void IncrementBerryResult(u8, u8, u8);
+static void UpdateBerriesPickedInRow(bool32);
 static void SetMaxBerriesPickedInRow(void);
 static void ResetForPlayAgainPrompt(void);
 static void SetRandomPrize(void);
-static u32 GetBerriesPicked(u8 playerId);
 static void TryUpdateRecords(void);
-static u8 UpdatePickStateQueue(u8 pickState);
+static u8 UpdatePickStateQueue(u8);
 static void HandleWaitPlayAgainInput(void);
 static void ResetPickState(void);
-static u16 GetPrizeItemId(void);
-static u8 GetNumPlayers(void);
-static u8 *GetPlayerName(u8 playerId);
-static u16 GetBerryResult(u8 playerId, u8 berryId);
-static u32 GetScore(u8 playerId);
 static u32 GetHighestScore(void);
-static u16 GetHighestBerryResult(u8 berryId);
-static u32 GetScoreByRanking(u8 ranking);
-static u32 SetScoreResults(void);
-static void GetScoreResults(struct DodrioGame_ScoreResults *dst, u8 playerId);
-static u8 GetScoreRanking(u8 playerId);
-static u8 TryGivePrize(void);
-static u32 IncrementWithLimit(u32 num, u32 max);
-static u32 Min(u32 a, u32 b);
-static u8 GetPlayerIdByPos(u8 pos);
-void IsDodrioInParty(void);
-void ShowDodrioBerryPickingRecords(void);
-static void Task_ShowDodrioBerryPickingRecords(u8 taskId);
-static void PrintRecordsText(u8 windowId);
-static void SetNumPlayers(void);
-static void Debug_SetPlayerNamesAndResults(void);
-static void SendRfuPacket(u32 cmd);
-static u32 RecvPacket_ReadyToStart(u32 playerId);
-static void SendPacket_GameState(struct DodrioGame_Player *player,
-                          struct DodrioGame_PlayerCommData *player1,
-                          struct DodrioGame_PlayerCommData *player2,
-                          struct DodrioGame_PlayerCommData *player3,
-                          struct DodrioGame_PlayerCommData *player4,
-                          struct DodrioGame_PlayerCommData *player5,
-                          u8 numGraySquares,
-                          bool32 berriesFalling,
-                          bool32 allReadyToEnd);
-static bool32 RecvPacket_GameState(u32 playerId,
-                            struct DodrioGame_Player *player,
-                            struct DodrioGame_PlayerCommData *player1,
-                            struct DodrioGame_PlayerCommData *player2,
-                            struct DodrioGame_PlayerCommData *player3,
-                            struct DodrioGame_PlayerCommData *player4,
-                            struct DodrioGame_PlayerCommData *player5,
-                            u8 *numGraySquares,
-                            bool32 *berriesFalling,
-                            bool32 *allReadyToEnd);
-static void SendPacket_PickState(u8 pickState);
-static bool32 RecvPacket_PickState(u32 playerId, u8 *pickState);
-static void SendPacket_ReadyToEnd(bool32 ready);
-static bool32 RecvPacket_ReadyToEnd(u32 playerId);
+static void SendPacket_ReadyToStart(bool32);
+static void SendPacket_GameState(struct DodrioGame_Player *,
+                                 struct DodrioGame_PlayerCommData *,
+                                 struct DodrioGame_PlayerCommData *,
+                                 struct DodrioGame_PlayerCommData *,
+                                 struct DodrioGame_PlayerCommData *,
+                                 struct DodrioGame_PlayerCommData *,
+                                 u8 , bool32 , bool32 );
+static bool32 RecvPacket_GameState(u32,
+                                   struct DodrioGame_Player *,
+                                   struct DodrioGame_PlayerCommData *,
+                                   struct DodrioGame_PlayerCommData *,
+                                   struct DodrioGame_PlayerCommData *,
+                                   struct DodrioGame_PlayerCommData *,
+                                   struct DodrioGame_PlayerCommData *,
+                                   u8 *, bool32 *, bool32 *);
+static void SendPacket_PickState(u8);
+static bool32 RecvPacket_PickState(u32, u8 *);
+static void SendPacket_ReadyToEnd(bool32);
+static bool32 RecvPacket_ReadyToEnd(u32);
 static void LoadDodrioGfx(void);
-static void CreateDodrioSprite(struct DodrioGame_MonInfo *monInfo, u8 playerId, u8 id, u8 numPlayers);
-static void SpriteCB_Dodrio(struct Sprite *sprite);
-static void StartDodrioMissedAnim(u8 unused);
-static void StartDodrioIntroAnim(u8 unused);
-static u32 DoDodrioMissedAnim(struct Sprite *sprite);
-static u32 DoDodrioIntroAnim(struct Sprite *sprite);
-static void FreeDodrioSprites(u8 numPlayers);
-static void SetDodrioInvisibility(bool8 invisible, u8 id);
-static void SetAllDodrioInvisibility(bool8 invisible, u8 count);
-static void SetDodrioAnim(u8 playerId, u8 animNum);
-static void nullsub_15(void);
-static void InitStatusBarPos(void);
+static void CreateDodrioSprite(struct DodrioGame_MonInfo *, u8, u8, u8);
+static void StartDodrioMissedAnim(u8);
+static void StartDodrioIntroAnim(u8);
+static void FreeDodrioSprites(u8);
+static void SetAllDodrioInvisibility(bool8, u8);
 static void CreateStatusBarSprites(void);
 static void FreeStatusBar(void);
+static void SetStatusBarInvisibility(bool8);
+static void InitStatusBarPos(void);
 static bool32 DoStatusBarIntro(void);
-static void UpdateStatusBarAnim(u8 numEmpty);
-static void SetStatusBarInvisibility(bool8 invisible);
 static void LoadBerryGfx(void);
 static void CreateBerrySprites(void);
 static void FreeBerrySprites(void);
-static void SetBerryInvisibility(u8 id, bool8 invisible);
-static void SetBerryIconsInvisibility(bool8 invisible);
-static void SetBerryYPos(u8 id, u8 y);
-static void SetBerryAnim(u16 id, u8 animNum);
-static void SetSpritePos(u8 spriteId);
-static void SpriteCB_Cloud(struct Sprite *sprite);
 static void CreateCloudSprites(void);
 static void ResetCloudPos(void);
 static void StartCloudMovement(void);
 static void FreeCloudSprites(void);
-static void SetCloudInvisibility(bool8 invisible);
-static s16 GetDodrioXPos(u8 playerId, u8 numPlayers);
+static void SetCloudInvisibility(bool8);
 static void ResetBerryAndStatusBarSprites(void);
-static void LoadWindowFrameGfx(u8 windowId);
-static void nullsub_16(void);
 static void ResetGfxState(void);
-static void DrawYesNoMessageWindow(const struct WindowTemplate *template);
-static void DrawMessageWindow(const struct WindowTemplate *template);
-static void InitGameGfx(struct DodrioGame_Gfx *ptr);
-static void FreeAllWindowBuffers_(void);
-static void SetGfxFuncById(u8 funcId);
-static void Task_TryRunGfxFunc(u8 taskId);
+static void InitGameGfx(struct DodrioGame_Gfx *);
+static void SetGfxFuncById(u8);
+static bool32 IsGfxFuncActive(void);
+static u8 GetPlayAgainState(void);
+static void SetBerryInvisibility(u8, bool8);
+static void SetBerryIconsInvisibility(bool8);
+static void SetBerryAnim(u16, u8);
+static void SetBerryYPos(u8, u8);
+static void SetDodrioAnim(u8, u8);
+static u8 GetNewBerryIdByDifficulty(u8, u8);
+static void UpdateStatusBarAnim(u8);
+static u32 RecvPacket_ReadyToStart(u32);
+static u32 IncrementWithLimit(u32, u32);
+static u32 Min(u32, u32);
+static u32 GetScore(u8);
+static void Task_ShowDodrioBerryPickingRecords(u8);
+static void Task_TryRunGfxFunc(u8);
+static void PrintRecordsText(u8);
+static void SpriteCB_Status(struct Sprite *);
+static void SpriteCB_Dodrio(struct Sprite *);
+static u32 DoDodrioMissedAnim(struct Sprite *);
+static u32 DoDodrioIntroAnim(struct Sprite *);
+static s16 GetDodrioXPos(u8, u8);
+static void SetDodrioInvisibility(bool8, u8);
 static void LoadGfx(void);
+static bool32 LoadBgGfx(void);
+static void InitBgs(void);
+static void SetGfxFunc(void (*func)(void));
+static void (*GetGfxFunc(void))(void);
 static void ShowNames(void);
-static void PrintRankedScores(u8 numPlayers_);
 static void ShowResults(void);
 static void Msg_WantToPlayAgain(void);
 static void Msg_SavingDontTurnOff(void);
@@ -485,14 +421,7 @@ static void EraseMessage(void);
 static void Msg_SomeoneDroppedOut(void);
 static void StopGfxFuncs(void);
 static void GfxIdle(void);
-static void SetGfxFunc(void (*func)(void));
-static void (*GetGfxFunc(void))(void);
-static bool32 IsGfxFuncActive(void);
-static u8 GetPlayAgainState(void);
-static void InitBgs(void);
-static bool32 LoadBgGfx(void);
 
-// JP retains an unused copy of the Dodrio background and window templates.
 static const struct BgTemplate sBgTemplates_Duplicate[] ALIGNED(4) =
 {
     { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
@@ -580,39 +509,36 @@ static const struct WindowTemplate sWindowTemplate_CommStandby_Duplicate ALIGNED
     .baseBlock = 0x13,
 };
 
-// 0x82C7D28 - for each player the list of columns starting with the one to
-// their left; only the active range is read (see pokeemerald
-// dodrio_berry_picking.c sActiveColumnMap).
-static const u8 sActiveColumnMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][11] =
+static const u8 sActiveColumnMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] =
 {
     { // 1 player (never used), columns 4-6.
-        {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0},
+      // Sometimes read to get default order regardless of the current number of players
+        {0, 1, 2, 3,     4, 5, 6,     7, 8, 9, 0},
     },
     { // 2 players (never used), columns 3-6
-        {0, 1, 2, 3, 4, 5, 6, 3, 8, 9, 0},
-        {0, 1, 2, 5, 6, 3, 4, 5, 8, 9, 0},
+        {0, 1, 2,     3, 4, 5, 6, 3,     8, 9, 0},
+        {0, 1, 2,     5, 6, 3, 4, 5,     8, 9, 0},
     },
     { // 3 players, columns 2-7
-        {0, 1, 2, 3, 4, 5, 6, 7, 2, 9, 0},
-        {0, 1, 4, 5, 6, 7, 2, 3, 4, 9, 0},
-        {0, 1, 6, 7, 2, 3, 4, 5, 6, 9, 0},
+        {0, 1,     2, 3, 4, 5, 6, 7, 2,     9, 0},
+        {0, 1,     4, 5, 6, 7, 2, 3, 4,     9, 0},
+        {0, 1,     6, 7, 2, 3, 4, 5, 6,     9, 0},
     },
     { // 4 players, columns 1-8
-        {0, 1, 2, 3, 4, 5, 6, 7, 8, 1, 0},
-        {0, 3, 4, 5, 6, 7, 8, 1, 2, 3, 0},
-        {0, 5, 6, 7, 8, 1, 2, 3, 4, 5, 0},
-        {0, 7, 8, 1, 2, 3, 4, 5, 6, 7, 0},
+        {0,     1, 2, 3, 4, 5, 6, 7, 8, 1,     0},
+        {0,     3, 4, 5, 6, 7, 8, 1, 2, 3,     0},
+        {0,     5, 6, 7, 8, 1, 2, 3, 4, 5,     0},
+        {0,     7, 8, 1, 2, 3, 4, 5, 6, 7,     0},
     },
     { // 5 players, all columns (0-9)
-        {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0},
-        {2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2},
-        {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4},
-        {6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6},
-        {8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8},
+        {    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0    },
+        {    2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2    },
+        {    4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4    },
+        {    6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6    },
+        {    8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8    },
     },
 };
 
-// 0x82C7E3B - which falling-berry column corresponds to which Dodrio head.
 static const u8 sDodrioHeadToColumnMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
 {
     { // 1 player (never used)
@@ -642,7 +568,6 @@ static const u8 sDodrioHeadToColumnMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
     },
 };
 
-// 0x82C7E86 - player ids and their neighbours {L, M, R}.
 static const u8 sDodrioNeighborMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
 {
     { // 1 player (never used)
@@ -672,7 +597,6 @@ static const u8 sDodrioNeighborMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
     },
 };
 
-// 0x82C7ED4 - player id at each column; 9 = no player.
 static ALIGNED(4) const u8 sPlayerIdAtColumn[MAX_RFU_PLAYERS][11] =
 {
     {9, 9, 9, 9, 1, 1, 1, 9, 9, 9, 9},
@@ -682,8 +606,7 @@ static ALIGNED(4) const u8 sPlayerIdAtColumn[MAX_RFU_PLAYERS][11] =
     {3, 3, 4, 4, 0, 0, 1, 1, 2, 2, 3},
 };
 
-// 0x82C7F0B - columns that belong solely to one player; JP keeps the
-// original buggy row ({1, 3, 5, 6, 9}, column 6 shared, 7 not).
+// The Japanese version keeps column 6 instead of column 7 in the last row.
 static const u8 sUnsharedColumns[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
 {
     {5},
@@ -710,11 +633,6 @@ static const u32 sDuplicateGfx[] = INCBIN_U32("graphics/dodrio_berry_picking/tre
                                      "graphics/dodrio_berry_picking/tree_border_right.bin.lz",
                                      "graphics/dodrio_berry_picking/tree_border_left.bin.lz");
 
-// Dodrio berry-picking tables and window templates (0x82CB314..0x82CB67C)
-
-struct DodrioGame;
-
-// 0x82CB314 - JP adds a {0, 0, 0} terminator row to the US 3-row table.
 ALIGNED(4)
 static const u8 sBerryFallDelays[][3] =
 {
@@ -723,25 +641,53 @@ static const u8 sBerryFallDelays[][3] =
     { [BERRY_BLUE] = 22, [BERRY_GREEN] = 13, [BERRY_GOLD] =  7 },
 };
 
-// 0x82CB320 - US 5-entry table padded to 8 bytes.
 ALIGNED(4)
 static const u8 sTreeBorderXPos[MAX_RFU_PLAYERS] = {8, 5, 8, 11, 15};
 
-// 0x82CB328 - US 7-entry table padded to 8 bytes.
 ALIGNED(4)
 static const u8 sDifficultyThresholds[NUM_DIFFICULTIES] = {5, 10, 20, 30, 50, 70, 100};
 
-// 0x82CB330 - 3 x 10 berry ids (30 bytes), 2 pad bytes before the pointer
-// table below.
 ALIGNED(4)
-static const u8 sPrizeBerryIds[3][10] =
+static const u8 sPrizeBerryIds[][10] =
 {
-    { 15, 16, 17, 18, 19, 19, 18, 17, 16, 15 },
-    { 20, 21, 22, 23, 24, 25, 26, 27, 28, 29 },
-    { 30, 31, 32, 33, 34, 34, 33, 32, 31, 30 },
+    { // Possible prizes with 3 players
+        ITEM_TO_BERRY(ITEM_RAZZ_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_BLUK_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_NANAB_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_WEPEAR_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_PINAP_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_PINAP_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_WEPEAR_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_NANAB_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_BLUK_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_RAZZ_BERRY) - 1
+    },
+    { // Possible prizes with 4 players
+        ITEM_TO_BERRY(ITEM_POMEG_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_KELPSY_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_QUALOT_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_HONDEW_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_GREPA_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_TAMATO_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_CORNN_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_MAGOST_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_RABUTA_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_NOMEL_BERRY) - 1
+    },
+    { // Possible prizes with 5 players
+        ITEM_TO_BERRY(ITEM_SPELON_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_PAMTRE_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_WATMEL_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_DURIN_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_BELUE_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_BELUE_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_DURIN_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_WATMEL_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_PAMTRE_BERRY) - 1,
+        ITEM_TO_BERRY(ITEM_SPELON_BERRY) - 1
+    },
 };
 
-// 0x82CB350 / 0x82CB380
 static void (*const sLeaderFuncs[12])(void) =
 {
     [FUNC_INTRO]            = DoGameIntro,
@@ -773,616 +719,6 @@ static void (*const sMemberFuncs[12])(void) =
     [FUNC_RESET_GAME]       = ResetGame,
     [FUNC_WAIT_END_GAME]    = WaitEndGame_Member,
 };
-
-// 0x82CB3B0
-static const s16 sBerryScoreMultipliers[] = { 10, 30, 50, 50 };
-
-// 0x82CB3B8
-static const struct WindowTemplate sWindowTemplates_Records =
-{
-    .bg = 0,
-    .tilemapLeft = 5,
-    .tilemapTop = 1,
-    .width = 20,
-    .height = 11,
-    .paletteNum = 15,
-    .baseBlock = 1,
-};
-
-// 0x82CB3C0 - Records labels.
-static const u8 *const sRecordsTexts[] =
-{
-    gText_BerriesPicked,
-    gText_BestScore,
-    gText_BerriesInRowFivePlayers,
-};
-
-// 0x82CB3CC
-static const u8 sRecordNumMaxDigits[3] = { 4, 7, 4 };
-
-// 0x82CB3D0
-ALIGNED(4)
-static const u16 sRecordTextYCoords[] = { 26, 42, 58 };
-
-// 0x82CB3D6
-static const u16 sRecordNumYCoords[] = { 26, 42, 72 };
-
-static const u16 sDebug_BerryResults[MAX_RFU_PLAYERS][BERRY_PRIZE] =
-{
-    { 9999, 0, 90, 9999 },
-    { 9999, 9999, 70, 9999 },
-    { 9999, 0, 9999, 0 },
-    { 9999, 9999, 60, 0 },
-    { 9999, 9999, 9999, 0 },
-};
-
-// 0x82CB404 - JP default player names (hiragana / letters / digits).
-static const u8 sJPText_Vowels[] = _("あいうえおかき");
-static const u8 sText_Letters[] = _("ABCDEFG");
-static const u8 sText_Digits[] = _("0123456");
-
-// 0x82CB41C
-static const u8 *const sDebug_PlayerNames[MAX_RFU_PLAYERS] =
-{
-    sJPText_Vowels,
-    sJPText_Vowels,
-    sJPText_Vowels,
-    sText_Letters,
-    sText_Digits,
-};
-
-static const struct BgTemplate sBgTemplates[] =
-{
-    { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
-    { .bg = 1, .charBaseIndex = 2, .mapBaseIndex = 12, .screenSize = 1, .paletteMode = 0, .priority = 1, .baseTile = 0 },
-    { .bg = 2, .charBaseIndex = 2, .mapBaseIndex = 14, .screenSize = 1, .paletteMode = 0, .priority = 1, .baseTile = 0 },
-    { .bg = 3, .charBaseIndex = 3, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 2, .baseTile = 0 },
-};
-
-static const struct WindowTemplate sWindowTemplate_Dummy = DUMMY_WIN_TEMPLATE;
-
-// 0x82CB448 - JP results window layouts (differ from US).
-static const struct WindowTemplate sWindowTemplates_Results[] =
-{
-    {
-        .bg = 0,
-        .tilemapLeft = 1,
-        .tilemapTop = 1,
-        .width = 28,
-        .height = 3,
-        .paletteNum = 13,
-        .baseBlock = 0x13,
-    },
-    {
-        .bg = 0,
-        .tilemapLeft = 1,
-        .tilemapTop = 6,
-        .width = 28,
-        .height = 13,
-        .paletteNum = 13,
-        .baseBlock = 0x67,
-    },
-};
-
-// 0x82CB458 - JP prize window layout (differs from US).
-static const struct WindowTemplate sWindowTemplate_Prize =
-{
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 6,
-    .width = 28,
-    .height = 7,
-    .paletteNum = 13,
-    .baseBlock = 0x67,
-};
-
-// 0x82CB460
-static const struct WindowTemplate sWindowTemplates_PlayAgain[] =
-{
-    { // WIN_PLAY_AGAIN
-        .bg = 0,
-        .tilemapLeft = 1,
-        .tilemapTop = 8,
-        .width = 19,
-        .height = 3,
-        .paletteNum = 13,
-        .baseBlock = 0x13,
-    },
-    { // WIN_YES_NO
-        .bg = 0,
-        .tilemapLeft = 22,
-        .tilemapTop = 7,
-        .width = 6,
-        .height = 4,
-        .paletteNum = 13,
-        .baseBlock = 0x4C,
-    },
-};
-
-// 0x82CB470
-static const struct WindowTemplate sWindowTemplate_DroppedOut =
-{
-    .bg = 0,
-    .tilemapLeft = 4,
-    .tilemapTop = 6,
-    .width = 22,
-    .height = 5,
-    .paletteNum = 13,
-    .baseBlock = 0x13,
-};
-
-// 0x82CB478
-static const struct WindowTemplate sWindowTemplate_CommStandby =
-{
-    .bg = 0,
-    .tilemapLeft = 5,
-    .tilemapTop = 8,
-    .width = 19,
-    .height = 3,
-    .paletteNum = 13,
-    .baseBlock = 0x13,
-};
-
-// 0x82CB480 - for each player the list of columns starting with the one to
-// their left; only the active range is read (see pokeemerald
-// dodrio_berry_picking.c sActiveColumnMap_Duplicate).
-static const u8 sActiveColumnMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][11] =
-{
-    { // 1 player (never used), columns 4-6.
-        {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0},
-    },
-    { // 2 players (never used), columns 3-6
-        {0, 1, 2, 3, 4, 5, 6, 3, 8, 9, 0},
-        {0, 1, 2, 5, 6, 3, 4, 5, 8, 9, 0},
-    },
-    { // 3 players, columns 2-7
-        {0, 1, 2, 3, 4, 5, 6, 7, 2, 9, 0},
-        {0, 1, 4, 5, 6, 7, 2, 3, 4, 9, 0},
-        {0, 1, 6, 7, 2, 3, 4, 5, 6, 9, 0},
-    },
-    { // 4 players, columns 1-8
-        {0, 1, 2, 3, 4, 5, 6, 7, 8, 1, 0},
-        {0, 3, 4, 5, 6, 7, 8, 1, 2, 3, 0},
-        {0, 5, 6, 7, 8, 1, 2, 3, 4, 5, 0},
-        {0, 7, 8, 1, 2, 3, 4, 5, 6, 7, 0},
-    },
-    { // 5 players, all columns (0-9)
-        {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0},
-        {2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2},
-        {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4},
-        {6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6},
-        {8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8},
-    },
-};
-
-// 0x82CB593 - which falling-berry column corresponds to which Dodrio head.
-static const u8 sDodrioHeadToColumnMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
-{
-    { // 1 player (never used)
-        {4, 5, 6},
-    },
-    { // 2 players (never used)
-        {3, 4, 5},
-        {5, 6, 3},
-    },
-    { // 3 players
-        {4, 5, 6},
-        {6, 7, 2},
-        {2, 3, 4},
-    },
-    { // 4 players
-        {3, 4, 5},
-        {5, 6, 7},
-        {7, 8, 1},
-        {1, 2, 3},
-    },
-    { // 5 players
-        {4, 5, 6},
-        {6, 7, 8},
-        {8, 9, 0},
-        {0, 1, 2},
-        {2, 3, 4},
-    },
-};
-
-// 0x82CB5DE - player ids and their neighbours {L, M, R}.
-static const u8 sDodrioNeighborMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
-{
-    { // 1 player (never used)
-        {1, 0, 1},
-    },
-    { // 2 players (never used)
-        {1, 0, 1},
-        {0, 1, 0},
-    },
-    { // 3 players
-        {2, 0, 1},
-        {0, 1, 2},
-        {1, 2, 0},
-    },
-    { // 4 players
-        {3, 0, 1},
-        {0, 1, 2},
-        {1, 2, 3},
-        {2, 3, 0},
-    },
-    { // 5 players
-        {4, 0, 1},
-        {0, 1, 2},
-        {1, 2, 3},
-        {2, 3, 4},
-        {3, 4, 0},
-    },
-};
-
-// 0x82CB62C - player id at each column; 9 = no player.
-static ALIGNED(4) const u8 sPlayerIdAtColumn_Duplicate[MAX_RFU_PLAYERS][11] =
-{
-    {9, 9, 9, 9, 1, 1, 1, 9, 9, 9, 9},
-    {9, 9, 9, 0, 0, 1, 1, 0, 9, 9, 9},
-    {9, 9, 2, 2, 0, 0, 1, 1, 1, 9, 9},
-    {9, 3, 3, 0, 0, 1, 1, 2, 2, 3, 9},
-    {3, 3, 4, 4, 0, 0, 1, 1, 2, 2, 3},
-};
-
-// 0x82CB663 - columns that belong solely to one player; JP keeps the
-// original buggy row ({1, 3, 5, 6, 9}, column 6 shared, 7 not).
-static const u8 sUnsharedColumns_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
-{
-    {5},
-    {4, 6},
-    {3, 5, 7},
-    {2, 4, 6, 8},
-    {1, 3, 5, 6, 9},
-};
-
-static const u16 sBg_Pal[] = INCBIN_U16("graphics/dodrio_berry_picking/tree_border.gbapal",
-                                                         "graphics/dodrio_berry_picking/bg.gbapal");
-static const u16 sDodrioNormal_Pal[] = INCGFX_U16("graphics/dodrio_berry_picking/dodrio.png", ".gbapal");
-static const u16 sDodrioShiny_Pal[] = INCGFX_U16("graphics/dodrio_berry_picking/shiny.pal", ".gbapal");
-static const u16 sStatus_Pal[] = INCGFX_U16("graphics/dodrio_berry_picking/status.png", ".gbapal");
-static const u16 sBerries_Pal[] = INCGFX_U16("graphics/dodrio_berry_picking/berries.png", ".gbapal");
-static const u32 sBerries_Gfx[] = INCGFX_U32("graphics/dodrio_berry_picking/berries.png", ".4bpp.lz");
-static const u16 sCloud_Pal[] = INCGFX_U16("graphics/dodrio_berry_picking/cloud.png", ".gbapal");
-static const u32 sBg_Gfx[] = INCGFX_U32("graphics/dodrio_berry_picking/bg.png", ".4bpp.lz");
-static const u32 sTreeBorder_Gfx[] = INCGFX_U32("graphics/dodrio_berry_picking/tree_border.png", ".4bpp.lz");
-static const u32 sStatus_Gfx[] = INCGFX_U32("graphics/dodrio_berry_picking/status.png", ".4bpp.lz");
-static const u32 sCloud_Gfx[] = INCGFX_U32("graphics/dodrio_berry_picking/cloud.png", ".4bpp.lz");
-static const u32 sDodrio_Gfx[] = INCGFX_U32("graphics/dodrio_berry_picking/dodrio.png", ".4bpp.lz");
-static const u32 sBg_Tilemap[] = INCGFX_U32("graphics/dodrio_berry_picking/bg.bin", ".lz");
-static const u32 sTreeBorderRight_Tilemap[] = INCGFX_U32("graphics/dodrio_berry_picking/tree_border_right.bin", ".lz");
-static const u32 sTreeBorderLeft_Tilemap[] = INCGFX_U32("graphics/dodrio_berry_picking/tree_border_left.bin", ".lz");
-
-// Dodrio sprite/rank data (0x82CEA6C..0x82CECF0)
-
-// 0x82CEA6C - the four OamData entries match pokeemerald's
-// sOamData_Dodrio / sOamData_16x16_Priority0 / sOamData_Berry / sOamData_Cloud.
-static const struct OamData sOamData_Dodrio =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(64x64),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(64x64),
-    .tileNum = 0,
-    .priority = 2,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const struct OamData sOamData_16x16_Priority0 =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x16),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const struct OamData sOamData_Berry =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(16x16),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(16x16),
-    .tileNum = 0,
-    .priority = 2,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const struct OamData sOamData_Cloud =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(64x32),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(64x32),
-    .tileNum = 0,
-    .priority = 3,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-// 0x82CEA8C - dodrio head animations.
-static const union AnimCmd sAnim_Dodrio_Normal[] =
-{
-    ANIMCMD_FRAME(0, 20),
-    ANIMCMD_JUMP(0)
-};
-static const union AnimCmd sAnim_Dodrio_PickRight[] =
-{
-    ANIMCMD_FRAME(64, 20),
-    ANIMCMD_JUMP(0)
-};
-static const union AnimCmd sAnim_Dodrio_PickMiddle[] =
-{
-    ANIMCMD_FRAME(128, 20),
-    ANIMCMD_JUMP(0)
-};
-static const union AnimCmd sAnim_Dodrio_PickLeft[] =
-{
-    ANIMCMD_FRAME(192, 20),
-    ANIMCMD_JUMP(0)
-};
-static const union AnimCmd sAnim_Dodrio_Down[] =
-{
-    ANIMCMD_FRAME(256, 20),
-    ANIMCMD_JUMP(0)
-};
-
-// 0x82CEAB4
-static const union AnimCmd *const sAnims_Dodrio[] =
-{
-    sAnim_Dodrio_Normal,
-    sAnim_Dodrio_PickRight,
-    sAnim_Dodrio_PickMiddle,
-    sAnim_Dodrio_PickLeft,
-    sAnim_Dodrio_Down,
-};
-
-// 0x82CEAC8 - status bar animations.
-static const union AnimCmd sAnims_StatusBar_Yellow[] =
-{
-    ANIMCMD_FRAME(0, 20),
-    ANIMCMD_JUMP(0)
-};
-static const union AnimCmd sAnims_StatusBar_Gray[] =
-{
-    ANIMCMD_FRAME(4, 20),
-    ANIMCMD_JUMP(0)
-};
-static const union AnimCmd sAnims_StatusBar_Red[] =
-{
-    ANIMCMD_FRAME(8, 20),
-    ANIMCMD_JUMP(0)
-};
-
-// 0x82CEAE0
-static const union AnimCmd *const sAnims_StatusBar[] =
-{
-    sAnims_StatusBar_Yellow,
-    sAnims_StatusBar_Gray,
-    sAnims_StatusBar_Red,
-};
-
-// 0x82CEAEC - nine berry animations (JP game has nine berry tiles).
-static const union AnimCmd sAnim_Berry_Blue[] = { ANIMCMD_FRAME(0, 20), ANIMCMD_JUMP(0) };
-static const union AnimCmd sAnim_Berry_Green[] = { ANIMCMD_FRAME(4, 20), ANIMCMD_JUMP(0) };
-static const union AnimCmd sAnim_Berry_Gold[] = { ANIMCMD_FRAME(8, 20), ANIMCMD_JUMP(0) };
-static const union AnimCmd sAnim_Berry_BlueSquished[] = { ANIMCMD_FRAME(12, 20), ANIMCMD_JUMP(0) };
-static const union AnimCmd sAnim_Berry_GreenSquished[] = { ANIMCMD_FRAME(16, 20), ANIMCMD_JUMP(0) };
-static const union AnimCmd sAnim_Berry_GoldSquished[] = { ANIMCMD_FRAME(20, 20), ANIMCMD_JUMP(0) };
-static const union AnimCmd sAnim_Berry_Eaten[] = { ANIMCMD_FRAME(24, 20), ANIMCMD_JUMP(0) };
-static const union AnimCmd sAnim_Berry_Empty1[] = { ANIMCMD_FRAME(28, 20), ANIMCMD_JUMP(0) };
-static const union AnimCmd sAnim_Berry_Empty2[] = { ANIMCMD_FRAME(32, 20), ANIMCMD_JUMP(0) };
-
-// 0x82CEB34
-static const union AnimCmd *const sAnims_Berry[] =
-{
-    sAnim_Berry_Blue,
-    sAnim_Berry_Green,
-    sAnim_Berry_Gold,
-    sAnim_Berry_BlueSquished,
-    sAnim_Berry_GreenSquished,
-    sAnim_Berry_GoldSquished,
-    sAnim_Berry_Eaten,
-    sAnim_Berry_Empty1,
-    sAnim_Berry_Empty2,
-};
-
-// 0x82CEB58
-static const union AnimCmd sAnim_Cloud[] =
-{
-    ANIMCMD_FRAME(0, 20),
-    ANIMCMD_JUMP(0)
-};
-static const union AnimCmd *const sAnims_Cloud[] = { sAnim_Cloud };
-
-// 0x82CEB64
-static const struct SpritePalette sDodrioNormalSpritePalette =
-{
-    .data = sDodrioNormal_Pal,
-    .tag = 0,
-};
-static const struct SpritePalette sDodrioShinySpritePalette =
-{
-    .data = sDodrioShiny_Pal,
-    .tag = 1,
-};
-static const struct SpritePalette sStatusPalette =
-{
-    .data = sStatus_Pal,
-    .tag = 2,
-};
-
-// 0x82CEB7C
-static const struct SpriteTemplate sStatusSpriteTemplate =
-{
-    .tileTag = 1,
-    .paletteTag = 2,
-    .oam = &sOamData_16x16_Priority0,
-    .anims = sAnims_StatusBar,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = nullsub_15,
-};
-
-static const u8 sUnusedSounds[] = {
-    SE_M_CHARM,
-    SE_NOTE_C,
-    SE_NOTE_D,
-    SE_NOTE_E,
-    SE_NOTE_F,
-    SE_NOTE_G,
-    SE_NOTE_A,
-    SE_NOTE_B,
-    SE_NOTE_C_HIGH,
-    SE_RG_CARD_OPEN
-};
-
-static const struct SpritePalette sBerryPalette =
-{
-    .data = sBerries_Pal,
-    .tag = 3,
-};
-
-// 0x82CEBA8
-static const s16 sBerryIconXCoords[NUM_BERRY_TYPES] = { 88, 128, 168, 208 };
-
-// 0x82CEBB0
-static const struct SpriteTemplate sBerrySpriteTemplate =
-{
-    .tileTag = 2,
-    .paletteTag = 3,
-    .oam = &sOamData_Berry,
-    .anims = sAnims_Berry,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-// 0x82CEBC8
-static const struct SpriteTemplate sBerryIconSpriteTemplate =
-{
-    .tileTag = 2,
-    .paletteTag = 3,
-    .oam = &sOamData_16x16_Priority0,
-    .anims = sAnims_Berry,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-// 0x82CEBE0
-static const u8 sCloudDurations[] = { 0x1E, 0x14 };
-
-// 0x82CEBE2
-static const s16 sCloudStartCoords[NUM_CLOUDS][2] =
-{
-    { 230, 55 },
-    { 30, 74 },
-};
-
-// 0x82CEBEA
-
-static const struct SpritePalette sCloudPalette =
-{
-    .data = sCloud_Pal,
-    .tag = 6,
-};
-
-// 0x82CEBF4
-static const struct SpriteTemplate sCloudSpriteTemplate =
-{
-    .tileTag = 5,
-    .paletteTag = 6,
-    .oam = &sOamData_Cloud,
-    .anims = sAnims_Cloud,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_Cloud,
-};
-
-// 0x82CEC0C
-static const u8 sTextColorTable[][3] =
-{
-    { 1, 2, 3 },
-    { 1, 4, 5 },
-    { 1, 8, 9 },
-    { 1, 6, 7 },
-};
-
-// 0x82CEC18 - same values as pokeemerald; agbcc pads each WinCoords to 4 bytes.
-static const struct WinCoords sNameWindowCoords_1Player[] = { { 12, 6 } };
-static const struct WinCoords sNameWindowCoords_2Players[] = { { 9, 10 }, { 15, 6 } };
-static const struct WinCoords sNameWindowCoords_3Players[] = { { 12, 6 }, { 18, 10 }, { 6, 10 } };
-static const struct WinCoords sNameWindowCoords_4Players[] = { { 9, 10 }, { 15, 6 }, { 21, 10 }, { 3, 6 } };
-static const struct WinCoords sNameWindowCoords_5Players[] = { { 12, 6 }, { 18, 10 }, { 23, 6 }, { 1, 6 }, { 6, 10 } };
-
-// 0x82CEC54
-static const struct WinCoords *const sNameWindowCoords[] =
-{
-    sNameWindowCoords_1Player,
-    sNameWindowCoords_2Players,
-    sNameWindowCoords_3Players,
-    sNameWindowCoords_4Players,
-    sNameWindowCoords_5Players,
-};
-
-// 0x82CEC68 - Ranking number labels.
-static const u8 *const sRankingTexts[] =
-{
-    gText_1Colon,
-    gText_2Colon,
-    gText_3Colon,
-    gText_4Colon,
-    gText_5Colon,
-};
-
-// 0x82CEC7C - JP values differ from US (last X coord 220 vs 212, Y coords differ).
-static const u16 sResultsXCoords[] = { 92, 132, 172, 220 };
-static const u16 sResultsYCoords[] = { 30, 45, 60, 75, 90 };
-static const u16 sRankingYCoords[] = { 12, 28, 44, 60, 76 };
-
-// 0x82CEC98
-static const struct GfxFunc sGfxFuncs[] =
-{
-    { GFXFUNC_LOAD,              LoadGfx },
-    { GFXFUNC_SHOW_NAMES,        ShowNames },
-    { GFXFUNC_SHOW_RESULTS,      ShowResults },
-    { GFXFUNC_MSG_PLAY_AGAIN,    Msg_WantToPlayAgain },
-    { GFXFUNC_MSG_SAVING,        Msg_SavingDontTurnOff },
-    { GFXFUNC_MSG_COMM_STANDBY,  Msg_CommunicationStandby },
-    { GFXFUNC_ERASE_MSG,         EraseMessage },
-    { GFXFUNC_MSG_PLAYER_DROPPED, Msg_SomeoneDroppedOut },
-    { GFXFUNC_STOP,              StopGfxFuncs },
-    { GFXFUNC_IDLE,              GfxIdle },
-};
-
-// 0x82CECE8 - ranking display order (5 entries padded to 8 bytes).
-static const u8 sRankingOrder[] = { 0, 1, 2, 3, 4, 0, 0, 0 };
 
 void StartDodrioBerryPicking(u16 partyId, MainCallback exitCallback)
 {
@@ -1759,15 +1095,17 @@ static void WaitEndGame_Member(void)
 
 static bool32 AllLinkBlocksReceived(void)
 {
-    u8 status = GetBlockReceivedStatus();
-    u8 mask = GetLinkPlayerCountAsBitFlags();
-
-    if (status == mask)
+    u8 recvStatus = GetBlockReceivedStatus();
+    u8 playerFlags = GetLinkPlayerCountAsBitFlags();
+    if (recvStatus == playerFlags)
     {
         ResetBlockReceivedFlags();
         return TRUE;
     }
-    return FALSE;
+    else
+    {
+        return FALSE;
+    }
 }
 
 static void InitResults_Leader(void)
@@ -2150,6 +1488,8 @@ static void Task_NewGameIntro(u8 taskId)
     }
 }
 
+#define tState data[0]
+
 static void Task_CommunicateMonInfo(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
@@ -2186,6 +1526,8 @@ static void Task_CommunicateMonInfo(u8 taskId)
         break;
     }
 }
+
+#undef tState
 
 static void RecvLinkData_Gameplay(void)
 {
@@ -2359,27 +1701,27 @@ static void RecvLinkData_Member(void)
     {
     case FUNC_PLAY_GAME:
         RecvPacket_GameState(sGame->multiplayerId,
-                             &sGame->players[sGame->multiplayerId],
-                             &sGame->players[0].comm,
-                             &sGame->players[1].comm,
-                             &sGame->players[2].comm,
-                             &sGame->players[3].comm,
-                             &sGame->players[4].comm,
-                             &sGame->numGraySquares,
-                             &sGame->berriesFalling,
-                             &sGame->allReadyToEnd);
+                            &sGame->players[sGame->multiplayerId],
+                            &sGame->players[0].comm,
+                            &sGame->players[1].comm,
+                            &sGame->players[2].comm,
+                            &sGame->players[3].comm,
+                            &sGame->players[4].comm,
+                            &sGame->numGraySquares,
+                            &sGame->berriesFalling,
+                            &sGame->allReadyToEnd);
         break;
     case FUNC_WAIT_END_GAME:
         RecvPacket_GameState(sGame->multiplayerId,
-                             &sGame->players[sGame->multiplayerId],
-                             &sGame->players[0].comm,
-                             &sGame->players[1].comm,
-                             &sGame->players[2].comm,
-                             &sGame->players[3].comm,
-                             &sGame->players[4].comm,
-                             &sGame->numGraySquares,
-                             &sGame->berriesFalling,
-                             &sGame->allReadyToEnd);
+                            &sGame->players[sGame->multiplayerId],
+                            &sGame->players[0].comm,
+                            &sGame->players[1].comm,
+                            &sGame->players[2].comm,
+                            &sGame->players[3].comm,
+                            &sGame->players[4].comm,
+                            &sGame->numGraySquares,
+                            &sGame->berriesFalling,
+                            &sGame->allReadyToEnd);
         break;
     }
 }
@@ -2389,12 +1731,14 @@ static void SendLinkData_Member(void)
     switch (sGame->funcId)
     {
     case FUNC_WAIT_START:
-        SendRfuPacket(1); // JP sends the ready-to-start packet directly
+        SendPacket_ReadyToStart(TRUE);
         sGame->startGame = TRUE;
         break;
     case FUNC_PLAY_GAME:
         if (sGame->player.comm.pickState != PICK_NONE)
+        {
             SendPacket_PickState(sGame->player.comm.pickState);
+        }
         break;
     case FUNC_WAIT_END_GAME:
         if (!sGame->berriesFalling && !sGame->allReadyToEnd)
@@ -2431,11 +1775,13 @@ static void HandleSound_Leader(void)
 
     if (sGame->endSoundState == 0 && sGame->numGraySquares >= NUM_STATUS_SQUARES)
     {
+        // Ready to play game over sound
         StopMapMusic();
         sGame->endSoundState = 1;
     }
     else if (sGame->endSoundState == 1)
     {
+        // Play game over sound
         PlayFanfareByFanfareNum(FANFARE_TOO_BAD);
         sGame->endSoundState = 2;
     }
@@ -2488,11 +1834,13 @@ static void HandleSound_Member(void)
     }
     if (sGame->endSoundState == 0 && sGame->numGraySquares >= NUM_STATUS_SQUARES)
     {
+        // Ready to play game over sound
         StopMapMusic();
         sGame->endSoundState = 1;
     }
     else if (sGame->endSoundState == 1)
     {
+        // Play game over sound
         PlayFanfareByFanfareNum(FANFARE_TOO_BAD);
         sGame->endSoundState = 2;
     }
@@ -2547,15 +1895,21 @@ static bool32 SlideTreeBordersOut(void)
     {
         if (x < sTreeBorderXPos[sGame->numPlayers - 1])
         {
-            SetGpuReg(REG_OFFSET_BG1HOFS, x * 8);
-            SetGpuReg(REG_OFFSET_BG2HOFS, (u16)-(x * 8));
+            // Update position
+            SetGpuReg(REG_OFFSET_BG1HOFS,  (x * 8)); // BG_TREE_LEFT
+            SetGpuReg(REG_OFFSET_BG2HOFS, -(x * 8)); // BG_TREE_RIGHT
             return FALSE;
         }
         else
+        {
+            // Animation finished
             return TRUE;
+        }
     }
     else
+    {
         return FALSE;
+    }
 }
 
 static void InitFirstWaveOfBerries(void)
@@ -2693,23 +2047,32 @@ static bool32 TryPickBerry(u8 playerId, u8 pickState, u8 column)
         break;
     }
 
+    // Check if berry is within range to be picked
     if (berries->fallDist[column] == EAT_FALL_DIST - 1 || berries->fallDist[column] == EAT_FALL_DIST)
     {
+        // Check if this berry is the one the player is trying to pick
         if (column == sDodrioHeadToColumnMap[numPlayersIdx][playerId][pick])
         {
+            // Check if berry has been picked/eaten by another player
             if (sGame->berryState[column] == BERRYSTATE_PICKED || sGame->berryState[column] == BERRYSTATE_EATEN)
             {
+                // Missed berry, picked by someone else
                 sGame->players[playerId].comm.missedBerry = TRUE;
                 return FALSE;
             }
             else
+            {
+                // Successfully picked berry
                 return TRUE;
+            }
         }
     }
     else
     {
+        // Check if this berry is the one the player is trying to pick
         if (column == sDodrioHeadToColumnMap[numPlayersIdx][playerId][pick])
         {
+            // Missed berry, out of range
             sGame->inputState[playerId] = INPUTSTATE_BAD_MISS;
             sGame->players[playerId].comm.missedBerry = TRUE;
         }
@@ -2816,17 +2179,20 @@ static void UpdateBerrySprites(void)
 
         if (player->berries.fallDist[column] >= MAX_FALL_DIST)
         {
+            // Berry was missed, set squished anim
             SetBerryAnim(i, player->berries.ids[column] + BERRY_MISSED);
             SetBerryYPos(i, player->berries.fallDist[column] * 2 - 1);
         }
         else if (player->berries.ids[column] == 3)
         {
+            // Berry was picked, set eaten anim
             player->berries.fallDist[column] = EAT_FALL_DIST;
-            SetBerryAnim(i, 6); // JP eaten anim
+            SetBerryAnim(i, ANIM_EATEN);
             SetBerryYPos(i, player->berries.fallDist[column] * 2 - 1);
         }
         else
         {
+            // Berry is still falling
             SetBerryAnim(i, player->berries.ids[column]);
             SetBerryYPos(i, player->berries.fallDist[column] * 2);
         }
@@ -2861,6 +2227,7 @@ static void UpdateGame_Leader(void)
         SetAllDodrioDisabled();
     else
         UpdateAllDodrioAnims();
+
     UpdateStatusBarAnim(sGame->numGraySquares);
 }
 
@@ -2871,32 +2238,28 @@ static void UpdateGame_Member(void)
         SetAllDodrioDisabled();
     else
         UpdateAllDodrioAnims();
+
     UpdateStatusBarAnim(sGame->numGraySquares);
 }
 
-static void GetActiveBerryColumns(u8 numPlayers, u8 *berryStart, u8 *berryEnd)
+static void GetActiveBerryColumns(u8 numPlayers, u8 *start, u8 *end)
 {
-    switch (numPlayers - 1)
+    switch (numPlayers)
     {
-    case 0:
-        *berryStart = 4;
-        *berryEnd = 7;
-        break;
     case 1:
-        *berryStart = 3;
-        *berryEnd = 8;
+        *start = 4, *end = 7;
         break;
     case 2:
-        *berryStart = 2;
-        *berryEnd = 9;
+        *start = 3, *end = 8;
         break;
     case 3:
-        *berryStart = 1;
-        *berryEnd = 10;
+        *start = 2, *end = 9;
         break;
     case 4:
-        *berryStart = 0;
-        *berryEnd = 11;
+        *start = 1, *end = 10;
+        break;
+    case 5:
+        *start = 0, *end = 11;
         break;
     }
 }
@@ -3246,9 +2609,16 @@ static void ResetForPlayAgainPrompt(void)
     sGame->endSoundState = 0;
     sGame->berriesPickedInRow = 0;
     sGame->numGraySquares = 0;
-    UpdateAllDodrioAnims(); // UpdateAllDodrioAnims
+    UpdateAllDodrioAnims();
     UpdateBerrySprites();
 }
+
+static const s16 sBerryScoreMultipliers[] = {
+    [BERRY_BLUE]   = 10,
+    [BERRY_GREEN]  = 30,
+    [BERRY_GOLD]   = 50,
+    [BERRY_MISSED] = 50 // Subtracted
+};
 
 static void SetRandomPrize(void)
 {
@@ -3345,11 +2715,12 @@ static u8 GetNumPlayers(void)
     return sGame->numPlayers;
 }
 
-static u8 *GetPlayerName(u8 playerId)
+static u8 *GetPlayerName(u8 id)
 {
     if (gReceivedRemoteLinkPlayers)
-        return gLinkPlayers[playerId].name;
-    return sGame->players[playerId].name;
+        return gLinkPlayers[id].name;
+    else
+        return sGame->players[id].name;
 }
 
 static u16 GetBerryResult(u8 playerId, u8 berryId)
@@ -3389,17 +2760,18 @@ static u32 GetHighestScore(void)
     return Min(maxScore, MAX_SCORE);
 }
 
-static u16 GetHighestBerryResult(u8 berryId)
+static u32 GetHighestBerryResult(u8 berryId)
 {
     u8 i, numPlayers = sGame->numPlayers;
-    u16 highest = sGame->berryResults[0][berryId];
+    u16 maxScore = sGame->berryResults[0][berryId];
+
     for (i = 0; i < numPlayers; i++)
     {
-        u16 result = sGame->berryResults[i][berryId];
-        if (result > highest)
-            highest = result;
+        u16 score = sGame->berryResults[i][berryId];
+        if (score > maxScore)
+            maxScore = score;
     }
-    return highest;
+    return maxScore;
 }
 
 static u32 GetScoreByRanking(u8 ranking)
@@ -3481,7 +2853,7 @@ static void GetScoreResults(struct DodrioGame_ScoreResults *dst, u8 playerId)
     *dst = sGame->scoreResults[playerId];
 }
 
-static u8 GetScoreRanking(u8 playerId)
+static u8 UNUSED GetScoreRanking(u8 playerId)
 {
     u8 i, ranking = 0;
     u8 numPlayers = sGame->numPlayers;
@@ -3500,6 +2872,13 @@ static u8 GetScoreRanking(u8 playerId)
 
     return ranking;
 }
+
+enum {
+    PRIZE_RECEIVED,
+    PRIZE_FILLED_BAG,
+    PRIZE_NO_ROOM,
+    NO_PRIZE,
+};
 
 static u8 TryGivePrize(void)
 {
@@ -3533,9 +2912,9 @@ static u32 Min(u32 a, u32 b)
         return b;
 }
 
-static u8 GetPlayerIdByPos(u8 pos)
+static u8 GetPlayerIdByPos(u8 id)
 {
-    return sGame->posToPlayerId[pos];
+    return sGame->posToPlayerId[id];
 }
 
 void IsDodrioInParty(void)
@@ -3543,14 +2922,15 @@ void IsDodrioInParty(void)
     int i;
     for (i = 0; i < PARTY_SIZE; i++)
     {
-        if (GetMonData2(&gPlayerParty[i], MON_DATA_SANITY_HAS_SPECIES) != 0
-            && GetMonData2(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG) == SPECIES_DODRIO)
+        if (GetMonData(&gPlayerParty[i], MON_DATA_SANITY_HAS_SPECIES)
+            && GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG) == SPECIES_DODRIO)
         {
-            gSpecialVar_Result = 1;
+            gSpecialVar_Result = TRUE;
             return;
         }
     }
-    gSpecialVar_Result = 0;
+
+    gSpecialVar_Result = FALSE;
 }
 
 void ShowDodrioBerryPickingRecords(void)
@@ -3558,6 +2938,31 @@ void ShowDodrioBerryPickingRecords(void)
     u8 taskId = CreateTask(Task_ShowDodrioBerryPickingRecords, 0);
     Task_ShowDodrioBerryPickingRecords(taskId);
 }
+
+static const struct WindowTemplate sWindowTemplates_Records =
+{
+    .bg = 0,
+    .tilemapLeft = 5,
+    .tilemapTop = 1,
+    .width = 20,
+    .height = 11,
+    .paletteNum = 15,
+    .baseBlock = 0x1,
+};
+
+static const u8 *const sRecordsTexts[] =
+{
+    gText_BerriesPicked,
+    gText_BestScore,
+    gText_BerriesInRowFivePlayers,
+};
+
+static const u8 sRecordNumMaxDigits[3] = { 4, 7, 4 };
+
+ALIGNED(4)
+static const u16 sRecordTextYCoords[] = { 26, 42, 58 };
+
+static const u16 sRecordNumYCoords[] = { 26, 42, 72 };
 
 static void Task_ShowDodrioBerryPickingRecords(u8 taskId)
 {
@@ -3618,35 +3023,85 @@ static void PrintRecordsText(u8 windowId)
     PutWindowTilemap(windowId);
 }
 
-static void SetNumPlayers(void)
+static const u16 sDebug_BerryResults[MAX_RFU_PLAYERS][4] =
+{
+    {
+        [BERRY_BLUE]   = MAX_BERRIES,
+        [BERRY_GREEN]  = 0,
+        [BERRY_GOLD]   = 90,
+        [BERRY_MISSED] = MAX_BERRIES
+    },
+    {
+        [BERRY_BLUE]   = MAX_BERRIES,
+        [BERRY_GREEN]  = MAX_BERRIES,
+        [BERRY_GOLD]   = 70,
+        [BERRY_MISSED] = MAX_BERRIES
+    },
+    {
+        [BERRY_BLUE]   = MAX_BERRIES,
+        [BERRY_GREEN]  = 0,
+        [BERRY_GOLD]   = MAX_BERRIES,
+        [BERRY_MISSED] = 0
+    },
+    {
+        [BERRY_BLUE]   = MAX_BERRIES,
+        [BERRY_GREEN]  = MAX_BERRIES,
+        [BERRY_GOLD]   = 60,
+        [BERRY_MISSED] = 0
+    },
+    {
+        [BERRY_BLUE]   = MAX_BERRIES,
+        [BERRY_GREEN]  = MAX_BERRIES,
+        [BERRY_GOLD]   = MAX_BERRIES,
+        [BERRY_MISSED] = 0
+    },
+};
+
+static const u8 sJPText_Vowels[] = _("あいうえおかき");
+static const u8 sText_Letters[] = _("ABCDEFG");
+static const u8 sText_Digits[] = _("0123456");
+
+static const u8 *const sDebug_PlayerNames[] =
+{
+    sJPText_Vowels,
+    sJPText_Vowels,
+    sJPText_Vowels,
+    sText_Letters,
+    sText_Digits
+};
+
+static void UNUSED Debug_UpdateNumPlayers(void)
 {
     sGame->numPlayers = GetLinkPlayerCount();
 }
 
-static void Debug_SetPlayerNamesAndResults(void)
+static void UNUSED Debug_SetPlayerNamesAndResults(void)
 {
-    u8 i;
-    u8 playerId;
+    u8 i, playerId;
 
     for (playerId = sGame->numPlayers; playerId < ARRAY_COUNT(sDebug_PlayerNames); playerId++)
         StringCopy(gLinkPlayers[playerId].name, sDebug_PlayerNames[playerId]);
 
     sGame->numPlayers = MAX_RFU_PLAYERS;
-    for (i = 0; i < BERRY_PRIZE; i++)
+    for (i = 0; i < NUM_BERRY_TYPES; i++)
     {
         for (playerId = 0; playerId < sGame->numPlayers; playerId++)
             sGame->berryResults[playerId][i] = sDebug_BerryResults[playerId][i];
     }
 }
 
-static void SendRfuPacket(u32 cmd)
+struct ReadyToStartPacket
 {
-    struct { u32 a, b; } pkt;
-    u8 c;
-    pkt.a = (pkt.a & 0xFFFFFF00) | 1;
-    c = cmd;
-    pkt.b = (pkt.b & 0xFFFFFF00) | c;
-    Rfu_SendPacket(&pkt);
+    u8 id;
+    bool8 ALIGNED(4) ready;
+};
+
+static void SendPacket_ReadyToStart(bool32 ready)
+{
+    struct ReadyToStartPacket packet;
+    packet.id = PACKET_READY_START;
+    packet.ready = ready;
+    Rfu_SendPacket(&packet);
 }
 
 static u32 RecvPacket_ReadyToStart(u32 playerId)
@@ -3659,18 +3114,62 @@ static u32 RecvPacket_ReadyToStart(u32 playerId)
     packet = (void *)&gRecvCmds[playerId][1];
     if (packet->id == PACKET_READY_START)
         return packet->ready;
+
     return FALSE;
 }
 
+struct GameStatePacket
+{
+    u8 id;
+    u8 fallDist_Col0:4;
+    u8 fallDist_Col1:4;
+    u16 fallDist_Col2:4;
+    u16 fallDist_Col3:4;
+    u16 fallDist_Col4:4;
+    u16 fallDist_Col5:4;
+    u16 fallDist_Col6:4;
+    u16 fallDist_Col7:4;
+    u16 fallDist_Col8:4;
+    u16 fallDist_Col9:4;
+    u16 berryId_Col0:2;
+    u16 berryId_Col1:2;
+    u16 berryId_Col2:2;
+    u16 berryId_Col3:2;
+    u16 berryId_Col4:2;
+    u16 berryId_Col5:2;
+    u16 berryId_Col6:2;
+    u16 berryId_Col7:2;
+    u8 berryId_Col8:2;
+    u8 berryId_Col9:2;
+    u8 pickState_Player1:2;
+    u8 pickState_Player2:2;
+    u8 pickState_Player3:2;
+    u8 pickState_Player4:2;
+    u8 pickState_Player5:2;
+    bool8 ateBerry_Player1:1;
+    bool8 ateBerry_Player2:1;
+    bool8 ateBerry_Player3:1;
+    bool8 ateBerry_Player4:1;
+    bool8 ateBerry_Player5:1;
+    u8 numGraySquares:5;
+    bool8 allReadyToEnd:1;
+    bool8 berriesFalling:1;
+    bool8 missedBerry_Player1:1;
+    bool8 missedBerry_Player2:1;
+    bool8 missedBerry_Player3:1;
+    bool8 missedBerry_Player4:1;
+    bool8 missedBerry_Player5:1;
+};
+
 static void SendPacket_GameState(struct DodrioGame_Player *player,
-                          struct DodrioGame_PlayerCommData *player1,
-                          struct DodrioGame_PlayerCommData *player2,
-                          struct DodrioGame_PlayerCommData *player3,
-                          struct DodrioGame_PlayerCommData *player4,
-                          struct DodrioGame_PlayerCommData *player5,
-                          u8 numGraySquares,
-                          bool32 berriesFalling,
-                          bool32 allReadyToEnd)
+                                 struct DodrioGame_PlayerCommData *player1,
+                                 struct DodrioGame_PlayerCommData *player2,
+                                 struct DodrioGame_PlayerCommData *player3,
+                                 struct DodrioGame_PlayerCommData *player4,
+                                 struct DodrioGame_PlayerCommData *player5,
+                                 u8 numGraySquares,
+                                 bool32 berriesFalling,
+                                 bool32 allReadyToEnd)
 {
     struct GameStatePacket packet;
     struct DodrioGame_Berries *berries = &player->berries;
@@ -3723,15 +3222,15 @@ static void SendPacket_GameState(struct DodrioGame_Player *player,
 }
 
 static bool32 RecvPacket_GameState(u32 playerId,
-                            struct DodrioGame_Player *player,
-                            struct DodrioGame_PlayerCommData *player1,
-                            struct DodrioGame_PlayerCommData *player2,
-                            struct DodrioGame_PlayerCommData *player3,
-                            struct DodrioGame_PlayerCommData *player4,
-                            struct DodrioGame_PlayerCommData *player5,
-                            u8 *numGraySquares,
-                            bool32 *berriesFalling,
-                            bool32 *allReadyToEnd)
+                                   struct DodrioGame_Player *player,
+                                   struct DodrioGame_PlayerCommData *player1,
+                                   struct DodrioGame_PlayerCommData *player2,
+                                   struct DodrioGame_PlayerCommData *player3,
+                                   struct DodrioGame_PlayerCommData *player4,
+                                   struct DodrioGame_PlayerCommData *player5,
+                                   u8 *numGraySquares,
+                                   bool32 *berriesFalling,
+                                   bool32 *allReadyToEnd)
 {
     struct GameStatePacket *packet;
     struct DodrioGame_Berries *berries = &player->berries;
@@ -3795,6 +3294,12 @@ static bool32 RecvPacket_GameState(u32 playerId,
     return FALSE;
 }
 
+struct PickStatePacket
+{
+    u8 id;
+    u8 ALIGNED(4) pickState;
+};
+
 static void SendPacket_PickState(u8 pickState)
 {
     struct PickStatePacket packet;
@@ -3816,9 +3321,15 @@ static bool32 RecvPacket_PickState(u32 playerId, u8 *pickState)
         *pickState = packet->pickState;
         return TRUE;
     }
-    else
-        return FALSE;
+
+    return FALSE;
 }
+
+struct ReadyToEndPacket
+{
+    u8 id;
+    bool32 ready;
+};
 
 static void SendPacket_ReadyToEnd(bool32 ready)
 {
@@ -3838,9 +3349,477 @@ static bool32 RecvPacket_ReadyToEnd(u32 playerId)
     packet = (void *)&gRecvCmds[playerId][1];
     if (packet->id == PACKET_READY_END)
         return packet->ready;
-    else
-        return FALSE;
+
+    return FALSE;
 }
+
+static const struct BgTemplate sBgTemplates[] =
+{
+    {
+        .bg = BG_INTERFACE,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0
+    },
+    {
+        .bg = BG_TREE_LEFT,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 12,
+        .screenSize = 1,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0
+    },
+    {
+        .bg = BG_TREE_RIGHT,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 14,
+        .screenSize = 1,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0
+    },
+    {
+        .bg = BG_SCENERY,
+        .charBaseIndex = 3,
+        .mapBaseIndex = 31,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    },
+};
+
+static const struct WindowTemplate sWindowTemplate_Dummy = DUMMY_WIN_TEMPLATE;
+
+static const struct WindowTemplate sWindowTemplates_Results[] =
+{
+    {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 1,
+        .width = 28,
+        .height = 3,
+        .paletteNum = 13,
+        .baseBlock = 0x13,
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 6,
+        .width = 28,
+        .height = 13,
+        .paletteNum = 13,
+        .baseBlock = 0x67,
+    },
+};
+
+static const struct WindowTemplate sWindowTemplate_Prize =
+{
+    .bg = 0,
+    .tilemapLeft = 1,
+    .tilemapTop = 6,
+    .width = 28,
+    .height = 7,
+    .paletteNum = 13,
+    .baseBlock = 0x67,
+};
+
+static const struct WindowTemplate sWindowTemplates_PlayAgain[] =
+{
+    { // WIN_PLAY_AGAIN
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 8,
+        .width = 19,
+        .height = 3,
+        .paletteNum = 13,
+        .baseBlock = 0x13,
+    },
+    { // WIN_YES_NO
+        .bg = 0,
+        .tilemapLeft = 22,
+        .tilemapTop = 7,
+        .width = 6,
+        .height = 4,
+        .paletteNum = 13,
+        .baseBlock = 0x4C,
+    },
+};
+
+static const struct WindowTemplate sWindowTemplate_DroppedOut =
+{
+    .bg = BG_INTERFACE,
+    .tilemapLeft = 4,
+    .tilemapTop = 6,
+    .width = 22,
+    .height = 5,
+    .paletteNum = 13,
+    .baseBlock = 0x13,
+};
+
+static const struct WindowTemplate sWindowTemplate_CommStandby =
+{
+    .bg = BG_INTERFACE,
+    .tilemapLeft = 5,
+    .tilemapTop = 8,
+    .width = 19,
+    .height = 3,
+    .paletteNum = 13,
+    .baseBlock = 0x13,
+};
+
+static const u8 sActiveColumnMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] =
+{
+    {
+        {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0},
+    },
+    {
+        {0, 1, 2, 3, 4, 5, 6, 3, 8, 9, 0},
+        {0, 1, 2, 5, 6, 3, 4, 5, 8, 9, 0},
+    },
+    {
+        {0, 1, 2, 3, 4, 5, 6, 7, 2, 9, 0},
+        {0, 1, 4, 5, 6, 7, 2, 3, 4, 9, 0},
+        {0, 1, 6, 7, 2, 3, 4, 5, 6, 9, 0},
+    },
+    {
+        {0, 1, 2, 3, 4, 5, 6, 7, 8, 1, 0},
+        {0, 3, 4, 5, 6, 7, 8, 1, 2, 3, 0},
+        {0, 5, 6, 7, 8, 1, 2, 3, 4, 5, 0},
+        {0, 7, 8, 1, 2, 3, 4, 5, 6, 7, 0},
+    },
+    {
+        {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0},
+        {2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2},
+        {4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4},
+        {6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6},
+        {8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8},
+    },
+};
+
+static const u8 sDodrioHeadToColumnMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
+{
+    {
+        {4, 5, 6},
+    },
+    {
+        {3, 4, 5},
+        {5, 6, 3},
+    },
+    {
+        {4, 5, 6},
+        {6, 7, 2},
+        {2, 3, 4},
+    },
+    {
+        {3, 4, 5},
+        {5, 6, 7},
+        {7, 8, 1},
+        {1, 2, 3},
+    },
+    {
+        {4, 5, 6},
+        {6, 7, 8},
+        {8, 9, 0},
+        {0, 1, 2},
+        {2, 3, 4},
+    },
+};
+
+static const u8 sDodrioNeighborMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
+{
+    {
+        {1, 0, 1},
+    },
+    {
+        {1, 0, 1},
+        {0, 1, 0},
+    },
+    {
+        {2, 0, 1},
+        {0, 1, 2},
+        {1, 2, 0},
+    },
+    {
+        {3, 0, 1},
+        {0, 1, 2},
+        {1, 2, 3},
+        {2, 3, 0},
+    },
+    {
+        {4, 0, 1},
+        {0, 1, 2},
+        {1, 2, 3},
+        {2, 3, 4},
+        {3, 4, 0},
+    },
+};
+
+static ALIGNED(4) const u8 sPlayerIdAtColumn_Duplicate[MAX_RFU_PLAYERS][11] =
+{
+    {9, 9, 9, 9, 1, 1, 1, 9, 9, 9, 9},
+    {9, 9, 9, 0, 0, 1, 1, 0, 9, 9, 9},
+    {9, 9, 2, 2, 0, 0, 1, 1, 1, 9, 9},
+    {9, 3, 3, 0, 0, 1, 1, 2, 2, 3, 9},
+    {3, 3, 4, 4, 0, 0, 1, 1, 2, 2, 3},
+};
+
+// The Japanese version keeps column 6 instead of column 7 in the last row.
+static const u8 sUnsharedColumns_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
+{
+    {5},
+    {4, 6},
+    {3, 5, 7},
+    {2, 4, 6, 8},
+    {1, 3, 5, 6, 9},
+};
+
+static const u16 sBg_Pal[]                  = INCBIN_U16("graphics/dodrio_berry_picking/tree_border.gbapal",
+                                                         "graphics/dodrio_berry_picking/bg.gbapal");
+static const u16 sDodrioNormal_Pal[]        = INCGFX_U16("graphics/dodrio_berry_picking/dodrio.png", ".gbapal");
+static const u16 sDodrioShiny_Pal[]         = INCGFX_U16("graphics/dodrio_berry_picking/shiny.pal", ".gbapal");
+static const u16 sStatus_Pal[]              = INCGFX_U16("graphics/dodrio_berry_picking/status.png", ".gbapal");
+static const u16 sBerries_Pal[]             = INCGFX_U16("graphics/dodrio_berry_picking/berries.png", ".gbapal");
+static const u32 sBerries_Gfx[]             = INCGFX_U32("graphics/dodrio_berry_picking/berries.png", ".4bpp.lz");
+static const u16 sCloud_Pal[]               = INCGFX_U16("graphics/dodrio_berry_picking/cloud.png", ".gbapal");
+static const u32 sBg_Gfx[]                  = INCGFX_U32("graphics/dodrio_berry_picking/bg.png", ".4bpp.lz");
+static const u32 sTreeBorder_Gfx[]          = INCGFX_U32("graphics/dodrio_berry_picking/tree_border.png", ".4bpp.lz");
+static const u32 sStatus_Gfx[]              = INCGFX_U32("graphics/dodrio_berry_picking/status.png", ".4bpp.lz");
+static const u32 sCloud_Gfx[]               = INCGFX_U32("graphics/dodrio_berry_picking/cloud.png", ".4bpp.lz");
+static const u32 sDodrio_Gfx[]              = INCGFX_U32("graphics/dodrio_berry_picking/dodrio.png", ".4bpp.lz");
+static const u32 sBg_Tilemap[]              = INCGFX_U32("graphics/dodrio_berry_picking/bg.bin", ".lz");
+static const u32 sTreeBorderRight_Tilemap[] = INCGFX_U32("graphics/dodrio_berry_picking/tree_border_right.bin", ".lz");
+static const u32 sTreeBorderLeft_Tilemap[]  = INCGFX_U32("graphics/dodrio_berry_picking/tree_border_left.bin", ".lz");
+
+static const struct OamData sOamData_Dodrio =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x64),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(64x64),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_16x16_Priority0 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x16),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_Berry =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x16),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_Cloud =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(64x32),
+    .tileNum = 0,
+    .priority = 3,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AnimCmd sAnim_Dodrio_Normal[] =
+{
+    ANIMCMD_FRAME(0, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Dodrio_PickRight[] =
+{
+    ANIMCMD_FRAME(64, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Dodrio_PickMiddle[] =
+{
+    ANIMCMD_FRAME(128, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Dodrio_PickLeft[] =
+{
+    ANIMCMD_FRAME(192, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Dodrio_Down[] =
+{
+    ANIMCMD_FRAME(256, 20),
+    ANIMCMD_JUMP(0)
+};
+
+static const union AnimCmd *const sAnims_Dodrio[] =
+{
+    [PICK_NONE]     = sAnim_Dodrio_Normal,
+    [PICK_RIGHT]    = sAnim_Dodrio_PickRight,
+    [PICK_MIDDLE]   = sAnim_Dodrio_PickMiddle,
+    [PICK_LEFT]     = sAnim_Dodrio_PickLeft,
+    [PICK_DISABLED] = sAnim_Dodrio_Down,
+    // There is an unused 6th frame of Dodrio's graphic
+};
+
+static const union AnimCmd sAnims_StatusBar_Yellow[] =
+{
+    ANIMCMD_FRAME(0, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnims_StatusBar_Gray[] =
+{
+    ANIMCMD_FRAME(4, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnims_StatusBar_Red[] =
+{
+    ANIMCMD_FRAME(8, 20),
+    ANIMCMD_JUMP(0)
+};
+
+static const union AnimCmd *const sAnims_StatusBar[] =
+{
+    [STATUS_YELLOW] = sAnims_StatusBar_Yellow,
+    [STATUS_GRAY]   = sAnims_StatusBar_Gray,
+    [STATUS_RED]    = sAnims_StatusBar_Red
+};
+
+static const union AnimCmd sAnim_Berry_Blue[] =
+{
+    ANIMCMD_FRAME(0, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Berry_Green[] =
+{
+    ANIMCMD_FRAME(4, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Berry_Gold[] =
+{
+    ANIMCMD_FRAME(8, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Berry_BlueSquished[] =
+{
+    ANIMCMD_FRAME(12, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Berry_GreenSquished[] =
+{
+    ANIMCMD_FRAME(16, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Berry_GoldSquished[] =
+{
+    ANIMCMD_FRAME(20, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Berry_Eaten[] =
+{
+    ANIMCMD_FRAME(24, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Berry_Empty1[] =
+{
+    ANIMCMD_FRAME(28, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd sAnim_Berry_Empty2[] =
+{
+    ANIMCMD_FRAME(32, 20),
+    ANIMCMD_JUMP(0)
+};
+
+static const union AnimCmd *const sAnims_Berry[] =
+{
+    [BERRY_BLUE]  = sAnim_Berry_Blue,
+    [BERRY_GREEN] = sAnim_Berry_Green,
+    [BERRY_GOLD]  = sAnim_Berry_Gold,
+
+    [BERRY_BLUE + BERRY_MISSED]  = sAnim_Berry_BlueSquished,
+    [BERRY_GREEN + BERRY_MISSED] = sAnim_Berry_GreenSquished,
+    [BERRY_GOLD + BERRY_MISSED]  = sAnim_Berry_GoldSquished,
+
+    [ANIM_EATEN]  = sAnim_Berry_Eaten,
+
+    sAnim_Berry_Empty1,
+    sAnim_Berry_Empty2
+};
+
+static const union AnimCmd sAnim_Cloud[] =
+{
+    ANIMCMD_FRAME(0, 20),
+    ANIMCMD_JUMP(0)
+};
+static const union AnimCmd *const sAnims_Cloud[] =
+{
+    sAnim_Cloud
+};
+
+static const struct SpritePalette sDodrioNormalSpritePalette =
+{
+    .data = sDodrioNormal_Pal,
+    .tag = 0,
+};
+static const struct SpritePalette sDodrioShinySpritePalette =
+{
+    .data = sDodrioShiny_Pal,
+    .tag = 1,
+};
+static const struct SpritePalette sStatusPalette =
+{
+    .data = sStatus_Pal,
+    .tag = 2,
+};
+
+static const struct SpriteTemplate sStatusSpriteTemplate =
+{
+    .tileTag = 1,
+    .paletteTag = 2,
+    .oam = &sOamData_16x16_Priority0,
+    .anims = sAnims_StatusBar,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_Status,
+};
 
 static void LoadDodrioGfx(void)
 {
@@ -3884,10 +3863,10 @@ static void SpriteCB_Dodrio(struct Sprite *sprite)
     case 0:
         break;
     case 1:
-        DoDodrioMissedAnim(sprite); // DoDodrioMissedAnim
+        DoDodrioMissedAnim(sprite);
         break;
     case 2:
-        DoDodrioIntroAnim(sprite); // DoDodrioIntroAnim
+        DoDodrioIntroAnim(sprite);
         break;
     }
 }
@@ -3988,13 +3967,14 @@ static void SetAllDodrioInvisibility(bool8 invisible, u8 count)
         SetDodrioInvisibility(invisible, i);
 }
 
-static void SetDodrioAnim(u8 playerId, u8 animNum)
+static void SetDodrioAnim(u8 id, u8 pickState)
 {
-    StartSpriteAnim(&gSprites[*sDodrioSpriteIds[playerId]], animNum);
+    StartSpriteAnim(&gSprites[*sDodrioSpriteIds[id]], pickState);
 }
 
-static void nullsub_15(void)
+static void SpriteCB_Status(struct Sprite *sprite)
 {
+
 }
 
 static void InitStatusBarPos(void)
@@ -4039,8 +4019,7 @@ static void FreeStatusBar(void)
         if (sprite)
             DestroySpriteAndFreeResources(sprite);
     }
-    Free(sStatusBar);
-    sStatusBar = NULL;
+    FREE_AND_SET_NULL(sStatusBar);
 }
 
 static bool32 DoStatusBarIntro(void)
@@ -4122,6 +4101,25 @@ static void SetStatusBarInvisibility(bool8 invisible)
         gSprites[sStatusBar->spriteIds[i]].invisible = invisible;
 }
 
+static const u8 sUnusedSounds[] = {
+    SE_M_CHARM,
+    SE_NOTE_C,
+    SE_NOTE_D,
+    SE_NOTE_E,
+    SE_NOTE_F,
+    SE_NOTE_G,
+    SE_NOTE_A,
+    SE_NOTE_B,
+    SE_NOTE_C_HIGH,
+    SE_RG_CARD_OPEN
+};
+
+static const struct SpritePalette sBerryPalette =
+{
+    .data = sBerries_Pal,
+    .tag = 3,
+};
+
 static void LoadBerryGfx(void)
 {
     void *ptr = AllocZeroed(0x480);
@@ -4136,6 +4134,30 @@ static void LoadBerryGfx(void)
     LoadSpritePalette(&pal);
     Free(ptr);
 }
+
+static const s16 sBerryIconXCoords[] = {88, 128, 168, 208};
+
+static const struct SpriteTemplate sBerrySpriteTemplate =
+{
+    .tileTag = 2,
+    .paletteTag = 3,
+    .oam = &sOamData_Berry,
+    .anims = sAnims_Berry,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct SpriteTemplate sBerryIconSpriteTemplate =
+{
+    .tileTag = 2,
+    .paletteTag = 3,
+    .oam = &sOamData_16x16_Priority0,
+    .anims = sAnims_Berry,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
 
 static void CreateBerrySprites(void)
 {
@@ -4210,11 +4232,13 @@ static void SetBerryAnim(u16 id, u8 animNum)
     StartSpriteAnim(&gSprites[*sBerrySpriteIds[id]], animNum);
 }
 
-static void SetSpritePos(u8 spriteId)
+static void UNUSED UnusedSetSpritePos(u8 spriteId)
 {
-    gSprites[spriteId].x = spriteId * 20 + 50;
+    gSprites[spriteId].x = 20 * spriteId + 50;
     gSprites[spriteId].y = 50;
 }
+
+static const u8 sCloudDurations[] = { 0x1E, 0x14 };
 
 static void SpriteCB_Cloud(struct Sprite *sprite)
 {
@@ -4232,6 +4256,29 @@ static void SpriteCB_Cloud(struct Sprite *sprite)
         }
     }
 }
+
+static const s16 sCloudStartCoords[NUM_CLOUDS][2] =
+{
+    {230, 55},
+    { 30, 74}
+};
+
+static const struct SpritePalette sCloudPalette =
+{
+    .data = sCloud_Pal,
+    .tag = 6,
+};
+
+static const struct SpriteTemplate sCloudSpriteTemplate =
+{
+    .tileTag = 5,
+    .paletteTag = 6,
+    .oam = &sOamData_Cloud,
+    .anims = sAnims_Cloud,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCB_Cloud,
+};
 
 static void CreateCloudSprites(void)
 {
@@ -4355,15 +4402,15 @@ static void ResetBerryAndStatusBarSprites(void)
     SetStatusBarInvisibility(FALSE);
 }
 
-static void LoadWindowFrameGfx(u8 windowId)
+static void LoadWindowFrameGfx(u8 frameId)
 {
-    LoadBgTiles(0, GetWindowFrameTilesPal(windowId)->tiles, 0x120, 1);
-    LoadPalette(GetWindowFrameTilesPal(windowId)->pal, 0xa0, 0x20);
+    LoadBgTiles(BG_INTERFACE, GetWindowFrameTilesPal(frameId)->tiles, 0x120, 1);
+    LoadPalette(GetWindowFrameTilesPal(frameId)->pal, BG_PLTT_ID(10), PLTT_SIZE_4BPP);
 }
 
-static void nullsub_16(void)
+static void LoadUserWindowFrameGfx(void)
 {
-    LoadUserWindowBorderGfx_(0, 10, 0xB0);
+    LoadUserWindowBorderGfx_(0, 0xA, BG_PLTT_ID(11));
 }
 
 static void ResetGfxState(void)
@@ -4379,28 +4426,28 @@ static void DrawYesNoMessageWindow(const struct WindowTemplate *template)
 {
     u8 pal = 10;
 
-    FillBgTilemapBufferRect(0, 1, template->tilemapLeft - 1,                template->tilemapTop - 1,                   1, 1, pal);
-    FillBgTilemapBufferRect(0, 2, template->tilemapLeft,                    template->tilemapTop - 1,                   template->width, 1, pal);
-    FillBgTilemapBufferRect(0, 3, template->tilemapLeft + template->width,  template->tilemapTop - 1,                   1, 1, pal);
-    FillBgTilemapBufferRect(0, 4, template->tilemapLeft - 1,                template->tilemapTop, 1,                    template->height, pal);
-    FillBgTilemapBufferRect(0, 6, template->tilemapLeft + template->width,  template->tilemapTop, 1,                    template->height, pal);
-    FillBgTilemapBufferRect(0, 7, template->tilemapLeft - 1,                template->tilemapTop + template->height,    1, 1, pal);
-    FillBgTilemapBufferRect(0, 8, template->tilemapLeft,                    template->tilemapTop + template->height,    template->width, 1, pal);
-    FillBgTilemapBufferRect(0, 9, template->tilemapLeft + template->width,  template->tilemapTop + template->height,    1, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 1, template->tilemapLeft - 1,                template->tilemapTop - 1,                   1, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 2, template->tilemapLeft,                    template->tilemapTop - 1,                   template->width, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 3, template->tilemapLeft + template->width,  template->tilemapTop - 1,                   1, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 4, template->tilemapLeft - 1,                template->tilemapTop, 1,                    template->height, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 6, template->tilemapLeft + template->width,  template->tilemapTop, 1,                    template->height, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 7, template->tilemapLeft - 1,                template->tilemapTop + template->height,    1, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 8, template->tilemapLeft,                    template->tilemapTop + template->height,    template->width, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 9, template->tilemapLeft + template->width,  template->tilemapTop + template->height,    1, 1, pal);
 }
 
 static void DrawMessageWindow(const struct WindowTemplate *template)
 {
     u8 pal = 11;
 
-    FillBgTilemapBufferRect(0, 10, template->tilemapLeft - 1,                template->tilemapTop - 1,                   1, 1, pal);
-    FillBgTilemapBufferRect(0, 11, template->tilemapLeft,                    template->tilemapTop - 1,                   template->width, 1, pal);
-    FillBgTilemapBufferRect(0, 12, template->tilemapLeft + template->width,  template->tilemapTop - 1,                   1, 1, pal);
-    FillBgTilemapBufferRect(0, 13, template->tilemapLeft - 1,                template->tilemapTop, 1,                    template->height, pal);
-    FillBgTilemapBufferRect(0, 15, template->tilemapLeft + template->width,  template->tilemapTop, 1,                    template->height, pal);
-    FillBgTilemapBufferRect(0, 16, template->tilemapLeft - 1,                template->tilemapTop + template->height,    1, 1, pal);
-    FillBgTilemapBufferRect(0, 17, template->tilemapLeft,                    template->tilemapTop + template->height,    template->width, 1, pal);
-    FillBgTilemapBufferRect(0, 18, template->tilemapLeft + template->width,  template->tilemapTop + template->height,    1, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 10, template->tilemapLeft - 1,                template->tilemapTop - 1,                   1, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 11, template->tilemapLeft,                    template->tilemapTop - 1,                   template->width, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 12, template->tilemapLeft + template->width,  template->tilemapTop - 1,                   1, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 13, template->tilemapLeft - 1,                template->tilemapTop, 1,                    template->height, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 15, template->tilemapLeft + template->width,  template->tilemapTop, 1,                    template->height, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 16, template->tilemapLeft - 1,                template->tilemapTop + template->height,    1, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 17, template->tilemapLeft,                    template->tilemapTop + template->height,    template->width, 1, pal);
+    FillBgTilemapBufferRect(BG_INTERFACE, 18, template->tilemapLeft + template->width,  template->tilemapTop + template->height,    1, 1, pal);
 }
 
 static void InitGameGfx(struct DodrioGame_Gfx *ptr)
@@ -4415,16 +4462,84 @@ static void InitGameGfx(struct DodrioGame_Gfx *ptr)
     SetGfxFunc(LoadGfx);
 }
 
-static void FreeAllWindowBuffers_(void)
+static void UNUSED FreeAllWindowBuffers_(void)
 {
     FreeAllWindowBuffers();
 }
 
+struct WinCoords
+{
+    u8 left;
+    u8 top;
+};
+
+enum {
+    COLORID_GRAY,
+    COLORID_RED,
+    COLORID_BLUE,
+    COLORID_GREEN, // Unused
+};
+
+static const u8 sTextColorTable[][3] =
+{
+    [COLORID_GRAY]  = {TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY},
+    [COLORID_RED]   = {TEXT_COLOR_WHITE, TEXT_COLOR_RED, TEXT_COLOR_LIGHT_RED},
+    [COLORID_BLUE]  = {TEXT_COLOR_WHITE, TEXT_COLOR_BLUE, TEXT_COLOR_LIGHT_BLUE},
+    [COLORID_GREEN] = {TEXT_COLOR_WHITE, TEXT_COLOR_GREEN, TEXT_COLOR_LIGHT_GREEN},
+};
+
+static const struct WinCoords sNameWindowCoords_1Player[] = {{12, 6}};
+static const struct WinCoords sNameWindowCoords_2Players[] = {{9, 10}, {15, 6}};
+static const struct WinCoords sNameWindowCoords_3Players[] = {{12, 6}, {18, 10}, {6, 10}};
+static const struct WinCoords sNameWindowCoords_4Players[] = {{9, 10}, {15, 6}, {21, 10}, {3, 6}};
+static const struct WinCoords sNameWindowCoords_5Players[] = {{12, 6}, {18, 10}, {23, 6}, {1, 6}, {6, 10}};
+
+static const struct WinCoords *const sNameWindowCoords[MAX_RFU_PLAYERS] =
+{
+    sNameWindowCoords_1Player,
+    sNameWindowCoords_2Players,
+    sNameWindowCoords_3Players,
+    sNameWindowCoords_4Players,
+    sNameWindowCoords_5Players,
+};
+
+static const u8 *const sRankingTexts[MAX_RFU_PLAYERS] =
+{
+    gText_1Colon,
+    gText_2Colon,
+    gText_3Colon,
+    gText_4Colon,
+    gText_5Colon,
+};
+
+static const u16 sResultsXCoords[] = { 92, 132, 172, 220 };
+static const u16 sResultsYCoords[] = { 30, 45, 60, 75, 90 };
+static const u16 sRankingYCoords[] = { 12, 28, 44, 60, 76 };
+
+struct
+{
+    u8 id;
+    void (*func)(void);
+} static const sGfxFuncs[] =
+{
+    {GFXFUNC_LOAD,               LoadGfx}, // Element not used, LoadGfx is passed directly to SetGfxFunc
+    {GFXFUNC_SHOW_NAMES,         ShowNames},
+    {GFXFUNC_SHOW_RESULTS,       ShowResults},
+    {GFXFUNC_MSG_PLAY_AGAIN,     Msg_WantToPlayAgain},
+    {GFXFUNC_MSG_SAVING,         Msg_SavingDontTurnOff},
+    {GFXFUNC_MSG_COMM_STANDBY,   Msg_CommunicationStandby},
+    {GFXFUNC_ERASE_MSG,          EraseMessage},
+    {GFXFUNC_MSG_PLAYER_DROPPED, Msg_SomeoneDroppedOut},
+    {GFXFUNC_STOP,               StopGfxFuncs},
+    {GFXFUNC_IDLE,               GfxIdle},
+};
+
+static const u8 sRankingOrder[] = { 0, 1, 2, 3, 4, 0, 0, 0 };
+
 static void SetGfxFuncById(u8 funcId)
 {
     u8 i;
-
-    for (i = 0; i < NUM_GFX_FUNCS; i++)
+    for (i = 0; i < ARRAY_COUNT(sGfxFuncs); i++)
     {
         if (sGfxFuncs[i].id == funcId)
             SetGfxFunc(sGfxFuncs[i].func);
@@ -4433,6 +4548,10 @@ static void SetGfxFuncById(u8 funcId)
 
 static void Task_TryRunGfxFunc(u8 taskId)
 {
+    // Continue calling function until it
+    // has reached its finished state.
+    // Another will not be called until
+    // readied by SetGfxFunc
     if (!sGfx->finished)
         GetGfxFunc()();
 }
@@ -4450,24 +4569,24 @@ static void LoadGfx(void)
             sGfx->state++;
         break;
     case 2:
-        CopyToBgTilemapBuffer(3, sBg_Tilemap, 0, 0);
-        CopyToBgTilemapBuffer(1, sTreeBorderLeft_Tilemap, 0, 0);
-        CopyToBgTilemapBuffer(2, sTreeBorderRight_Tilemap, 0, 0);
-        CopyBgTilemapBufferToVram(3);
-        CopyBgTilemapBufferToVram(1);
-        CopyBgTilemapBufferToVram(2);
+        CopyToBgTilemapBuffer(BG_SCENERY, sBg_Tilemap, 0, 0);
+        CopyToBgTilemapBuffer(BG_TREE_LEFT, sTreeBorderLeft_Tilemap, 0, 0);
+        CopyToBgTilemapBuffer(BG_TREE_RIGHT, sTreeBorderRight_Tilemap, 0, 0);
+        CopyBgTilemapBufferToVram(BG_SCENERY);
+        CopyBgTilemapBufferToVram(BG_TREE_LEFT);
+        CopyBgTilemapBufferToVram(BG_TREE_RIGHT);
         sGfx->state++;
         break;
     case 3:
-        ShowBg(0);
-        ShowBg(3);
-        ShowBg(1);
-        ShowBg(2);
+        ShowBg(BG_INTERFACE);
+        ShowBg(BG_SCENERY);
+        ShowBg(BG_TREE_LEFT);
+        ShowBg(BG_TREE_RIGHT);
         sGfx->state++;
         break;
     case 4:
         LoadWindowFrameGfx(gSaveBlock2Ptr->optionsWindowFrameType);
-        nullsub_16();
+        LoadUserWindowFrameGfx();
         sGfx->state++;
         break;
     default:
@@ -5557,8 +5676,8 @@ static void Msg_SavingDontTurnOff(void)
             sGfx->state++;
         break;
     default:
-        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 30, 20);
-        CopyBgTilemapBufferToVram(0);
+        FillBgTilemapBufferRect_Palette0(BG_INTERFACE, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        CopyBgTilemapBufferToVram(BG_INTERFACE);
         sGfx->finished = TRUE;
         break;
     }
@@ -5596,8 +5715,8 @@ static void EraseMessage(void)
 {
     ClearWindowTilemap(sGfx->windowIds[0]);
     RemoveWindow(sGfx->windowIds[0]);
-    FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 30, 20);
-    CopyBgTilemapBufferToVram(0);
+    FillBgTilemapBufferRect_Palette0(BG_INTERFACE, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+    CopyBgTilemapBufferToVram(BG_INTERFACE);
     sGfx->finished = TRUE;
 }
 
@@ -5649,6 +5768,7 @@ static void StopGfxFuncs(void)
 
 static void GfxIdle(void)
 {
+
 }
 
 static void SetGfxFunc(void (*func)(void))
@@ -5679,25 +5799,25 @@ static u8 GetPlayAgainState(void)
 static void InitBgs(void)
 {
     DmaClearLarge16(3, (void *)VRAM, VRAM_SIZE, 0x1000);
-    DmaClear32(3, (void *)OAM, OAM_SIZE);
+    DmaClear32(3,(void *)OAM, OAM_SIZE);
     DmaClear16(3, (void *)PLTT, PLTT_SIZE);
     SetGpuReg(REG_OFFSET_DISPCNT, 0);
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplates, 4);
-    ChangeBgX(0, 0, 0);
-    ChangeBgY(0, 0, 0);
-    ChangeBgX(1, 0, 0);
-    ChangeBgY(1, 0, 0);
-    ChangeBgX(2, 0, 0);
-    ChangeBgY(2, 0, 0);
-    ChangeBgX(3, 0, 0);
-    ChangeBgY(3, 0, 0);
+    InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
+    ChangeBgX(0, 0, BG_COORD_SET);
+    ChangeBgY(0, 0, BG_COORD_SET);
+    ChangeBgX(1, 0, BG_COORD_SET);
+    ChangeBgY(1, 0, BG_COORD_SET);
+    ChangeBgX(2, 0, BG_COORD_SET);
+    ChangeBgY(2, 0, BG_COORD_SET);
+    ChangeBgX(3, 0, BG_COORD_SET);
+    ChangeBgY(3, 0, BG_COORD_SET);
     InitStandardTextBoxWindows();
     InitTextBoxGfxAndPrinters();
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
-    SetBgTilemapBuffer(3, sGfx->tilemapBuffers[0]);
-    SetBgTilemapBuffer(1, sGfx->tilemapBuffers[1]);
-    SetBgTilemapBuffer(2, sGfx->tilemapBuffers[2]);
+    SetBgTilemapBuffer(BG_SCENERY, sGfx->tilemapBuffers[0]);
+    SetBgTilemapBuffer(BG_TREE_LEFT, sGfx->tilemapBuffers[1]);
+    SetBgTilemapBuffer(BG_TREE_RIGHT, sGfx->tilemapBuffers[2]);
 }
 
 static bool32 LoadBgGfx(void)
@@ -5705,28 +5825,29 @@ static bool32 LoadBgGfx(void)
     switch (sGfx->loadState)
     {
     case 0:
-        LoadPalette(sBg_Pal, 0, 0x40);
+        LoadPalette(sBg_Pal, BG_PLTT_ID(0), sizeof(sBg_Pal));
         break;
     case 1:
         ResetTempTileDataBuffers();
         break;
     case 2:
-        DecompressAndCopyTileDataToVram(3, sBg_Gfx, 0, 0, 0);
+        DecompressAndCopyTileDataToVram(BG_SCENERY, sBg_Gfx, 0, 0, 0);
         break;
     case 3:
-        DecompressAndCopyTileDataToVram(1, sTreeBorder_Gfx, 0, 0, 0);
+        DecompressAndCopyTileDataToVram(BG_TREE_LEFT, sTreeBorder_Gfx, 0, 0, 0);
         break;
     case 4:
-        if ((u8)FreeTempTileDataBuffersIfPossible() == TRUE)
+        if (FreeTempTileDataBuffersIfPossible() == TRUE)
             return FALSE;
         break;
     case 5:
-        LoadPalette(GetTextWindowPalette(3), 0xD0, 0x20);
+        LoadPalette(GetTextWindowPalette(3), BG_PLTT_ID(13), PLTT_SIZE_4BPP);
         break;
     default:
         sGfx->loadState = 0;
         return TRUE;
     }
+
     sGfx->loadState++;
     return FALSE;
 }

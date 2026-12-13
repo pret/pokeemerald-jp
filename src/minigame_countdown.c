@@ -1,29 +1,20 @@
 #include "global.h"
-#include "malloc.h"
-#include "bg.h"
-#include "data.h"
-#include "digit_obj_util.h"
-#include "item.h"
+#include "decompress.h"
 #include "link.h"
 #include "link_rfu.h"
-#include "main.h"
-#include "menu.h"
-#include "minigame_countdown.h"
-#include "event_data.h"
-#include "palette.h"
-#include "pokemon.h"
-#include "pokemon_jump.h"
-#include "random.h"
-#include "save.h"
 #include "sound.h"
-#include "constants/rgb.h"
-#include "constants/songs.h"
-#include "sprite.h"
-#include "string_util.h"
-#include "strings.h"
 #include "task.h"
 #include "trig.h"
-// ---- Static '3-2-1 Start' countdown (unused by the game) ----
+#include "minigame_countdown.h"
+#include "constants/songs.h"
+
+/*
+    This file contains two types of '3-2-1 Start' countdowns intended for use by the wireless minigames.
+
+    One is static, where the numbers simply appear and disappear without moving. This version is unused.
+    The other (used) version has the numbers squish and bounce up as they appear.
+*/
+
 #define TAG_STATIC_COUNTDOWN 0x2000
 
 enum {
@@ -49,40 +40,123 @@ enum {
     ANIM_START_RIGHT,
 };
 
+extern const struct OamData gOamData_AffineOff_ObjNormal_32x32;
+
 static void Task_StaticCountdown(u8 taskId);
 static void Task_StaticCountdown_Init(u8 taskId);
 static void Task_StaticCountdown_Free(u8 taskId);
 static void Task_StaticCountdown_Start(u8 taskId);
 static void Task_StaticCountdown_Run(u8 taskId);
-static void StaticCountdown_CreateSprites(u8 taskId, s16 *data);
-static void SpriteCB_StaticCountdown(struct Sprite *sprite);
 
-static const struct CompressedSpriteSheet sSpriteSheet_321Start_Static[];
-static const struct SpritePalette sSpritePalette_321Start_Static[];
-static const struct SpriteTemplate sSpriteTemplate_StaticCountdown[];
-static const TaskFunc sStaticCountdownFuncs[][4];
+static const u16 s321Start_Static_Pal[] = INCGFX_U16("graphics/link/321start_static.png", ".gbapal");
+static const u32 s321Start_Static_Gfx[] = INCGFX_U32("graphics/link/321start_static.png", ".4bpp.lz");
+
+static const struct CompressedSpriteSheet sSpriteSheet_321Start_Static[] =
+{
+    {s321Start_Static_Gfx, 0xC00, TAG_STATIC_COUNTDOWN},
+    {},
+};
+
+static const struct SpritePalette sSpritePalette_321Start_Static[] =
+{
+    {s321Start_Static_Pal, TAG_STATIC_COUNTDOWN},
+    {},
+};
+
+static const union AnimCmd sAnim_StaticCountdown_Three[] =
+{
+    ANIMCMD_FRAME(0, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_StaticCountdown_Two[] =
+{
+    ANIMCMD_FRAME(16, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_StaticCountdown_One[] =
+{
+    ANIMCMD_FRAME(32, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_StaticCountdown_StartLeft[] =
+{
+    ANIMCMD_FRAME(64, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_StaticCountdown_StartMid[] =
+{
+    ANIMCMD_FRAME(48, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_StaticCountdown_StartRight[] =
+{
+    ANIMCMD_FRAME(80, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnims_StaticCountdown[] =
+{
+    [ANIM_THREE]       = sAnim_StaticCountdown_Three,
+    [ANIM_TWO]         = sAnim_StaticCountdown_Two,
+    [ANIM_ONE]         = sAnim_StaticCountdown_One,
+    [ANIM_START_LEFT]  = sAnim_StaticCountdown_StartLeft,
+    [ANIM_START_MID]   = sAnim_StaticCountdown_StartMid,
+    [ANIM_START_RIGHT] = sAnim_StaticCountdown_StartRight
+};
+
+static const struct SpriteTemplate sSpriteTemplate_StaticCountdown[] =
+{
+    {
+        .tileTag = TAG_STATIC_COUNTDOWN,
+        .paletteTag = TAG_STATIC_COUNTDOWN,
+        .oam = &gOamData_AffineOff_ObjNormal_32x32,
+        .anims = sAnims_StaticCountdown,
+        .images = NULL,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    },
+};
+
+static const TaskFunc sStaticCountdownFuncs[][4] =
+{
+    {
+        [FUNC_INIT]  = Task_StaticCountdown_Init,
+        [FUNC_FREE]  = Task_StaticCountdown_Free,
+        [FUNC_START] = Task_StaticCountdown_Start,
+        [FUNC_RUN]   = Task_StaticCountdown_Run
+    },
+};
 
 #define tState            data[0]
-#define tFuncSetId        data[1]
-#define tSpriteTemplateId data[2]
-#define tSpriteSheetId    data[3]
-#define tSpritePalId      data[4]
+#define tFuncSetId        data[1] // These 4 data elements are indexes into
+#define tSpriteTemplateId data[2] // arrays that only have 1 element with
+#define tSpriteSheetId    data[3] // data. As such their only legal value
+#define tSpritePalId      data[4] // is 0. Unclear why they were used.
 #define tInterval         data[5]
 #define tPriority         data[6]
 #define tSubpriority      data[7]
 #define tNumSprites       data[8]
 #define tX                data[9]
 #define tY                data[10]
-#define tPrevTime         data[10]
+#define tPrevTime         data[10] // Re-used
 #define tTimer            data[11]
 #define tLinkTimer        data[12]
+// 13-15 hold sprite ids
+// tSpriteIds(0) is used for the number sprites, and the leftmost part of 'Start'
+// tSpriteIds(1) is used for the middle part of 'Start'
+// tSpriteIds(2) is used for for the rightmost part of 'Start'
 #define tSpriteIds(i)     data[13 + i]
 
-#define sInterval       data[1]
+#define sInterval       data[1] // Never read
 #define sAnimNum        data[2]
 #define sTaskId         data[3]
-#define sId             data[4]
-#define sNumberSpriteId data[5]
+#define sId             data[4] // Never read
+#define sNumberSpriteId data[5] // Never read
 
 static u32 UNUSED CreateStaticCountdownTask(u8 funcSetId, u8 taskPriority)
 {
@@ -200,16 +274,19 @@ static void SpriteCB_StaticCountdown(struct Sprite *sprite)
         sprite->invisible = FALSE;
     case ANIM_TWO:
     case ANIM_ONE:
+        // Set sprite to a number
         PlaySE(SE_BALL_BOUNCE_1);
         StartSpriteAnim(sprite, sprite->sAnimNum);
         break;
     case ANIM_START_LEFT:
+        // Set sprite to 'Start'
         PlaySE(SE_PIN);
         StartSpriteAnim(sprite, sprite->sAnimNum);
         gSprites[tSpriteIds(1)].invisible = FALSE;
         gSprites[tSpriteIds(2)].invisible = FALSE;
         break;
-    case ANIM_START_LEFT + 1:
+    case ANIM_START_LEFT + 1: // End
+        // Hide countdown
         sprite->invisible = TRUE;
         gSprites[tSpriteIds(1)].invisible = TRUE;
         gSprites[tSpriteIds(2)].invisible = TRUE;
@@ -241,7 +318,8 @@ static void Task_StaticCountdown_Run(u8 taskId)
 
         if (GetMultiplayerId() == 0)
         {
-            // Player is link leader. Send timer to group members.
+            // Player is link leader.
+            // Send timer to group members
             tLinkTimer++;
             memset(packet, 0, sizeof(packet));
             packet[0] = LINKCMD_COUNTDOWN;
@@ -274,10 +352,13 @@ static void Task_StaticCountdown_Run(u8 taskId)
 #undef sInterval
 #undef sAnimNum
 #undef sTaskId
-#undef sId
-#undef sNumberSpriteId
 
-// ---- Animated '3-2-1 Start' countdown used by the wireless minigames ----
+
+/*
+    The countdown that actually gets used by
+    the wireless minigames starts here
+*/
+
 static void Task_MinigameCountdown(u8 taskId);
 static bool32 RunMinigameCountdownDigitsAnim(u8 spriteId);
 static bool32 IsStartGraphicAnimRunning(u8 spriteId);
@@ -287,11 +368,18 @@ static void CreateStartSprite(u16 tileTag, u16 palTag, s16 x, s16 y, u8 subprior
 static void InitStartGraphic(u8 spriteId1, u8 spriteId2, u8 spriteId3);
 static void SpriteCB_Start(struct Sprite *sprite);
 
-// JP keeps these template structures in ROM data; US builds them in C.
-static const struct CompressedSpriteSheet s321StartGfxSheet;
-static const struct SpritePalette s321StartPalette;
-static const struct SpriteTemplate sSpriteTemplate_Number;
-static const struct SpriteTemplate sSpriteTemplate_Start;
+static const u16 s321Start_Pal[] = INCGFX_U16("graphics/link/321start.png", ".gbapal");
+static const u32 s321Start_Gfx[] = INCGFX_U32("graphics/link/321start.png", ".4bpp.lz");
+
+static const struct CompressedSpriteSheet s321StartGfxSheet =
+{
+    s321Start_Gfx, 0xE00, 0,
+};
+
+static const struct SpritePalette s321StartPalette =
+{
+    s321Start_Pal, 0,
+};
 
 #define tState       data[0]
 #define tTilesTag    data[2]
@@ -301,6 +389,8 @@ static const struct SpriteTemplate sSpriteTemplate_Start;
 #define tSubpriority data[6]
 #define tSpriteId1   data[7]
 #define tSpriteId2   data[8]
+#define tSpriteId3   data[9]
+
 #define tSpriteId3   data[9]
 
 void StartMinigameCountdown(u16 tilesTag, u16 palTag, s16 x, s16 y, u8 subpriority)
@@ -539,6 +629,140 @@ static void Load321StartGfx(u16 tileTag, u16 palTag)
     LoadSpritePalette(&spritePalette);
 }
 
+static const struct OamData sOamData_Numbers =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_DOUBLE,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x32),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_Start =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(64x32),
+    .tileNum = 0,
+    .priority = 0,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AnimCmd sAnim_Numbers_Three[] =
+{
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Numbers_Two[] =
+{
+    ANIMCMD_FRAME(16, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Numbers_One[] =
+{
+    ANIMCMD_FRAME(32, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnimTable_Numbers[] =
+{
+    sAnim_Numbers_Three,
+    sAnim_Numbers_Two,
+    sAnim_Numbers_One
+};
+
+static const union AnimCmd sAnim_StartLeft[] =
+{
+    ANIMCMD_FRAME(48, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_StartRight[] =
+{
+    ANIMCMD_FRAME(80, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnimTable_Start[] =
+{
+    sAnim_StartLeft,
+    sAnim_StartRight
+};
+
+static const union AffineAnimCmd sAffineAnim_Numbers_Normal[] =
+{
+    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_Numbers_Squash[] =
+{
+    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
+    AFFINEANIMCMD_FRAME(16, -16, 0, 8),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_Numbers_Stretch[] =
+{
+    AFFINEANIMCMD_FRAME(-18, 18, 0, 8),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd sAffineAnim_Numbers_Land[] =
+{
+    AFFINEANIMCMD_FRAME(  6,  -6, 0, 8),
+    AFFINEANIMCMD_FRAME( -4,   4, 0, 8),
+    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd *const sAffineAnimTable_Numbers[] =
+{
+    sAffineAnim_Numbers_Normal,
+    sAffineAnim_Numbers_Squash,  // Push down before the jump
+    sAffineAnim_Numbers_Stretch, // Stretch up for the jump
+    sAffineAnim_Numbers_Land     // Land after the jump
+};
+
+static const struct SpriteTemplate sSpriteTemplate_Number =
+{
+    .tileTag = 0,
+    .paletteTag = 0,
+    .oam = &sOamData_Numbers,
+    .anims = sAnimTable_Numbers,
+    .images = NULL,
+    .affineAnims = sAffineAnimTable_Numbers,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct SpriteTemplate sSpriteTemplate_Start =
+{
+    .tileTag = 0,
+    .paletteTag = 0,
+    .oam = &sOamData_Start,
+    .anims = sAnimTable_Start,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
 static u8 CreateNumberSprite(u16 tileTag, u16 palTag, s16 x, s16 y, u8 subpriority)
 {
     struct SpriteTemplate spriteTemplate = sSpriteTemplate_Number;
@@ -561,270 +785,3 @@ static void CreateStartSprite(u16 tileTag, u16 palTag, s16 x, s16 y, u8 subprior
     gSprites[*spriteId2].invisible = TRUE;
     StartSpriteAnim(&gSprites[*spriteId2], 1);
 }
-
-// Static 321 countdown data (0x82D1B10..0x82D1F54).
-
-// 0x82D1B10 - static 321-start countdown palette (16 colors).
-static const u16 s321Start_Static_Pal[] = INCGFX_U16("graphics/link/321start_static.png", ".gbapal");
-
-// 0x82D1B30 - static 321-start countdown LZ graphics (decompresses to 0xC00).
-static const u32 s321Start_Static_Gfx[] = INCGFX_U32("graphics/link/321start_static.png", ".4bpp.lz");
-
-// 321 countdown data (0x82D1F54..0x82D254C).
-
-#define TAG_STATIC_COUNTDOWN 0x2000
-
-extern const struct OamData gOamData_AffineOff_ObjNormal_32x32; // 0x084FD020 (battle_anim data)
-static void Task_StaticCountdown_Init(u8 taskId); // src/minigame_countdown.c
-static void Task_StaticCountdown_Free(u8 taskId);
-static void Task_StaticCountdown_Start(u8 taskId);
-static void Task_StaticCountdown_Run(u8 taskId);
-
-// 0x82D1F54
-static const struct CompressedSpriteSheet sSpriteSheet_321Start_Static[] =
-{
-    {s321Start_Static_Gfx, 0xC00, TAG_STATIC_COUNTDOWN},
-    {},
-};
-
-// 0x82D1F64
-static const struct SpritePalette sSpritePalette_321Start_Static[] =
-{
-    {s321Start_Static_Pal, TAG_STATIC_COUNTDOWN},
-    {},
-};
-
-// 0x82D1F74 - static countdown number/start anims (unused in JP, like US).
-static const union AnimCmd sAnim_StaticCountdown_Three[] =
-{
-    ANIMCMD_FRAME(0, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_StaticCountdown_Two[] =
-{
-    ANIMCMD_FRAME(16, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_StaticCountdown_One[] =
-{
-    ANIMCMD_FRAME(32, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_StaticCountdown_StartLeft[] =
-{
-    ANIMCMD_FRAME(64, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_StaticCountdown_StartMid[] =
-{
-    ANIMCMD_FRAME(48, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_StaticCountdown_StartRight[] =
-{
-    ANIMCMD_FRAME(80, 0),
-    ANIMCMD_END
-};
-
-// 0x82D1FA4
-static const union AnimCmd *const sAnims_StaticCountdown[] =
-{
-    sAnim_StaticCountdown_Three,
-    sAnim_StaticCountdown_Two,
-    sAnim_StaticCountdown_One,
-    sAnim_StaticCountdown_StartLeft,
-    sAnim_StaticCountdown_StartMid,
-    sAnim_StaticCountdown_StartRight,
-};
-
-// 0x82D1FBC
-static const struct SpriteTemplate sSpriteTemplate_StaticCountdown[] =
-{
-    {
-        .tileTag = TAG_STATIC_COUNTDOWN,
-        .paletteTag = TAG_STATIC_COUNTDOWN,
-        .oam = &gOamData_AffineOff_ObjNormal_32x32,
-        .anims = sAnims_StaticCountdown,
-        .images = NULL,
-        .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCallbackDummy,
-    },
-};
-
-// 0x82D1FD4 - static countdown task functions.
-static const TaskFunc sStaticCountdownFuncs[][4] =
-{
-    {
-        Task_StaticCountdown_Init,
-        Task_StaticCountdown_Free,
-        Task_StaticCountdown_Start,
-        Task_StaticCountdown_Run,
-    },
-};
-
-// 0x82D1FE4 - minigame countdown palette (s321StartPalette.data).
-static const u16 s321Start_Pal[] = INCGFX_U16("graphics/link/321start.png", ".gbapal");
-
-// 0x82D2004 - minigame countdown LZ gfx (decompresses to 0xE00, s321StartGfxSheet.data).
-static const u32 s321Start_Gfx[] = INCGFX_U32("graphics/link/321start.png", ".4bpp.lz");
-
-// 0x82D2458
-static const struct CompressedSpriteSheet s321StartGfxSheet =
-{
-    s321Start_Gfx, 0xE00, 0,
-};
-
-// 0x82D2460
-static const struct SpritePalette s321StartPalette =
-{
-    s321Start_Pal, 0,
-};
-
-// 0x82D2468 - number sprite oam (affine double, 32x32).
-static const struct OamData sOamData_Numbers =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_DOUBLE,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(32x32),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(32x32),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-// 0x82D2470 - start sprite oam (affine off, 64x32).
-static const struct OamData sOamData_Start =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_OFF,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(64x32),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(64x32),
-    .tileNum = 0,
-    .priority = 0,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-// 0x82D2478 - minigame countdown number anims.
-static const union AnimCmd sAnim_Numbers_Three[] =
-{
-    ANIMCMD_FRAME(0, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Numbers_Two[] =
-{
-    ANIMCMD_FRAME(16, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_Numbers_One[] =
-{
-    ANIMCMD_FRAME(32, 1),
-    ANIMCMD_END
-};
-
-// 0x82D2490
-static const union AnimCmd *const sAnimTable_Numbers[] =
-{
-    sAnim_Numbers_Three,
-    sAnim_Numbers_Two,
-    sAnim_Numbers_One,
-};
-
-// 0x82D249C - minigame countdown start anims.
-static const union AnimCmd sAnim_StartLeft[] =
-{
-    ANIMCMD_FRAME(48, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnim_StartRight[] =
-{
-    ANIMCMD_FRAME(80, 1),
-    ANIMCMD_END
-};
-
-// 0x82D24AC
-static const union AnimCmd *const sAnimTable_Start[] =
-{
-    sAnim_StartLeft,
-    sAnim_StartRight,
-};
-
-// 0x82D24B4 - number affine anims (values match pokeemerald).
-static const union AffineAnimCmd sAffineAnim_Numbers_Normal[] =
-{
-    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_Numbers_Squash[] =
-{
-    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
-    AFFINEANIMCMD_FRAME(16, -16, 0, 8),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_Numbers_Stretch[] =
-{
-    AFFINEANIMCMD_FRAME(-18, 18, 0, 8),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd sAffineAnim_Numbers_Land[] =
-{
-    AFFINEANIMCMD_FRAME(6, -6, 0, 8),
-    AFFINEANIMCMD_FRAME(-4, 4, 0, 8),
-    AFFINEANIMCMD_FRAME(256, 256, 0, 0),
-    AFFINEANIMCMD_END
-};
-
-// 0x82D250C
-static const union AffineAnimCmd *const sAffineAnimTable_Numbers[] =
-{
-    sAffineAnim_Numbers_Normal,
-    sAffineAnim_Numbers_Squash,
-    sAffineAnim_Numbers_Stretch,
-    sAffineAnim_Numbers_Land,
-};
-
-// 0x82D251C
-static const struct SpriteTemplate sSpriteTemplate_Number =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &sOamData_Numbers,
-    .anims = sAnimTable_Numbers,
-    .images = NULL,
-    .affineAnims = sAffineAnimTable_Numbers,
-    .callback = SpriteCallbackDummy,
-};
-
-// 0x82D2534
-static const struct SpriteTemplate sSpriteTemplate_Start =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &sOamData_Start,
-    .anims = sAnimTable_Start,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};

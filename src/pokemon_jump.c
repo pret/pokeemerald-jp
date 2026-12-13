@@ -1,35 +1,42 @@
 #include "global.h"
+#include "window.h"
+#include "constants/species.h"
 #include "malloc.h"
+#include "battle_anim.h"
 #include "bg.h"
 #include "data.h"
-#include "digit_obj_util.h"
+#include "decompress.h"
+#include "dynamic_placeholder_text_util.h"
+#include "event_data.h"
+#include "international_string_util.h"
 #include "item.h"
 #include "link.h"
 #include "link_rfu.h"
 #include "main.h"
 #include "menu.h"
 #include "minigame_countdown.h"
-#include "event_data.h"
 #include "palette.h"
-#include "pokemon.h"
-#include "pokemon_jump.h"
 #include "random.h"
+#include "digit_obj_util.h"
 #include "save.h"
+#include "script.h"
 #include "sound.h"
-#include "constants/rgb.h"
-#include "constants/songs.h"
 #include "sprite.h"
 #include "string_util.h"
 #include "strings.h"
 #include "task.h"
+#include "text_window.h"
 #include "trig.h"
+#include "pokemon.h"
+#include "pokemon_jump.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
+#include "constants/items.h"
 
-#define PALTAG_1 5
-#define PALTAG_2 6
-#define GFXTAG_COUNTDOWN 9
-#define PALTAG_COUNTDOWN 7
 #define MAX_JUMP_SCORE 99990
 #define MAX_JUMPS 9999
+
+#define JUMP_PEAK (-30)
 
 enum {
     BG_INTERFACE,
@@ -52,17 +59,11 @@ enum {
     PACKET_MEMBER_STATE,
 };
 
-#define VINE_SPRITES_PER_SIDE 4 // Vine rope is divided into 8 sprites, 4 per side copied and flipped horizontally
-#define JUMP_PEAK (-30)
-
-// Used by SetLinkTimeInterval to get a bit mask for capping
-// a timer that controls how frequently link data is sent.
-#define LINK_INTERVAL_NONE   0
-#define LINK_INTERVAL_SHORT  3 // 3 frame interval
-#define LINK_INTERVAL_MEDIUM 4 // 7 frame interval
-#define LINK_INTERVAL_LONG   5 // 15 frame interval
-
-#define LINK_TIMER_STOPPED 0x1111
+enum {
+    JUMP_TYPE_NORMAL,
+    JUMP_TYPE_FAST,
+    JUMP_TYPE_SLOW,
+};
 
 enum {
     FUNC_GAME_INTRO,
@@ -91,6 +92,27 @@ enum {
 };
 
 enum {
+    VINE_HIGHEST,
+    VINE_DOWNSWING_HIGHER,
+    VINE_DOWNSWING_HIGH,
+    VINE_DOWNSWING_LOW,
+    VINE_DOWNSWING_LOWER,
+    VINE_LOWEST,
+    VINE_UPSWING_LOWER,
+    VINE_UPSWING_LOW,
+    VINE_UPSWING_HIGH,
+    VINE_UPSWING_HIGHER,
+    NUM_VINESTATES
+};
+
+// Used to compare limits for vineStateTimer
+// The upper 8 bits of vineStateTimer are the vine state,
+// the lower 8 bits are a timer to the next state.
+// When the timer is incremented above 255, it increments
+// the vine state and the timer is reset.
+#define VINE_STATE_TIMER(vineState) (((vineState) << 8) | 0xFF)
+
+enum {
     MONSTATE_NORMAL, // Pokémon is either on the ground or in the middle of a jump
     MONSTATE_JUMP,   // Pokémon has begun a jump
     MONSTATE_HIT,    // Pokémon got hit by the vine
@@ -105,28 +127,35 @@ enum {
 #define PLAY_AGAIN_NO  1
 #define PLAY_AGAIN_YES 2
 
-#define VINE_STATE_TIMER(vineState) (((vineState) << 8) | 0xFF)
+#define TAG_MON1 0
+#define TAG_MON2 1 // MON2-5 used implicitly by adding multiplayer id to tag
+#define TAG_MON3 2
+#define TAG_MON4 3
+#define TAG_MON5 4
 
-enum {
-    VINE_HIGHEST,
-    VINE_DOWNSWING_HIGHER,
-    VINE_DOWNSWING_HIGH,
-    VINE_DOWNSWING_LOW,
-    VINE_DOWNSWING_LOWER,
-    VINE_LOWEST,
-    VINE_UPSWING_LOWER,
-    VINE_UPSWING_LOW,
-    VINE_UPSWING_HIGH,
-    VINE_UPSWING_HIGHER,
-    NUM_VINESTATES
-};
+#define GFXTAG_VINE1     5
+#define GFXTAG_VINE2     6
+#define GFXTAG_VINE3     7
+#define GFXTAG_VINE4     8
+#define GFXTAG_COUNTDOWN 9
+#define GFXTAG_STAR      10
 
-// Which of the three Venusaur pairs is shown for each vine state.
-enum {
-    VENUSAUR_NEUTRAL,
-    VENUSAUR_DOWN,
-    VENUSAUR_UP,
-};
+#define PALTAG_1         5
+#define PALTAG_2         6
+#define PALTAG_COUNTDOWN 7
+
+#define TAG_DIGITS 800
+
+#define VINE_SPRITES_PER_SIDE 4 // Vine rope is divided into 8 sprites, 4 per side copied and flipped horizontally
+
+// Used by SetLinkTimeInterval to get a bit mask for capping
+// a timer that controls how frequently link data is sent.
+#define LINK_INTERVAL_NONE   0
+#define LINK_INTERVAL_SHORT  3 // 3 frame interval
+#define LINK_INTERVAL_MEDIUM 4 // 7 frame interval
+#define LINK_INTERVAL_LONG   5 // 15 frame interval
+
+#define LINK_TIMER_STOPPED 0x1111
 
 struct PokemonJump_MonInfo
 {
@@ -146,7 +175,7 @@ struct PokemonJump_Player
     u16 prevMonState;
     int jumpState;
     bool32 funcFinished;
-    u8 name[8]; // JP: player names are 8 bytes (JP charmap, US is name[11])
+    u8 name[8];
 };
 
 struct PokemonJumpGfx
@@ -243,55 +272,30 @@ struct PokemonJump
     struct PokemonJumpGfx jumpGfx;
     struct PokemonJump_MonInfo monInfo[MAX_RFU_PLAYERS];
     struct PokemonJump_Player players[MAX_RFU_PLAYERS];
-struct PokemonJump_Player *player;
+    struct PokemonJump_Player *player;
 };
 
-// Layout checks against baserom_jp.gba addresses used by the remaining asm.
-STATIC_ASSERT(sizeof(struct PokemonJump_MonInfo) == 0xC, MonInfo_size_0xC);
-STATIC_ASSERT(sizeof(struct PokemonJump_Player) == 0x24, Player_size_0x24);
-STATIC_ASSERT(offsetof(struct PokemonJump, monInfo) == 0x82A8, monInfo_off_82A8);
-STATIC_ASSERT(offsetof(struct PokemonJump, players) == 0x82E4, players_off_82E4);
-STATIC_ASSERT(offsetof(struct PokemonJump, comm) == 0x70, comm_off_70);
-STATIC_ASSERT(offsetof(struct Sprite, data) == 0x2E, sprite_data_off_2E);
-STATIC_ASSERT(offsetof(struct PokemonJump_MonInfo, species) == 0, mon_species_off_0);
+struct PokemonJumpMons
+{
+    u16 species;
+    u16 jumpType;
+};
 
-// JP: the species->jump type table is ROM data at 0x082CECF0 (data/data_b.s,
-// gUnknown_82CECF0).  US defines it as sPokeJumpMons in C; JP data has the
-// same layout ({u16 species, u16 jumpType}) but jumpType byte values differ
-// from US (JP enum order NORMAL=0, FAST=1, SLOW=2).
-// JP: jump Y-offset table is ROM data at 0x082CEEE8 (data/data_b.s,
-// gUnknown_82CEEE8).  3 rows of 48 s8 (row order NORMAL, FAST, SLOW).
-
-static EWRAM_DATA struct PokemonJump *sPokemonJump = NULL;
-static EWRAM_DATA struct PokemonJumpGfx *sPokemonJumpGfx = NULL;
-
-void StartPokemonJump(u16 partyId, MainCallback exitCallback);
-static void FreePokemonJump(void);
-static void InitGame(struct PokemonJump *jump);
-static void ResetForNewGame(struct PokemonJump *jump);
+static void InitGame(struct PokemonJump *);
+static void ResetForNewGame(struct PokemonJump *);
 static void InitPlayerAndJumpTypes(void);
 static void ResetPlayersForNewGame(void);
 static s16 GetPokemonJumpSpeciesIdx(u16 species);
-static void InitJumpMonInfo(struct PokemonJump_MonInfo *monInfo, struct Pokemon *mon);
-static void VBlankCB_PokemonJump(void);
+static void InitJumpMonInfo(struct PokemonJump_MonInfo *, struct Pokemon *);
 static void CB2_PokemonJump(void);
-static void SetPokeJumpTask(TaskFunc func);
-static void Task_StartPokemonJump(u8 taskId);
-static void SetLinkTimeInterval(int intervalId);
-static void SetFunc_Leader(u8 funcId);
-static void RecvLinkData_Leader(void);
-static void Task_PokemonJump_Leader(u8 taskId);
+static void Task_StartPokemonJump(u8);
+static void Task_PokemonJump_Leader(u8);
 static void SendLinkData_Leader(void);
-static void SetFunc_Member(u8 funcId);
-static void RecvLinkData_Member(void);
-static void Task_PokemonJump_Member(u8 taskId);
+static void Task_PokemonJump_Member(u8);
 static void SendLinkData_Member(void);
 static bool32 GameIntro_Leader(void);
-static bool32 GameIntro_Member(void);
 static bool32 WaitRound_Leader(void);
-static bool32 WaitRound_Member(void);
 static bool32 GameRound_Leader(void);
-static bool32 GameRound_Member(void);
 static bool32 GameOver_Leader(void);
 static bool32 GameOver_Member(void);
 static bool32 AskPlayAgain_Leader(void);
@@ -305,12 +309,15 @@ static bool32 SavePokeJump(void);
 static bool32 DoGameIntro(void);
 static bool32 HandleSwingRound(void);
 static bool32 DoVineHitEffect(void);
+static bool32 GameIntro_Member(void);
+static bool32 WaitRound_Member(void);
+static bool32 GameRound_Member(void);
 static bool32 TryGivePrize(void);
 static bool32 DoPlayAgainPrompt(void);
 static bool32 ClosePokeJumpLink(void);
 static bool32 CloseMessageAndResetScore(void);
-static void Task_CommunicateMonInfo(u8 taskId);
-static void SetTaskWithPokeJumpStruct(TaskFunc func, u8 taskPriority);
+static void Task_CommunicateMonInfo(u8);
+static void SetTaskWithPokeJumpStruct(TaskFunc, u8);
 static void InitVineState(void);
 static void ResetVineState(void);
 static void UpdateVineState(void);
@@ -318,71 +325,86 @@ static int GetVineSpeed(void);
 static void UpdateVineSpeed(void);
 static int PokeJumpRandom(void);
 static void ResetVineAfterHit(void);
-static bool32 IsGameOver(void);
-static __attribute__((noinline)) void ResetPlayersJumpStates(void);
+static void ResetPlayersJumpStates(void);
 static void ResetPlayersMonState(void);
-static bool32 IsPlayersMonState(u16 monState);
+static bool32 IsPlayersMonState(u16);
 static void SetMonStateJump(void);
-static void SetMonStateHit(void);
-static void SetMonStateNormal(void);
 static void UpdateGame(void);
 static void TryUpdateVineSwing(void);
 static void DisallowVineUpdates(void);
 static void AllowVineUpdates(void);
 static void HandleMonState(void);
-static void UpdateJump(int multiplayerId);
+static void UpdateJump(int);
 static void TryUpdateScore(void);
 static bool32 UpdateVineHitStates(void);
 static bool32 AllPlayersJumpedOrHit(void);
 static bool32 DidAllPlayersClearVine(void);
 static bool32 ShouldPlayAgain(void);
-static void AddJumpScore(int score);
+static void AddJumpScore(int);
 static int GetPlayersAtJumpPeak(void);
 static bool32 AreLinkQueuesEmpty(void);
-static int GetNumPlayersForBonus(u8 *atJumpPeak);
+static int GetNumPlayersForBonus(u8 *);
 static void ClearUnreadField(void);
-static int GetScoreBonus(int numPlayers);
-static void TryUpdateExcellentsRecord(u16 excellentsInRow);
+static int GetScoreBonus(int);
+static void TryUpdateExcellentsRecord(u16);
 static bool32 HasEnoughScoreForPrize(void);
 static u16 GetPrizeData(void);
-static void UnpackPrizeData(u16 data, u16 *itemId, u16 *quantity);
+static void UnpackPrizeData(u16, u16 *, u16 *);
 static u16 GetPrizeItemId(void);
 static u16 GetPrizeQuantity(void);
-static u16 GetQuantityLimitedByBag(u16 item, u16 quantity);
-static u16 GetNumPokeJumpPlayers(void);
-static u16 GetPokeJumpMultiplayerId(void);
-static struct PokemonJump_MonInfo *GetMonInfoByMultiplayerId(u8 multiplayerId);
-static u8 *GetPokeJumpPlayerName(u8 multiplayerId);
-bool32 IsSpeciesAllowedInPokemonJump(u16 species);
-void IsPokemonJumpSpeciesInParty(void);
-static void LoadSpriteSheetsAndPalettes(struct PokemonJumpGfx *jumpGfx);
-static void ResetPokeJumpSpriteData(struct Sprite *sprite);
-static void CreateJumpMonSprite(struct PokemonJumpGfx *jumpGfx, struct PokemonJump_MonInfo *monInfo, s16 x, s16 y, u8 multiplayerId);
-static void DoStarAnim(struct PokemonJumpGfx *jumpGfx, int multiplayerId);
-static void SpriteCB_Star(struct Sprite *sprite);
-static void Gfx_StartMonHitShake(struct PokemonJumpGfx *jumpGfx, int multiplayerId);
-static bool32 Gfx_IsMonHitShakeActive(struct PokemonJumpGfx *jumpGfx, int multiplayerId);
-static void SpriteCB_MonHitShake(struct Sprite *sprite);
-static void Gfx_StartMonHitFlash(struct PokemonJumpGfx *jumpGfx, int multiplayerId);
-static void Gfx_StopMonHitFlash(struct PokemonJumpGfx *jumpGfx);
-static void SpriteCB_MonHitFlash(struct Sprite *sprite);
-static void Gfx_ResetMonSpriteSubpriorities(struct PokemonJumpGfx *jumpGfx);
-static void Gfx_StartMonIntroBounce(struct PokemonJumpGfx *jumpGfx, int multiplayerId);
-static bool32 Gfx_IsMonIntroBounceActive(struct PokemonJumpGfx *jumpGfx);
-static void SpriteCB_MonIntroBounce(struct Sprite *sprite);
-static void CreateStarSprite(struct PokemonJumpGfx *jumpGfx, s16 x, s16 y, u8 multiplayerId);
-static void CreateVineSprites(struct PokemonJumpGfx *jumpGfx);
-static void UpdateVineAnim(struct PokemonJumpGfx *jumpGfx, int vineState);
-static void StartPokeJumpCountdown(struct PokemonJumpGfx *jumpGfx);
-static bool32 IsPokeJumpCountdownRunning(void);
-static void StartPokeJumpGfx(struct PokemonJumpGfx *jumpGfx);
+static u16 GetQuantityLimitedByBag(u16, u16);
+static void SpriteCB_Star(struct Sprite *);
+static void SpriteCB_MonHitShake(struct Sprite *);
+static void SpriteCB_MonHitFlash(struct Sprite *);
+static void SpriteCB_MonIntroBounce(struct Sprite *);
+static void UpdateVineSwing(int);
+static void StartPokeJumpGfx(struct PokemonJumpGfx *);
+static void InitPokeJumpGfx(struct PokemonJumpGfx *);
 static void FreeWindowsAndDigitObj(void);
-static void InitPokeJumpGfx(struct PokemonJumpGfx *jumpGfx);
-static void SetUpPokeJumpGfxFuncById(int id);
+static void SetUpPokeJumpGfxFuncById(int);
 static bool32 IsPokeJumpGfxFuncFinished(void);
-static void SetUpPokeJumpGfxFunc(void (*func)(void));
-static void Task_RunPokeJumpGfxFunc(u8 taskId);
+static void SetUpResetVineGfx(void);
+static bool32 ResetVineGfx(void);
+static void PrintPrizeMessage(u16, u16);
+static void PrintPrizeFilledBagMessage(u16);
+static void PrintNoRoomForPrizeMessage(u16);
+static bool32 DoPrizeMessageAndFanfare(void);
+static void ClearMessageWindow(void);
+static void SetMonSpriteY(u32, s16);
+static void StartMonHitShake(u8);
+static bool32 RemoveMessageWindow(void);
+static void PrintScore(int);
+static s8 HandlePlayAgainInput(void);
+static int DoSameJumpTimeBonus(u8);
+static void PrintJumpsInRow(u16);
+static void StartMonHitFlash(u8);
+static int IsMonHitShakeActive(int);
+static void StopMonHitFlash(void);
+static void ResetMonSpriteSubpriorities(void);
+static void StartMonIntroBounce(int);
+static int IsMonIntroBounceActive(void);
+static void SendPacket_MonInfo(struct PokemonJump_MonInfo *);
+static bool32 RecvPacket_MonInfo(int, struct PokemonJump_MonInfo *);
+static void SendPacket_LeaderState(struct PokemonJump_Player *, struct PokemonJump_CommData *);
+static bool32 RecvPacket_LeaderState(struct PokemonJump_Player *, struct PokemonJump_CommData *);
+static void SendPacket_MemberState(struct PokemonJump_Player *, u8, u16);
+static bool32 RecvPacket_MemberStateToLeader(struct PokemonJump_Player *, int, u8 *, u16 *);
+static bool32 RecvPacket_MemberStateToMember(struct PokemonJump_Player *, int);
+static bool32 TryUpdateRecords(u32, u16, u16);
+static void IncrementGamesWithMaxPlayers(void);
+static void Task_RunPokeJumpGfxFunc(u8);
+static void ShowBonus(u8);
+static void Task_UpdateBonus(u8);
 static void LoadPokeJumpGfx(void);
+static void InitDigitPrinters(void);
+static void PrintScoreSuffixes(void);
+static void CreateJumpMonSprites(void);
+static void AddPlayerNameWindows(void);
+static void DrawPlayerNameWindows(void);
+static void SetUpPokeJumpGfxFunc(void (*func)(void));
+static void PrintPokeJumpPlayerNames(bool32);
+static u32 AddMessageWindow(u32, u32, u32, u32);
+static void CreatePokeJumpYesNoMenu(u16, u16, u8);
 static void PrintPlayerNamesNoHighlight(void);
 static void PrintPlayerNamesWithHighlight(void);
 static void ErasePlayerNames(void);
@@ -390,905 +412,122 @@ static void Msg_WantToPlayAgain(void);
 static void Msg_SavingDontTurnOff(void);
 static void EraseMessage(void);
 static void Msg_SomeoneDroppedOut(void);
-static void Msg_CommunicationStandby(void);
 static void DoPokeJumpCountdown(void);
-static void SetUpResetVineGfx(void);
-static bool32 ResetVineGfx(void);
-static void PrintPrizeMessage(u16 itemId, u16 quantity);
-static void PrintPrizeFilledBagMessage(u16 itemId);
-static void PrintNoRoomForPrizeMessage(u16 itemId);
-static bool32 DoPrizeMessageAndFanfare(void);
-static void ClearMessageWindow(void);
-static bool32 RemoveMessageWindow(void);
-static s8 HandlePlayAgainInput(void);
-static u32 AddMessageWindow(u32 left, u32 top, u32 width, u32 height);
-static void CreatePokeJumpYesNoMenu(u16 left, u16 top, u8 cursorPos);
-static void PrintScoreSuffixes(void);
-static void CreateJumpMonSprites(void);
-static void SetMonSpriteY(u32 id, s16 y);
-static void UpdateVineSwing(int vineState);
-static int DoSameJumpTimeBonus(u8 flags);
-static void InitDigitPrinters(void);
-static void PrintScore(int num);
-static void PrintJumpsInRow(u16 num);
-static void StartMonHitShake(u8 multiplayerId);
-static void StartMonHitFlash(u8 multiplayerId);
-static bool32 IsMonHitShakeActive(int multiplayerId);
-static void StopMonHitFlash(void);
-static void ResetMonSpriteSubpriorities(void);
-static void StartMonIntroBounce(int multiplayerId);
-static bool32 IsMonIntroBounceActive(void);
-static void AddPlayerNameWindows(void);
-static void PrintPokeJumpPlayerName(int multiplayerId, u8 bgColor, u8 fgColor, u8 shadow);
-static void PrintPokeJumpPlayerNames(bool32 highlightSelf);
-static void DrawPlayerNameWindows(void);
-static void ShowBonus(u8 bonusId);
-static bool32 UpdateBonus(void);
-static void Task_UpdateBonus(u8 taskId);
-static void SendPacket_MonInfo(struct PokemonJump_MonInfo *monInfo);
-static bool32 RecvPacket_MonInfo(int multiplayerId, struct PokemonJump_MonInfo *monInfo);
-static void UNUSED SendPacket_Unused(u32 data);
-static void SendPacket_LeaderState(struct PokemonJump_Player *player, struct PokemonJump_CommData *comm);
-static bool32 RecvPacket_LeaderState(struct PokemonJump_Player *player, struct PokemonJump_CommData *comm);
-static void SendPacket_MemberState(struct PokemonJump_Player *player, u8 funcId, u16 playAgainState);
-static bool32 RecvPacket_MemberStateToLeader(struct PokemonJump_Player *player, int multiplayerId, u8 *funcId, u16 *playAgainState);
-static bool32 RecvPacket_MemberStateToMember(struct PokemonJump_Player *player, int multiplayerId);
-static struct PokemonJumpRecords *GetPokeJumpRecords(void);
-void ResetPokemonJumpRecords(void);
-static bool32 TryUpdateRecords(u32 jumpScore, u16 jumpsInRow, u16 excellentsInRow);
-static void IncrementGamesWithMaxPlayers(void);
-void ShowPokemonJumpRecords(void);
-static void Task_ShowPokemonJumpRecords(u8 taskId);
-static void PrintRecordsText(u16 windowId);
-static void TruncateToFirstWordOnly(u8 *str);
+static void Msg_CommunicationStandby(void);
+static void Task_ShowPokemonJumpRecords(u8);
+static void PrintRecordsText(u16);
+static void TruncateToFirstWordOnly(u8 *);
 
-// JP: these helpers are still in asm (sub_ names); rename to US names when
-// each one is converted to C.
-static void SetTaskWithPokeJumpStruct(TaskFunc func, u8 taskPriority); // SetTaskWithPokeJumpStruct
-static void Task_CommunicateMonInfo(u8 taskId); // Task_CommunicateMonInfo (JP pokemon_jump; dodrio has its own)
-static void StartPokeJumpGfx(struct PokemonJumpGfx *gfx); // StartPokeJumpGfx
-static bool32 IsPokeJumpGfxFuncFinished(void); // IsPokeJumpGfxFuncFinished
-static void Task_PokemonJump_Leader(u8 taskId); // Task_PokemonJump_Leader
-static void Task_PokemonJump_Member(u8 taskId); // Task_PokemonJump_Member
-static void InitVineState(void); // InitVineState
-static bool32 RecvPacket_MemberStateToLeader(struct PokemonJump_Player *player, int multiplayerId, u8 *funcId, u16 *playAgainState);
-static void UpdateGame(void); // UpdateGame
-static void TryUpdateScore(void); // TryUpdateScore
-static void SendPacket_LeaderState(struct PokemonJump_Player *players, struct PokemonJump_CommData *comm);
-static bool32 RecvPacket_LeaderState(struct PokemonJump_Player *players, struct PokemonJump_CommData *leaderData);
-static void PrintPokeJumpPlayerName(int multiplayerId, u8 bgColor, u8 fgColor, u8 shadow);
-static bool32 UpdateBonus(void);
-static void Task_UpdateBonus(u8 taskId);
-static bool32 RecvPacket_MemberStateToMember(struct PokemonJump_Player *player, int multiplayerId);
-static void SendLinkData_Member(void); // SendLinkData_Member
-static void SendPacket_MemberState(struct PokemonJump_Player *player, u8 funcId, u16 playAgainComm);
-static bool32 DoGameIntro(void); // DoGameIntro
-static bool32 HandleSwingRound(void); // HandleSwingRound
-static bool32 UpdateVineHitStates(void); // UpdateVineHitStates
-static void ResetVineAfterHit(void); // ResetVineAfterHit
-static bool32 AllPlayersJumpedOrHit(void); // AllPlayersJumpedOrHit
-static bool32 DoVineHitEffect(void); // DoVineHitEffect
-static bool32 DoPlayAgainPrompt(void); // DoPlayAgainPrompt
-static bool32 TryUpdateRecords(u32 jumpScore, u16 jumpsInRow, u16 excellentsInRow);
-static bool32 CloseMessageAndResetScore(void); // CloseMessageAndResetScore
-static bool32 ClosePokeJumpLink(void); // ClosePokeJumpLink
-static bool32 TryGivePrize(void); // TryGivePrize
-static void SetUpPokeJumpGfxFuncById(int funcId); // SetUpPokeJumpGfxFuncById
-static void ClearMessageWindow(void); // ClearMessageWindow
-static bool32 RemoveMessageWindow(void); // RemoveMessageWindow
-static void ResetMonSpriteSubpriorities(void);
-static void StartMonIntroBounce(int multiplayerId);
-static bool32 IsMonIntroBounceActive(void);
-static void SetUpResetVineGfx(void); // SetUpResetVineGfx
-static bool32 ResetVineGfx(void); // ResetVineGfx
-static void ResetVineState(void); // ResetVineState
-static bool32 IsPlayersMonState(u16 monState); // IsPlayersMonState
-static void SetMonStateJump(void); // SetMonStateJump
-static void UpdateVineState(void); // UpdateVineState
-static bool32 IsMonHitShakeActive(int multiplayerId);
-static void StartMonHitFlash(u8 multiplayerId);
-static void StopMonHitFlash(void);
-static void LoadPokeJumpGfx(void); // LoadPokeJumpGfx, still asm
-static const struct PokeJumpGfxFunc sPokeJumpGfxFuncs[10];
-static void AddPlayerNameWindows(void);
-static const u16 *const sPlayerNameWindowCoords[MAX_RFU_PLAYERS - 1];
-static void PrintPokeJumpPlayerNames(bool32 highlightSelf);
-static void DrawPlayerNameWindows(void);
-static const struct BgTemplate sPokeJumpBgTemplates[];
-static const struct WindowTemplate sPokeJumpWindowTemplates[];
-static const u16 sBg_Pal[];
-static const u32 sBg_Gfx[];
-static const u32 sBg_Tilemap[];
-static const u16 sVenusaur_Pal[];
-static const u32 sVenusaur_Gfx[];
-static const u32 sVenusaur_Tilemap[];
-static const u16 sBonuses_Pal[];
-static const u32 sBonuses_Gfx[];
-static const u32 sBonuses_Tilemap[];
-static const u16 sInterface_Pal[];
-static void InitDigitPrinters(void);
-static const struct CompressedSpriteSheet sSpriteSheet_Digits;
-static const struct SpritePalette sSpritePalette_Digits;
-static void PrintScoreSuffixes(void);
-static const u8 sScoreSuffixTextColors[];
-static void PrintScore(int num);
-static void CreateJumpMonSprites(void);
-static const s16 *const sMonXCoords[MAX_RFU_PLAYERS - 1];
-// gMonFrontPicCoords is declared in include/data.h (struct MonCoords, 4-byte entries in agbcc).
-static void CreatePokeJumpYesNoMenu(u16 left, u16 top, u8 cursorPos);
-extern void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
-extern const u8 gText_WantToPlayAgain2[];
-extern const u8 gText_SavingDontTurnOffPower[];
-extern const u8 gText_SomeoneDroppedOut2[];
-extern const u8 gText_CommunicationStandby4[];
-extern void EraseYesNoWindow(void); // EraseYesNoWindow
-static void ResetPlayersMonState(void); // ResetPlayersMonState
-static void SendPacket_MonInfo(struct PokemonJump_MonInfo *monInfo);
-static bool32 RecvPacket_MonInfo(int multiplayerId, struct PokemonJump_MonInfo *monInfo);
-static void UpdateVineSpeed(void); // UpdateVineSpeed
-static int GetVineSpeed(void); // GetVineSpeed
-static int PokeJumpRandom(void); // PokeJumpRandom
+EWRAM_DATA static struct PokemonJump *sPokemonJump = NULL;
+EWRAM_DATA static struct PokemonJumpGfx *sPokemonJumpGfx = NULL;
 
-// JP: vine speed tables are ROM data (data/data_b.s gUnknown_82CEEC8 /
-// gUnknown_82CEED8); same layouts as US sVineBaseSpeeds / sVineSpeedDelays.
-static const u16 sVineBaseSpeeds[];
-static const u16 sVineSpeedDelays[];
-static const u16 sSoundEffects[];
-static const s32 sScoreBonuses[];
-static const u16 sPrizeItems[];
-static const struct PrizeQuantityData sPrizeQuantityData[];
-static const struct CompressedSpriteSheet sCompressedSpriteSheets[5];
-static const struct SpritePalette sSpritePalettes[2];
-static const struct SpriteTemplate sSpriteTemplate_JumpMon;
-static const struct SpriteTemplate sSpriteTemplate_Star;
-static const struct SpriteTemplate *const sSpriteTemplates_Vine[4];
-static const s16 sVineXCoords[8];
-static const s16 sVineYCoords[4][10];
-static int DoSameJumpTimeBonus(u8 flags);
-static void PrintJumpsInRow(u16 num);
-static void HandleMonState(void); // HandleMonState
-static void TryUpdateVineSwing(void); // TryUpdateVineSwing
-static void UpdateVineSwing(int vineState);
-static void SetMonSpriteY(u32 id, s16 y);
-static void UpdateJump(int playerId); // UpdateJump
-static void StartMonHitShake(u8 multiplayerId);
-static const u8 sVenusaurStates[NUM_VINESTATES];
-static void ShowBonus(u8 numPlayers);
-
-// JP: member function table is ROM data at 0x082CEEA4 (data/data_b.s,
-// gUnknown_82CEEA4); same 9-entry layout as US sPokeJumpMemberFuncs.
-static bool32 (*const sPokeJumpMemberFuncs[])(void);
-
-// JP: leader function table is ROM data at 0x082CEE80 (data/data_b.s,
-// gUnknown_82CEE80); same 9-entry layout as US sPokeJumpLeaderFuncs.
-static bool32 (*const sPokeJumpLeaderFuncs[])(void);
-
-#define F_SE_JUMP (1 << 0)
-
-#define F_SE_FAIL (1 << 1)
-
-struct MonInfoPacket
-{
-    u8 id;
-    u16 species;
-    u32 personality;
-    u32 otId;
-};
-
-struct UnusedPacket
-{
-    u8 id;
-    u32 data;
-    u32 filler;
-};
-
-// Data packet that's never sent; no function reads it either.
-
-struct LeaderStatePacket
-{
-    u8 id;
-    u8 funcId;
-    u8 monState;
-    u8 receivedBonusFlags:5; // 1 bit for each player (MAX_RFU_PLAYERS)
-    u8 jumpState:3;
-    u16 jumpTimeStart;
-    u16 vineTimer;
-    u32 jumpsInRow:15;
-    u32 jumpScore:17;
-};
-
-struct MemberStatePacket
-{
-    u8 id;
-    u8 monState;
-    u8 jumpState;
-    bool8 funcFinished;
-    u16 jumpTimeStart;
-    u8 funcId;
-    u16 playAgainState;
-};
-
-static void Task_ShowPokemonJumpRecords(u8 taskId);
-static void PrintRecordsText(u16 windowId);
-static void TruncateToFirstWordOnly(u8 *str);
-static const struct WindowTemplate sWindowTemplate_Records;
-static const u8 *const sRecordsTexts[3];
-
-#include "global.h"
-#include "pokemon_jump.h"
-#include "constants/items.h"
-#include "constants/songs.h"
-#include "constants/species.h"
-
-// Pokemon-jump tables (0x82CECF0..0x82CEFA0)
-
-// 0x82CECF0
+/*
+    According to the clerk, the Pokémon allowed in
+    Pokémon Jump are all <= 28 inches, and do not
+    only swim, burrow, or fly.
+*/
 static const struct PokemonJumpMons sPokeJumpMons[] =
 {
-    { .species = SPECIES_BULBASAUR, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_CHARMANDER, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_SQUIRTLE, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_CATERPIE, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_METAPOD, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_WEEDLE, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_KAKUNA, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_RATTATA, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_RATICATE, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_PIKACHU, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_SANDSHREW, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_NIDORAN_F, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_NIDORAN_M, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_CLEFAIRY, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_VULPIX, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_JIGGLYPUFF, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_ODDISH, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_PARAS, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_MEOWTH, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_PSYDUCK, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_MANKEY, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_GROWLITHE, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_POLIWAG, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_BELLSPROUT, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_SHELLDER, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_KRABBY, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_EXEGGCUTE, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_CUBONE, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_DITTO, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_EEVEE, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_OMANYTE, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_KABUTO, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_CHIKORITA, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_CYNDAQUIL, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_TOTODILE, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_SPINARAK, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_PICHU, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_CLEFFA, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_IGGLYBUFF, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_TOGEPI, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_MAREEP, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_BELLOSSOM, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_MARILL, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_SUNKERN, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_WOOPER, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_PINECO, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_SNUBBULL, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_SHUCKLE, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_TEDDIURSA, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_SLUGMA, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_SWINUB, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_HOUNDOUR, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_PHANPY, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_PORYGON2, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_TYROGUE, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_SMOOCHUM, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_ELEKID, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_MAGBY, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_LARVITAR, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_TREECKO, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_TORCHIC, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_MUDKIP, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_MARSHTOMP, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_POOCHYENA, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_ZIGZAGOON, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_LINOONE, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_WURMPLE, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_SILCOON, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_CASCOON, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_LOTAD, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_SEEDOT, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_RALTS, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_KIRLIA, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_SURSKIT, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_SHROOMISH, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_NINCADA, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_WHISMUR, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_AZURILL, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_SKITTY, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_SABLEYE, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_MAWILE, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_ARON, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_MEDITITE, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_ELECTRIKE, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_PLUSLE, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_MINUN, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_VOLBEAT, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_ILLUMISE, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_ROSELIA, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_GULPIN, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_NUMEL, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_TORKOAL, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_SPOINK, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_TRAPINCH, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_CACNEA, .jumpType = JUMP_TYPE_SLOW },
-    { .species = SPECIES_ANORITH, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_WYNAUT, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_SNORUNT, .jumpType = JUMP_TYPE_NORMAL },
-    { .species = SPECIES_CLAMPERL, .jumpType = JUMP_TYPE_FAST },
-    { .species = SPECIES_BAGON, .jumpType = JUMP_TYPE_FAST },
-};
-
-// 0x82CEE80 / 0x82CEEA4
-static bool32 (*const sPokeJumpLeaderFuncs[])(void) =
-{
-    GameIntro_Leader,
-    WaitRound_Leader,
-    GameRound_Leader,
-    GameOver_Leader,
-    AskPlayAgain_Leader,
-    ResetGame_Leader,
-    ExitGame,
-    GivePrize_Leader,
-    SavePokeJump,
-};
-
-static bool32 (*const sPokeJumpMemberFuncs[])(void) =
-{
-    GameIntro_Member,
-    WaitRound_Member,
-    GameRound_Member,
-    GameOver_Member,
-    AskPlayAgain_Member,
-    ResetGame_Member,
-    ExitGame,
-    GivePrize_Member,
-    SavePokeJump,
-};
-
-// 0x82CEEC8
-static const u16 sVineBaseSpeeds[] = { 26, 31, 36, 41, 46, 51, 56, 61 };
-
-// 0x82CEED8
-static const u16 sVineSpeedDelays[] = { 0, 1, 1, 2 };
-
-// 0x82CEEE0
-static const u16 sSoundEffects[] = { SE_SHOP, SE_SHINY, SE_M_MORNING_SUN, SE_RG_POKE_JUMP_SUCCESS };
-
-// 0x82CEEE8
-static const s8 sJumpOffsets[][48] =
-{
-    { 253, 250, 248, 246, 243, 241, 239, 237, 235, 233, 231, 229, 228, 227, 226, 226, 226, 228, 229, 230, 231, 233, 234, 236, 238, 239, 241, 243, 245, 248, 250, 252, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-    { 253, 250, 247, 245, 242, 240, 238, 236, 234, 232, 230, 228, 227, 226, 226, 228, 230, 232, 234, 236, 238, 240, 242, 245, 247, 250, 252, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-    { 253, 250, 247, 245, 243, 241, 239, 237, 235, 233, 231, 229, 228, 227, 226, 226, 226, 226, 227, 227, 228, 228, 229, 229, 230, 231, 232, 234, 236, 238, 240, 242, 244, 245, 247, 250, 252, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-};
-
-// 0x82CEF78
-static const s32 sScoreBonuses[] = { 0, 0, 50, 100, 200, 500 };
-
-// 0x82CEF90
-static const u16 sPrizeItems[] =
-{
-    ITEM_LEPPA_BERRY,
-    ITEM_LUM_BERRY,
-    ITEM_SITRUS_BERRY,
-    ITEM_FIGY_BERRY,
-    ITEM_WIKI_BERRY,
-    ITEM_MAGO_BERRY,
-    ITEM_AGUAV_BERRY,
-    ITEM_IAPAPA_BERRY,
-};
-
-#include "global.h"
-#include "pokemon_jump.h"
-#include "sprite.h"
-
-// Pokemon-jump data (0x82CEFA0..0x82CF744)
-
-extern const struct OamData sOamData_JumpMon; // vine OamData (pokejump3.h)
-
-// 0x82CEFA0
-static const struct PrizeQuantityData sPrizeQuantityData[] =
-{
-    { 5000, 1 },
-    { 8000, 2 },
-    { 12000, 3 },
-    { 16000, 4 },
-    { 20000, 5 },
-};
-
-// 0x82CEFC8 / 0x82CEFE8
-static const u16 sPokeJumpPal1[] = INCGFX_U16("graphics/pokemon_jump/pal1.pal", ".gbapal");
-static const u16 sPokeJumpPal2[] = INCGFX_U16("graphics/pokemon_jump/pal2.pal", ".gbapal");
-
-// 0x82CF008 (LZ compressed)
-static const u32 sVine1_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine1.png", ".4bpp.lz");
-
-// 0x82CF128 (LZ compressed)
-static const u32 sVine2_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine2.png", ".4bpp.lz");
-
-// 0x82CF2FC (LZ compressed)
-static const u32 sVine3_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine3.png", ".4bpp.lz");
-
-// 0x82CF42C (LZ compressed)
-static const u32 sVine4_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine4.png", ".4bpp.lz");
-
-// 0x82CF528 (LZ compressed)
-static const u32 sStar_Gfx[] = INCGFX_U32("graphics/pokemon_jump/star.png", ".4bpp.lz");
-
-// 0x82CF694
-static const struct CompressedSpriteSheet sCompressedSpriteSheets[] =
-{
-    { .data = sVine1_Gfx, .size = 0x600, .tag = 5 },
-    { .data = sVine2_Gfx, .size = 0xC00, .tag = 6 },
-    { .data = sVine3_Gfx, .size = 0x600, .tag = 7 },
-    { .data = sVine4_Gfx, .size = 0x600, .tag = 8 },
-    { .data = sStar_Gfx, .size = 0x200, .tag = 10 },
-};
-
-// 0x82CF6BC
-static const struct SpritePalette sSpritePalettes[] =
-{
-    { .data = sPokeJumpPal1, .tag = 5 },
-    { .data = sPokeJumpPal2, .tag = 6 },
-};
-
-// 0x82CF6CC
-static const struct SpriteTemplate sSpriteTemplate_JumpMon =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &sOamData_JumpMon,
-    .anims = gDummySpriteAnimTable,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-// 0x82CF6E4
-static const s16 sVineYCoords[4][10] =
-{
-    { 96, 96, 96, 114, 120, 120, 120, 114, 96, 96 },
-    { 70, 80, 96, 114, 120, 128, 120, 114, 96, 80 },
-    { 50, 72, 96, 114, 128, 136, 128, 114, 96, 72 },
-    { 42, 72, 96, 114, 128, 136, 128, 114, 96, 72 },
-};
-
-// 0x82CF734
-static const s16 sVineXCoords[8] = { 16, 40, 72, 104, 136, 168, 200, 224 };
-
-#include "global.h"
-#include "bg.h"
-#include "pokemon_jump.h"
-#include "sprite.h"
-#include "window.h"
-
-// Pokemon-jump sprites, palettes, gfx and templates (0x82CF744..0x82D1A88)
-
-extern const struct SpriteTemplate sSpriteTemplate_Vine1;
-extern const struct SpriteTemplate sSpriteTemplate_Vine2;
-extern const struct SpriteTemplate sSpriteTemplate_Vine3;
-extern const struct SpriteTemplate sSpriteTemplate_Vine4;
-
-// 0x82CF744 - pointers to the vine sprite templates below.
-static const struct SpriteTemplate *const sSpriteTemplates_Vine[4] =
-{
-    &sSpriteTemplate_Vine1,
-    &sSpriteTemplate_Vine2,
-    &sSpriteTemplate_Vine3,
-    &sSpriteTemplate_Vine4,
-};
-
-// 0x82CF754 - vine/jump-mon OamData.
-static const struct OamData sOamData_JumpMon =
-{
-    .y = 0,
-    .affineMode = 0,
-    .objMode = 0,
-    .mosaic = 0,
-    .bpp = 0,
-    .shape = 0,
-    .x = 0,
-    .matrixNum = 0,
-    .size = 3,
-    .tileNum = 0,
-    .priority = 2,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const struct OamData sOamData_Vine16x32 =
-{
-    .y = 0,
-    .affineMode = 0,
-    .objMode = 0,
-    .mosaic = 0,
-    .bpp = 0,
-    .shape = 2,
-    .x = 0,
-    .matrixNum = 0,
-    .size = 2,
-    .tileNum = 0,
-    .priority = 2,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const struct OamData sOamData_Vine32x32 =
-{
-    .y = 0,
-    .affineMode = 0,
-    .objMode = 0,
-    .mosaic = 0,
-    .bpp = 0,
-    .shape = 0,
-    .x = 0,
-    .matrixNum = 0,
-    .size = 2,
-    .tileNum = 0,
-    .priority = 2,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const struct OamData sOamData_Vine32x16 =
-{
-    .y = 0,
-    .affineMode = 0,
-    .objMode = 0,
-    .mosaic = 0,
-    .bpp = 0,
-    .shape = 1,
-    .x = 0,
-    .matrixNum = 0,
-    .size = 2,
-    .tileNum = 0,
-    .priority = 2,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-// 0x82CF774 - vine animations.
-static const union AnimCmd sAnims_Vine_Highest[] =
-{
-    ANIMCMD_FRAME(0, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_Vine_Higher[] =
-{
-    ANIMCMD_FRAME(8, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_Vine_High[] =
-{
-    ANIMCMD_FRAME(16, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_Vine_Low[] =
-{
-    ANIMCMD_FRAME(24, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_Vine_Lower[] =
-{
-    ANIMCMD_FRAME(32, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_Vine_Lowest[] =
-{
-    ANIMCMD_FRAME(40, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_VineTall_Highest[] =
-{
-    ANIMCMD_FRAME(0, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_VineTall_Higher[] =
-{
-    ANIMCMD_FRAME(16, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_VineTall_High[] =
-{
-    ANIMCMD_FRAME(32, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_VineTall_Low[] =
-{
-    ANIMCMD_FRAME(48, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_VineTall_Lower[] =
-{
-    ANIMCMD_FRAME(64, 1),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_VineTall_Lowest[] =
-{
-    ANIMCMD_FRAME(80, 1),
-    ANIMCMD_END
-};
-
-// 0x82CF7D4 / 0x82CF7EC
-static const union AnimCmd *const sAnims_Vine[] =
-{
-    sAnims_Vine_Highest,
-    sAnims_Vine_Higher,
-    sAnims_Vine_High,
-    sAnims_Vine_Low,
-    sAnims_Vine_Lower,
-    sAnims_Vine_Lowest,
-};
-
-static const union AnimCmd *const sAnims_VineTall[] =
-{
-    sAnims_VineTall_Highest,
-    sAnims_VineTall_Higher,
-    sAnims_VineTall_High,
-    sAnims_VineTall_Low,
-    sAnims_VineTall_Lower,
-    sAnims_VineTall_Lowest,
-};
-
-// 0x82CF804
-static const struct SpriteTemplate sSpriteTemplate_Vine1 =
-{
-    .tileTag = 5,
-    .paletteTag = 5,
-    .oam = &sOamData_Vine16x32,
-    .anims = sAnims_Vine,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-static const struct SpriteTemplate sSpriteTemplate_Vine2 =
-{
-    .tileTag = 6,
-    .paletteTag = 5,
-    .oam = &sOamData_Vine32x32,
-    .anims = sAnims_VineTall,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-static const struct SpriteTemplate sSpriteTemplate_Vine3 =
-{
-    .tileTag = 7,
-    .paletteTag = 5,
-    .oam = &sOamData_Vine32x16,
-    .anims = sAnims_Vine,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-static const struct SpriteTemplate sSpriteTemplate_Vine4 =
-{
-    .tileTag = 8,
-    .paletteTag = 5,
-    .oam = &sOamData_Vine32x16,
-    .anims = sAnims_Vine,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-// 0x82CF864 - star sprite data.
-static const struct OamData sOamData_Star =
-{
-    .y = 0,
-    .affineMode = 0,
-    .objMode = 0,
-    .mosaic = 0,
-    .bpp = 0,
-    .shape = 0,
-    .x = 0,
-    .matrixNum = 0,
-    .size = 1,
-    .tileNum = 0,
-    .priority = 1,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const union AnimCmd sAnims_Star_Small[] =
-{
-    ANIMCMD_FRAME(0, 0),
-    ANIMCMD_END
-};
-
-static const union AnimCmd sAnims_Star_Big[] =
-{
-    ANIMCMD_FRAME(0, 4),
-    ANIMCMD_FRAME(4, 4),
-    ANIMCMD_FRAME(8, 4),
-    ANIMCMD_FRAME(12, 4),
-    ANIMCMD_LOOP(1),
-    ANIMCMD_FRAME(0, 4),
-    ANIMCMD_END
-};
-
-static const union AnimCmd *const sAnims_Star[] =
-{
-    sAnims_Star_Small,
-    sAnims_Star_Big,
-};
-
-// 0x82CF898
-static const struct SpriteTemplate sSpriteTemplate_Star =
-{
-    .tileTag = 10,
-    .paletteTag = 5,
-    .oam = &sOamData_Star,
-    .anims = sAnims_Star,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
-// 0x82CF8B0
-static const u16 sInterface_Pal[] = INCGFX_U16("graphics/pokemon_jump/interface.pal", ".gbapal");
-
-// 0x82CF8D0
-static const u16 sBg_Pal[] = INCGFX_U16("graphics/pokemon_jump/bg.png", ".gbapal");
-
-// 0x82CF8F0 (LZ compressed)
-static const u32 sBg_Gfx[] = INCGFX_U32("graphics/pokemon_jump/bg.png", ".4bpp.lz", "-num_tiles 63 -Wnum_tiles");
-
-// 0x82CFB1C (LZ compressed)
-static const u32 sBg_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/bg.bin", ".lz");
-
-// 0x82CFCCC
-static const u16 sVenusaur_Pal[] = INCGFX_U16("graphics/pokemon_jump/venusaur.png", ".gbapal");
-
-// 0x82CFCEC (LZ compressed)
-static const u32 sVenusaur_Gfx[] = INCGFX_U32("graphics/pokemon_jump/venusaur.png", ".4bpp.lz");
-
-// 0x82D063C (LZ compressed)
-static const u32 sVenusaur_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/venusaur.bin", ".lz");
-
-// 0x82D09F4
-static const u16 sBonuses_Pal[] = INCGFX_U16("graphics/pokemon_jump/bonuses.png", ".gbapal");
-
-// 0x82D0A14 (LZ compressed)
-static const u32 sBonuses_Gfx[] = INCGFX_U32("graphics/pokemon_jump/bonuses.png", ".4bpp.lz");
-
-// 0x82D14C4 (LZ compressed)
-static const u32 sBonuses_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/bonuses.bin", ".lz");
-
-// 0x82D19F0
-static const struct BgTemplate sPokeJumpBgTemplates[] =
-{
-    { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 27, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
-    { .bg = 2, .charBaseIndex = 1, .mapBaseIndex = 30, .screenSize = 2, .paletteMode = 0, .priority = 2, .baseTile = 0 },
-    { .bg = 1, .charBaseIndex = 2, .mapBaseIndex = 12, .screenSize = 3, .paletteMode = 0, .priority = 1, .baseTile = 0 },
-    { .bg = 3, .charBaseIndex = 3, .mapBaseIndex = 29, .screenSize = 0, .paletteMode = 0, .priority = 3, .baseTile = 0 },
-};
-
-// 0x82D1A00
-static const struct WindowTemplate sPokeJumpWindowTemplates[] =
-{
-    { .bg = 0, .tilemapLeft = 19, .tilemapTop = 0, .width = 2, .height = 2, .paletteNum = 2, .baseBlock = 0x13 },
-    { .bg = 0, .tilemapLeft = 8, .tilemapTop = 0, .width = 2, .height = 2, .paletteNum = 2, .baseBlock = 0x17 },
-    { .bg = 255, .tilemapLeft = 0, .tilemapTop = 0, .width = 0, .height = 0, .paletteNum = 0, .baseBlock = 0x0 },
-};
-
-// 0x82D1A18
-static const struct PokeJumpGfxFunc sPokeJumpGfxFuncs[] =
-{
-    { 0, LoadPokeJumpGfx },
-    { 1, PrintPlayerNamesNoHighlight },
-    { 2, PrintPlayerNamesWithHighlight },
-    { 3, ErasePlayerNames },
-    { 4, Msg_WantToPlayAgain },
-    { 5, Msg_SavingDontTurnOff },
-    { 6, EraseMessage },
-    { 7, Msg_SomeoneDroppedOut },
-    { 9, DoPokeJumpCountdown },
-    { 8, Msg_CommunicationStandby },
-};
-
-// 0x82D1A68
-static const u8 sScoreSuffixTextColors[] = { 0x00, 0x02, 0x03 };
-
-// 0x82D1A6B - ten states; the next descriptor retains three zero alignment bytes.
-static const u8 sVenusaurStates[NUM_VINESTATES] =
-{
-    2, 2, 0, 0, 1, 1, 1, 0, 0, 2,
-};
-
-// 0x82D1A78 / 0x82D1A80 - shared minigame digit descriptors.
-static const struct CompressedSpriteSheet sSpriteSheet_Digits =
-{
-    .data = gMinigameDigits_Gfx,
-    .size = 0,
-    .tag = 0x0320,
-};
-
-static const struct SpritePalette sSpritePalette_Digits =
-{
-    .data = gMinigameDigits_Pal,
-    .tag = 0x0320,
-};
-
-#include "global.h"
-#include "strings.h"
-#include "link.h"
-#include "pokemon_jump.h"
-#include "window.h"
-
-// Pokemon-jump name/mon coords, records data, static 321 countdown pal/gfx (0x82D1A88..0x82D1F54)
-
-extern const u16 s321Start_Static_Pal[];
-extern const u8 s321Start_Static_Gfx[];
-
-// 0x82D1A88
-static const u16 sPlayerNameWindowCoords_2Players[] = { 6, 8, 16, 8 };
-static const u16 sPlayerNameWindowCoords_3Players[] = { 6, 8, 11, 6, 16, 8 };
-static const u16 sPlayerNameWindowCoords_4Players[] = { 2, 6, 6, 8, 16, 8, 20, 6 };
-static const u16 sPlayerNameWindowCoords_5Players[] = { 2, 6, 6, 8, 11, 6, 16, 8, 20, 6 };
-
-// 0x82D1AC0
-static const u16 *const sPlayerNameWindowCoords[MAX_RFU_PLAYERS - 1] =
-{
-    sPlayerNameWindowCoords_2Players,
-    sPlayerNameWindowCoords_3Players,
-    sPlayerNameWindowCoords_4Players,
-    sPlayerNameWindowCoords_5Players,
-};
-
-// 0x82D1AD0
-static const s16 sMonXCoords_2Players[] = { 88, 152 };
-static const s16 sMonXCoords_3Players[] = { 88, 120, 152 };
-static const s16 sMonXCoords_4Players[] = { 56, 88, 152, 184 };
-static const s16 sMonXCoords_5Players[] = { 56, 88, 120, 152, 184 };
-
-// 0x82D1AEC
-static const s16 *const sMonXCoords[MAX_RFU_PLAYERS - 1] =
-{
-    sMonXCoords_2Players,
-    sMonXCoords_3Players,
-    sMonXCoords_4Players,
-    sMonXCoords_5Players,
-};
-
-// 0x82D1AFC
-static const struct WindowTemplate sWindowTemplate_Records =
-{
-    .bg = 0,
-    .tilemapLeft = 5,
-    .tilemapTop = 1,
-    .width = 20,
-    .height = 9,
-    .paletteNum = 15,
-    .baseBlock = 1,
-};
-
-// 0x82D1B04 - Records labels.
-static const u8 *const sRecordsTexts[3] =
-{
-    gText_JumpsInARow,
-    gText_BestScore2,
-    gText_ExcellentsInARow,
+    { .species = SPECIES_BULBASAUR,  .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_CHARMANDER, .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_SQUIRTLE,   .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_CATERPIE,   .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_METAPOD,    .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_WEEDLE,     .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_KAKUNA,     .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_RATTATA,    .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_RATICATE,   .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_PIKACHU,    .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_SANDSHREW,  .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_NIDORAN_F,  .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_NIDORAN_M,  .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_CLEFAIRY,   .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_VULPIX,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_JIGGLYPUFF, .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_ODDISH,     .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_PARAS,      .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_MEOWTH,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_PSYDUCK,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_MANKEY,     .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_GROWLITHE,  .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_POLIWAG,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_BELLSPROUT, .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_SHELLDER,   .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_KRABBY,     .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_EXEGGCUTE,  .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_CUBONE,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_DITTO,      .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_EEVEE,      .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_OMANYTE,    .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_KABUTO,     .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_CHIKORITA,  .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_CYNDAQUIL,  .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_TOTODILE,   .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_SPINARAK,   .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_PICHU,      .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_CLEFFA,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_IGGLYBUFF,  .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_TOGEPI,     .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_MAREEP,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_BELLOSSOM,  .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_MARILL,     .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_SUNKERN,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_WOOPER,     .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_PINECO,     .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_SNUBBULL,   .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_SHUCKLE,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_TEDDIURSA,  .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_SLUGMA,     .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_SWINUB,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_HOUNDOUR,   .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_PHANPY,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_PORYGON2,   .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_TYROGUE,    .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_SMOOCHUM,   .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_ELEKID,     .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_MAGBY,      .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_LARVITAR,   .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_TREECKO,    .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_TORCHIC,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_MUDKIP,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_MARSHTOMP,  .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_POOCHYENA,  .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_ZIGZAGOON,  .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_LINOONE,    .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_WURMPLE,    .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_SILCOON,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_CASCOON,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_LOTAD,      .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_SEEDOT,     .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_RALTS,      .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_KIRLIA,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_SURSKIT,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_SHROOMISH,  .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_NINCADA,    .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_WHISMUR,    .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_AZURILL,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_SKITTY,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_SABLEYE,    .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_MAWILE,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_ARON,       .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_MEDITITE,   .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_ELECTRIKE,  .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_PLUSLE,     .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_MINUN,      .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_VOLBEAT,    .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_ILLUMISE,   .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_ROSELIA,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_GULPIN,     .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_NUMEL,      .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_TORKOAL,    .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_SPOINK,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_TRAPINCH,   .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_CACNEA,     .jumpType = JUMP_TYPE_SLOW, },
+    { .species = SPECIES_ANORITH,    .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_WYNAUT,     .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_SNORUNT,    .jumpType = JUMP_TYPE_NORMAL, },
+    { .species = SPECIES_CLAMPERL,   .jumpType = JUMP_TYPE_FAST, },
+    { .species = SPECIES_BAGON,      .jumpType = JUMP_TYPE_FAST, },
 };
 
 void StartPokemonJump(u16 partyId, MainCallback exitCallback)
@@ -1314,6 +553,7 @@ void StartPokemonJump(u16 partyId, MainCallback exitCallback)
         }
     }
 
+    // Exit - Players not connected, or alloc failed
     SetMainCallback2(exitCallback);
 }
 
@@ -1406,9 +646,7 @@ static void ResetPlayersForNewGame(void)
 static s16 GetPokemonJumpSpeciesIdx(u16 species)
 {
     u32 i;
-
-    // JP: sPokeJumpMons is ROM data (data/data_b.s), fixed 100 entries.
-    for (i = 0; i < 100; i++)
+    for (i = 0; i < ARRAY_COUNT(sPokeJumpMons); i++)
     {
         if (sPokeJumpMons[i].species == species)
             return i;
@@ -1419,11 +657,9 @@ static s16 GetPokemonJumpSpeciesIdx(u16 species)
 
 static void InitJumpMonInfo(struct PokemonJump_MonInfo *monInfo, struct Pokemon *mon)
 {
-    // JP: the ROM calls GetMonData2 (2-arg alias of GetMonData3); passing a
-    // third argument would emit an extra r2 setup instruction.
-    monInfo->species = GetMonData2(mon, MON_DATA_SPECIES);
-    monInfo->otId = GetMonData2(mon, MON_DATA_OT_ID);
-    monInfo->personality = GetMonData2(mon, MON_DATA_PERSONALITY);
+    monInfo->species = GetMonData(mon, MON_DATA_SPECIES);
+    monInfo->otId = GetMonData(mon, MON_DATA_OT_ID);
+    monInfo->personality = GetMonData(mon, MON_DATA_PERSONALITY);
 }
 
 static void VBlankCB_PokemonJump(void)
@@ -1455,21 +691,21 @@ static void Task_StartPokemonJump(u8 taskId)
         SetVBlankCallback(NULL);
         ResetSpriteData();
         FreeAllSpritePalettes();
-        SetTaskWithPokeJumpStruct(Task_CommunicateMonInfo, 5); // SetTaskWithPokeJumpStruct(Task_CommunicateMonInfo, 5)
+        SetTaskWithPokeJumpStruct(Task_CommunicateMonInfo, 5);
         FadeOutMapMusic(4);
         sPokemonJump->mainState++;
         break;
     case 1:
         if (!FuncIsActiveTask(Task_CommunicateMonInfo))
         {
-            StartPokeJumpGfx(&sPokemonJump->jumpGfx); // StartPokeJumpGfx
+            StartPokeJumpGfx(&sPokemonJump->jumpGfx);
             LoadWirelessStatusIndicatorSpriteGfx();
             CreateWirelessStatusIndicatorSprite(0, 0);
             sPokemonJump->mainState++;
         }
         break;
     case 2:
-        if (!IsPokeJumpGfxFuncFinished() && IsNotWaitingForBGMStop() == TRUE) // IsPokeJumpGfxFuncFinished
+        if (!IsPokeJumpGfxFuncFinished() && IsNotWaitingForBGMStop() == TRUE)
         {
             FadeOutAndPlayNewMapMusic(MUS_RG_POKE_JUMP, 8);
             sPokemonJump->mainState++;
@@ -1497,10 +733,11 @@ static void Task_StartPokemonJump(u8 taskId)
         if (sPokemonJump->startDelayTimer >= 20)
         {
             if (sPokemonJump->isLeader)
-                SetPokeJumpTask(Task_PokemonJump_Leader); // Task_PokemonJump_Leader
+                SetPokeJumpTask(Task_PokemonJump_Leader);
             else
-                SetPokeJumpTask(Task_PokemonJump_Member); // Task_PokemonJump_Member
-            InitVineState(); // InitVineState
+                SetPokeJumpTask(Task_PokemonJump_Member);
+
+            InitVineState();
             DestroyTask(taskId);
         }
         break;
@@ -1566,10 +803,23 @@ static void RecvLinkData_Leader(void)
         sPokemonJump->allPlayersReady = TRUE;
 }
 
+static bool32 (*const sPokeJumpLeaderFuncs[])(void) =
+{
+    GameIntro_Leader,
+    WaitRound_Leader,
+    GameRound_Leader,
+    GameOver_Leader,
+    AskPlayAgain_Leader,
+    ResetGame_Leader,
+    ExitGame,
+    GivePrize_Leader,
+    SavePokeJump,
+};
+
 static void Task_PokemonJump_Leader(u8 taskId)
 {
     RecvLinkData_Leader();
-    TryUpdateScore(); // TryUpdateScore
+    TryUpdateScore();
     if (!sPokemonJump->funcActive && sPokemonJump->allPlayersReady)
     {
         SetFunc_Leader(sPokemonJump->nextFuncId);
@@ -1585,7 +835,7 @@ static void Task_PokemonJump_Leader(u8 taskId)
         }
     }
 
-    UpdateGame(); // UpdateGame
+    UpdateGame();
     SendLinkData_Leader();
 }
 
@@ -1652,6 +902,19 @@ static void RecvLinkData_Member(void)
     }
 }
 
+static bool32 (*const sPokeJumpMemberFuncs[])(void) =
+{
+    GameIntro_Member,
+    WaitRound_Member,
+    GameRound_Member,
+    GameOver_Member,
+    AskPlayAgain_Member,
+    ResetGame_Member,
+    ExitGame,
+    GivePrize_Member,
+    SavePokeJump,
+};
+
 static void Task_PokemonJump_Member(u8 taskId)
 {
     RecvLinkData_Member();
@@ -1665,7 +928,7 @@ static void Task_PokemonJump_Member(u8 taskId)
         }
     }
 
-    UpdateGame(); // UpdateGame
+    UpdateGame();
     SendLinkData_Member();
 }
 
@@ -1690,7 +953,7 @@ static bool32 GameIntro_Leader(void)
         sPokemonJump->mainState++;
         // fall through
     case 1:
-        if (!DoGameIntro()) // DoGameIntro
+        if (!DoGameIntro())
         {
             sPokemonJump->comm.data = sPokemonJump->vineTimer;
             sPokemonJump->nextFuncId = FUNC_WAIT_ROUND;
@@ -1712,7 +975,7 @@ static bool32 GameIntro_Member(void)
         sPokemonJump->mainState++;
         // fall through
     case 1:
-        return DoGameIntro(); // DoGameIntro
+        return DoGameIntro();
     }
 
     return TRUE;
@@ -1760,19 +1023,19 @@ static bool32 WaitRound_Member(void)
 
 static bool32 GameRound_Leader(void)
 {
-    if (!HandleSwingRound()) // HandleSwingRound
+    if (!HandleSwingRound())
     {
         sPokemonJump->comm.data = sPokemonJump->vineTimer;
         sPokemonJump->nextFuncId = FUNC_WAIT_ROUND;
     }
-    else if (UpdateVineHitStates()) // UpdateVineHitStates
+    else if (UpdateVineHitStates())
     {
         return TRUE;
     }
     else
     {
         // Someone hit the vine
-        ResetVineAfterHit(); // ResetVineAfterHit
+        ResetVineAfterHit();
         sPokemonJump->nextFuncId = FUNC_GAME_OVER;
     }
 
@@ -1781,12 +1044,12 @@ static bool32 GameRound_Leader(void)
 
 static bool32 GameRound_Member(void)
 {
-    if (!HandleSwingRound()) // HandleSwingRound
+    if (!HandleSwingRound())
         ;
-    else if (UpdateVineHitStates()) // UpdateVineHitStates
+    else if (UpdateVineHitStates())
         return TRUE;
     else // Someone hit the vine
-        ResetVineAfterHit(); // ResetVineAfterHit
+        ResetVineAfterHit();
 
     return FALSE;
 }
@@ -1796,12 +1059,12 @@ static bool32 GameOver_Leader(void)
     switch (sPokemonJump->mainState)
     {
     case 0:
-        UpdateVineHitStates(); // UpdateVineHitStates
-        if (AllPlayersJumpedOrHit()) // AllPlayersJumpedOrHit
+        UpdateVineHitStates();
+        if (AllPlayersJumpedOrHit())
             sPokemonJump->mainState++;
         break;
     case 1:
-        if (!DoVineHitEffect()) // DoVineHitEffect
+        if (!DoVineHitEffect())
         {
             if (HasEnoughScoreForPrize())
             {
@@ -1835,13 +1098,13 @@ static bool32 GameOver_Member(void)
     switch (sPokemonJump->mainState)
     {
     case 0:
-        if (!UpdateVineHitStates()) // UpdateVineHitStates
-            ResetVineAfterHit(); // ResetVineAfterHit
-        if (AllPlayersJumpedOrHit()) // AllPlayersJumpedOrHit
+        if (!UpdateVineHitStates())
+            ResetVineAfterHit();
+        if (AllPlayersJumpedOrHit())
             sPokemonJump->mainState++;
         break;
     case 1:
-        if (!DoVineHitEffect()) // DoVineHitEffect
+        if (!DoVineHitEffect())
         {
             sPokemonJump->mainState++;
             return FALSE;
@@ -1863,7 +1126,7 @@ static bool32 AskPlayAgain_Leader(void)
         sPokemonJump->mainState++;
         // fall through
     case 1:
-        if (!DoPlayAgainPrompt()) // DoPlayAgainPrompt
+        if (!DoPlayAgainPrompt())
         {
             TryUpdateRecords(sPokemonJump->comm.jumpScore, sPokemonJump->comm.jumpsInRow, sPokemonJump->comm.data);
             sPokemonJump->mainState++;
@@ -1897,7 +1160,7 @@ static bool32 AskPlayAgain_Member(void)
         sPokemonJump->mainState++;
         // fall through
     case 1:
-        if (!DoPlayAgainPrompt()) // DoPlayAgainPrompt
+        if (!DoPlayAgainPrompt())
         {
             TryUpdateRecords(sPokemonJump->comm.jumpScore, sPokemonJump->comm.jumpsInRow, sPokemonJump->comm.data);
             sPokemonJump->playAgainComm = sPokemonJump->playAgainState;
@@ -1914,7 +1177,7 @@ static bool32 ResetGame_Leader(void)
     switch (sPokemonJump->mainState)
     {
     case 0:
-        if (!CloseMessageAndResetScore()) // CloseMessageAndResetScore
+        if (!CloseMessageAndResetScore())
             sPokemonJump->mainState++;
         break;
     case 1:
@@ -1937,7 +1200,7 @@ static bool32 ResetGame_Member(void)
     switch (sPokemonJump->mainState)
     {
     case 0:
-        if (!CloseMessageAndResetScore()) // CloseMessageAndResetScore
+        if (!CloseMessageAndResetScore())
         {
             ResetForNewGame(sPokemonJump);
             sPokemonJump->mainState++;
@@ -1963,7 +1226,7 @@ static bool32 ExitGame(void)
         sPokemonJump->mainState++;
         break;
     case 2:
-        if (!ClosePokeJumpLink()) // ClosePokeJumpLink
+        if (!ClosePokeJumpLink())
         {
             SetMainCallback2(sPokemonJump->exitCallback);
             FreePokemonJump();
@@ -1983,7 +1246,7 @@ static bool32 GivePrize_Leader(void)
         sPokemonJump->mainState++;
         break;
     case 1:
-        if (!TryGivePrize()) // TryGivePrize
+        if (!TryGivePrize())
         {
             sPokemonJump->comm.data = sPokemonJump->excellentsInRowRecord;
             sPokemonJump->nextFuncId = FUNC_SAVE;
@@ -1998,7 +1261,7 @@ static bool32 GivePrize_Leader(void)
 static bool32 GivePrize_Member(void)
 {
     SetLinkTimeInterval(LINK_INTERVAL_NONE);
-    if (!TryGivePrize()) // TryGivePrize
+    if (!TryGivePrize())
         return FALSE;
     else
         return TRUE;
@@ -2010,11 +1273,11 @@ static bool32 SavePokeJump(void)
     {
     case 0:
         TryUpdateRecords(sPokemonJump->comm.jumpScore, sPokemonJump->comm.jumpsInRow, sPokemonJump->comm.data);
-        SetUpPokeJumpGfxFuncById(GFXFUNC_MSG_SAVING); // SetUpPokeJumpGfxFuncById
+        SetUpPokeJumpGfxFuncById(GFXFUNC_MSG_SAVING);
         sPokemonJump->mainState++;
         break;
     case 1:
-        if (!IsPokeJumpGfxFuncFinished()) // IsPokeJumpGfxFuncFinished
+        if (!IsPokeJumpGfxFuncFinished())
         {
             SetLinkTimeInterval(LINK_INTERVAL_NONE);
             sPokemonJump->mainState++;
@@ -2030,12 +1293,12 @@ static bool32 SavePokeJump(void)
     case 3:
         if (!FuncIsActiveTask(Task_LinkFullSave))
         {
-            ClearMessageWindow(); // ClearMessageWindow
+            ClearMessageWindow();
             sPokemonJump->mainState++;
         }
         break;
     case 4:
-        if (!RemoveMessageWindow()) // RemoveMessageWindow
+        if (!RemoveMessageWindow())
         {
             sPokemonJump->nextFuncId = FUNC_ASK_PLAY_AGAIN;
             return FALSE;
@@ -2051,12 +1314,12 @@ static bool32 DoGameIntro(void)
     switch (sPokemonJump->helperState)
     {
     case 0:
-        SetUpPokeJumpGfxFuncById(GFXFUNC_SHOW_NAMES_HIGHLIGHT); // SetUpPokeJumpGfxFuncById
+        SetUpPokeJumpGfxFuncById(GFXFUNC_SHOW_NAMES_HIGHLIGHT);
         ResetMonSpriteSubpriorities();
         sPokemonJump->helperState++;
         break;
     case 1:
-        if (!IsPokeJumpGfxFuncFinished()) // IsPokeJumpGfxFuncFinished
+        if (!IsPokeJumpGfxFuncFinished())
         {
             StartMonIntroBounce(sPokemonJump->multiplayerId);
             sPokemonJump->timer = 0;
@@ -2066,31 +1329,31 @@ static bool32 DoGameIntro(void)
     case 2:
         if (++sPokemonJump->timer > 120)
         {
-            SetUpPokeJumpGfxFuncById(GFXFUNC_ERASE_NAMES); // SetUpPokeJumpGfxFuncById
+            SetUpPokeJumpGfxFuncById(GFXFUNC_ERASE_NAMES);
             sPokemonJump->helperState++;
         }
         break;
     case 3:
-        if (IsPokeJumpGfxFuncFinished() != TRUE && IsMonIntroBounceActive() != TRUE) // IsPokeJumpGfxFuncFinished, IsMonIntroBounceActive
+        if (IsPokeJumpGfxFuncFinished() != TRUE && IsMonIntroBounceActive() != TRUE)
             sPokemonJump->helperState++;
         break;
     case 4:
-        SetUpPokeJumpGfxFuncById(GFXFUNC_COUNTDOWN); // SetUpPokeJumpGfxFuncById
+        SetUpPokeJumpGfxFuncById(GFXFUNC_COUNTDOWN);
         sPokemonJump->helperState++;
         break;
     case 5:
-        if (!IsPokeJumpGfxFuncFinished()) // IsPokeJumpGfxFuncFinished
+        if (!IsPokeJumpGfxFuncFinished())
         {
             DisallowVineUpdates();
-            SetUpResetVineGfx(); // SetUpResetVineGfx
+            SetUpResetVineGfx();
             sPokemonJump->helperState++;
         }
         break;
     case 6:
-        if (!ResetVineGfx()) // ResetVineGfx
+        if (!ResetVineGfx())
         {
             AllowVineUpdates();
-            ResetVineState(); // ResetVineState
+            ResetVineState();
             sPokemonJump->helperState++;
             return FALSE;
         }
@@ -2104,7 +1367,7 @@ static bool32 DoGameIntro(void)
 
 static bool32 HandleSwingRound(void)
 {
-    UpdateVineState(); // UpdateVineState
+    UpdateVineState();
     if (sPokemonJump->ignoreJumpInput)
     {
         sPokemonJump->ignoreJumpInput = FALSE;
@@ -2162,24 +1425,24 @@ static bool32 DoVineHitEffect(void)
                 StartMonHitFlash(i);
         }
 
-        SetUpPokeJumpGfxFuncById(GFXFUNC_SHOW_NAMES); // SetUpPokeJumpGfxFuncById
+        SetUpPokeJumpGfxFuncById(GFXFUNC_SHOW_NAMES);
         sPokemonJump->timer = 0;
         sPokemonJump->helperState++;
         break;
     case 2:
         if (++sPokemonJump->timer > 100)
         {
-            SetUpPokeJumpGfxFuncById(GFXFUNC_ERASE_NAMES); // SetUpPokeJumpGfxFuncById
+            SetUpPokeJumpGfxFuncById(GFXFUNC_ERASE_NAMES);
             sPokemonJump->timer = 0;
             sPokemonJump->helperState++;
         }
         break;
     case 3:
-        if (!IsPokeJumpGfxFuncFinished()) // IsPokeJumpGfxFuncFinished
+        if (!IsPokeJumpGfxFuncFinished())
         {
             StopMonHitFlash();
             sPokemonJump->comm.receivedBonusFlags = 0;
-            ResetPlayersMonState(); // ResetPlayersMonState
+            ResetPlayersMonState();
             sPokemonJump->helperState++;
             return FALSE;
         }
@@ -2190,8 +1453,6 @@ static bool32 DoVineHitEffect(void)
 
     return TRUE;
 }
-
-
 
 static bool32 TryGivePrize(void)
 {
@@ -2216,12 +1477,12 @@ static bool32 TryGivePrize(void)
         sPokemonJump->timer++;
         if (JOY_NEW(A_BUTTON | B_BUTTON) || sPokemonJump->timer > 180)
         {
-            ClearMessageWindow(); // ClearMessageWindow
+            ClearMessageWindow();
             sPokemonJump->helperState++;
         }
         break;
     case 3:
-        if (!RemoveMessageWindow()) // RemoveMessageWindow
+        if (!RemoveMessageWindow())
         {
             sPokemonJump->prizeItemQuantity = GetQuantityLimitedByBag(sPokemonJump->prizeItemId, sPokemonJump->prizeItemQuantity);
             if (sPokemonJump->prizeItemQuantity && AddBagItem(sPokemonJump->prizeItemId, sPokemonJump->prizeItemQuantity))
@@ -2230,7 +1491,7 @@ static bool32 TryGivePrize(void)
                 {
                     // An item was given successfully, but no room for any more.
                     // It's possible the full prize quantity had to be limited
-            PrintPrizeFilledBagMessage(sPokemonJump->prizeItemId);
+                    PrintPrizeFilledBagMessage(sPokemonJump->prizeItemId);
                     sPokemonJump->helperState = 4; // Do message
                 }
                 else
@@ -2247,7 +1508,7 @@ static bool32 TryGivePrize(void)
         }
         break;
     case 6:
-        if (!RemoveMessageWindow()) // RemoveMessageWindow
+        if (!RemoveMessageWindow())
             return FALSE;
         break;
     }
@@ -2262,11 +1523,11 @@ static bool32 DoPlayAgainPrompt(void)
     switch (sPokemonJump->helperState)
     {
     case 0:
-        SetUpPokeJumpGfxFuncById(GFXFUNC_MSG_PLAY_AGAIN); // SetUpPokeJumpGfxFuncById
+        SetUpPokeJumpGfxFuncById(GFXFUNC_MSG_PLAY_AGAIN);
         sPokemonJump->helperState++;
         break;
     case 1:
-        if (!IsPokeJumpGfxFuncFinished()) // IsPokeJumpGfxFuncFinished
+        if (!IsPokeJumpGfxFuncFinished())
             sPokemonJump->helperState++;
         break;
     case 2:
@@ -2276,26 +1537,26 @@ static bool32 DoPlayAgainPrompt(void)
         case MENU_B_PRESSED:
         case 1: // No
             sPokemonJump->playAgainState = PLAY_AGAIN_NO;
-            SetUpPokeJumpGfxFuncById(GFXFUNC_ERASE_MSG); // SetUpPokeJumpGfxFuncById
+            SetUpPokeJumpGfxFuncById(GFXFUNC_ERASE_MSG);
             sPokemonJump->helperState++;
             break;
         case 0: // Yes
             sPokemonJump->playAgainState = PLAY_AGAIN_YES;
-            SetUpPokeJumpGfxFuncById(GFXFUNC_ERASE_MSG); // SetUpPokeJumpGfxFuncById
+            SetUpPokeJumpGfxFuncById(GFXFUNC_ERASE_MSG);
             sPokemonJump->helperState++;
             break;
         }
         break;
     case 3:
-        if (!IsPokeJumpGfxFuncFinished()) // IsPokeJumpGfxFuncFinished
+        if (!IsPokeJumpGfxFuncFinished())
             sPokemonJump->helperState++;
         break;
     case 4:
-        SetUpPokeJumpGfxFuncById(GFXFUNC_MSG_COMM_STANDBY); // SetUpPokeJumpGfxFuncById
+        SetUpPokeJumpGfxFuncById(GFXFUNC_MSG_COMM_STANDBY);
         sPokemonJump->helperState++;
         break;
     case 5:
-        if (!IsPokeJumpGfxFuncFinished()) // IsPokeJumpGfxFuncFinished
+        if (!IsPokeJumpGfxFuncFinished())
         {
             sPokemonJump->helperState++;
             return FALSE;
@@ -2317,14 +1578,14 @@ static bool32 ClosePokeJumpLink(void)
         sPokemonJump->helperState++;
         break;
     case 1:
-        if (!RemoveMessageWindow()) // RemoveMessageWindow
+        if (!RemoveMessageWindow())
         {
-            SetUpPokeJumpGfxFuncById(GFXFUNC_MSG_PLAYER_DROPPED); // SetUpPokeJumpGfxFuncById
+            SetUpPokeJumpGfxFuncById(GFXFUNC_MSG_PLAYER_DROPPED);
             sPokemonJump->helperState++;
         }
         break;
     case 2:
-        if (!IsPokeJumpGfxFuncFinished()) // IsPokeJumpGfxFuncFinished
+        if (!IsPokeJumpGfxFuncFinished())
         {
             sPokemonJump->timer = 0;
             sPokemonJump->helperState++;
@@ -2358,12 +1619,12 @@ static bool32 CloseMessageAndResetScore(void)
     switch (sPokemonJump->helperState)
     {
     case 0:
-        ClearMessageWindow(); // ClearMessageWindow
+        ClearMessageWindow();
         PrintScore(0);
         sPokemonJump->helperState++;
         break;
     case 1:
-        if (!RemoveMessageWindow()) // RemoveMessageWindow
+        if (!RemoveMessageWindow())
         {
             sPokemonJump->helperState++;
             return FALSE;
@@ -2381,7 +1642,6 @@ static bool32 CloseMessageAndResetScore(void)
 #define tReceivedPacket(playerId) data[(playerId) + 2]
 #define DATAIDX_GAME_STRUCT 14
 
-// JP: same task-data layout as US here.
 static void Task_CommunicateMonInfo(u8 taskId)
 {
     int i;
@@ -2451,7 +1711,7 @@ static void ResetVineState(void)
     sPokemonJump->vineSpeedAccel = 0;
     sPokemonJump->vineSpeedDelay = 0;
     sPokemonJump->atMaxSpeedStage = FALSE;
-    UpdateVineSpeed(); // UpdateVineSpeed
+    UpdateVineSpeed();
 }
 
 static void UpdateVineState(void)
@@ -2459,7 +1719,7 @@ static void UpdateVineState(void)
     if (sPokemonJump->allowVineUpdates)
     {
         sPokemonJump->vineTimer++;
-        sPokemonJump->vineStateTimer += GetVineSpeed(); // GetVineSpeed
+        sPokemonJump->vineStateTimer += GetVineSpeed();
         if (sPokemonJump->vineStateTimer >= VINE_STATE_TIMER(NUM_VINESTATES - 1))
             sPokemonJump->vineStateTimer -= VINE_STATE_TIMER(NUM_VINESTATES - 1);
 
@@ -2470,7 +1730,7 @@ static void UpdateVineState(void)
         if (sPokemonJump->vineState > VINE_UPSWING_LOWER && sPokemonJump->prevVineState < VINE_UPSWING_LOW)
         {
             sPokemonJump->ignoreJumpInput++;
-            UpdateVineSpeed(); // UpdateVineSpeed
+            UpdateVineSpeed();
         }
     }
 }
@@ -2494,6 +1754,10 @@ static int GetVineSpeed(void)
     return speed;
 }
 
+static const u16 sVineBaseSpeeds[] = {26, 31, 36, 41, 46, 51, 56, 61};
+
+static const u16 sVineSpeedDelays[] = {0, 1, 1, 2};
+
 static void UpdateVineSpeed(void)
 {
     int baseSpeed;
@@ -2504,7 +1768,7 @@ static void UpdateVineSpeed(void)
         sPokemonJump->vineSpeedDelay--;
         if (sPokemonJump->atMaxSpeedStage)
         {
-            if (PokeJumpRandom() & 3) // PokeJumpRandom % 4
+            if (PokeJumpRandom() % 4)
             {
                 sPokemonJump->vineSpeed = sPokemonJump->nextVineSpeed;
             }
@@ -2519,15 +1783,15 @@ static void UpdateVineSpeed(void)
     }
     else
     {
-        if (!(sPokemonJump->vineBaseSpeedIdx & 8)) // ARRAY_COUNT(sVineBaseSpeeds)
+        if (!(sPokemonJump->vineBaseSpeedIdx & ARRAY_COUNT(sVineBaseSpeeds)))
         {
             sPokemonJump->nextVineSpeed = sVineBaseSpeeds[sPokemonJump->vineBaseSpeedIdx] + (sPokemonJump->vineSpeedStage * 7);
-            sPokemonJump->vineSpeedDelay = sVineSpeedDelays[PokeJumpRandom() & 3] + 2; // PokeJumpRandom, ARRAY_COUNT(sVineSpeedDelays)
+            sPokemonJump->vineSpeedDelay = sVineSpeedDelays[PokeJumpRandom() % ARRAY_COUNT(sVineSpeedDelays)] + 2;
             sPokemonJump->vineBaseSpeedIdx++;
         }
         else
         {
-            if (sPokemonJump->vineBaseSpeedIdx == 8) // ARRAY_COUNT(sVineBaseSpeeds)
+            if (sPokemonJump->vineBaseSpeedIdx == ARRAY_COUNT(sVineBaseSpeeds))
             {
                 if (sPokemonJump->vineSpeedStage < 3)
                     sPokemonJump->vineSpeedStage++;
@@ -2539,7 +1803,7 @@ static void UpdateVineSpeed(void)
             sPokemonJump->nextVineSpeed = baseSpeed + (sPokemonJump->vineSpeedStage * 7);
             if (++sPokemonJump->vineBaseSpeedIdx > 15)
             {
-                if ((PokeJumpRandom() & 3) == 0) // PokeJumpRandom % 4
+                if (PokeJumpRandom() % 4 == 0)
                     sPokemonJump->nextVineSpeed -= 5;
 
                 sPokemonJump->vineBaseSpeedIdx = 0;
@@ -2564,15 +1828,14 @@ static void ResetVineAfterHit(void)
     AllowVineUpdates();
 }
 
-static bool32 IsGameOver(void)
+static int IsGameOver(void)
 {
     return sPokemonJump->gameOver;
 }
 
-static __attribute__((noinline)) void ResetPlayersJumpStates(void)
+static void ResetPlayersJumpStates(void)
 {
     int i;
-
     for (i = 0; i < MAX_RFU_PLAYERS; i++)
         sPokemonJump->players[i].jumpState = JUMPSTATE_NONE;
 }
@@ -2612,6 +1875,8 @@ static void SetMonStateNormal(void)
     sPokemonJump->player->monState = MONSTATE_NORMAL;
 }
 
+static const u16 sSoundEffects[MAX_RFU_PLAYERS - 1] = {SE_SHOP, SE_SHINY, SE_M_MORNING_SUN, SE_RG_POKE_JUMP_SUCCESS};
+
 static void UpdateGame(void)
 {
     if (sPokemonJump->updateScore)
@@ -2627,8 +1892,8 @@ static void UpdateGame(void)
     }
 
     PrintJumpsInRow(sPokemonJump->comm.jumpsInRow);
-    HandleMonState(); // HandleMonState
-    TryUpdateVineSwing(); // TryUpdateVineSwing
+    HandleMonState();
+    TryUpdateVineSwing();
 }
 
 static void TryUpdateVineSwing(void)
@@ -2646,6 +1911,9 @@ static void AllowVineUpdates(void)
 {
     sPokemonJump->allowVineUpdates = TRUE;
 }
+
+#define F_SE_JUMP (1 << 0)
+#define F_SE_FAIL (1 << 1)
 
 static void HandleMonState(void)
 {
@@ -2672,7 +1940,7 @@ static void HandleMonState(void)
                 sPokemonJump->jumpTimeStarts[i] = sPokemonJump->players[i].jumpTimeStart;
             }
 
-            UpdateJump(i); // UpdateJump
+            UpdateJump(i);
             break;
         case MONSTATE_HIT:
             if (sPokemonJump->players[i].prevMonState != MONSTATE_HIT)
@@ -2692,6 +1960,28 @@ static void HandleMonState(void)
     else if (soundFlags & F_SE_JUMP)
         PlaySE(SE_LEDGE);
 }
+
+static const s8 sJumpOffsets[][48] =
+{
+    [JUMP_TYPE_NORMAL] = { -3,  -6,  -8, -10, -13, -15, -17, -19,
+                          -21, -23, -25, -27, -28, -29,
+                          JUMP_PEAK, JUMP_PEAK, JUMP_PEAK,
+                          -28, -27, -26, -25, -23, -22, -20, -18,
+                          -17, -15, -13, -11,  -8,  -6,  -4,  -1},
+
+    [JUMP_TYPE_FAST]  = { -3,  -6,  -9, -11, -14, -16, -18, -20,
+                         -22, -24, -26, -28, -29,
+                         JUMP_PEAK, JUMP_PEAK,
+                         -28, -26, -24, -22, -20, -18, -16, -14,
+                         -11, -9,  -6,  -4,  -1},
+
+    [JUMP_TYPE_SLOW]  = { -3,  -6,  -9, -11, -13, -15, -17, -19,
+                         -21, -23, -25, -27, -28, -29,
+                         JUMP_PEAK, JUMP_PEAK, JUMP_PEAK, JUMP_PEAK,
+                         -29, -29, -28, -28, -27, -27, -26, -25,
+                         -24, -22, -20, -18, -16, -14, -12, -11,
+                          -9,  -6,  -4,  -1},
+};
 
 static void UpdateJump(int multiplayerId)
 {
@@ -2724,7 +2014,7 @@ static void UpdateJump(int multiplayerId)
         return;
 
     jumpOffsetIdx -= 4;
-    if (jumpOffsetIdx < 48) // ARRAY_COUNT(sJumpOffsets[0])
+    if (jumpOffsetIdx < (int)ARRAY_COUNT(sJumpOffsets[0]))
         jumpOffset = sJumpOffsets[player->monJumpType][jumpOffsetIdx];
     else
         jumpOffset = 0;
@@ -2774,7 +2064,7 @@ static void TryUpdateScore(void)
             sPokemonJump->numPlayersAtPeak = 0;
             sPokemonJump->initScoreUpdate = TRUE;
             sPokemonJump->comm.receivedBonusFlags = 0;
-            if (sPokemonJump->comm.jumpsInRow <= 9998) // MAX_JUMPS
+            if (sPokemonJump->comm.jumpsInRow < MAX_JUMPS)
                 sPokemonJump->comm.jumpsInRow++;
 
             AddJumpScore(10);
@@ -2885,8 +2175,8 @@ static void AddJumpScore(int score)
 {
     sPokemonJump->comm.jumpScore += score;
     sPokemonJump->updateScore = TRUE;
-    if (sPokemonJump->comm.jumpScore >= 99990) // MAX_JUMP_SCORE
-        sPokemonJump->comm.jumpScore = 99990;
+    if (sPokemonJump->comm.jumpScore >= MAX_JUMP_SCORE)
+        sPokemonJump->comm.jumpScore = MAX_JUMP_SCORE;
 }
 
 static int GetPlayersAtJumpPeak(void)
@@ -2943,6 +2233,8 @@ static void ClearUnreadField(void)
     sPokemonJump->unused3 = 0;
 }
 
+static const int sScoreBonuses[MAX_RFU_PLAYERS + 1] = {0, 0, 50, 100, 200, 500};
+
 static int GetScoreBonus(int numPlayers)
 {
     return sScoreBonuses[numPlayers];
@@ -2953,6 +2245,29 @@ static void TryUpdateExcellentsRecord(u16 excellentsInRow)
     if (excellentsInRow > sPokemonJump->excellentsInRowRecord)
         sPokemonJump->excellentsInRowRecord = excellentsInRow;
 }
+
+static const u16 sPrizeItems[] = {
+    ITEM_LEPPA_BERRY,
+    ITEM_LUM_BERRY,
+    ITEM_SITRUS_BERRY,
+    ITEM_FIGY_BERRY,
+    ITEM_WIKI_BERRY,
+    ITEM_MAGO_BERRY,
+    ITEM_AGUAV_BERRY,
+    ITEM_IAPAPA_BERRY
+};
+
+struct {
+    u32 score;
+    u32 quantity;
+} static const sPrizeQuantityData[] =
+{
+    { .score =  5000, .quantity = 1},
+    { .score =  8000, .quantity = 2},
+    { .score = 12000, .quantity = 3},
+    { .score = 16000, .quantity = 4},
+    { .score = 20000, .quantity = 5},
+};
 
 static bool32 HasEnoughScoreForPrize(void)
 {
@@ -2977,7 +2292,7 @@ static void UnpackPrizeData(u16 data, u16 *itemId, u16 *quantity)
 
 static u16 GetPrizeItemId(void)
 {
-    u16 index = Random() % 8; // ARRAY_COUNT(sPrizeItems)
+    u16 index = Random() % ARRAY_COUNT(sPrizeItems);
     return sPrizeItems[index];
 }
 
@@ -2986,7 +2301,7 @@ static u16 GetPrizeQuantity(void)
     u32 quantity, i;
 
     quantity = 0;
-    for (i = 0; i < 5; i++) // ARRAY_COUNT(sPrizeQuantityData)
+    for (i = 0; i < ARRAY_COUNT(sPrizeQuantityData); i++)
     {
         if (sPokemonJump->comm.jumpScore >= sPrizeQuantityData[i].score)
             quantity = sPrizeQuantityData[i].quantity;
@@ -3036,9 +2351,9 @@ void IsPokemonJumpSpeciesInParty(void)
 
     for (i = 0; i < PARTY_SIZE; i++)
     {
-        if (GetMonData2(&gPlayerParty[i], MON_DATA_SANITY_HAS_SPECIES))
+        if (GetMonData(&gPlayerParty[i], MON_DATA_SANITY_HAS_SPECIES))
         {
-            u16 species = GetMonData2(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG);
+            u16 species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG);
             if (IsSpeciesAllowedInPokemonJump(species))
             {
                 gSpecialVar_Result = TRUE;
@@ -3049,6 +2364,322 @@ void IsPokemonJumpSpeciesInParty(void)
 
     gSpecialVar_Result = FALSE;
 }
+
+static const u16 sPokeJumpPal1[] = INCGFX_U16("graphics/pokemon_jump/pal1.pal", ".gbapal");
+static const u16 sPokeJumpPal2[] = INCGFX_U16("graphics/pokemon_jump/pal2.pal", ".gbapal");
+
+static const u32 sVine1_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine1.png", ".4bpp.lz");
+
+static const u32 sVine2_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine2.png", ".4bpp.lz");
+
+static const u32 sVine3_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine3.png", ".4bpp.lz");
+
+static const u32 sVine4_Gfx[] = INCGFX_U32("graphics/pokemon_jump/vine4.png", ".4bpp.lz");
+
+static const u32 sStar_Gfx[] = INCGFX_U32("graphics/pokemon_jump/star.png", ".4bpp.lz");
+
+static const struct CompressedSpriteSheet sCompressedSpriteSheets[] =
+{
+    {sVine1_Gfx, 0x600, GFXTAG_VINE1},
+    {sVine2_Gfx, 0xC00, GFXTAG_VINE2},
+    {sVine3_Gfx, 0x600, GFXTAG_VINE3},
+    {sVine4_Gfx, 0x600, GFXTAG_VINE4},
+    {sStar_Gfx,  0x200, GFXTAG_STAR},
+};
+
+static const struct SpritePalette sSpritePalettes[] =
+{
+    {sPokeJumpPal1, PALTAG_1},
+    {sPokeJumpPal2, PALTAG_2},
+};
+
+static const struct OamData sOamData_JumpMon;
+
+static const struct SpriteTemplate sSpriteTemplate_JumpMon =
+{
+    .tileTag = TAG_MON1,
+    .paletteTag = TAG_MON1,
+    .oam = &sOamData_JumpMon,
+    .anims = gDummySpriteAnimTable,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const s16 sVineYCoords[VINE_SPRITES_PER_SIDE][NUM_VINESTATES] =
+{
+    {96, 96, 96, 114, 120, 120, 120, 114, 96, 96},
+    {70, 80, 96, 114, 120, 128, 120, 114, 96, 80},
+    {50, 72, 96, 114, 128, 136, 128, 114, 96, 72},
+    {42, 72, 96, 114, 128, 136, 128, 114, 96, 72},
+};
+
+static const s16 sVineXCoords[VINE_SPRITES_PER_SIDE * 2] = {16, 40, 72, 104, 136, 168, 200, 224};
+
+static const struct SpriteTemplate sSpriteTemplate_Vine1;
+static const struct SpriteTemplate sSpriteTemplate_Vine2;
+static const struct SpriteTemplate sSpriteTemplate_Vine3;
+static const struct SpriteTemplate sSpriteTemplate_Vine4;
+
+static const struct SpriteTemplate *const sSpriteTemplates_Vine[VINE_SPRITES_PER_SIDE] =
+{
+    &sSpriteTemplate_Vine1,
+    &sSpriteTemplate_Vine2,
+    &sSpriteTemplate_Vine3,
+    &sSpriteTemplate_Vine4,
+};
+
+static const struct OamData sOamData_JumpMon =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(64x64),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(64x64),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_Vine16x32 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x32),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_Vine32x32 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x32),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x32),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const struct OamData sOamData_Vine32x16 =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(32x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(32x16),
+    .tileNum = 0,
+    .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AnimCmd sAnims_Vine_Highest[] =
+{
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_Vine_Higher[] =
+{
+    ANIMCMD_FRAME(8, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_Vine_High[] =
+{
+    ANIMCMD_FRAME(16, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_Vine_Low[] =
+{
+    ANIMCMD_FRAME(24, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_Vine_Lower[] =
+{
+    ANIMCMD_FRAME(32, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_Vine_Lowest[] =
+{
+    ANIMCMD_FRAME(40, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_VineTall_Highest[] =
+{
+    ANIMCMD_FRAME(0, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_VineTall_Higher[] =
+{
+    ANIMCMD_FRAME(16, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_VineTall_High[] =
+{
+    ANIMCMD_FRAME(32, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_VineTall_Low[] =
+{
+    ANIMCMD_FRAME(48, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_VineTall_Lower[] =
+{
+    ANIMCMD_FRAME(64, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnims_VineTall_Lowest[] =
+{
+    ANIMCMD_FRAME(80, 1),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnims_Vine[] =
+{
+    sAnims_Vine_Highest,
+    sAnims_Vine_Higher,
+    sAnims_Vine_High,
+    sAnims_Vine_Low,
+    sAnims_Vine_Lower,
+    sAnims_Vine_Lowest
+};
+
+static const union AnimCmd *const sAnims_VineTall[] =
+{
+    sAnims_VineTall_Highest,
+    sAnims_VineTall_Higher,
+    sAnims_VineTall_High,
+    sAnims_VineTall_Low,
+    sAnims_VineTall_Lower,
+    sAnims_VineTall_Lowest
+};
+
+static const struct SpriteTemplate sSpriteTemplate_Vine1 =
+{
+    .tileTag = GFXTAG_VINE1,
+    .paletteTag = PALTAG_1,
+    .oam = &sOamData_Vine16x32,
+    .anims = sAnims_Vine,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+static const struct SpriteTemplate sSpriteTemplate_Vine2 =
+{
+    .tileTag = GFXTAG_VINE2,
+    .paletteTag = PALTAG_1,
+    .oam = &sOamData_Vine32x32,
+    .anims = sAnims_VineTall,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+static const struct SpriteTemplate sSpriteTemplate_Vine3 =
+{
+    .tileTag = GFXTAG_VINE3,
+    .paletteTag = PALTAG_1,
+    .oam = &sOamData_Vine32x16,
+    .anims = sAnims_Vine,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+static const struct SpriteTemplate sSpriteTemplate_Vine4 =
+{
+    .tileTag = GFXTAG_VINE4,
+    .paletteTag = PALTAG_1,
+    .oam = &sOamData_Vine32x16,
+    .anims = sAnims_Vine,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
+
+static const struct OamData sOamData_Star =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(16x16),
+    .tileNum = 0,
+    .priority = 1,
+    .paletteNum = 0,
+    .affineParam = 0
+};
+
+static const union AnimCmd sAnim_Star_Still[] =
+{
+    ANIMCMD_FRAME(0, 0),
+    ANIMCMD_END
+};
+
+static const union AnimCmd sAnim_Star_Spinning[] =
+{
+    ANIMCMD_FRAME(0, 4),
+    ANIMCMD_FRAME(4, 4),
+    ANIMCMD_FRAME(8, 4),
+    ANIMCMD_FRAME(12, 4),
+    ANIMCMD_LOOP(1),
+    ANIMCMD_FRAME(0, 4),
+    ANIMCMD_END
+};
+
+static const union AnimCmd *const sAnims_Star[] =
+{
+    sAnim_Star_Still,
+    sAnim_Star_Spinning
+};
+
+static const struct SpriteTemplate sSpriteTemplate_Star =
+{
+    .tileTag = GFXTAG_STAR,
+    .paletteTag = PALTAG_1,
+    .oam = &sOamData_Star,
+    .anims = sAnims_Star,
+    .images = NULL,
+    .affineAnims = gDummySpriteAffineAnimTable,
+    .callback = SpriteCallbackDummy,
+};
 
 static void LoadSpriteSheetsAndPalettes(struct PokemonJumpGfx *jumpGfx)
 {
@@ -3346,12 +2977,12 @@ static void UpdateVineAnim(struct PokemonJumpGfx *jumpGfx, int vineState)
         // animNums for vine on upswing are same as
         // on downswing but in reverse
         vineState = NUM_VINESTATES - vineState;
-        priority = 3; // Set vine behind Pokemon
+        priority = 3; // Set vine behind Pokémon
         palNum = jumpGfx->vinePalNumUpswing;
     }
     else
     {
-        priority = 2; // Set vine in front of Pokemon
+        priority = 2; // Set vine in front of Pokémon
         palNum = jumpGfx->vinePalNumDownswing;
     }
 
@@ -3394,7 +3025,7 @@ static void StartPokeJumpGfx(struct PokemonJumpGfx *jumpGfx)
     InitPokeJumpGfx(sPokemonJumpGfx);
     taskId = CreateTask(Task_RunPokeJumpGfxFunc, 3);
     sPokemonJumpGfx->taskId = taskId;
-    SetWordTaskArg(sPokemonJumpGfx->taskId, 2, (u32)sPokemonJumpGfx);
+    SetWordTaskArg(sPokemonJumpGfx->taskId, 2, (u32) sPokemonJumpGfx);
     SetUpPokeJumpGfxFunc(LoadPokeJumpGfx);
 }
 
@@ -3410,6 +3041,93 @@ static void InitPokeJumpGfx(struct PokemonJumpGfx *jumpGfx)
     jumpGfx->funcFinished = FALSE;
     jumpGfx->msgWindowId = WINDOW_NONE;
 }
+
+static const u16 sInterface_Pal[] = INCGFX_U16("graphics/pokemon_jump/interface.pal", ".gbapal");
+
+static const u16 sBg_Pal[] = INCGFX_U16("graphics/pokemon_jump/bg.png", ".gbapal");
+
+static const u32 sBg_Gfx[] = INCGFX_U32("graphics/pokemon_jump/bg.png", ".4bpp.lz", "-num_tiles 63 -Wnum_tiles");
+
+static const u32 sBg_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/bg.bin", ".lz");
+
+static const u16 sVenusaur_Pal[] = INCGFX_U16("graphics/pokemon_jump/venusaur.png", ".gbapal");
+
+static const u32 sVenusaur_Gfx[] = INCGFX_U32("graphics/pokemon_jump/venusaur.png", ".4bpp.lz");
+
+static const u32 sVenusaur_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/venusaur.bin", ".lz");
+
+static const u16 sBonuses_Pal[] = INCGFX_U16("graphics/pokemon_jump/bonuses.png", ".gbapal");
+
+static const u32 sBonuses_Gfx[] = INCGFX_U32("graphics/pokemon_jump/bonuses.png", ".4bpp.lz");
+
+static const u32 sBonuses_Tilemap[] = INCGFX_U32("graphics/pokemon_jump/bonuses.bin", ".lz");
+
+static const struct BgTemplate sBgTemplates[] =
+{
+    {
+        .bg = BG_INTERFACE,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 27,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0
+    },
+    {
+        .bg = BG_VENUSAUR,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 30,
+        .screenSize = 2,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    },
+    {
+        .bg = BG_BONUSES,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 12,
+        .screenSize = 3,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0
+    },
+    {
+        .bg = BG_SCENERY,
+        .charBaseIndex = 3,
+        .mapBaseIndex = 29,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0
+    },
+};
+
+static const struct WindowTemplate sWindowTemplates[] =
+{
+    { .bg = 0, .tilemapLeft = 19, .tilemapTop = 0, .width = 2, .height = 2, .paletteNum = 2, .baseBlock = 0x13 },
+    { .bg = 0, .tilemapLeft = 8, .tilemapTop = 0, .width = 2, .height = 2, .paletteNum = 2, .baseBlock = 0x17 },
+    { .bg = 255, .tilemapLeft = 0, .tilemapTop = 0, .width = 0, .height = 0, .paletteNum = 0, .baseBlock = 0x0 },
+};
+
+struct
+{
+    int id;
+    void (*func)(void);
+} static const sPokeJumpGfxFuncs[] =
+{
+    {GFXFUNC_LOAD,                 LoadPokeJumpGfx}, // Element not used, LoadPokeJumpGfx is passed directly to SetUpPokeJumpGfxFunc
+    {GFXFUNC_SHOW_NAMES,           PrintPlayerNamesNoHighlight},
+    {GFXFUNC_SHOW_NAMES_HIGHLIGHT, PrintPlayerNamesWithHighlight},
+    {GFXFUNC_ERASE_NAMES,          ErasePlayerNames},
+    {GFXFUNC_MSG_PLAY_AGAIN,       Msg_WantToPlayAgain},
+    {GFXFUNC_MSG_SAVING,           Msg_SavingDontTurnOff},
+    {GFXFUNC_ERASE_MSG,            EraseMessage},
+    {GFXFUNC_MSG_PLAYER_DROPPED,   Msg_SomeoneDroppedOut},
+    {GFXFUNC_COUNTDOWN,            DoPokeJumpCountdown},
+    {GFXFUNC_MSG_COMM_STANDBY,     Msg_CommunicationStandby},
+};
+
+static const u8 sScoreSuffixTextColors[] = { 0x00, 0x02, 0x03 };
 
 static void SetUpPokeJumpGfxFuncById(int id)
 {
@@ -3429,7 +3147,7 @@ static bool32 IsPokeJumpGfxFuncFinished(void)
 
 static void SetUpPokeJumpGfxFunc(void (*func)(void))
 {
-    SetWordTaskArg(sPokemonJumpGfx->taskId, 0, (u32)func);
+    SetWordTaskArg(sPokemonJumpGfx->taskId, 0, (u32) func);
     sPokemonJumpGfx->mainState = 0;
     sPokemonJumpGfx->funcFinished = FALSE;
 }
@@ -3451,11 +3169,11 @@ static void LoadPokeJumpGfx(void)
     {
     case 0:
         ResetBgsAndClearDma3BusyFlags(0);
-        InitBgsFromTemplates(0, sPokeJumpBgTemplates, 4); // ARRAY_COUNT(sPokeJumpBgTemplates)
-        InitWindows(sPokeJumpWindowTemplates);
+        InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
+        InitWindows(sWindowTemplates);
         ResetTempTileDataBuffers();
         LoadSpriteSheetsAndPalettes(sPokemonJumpGfx);
-        InitDigitPrinters(); // InitDigitPrinters
+        InitDigitPrinters();
         LoadPalette(sBg_Pal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
         DecompressAndCopyTileDataToVram(BG_SCENERY, sBg_Gfx, 0, 0, 0);
         DecompressAndCopyTileDataToVram(BG_SCENERY, sBg_Tilemap, 0, 0, 1);
@@ -3638,8 +3356,8 @@ static void EraseMessage(void)
     switch (sPokemonJumpGfx->mainState)
     {
     case 0:
-        ClearMessageWindow(); // ClearMessageWindow
-        EraseYesNoWindow(); // EraseYesNoWindow
+        ClearMessageWindow();
+        EraseYesNoWindow();
         CopyBgTilemapBufferToVram(BG_INTERFACE);
         sPokemonJumpGfx->mainState++;
         break;
@@ -3800,7 +3518,7 @@ static bool32 DoPrizeMessageAndFanfare(void)
         if (!IsDma3ManagerBusyWithBgCopy())
         {
             PutWindowTilemap(sPokemonJumpGfx->msgWindowId);
-            DrawTextBorderOuter((u8)sPokemonJumpGfx->msgWindowId, 1, 14);
+            DrawTextBorderOuter(sPokemonJumpGfx->msgWindowId, 1, 14);
             CopyBgTilemapBufferToVram(BG_INTERFACE);
             sPokemonJumpGfx->msgWindowState++;
         }
@@ -3830,7 +3548,7 @@ static void ClearMessageWindow(void)
 {
     if (sPokemonJumpGfx->msgWindowId != WINDOW_NONE)
     {
-        rbox_fill_rectangle((u8)sPokemonJumpGfx->msgWindowId);
+        rbox_fill_rectangle(sPokemonJumpGfx->msgWindowId);
         CopyWindowToVram(sPokemonJumpGfx->msgWindowId, COPYWIN_MAP);
         sPokemonJumpGfx->msgWindowState = 0;
     }
@@ -3928,6 +3646,59 @@ static void PrintScoreSuffixes(void)
     AddTextPrinterParameterized3(WIN_TIMES, FONT_SMALL, 0, 2, color, 0, gText_SpaceTimes3);
 }
 
+static const u8 sVenusaurStates[NUM_VINESTATES] =
+{
+    2, 2, 0, 0, 1, 1, 1, 0, 0, 2,
+};
+
+static const struct CompressedSpriteSheet sSpriteSheet_Digits = {gMinigameDigits_Gfx, 0, TAG_DIGITS};
+
+static const struct SpritePalette sSpritePalette_Digits = {gMinigameDigits_Pal, TAG_DIGITS};
+
+static const u16 sPlayerNameWindowCoords_2Players[] = {
+     6, 8,
+    16, 8
+};
+static const u16 sPlayerNameWindowCoords_3Players[] = {
+     6, 8,
+    11, 6,
+    16, 8
+};
+static const u16 sPlayerNameWindowCoords_4Players[] = {
+     2, 6,
+     6, 8,
+    16, 8,
+    20, 6
+};
+static const u16 sPlayerNameWindowCoords_5Players[] = {
+     2, 6,
+     6, 8,
+    11, 6,
+    16, 8,
+    20, 6
+};
+
+static const u16 *const sPlayerNameWindowCoords[MAX_RFU_PLAYERS - 1] =
+{
+    sPlayerNameWindowCoords_2Players,
+    sPlayerNameWindowCoords_3Players,
+    sPlayerNameWindowCoords_4Players,
+    sPlayerNameWindowCoords_5Players,
+};
+
+static const s16 sMonXCoords_2Players[] = {88, 152};
+static const s16 sMonXCoords_3Players[] = {88, 120, 152};
+static const s16 sMonXCoords_4Players[] = {56, 88, 152, 184};
+static const s16 sMonXCoords_5Players[] = {56, 88, 120, 152, 184};
+
+static const s16 *const sMonXCoords[MAX_RFU_PLAYERS - 1] =
+{
+    sMonXCoords_2Players,
+    sMonXCoords_3Players,
+    sMonXCoords_4Players,
+    sMonXCoords_5Players,
+};
+
 static void CreateJumpMonSprites(void)
 {
     int i, y, playersCount = GetNumPokeJumpPlayers();
@@ -3977,25 +3748,21 @@ static int DoSameJumpTimeBonus(u8 flags)
 
 static void InitDigitPrinters(void)
 {
-    struct DigitObjUtilTemplate template;
-    // The first printer keeps the template base in a register (r1) across all
-    // its field stores; the second printer re-derives sp for y.  Keeping the
-    // pointer for the first block and direct access for the second reproduces
-    // the JP compiler's exact allocation.
-    struct DigitObjUtilTemplate *t = &template;
-
-    // JP compiles the bitfield byte (strConvMode=0, shape=0, size=0,
-    // priority=1) as a single 0x40 store; assign it wholesale to match.
-    *(u8 *)t = 0x40;
-    t->oamCount = 5;
-    t->xDelta = 8;
-    t->x = 108;
-    t->y = 6;
-    t->spriteSheet = &sSpriteSheet_Digits;
-    t->spritePal = &sSpritePalette_Digits;
+    struct DigitObjUtilTemplate template = {
+        .shape = SPRITE_SHAPE(8x8),
+        .size = SPRITE_SIZE(8x8),
+        .strConvMode = 0,
+        .priority = 1,
+        .oamCount = 5,
+        .xDelta = 8,
+        .x = 108,
+        .y = 6,
+        .spriteSheet = (void *) &sSpriteSheet_Digits,
+        .spritePal = &sSpritePalette_Digits,
+    };
 
     DigitObjUtil_Init(NUM_WINDOWS);
-    DigitObjUtil_CreatePrinter(WIN_POINTS, 0, t);
+    DigitObjUtil_CreatePrinter(WIN_POINTS, 0, &template);
 
     template.oamCount = 4;
     template.x = 30;
@@ -4023,7 +3790,7 @@ static void StartMonHitFlash(u8 multiplayerId)
     Gfx_StartMonHitFlash(sPokemonJumpGfx, multiplayerId);
 }
 
-static bool32 IsMonHitShakeActive(int multiplayerId)
+static int IsMonHitShakeActive(int multiplayerId)
 {
     return Gfx_IsMonHitShakeActive(sPokemonJumpGfx, multiplayerId);
 }
@@ -4043,7 +3810,7 @@ static void StartMonIntroBounce(int multiplayerId)
     Gfx_StartMonIntroBounce(sPokemonJumpGfx, multiplayerId);
 }
 
-static bool32 IsMonIntroBounceActive(void)
+static int IsMonIntroBounceActive(void)
 {
     return Gfx_IsMonIntroBounceActive(sPokemonJumpGfx);
 }
@@ -4158,6 +3925,14 @@ static void Task_UpdateBonus(u8 taskId)
         DestroyTask(taskId);
 }
 
+struct MonInfoPacket
+{
+    u8 id;
+    u16 species;
+    u32 personality;
+    u32 otId;
+};
+
 static void SendPacket_MonInfo(struct PokemonJump_MonInfo *monInfo)
 {
     struct MonInfoPacket packet;
@@ -4187,6 +3962,15 @@ static bool32 RecvPacket_MonInfo(int multiplayerId, struct PokemonJump_MonInfo *
     return FALSE;
 }
 
+struct UnusedPacket
+{
+    u8 id;
+    u32 data;
+    u32 filler;
+};
+
+// Data packet that's never sent; no function reads it either.
+
 static void UNUSED SendPacket_Unused(u32 data)
 {
     struct UnusedPacket packet;
@@ -4194,6 +3978,19 @@ static void UNUSED SendPacket_Unused(u32 data)
     packet.data = data;
     Rfu_SendPacket(&packet);
 }
+
+struct LeaderStatePacket
+{
+    u8 id;
+    u8 funcId;
+    u8 monState;
+    u8 receivedBonusFlags:5; // 1 bit for each player (MAX_RFU_PLAYERS)
+    u8 jumpState:3;
+    u16 jumpTimeStart;
+    u16 vineTimer;
+    u32 jumpsInRow:15;
+    u32 jumpScore:17;
+};
 
 static void SendPacket_LeaderState(struct PokemonJump_Player *player, struct PokemonJump_CommData *comm)
 {
@@ -4232,6 +4029,17 @@ static bool32 RecvPacket_LeaderState(struct PokemonJump_Player *player, struct P
     player->jumpTimeStart = packet.jumpTimeStart;
     return TRUE;
 }
+
+struct MemberStatePacket
+{
+    u8 id;
+    u8 monState;
+    u8 jumpState;
+    bool8 funcFinished;
+    u16 jumpTimeStart;
+    u8 funcId;
+    u16 playAgainState;
+};
 
 static void SendPacket_MemberState(struct PokemonJump_Player *player, u8 funcId, u16 playAgainState)
 {
@@ -4300,7 +4108,6 @@ void ResetPokemonJumpRecords(void)
     records->unused1 = 0;
 }
 
-
 static bool32 TryUpdateRecords(u32 jumpScore, u16 jumpsInRow, u16 excellentsInRow)
 {
     struct PokemonJumpRecords *records = GetPokeJumpRecords();
@@ -4319,8 +4126,7 @@ static bool32 TryUpdateRecords(u32 jumpScore, u16 jumpsInRow, u16 excellentsInRo
 static void IncrementGamesWithMaxPlayers(void)
 {
     struct PokemonJumpRecords *records = GetPokeJumpRecords();
-
-    if (records->gamesWithMaxPlayers < MAX_JUMPS)
+    if (records->gamesWithMaxPlayers < 9999)
         records->gamesWithMaxPlayers++;
 }
 
@@ -4329,6 +4135,19 @@ void ShowPokemonJumpRecords(void)
     u8 taskId = CreateTask(Task_ShowPokemonJumpRecords, 0);
     Task_ShowPokemonJumpRecords(taskId);
 }
+
+static const struct WindowTemplate sWindowTemplate_Records =
+{
+    .bg = 0,
+    .tilemapLeft = 5,
+    .tilemapTop = 1,
+    .width = 20,
+    .height = 9,
+    .paletteNum = 15,
+    .baseBlock = 1,
+};
+
+static const u8 *const sRecordsTexts[] = {gText_JumpsInARow, gText_BestScore2, gText_ExcellentsInARow};
 
 static void Task_ShowPokemonJumpRecords(u8 taskId)
 {
@@ -4527,13 +4346,12 @@ static void PrintRecordsText(u16 windowId)
 // truncates at CHAR_SPACE.
 static void TruncateToFirstWordOnly(u8 *str)
 {
-    while (*str != EOS)
+    for (;*str != EOS; str++)
     {
-        if (*str == 0)
+        if (*str == CHAR_SPACE)
         {
             *str = EOS;
             break;
         }
-        str++;
     }
 }

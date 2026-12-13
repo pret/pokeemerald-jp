@@ -1225,9 +1225,7 @@ src/dodrio_berry_picking.c
 080247f8 InitDodrioGame InitDodrioGame
 08024990 Task_StartDodrioGame Task_StartDodrioGame
 08024b14 Task_DodrioGame_Leader Task_DodrioGame_Leader
-08024b2c dodrio_berry_picking.s sub_08024B2C_jp
 08024b4c Task_DodrioGame_Member Task_DodrioGame_Member
-08024b64 dodrio_berry_picking.s sub_08024B64_jp
 08024b84 DoGameIntro DoGameIntro
 08024bc8 InitCountdown InitCountdown
 08024c00 DoCountdown DoCountdown
@@ -1309,9 +1307,9 @@ src/dodrio_berry_picking.c
 0802786c ShowDodrioBerryPickingRecords ShowDodrioBerryPickingRecords
 0802788c Task_ShowDodrioBerryPickingRecords Task_ShowDodrioBerryPickingRecords
 0802792c PrintRecordsText PrintRecordsText
-08027a4c SetNumPlayers SetNumPlayers
+08027a4c Debug_UpdateNumPlayers Debug_UpdateNumPlayers
 08027a64 Debug_SetPlayerNamesAndResults Debug_SetPlayerNamesAndResults
-08027afc SendRfuPacket SendRfuPacket
+08027afc SendPacket_ReadyToStart SendPacket_ReadyToStart
 08027b28 RecvPacket_ReadyToStart RecvPacket_ReadyToStart
 08027b5c SendPacket_GameState SendPacket_GameState
 08027e90 RecvPacket_GameState RecvPacket_GameState
@@ -1330,7 +1328,7 @@ src/dodrio_berry_picking.c
 08028380 SetDodrioInvisibility SetDodrioInvisibility
 080283b8 SetAllDodrioInvisibility SetAllDodrioInvisibility
 080283e0 SetDodrioAnim SetDodrioAnim
-0802840c nullsub_15 nullsub_15
+0802840c SpriteCB_Status SpriteCB_Status
 08028410 InitStatusBarPos InitStatusBarPos
 08028460 CreateStatusBarSprites CreateStatusBarSprites
 08028510 FreeStatusBar FreeStatusBar
@@ -1344,7 +1342,7 @@ src/dodrio_berry_picking.c
 0802895c SetBerryIconsInvisibility SetBerryIconsInvisibility
 080289a8 SetBerryYPos SetBerryYPos
 080289d0 SetBerryAnim SetBerryAnim
-080289fc SetSpritePos SetSpritePos
+080289fc UnusedSetSpritePos UnusedSetSpritePos
 08028a20 SpriteCB_Cloud SpriteCB_Cloud
 08028a70 CreateCloudSprites CreateCloudSprites
 08028b28 ResetCloudPos ResetCloudPos
@@ -1354,7 +1352,7 @@ src/dodrio_berry_picking.c
 08028c40 GetDodrioXPos GetDodrioXPos
 08028cf8 ResetBerryAndStatusBarSprites ResetBerryAndStatusBarSprites
 08028d24 LoadWindowFrameGfx LoadWindowFrameGfx
-08028d58 nullsub_16 nullsub_16
+08028d58 LoadUserWindowFrameGfx LoadUserWindowFrameGfx
 08028d68 ResetGfxState ResetGfxState
 08028da0 DrawYesNoMessageWindow DrawYesNoMessageWindow
 08028ea0 DrawMessageWindow DrawMessageWindow
