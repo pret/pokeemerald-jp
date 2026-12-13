@@ -7,10 +7,6 @@
 #include "trig.h"
 #include "constants/rgb.h"
 
-// JP: the normal anim sprite templates and anim/affine data stay embedded
-// in ROM data (see the ABSOLUTE aliases in ld_script_jp.txt); only the
-// sprite callbacks are decompiled here, matching US pokeemerald.
-
 static void AnimConfusionDuck(struct Sprite *);
 static void AnimConfusionDuck_Step(struct Sprite *);
 static void AnimSimplePaletteBlend(struct Sprite *);

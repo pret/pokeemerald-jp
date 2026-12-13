@@ -30,1819 +30,1181 @@ struct BattleWindowText
     u8 shadowColor;
 };
 
-#define BATTLE_MESSAGE_NORMAL_WINDOW_TEXT_DATA __attribute__((section(".rodata.battle_message_normal_window_text_data"), aligned(4)))
-#define BATTLE_MESSAGE_ARENA_WINDOW_TEXT_DATA __attribute__((section(".rodata.battle_message_arena_window_text_data")))
-#define BATTLE_MESSAGE_WINDOW_TEXT_POINTER_DATA __attribute__((section(".rodata.battle_message_window_text_pointer_data")))
-#define BATTLE_MESSAGE_RECORDED_TEXT_SPEED_DATA __attribute__((section(".rodata.battle_message_recorded_text_speed_data")))
-#define BATTLE_MESSAGE_GRAMMAR_MOVE_DATA __attribute__((section(".rodata.battle_message_grammar_move_data"), aligned(2)))
-#define BATTLE_MESSAGE_STRING_ID_DATA __attribute__((section(".rodata.battle_message_string_id_data"), aligned(2)))
-#define BATTLE_MESSAGE_STRING_POINTER_DATA __attribute__((section(".rodata.battle_message_string_pointer_data"), aligned(4)))
-#define BATTLE_MESSAGE_REGION_TEXT_DATA __attribute__((section(".rodata.battle_message_region_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_STAT_TEXT_DATA __attribute__((section(".rodata.battle_message_stat_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_STAT_POINTER_DATA __attribute__((section(".rodata.battle_message_stat_pointer_data"), aligned(4)))
-#define BATTLE_MESSAGE_FLAVOR_TEXT_DATA __attribute__((section(".rodata.battle_message_flavor_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_FLAVOR_POINTER_DATA __attribute__((section(".rodata.battle_message_flavor_pointer_data"), aligned(4)))
-#define BATTLE_MESSAGE_TAIL_TEXT_DATA __attribute__((section(".rodata.battle_message_tail_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_TRAPPING_MOVES_DATA __attribute__((section(".rodata.battle_message_trapping_moves_data"), aligned(2)))
-#define BATTLE_MESSAGE_MENU_TEXT_DATA __attribute__((section(".rodata.battle_message_menu_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_CHOICE_TEXT_DATA __attribute__((section(".rodata.battle_message_choice_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_STAT_NAME_TEXT_DATA __attribute__((section(".rodata.battle_message_stat_name_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_STAT_NAME_POINTER_DATA __attribute__((section(".rodata.battle_message_stat_name_pointer_data"), aligned(4), used))
-#define BATTLE_MESSAGE_STATUS_TEXT_DATA __attribute__((section(".rodata.battle_message_status_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_TYPE_MOVE_DATA __attribute__((section(".rodata.battle_message_type_move_data"), aligned(1), used))
-#define BATTLE_MESSAGE_DOME_ROUND_TEXT_DATA __attribute__((section(".rodata.battle_message_dome_round_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_DOME_ROUND_POINTER_DATA __attribute__((section(".rodata.battle_message_dome_round_pointer_data"), aligned(4)))
-#define BATTLE_MESSAGE_DOME_HEADLINE_TEXT_DATA __attribute__((section(".rodata.battle_message_dome_headline_text_data"), aligned(1)))
-#define BATTLE_MESSAGE_ARENA_TEXT_DATA __attribute__((section(".rodata.battle_message_arena_text_data"), aligned(1), used))
-#define BATTLE_MESSAGE_PALACE_TEXT_DATA __attribute__((section(".rodata.battle_message_palace_text_data"), aligned(1), used))
-#define BATTLE_MESSAGE_PALACE_POINTER_DATA __attribute__((section(".rodata.battle_message_palace_pointer_data"), aligned(2), used))
-#define BATTLE_MESSAGE_REFEREE_TEXT_DATA __attribute__((section(".rodata.battle_message_referee_text_data"), aligned(1), used))
-#define BATTLE_MESSAGE_REFEREE_POINTER_DATA __attribute__((section(".rodata.battle_message_referee_pointer_data"), aligned(4), used))
-#define BATTLE_MESSAGE_RESULT_TEXT_DATA __attribute__((section(".rodata.battle_message_result_text_data"), aligned(1), used))
-
-const u16 gTrappingMoves[NUM_TRAPPING_MOVES + 1] BATTLE_MESSAGE_TRAPPING_MOVES_DATA =
-{
-    MOVE_BIND,
-    MOVE_WRAP,
-    MOVE_FIRE_SPIN,
-    MOVE_CLAMP,
-    MOVE_WHIRLPOOL,
-    MOVE_SAND_TOMB,
-    0xFFFF // Never read
-};
-
-const u8 gText_PkmnIsEvolving[] BATTLE_MESSAGE_MENU_TEXT_DATA = _(
-    "⋯⋯おや！？\n"
-    "{STR_VAR_1}の　ようすが⋯⋯！");
-
-const u8 gText_CongratsPkmnEvolved[] BATTLE_MESSAGE_MENU_TEXT_DATA = _(
-    "おめでとう！　{STR_VAR_1}は\n"
-    "{STR_VAR_2}に　しんかした！{WAIT_SE}\p");
-
-const u8 gText_PkmnStoppedEvolving[] BATTLE_MESSAGE_MENU_TEXT_DATA = _(
-    "あれ⋯⋯？\n"
-    "{STR_VAR_1}の　へんかが　とまった！\p");
-
-const u8 gText_EllipsisQuestionMark[] BATTLE_MESSAGE_MENU_TEXT_DATA = _("⋯⋯？\p");
-const u8 gText_WhatWillPkmnDo[] BATTLE_MESSAGE_MENU_TEXT_DATA = _("{B_ACTIVE_NAME_WITH_PREFIX}は　どうする？");
-const u8 gText_WhatWillPkmnDo2[] BATTLE_MESSAGE_MENU_TEXT_DATA = _("{B_PLAYER_NAME}は　どうする？");
-const u8 gText_WhatWillWallyDo[] BATTLE_MESSAGE_MENU_TEXT_DATA = _("ミツルは　どうする？");
-const u8 gText_LinkStandby[] BATTLE_MESSAGE_MENU_TEXT_DATA = _("{PAUSE 16}つうしんたいきちゅう⋯⋯");
-const u8 gText_BattleMenu[] BATTLE_MESSAGE_MENU_TEXT_DATA = _(
-    "たたかう　　バッグ\n"
-    "ポケモン　　にげる");
-const u8 gText_SafariZoneMenu[] BATTLE_MESSAGE_MENU_TEXT_DATA = _(
-    "ボール　　　ポロック\n"
-    "ちかづく　　にげる");
-const u8 gText_MoveInterfacePP[] BATTLE_MESSAGE_MENU_TEXT_DATA = _("PP　　　");
-const u8 gText_MoveInterfaceType[] BATTLE_MESSAGE_MENU_TEXT_DATA = _("わざタイプ/");
-const u8 gText_MoveInterfaceDynamicColors[] BATTLE_MESSAGE_MENU_TEXT_DATA = _("{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}");
-const u8 gText_WhichMoveToForget4[] BATTLE_MESSAGE_MENU_TEXT_DATA = _(
-    "{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}どの　わざを\n"
-    "わすれさせたい？");
-
-const u8 gText_BattleYesNoChoice[] BATTLE_MESSAGE_CHOICE_TEXT_DATA = _(
-    "{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}はい\n"
-    "いいえ");
-const u8 gText_BattleSwitchWhich[] BATTLE_MESSAGE_CHOICE_TEXT_DATA = _(
-    "{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}いれかえる　わざを\n"
-    "えらんで　ください");
-const u8 gText_BattleSwitchWhich2[] BATTLE_MESSAGE_CHOICE_TEXT_DATA = _("{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}");
-const u8 gText_BattleSwitchWhich3[] BATTLE_MESSAGE_CHOICE_TEXT_DATA = _("{RIGHT_ARROW}");
-const u8 gText_BattleSwitchWhich4[] BATTLE_MESSAGE_CHOICE_TEXT_DATA = _("{ESCAPE 4}");
-const u8 gText_BattleSwitchWhich5[] BATTLE_MESSAGE_CHOICE_TEXT_DATA = _("ー");
-
-static const u8 sText_HP[] BATTLE_MESSAGE_STAT_NAME_TEXT_DATA = _("HP　　");
-static const u8 sText_Attack[] BATTLE_MESSAGE_STAT_NAME_TEXT_DATA = _("こうげき");
-static const u8 sText_Defense[] BATTLE_MESSAGE_STAT_NAME_TEXT_DATA = _("ぼうぎょ");
-static const u8 sText_SpAtk[] BATTLE_MESSAGE_STAT_NAME_TEXT_DATA = _("とくこう");
-static const u8 sText_SpDef[] BATTLE_MESSAGE_STAT_NAME_TEXT_DATA = _("とくぼう");
-
-extern const u8 sText_Speed[];
-static const u8 *const sStatNamesTable2[] BATTLE_MESSAGE_STAT_NAME_POINTER_DATA =
-{
-    sText_HP, sText_SpAtk, sText_Attack,
-    sText_SpDef, sText_Defense, sText_Speed
-};
-
-const u8 gText_SafariBalls[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("{HIGHLIGHT 2}サファリボール");
-const u8 gText_SafariBallLeft[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("{HIGHLIGHT 2}のこり　");
-const u8 gText_SafariBallsLeft2[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("{HIGHLIGHT 2}こ");
-const u8 gText_Sleep[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("ねむり");
-const u8 gText_Poison[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("どく");
-const u8 gText_Burn[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("やけど");
-const u8 gText_Paralysis[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("まひ");
-const u8 gText_Ice[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("こおり");
-const u8 gText_Confusion[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("こんらん");
-const u8 gText_Love[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("メロメロ");
-const u8 gText_SpaceAndSpace[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("　");
-const u8 gText_LineBreak[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("\l");
-const u8 gText_NewLine[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("\n");
-const u8 gText_Are[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("は\n");
-const u8 gText_Are2[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("は\l");
-const u8 gText_BadEgg[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("ダメタマゴ");
-const u8 gText_BattleWallyName[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("ミツル");
-const u8 gText_Win[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("{HIGHLIGHT 0}かち");
-const u8 gText_Loss[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("{HIGHLIGHT 0}まけ");
-const u8 gText_Draw[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("{HIGHLIGHT 0}ひきわけ");
-static const u8 sText_SpaceIs[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("は");
-static const u8 sText_ApostropheS[] BATTLE_MESSAGE_STATUS_TEXT_DATA = _("の");
-
-static const u8 sATypeMove_Table[NUMBER_OF_MON_TYPES][7] BATTLE_MESSAGE_TYPE_MOVE_DATA =
-{
-    [TYPE_NORMAL]   = _("ノーマルわざ"),
-    [TYPE_FIGHTING] = _("かくとうわざ"),
-    [TYPE_FLYING]   = _("ひこうわざ$$"),
-    [TYPE_POISON]   = _("どくわざ$$$"),
-    [TYPE_GROUND]   = _("じめんわざ$$"),
-    [TYPE_ROCK]     = _("いわわざ$$$"),
-    [TYPE_BUG]      = _("むしわざ$$$"),
-    [TYPE_GHOST]    = _("ゴーストわざ"),
-    [TYPE_STEEL]    = _("はがねわざ$$"),
-    [TYPE_MYSTERY]  = _("はてなわざ$$"),
-    [TYPE_FIRE]     = _("ほのおわざ$$"),
-    [TYPE_WATER]    = _("みずわざ$$$"),
-    [TYPE_GRASS]    = _("くさわざ$$$"),
-    [TYPE_ELECTRIC] = _("でんきわざ$$"),
-    [TYPE_PSYCHIC]  = _("エスパーわざ"),
-    [TYPE_ICE]      = _("こおりわざ$$"),
-    [TYPE_DRAGON]   = _("ドラゴンわざ"),
-    [TYPE_DARK]     = _("あくわざ$$$"),
-};
-
-const u8 gText_BattleTourney[] BATTLE_MESSAGE_DOME_ROUND_TEXT_DATA = _("バトルトーナメント");
-static const u8 sText_Round1[] BATTLE_MESSAGE_DOME_ROUND_TEXT_DATA = _("1かい");
-static const u8 sText_Round2[] BATTLE_MESSAGE_DOME_ROUND_TEXT_DATA = _("2かい");
-static const u8 sText_Semifinal[] BATTLE_MESSAGE_DOME_ROUND_TEXT_DATA = _("じゅんけっしょう");
-static const u8 sText_Final[] BATTLE_MESSAGE_DOME_ROUND_TEXT_DATA = _("けっしょう");
-
-const u8 *const gRoundsStringTable[DOME_ROUNDS_COUNT] BATTLE_MESSAGE_DOME_ROUND_POINTER_DATA =
-{
-    [DOME_ROUND1]    = sText_Round1,
-    [DOME_ROUND2]    = sText_Round2,
-    [DOME_SEMIFINAL] = sText_Semifinal,
-    [DOME_FINAL]     = sText_Final
-};
-
-const u8 gText_TheGreatNewHope[] BATTLE_MESSAGE_DOME_HEADLINE_TEXT_DATA = _("きたいの　おおがた　しんじん！\p");
-const u8 gText_WillChampionshipDreamComeTrue[] BATTLE_MESSAGE_DOME_HEADLINE_TEXT_DATA = _("ひがんの　はつ　ゆうしょう　なるか！？\p");
-const u8 gText_AFormerChampion[] BATTLE_MESSAGE_DOME_HEADLINE_TEXT_DATA = _("もと　チャンピオン！\p");
-const u8 gText_ThePreviousChampion[] BATTLE_MESSAGE_DOME_HEADLINE_TEXT_DATA = _("ぜんかい　チャンピオン！\p");
-const u8 gText_TheUnbeatenChampion[] BATTLE_MESSAGE_DOME_HEADLINE_TEXT_DATA = _("むてきの　チャンピオン！\p");
-
-const u8 gText_PlayerMon1Name[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _("{B_PLAYER_MON1_NAME}");
-const u8 gText_Vs[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _("vs");
-const u8 gText_OpponentMon1Name[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _("{B_OPPONENT_MON1_NAME}");
-const u8 gText_Mind[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _("こころ");
-const u8 gText_Skill[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _("わざ");
-const u8 gText_Body[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _("からだ");
-const u8 gText_Judgment[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _("{B_BUFF1}　　はんてい　　{B_BUFF2}");
-static const u8 sText_TwoTrainersSentPkmn[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _(
-    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
-    "{B_OPPONENT_MON1_NAME}を　くりだした！\p"
-    "{B_TRAINER2_CLASS}の　{B_TRAINER2_NAME}は\n"
-    "{B_OPPONENT_MON2_NAME}を　くりだした！");
-static const u8 sText_Trainer2SentOutPkmn[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _(
-    "{B_TRAINER2_CLASS}の　{B_TRAINER2_NAME}は\n"
-    "{B_BUFF1}を　くりだした！");
-static const u8 sText_TwoTrainersWantToBattle[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _(
-    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}と\n"
-    "{B_TRAINER2_CLASS}の　{B_TRAINER2_NAME}が\l"
-    "しょうぶを　しかけてきた！\p");
-static const u8 sText_InGamePartnerSentOutZGoN[] BATTLE_MESSAGE_ARENA_TEXT_DATA = _(
-    "{B_PARTNER_CLASS}の　{B_PARTNER_NAME}は\n"
-    "{B_PLAYER_MON2_NAME}を　くりだした！\l"
-    "ゆけっ！　{B_PLAYER_MON1_NAME}！");
-
-static const u8 sText_TwoInGameTrainersDefeated[] BATTLE_MESSAGE_PALACE_TEXT_DATA = _(
-    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}と\n"
-    "{B_TRAINER2_CLASS}の　{B_TRAINER2_NAME}\l"
-    "との　しょうぶに　かった！\p");
-static const u8 sText_Trainer2LoseText[] BATTLE_MESSAGE_PALACE_TEXT_DATA = _("{B_TRAINER2_LOSE_TEXT}");
-static const u8 sText_PkmnIncapableOfPower[] BATTLE_MESSAGE_PALACE_TEXT_DATA = _(
-    "{B_ATK_NAME_WITH_PREFIX}は\n"
-    "じぶんの　ちからを　はっき　できない　ようだ！");
-static const u8 sText_GlintAppearsInEye[] BATTLE_MESSAGE_PALACE_TEXT_DATA = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　めの　いろが　かわっていく！");
-static const u8 sText_PkmnGettingIntoPosition[] BATTLE_MESSAGE_PALACE_TEXT_DATA = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　たいせいを　たてなおしている！");
-static const u8 sText_PkmnBeganGrowlingDeeply[] BATTLE_MESSAGE_PALACE_TEXT_DATA = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　ひくく　うなり　はじめた！");
-static const u8 sText_PkmnEagerForMore[] BATTLE_MESSAGE_PALACE_TEXT_DATA = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　まだまだ　やるきだ！");
-
-const u16 gBattlePalaceFlavorTextTable[] BATTLE_MESSAGE_PALACE_POINTER_DATA =
-{
-    [B_MSG_GLINT_IN_EYE]   = STRINGID_GLINTAPPEARSINEYE,
-    [B_MSG_GETTING_IN_POS] = STRINGID_PKMNGETTINGINTOPOSITION,
-    [B_MSG_GROWL_DEEPLY]   = STRINGID_PKMNBEGANGROWLINGDEEPLY,
-    [B_MSG_EAGER_FOR_MORE] = STRINGID_PKMNEAGERFORMORE,
-};
-
-static const u8 sText_RefIfNothingIsDecided[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "しんぱん“あと　3ターンで　けっちゃくが\n"
-    "つかないと　はんていに　なります！");
-static const u8 sText_RefThatsIt[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "しんぱん“そこまでーーー！\n"
-    "この　たいけつは　はんていに　なります！");
-static const u8 sText_RefJudgeMind[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "しんぱん“はんてい　その1！　‘こころ’！\n"
-    "せめる　きもちを　みせたもの！\p");
-static const u8 sText_RefJudgeSkill[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "しんぱん“はんてい　その2！　‘わざ’！\n"
-    "てきかくに　わざを　くりだしたもの！\p");
-static const u8 sText_RefJudgeBody[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "しんぱん“はんてい　その3！　‘からだ’！\n"
-    "あふれる　たいりょくを　もちえるもの！\p");
-static const u8 sText_RefPlayerWon[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "しんぱん“はんてい　{B_BUFF1}　たい　{B_BUFF2}\n"
-    "しょうしゃ！　{B_PLAYER_NAME}の　{B_PLAYER_MON1_NAME}！\p");
-static const u8 sText_RefOpponentWon[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "しんぱん“はんてい　{B_BUFF1}　たい　{B_BUFF2}\n"
-    "しょうしゃ！　{B_TRAINER1_NAME}の　{B_OPPONENT_MON1_NAME}！\p");
-static const u8 sText_RefDraw[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "しんぱん“はんてい　3　たい　3\n"
-    "ひきわけーーー！\p");
-static const u8 sText_DefeatedOpponentByReferee[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "{B_PLAYER_MON1_NAME}は　はんていで\n"
-    "あいての　{B_OPPONENT_MON1_NAME}に　かった！");
-static const u8 sText_LostToOpponentByReferee[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "{B_PLAYER_MON1_NAME}は　はんていで\n"
-    "あいての　{B_OPPONENT_MON1_NAME}に　まけた！");
-static const u8 sText_TiedOpponentByReferee[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "{B_PLAYER_MON1_NAME}は　はんていで\n"
-    "あいての　{B_OPPONENT_MON1_NAME}と　ひきわけた！");
-static const u8 sText_RefCommenceBattle[] BATTLE_MESSAGE_REFEREE_TEXT_DATA = _(
-    "しんぱん“{B_PLAYER_MON1_NAME}　VS　{B_OPPONENT_MON1_NAME}\n"
-    "しょうぶ！　はじめーーー！！");
-
-const u8 *const gRefereeStringsTable[] BATTLE_MESSAGE_REFEREE_POINTER_DATA =
-{
-    [B_MSG_REF_NOTHING_IS_DECIDED] = sText_RefIfNothingIsDecided,
-    [B_MSG_REF_THATS_IT]           = sText_RefThatsIt,
-    [B_MSG_REF_JUDGE_MIND]         = sText_RefJudgeMind,
-    [B_MSG_REF_JUDGE_SKILL]        = sText_RefJudgeSkill,
-    [B_MSG_REF_JUDGE_BODY]         = sText_RefJudgeBody,
-    [B_MSG_REF_PLAYER_WON]         = sText_RefPlayerWon,
-    [B_MSG_REF_OPPONENT_WON]       = sText_RefOpponentWon,
-    [B_MSG_REF_DRAW]               = sText_RefDraw,
-    [B_MSG_REF_COMMENCE_BATTLE]    = sText_RefCommenceBattle,
-};
-
-static const u8 sText_QuestionForfeitMatch[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _(
-    "しょうぶを　あきらめて\n"
-    "こうさん　しますか？");
-static const u8 sText_ForfeitedMatch[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _(
-    "{B_PLAYER_NAME}は\n"
-    "しょうぶを　あきらめた！");
-static const u8 sText_Trainer1WinText[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _("{B_TRAINER1_WIN_TEXT}");
-static const u8 sText_Trainer2WinText[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _("{B_TRAINER2_WIN_TEXT}");
-static const u8 sText_Trainer1Fled[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _(
-    "{PLAY_SE SE_FLEE}{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
-    "にげだした！");
-static const u8 sText_PlayerLostAgainstTrainer1[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _(
-    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}\n"
-    "との　しょうぶに　まけた！");
-static const u8 sText_PlayerBattledToDrawTrainer1[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _(
-    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}\n"
-    "との　しょうぶに　ひきわけた！");
-const u8 gText_RecordBattleToPass[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _(
-    "いまの　たたかいを　フロンティアパスに\n"
-    "きろく　しますか？");
-const u8 gText_BattleRecordedOnPass[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _(
-    "{B_PLAYER_NAME}の　たたかいが\n"
-    "フロンティアパスに　きろく　された！");
-static const u8 sText_LinkTrainerWantsToBattlePause[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _(
-    "{B_LINK_OPPONENT1_NAME}が\n"
-    "しょうぶを　しかけてきた！{PAUSE 49}");
-static const u8 sText_TwoLinkTrainersWantToBattlePause[] BATTLE_MESSAGE_RESULT_TEXT_DATA = _(
-    "{B_LINK_OPPONENT1_NAME}と　{B_LINK_OPPONENT2_NAME}が\n"
-    "しょうぶを　しかけてきた！{PAUSE 49}");
-
-// Battle message ID lookup tables have the same order and values as US.
-const u16 gMissStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_MISSED]      = STRINGID_ATTACKMISSED,
-    [B_MSG_PROTECTED]   = STRINGID_PKMNPROTECTEDITSELF,
-    [B_MSG_AVOIDED_ATK] = STRINGID_PKMNAVOIDEDATTACK,
-    [B_MSG_AVOIDED_DMG] = STRINGID_AVOIDEDDAMAGE,
-    [B_MSG_GROUND_MISS] = STRINGID_PKMNMAKESGROUNDMISS
-};
-
-const u16 gNoEscapeStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_CANT_ESCAPE]          = STRINGID_CANTESCAPE,
-    [B_MSG_DONT_LEAVE_BIRCH]     = STRINGID_DONTLEAVEBIRCH,
-    [B_MSG_PREVENTS_ESCAPE]      = STRINGID_PREVENTSESCAPE,
-    [B_MSG_CANT_ESCAPE_2]        = STRINGID_CANTESCAPE2,
-    [B_MSG_ATTACKER_CANT_ESCAPE] = STRINGID_ATTACKERCANTESCAPE
-};
-
-const u16 gMoveWeatherChangeStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_STARTED_RAIN]      = STRINGID_STARTEDTORAIN,
-    [B_MSG_STARTED_DOWNPOUR]  = STRINGID_DOWNPOURSTARTED, // Unused
-    [B_MSG_WEATHER_FAILED]    = STRINGID_BUTITFAILED,
-    [B_MSG_STARTED_SANDSTORM] = STRINGID_SANDSTORMBREWED,
-    [B_MSG_STARTED_SUNLIGHT]  = STRINGID_SUNLIGHTGOTBRIGHT,
-    [B_MSG_STARTED_HAIL]      = STRINGID_STARTEDHAIL,
-};
-
-const u16 gSandStormHailContinuesStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_SANDSTORM] = STRINGID_SANDSTORMRAGES,
-    [B_MSG_HAIL]      = STRINGID_HAILCONTINUES
-};
-
-const u16 gSandStormHailDmgStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_SANDSTORM] = STRINGID_PKMNBUFFETEDBYSANDSTORM,
-    [B_MSG_HAIL]      = STRINGID_PKMNPELTEDBYHAIL
-};
-
-const u16 gSandStormHailEndStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_SANDSTORM] = STRINGID_SANDSTORMSUBSIDED,
-    [B_MSG_HAIL]      = STRINGID_HAILSTOPPED
-};
-
-const u16 gRainContinuesStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_RAIN_CONTINUES]     = STRINGID_RAINCONTINUES,
-    [B_MSG_DOWNPOUR_CONTINUES] = STRINGID_DOWNPOURCONTINUES,
-    [B_MSG_RAIN_STOPPED]       = STRINGID_RAINSTOPPED
-};
-
-const u16 gProtectLikeUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_PROTECTED_ITSELF] = STRINGID_PKMNPROTECTEDITSELF2,
-    [B_MSG_BRACED_ITSELF]    = STRINGID_PKMNBRACEDITSELF,
-    [B_MSG_PROTECT_FAILED]   = STRINGID_BUTITFAILED,
-};
-
-const u16 gReflectLightScreenSafeguardStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_SIDE_STATUS_FAILED]     = STRINGID_BUTITFAILED,
-    [B_MSG_SET_REFLECT_SINGLE]     = STRINGID_PKMNRAISEDDEF,
-    [B_MSG_SET_REFLECT_DOUBLE]     = STRINGID_PKMNRAISEDDEFALITTLE,
-    [B_MSG_SET_LIGHTSCREEN_SINGLE] = STRINGID_PKMNRAISEDSPDEF,
-    [B_MSG_SET_LIGHTSCREEN_DOUBLE] = STRINGID_PKMNRAISEDSPDEFALITTLE,
-    [B_MSG_SET_SAFEGUARD]          = STRINGID_PKMNCOVEREDBYVEIL,
-};
-
-const u16 gLeechSeedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_LEECH_SEED_SET]   = STRINGID_PKMNSEEDED,
-    [B_MSG_LEECH_SEED_MISS]  = STRINGID_PKMNEVADEDATTACK,
-    [B_MSG_LEECH_SEED_FAIL]  = STRINGID_ITDOESNTAFFECT,
-    [B_MSG_LEECH_SEED_DRAIN] = STRINGID_PKMNSAPPEDBYLEECHSEED,
-    [B_MSG_LEECH_SEED_OOZE]  = STRINGID_ITSUCKEDLIQUIDOOZE,
-};
-
-const u16 gRestUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_REST]          = STRINGID_PKMNWENTTOSLEEP,
-    [B_MSG_REST_STATUSED] = STRINGID_PKMNSLEPTHEALTHY
-};
-
-const u16 gUproarOverTurnStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_UPROAR_CONTINUES] = STRINGID_PKMNMAKINGUPROAR,
-    [B_MSG_UPROAR_ENDS]      = STRINGID_PKMNCALMEDDOWN
-};
-
-const u16 gStockpileUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_STOCKPILED]     = STRINGID_PKMNSTOCKPILED,
-    [B_MSG_CANT_STOCKPILE] = STRINGID_PKMNCANTSTOCKPILE,
-};
-
-const u16 gWokeUpStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_WOKE_UP]        = STRINGID_PKMNWOKEUP,
-    [B_MSG_WOKE_UP_UPROAR] = STRINGID_PKMNWOKEUPINUPROAR
-};
-
-const u16 gSwallowFailStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_SWALLOW_FAILED]  = STRINGID_FAILEDTOSWALLOW,
-    [B_MSG_SWALLOW_FULL_HP] = STRINGID_PKMNHPFULL
-};
-
-const u16 gUproarAwakeStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_CANT_SLEEP_UPROAR]  = STRINGID_PKMNCANTSLEEPINUPROAR2,
-    [B_MSG_UPROAR_KEPT_AWAKE]  = STRINGID_UPROARKEPTPKMNAWAKE,
-    [B_MSG_STAYED_AWAKE_USING] = STRINGID_PKMNSTAYEDAWAKEUSING,
-};
-
-const u16 gStatUpStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_ATTACKER_STAT_ROSE] = STRINGID_ATTACKERSSTATROSE,
-    [B_MSG_DEFENDER_STAT_ROSE] = STRINGID_DEFENDERSSTATROSE,
-    [B_MSG_STAT_WONT_INCREASE] = STRINGID_STATSWONTINCREASE,
-    [B_MSG_STAT_ROSE_EMPTY]    = STRINGID_EMPTYSTRING3,
-    [B_MSG_STAT_ROSE_ITEM]     = STRINGID_USINGITEMSTATOFPKMNROSE,
-    [B_MSG_USED_DIRE_HIT]      = STRINGID_PKMNUSEDXTOGETPUMPED,
-};
-
-const u16 gStatDownStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_ATTACKER_STAT_FELL] = STRINGID_ATTACKERSSTATFELL,
-    [B_MSG_DEFENDER_STAT_FELL] = STRINGID_DEFENDERSSTATFELL,
-    [B_MSG_STAT_WONT_DECREASE] = STRINGID_STATSWONTDECREASE,
-    [B_MSG_STAT_FELL_EMPTY]    = STRINGID_EMPTYSTRING3,
-};
-
-// Index read from sTWOTURN_STRINGID
-const u16 gFirstTurnOfTwoStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_TURN1_RAZOR_WIND] = STRINGID_PKMNWHIPPEDWHIRLWIND,
-    [B_MSG_TURN1_SOLAR_BEAM] = STRINGID_PKMNTOOKSUNLIGHT,
-    [B_MSG_TURN1_SKULL_BASH] = STRINGID_PKMNLOWEREDHEAD,
-    [B_MSG_TURN1_SKY_ATTACK] = STRINGID_PKMNISGLOWING,
-    [B_MSG_TURN1_FLY]        = STRINGID_PKMNFLEWHIGH,
-    [B_MSG_TURN1_DIG]        = STRINGID_PKMNDUGHOLE,
-    [B_MSG_TURN1_DIVE]       = STRINGID_PKMNHIDUNDERWATER,
-    [B_MSG_TURN1_BOUNCE]     = STRINGID_PKMNSPRANGUP,
-};
-
-// Index copied from move's index in gTrappingMoves
-const u16 gWrappedStringIds[NUM_TRAPPING_MOVES] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    STRINGID_PKMNSQUEEZEDBYBIND,   // MOVE_BIND
-    STRINGID_PKMNWRAPPEDBY,        // MOVE_WRAP
-    STRINGID_PKMNTRAPPEDINVORTEX,  // MOVE_FIRE_SPIN
-    STRINGID_PKMNCLAMPED,          // MOVE_CLAMP
-    STRINGID_PKMNTRAPPEDINVORTEX,  // MOVE_WHIRLPOOL
-    STRINGID_PKMNTRAPPEDBYSANDTOMB // MOVE_SAND_TOMB
-};
-
-const u16 gMistUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_SET_MIST]    = STRINGID_PKMNSHROUDEDINMIST,
-    [B_MSG_MIST_FAILED] = STRINGID_BUTITFAILED
-};
-
-const u16 gFocusEnergyUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_GETTING_PUMPED]      = STRINGID_PKMNGETTINGPUMPED,
-    [B_MSG_FOCUS_ENERGY_FAILED] = STRINGID_BUTITFAILED
-};
-
-const u16 gTransformUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_TRANSFORMED]      = STRINGID_PKMNTRANSFORMEDINTO,
-    [B_MSG_TRANSFORM_FAILED] = STRINGID_BUTITFAILED
-};
-
-const u16 gSubstituteUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_SET_SUBSTITUTE]    = STRINGID_PKMNMADESUBSTITUTE,
-    [B_MSG_SUBSTITUTE_FAILED] = STRINGID_TOOWEAKFORSUBSTITUTE
-};
-
-const u16 gGotPoisonedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_STATUSED]            = STRINGID_PKMNWASPOISONED,
-    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNPOISONEDBY
-};
-
-const u16 gGotParalyzedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_STATUSED]            = STRINGID_PKMNWASPARALYZED,
-    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNWASPARALYZEDBY
-};
-
-const u16 gFellAsleepStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_STATUSED]            = STRINGID_PKMNFELLASLEEP,
-    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNMADESLEEP,
-};
-
-const u16 gGotBurnedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_STATUSED]            = STRINGID_PKMNWASBURNED,
-    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNBURNEDBY
-};
-
-const u16 gGotFrozenStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_STATUSED]            = STRINGID_PKMNWASFROZEN,
-    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNFROZENBY
-};
-
-const u16 gGotDefrostedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_DEFROSTED]         = STRINGID_PKMNWASDEFROSTED2,
-    [B_MSG_DEFROSTED_BY_MOVE] = STRINGID_PKMNWASDEFROSTEDBY
-};
-
-const u16 gKOFailedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_KO_MISS]       = STRINGID_ATTACKMISSED,
-    [B_MSG_KO_UNAFFECTED] = STRINGID_PKMNUNAFFECTED
-};
-
-const u16 gAttractUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_STATUSED]            = STRINGID_PKMNFELLINLOVE,
-    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNSXINFATUATEDY
-};
-
-const u16 gAbsorbDrainStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_ABSORB]      = STRINGID_PKMNENERGYDRAINED,
-    [B_MSG_ABSORB_OOZE] = STRINGID_ITSUCKEDLIQUIDOOZE
-};
-
-const u16 gSportsUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_WEAKEN_ELECTRIC] = STRINGID_ELECTRICITYWEAKENED,
-    [B_MSG_WEAKEN_FIRE]     = STRINGID_FIREWEAKENED
-};
-
-const u16 gPartyStatusHealStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_BELL]                     = STRINGID_BELLCHIMED,
-    [B_MSG_BELL_SOUNDPROOF_ATTACKER] = STRINGID_BELLCHIMED,
-    [B_MSG_BELL_SOUNDPROOF_PARTNER]  = STRINGID_BELLCHIMED,
-    [B_MSG_BELL_BOTH_SOUNDPROOF]     = STRINGID_BELLCHIMED,
-    [B_MSG_SOOTHING_AROMA]           = STRINGID_SOOTHINGAROMA
-};
-
-const u16 gFutureMoveUsedStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_FUTURE_SIGHT] = STRINGID_PKMNFORESAWATTACK,
-    [B_MSG_DOOM_DESIRE]  = STRINGID_PKMNCHOSEXASDESTINY
-};
-
-const u16 gBallEscapeStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [BALL_NO_SHAKES]     = STRINGID_PKMNBROKEFREE,
-    [BALL_1_SHAKE]       = STRINGID_ITAPPEAREDCAUGHT,
-    [BALL_2_SHAKES]      = STRINGID_AARGHALMOSTHADIT,
-    [BALL_3_SHAKES_FAIL] = STRINGID_SHOOTSOCLOSE
-};
-
-// Overworld weathers that don't have an associated battle weather default to "It is raining."
-const u16 gWeatherStartsStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [WEATHER_NONE]               = STRINGID_ITISRAINING,
-    [WEATHER_SUNNY_CLOUDS]       = STRINGID_ITISRAINING,
-    [WEATHER_SUNNY]              = STRINGID_ITISRAINING,
-    [WEATHER_RAIN]               = STRINGID_ITISRAINING,
-    [WEATHER_SNOW]               = STRINGID_ITISRAINING,
-    [WEATHER_RAIN_THUNDERSTORM]  = STRINGID_ITISRAINING,
-    [WEATHER_FOG_HORIZONTAL]     = STRINGID_ITISRAINING,
-    [WEATHER_VOLCANIC_ASH]       = STRINGID_ITISRAINING,
-    [WEATHER_SANDSTORM]          = STRINGID_SANDSTORMISRAGING,
-    [WEATHER_FOG_DIAGONAL]       = STRINGID_ITISRAINING,
-    [WEATHER_UNDERWATER]         = STRINGID_ITISRAINING,
-    [WEATHER_SHADE]              = STRINGID_ITISRAINING,
-    [WEATHER_DROUGHT]            = STRINGID_SUNLIGHTSTRONG,
-    [WEATHER_DOWNPOUR]           = STRINGID_ITISRAINING,
-    [WEATHER_UNDERWATER_BUBBLES] = STRINGID_ITISRAINING,
-    [WEATHER_ABNORMAL]           = STRINGID_ITISRAINING
-};
-
-const u16 gInobedientStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_LOAFING]            = STRINGID_PKMNLOAFING,
-    [B_MSG_WONT_OBEY]          = STRINGID_PKMNWONTOBEY,
-    [B_MSG_TURNED_AWAY]        = STRINGID_PKMNTURNEDAWAY,
-    [B_MSG_PRETEND_NOT_NOTICE] = STRINGID_PKMNPRETENDNOTNOTICE,
-    [B_MSG_INCAPABLE_OF_POWER] = STRINGID_PKMNINCAPABLEOFPOWER
-};
-
-const u16 gSafariGetNearStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_CREPT_CLOSER]    = STRINGID_CREPTCLOSER,
-    [B_MSG_CANT_GET_CLOSER] = STRINGID_CANTGETCLOSER
-};
-
-const u16 gSafariPokeblockResultStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_MON_CURIOUS]    = STRINGID_PKMNCURIOUSABOUTX,
-    [B_MSG_MON_ENTHRALLED] = STRINGID_PKMNENTHRALLEDBYX,
-    [B_MSG_MON_IGNORED]    = STRINGID_PKMNIGNOREDX
-};
-
-const u16 gTrainerItemCuredStatusStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [AI_HEAL_CONFUSION] = STRINGID_PKMNSITEMSNAPPEDOUT,
-    [AI_HEAL_PARALYSIS] = STRINGID_PKMNSITEMCUREDPARALYSIS,
-    [AI_HEAL_FREEZE]    = STRINGID_PKMNSITEMDEFROSTEDIT,
-    [AI_HEAL_BURN]      = STRINGID_PKMNSITEMHEALEDBURN,
-    [AI_HEAL_POISON]    = STRINGID_PKMNSITEMCUREDPOISON,
-    [AI_HEAL_SLEEP]     = STRINGID_PKMNSITEMWOKEIT
-};
-
-const u16 gBerryEffectStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_CURED_PROBLEM]     = STRINGID_PKMNSITEMCUREDPROBLEM,
-    [B_MSG_NORMALIZED_STATUS] = STRINGID_PKMNSITEMNORMALIZEDSTATUS
-};
-
-const u16 gBRNPreventionStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_ABILITY_PREVENTS_MOVE_STATUS]    = STRINGID_PKMNSXPREVENTSBURNS,
-    [B_MSG_ABILITY_PREVENTS_ABILITY_STATUS] = STRINGID_PKMNSXPREVENTSYSZ,
-    [B_MSG_STATUS_HAD_NO_EFFECT]            = STRINGID_PKMNSXHADNOEFFECTONY
-};
-
-const u16 gPRLZPreventionStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_ABILITY_PREVENTS_MOVE_STATUS]    = STRINGID_PKMNPREVENTSPARALYSISWITH,
-    [B_MSG_ABILITY_PREVENTS_ABILITY_STATUS] = STRINGID_PKMNSXPREVENTSYSZ,
-    [B_MSG_STATUS_HAD_NO_EFFECT]            = STRINGID_PKMNSXHADNOEFFECTONY
-};
-
-const u16 gPSNPreventionStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_ABILITY_PREVENTS_MOVE_STATUS]    = STRINGID_PKMNPREVENTSPOISONINGWITH,
-    [B_MSG_ABILITY_PREVENTS_ABILITY_STATUS] = STRINGID_PKMNSXPREVENTSYSZ,
-    [B_MSG_STATUS_HAD_NO_EFFECT]            = STRINGID_PKMNSXHADNOEFFECTONY
-};
-
-const u16 gItemSwapStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_ITEM_SWAP_TAKEN] = STRINGID_PKMNOBTAINEDX,
-    [B_MSG_ITEM_SWAP_GIVEN] = STRINGID_PKMNOBTAINEDX2,
-    [B_MSG_ITEM_SWAP_BOTH]  = STRINGID_PKMNOBTAINEDXYOBTAINEDZ
-};
-
-const u16 gFlashFireStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_FLASH_FIRE_BOOST]    = STRINGID_PKMNRAISEDFIREPOWERWITH,
-    [B_MSG_FLASH_FIRE_NO_BOOST] = STRINGID_PKMNSXMADEYINEFFECTIVE
-};
-
-const u16 gCaughtMonStringIds[] BATTLE_MESSAGE_STRING_ID_DATA =
-{
-    [B_MSG_SENT_SOMEONES_PC]  = STRINGID_PKMNTRANSFERREDSOMEONESPC,
-    [B_MSG_SENT_LANETTES_PC]  = STRINGID_PKMNTRANSFERREDLANETTESPC,
-    [B_MSG_SOMEONES_BOX_FULL] = STRINGID_PKMNBOXSOMEONESPCFULL,
-    [B_MSG_LANETTES_BOX_FULL] = STRINGID_PKMNBOXLANETTESPCFULL,
-};
+static const u8 sText_TwoInGameTrainersDefeated[];
+static const u8 sText_Trainer2LoseText[];
+static const u8 sText_PkmnIncapableOfPower[];
+static const u8 sText_GlintAppearsInEye[];
+static const u8 sText_PkmnGettingIntoPosition[];
+static const u8 sText_PkmnBeganGrowlingDeeply[];
+static const u8 sText_PkmnEagerForMore[];
+static const u8 sText_DefeatedOpponentByReferee[];
+static const u8 sText_LostToOpponentByReferee[];
+static const u8 sText_TiedOpponentByReferee[];
+static const u8 sText_QuestionForfeitMatch[];
+static const u8 sText_ForfeitedMatch[];
+static const u8 sText_Trainer1WinText[];
+static const u8 sText_Trainer2WinText[];
 
 // Japanese battle strings at 0x085A9628-0x085A9D15, in ROM order.
-#define BATTLE_MESSAGE_TEXT_DATA __attribute__((section(".rodata.battle_message_text_data"), aligned(1)))
 // 0x085A9628
-const u8 sText_Trainer1LoseText[] BATTLE_MESSAGE_TEXT_DATA = _("{B_TRAINER1_LOSE_TEXT}");
+const u8 sText_Trainer1LoseText[] ALIGNED(1) = _("{B_TRAINER1_LOSE_TEXT}");
 // 0x085A962B
-const u8 sText_PkmnGainedEXP[] BATTLE_MESSAGE_TEXT_DATA = _("{B_BUFF1}{B_BUFF2}　けいけんちを　もらった！\p");
+const u8 sText_PkmnGainedEXP[] ALIGNED(1) = _("{B_BUFF1}{B_BUFF2}　けいけんちを　もらった！\p");
 // 0x085A963E
-const u8 sText_ExpGainedNoBonus[] BATTLE_MESSAGE_TEXT_DATA = _("は\n");
+const u8 sText_ExpGainedNoBonus[] ALIGNED(1) = _("は\n");
 // 0x085A9641
-const u8 sText_ABoosted[] BATTLE_MESSAGE_TEXT_DATA = _("は　おおめに\n");
+const u8 sText_ABoosted[] ALIGNED(1) = _("は　おおめに\n");
 // 0x085A9649
-const u8 sText_PkmnGrewToLv[] BATTLE_MESSAGE_TEXT_DATA = _("{B_BUFF1}は\nレベル{B_BUFF2}　に　あがった！{WAIT_SE}\p");
+const u8 sText_PkmnGrewToLv[] ALIGNED(1) = _("{B_BUFF1}は\nレベル{B_BUFF2}　に　あがった！{WAIT_SE}\p");
 // 0x085A965E
-const u8 sText_PkmnLearnedMove[] BATTLE_MESSAGE_TEXT_DATA = _("{B_BUFF1}は\n{B_BUFF2}を　おぼえた！{WAIT_SE}\p");
+const u8 sText_PkmnLearnedMove[] ALIGNED(1) = _("{B_BUFF1}は\n{B_BUFF2}を　おぼえた！{WAIT_SE}\p");
 // 0x085A966F
-const u8 sText_TryToLearnMove1[] BATTLE_MESSAGE_TEXT_DATA = _("{B_BUFF1}は　あたらしく\n{B_BUFF2}を　おぼえたい⋯⋯⋯！\p");
+const u8 sText_TryToLearnMove1[] ALIGNED(1) = _("{B_BUFF1}は　あたらしく\n{B_BUFF2}を　おぼえたい⋯⋯⋯！\p");
 // 0x085A9688
-const u8 sText_TryToLearnMove2[] BATTLE_MESSAGE_TEXT_DATA = _("しかし　{B_BUFF1}は　わざを　4つ\nおぼえるので　せいいっぱいだ！\p");
+const u8 sText_TryToLearnMove2[] ALIGNED(1) = _("しかし　{B_BUFF1}は　わざを　4つ\nおぼえるので　せいいっぱいだ！\p");
 // 0x085A96A8
-const u8 sText_TryToLearnMove3[] BATTLE_MESSAGE_TEXT_DATA = _("{B_BUFF2}の　かわりに\nほかの　わざを　わすれさせますか？");
+const u8 sText_TryToLearnMove3[] ALIGNED(1) = _("{B_BUFF2}の　かわりに\nほかの　わざを　わすれさせますか？");
 // 0x085A96C3
-const u8 sText_PkmnForgotMove[] BATTLE_MESSAGE_TEXT_DATA = _("{B_BUFF1}は　{B_BUFF2}の\nつかいかたを　きれいに　わすれた！\p");
+const u8 sText_PkmnForgotMove[] ALIGNED(1) = _("{B_BUFF1}は　{B_BUFF2}の\nつかいかたを　きれいに　わすれた！\p");
 // 0x085A96DE
-const u8 sText_StopLearningMove[] BATTLE_MESSAGE_TEXT_DATA = _("{PAUSE 0x20}それでは⋯⋯　{B_BUFF2}を\nおぼえるのを　あきらめますか？");
+const u8 sText_StopLearningMove[] ALIGNED(1) = _("{PAUSE 0x20}それでは⋯⋯　{B_BUFF2}を\nおぼえるのを　あきらめますか？");
 // 0x085A96FC
-const u8 sText_DidNotLearnMove[] BATTLE_MESSAGE_TEXT_DATA = _("{B_BUFF1}は　{B_BUFF2}を\nおぼえずに　おわった！\p");
+const u8 sText_DidNotLearnMove[] ALIGNED(1) = _("{B_BUFF1}は　{B_BUFF2}を\nおぼえずに　おわった！\p");
 // 0x085A9711
-const u8 sText_UseNextPkmn[] BATTLE_MESSAGE_TEXT_DATA = _("つぎの　ポケモンを　つかいますか？");
+const u8 sText_UseNextPkmn[] ALIGNED(1) = _("つぎの　ポケモンを　つかいますか？");
 // 0x085A9723
-const u8 sText_AttackMissed[] BATTLE_MESSAGE_TEXT_DATA = _("しかし　{B_ATK_NAME_WITH_PREFIX}の\nこうげきは　はずれた！");
+const u8 sText_AttackMissed[] ALIGNED(1) = _("しかし　{B_ATK_NAME_WITH_PREFIX}の\nこうげきは　はずれた！");
 // 0x085A9737
-const u8 sText_PkmnProtectedItself[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　こうげきから\nみを　まもった！");
+const u8 sText_PkmnProtectedItself[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　こうげきから\nみを　まもった！");
 // 0x085A974B
-const u8 sText_AvoidedDamage[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\nダメージを　うけない！");
+const u8 sText_AvoidedDamage[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\nダメージを　うけない！");
 // 0x085A975F
-const u8 sText_PkmnMakesGroundMiss[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\nじめんタイプの　わざが　あたらない！");
+const u8 sText_PkmnMakesGroundMiss[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\nじめんタイプの　わざが　あたらない！");
 // 0x085A977A
-const u8 sText_PkmnAvoidedAttack[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}には\nあたらなかった！");
+const u8 sText_PkmnAvoidedAttack[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}には\nあたらなかった！");
 // 0x085A9788
-const u8 sText_ItDoesntAffect[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}には\nこうかが　ない　みたいだ⋯⋯");
+const u8 sText_ItDoesntAffect[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}には\nこうかが　ない　みたいだ⋯⋯");
 // 0x085A979C
-const u8 sText_AttackerFainted[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　たおれた！\p");
+const u8 sText_AttackerFainted[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　たおれた！\p");
 // 0x085A97A7
-const u8 sText_TargetFainted[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　たおれた！\p");
+const u8 sText_TargetFainted[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　たおれた！\p");
 // 0x085A97B2
-const u8 sText_PlayerGotMoney[] BATTLE_MESSAGE_TEXT_DATA = _("{B_PLAYER_NAME}は　しょうきんとして\n{B_BUFF1}¥　てにいれた！\p");
+const u8 sText_PlayerGotMoney[] ALIGNED(1) = _("{B_PLAYER_NAME}は　しょうきんとして\n{B_BUFF1}¥　てにいれた！\p");
 // 0x085A97CB
-const u8 sText_PlayerWhiteout[] BATTLE_MESSAGE_TEXT_DATA = _("{B_PLAYER_NAME}の　てもとには\nたたかえる　ポケモンが　いない！\p");
+const u8 sText_PlayerWhiteout[] ALIGNED(1) = _("{B_PLAYER_NAME}の　てもとには\nたたかえる　ポケモンが　いない！\p");
 // 0x085A97E7
-const u8 sText_PlayerWhiteout2[] BATTLE_MESSAGE_TEXT_DATA = _("{B_PLAYER_NAME}は\nめのまえが　まっくらに　なった！{PAUSE_UNTIL_PRESS}");
+const u8 sText_PlayerWhiteout2[] ALIGNED(1) = _("{B_PLAYER_NAME}は\nめのまえが　まっくらに　なった！{PAUSE_UNTIL_PRESS}");
 // 0x085A97FE
-const u8 sText_PreventsEscape[] BATTLE_MESSAGE_TEXT_DATA = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\nにげられない！\p");
+const u8 sText_PreventsEscape[] ALIGNED(1) = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\nにげられない！\p");
 // 0x085A980F
-const u8 sText_CantEscape2[] BATTLE_MESSAGE_TEXT_DATA = _("にげられない！\p");
+const u8 sText_CantEscape2[] ALIGNED(1) = _("にげられない！\p");
 // 0x085A9818
-const u8 sText_AttackerCantEscape[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　にげられない！");
+const u8 sText_AttackerCantEscape[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　にげられない！");
 // 0x085A9824
-const u8 sText_HitXTimes[] BATTLE_MESSAGE_TEXT_DATA = _("{B_BUFF1}かい　あたった！");
+const u8 sText_HitXTimes[] ALIGNED(1) = _("{B_BUFF1}かい　あたった！");
 // 0x085A982F
-const u8 sText_PkmnFellAsleep[] BATTLE_MESSAGE_TEXT_DATA = _("{B_EFF_NAME_WITH_PREFIX}は\nねむってしまった！");
+const u8 sText_PkmnFellAsleep[] ALIGNED(1) = _("{B_EFF_NAME_WITH_PREFIX}は\nねむってしまった！");
 // 0x085A983D
-const u8 sText_PkmnMadeSleep[] BATTLE_MESSAGE_TEXT_DATA = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n{B_EFF_NAME_WITH_PREFIX}は　ねむってしまった！");
+const u8 sText_PkmnMadeSleep[] ALIGNED(1) = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n{B_EFF_NAME_WITH_PREFIX}は　ねむってしまった！");
 // 0x085A9853
-const u8 sText_PkmnAlreadyAsleep[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　すでに\nねむっている");
+const u8 sText_PkmnAlreadyAsleep[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　すでに\nねむっている");
 // 0x085A9862
-const u8 sText_PkmnAlreadyAsleep2[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　すでに\nねむっている");
+const u8 sText_PkmnAlreadyAsleep2[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　すでに\nねむっている");
 // 0x085A9871
-const u8 sText_PkmnWasntAffected[] BATTLE_MESSAGE_TEXT_DATA = _("しかし　{B_DEF_NAME_WITH_PREFIX}には\nきかなかった！");
+const u8 sText_PkmnWasntAffected[] ALIGNED(1) = _("しかし　{B_DEF_NAME_WITH_PREFIX}には\nきかなかった！");
 // 0x085A9882
-const u8 sText_PkmnWasPoisoned[] BATTLE_MESSAGE_TEXT_DATA = _("{B_EFF_NAME_WITH_PREFIX}は　どくをあびた！");
+const u8 sText_PkmnWasPoisoned[] ALIGNED(1) = _("{B_EFF_NAME_WITH_PREFIX}は　どくをあびた！");
 // 0x085A988E
-const u8 sText_PkmnPoisonedBy[] BATTLE_MESSAGE_TEXT_DATA = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n{B_EFF_NAME_WITH_PREFIX}は　どくをあびた！");
+const u8 sText_PkmnPoisonedBy[] ALIGNED(1) = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n{B_EFF_NAME_WITH_PREFIX}は　どくをあびた！");
 // 0x085A98A2
-const u8 sText_PkmnHurtByPoison[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nどくの　ダメージを　うけている！");
+const u8 sText_PkmnHurtByPoison[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nどくの　ダメージを　うけている！");
 // 0x085A98B7
-const u8 sText_PkmnAlreadyPoisoned[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　すでに\nどくを　あびている");
+const u8 sText_PkmnAlreadyPoisoned[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　すでに\nどくを　あびている");
 // 0x085A98C9
-const u8 sText_PkmnBadlyPoisoned[] BATTLE_MESSAGE_TEXT_DATA = _("{B_EFF_NAME_WITH_PREFIX}は\nもうどくをあびた！");
+const u8 sText_PkmnBadlyPoisoned[] ALIGNED(1) = _("{B_EFF_NAME_WITH_PREFIX}は\nもうどくをあびた！");
 // 0x085A98D7
-const u8 sText_PkmnEnergyDrained[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}から\nたいりょくを　すいとった！");
+const u8 sText_PkmnEnergyDrained[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}から\nたいりょくを　すいとった！");
 // 0x085A98EA
-const u8 sText_PkmnWasBurned[] BATTLE_MESSAGE_TEXT_DATA = _("{B_EFF_NAME_WITH_PREFIX}は\nやけどをおった！");
+const u8 sText_PkmnWasBurned[] ALIGNED(1) = _("{B_EFF_NAME_WITH_PREFIX}は\nやけどをおった！");
 // 0x085A98F7
-const u8 sText_PkmnBurnedBy[] BATTLE_MESSAGE_TEXT_DATA = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n{B_EFF_NAME_WITH_PREFIX}は　やけどをおった！");
+const u8 sText_PkmnBurnedBy[] ALIGNED(1) = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n{B_EFF_NAME_WITH_PREFIX}は　やけどをおった！");
 // 0x085A990C
-const u8 sText_PkmnHurtByBurn[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nやけどの　ダメージを　うけている！");
+const u8 sText_PkmnHurtByBurn[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nやけどの　ダメージを　うけている！");
 // 0x085A9922
-const u8 sText_PkmnAlreadyHasBurn[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　すでに\nやけどを　おっている");
+const u8 sText_PkmnAlreadyHasBurn[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　すでに\nやけどを　おっている");
 // 0x085A9935
-const u8 sText_PkmnWasFrozen[] BATTLE_MESSAGE_TEXT_DATA = _("{B_EFF_NAME_WITH_PREFIX}は\nこおりづけになった！");
+const u8 sText_PkmnWasFrozen[] ALIGNED(1) = _("{B_EFF_NAME_WITH_PREFIX}は\nこおりづけになった！");
 // 0x085A9944
-const u8 sText_PkmnFrozenBy[] BATTLE_MESSAGE_TEXT_DATA = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n{B_EFF_NAME_WITH_PREFIX}は　こおりづけになった！");
+const u8 sText_PkmnFrozenBy[] ALIGNED(1) = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n{B_EFF_NAME_WITH_PREFIX}は　こおりづけになった！");
 // 0x085A995B
-const u8 sText_PkmnIsFrozen[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nこおって　しまって　うごかない！");
+const u8 sText_PkmnIsFrozen[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nこおって　しまって　うごかない！");
 // 0x085A9970
-const u8 sText_PkmnWasDefrosted[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}の\nこおりが　とけた！");
+const u8 sText_PkmnWasDefrosted[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}の\nこおりが　とけた！");
 // 0x085A997E
-const u8 sText_PkmnWasDefrosted2[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}の\nこおりが　とけた！");
+const u8 sText_PkmnWasDefrosted2[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}の\nこおりが　とけた！");
 // 0x085A998C
-const u8 sText_PkmnWasDefrostedBy[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}の　こおりが\n{B_CURRENT_MOVE}で　とけた！");
+const u8 sText_PkmnWasDefrostedBy[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}の　こおりが\n{B_CURRENT_MOVE}で　とけた！");
 // 0x085A999E
-const u8 sText_PkmnWasParalyzed[] BATTLE_MESSAGE_TEXT_DATA = _("{B_EFF_NAME_WITH_PREFIX}は　まひして\nわざが　でにくくなった！");
+const u8 sText_PkmnWasParalyzed[] ALIGNED(1) = _("{B_EFF_NAME_WITH_PREFIX}は　まひして\nわざが　でにくくなった！");
 // 0x085A99B4
-const u8 sText_PkmnWasParalyzedBy[] BATTLE_MESSAGE_TEXT_DATA = _("{B_EFF_NAME_WITH_PREFIX}は\n{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\lまひして　わざが　でにくくなった！");
+const u8 sText_PkmnWasParalyzedBy[] ALIGNED(1) = _("{B_EFF_NAME_WITH_PREFIX}は\n{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\lまひして　わざが　でにくくなった！");
 // 0x085A99D2
-const u8 sText_PkmnIsParalyzed[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nからだが　しびれて　うごけない");
+const u8 sText_PkmnIsParalyzed[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nからだが　しびれて　うごけない");
 // 0x085A99E6
-const u8 sText_PkmnIsAlreadyParalyzed[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　すでに\nまひしている");
+const u8 sText_PkmnIsAlreadyParalyzed[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　すでに\nまひしている");
 // 0x085A99F5
-const u8 sText_PkmnHealedParalysis[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}の\nまひが　なおった！");
+const u8 sText_PkmnHealedParalysis[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}の\nまひが　なおった！");
 // 0x085A9A03
-const u8 sText_PkmnDreamEaten[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}の\nゆめを　くった！");
+const u8 sText_PkmnDreamEaten[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}の\nゆめを　くった！");
 // 0x085A9A10
-const u8 sText_StatsWontIncrease[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}の\n{B_BUFF1}は　もうあがらない！");
+const u8 sText_StatsWontIncrease[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}の\n{B_BUFF1}は　もうあがらない！");
 // 0x085A9A21
-const u8 sText_StatsWontDecrease[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}の\n{B_BUFF1}は　もうさがらない！");
+const u8 sText_StatsWontDecrease[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}の\n{B_BUFF1}は　もうさがらない！");
 // 0x085A9A32
-const u8 sText_TeamStoppedWorking[] BATTLE_MESSAGE_TEXT_DATA = _("みかたの　{B_BUFF1}の\nこうかが　きれた！");
+const u8 sText_TeamStoppedWorking[] ALIGNED(1) = _("みかたの　{B_BUFF1}の\nこうかが　きれた！");
 // 0x085A9A45
-const u8 sText_FoeStoppedWorking[] BATTLE_MESSAGE_TEXT_DATA = _("あいての　{B_BUFF1}の\nこうかが　きれた！");
+const u8 sText_FoeStoppedWorking[] ALIGNED(1) = _("あいての　{B_BUFF1}の\nこうかが　きれた！");
 // 0x085A9A58
-const u8 sText_PkmnIsConfused[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nこんらんしている！");
+const u8 sText_PkmnIsConfused[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nこんらんしている！");
 // 0x085A9A66
-const u8 sText_PkmnHealedConfusion[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}の\nこんらんが　とけた！");
+const u8 sText_PkmnHealedConfusion[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}の\nこんらんが　とけた！");
 // 0x085A9A75
-const u8 sText_PkmnWasConfused[] BATTLE_MESSAGE_TEXT_DATA = _("{B_EFF_NAME_WITH_PREFIX}は\nこんらんした！");
+const u8 sText_PkmnWasConfused[] ALIGNED(1) = _("{B_EFF_NAME_WITH_PREFIX}は\nこんらんした！");
 // 0x085A9A81
-const u8 sText_PkmnAlreadyConfused[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は\nすでに　こんらん　している");
+const u8 sText_PkmnAlreadyConfused[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は\nすでに　こんらん　している");
 // 0x085A9A93
-const u8 sText_PkmnFellInLove[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は\nメロメロに　なった！");
+const u8 sText_PkmnFellInLove[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は\nメロメロに　なった！");
 // 0x085A9AA2
-const u8 sText_PkmnInLove[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\n{B_SCR_ACTIVE_NAME_WITH_PREFIX}に　メロメロだ！");
+const u8 sText_PkmnInLove[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\n{B_SCR_ACTIVE_NAME_WITH_PREFIX}に　メロメロだ！");
 // 0x085A9AB1
-const u8 sText_PkmnImmobilizedByLove[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　メロメロで\nわざが　だせなかった！");
+const u8 sText_PkmnImmobilizedByLove[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　メロメロで\nわざが　だせなかった！");
 // 0x085A9AC7
-const u8 sText_PkmnBlownAway[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は\nふきとばされた！");
+const u8 sText_PkmnBlownAway[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は\nふきとばされた！");
 // 0x085A9AD4
-const u8 sText_PkmnChangedType[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\n{B_BUFF1}タイプに　なった！");
+const u8 sText_PkmnChangedType[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\n{B_BUFF1}タイプに　なった！");
 // 0x085A9AE4
-const u8 sText_PkmnFlinched[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　ひるんで\nうごけなかった！");
+const u8 sText_PkmnFlinched[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　ひるんで\nうごけなかった！");
 // 0x085A9AF6
-const u8 sText_PkmnRegainedHealth[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　たいりょくを\nかいふくした！");
+const u8 sText_PkmnRegainedHealth[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　たいりょくを\nかいふくした！");
 // 0x085A9B09
-const u8 sText_PkmnHPFull[] BATTLE_MESSAGE_TEXT_DATA = _("しかし　{B_DEF_NAME_WITH_PREFIX}の\nたいりょくは　まんたんだ！");
+const u8 sText_PkmnHPFull[] ALIGNED(1) = _("しかし　{B_DEF_NAME_WITH_PREFIX}の\nたいりょくは　まんたんだ！");
 // 0x085A9B1F
-const u8 sText_PkmnRaisedSpDef[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_PREFIX2}　{B_CURRENT_MOVE}で\nとくこうに　つよくなった！");
+const u8 sText_PkmnRaisedSpDef[] ALIGNED(1) = _("{B_ATK_PREFIX2}　{B_CURRENT_MOVE}で\nとくこうに　つよくなった！");
 // 0x085A9B34
-const u8 sText_PkmnRaisedSpDefALittle[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_PREFIX2}　{B_CURRENT_MOVE}で\nとくこうに　すこし　つよくなった！");
+const u8 sText_PkmnRaisedSpDefALittle[] ALIGNED(1) = _("{B_ATK_PREFIX2}　{B_CURRENT_MOVE}で\nとくこうに　すこし　つよくなった！");
 // 0x085A9B4D
-const u8 sText_PkmnRaisedDef[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_PREFIX2}　{B_CURRENT_MOVE}で\nだげきこうげきに　つよくなった！");
+const u8 sText_PkmnRaisedDef[] ALIGNED(1) = _("{B_ATK_PREFIX2}　{B_CURRENT_MOVE}で\nだげきこうげきに　つよくなった！");
 // 0x085A9B65
-const u8 sText_PkmnRaisedDefALittle[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_PREFIX2}　{B_CURRENT_MOVE}で\nだげきこうげきに　すこし　つよくなった！");
+const u8 sText_PkmnRaisedDefALittle[] ALIGNED(1) = _("{B_ATK_PREFIX2}　{B_CURRENT_MOVE}で\nだげきこうげきに　すこし　つよくなった！");
 // 0x085A9B81
-const u8 sText_PkmnCoveredByVeil[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_PREFIX2}\nしんぴのベールに　つつまれた！");
+const u8 sText_PkmnCoveredByVeil[] ALIGNED(1) = _("{B_ATK_PREFIX2}\nしんぴのベールに　つつまれた！");
 // 0x085A9B94
-const u8 sText_PkmnUsedSafeguard[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は\nしんぴのベールに　まもられている！");
+const u8 sText_PkmnUsedSafeguard[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は\nしんぴのベールに　まもられている！");
 // 0x085A9BAA
-const u8 sText_PkmnSafeguardExpired[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_PREFIX3}　つつんでいた\nしんぴの　ベールが　なくなった！");
+const u8 sText_PkmnSafeguardExpired[] ALIGNED(1) = _("{B_ATK_PREFIX3}　つつんでいた\nしんぴの　ベールが　なくなった！");
 // 0x085A9BC5
-const u8 sText_PkmnWentToSleep[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nねむりはじめた！");
+const u8 sText_PkmnWentToSleep[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nねむりはじめた！");
 // 0x085A9BD2
-const u8 sText_PkmnSleptHealthy[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nけんこうになって　ねむりはじめた！");
+const u8 sText_PkmnSleptHealthy[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nけんこうになって　ねむりはじめた！");
 // 0x085A9BE8
-const u8 sText_PkmnWhippedWhirlwind[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}の　まわりで\nくうきが　うずを　まく！");
+const u8 sText_PkmnWhippedWhirlwind[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}の　まわりで\nくうきが　うずを　まく！");
 // 0x085A9BFE
-const u8 sText_PkmnTookSunlight[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nひかりを　きゅうしゅうした！");
+const u8 sText_PkmnTookSunlight[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nひかりを　きゅうしゅうした！");
 // 0x085A9C11
-const u8 sText_PkmnLoweredHead[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nくびを　ひっこめた！");
+const u8 sText_PkmnLoweredHead[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nくびを　ひっこめた！");
 // 0x085A9C20
-const u8 sText_PkmnIsGlowing[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}を\nはげしい　ひかりが　つつむ！");
+const u8 sText_PkmnIsGlowing[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}を\nはげしい　ひかりが　つつむ！");
 // 0x085A9C33
-const u8 sText_PkmnFlewHigh[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nそらたかく　とびあがった！");
+const u8 sText_PkmnFlewHigh[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nそらたかく　とびあがった！");
 // 0x085A9C45
-const u8 sText_PkmnDugHole[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nあなをほって　ちちゅうに　もぐった！");
+const u8 sText_PkmnDugHole[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nあなをほって　ちちゅうに　もぐった！");
 // 0x085A9C5C
-const u8 sText_PkmnHidUnderwater[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nすいちゅうに　みをひそめた！");
+const u8 sText_PkmnHidUnderwater[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nすいちゅうに　みをひそめた！");
 // 0x085A9C6F
-const u8 sText_PkmnSprangUp[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\nとびはねた！");
+const u8 sText_PkmnSprangUp[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\nとびはねた！");
 // 0x085A9C7A
-const u8 sText_PkmnSqueezedByBind[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　{B_ATK_NAME_WITH_PREFIX}に\nしめつけられた！");
+const u8 sText_PkmnSqueezedByBind[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　{B_ATK_NAME_WITH_PREFIX}に\nしめつけられた！");
 // 0x085A9C8B
-const u8 sText_PkmnTrappedInVortex[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　うずの　なかに\nとじこめられた！");
+const u8 sText_PkmnTrappedInVortex[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　うずの　なかに\nとじこめられた！");
 // 0x085A9CA0
-const u8 sText_PkmnTrappedBySandTomb[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　すなじごくに\nとらわれた！");
+const u8 sText_PkmnTrappedBySandTomb[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　すなじごくに\nとらわれた！");
 // 0x085A9CB2
-const u8 sText_PkmnWrappedBy[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　{B_ATK_NAME_WITH_PREFIX}に\nまきつかれた！");
+const u8 sText_PkmnWrappedBy[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　{B_ATK_NAME_WITH_PREFIX}に\nまきつかれた！");
 // 0x085A9CC2
-const u8 sText_PkmnClamped[] BATTLE_MESSAGE_TEXT_DATA = _("{B_DEF_NAME_WITH_PREFIX}は　{B_ATK_NAME_WITH_PREFIX}の\nからに　はさまれた！");
+const u8 sText_PkmnClamped[] ALIGNED(1) = _("{B_DEF_NAME_WITH_PREFIX}は　{B_ATK_NAME_WITH_PREFIX}の\nからに　はさまれた！");
 // 0x085A9CD5
-const u8 sText_PkmnHurtBy[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　{B_BUFF1}の\nダメージを　うけている");
+const u8 sText_PkmnHurtBy[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　{B_BUFF1}の\nダメージを　うけている");
 // 0x085A9CE9
-const u8 sText_PkmnFreedFrom[] BATTLE_MESSAGE_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は\n{B_BUFF1}から　かいほうされた！");
+const u8 sText_PkmnFreedFrom[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は\n{B_BUFF1}から　かいほうされた！");
 // 0x085A9CFB
-const u8 sText_PkmnCrashed[] BATTLE_MESSAGE_TEXT_DATA = _("いきおい　あまって\n{B_ATK_NAME_WITH_PREFIX}は　じめんに　ぶつかった！");
+const u8 sText_PkmnCrashed[] ALIGNED(1) = _("いきおい　あまって\n{B_ATK_NAME_WITH_PREFIX}は　じめんに　ぶつかった！");
 
 // Japanese battle strings at 0x085A9D15-0x085AB057, in ROM order.
-const u8 gText_PkmnShroudedInMist[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 gText_PkmnShroudedInMist[] ALIGNED(1) = _(
     "{B_ATK_PREFIX2}\n"
     "しろいきりに　つつまれた！");
 
-const u8 sText_PkmnProtectedByMist[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnProtectedByMist[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　しろいきりに\n"
     "まもられている");
 
-const u8 gText_PkmnGettingPumped[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 gText_PkmnGettingPumped[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "はりきっている！");
 
-const u8 sText_PkmnHitWithRecoil[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnHitWithRecoil[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　こうげきの\n"
     "はんどうを　うけた！");
 
-const u8 sText_PkmnProtectedItself2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnProtectedItself2[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "まもりの　たいせいに　はいった！");
 
-const u8 sText_PkmnBuffetedBySandstorm[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnBuffetedBySandstorm[] ALIGNED(1) = _(
     "すなあらしが　{B_ATK_NAME_WITH_PREFIX}を\n"
     "おそう！");
 
-const u8 sText_PkmnPeltedByHail[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnPeltedByHail[] ALIGNED(1) = _(
     "あられが　{B_ATK_NAME_WITH_PREFIX}を\n"
     "おそう！");
 
-const u8 sText_PkmnsXWoreOff[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXWoreOff[] ALIGNED(1) = _(
     "{B_ATK_PREFIX1}　{B_BUFF1}の\n"
     "こうかが　きれた！");
 
-const u8 sText_PkmnSeeded[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnSeeded[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}に\n"
     "たねを　うえつけた！");
 
-const u8 sText_PkmnEvadedAttack[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnEvadedAttack[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は\n"
     "こうげきを　かわした！");
 
-const u8 sText_PkmnSappedByLeechSeed[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnSappedByLeechSeed[] ALIGNED(1) = _(
     "やどりぎが　{B_ATK_NAME_WITH_PREFIX}の\n"
     "たいりょくを　うばう！");
 
-const u8 sText_PkmnFastAsleep[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnFastAsleep[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "ぐうぐう　ねむっている");
 
-const u8 sText_PkmnWokeUp[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　めを　さました！");
+const u8 sText_PkmnWokeUp[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　めを　さました！");
 
-const u8 sText_PkmnUproarKeptAwake[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnUproarKeptAwake[] ALIGNED(1) = _(
     "しかし　{B_SCR_ACTIVE_NAME_WITH_PREFIX}が\n"
     "さわいでいて　ねむれなかった！");
 
-const u8 sText_PkmnWokeUpInUproar[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnWokeUpInUproar[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　さわがしくて\n"
     "めが　さめた！");
 
-const u8 sText_PkmnCausedUproar[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　さわぎだした！");
+const u8 sText_PkmnCausedUproar[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　さわぎだした！");
 
-const u8 sText_PkmnMakingUproar[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　さわいでいる！");
+const u8 sText_PkmnMakingUproar[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　さわいでいる！");
 
-const u8 sText_PkmnCalmedDown[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCalmedDown[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "おとなしくなった");
 
-const u8 sText_PkmnCantSleepInUproar[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCantSleepInUproar[] ALIGNED(1) = _(
     "しかし{B_DEF_NAME_WITH_PREFIX}は\n"
     "さわいでいて　ねむらない！");
 
-const u8 sText_PkmnStockpiled[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　{B_BUFF1}つたくわえた！");
+const u8 sText_PkmnStockpiled[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　{B_BUFF1}つたくわえた！");
 
-const u8 sText_PkmnCantStockpile[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCantStockpile[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　もう　これいじょう\n"
     "たくわえられない！");
 
-const u8 sText_PkmnCantSleepInUproar2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCantSleepInUproar2[] ALIGNED(1) = _(
     "しかし　{B_DEF_NAME_WITH_PREFIX}は\n"
     "さわいでいて　ねむらない！");
 
-const u8 sText_UproarKeptPkmnAwake[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_UproarKeptPkmnAwake[] ALIGNED(1) = _(
     "しかし　{B_DEF_NAME_WITH_PREFIX}は\n"
     "さわがしくて　ねむれない！");
 
-const u8 sText_PkmnStayedAwakeUsing[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnStayedAwakeUsing[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は\n"
     "{B_DEF_ABILITY}で　ねむらない！");
 
-const u8 sText_PkmnStoringEnergy[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　がまんしている");
+const u8 sText_PkmnStoringEnergy[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　がまんしている");
 
-const u8 sText_PkmnUnleashedEnergy[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnUnleashedEnergy[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の\n"
     "がまんが　とかれた！");
 
-const u8 sText_PkmnFatigueConfusion[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnFatigueConfusion[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "つかれはてて　こんらんした！");
 
-const u8 sText_PlayerPickedUpMoney[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PlayerPickedUpMoney[] ALIGNED(1) = _(
     "{B_PLAYER_NAME}は　{B_BUFF1}¥\n"
     "ひろった！\p");
 
-const u8 sText_PkmnUnaffected[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnUnaffected[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}には\n"
     "ぜんぜんきいてない！");
 
-const u8 sText_PkmnTransformedInto[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnTransformedInto[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "{B_BUFF1}に　へんしんした！");
 
-const u8 sText_PkmnMadeSubstitute[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnMadeSubstitute[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の\n"
     "ぶんしんが　あらわれた");
 
-const u8 sText_PkmnHasSubstitute[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnHasSubstitute[] ALIGNED(1) = _(
     "しかし　{B_ATK_NAME_WITH_PREFIX}の\n"
     "みがわりは　すでに　でていた！");
 
-const u8 sText_SubstituteDamaged[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_SubstituteDamaged[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}に　かわって\n"
     "ぶんしんが　こうげきを　うけた！\p");
 
-const u8 sText_PkmnSubstituteFaded[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnSubstituteFaded[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の　ぶんしんは\n"
     "きえてしまった⋯⋯\p");
 
-const u8 sText_PkmnMustRecharge[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnMustRecharge[] ALIGNED(1) = _(
     "こうげきの　はんどうで\n"
     "{B_ATK_NAME_WITH_PREFIX}は　うごけない！");
 
-const u8 sText_PkmnRageBuilding[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnRageBuilding[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の　いかりの\n"
     "ボルテージが　あがっていく！");
 
-const u8 sText_PkmnMoveWasDisabled[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnMoveWasDisabled[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の\n"
     "{B_BUFF1}を　ふうじこめた！");
 
-const u8 sText_PkmnMoveDisabledNoMore[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnMoveDisabledNoMore[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の\n"
     "かなしばりが　とけた！");
 
-const u8 sText_PkmnGotEncore[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnGotEncore[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は\n"
     "アンコールを　うけた！");
 
-const u8 sText_PkmnEncoreEnded[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnEncoreEnded[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の\n"
     "アンコールじょうたいが　とけた！");
 
-const u8 sText_PkmnTookAim[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnTookAim[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_DEF_NAME_WITH_PREFIX}に\n"
     "ねらいを　さだめた！");
 
-const u8 sText_PkmnSketchedMove[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnSketchedMove[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "{B_BUFF1}を　スケッチした！");
 
-const u8 sText_PkmnTryingToTakeFoe[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnTryingToTakeFoe[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　あいてを\n"
     "みちづれに　しようとしている");
 
-const u8 sText_PkmnTookFoe[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnTookFoe[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_ATK_NAME_WITH_PREFIX}を\n"
     "みちづれに　した！");
 
-const u8 sText_PkmnReducedPP[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnReducedPP[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の\n"
     "{B_BUFF1}を　{B_BUFF2}けずった！");
 
-const u8 sText_PkmnStoleItem[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnStoleItem[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_DEF_NAME_WITH_PREFIX}から\n"
     "{B_LAST_ITEM}を　うばいとった！");
 
-const u8 sText_TargetCantEscapeNow[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_TargetCantEscapeNow[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は\n"
     "もう　にげられない！");
 
-const u8 sText_PkmnFellIntoNightmare[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnFellIntoNightmare[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は\n"
     "あくむを　みはじめた！");
 
-const u8 sText_PkmnLockedInNightmare[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnLockedInNightmare[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "あくむに　うなされている！");
 
-const u8 sText_PkmnLaidCurse[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnLaidCurse[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　じぶんの　たいりょくを\n"
     "けずって　{B_DEF_NAME_WITH_PREFIX}に　のろいを　かけた！");
 
-const u8 sText_PkmnAfflictedByCurse[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnAfflictedByCurse[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "のろわれている！");
 
-const u8 sText_SpikesScattered[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_SpikesScattered[] ALIGNED(1) = _(
     "{B_DEF_PREFIX1}　あしもとに\n"
     "まきびしが　ちらばった！");
 
-const u8 sText_PkmnHurtBySpikes[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnHurtBySpikes[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　まきびしの\n"
     "ダメージを　うけた！");
 
-const u8 sText_PkmnIdentified[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnIdentified[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_DEF_NAME_WITH_PREFIX}の\n"
     "しょうたいを　みやぶった！");
 
-const u8 sText_PkmnPerishCountFell[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnPerishCountFell[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の　ほろびの\n"
     "カウントが　{B_BUFF1}になった！");
 
-const u8 sText_PkmnBracedItself[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnBracedItself[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　こらえる\n"
     "たいせいに　はいった！");
 
-const u8 sText_PkmnEnduredHit[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnEnduredHit[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　こうげきを\n"
     "こらえた！");
 
-const u8 sText_MagnitudeStrength[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("マグニチュード{B_BUFF1}！！");
+const u8 sText_MagnitudeStrength[] ALIGNED(1) = _("マグニチュード{B_BUFF1}！！");
 
-const u8 sText_PkmnCutHPMaxedAttack[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCutHPMaxedAttack[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　たいりょくを　けずって\n"
     "パワーぜんかいに　なった！");
 
-const u8 sText_PkmnCopiedStatChanges[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCopiedStatChanges[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_DEF_NAME_WITH_PREFIX}の\n"
     "ほじょこうかを　コピーした！");
 
-const u8 sText_PkmnGotFree[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnGotFree[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_DEF_NAME_WITH_PREFIX}の\n"
     "{B_BUFF1}から　かいほうされた！");
 
-const u8 sText_PkmnShedLeechSeed[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnShedLeechSeed[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "やどりぎのタネを　ふきとばした！");
 
-const u8 sText_PkmnBlewAwaySpikes[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnBlewAwaySpikes[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　まきびしを\n"
     "ふきとばした！");
 
-const u8 sText_PkmnFledFromBattle[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnFledFromBattle[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　せんとうから\n"
     "りだつした！");
 
-const u8 sText_PkmnForesawAttack[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnForesawAttack[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　みらいに\n"
     "こうげきを　よちした！");
 
-const u8 sText_PkmnTookAttack[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnTookAttack[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_BUFF1}の\n"
     "こうげきを　うけた！");
 
-const u8 sText_PkmnChoseXAsDestiny[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnChoseXAsDestiny[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_CURRENT_MOVE}を\n"
     "みらいに　たくした！");
 
-const u8 sText_PkmnAttack[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_BUFF1}の　こうげき！");
+const u8 sText_PkmnAttack[] ALIGNED(1) = _("{B_BUFF1}の　こうげき！");
 
-const u8 sText_PkmnCenterAttention[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCenterAttention[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "ちゅうもくの　まとに　なった！");
 
-const u8 sText_PkmnChargingPower[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnChargingPower[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "じゅうでんを　はじめた！");
 
-const u8 sText_NaturePowerTurnedInto[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_NaturePowerTurnedInto[] ALIGNED(1) = _(
     "しぜんのちからは\n"
     "{B_CURRENT_MOVE}に　なった！");
 
-const u8 sText_PkmnStatusNormal[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnStatusNormal[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の　じょうたいいじょうが\n"
     "なおった！");
 
-const u8 sText_PkmnSubjectedToTorment[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnSubjectedToTorment[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は\n"
     "いちゃもんを　つけられた！");
 
-const u8 sText_PkmnTighteningFocus[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnTighteningFocus[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "しゅうちゅうりょくを　たかめている！");
 
-const u8 sText_PkmnFellForTaunt[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnFellForTaunt[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　\n"
     "ちょうはつに　のってしまった！");
 
-const u8 sText_PkmnReadyToHelp[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnReadyToHelp[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_DEF_NAME_WITH_PREFIX}を\n"
     "てだすけ　する　たいせいに　はいった！");
 
-const u8 sText_PkmnSwitchedItems[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnSwitchedItems[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　おたがいの\n"
     "どうぐを　いれかえた！");
 
-const u8 sText_PkmnObtainedX[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnObtainedX[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_BUFF1}を\n"
     "てに　いれた！");
 
-const u8 sText_PkmnObtainedX2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnObtainedX2[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_BUFF2}を\n"
     "てに　いれた！");
 
-const u8 sText_PkmnObtainedXYObtainedZ[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnObtainedXYObtainedZ[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_BUFF1}を\n"
     "てに　いれた！\p"
     "{B_DEF_NAME_WITH_PREFIX}は　{B_BUFF2}を\n"
     "てに　いれた！");
 
-const u8 sText_PkmnCopiedFoe[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCopiedFoe[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_DEF_NAME_WITH_PREFIX}の\n"
     "{B_DEF_ABILITY}を　コピーした！");
 
-const u8 sText_PkmnMadeWish[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnMadeWish[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "ねがいごとを　した！");
 
-const u8 sText_PkmnWishCameTrue[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnWishCameTrue[] ALIGNED(1) = _(
     "{B_BUFF1}の\n"
     "ねがいごとが　かなった！");
 
-const u8 sText_PkmnPlantedRoots[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　ねを　はった！");
+const u8 sText_PkmnPlantedRoots[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　ねを　はった！");
 
-const u8 sText_PkmnAbsorbedNutrients[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnAbsorbedNutrients[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　ねから\n"
     "ようぶんを　すいとった！");
 
-const u8 sText_PkmnAnchoredItself[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnAnchoredItself[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　ねを　はって\n"
     "うごかない！");
 
-const u8 sText_PkmnWasMadeDrowsy[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnWasMadeDrowsy[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_DEF_NAME_WITH_PREFIX}の\n"
     "ねむけを　さそった！");
 
-const u8 sText_PkmnKnockedOff[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnKnockedOff[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_DEF_NAME_WITH_PREFIX}の\n"
     "{B_LAST_ITEM}を　はたきおとした！");
 
-const u8 sText_PkmnSwappedAbilities[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnSwappedAbilities[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　おたがいの\n"
     "とくせいを　いれかえた！");
 
-const u8 sText_PkmnSealedOpponentMove[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnSealedOpponentMove[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　あいての\n"
     "わざを　ふういんした！");
 
-const u8 sText_PkmnWantsGrudge[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnWantsGrudge[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　あいてに\n"
     "おんねんを　かけようと　している！");
 
-const u8 sText_PkmnLostPPGrudge[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnLostPPGrudge[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の　{B_BUFF1}は\n"
     "おんねんで　わざポイントが　0に　なった！");
 
-const u8 sText_PkmnShroudedItself[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnShroudedItself[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "{B_CURRENT_MOVE}に　つつまれた！");
 
-const u8 sText_PkmnMoveBounced[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnMoveBounced[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の　{B_CURRENT_MOVE}は\n"
     "マジックコートに　はねかえされた！");
 
-const u8 sText_PkmnWaitsForTarget[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnWaitsForTarget[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "あいての　でかたを　うかがっている！");
 
-const u8 sText_PkmnSnatchedMove[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnSnatchedMove[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_SCR_ACTIVE_NAME_WITH_PREFIX}の\n"
     "わざを　よこどりした！");
 
-const u8 sText_ElectricityWeakened[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("でんきの　いりょくが　よわまった！");
+const u8 sText_ElectricityWeakened[] ALIGNED(1) = _("でんきの　いりょくが　よわまった！");
 
-const u8 sText_FireWeakened[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ほのおの　いりょくが　よわまった！");
+const u8 sText_FireWeakened[] ALIGNED(1) = _("ほのおの　いりょくが　よわまった！");
 
-const u8 sText_XFoundOneY[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_XFoundOneY[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_LAST_ITEM}を\n"
     "ひろってきた！");
 
-const u8 sText_SoothingAroma[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ここちよい　かおりが　ひろがった！");
+const u8 sText_SoothingAroma[] ALIGNED(1) = _("ここちよい　かおりが　ひろがった！");
 
-const u8 sText_ItemsCantBeUsedNow[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_ItemsCantBeUsedNow[] ALIGNED(1) = _(
     "ここでは　どうぐを　つかうことは\n"
     "できません！{PAUSE 64}");
 
-const u8 sText_ForXCommaYZ[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_ForXCommaYZ[] ALIGNED(1) = _(
     "{B_LAST_ITEM}は　{B_SCR_ACTIVE_NAME_WITH_PREFIX}には\n"
     "{B_BUFF1}");
 
-const u8 sText_PkmnUsedXToGetPumped[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnUsedXToGetPumped[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}を　つかって\n"
     "はりきり　だした！");
 
-const u8 sText_PkmnLostFocus[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnLostFocus[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　しゅうちゅうりょくが\n"
     "とぎれて　わざが　だせなかった！");
 
-const u8 sText_PkmnWasDraggedOut[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnWasDraggedOut[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　せんとうに\n"
     "ひきずりだされた！\p");
 
-const u8 sText_TheWallShattered[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("かべが　こわれた！");
+const u8 sText_TheWallShattered[] ALIGNED(1) = _("かべが　こわれた！");
 
-const u8 sText_ButNoEffect[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("しかし　こうかが　なかった！");
+const u8 sText_ButNoEffect[] ALIGNED(1) = _("しかし　こうかが　なかった！");
 
-const u8 sText_PkmnHasNoMovesLeft[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnHasNoMovesLeft[] ALIGNED(1) = _(
     "{B_ACTIVE_NAME_WITH_PREFIX}は　だすことの　できる\n"
     "わざが　ない！\p");
 
-const u8 sText_PkmnMoveIsDisabled[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnMoveIsDisabled[] ALIGNED(1) = _(
     "{B_ACTIVE_NAME_WITH_PREFIX}は　かなしばりで\n"
     "{B_CURRENT_MOVE}が　だせない！\p");
 
-const u8 sText_PkmnCantUseMoveTorment[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCantUseMoveTorment[] ALIGNED(1) = _(
     "{B_ACTIVE_NAME_WITH_PREFIX}は　いちゃもんを　つけられたので\n"
     "つづけて　おなじ　わざが　だせない！\p");
 
-const u8 sText_PkmnCantUseMoveTaunt[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCantUseMoveTaunt[] ALIGNED(1) = _(
     "{B_ACTIVE_NAME_WITH_PREFIX}は　ちょうはつ　されて\n"
     "{B_CURRENT_MOVE}が　だせない！\p");
 
-const u8 sText_PkmnCantUseMoveSealed[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCantUseMoveSealed[] ALIGNED(1) = _(
     "{B_ACTIVE_NAME_WITH_PREFIX}は　ふういんで\n"
     "{B_CURRENT_MOVE}が　だせない！\p");
 
-const u8 sText_PkmnMadeItRain[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnMadeItRain[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n"
     "あめが　ふりはじめた！");
 
-const u8 sText_PkmnRaisedSpeed[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnRaisedSpeed[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_SCR_ACTIVE_ABILITY}で\n"
     "すばやさが　あがった！");
 
-const u8 sText_PkmnProtectedBy[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnProtectedBy[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "きかなかった！");
 
-const u8 sText_PkmnPreventsUsage[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnPreventsUsage[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の　{B_DEF_ABILITY}で\n"
     "{B_ATK_NAME_WITH_PREFIX}は　{B_CURRENT_MOVE}が　できない！");
 
-const u8 sText_PkmnRestoredHPUsing[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnRestoredHPUsing[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "かいふくした！");
 
-const u8 sText_PkmnsXMadeYUseless[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXMadeYUseless[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の　{B_DEF_ABILITY}で\n"
     "{B_CURRENT_MOVE}は　こうかが　なかった！");
 
-const u8 sText_PkmnChangedTypeWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnChangedTypeWith[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "{B_BUFF1}タイプに　なった！");
 
-const u8 sText_PkmnPreventsParalysisWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnPreventsParalysisWith[] ALIGNED(1) = _(
     "{B_EFF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "まひしない！");
 
-const u8 sText_PkmnPreventsRomanceWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnPreventsRomanceWith[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "メロメロに　ならない！");
 
-const u8 sText_PkmnPreventsPoisoningWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnPreventsPoisoningWith[] ALIGNED(1) = _(
     "{B_EFF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "どくを　うけない！");
 
-const u8 sText_PkmnPreventsConfusionWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnPreventsConfusionWith[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "こんらんしない！");
 
-const u8 sText_PkmnRaisedFirePowerWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnRaisedFirePowerWith[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "ほのおの　いりょくが　あがった！");
 
-const u8 sText_PkmnAnchorsItselfWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnAnchorsItselfWith[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "はりついている！");
 
-const u8 sText_PkmnCutsAttackWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCutsAttackWith[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n"
     "{B_DEF_NAME_WITH_PREFIX}の　こうげきりょくが　さがった！");
 
-const u8 sText_PkmnPreventsStatLossWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnPreventsStatLossWith[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_SCR_ACTIVE_ABILITY}で\n"
     "のうりょくが　さがらない！");
 
-const u8 sText_PkmnHurtsWith[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnHurtsWith[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の　{B_DEF_ABILITY}で\n"
     "{B_ATK_NAME_WITH_PREFIX}は　きずついた！");
 
-const u8 sText_PkmnTraced[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnTraced[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_BUFF1}の\n"
     "{B_BUFF2}を　トレースした！");
 
-const u8 sText_PkmnsXPreventsBurns[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXPreventsBurns[] ALIGNED(1) = _(
     "{B_EFF_NAME_WITH_PREFIX}は　{B_EFF_ABILITY}で\n"
     "やけどしない！");
 
-const u8 sText_PkmnsXBlocksY[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXBlocksY[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "{B_CURRENT_MOVE}を　うけない！");
 
-const u8 sText_PkmnsXBlocksY2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXBlocksY2[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_SCR_ACTIVE_ABILITY}で\n"
     "{B_CURRENT_MOVE}を　うけない！");
 
-const u8 sText_PkmnsXRestoredHPALittle2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXRestoredHPALittle2[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　{B_ATK_ABILITY}で\n"
     "すこし　かいふく");
 
-const u8 sText_PkmnsXWhippedUpSandstorm[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXWhippedUpSandstorm[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n"
     "すなあらしに　なった！");
 
-const u8 sText_PkmnsXIntensifiedSun[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXIntensifiedSun[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n"
     "ひざしが　つよくなった！");
 
-const u8 sText_PkmnsXPreventsYLoss[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXPreventsYLoss[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_SCR_ACTIVE_ABILITY}で\n"
     "{B_BUFF1}が　さがらない！");
 
-const u8 sText_PkmnsXInfatuatedY[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXInfatuatedY[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の　{B_DEF_ABILITY}で\n"
     "{B_ATK_NAME_WITH_PREFIX}は　メロメロに　なった！");
 
-const u8 sText_PkmnsXMadeYIneffective[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXMadeYIneffective[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "{B_CURRENT_MOVE}が　きかない！");
 
-const u8 sText_PkmnsXCuredYProblem[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXCuredYProblem[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_SCR_ACTIVE_ABILITY}で\n"
     "{B_BUFF1}じょうたいが　なおった！");
 
-const u8 sText_ItSuckedLiquidOoze[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ヘドロえきを　すいとった！");
+const u8 sText_ItSuckedLiquidOoze[] ALIGNED(1) = _("ヘドロえきを　すいとった！");
 
-const u8 sText_PkmnTransformed[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnTransformed[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　すがたが\n"
     "へんかした！");
 
-const u8 sText_PkmnsXTookAttack[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXTookAttack[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_DEF_ABILITY}で\n"
     "こうげきを　うけた！");
 
-const u8 gText_PkmnsXPreventsSwitching[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 gText_PkmnsXPreventsSwitching[] ALIGNED(1) = _(
     "{B_BUFF1}の　{B_LAST_ABILITY}で\n"
     "{B_BUFF2}を　もどすことが　できない！\p");
 
-const u8 sText_PreventedFromWorking[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PreventedFromWorking[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の　{B_DEF_ABILITY}で\n"
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_BUFF1}は　きかなかった！");
 
-const u8 sText_PkmnsXMadeItIneffective[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXMadeItIneffective[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}で\n"
     "うまく　きまらなかった！");
 
-const u8 sText_PkmnsXPreventsFlinching[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXPreventsFlinching[] ALIGNED(1) = _(
     "{B_EFF_NAME_WITH_PREFIX}は　{B_EFF_ABILITY}で\n"
     "ひるまない！");
 
-const u8 sText_PkmnsXPreventsYsZ[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXPreventsYsZ[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の　{B_ATK_ABILITY}で\n"
     "{B_DEF_NAME_WITH_PREFIX}の　{B_DEF_ABILITY}は　きかない！");
 
-const u8 sText_PkmnsXCuredItsYProblem[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXCuredItsYProblem[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_SCR_ACTIVE_ABILITY}で\n"
     "{B_BUFF1}が　なおった！");
 
-const u8 sText_PkmnsXHadNoEffectOnY[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnsXHadNoEffectOnY[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　{B_SCR_ACTIVE_ABILITY}は\n"
     "{B_EFF_NAME_WITH_PREFIX}に　きかなかった！");
 
-const u8 sText_StatSharply[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ぐーんと　");
+const u8 sText_StatSharply[] ALIGNED(1) = _("ぐーんと　");
 
-const u8 gText_StatRose[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あがった！");
+const u8 gText_StatRose[] ALIGNED(1) = _("あがった！");
 
-const u8 sText_StatHarshly[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("がくっと　");
+const u8 sText_StatHarshly[] ALIGNED(1) = _("がくっと　");
 
-const u8 sText_StatFell[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("さがった！");
+const u8 sText_StatFell[] ALIGNED(1) = _("さがった！");
 
-const u8 sText_AttackersStatRose[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_AttackersStatRose[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の\n"
     "{B_BUFF1}が　{B_BUFF2}");
 
-const u8 gText_DefendersStatRose[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 gText_DefendersStatRose[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の\n"
     "{B_BUFF1}が　{B_BUFF2}");
 
-const u8 sText_UsingItemTheStatOfPkmnRose[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_UsingItemTheStatOfPkmnRose[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "{B_BUFF1}が　{B_BUFF2}");
 
-const u8 sText_AttackersStatFell[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_AttackersStatFell[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の\n"
     "{B_BUFF1}が　{B_BUFF2}");
 
-const u8 sText_DefendersStatFell[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_DefendersStatFell[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の\n"
     "{B_BUFF1}が　{B_BUFF2}");
 
-const u8 sText_StatsWontIncrease2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_StatsWontIncrease2[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}の　のうりょくは\n"
     "もう　あがらない！");
 
-const u8 sText_StatsWontDecrease2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_StatsWontDecrease2[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}の　のうりょくは\n"
     "もう　さがらない！");
 
-const u8 sText_CriticalHit[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("きゅうしょに　あたった！");
+const u8 sText_CriticalHit[] ALIGNED(1) = _("きゅうしょに　あたった！");
 
-const u8 sText_OneHitKO[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("いちげき　ひっさつ！");
+const u8 sText_OneHitKO[] ALIGNED(1) = _("いちげき　ひっさつ！");
 
-const u8 sText_123Poof[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{PAUSE 32}1　{PAUSE 15}2の　{PAUSE 15}⋯{PAUSE 15}⋯{PAUSE 15}⋯　{PAUSE 15}{PLAY_SE SE_BALL_BOUNCE_1}ポカン！\p");
+const u8 sText_123Poof[] ALIGNED(1) = _("{PAUSE 32}1　{PAUSE 15}2の　{PAUSE 15}⋯{PAUSE 15}⋯{PAUSE 15}⋯　{PAUSE 15}{PLAY_SE SE_BALL_BOUNCE_1}ポカン！\p");
 
-const u8 sText_AndEllipsis[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("そして⋯⋯！\p");
+const u8 sText_AndEllipsis[] ALIGNED(1) = _("そして⋯⋯！\p");
 
-const u8 sText_HMMovesCantBeForgotten[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_HMMovesCantBeForgotten[] ALIGNED(1) = _(
     "それは　たいせつな　わざです\n"
     "わすれさせることは　できません！\p");
 
-const u8 sText_NotVeryEffective[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("こうかは　いまひとつの　ようだ");
+const u8 sText_NotVeryEffective[] ALIGNED(1) = _("こうかは　いまひとつの　ようだ");
 
-const u8 sText_SuperEffective[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("こうかは　ばつぐんだ！");
+const u8 sText_SuperEffective[] ALIGNED(1) = _("こうかは　ばつぐんだ！");
 
-const u8 sText_GotAwaySafely[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{PLAY_SE SE_FLEE}うまく　にげきれた！\p");
+const u8 sText_GotAwaySafely[] ALIGNED(1) = _("{PLAY_SE SE_FLEE}うまく　にげきれた！\p");
 
-const u8 sText_PkmnFledUsingIts[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnFledUsingIts[] ALIGNED(1) = _(
     "{PLAY_SE SE_FLEE}{B_ATK_NAME_WITH_PREFIX}は　もっていた\n"
     "{B_LAST_ITEM}を　つかって　にげた\p");
 
-const u8 sText_PkmnFledUsing[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnFledUsing[] ALIGNED(1) = _(
     "{PLAY_SE SE_FLEE}{B_ATK_NAME_WITH_PREFIX}は\n"
     "{B_ATK_ABILITY}を　つかって　にげた\p");
 
-const u8 sText_WildPkmnFled[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{PLAY_SE SE_FLEE}やせいの　{B_BUFF1}は　にげだした！");
+const u8 sText_WildPkmnFled[] ALIGNED(1) = _("{PLAY_SE SE_FLEE}やせいの　{B_BUFF1}は　にげだした！");
 
-const u8 sText_PlayerDefeatedLinkTrainer[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PlayerDefeatedLinkTrainer[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}との\n"
     "しょうぶに　かった！");
 
-const u8 sText_TwoLinkTrainersDefeated[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_TwoLinkTrainersDefeated[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}と　{B_LINK_OPPONENT2_NAME}との\n"
     "しょうぶに　かった！");
 
-const u8 sText_PlayerLostAgainstLinkTrainer[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PlayerLostAgainstLinkTrainer[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}との\n"
     "しょうぶに　まけた！");
 
-const u8 sText_PlayerLostToTwo[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PlayerLostToTwo[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}と　{B_LINK_OPPONENT2_NAME}との\n"
     "しょうぶに　まけた！");
 
-const u8 sText_PlayerBattledToDrawLinkTrainer[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PlayerBattledToDrawLinkTrainer[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}との\n"
     "しょうぶに　ひきわけた！");
 
-const u8 sText_PlayerBattledToDrawVsTwo[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PlayerBattledToDrawVsTwo[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}と　{B_LINK_OPPONENT2_NAME}との\n"
     "しょうぶに　ひきわけた！");
 
-const u8 sText_WildFled[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{PLAY_SE SE_FLEE}{B_LINK_OPPONENT1_NAME}は　にげだした！");
+const u8 sText_WildFled[] ALIGNED(1) = _("{PLAY_SE SE_FLEE}{B_LINK_OPPONENT1_NAME}は　にげだした！");
 
-const u8 sText_TwoWildFled[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_TwoWildFled[] ALIGNED(1) = _(
     "{PLAY_SE SE_FLEE}{B_LINK_OPPONENT1_NAME}と　{B_LINK_OPPONENT2_NAME}は\n"
     "にげだした！");
 
-const u8 sText_NoRunningFromTrainers[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_NoRunningFromTrainers[] ALIGNED(1) = _(
     "ダメだ！　しょうぶの　さいちゅうに\n"
     "あいてに　せなかは　みせられない！\p");
 
-const u8 sText_CantEscape[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("にげることが　できない！\p");
+const u8 sText_CantEscape[] ALIGNED(1) = _("にげることが　できない！\p");
 
-const u8 sText_DontLeaveBirch[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("オダマキ“み　みすてないでくれー！”\p");
+const u8 sText_DontLeaveBirch[] ALIGNED(1) = _("オダマキ“み　みすてないでくれー！”\p");
 
-const u8 sText_ButNothingHappened[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("しかし　なにもおこらない");
+const u8 sText_ButNothingHappened[] ALIGNED(1) = _("しかし　なにもおこらない");
 
-const u8 sText_ButItFailed[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("しかし　うまく　きまらなかった！");
+const u8 sText_ButItFailed[] ALIGNED(1) = _("しかし　うまく　きまらなかった！");
 
-const u8 sText_ItHurtConfusion[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_ItHurtConfusion[] ALIGNED(1) = _(
     "わけも　わからず\n"
     "じぶんを　こうげきした！");
 
-const u8 sText_MirrorMoveFailed[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_MirrorMoveFailed[] ALIGNED(1) = _(
     "しかし　オウムがえしは\n"
     "しっぱいにおわった！");
 
-const u8 sText_StartedToRain[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あめが　ふりはじめた！");
+const u8 sText_StartedToRain[] ALIGNED(1) = _("あめが　ふりはじめた！");
 
-const u8 sText_DownpourStarted[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("おおあめに　なった！");
+const u8 sText_DownpourStarted[] ALIGNED(1) = _("おおあめに　なった！");
 
-const u8 sText_RainContinues[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あめが　ふりつづいている");
+const u8 sText_RainContinues[] ALIGNED(1) = _("あめが　ふりつづいている");
 
-const u8 sText_DownpourContinues[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("おおあめが　ふりつづいている");
+const u8 sText_DownpourContinues[] ALIGNED(1) = _("おおあめが　ふりつづいている");
 
-const u8 sText_RainStopped[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あめが　ふりやんだ！");
+const u8 sText_RainStopped[] ALIGNED(1) = _("あめが　ふりやんだ！");
 
-const u8 sText_SandstormBrewed[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("すなあらしが　ふきはじめた！");
+const u8 sText_SandstormBrewed[] ALIGNED(1) = _("すなあらしが　ふきはじめた！");
 
-const u8 sText_SandstormRages[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("すなあらしが　ふきあれる");
+const u8 sText_SandstormRages[] ALIGNED(1) = _("すなあらしが　ふきあれる");
 
-const u8 sText_SandstormSubsided[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("すなあらしが　おさまった！");
+const u8 sText_SandstormSubsided[] ALIGNED(1) = _("すなあらしが　おさまった！");
 
-const u8 sText_SunlightGotBright[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ひざしが　つよくなった！");
+const u8 sText_SunlightGotBright[] ALIGNED(1) = _("ひざしが　つよくなった！");
 
-const u8 sText_SunlightStrong[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ひざしが　つよい");
+const u8 sText_SunlightStrong[] ALIGNED(1) = _("ひざしが　つよい");
 
-const u8 sText_SunlightFaded[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ひざしが　よわくなった！");
+const u8 sText_SunlightFaded[] ALIGNED(1) = _("ひざしが　よわくなった！");
 
-const u8 sText_StartedHail[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あられが　ふりはじめた！");
+const u8 sText_StartedHail[] ALIGNED(1) = _("あられが　ふりはじめた！");
 
-const u8 sText_HailContinues[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あられが　ふりつづいている");
+const u8 sText_HailContinues[] ALIGNED(1) = _("あられが　ふりつづいている");
 
-const u8 sText_HailStopped[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あられが　ふりやんだ！");
+const u8 sText_HailStopped[] ALIGNED(1) = _("あられが　ふりやんだ！");
 
-const u8 sText_FailedToSpitUp[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("しかし　なにも　はきだせなかった！");
+const u8 sText_FailedToSpitUp[] ALIGNED(1) = _("しかし　なにも　はきだせなかった！");
 
-const u8 sText_FailedToSwallow[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("しかし　なにも　のみこめなかった！");
+const u8 sText_FailedToSwallow[] ALIGNED(1) = _("しかし　なにも　のみこめなかった！");
 
-const u8 sText_WindBecameHeatWave[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("かぜは　ねっぷうに　なった！");
+const u8 sText_WindBecameHeatWave[] ALIGNED(1) = _("かぜは　ねっぷうに　なった！");
 
-const u8 sText_StatChangesGone[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_StatChangesGone[] ALIGNED(1) = _(
     "すべての　ステータスが\n"
     "もとに　もどった！");
 
-const u8 sText_CoinsScattered[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("こばんが　あたりに　ちらばった！");
+const u8 sText_CoinsScattered[] ALIGNED(1) = _("こばんが　あたりに　ちらばった！");
 
-const u8 sText_TooWeakForSubstitute[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_TooWeakForSubstitute[] ALIGNED(1) = _(
     "しかし　ぶんしんを　だすには\n"
     "たいりょくが　たりなかった！");
 
-const u8 sText_SharedPain[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_SharedPain[] ALIGNED(1) = _(
     "おたがいの　たいりょくを\n"
     "わかちあった！");
 
-const u8 sText_BellChimed[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("すずのねが　ひびきわたった！");
+const u8 sText_BellChimed[] ALIGNED(1) = _("すずのねが　ひびきわたった！");
 
-const u8 sText_FaintInThree[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_FaintInThree[] ALIGNED(1) = _(
     "おたがいのポケモンは\n"
     "3ターンごに　ほろびてしまう！");
 
-const u8 sText_NoPPLeft[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("わざの　のこりポイントが　ない！\p");
+const u8 sText_NoPPLeft[] ALIGNED(1) = _("わざの　のこりポイントが　ない！\p");
 
-const u8 sText_ButNoPPLeft[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_ButNoPPLeft[] ALIGNED(1) = _(
     "しかし\n"
     "わざの　のこりポイントが　なかった！");
 
-const u8 sText_PkmnIgnoresAsleep[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnIgnoresAsleep[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は　ねむったまま\n"
     "めいれいを　むしした！");
 
-const u8 sText_PkmnIgnoredOrders[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　めいれいを　むしした！");
+const u8 sText_PkmnIgnoredOrders[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　めいれいを　むしした！");
 
-const u8 sText_PkmnBeganToNap[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　ひるねを　はじめた！");
+const u8 sText_PkmnBeganToNap[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　ひるねを　はじめた！");
 
-const u8 sText_PkmnLoafing[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　なまけている！");
+const u8 sText_PkmnLoafing[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　なまけている！");
 
-const u8 sText_PkmnWontObey[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　いうことを　きかない！");
+const u8 sText_PkmnWontObey[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　いうことを　きかない！");
 
-const u8 sText_PkmnTurnedAway[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　そっぽを　むいた！");
+const u8 sText_PkmnTurnedAway[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　そっぽを　むいた！");
 
-const u8 sText_PkmnPretendNotNotice[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("{B_ATK_NAME_WITH_PREFIX}は　しらんぷりした！");
+const u8 sText_PkmnPretendNotNotice[] ALIGNED(1) = _("{B_ATK_NAME_WITH_PREFIX}は　しらんぷりした！");
 
-const u8 sText_EnemyAboutToSwitchPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_EnemyAboutToSwitchPkmn[] ALIGNED(1) = _(
     "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
     "{B_BUFF2}を　くりだそうと　している\p"
     "{B_PLAYER_NAME}も　ポケモンを\n"
     "いれかえますか？");
 
-const u8 sText_PkmnLearnedMove2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnLearnedMove2[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}は\n"
     "{B_BUFF1}を　おぼえた！");
 
-const u8 sText_PlayerDefeatedLinkTrainerTrainer1[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PlayerDefeatedLinkTrainerTrainer1[] ALIGNED(1) = _(
     "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}\n"
     "との　しょうぶに　かった！\p");
 
-const u8 sText_CreptCloser[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_CreptCloser[] ALIGNED(1) = _(
     "{B_PLAYER_NAME}は\n"
     "{B_OPPONENT_MON1_NAME}に　ちかづいた！");
 
-const u8 sText_CantGetCloser[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_CantGetCloser[] ALIGNED(1) = _(
     "{B_PLAYER_NAME}は\n"
     "これいじょう　ちかづけない！");
 
-const u8 sText_PkmnWatchingCarefully[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnWatchingCarefully[] ALIGNED(1) = _(
     "{B_OPPONENT_MON1_NAME}は\n"
     "こちらの　ようすを　うかがっている！");
 
-const u8 sText_PkmnCuriousAboutX[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnCuriousAboutX[] ALIGNED(1) = _(
     "{B_OPPONENT_MON1_NAME}は　{B_BUFF1}に\n"
     "きょうみを　しめしている　ようだ！");
 
-const u8 sText_PkmnEnthralledByX[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnEnthralledByX[] ALIGNED(1) = _(
     "{B_OPPONENT_MON1_NAME}は　{B_BUFF1}に\n"
     "むちゅうに　なっている　ようだ！");
 
-const u8 sText_PkmnIgnoredX[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnIgnoredX[] ALIGNED(1) = _(
     "{B_OPPONENT_MON1_NAME}は　{B_BUFF1}に\n"
     "みむきも　しない　ようだ！");
 
-const u8 sText_ThrewPokeblockAtPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_ThrewPokeblockAtPkmn[] ALIGNED(1) = _(
     "{B_PLAYER_NAME}は\n"
     "{B_OPPONENT_MON1_NAME}に　ポロックを　なげた！");
 
-const u8 sText_OutOfSafariBalls[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_OutOfSafariBalls[] ALIGNED(1) = _(
     "{PLAY_SE SE_DING_DONG}アナウンス“ピンポーン！　サファリボールが\n"
     "なくなったので　しゅうりょうでーす！\p");
 
-const u8 sText_OpponentMon1Appeared[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あ！　{B_OPPONENT_MON1_NAME}が　とびだしてきた！\p");
+const u8 sText_OpponentMon1Appeared[] ALIGNED(1) = _("あ！　{B_OPPONENT_MON1_NAME}が　とびだしてきた！\p");
 
-const u8 sText_WildPkmnAppeared[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_WildPkmnAppeared[] ALIGNED(1) = _(
     "あ！　やせいの\n"
     "{B_OPPONENT_MON1_NAME}が　とびだしてきた！\p");
 
-const u8 sText_LegendaryPkmnAppeared[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_LegendaryPkmnAppeared[] ALIGNED(1) = _(
     "あ！　やせいの\n"
     "{B_OPPONENT_MON1_NAME}が　あらわれた！\p");
 
-const u8 sText_WildPkmnAppearedPause[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_WildPkmnAppearedPause[] ALIGNED(1) = _(
     "あ！　やせいの\n"
     "{B_OPPONENT_MON1_NAME}が　とびだしてきた！{PAUSE 127}");
 
-const u8 sText_TwoWildPkmnAppeared[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_TwoWildPkmnAppeared[] ALIGNED(1) = _(
     "あ！　やせいの\n"
     "{B_OPPONENT_MON1_NAME}と　{B_OPPONENT_MON2_NAME}が　とびだしてきた！\p");
 
-const u8 sText_Trainer1WantsToBattle[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_Trainer1WantsToBattle[] ALIGNED(1) = _(
     "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}が\n"
     "しょうぶを　しかけてきた！\p");
 
-const u8 sText_LinkTrainerWantsToBattle[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_LinkTrainerWantsToBattle[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}が\n"
     "しょうぶを　しかけてきた！");
 
-const u8 sText_TwoLinkTrainersWantToBattle[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_TwoLinkTrainersWantToBattle[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}と　{B_LINK_OPPONENT2_NAME}が\n"
     "しょうぶを　しかけてきた！");
 
-const u8 sText_Trainer1SentOutPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_Trainer1SentOutPkmn[] ALIGNED(1) = _(
     "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
     "{B_OPPONENT_MON1_NAME}を　くりだした！");
 
-const u8 sText_Trainer1SentOutTwoPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_Trainer1SentOutTwoPkmn[] ALIGNED(1) = _(
     "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
     "{B_OPPONENT_MON1_NAME}と　{B_OPPONENT_MON2_NAME}を　くりだした！");
 
-const u8 sText_Trainer1SentOutPkmn2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_Trainer1SentOutPkmn2[] ALIGNED(1) = _(
     "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
     "{B_BUFF1}を　くりだした！");
 
-const u8 sText_LinkTrainerSentOutPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_LinkTrainerSentOutPkmn[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}は\n"
     "{B_OPPONENT_MON1_NAME}を　くりだした！");
 
-const u8 sText_LinkTrainerSentOutTwoPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_LinkTrainerSentOutTwoPkmn[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}は\n"
     "{B_OPPONENT_MON1_NAME}と　{B_OPPONENT_MON2_NAME}を　くりだした！");
 
-const u8 sText_TwoLinkTrainersSentOutPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_TwoLinkTrainersSentOutPkmn[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}は　{B_LINK_OPPONENT_MON1_NAME}を　くりだした！\n"
     "{B_LINK_OPPONENT2_NAME}は　{B_LINK_OPPONENT_MON2_NAME}を　くりだした！");
 
-const u8 sText_LinkTrainerSentOutPkmn2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_LinkTrainerSentOutPkmn2[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}は\n"
     "{B_BUFF1}を　くりだした！");
 
-const u8 sText_LinkTrainerMultiSentOutPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_LinkTrainerMultiSentOutPkmn[] ALIGNED(1) = _(
     "{B_LINK_SCR_TRAINER_NAME}は\n"
     "{B_BUFF1}を　くりだした！");
 
-const u8 sText_GoPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ゆけっ！　{B_PLAYER_MON1_NAME}！");
+const u8 sText_GoPkmn[] ALIGNED(1) = _("ゆけっ！　{B_PLAYER_MON1_NAME}！");
 
-const u8 sText_GoTwoPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ゆけっ！　{B_PLAYER_MON1_NAME}と　{B_PLAYER_MON2_NAME}！");
+const u8 sText_GoTwoPkmn[] ALIGNED(1) = _("ゆけっ！　{B_PLAYER_MON1_NAME}と　{B_PLAYER_MON2_NAME}！");
 
-const u8 sText_GoPkmn2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("ゆけっ！　{B_BUFF1}！");
+const u8 sText_GoPkmn2[] ALIGNED(1) = _("ゆけっ！　{B_BUFF1}！");
 
-const u8 sText_DoItPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("いってこい！　{B_BUFF1}！");
+const u8 sText_DoItPkmn[] ALIGNED(1) = _("いってこい！　{B_BUFF1}！");
 
-const u8 sText_GoForItPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("がんばれ！　{B_BUFF1}！");
+const u8 sText_GoForItPkmn[] ALIGNED(1) = _("がんばれ！　{B_BUFF1}！");
 
-const u8 sText_YourFoesWeakGetEmPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_YourFoesWeakGetEmPkmn[] ALIGNED(1) = _(
     "あいてが　よわっている！\n"
     "チャンスだ！　{B_BUFF1}！");
 
-const u8 sText_LinkPartnerSentOutPkmnGoPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_LinkPartnerSentOutPkmnGoPkmn[] ALIGNED(1) = _(
     "{B_LINK_PARTNER_NAME}は　{B_LINK_PLAYER_MON2_NAME}を　くりだした！\n"
     "ゆけっ！　{B_LINK_PLAYER_MON1_NAME}！");
 
-const u8 sText_PkmnThatsEnough[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnThatsEnough[] ALIGNED(1) = _(
     "{B_BUFF1}　もういい！\n"
     "もどれ！");
 
-const u8 sText_PkmnComeBack[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnComeBack[] ALIGNED(1) = _(
     "{B_BUFF1}\n"
     "もどれ！");
 
-const u8 sText_PkmnOkComeBack[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnOkComeBack[] ALIGNED(1) = _(
     "{B_BUFF1}　いいぞ！\n"
     "もどれ！");
 
-const u8 sText_PkmnGoodComeBack[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_PkmnGoodComeBack[] ALIGNED(1) = _(
     "{B_BUFF1}　よくやった！\n"
     "もどれ！");
 
-const u8 sText_Trainer1WithdrewPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_Trainer1WithdrewPkmn[] ALIGNED(1) = _(
     "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
     "{B_BUFF1}を　ひっこめた！");
 
-const u8 sText_LinkTrainer1WithdrewPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_LinkTrainer1WithdrewPkmn[] ALIGNED(1) = _(
     "{B_LINK_OPPONENT1_NAME}は\n"
     "{B_BUFF1}を　ひっこめた！");
 
-const u8 sText_LinkTrainer2WithdrewPkmn[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_LinkTrainer2WithdrewPkmn[] ALIGNED(1) = _(
     "{B_LINK_SCR_TRAINER_NAME}は\n"
     "{B_BUFF1}を　ひっこめた！");
 
-const u8 sText_WildPkmnPrefix[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("やせいの　");
+const u8 sText_WildPkmnPrefix[] ALIGNED(1) = _("やせいの　");
 
-const u8 sText_FoePkmnPrefix[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あいての　");
+const u8 sText_FoePkmnPrefix[] ALIGNED(1) = _("あいての　");
 
-const u8 sText_EmptyString8[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("");
+const u8 sText_EmptyString8[] ALIGNED(1) = _("");
 
-const u8 sText_FoePkmnPrefix2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あいての");
+const u8 sText_FoePkmnPrefix2[] ALIGNED(1) = _("あいての");
 
-const u8 sText_AllyPkmnPrefix[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("みかたの");
+const u8 sText_AllyPkmnPrefix[] ALIGNED(1) = _("みかたの");
 
-const u8 sText_FoePkmnPrefix3[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あいては");
+const u8 sText_FoePkmnPrefix3[] ALIGNED(1) = _("あいては");
 
-const u8 sText_AllyPkmnPrefix2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("みかたは");
+const u8 sText_AllyPkmnPrefix2[] ALIGNED(1) = _("みかたは");
 
-const u8 sText_FoePkmnPrefix4[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("あいてを");
+const u8 sText_FoePkmnPrefix4[] ALIGNED(1) = _("あいてを");
 
-const u8 sText_AllyPkmnPrefix3[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("みかたを");
+const u8 sText_AllyPkmnPrefix3[] ALIGNED(1) = _("みかたを");
 
-const u8 sText_AttackerUsedX[] BATTLE_MESSAGE_REGION_TEXT_DATA = _(
+const u8 sText_AttackerUsedX[] ALIGNED(1) = _(
     "{B_ATK_NAME_WITH_PREFIX}{B_BUFF1}\n"
     "{B_BUFF2}");
 
-const u8 sText_ExclamationMark[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("を　つかった！");
+const u8 sText_ExclamationMark[] ALIGNED(1) = _("を　つかった！");
 
-const u8 sText_ExclamationMark2[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("した！");
+const u8 sText_ExclamationMark2[] ALIGNED(1) = _("した！");
 
-const u8 sText_ExclamationMark3[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("を　した！");
+const u8 sText_ExclamationMark3[] ALIGNED(1) = _("を　した！");
 
-const u8 sText_ExclamationMark4[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("　こうげき！");
+const u8 sText_ExclamationMark4[] ALIGNED(1) = _("　こうげき！");
 
-const u8 sText_ExclamationMark5[] BATTLE_MESSAGE_REGION_TEXT_DATA = _("！");
+const u8 sText_ExclamationMark5[] ALIGNED(1) = _("！");
 
 // JP battle text, stat names, and Pokeblock flavor tables at
 // 0x085AB057-0x085AB3DC. The pointer tables retain the original order.
-const u8 sText_HP2[] BATTLE_MESSAGE_STAT_TEXT_DATA = _("たいりょく");
+const u8 sText_HP2[] ALIGNED(1) = _("たいりょく");
 
-const u8 sText_Attack2[] BATTLE_MESSAGE_STAT_TEXT_DATA = _("こうげきりょく");
+const u8 sText_Attack2[] ALIGNED(1) = _("こうげきりょく");
 
-const u8 sText_Defense2[] BATTLE_MESSAGE_STAT_TEXT_DATA = _("ぼうぎょりょく");
+const u8 sText_Defense2[] ALIGNED(1) = _("ぼうぎょりょく");
 
-const u8 sText_Speed[] BATTLE_MESSAGE_STAT_TEXT_DATA = _("すばやさ");
+const u8 sText_Speed[] ALIGNED(1) = _("すばやさ");
 
-const u8 sText_SpAtk2[] BATTLE_MESSAGE_STAT_TEXT_DATA = _("とくこう");
+const u8 sText_SpAtk2[] ALIGNED(1) = _("とくこう");
 
-const u8 sText_SpDef2[] BATTLE_MESSAGE_STAT_TEXT_DATA = _("とくぼう");
+const u8 sText_SpDef2[] ALIGNED(1) = _("とくぼう");
 
-const u8 sText_Accuracy[] BATTLE_MESSAGE_STAT_TEXT_DATA = _("めいちゅうりつ");
+const u8 sText_Accuracy[] ALIGNED(1) = _("めいちゅうりつ");
 
-const u8 sText_Evasiveness[] BATTLE_MESSAGE_STAT_TEXT_DATA = _("かいひりつ");
+const u8 sText_Evasiveness[] ALIGNED(1) = _("かいひりつ");
 
-const u8 *const gStatNamesTable[NUM_BATTLE_STATS] BATTLE_MESSAGE_STAT_POINTER_DATA =
+const u8 *const gStatNamesTable[NUM_BATTLE_STATS] ALIGNED(4) =
 {
     [STAT_HP]      = sText_HP2,
     [STAT_ATK]     = sText_Attack2,
@@ -1854,17 +1216,17 @@ const u8 *const gStatNamesTable[NUM_BATTLE_STATS] BATTLE_MESSAGE_STAT_POINTER_DA
     [STAT_EVASION] = sText_Evasiveness,
 };
 
-const u8 sText_PokeblockWasTooSpicy[] BATTLE_MESSAGE_FLAVOR_TEXT_DATA = _("からすぎた！");
+const u8 sText_PokeblockWasTooSpicy[] ALIGNED(1) = _("からすぎた！");
 
-const u8 sText_PokeblockWasTooDry[] BATTLE_MESSAGE_FLAVOR_TEXT_DATA = _("しぶすぎた！");
+const u8 sText_PokeblockWasTooDry[] ALIGNED(1) = _("しぶすぎた！");
 
-const u8 sText_PokeblockWasTooSweet[] BATTLE_MESSAGE_FLAVOR_TEXT_DATA = _("あますぎた！");
+const u8 sText_PokeblockWasTooSweet[] ALIGNED(1) = _("あますぎた！");
 
-const u8 sText_PokeblockWasTooBitter[] BATTLE_MESSAGE_FLAVOR_TEXT_DATA = _("にがすぎた！");
+const u8 sText_PokeblockWasTooBitter[] ALIGNED(1) = _("にがすぎた！");
 
-const u8 sText_PokeblockWasTooSour[] BATTLE_MESSAGE_FLAVOR_TEXT_DATA = _("すっぱすぎた！");
+const u8 sText_PokeblockWasTooSour[] ALIGNED(1) = _("すっぱすぎた！");
 
-const u8 *const gPokeblockWasTooXStringTable[FLAVOR_COUNT] BATTLE_MESSAGE_FLAVOR_POINTER_DATA =
+const u8 *const gPokeblockWasTooXStringTable[FLAVOR_COUNT] ALIGNED(4) =
 {
     [FLAVOR_SPICY]  = sText_PokeblockWasTooSpicy,
     [FLAVOR_DRY]    = sText_PokeblockWasTooDry,
@@ -1873,147 +1235,147 @@ const u8 *const gPokeblockWasTooXStringTable[FLAVOR_COUNT] BATTLE_MESSAGE_FLAVOR
     [FLAVOR_SOUR]   = sText_PokeblockWasTooSour,
 };
 
-const u8 sText_PlayerUsedItem[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PlayerUsedItem[] ALIGNED(1) = _(
     "{B_PLAYER_NAME}は　\n"
     "{B_LAST_ITEM}を　つかった！");
 
-const u8 sText_WallyUsedItem[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_WallyUsedItem[] ALIGNED(1) = _(
     "ミツルは　\n"
     "{B_LAST_ITEM}を　つかった！");
 
-const u8 sText_Trainer1UsedItem[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_Trainer1UsedItem[] ALIGNED(1) = _(
     "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
     "{B_LAST_ITEM}を　つかった！");
 
-const u8 sText_TrainerBlockedBall[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _("トレーナーに　ボールを　はじかれた！");
+const u8 sText_TrainerBlockedBall[] ALIGNED(1) = _("トレーナーに　ボールを　はじかれた！");
 
-const u8 sText_DontBeAThief[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _("ひとの　ものを　とったら　どろぼう！");
+const u8 sText_DontBeAThief[] ALIGNED(1) = _("ひとの　ものを　とったら　どろぼう！");
 
-const u8 sText_ItDodgedBall[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_ItDodgedBall[] ALIGNED(1) = _(
     "よけられた！\n"
     "こいつは　つかまりそうにないぞ！");
 
-const u8 sText_YouMissedPkmn[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_YouMissedPkmn[] ALIGNED(1) = _(
     "ポケモンに\n"
     "うまく　あたらなかった！");
 
-const u8 sText_PkmnBrokeFree[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnBrokeFree[] ALIGNED(1) = _(
     "だめだ！　ポケモンが\n"
     "ボールから　でてしまった！");
 
-const u8 sText_ItAppearedCaught[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_ItAppearedCaught[] ALIGNED(1) = _(
     "ああ！\n"
     "つかまえたと　おもったのに！");
 
-const u8 sText_AarghAlmostHadIt[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_AarghAlmostHadIt[] ALIGNED(1) = _(
     "ざんねん！\n"
     "もうすこしで　つかまえられたのに！");
 
-const u8 sText_ShootSoClose[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_ShootSoClose[] ALIGNED(1) = _(
     "おしい！\n"
     "あと　ちょっとの　ところだったのに！");
 
-const u8 sText_GotchaPkmnCaughtPlayer[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_GotchaPkmnCaughtPlayer[] ALIGNED(1) = _(
     "やったー！\n"
     "{B_OPPONENT_MON1_NAME}を　つかまえたぞ！{WAIT_SE}{PLAY_BGM MUS_CAUGHT}\p");
 
-const u8 sText_GotchaPkmnCaughtWally[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_GotchaPkmnCaughtWally[] ALIGNED(1) = _(
     "やったー！\n"
     "{B_OPPONENT_MON1_NAME}を　つかまえたぞ！{WAIT_SE}{PLAY_BGM MUS_CAUGHT}{PAUSE 127}");
 
-const u8 sText_GiveNicknameCaptured[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_GiveNicknameCaptured[] ALIGNED(1) = _(
     "つかまえた　{B_OPPONENT_MON1_NAME}に\n"
     "ニックネームを　つけますか？");
 
-const u8 sText_PkmnSentToPC[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnSentToPC[] ALIGNED(1) = _(
     "{B_OPPONENT_MON1_NAME}は　{B_PC_CREATOR_NAME}　パソコンに\n"
     "てんそうされた！");
 
-const u8 sText_Someones[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _("だれかの");
+const u8 sText_Someones[] ALIGNED(1) = _("だれかの");
 
-const u8 sText_Lanettes[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _("マユミの");
+const u8 sText_Lanettes[] ALIGNED(1) = _("マユミの");
 
-const u8 sText_PkmnDataAddedToDex[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnDataAddedToDex[] ALIGNED(1) = _(
     "{B_OPPONENT_MON1_NAME}の　データが　あたらしく\n"
     "ポケモンずかんに　セーブされます！\p");
 
-const u8 sText_ItIsRaining[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _("あめが　ふっている");
+const u8 sText_ItIsRaining[] ALIGNED(1) = _("あめが　ふっている");
 
-const u8 sText_SandstormIsRaging[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _("すなあらしが　ふきあれている");
+const u8 sText_SandstormIsRaging[] ALIGNED(1) = _("すなあらしが　ふきあれている");
 
-const u8 sText_BoxIsFull[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_BoxIsFull[] ALIGNED(1) = _(
     "ボックスが　いっぱいで\n"
     "これいじょう　つかまえられない！\p");
 
-const u8 sText_EnigmaBerry[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _("ナゾのみ");
+const u8 sText_EnigmaBerry[] ALIGNED(1) = _("ナゾのみ");
 
-const u8 sText_BerrySuffix[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _("のみ");
+const u8 sText_BerrySuffix[] ALIGNED(1) = _("のみ");
 
-const u8 sText_PkmnsItemCuredParalysis[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemCuredParalysis[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "まひが　なおった！");
 
-const u8 sText_PkmnsItemCuredPoison[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemCuredPoison[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "どくが　なおった！");
 
-const u8 sText_PkmnsItemHealedBurn[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemHealedBurn[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "やけどが　なおった！");
 
-const u8 sText_PkmnsItemDefrostedIt[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemDefrostedIt[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "こおりじょうたいが　なおった！");
 
-const u8 sText_PkmnsItemWokeIt[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemWokeIt[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "ねむりから　さめた！");
 
-const u8 sText_PkmnsItemSnappedOut[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemSnappedOut[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "こんらんが　なおった！");
 
-const u8 sText_PkmnsItemCuredProblem[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemCuredProblem[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "{B_BUFF1}じょうたいが　なおった！");
 
-const u8 sText_PkmnsItemNormalizedStatus[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemNormalizedStatus[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "じょうたいいじょうが　なおった！");
 
-const u8 sText_PkmnsItemRestoredHealth[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemRestoredHealth[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "たいりょくを　かいふくした！");
 
-const u8 sText_PkmnsItemRestoredPP[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemRestoredPP[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "{B_BUFF1}の　わざポイントを　かいふくした！");
 
-const u8 sText_PkmnsItemRestoredStatus[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemRestoredStatus[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "ステータスを　もとに　もどした！");
 
-const u8 sText_PkmnsItemRestoredHPALittle[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnsItemRestoredHPALittle[] ALIGNED(1) = _(
     "{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "すこし　かいふく");
 
-const u8 sText_ItemAllowsOnlyYMove[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_ItemAllowsOnlyYMove[] ALIGNED(1) = _(
     "{B_LAST_ITEM}の　こうかで\n"
     "{B_CURRENT_MOVE}しか　だすことができない！\p");
 
-const u8 sText_PkmnHungOnWithX[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_PkmnHungOnWithX[] ALIGNED(1) = _(
     "{B_DEF_NAME_WITH_PREFIX}は　{B_LAST_ITEM}で\n"
     "もちこたえた！");
 
-const u8 gText_EmptyString3[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _("　");
+const u8 gText_EmptyString3[] ALIGNED(1) = _("　");
 
-const u8 sText_YouThrowABallNowRight[] BATTLE_MESSAGE_TAIL_TEXT_DATA = _(
+const u8 sText_YouThrowABallNowRight[] ALIGNED(1) = _(
     "ここで　ボールを　なげるんだね\n"
     "ぼく⋯⋯　やってみるよ！");
 
 // Battle string ID order follows the shared JP/US constants. JP pointer
 // targets below come from the JP ROM, not from US text addresses.
-const u8 *const gBattleStringsTable[BATTLESTRINGS_COUNT - BATTLESTRINGS_TABLE_START] BATTLE_MESSAGE_STRING_POINTER_DATA =
+const u8 *const gBattleStringsTable[BATTLESTRINGS_COUNT - BATTLESTRINGS_TABLE_START] ALIGNED(4) =
 {
     [STRINGID_TRAINER1LOSETEXT - BATTLESTRINGS_TABLE_START] = sText_Trainer1LoseText,
     [STRINGID_PKMNGAINEDEXP - BATTLESTRINGS_TABLE_START] = sText_PkmnGainedEXP,
@@ -2386,6 +1748,628 @@ const u8 *const gBattleStringsTable[BATTLESTRINGS_COUNT - BATTLESTRINGS_TABLE_ST
     [STRINGID_TRAINER2WINTEXT - BATTLESTRINGS_TABLE_START] = sText_Trainer2WinText,
 };
 
+// Battle message ID lookup tables have the same order and values as US.
+const u16 gMissStringIds[] ALIGNED(2) =
+{
+    [B_MSG_MISSED]      = STRINGID_ATTACKMISSED,
+    [B_MSG_PROTECTED]   = STRINGID_PKMNPROTECTEDITSELF,
+    [B_MSG_AVOIDED_ATK] = STRINGID_PKMNAVOIDEDATTACK,
+    [B_MSG_AVOIDED_DMG] = STRINGID_AVOIDEDDAMAGE,
+    [B_MSG_GROUND_MISS] = STRINGID_PKMNMAKESGROUNDMISS
+};
+
+const u16 gNoEscapeStringIds[] ALIGNED(2) =
+{
+    [B_MSG_CANT_ESCAPE]          = STRINGID_CANTESCAPE,
+    [B_MSG_DONT_LEAVE_BIRCH]     = STRINGID_DONTLEAVEBIRCH,
+    [B_MSG_PREVENTS_ESCAPE]      = STRINGID_PREVENTSESCAPE,
+    [B_MSG_CANT_ESCAPE_2]        = STRINGID_CANTESCAPE2,
+    [B_MSG_ATTACKER_CANT_ESCAPE] = STRINGID_ATTACKERCANTESCAPE
+};
+
+const u16 gMoveWeatherChangeStringIds[] ALIGNED(2) =
+{
+    [B_MSG_STARTED_RAIN]      = STRINGID_STARTEDTORAIN,
+    [B_MSG_STARTED_DOWNPOUR]  = STRINGID_DOWNPOURSTARTED, // Unused
+    [B_MSG_WEATHER_FAILED]    = STRINGID_BUTITFAILED,
+    [B_MSG_STARTED_SANDSTORM] = STRINGID_SANDSTORMBREWED,
+    [B_MSG_STARTED_SUNLIGHT]  = STRINGID_SUNLIGHTGOTBRIGHT,
+    [B_MSG_STARTED_HAIL]      = STRINGID_STARTEDHAIL,
+};
+
+const u16 gSandStormHailContinuesStringIds[] ALIGNED(2) =
+{
+    [B_MSG_SANDSTORM] = STRINGID_SANDSTORMRAGES,
+    [B_MSG_HAIL]      = STRINGID_HAILCONTINUES
+};
+
+const u16 gSandStormHailDmgStringIds[] ALIGNED(2) =
+{
+    [B_MSG_SANDSTORM] = STRINGID_PKMNBUFFETEDBYSANDSTORM,
+    [B_MSG_HAIL]      = STRINGID_PKMNPELTEDBYHAIL
+};
+
+const u16 gSandStormHailEndStringIds[] ALIGNED(2) =
+{
+    [B_MSG_SANDSTORM] = STRINGID_SANDSTORMSUBSIDED,
+    [B_MSG_HAIL]      = STRINGID_HAILSTOPPED
+};
+
+const u16 gRainContinuesStringIds[] ALIGNED(2) =
+{
+    [B_MSG_RAIN_CONTINUES]     = STRINGID_RAINCONTINUES,
+    [B_MSG_DOWNPOUR_CONTINUES] = STRINGID_DOWNPOURCONTINUES,
+    [B_MSG_RAIN_STOPPED]       = STRINGID_RAINSTOPPED
+};
+
+const u16 gProtectLikeUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_PROTECTED_ITSELF] = STRINGID_PKMNPROTECTEDITSELF2,
+    [B_MSG_BRACED_ITSELF]    = STRINGID_PKMNBRACEDITSELF,
+    [B_MSG_PROTECT_FAILED]   = STRINGID_BUTITFAILED,
+};
+
+const u16 gReflectLightScreenSafeguardStringIds[] ALIGNED(2) =
+{
+    [B_MSG_SIDE_STATUS_FAILED]     = STRINGID_BUTITFAILED,
+    [B_MSG_SET_REFLECT_SINGLE]     = STRINGID_PKMNRAISEDDEF,
+    [B_MSG_SET_REFLECT_DOUBLE]     = STRINGID_PKMNRAISEDDEFALITTLE,
+    [B_MSG_SET_LIGHTSCREEN_SINGLE] = STRINGID_PKMNRAISEDSPDEF,
+    [B_MSG_SET_LIGHTSCREEN_DOUBLE] = STRINGID_PKMNRAISEDSPDEFALITTLE,
+    [B_MSG_SET_SAFEGUARD]          = STRINGID_PKMNCOVEREDBYVEIL,
+};
+
+const u16 gLeechSeedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_LEECH_SEED_SET]   = STRINGID_PKMNSEEDED,
+    [B_MSG_LEECH_SEED_MISS]  = STRINGID_PKMNEVADEDATTACK,
+    [B_MSG_LEECH_SEED_FAIL]  = STRINGID_ITDOESNTAFFECT,
+    [B_MSG_LEECH_SEED_DRAIN] = STRINGID_PKMNSAPPEDBYLEECHSEED,
+    [B_MSG_LEECH_SEED_OOZE]  = STRINGID_ITSUCKEDLIQUIDOOZE,
+};
+
+const u16 gRestUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_REST]          = STRINGID_PKMNWENTTOSLEEP,
+    [B_MSG_REST_STATUSED] = STRINGID_PKMNSLEPTHEALTHY
+};
+
+const u16 gUproarOverTurnStringIds[] ALIGNED(2) =
+{
+    [B_MSG_UPROAR_CONTINUES] = STRINGID_PKMNMAKINGUPROAR,
+    [B_MSG_UPROAR_ENDS]      = STRINGID_PKMNCALMEDDOWN
+};
+
+const u16 gStockpileUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_STOCKPILED]     = STRINGID_PKMNSTOCKPILED,
+    [B_MSG_CANT_STOCKPILE] = STRINGID_PKMNCANTSTOCKPILE,
+};
+
+const u16 gWokeUpStringIds[] ALIGNED(2) =
+{
+    [B_MSG_WOKE_UP]        = STRINGID_PKMNWOKEUP,
+    [B_MSG_WOKE_UP_UPROAR] = STRINGID_PKMNWOKEUPINUPROAR
+};
+
+const u16 gSwallowFailStringIds[] ALIGNED(2) =
+{
+    [B_MSG_SWALLOW_FAILED]  = STRINGID_FAILEDTOSWALLOW,
+    [B_MSG_SWALLOW_FULL_HP] = STRINGID_PKMNHPFULL
+};
+
+const u16 gUproarAwakeStringIds[] ALIGNED(2) =
+{
+    [B_MSG_CANT_SLEEP_UPROAR]  = STRINGID_PKMNCANTSLEEPINUPROAR2,
+    [B_MSG_UPROAR_KEPT_AWAKE]  = STRINGID_UPROARKEPTPKMNAWAKE,
+    [B_MSG_STAYED_AWAKE_USING] = STRINGID_PKMNSTAYEDAWAKEUSING,
+};
+
+const u16 gStatUpStringIds[] ALIGNED(2) =
+{
+    [B_MSG_ATTACKER_STAT_ROSE] = STRINGID_ATTACKERSSTATROSE,
+    [B_MSG_DEFENDER_STAT_ROSE] = STRINGID_DEFENDERSSTATROSE,
+    [B_MSG_STAT_WONT_INCREASE] = STRINGID_STATSWONTINCREASE,
+    [B_MSG_STAT_ROSE_EMPTY]    = STRINGID_EMPTYSTRING3,
+    [B_MSG_STAT_ROSE_ITEM]     = STRINGID_USINGITEMSTATOFPKMNROSE,
+    [B_MSG_USED_DIRE_HIT]      = STRINGID_PKMNUSEDXTOGETPUMPED,
+};
+
+const u16 gStatDownStringIds[] ALIGNED(2) =
+{
+    [B_MSG_ATTACKER_STAT_FELL] = STRINGID_ATTACKERSSTATFELL,
+    [B_MSG_DEFENDER_STAT_FELL] = STRINGID_DEFENDERSSTATFELL,
+    [B_MSG_STAT_WONT_DECREASE] = STRINGID_STATSWONTDECREASE,
+    [B_MSG_STAT_FELL_EMPTY]    = STRINGID_EMPTYSTRING3,
+};
+
+// Index read from sTWOTURN_STRINGID
+const u16 gFirstTurnOfTwoStringIds[] ALIGNED(2) =
+{
+    [B_MSG_TURN1_RAZOR_WIND] = STRINGID_PKMNWHIPPEDWHIRLWIND,
+    [B_MSG_TURN1_SOLAR_BEAM] = STRINGID_PKMNTOOKSUNLIGHT,
+    [B_MSG_TURN1_SKULL_BASH] = STRINGID_PKMNLOWEREDHEAD,
+    [B_MSG_TURN1_SKY_ATTACK] = STRINGID_PKMNISGLOWING,
+    [B_MSG_TURN1_FLY]        = STRINGID_PKMNFLEWHIGH,
+    [B_MSG_TURN1_DIG]        = STRINGID_PKMNDUGHOLE,
+    [B_MSG_TURN1_DIVE]       = STRINGID_PKMNHIDUNDERWATER,
+    [B_MSG_TURN1_BOUNCE]     = STRINGID_PKMNSPRANGUP,
+};
+
+// Index copied from move's index in gTrappingMoves
+const u16 gWrappedStringIds[NUM_TRAPPING_MOVES] ALIGNED(2) =
+{
+    STRINGID_PKMNSQUEEZEDBYBIND,   // MOVE_BIND
+    STRINGID_PKMNWRAPPEDBY,        // MOVE_WRAP
+    STRINGID_PKMNTRAPPEDINVORTEX,  // MOVE_FIRE_SPIN
+    STRINGID_PKMNCLAMPED,          // MOVE_CLAMP
+    STRINGID_PKMNTRAPPEDINVORTEX,  // MOVE_WHIRLPOOL
+    STRINGID_PKMNTRAPPEDBYSANDTOMB // MOVE_SAND_TOMB
+};
+
+const u16 gMistUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_SET_MIST]    = STRINGID_PKMNSHROUDEDINMIST,
+    [B_MSG_MIST_FAILED] = STRINGID_BUTITFAILED
+};
+
+const u16 gFocusEnergyUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_GETTING_PUMPED]      = STRINGID_PKMNGETTINGPUMPED,
+    [B_MSG_FOCUS_ENERGY_FAILED] = STRINGID_BUTITFAILED
+};
+
+const u16 gTransformUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_TRANSFORMED]      = STRINGID_PKMNTRANSFORMEDINTO,
+    [B_MSG_TRANSFORM_FAILED] = STRINGID_BUTITFAILED
+};
+
+const u16 gSubstituteUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_SET_SUBSTITUTE]    = STRINGID_PKMNMADESUBSTITUTE,
+    [B_MSG_SUBSTITUTE_FAILED] = STRINGID_TOOWEAKFORSUBSTITUTE
+};
+
+const u16 gGotPoisonedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_STATUSED]            = STRINGID_PKMNWASPOISONED,
+    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNPOISONEDBY
+};
+
+const u16 gGotParalyzedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_STATUSED]            = STRINGID_PKMNWASPARALYZED,
+    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNWASPARALYZEDBY
+};
+
+const u16 gFellAsleepStringIds[] ALIGNED(2) =
+{
+    [B_MSG_STATUSED]            = STRINGID_PKMNFELLASLEEP,
+    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNMADESLEEP,
+};
+
+const u16 gGotBurnedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_STATUSED]            = STRINGID_PKMNWASBURNED,
+    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNBURNEDBY
+};
+
+const u16 gGotFrozenStringIds[] ALIGNED(2) =
+{
+    [B_MSG_STATUSED]            = STRINGID_PKMNWASFROZEN,
+    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNFROZENBY
+};
+
+const u16 gGotDefrostedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_DEFROSTED]         = STRINGID_PKMNWASDEFROSTED2,
+    [B_MSG_DEFROSTED_BY_MOVE] = STRINGID_PKMNWASDEFROSTEDBY
+};
+
+const u16 gKOFailedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_KO_MISS]       = STRINGID_ATTACKMISSED,
+    [B_MSG_KO_UNAFFECTED] = STRINGID_PKMNUNAFFECTED
+};
+
+const u16 gAttractUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_STATUSED]            = STRINGID_PKMNFELLINLOVE,
+    [B_MSG_STATUSED_BY_ABILITY] = STRINGID_PKMNSXINFATUATEDY
+};
+
+const u16 gAbsorbDrainStringIds[] ALIGNED(2) =
+{
+    [B_MSG_ABSORB]      = STRINGID_PKMNENERGYDRAINED,
+    [B_MSG_ABSORB_OOZE] = STRINGID_ITSUCKEDLIQUIDOOZE
+};
+
+const u16 gSportsUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_WEAKEN_ELECTRIC] = STRINGID_ELECTRICITYWEAKENED,
+    [B_MSG_WEAKEN_FIRE]     = STRINGID_FIREWEAKENED
+};
+
+const u16 gPartyStatusHealStringIds[] ALIGNED(2) =
+{
+    [B_MSG_BELL]                     = STRINGID_BELLCHIMED,
+    [B_MSG_BELL_SOUNDPROOF_ATTACKER] = STRINGID_BELLCHIMED,
+    [B_MSG_BELL_SOUNDPROOF_PARTNER]  = STRINGID_BELLCHIMED,
+    [B_MSG_BELL_BOTH_SOUNDPROOF]     = STRINGID_BELLCHIMED,
+    [B_MSG_SOOTHING_AROMA]           = STRINGID_SOOTHINGAROMA
+};
+
+const u16 gFutureMoveUsedStringIds[] ALIGNED(2) =
+{
+    [B_MSG_FUTURE_SIGHT] = STRINGID_PKMNFORESAWATTACK,
+    [B_MSG_DOOM_DESIRE]  = STRINGID_PKMNCHOSEXASDESTINY
+};
+
+const u16 gBallEscapeStringIds[] ALIGNED(2) =
+{
+    [BALL_NO_SHAKES]     = STRINGID_PKMNBROKEFREE,
+    [BALL_1_SHAKE]       = STRINGID_ITAPPEAREDCAUGHT,
+    [BALL_2_SHAKES]      = STRINGID_AARGHALMOSTHADIT,
+    [BALL_3_SHAKES_FAIL] = STRINGID_SHOOTSOCLOSE
+};
+
+// Overworld weathers that don't have an associated battle weather default to "It is raining."
+const u16 gWeatherStartsStringIds[] ALIGNED(2) =
+{
+    [WEATHER_NONE]               = STRINGID_ITISRAINING,
+    [WEATHER_SUNNY_CLOUDS]       = STRINGID_ITISRAINING,
+    [WEATHER_SUNNY]              = STRINGID_ITISRAINING,
+    [WEATHER_RAIN]               = STRINGID_ITISRAINING,
+    [WEATHER_SNOW]               = STRINGID_ITISRAINING,
+    [WEATHER_RAIN_THUNDERSTORM]  = STRINGID_ITISRAINING,
+    [WEATHER_FOG_HORIZONTAL]     = STRINGID_ITISRAINING,
+    [WEATHER_VOLCANIC_ASH]       = STRINGID_ITISRAINING,
+    [WEATHER_SANDSTORM]          = STRINGID_SANDSTORMISRAGING,
+    [WEATHER_FOG_DIAGONAL]       = STRINGID_ITISRAINING,
+    [WEATHER_UNDERWATER]         = STRINGID_ITISRAINING,
+    [WEATHER_SHADE]              = STRINGID_ITISRAINING,
+    [WEATHER_DROUGHT]            = STRINGID_SUNLIGHTSTRONG,
+    [WEATHER_DOWNPOUR]           = STRINGID_ITISRAINING,
+    [WEATHER_UNDERWATER_BUBBLES] = STRINGID_ITISRAINING,
+    [WEATHER_ABNORMAL]           = STRINGID_ITISRAINING
+};
+
+const u16 gInobedientStringIds[] ALIGNED(2) =
+{
+    [B_MSG_LOAFING]            = STRINGID_PKMNLOAFING,
+    [B_MSG_WONT_OBEY]          = STRINGID_PKMNWONTOBEY,
+    [B_MSG_TURNED_AWAY]        = STRINGID_PKMNTURNEDAWAY,
+    [B_MSG_PRETEND_NOT_NOTICE] = STRINGID_PKMNPRETENDNOTNOTICE,
+    [B_MSG_INCAPABLE_OF_POWER] = STRINGID_PKMNINCAPABLEOFPOWER
+};
+
+const u16 gSafariGetNearStringIds[] ALIGNED(2) =
+{
+    [B_MSG_CREPT_CLOSER]    = STRINGID_CREPTCLOSER,
+    [B_MSG_CANT_GET_CLOSER] = STRINGID_CANTGETCLOSER
+};
+
+const u16 gSafariPokeblockResultStringIds[] ALIGNED(2) =
+{
+    [B_MSG_MON_CURIOUS]    = STRINGID_PKMNCURIOUSABOUTX,
+    [B_MSG_MON_ENTHRALLED] = STRINGID_PKMNENTHRALLEDBYX,
+    [B_MSG_MON_IGNORED]    = STRINGID_PKMNIGNOREDX
+};
+
+const u16 gTrainerItemCuredStatusStringIds[] ALIGNED(2) =
+{
+    [AI_HEAL_CONFUSION] = STRINGID_PKMNSITEMSNAPPEDOUT,
+    [AI_HEAL_PARALYSIS] = STRINGID_PKMNSITEMCUREDPARALYSIS,
+    [AI_HEAL_FREEZE]    = STRINGID_PKMNSITEMDEFROSTEDIT,
+    [AI_HEAL_BURN]      = STRINGID_PKMNSITEMHEALEDBURN,
+    [AI_HEAL_POISON]    = STRINGID_PKMNSITEMCUREDPOISON,
+    [AI_HEAL_SLEEP]     = STRINGID_PKMNSITEMWOKEIT
+};
+
+const u16 gBerryEffectStringIds[] ALIGNED(2) =
+{
+    [B_MSG_CURED_PROBLEM]     = STRINGID_PKMNSITEMCUREDPROBLEM,
+    [B_MSG_NORMALIZED_STATUS] = STRINGID_PKMNSITEMNORMALIZEDSTATUS
+};
+
+const u16 gBRNPreventionStringIds[] ALIGNED(2) =
+{
+    [B_MSG_ABILITY_PREVENTS_MOVE_STATUS]    = STRINGID_PKMNSXPREVENTSBURNS,
+    [B_MSG_ABILITY_PREVENTS_ABILITY_STATUS] = STRINGID_PKMNSXPREVENTSYSZ,
+    [B_MSG_STATUS_HAD_NO_EFFECT]            = STRINGID_PKMNSXHADNOEFFECTONY
+};
+
+const u16 gPRLZPreventionStringIds[] ALIGNED(2) =
+{
+    [B_MSG_ABILITY_PREVENTS_MOVE_STATUS]    = STRINGID_PKMNPREVENTSPARALYSISWITH,
+    [B_MSG_ABILITY_PREVENTS_ABILITY_STATUS] = STRINGID_PKMNSXPREVENTSYSZ,
+    [B_MSG_STATUS_HAD_NO_EFFECT]            = STRINGID_PKMNSXHADNOEFFECTONY
+};
+
+const u16 gPSNPreventionStringIds[] ALIGNED(2) =
+{
+    [B_MSG_ABILITY_PREVENTS_MOVE_STATUS]    = STRINGID_PKMNPREVENTSPOISONINGWITH,
+    [B_MSG_ABILITY_PREVENTS_ABILITY_STATUS] = STRINGID_PKMNSXPREVENTSYSZ,
+    [B_MSG_STATUS_HAD_NO_EFFECT]            = STRINGID_PKMNSXHADNOEFFECTONY
+};
+
+const u16 gItemSwapStringIds[] ALIGNED(2) =
+{
+    [B_MSG_ITEM_SWAP_TAKEN] = STRINGID_PKMNOBTAINEDX,
+    [B_MSG_ITEM_SWAP_GIVEN] = STRINGID_PKMNOBTAINEDX2,
+    [B_MSG_ITEM_SWAP_BOTH]  = STRINGID_PKMNOBTAINEDXYOBTAINEDZ
+};
+
+const u16 gFlashFireStringIds[] ALIGNED(2) =
+{
+    [B_MSG_FLASH_FIRE_BOOST]    = STRINGID_PKMNRAISEDFIREPOWERWITH,
+    [B_MSG_FLASH_FIRE_NO_BOOST] = STRINGID_PKMNSXMADEYINEFFECTIVE
+};
+
+const u16 gCaughtMonStringIds[] ALIGNED(2) =
+{
+    [B_MSG_SENT_SOMEONES_PC]  = STRINGID_PKMNTRANSFERREDSOMEONESPC,
+    [B_MSG_SENT_LANETTES_PC]  = STRINGID_PKMNTRANSFERREDLANETTESPC,
+    [B_MSG_SOMEONES_BOX_FULL] = STRINGID_PKMNBOXSOMEONESPCFULL,
+    [B_MSG_LANETTES_BOX_FULL] = STRINGID_PKMNBOXLANETTESPCFULL,
+};
+
+const u16 gTrappingMoves[NUM_TRAPPING_MOVES + 1] ALIGNED(2) =
+{
+    MOVE_BIND,
+    MOVE_WRAP,
+    MOVE_FIRE_SPIN,
+    MOVE_CLAMP,
+    MOVE_WHIRLPOOL,
+    MOVE_SAND_TOMB,
+    0xFFFF // Never read
+};
+
+const u8 gText_PkmnIsEvolving[] ALIGNED(1) = _(
+    "⋯⋯おや！？\n"
+    "{STR_VAR_1}の　ようすが⋯⋯！");
+
+const u8 gText_CongratsPkmnEvolved[] ALIGNED(1) = _(
+    "おめでとう！　{STR_VAR_1}は\n"
+    "{STR_VAR_2}に　しんかした！{WAIT_SE}\p");
+
+const u8 gText_PkmnStoppedEvolving[] ALIGNED(1) = _(
+    "あれ⋯⋯？\n"
+    "{STR_VAR_1}の　へんかが　とまった！\p");
+
+const u8 gText_EllipsisQuestionMark[] ALIGNED(1) = _("⋯⋯？\p");
+const u8 gText_WhatWillPkmnDo[] ALIGNED(1) = _("{B_ACTIVE_NAME_WITH_PREFIX}は　どうする？");
+const u8 gText_WhatWillPkmnDo2[] ALIGNED(1) = _("{B_PLAYER_NAME}は　どうする？");
+const u8 gText_WhatWillWallyDo[] ALIGNED(1) = _("ミツルは　どうする？");
+const u8 gText_LinkStandby[] ALIGNED(1) = _("{PAUSE 16}つうしんたいきちゅう⋯⋯");
+const u8 gText_BattleMenu[] ALIGNED(1) = _(
+    "たたかう　　バッグ\n"
+    "ポケモン　　にげる");
+const u8 gText_SafariZoneMenu[] ALIGNED(1) = _(
+    "ボール　　　ポロック\n"
+    "ちかづく　　にげる");
+const u8 gText_MoveInterfacePP[] ALIGNED(1) = _("PP　　　");
+const u8 gText_MoveInterfaceType[] ALIGNED(1) = _("わざタイプ/");
+const u8 gText_MoveInterfaceDynamicColors[] ALIGNED(1) = _("{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}");
+const u8 gText_WhichMoveToForget4[] ALIGNED(1) = _(
+    "{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}どの　わざを\n"
+    "わすれさせたい？");
+
+const u8 gText_BattleYesNoChoice[] ALIGNED(1) = _(
+    "{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}はい\n"
+    "いいえ");
+const u8 gText_BattleSwitchWhich[] ALIGNED(1) = _(
+    "{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}いれかえる　わざを\n"
+    "えらんで　ください");
+const u8 gText_BattleSwitchWhich2[] ALIGNED(1) = _("{PALETTE 5}{COLOR_HIGHLIGHT_SHADOW DYNAMIC_COLOR4 DYNAMIC_COLOR5 DYNAMIC_COLOR6}");
+const u8 gText_BattleSwitchWhich3[] ALIGNED(1) = _("{RIGHT_ARROW}");
+const u8 gText_BattleSwitchWhich4[] ALIGNED(1) = _("{ESCAPE 4}");
+const u8 gText_BattleSwitchWhich5[] ALIGNED(1) = _("ー");
+
+static const u8 sText_HP[] ALIGNED(1) = _("HP　　");
+static const u8 sText_Attack[] ALIGNED(1) = _("こうげき");
+static const u8 sText_Defense[] ALIGNED(1) = _("ぼうぎょ");
+static const u8 sText_SpAtk[] ALIGNED(1) = _("とくこう");
+static const u8 sText_SpDef[] ALIGNED(1) = _("とくぼう");
+
+extern const u8 sText_Speed[];
+static const u8 *const sStatNamesTable2[] __attribute__((aligned(4), used)) =
+{
+    sText_HP, sText_SpAtk, sText_Attack,
+    sText_SpDef, sText_Defense, sText_Speed
+};
+
+const u8 gText_SafariBalls[] ALIGNED(1) = _("{HIGHLIGHT 2}サファリボール");
+const u8 gText_SafariBallLeft[] ALIGNED(1) = _("{HIGHLIGHT 2}のこり　");
+const u8 gText_SafariBallsLeft2[] ALIGNED(1) = _("{HIGHLIGHT 2}こ");
+const u8 gText_Sleep[] ALIGNED(1) = _("ねむり");
+const u8 gText_Poison[] ALIGNED(1) = _("どく");
+const u8 gText_Burn[] ALIGNED(1) = _("やけど");
+const u8 gText_Paralysis[] ALIGNED(1) = _("まひ");
+const u8 gText_Ice[] ALIGNED(1) = _("こおり");
+const u8 gText_Confusion[] ALIGNED(1) = _("こんらん");
+const u8 gText_Love[] ALIGNED(1) = _("メロメロ");
+const u8 gText_SpaceAndSpace[] ALIGNED(1) = _("　");
+const u8 gText_LineBreak[] ALIGNED(1) = _("\l");
+const u8 gText_NewLine[] ALIGNED(1) = _("\n");
+const u8 gText_Are[] ALIGNED(1) = _("は\n");
+const u8 gText_Are2[] ALIGNED(1) = _("は\l");
+const u8 gText_BadEgg[] ALIGNED(1) = _("ダメタマゴ");
+const u8 gText_BattleWallyName[] ALIGNED(1) = _("ミツル");
+const u8 gText_Win[] ALIGNED(1) = _("{HIGHLIGHT 0}かち");
+const u8 gText_Loss[] ALIGNED(1) = _("{HIGHLIGHT 0}まけ");
+const u8 gText_Draw[] ALIGNED(1) = _("{HIGHLIGHT 0}ひきわけ");
+static const u8 sText_SpaceIs[] ALIGNED(1) = _("は");
+static const u8 sText_ApostropheS[] ALIGNED(1) = _("の");
+
+static const u8 sATypeMove_Table[NUMBER_OF_MON_TYPES][7] __attribute__((aligned(1), used)) =
+{
+    [TYPE_NORMAL]   = _("ノーマルわざ"),
+    [TYPE_FIGHTING] = _("かくとうわざ"),
+    [TYPE_FLYING]   = _("ひこうわざ$$"),
+    [TYPE_POISON]   = _("どくわざ$$$"),
+    [TYPE_GROUND]   = _("じめんわざ$$"),
+    [TYPE_ROCK]     = _("いわわざ$$$"),
+    [TYPE_BUG]      = _("むしわざ$$$"),
+    [TYPE_GHOST]    = _("ゴーストわざ"),
+    [TYPE_STEEL]    = _("はがねわざ$$"),
+    [TYPE_MYSTERY]  = _("はてなわざ$$"),
+    [TYPE_FIRE]     = _("ほのおわざ$$"),
+    [TYPE_WATER]    = _("みずわざ$$$"),
+    [TYPE_GRASS]    = _("くさわざ$$$"),
+    [TYPE_ELECTRIC] = _("でんきわざ$$"),
+    [TYPE_PSYCHIC]  = _("エスパーわざ"),
+    [TYPE_ICE]      = _("こおりわざ$$"),
+    [TYPE_DRAGON]   = _("ドラゴンわざ"),
+    [TYPE_DARK]     = _("あくわざ$$$"),
+};
+
+const u8 gText_BattleTourney[] ALIGNED(1) = _("バトルトーナメント");
+static const u8 sText_Round1[] ALIGNED(1) = _("1かい");
+static const u8 sText_Round2[] ALIGNED(1) = _("2かい");
+static const u8 sText_Semifinal[] ALIGNED(1) = _("じゅんけっしょう");
+static const u8 sText_Final[] ALIGNED(1) = _("けっしょう");
+
+const u8 *const gRoundsStringTable[DOME_ROUNDS_COUNT] ALIGNED(4) =
+{
+    [DOME_ROUND1]    = sText_Round1,
+    [DOME_ROUND2]    = sText_Round2,
+    [DOME_SEMIFINAL] = sText_Semifinal,
+    [DOME_FINAL]     = sText_Final
+};
+
+const u8 gText_TheGreatNewHope[] ALIGNED(1) = _("きたいの　おおがた　しんじん！\p");
+const u8 gText_WillChampionshipDreamComeTrue[] ALIGNED(1) = _("ひがんの　はつ　ゆうしょう　なるか！？\p");
+const u8 gText_AFormerChampion[] ALIGNED(1) = _("もと　チャンピオン！\p");
+const u8 gText_ThePreviousChampion[] ALIGNED(1) = _("ぜんかい　チャンピオン！\p");
+const u8 gText_TheUnbeatenChampion[] ALIGNED(1) = _("むてきの　チャンピオン！\p");
+
+const u8 gText_PlayerMon1Name[] __attribute__((aligned(1), used)) = _("{B_PLAYER_MON1_NAME}");
+const u8 gText_Vs[] __attribute__((aligned(1), used)) = _("vs");
+const u8 gText_OpponentMon1Name[] __attribute__((aligned(1), used)) = _("{B_OPPONENT_MON1_NAME}");
+const u8 gText_Mind[] __attribute__((aligned(1), used)) = _("こころ");
+const u8 gText_Skill[] __attribute__((aligned(1), used)) = _("わざ");
+const u8 gText_Body[] __attribute__((aligned(1), used)) = _("からだ");
+const u8 gText_Judgment[] __attribute__((aligned(1), used)) = _("{B_BUFF1}　　はんてい　　{B_BUFF2}");
+static const u8 sText_TwoTrainersSentPkmn[] __attribute__((aligned(1), used)) = _(
+    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
+    "{B_OPPONENT_MON1_NAME}を　くりだした！\p"
+    "{B_TRAINER2_CLASS}の　{B_TRAINER2_NAME}は\n"
+    "{B_OPPONENT_MON2_NAME}を　くりだした！");
+static const u8 sText_Trainer2SentOutPkmn[] __attribute__((aligned(1), used)) = _(
+    "{B_TRAINER2_CLASS}の　{B_TRAINER2_NAME}は\n"
+    "{B_BUFF1}を　くりだした！");
+static const u8 sText_TwoTrainersWantToBattle[] __attribute__((aligned(1), used)) = _(
+    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}と\n"
+    "{B_TRAINER2_CLASS}の　{B_TRAINER2_NAME}が\l"
+    "しょうぶを　しかけてきた！\p");
+static const u8 sText_InGamePartnerSentOutZGoN[] __attribute__((aligned(1), used)) = _(
+    "{B_PARTNER_CLASS}の　{B_PARTNER_NAME}は\n"
+    "{B_PLAYER_MON2_NAME}を　くりだした！\l"
+    "ゆけっ！　{B_PLAYER_MON1_NAME}！");
+
+static const u8 sText_TwoInGameTrainersDefeated[] __attribute__((aligned(1), used)) = _(
+    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}と\n"
+    "{B_TRAINER2_CLASS}の　{B_TRAINER2_NAME}\l"
+    "との　しょうぶに　かった！\p");
+static const u8 sText_Trainer2LoseText[] __attribute__((aligned(1), used)) = _("{B_TRAINER2_LOSE_TEXT}");
+static const u8 sText_PkmnIncapableOfPower[] __attribute__((aligned(1), used)) = _(
+    "{B_ATK_NAME_WITH_PREFIX}は\n"
+    "じぶんの　ちからを　はっき　できない　ようだ！");
+static const u8 sText_GlintAppearsInEye[] __attribute__((aligned(1), used)) = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}の　めの　いろが　かわっていく！");
+static const u8 sText_PkmnGettingIntoPosition[] __attribute__((aligned(1), used)) = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　たいせいを　たてなおしている！");
+static const u8 sText_PkmnBeganGrowlingDeeply[] __attribute__((aligned(1), used)) = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　ひくく　うなり　はじめた！");
+static const u8 sText_PkmnEagerForMore[] __attribute__((aligned(1), used)) = _("{B_SCR_ACTIVE_NAME_WITH_PREFIX}は　まだまだ　やるきだ！");
+
+const u16 gBattlePalaceFlavorTextTable[] __attribute__((aligned(2), used)) =
+{
+    [B_MSG_GLINT_IN_EYE]   = STRINGID_GLINTAPPEARSINEYE,
+    [B_MSG_GETTING_IN_POS] = STRINGID_PKMNGETTINGINTOPOSITION,
+    [B_MSG_GROWL_DEEPLY]   = STRINGID_PKMNBEGANGROWLINGDEEPLY,
+    [B_MSG_EAGER_FOR_MORE] = STRINGID_PKMNEAGERFORMORE,
+};
+
+static const u8 sText_RefIfNothingIsDecided[] __attribute__((aligned(1), used)) = _(
+    "しんぱん“あと　3ターンで　けっちゃくが\n"
+    "つかないと　はんていに　なります！");
+static const u8 sText_RefThatsIt[] __attribute__((aligned(1), used)) = _(
+    "しんぱん“そこまでーーー！\n"
+    "この　たいけつは　はんていに　なります！");
+static const u8 sText_RefJudgeMind[] __attribute__((aligned(1), used)) = _(
+    "しんぱん“はんてい　その1！　‘こころ’！\n"
+    "せめる　きもちを　みせたもの！\p");
+static const u8 sText_RefJudgeSkill[] __attribute__((aligned(1), used)) = _(
+    "しんぱん“はんてい　その2！　‘わざ’！\n"
+    "てきかくに　わざを　くりだしたもの！\p");
+static const u8 sText_RefJudgeBody[] __attribute__((aligned(1), used)) = _(
+    "しんぱん“はんてい　その3！　‘からだ’！\n"
+    "あふれる　たいりょくを　もちえるもの！\p");
+static const u8 sText_RefPlayerWon[] __attribute__((aligned(1), used)) = _(
+    "しんぱん“はんてい　{B_BUFF1}　たい　{B_BUFF2}\n"
+    "しょうしゃ！　{B_PLAYER_NAME}の　{B_PLAYER_MON1_NAME}！\p");
+static const u8 sText_RefOpponentWon[] __attribute__((aligned(1), used)) = _(
+    "しんぱん“はんてい　{B_BUFF1}　たい　{B_BUFF2}\n"
+    "しょうしゃ！　{B_TRAINER1_NAME}の　{B_OPPONENT_MON1_NAME}！\p");
+static const u8 sText_RefDraw[] __attribute__((aligned(1), used)) = _(
+    "しんぱん“はんてい　3　たい　3\n"
+    "ひきわけーーー！\p");
+static const u8 sText_DefeatedOpponentByReferee[] __attribute__((aligned(1), used)) = _(
+    "{B_PLAYER_MON1_NAME}は　はんていで\n"
+    "あいての　{B_OPPONENT_MON1_NAME}に　かった！");
+static const u8 sText_LostToOpponentByReferee[] __attribute__((aligned(1), used)) = _(
+    "{B_PLAYER_MON1_NAME}は　はんていで\n"
+    "あいての　{B_OPPONENT_MON1_NAME}に　まけた！");
+static const u8 sText_TiedOpponentByReferee[] __attribute__((aligned(1), used)) = _(
+    "{B_PLAYER_MON1_NAME}は　はんていで\n"
+    "あいての　{B_OPPONENT_MON1_NAME}と　ひきわけた！");
+static const u8 sText_RefCommenceBattle[] __attribute__((aligned(1), used)) = _(
+    "しんぱん“{B_PLAYER_MON1_NAME}　VS　{B_OPPONENT_MON1_NAME}\n"
+    "しょうぶ！　はじめーーー！！");
+
+const u8 *const gRefereeStringsTable[] __attribute__((aligned(4), used)) =
+{
+    [B_MSG_REF_NOTHING_IS_DECIDED] = sText_RefIfNothingIsDecided,
+    [B_MSG_REF_THATS_IT]           = sText_RefThatsIt,
+    [B_MSG_REF_JUDGE_MIND]         = sText_RefJudgeMind,
+    [B_MSG_REF_JUDGE_SKILL]        = sText_RefJudgeSkill,
+    [B_MSG_REF_JUDGE_BODY]         = sText_RefJudgeBody,
+    [B_MSG_REF_PLAYER_WON]         = sText_RefPlayerWon,
+    [B_MSG_REF_OPPONENT_WON]       = sText_RefOpponentWon,
+    [B_MSG_REF_DRAW]               = sText_RefDraw,
+    [B_MSG_REF_COMMENCE_BATTLE]    = sText_RefCommenceBattle,
+};
+
+static const u8 sText_QuestionForfeitMatch[] __attribute__((aligned(1), used)) = _(
+    "しょうぶを　あきらめて\n"
+    "こうさん　しますか？");
+static const u8 sText_ForfeitedMatch[] __attribute__((aligned(1), used)) = _(
+    "{B_PLAYER_NAME}は\n"
+    "しょうぶを　あきらめた！");
+static const u8 sText_Trainer1WinText[] __attribute__((aligned(1), used)) = _("{B_TRAINER1_WIN_TEXT}");
+static const u8 sText_Trainer2WinText[] __attribute__((aligned(1), used)) = _("{B_TRAINER2_WIN_TEXT}");
+static const u8 sText_Trainer1Fled[] __attribute__((aligned(1), used)) = _(
+    "{PLAY_SE SE_FLEE}{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}は\n"
+    "にげだした！");
+static const u8 sText_PlayerLostAgainstTrainer1[] __attribute__((aligned(1), used)) = _(
+    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}\n"
+    "との　しょうぶに　まけた！");
+static const u8 sText_PlayerBattledToDrawTrainer1[] __attribute__((aligned(1), used)) = _(
+    "{B_TRAINER1_CLASS}の　{B_TRAINER1_NAME}\n"
+    "との　しょうぶに　ひきわけた！");
+const u8 gText_RecordBattleToPass[] __attribute__((aligned(1), used)) = _(
+    "いまの　たたかいを　フロンティアパスに\n"
+    "きろく　しますか？");
+const u8 gText_BattleRecordedOnPass[] __attribute__((aligned(1), used)) = _(
+    "{B_PLAYER_NAME}の　たたかいが\n"
+    "フロンティアパスに　きろく　された！");
+static const u8 sText_LinkTrainerWantsToBattlePause[] __attribute__((aligned(1), used)) = _(
+    "{B_LINK_OPPONENT1_NAME}が\n"
+    "しょうぶを　しかけてきた！{PAUSE 49}");
+static const u8 sText_TwoLinkTrainersWantToBattlePause[] __attribute__((aligned(1), used)) = _(
+    "{B_LINK_OPPONENT1_NAME}と　{B_LINK_OPPONENT2_NAME}が\n"
+    "しょうぶを　しかけてきた！{PAUSE 49}");
+
 // JP text-expand helper (US: BattleStringExpandPlaceholdersToDisplayedString)
 extern void TryGetStatusString(const u8 *text);
 extern void ChooseMoveUsedParticle(u8 *dest);
@@ -2436,7 +2420,7 @@ extern const u8 sText_TwoLinkTrainersWantToBattle[];
 
 // The Japanese battle grammar chooses one of four move groups. Keep this
 // table at its original ROdata slot while making battle_message.c its owner.
-const u16 sGrammarMoveUsedTable[] BATTLE_MESSAGE_GRAMMAR_MOVE_DATA =
+const u16 sGrammarMoveUsedTable[] ALIGNED(2) =
 {
     MOVE_SWORDS_DANCE, MOVE_STRENGTH, MOVE_GROWTH,
     MOVE_HARDEN, MOVE_MINIMIZE, MOVE_SMOKESCREEN,
@@ -2476,8 +2460,6 @@ const u16 sGrammarMoveUsedTable[] BATTLE_MESSAGE_GRAMMAR_MOVE_DATA =
     MOVE_COVET, MOVE_NONE,
 };
 
-#undef BATTLE_MESSAGE_GRAMMAR_MOVE_DATA
-
 extern const u8 sText_ExclamationMark[];
 extern const u8 sText_ExclamationMark2[];
 extern const u8 sText_ExclamationMark3[];
@@ -2487,7 +2469,7 @@ extern const u8 sText_ExclamationMark5[];
 // JP uses its own text metrics and FONT_SHORT entries where the US build uses
 // the unavailable narrow font. The two padding bytes in each entry are emitted
 // by this ABI and remain zero-initialized.
-BATTLE_MESSAGE_NORMAL_WINDOW_TEXT_DATA const struct BattleWindowText sTextOnWindowsInfo_Normal[] =
+ALIGNED(4) const struct BattleWindowText sTextOnWindowsInfo_Normal[] =
 {
     [B_WIN_MSG] = {
         .fillValue = PIXEL_FILL(0xF),
@@ -2679,7 +2661,7 @@ BATTLE_MESSAGE_NORMAL_WINDOW_TEXT_DATA const struct BattleWindowText sTextOnWind
     },
 };
 
-BATTLE_MESSAGE_ARENA_WINDOW_TEXT_DATA const struct BattleWindowText sTextOnWindowsInfo_Arena[] =
+const struct BattleWindowText sTextOnWindowsInfo_Arena[] =
 {
     [B_WIN_MSG] = {
         .fillValue = PIXEL_FILL(0xF),
@@ -2871,13 +2853,13 @@ BATTLE_MESSAGE_ARENA_WINDOW_TEXT_DATA const struct BattleWindowText sTextOnWindo
     },
 };
 
-BATTLE_MESSAGE_WINDOW_TEXT_POINTER_DATA const struct BattleWindowText *const sBattleTextOnWindowsInfo[] =
+const struct BattleWindowText *const sBattleTextOnWindowsInfo[] =
 {
     [B_WIN_TYPE_NORMAL] = sTextOnWindowsInfo_Normal,
     [B_WIN_TYPE_ARENA] = sTextOnWindowsInfo_Arena,
 };
 
-BATTLE_MESSAGE_RECORDED_TEXT_SPEED_DATA const u8 sRecordedBattleTextSpeeds[] = {8, 4, 1, 0};
+const u8 sRecordedBattleTextSpeeds[] = {8, 4, 1, 0};
 
 __attribute__((naked)) void BufferStringBattle(u16 stringID)
 {

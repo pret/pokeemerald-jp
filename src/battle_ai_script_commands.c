@@ -32,7 +32,6 @@ u8 ChooseMoveOrAction_Doubles(void);
 
 typedef void (*BattleAICmdFunc)(void);
 
-#define BATTLE_AI_TABLE_DATA __attribute__((section(".rodata.battle_ai_tables")))
 #define IGNORED_MOVES_END 0xFFFF
 
 void BattleAICmd_if_random_less_than(void);
@@ -135,7 +134,7 @@ void BattleAICmd_check_ability(void);
 void BattleAICmd_if_flash_fired(void);
 void BattleAICmd_if_holds_item(void);
 
-static const BattleAICmdFunc sBattleAICmdTable[] BATTLE_AI_TABLE_DATA =
+static const BattleAICmdFunc sBattleAICmdTable[] =
 {
     BattleAICmd_if_random_less_than,
     BattleAICmd_if_random_greater_than,
@@ -238,7 +237,7 @@ static const BattleAICmdFunc sBattleAICmdTable[] BATTLE_AI_TABLE_DATA =
     BattleAICmd_if_holds_item,
 };
 
-static const u16 sIgnoredPowerfulMoveEffects[] BATTLE_AI_TABLE_DATA =
+static const u16 sIgnoredPowerfulMoveEffects[] =
 {
     EFFECT_EXPLOSION,
     EFFECT_DREAM_EATER,

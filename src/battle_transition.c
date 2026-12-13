@@ -142,20 +142,396 @@ extern const struct OamData gObjectEventBaseOam_32x32;
 void SpriteCB_FldEffPokeballTrail(struct Sprite *sprite);
 void SpriteCB_MugshotTrainerPic(struct Sprite *sprite);
 
-#define BATTLE_TRANSITION_STATE_DATA __attribute__((section(".rodata.battle_transition_state_data")))
+bool8 Transition_StartIntro(struct Task *task);
+bool8 Transition_WaitForIntro(struct Task *task);
+bool8 Transition_StartMain(struct Task *task);
+bool8 Transition_WaitForMain(struct Task *task);
+void Task_Intro(u8 taskId);
+void Task_Blur(u8 taskId);
+bool8 Blur_Init(struct Task *task);
+bool8 Blur_Main(struct Task *task);
+bool8 Blur_End(struct Task *task);
+void Task_Swirl(u8 taskId);
+bool8 Swirl_Init(struct Task *task);
+bool8 Swirl_End(struct Task *task);
+void Task_Shuffle(u8 taskId);
+bool8 Shuffle_Init(struct Task *task);
+bool8 Shuffle_End(struct Task *task);
+void Task_BigPokeball(u8 taskId);
+void Task_Aqua(u8 taskId);
+void Task_Magma(u8 taskId);
+void Task_Regice(u8 taskId);
+void Task_Registeel(u8 taskId);
+void Task_Regirock(u8 taskId);
+void Task_Kyogre(u8 taskId);
+bool8 Aqua_Init(struct Task *task);
+bool8 Magma_Init(struct Task *task);
+bool8 Regi_Init(struct Task *task);
+bool8 BigPokeball_Init(struct Task *task);
+bool8 BigPokeball_SetGfx(struct Task *task);
+bool8 Aqua_SetGfx(struct Task *task);
+bool8 Magma_SetGfx(struct Task *task);
+bool8 Regice_SetGfx(struct Task *task);
+bool8 Registeel_SetGfx(struct Task *task);
+bool8 Regirock_SetGfx(struct Task *task);
+bool8 Kyogre_Init(struct Task *task);
+bool8 Kyogre_PaletteFlash(struct Task *task);
+bool8 Kyogre_PaletteBrighten(struct Task *task);
+void Task_PokeballsTrail(u8 taskId);
+bool8 PokeballsTrail_Init(struct Task *task);
+bool8 PokeballsTrail_Main(struct Task *task);
+bool8 PokeballsTrail_End(struct Task *task);
+void Task_ClockwiseWipe(u8 taskId);
+bool8 ClockwiseWipe_Init(struct Task *task);
+bool8 ClockwiseWipe_TopRight(struct Task *task);
+bool8 ClockwiseWipe_Right(struct Task *task);
+bool8 ClockwiseWipe_Bottom(struct Task *task);
+bool8 ClockwiseWipe_Left(struct Task *task);
+bool8 ClockwiseWipe_TopLeft(struct Task *task);
+bool8 ClockwiseWipe_End(struct Task *task);
+void Task_Ripple(u8 taskId);
+bool8 Ripple_Init(struct Task *task);
+bool8 Ripple_Main(struct Task *task);
+void Task_Wave(u8 taskId);
+bool8 Wave_Init(struct Task *task);
+bool8 Wave_Main(struct Task *task);
+bool8 Wave_End(struct Task *task);
+void Task_Sidney(u8 taskId);
+void Task_Phoebe(u8 taskId);
+void Task_Glacia(u8 taskId);
+void Task_Drake(u8 taskId);
+void Task_Champion(u8 taskId);
+bool8 Mugshot_Init(struct Task *task);
+bool8 Mugshot_SetGfx(struct Task *task);
+bool8 Mugshot_ShowBanner(struct Task *task);
+bool8 Mugshot_StartOpponentSlide(struct Task *task);
+bool8 Mugshot_WaitStartPlayerSlide(struct Task *task);
+bool8 Mugshot_WaitPlayerSlide(struct Task *task);
+bool8 Mugshot_GradualWhiteFade(struct Task *task);
+bool8 Mugshot_InitFadeWhiteToBlack(struct Task *task);
+bool8 Mugshot_FadeToBlack(struct Task *task);
+bool8 Mugshot_End(struct Task *task);
+bool8 MugshotTrainerPic_Pause(struct Sprite *sprite);
+bool8 MugshotTrainerPic_Init(struct Sprite *sprite);
+bool8 MugshotTrainerPic_Slide(struct Sprite *sprite);
+bool8 MugshotTrainerPic_SlideSlow(struct Sprite *sprite);
+bool8 MugshotTrainerPic_SlideOffscreen(struct Sprite *sprite);
+void Task_Slice(u8 taskId);
+void Task_ShredSplit(u8 taskId);
+void Task_Blackhole(u8 taskId);
+void Task_BlackholePulsate(u8 taskId);
+void Task_RectangularSpiral(u8 taskId);
+void Task_Groudon(u8 taskId);
+void Task_Rayquaza(u8 taskId);
+void Task_WhiteBarsFade(u8 taskId);
+void Task_GridSquares(u8 taskId);
+void Task_AngledWipes(u8 taskId);
+void Task_FrontierLogoWiggle(u8 taskId);
+void Task_FrontierLogoWave(u8 taskId);
+void Task_FrontierSquares(u8 taskId);
+void Task_FrontierSquaresSpiral(u8 taskId);
+void Task_FrontierSquaresScroll(u8 taskId);
+
+static const u32 sBigPokeball_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/big_pokeball.png", ".4bpp");
+static const u32 sPokeballTrail_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/pokeball_trail.png", ".4bpp");
+static const u8 sPokeball_Gfx[] ALIGNED(4) = INCGFX_U8("graphics/battle_transitions/pokeball.png", ".4bpp");
+static const u32 sEliteFour_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/elite_four_bg.png", ".4bpp");
+static const u8 sUnusedBrendan_Gfx[] ALIGNED(4) = INCGFX_U8("graphics/battle_transitions/unused_brendan.png", ".4bpp");
+static const u8 sUnusedLass_Gfx[] ALIGNED(4) = INCGFX_U8("graphics/battle_transitions/unused_lass.png", ".4bpp");
+static const u32 sShrinkingBoxTileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/shrinking_box.png", ".4bpp");
+static const u16 sEvilTeam_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/evil_team.pal", ".gbapal");
+static const u32 sTeamAqua_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/team_aqua.png", ".4bpp.lz");
+static const u32 sTeamAqua_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/team_aqua.bin", ".lz");
+static const u32 sTeamMagma_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/team_magma.png", ".4bpp.lz");
+static const u32 sTeamMagma_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/team_magma.bin", ".lz");
+
+static const u32 sRegis_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/regis.png", ".4bpp", "-num_tiles 53 -Wnum_tiles");
+static const u16 sRegice_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/regice.pal", ".gbapal");
+static const u16 sRegisteel_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/registeel.pal", ".gbapal");
+static const u16 sRegirock_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/regirock.pal", ".gbapal");
+static const u32 sRegice_Tilemap[] ALIGNED(4) = INCBIN_U32("graphics/battle_transitions/regice.bin");
+static const u32 sRegisteel_Tilemap[] ALIGNED(4) = INCBIN_U32("graphics/battle_transitions/registeel.bin");
+static const u32 sRegirock_Tilemap[] ALIGNED(4) = INCBIN_U32("graphics/battle_transitions/regirock.bin");
+static const u16 sUnused_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/unused.pal", ".gbapal");
+
+static const u32 sKyogre_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/kyogre.png", ".4bpp.lz");
+static const u32 sKyogre_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/kyogre.bin", ".lz");
+static const u32 sGroudon_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/groudon.png", ".4bpp.lz");
+static const u32 sGroudon_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/groudon.bin", ".lz");
+static const u16 sKyogre1_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/kyogre_pt1.pal", ".gbapal");
+static const u16 sKyogre2_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/kyogre_pt2.pal", ".gbapal");
+static const u16 sGroudon1_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/groudon_pt1.pal", ".gbapal");
+static const u16 sGroudon2_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/groudon_pt2.pal", ".gbapal");
+static const u16 sRayquaza_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/rayquaza.pal", ".gbapal");
+static const u32 sRayquaza_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/rayquaza.png", ".4bpp", "-num_tiles 938 -Wnum_tiles");
+static const u32 sRayquaza_Tilemap[] ALIGNED(4) = INCBIN_U32("graphics/battle_transitions/rayquaza.bin");
+
+static const u16 sFrontierLogo_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/frontier_logo.png", ".gbapal");
+static const u32 sFrontierLogo_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/frontier_logo.png", ".4bpp.lz");
+static const u32 sFrontierLogo_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/frontier_logo.bin", ".lz");
+static const u16 sFrontierSquares_Palette[] ALIGNED(4) = INCGFX_U16("graphics/battle_transitions/frontier_squares_blanktiles.png", ".gbapal");
+static const u32 sFrontierSquares_FilledBg_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/frontier_square_1.4bpp", ".lz");
+static const u32 sFrontierSquares_EmptyBg_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/frontier_square_2.4bpp", ".lz");
+static const u32 sFrontierSquares_Shrink1_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/frontier_square_3.4bpp", ".lz");
+static const u32 sFrontierSquares_Shrink2_Tileset[] ALIGNED(4) = INCGFX_U32("graphics/battle_transitions/frontier_square_4.4bpp", ".lz");
+static const u32 sFrontierSquares_Tilemap[] ALIGNED(4) = INCBIN_U32("graphics/battle_transitions/frontier_squares.bin");
+
+typedef bool8 (*TransitionSpriteCallback)(struct Sprite *);
+
+// All battle transitions use the same intro.
+static const TaskFunc sTasks_Intro[B_TRANSITION_COUNT] =
+{
+    [0 ... B_TRANSITION_COUNT - 1] = &Task_Intro,
+};
+
+// After the intro each transition has a unique main task.
+static const TaskFunc sTasks_Main[B_TRANSITION_COUNT] =
+{
+    [B_TRANSITION_BLUR] = Task_Blur,
+    [B_TRANSITION_SWIRL] = Task_Swirl,
+    [B_TRANSITION_SHUFFLE] = Task_Shuffle,
+    [B_TRANSITION_BIG_POKEBALL] = Task_BigPokeball,
+    [B_TRANSITION_POKEBALLS_TRAIL] = Task_PokeballsTrail,
+    [B_TRANSITION_CLOCKWISE_WIPE] = Task_ClockwiseWipe,
+    [B_TRANSITION_RIPPLE] = Task_Ripple,
+    [B_TRANSITION_WAVE] = Task_Wave,
+    [B_TRANSITION_SLICE] = Task_Slice,
+    [B_TRANSITION_WHITE_BARS_FADE] = Task_WhiteBarsFade,
+    [B_TRANSITION_GRID_SQUARES] = Task_GridSquares,
+    [B_TRANSITION_ANGLED_WIPES] = Task_AngledWipes,
+    [B_TRANSITION_SIDNEY] = Task_Sidney,
+    [B_TRANSITION_PHOEBE] = Task_Phoebe,
+    [B_TRANSITION_GLACIA] = Task_Glacia,
+    [B_TRANSITION_DRAKE] = Task_Drake,
+    [B_TRANSITION_CHAMPION] = Task_Champion,
+    [B_TRANSITION_AQUA] = Task_Aqua,
+    [B_TRANSITION_MAGMA] = Task_Magma,
+    [B_TRANSITION_REGICE] = Task_Regice,
+    [B_TRANSITION_REGISTEEL] = Task_Registeel,
+    [B_TRANSITION_REGIROCK] = Task_Regirock,
+    [B_TRANSITION_KYOGRE] = Task_Kyogre,
+    [B_TRANSITION_GROUDON] = Task_Groudon,
+    [B_TRANSITION_RAYQUAZA] = Task_Rayquaza,
+    [B_TRANSITION_SHRED_SPLIT] = Task_ShredSplit,
+    [B_TRANSITION_BLACKHOLE] = Task_Blackhole,
+    [B_TRANSITION_BLACKHOLE_PULSATE] = Task_BlackholePulsate,
+    [B_TRANSITION_RECTANGULAR_SPIRAL] = Task_RectangularSpiral,
+    [B_TRANSITION_FRONTIER_LOGO_WIGGLE] = Task_FrontierLogoWiggle,
+    [B_TRANSITION_FRONTIER_LOGO_WAVE] = Task_FrontierLogoWave,
+    [B_TRANSITION_FRONTIER_SQUARES] = Task_FrontierSquares,
+    [B_TRANSITION_FRONTIER_SQUARES_SCROLL] = Task_FrontierSquaresScroll,
+    [B_TRANSITION_FRONTIER_SQUARES_SPIRAL] = Task_FrontierSquaresSpiral,
+    [B_TRANSITION_FRONTIER_CIRCLES_MEET] = Task_FrontierCirclesMeet,
+    [B_TRANSITION_FRONTIER_CIRCLES_CROSS] = Task_FrontierCirclesCross,
+    [B_TRANSITION_FRONTIER_CIRCLES_ASYMMETRIC_SPIRAL] = Task_FrontierCirclesAsymmetricSpiral,
+    [B_TRANSITION_FRONTIER_CIRCLES_SYMMETRIC_SPIRAL] = Task_FrontierCirclesSymmetricSpiral,
+    [B_TRANSITION_FRONTIER_CIRCLES_MEET_IN_SEQ] = Task_FrontierCirclesMeetInSeq,
+    [B_TRANSITION_FRONTIER_CIRCLES_CROSS_IN_SEQ] = Task_FrontierCirclesCrossInSeq,
+    [B_TRANSITION_FRONTIER_CIRCLES_ASYMMETRIC_SPIRAL_IN_SEQ] = Task_FrontierCirclesAsymmetricSpiralInSeq,
+    [B_TRANSITION_FRONTIER_CIRCLES_SYMMETRIC_SPIRAL_IN_SEQ] = Task_FrontierCirclesSymmetricSpiralInSeq,
+};
+
+static const TransitionStateFunc sTaskHandlers[] =
+{
+    Transition_StartIntro,
+    Transition_WaitForIntro,
+    Transition_StartMain,
+    Transition_WaitForMain,
+};
+
+static const TransitionStateFunc sBlur_Funcs[] =
+{
+    Blur_Init,
+    Blur_Main,
+    Blur_End,
+};
+
+static const TransitionStateFunc sSwirl_Funcs[] =
+{
+    Swirl_Init,
+    Swirl_End,
+};
+
+static const TransitionStateFunc sShuffle_Funcs[] =
+{
+    Shuffle_Init,
+    Shuffle_End,
+};
+
+static const TransitionStateFunc sAqua_Funcs[] =
+{
+    Aqua_Init,
+    Aqua_SetGfx,
+    PatternWeave_Blend1,
+    PatternWeave_Blend2,
+    PatternWeave_FinishAppear,
+    FramesCountdown,
+    PatternWeave_CircularMask,
+};
+
+static const TransitionStateFunc sMagma_Funcs[] =
+{
+    Magma_Init,
+    Magma_SetGfx,
+    PatternWeave_Blend1,
+    PatternWeave_Blend2,
+    PatternWeave_FinishAppear,
+    FramesCountdown,
+    PatternWeave_CircularMask,
+};
+
+static const TransitionStateFunc sBigPokeball_Funcs[] =
+{
+    BigPokeball_Init,
+    BigPokeball_SetGfx,
+    PatternWeave_Blend1,
+    PatternWeave_Blend2,
+    PatternWeave_FinishAppear,
+    PatternWeave_CircularMask,
+};
+
+static const TransitionStateFunc sRegice_Funcs[] =
+{
+    Regi_Init,
+    Regice_SetGfx,
+    PatternWeave_Blend1,
+    PatternWeave_Blend2,
+    PatternWeave_FinishAppear,
+    PatternWeave_CircularMask,
+};
+
+static const TransitionStateFunc sRegisteel_Funcs[] =
+{
+    Regi_Init,
+    Registeel_SetGfx,
+    PatternWeave_Blend1,
+    PatternWeave_Blend2,
+    PatternWeave_FinishAppear,
+    PatternWeave_CircularMask,
+};
+
+static const TransitionStateFunc sRegirock_Funcs[] =
+{
+    Regi_Init,
+    Regirock_SetGfx,
+    PatternWeave_Blend1,
+    PatternWeave_Blend2,
+    PatternWeave_FinishAppear,
+    PatternWeave_CircularMask,
+};
+
+static const TransitionStateFunc sKyogre_Funcs[] =
+{
+    WeatherTrio_BgFadeBlack,
+    WeatherTrio_WaitFade,
+    Kyogre_Init,
+    Kyogre_PaletteFlash,
+    Kyogre_PaletteBrighten,
+    FramesCountdown,
+    WeatherDuo_FadeOut,
+    WeatherDuo_End,
+};
+
+static const TransitionStateFunc sPokeballsTrail_Funcs[] =
+{
+    PokeballsTrail_Init,
+    PokeballsTrail_Main,
+    PokeballsTrail_End,
+};
+
+#define NUM_POKEBALL_TRAILS 5
+static const s16 sPokeballsTrail_StartXCoords[2] = {-16, DISPLAY_WIDTH + 16};
+static const s16 sPokeballsTrail_Delays[NUM_POKEBALL_TRAILS] = {0, 32, 64, 18, 48};
+static const s16 sPokeballsTrail_Speeds[2] = {8, -8};
+
+static const TransitionStateFunc sClockwiseWipe_Funcs[] =
+{
+    ClockwiseWipe_Init,
+    ClockwiseWipe_TopRight,
+    ClockwiseWipe_Right,
+    ClockwiseWipe_Bottom,
+    ClockwiseWipe_Left,
+    ClockwiseWipe_TopLeft,
+    ClockwiseWipe_End,
+};
+
+static const TransitionStateFunc sRipple_Funcs[] =
+{
+    Ripple_Init,
+    Ripple_Main,
+};
+
+static const TransitionStateFunc sWave_Funcs[] =
+{
+    Wave_Init,
+    Wave_Main,
+    Wave_End,
+};
+
+static const TransitionStateFunc sMugshot_Funcs[] =
+{
+    Mugshot_Init,
+    Mugshot_SetGfx,
+    Mugshot_ShowBanner,
+    Mugshot_StartOpponentSlide,
+    Mugshot_WaitStartPlayerSlide,
+    Mugshot_WaitPlayerSlide,
+    Mugshot_GradualWhiteFade,
+    Mugshot_InitFadeWhiteToBlack,
+    Mugshot_FadeToBlack,
+    Mugshot_End,
+};
+
+static const u8 sMugshotsTrainerPicIDsTable[MUGSHOTS_COUNT] =
+{
+    [MUGSHOT_SIDNEY] = TRAINER_PIC_ELITE_FOUR_SIDNEY,
+    [MUGSHOT_PHOEBE] = TRAINER_PIC_ELITE_FOUR_PHOEBE,
+    [MUGSHOT_GLACIA] = TRAINER_PIC_ELITE_FOUR_GLACIA,
+    [MUGSHOT_DRAKE] = TRAINER_PIC_ELITE_FOUR_DRAKE,
+    [MUGSHOT_CHAMPION] = TRAINER_PIC_CHAMPION_WALLACE,
+};
+
+static const s16 sMugshotsOpponentRotationScales[MUGSHOTS_COUNT][2] =
+{
+    [MUGSHOT_SIDNEY] = {0x200, 0x200},
+    [MUGSHOT_PHOEBE] = {0x200, 0x200},
+    [MUGSHOT_GLACIA] = {0x1B0, 0x1B0},
+    [MUGSHOT_DRAKE] = {0x1A0, 0x1A0},
+    [MUGSHOT_CHAMPION] = {0x188, 0x188},
+};
+
+static const s16 sMugshotsOpponentCoords[MUGSHOTS_COUNT][2] =
+{
+    [MUGSHOT_SIDNEY] = {0, 0},
+    [MUGSHOT_PHOEBE] = {0, 0},
+    [MUGSHOT_GLACIA] = {-4, 4},
+    [MUGSHOT_DRAKE] = {0, 5},
+    [MUGSHOT_CHAMPION] = {-8, 7},
+};
+
+static const TransitionSpriteCallback sMugshotTrainerPicFuncs[] =
+{
+    MugshotTrainerPic_Pause,
+    MugshotTrainerPic_Init,
+    MugshotTrainerPic_Slide,
+    MugshotTrainerPic_SlideSlow,
+    MugshotTrainerPic_Pause,
+    MugshotTrainerPic_SlideOffscreen,
+    MugshotTrainerPic_Pause,
+};
 
 // One element per slide direction.
-static const s16 sTrainerPicSlideSpeeds[2] BATTLE_TRANSITION_STATE_DATA = {12, -12};
-static const s16 sTrainerPicSlideAccels[2] BATTLE_TRANSITION_STATE_DATA = {-1, 1};
+static const s16 sTrainerPicSlideSpeeds[2] = {12, -12};
+static const s16 sTrainerPicSlideAccels[2] = {-1, 1};
 
-static const TransitionStateFunc sSlice_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sSlice_Funcs[] =
 {
     Slice_Init,
     Slice_Main,
     Slice_End,
 };
 
-static const TransitionStateFunc sShredSplit_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sShredSplit_Funcs[] =
 {
     ShredSplit_Init,
     ShredSplit_Main,
@@ -163,25 +539,25 @@ static const TransitionStateFunc sShredSplit_Funcs[] BATTLE_TRANSITION_STATE_DAT
     ShredSplit_End,
 };
 
-static const u8 sShredSplit_SectionYCoords[] BATTLE_TRANSITION_STATE_DATA = {39, 119};
-static const s16 sShredSplit_SectionMoveDirs[] BATTLE_TRANSITION_STATE_DATA = {1, -1};
+static const u8 sShredSplit_SectionYCoords[] = {39, 119};
+static const s16 sShredSplit_SectionMoveDirs[] = {1, -1};
 
-static const TransitionStateFunc sBlackhole_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sBlackhole_Funcs[] =
 {
     Blackhole_Init,
     Blackhole_Vibrate,
     Blackhole_GrowEnd,
 };
 
-static const TransitionStateFunc sBlackholePulsate_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sBlackholePulsate_Funcs[] =
 {
     Blackhole_Init,
     BlackholePulsate_Main,
 };
 
-static const s16 sBlackhole_Vibrations[] BATTLE_TRANSITION_STATE_DATA = {-6, 4};
+static const s16 sBlackhole_Vibrations[] = {-6, 4};
 
-static const TransitionStateFunc sRectangularSpiral_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sRectangularSpiral_Funcs[] =
 {
     RectangularSpiral_Init,
     RectangularSpiral_Main,
@@ -199,27 +575,27 @@ enum
 #define BATTLE_TRANSITION_SPIRAL_END (-1)
 #define BATTLE_TRANSITION_SPIRAL_REBOUND (-2)
 
-static const s16 sRectangularSpiral_Major_InwardRight[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_RIGHT, 27, 275, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Major_InwardLeft[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_LEFT, 486, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Major_InwardUp[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_UP, 262, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Major_InwardDown[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_DOWN, 507, BATTLE_TRANSITION_SPIRAL_REBOUND};
+static const s16 sRectangularSpiral_Major_InwardRight[] = {BATTLE_TRANSITION_MOVE_RIGHT, 27, 275, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Major_InwardLeft[] = {BATTLE_TRANSITION_MOVE_LEFT, 486, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Major_InwardUp[] = {BATTLE_TRANSITION_MOVE_UP, 262, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Major_InwardDown[] = {BATTLE_TRANSITION_MOVE_DOWN, 507, BATTLE_TRANSITION_SPIRAL_REBOUND};
 
-static const s16 sRectangularSpiral_Minor_InwardRight[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_RIGHT, 213, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Minor_InwardLeft[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_LEFT, 548, BATTLE_TRANSITION_SPIRAL_REBOUND};
-static const s16 sRectangularSpiral_Minor_InwardUp[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_UP, 196, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Minor_InwardDown[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_DOWN, 573, 309, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Minor_InwardRight[] = {BATTLE_TRANSITION_MOVE_RIGHT, 213, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Minor_InwardLeft[] = {BATTLE_TRANSITION_MOVE_LEFT, 548, BATTLE_TRANSITION_SPIRAL_REBOUND};
+static const s16 sRectangularSpiral_Minor_InwardUp[] = {BATTLE_TRANSITION_MOVE_UP, 196, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Minor_InwardDown[] = {BATTLE_TRANSITION_MOVE_DOWN, 573, 309, BATTLE_TRANSITION_SPIRAL_END};
 
-static const s16 sRectangularSpiral_Minor_OutwardRight[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_RIGHT, 474, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Minor_OutwardLeft[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_LEFT, 295, 32, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Minor_OutwardUp[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_UP, 58, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Minor_OutwardDown[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_DOWN, 455, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Minor_OutwardRight[] = {BATTLE_TRANSITION_MOVE_RIGHT, 474, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Minor_OutwardLeft[] = {BATTLE_TRANSITION_MOVE_LEFT, 295, 32, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Minor_OutwardUp[] = {BATTLE_TRANSITION_MOVE_UP, 58, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Minor_OutwardDown[] = {BATTLE_TRANSITION_MOVE_DOWN, 455, BATTLE_TRANSITION_SPIRAL_END};
 
-static const s16 sRectangularSpiral_Major_OutwardRight[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_RIGHT, 540, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Major_OutwardLeft[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_LEFT, 229, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Major_OutwardUp[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_UP, 244, 28, BATTLE_TRANSITION_SPIRAL_END};
-static const s16 sRectangularSpiral_Major_OutwardDown[] BATTLE_TRANSITION_STATE_DATA = {BATTLE_TRANSITION_MOVE_DOWN, 517, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Major_OutwardRight[] = {BATTLE_TRANSITION_MOVE_RIGHT, 540, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Major_OutwardLeft[] = {BATTLE_TRANSITION_MOVE_LEFT, 229, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Major_OutwardUp[] = {BATTLE_TRANSITION_MOVE_UP, 244, 28, BATTLE_TRANSITION_SPIRAL_END};
+static const s16 sRectangularSpiral_Major_OutwardDown[] = {BATTLE_TRANSITION_MOVE_DOWN, 517, BATTLE_TRANSITION_SPIRAL_END};
 
-static const s16 *const sRectangularSpiral_MoveDataTable_MajorDiagonal[] BATTLE_TRANSITION_STATE_DATA =
+static const s16 *const sRectangularSpiral_MoveDataTable_MajorDiagonal[] =
 {
     sRectangularSpiral_Major_InwardRight,
     sRectangularSpiral_Major_InwardDown,
@@ -231,7 +607,7 @@ static const s16 *const sRectangularSpiral_MoveDataTable_MajorDiagonal[] BATTLE_
     sRectangularSpiral_Major_OutwardRight,
 };
 
-static const s16 *const sRectangularSpiral_MoveDataTable_MinorDiagonal[] BATTLE_TRANSITION_STATE_DATA =
+static const s16 *const sRectangularSpiral_MoveDataTable_MinorDiagonal[] =
 {
     sRectangularSpiral_Minor_InwardDown,
     sRectangularSpiral_Minor_InwardLeft,
@@ -243,13 +619,13 @@ static const s16 *const sRectangularSpiral_MoveDataTable_MinorDiagonal[] BATTLE_
     sRectangularSpiral_Minor_OutwardUp,
 };
 
-static const s16 *const *const sRectangularSpiral_MoveDataTables[] BATTLE_TRANSITION_STATE_DATA =
+static const s16 *const *const sRectangularSpiral_MoveDataTables[] =
 {
     sRectangularSpiral_MoveDataTable_MajorDiagonal,
     sRectangularSpiral_MoveDataTable_MinorDiagonal,
 };
 
-static const TransitionStateFunc sGroudon_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sGroudon_Funcs[] =
 {
     WeatherTrio_BgFadeBlack,
     WeatherTrio_WaitFade,
@@ -261,7 +637,7 @@ static const TransitionStateFunc sGroudon_Funcs[] BATTLE_TRANSITION_STATE_DATA =
     WeatherDuo_End,
 };
 
-static const TransitionStateFunc sRayquaza_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sRayquaza_Funcs[] =
 {
     WeatherTrio_BgFadeBlack,
     WeatherTrio_WaitFade,
@@ -276,7 +652,7 @@ static const TransitionStateFunc sRayquaza_Funcs[] BATTLE_TRANSITION_STATE_DATA 
     Blackhole_GrowEnd,
 };
 
-static const TransitionStateFunc sWhiteBarsFade_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sWhiteBarsFade_Funcs[] =
 {
     WhiteBarsFade_Init,
     WhiteBarsFade_StartBars,
@@ -285,16 +661,16 @@ static const TransitionStateFunc sWhiteBarsFade_Funcs[] BATTLE_TRANSITION_STATE_
     WhiteBarsFade_End,
 };
 
-static const s16 sWhiteBarsFade_StartDelays[8] BATTLE_TRANSITION_STATE_DATA = {0, 20, 15, 40, 10, 25, 35, 5};
+static const s16 sWhiteBarsFade_StartDelays[8] = {0, 20, 15, 40, 10, 25, 35, 5};
 
-static const TransitionStateFunc sGridSquares_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sGridSquares_Funcs[] =
 {
     GridSquares_Init,
     GridSquares_Main,
     GridSquares_End,
 };
 
-static const TransitionStateFunc sAngledWipes_Funcs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sAngledWipes_Funcs[] =
 {
     AngledWipes_Init,
     AngledWipes_SetWipeData,
@@ -303,7 +679,7 @@ static const TransitionStateFunc sAngledWipes_Funcs[] BATTLE_TRANSITION_STATE_DA
     AngledWipes_StartNext,
 };
 
-static const s16 sAngledWipes_MoveData[7][5] BATTLE_TRANSITION_STATE_DATA =
+static const s16 sAngledWipes_MoveData[7][5] =
 {
     {56, 0, 0, 160, 0},
     {104, 160, 240, 88, 1},
@@ -314,53 +690,49 @@ static const s16 sAngledWipes_MoveData[7][5] BATTLE_TRANSITION_STATE_DATA =
     {168, 160, 48, 0, 1},
 };
 
-static const s16 sAngledWipes_EndDelays[7] BATTLE_TRANSITION_STATE_DATA = {8, 4, 2, 1, 1, 1, 0};
+static const s16 sAngledWipes_EndDelays[7] = {8, 4, 2, 1, 1, 1, 0};
 
-static const TransitionStateFunc sTransitionIntroFuncs[] BATTLE_TRANSITION_STATE_DATA =
+static const TransitionStateFunc sTransitionIntroFuncs[] =
 {
     TransitionIntro_FadeToGray,
     TransitionIntro_FadeFromGray,
 };
 
-static const struct SpriteFrameImage sSpriteImage_Pokeball[] BATTLE_TRANSITION_STATE_DATA =
+static const struct SpriteFrameImage sSpriteImage_Pokeball[] =
 {
     {sPokeball_Gfx, 0x200},
 };
 
-static const union AnimCmd sSpriteAnim_Pokeball[] BATTLE_TRANSITION_STATE_DATA =
+static const union AnimCmd sSpriteAnim_Pokeball[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_Pokeball[] BATTLE_TRANSITION_STATE_DATA =
+static const union AnimCmd *const sSpriteAnimTable_Pokeball[] =
 {
     sSpriteAnim_Pokeball,
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_Pokeball1[] BATTLE_TRANSITION_STATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_Pokeball1[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, -4, 1),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd sSpriteAffineAnim_Pokeball2[] BATTLE_TRANSITION_STATE_DATA =
+static const union AffineAnimCmd sSpriteAffineAnim_Pokeball2[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 4, 1),
     AFFINEANIMCMD_JUMP(0),
 };
 
-static const union AffineAnimCmd *const sSpriteAffineAnimTable_Pokeball[] BATTLE_TRANSITION_STATE_DATA =
+static const union AffineAnimCmd *const sSpriteAffineAnimTable_Pokeball[] =
 {
     sSpriteAffineAnim_Pokeball1,
     sSpriteAffineAnim_Pokeball2,
 };
 
-#undef BATTLE_TRANSITION_STATE_DATA
-
-#define BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA __attribute__((section(".rodata.battle_transition_sprite_template_data")))
-
-const struct SpriteTemplate sSpriteTemplate_Pokeball BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA =
+const struct SpriteTemplate sSpriteTemplate_Pokeball =
 {
     .tileTag = TAG_NONE,
     .paletteTag = FLDEFF_PAL_TAG_POKEBALL_TRAIL,
@@ -371,7 +743,7 @@ const struct SpriteTemplate sSpriteTemplate_Pokeball BATTLE_TRANSITION_SPRITE_TE
     .callback = SpriteCB_FldEffPokeballTrail,
 };
 
-const struct OamData sOam_UnusedBrendanLass BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA =
+const struct OamData sOam_UnusedBrendanLass =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -388,28 +760,28 @@ const struct OamData sOam_UnusedBrendanLass BATTLE_TRANSITION_SPRITE_TEMPLATE_DA
     .affineParam = 0,
 };
 
-const struct SpriteFrameImage sImageTable_UnusedBrendan[] BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA =
+const struct SpriteFrameImage sImageTable_UnusedBrendan[] =
 {
     {sUnusedBrendan_Gfx, 0x800},
 };
 
-const struct SpriteFrameImage sImageTable_UnusedLass[] BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA =
+const struct SpriteFrameImage sImageTable_UnusedLass[] =
 {
     {sUnusedLass_Gfx, 0x800},
 };
 
-const union AnimCmd sSpriteAnim_UnusedBrendanLass[] BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA =
+const union AnimCmd sSpriteAnim_UnusedBrendanLass[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-const union AnimCmd *const sSpriteAnimTable_UnusedBrendanLass[] BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA =
+const union AnimCmd *const sSpriteAnimTable_UnusedBrendanLass[] =
 {
     sSpriteAnim_UnusedBrendanLass,
 };
 
-const struct SpriteTemplate sSpriteTemplate_UnusedBrendan BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA =
+const struct SpriteTemplate sSpriteTemplate_UnusedBrendan =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_UNUSED_MUGSHOT,
@@ -420,7 +792,7 @@ const struct SpriteTemplate sSpriteTemplate_UnusedBrendan BATTLE_TRANSITION_SPRI
     .callback = SpriteCB_MugshotTrainerPic,
 };
 
-const struct SpriteTemplate sSpriteTemplate_UnusedLass BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA =
+const struct SpriteTemplate sSpriteTemplate_UnusedLass =
 {
     .tileTag = TAG_NONE,
     .paletteTag = PALTAG_UNUSED_MUGSHOT,
@@ -431,33 +803,29 @@ const struct SpriteTemplate sSpriteTemplate_UnusedLass BATTLE_TRANSITION_SPRITE_
     .callback = SpriteCB_MugshotTrainerPic,
 };
 
-#undef BATTLE_TRANSITION_SPRITE_TEMPLATE_DATA
+static const u16 sFieldEffectPal_Pokeball[] = INCGFX_U16("graphics/field_effects/palettes/pokeball.pal", ".gbapal");
 
-#define BATTLE_TRANSITION_PALETTE_DATA __attribute__((section(".rodata.battle_transition_palette_data")))
-
-static const u16 sFieldEffectPal_Pokeball[] BATTLE_TRANSITION_PALETTE_DATA = INCGFX_U16("graphics/field_effects/palettes/pokeball.pal", ".gbapal");
-
-const struct SpritePalette gSpritePalette_Pokeball BATTLE_TRANSITION_PALETTE_DATA =
+const struct SpritePalette gSpritePalette_Pokeball =
 {
     .data = sFieldEffectPal_Pokeball,
     .tag = FLDEFF_PAL_TAG_POKEBALL_TRAIL,
 };
 
-static const u16 sMugshotPal_Sidney[] BATTLE_TRANSITION_PALETTE_DATA = INCGFX_U16("graphics/battle_transitions/sidney_bg.pal", ".gbapal");
+static const u16 sMugshotPal_Sidney[] = INCGFX_U16("graphics/battle_transitions/sidney_bg.pal", ".gbapal");
 
-static const u16 sMugshotPal_Phoebe[] BATTLE_TRANSITION_PALETTE_DATA = INCGFX_U16("graphics/battle_transitions/phoebe_bg.pal", ".gbapal");
+static const u16 sMugshotPal_Phoebe[] = INCGFX_U16("graphics/battle_transitions/phoebe_bg.pal", ".gbapal");
 
-static const u16 sMugshotPal_Glacia[] BATTLE_TRANSITION_PALETTE_DATA = INCGFX_U16("graphics/battle_transitions/glacia_bg.pal", ".gbapal");
+static const u16 sMugshotPal_Glacia[] = INCGFX_U16("graphics/battle_transitions/glacia_bg.pal", ".gbapal");
 
-static const u16 sMugshotPal_Drake[] BATTLE_TRANSITION_PALETTE_DATA = INCGFX_U16("graphics/battle_transitions/drake_bg.pal", ".gbapal");
+static const u16 sMugshotPal_Drake[] = INCGFX_U16("graphics/battle_transitions/drake_bg.pal", ".gbapal");
 
-static const u16 sMugshotPal_Champion[] BATTLE_TRANSITION_PALETTE_DATA = INCGFX_U16("graphics/battle_transitions/wallace_bg.pal", ".gbapal");
+static const u16 sMugshotPal_Champion[] = INCGFX_U16("graphics/battle_transitions/wallace_bg.pal", ".gbapal");
 
-static const u16 sMugshotPal_Brendan[] BATTLE_TRANSITION_PALETTE_DATA = INCGFX_U16("graphics/battle_transitions/brendan_bg.pal", ".gbapal");
+static const u16 sMugshotPal_Brendan[] = INCGFX_U16("graphics/battle_transitions/brendan_bg.pal", ".gbapal");
 
-static const u16 sMugshotPal_May[] BATTLE_TRANSITION_PALETTE_DATA = INCGFX_U16("graphics/battle_transitions/may_bg.pal", ".gbapal");
+static const u16 sMugshotPal_May[] = INCGFX_U16("graphics/battle_transitions/may_bg.pal", ".gbapal");
 
-static const u16 *const sOpponentMugshotsPals[MUGSHOTS_COUNT] BATTLE_TRANSITION_PALETTE_DATA =
+static const u16 *const sOpponentMugshotsPals[MUGSHOTS_COUNT] =
 {
     [MUGSHOT_SIDNEY] = sMugshotPal_Sidney,
     [MUGSHOT_PHOEBE] = sMugshotPal_Phoebe,
@@ -466,25 +834,24 @@ static const u16 *const sOpponentMugshotsPals[MUGSHOTS_COUNT] BATTLE_TRANSITION_
     [MUGSHOT_CHAMPION] = sMugshotPal_Champion,
 };
 
-static const u16 *const sPlayerMugshotsPals[GENDER_COUNT] BATTLE_TRANSITION_PALETTE_DATA =
+static const u16 *const sPlayerMugshotsPals[GENDER_COUNT] =
 {
     [MALE] = sMugshotPal_Brendan,
     [FEMALE] = sMugshotPal_May,
 };
 
-static const u16 sUnusedTrainerPalette[] BATTLE_TRANSITION_PALETTE_DATA = INCGFX_U16("graphics/battle_transitions/unused_trainer.pal", ".gbapal");
+static const u16 sUnusedTrainerPalette[] = INCGFX_U16("graphics/battle_transitions/unused_trainer.pal", ".gbapal");
 
-static const struct SpritePalette sSpritePalette_UnusedTrainer BATTLE_TRANSITION_PALETTE_DATA =
+static const struct SpritePalette sSpritePalette_UnusedTrainer =
 {
     .data = sUnusedTrainerPalette,
     .tag = PALTAG_UNUSED_MUGSHOT,
 };
 
-#undef BATTLE_TRANSITION_PALETTE_DATA
+static const u16 sBigPokeball_Tilemap[] ALIGNED(4) = INCBIN_U16("graphics/battle_transitions/big_pokeball_map.bin");
+static const u16 sMugshotsTilemap[] ALIGNED(4) = INCBIN_U16("graphics/battle_transitions/elite_four_bg_map.bin");
 
-#define BATTLE_TRANSITION_FRONTIER_STATE_DATA __attribute__((section(".rodata.battle_transition_frontier_state_data")))
-
-static const TransitionStateFunc sFrontierLogoWiggle_Funcs[] BATTLE_TRANSITION_FRONTIER_STATE_DATA =
+static const TransitionStateFunc sFrontierLogoWiggle_Funcs[] =
 {
     FrontierLogoWiggle_Init,
     FrontierLogoWiggle_SetGfx,
@@ -494,7 +861,7 @@ static const TransitionStateFunc sFrontierLogoWiggle_Funcs[] BATTLE_TRANSITION_F
     PatternWeave_CircularMask,
 };
 
-static const TransitionStateFunc sFrontierLogoWave_Funcs[] BATTLE_TRANSITION_FRONTIER_STATE_DATA =
+static const TransitionStateFunc sFrontierLogoWave_Funcs[] =
 {
     FrontierLogoWave_Init,
     FrontierLogoWave_SetGfx,
@@ -502,7 +869,7 @@ static const TransitionStateFunc sFrontierLogoWave_Funcs[] BATTLE_TRANSITION_FRO
     FrontierLogoWave_Main,
 };
 
-static const TransitionStateFunc sFrontierSquares_Funcs[] BATTLE_TRANSITION_FRONTIER_STATE_DATA =
+static const TransitionStateFunc sFrontierSquares_Funcs[] =
 {
     FrontierSquares_Init,
     FrontierSquares_Draw,
@@ -510,7 +877,7 @@ static const TransitionStateFunc sFrontierSquares_Funcs[] BATTLE_TRANSITION_FRON
     FrontierSquares_End,
 };
 
-static const TransitionStateFunc sFrontierSquaresSpiral_Funcs[] BATTLE_TRANSITION_FRONTIER_STATE_DATA =
+static const TransitionStateFunc sFrontierSquaresSpiral_Funcs[] =
 {
     FrontierSquaresSpiral_Init,
     FrontierSquaresSpiral_Outward,
@@ -519,7 +886,7 @@ static const TransitionStateFunc sFrontierSquaresSpiral_Funcs[] BATTLE_TRANSITIO
     FrontierSquares_End,
 };
 
-static const TransitionStateFunc sFrontierSquaresScroll_Funcs[] BATTLE_TRANSITION_FRONTIER_STATE_DATA =
+static const TransitionStateFunc sFrontierSquaresScroll_Funcs[] =
 {
     FrontierSquaresScroll_Init,
     FrontierSquaresScroll_Draw,
@@ -528,7 +895,7 @@ static const TransitionStateFunc sFrontierSquaresScroll_Funcs[] BATTLE_TRANSITIO
     FrontierSquaresScroll_End,
 };
 
-static const u8 sFrontierSquaresSpiral_Positions[] BATTLE_TRANSITION_FRONTIER_STATE_DATA =
+static const u8 sFrontierSquaresSpiral_Positions[] =
 {
     28, 29, 30, 31, 32, 33, 34,
     27, 20, 13,  6,  5,  4,  3,
@@ -537,7 +904,7 @@ static const u8 sFrontierSquaresSpiral_Positions[] BATTLE_TRANSITION_FRONTIER_ST
     10,  9,  8, 15, 16, 17, 18,
 };
 
-static const u8 sFrontierSquaresScroll_Positions[] BATTLE_TRANSITION_FRONTIER_STATE_DATA =
+static const u8 sFrontierSquaresScroll_Positions[] =
 {
      0, 16, 41, 22, 44,  2, 43, 21,
     46, 27,  9, 48, 38,  5, 57, 59,
@@ -550,9 +917,8 @@ static const u8 sFrontierSquaresScroll_Positions[] BATTLE_TRANSITION_FRONTIER_ST
 };
 
 // The original object aligns the following aggregate data to four bytes.
-static const u8 sFrontierSquaresScroll_Padding BATTLE_TRANSITION_FRONTIER_STATE_DATA = 0;
+static const u8 sFrontierSquaresScroll_Padding = 0;
 
-#undef BATTLE_TRANSITION_FRONTIER_STATE_DATA
 #undef BATTLE_TRANSITION_SPIRAL_REBOUND
 #undef BATTLE_TRANSITION_SPIRAL_END
 
@@ -11794,316 +12160,3 @@ __attribute__((naked)) bool8 FrontierSquaresScroll_End(struct Task *task)
         ".syntax divided\n\t"
     );
 }
-
-#define BATTLE_TRANSITION_TASK_DATA __attribute__((section(".rodata.battle_transition_task_data")))
-
-typedef bool8 (*TransitionSpriteCallback)(struct Sprite *);
-
-// All battle transitions use the same intro.
-static const TaskFunc sTasks_Intro[B_TRANSITION_COUNT] BATTLE_TRANSITION_TASK_DATA =
-{
-    [0 ... B_TRANSITION_COUNT - 1] = &Task_Intro,
-};
-
-// After the intro each transition has a unique main task.
-static const TaskFunc sTasks_Main[B_TRANSITION_COUNT] BATTLE_TRANSITION_TASK_DATA =
-{
-    [B_TRANSITION_BLUR] = Task_Blur,
-    [B_TRANSITION_SWIRL] = Task_Swirl,
-    [B_TRANSITION_SHUFFLE] = Task_Shuffle,
-    [B_TRANSITION_BIG_POKEBALL] = Task_BigPokeball,
-    [B_TRANSITION_POKEBALLS_TRAIL] = Task_PokeballsTrail,
-    [B_TRANSITION_CLOCKWISE_WIPE] = Task_ClockwiseWipe,
-    [B_TRANSITION_RIPPLE] = Task_Ripple,
-    [B_TRANSITION_WAVE] = Task_Wave,
-    [B_TRANSITION_SLICE] = Task_Slice,
-    [B_TRANSITION_WHITE_BARS_FADE] = Task_WhiteBarsFade,
-    [B_TRANSITION_GRID_SQUARES] = Task_GridSquares,
-    [B_TRANSITION_ANGLED_WIPES] = Task_AngledWipes,
-    [B_TRANSITION_SIDNEY] = Task_Sidney,
-    [B_TRANSITION_PHOEBE] = Task_Phoebe,
-    [B_TRANSITION_GLACIA] = Task_Glacia,
-    [B_TRANSITION_DRAKE] = Task_Drake,
-    [B_TRANSITION_CHAMPION] = Task_Champion,
-    [B_TRANSITION_AQUA] = Task_Aqua,
-    [B_TRANSITION_MAGMA] = Task_Magma,
-    [B_TRANSITION_REGICE] = Task_Regice,
-    [B_TRANSITION_REGISTEEL] = Task_Registeel,
-    [B_TRANSITION_REGIROCK] = Task_Regirock,
-    [B_TRANSITION_KYOGRE] = Task_Kyogre,
-    [B_TRANSITION_GROUDON] = Task_Groudon,
-    [B_TRANSITION_RAYQUAZA] = Task_Rayquaza,
-    [B_TRANSITION_SHRED_SPLIT] = Task_ShredSplit,
-    [B_TRANSITION_BLACKHOLE] = Task_Blackhole,
-    [B_TRANSITION_BLACKHOLE_PULSATE] = Task_BlackholePulsate,
-    [B_TRANSITION_RECTANGULAR_SPIRAL] = Task_RectangularSpiral,
-    [B_TRANSITION_FRONTIER_LOGO_WIGGLE] = Task_FrontierLogoWiggle,
-    [B_TRANSITION_FRONTIER_LOGO_WAVE] = Task_FrontierLogoWave,
-    [B_TRANSITION_FRONTIER_SQUARES] = Task_FrontierSquares,
-    [B_TRANSITION_FRONTIER_SQUARES_SCROLL] = Task_FrontierSquaresScroll,
-    [B_TRANSITION_FRONTIER_SQUARES_SPIRAL] = Task_FrontierSquaresSpiral,
-    [B_TRANSITION_FRONTIER_CIRCLES_MEET] = Task_FrontierCirclesMeet,
-    [B_TRANSITION_FRONTIER_CIRCLES_CROSS] = Task_FrontierCirclesCross,
-    [B_TRANSITION_FRONTIER_CIRCLES_ASYMMETRIC_SPIRAL] = Task_FrontierCirclesAsymmetricSpiral,
-    [B_TRANSITION_FRONTIER_CIRCLES_SYMMETRIC_SPIRAL] = Task_FrontierCirclesSymmetricSpiral,
-    [B_TRANSITION_FRONTIER_CIRCLES_MEET_IN_SEQ] = Task_FrontierCirclesMeetInSeq,
-    [B_TRANSITION_FRONTIER_CIRCLES_CROSS_IN_SEQ] = Task_FrontierCirclesCrossInSeq,
-    [B_TRANSITION_FRONTIER_CIRCLES_ASYMMETRIC_SPIRAL_IN_SEQ] = Task_FrontierCirclesAsymmetricSpiralInSeq,
-    [B_TRANSITION_FRONTIER_CIRCLES_SYMMETRIC_SPIRAL_IN_SEQ] = Task_FrontierCirclesSymmetricSpiralInSeq,
-};
-
-static const TransitionStateFunc sTaskHandlers[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Transition_StartIntro,
-    Transition_WaitForIntro,
-    Transition_StartMain,
-    Transition_WaitForMain,
-};
-
-static const TransitionStateFunc sBlur_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Blur_Init,
-    Blur_Main,
-    Blur_End,
-};
-
-static const TransitionStateFunc sSwirl_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Swirl_Init,
-    Swirl_End,
-};
-
-static const TransitionStateFunc sShuffle_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Shuffle_Init,
-    Shuffle_End,
-};
-
-static const TransitionStateFunc sAqua_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Aqua_Init,
-    Aqua_SetGfx,
-    PatternWeave_Blend1,
-    PatternWeave_Blend2,
-    PatternWeave_FinishAppear,
-    FramesCountdown,
-    PatternWeave_CircularMask,
-};
-
-static const TransitionStateFunc sMagma_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Magma_Init,
-    Magma_SetGfx,
-    PatternWeave_Blend1,
-    PatternWeave_Blend2,
-    PatternWeave_FinishAppear,
-    FramesCountdown,
-    PatternWeave_CircularMask,
-};
-
-static const TransitionStateFunc sBigPokeball_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    BigPokeball_Init,
-    BigPokeball_SetGfx,
-    PatternWeave_Blend1,
-    PatternWeave_Blend2,
-    PatternWeave_FinishAppear,
-    PatternWeave_CircularMask,
-};
-
-static const TransitionStateFunc sRegice_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Regi_Init,
-    Regice_SetGfx,
-    PatternWeave_Blend1,
-    PatternWeave_Blend2,
-    PatternWeave_FinishAppear,
-    PatternWeave_CircularMask,
-};
-
-static const TransitionStateFunc sRegisteel_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Regi_Init,
-    Registeel_SetGfx,
-    PatternWeave_Blend1,
-    PatternWeave_Blend2,
-    PatternWeave_FinishAppear,
-    PatternWeave_CircularMask,
-};
-
-static const TransitionStateFunc sRegirock_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Regi_Init,
-    Regirock_SetGfx,
-    PatternWeave_Blend1,
-    PatternWeave_Blend2,
-    PatternWeave_FinishAppear,
-    PatternWeave_CircularMask,
-};
-
-static const TransitionStateFunc sKyogre_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    WeatherTrio_BgFadeBlack,
-    WeatherTrio_WaitFade,
-    Kyogre_Init,
-    Kyogre_PaletteFlash,
-    Kyogre_PaletteBrighten,
-    FramesCountdown,
-    WeatherDuo_FadeOut,
-    WeatherDuo_End,
-};
-
-static const TransitionStateFunc sPokeballsTrail_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    PokeballsTrail_Init,
-    PokeballsTrail_Main,
-    PokeballsTrail_End,
-};
-
-#define NUM_POKEBALL_TRAILS 5
-static const s16 sPokeballsTrail_StartXCoords[2] BATTLE_TRANSITION_TASK_DATA = {-16, DISPLAY_WIDTH + 16};
-static const s16 sPokeballsTrail_Delays[NUM_POKEBALL_TRAILS] BATTLE_TRANSITION_TASK_DATA = {0, 32, 64, 18, 48};
-static const s16 sPokeballsTrail_Speeds[2] BATTLE_TRANSITION_TASK_DATA = {8, -8};
-
-static const TransitionStateFunc sClockwiseWipe_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    ClockwiseWipe_Init,
-    ClockwiseWipe_TopRight,
-    ClockwiseWipe_Right,
-    ClockwiseWipe_Bottom,
-    ClockwiseWipe_Left,
-    ClockwiseWipe_TopLeft,
-    ClockwiseWipe_End,
-};
-
-static const TransitionStateFunc sRipple_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Ripple_Init,
-    Ripple_Main,
-};
-
-static const TransitionStateFunc sWave_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Wave_Init,
-    Wave_Main,
-    Wave_End,
-};
-
-static const TransitionStateFunc sMugshot_Funcs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    Mugshot_Init,
-    Mugshot_SetGfx,
-    Mugshot_ShowBanner,
-    Mugshot_StartOpponentSlide,
-    Mugshot_WaitStartPlayerSlide,
-    Mugshot_WaitPlayerSlide,
-    Mugshot_GradualWhiteFade,
-    Mugshot_InitFadeWhiteToBlack,
-    Mugshot_FadeToBlack,
-    Mugshot_End,
-};
-
-static const u8 sMugshotsTrainerPicIDsTable[MUGSHOTS_COUNT] BATTLE_TRANSITION_TASK_DATA =
-{
-    [MUGSHOT_SIDNEY] = TRAINER_PIC_ELITE_FOUR_SIDNEY,
-    [MUGSHOT_PHOEBE] = TRAINER_PIC_ELITE_FOUR_PHOEBE,
-    [MUGSHOT_GLACIA] = TRAINER_PIC_ELITE_FOUR_GLACIA,
-    [MUGSHOT_DRAKE] = TRAINER_PIC_ELITE_FOUR_DRAKE,
-    [MUGSHOT_CHAMPION] = TRAINER_PIC_CHAMPION_WALLACE,
-};
-
-static const s16 sMugshotsOpponentRotationScales[MUGSHOTS_COUNT][2] BATTLE_TRANSITION_TASK_DATA =
-{
-    [MUGSHOT_SIDNEY] = {0x200, 0x200},
-    [MUGSHOT_PHOEBE] = {0x200, 0x200},
-    [MUGSHOT_GLACIA] = {0x1B0, 0x1B0},
-    [MUGSHOT_DRAKE] = {0x1A0, 0x1A0},
-    [MUGSHOT_CHAMPION] = {0x188, 0x188},
-};
-
-static const s16 sMugshotsOpponentCoords[MUGSHOTS_COUNT][2] BATTLE_TRANSITION_TASK_DATA =
-{
-    [MUGSHOT_SIDNEY] = {0, 0},
-    [MUGSHOT_PHOEBE] = {0, 0},
-    [MUGSHOT_GLACIA] = {-4, 4},
-    [MUGSHOT_DRAKE] = {0, 5},
-    [MUGSHOT_CHAMPION] = {-8, 7},
-};
-
-static const TransitionSpriteCallback sMugshotTrainerPicFuncs[] BATTLE_TRANSITION_TASK_DATA =
-{
-    MugshotTrainerPic_Pause,
-    MugshotTrainerPic_Init,
-    MugshotTrainerPic_Slide,
-    MugshotTrainerPic_SlideSlow,
-    MugshotTrainerPic_Pause,
-    MugshotTrainerPic_SlideOffscreen,
-    MugshotTrainerPic_Pause,
-};
-
-#define BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA __attribute__((section(".rodata.battle_transition_frontier_resources"), aligned(4)))
-
-static const u16 sFrontierLogo_Palette[] BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/frontier_logo.png", ".gbapal");
-static const u32 sFrontierLogo_Tileset[] BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/frontier_logo.png", ".4bpp.lz");
-static const u32 sFrontierLogo_Tilemap[] BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/frontier_logo.bin", ".lz");
-static const u16 sFrontierSquares_Palette[] BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/frontier_squares_blanktiles.png", ".gbapal");
-static const u32 sFrontierSquares_FilledBg_Tileset[] BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/frontier_square_1.4bpp", ".lz");
-static const u32 sFrontierSquares_EmptyBg_Tileset[] BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/frontier_square_2.4bpp", ".lz");
-static const u32 sFrontierSquares_Shrink1_Tileset[] BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/frontier_square_3.4bpp", ".lz");
-static const u32 sFrontierSquares_Shrink2_Tileset[] BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/frontier_square_4.4bpp", ".lz");
-static const u32 sFrontierSquares_Tilemap[] BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA = INCBIN_U32("graphics/battle_transitions/frontier_squares.bin");
-
-#undef BATTLE_TRANSITION_FRONTIER_RESOURCES_DATA
-
-#define BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA __attribute__((section(".rodata.battle_transition_legendary_resources"), aligned(4)))
-
-static const u32 sKyogre_Tileset[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/kyogre.png", ".4bpp.lz");
-static const u32 sKyogre_Tilemap[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/kyogre.bin", ".lz");
-static const u32 sGroudon_Tileset[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/groudon.png", ".4bpp.lz");
-static const u32 sGroudon_Tilemap[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/groudon.bin", ".lz");
-static const u16 sKyogre1_Palette[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/kyogre_pt1.pal", ".gbapal");
-static const u16 sKyogre2_Palette[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/kyogre_pt2.pal", ".gbapal");
-static const u16 sGroudon1_Palette[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/groudon_pt1.pal", ".gbapal");
-static const u16 sGroudon2_Palette[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/groudon_pt2.pal", ".gbapal");
-static const u16 sRayquaza_Palette[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/rayquaza.pal", ".gbapal");
-static const u32 sRayquaza_Tileset[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/rayquaza.png", ".4bpp", "-num_tiles 938 -Wnum_tiles");
-static const u32 sRayquaza_Tilemap[] BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA = INCBIN_U32("graphics/battle_transitions/rayquaza.bin");
-
-#undef BATTLE_TRANSITION_LEGENDARY_RESOURCES_DATA
-
-#define BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA __attribute__((section(".rodata.battle_transition_pre_regi_resources"), aligned(4)))
-
-static const u32 sBigPokeball_Tileset[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/big_pokeball.png", ".4bpp");
-static const u32 sPokeballTrail_Tileset[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/pokeball_trail.png", ".4bpp");
-static const u8 sPokeball_Gfx[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U8("graphics/battle_transitions/pokeball.png", ".4bpp");
-static const u32 sEliteFour_Tileset[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/elite_four_bg.png", ".4bpp");
-static const u8 sUnusedBrendan_Gfx[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U8("graphics/battle_transitions/unused_brendan.png", ".4bpp");
-static const u8 sUnusedLass_Gfx[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U8("graphics/battle_transitions/unused_lass.png", ".4bpp");
-static const u32 sShrinkingBoxTileset[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/shrinking_box.png", ".4bpp");
-static const u16 sEvilTeam_Palette[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/evil_team.pal", ".gbapal");
-static const u32 sTeamAqua_Tileset[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/team_aqua.png", ".4bpp.lz");
-static const u32 sTeamAqua_Tilemap[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/team_aqua.bin", ".lz");
-static const u32 sTeamMagma_Tileset[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/team_magma.png", ".4bpp.lz");
-static const u32 sTeamMagma_Tilemap[] BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/team_magma.bin", ".lz");
-
-#undef BATTLE_TRANSITION_PRE_REGI_RESOURCES_DATA
-
-#define BATTLE_TRANSITION_REGIS_RESOURCES_DATA __attribute__((section(".rodata.battle_transition_regis_resources"), aligned(4)))
-
-static const u32 sRegis_Tileset[] BATTLE_TRANSITION_REGIS_RESOURCES_DATA = INCGFX_U32("graphics/battle_transitions/regis.png", ".4bpp", "-num_tiles 53 -Wnum_tiles");
-static const u16 sRegice_Palette[] BATTLE_TRANSITION_REGIS_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/regice.pal", ".gbapal");
-static const u16 sRegisteel_Palette[] BATTLE_TRANSITION_REGIS_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/registeel.pal", ".gbapal");
-static const u16 sRegirock_Palette[] BATTLE_TRANSITION_REGIS_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/regirock.pal", ".gbapal");
-static const u32 sRegice_Tilemap[] BATTLE_TRANSITION_REGIS_RESOURCES_DATA = INCBIN_U32("graphics/battle_transitions/regice.bin");
-static const u32 sRegisteel_Tilemap[] BATTLE_TRANSITION_REGIS_RESOURCES_DATA = INCBIN_U32("graphics/battle_transitions/registeel.bin");
-static const u32 sRegirock_Tilemap[] BATTLE_TRANSITION_REGIS_RESOURCES_DATA = INCBIN_U32("graphics/battle_transitions/regirock.bin");
-static const u16 sUnused_Palette[] BATTLE_TRANSITION_REGIS_RESOURCES_DATA = INCGFX_U16("graphics/battle_transitions/unused.pal", ".gbapal");
-
-#undef BATTLE_TRANSITION_REGIS_RESOURCES_DATA
-
-#define BATTLE_TRANSITION_TILEMAPS_DATA __attribute__((section(".rodata.battle_transition_tilemap_data"), aligned(4)))
-
-static const u16 sBigPokeball_Tilemap[] BATTLE_TRANSITION_TILEMAPS_DATA = INCBIN_U16("graphics/battle_transitions/big_pokeball_map.bin");
-static const u16 sMugshotsTilemap[] BATTLE_TRANSITION_TILEMAPS_DATA = INCBIN_U16("graphics/battle_transitions/elite_four_bg_map.bin");
-
-#undef BATTLE_TRANSITION_TILEMAPS_DATA

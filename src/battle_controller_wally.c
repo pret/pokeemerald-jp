@@ -1482,9 +1482,7 @@ void WallyHandleCmd55(void)
 
 void SpriteCB_Null7(void) {}
 
-#define WALLY_COMMANDS_DATA __attribute__((section(".rodata.wally_commands_data")))
-
-WALLY_COMMANDS_DATA static void (*const sWallyBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
+static void (*const sWallyBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
 {
     [CONTROLLER_GETMONDATA]               = WallyHandleGetMonData,
     [CONTROLLER_GETRAWMONDATA]            = sub_081691C8,

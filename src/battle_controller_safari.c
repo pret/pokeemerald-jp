@@ -24,8 +24,6 @@
 #include "constants/rgb.h"
 #include "constants/songs.h"
 
-#define SAFARI_DISPATCH_DATA __attribute__((section(".rodata.safari_dispatch_data")))
-
 typedef void (*SafariBufferCommandFunc)(void);
 
 void SafariBufferRunCommand(void);
@@ -611,7 +609,7 @@ void SafariHandleCmd55(void)
 void SafariCmdEnd(void) {}
 
 // SafariBufferRunCommand accepts command IDs 0x00 through 0x38.
-SAFARI_DISPATCH_DATA const SafariBufferCommandFunc sSafariBufferCommands[CONTROLLER_TERMINATOR_NOP + 1] =
+const SafariBufferCommandFunc sSafariBufferCommands[CONTROLLER_TERMINATOR_NOP + 1] =
 {
     [CONTROLLER_GETMONDATA]               = SafariHandleGetMonData,
     [CONTROLLER_GETRAWMONDATA]            = SafariHandleGetRawMonData,

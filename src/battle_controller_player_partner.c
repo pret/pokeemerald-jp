@@ -27,8 +27,6 @@
 #include "constants/songs.h"
 #include "constants/trainers.h"
 
-#define PLAYER_PARTNER_DATA __attribute__((section(".rodata.player_partner_data")))
-
 #undef GetMonData
 #define GetMonData GetMonData3
 #define BattlePutTextOnWindow sub_0814FA04
@@ -113,7 +111,7 @@ static void PlayerPartnerDoMoveAnimation(void);
 static void Task_StartSendOutAnim(u8 taskId);
 static void EndDrawPartyStatusSummary(void);
 
-static void (*const sPlayerPartnerBufferCommands[CONTROLLER_CMDS_COUNT])(void) PLAYER_PARTNER_DATA =
+static void (*const sPlayerPartnerBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
 {
     [CONTROLLER_GETMONDATA]               = PlayerPartnerHandleGetMonData,
     [CONTROLLER_GETRAWMONDATA]            = PlayerPartnerHandleGetRawMonData,
@@ -175,7 +173,7 @@ static void (*const sPlayerPartnerBufferCommands[CONTROLLER_CMDS_COUNT])(void) P
 };
 
 // unknown unused data
-static const u8 sUnused[] PLAYER_PARTNER_DATA =
+static const u8 sUnused[] =
 {
     0x83, 0x4d, 0xf3, 0x5f, 0x6f, 0x4f, 0xeb, 0x3e,
     0x67, 0x2e, 0x10, 0x46, 0x8c, 0x3d, 0x28, 0x35,

@@ -38,46 +38,45 @@ static bool8 CirclesSymmetricSpiralInSeq_CreateSprites(struct Task *task);
 static bool8 CirclesSymmetricSpiralInSeq_End(struct Task *task);
 
 #define PALTAG_LOGO_CIRCLES 0x2E90
-#define FRONTIER_CIRCLES_DATA __attribute__((section(".rodata.battle_transition_frontier_circles")))
 
-static const u32 sLogoCenter_Gfx[] FRONTIER_CIRCLES_DATA = INCGFX_U32("graphics/battle_transitions/frontier_logo_center.png", ".4bpp.lz", "-num_tiles 43 -Wnum_tiles");
-static const u32 sLogoCenter_Tilemap[] FRONTIER_CIRCLES_DATA = INCGFX_U32("graphics/battle_transitions/frontier_logo_center.bin", ".lz");
-static const u32 sLogoCircles_Gfx[] FRONTIER_CIRCLES_DATA = INCGFX_U32("graphics/battle_transitions/frontier_logo_circles.png", ".4bpp.lz");
-static const u16 sLogo_Pal[] FRONTIER_CIRCLES_DATA = INCGFX_U16("graphics/battle_transitions/frontier_logo_circles.png", ".gbapal");
-static const u8 sFiller[0x1C0] FRONTIER_CIRCLES_DATA = {0};
+static const u32 sLogoCenter_Gfx[] = INCGFX_U32("graphics/battle_transitions/frontier_logo_center.png", ".4bpp.lz", "-num_tiles 43 -Wnum_tiles");
+static const u32 sLogoCenter_Tilemap[] = INCGFX_U32("graphics/battle_transitions/frontier_logo_center.bin", ".lz");
+static const u32 sLogoCircles_Gfx[] = INCGFX_U32("graphics/battle_transitions/frontier_logo_circles.png", ".4bpp.lz");
+static const u16 sLogo_Pal[] = INCGFX_U16("graphics/battle_transitions/frontier_logo_circles.png", ".gbapal");
+static const u8 sFiller[0x1C0] = {0};
 
-const struct OamData sOamData_LogoCircles FRONTIER_CIRCLES_DATA =
+const struct OamData sOamData_LogoCircles =
 {
     .shape = SPRITE_SHAPE(64x64),
     .size = SPRITE_SIZE(64x64),
     .priority = 1
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_LogoCircles FRONTIER_CIRCLES_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_LogoCircles =
 {
     .data = sLogoCircles_Gfx,
     .size = 0x1800,
     .tag = PALTAG_LOGO_CIRCLES
 };
 
-const struct SpritePalette sSpritePalette_LogoCircles FRONTIER_CIRCLES_DATA =
+const struct SpritePalette sSpritePalette_LogoCircles =
 {
     .data = sLogo_Pal,
     .tag = PALTAG_LOGO_CIRCLES
 };
 
-const union AnimCmd sAnim_LogoCircle_Top[] FRONTIER_CIRCLES_DATA = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-const union AnimCmd sAnim_LogoCircle_Left[] FRONTIER_CIRCLES_DATA = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
-const union AnimCmd sAnim_LogoCircle_Right[] FRONTIER_CIRCLES_DATA = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
+const union AnimCmd sAnim_LogoCircle_Top[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
+const union AnimCmd sAnim_LogoCircle_Left[] = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
+const union AnimCmd sAnim_LogoCircle_Right[] = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
 
-const union AnimCmd *const sAnimTable_LogoCircles[] FRONTIER_CIRCLES_DATA =
+const union AnimCmd *const sAnimTable_LogoCircles[] =
 {
     sAnim_LogoCircle_Top,
     sAnim_LogoCircle_Left,
     sAnim_LogoCircle_Right
 };
 
-const struct SpriteTemplate sSpriteTemplate_LogoCircles FRONTIER_CIRCLES_DATA =
+const struct SpriteTemplate sSpriteTemplate_LogoCircles =
 {
     .tileTag = PALTAG_LOGO_CIRCLES,
     .paletteTag = PALTAG_LOGO_CIRCLES,
@@ -89,7 +88,7 @@ const struct SpriteTemplate sSpriteTemplate_LogoCircles FRONTIER_CIRCLES_DATA =
 };
 
 #define FRONTIER_STATE_TABLE(name, create, end) \
-const TransitionStateFunc name[] FRONTIER_CIRCLES_DATA = \
+const TransitionStateFunc name[] = \
 { Circles_Init, create, WaitForLogoCirclesAnim, FadeInCenterLogoCircle, end }
 
 FRONTIER_STATE_TABLE(sFrontierCirclesMeet_Funcs, CirclesMeet_CreateSprites, CirclesMeet_End);
@@ -102,7 +101,6 @@ FRONTIER_STATE_TABLE(sFrontierCirclesAsymmetricSpiralInSeq_Funcs, CirclesAsymmet
 FRONTIER_STATE_TABLE(sFrontierCirclesSymmetricSpiralInSeq_Funcs, CirclesSymmetricSpiralInSeq_CreateSprites, CirclesSymmetricSpiralInSeq_End);
 
 #undef FRONTIER_STATE_TABLE
-#undef FRONTIER_CIRCLES_DATA
 // Task data
 #define tState           data[0]
 #define tTimer           data[1]

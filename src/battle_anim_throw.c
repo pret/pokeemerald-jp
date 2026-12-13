@@ -20,7 +20,6 @@
 #include "constants/rgb.h"
 #include "constants/songs.h"
 
-#define BATTLE_ANIM_THROW_STATIC_DATA __attribute__((section(".rodata.battle_anim_throw_static_data")))
 #define SPECIAL_FoundBlackGlasses 0x13B
 
 struct CaptureStar
@@ -83,7 +82,7 @@ void sub_08171ACC(struct Sprite *sprite);
 void sub_08170618(u8 *paletteId1, u8 *paletteId2, u8 battler);
 void sub_0817081C(u8 taskId);
 
-BATTLE_ANIM_THROW_STATIC_DATA static const struct CaptureStar sCaptureStars[] =
+static const struct CaptureStar sCaptureStars[] =
 {
     {
         .xOffset = 10,
@@ -115,7 +114,7 @@ BATTLE_ANIM_THROW_STATIC_DATA static const struct CaptureStar sCaptureStars[] =
 #define TAG_PARTICLES_LUXURYBALL  55030
 #define TAG_PARTICLES_PREMIERBALL 55031
 
-BATTLE_ANIM_THROW_STATIC_DATA static const struct CompressedSpriteSheet sBallParticleSpriteSheets[POKEBALL_COUNT] =
+static const struct CompressedSpriteSheet sBallParticleSpriteSheets[POKEBALL_COUNT] =
 {
     [BALL_POKE]    = {gBattleAnimSpriteGfx_Particles, 0x100, TAG_PARTICLES_POKEBALL},
     [BALL_GREAT]   = {gBattleAnimSpriteGfx_Particles, 0x100, TAG_PARTICLES_GREATBALL},
@@ -131,7 +130,7 @@ BATTLE_ANIM_THROW_STATIC_DATA static const struct CompressedSpriteSheet sBallPar
     [BALL_PREMIER] = {gBattleAnimSpriteGfx_Particles, 0x100, TAG_PARTICLES_PREMIERBALL},
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const struct CompressedSpritePalette sBallParticlePalettes[POKEBALL_COUNT] =
+static const struct CompressedSpritePalette sBallParticlePalettes[POKEBALL_COUNT] =
 {
     [BALL_POKE]    = {gBattleAnimSpritePal_CircleImpact, TAG_PARTICLES_POKEBALL},
     [BALL_GREAT]   = {gBattleAnimSpritePal_CircleImpact, TAG_PARTICLES_GREATBALL},
@@ -147,7 +146,7 @@ BATTLE_ANIM_THROW_STATIC_DATA static const struct CompressedSpritePalette sBallP
     [BALL_PREMIER] = {gBattleAnimSpritePal_CircleImpact, TAG_PARTICLES_PREMIERBALL},
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd sAnim_RegularBall[] =
+static const union AnimCmd sAnim_RegularBall[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_FRAME(1, 1),
@@ -158,38 +157,38 @@ BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd sAnim_RegularBall[] =
     ANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd sAnim_MasterBall[] =
+static const union AnimCmd sAnim_MasterBall[] =
 {
     ANIMCMD_FRAME(3, 1),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd sAnim_NetDiveBall[] =
+static const union AnimCmd sAnim_NetDiveBall[] =
 {
     ANIMCMD_FRAME(4, 1),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd sAnim_NestBall[] =
+static const union AnimCmd sAnim_NestBall[] =
 {
     ANIMCMD_FRAME(5, 1),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd sAnim_LuxuryPremierBall[] =
+static const union AnimCmd sAnim_LuxuryPremierBall[] =
 {
     ANIMCMD_FRAME(6, 4),
     ANIMCMD_FRAME(7, 4),
     ANIMCMD_JUMP(0),
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd sAnim_UltraRepeatTimerBall[] =
+static const union AnimCmd sAnim_UltraRepeatTimerBall[] =
 {
     ANIMCMD_FRAME(7, 4),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd *const sAnims_BallParticles[] =
+static const union AnimCmd *const sAnims_BallParticles[] =
 {
     sAnim_RegularBall,
     sAnim_MasterBall,
@@ -199,7 +198,7 @@ BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd *const sAnims_BallParti
     sAnim_UltraRepeatTimerBall,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const u8 sBallParticleAnimNums[POKEBALL_COUNT] =
+static const u8 sBallParticleAnimNums[POKEBALL_COUNT] =
 {
     [BALL_POKE]    = 0,
     [BALL_GREAT]   = 0,
@@ -215,7 +214,7 @@ BATTLE_ANIM_THROW_STATIC_DATA static const u8 sBallParticleAnimNums[POKEBALL_COU
     [BALL_PREMIER] = 4,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const TaskFunc sBallParticleAnimationFuncs[POKEBALL_COUNT] =
+static const TaskFunc sBallParticleAnimationFuncs[POKEBALL_COUNT] =
 {
     [BALL_POKE]    = PokeBallOpenParticleAnimation,
     [BALL_GREAT]   = GreatBallOpenParticleAnimation,
@@ -231,7 +230,7 @@ BATTLE_ANIM_THROW_STATIC_DATA static const TaskFunc sBallParticleAnimationFuncs[
     [BALL_PREMIER] = PremierBallOpenParticleAnimation,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const struct SpriteTemplate sBallParticleSpriteTemplates[POKEBALL_COUNT] =
+static const struct SpriteTemplate sBallParticleSpriteTemplates[POKEBALL_COUNT] =
 {
     [BALL_POKE] = {
         .tileTag = TAG_PARTICLES_POKEBALL,
@@ -343,7 +342,7 @@ BATTLE_ANIM_THROW_STATIC_DATA static const struct SpriteTemplate sBallParticleSp
     },
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA const u16 gBallOpenFadeColors[] =
+const u16 gBallOpenFadeColors[] =
 {
     [BALL_POKE] = RGB(31, 22, 30),
     [BALL_GREAT] = RGB(16, 23, 30),
@@ -369,7 +368,7 @@ BATTLE_ANIM_THROW_STATIC_DATA const u16 gBallOpenFadeColors[] =
     RGB(4, 0, 0),
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA const struct SpriteTemplate gPokeblockSpriteTemplate =
+const struct SpriteTemplate gPokeblockSpriteTemplate =
 {
     .tileTag = ANIM_TAG_POKEBLOCK,
     .paletteTag = ANIM_TAG_POKEBLOCK,
@@ -380,18 +379,18 @@ BATTLE_ANIM_THROW_STATIC_DATA const struct SpriteTemplate gPokeblockSpriteTempla
     .callback = SpriteCB_PokeBlock_Throw,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd sAnim_SafariRock[] =
+static const union AnimCmd sAnim_SafariRock[] =
 {
     ANIMCMD_FRAME(64, 1),
     ANIMCMD_END,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const union AnimCmd *const sAnims_SafariRock[] =
+static const union AnimCmd *const sAnims_SafariRock[] =
 {
     sAnim_SafariRock,
 };
 
-BATTLE_ANIM_THROW_STATIC_DATA static const struct SpriteTemplate sSafariRockSpriteTemplate =
+static const struct SpriteTemplate sSafariRockSpriteTemplate =
 {
     .tileTag = ANIM_TAG_ROCKS,
     .paletteTag = ANIM_TAG_ROCKS,

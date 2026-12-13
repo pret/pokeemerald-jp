@@ -557,10 +557,6 @@ static const u16 sStatusIconColors[5] =
 // 0x294 control/literal layout instead of the ROM-required 0x29c layout.
 
 
-// JP byte-exact safari-ball text rendering on healthboxes (naked asm:
-// JP uses RenderTextHandleBold and GetHealthboxElementGfxPtr, unlike US).
-
-
 // JP 0x08074320: agbcc cannot retain the ROM's r8/r5 loop allocation and
 // OBJ_VRAM0 base sequence (the closest tested C layout was 0xcc, not 0xd0).
 

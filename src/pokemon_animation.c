@@ -1,17 +1,11 @@
 #include "global.h"
-
-extern bool32 sIsSummaryAnim;
-static void (*const sMonAnimFunctions[])(struct Sprite *sprite);
 #include "pokemon_animation.h"
 #include "sprite.h"
 #include "task.h"
 #include "main.h"
 #include "constants/rgb.h"
 
-#define POKEMON_ANIMATION_DATA(name) \
-    __attribute__((section(".rodata.pokemon_animation_" #name), aligned(1)))
-#define POKEMON_ANIMATION_ALIGNED_DATA(name) \
-    __attribute__((section(".rodata.pokemon_animation_" #name), aligned(4)))
+extern bool32 sIsSummaryAnim;
 
 // JP records retain two trailing bytes for their byte-exact four-byte stride.
 struct ShakeYellowFlashData
@@ -21,7 +15,159 @@ struct ShakeYellowFlashData
     u8 unused[2];
 };
 
-static const u8 sSpeciesToBackAnimSet[] POKEMON_ANIMATION_DATA(species_to_back_anim_set) =
+void Anim_CircularStretchTwice(struct Sprite *sprite);
+void Anim_HorizontalVibrate(struct Sprite *sprite);
+void Anim_HorizontalSlide(struct Sprite *sprite);
+void Anim_VerticalSlide(struct Sprite *sprite);
+void Anim_VerticalJumps_Big(struct Sprite *sprite);
+void Anim_VerticalJumpsHorizontalJumps(struct Sprite *sprite);
+void Anim_GrowVibrate(struct Sprite *sprite);
+void Anim_ZigzagFast(struct Sprite *sprite);
+void Anim_HorizontalShake(struct Sprite *sprite);
+void Anim_VerticalShake(struct Sprite *sprite);
+void Anim_CircularVibrate(struct Sprite *sprite);
+void Anim_Twist(struct Sprite *sprite);
+void Anim_Spin_Long(struct Sprite *sprite);
+void Anim_CircleCounterclockwise(struct Sprite *sprite);
+void Anim_GlowBlack(struct Sprite *sprite);
+void Anim_HorizontalStretch(struct Sprite *sprite);
+void Anim_VerticalStretch(struct Sprite *sprite);
+void Anim_VerticalShakeTwice(struct Sprite *sprite);
+void Anim_TipMoveForward(struct Sprite *sprite);
+void Anim_HorizontalPivot(struct Sprite *sprite);
+void Anim_VerticalSlideWobble(struct Sprite *sprite);
+void Anim_RisingWobble(struct Sprite *sprite);
+void Anim_HorizontalSlideWobble(struct Sprite *sprite);
+void Anim_VerticalSquishBounce(struct Sprite *sprite);
+void Anim_ShrinkGrow(struct Sprite *sprite);
+void Anim_BounceRotateToSides(struct Sprite *sprite);
+void Anim_GlowOrange(struct Sprite *sprite);
+void Anim_GlowRed(struct Sprite *sprite);
+void Anim_GlowBlue(struct Sprite *sprite);
+void Anim_GlowYellow(struct Sprite *sprite);
+void Anim_GlowPurple(struct Sprite *sprite);
+void Anim_BackAndLunge(struct Sprite *sprite);
+void Anim_BackFlip(struct Sprite *sprite);
+void Anim_Flicker(struct Sprite *sprite);
+void Anim_BackFlipBig(struct Sprite *sprite);
+void Anim_FrontFlip(struct Sprite *sprite);
+void Anim_TumblingFrontFlip(struct Sprite *sprite);
+void Anim_Figure8(struct Sprite *sprite);
+void Anim_FlashYellow(struct Sprite *sprite);
+void Anim_SwingConcave_FastShort(struct Sprite *sprite);
+void Anim_SwingConvex_FastShort(struct Sprite *sprite);
+void Anim_RotateUpSlamDown(struct Sprite *sprite);
+void Anim_DeepVerticalSquishBounce(struct Sprite *sprite);
+void Anim_HorizontalJumps(struct Sprite *sprite);
+void Anim_HorizontalJumpsVerticalStretch(struct Sprite *sprite);
+void Anim_RotateToSides_Fast(struct Sprite *sprite);
+void Anim_RotateUpToSides(struct Sprite *sprite);
+void Anim_FlickerIncreasing(struct Sprite *sprite);
+void Anim_TipHopForward(struct Sprite *sprite);
+void Anim_PivotShake(struct Sprite *sprite);
+void Anim_TipAndShake(struct Sprite *sprite);
+void Anim_VibrateToCorners(struct Sprite *sprite);
+void Anim_GrowInStages(struct Sprite *sprite);
+void Anim_VerticalSpring(struct Sprite *sprite);
+void Anim_VerticalRepeatedSpring(struct Sprite *sprite);
+void Anim_SpringRising(struct Sprite *sprite);
+void Anim_HorizontalSpring(struct Sprite *sprite);
+void Anim_HorizontalRepeatedSpring_Slow(struct Sprite *sprite);
+void Anim_HorizontalSlideShrink(struct Sprite *sprite);
+void Anim_LungeGrow(struct Sprite *sprite);
+void Anim_CircleIntoBackground(struct Sprite *sprite);
+void Anim_RapidHorizontalHops(struct Sprite *sprite);
+void Anim_FourPetal(struct Sprite *sprite);
+void Anim_VerticalSquishBounce_Slow(struct Sprite *sprite);
+void Anim_HorizontalSlide_Slow(struct Sprite *sprite);
+void Anim_VerticalSlide_Slow(struct Sprite *sprite);
+void Anim_BounceRotateToSides_Small(struct Sprite *sprite);
+void Anim_BounceRotateToSides_Slow(struct Sprite *sprite);
+void Anim_BounceRotateToSides_SmallSlow(struct Sprite *sprite);
+void Anim_ZigzagSlow(struct Sprite *sprite);
+void Anim_HorizontalShake_Slow(struct Sprite *sprite);
+void Anim_VertialShake_Slow(struct Sprite *sprite);
+void Anim_Twist_Twice(struct Sprite *sprite);
+void Anim_CircleCounterclockwise_Slow(struct Sprite *sprite);
+void Anim_VerticalShakeTwice_Slow(struct Sprite *sprite);
+void Anim_VerticalSlideWobble_Small(struct Sprite *sprite);
+void Anim_VerticalJumps_Small(struct Sprite *sprite);
+void Anim_Spin(struct Sprite *sprite);
+void Anim_TumblingFrontFlip_Twice(struct Sprite *sprite);
+void Anim_DeepVerticalSquishBounce_Twice(struct Sprite *sprite);
+void Anim_HorizontalJumpsVerticalStretch_Twice(struct Sprite *sprite);
+void Anim_RotateToSides(struct Sprite *sprite);
+void Anim_RotateToSides_Twice(struct Sprite *sprite);
+void Anim_SwingConcave(struct Sprite *sprite);
+void Anim_SwingConcave_Fast(struct Sprite *sprite);
+void Anim_SwingConvex(struct Sprite *sprite);
+void Anim_SwingConvex_Fast(struct Sprite *sprite);
+void Anim_VerticalShakeBack(struct Sprite *sprite);
+void Anim_VerticalShakeBack_Slow(struct Sprite *sprite);
+void Anim_VerticalShakeHorizontalSlide_Slow(struct Sprite *sprite);
+void Anim_VerticalStretchBothEnds_Slow(struct Sprite *sprite);
+void Anim_HorizontalStretchFar_Slow(struct Sprite *sprite);
+void Anim_VerticalShakeLowTwice(struct Sprite *sprite);
+void Anim_HorizontalShake_Fast(struct Sprite *sprite);
+void Anim_HorizontalSlide_Fast(struct Sprite *sprite);
+void Anim_HorizontalVibrate_Fast(struct Sprite *sprite);
+void Anim_HorizontalVibrate_Fastest(struct Sprite *sprite);
+void Anim_VerticalShakeBack_Fast(struct Sprite *sprite);
+void Anim_VerticalShakeLowTwice_Slow(struct Sprite *sprite);
+void Anim_VerticalShakeLowTwice_Fast(struct Sprite *sprite);
+void Anim_CircleCounterclockwise_Long(struct Sprite *sprite);
+void Anim_GrowStutter_Slow(struct Sprite *sprite);
+void Anim_VerticalShakeHorizontalSlide(struct Sprite *sprite);
+void Anim_VerticalShakeHorizontalSlide_Fast(struct Sprite *sprite);
+void Anim_TriangleDown_Slow(struct Sprite *sprite);
+void Anim_TriangleDown(struct Sprite *sprite);
+void Anim_TriangleDown_Fast(struct Sprite *sprite);
+void Anim_Grow(struct Sprite *sprite);
+void Anim_Grow_Twice(struct Sprite *sprite);
+void Anim_HorizontalSpring_Fast(struct Sprite *sprite);
+void Anim_HorizontalSpring_Slow(struct Sprite *sprite);
+void Anim_HorizontalRepeatedSpring_Fast(struct Sprite *sprite);
+void Anim_HorizontalRepeatedSpring(struct Sprite *sprite);
+void Anim_ShrinkGrow_Fast(struct Sprite *sprite);
+void Anim_ShrinkGrow_Slow(struct Sprite *sprite);
+void Anim_VerticalStretchBothEnds(struct Sprite *sprite);
+void Anim_VerticalStretchBothEnds_Twice(struct Sprite *sprite);
+void Anim_HorizontalStretchFar_Twice(struct Sprite *sprite);
+void Anim_HorizontalStretchFar(struct Sprite *sprite);
+void Anim_GrowStutter_Twice(struct Sprite *sprite);
+void Anim_GrowStutter(struct Sprite *sprite);
+void Anim_ConcaveArcLarge_Slow(struct Sprite *sprite);
+void Anim_ConcaveArcLarge(struct Sprite *sprite);
+void Anim_ConcaveArcLarge_Twice(struct Sprite *sprite);
+void Anim_ConvexDoubleArc_Slow(struct Sprite *sprite);
+void Anim_ConvexDoubleArc(struct Sprite *sprite);
+void Anim_ConvexDoubleArc_Twice(struct Sprite *sprite);
+void Anim_ConcaveArcSmall_Slow(struct Sprite *sprite);
+void Anim_ConcaveArcSmall(struct Sprite *sprite);
+void Anim_ConcaveArcSmall_Twice(struct Sprite *sprite);
+void Anim_HorizontalDip(struct Sprite *sprite);
+void Anim_HorizontalDip_Fast(struct Sprite *sprite);
+void Anim_HorizontalDip_Twice(struct Sprite *sprite);
+void Anim_ShrinkGrowVibrate_Fast(struct Sprite *sprite);
+void Anim_ShrinkGrowVibrate(struct Sprite *sprite);
+void Anim_ShrinkGrowVibrate_Slow(struct Sprite *sprite);
+void Anim_JoltRight_Fast(struct Sprite *sprite);
+void Anim_JoltRight(struct Sprite *sprite);
+void Anim_JoltRight_Slow(struct Sprite *sprite);
+void Anim_ShakeFlashYellow_Fast(struct Sprite *sprite);
+void Anim_ShakeFlashYellow(struct Sprite *sprite);
+void Anim_ShakeFlashYellow_Slow(struct Sprite *sprite);
+void Anim_ShakeGlowRed_Fast(struct Sprite *sprite);
+void Anim_ShakeGlowRed(struct Sprite *sprite);
+void Anim_ShakeGlowRed_Slow(struct Sprite *sprite);
+void Anim_ShakeGlowGreen_Fast(struct Sprite *sprite);
+void Anim_ShakeGlowGreen(struct Sprite *sprite);
+void Anim_ShakeGlowGreen_Slow(struct Sprite *sprite);
+void Anim_ShakeGlowBlue_Fast(struct Sprite *sprite);
+void Anim_ShakeGlowBlue(struct Sprite *sprite);
+void Anim_ShakeGlowBlue_Slow(struct Sprite *sprite);
+
+static const u8 sSpeciesToBackAnimSet[] ALIGNED(1) =
 {
     [SPECIES_BULBASAUR]  = BACK_ANIM_DIP_RIGHT_SIDE,
     [SPECIES_IVYSAUR]    = BACK_ANIM_H_SLIDE,
@@ -412,7 +558,7 @@ static const u8 sSpeciesToBackAnimSet[] POKEMON_ANIMATION_DATA(species_to_back_a
 };
 
 // Equivalent to struct YellowFlashData, but doesn't match as a struct
-static const u8 sYellowFlashData[][2] POKEMON_ANIMATION_DATA(yellow_flash_data) =
+static const u8 sYellowFlashData[][2] ALIGNED(1) =
 {
     {FALSE,  5},
     { TRUE,  1},
@@ -430,7 +576,7 @@ static const u8 sYellowFlashData[][2] POKEMON_ANIMATION_DATA(yellow_flash_data) 
     {FALSE, -1}
 };
 
-static const u8 sVerticalShakeData[][2] POKEMON_ANIMATION_ALIGNED_DATA(vertical_shake_data) =
+static const u8 sVerticalShakeData[][2] ALIGNED(4) =
 {
     { 6, 30 },
     {-2, 15 },
@@ -438,10 +584,165 @@ static const u8 sVerticalShakeData[][2] POKEMON_ANIMATION_ALIGNED_DATA(vertical_
     {-1,  0 },
 };
 
+static void (*const sMonAnimFunctions[])(struct Sprite *sprite) ALIGNED(4) =
+{
+    Anim_VerticalSquishBounce,
+    Anim_CircularStretchTwice,
+    Anim_HorizontalVibrate,
+    Anim_HorizontalSlide,
+    Anim_VerticalSlide,
+    Anim_BounceRotateToSides,
+    Anim_VerticalJumpsHorizontalJumps,
+    Anim_RotateToSides,
+    Anim_RotateToSides_Twice,
+    Anim_GrowVibrate,
+    Anim_ZigzagFast,
+    Anim_SwingConcave,
+    Anim_SwingConcave_Fast,
+    Anim_SwingConvex,
+    Anim_SwingConvex_Fast,
+    Anim_HorizontalShake,
+    Anim_VerticalShake,
+    Anim_CircularVibrate,
+    Anim_Twist,
+    Anim_ShrinkGrow,
+    Anim_CircleCounterclockwise,
+    Anim_GlowBlack,
+    Anim_HorizontalStretch,
+    Anim_VerticalStretch,
+    Anim_RisingWobble,
+    Anim_VerticalShakeTwice,
+    Anim_TipMoveForward,
+    Anim_HorizontalPivot,
+    Anim_VerticalSlideWobble,
+    Anim_HorizontalSlideWobble,
+    Anim_VerticalJumps_Big,
+    Anim_Spin_Long,
+    Anim_GlowOrange,
+    Anim_GlowRed,
+    Anim_GlowBlue,
+    Anim_GlowYellow,
+    Anim_GlowPurple,
+    Anim_BackAndLunge,
+    Anim_BackFlip,
+    Anim_Flicker,
+    Anim_BackFlipBig,
+    Anim_FrontFlip,
+    Anim_TumblingFrontFlip,
+    Anim_Figure8,
+    Anim_FlashYellow,
+    Anim_SwingConcave_FastShort,
+    Anim_SwingConvex_FastShort,
+    Anim_RotateUpSlamDown,
+    Anim_DeepVerticalSquishBounce,
+    Anim_HorizontalJumps,
+    Anim_HorizontalJumpsVerticalStretch,
+    Anim_RotateToSides_Fast,
+    Anim_RotateUpToSides,
+    Anim_FlickerIncreasing,
+    Anim_TipHopForward,
+    Anim_PivotShake,
+    Anim_TipAndShake,
+    Anim_VibrateToCorners,
+    Anim_GrowInStages,
+    Anim_VerticalSpring,
+    Anim_VerticalRepeatedSpring,
+    Anim_SpringRising,
+    Anim_HorizontalSpring,
+    Anim_HorizontalRepeatedSpring_Slow,
+    Anim_HorizontalSlideShrink,
+    Anim_LungeGrow,
+    Anim_CircleIntoBackground,
+    Anim_RapidHorizontalHops,
+    Anim_FourPetal,
+    Anim_VerticalSquishBounce_Slow,
+    Anim_HorizontalSlide_Slow,
+    Anim_VerticalSlide_Slow,
+    Anim_BounceRotateToSides_Small,
+    Anim_BounceRotateToSides_Slow,
+    Anim_BounceRotateToSides_SmallSlow,
+    Anim_ZigzagSlow,
+    Anim_HorizontalShake_Slow,
+    Anim_VertialShake_Slow,
+    Anim_Twist_Twice,
+    Anim_CircleCounterclockwise_Slow,
+    Anim_VerticalShakeTwice_Slow,
+    Anim_VerticalSlideWobble_Small,
+    Anim_VerticalJumps_Small,
+    Anim_Spin,
+    Anim_TumblingFrontFlip_Twice,
+    Anim_DeepVerticalSquishBounce_Twice,
+    Anim_HorizontalJumpsVerticalStretch_Twice,
+    Anim_VerticalShakeBack,
+    Anim_VerticalShakeBack_Slow,
+    Anim_VerticalShakeHorizontalSlide_Slow,
+    Anim_VerticalStretchBothEnds_Slow,
+    Anim_HorizontalStretchFar_Slow,
+    Anim_VerticalShakeLowTwice,
+    Anim_HorizontalShake_Fast,
+    Anim_HorizontalSlide_Fast,
+    Anim_HorizontalVibrate_Fast,
+    Anim_HorizontalVibrate_Fastest,
+    Anim_VerticalShakeBack_Fast,
+    Anim_VerticalShakeLowTwice_Slow,
+    Anim_VerticalShakeLowTwice_Fast,
+    Anim_CircleCounterclockwise_Long,
+    Anim_GrowStutter_Slow,
+    Anim_VerticalShakeHorizontalSlide,
+    Anim_VerticalShakeHorizontalSlide_Fast,
+    Anim_TriangleDown_Slow,
+    Anim_TriangleDown,
+    Anim_TriangleDown_Fast,
+    Anim_Grow,
+    Anim_Grow_Twice,
+    Anim_HorizontalSpring_Fast,
+    Anim_HorizontalSpring_Slow,
+    Anim_HorizontalRepeatedSpring_Fast,
+    Anim_HorizontalRepeatedSpring,
+    Anim_ShrinkGrow_Fast,
+    Anim_ShrinkGrow_Slow,
+    Anim_VerticalStretchBothEnds,
+    Anim_VerticalStretchBothEnds_Twice,
+    Anim_HorizontalStretchFar_Twice,
+    Anim_HorizontalStretchFar,
+    Anim_GrowStutter_Twice,
+    Anim_GrowStutter,
+    Anim_ConcaveArcLarge_Slow,
+    Anim_ConcaveArcLarge,
+    Anim_ConcaveArcLarge_Twice,
+    Anim_ConvexDoubleArc_Slow,
+    Anim_ConvexDoubleArc,
+    Anim_ConvexDoubleArc_Twice,
+    Anim_ConcaveArcSmall_Slow,
+    Anim_ConcaveArcSmall,
+    Anim_ConcaveArcSmall_Twice,
+    Anim_HorizontalDip,
+    Anim_HorizontalDip_Fast,
+    Anim_HorizontalDip_Twice,
+    Anim_ShrinkGrowVibrate_Fast,
+    Anim_ShrinkGrowVibrate,
+    Anim_ShrinkGrowVibrate_Slow,
+    Anim_JoltRight_Fast,
+    Anim_JoltRight,
+    Anim_JoltRight_Slow,
+    Anim_ShakeFlashYellow_Fast,
+    Anim_ShakeFlashYellow,
+    Anim_ShakeFlashYellow_Slow,
+    Anim_ShakeGlowRed_Fast,
+    Anim_ShakeGlowRed,
+    Anim_ShakeGlowRed_Slow,
+    Anim_ShakeGlowGreen_Fast,
+    Anim_ShakeGlowGreen,
+    Anim_ShakeGlowGreen_Slow,
+    Anim_ShakeGlowBlue_Fast,
+    Anim_ShakeGlowBlue,
+    Anim_ShakeGlowBlue_Slow,
+};
+
 // Each back anim set has 3 possible animations depending on nature.
 // Each of the 3 animations is a slight variation of the others.
 // BACK_ANIM_NONE is skipped below. GetSpeciesBackAnimSet subtracts 1 from the back anim id.
-static const u8 sBackAnimationIds[] POKEMON_ANIMATION_DATA(back_animation_ids) =
+static const u8 sBackAnimationIds[] ALIGNED(1) =
 {
     [(BACK_ANIM_H_VIBRATE - 1) * 3]               = ANIM_H_VIBRATE_FASTEST, ANIM_H_VIBRATE_FAST, ANIM_H_VIBRATE,
     [(BACK_ANIM_H_SLIDE - 1) * 3]                 = ANIM_H_SLIDE_FAST, ANIM_H_SLIDE, ANIM_H_SLIDE_SLOW,
@@ -470,7 +771,7 @@ static const u8 sBackAnimationIds[] POKEMON_ANIMATION_DATA(back_animation_ids) =
     [(BACK_ANIM_SHAKE_GLOW_BLUE - 1) * 3]         = ANIM_SHAKE_GLOW_BLUE_FAST, ANIM_SHAKE_GLOW_BLUE, ANIM_SHAKE_GLOW_BLUE_SLOW,
 };
 
-static const u8 sBackAnimNatureModTable[NUM_NATURES] POKEMON_ANIMATION_DATA(back_anim_nature_mod_table) =
+static const u8 sBackAnimNatureModTable[NUM_NATURES] ALIGNED(1) =
 {
     [NATURE_HARDY]   = 0,
     [NATURE_LONELY]  = 2,
@@ -499,25 +800,25 @@ static const u8 sBackAnimNatureModTable[NUM_NATURES] POKEMON_ANIMATION_DATA(back
     [NATURE_QUIRKY]  = 1,
 };
 
-static const union AffineAnimCmd sMonAffineAnim_0[] POKEMON_ANIMATION_ALIGNED_DATA(mon_affine_anim_0) =
+static const union AffineAnimCmd sMonAffineAnim_0[] ALIGNED(4) =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     {AFFINEANIMCMDTYPE_END},
 };
 
-static const union AffineAnimCmd sMonAffineAnim_1[] POKEMON_ANIMATION_ALIGNED_DATA(mon_affine_anim_1) =
+static const union AffineAnimCmd sMonAffineAnim_1[] ALIGNED(4) =
 {
     AFFINEANIMCMD_FRAME(-256, 256, 0, 0),
     {AFFINEANIMCMDTYPE_END},
 };
 
-static const union AffineAnimCmd *const sMonAffineAnims[] POKEMON_ANIMATION_ALIGNED_DATA(mon_affine_anims) =
+static const union AffineAnimCmd *const sMonAffineAnims[] ALIGNED(4) =
 {
     sMonAffineAnim_0,
     sMonAffineAnim_1,
 };
 
-static const s8 sZigzagData[][3] POKEMON_ANIMATION_DATA(zigzag_data) =
+static const s8 sZigzagData[][3] ALIGNED(1) =
 {
     {-1, -1, 6},
     { 2,  0, 6},
@@ -531,7 +832,7 @@ static const s8 sZigzagData[][3] POKEMON_ANIMATION_DATA(zigzag_data) =
     { 0,  0, 0},
 };
 
-static const s8 sBounceRotateToSidesData[][8][3] POKEMON_ANIMATION_DATA(bounce_rotate_to_sides_data) =
+static const s8 sBounceRotateToSidesData[][8][3] ALIGNED(1) =
 {
     {
         { 0,  8,  8},
@@ -555,7 +856,7 @@ static const s8 sBounceRotateToSidesData[][8][3] POKEMON_ANIMATION_DATA(bounce_r
     },
 };
 
-static const s8 sTriangleDownData[][3] POKEMON_ANIMATION_DATA(triangle_down_data) =
+static const s8 sTriangleDownData[][3] ALIGNED(1) =
 {
 //   x    y   timer
     {1,   1, 12},
@@ -565,7 +866,7 @@ static const s8 sTriangleDownData[][3] POKEMON_ANIMATION_DATA(triangle_down_data
 };
 
 
-static const struct ShakeYellowFlashData sShakeYellowFlashData_Fast[] POKEMON_ANIMATION_ALIGNED_DATA(shake_yellow_flash_data_fast) =
+static const struct ShakeYellowFlashData sShakeYellowFlashData_Fast[] ALIGNED(4) =
 {
     {FALSE,  1},
     { TRUE,  2},
@@ -589,7 +890,7 @@ static const struct ShakeYellowFlashData sShakeYellowFlashData_Fast[] POKEMON_AN
     {FALSE, -1},
 };
 
-static const struct ShakeYellowFlashData sShakeYellowFlashData_Normal[] POKEMON_ANIMATION_ALIGNED_DATA(shake_yellow_flash_data_normal) =
+static const struct ShakeYellowFlashData sShakeYellowFlashData_Normal[] ALIGNED(4) =
 {
     {FALSE,  5},
     { TRUE,  1},
@@ -607,7 +908,7 @@ static const struct ShakeYellowFlashData sShakeYellowFlashData_Normal[] POKEMON_
     {FALSE, -1},
 };
 
-static const struct ShakeYellowFlashData sShakeYellowFlashData_Slow[] POKEMON_ANIMATION_ALIGNED_DATA(shake_yellow_flash_data_slow) =
+static const struct ShakeYellowFlashData sShakeYellowFlashData_Slow[] ALIGNED(4) =
 {
     {FALSE,  1},
     { TRUE,  1},
@@ -621,14 +922,14 @@ static const struct ShakeYellowFlashData sShakeYellowFlashData_Slow[] POKEMON_AN
     {FALSE, -1},
 };
 
-static const u8 *const sShakeYellowFlashData[] POKEMON_ANIMATION_ALIGNED_DATA(shake_yellow_flash_data) =
+static const u8 *const sShakeYellowFlashData[] ALIGNED(4) =
 {
     (const u8 *)sShakeYellowFlashData_Fast,
     (const u8 *)sShakeYellowFlashData_Normal,
     (const u8 *)sShakeYellowFlashData_Slow,
 };
 
-static const u16 sShakeGlowColors[] POKEMON_ANIMATION_ALIGNED_DATA(shake_glow_colors) =
+static const u16 sShakeGlowColors[] ALIGNED(4) =
 {
     RGB_RED,
     RGB_GREEN,
@@ -5323,158 +5624,3 @@ void SpriteCB_SetDummyOnAnimEnd(struct Sprite *sprite)
     if (sprite->animEnded)
         sprite->callback = SpriteCallbackDummy;
 }
-
-static void (*const sMonAnimFunctions[])(struct Sprite *sprite) POKEMON_ANIMATION_ALIGNED_DATA(mon_anim_functions) =
-{
-    Anim_VerticalSquishBounce,
-    Anim_CircularStretchTwice,
-    Anim_HorizontalVibrate,
-    Anim_HorizontalSlide,
-    Anim_VerticalSlide,
-    Anim_BounceRotateToSides,
-    Anim_VerticalJumpsHorizontalJumps,
-    Anim_RotateToSides,
-    Anim_RotateToSides_Twice,
-    Anim_GrowVibrate,
-    Anim_ZigzagFast,
-    Anim_SwingConcave,
-    Anim_SwingConcave_Fast,
-    Anim_SwingConvex,
-    Anim_SwingConvex_Fast,
-    Anim_HorizontalShake,
-    Anim_VerticalShake,
-    Anim_CircularVibrate,
-    Anim_Twist,
-    Anim_ShrinkGrow,
-    Anim_CircleCounterclockwise,
-    Anim_GlowBlack,
-    Anim_HorizontalStretch,
-    Anim_VerticalStretch,
-    Anim_RisingWobble,
-    Anim_VerticalShakeTwice,
-    Anim_TipMoveForward,
-    Anim_HorizontalPivot,
-    Anim_VerticalSlideWobble,
-    Anim_HorizontalSlideWobble,
-    Anim_VerticalJumps_Big,
-    Anim_Spin_Long,
-    Anim_GlowOrange,
-    Anim_GlowRed,
-    Anim_GlowBlue,
-    Anim_GlowYellow,
-    Anim_GlowPurple,
-    Anim_BackAndLunge,
-    Anim_BackFlip,
-    Anim_Flicker,
-    Anim_BackFlipBig,
-    Anim_FrontFlip,
-    Anim_TumblingFrontFlip,
-    Anim_Figure8,
-    Anim_FlashYellow,
-    Anim_SwingConcave_FastShort,
-    Anim_SwingConvex_FastShort,
-    Anim_RotateUpSlamDown,
-    Anim_DeepVerticalSquishBounce,
-    Anim_HorizontalJumps,
-    Anim_HorizontalJumpsVerticalStretch,
-    Anim_RotateToSides_Fast,
-    Anim_RotateUpToSides,
-    Anim_FlickerIncreasing,
-    Anim_TipHopForward,
-    Anim_PivotShake,
-    Anim_TipAndShake,
-    Anim_VibrateToCorners,
-    Anim_GrowInStages,
-    Anim_VerticalSpring,
-    Anim_VerticalRepeatedSpring,
-    Anim_SpringRising,
-    Anim_HorizontalSpring,
-    Anim_HorizontalRepeatedSpring_Slow,
-    Anim_HorizontalSlideShrink,
-    Anim_LungeGrow,
-    Anim_CircleIntoBackground,
-    Anim_RapidHorizontalHops,
-    Anim_FourPetal,
-    Anim_VerticalSquishBounce_Slow,
-    Anim_HorizontalSlide_Slow,
-    Anim_VerticalSlide_Slow,
-    Anim_BounceRotateToSides_Small,
-    Anim_BounceRotateToSides_Slow,
-    Anim_BounceRotateToSides_SmallSlow,
-    Anim_ZigzagSlow,
-    Anim_HorizontalShake_Slow,
-    Anim_VertialShake_Slow,
-    Anim_Twist_Twice,
-    Anim_CircleCounterclockwise_Slow,
-    Anim_VerticalShakeTwice_Slow,
-    Anim_VerticalSlideWobble_Small,
-    Anim_VerticalJumps_Small,
-    Anim_Spin,
-    Anim_TumblingFrontFlip_Twice,
-    Anim_DeepVerticalSquishBounce_Twice,
-    Anim_HorizontalJumpsVerticalStretch_Twice,
-    Anim_VerticalShakeBack,
-    Anim_VerticalShakeBack_Slow,
-    Anim_VerticalShakeHorizontalSlide_Slow,
-    Anim_VerticalStretchBothEnds_Slow,
-    Anim_HorizontalStretchFar_Slow,
-    Anim_VerticalShakeLowTwice,
-    Anim_HorizontalShake_Fast,
-    Anim_HorizontalSlide_Fast,
-    Anim_HorizontalVibrate_Fast,
-    Anim_HorizontalVibrate_Fastest,
-    Anim_VerticalShakeBack_Fast,
-    Anim_VerticalShakeLowTwice_Slow,
-    Anim_VerticalShakeLowTwice_Fast,
-    Anim_CircleCounterclockwise_Long,
-    Anim_GrowStutter_Slow,
-    Anim_VerticalShakeHorizontalSlide,
-    Anim_VerticalShakeHorizontalSlide_Fast,
-    Anim_TriangleDown_Slow,
-    Anim_TriangleDown,
-    Anim_TriangleDown_Fast,
-    Anim_Grow,
-    Anim_Grow_Twice,
-    Anim_HorizontalSpring_Fast,
-    Anim_HorizontalSpring_Slow,
-    Anim_HorizontalRepeatedSpring_Fast,
-    Anim_HorizontalRepeatedSpring,
-    Anim_ShrinkGrow_Fast,
-    Anim_ShrinkGrow_Slow,
-    Anim_VerticalStretchBothEnds,
-    Anim_VerticalStretchBothEnds_Twice,
-    Anim_HorizontalStretchFar_Twice,
-    Anim_HorizontalStretchFar,
-    Anim_GrowStutter_Twice,
-    Anim_GrowStutter,
-    Anim_ConcaveArcLarge_Slow,
-    Anim_ConcaveArcLarge,
-    Anim_ConcaveArcLarge_Twice,
-    Anim_ConvexDoubleArc_Slow,
-    Anim_ConvexDoubleArc,
-    Anim_ConvexDoubleArc_Twice,
-    Anim_ConcaveArcSmall_Slow,
-    Anim_ConcaveArcSmall,
-    Anim_ConcaveArcSmall_Twice,
-    Anim_HorizontalDip,
-    Anim_HorizontalDip_Fast,
-    Anim_HorizontalDip_Twice,
-    Anim_ShrinkGrowVibrate_Fast,
-    Anim_ShrinkGrowVibrate,
-    Anim_ShrinkGrowVibrate_Slow,
-    Anim_JoltRight_Fast,
-    Anim_JoltRight,
-    Anim_JoltRight_Slow,
-    Anim_ShakeFlashYellow_Fast,
-    Anim_ShakeFlashYellow,
-    Anim_ShakeFlashYellow_Slow,
-    Anim_ShakeGlowRed_Fast,
-    Anim_ShakeGlowRed,
-    Anim_ShakeGlowRed_Slow,
-    Anim_ShakeGlowGreen_Fast,
-    Anim_ShakeGlowGreen,
-    Anim_ShakeGlowGreen_Slow,
-    Anim_ShakeGlowBlue_Fast,
-    Anim_ShakeGlowBlue,
-    Anim_ShakeGlowBlue_Slow,
-};

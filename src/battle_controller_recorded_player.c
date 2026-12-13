@@ -25,8 +25,6 @@
 #include "constants/battle_anim.h"
 #include "constants/songs.h"
 
-#define RECORDED_PLAYER_COMMANDS __attribute__((section(".rodata.recorded_player_commands")))
-
 #undef GetMonData
 #define GetMonData GetMonData3
 #define BattlePutTextOnWindow sub_0814FA04
@@ -106,7 +104,7 @@ static void RecordedPlayerDoMoveAnimation(void);
 static void Task_StartSendOutAnim(u8 taskId);
 static void EndDrawPartyStatusSummary(void);
 
-static void (*const sRecordedPlayerBufferCommands[CONTROLLER_CMDS_COUNT])(void) RECORDED_PLAYER_COMMANDS =
+static void (*const sRecordedPlayerBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
 {
     [CONTROLLER_GETMONDATA]               = RecordedPlayerHandleGetMonData,
     [CONTROLLER_GETRAWMONDATA]            = RecordedPlayerHandleGetRawMonData,

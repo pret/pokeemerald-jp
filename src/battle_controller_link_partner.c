@@ -99,9 +99,7 @@ static void LinkPartnerDoMoveAnimation(void);
 static void Task_StartSendOutAnim(u8 taskId);
 static void EndDrawPartyStatusSummary(void);
 
-#define LINK_PARTNER_COMMANDS_DATA __attribute__((section(".rodata.link_partner_commands_data")))
-
-LINK_PARTNER_COMMANDS_DATA static void (*const sLinkPartnerBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
+static void (*const sLinkPartnerBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
 {
     [CONTROLLER_GETMONDATA]               = LinkPartnerHandleGetMonData,
     [CONTROLLER_GETRAWMONDATA]            = LinkPartnerHandleGetRawMonData,

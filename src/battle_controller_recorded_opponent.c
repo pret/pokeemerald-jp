@@ -29,8 +29,6 @@
 #include "constants/songs.h"
 #include "constants/trainers.h"
 
-#define RECORDED_OPPONENT_COMMANDS __attribute__((section(".rodata.recorded_opponent_commands")))
-
 #undef GetMonData
 #define GetMonData GetMonData3
 #define RecordedOpponentDummy sub_08186214
@@ -1428,7 +1426,7 @@ static void RecordedOpponentCmdEnd(void)
 {
 }
 
-void (*const gRecordedOpponentBufferCommands[CONTROLLER_CMDS_COUNT])(void) RECORDED_OPPONENT_COMMANDS =
+void (*const gRecordedOpponentBufferCommands[CONTROLLER_CMDS_COUNT])(void) =
 {
     [CONTROLLER_GETMONDATA]               = RecordedOpponentHandleGetMonData,
     [CONTROLLER_GETRAWMONDATA]            = RecordedOpponentHandleGetRawMonData,
