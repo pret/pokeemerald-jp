@@ -1555,7 +1555,7 @@ __attribute__((naked)) void InitSecretBaseDecorationSprites(void)
         "	ldr r2, [r5]\n\t"
         "	ldrb r1, [r2, #5]\n\t"
         "	ldrb r2, [r2, #4]\n\t"
-        "	bl TryOverrideEventObjectTemplateCoords\n\t"
+        "	bl TryOverrideObjectEventTemplateCoords\n\t"
         "	bl CurMapIsSecretBase\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"

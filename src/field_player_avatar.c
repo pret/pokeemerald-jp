@@ -1,24 +1,19 @@
 #include "global.h"
+#include "main.h"
 #include "bike.h"
 #include "event_data.h"
-#include "field_effect_helpers.h"
-#include "field_effect.h"
 #include "event_object_movement.h"
+#include "field_camera.h"
+#include "field_effect.h"
+#include "field_effect_helpers.h"
 #include "field_player_avatar.h"
 #include "fieldmap.h"
-#include "overworld.h"
-#include "random.h"
-#include "rotating_gate.h"
-#include "constants/field_effects.h"
-#include "constants/event_objects.h"
-#include "constants/event_object_movement.h"
-#include "constants/songs.h"
-#include "main.h"
-#include "field_camera.h"
-#include "window.h"
 #include "menu.h"
 #include "metatile_behavior.h"
+#include "overworld.h"
 #include "party_menu.h"
+#include "random.h"
+#include "rotating_gate.h"
 #include "script.h"
 #include "sound.h"
 #include "sprite.h"
@@ -27,249 +22,126 @@
 #include "tv.h"
 #include "wild_encounter.h"
 #include "constants/abilities.h"
+#include "constants/event_objects.h"
+#include "constants/event_object_movement.h"
+#include "constants/field_effects.h"
 #include "constants/items.h"
 #include "constants/moves.h"
+#include "constants/songs.h"
 #include "constants/trainer_types.h"
 
 #define NUM_FORCED_MOVEMENTS 18
 #define NUM_ACRO_BIKE_COLLISIONS 5
-#define tState             data[0]
-#define tBoulderObjId      data[1]
-#define tDirection         data[2]
-#define tStep              data[0]
-#define tFrameCounter      data[1]
-#define tNumDots           data[2]
-#define tDotsRequired      data[3]
-#define tRoundsPlayed      data[12]
-#define tMinRoundsRequired data[13]
-#define tPlayerGfxId       data[14]
-#define tFishingRod        data[15]
-#define FISHING_START_ROUND 3
-#define FISHING_GOT_BITE    6
-#define FISHING_ON_HOOK     9
-#define FISHING_NO_BITE     11
-#define FISHING_GOT_AWAY    12
-#define FISHING_SHOW_RESULT 13
-#define tSpinDelayTimer    data[1]
-#define tSpeed             data[2]
-#define tCurY              data[3]
-#define tDestY             data[4]
-#define tStartDir          data[5]
-#define tPriority          data[6]
-#define tSubpriority       data[7]
-#define tGroundTimer       data[8]
 
 static EWRAM_DATA u8 sSpinStartFacingDir = 0;
 EWRAM_DATA struct ObjectEvent gObjectEvents[OBJECT_EVENTS_COUNT] = {};
 EWRAM_DATA struct PlayerAvatar gPlayerAvatar = {};
 
-void MovementType_Player(struct Sprite *sprite);
-u8 ObjectEventCB2_NoMovement2(void);
-void PlayerStep(u8 direction, u16 newKeys, u16 heldKeys);
-bool8 TryInterruptObjectEventSpecialAnim(struct ObjectEvent *playerObjEvent, u8 direction);
-void npc_clear_strange_bits(struct ObjectEvent *objEvent);
-void MovePlayerAvatarUsingKeypadInput(u8 direction, u16 newKeys, u16 heldKeys);
-void PlayerAllowForcedMovementIfMovingSameDirection(void);
-bool8 TryDoMetatileBehaviorForcedMovement(void);
-u8 GetForcedMovementByMetatileBehavior(void);
-bool8 ForcedMovement_None(void);
-bool8 DoForcedMovement(u8 direction, void (*moveFunc)(u8));
-bool8 DoForcedMovementInCurrentDirection(void (*moveFunc)(u8));
-bool8 ForcedMovement_Slip(void);
-bool8 ForcedMovement_WalkSouth(void);
-bool8 ForcedMovement_WalkNorth(void);
-bool8 ForcedMovement_WalkWest(void);
-bool8 ForcedMovement_WalkEast(void);
-bool8 ForcedMovement_PushedSouthByCurrent(void);
-bool8 ForcedMovement_PushedNorthByCurrent(void);
-bool8 ForcedMovement_PushedWestByCurrent(void);
-bool8 ForcedMovement_PushedEastByCurrent(void);
-bool8 ForcedMovement_Slide(u8 direction, void (*moveFunc)(u8));
-bool8 ForcedMovement_SlideSouth(void);
-bool8 ForcedMovement_SlideNorth(void);
-bool8 ForcedMovement_SlideWest(void);
-bool8 ForcedMovement_SlideEast(void);
-bool8 ForcedMovement_MatJump(void);
-bool8 ForcedMovement_MatSpin(void);
-bool8 ForcedMovement_MuddySlope(void);
-void MovePlayerNotOnBike(u8 direction, u16 heldKeys);
-u8 CheckMovementInputNotOnBike(u8 direction);
-void PlayerNotOnBikeNotMoving(u8 direction, u16 heldKeys);
-void PlayerNotOnBikeTurningInPlace(u8 direction, u16 heldKeys);
-void PlayerNotOnBikeMoving(u8 direction, u16 heldKeys);
-u8 CheckForPlayerAvatarCollision(u8 direction);
-u8 CheckForPlayerAvatarStaticCollision(u8 direction);
-u8 CheckForObjectEventCollision(struct ObjectEvent *objectEvent, s16 x, s16 y, u8 direction, u8 metatileBehavior);
-u8 CheckForObjectEventStaticCollision(struct ObjectEvent *objectEvent, s16 x, s16 y, u8 direction, u8 metatileBehavior);
-bool8 CanStopSurfing(s16 x, s16 y, u8 direction);
-bool8 ShouldJumpLedge(s16 x, s16 y, u8 direction);
-bool8 TryPushBoulder(s16 x, s16 y, u8 direction);
-void CheckAcroBikeCollision(s16 x, s16 y, u8 metatileBehavior, u8 *collision);
-bool8 IsPlayerCollidingWithFarawayIslandMew(u8 direction);
-void SetPlayerAvatarTransitionFlags(u16 transitionFlags);
-void DoPlayerAvatarTransition(void);
-void PlayerAvatarTransition_Dummy(struct ObjectEvent *objEvent);
-void PlayerAvatarTransition_Normal(struct ObjectEvent *objEvent);
-void PlayerAvatarTransition_MachBike(struct ObjectEvent *objEvent);
-void PlayerAvatarTransition_AcroBike(struct ObjectEvent *objEvent);
-void PlayerAvatarTransition_Surfing(struct ObjectEvent *objEvent);
-void PlayerAvatarTransition_Underwater(struct ObjectEvent *objEvent);
-void PlayerAvatarTransition_ReturnToField(struct ObjectEvent *objEvent);
-void UpdatePlayerAvatarTransitionState(void);
-bool8 PlayerAnimIsMultiFrameStationary(void);
-bool8 PlayerAnimIsMultiFrameStationaryAndStateNotTurning(void);
-bool8 PlayerCheckIfAnimFinishedOrInactive(void);
-bool8 PlayerIsAnimActive(void);
-void PlayerSetCopyableMovement(u8 movement);
-u8 PlayerGetCopyableMovement(void);
-void PlayerForceSetHeldMovement(u8 movementActionId);
-void PlayerSetAnimId(u8 movementActionId, u8 copyableMovement);
-void PlayerWalkNormal(u8 direction);
-void PlayerWalkFast(u8 direction);
-void PlayerRideWaterCurrent(u8 direction);
-void PlayerWalkFaster(u8 direction);
-void PlayerRun(u8 direction);
-void PlayerOnBikeCollide(u8 direction);
-void PlayerOnBikeCollideWithFarawayIslandMew(u8 direction);
-void PlayerNotOnBikeCollide(u8 direction);
-void PlayerNotOnBikeCollideWithFarawayIslandMew(u8 direction);
-void PlayerFaceDirection(u8 direction);
-void PlayerTurnInPlace(u8 direction);
-void PlayerJumpLedge(u8 direction);
-void PlayerFreeze(void);
-void PlayerIdleWheelie(u8 direction);
-void PlayerStartWheelie(u8 direction);
-void PlayerEndWheelie(u8 direction);
-void PlayerStandingHoppingWheelie(u8 direction);
-void PlayerMovingHoppingWheelie(u8 direction);
-void PlayerLedgeHoppingWheelie(u8 direction);
-void PlayerAcroTurnJump(u8 direction);
-void PlayerWheelieInPlace(u8 direction);
-void PlayerPopWheelieWhileMoving(u8 direction);
-void PlayerWheelieMove(u8 direction);
-void PlayerEndWheelieWhileMoving(u8 direction);
-void PlayCollisionSoundIfNotFacingWarp(u8 direction);
-void GetXYCoordsOneStepInFrontOfPlayer(s16 *x, s16 *y);
-void PlayerGetDestCoords(s16 *x, s16 *y);
-u8 player_get_pos_including_state_based_drift(s16 *x, s16 *y);
-u8 GetPlayerFacingDirection(void);
-u8 GetPlayerMovementDirection(void);
-u8 PlayerGetElevation(void);
-void MovePlayerToMapCoords(s16 x, s16 y);
-u8 TestPlayerAvatarFlags(u8 flag);
-u8 GetPlayerAvatarFlags(void);
-u8 GetPlayerAvatarSpriteId(void);
-void CancelPlayerForcedMovement(void);
-void StopPlayerAvatar(void);
-u8 GetRivalAvatarGraphicsIdByStateIdAndGender(u8 state, u8 gender);
-u8 GetPlayerAvatarGraphicsIdByStateIdAndGender(u8 state, u8 gender);
-u8 GetFRLGAvatarGraphicsIdByGender(u8 gender);
-u8 GetRSAvatarGraphicsIdByGender(u8 gender);
-u8 GetPlayerAvatarGraphicsIdByStateId(u8 state);
-u8 unref_GetRivalAvatarGenderByGraphicsId(u8 gfxId);
-u8 GetPlayerAvatarGenderByGraphicsId(u8 gfxId);
-bool8 PartyHasMonWithSurf(void);
-bool8 IsPlayerSurfingNorth(void);
-bool8 IsPlayerFacingSurfableFishableWater(void);
-void ClearPlayerAvatarInfo(void);
-void SetPlayerAvatarStateMask(u8 flags);
-u8 GetPlayerAvatarStateTransitionByGraphicsId(u8 graphicsId, u8 gender);
-u8 GetPlayerAvatarGraphicsIdByCurrentState(void);
-void SetPlayerAvatarExtraStateTransition(u8 graphicsId, u8 transitionFlag);
-void InitPlayerAvatar(s16 x, s16 y, u8 direction, u8 gender);
-void SetPlayerInvisibility(bool8 invisible);
-void SetPlayerAvatarFieldMove(void);
-void SetPlayerAvatarFishing(u8 direction);
-void PlayerUseAcroBikeOnBumpySlope(u8 direction);
-void SetPlayerAvatarWatering(u8 direction);
-void HideShowWarpArrow(struct ObjectEvent *objectEvent);
-void StartStrengthAnim(u8 objectEventId, u8 direction);
-void Task_PushBoulder(u8 taskId);
-bool8 PushBoulder_Start(struct Task *task, struct ObjectEvent *player, struct ObjectEvent *boulder);
-bool8 PushBoulder_Move(struct Task *task, struct ObjectEvent *player, struct ObjectEvent *boulder);
-bool8 PushBoulder_End(struct Task *task, struct ObjectEvent *player, struct ObjectEvent *boulder);
-void DoPlayerMatJump(void);
-void DoPlayerAvatarSecretBaseMatJump(u8 taskId);
-u8 PlayerAvatar_DoSecretBaseMatJump(struct Task *task, struct ObjectEvent *objectEvent);
-void DoPlayerMatSpin(void);
-void PlayerAvatar_DoSecretBaseMatSpin(u8 taskId);
-bool8 PlayerAvatar_SecretBaseMatSpinStep0(struct Task *task, struct ObjectEvent *objectEvent);
-bool8 PlayerAvatar_SecretBaseMatSpinStep1(struct Task *task, struct ObjectEvent *objectEvent);
-bool8 PlayerAvatar_SecretBaseMatSpinStep2(struct Task *task, struct ObjectEvent *objectEvent);
-bool8 PlayerAvatar_SecretBaseMatSpinStep3(struct Task *task, struct ObjectEvent *objectEvent);
-void CreateStopSurfingTask(u8 direction);
-void Task_StopSurfingInit(u8 taskId);
-void Task_WaitStopSurfing(u8 taskId);
-void StartFishing(u8 rod);
-void Task_Fishing(u8 taskId);
-bool8 Fishing_Init(struct Task *task);
-bool8 Fishing_GetRodOut(struct Task *task);
-bool8 Fishing_WaitBeforeDots(struct Task *task);
-bool8 Fishing_InitDots(struct Task *task);
-bool8 Fishing_ShowDots(struct Task *task);
-bool8 Fishing_CheckForBite(struct Task *task);
-bool8 Fishing_GotBite(struct Task *task);
-bool8 Fishing_WaitForA(struct Task *task);
-bool8 Fishing_CheckMoreDots(struct Task *task);
-bool8 Fishing_MonOnHook(struct Task *task);
-bool8 Fishing_StartEncounter(struct Task *task);
-bool8 Fishing_NotEvenNibble(struct Task *task);
-bool8 Fishing_GotAway(struct Task *task);
-bool8 Fishing_NoMon(struct Task *task);
-bool8 Fishing_PutRodAway(struct Task *task);
-bool8 Fishing_EndNoMon(struct Task *task);
-void AlignFishingAnimationFrames(void);
-void SetSpinStartFacingDir(u8 direction);
-u8 GetSpinStartFacingDir(void);
-void Task_DoPlayerSpinExit(u8 taskId);
-void DoPlayerSpinEntrance(void);
-bool32 IsPlayerSpinEntranceActive(void);
-void DoPlayerSpinExit(void);
-bool32 IsPlayerSpinExitActive(void);
-void Task_DoPlayerSpinEntrance(u8 taskId);
-u8 TrySpinPlayerForWarp(struct ObjectEvent *object, s16 *delayTimer);
-u8 GetEventObjectIdByXY(s16 x, s16 y);
-void SetSurfBlob_BobState(u8 spriteId, u8 state);
-u8 StartUnderwaterSurfBlobBobbing(u8 spriteId);
-u8 sub_08092CF8(u32 direction); // JP: GetWalkNormalMovementAction
-u8 sub_08092D24(u32 direction); // JP: GetWalkFastMovementAction
-u8 sub_08092D50(u32 direction); // JP: GetRideWaterCurrentMovementAction
-u8 sub_08092D7C(u32 direction); // JP: GetWalkFasterMovementAction
-u8 sub_08092DD4(u32 direction); // JP: GetPlayerRunMovementAction
-u8 sub_08092F08(u32 direction); // JP: GetWalkInPlaceNormalMovementAction
-u8 sub_08092EDC(u32 direction); // JP: GetWalkInPlaceSlowMovementAction
-u8 GetFaceDirectionMovementAction(u32 direction); // JP: GetFaceDirectionMovementAction
-u8 sub_08092F34(u32 direction); // JP: GetWalkInPlaceFastMovementAction
-u8 sub_08092E00(u32 direction); // JP: GetJump2MovementAction
-bool8 IsPlayerNotUsingAcroBikeOnBumpySlope(void);
-void ObjectEventForceSetHeldMovement(struct ObjectEvent *objectEvent, u8 movementActionId);
-u8 sub_08092FB8(u32 direction); // JP: GetAcroWheelieFaceDirectionMovementAction
-u8 sub_08092FE4(u32 direction); // JP: GetAcroPopWheelieFaceDirectionMovementAction
-u8 sub_0809303C(u32 direction); // JP: GetAcroWheelieHopFaceDirectionMovementAction
-u8 sub_08093094(u32 direction); // JP: GetAcroWheelieJumpDirectionMovementAction
-u8 sub_080930C0(u32 direction); // JP: GetAcroWheelieInPlaceDirectionMovementAction
-u8 sub_080930EC(u32 direction); // JP: GetAcroPopWheelieMoveDirectionMovementAction
-u8 sub_08093118(u32 direction); // JP: GetAcroWheelieMoveDirectionMovementAction
-u8 sub_08093144(u32 direction); // JP: GetAcroEndWheelieMoveDirectionMovementAction
-u8 EventObjectExecSingleMovementAction(u32 direction);
-u8 GetAcroEndWheelieFaceDirectionMovementAction(u32 direction);
-void MoveEventObjectToMapCoords(struct ObjectEvent *, s16, s16);
-void SetObjectEventDirection(struct ObjectEvent *, u8);
-u8 GetEventObjectIdByXY(s16, s16);
-u8 SpawnSpecialEventObject(struct ObjectEventTemplate *);
-void ObjectEventTurn(struct ObjectEvent *, u8);
-u8 GetFishingDirectionAnimNumJP(u32) asm("GetWalkInPlaceNormalMovementAction");
-u8 GetAcroWheelieDirectionAnimNumJP(u32) asm("GetSlideMovementAction");
-u8 GetFishingBiteDirectionAnimNumJP(u32) asm("GetWalkNormalMovementAction");
-u8 GetFishingNoCatchDirectionAnimNumJP(u32) asm("GetWalkInPlaceSlowMovementAction");
-u8 GetWalkInPlaceNormalMovementActionJP(u32) asm("sub_08092F08");
-u8 GetWalkSlowMovementActionJP(u32) asm("sub_08092CCC");
-u8 GetJumpSpecialMovementActionJP(u32) asm("sub_08092EB0");
-void CameraObjectFreezeJP(void) asm("CameraObjectReset2");
-void LoadMessageBoxAndFrameGfxJP(u8, bool8) asm("sub_08197650");
-void RecordFishingAttemptForTVJP(bool8) asm("sub_080EE470");
+// static declarations
+static u8 ObjectEventCB2_NoMovement2(void);
+static bool8 TryInterruptObjectEventSpecialAnim(struct ObjectEvent *, u8);
+static void npc_clear_strange_bits(struct ObjectEvent *);
+static void MovePlayerAvatarUsingKeypadInput(u8, u16, u16);
+static void PlayerAllowForcedMovementIfMovingSameDirection(void);
+static bool8 TryDoMetatileBehaviorForcedMovement(void);
+static u8 GetForcedMovementByMetatileBehavior(void);
 
-bool8 (*const sForcedMovementTestFuncs[NUM_FORCED_MOVEMENTS])(u8) =
+static bool8 ForcedMovement_None(void);
+static bool8 ForcedMovement_Slip(void);
+static bool8 ForcedMovement_WalkSouth(void);
+static bool8 ForcedMovement_WalkNorth(void);
+static bool8 ForcedMovement_WalkWest(void);
+static bool8 ForcedMovement_WalkEast(void);
+static bool8 ForcedMovement_PushedSouthByCurrent(void);
+static bool8 ForcedMovement_PushedNorthByCurrent(void);
+static bool8 ForcedMovement_PushedWestByCurrent(void);
+static bool8 ForcedMovement_PushedEastByCurrent(void);
+static bool8 ForcedMovement_SlideSouth(void);
+static bool8 ForcedMovement_SlideNorth(void);
+static bool8 ForcedMovement_SlideWest(void);
+static bool8 ForcedMovement_SlideEast(void);
+static bool8 ForcedMovement_MatJump(void);
+static bool8 ForcedMovement_MatSpin(void);
+static bool8 ForcedMovement_MuddySlope(void);
+
+static void MovePlayerNotOnBike(u8, u16);
+static u8 CheckMovementInputNotOnBike(u8);
+static void PlayerNotOnBikeNotMoving(u8, u16);
+static void PlayerNotOnBikeTurningInPlace(u8, u16);
+static void PlayerNotOnBikeMoving(u8, u16);
+static u8 CheckForPlayerAvatarCollision(u8);
+static u8 CheckForPlayerAvatarStaticCollision(u8);
+static u8 CheckForObjectEventStaticCollision(struct ObjectEvent *, s16, s16, u8, u8);
+static bool8 CanStopSurfing(s16, s16, u8);
+static bool8 ShouldJumpLedge(s16, s16, u8);
+static bool8 TryPushBoulder(s16, s16, u8);
+static void CheckAcroBikeCollision(s16, s16, u8, u8 *);
+
+static void DoPlayerAvatarTransition(void);
+static void PlayerAvatarTransition_Dummy(struct ObjectEvent *);
+static void PlayerAvatarTransition_Normal(struct ObjectEvent *);
+static void PlayerAvatarTransition_MachBike(struct ObjectEvent *);
+static void PlayerAvatarTransition_AcroBike(struct ObjectEvent *);
+static void PlayerAvatarTransition_Surfing(struct ObjectEvent *);
+static void PlayerAvatarTransition_Underwater(struct ObjectEvent *);
+static void PlayerAvatarTransition_ReturnToField(struct ObjectEvent *);
+
+static bool8 PlayerAnimIsMultiFrameStationary(void);
+static bool8 PlayerAnimIsMultiFrameStationaryAndStateNotTurning(void);
+static bool8 PlayerIsAnimActive(void);
+static bool8 PlayerCheckIfAnimFinishedOrInactive(void);
+
+static void PlayerRun(u8);
+static void PlayerNotOnBikeCollide(u8);
+static void PlayerNotOnBikeCollideWithFarawayIslandMew(u8);
+
+static void PlayCollisionSoundIfNotFacingWarp(u8);
+
+static void HideShowWarpArrow(struct ObjectEvent *);
+
+static void StartStrengthAnim(u8, u8);
+static void Task_PushBoulder(u8);
+static bool8 PushBoulder_Start(struct Task *, struct ObjectEvent *, struct ObjectEvent *);
+static bool8 PushBoulder_Move(struct Task *, struct ObjectEvent *, struct ObjectEvent *);
+static bool8 PushBoulder_End(struct Task *, struct ObjectEvent *, struct ObjectEvent *);
+
+static void DoPlayerMatJump(void);
+static void DoPlayerAvatarSecretBaseMatJump(u8);
+static u8 PlayerAvatar_DoSecretBaseMatJump(struct Task *, struct ObjectEvent *);
+
+static void DoPlayerMatSpin(void);
+static void PlayerAvatar_DoSecretBaseMatSpin(u8);
+static bool8 PlayerAvatar_SecretBaseMatSpinStep0(struct Task *, struct ObjectEvent *);
+static bool8 PlayerAvatar_SecretBaseMatSpinStep1(struct Task *, struct ObjectEvent *);
+static bool8 PlayerAvatar_SecretBaseMatSpinStep2(struct Task *, struct ObjectEvent *);
+static bool8 PlayerAvatar_SecretBaseMatSpinStep3(struct Task *, struct ObjectEvent *);
+
+static void CreateStopSurfingTask(u8);
+static void Task_StopSurfingInit(u8);
+static void Task_WaitStopSurfing(u8);
+
+static void Task_Fishing(u8);
+static u8 Fishing_Init(struct Task *);
+static u8 Fishing_GetRodOut(struct Task *);
+static u8 Fishing_WaitBeforeDots(struct Task *);
+static u8 Fishing_InitDots(struct Task *);
+static u8 Fishing_ShowDots(struct Task *);
+static u8 Fishing_CheckForBite(struct Task *);
+static u8 Fishing_GotBite(struct Task *);
+static u8 Fishing_WaitForA(struct Task *);
+static u8 Fishing_CheckMoreDots(struct Task *);
+static u8 Fishing_MonOnHook(struct Task *);
+static u8 Fishing_StartEncounter(struct Task *);
+static u8 Fishing_NotEvenNibble(struct Task *);
+static u8 Fishing_GotAway(struct Task *);
+static u8 Fishing_NoMon(struct Task *);
+static u8 Fishing_PutRodAway(struct Task *);
+static u8 Fishing_EndNoMon(struct Task *);
+static void AlignFishingAnimationFrames(void);
+
+static u8 TrySpinPlayerForWarp(struct ObjectEvent *, s16 *);
+
+static bool8 (*const sForcedMovementTestFuncs[NUM_FORCED_MOVEMENTS])(u8) =
 {
     MetatileBehavior_IsTrickHouseSlipperyFloor,
     MetatileBehavior_IsIce_2,
@@ -291,7 +163,8 @@ bool8 (*const sForcedMovementTestFuncs[NUM_FORCED_MOVEMENTS])(u8) =
     MetatileBehavior_IsMuddySlope,
 };
 
-bool8 (*const sForcedMovementFuncs[NUM_FORCED_MOVEMENTS + 1])(void) =
+// + 1 for ForcedMovement_None, which is excluded above
+static bool8 (*const sForcedMovementFuncs[NUM_FORCED_MOVEMENTS + 1])(void) =
 {
     ForcedMovement_None,
     ForcedMovement_Slip,
@@ -314,14 +187,14 @@ bool8 (*const sForcedMovementFuncs[NUM_FORCED_MOVEMENTS + 1])(void) =
     ForcedMovement_MuddySlope,
 };
 
-void (*const sPlayerNotOnBikeFuncs[])(u8, u16) =
+static void (*const sPlayerNotOnBikeFuncs[])(u8, u16) =
 {
     [NOT_MOVING]     = PlayerNotOnBikeNotMoving,
     [TURN_DIRECTION] = PlayerNotOnBikeTurningInPlace,
     [MOVING]         = PlayerNotOnBikeMoving,
 };
 
-bool8 (*const sAcroBikeTrickMetatiles[NUM_ACRO_BIKE_COLLISIONS])(u8) =
+static bool8 (*const sAcroBikeTrickMetatiles[NUM_ACRO_BIKE_COLLISIONS])(u8) =
 {
     MetatileBehavior_IsBumpySlope,
     MetatileBehavior_IsIsolatedVerticalRail,
@@ -330,7 +203,7 @@ bool8 (*const sAcroBikeTrickMetatiles[NUM_ACRO_BIKE_COLLISIONS])(u8) =
     MetatileBehavior_IsHorizontalRail,
 };
 
-const u8 sAcroBikeTrickCollisionTypes[NUM_ACRO_BIKE_COLLISIONS] = {
+static const u8 sAcroBikeTrickCollisionTypes[NUM_ACRO_BIKE_COLLISIONS] = {
     COLLISION_WHEELIE_HOP,
     COLLISION_ISOLATED_VERTICAL_RAIL,
     COLLISION_ISOLATED_HORIZONTAL_RAIL,
@@ -338,7 +211,7 @@ const u8 sAcroBikeTrickCollisionTypes[NUM_ACRO_BIKE_COLLISIONS] = {
     COLLISION_HORIZONTAL_RAIL,
 };
 
-void (*const sPlayerAvatarTransitionFuncs[])(struct ObjectEvent *) =
+static void (*const sPlayerAvatarTransitionFuncs[])(struct ObjectEvent *) =
 {
     [PLAYER_AVATAR_STATE_NORMAL]     = PlayerAvatarTransition_Normal,
     [PLAYER_AVATAR_STATE_MACH_BIKE]  = PlayerAvatarTransition_MachBike,
@@ -350,7 +223,7 @@ void (*const sPlayerAvatarTransitionFuncs[])(struct ObjectEvent *) =
     [PLAYER_AVATAR_STATE_WATERING]   = PlayerAvatarTransition_Dummy,
 };
 
-bool8 (*const sArrowWarpMetatileBehaviorChecks[])(u8) =
+static bool8 (*const sArrowWarpMetatileBehaviorChecks[])(u8) =
 {
     [DIR_SOUTH - 1] = MetatileBehavior_IsSouthArrowWarp,
     [DIR_NORTH - 1] = MetatileBehavior_IsNorthArrowWarp,
@@ -358,7 +231,7 @@ bool8 (*const sArrowWarpMetatileBehaviorChecks[])(u8) =
     [DIR_EAST - 1]  = MetatileBehavior_IsEastArrowWarp,
 };
 
-const u8 sRivalAvatarGfxIds[][GENDER_COUNT] =
+static const u8 sRivalAvatarGfxIds[][GENDER_COUNT] =
 {
     [PLAYER_AVATAR_STATE_NORMAL]     = {OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL,     OBJ_EVENT_GFX_RIVAL_MAY_NORMAL},
     [PLAYER_AVATAR_STATE_MACH_BIKE]  = {OBJ_EVENT_GFX_RIVAL_BRENDAN_MACH_BIKE,  OBJ_EVENT_GFX_RIVAL_MAY_MACH_BIKE},
@@ -370,7 +243,7 @@ const u8 sRivalAvatarGfxIds[][GENDER_COUNT] =
     [PLAYER_AVATAR_STATE_WATERING]   = {OBJ_EVENT_GFX_BRENDAN_WATERING,         OBJ_EVENT_GFX_MAY_WATERING}
 };
 
-const u8 sPlayerAvatarGfxIds[][GENDER_COUNT] =
+static const u8 sPlayerAvatarGfxIds[][GENDER_COUNT] =
 {
     [PLAYER_AVATAR_STATE_NORMAL]     = {OBJ_EVENT_GFX_BRENDAN_NORMAL,     OBJ_EVENT_GFX_MAY_NORMAL},
     [PLAYER_AVATAR_STATE_MACH_BIKE]  = {OBJ_EVENT_GFX_BRENDAN_MACH_BIKE,  OBJ_EVENT_GFX_MAY_MACH_BIKE},
@@ -382,19 +255,23 @@ const u8 sPlayerAvatarGfxIds[][GENDER_COUNT] =
     [PLAYER_AVATAR_STATE_WATERING]   = {OBJ_EVENT_GFX_BRENDAN_WATERING,   OBJ_EVENT_GFX_MAY_WATERING},
 };
 
-const u8 sFRLGAvatarGfxIds[GENDER_COUNT] =
+static const u8 sFRLGAvatarGfxIds[GENDER_COUNT] =
 {
     [MALE]   = OBJ_EVENT_GFX_RED,
     [FEMALE] = OBJ_EVENT_GFX_LEAF
 };
 
-const u8 sRSAvatarGfxIds[GENDER_COUNT] =
+static const u8 sRSAvatarGfxIds[GENDER_COUNT] =
 {
     [MALE]   = OBJ_EVENT_GFX_LINK_RS_BRENDAN,
     [FEMALE] = OBJ_EVENT_GFX_LINK_RS_MAY
 };
 
-const u8 sPlayerAvatarGfxToStateFlag[GENDER_COUNT][5][2] =
+static const struct __attribute__((packed))
+{
+    u8 graphicsId;
+    u8 playerFlag;
+} sPlayerAvatarGfxToStateFlag[GENDER_COUNT][5] =
 {
     [MALE] =
     {
@@ -414,7 +291,7 @@ const u8 sPlayerAvatarGfxToStateFlag[GENDER_COUNT][5][2] =
     }
 };
 
-bool8 (*const sArrowWarpMetatileBehaviorChecks2[])(u8) =  //Duplicate of sArrowWarpMetatileBehaviorChecks
+static bool8 (*const sArrowWarpMetatileBehaviorChecks2[])(u8) =  //Duplicate of sArrowWarpMetatileBehaviorChecks
 {
     [DIR_SOUTH - 1] = MetatileBehavior_IsSouthArrowWarp,
     [DIR_NORTH - 1] = MetatileBehavior_IsNorthArrowWarp,
@@ -422,19 +299,19 @@ bool8 (*const sArrowWarpMetatileBehaviorChecks2[])(u8) =  //Duplicate of sArrowW
     [DIR_EAST - 1]  = MetatileBehavior_IsEastArrowWarp,
 };
 
-bool8 (*const sPushBoulderFuncs[])(struct Task *, struct ObjectEvent *, struct ObjectEvent *) =
+static bool8 (*const sPushBoulderFuncs[])(struct Task *, struct ObjectEvent *, struct ObjectEvent *) =
 {
     PushBoulder_Start,
     PushBoulder_Move,
     PushBoulder_End,
 };
 
-bool8 (*const sPlayerAvatarSecretBaseMatJump[])(struct Task *, struct ObjectEvent *) =
+static bool8 (*const sPlayerAvatarSecretBaseMatJump[])(struct Task *, struct ObjectEvent *) =
 {
     PlayerAvatar_DoSecretBaseMatJump,
 };
 
-bool8 (*const sPlayerAvatarSecretBaseMatSpin[])(struct Task *, struct ObjectEvent *) =
+static bool8 (*const sPlayerAvatarSecretBaseMatSpin[])(struct Task *, struct ObjectEvent *) =
 {
     PlayerAvatar_SecretBaseMatSpinStep0,
     PlayerAvatar_SecretBaseMatSpinStep1,
@@ -442,47 +319,12 @@ bool8 (*const sPlayerAvatarSecretBaseMatSpin[])(struct Task *, struct ObjectEven
     PlayerAvatar_SecretBaseMatSpinStep3,
 };
 
-const u8 sSecretBaseMatSpinDirections[] = {DIR_WEST, DIR_EAST, DIR_NORTH, DIR_SOUTH};
-
-const u8 sSecretBaseMatSpinActions[] =
-{
-    MOVEMENT_ACTION_DELAY_1,
-    MOVEMENT_ACTION_DELAY_1,
-    MOVEMENT_ACTION_DELAY_2,
-    MOVEMENT_ACTION_DELAY_4,
-    MOVEMENT_ACTION_DELAY_8,
-};
-
-bool8 (*const sFishingStateFuncs[])(struct Task *) =
-{
-    Fishing_Init,
-    Fishing_GetRodOut,
-    Fishing_WaitBeforeDots,
-    Fishing_InitDots,
-    Fishing_ShowDots,
-    Fishing_CheckForBite,
-    Fishing_GotBite,
-    Fishing_WaitForA,
-    Fishing_CheckMoreDots,
-    Fishing_MonOnHook,
-    Fishing_StartEncounter,
-    Fishing_NotEvenNibble,
-    Fishing_GotAway,
-    Fishing_NoMon,
-    Fishing_PutRodAway,
-    Fishing_EndNoMon,
-};
-
-const s16 sFishingMinRounds1[] = {1, 1, 1};
-
-const s16 sFishingMinRounds2[] = {1, 3, 6};
-
 void MovementType_Player(struct Sprite *sprite)
 {
     UpdateObjectEventCurrentMovement(&gObjectEvents[sprite->data[0]], sprite, (bool8 (*)(struct ObjectEvent *, struct Sprite *))ObjectEventCB2_NoMovement2);
 }
 
-u8 ObjectEventCB2_NoMovement2(void)
+static u8 ObjectEventCB2_NoMovement2(void)
 {
     return 0;
 }
@@ -508,7 +350,7 @@ void PlayerStep(u8 direction, u16 newKeys, u16 heldKeys)
     }
 }
 
-bool8 TryInterruptObjectEventSpecialAnim(struct ObjectEvent *playerObjEvent, u8 direction)
+static bool8 TryInterruptObjectEventSpecialAnim(struct ObjectEvent *playerObjEvent, u8 direction)
 {
     if (ObjectEventIsMovementOverridden(playerObjEvent)
      && !ObjectEventClearHeldMovementIfFinished(playerObjEvent))
@@ -540,7 +382,7 @@ bool8 TryInterruptObjectEventSpecialAnim(struct ObjectEvent *playerObjEvent, u8 
     return FALSE;
 }
 
-void npc_clear_strange_bits(struct ObjectEvent *objEvent)
+static void npc_clear_strange_bits(struct ObjectEvent *objEvent)
 {
     objEvent->inanimate = FALSE;
     objEvent->disableAnim = FALSE;
@@ -548,7 +390,7 @@ void npc_clear_strange_bits(struct ObjectEvent *objEvent)
     gPlayerAvatar.flags &= ~PLAYER_AVATAR_FLAG_DASH;
 }
 
-void MovePlayerAvatarUsingKeypadInput(u8 direction, u16 newKeys, u16 heldKeys)
+static void MovePlayerAvatarUsingKeypadInput(u8 direction, u16 newKeys, u16 heldKeys)
 {
     if (gPlayerAvatar.flags & (PLAYER_AVATAR_FLAG_MACH_BIKE | PLAYER_AVATAR_FLAG_ACRO_BIKE))
         MovePlayerOnBike(direction, newKeys, heldKeys);
@@ -556,18 +398,18 @@ void MovePlayerAvatarUsingKeypadInput(u8 direction, u16 newKeys, u16 heldKeys)
         MovePlayerNotOnBike(direction, heldKeys);
 }
 
-void PlayerAllowForcedMovementIfMovingSameDirection(void)
+static void PlayerAllowForcedMovementIfMovingSameDirection(void)
 {
     if (gPlayerAvatar.runningState == MOVING)
         gPlayerAvatar.flags &= ~PLAYER_AVATAR_FLAG_CONTROLLABLE;
 }
 
-bool8 TryDoMetatileBehaviorForcedMovement(void)
+static bool8 TryDoMetatileBehaviorForcedMovement(void)
 {
     return sForcedMovementFuncs[GetForcedMovementByMetatileBehavior()]();
 }
 
-u8 GetForcedMovementByMetatileBehavior(void)
+static u8 GetForcedMovementByMetatileBehavior(void)
 {
     u8 i;
 
@@ -584,7 +426,7 @@ u8 GetForcedMovementByMetatileBehavior(void)
     return 0;
 }
 
-bool8 ForcedMovement_None(void)
+static bool8 ForcedMovement_None(void)
 {
     if (gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_FORCED_MOVE)
     {
@@ -598,7 +440,7 @@ bool8 ForcedMovement_None(void)
     return FALSE;
 }
 
-bool8 DoForcedMovement(u8 direction, void (*moveFunc)(u8))
+static bool8 DoForcedMovement(u8 direction, void (*moveFunc)(u8))
 {
     struct PlayerAvatar *playerAvatar = &gPlayerAvatar;
     u8 collision = CheckForPlayerAvatarCollision(direction);
@@ -628,7 +470,7 @@ bool8 DoForcedMovement(u8 direction, void (*moveFunc)(u8))
     }
 }
 
-bool8 DoForcedMovementInCurrentDirection(void (*moveFunc)(u8))
+static bool8 DoForcedMovementInCurrentDirection(void (*moveFunc)(u8))
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -636,52 +478,52 @@ bool8 DoForcedMovementInCurrentDirection(void (*moveFunc)(u8))
     return DoForcedMovement(playerObjEvent->movementDirection, moveFunc);
 }
 
-bool8 ForcedMovement_Slip(void)
+static bool8 ForcedMovement_Slip(void)
 {
     return DoForcedMovementInCurrentDirection(PlayerWalkFast);
 }
 
-bool8 ForcedMovement_WalkSouth(void)
+static bool8 ForcedMovement_WalkSouth(void)
 {
     return DoForcedMovement(DIR_SOUTH, PlayerWalkNormal);
 }
 
-bool8 ForcedMovement_WalkNorth(void)
+static bool8 ForcedMovement_WalkNorth(void)
 {
     return DoForcedMovement(DIR_NORTH, PlayerWalkNormal);
 }
 
-bool8 ForcedMovement_WalkWest(void)
+static bool8 ForcedMovement_WalkWest(void)
 {
     return DoForcedMovement(DIR_WEST, PlayerWalkNormal);
 }
 
-bool8 ForcedMovement_WalkEast(void)
+static bool8 ForcedMovement_WalkEast(void)
 {
     return DoForcedMovement(DIR_EAST, PlayerWalkNormal);
 }
 
-bool8 ForcedMovement_PushedSouthByCurrent(void)
+static bool8 ForcedMovement_PushedSouthByCurrent(void)
 {
     return DoForcedMovement(DIR_SOUTH, PlayerRideWaterCurrent);
 }
 
-bool8 ForcedMovement_PushedNorthByCurrent(void)
+static bool8 ForcedMovement_PushedNorthByCurrent(void)
 {
     return DoForcedMovement(DIR_NORTH, PlayerRideWaterCurrent);
 }
 
-bool8 ForcedMovement_PushedWestByCurrent(void)
+static bool8 ForcedMovement_PushedWestByCurrent(void)
 {
     return DoForcedMovement(DIR_WEST, PlayerRideWaterCurrent);
 }
 
-bool8 ForcedMovement_PushedEastByCurrent(void)
+static bool8 ForcedMovement_PushedEastByCurrent(void)
 {
     return DoForcedMovement(DIR_EAST, PlayerRideWaterCurrent);
 }
 
-bool8 ForcedMovement_Slide(u8 direction, void (*moveFunc)(u8))
+static bool8 ForcedMovement_Slide(u8 direction, void (*moveFunc)(u8))
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -690,39 +532,39 @@ bool8 ForcedMovement_Slide(u8 direction, void (*moveFunc)(u8))
     return DoForcedMovement(direction, moveFunc);
 }
 
-bool8 ForcedMovement_SlideSouth(void)
+static bool8 ForcedMovement_SlideSouth(void)
 {
     return ForcedMovement_Slide(DIR_SOUTH, PlayerWalkFast);
 }
 
-bool8 ForcedMovement_SlideNorth(void)
+static bool8 ForcedMovement_SlideNorth(void)
 {
     return ForcedMovement_Slide(DIR_NORTH, PlayerWalkFast);
 }
 
-bool8 ForcedMovement_SlideWest(void)
+static bool8 ForcedMovement_SlideWest(void)
 {
     return ForcedMovement_Slide(DIR_WEST, PlayerWalkFast);
 }
 
-bool8 ForcedMovement_SlideEast(void)
+static bool8 ForcedMovement_SlideEast(void)
 {
     return ForcedMovement_Slide(DIR_EAST, PlayerWalkFast);
 }
 
-bool8 ForcedMovement_MatJump(void) // JP: mat jump
+static bool8 ForcedMovement_MatJump(void)
 {
     DoPlayerMatJump();
     return TRUE;
 }
 
-bool8 ForcedMovement_MatSpin(void) // JP: mat spin
+static bool8 ForcedMovement_MatSpin(void)
 {
     DoPlayerMatSpin();
     return TRUE;
 }
 
-bool8 ForcedMovement_MuddySlope(void)
+static bool8 ForcedMovement_MuddySlope(void)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -732,15 +574,18 @@ bool8 ForcedMovement_MuddySlope(void)
         playerObjEvent->facingDirectionLocked = TRUE;
         return DoForcedMovement(DIR_SOUTH, PlayerWalkFast);
     }
-    return FALSE;
+    else
+    {
+        return FALSE;
+    }
 }
 
-void MovePlayerNotOnBike(u8 direction, u16 heldKeys)
+static void MovePlayerNotOnBike(u8 direction, u16 heldKeys)
 {
     sPlayerNotOnBikeFuncs[CheckMovementInputNotOnBike(direction)](direction, heldKeys);
 }
 
-u8 CheckMovementInputNotOnBike(u8 direction)
+static u8 CheckMovementInputNotOnBike(u8 direction)
 {
     if (direction == DIR_NONE)
         return gPlayerAvatar.runningState = NOT_MOVING;
@@ -750,17 +595,17 @@ u8 CheckMovementInputNotOnBike(u8 direction)
         return gPlayerAvatar.runningState = MOVING;
 }
 
-void PlayerNotOnBikeNotMoving(u8 direction, u16 heldKeys)
+static void PlayerNotOnBikeNotMoving(u8 direction, u16 heldKeys)
 {
     PlayerFaceDirection(GetPlayerFacingDirection());
 }
 
-void PlayerNotOnBikeTurningInPlace(u8 direction, u16 heldKeys)
+static void PlayerNotOnBikeTurningInPlace(u8 direction, u16 heldKeys)
 {
     PlayerTurnInPlace(direction);
 }
 
-void PlayerNotOnBikeMoving(u8 direction, u16 heldKeys)
+static void PlayerNotOnBikeMoving(u8 direction, u16 heldKeys)
 {
     u8 collision = CheckForPlayerAvatarCollision(direction);
 
@@ -778,9 +623,24 @@ void PlayerNotOnBikeMoving(u8 direction, u16 heldKeys)
         }
         else
         {
-            // JP matches the US non-BUGFIX build: collisions 5-8 skip the normal
-            // collision effect (STOP_SURFING, LEDGE_JUMP, PUSHED_BOULDER, ROTATING_GATE)
-            if (collision < COLLISION_STOP_SURFING || collision > COLLISION_ROTATING_GATE)
+            // Player collided with something. Certain collisions have special handling that precludes the normal collision effect.
+            // COLLISION_STOP_SURFING and COLLISION_PUSHED_BOULDER's effects are started by CheckForObjectEventCollision.
+            // COLLISION_LEDGE_JUMP's effect is handled further up in this function, so it will never reach this point.
+            // COLLISION_ROTATING_GATE is unusual however, this was probably included by mistake. When the player walks into a
+            // rotating gate that cannot rotate there is no additional handling, it's just a regular collision. Its exclusion here
+            // means that the player avatar won't update if they encounter this kind of collision. This has two noticeable effects:
+            // - Colliding with it head-on stops the player dead, rather than playing the walking animation and playing a bump sound effect
+            // - Colliding with it by changing direction won't turn the player avatar, their walking animation will just speed up.
+#ifdef BUGFIX
+            if (collision != COLLISION_STOP_SURFING
+             && collision != COLLISION_LEDGE_JUMP
+             && collision != COLLISION_PUSHED_BOULDER)
+#else
+            if (collision != COLLISION_STOP_SURFING
+             && collision != COLLISION_LEDGE_JUMP
+             && collision != COLLISION_PUSHED_BOULDER
+             && collision != COLLISION_ROTATING_GATE)
+#endif
             {
                 PlayerNotOnBikeCollide(direction);
             }
@@ -791,7 +651,7 @@ void PlayerNotOnBikeMoving(u8 direction, u16 heldKeys)
     if (gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_SURFING)
     {
         // same speed as running
-        PlayerWalkFast(direction); // JP: PlayerWalkFast
+        PlayerWalkFast(direction);
         return;
     }
 
@@ -804,11 +664,11 @@ void PlayerNotOnBikeMoving(u8 direction, u16 heldKeys)
     }
     else
     {
-        PlayerWalkNormal(direction); // JP: PlayerWalkNormal
+        PlayerWalkNormal(direction);
     }
 }
 
-u8 CheckForPlayerAvatarCollision(u8 direction)
+static u8 CheckForPlayerAvatarCollision(u8 direction)
 {
     s16 x, y;
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
@@ -816,10 +676,10 @@ u8 CheckForPlayerAvatarCollision(u8 direction)
     x = playerObjEvent->currentCoords.x;
     y = playerObjEvent->currentCoords.y;
     MoveCoords(direction, &x, &y);
-    return CheckForObjectEventCollision(playerObjEvent, x, y, direction, (u8)MapGridGetMetatileBehaviorAt(x, y));
+    return CheckForObjectEventCollision(playerObjEvent, x, y, direction, MapGridGetMetatileBehaviorAt(x, y));
 }
 
-u8 CheckForPlayerAvatarStaticCollision(u8 direction)
+static u8 CheckForPlayerAvatarStaticCollision(u8 direction)
 {
     s16 x, y;
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
@@ -827,7 +687,7 @@ u8 CheckForPlayerAvatarStaticCollision(u8 direction)
     x = playerObjEvent->currentCoords.x;
     y = playerObjEvent->currentCoords.y;
     MoveCoords(direction, &x, &y);
-    return CheckForObjectEventStaticCollision(playerObjEvent, x, y, direction, (u8)MapGridGetMetatileBehaviorAt(x, y));
+    return CheckForObjectEventStaticCollision(playerObjEvent, x, y, direction, MapGridGetMetatileBehaviorAt(x, y));
 }
 
 u8 CheckForObjectEventCollision(struct ObjectEvent *objectEvent, s16 x, s16 y, u8 direction, u8 metatileBehavior)
@@ -853,7 +713,7 @@ u8 CheckForObjectEventCollision(struct ObjectEvent *objectEvent, s16 x, s16 y, u
     return collision;
 }
 
-u8 CheckForObjectEventStaticCollision(struct ObjectEvent *objectEvent, s16 x, s16 y, u8 direction, u8 metatileBehavior)
+static u8 CheckForObjectEventStaticCollision(struct ObjectEvent *objectEvent, s16 x, s16 y, u8 direction, u8 metatileBehavior)
 {
     u8 collision = GetCollisionAtCoords(objectEvent, x, y, direction);
 
@@ -866,7 +726,7 @@ u8 CheckForObjectEventStaticCollision(struct ObjectEvent *objectEvent, s16 x, s1
     return collision;
 }
 
-bool8 CanStopSurfing(s16 x, s16 y, u8 direction)
+static bool8 CanStopSurfing(s16 x, s16 y, u8 direction)
 {
     if ((gPlayerAvatar.flags & PLAYER_AVATAR_FLAG_SURFING)
      && MapGridGetElevationAt(x, y) == ELEVATION_DEFAULT
@@ -881,7 +741,7 @@ bool8 CanStopSurfing(s16 x, s16 y, u8 direction)
     }
 }
 
-bool8 ShouldJumpLedge(s16 x, s16 y, u8 direction)
+static bool8 ShouldJumpLedge(s16 x, s16 y, u8 direction)
 {
     if (GetLedgeJumpDirection(x, y, direction) != DIR_NONE)
         return TRUE;
@@ -889,11 +749,11 @@ bool8 ShouldJumpLedge(s16 x, s16 y, u8 direction)
         return FALSE;
 }
 
-bool8 TryPushBoulder(s16 x, s16 y, u8 direction)
+static bool8 TryPushBoulder(s16 x, s16 y, u8 direction)
 {
     if (FlagGet(FLAG_SYS_USE_STRENGTH))
     {
-        u8 objectEventId = GetEventObjectIdByXY(x, y);
+        u8 objectEventId = GetObjectEventIdByXY(x, y);
 
         if (objectEventId != OBJECT_EVENTS_COUNT && gObjectEvents[objectEventId].graphicsId == OBJ_EVENT_GFX_PUSHABLE_BOULDER)
         {
@@ -911,7 +771,7 @@ bool8 TryPushBoulder(s16 x, s16 y, u8 direction)
     return FALSE;
 }
 
-void CheckAcroBikeCollision(s16 x, s16 y, u8 metatileBehavior, u8 *collision)
+static void CheckAcroBikeCollision(s16 x, s16 y, u8 metatileBehavior, u8 *collision)
 {
     u8 i;
 
@@ -965,7 +825,7 @@ void SetPlayerAvatarTransitionFlags(u16 transitionFlags)
     DoPlayerAvatarTransition();
 }
 
-void DoPlayerAvatarTransition(void)
+static void DoPlayerAvatarTransition(void)
 {
     u8 i;
     u8 flags = gPlayerAvatar.transitionFlags;
@@ -981,19 +841,19 @@ void DoPlayerAvatarTransition(void)
     }
 }
 
-void PlayerAvatarTransition_Dummy(struct ObjectEvent *objEvent)
+static void PlayerAvatarTransition_Dummy(struct ObjectEvent *objEvent)
 {
 
 }
 
-void PlayerAvatarTransition_Normal(struct ObjectEvent *objEvent)
+static void PlayerAvatarTransition_Normal(struct ObjectEvent *objEvent)
 {
     ObjectEventSetGraphicsId(objEvent, GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_NORMAL));
     ObjectEventTurn(objEvent, objEvent->movementDirection);
     SetPlayerAvatarStateMask(PLAYER_AVATAR_FLAG_ON_FOOT);
 }
 
-void PlayerAvatarTransition_MachBike(struct ObjectEvent *objEvent)
+static void PlayerAvatarTransition_MachBike(struct ObjectEvent *objEvent)
 {
     ObjectEventSetGraphicsId(objEvent, GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_MACH_BIKE));
     ObjectEventTurn(objEvent, objEvent->movementDirection);
@@ -1001,7 +861,7 @@ void PlayerAvatarTransition_MachBike(struct ObjectEvent *objEvent)
     BikeClearState(0, 0);
 }
 
-void PlayerAvatarTransition_AcroBike(struct ObjectEvent *objEvent)
+static void PlayerAvatarTransition_AcroBike(struct ObjectEvent *objEvent)
 {
     ObjectEventSetGraphicsId(objEvent, GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_ACRO_BIKE));
     ObjectEventTurn(objEvent, objEvent->movementDirection);
@@ -1010,7 +870,7 @@ void PlayerAvatarTransition_AcroBike(struct ObjectEvent *objEvent)
     Bike_HandleBumpySlopeJump();
 }
 
-void PlayerAvatarTransition_Surfing(struct ObjectEvent *objEvent)
+static void PlayerAvatarTransition_Surfing(struct ObjectEvent *objEvent)
 {
     u8 spriteId;
 
@@ -1025,7 +885,7 @@ void PlayerAvatarTransition_Surfing(struct ObjectEvent *objEvent)
     SetSurfBlob_BobState(spriteId, BOB_PLAYER_AND_MON);
 }
 
-void PlayerAvatarTransition_Underwater(struct ObjectEvent *objEvent)
+static void PlayerAvatarTransition_Underwater(struct ObjectEvent *objEvent)
 {
     ObjectEventSetGraphicsId(objEvent, GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_UNDERWATER));
     ObjectEventTurn(objEvent, objEvent->movementDirection);
@@ -1033,17 +893,17 @@ void PlayerAvatarTransition_Underwater(struct ObjectEvent *objEvent)
     objEvent->fieldEffectSpriteId = StartUnderwaterSurfBlobBobbing(objEvent->spriteId);
 }
 
-void PlayerAvatarTransition_ReturnToField(struct ObjectEvent *objEvent)
+static void PlayerAvatarTransition_ReturnToField(struct ObjectEvent *objEvent)
 {
     gPlayerAvatar.flags |= PLAYER_AVATAR_FLAG_CONTROLLABLE;
 }
 
-void UpdatePlayerAvatarTransitionState(void) // JP: UpdatePlayerAvatarTransitionState
+void UpdatePlayerAvatarTransitionState(void)
 {
     gPlayerAvatar.tileTransitionState = T_NOT_MOVING;
-    if (PlayerCheckIfAnimFinishedOrInactive()) // JP: 0x0808AFA0 (IsMovementOverridden)
+    if (PlayerIsAnimActive())
     {
-        if (!PlayerIsAnimActive())
+        if (!PlayerCheckIfAnimFinishedOrInactive())
         {
             if (!PlayerAnimIsMultiFrameStationary())
                 gPlayerAvatar.tileTransitionState = T_TILE_TRANSITION;
@@ -1056,7 +916,7 @@ void UpdatePlayerAvatarTransitionState(void) // JP: UpdatePlayerAvatarTransition
     }
 }
 
-bool8 PlayerAnimIsMultiFrameStationary(void) // JP: PlayerAnimIsMultiFrameStationary
+static bool8 PlayerAnimIsMultiFrameStationary(void)
 {
     u8 movementActionId = gObjectEvents[gPlayerAvatar.objectEventId].movementActionId;
 
@@ -1070,7 +930,7 @@ bool8 PlayerAnimIsMultiFrameStationary(void) // JP: PlayerAnimIsMultiFrameStatio
         return FALSE;
 }
 
-bool8 PlayerAnimIsMultiFrameStationaryAndStateNotTurning(void) // JP: PlayerAnimIsMultiFrameStationaryAndStateNotTurning
+static bool8 PlayerAnimIsMultiFrameStationaryAndStateNotTurning(void)
 {
     if (PlayerAnimIsMultiFrameStationary() && gPlayerAvatar.runningState != TURN_DIRECTION)
         return TRUE;
@@ -1078,17 +938,17 @@ bool8 PlayerAnimIsMultiFrameStationaryAndStateNotTurning(void) // JP: PlayerAnim
         return FALSE;
 }
 
-bool8 PlayerCheckIfAnimFinishedOrInactive(void)
+static bool8 PlayerIsAnimActive(void)
 {
-    return ObjectEventIsMovementOverridden(&gObjectEvents[gPlayerAvatar.objectEventId]); // JP: swapped
+    return ObjectEventIsMovementOverridden(&gObjectEvents[gPlayerAvatar.objectEventId]);
 }
 
-bool8 PlayerIsAnimActive(void)
+static bool8 PlayerCheckIfAnimFinishedOrInactive(void)
 {
-    return ObjectEventCheckHeldMovementStatus(&gObjectEvents[gPlayerAvatar.objectEventId]); // JP: swapped
+    return ObjectEventCheckHeldMovementStatus(&gObjectEvents[gPlayerAvatar.objectEventId]);
 }
 
-void PlayerSetCopyableMovement(u8 movement)
+static void PlayerSetCopyableMovement(u8 movement)
 {
     gObjectEvents[gPlayerAvatar.objectEventId].playerCopyableMovement = movement;
 }
@@ -1098,65 +958,65 @@ u8 PlayerGetCopyableMovement(void)
     return gObjectEvents[gPlayerAvatar.objectEventId].playerCopyableMovement;
 }
 
-void PlayerForceSetHeldMovement(u8 movementActionId) // JP: PlayerForceSetHeldMovement
+static void PlayerForceSetHeldMovement(u8 movementActionId)
 {
     ObjectEventForceSetHeldMovement(&gObjectEvents[gPlayerAvatar.objectEventId], movementActionId);
 }
 
 void PlayerSetAnimId(u8 movementActionId, u8 copyableMovement)
 {
-    if (!PlayerCheckIfAnimFinishedOrInactive())
+    if (!PlayerIsAnimActive())
     {
         PlayerSetCopyableMovement(copyableMovement);
         ObjectEventSetHeldMovement(&gObjectEvents[gPlayerAvatar.objectEventId], movementActionId);
     }
 }
 
-void PlayerWalkNormal(u8 direction) // JP: US PlayerWalkNormal
+void PlayerWalkNormal(u8 direction)
 {
-    PlayerSetAnimId(sub_08092CF8(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetWalkNormalMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void PlayerWalkFast(u8 direction) // JP: US PlayerWalkFast
+void PlayerWalkFast(u8 direction)
 {
-    PlayerSetAnimId(sub_08092D24(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetWalkFastMovementAction(direction), COPY_MOVE_WALK);
 }
 
 void PlayerRideWaterCurrent(u8 direction)
 {
-    PlayerSetAnimId(sub_08092D50(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetRideWaterCurrentMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void PlayerWalkFaster(u8 direction) // JP: US PlayerWalkFaster
+void PlayerWalkFaster(u8 direction)
 {
-    PlayerSetAnimId(sub_08092D7C(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetWalkFasterMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void PlayerRun(u8 direction)
+static void PlayerRun(u8 direction)
 {
-    PlayerSetAnimId(sub_08092DD4(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetPlayerRunMovementAction(direction), COPY_MOVE_WALK);
 }
 
 void PlayerOnBikeCollide(u8 direction)
 {
     PlayCollisionSoundIfNotFacingWarp(direction);
-    PlayerSetAnimId(sub_08092F08(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetWalkInPlaceNormalMovementAction(direction), COPY_MOVE_WALK);
 }
 
 void PlayerOnBikeCollideWithFarawayIslandMew(u8 direction)
 {
-    PlayerSetAnimId(sub_08092F08(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetWalkInPlaceNormalMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void PlayerNotOnBikeCollide(u8 direction)
+static void PlayerNotOnBikeCollide(u8 direction)
 {
     PlayCollisionSoundIfNotFacingWarp(direction);
-    PlayerSetAnimId(sub_08092EDC(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetWalkInPlaceSlowMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void PlayerNotOnBikeCollideWithFarawayIslandMew(u8 direction)
+static void PlayerNotOnBikeCollideWithFarawayIslandMew(u8 direction)
 {
-    PlayerSetAnimId(sub_08092EDC(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetWalkInPlaceSlowMovementAction(direction), COPY_MOVE_WALK);
 }
 
 void PlayerFaceDirection(u8 direction)
@@ -1166,16 +1026,17 @@ void PlayerFaceDirection(u8 direction)
 
 void PlayerTurnInPlace(u8 direction)
 {
-    PlayerSetAnimId(sub_08092F34(direction), COPY_MOVE_FACE);
+    PlayerSetAnimId(GetWalkInPlaceFastMovementAction(direction), COPY_MOVE_FACE);
 }
 
 void PlayerJumpLedge(u8 direction)
 {
     PlaySE(SE_LEDGE);
-    PlayerSetAnimId(sub_08092E00(direction), COPY_MOVE_JUMP2);
+    PlayerSetAnimId(GetJump2MovementAction(direction), COPY_MOVE_JUMP2);
 }
 
-void PlayerFreeze(void) // JP: US PlayerFreeze
+// Stop player on current facing direction once they're done moving and if they're not currently Acro Biking on bumpy slope
+void PlayerFreeze(void)
 {
     if (gPlayerAvatar.tileTransitionState == T_TILE_CENTER || gPlayerAvatar.tileTransitionState == T_NOT_MOVING)
     {
@@ -1184,79 +1045,87 @@ void PlayerFreeze(void) // JP: US PlayerFreeze
     }
 }
 
+// wheelie idle
 void PlayerIdleWheelie(u8 direction)
 {
-    PlayerSetAnimId(sub_08092FB8(direction), COPY_MOVE_FACE);
+    PlayerSetAnimId(GetAcroWheelieFaceDirectionMovementAction(direction), COPY_MOVE_FACE);
 }
 
+// normal to wheelie
 void PlayerStartWheelie(u8 direction)
 {
-    PlayerSetAnimId(sub_08092FE4(direction), COPY_MOVE_FACE);
+    PlayerSetAnimId(GetAcroPopWheelieFaceDirectionMovementAction(direction), COPY_MOVE_FACE);
 }
 
+// wheelie to normal
 void PlayerEndWheelie(u8 direction)
 {
-    PlayerSetAnimId(EventObjectExecSingleMovementAction(direction), COPY_MOVE_FACE); // JP: uses this instead of GetAcroEndWheelieFaceDirectionMovementAction
+    PlayerSetAnimId(GetAcroEndWheelieFaceDirectionMovementAction(direction), COPY_MOVE_FACE);
 }
 
+// wheelie hopping standing
 void PlayerStandingHoppingWheelie(u8 direction)
 {
     PlaySE(SE_BIKE_HOP);
-    PlayerSetAnimId(sub_0809303C(direction), COPY_MOVE_FACE);
+    PlayerSetAnimId(GetAcroWheelieHopFaceDirectionMovementAction(direction), COPY_MOVE_FACE);
 }
 
+// wheelie hopping moving
 void PlayerMovingHoppingWheelie(u8 direction)
 {
     PlaySE(SE_BIKE_HOP);
-    PlayerSetAnimId(GetAcroEndWheelieFaceDirectionMovementAction(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetAcroWheelieHopDirectionMovementAction(direction), COPY_MOVE_WALK);
 }
 
+// wheelie hopping ledge
 void PlayerLedgeHoppingWheelie(u8 direction)
 {
     PlaySE(SE_BIKE_HOP);
-    PlayerSetAnimId(sub_08093094(direction), COPY_MOVE_JUMP2);
+    PlayerSetAnimId(GetAcroWheelieJumpDirectionMovementAction(direction), COPY_MOVE_JUMP2);
 }
 
+// acro turn jump
 void PlayerAcroTurnJump(u8 direction)
 {
     PlaySE(SE_BIKE_HOP);
     PlayerSetAnimId(GetJumpInPlaceTurnAroundMovementAction(direction), COPY_MOVE_FACE);
 }
 
-void PlayerWheelieInPlace(u8 direction) // JP: US PlayerWheelieInPlace
+void PlayerWheelieInPlace(u8 direction)
 {
     PlaySE(SE_WALL_HIT);
-    PlayerSetAnimId(sub_080930C0(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetAcroWheelieInPlaceDirectionMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void PlayerPopWheelieWhileMoving(u8 direction) // JP: US PlayerPopWheelieWhileMoving
+void PlayerPopWheelieWhileMoving(u8 direction)
 {
-    PlayerSetAnimId(sub_080930EC(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetAcroPopWheelieMoveDirectionMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void PlayerWheelieMove(u8 direction) // JP: US PlayerWheelieMove
+void PlayerWheelieMove(u8 direction)
 {
-    PlayerSetAnimId(sub_08093118(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetAcroWheelieMoveDirectionMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void PlayerEndWheelieWhileMoving(u8 direction) // JP: US PlayerEndWheelieWhileMoving
+void PlayerEndWheelieWhileMoving(u8 direction)
 {
-    PlayerSetAnimId(sub_08093144(direction), COPY_MOVE_WALK);
+    PlayerSetAnimId(GetAcroEndWheelieMoveDirectionMovementAction(direction), COPY_MOVE_WALK);
 }
 
-void PlayCollisionSoundIfNotFacingWarp(u8 direction)
+static void PlayCollisionSoundIfNotFacingWarp(u8 direction)
 {
     s16 x, y;
     u8 metatileBehavior = gObjectEvents[gPlayerAvatar.objectEventId].currentMetatileBehavior;
 
     if (!sArrowWarpMetatileBehaviorChecks[direction - 1](metatileBehavior))
     {
+        // Check if walking up into a door
         if (direction == DIR_NORTH)
         {
             PlayerGetDestCoords(&x, &y);
-            MoveCoords(DIR_NORTH, &x, &y);
-            if ((u8)MetatileBehavior_IsWarpDoor((u8)MapGridGetMetatileBehaviorAt(x, y)))
-                return; // JP: skips the shared collision sound
+            MoveCoords(direction, &x, &y);
+            if (MetatileBehavior_IsWarpDoor(MapGridGetMetatileBehaviorAt(x, y)))
+                return;
         }
         PlaySE(SE_WALL_HIT);
     }
@@ -1325,9 +1194,10 @@ u8 PlayerGetElevation(void)
     return gObjectEvents[gPlayerAvatar.objectEventId].previousElevation;
 }
 
+// unused
 void MovePlayerToMapCoords(s16 x, s16 y)
 {
-    MoveEventObjectToMapCoords(&gObjectEvents[gPlayerAvatar.objectEventId], x, y);
+    MoveObjectEventToMapCoords(&gObjectEvents[gPlayerAvatar.objectEventId], x, y);
 }
 
 u8 TestPlayerAvatarFlags(u8 flag)
@@ -1475,14 +1345,14 @@ void SetPlayerAvatarStateMask(u8 flags)
     gPlayerAvatar.flags |= flags;
 }
 
-u8 GetPlayerAvatarStateTransitionByGraphicsId(u8 graphicsId, u8 gender)
+static u8 GetPlayerAvatarStateTransitionByGraphicsId(u8 graphicsId, u8 gender)
 {
     u8 i;
 
     for (i = 0; i < ARRAY_COUNT(sPlayerAvatarGfxToStateFlag[0]); i++)
     {
-        if (sPlayerAvatarGfxToStateFlag[gender][i][0] == graphicsId)
-            return sPlayerAvatarGfxToStateFlag[gender][i][1];
+        if (sPlayerAvatarGfxToStateFlag[gender][i].graphicsId == graphicsId)
+            return sPlayerAvatarGfxToStateFlag[gender][i].playerFlag;
     }
     return PLAYER_AVATAR_FLAG_ON_FOOT;
 }
@@ -1494,8 +1364,8 @@ u8 GetPlayerAvatarGraphicsIdByCurrentState(void)
 
     for (i = 0; i < ARRAY_COUNT(sPlayerAvatarGfxToStateFlag[0]); i++)
     {
-        if (sPlayerAvatarGfxToStateFlag[gPlayerAvatar.gender][i][1] & flags)
-            return sPlayerAvatarGfxToStateFlag[gPlayerAvatar.gender][i][0];
+        if (sPlayerAvatarGfxToStateFlag[gPlayerAvatar.gender][i].playerFlag & flags)
+            return sPlayerAvatarGfxToStateFlag[gPlayerAvatar.gender][i].graphicsId;
     }
     return 0;
 }
@@ -1526,7 +1396,7 @@ void InitPlayerAvatar(s16 x, s16 y, u8 direction, u8 gender)
     playerObjEventTemplate.trainerRange_berryTreeId = 0;
     playerObjEventTemplate.script = NULL;
     playerObjEventTemplate.flagId = 0;
-    objectEventId = SpawnSpecialEventObject(&playerObjEventTemplate);
+    objectEventId = SpawnSpecialObjectEvent(&playerObjEventTemplate);
     objectEvent = &gObjectEvents[objectEventId];
     objectEvent->isPlayer = TRUE;
     objectEvent->warpArrowSpriteId = CreateWarpArrowSprite();
@@ -1553,16 +1423,16 @@ void SetPlayerAvatarFieldMove(void)
     StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], ANIM_FIELD_MOVE);
 }
 
-void SetPlayerAvatarFishing(u8 direction)
+static void SetPlayerAvatarFishing(u8 direction)
 {
     ObjectEventSetGraphicsId(&gObjectEvents[gPlayerAvatar.objectEventId], GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_FISHING));
-    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFishingDirectionAnimNumJP(direction));
+    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFishingDirectionAnimNum(direction));
 }
 
 void PlayerUseAcroBikeOnBumpySlope(u8 direction)
 {
     ObjectEventSetGraphicsId(&gObjectEvents[gPlayerAvatar.objectEventId], GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_ACRO_BIKE));
-    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetAcroWheelieDirectionAnimNumJP(direction));
+    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetAcroWheelieDirectionAnimNum(direction));
     SeekSpriteAnim(&gSprites[gPlayerAvatar.spriteId], 1);
 }
 
@@ -1572,7 +1442,7 @@ void SetPlayerAvatarWatering(u8 direction)
     StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFaceDirectionAnimNum(direction));
 }
 
-void HideShowWarpArrow(struct ObjectEvent *objectEvent)
+static void HideShowWarpArrow(struct ObjectEvent *objectEvent)
 {
     s16 x;
     s16 y;
@@ -1594,17 +1464,22 @@ void HideShowWarpArrow(struct ObjectEvent *objectEvent)
     SetSpriteInvisible(objectEvent->warpArrowSpriteId);
 }
 
-void StartStrengthAnim(u8 objectEventId, u8 direction)
+/* Strength */
+
+#define tState        data[0]
+#define tBoulderObjId data[1]
+#define tDirection    data[2]
+
+static void StartStrengthAnim(u8 objectEventId, u8 direction)
 {
-    TaskFunc taskFunc = Task_PushBoulder;
-    u8 taskId = CreateTask(taskFunc, 0xFF);
+    u8 taskId = CreateTask(Task_PushBoulder, 0xFF);
 
     gTasks[taskId].tBoulderObjId = objectEventId;
     gTasks[taskId].tDirection = direction;
-    taskFunc(taskId);
+    Task_PushBoulder(taskId);
 }
 
-void Task_PushBoulder(u8 taskId)
+static void Task_PushBoulder(u8 taskId)
 {
     while (sPushBoulderFuncs[gTasks[taskId].tState](&gTasks[taskId],
                                                      &gObjectEvents[gPlayerAvatar.objectEventId],
@@ -1612,7 +1487,7 @@ void Task_PushBoulder(u8 taskId)
         ;
 }
 
-bool8 PushBoulder_Start(struct Task *task, struct ObjectEvent *player, struct ObjectEvent *boulder)
+static bool8 PushBoulder_Start(struct Task *task, struct ObjectEvent *player, struct ObjectEvent *boulder)
 {
     LockPlayerFieldControls();
     gPlayerAvatar.preventStep = TRUE;
@@ -1620,7 +1495,7 @@ bool8 PushBoulder_Start(struct Task *task, struct ObjectEvent *player, struct Ob
     return FALSE;
 }
 
-bool8 PushBoulder_Move(struct Task *task, struct ObjectEvent *player, struct ObjectEvent *boulder)
+static bool8 PushBoulder_Move(struct Task *task, struct ObjectEvent *player, struct ObjectEvent *boulder)
 {
     if (ObjectEventIsHeldMovementActive(player))
         ObjectEventClearHeldMovementIfFinished(player);
@@ -1633,8 +1508,8 @@ bool8 PushBoulder_Move(struct Task *task, struct ObjectEvent *player, struct Obj
     {
         ObjectEventClearHeldMovementIfFinished(player);
         ObjectEventClearHeldMovementIfFinished(boulder);
-        ObjectEventSetHeldMovement(player, GetWalkInPlaceNormalMovementActionJP((u8)task->tDirection));
-        ObjectEventSetHeldMovement(boulder, GetWalkSlowMovementActionJP((u8)task->tDirection));
+        ObjectEventSetHeldMovement(player, GetWalkInPlaceNormalMovementAction((u8)task->tDirection));
+        ObjectEventSetHeldMovement(boulder, GetWalkSlowMovementAction((u8)task->tDirection));
         gFieldEffectArguments[0] = boulder->currentCoords.x;
         gFieldEffectArguments[1] = boulder->currentCoords.y;
         gFieldEffectArguments[2] = boulder->previousElevation;
@@ -1646,7 +1521,7 @@ bool8 PushBoulder_Move(struct Task *task, struct ObjectEvent *player, struct Obj
     return FALSE;
 }
 
-bool8 PushBoulder_End(struct Task *task, struct ObjectEvent *player, struct ObjectEvent *boulder)
+static bool8 PushBoulder_End(struct Task *task, struct ObjectEvent *player, struct ObjectEvent *boulder)
 {
     if (ObjectEventCheckHeldMovementStatus(player)
      && ObjectEventCheckHeldMovementStatus(boulder))
@@ -1660,19 +1535,25 @@ bool8 PushBoulder_End(struct Task *task, struct ObjectEvent *player, struct Obje
     return FALSE;
 }
 
-void DoPlayerMatJump(void)
+#undef tState
+#undef tBoulderObjId
+#undef tDirection
+
+/* Some field effect */
+
+static void DoPlayerMatJump(void)
 {
-    TaskFunc taskFunc = DoPlayerAvatarSecretBaseMatJump;
-    taskFunc(CreateTask(taskFunc, 0xFF));
+    DoPlayerAvatarSecretBaseMatJump(CreateTask(DoPlayerAvatarSecretBaseMatJump, 0xFF));
 }
 
-void DoPlayerAvatarSecretBaseMatJump(u8 taskId)
+static void DoPlayerAvatarSecretBaseMatJump(u8 taskId)
 {
     while (sPlayerAvatarSecretBaseMatJump[gTasks[taskId].data[0]](&gTasks[taskId], &gObjectEvents[gPlayerAvatar.objectEventId]))
         ;
 }
 
-u8 PlayerAvatar_DoSecretBaseMatJump(struct Task *task, struct ObjectEvent *objectEvent)
+// because data[0] is used to call this, it can be inferred that there may have been multiple mat jump functions at one point, so the name for these groups of functions is appropriate in assuming the sole use of mat jump.
+static u8 PlayerAvatar_DoSecretBaseMatJump(struct Task *task, struct ObjectEvent *objectEvent)
 {
     gPlayerAvatar.preventStep = TRUE;
     if (ObjectEventClearHeldMovementIfFinished(objectEvent))
@@ -1690,21 +1571,22 @@ u8 PlayerAvatar_DoSecretBaseMatJump(struct Task *task, struct ObjectEvent *objec
     return FALSE;
 }
 
-void DoPlayerMatSpin(void)
-{
-    TaskFunc taskFunc = PlayerAvatar_DoSecretBaseMatSpin;
-    u8 taskId = CreateTask(taskFunc, 0xFF);
+/* Some field effect */
 
-    taskFunc(taskId);
+static void DoPlayerMatSpin(void)
+{
+    u8 taskId = CreateTask(PlayerAvatar_DoSecretBaseMatSpin, 0xFF);
+
+    PlayerAvatar_DoSecretBaseMatSpin(taskId);
 }
 
-void PlayerAvatar_DoSecretBaseMatSpin(u8 taskId)
+static void PlayerAvatar_DoSecretBaseMatSpin(u8 taskId)
 {
     while (sPlayerAvatarSecretBaseMatSpin[gTasks[taskId].data[0]](&gTasks[taskId], &gObjectEvents[gPlayerAvatar.objectEventId]))
         ;
 }
 
-bool8 PlayerAvatar_SecretBaseMatSpinStep0(struct Task *task, struct ObjectEvent *objectEvent)
+static bool8 PlayerAvatar_SecretBaseMatSpinStep0(struct Task *task, struct ObjectEvent *objectEvent)
 {
     task->data[0]++;
     task->data[1] = objectEvent->movementDirection;
@@ -1714,11 +1596,9 @@ bool8 PlayerAvatar_SecretBaseMatSpinStep0(struct Task *task, struct ObjectEvent 
     return TRUE;
 }
 
-bool8 PlayerAvatar_SecretBaseMatSpinStep1(struct Task *task, struct ObjectEvent *objectEvent)
+static bool8 PlayerAvatar_SecretBaseMatSpinStep1(struct Task *task, struct ObjectEvent *objectEvent)
 {
-    u8 directions[4];
-
-    memcpy(directions, sSecretBaseMatSpinDirections, sizeof(directions));
+    u8 directions[] = {DIR_WEST, DIR_EAST, DIR_NORTH, DIR_SOUTH};
 
     if (ObjectEventClearHeldMovementIfFinished(objectEvent))
     {
@@ -1734,11 +1614,15 @@ bool8 PlayerAvatar_SecretBaseMatSpinStep1(struct Task *task, struct ObjectEvent 
     return FALSE;
 }
 
-bool8 PlayerAvatar_SecretBaseMatSpinStep2(struct Task *task, struct ObjectEvent *objectEvent)
+static bool8 PlayerAvatar_SecretBaseMatSpinStep2(struct Task *task, struct ObjectEvent *objectEvent)
 {
-    u8 actions[5];
-
-    memcpy(actions, sSecretBaseMatSpinActions, sizeof(actions));
+    const u8 actions[] = {
+        MOVEMENT_ACTION_DELAY_1,
+        MOVEMENT_ACTION_DELAY_1,
+        MOVEMENT_ACTION_DELAY_2,
+        MOVEMENT_ACTION_DELAY_4,
+        MOVEMENT_ACTION_DELAY_8,
+    };
 
     if (ObjectEventClearHeldMovementIfFinished(objectEvent))
     {
@@ -1748,11 +1632,11 @@ bool8 PlayerAvatar_SecretBaseMatSpinStep2(struct Task *task, struct ObjectEvent 
     return FALSE;
 }
 
-bool8 PlayerAvatar_SecretBaseMatSpinStep3(struct Task *task, struct ObjectEvent *objectEvent)
+static bool8 PlayerAvatar_SecretBaseMatSpinStep3(struct Task *task, struct ObjectEvent *objectEvent)
 {
     if (ObjectEventClearHeldMovementIfFinished(objectEvent))
     {
-        ObjectEventSetHeldMovement(objectEvent, GetWalkSlowMovementActionJP(GetOppositeDirection(task->data[1])));
+        ObjectEventSetHeldMovement(objectEvent, GetWalkSlowMovementAction(GetOppositeDirection(task->data[1])));
         UnlockPlayerFieldControls();
         gPlayerAvatar.preventStep = FALSE;
         DestroyTask(FindTaskIdByFunc(PlayerAvatar_DoSecretBaseMatSpin));
@@ -1760,9 +1644,8 @@ bool8 PlayerAvatar_SecretBaseMatSpinStep3(struct Task *task, struct ObjectEvent 
     return FALSE;
 }
 
-void CreateStopSurfingTask(u8 direction)
+static void CreateStopSurfingTask(u8 direction)
 {
-    TaskFunc taskFunc;
     u8 taskId;
 
     LockPlayerFieldControls();
@@ -1771,13 +1654,12 @@ void CreateStopSurfingTask(u8 direction)
     gPlayerAvatar.flags &= ~PLAYER_AVATAR_FLAG_SURFING;
     gPlayerAvatar.flags |= PLAYER_AVATAR_FLAG_ON_FOOT;
     gPlayerAvatar.preventStep = TRUE;
-    taskFunc = Task_StopSurfingInit;
-    taskId = CreateTask(taskFunc, 0xFF);
+    taskId = CreateTask(Task_StopSurfingInit, 0xFF);
     gTasks[taskId].data[0] = direction;
-    taskFunc(taskId);
+    Task_StopSurfingInit(taskId);
 }
 
-void Task_StopSurfingInit(u8 taskId)
+static void Task_StopSurfingInit(u8 taskId)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -1787,11 +1669,11 @@ void Task_StopSurfingInit(u8 taskId)
             return;
     }
     SetSurfBlob_BobState(playerObjEvent->fieldEffectSpriteId, BOB_JUST_MON);
-    ObjectEventSetHeldMovement(playerObjEvent, GetJumpSpecialMovementActionJP((u8)gTasks[taskId].data[0]));
+    ObjectEventSetHeldMovement(playerObjEvent, GetJumpSpecialMovementAction((u8)gTasks[taskId].data[0]));
     gTasks[taskId].func = Task_WaitStopSurfing;
 }
 
-void Task_WaitStopSurfing(u8 taskId)
+static void Task_WaitStopSurfing(u8 taskId)
 {
     struct ObjectEvent *playerObjEvent = &gObjectEvents[gPlayerAvatar.objectEventId];
 
@@ -1810,22 +1692,58 @@ void Task_WaitStopSurfing(u8 taskId)
     }
 }
 
+#define tStep              data[0]
+#define tFrameCounter      data[1]
+#define tNumDots           data[2]
+#define tDotsRequired      data[3]
+#define tRoundsPlayed      data[12]
+#define tMinRoundsRequired data[13]
+#define tPlayerGfxId       data[14]
+#define tFishingRod        data[15]
+
+// Some states are jumped to directly, labeled below
+#define FISHING_START_ROUND 3
+#define FISHING_GOT_BITE 6
+#define FISHING_ON_HOOK 9
+#define FISHING_NO_BITE 11
+#define FISHING_GOT_AWAY 12
+#define FISHING_SHOW_RESULT 13
+
+static bool8 (*const sFishingStateFuncs[])(struct Task *) =
+{
+    Fishing_Init,
+    Fishing_GetRodOut,
+    Fishing_WaitBeforeDots,
+    Fishing_InitDots,       // FISHING_START_ROUND
+    Fishing_ShowDots,
+    Fishing_CheckForBite,
+    Fishing_GotBite,        // FISHING_GOT_BITE
+    Fishing_WaitForA,
+    Fishing_CheckMoreDots,
+    Fishing_MonOnHook,      // FISHING_ON_HOOK
+    Fishing_StartEncounter,
+    Fishing_NotEvenNibble,  // FISHING_NO_BITE
+    Fishing_GotAway,        // FISHING_GOT_AWAY
+    Fishing_NoMon,          // FISHING_SHOW_RESULT
+    Fishing_PutRodAway,
+    Fishing_EndNoMon,
+};
+
 void StartFishing(u8 rod)
 {
-    TaskFunc taskFunc = Task_Fishing;
-    u8 taskId = CreateTask(taskFunc, 0xFF);
+    u8 taskId = CreateTask(Task_Fishing, 0xFF);
 
     gTasks[taskId].tFishingRod = rod;
-    taskFunc(taskId);
+    Task_Fishing(taskId);
 }
 
-void Task_Fishing(u8 taskId)
+static void Task_Fishing(u8 taskId)
 {
     while (sFishingStateFuncs[gTasks[taskId].tStep](&gTasks[taskId]))
         ;
 }
 
-bool8 Fishing_Init(struct Task *task)
+static bool8 Fishing_Init(struct Task *task)
 {
     LockPlayerFieldControls();
     gPlayerAvatar.preventStep = TRUE;
@@ -1833,14 +1751,19 @@ bool8 Fishing_Init(struct Task *task)
     return FALSE;
 }
 
-bool8 Fishing_GetRodOut(struct Task *task)
+static bool8 Fishing_GetRodOut(struct Task *task)
 {
     struct ObjectEvent *playerObjEvent;
-    s16 minRounds1[3];
-    s16 minRounds2[3];
-
-    memcpy(minRounds1, sFishingMinRounds1, sizeof(minRounds1));
-    memcpy(minRounds2, sFishingMinRounds2, sizeof(minRounds2));
+    const s16 minRounds1[] = {
+        [OLD_ROD]   = 1,
+        [GOOD_ROD]  = 1,
+        [SUPER_ROD] = 1
+    };
+    const s16 minRounds2[] = {
+        [OLD_ROD]   = 1,
+        [GOOD_ROD]  = 3,
+        [SUPER_ROD] = 6
+    };
 
     task->tRoundsPlayed = 0;
     task->tMinRoundsRequired = minRounds1[task->tFishingRod] + (Random() % minRounds2[task->tFishingRod]);
@@ -1853,7 +1776,7 @@ bool8 Fishing_GetRodOut(struct Task *task)
     return FALSE;
 }
 
-bool8 Fishing_WaitBeforeDots(struct Task *task)
+static bool8 Fishing_WaitBeforeDots(struct Task *task)
 {
     AlignFishingAnimationFrames();
 
@@ -1864,11 +1787,11 @@ bool8 Fishing_WaitBeforeDots(struct Task *task)
     return FALSE;
 }
 
-bool8 Fishing_InitDots(struct Task *task)
+static bool8 Fishing_InitDots(struct Task *task)
 {
     u32 randVal;
 
-    LoadMessageBoxAndFrameGfxJP(0, TRUE);
+    LoadMessageBoxAndFrameGfx(0, TRUE);
     task->tStep++;
     task->tFrameCounter = 0;
     task->tNumDots = 0;
@@ -1882,7 +1805,7 @@ bool8 Fishing_InitDots(struct Task *task)
     return TRUE;
 }
 
-bool8 Fishing_ShowDots(struct Task *task)
+static bool8 Fishing_ShowDots(struct Task *task)
 {
     const u8 dot[] = _("·");
 
@@ -1917,24 +1840,7 @@ bool8 Fishing_ShowDots(struct Task *task)
     }
 }
 
-
-
-const u8 gText_OhABite[] = _("ひいてる　ひいてる！！");
-
-const s16 sFishingReelTimeouts[] = {36, 33, 30};
-
-const s16 sFishingMoreDotsChance[][2] =
-{
-    {0, 0},
-    {40, 10},
-    {70, 30},
-};
-
-const u8 gText_PokemonOnHook[] = _("ポケモンを　つりあげた！{PAUSE_UNTIL_PRESS}");
-const u8 gText_NotEvenANibble[] = _("つれないなあ···{PAUSE_UNTIL_PRESS}");
-const u8 gText_ItGotAway[] = _("にげられて　しまった···{PAUSE_UNTIL_PRESS}");
-
-bool8 Fishing_CheckForBite(struct Task *task)
+static bool8 Fishing_CheckForBite(struct Task *task)
 {
     bool8 bite;
 
@@ -1967,12 +1873,14 @@ bool8 Fishing_CheckForBite(struct Task *task)
         }
 
         if (bite == TRUE)
-            StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFishingBiteDirectionAnimNumJP(GetPlayerFacingDirection()));
+            StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFishingBiteDirectionAnimNum(GetPlayerFacingDirection()));
     }
     return TRUE;
 }
 
-bool8 Fishing_GotBite(struct Task *task)
+const u8 gText_OhABite[] = _("ひいてる　ひいてる！！");
+
+static bool8 Fishing_GotBite(struct Task *task)
 {
     u8 text[12];
 
@@ -1984,11 +1892,14 @@ bool8 Fishing_GotBite(struct Task *task)
     return FALSE;
 }
 
-bool8 Fishing_WaitForA(struct Task *task)
+// We have a bite. Now, wait for the player to press A, or the timer to expire.
+static bool8 Fishing_WaitForA(struct Task *task)
 {
-    s16 reelTimeouts[3];
-
-    memcpy(reelTimeouts, sFishingReelTimeouts, sizeof(reelTimeouts));
+    const s16 reelTimeouts[3] = {
+        [OLD_ROD]   = 36,
+        [GOOD_ROD]  = 33,
+        [SUPER_ROD] = 30
+    };
 
     AlignFishingAnimationFrames();
     task->tFrameCounter++;
@@ -1999,11 +1910,15 @@ bool8 Fishing_WaitForA(struct Task *task)
     return FALSE;
 }
 
-bool8 Fishing_CheckMoreDots(struct Task *task)
+// Determine if we're going to play the dot game again
+static bool8 Fishing_CheckMoreDots(struct Task *task)
 {
-    s16 moreDotsChance[3][2];
-
-    memcpy(moreDotsChance, sFishingMoreDotsChance, sizeof(moreDotsChance));
+    const s16 moreDotsChance[][2] =
+    {
+        [OLD_ROD]   = {0, 0},
+        [GOOD_ROD]  = {40, 10},
+        [SUPER_ROD] = {70, 30}
+    };
 
     AlignFishingAnimationFrames();
     task->tStep++;
@@ -2022,7 +1937,11 @@ bool8 Fishing_CheckMoreDots(struct Task *task)
     return FALSE;
 }
 
-bool8 Fishing_MonOnHook(struct Task *task)
+const u8 gText_PokemonOnHook[] = _("ポケモンを　つりあげた！{PAUSE_UNTIL_PRESS}");
+const u8 gText_NotEvenANibble[] = _("つれないなあ···{PAUSE_UNTIL_PRESS}");
+const u8 gText_ItGotAway[] = _("にげられて　しまった···{PAUSE_UNTIL_PRESS}");
+
+static bool8 Fishing_MonOnHook(struct Task *task)
 {
     AlignFishingAnimationFrames();
     FillWindowPixelBuffer(0, PIXEL_FILL(1));
@@ -2032,7 +1951,7 @@ bool8 Fishing_MonOnHook(struct Task *task)
     return FALSE;
 }
 
-bool8 Fishing_StartEncounter(struct Task *task)
+static bool8 Fishing_StartEncounter(struct Task *task)
 {
     if (task->tFrameCounter == 0)
         AlignFishingAnimationFrames();
@@ -2062,40 +1981,40 @@ bool8 Fishing_StartEncounter(struct Task *task)
         gPlayerAvatar.preventStep = FALSE;
         UnlockPlayerFieldControls();
         FishingWildEncounter(task->tFishingRod);
-        RecordFishingAttemptForTVJP(TRUE);
+        RecordFishingAttemptForTV(TRUE);
         DestroyTask(FindTaskIdByFunc(Task_Fishing));
     }
     return FALSE;
 }
 
-bool8 Fishing_NotEvenNibble(struct Task *task)
+static bool8 Fishing_NotEvenNibble(struct Task *task)
 {
     AlignFishingAnimationFrames();
-    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFishingNoCatchDirectionAnimNumJP(GetPlayerFacingDirection()));
+    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFishingNoCatchDirectionAnimNum(GetPlayerFacingDirection()));
     FillWindowPixelBuffer(0, PIXEL_FILL(1));
     AddTextPrinterParameterized2(0, FONT_NORMAL, gText_NotEvenANibble, 1, 0, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
     task->tStep = FISHING_SHOW_RESULT;
     return TRUE;
 }
 
-bool8 Fishing_GotAway(struct Task *task)
+static bool8 Fishing_GotAway(struct Task *task)
 {
     AlignFishingAnimationFrames();
-    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFishingNoCatchDirectionAnimNumJP(GetPlayerFacingDirection()));
+    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFishingNoCatchDirectionAnimNum(GetPlayerFacingDirection()));
     FillWindowPixelBuffer(0, PIXEL_FILL(1));
     AddTextPrinterParameterized2(0, FONT_NORMAL, gText_ItGotAway, 1, 0, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
     task->tStep++;
     return TRUE;
 }
 
-bool8 Fishing_NoMon(struct Task *task)
+static bool8 Fishing_NoMon(struct Task *task)
 {
     AlignFishingAnimationFrames();
     task->tStep++;
     return FALSE;
 }
 
-bool8 Fishing_PutRodAway(struct Task *task)
+static bool8 Fishing_PutRodAway(struct Task *task)
 {
     AlignFishingAnimationFrames();
     if (gSprites[gPlayerAvatar.spriteId].animEnded)
@@ -2113,7 +2032,7 @@ bool8 Fishing_PutRodAway(struct Task *task)
     return FALSE;
 }
 
-bool8 Fishing_EndNoMon(struct Task *task)
+static bool8 Fishing_EndNoMon(struct Task *task)
 {
     RunTextPrinters();
     if (!IsTextPrinterActive(0))
@@ -2122,13 +2041,17 @@ bool8 Fishing_EndNoMon(struct Task *task)
         UnlockPlayerFieldControls();
         UnfreezeObjectEvents();
         ClearDialogWindowAndFrame(0, TRUE);
-        RecordFishingAttemptForTVJP(FALSE);
+        RecordFishingAttemptForTV(FALSE);
         DestroyTask(FindTaskIdByFunc(Task_Fishing));
     }
     return FALSE;
 }
 
-void AlignFishingAnimationFrames(void)
+#undef tStep
+#undef tFrameCounter
+#undef tFishingRod
+
+static void AlignFishingAnimationFrames(void)
 {
     struct Sprite *playerSprite = &gSprites[gPlayerAvatar.spriteId];
     u8 animCmdIndex;
@@ -2163,14 +2086,12 @@ void AlignFishingAnimationFrames(void)
         SetSurfBlob_PlayerOffset(gObjectEvents[gPlayerAvatar.objectEventId].fieldEffectSpriteId, TRUE, playerSprite->y2);
 }
 
-const u8 sSpinDirections[] = {DIR_SOUTH, DIR_WEST, DIR_EAST, DIR_NORTH, DIR_SOUTH};
-
 void SetSpinStartFacingDir(u8 direction)
 {
     sSpinStartFacingDir = direction;
 }
 
-u8 GetSpinStartFacingDir(void)
+static u8 GetSpinStartFacingDir(void)
 {
     if (sSpinStartFacingDir == DIR_NONE)
         return DIR_SOUTH;
@@ -2178,7 +2099,18 @@ u8 GetSpinStartFacingDir(void)
     return sSpinStartFacingDir;
 }
 
-void Task_DoPlayerSpinExit(u8 taskId)
+// Task data for Task_DoPlayerSpinEntrance and Task_DoPlayerSpinExit
+#define tState          data[0]
+#define tSpinDelayTimer data[1]
+#define tSpeed          data[2]
+#define tCurY           data[3]
+#define tDestY          data[4]
+#define tStartDir       data[5]
+#define tPriority       data[6]
+#define tSubpriority    data[7]
+#define tGroundTimer    data[8]
+
+static void Task_DoPlayerSpinExit(u8 taskId)
 {
     struct ObjectEvent *object = &gObjectEvents[gPlayerAvatar.objectEventId];
     struct Sprite *sprite = &gSprites[object->spriteId];
@@ -2195,7 +2127,7 @@ void Task_DoPlayerSpinExit(u8 taskId)
             tSpeed = 1;
             tCurY = (u16)(sprite->y + sprite->y2) << 4;
             sprite->y2 = 0;
-            CameraObjectFreezeJP();
+            CameraObjectFreeze();
             object->fixedPriority = TRUE;
             sprite->oam.priority = 0;
             sprite->subpriority = 0;
@@ -2219,10 +2151,11 @@ void Task_DoPlayerSpinExit(u8 taskId)
     }
 }
 
+static void Task_DoPlayerSpinEntrance(u8 taskId);
+
 void DoPlayerSpinEntrance(void)
 {
-    TaskFunc taskFunc = Task_DoPlayerSpinEntrance;
-    taskFunc(CreateTask(taskFunc, 0));
+    Task_DoPlayerSpinEntrance(CreateTask(Task_DoPlayerSpinEntrance, 0));
 }
 
 bool32 IsPlayerSpinEntranceActive(void)
@@ -2232,8 +2165,7 @@ bool32 IsPlayerSpinEntranceActive(void)
 
 void DoPlayerSpinExit(void)
 {
-    TaskFunc taskFunc = Task_DoPlayerSpinExit;
-    taskFunc(CreateTask(taskFunc, 0));
+    Task_DoPlayerSpinExit(CreateTask(Task_DoPlayerSpinExit, 0));
 }
 
 bool32 IsPlayerSpinExitActive(void)
@@ -2241,7 +2173,9 @@ bool32 IsPlayerSpinExitActive(void)
     return FuncIsActiveTask(Task_DoPlayerSpinExit);
 }
 
-void Task_DoPlayerSpinEntrance(u8 taskId)
+static const u8 sSpinDirections[] = {DIR_SOUTH, DIR_WEST, DIR_EAST, DIR_NORTH, DIR_SOUTH};
+
+static void Task_DoPlayerSpinEntrance(u8 taskId)
 {
     struct ObjectEvent *object = &gObjectEvents[gPlayerAvatar.objectEventId];
     struct Sprite *sprite = &gSprites[object->spriteId];
@@ -2262,7 +2196,7 @@ void Task_DoPlayerSpinEntrance(u8 taskId)
             tSubpriority = sprite->subpriority;
             tCurY = -((u16)sprite->y2 + 32) * 16;
             sprite->y2 = 0;
-            CameraObjectFreezeJP();
+            CameraObjectFreeze();
             object->fixedPriority = TRUE;
             sprite->oam.priority = 1;
             sprite->subpriority = 0;
@@ -2304,7 +2238,7 @@ void Task_DoPlayerSpinEntrance(u8 taskId)
     }
 }
 
-u8 TrySpinPlayerForWarp(struct ObjectEvent *object, s16 *delayTimer)
+static u8 TrySpinPlayerForWarp(struct ObjectEvent *object, s16 *delayTimer)
 {
     if (*delayTimer < 8 && ++(*delayTimer) < 8)
         return object->facingDirection;

@@ -2035,7 +2035,7 @@ __attribute__((naked)) void BuyMenuCollectEventObjectData(void)
         "	lsls r1, r1, #0x10\n\t"
         "	asrs r1, r1, #0x10\n\t"
         "	str r3, [sp, #0x10]\n\t"
-        "	bl GetEventObjectIdByXY\n\t"
+        "	bl GetObjectEventIdByXY\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r6, r0, #0x18\n\t"
         "	ldr r3, [sp, #0x10]\n\t"

@@ -3386,7 +3386,7 @@ __attribute__((naked)) void SetDecoration(void)
         "	ldr r2, [r4]\n\t"
         "	ldrb r1, [r2, #5]\n\t"
         "	ldrb r2, [r2, #4]\n\t"
-        "	bl TryOverrideEventObjectTemplateCoords\n\t"
+        "	bl TryOverrideObjectEventTemplateCoords\n\t"
         "	b _08127EFA\n\t"
         "	.align 2, 0\n\t"
         "_08127ECC: .4byte gMapHeader\n\t"

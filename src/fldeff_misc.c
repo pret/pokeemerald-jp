@@ -53,7 +53,6 @@ static void Task_WateringBerryTreeAnim(u8 taskId);
 static void Task_WateringBerryTreeAnim_Start(u8 taskId);
 static void Task_WateringBerryTreeAnim_Continue(u8 taskId);
 static void Task_WateringBerryTreeAnim_End(u8 taskId);
-extern u8 sub_08092F08(u32 direction);
 static void SpriteCB_CaveEntranceInit(struct Sprite *sprite);
 static void SpriteCB_ShrubEntranceOpen(struct Sprite *sprite);
 static void SpriteCB_CaveEntranceEnd(struct Sprite *sprite);
@@ -1234,7 +1233,7 @@ static void Task_WateringBerryTreeAnim_Start(u8 taskId)
         || ObjectEventClearHeldMovementIfFinished(playerObjEvent))
     {
         SetPlayerAvatarWatering((u8)GetPlayerFacingDirection());
-        ObjectEventSetHeldMovement(playerObjEvent, sub_08092F08((u8)GetPlayerFacingDirection()));
+        ObjectEventSetHeldMovement(playerObjEvent, GetWalkInPlaceNormalMovementAction((u8)GetPlayerFacingDirection()));
         gTasks[taskId].func = Task_WateringBerryTreeAnim_Continue;
     }
 }
@@ -1248,7 +1247,7 @@ static void Task_WateringBerryTreeAnim_Continue(u8 taskId)
         s16 value = gTasks[taskId].data[1]++;
 
         if (value < 10)
-            ObjectEventSetHeldMovement(playerObjEvent, sub_08092F08((u8)GetPlayerFacingDirection()));
+            ObjectEventSetHeldMovement(playerObjEvent, GetWalkInPlaceNormalMovementAction((u8)GetPlayerFacingDirection()));
         else
             gTasks[taskId].func = Task_WateringBerryTreeAnim_End;
     }

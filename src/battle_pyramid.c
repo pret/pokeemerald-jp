@@ -956,7 +956,7 @@ __attribute__((naked)) void ShowPostBattleHintText(void)
         "	adds r6, #1\n\t"
         "_081A92D8:\n\t"
         "	str r2, [sp, #4]\n\t"
-        "	bl GetNumBattlePyramidEventObjects\n\t"
+        "	bl GetNumBattlePyramidObjectEvents\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	ldr r2, [sp, #4]\n\t"
@@ -3866,7 +3866,7 @@ __attribute__((naked)) void GetPyramidFloorTemplateId(void)
     );
 }
 
-__attribute__((naked)) void GetNumBattlePyramidEventObjects(void)
+__attribute__((naked)) u8 GetNumBattlePyramidObjectEvents(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

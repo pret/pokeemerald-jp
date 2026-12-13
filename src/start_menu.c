@@ -1851,7 +1851,7 @@ __attribute__((naked)) void ShowSaveMessage(void)
         "	bl StringExpandPlaceholders\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #1\n\t"
-        "	bl sub_08197650\n\t"
+        "	bl LoadMessageBoxAndFrameGfx\n\t"
         "	movs r0, #1\n\t"
         "	bl AddTextPrinterForMessage_2\n\t"
         "	ldr r1, _0809F8A0\n\t"

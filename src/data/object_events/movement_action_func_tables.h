@@ -1,438 +1,427 @@
-// Object event movement-action function tables.
+u8 MovementAction_FaceDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FaceDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_PauseSpriteAnim(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FaceUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FaceRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDiagonalUpLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDiagonalUpLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDiagonalUpRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDiagonalUpRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDiagonalDownLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDiagonalDownLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDiagonalDownRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDiagonalDownRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkSlowRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDiagonalUpLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDiagonalUpLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDiagonalUpRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDiagonalUpRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDiagonalDownLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDiagonalDownLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDiagonalDownRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDiagonalDownRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkNormalRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Jump2Down_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Jump2Down_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Jump2Up_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Jump2Up_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Jump2Left_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Jump2Left_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Jump2Right_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Jump2Right_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Delay1_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Delay_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Finish(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Delay2_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Delay4_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Delay8_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Delay16_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFastDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFastDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFastUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFastUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFastLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFastLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFastRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFastRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceSlowDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceSlow_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceSlowUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceSlowLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceSlowRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceNormalDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlace_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceNormalUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceNormalLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceNormalRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceFastDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceFastUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceFastLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceFastRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceFasterDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceFasterUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceFasterLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkInPlaceFasterRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RideWaterCurrentDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RideWaterCurrentDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RideWaterCurrentUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RideWaterCurrentUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RideWaterCurrentLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RideWaterCurrentLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RideWaterCurrentRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RideWaterCurrentRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFasterDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFasterDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFasterUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFasterUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFasterLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFasterLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFasterRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkFasterRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SlideDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SlideDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SlideUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SlideUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SlideLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SlideLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SlideRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SlideRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_PlayerRunDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_PlayerRunDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_PlayerRunUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_PlayerRunUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_PlayerRunLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_PlayerRunLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_PlayerRunRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_PlayerRunRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_StartAnimInDirection_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WaitSpriteAnim(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpSpecialDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpSpecialDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpSpecialUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpSpecialUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpSpecialLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpSpecialLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpSpecialRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpSpecialRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FacePlayer_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FaceAwayPlayer_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_LockFacingDirection_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_UnlockFacingDirection_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceDownUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceDownUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceUpDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceUpDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceLeftRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceLeftRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceRightLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_JumpInPlaceRightLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FaceOriginalDirection_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_NurseJoyBowDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_EnableJumpLandingGroundEffect_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_DisableJumpLandingGroundEffect_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_DisableAnimation_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RestoreAnimation_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SetInvisible_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SetVisible_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_EmoteExclamationMark_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_EmoteQuestionMark_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_EmoteHeart_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RevealTrainer_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RevealTrainer_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RockSmashBreak_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RockSmashBreak_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_RockSmashBreak_Step2(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_CutTree_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_CutTree_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_CutTree_Step2(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_SetFixedPriority_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_ClearFixedPriority_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_InitAffineAnim_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_ClearAffineAnim_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_HideReflection_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_ShowReflection_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkDownStartAffine_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkDownStartAffine_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkDownAffine_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkDownAffine_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkLeftAffine_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkLeftAffine_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkRightAffine_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_WalkRightAffine_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieFaceDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieFaceUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieFaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieFaceRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieFaceDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieFaceUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieFaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieFaceRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_UnusedAcroActionDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_UnusedAcroActionUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_UnusedAcroActionLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_UnusedAcroActionRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Figure8_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Figure8_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopFaceDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopFaceDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopFaceUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopFaceUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopFaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopFaceLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopFaceRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopFaceRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieHopRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieJumpDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieJumpDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieJumpUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieJumpUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieJumpLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieJumpLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieJumpRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieJumpRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieInPlaceDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieInPlaceUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieInPlaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieInPlaceRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieMoveDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieMoveDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieMoveUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieMoveUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieMoveLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieMoveLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieMoveRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroPopWheelieMoveRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieMoveDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieMoveDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieMoveUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieMoveUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieMoveLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieMoveLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieMoveRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroWheelieMoveRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieMoveDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieMoveDown_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieMoveUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieMoveUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieMoveLeft_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieMoveLeft_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieMoveRight_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_AcroEndWheelieMoveRight_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Levitate_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_StopLevitate_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_StopLevitateAtTop_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_LockAnim_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Finish(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_UnlockAnim_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FlyUp_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FlyUp_Step1(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_Fly_Finish(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FlyDown_Step0(struct ObjectEvent *, struct Sprite *);
+u8 MovementAction_FlyDown_Step1(struct ObjectEvent *, struct Sprite *);
 
-typedef bool8 (*MovementActionFunc)(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_FaceDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_FaceUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_FaceLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_FaceRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkSlowDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkSlowUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkSlowLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkSlowRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkNormalDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkNormalUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkNormalLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkNormalRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Jump2Down[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Jump2Up[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Jump2Left[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Jump2Right[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Delay1[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Delay2[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Delay4[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Delay8[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Delay16[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkFastDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkFastUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkFastLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkFastRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceSlowDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceSlowUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceSlowLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceSlowRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceNormalDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceNormalUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceNormalLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceNormalRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceFastDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceFastUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceFastLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceFastRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceFasterDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceFasterUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceFasterLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkInPlaceFasterRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_RideWaterCurrentDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_RideWaterCurrentUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_RideWaterCurrentLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_RideWaterCurrentRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkFasterDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkFasterUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkFasterLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkFasterRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_SlideDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_SlideUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_SlideLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_SlideRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_PlayerRunDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_PlayerRunUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_PlayerRunLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_PlayerRunRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_StartAnimInDirection[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpSpecialDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpSpecialUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpSpecialLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpSpecialRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_FacePlayer[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_FaceAwayPlayer[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_LockFacingDirection[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_UnlockFacingDirection[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpInPlaceDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpInPlaceUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpInPlaceLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpInPlaceRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpInPlaceDownUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpInPlaceUpDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpInPlaceLeftRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_JumpInPlaceRightLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_FaceOriginalDirection[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_NurseJoyBowDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_EnableJumpLandingGroundEffect[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_DisableJumpLandingGroundEffect[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_DisableAnimation[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_RestoreAnimation[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_SetInvisible[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_SetVisible[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_EmoteExclamationMark[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_EmoteQuestionMark[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_EmoteHeart[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_RevealTrainer[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_RockSmashBreak[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_CutTree[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_SetFixedPriority[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_ClearFixedPriority[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_InitAffineAnim[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_ClearAffineAnim[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_HideReflection[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_ShowReflection[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkDownStartAffine[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkDownAffine[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieFaceDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieFaceUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieFaceLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieFaceRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroPopWheelieDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroPopWheelieUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroPopWheelieLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroPopWheelieRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroEndWheelieFaceDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroEndWheelieFaceUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroEndWheelieFaceLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroEndWheelieFaceRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieHopFaceDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieHopFaceUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieHopFaceLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieHopFaceRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieHopDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieHopUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieHopLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieHopRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieJumpDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieJumpUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieJumpLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieJumpRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieInPlaceDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieInPlaceUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieInPlaceLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieInPlaceRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroPopWheelieMoveDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroPopWheelieMoveUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroPopWheelieMoveLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroPopWheelieMoveRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieMoveDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieMoveUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieMoveLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroWheelieMoveRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroEndWheelieMoveDown[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroEndWheelieMoveUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroEndWheelieMoveLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_AcroEndWheelieMoveRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkNormalDiagonalUpLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkNormalDiagonalUpRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkNormalDiagonalDownLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkNormalDiagonalDownRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkSlowDiagonalUpLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkSlowDiagonalUpRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkSlowDiagonalDownLeft[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkSlowDiagonalDownRight[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_LockAnim[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_UnlockAnim[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkLeftAffine[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_WalkRightAffine[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Levitate[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_StopLevitate[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_StopLevitateAtTop[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_Figure8[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_FlyUp[])(struct ObjectEvent *, struct Sprite *);
+u8 (*const gMovementActionFuncs_FlyDown[])(struct ObjectEvent *, struct Sprite *);
 
-
-
-
-extern bool8 MovementAction_FaceDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_PauseSpriteAnim(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FaceUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FaceRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowDiagonalUpLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 sub_08093554(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowDiagonalUpRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowDiagonalUpRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowDiagonalDownLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowDiagonalDownLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowDiagonalDownRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowDiagonalDownRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkSlowRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDiagonalUpLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDiagonalUpLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDiagonalUpRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDiagonalUpRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDiagonalDownLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDiagonalDownLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDiagonalDownRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDiagonalDownRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkNormalRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Jump2Down_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Jump2Down_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Jump2Up_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Jump2Up_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Jump2Left_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Jump2Left_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Jump2Right_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Jump2Right_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Delay1_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Delay_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 sub_08095E28(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Delay2_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Delay4_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Delay8_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Delay16_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFastDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFastDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFastUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFastUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFastLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFastLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFastRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFastRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceSlowDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceSlow_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceSlowUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceSlowLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceSlowRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceNormalDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlace_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceNormalUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceNormalLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceNormalRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceFastDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceFastUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceFastLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceFastRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceFasterDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceFasterUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceFasterLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkInPlaceFasterRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RideWaterCurrentDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RideWaterCurrentDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RideWaterCurrentUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RideWaterCurrentUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RideWaterCurrentLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RideWaterCurrentLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RideWaterCurrentRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RideWaterCurrentRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFasterDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFasterDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFasterUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFasterUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFasterLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFasterLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFasterRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkFasterRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SlideDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SlideDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SlideUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SlideUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SlideLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SlideLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SlideRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SlideRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_PlayerRunDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_PlayerRunDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_PlayerRunUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_PlayerRunUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_PlayerRunLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_PlayerRunLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_PlayerRunRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_PlayerRunRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_StartAnimInDirection_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WaitSpriteAnim(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpSpecialDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpSpecialDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpSpecialUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpSpecialUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpSpecialLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpSpecialLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpSpecialRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpSpecialRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FacePlayer_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FaceAwayPlayer_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_LockFacingDirection_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_UnlockFacingDirection_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceDownUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceDownUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceUpDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceUpDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceLeftRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceLeftRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceRightLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_JumpInPlaceRightLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FaceOriginalDirection_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_NurseJoyBowDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_EnableJumpLandingGroundEffect_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_DisableJumpLandingGroundEffect_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_DisableAnimation_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RestoreAnimation_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SetInvisible_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SetVisible_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_EmoteExclamationMark_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_EmoteQuestionMark_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_EmoteHeart_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RevealTrainer_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RevealTrainer_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RockSmashBreak_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RockSmashBreak_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_RockSmashBreak_Step2(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_CutTree_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_CutTree_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_CutTree_Step2(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_SetFixedPriority_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_ClearFixedPriority_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_InitAffineAnim_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_ClearAffineAnim_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_HideReflection_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Unknown2_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkDownStartAffine_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkDownStartAffine_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkDownAffine_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkDownAffine_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkLeftAffine_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkLeftAffine_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkRightAffine_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_WalkRightAffine_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieFaceDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieFaceUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieFaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieFaceRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieFaceDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieFaceUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 sub_08095388(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieFaceRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_UnusedAcroActionDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_UnusedAcroActionUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_UnusedAcroActionLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_UnusedAcroActionRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Figure8_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 sub_080954D4(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopFaceDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopFaceDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopFaceUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopFaceUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopFaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopFaceLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopFaceRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopFaceRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieHopRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieJumpDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieJumpDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieJumpUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieJumpUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieJumpLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieJumpLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieJumpRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieJumpRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieInPlaceDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieInPlaceUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieInPlaceLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieInPlaceRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieMoveDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieMoveDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieMoveUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieMoveUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieMoveLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieMoveLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 sub_08095B30(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroPopWheelieMoveRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieMoveDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieMoveDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieMoveUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieMoveUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieMoveLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieMoveLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieMoveRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroWheelieMoveRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieMoveDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieMoveDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieMoveUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieMoveUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieMoveLeft_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieMoveLeft_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieMoveRight_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_AcroEndWheelieMoveRight_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Levitate_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_StopLevitate_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_DestroyExtraTaskIfAtTop_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_StoreAndLockAnim_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FreeAndUnlockAnim_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FlyUp_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FlyUp_Step1(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_Finish(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FlyDown_Step0(struct ObjectEvent *, struct Sprite *);
-extern bool8 MovementAction_FlyDown_Step1(struct ObjectEvent *, struct Sprite *);
-extern const MovementActionFunc gMovementActionFuncs_FaceDown[];
-extern const MovementActionFunc gMovementActionFuncs_FaceUp[];
-extern const MovementActionFunc gMovementActionFuncs_FaceLeft[];
-extern const MovementActionFunc gMovementActionFuncs_FaceRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkSlowDiagonalUpLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkSlowDiagonalUpRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkSlowDiagonalDownLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkSlowDiagonalDownRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkSlowDown[];
-extern const MovementActionFunc gMovementActionFuncs_WalkSlowUp[];
-extern const MovementActionFunc gMovementActionFuncs_WalkSlowLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkSlowRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkNormalDiagonalUpLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkNormalDiagonalUpRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkNormalDiagonalDownLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkNormalDiagonalDownRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkNormalDown[];
-extern const MovementActionFunc gMovementActionFuncs_WalkNormalUp[];
-extern const MovementActionFunc gMovementActionFuncs_WalkNormalLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkNormalRight[];
-extern const MovementActionFunc gMovementActionFuncs_Jump2Down[];
-extern const MovementActionFunc gMovementActionFuncs_Jump2Up[];
-extern const MovementActionFunc gMovementActionFuncs_Jump2Left[];
-extern const MovementActionFunc gMovementActionFuncs_Jump2Right[];
-extern const MovementActionFunc gMovementActionFuncs_Delay1[];
-extern const MovementActionFunc gMovementActionFuncs_Delay2[];
-extern const MovementActionFunc gMovementActionFuncs_Delay4[];
-extern const MovementActionFunc gMovementActionFuncs_Delay8[];
-extern const MovementActionFunc gMovementActionFuncs_Delay16[];
-extern const MovementActionFunc gMovementActionFuncs_WalkFastDown[];
-extern const MovementActionFunc gMovementActionFuncs_WalkFastUp[];
-extern const MovementActionFunc gMovementActionFuncs_WalkFastLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkFastRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceSlowDown[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceSlowUp[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceSlowLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceSlowRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceNormalDown[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceNormalUp[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceNormalLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceNormalRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceFastDown[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceFastUp[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceFastLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceFastRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceFasterDown[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceFasterUp[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceFasterLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkInPlaceFasterRight[];
-extern const MovementActionFunc gMovementActionFuncs_RideWaterCurrentDown[];
-extern const MovementActionFunc gMovementActionFuncs_RideWaterCurrentUp[];
-extern const MovementActionFunc gMovementActionFuncs_RideWaterCurrentLeft[];
-extern const MovementActionFunc gMovementActionFuncs_RideWaterCurrentRight[];
-extern const MovementActionFunc gMovementActionFuncs_WalkFasterDown[];
-extern const MovementActionFunc gMovementActionFuncs_WalkFasterUp[];
-extern const MovementActionFunc gMovementActionFuncs_WalkFasterLeft[];
-extern const MovementActionFunc gMovementActionFuncs_WalkFasterRight[];
-extern const MovementActionFunc gMovementActionFuncs_SlideDown[];
-extern const MovementActionFunc gMovementActionFuncs_SlideUp[];
-extern const MovementActionFunc gMovementActionFuncs_SlideLeft[];
-extern const MovementActionFunc gMovementActionFuncs_SlideRight[];
-extern const MovementActionFunc gMovementActionFuncs_PlayerRunDown[];
-extern const MovementActionFunc gMovementActionFuncs_PlayerRunUp[];
-extern const MovementActionFunc gMovementActionFuncs_PlayerRunLeft[];
-extern const MovementActionFunc gMovementActionFuncs_PlayerRunRight[];
-extern const MovementActionFunc gMovementActionFuncs_StartAnimInDirection[];
-extern const MovementActionFunc gMovementActionFuncs_JumpSpecialDown[];
-extern const MovementActionFunc gMovementActionFuncs_JumpSpecialUp[];
-extern const MovementActionFunc gMovementActionFuncs_JumpSpecialLeft[];
-extern const MovementActionFunc gMovementActionFuncs_JumpSpecialRight[];
-extern const MovementActionFunc gMovementActionFuncs_FacePlayer[];
-extern const MovementActionFunc gMovementActionFuncs_FaceAwayPlayer[];
-extern const MovementActionFunc gMovementActionFuncs_LockFacingDirection[];
-extern const MovementActionFunc gMovementActionFuncs_UnlockFacingDirection[];
-extern const MovementActionFunc gMovementActionFuncs_JumpDown[];
-extern const MovementActionFunc gMovementActionFuncs_JumpUp[];
-extern const MovementActionFunc gMovementActionFuncs_JumpLeft[];
-extern const MovementActionFunc gMovementActionFuncs_JumpRight[];
-extern const MovementActionFunc gMovementActionFuncs_JumpInPlaceDown[];
-extern const MovementActionFunc gMovementActionFuncs_JumpInPlaceUp[];
-extern const MovementActionFunc gMovementActionFuncs_JumpInPlaceLeft[];
-extern const MovementActionFunc gMovementActionFuncs_JumpInPlaceRight[];
-extern const MovementActionFunc gMovementActionFuncs_JumpInPlaceDownUp[];
-extern const MovementActionFunc gMovementActionFuncs_JumpInPlaceUpDown[];
-extern const MovementActionFunc gMovementActionFuncs_JumpInPlaceLeftRight[];
-extern const MovementActionFunc gMovementActionFuncs_JumpInPlaceRightLeft[];
-extern const MovementActionFunc gMovementActionFuncs_FaceOriginalDirection[];
-extern const MovementActionFunc gMovementActionFuncs_NurseJoyBowDown[];
-extern const MovementActionFunc gMovementActionFuncs_EnableJumpLandingGroundEffect[];
-extern const MovementActionFunc gMovementActionFuncs_DisableJumpLandingGroundEffect[];
-extern const MovementActionFunc gMovementActionFuncs_DisableAnimation[];
-extern const MovementActionFunc gMovementActionFuncs_RestoreAnimation[];
-extern const MovementActionFunc gMovementActionFuncs_SetInvisible[];
-extern const MovementActionFunc gMovementActionFuncs_SetVisible[];
-extern const MovementActionFunc gMovementActionFuncs_EmoteExclamationMark[];
-extern const MovementActionFunc gMovementActionFuncs_EmoteQuestionMark[];
-extern const MovementActionFunc gMovementActionFuncs_EmoteHeart[];
-extern const MovementActionFunc gMovementActionFuncs_RevealTrainer[];
-extern const MovementActionFunc gMovementActionFuncs_RockSmashBreak[];
-extern const MovementActionFunc gMovementActionFuncs_CutTree[];
-extern const MovementActionFunc gMovementActionFuncs_SetFixedPriority[];
-extern const MovementActionFunc gMovementActionFuncs_ClearFixedPriority[];
-extern const MovementActionFunc gMovementActionFuncs_InitAffineAnim[];
-extern const MovementActionFunc gMovementActionFuncs_ClearAffineAnim[];
-extern const MovementActionFunc gMovementActionFuncs_HideReflection[];
-extern const MovementActionFunc gMovementActionFuncs_ShowReflection[];
-extern const MovementActionFunc gMovementActionFuncs_WalkDownStartAffine[];
-extern const MovementActionFunc gMovementActionFuncs_WalkDownAffine[];
-extern const MovementActionFunc gMovementActionFuncs_WalkLeftAffine[];
-extern const MovementActionFunc gMovementActionFuncs_WalkRightAffine[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieFaceDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieFaceUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieFaceLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieFaceRight[];
-extern const MovementActionFunc gMovementActionFuncs_AcroPopWheelieDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroPopWheelieUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroPopWheelieLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroPopWheelieRight[];
-extern const MovementActionFunc gMovementActionFuncs_AcroEndWheelieFaceDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroEndWheelieFaceUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroEndWheelieFaceLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroEndWheelieFaceRight[];
-extern const MovementActionFunc gMovementActionFuncs_AcroUnusedAcroActionDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroUnusedAcroActionUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroUnusedAcroActionLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroUnusedAcroActionRight[];
-extern const MovementActionFunc gMovementActionFuncs_Figure8[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieHopFaceDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieHopFaceUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieHopFaceLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieHopFaceRight[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieHopDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieHopUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieHopLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieHopRight[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieJumpDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieJumpUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieJumpLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieJumpRight[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieInPlaceDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieInPlaceUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieInPlaceLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieInPlaceRight[];
-extern const MovementActionFunc gMovementActionFuncs_AcroPopWheelieMoveDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroPopWheelieMoveUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroPopWheelieMoveLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroPopWheelieMoveRight[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieMoveDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieMoveUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieMoveLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroWheelieMoveRight[];
-extern const MovementActionFunc gMovementActionFuncs_AcroEndWheelieMoveDown[];
-extern const MovementActionFunc gMovementActionFuncs_AcroEndWheelieMoveUp[];
-extern const MovementActionFunc gMovementActionFuncs_AcroEndWheelieMoveLeft[];
-extern const MovementActionFunc gMovementActionFuncs_AcroEndWheelieMoveRight[];
-extern const MovementActionFunc gMovementActionFuncs_Levitate[];
-extern const MovementActionFunc gMovementActionFuncs_StopLevitate[];
-extern const MovementActionFunc gMovementActionFuncs_StopLevitateAtTop[];
-extern const MovementActionFunc gMovementActionFuncs_LockAnim[];
-extern const MovementActionFunc gMovementActionFuncs_UnlockAnim[];
-extern const MovementActionFunc gMovementActionFuncs_FlyUp[];
-extern const MovementActionFunc gMovementActionFuncs_FlyDown[];
-extern u8 GetJumpSpecialMovementAction(u32 direction);
-extern u8 GetPlayerRunMovementAction(u32 direction);
-
-const MovementActionFunc *const gMovementActionFuncs[] =
-{
+u8 (*const *const gMovementActionFuncs[])(struct ObjectEvent *, struct Sprite *) = {
     [MOVEMENT_ACTION_FACE_DOWN] = gMovementActionFuncs_FaceDown,
     [MOVEMENT_ACTION_FACE_UP] = gMovementActionFuncs_FaceUp,
     [MOVEMENT_ACTION_FACE_LEFT] = gMovementActionFuncs_FaceLeft,
@@ -593,1097 +582,940 @@ const MovementActionFunc *const gMovementActionFuncs[] =
     [MOVEMENT_ACTION_FLY_DOWN] = gMovementActionFuncs_FlyDown,
 };
 
-const MovementActionFunc gMovementActionFuncs_FaceDown[] =
-{
+u8 (*const gMovementActionFuncs_FaceDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_FaceDown_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_FaceUp[] =
-{
+u8 (*const gMovementActionFuncs_FaceUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_FaceUp_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_FaceLeft[] =
-{
+u8 (*const gMovementActionFuncs_FaceLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_FaceLeft_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_FaceRight[] =
-{
+u8 (*const gMovementActionFuncs_FaceRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_FaceRight_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-static u8 (*const sDirectionAnimFuncsBySpeed[])(u8) =
-{
-    GetMoveDirectionAnimNum,
-    GetMoveDirectionFastAnimNum,
-    GetMoveDirectionFastAnimNum,
-    GetJumpSpecialMovementAction,
-    GetPlayerRunMovementAction,
+static u8 (*const sDirectionAnimFuncsBySpeed[])(u8) = {
+    [MOVE_SPEED_NORMAL] = GetMoveDirectionAnimNum,
+    [MOVE_SPEED_FAST_1] = GetMoveDirectionFastAnimNum,
+    [MOVE_SPEED_FAST_2] = GetMoveDirectionFastAnimNum,
+    [MOVE_SPEED_FASTER] = GetMoveDirectionFasterAnimNum,
+    [MOVE_SPEED_FASTEST] = GetMoveDirectionFastestAnimNum,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkSlowDiagonalUpLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkSlowDiagonalUpLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkSlowDiagonalUpLeft_Step0,
-    sub_08093554,
+    MovementAction_WalkSlowDiagonalUpLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkSlowDiagonalUpRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkSlowDiagonalUpRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkSlowDiagonalUpRight_Step0,
     MovementAction_WalkSlowDiagonalUpRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkSlowDiagonalDownLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkSlowDiagonalDownLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkSlowDiagonalDownLeft_Step0,
     MovementAction_WalkSlowDiagonalDownLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkSlowDiagonalDownRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkSlowDiagonalDownRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkSlowDiagonalDownRight_Step0,
     MovementAction_WalkSlowDiagonalDownRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkSlowDown[] =
-{
+u8 (*const gMovementActionFuncs_WalkSlowDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkSlowDown_Step0,
     MovementAction_WalkSlowDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkSlowUp[] =
-{
+u8 (*const gMovementActionFuncs_WalkSlowUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkSlowUp_Step0,
     MovementAction_WalkSlowUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkSlowLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkSlowLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkSlowLeft_Step0,
     MovementAction_WalkSlowLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkSlowRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkSlowRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkSlowRight_Step0,
     MovementAction_WalkSlowRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkNormalDiagonalUpLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkNormalDiagonalUpLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkNormalDiagonalUpLeft_Step0,
     MovementAction_WalkNormalDiagonalUpLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkNormalDiagonalUpRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkNormalDiagonalUpRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkNormalDiagonalUpRight_Step0,
     MovementAction_WalkNormalDiagonalUpRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkNormalDiagonalDownLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkNormalDiagonalDownLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkNormalDiagonalDownLeft_Step0,
     MovementAction_WalkNormalDiagonalDownLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkNormalDiagonalDownRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkNormalDiagonalDownRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkNormalDiagonalDownRight_Step0,
     MovementAction_WalkNormalDiagonalDownRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkNormalDown[] =
-{
+u8 (*const gMovementActionFuncs_WalkNormalDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkNormalDown_Step0,
     MovementAction_WalkNormalDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkNormalUp[] =
-{
+u8 (*const gMovementActionFuncs_WalkNormalUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkNormalUp_Step0,
     MovementAction_WalkNormalUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkNormalLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkNormalLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkNormalLeft_Step0,
     MovementAction_WalkNormalLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkNormalRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkNormalRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkNormalRight_Step0,
     MovementAction_WalkNormalRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-static const s16 sJumpInitDisplacements[] =
-{
-    0, 1, 1,
+static const s16 sJumpInitDisplacements[] = {
+    [JUMP_DISTANCE_IN_PLACE] = 0,
+    [JUMP_DISTANCE_NORMAL] = 1,
+    [JUMP_DISTANCE_FAR] = 1,
 };
-static const s16 sJumpDisplacements[] =
-{
-    0, 0, 1,
+static const s16 sJumpDisplacements[] = {
+    [JUMP_DISTANCE_IN_PLACE] = 0,
+    [JUMP_DISTANCE_NORMAL] = 0,
+    [JUMP_DISTANCE_FAR] = 1,
 };
 
-const MovementActionFunc gMovementActionFuncs_Jump2Down[] =
-{
+u8 (*const gMovementActionFuncs_Jump2Down[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Jump2Down_Step0,
     MovementAction_Jump2Down_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_Jump2Up[] =
-{
+u8 (*const gMovementActionFuncs_Jump2Up[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Jump2Up_Step0,
     MovementAction_Jump2Up_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_Jump2Left[] =
-{
+u8 (*const gMovementActionFuncs_Jump2Left[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Jump2Left_Step0,
     MovementAction_Jump2Left_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_Jump2Right[] =
-{
+u8 (*const gMovementActionFuncs_Jump2Right[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Jump2Right_Step0,
     MovementAction_Jump2Right_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_Delay1[] =
-{
+u8 (*const gMovementActionFuncs_Delay1[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Delay1_Step0,
     MovementAction_Delay_Step1,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_Delay2[] =
-{
+u8 (*const gMovementActionFuncs_Delay2[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Delay2_Step0,
     MovementAction_Delay_Step1,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_Delay4[] =
-{
+u8 (*const gMovementActionFuncs_Delay4[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Delay4_Step0,
     MovementAction_Delay_Step1,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_Delay8[] =
-{
+u8 (*const gMovementActionFuncs_Delay8[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Delay8_Step0,
     MovementAction_Delay_Step1,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_Delay16[] =
-{
+u8 (*const gMovementActionFuncs_Delay16[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Delay16_Step0,
     MovementAction_Delay_Step1,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkFastDown[] =
-{
+u8 (*const gMovementActionFuncs_WalkFastDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkFastDown_Step0,
     MovementAction_WalkFastDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkFastUp[] =
-{
+u8 (*const gMovementActionFuncs_WalkFastUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkFastUp_Step0,
     MovementAction_WalkFastUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkFastLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkFastLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkFastLeft_Step0,
     MovementAction_WalkFastLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkFastRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkFastRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkFastRight_Step0,
     MovementAction_WalkFastRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceSlowDown[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceSlowDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceSlowDown_Step0,
     MovementAction_WalkInPlaceSlow_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceSlowUp[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceSlowUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceSlowUp_Step0,
     MovementAction_WalkInPlaceSlow_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceSlowLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceSlowLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceSlowLeft_Step0,
     MovementAction_WalkInPlaceSlow_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceSlowRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceSlowRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceSlowRight_Step0,
     MovementAction_WalkInPlaceSlow_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceNormalDown[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceNormalDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceNormalDown_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceNormalUp[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceNormalUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceNormalUp_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceNormalLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceNormalLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceNormalLeft_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceNormalRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceNormalRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceNormalRight_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceFastDown[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceFastDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceFastDown_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceFastUp[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceFastUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceFastUp_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceFastLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceFastLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceFastLeft_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceFastRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceFastRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceFastRight_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceFasterDown[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceFasterDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceFasterDown_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceFasterUp[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceFasterUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceFasterUp_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceFasterLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceFasterLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceFasterLeft_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkInPlaceFasterRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkInPlaceFasterRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkInPlaceFasterRight_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_RideWaterCurrentDown[] =
-{
+u8 (*const gMovementActionFuncs_RideWaterCurrentDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_RideWaterCurrentDown_Step0,
     MovementAction_RideWaterCurrentDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_RideWaterCurrentUp[] =
-{
+u8 (*const gMovementActionFuncs_RideWaterCurrentUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_RideWaterCurrentUp_Step0,
     MovementAction_RideWaterCurrentUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_RideWaterCurrentLeft[] =
-{
+u8 (*const gMovementActionFuncs_RideWaterCurrentLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_RideWaterCurrentLeft_Step0,
     MovementAction_RideWaterCurrentLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_RideWaterCurrentRight[] =
-{
+u8 (*const gMovementActionFuncs_RideWaterCurrentRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_RideWaterCurrentRight_Step0,
     MovementAction_RideWaterCurrentRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkFasterDown[] =
-{
+u8 (*const gMovementActionFuncs_WalkFasterDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkFasterDown_Step0,
     MovementAction_WalkFasterDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkFasterUp[] =
-{
+u8 (*const gMovementActionFuncs_WalkFasterUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkFasterUp_Step0,
     MovementAction_WalkFasterUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkFasterLeft[] =
-{
+u8 (*const gMovementActionFuncs_WalkFasterLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkFasterLeft_Step0,
     MovementAction_WalkFasterLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkFasterRight[] =
-{
+u8 (*const gMovementActionFuncs_WalkFasterRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkFasterRight_Step0,
     MovementAction_WalkFasterRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_SlideDown[] =
-{
+u8 (*const gMovementActionFuncs_SlideDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_SlideDown_Step0,
     MovementAction_SlideDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_SlideUp[] =
-{
+u8 (*const gMovementActionFuncs_SlideUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_SlideUp_Step0,
     MovementAction_SlideUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_SlideLeft[] =
-{
+u8 (*const gMovementActionFuncs_SlideLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_SlideLeft_Step0,
     MovementAction_SlideLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_SlideRight[] =
-{
+u8 (*const gMovementActionFuncs_SlideRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_SlideRight_Step0,
     MovementAction_SlideRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_PlayerRunDown[] =
-{
+u8 (*const gMovementActionFuncs_PlayerRunDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_PlayerRunDown_Step0,
     MovementAction_PlayerRunDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_PlayerRunUp[] =
-{
+u8 (*const gMovementActionFuncs_PlayerRunUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_PlayerRunUp_Step0,
     MovementAction_PlayerRunUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_PlayerRunLeft[] =
-{
+u8 (*const gMovementActionFuncs_PlayerRunLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_PlayerRunLeft_Step0,
     MovementAction_PlayerRunLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_PlayerRunRight[] =
-{
+u8 (*const gMovementActionFuncs_PlayerRunRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_PlayerRunRight_Step0,
     MovementAction_PlayerRunRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_StartAnimInDirection[] =
-{
+u8 (*const gMovementActionFuncs_StartAnimInDirection[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_StartAnimInDirection_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpSpecialDown[] =
-{
+u8 (*const gMovementActionFuncs_JumpSpecialDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpSpecialDown_Step0,
     MovementAction_JumpSpecialDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpSpecialUp[] =
-{
+u8 (*const gMovementActionFuncs_JumpSpecialUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpSpecialUp_Step0,
     MovementAction_JumpSpecialUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpSpecialLeft[] =
-{
+u8 (*const gMovementActionFuncs_JumpSpecialLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpSpecialLeft_Step0,
     MovementAction_JumpSpecialLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpSpecialRight[] =
-{
+u8 (*const gMovementActionFuncs_JumpSpecialRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpSpecialRight_Step0,
     MovementAction_JumpSpecialRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_FacePlayer[] =
-{
+u8 (*const gMovementActionFuncs_FacePlayer[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_FacePlayer_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_FaceAwayPlayer[] =
-{
+u8 (*const gMovementActionFuncs_FaceAwayPlayer[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_FaceAwayPlayer_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_LockFacingDirection[] =
-{
+u8 (*const gMovementActionFuncs_LockFacingDirection[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_LockFacingDirection_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_UnlockFacingDirection[] =
-{
+u8 (*const gMovementActionFuncs_UnlockFacingDirection[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_UnlockFacingDirection_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpDown[] =
-{
+u8 (*const gMovementActionFuncs_JumpDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpDown_Step0,
     MovementAction_JumpDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpUp[] =
-{
+u8 (*const gMovementActionFuncs_JumpUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpUp_Step0,
     MovementAction_JumpUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpLeft[] =
-{
+u8 (*const gMovementActionFuncs_JumpLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpLeft_Step0,
     MovementAction_JumpLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpRight[] =
-{
+u8 (*const gMovementActionFuncs_JumpRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpRight_Step0,
     MovementAction_JumpRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpInPlaceDown[] =
-{
+u8 (*const gMovementActionFuncs_JumpInPlaceDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpInPlaceDown_Step0,
     MovementAction_JumpInPlaceDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpInPlaceUp[] =
-{
+u8 (*const gMovementActionFuncs_JumpInPlaceUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpInPlaceUp_Step0,
     MovementAction_JumpInPlaceUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpInPlaceLeft[] =
-{
+u8 (*const gMovementActionFuncs_JumpInPlaceLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpInPlaceLeft_Step0,
     MovementAction_JumpInPlaceLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpInPlaceRight[] =
-{
+u8 (*const gMovementActionFuncs_JumpInPlaceRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpInPlaceRight_Step0,
     MovementAction_JumpInPlaceRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpInPlaceDownUp[] =
-{
+u8 (*const gMovementActionFuncs_JumpInPlaceDownUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpInPlaceDownUp_Step0,
     MovementAction_JumpInPlaceDownUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpInPlaceUpDown[] =
-{
+u8 (*const gMovementActionFuncs_JumpInPlaceUpDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpInPlaceUpDown_Step0,
     MovementAction_JumpInPlaceUpDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpInPlaceLeftRight[] =
-{
+u8 (*const gMovementActionFuncs_JumpInPlaceLeftRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpInPlaceLeftRight_Step0,
     MovementAction_JumpInPlaceLeftRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_JumpInPlaceRightLeft[] =
-{
+u8 (*const gMovementActionFuncs_JumpInPlaceRightLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_JumpInPlaceRightLeft_Step0,
     MovementAction_JumpInPlaceRightLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_FaceOriginalDirection[] =
-{
+u8 (*const gMovementActionFuncs_FaceOriginalDirection[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_FaceOriginalDirection_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_NurseJoyBowDown[] =
-{
+u8 (*const gMovementActionFuncs_NurseJoyBowDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_NurseJoyBowDown_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_EnableJumpLandingGroundEffect[] =
-{
+u8 (*const gMovementActionFuncs_EnableJumpLandingGroundEffect[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_EnableJumpLandingGroundEffect_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_DisableJumpLandingGroundEffect[] =
-{
+u8 (*const gMovementActionFuncs_DisableJumpLandingGroundEffect[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_DisableJumpLandingGroundEffect_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_DisableAnimation[] =
-{
+u8 (*const gMovementActionFuncs_DisableAnimation[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_DisableAnimation_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_RestoreAnimation[] =
-{
+u8 (*const gMovementActionFuncs_RestoreAnimation[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_RestoreAnimation_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_SetInvisible[] =
-{
+u8 (*const gMovementActionFuncs_SetInvisible[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_SetInvisible_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_SetVisible[] =
-{
+u8 (*const gMovementActionFuncs_SetVisible[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_SetVisible_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_EmoteExclamationMark[] =
-{
+u8 (*const gMovementActionFuncs_EmoteExclamationMark[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_EmoteExclamationMark_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_EmoteQuestionMark[] =
-{
+u8 (*const gMovementActionFuncs_EmoteQuestionMark[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_EmoteQuestionMark_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_EmoteHeart[] =
-{
+u8 (*const gMovementActionFuncs_EmoteHeart[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_EmoteHeart_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_RevealTrainer[] =
-{
+u8 (*const gMovementActionFuncs_RevealTrainer[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_RevealTrainer_Step0,
     MovementAction_RevealTrainer_Step1,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_RockSmashBreak[] =
-{
+u8 (*const gMovementActionFuncs_RockSmashBreak[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_RockSmashBreak_Step0,
     MovementAction_RockSmashBreak_Step1,
     MovementAction_RockSmashBreak_Step2,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_CutTree[] =
-{
+u8 (*const gMovementActionFuncs_CutTree[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_CutTree_Step0,
     MovementAction_CutTree_Step1,
     MovementAction_CutTree_Step2,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_SetFixedPriority[] =
-{
+u8 (*const gMovementActionFuncs_SetFixedPriority[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_SetFixedPriority_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_ClearFixedPriority[] =
-{
+u8 (*const gMovementActionFuncs_ClearFixedPriority[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_ClearFixedPriority_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_InitAffineAnim[] =
-{
+u8 (*const gMovementActionFuncs_InitAffineAnim[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_InitAffineAnim_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_ClearAffineAnim[] =
-{
+u8 (*const gMovementActionFuncs_ClearAffineAnim[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_ClearAffineAnim_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_HideReflection[] =
-{
+u8 (*const gMovementActionFuncs_HideReflection[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_HideReflection_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_ShowReflection[] =
-{
-    MovementAction_Unknown2_Step0,
-    sub_08095E28,
+u8 (*const gMovementActionFuncs_ShowReflection[])(struct ObjectEvent *, struct Sprite *) = {
+    MovementAction_ShowReflection_Step0,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkDownStartAffine[] =
-{
+u8 (*const gMovementActionFuncs_WalkDownStartAffine[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkDownStartAffine_Step0,
     MovementAction_WalkDownStartAffine_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkDownAffine[] =
-{
+u8 (*const gMovementActionFuncs_WalkDownAffine[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkDownAffine_Step0,
     MovementAction_WalkDownAffine_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkLeftAffine[] =
-{
+u8 (*const gMovementActionFuncs_WalkLeftAffine[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkLeftAffine_Step0,
     MovementAction_WalkLeftAffine_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_WalkRightAffine[] =
-{
+u8 (*const gMovementActionFuncs_WalkRightAffine[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_WalkRightAffine_Step0,
     MovementAction_WalkRightAffine_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieFaceDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieFaceDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieFaceDown_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieFaceUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieFaceUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieFaceUp_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieFaceLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieFaceLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieFaceLeft_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieFaceRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieFaceRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieFaceRight_Step0,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroPopWheelieDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroPopWheelieDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroPopWheelieDown_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroPopWheelieUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroPopWheelieUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroPopWheelieUp_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroPopWheelieLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroPopWheelieLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroPopWheelieLeft_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroPopWheelieRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroPopWheelieRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroPopWheelieRight_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroEndWheelieFaceDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroEndWheelieFaceDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroEndWheelieFaceDown_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroEndWheelieFaceUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroEndWheelieFaceUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroEndWheelieFaceUp_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroEndWheelieFaceLeft[] =
-{
-    sub_08095388,
+u8 (*const gMovementActionFuncs_AcroEndWheelieFaceLeft[])(struct ObjectEvent *, struct Sprite *) = {
+    MovementAction_AcroEndWheelieFaceLeft_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroEndWheelieFaceRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroEndWheelieFaceRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroEndWheelieFaceRight_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroUnusedAcroActionDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroUnusedAcroActionDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_UnusedAcroActionDown_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroUnusedAcroActionUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroUnusedAcroActionUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_UnusedAcroActionUp_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroUnusedAcroActionLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroUnusedAcroActionLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_UnusedAcroActionLeft_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroUnusedAcroActionRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroUnusedAcroActionRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_UnusedAcroActionRight_Step0,
     MovementAction_WaitSpriteAnim,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_Figure8[] =
-{
+u8 (*const gMovementActionFuncs_Figure8[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Figure8_Step0,
-    sub_080954D4,
+    MovementAction_Figure8_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieHopFaceDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieHopFaceDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieHopFaceDown_Step0,
     MovementAction_AcroWheelieHopFaceDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieHopFaceUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieHopFaceUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieHopFaceUp_Step0,
     MovementAction_AcroWheelieHopFaceUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieHopFaceLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieHopFaceLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieHopFaceLeft_Step0,
     MovementAction_AcroWheelieHopFaceLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieHopFaceRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieHopFaceRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieHopFaceRight_Step0,
     MovementAction_AcroWheelieHopFaceRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieHopDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieHopDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieHopDown_Step0,
     MovementAction_AcroWheelieHopDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieHopUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieHopUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieHopUp_Step0,
     MovementAction_AcroWheelieHopUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieHopLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieHopLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieHopLeft_Step0,
     MovementAction_AcroWheelieHopLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieHopRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieHopRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieHopRight_Step0,
     MovementAction_AcroWheelieHopRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieJumpDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieJumpDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieJumpDown_Step0,
     MovementAction_AcroWheelieJumpDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieJumpUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieJumpUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieJumpUp_Step0,
     MovementAction_AcroWheelieJumpUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieJumpLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieJumpLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieJumpLeft_Step0,
     MovementAction_AcroWheelieJumpLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieJumpRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieJumpRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieJumpRight_Step0,
     MovementAction_AcroWheelieJumpRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieInPlaceDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieInPlaceDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieInPlaceDown_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieInPlaceUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieInPlaceUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieInPlaceUp_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieInPlaceLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieInPlaceLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieInPlaceLeft_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieInPlaceRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieInPlaceRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieInPlaceRight_Step0,
     MovementAction_WalkInPlace_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroPopWheelieMoveDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroPopWheelieMoveDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroPopWheelieMoveDown_Step0,
     MovementAction_AcroPopWheelieMoveDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroPopWheelieMoveUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroPopWheelieMoveUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroPopWheelieMoveUp_Step0,
     MovementAction_AcroPopWheelieMoveUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroPopWheelieMoveLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroPopWheelieMoveLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroPopWheelieMoveLeft_Step0,
     MovementAction_AcroPopWheelieMoveLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroPopWheelieMoveRight[] =
-{
-    sub_08095B30,
+u8 (*const gMovementActionFuncs_AcroPopWheelieMoveRight[])(struct ObjectEvent *, struct Sprite *) = {
+    MovementAction_AcroPopWheelieMoveRight_Step0,
     MovementAction_AcroPopWheelieMoveRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieMoveDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieMoveDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieMoveDown_Step0,
     MovementAction_AcroWheelieMoveDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieMoveUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieMoveUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieMoveUp_Step0,
     MovementAction_AcroWheelieMoveUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieMoveLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieMoveLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieMoveLeft_Step0,
     MovementAction_AcroWheelieMoveLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroWheelieMoveRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroWheelieMoveRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroWheelieMoveRight_Step0,
     MovementAction_AcroWheelieMoveRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroEndWheelieMoveDown[] =
-{
+u8 (*const gMovementActionFuncs_AcroEndWheelieMoveDown[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroEndWheelieMoveDown_Step0,
     MovementAction_AcroEndWheelieMoveDown_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroEndWheelieMoveUp[] =
-{
+u8 (*const gMovementActionFuncs_AcroEndWheelieMoveUp[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroEndWheelieMoveUp_Step0,
     MovementAction_AcroEndWheelieMoveUp_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroEndWheelieMoveLeft[] =
-{
+u8 (*const gMovementActionFuncs_AcroEndWheelieMoveLeft[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroEndWheelieMoveLeft_Step0,
     MovementAction_AcroEndWheelieMoveLeft_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_AcroEndWheelieMoveRight[] =
-{
+u8 (*const gMovementActionFuncs_AcroEndWheelieMoveRight[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_AcroEndWheelieMoveRight_Step0,
     MovementAction_AcroEndWheelieMoveRight_Step1,
     MovementAction_PauseSpriteAnim,
 };
 
-const MovementActionFunc gMovementActionFuncs_Levitate[] =
-{
+u8 (*const gMovementActionFuncs_Levitate[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_Levitate_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_StopLevitate[] =
-{
+u8 (*const gMovementActionFuncs_StopLevitate[])(struct ObjectEvent *, struct Sprite *) = {
     MovementAction_StopLevitate_Step0,
-    sub_08095E28,
+    MovementAction_Finish,
 };
 
-const MovementActionFunc gMovementActionFuncs_StopLevitateAtTop[] =
-{
-    MovementAction_DestroyExtraTaskIfAtTop_Step0,
-    sub_08095E28,
+u8 (*const gMovementActionFuncs_StopLevitateAtTop[])(struct ObjectEvent *, struct Sprite *) = {
+    MovementAction_StopLevitateAtTop_Step0,
+    MovementAction_Finish,
 };

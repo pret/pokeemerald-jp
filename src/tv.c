@@ -4081,7 +4081,7 @@ __attribute__((naked)) void UpdateMassOutbreakTimeLeft(void)
     );
 }
 
-__attribute__((naked)) void sub_080EE470(void)
+__attribute__((naked)) void RecordFishingAttemptForTV(bool8 caughtFish)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

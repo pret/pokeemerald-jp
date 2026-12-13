@@ -95,8 +95,8 @@ void DoMossdeepGymWarp(void);
 void DoSpinEnterWarp(void);
 void DoWhiteFadeWarp(void);
 void ResetInitialPlayerAvatarState(void);
-void TryOverrideEventObjectTemplateCoords(u8 localId, u8 x, u8 y);
-void npc_by_local_id_and_map_set_field_1_bit_x20(u8 localId, u8 mapGroup, u8 mapNum, u8 flag);
+void TryOverrideObjectEventTemplateCoords(u8 localId, u8 x, u8 y);
+void SetObjectInvisibility(u8 localId, u8 mapGroup, u8 mapNum, u8 flag);
 void SetObjectSubpriority(u8 localId, u8 mapNum, u8 mapGroup, u8 priority);
 void ResetObjectSubpriority(u8 localId, u8 mapNum, u8 mapGroup);
 void ShowContestPainting(void);
@@ -1143,7 +1143,7 @@ bool8 ScrCmd_copyobjectxytoperm(struct ScriptContext *ctx)
 {
     u16 localId = VarGet(ScriptReadHalfword(ctx));
 
-    TryOverrideEventObjectTemplateCoords(localId, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup);
+    TryOverrideObjectEventTemplateCoords(localId, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup);
     return FALSE;
 }
 
@@ -1153,7 +1153,7 @@ bool8 ScrCmd_showobjectat(struct ScriptContext *ctx)
     u8 mapGroup = *ctx->scriptPtr++;
     u8 mapNum = *ctx->scriptPtr++;
 
-    npc_by_local_id_and_map_set_field_1_bit_x20(localId, mapNum, mapGroup, 0);
+    SetObjectInvisibility(localId, mapNum, mapGroup, 0);
     return FALSE;
 }
 
@@ -1163,7 +1163,7 @@ bool8 ScrCmd_hideobjectat(struct ScriptContext *ctx)
     u8 mapGroup = *ctx->scriptPtr++;
     u8 mapNum = *ctx->scriptPtr++;
 
-    npc_by_local_id_and_map_set_field_1_bit_x20(localId, mapNum, mapGroup, 1);
+    SetObjectInvisibility(localId, mapNum, mapGroup, 1);
     return FALSE;
 }
 

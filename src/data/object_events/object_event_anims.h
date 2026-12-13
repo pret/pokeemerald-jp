@@ -1,5 +1,3 @@
-// The full animation order is verified against the contiguous JP ROM range.
-// sStepAnimTables retains its real JP address for existing movement code.
 static const union AnimCmd sAnim_StayStill[] =
 {
     ANIMCMD_FRAME(0, 8),
@@ -797,13 +795,11 @@ static const union AnimCmd sAnim_HoOhStayStill[] =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnimTable_Inanimate[] =
-{
+static const union AnimCmd *const sAnimTable_Inanimate[] = {
     [ANIM_STAY_STILL] = sAnim_StayStill,
 };
 
-static const union AnimCmd *const sAnimTable_QuintyPlump[] =
-{
+static const union AnimCmd *const sAnimTable_QuintyPlump[] = {
     [ANIM_STD_FACE_SOUTH] = sAnim_QuintyPlumpFaceSouth,
     [ANIM_STD_FACE_NORTH] = sAnim_QuintyPlumpFaceNorth,
     [ANIM_STD_FACE_WEST] = sAnim_QuintyPlumpFaceWest,
@@ -826,8 +822,7 @@ static const union AnimCmd *const sAnimTable_QuintyPlump[] =
     [ANIM_STD_GO_FASTEST_EAST] = sAnim_QuintyPlumpGoFastestEast,
 };
 
-static const union AnimCmd *const sAnimTable_Standard[] =
-{
+static const union AnimCmd *const sAnimTable_Standard[] = {
     [ANIM_STD_FACE_SOUTH] = sAnim_FaceSouth,
     [ANIM_STD_FACE_NORTH] = sAnim_FaceNorth,
     [ANIM_STD_FACE_WEST] = sAnim_FaceWest,
@@ -850,8 +845,7 @@ static const union AnimCmd *const sAnimTable_Standard[] =
     [ANIM_STD_GO_FASTEST_EAST] = sAnim_GoFastestEast,
 };
 
-static const union AnimCmd *const sAnimTable_HoOh[] =
-{
+static const union AnimCmd *const sAnimTable_HoOh[] = {
     [ANIM_STD_FACE_SOUTH] = sAnim_FaceSouth,
     [ANIM_STD_FACE_NORTH] = sAnim_FaceNorth,
     [ANIM_STD_FACE_WEST] = sAnim_FaceWest,
@@ -875,8 +869,7 @@ static const union AnimCmd *const sAnimTable_HoOh[] =
 };
 
 // The movements for going up use the animations for going right instead.
-static const union AnimCmd *const sAnimTable_GroudonSide[] =
-{
+static const union AnimCmd *const sAnimTable_GroudonSide[] = {
     [ANIM_STD_FACE_SOUTH] = sAnim_FaceSouth,
     [ANIM_STD_FACE_NORTH] = sAnim_FaceNorth,
     [ANIM_STD_FACE_WEST] = sAnim_FaceWest,
@@ -960,8 +953,7 @@ static const union AnimCmd sAnim_RayquazaFaceEast[] =
 // Though they correspond to facing/walking movements, Rayquaza doesn't have
 // equivalent images aside from flying up. Its other frames aside from the 'normal'
 // frame are for the sequence where it awakens on Sky Pillar.
-static const union AnimCmd *const sAnimTable_Rayquaza[] =
-{
+static const union AnimCmd *const sAnimTable_Rayquaza[] = {
     [ANIM_STD_FACE_SOUTH] = sAnim_RayquazaFaceSouth,
     [ANIM_STD_FACE_NORTH] = sAnim_RayquazaFaceNorth,
     [ANIM_STD_FACE_WEST] = sAnim_RayquazaFaceWest,
@@ -984,8 +976,7 @@ static const union AnimCmd *const sAnimTable_Rayquaza[] =
     [ANIM_STD_GO_FASTEST_EAST] = sAnim_RayquazaNormal,
 };
 
-static const union AnimCmd *const sAnimTable_BrendanMayNormal[] =
-{
+static const union AnimCmd *const sAnimTable_BrendanMayNormal[] = {
     [ANIM_STD_FACE_SOUTH] = sAnim_FaceSouth,
     [ANIM_STD_FACE_NORTH] = sAnim_FaceNorth,
     [ANIM_STD_FACE_WEST] = sAnim_FaceWest,
@@ -1012,8 +1003,7 @@ static const union AnimCmd *const sAnimTable_BrendanMayNormal[] =
     [ANIM_RUN_EAST] = sAnim_RunEast,
 };
 
-static const union AnimCmd *const sAnimTable_AcroBike[] =
-{
+static const union AnimCmd *const sAnimTable_AcroBike[] = {
     [ANIM_STD_FACE_SOUTH] = sAnim_FaceSouth,
     [ANIM_STD_FACE_NORTH] = sAnim_FaceNorth,
     [ANIM_STD_FACE_WEST] = sAnim_FaceWest,
@@ -1056,8 +1046,7 @@ static const union AnimCmd *const sAnimTable_AcroBike[] =
     [ANIM_MOVING_WHEELIE_EAST] = sAnim_MovingWheelieEast,
 };
 
-static const union AnimCmd *const sAnimTable_Surfing[] =
-{
+static const union AnimCmd *const sAnimTable_Surfing[] = {
     [ANIM_STD_FACE_SOUTH] = sAnim_FaceSouth,
     [ANIM_STD_FACE_NORTH] = sAnim_FaceNorth,
     [ANIM_STD_FACE_WEST] = sAnim_FaceWest,
@@ -1084,8 +1073,7 @@ static const union AnimCmd *const sAnimTable_Surfing[] =
     [ANIM_GET_ON_OFF_POKEMON_EAST] = sAnim_GetOnOffSurfBlobEast,
 };
 
-static const union AnimCmd *const sAnimTable_Nurse[] =
-{
+static const union AnimCmd *const sAnimTable_Nurse[] = {
     [ANIM_STD_FACE_SOUTH] = sAnim_FaceSouth,
     [ANIM_STD_FACE_NORTH] = sAnim_FaceNorth,
     [ANIM_STD_FACE_WEST] = sAnim_FaceWest,
@@ -1109,13 +1097,11 @@ static const union AnimCmd *const sAnimTable_Nurse[] =
     [ANIM_NURSE_BOW] = sAnim_NurseBow,
 };
 
-static const union AnimCmd *const sAnimTable_FieldMove[] =
-{
+static const union AnimCmd *const sAnimTable_FieldMove[] = {
     [ANIM_FIELD_MOVE] = sAnim_FieldMove,
 };
 
-static const union AnimCmd *const sAnimTable_BerryTree[] =
-{
+static const union AnimCmd *const sAnimTable_BerryTree[] = {
     [BERRY_STAGE_PLANTED - 1] = sAnim_BerryTreeStage0,
     [BERRY_STAGE_SPROUTED - 1] = sAnim_BerryTreeStage1,
     [BERRY_STAGE_TALLER - 1] = sAnim_BerryTreeStage2,
@@ -1123,20 +1109,17 @@ static const union AnimCmd *const sAnimTable_BerryTree[] =
     [BERRY_STAGE_BERRIES - 1] = sAnim_BerryTreeStage4,
 };
 
-static const union AnimCmd *const sAnimTable_BreakableRock[] =
-{
+static const union AnimCmd *const sAnimTable_BreakableRock[] = {
     [ANIM_STAY_STILL] = sAnim_StayStill,
     [ANIM_REMOVE_OBSTACLE] = sAnim_RockBreak,
 };
 
-static const union AnimCmd *const sAnimTable_CuttableTree[] =
-{
+static const union AnimCmd *const sAnimTable_CuttableTree[] = {
     [ANIM_STAY_STILL] = sAnim_StayStill,
     [ANIM_REMOVE_OBSTACLE] = sAnim_TreeCut,
 };
 
-static const union AnimCmd *const sAnimTable_Fishing[] =
-{
+static const union AnimCmd *const sAnimTable_Fishing[] = {
     [ANIM_TAKE_OUT_ROD_SOUTH] = sAnim_TakeOutRodSouth,
     [ANIM_TAKE_OUT_ROD_NORTH] = sAnim_TakeOutRodNorth,
     [ANIM_TAKE_OUT_ROD_WEST] = sAnim_TakeOutRodWest,
@@ -1151,8 +1134,7 @@ static const union AnimCmd *const sAnimTable_Fishing[] =
     [ANIM_HOOKED_POKEMON_EAST] = sAnim_HookedPokemonEast,
 };
 
-static const union AffineAnimCmd *const sAffineAnimTable_KyogreGroudon[] =
-{
+static const union AffineAnimCmd *const sAffineAnimTable_KyogreGroudon[] = {
     sAffineAnim_KyogreGroudon_GoSouthStart, // Used by Kyogre/Groudon when awakened
     sAffineAnim_KyogreGroudon_GoSouth,      // Used by Kyogre/Groudon when awakened
     sAffineAnim_KyogreGroudon_AttackWest,   // Used by Kyogre during Sootopolis fight
@@ -1162,8 +1144,7 @@ static const union AffineAnimCmd *const sAffineAnimTable_KyogreGroudon[] =
 };
 
 // For animations with alternating steps
-static const struct StepAnimTable sStepAnimTables[] =
-{
+static const struct StepAnimTable sStepAnimTables[] = {
     {
         .anims = sAnimTable_QuintyPlump,
         .animPos = {1, 3, 0, 2},

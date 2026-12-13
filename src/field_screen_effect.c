@@ -46,9 +46,6 @@ static void Task_WarpAndLoadMap(u8 taskId);
 static void Task_DoDoorWarp(u8 taskId);
 static void Task_EnableScriptAfterMusicFade(u8 taskId);
 
-// JP uses this bounded walk-action lookup. The existing
-// GetWalkNormalMovementAction export is a different movement helper.
-extern u8 sub_08092CF8(u32 direction);
 
 // data[0] is used universally by tasks in this file as a state for switches
 #define tState       data[0]
@@ -388,7 +385,7 @@ static void Task_ExitNonAnimDoor(u8 taskId)
             u8 objEventId;
             SetPlayerVisibility(TRUE);
             objEventId = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
-            ObjectEventSetHeldMovement(&gObjectEvents[objEventId], sub_08092CF8(GetPlayerFacingDirection()));
+            ObjectEventSetHeldMovement(&gObjectEvents[objEventId], GetWalkNormalMovementAction(GetPlayerFacingDirection()));
             task->tState = 2;
         }
         break;

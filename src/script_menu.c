@@ -26,7 +26,6 @@ static u8 sLilycoveSSTidalSelections[SSTIDAL_SELECTION_COUNT];
 
 
 // The JP menu APIs retain explicit spacing parameters.
-void sub_08197650(u8 windowId, bool8 copyToVram);
 void sub_081988CC(u8 windowId, u8 fontId, u8 left, u8 top, u8 lineHeight, u8 count, const struct MenuAction *actions, u8 letterSpacing, u8 lineSpacing);
 void sub_08198DA4(u8 windowId, u8 fontId, u8 left, u8 top, u8 optionWidth, u8 rowHeight, u8 columns, u8 rows, const struct MenuAction *actions);
 u8 sub_081990E4(u8 windowId, u8 fontId, u8 left, u8 top, u8 optionWidth, u8 columns, u8 rows, u8 cursorPos);
@@ -374,7 +373,7 @@ void CreatePCMultichoice(void)
 
 void ScriptMenu_DisplayPCStartupPrompt(void)
 {
-    sub_08197650(0, TRUE);
+    LoadMessageBoxAndFrameGfx(0, TRUE);
     AddTextPrinterParameterized2(0, FONT_NORMAL, gText_WhichPCShouldBeAccessed, 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
 }
 

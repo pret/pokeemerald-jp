@@ -30,8 +30,6 @@ EWRAM_DATA u8 gApproachingTrainerId = 0;
 // this file's functions
 // These legacy exports select the native movement lookups. Their semantic
 // names must be corrected with the owning movement module.
-u8 GetFaceDirectionMovementAction(u32 direction);   // JP: facing direction -> movement action
-u8 sub_08092CF8(u32 direction);   // JP: walk normal movement action
 void CancelPlayerForcedMovement(void);
 void sub_0809B720(u8 localId);    // JP: SetMovingNpcId
 
@@ -497,7 +495,7 @@ static bool8 TrainerMoveToPlayer(u8 taskId, struct Task *task, struct ObjectEven
     {
         if (task->tTrainerRange)
         {
-            ObjectEventSetHeldMovement(trainerObj, sub_08092CF8(trainerObj->facingDirection)); // JP: GetWalkNormalMovementAction
+            ObjectEventSetHeldMovement(trainerObj, GetWalkNormalMovementAction(trainerObj->facingDirection));
             task->tTrainerRange--;
         }
         else

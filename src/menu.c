@@ -1256,7 +1256,7 @@ __attribute__((naked)) void SetStandardWindowBorderStyle(u8 windowId, bool8 copy
     );
 }
 
-__attribute__((naked)) void sub_08197650(void)
+__attribute__((naked)) void LoadMessageBoxAndFrameGfx(u8 windowId, bool8 copyToVram)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
