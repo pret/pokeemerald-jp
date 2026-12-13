@@ -1,6 +1,34 @@
 #include "global.h"
 #include "menu.h"
 
+struct Menu
+{
+    u8 left;
+    u8 top;
+    s8 cursorPos;
+    s8 minCursorPos;
+    s8 maxCursorPos;
+    u8 windowId;
+    u8 fontId;
+    u8 optionWidth;
+    u8 optionHeight;
+    u8 columns;
+    u8 rows;
+    bool8 APressMuted;
+};
+
+static EWRAM_DATA u8 sStartMenuWindowId = 0;
+static EWRAM_DATA u8 sMapNamePopupWindowId = 0;
+static EWRAM_DATA struct Menu sMenu = {0};
+static EWRAM_DATA u16 sTileNum = 0;
+static EWRAM_DATA u8 sPaletteNum = 0;
+static EWRAM_DATA u8 sYesNoWindowId = 0;
+static EWRAM_DATA u8 sHofPCTopBarWindowId = 0;
+static EWRAM_DATA u16 sFiller = 0;  // needed to align
+static EWRAM_DATA bool8 sScheduledBgCopiesToVram[4] = {FALSE};
+static EWRAM_DATA u16 sTempTileDataBufferIdx = 0;
+static EWRAM_DATA void *sTempTileDataBuffer[0x20] = {NULL};
+
 const u16 gStandardMenuPalette[] = INCGFX_U16("graphics/interface/std_menu.pal", ".gbapal");
 
 struct MenuInfoIcon
@@ -1767,8 +1795,8 @@ __attribute__((naked)) void DrawDialogFrameWithCustomTileAndPalette(u8 windowId,
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08197960: .4byte gUnknown_203CA68\n\t"
-        "_08197964: .4byte gUnknown_203CA6A\n\t"
+        "_08197960: .4byte sTileNum\n\t"
+        "_08197964: .4byte sPaletteNum\n\t"
         "_08197968: .4byte WindowFunc_DrawDialogFrameWithCustomTileAndPalette + 1\n\t"
         ".syntax divided\n\t"
     );
@@ -1809,8 +1837,8 @@ __attribute__((naked)) void DrawDialogFrameWithCustomTile(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081979B0: .4byte gUnknown_203CA68\n\t"
-        "_081979B4: .4byte gUnknown_203CA6A\n\t"
+        "_081979B0: .4byte sTileNum\n\t"
+        "_081979B4: .4byte sPaletteNum\n\t"
         "_081979B8: .4byte WindowFunc_DrawDialogFrameWithCustomTileAndPalette + 1\n\t"
         ".syntax divided\n\t"
     );
@@ -2314,8 +2342,8 @@ __attribute__((naked)) void WindowFunc_DrawDialogFrameWithCustomTileAndPalette(v
         "	adds r1, r1, r2\n\t"
         "	b _08197E00\n\t"
         "	.align 2, 0\n\t"
-        "_08197DD0: .4byte gUnknown_203CA68\n\t"
-        "_08197DD4: .4byte gUnknown_203CA6A\n\t"
+        "_08197DD0: .4byte sTileNum\n\t"
+        "_08197DD4: .4byte sPaletteNum\n\t"
         "_08197DD8: .4byte 0x0000040B\n\t"
         "_08197DDC: .4byte 0x00000807\n\t"
         "_08197DE0: .4byte 0x0000080D\n\t"
@@ -2530,8 +2558,8 @@ __attribute__((naked)) void DrawStdFrameWithCustomTileAndPalette(u8 windowId, bo
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08197F80: .4byte gUnknown_203CA68\n\t"
-        "_08197F84: .4byte gUnknown_203CA6A\n\t"
+        "_08197F80: .4byte sTileNum\n\t"
+        "_08197F84: .4byte sPaletteNum\n\t"
         "_08197F88: .4byte WindowFunc_DrawStdFrameWithCustomTileAndPalette + 1\n\t"
         ".syntax divided\n\t"
     );
@@ -2572,8 +2600,8 @@ __attribute__((naked)) void DrawStdFrameWithCustomTile(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08197FD0: .4byte gUnknown_203CA68\n\t"
-        "_08197FD4: .4byte gUnknown_203CA6A\n\t"
+        "_08197FD0: .4byte sTileNum\n\t"
+        "_08197FD4: .4byte sPaletteNum\n\t"
         "_08197FD8: .4byte WindowFunc_DrawStdFrameWithCustomTileAndPalette + 1\n\t"
         ".syntax divided\n\t"
     );
@@ -2743,8 +2771,8 @@ __attribute__((naked)) void WindowFunc_DrawStdFrameWithCustomTileAndPalette(void
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0819812C: .4byte gUnknown_203CA68\n\t"
-        "_08198130: .4byte gUnknown_203CA6A\n\t"
+        "_0819812C: .4byte sTileNum\n\t"
+        "_08198130: .4byte sPaletteNum\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2879,7 +2907,7 @@ __attribute__((naked)) void sub_081981B4(void)
         "	movs r5, #0xf0\n\t"
         "	b _08198220\n\t"
         "	.align 2, 0\n\t"
-        "_08198218: .4byte gUnknown_203CA6C\n\t"
+        "_08198218: .4byte sHofPCTopBarWindowId\n\t"
         "_0819821C:\n\t"
         "	lsls r0, r5, #0x1c\n\t"
         "	lsrs r5, r0, #0x18\n\t"
@@ -2898,7 +2926,7 @@ __attribute__((naked)) void sub_081981B4(void)
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
         "_0819823C: .4byte sHofPC_TopBar_Pal\n\t"
-        "_08198240: .4byte gUnknown_203CA6C\n\t"
+        "_08198240: .4byte sHofPCTopBarWindowId\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2984,7 +3012,7 @@ __attribute__((naked)) void sub_08198244(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081982E0: .4byte gUnknown_203CA6C\n\t"
+        "_081982E0: .4byte sHofPCTopBarWindowId\n\t"
         "_081982E4: .4byte sTextColors\n\t"
         ".syntax divided\n\t"
     );
@@ -3021,7 +3049,7 @@ __attribute__((naked)) void sub_081982E8(void)
         "	adds r1, r0, #0\n\t"
         "	b _08198326\n\t"
         "	.align 2, 0\n\t"
-        "_0819831C: .4byte gUnknown_203CA6C\n\t"
+        "_0819831C: .4byte sHofPCTopBarWindowId\n\t"
         "_08198320:\n\t"
         "	add r1, sp, #0x14\n\t"
         "	movs r0, #0xf\n\t"
@@ -3114,7 +3142,7 @@ __attribute__((naked)) void sub_081982E8(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081983D8: .4byte gUnknown_203CA6C\n\t"
+        "_081983D8: .4byte sHofPCTopBarWindowId\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3134,7 +3162,7 @@ __attribute__((naked)) void sub_081983DC(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081983F0: .4byte gUnknown_203CA6C\n\t"
+        "_081983F0: .4byte sHofPCTopBarWindowId\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3158,7 +3186,7 @@ __attribute__((naked)) void sub_081983F4(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08198414: .4byte gUnknown_203CA6C\n\t"
+        "_08198414: .4byte sHofPCTopBarWindowId\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3188,7 +3216,7 @@ __attribute__((naked)) void sub_08198418(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08198448: .4byte gUnknown_203CA6C\n\t"
+        "_08198448: .4byte sHofPCTopBarWindowId\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3233,7 +3261,7 @@ __attribute__((naked)) void sub_0819844C(u8 windowId, u8 fontId, u8 left, u8 top
         "	strb r6, [r5, #2]\n\t"
         "	b _08198496\n\t"
         "	.align 2, 0\n\t"
-        "_08198490: .4byte gUnknown_203CA5C\n\t"
+        "_08198490: .4byte sMenu\n\t"
         "_08198494:\n\t"
         "	strb r7, [r5, #2]\n\t"
         "_08198496:\n\t"
@@ -3247,7 +3275,7 @@ __attribute__((naked)) void sub_0819844C(u8 windowId, u8 fontId, u8 left, u8 top
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081984AC: .4byte gUnknown_203CA5C\n\t"
+        "_081984AC: .4byte sMenu\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3417,7 +3445,7 @@ __attribute__((naked)) void RedrawMenuCursor(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_081985E0: .4byte gText_SelectorArrow3\n\t"
-        "_081985E4: .4byte gUnknown_203CA5C\n\t"
+        "_081985E4: .4byte sMenu\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3442,7 +3470,7 @@ __attribute__((naked)) u8 Menu_MoveCursor(s8 cursorDelta)
         "	ldrb r0, [r4, #4]\n\t"
         "	b _0819861A\n\t"
         "	.align 2, 0\n\t"
-        "_08198608: .4byte gUnknown_203CA5C\n\t"
+        "_08198608: .4byte sMenu\n\t"
         "_0819860C:\n\t"
         "	movs r0, #4\n\t"
         "	ldrsb r0, [r4, r0]\n\t"
@@ -3485,7 +3513,7 @@ __attribute__((naked)) u8 Menu_MoveCursorNoWrapAround(s8 cursorDelta)
         "	ldrb r0, [r4, #3]\n\t"
         "	b _0819865E\n\t"
         "	.align 2, 0\n\t"
-        "_0819864C: .4byte gUnknown_203CA5C\n\t"
+        "_0819864C: .4byte sMenu\n\t"
         "_08198650:\n\t"
         "	movs r0, #4\n\t"
         "	ldrsb r0, [r4, r0]\n\t"
@@ -3516,7 +3544,7 @@ __attribute__((naked)) u8 Menu_GetCursorPos()
         "	ldrb r0, [r0, #2]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_08198678: .4byte gUnknown_203CA5C\n\t"
+        "_08198678: .4byte sMenu\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3544,7 +3572,7 @@ __attribute__((naked)) s8 Menu_ProcessInput()
         "	b _081986E2\n\t"
         "	.align 2, 0\n\t"
         "_081986A0: .4byte gMain\n\t"
-        "_081986A4: .4byte gUnknown_203CA5C\n\t"
+        "_081986A4: .4byte sMenu\n\t"
         "_081986A8:\n\t"
         "	movs r0, #2\n\t"
         "	ands r0, r1\n\t"
@@ -3608,7 +3636,7 @@ __attribute__((naked)) s8 Menu_ProcessInputNoWrap()
         "	ldrsb r0, [r4, r0]\n\t"
         "	b _08198760\n\t"
         "	.align 2, 0\n\t"
-        "_08198710: .4byte gUnknown_203CA5C\n\t"
+        "_08198710: .4byte sMenu\n\t"
         "_08198714: .4byte gMain\n\t"
         "_08198718:\n\t"
         "	movs r0, #2\n\t"
@@ -3680,7 +3708,7 @@ __attribute__((naked)) s8 ProcessMenuInput_other()
         "	b _081987CC\n\t"
         "	.align 2, 0\n\t"
         "_0819878C: .4byte gMain\n\t"
-        "_08198790: .4byte gUnknown_203CA5C\n\t"
+        "_08198790: .4byte sMenu\n\t"
         "_08198794:\n\t"
         "	movs r0, #2\n\t"
         "	ands r0, r1\n\t"
@@ -3744,7 +3772,7 @@ __attribute__((naked)) s8 Menu_ProcessInputNoWrapAround_other()
         "	ldrsb r0, [r4, r0]\n\t"
         "	b _0819884A\n\t"
         "	.align 2, 0\n\t"
-        "_081987FC: .4byte gUnknown_203CA5C\n\t"
+        "_081987FC: .4byte sMenu\n\t"
         "_08198800: .4byte gMain\n\t"
         "_08198804:\n\t"
         "	movs r0, #2\n\t"
@@ -4465,7 +4493,7 @@ __attribute__((naked)) void CreateYesNoMenuAtPos(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08198D3C: .4byte gUnknown_203CA6B\n\t"
+        "_08198D3C: .4byte sYesNoWindowId\n\t"
         "_08198D40: .4byte gText_YesNo\n\t"
         ".syntax divided\n\t"
     );
@@ -4519,7 +4547,7 @@ __attribute__((naked)) void EraseYesNoWindow(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08198DA0: .4byte gUnknown_203CA6B\n\t"
+        "_08198DA0: .4byte sYesNoWindowId\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -4953,7 +4981,7 @@ __attribute__((naked)) void sub_08199068(void)
         "	strb r6, [r5, #2]\n\t"
         "	b _081990C6\n\t"
         "	.align 2, 0\n\t"
-        "_081990C0: .4byte gUnknown_203CA5C\n\t"
+        "_081990C0: .4byte sMenu\n\t"
         "_081990C4:\n\t"
         "	strb r7, [r5, #2]\n\t"
         "_081990C6:\n\t"
@@ -4970,7 +4998,7 @@ __attribute__((naked)) void sub_08199068(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081990E0: .4byte gUnknown_203CA5C\n\t"
+        "_081990E0: .4byte sMenu\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5155,7 +5183,7 @@ __attribute__((naked)) void sub_08199170(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08199248: .4byte gText_SelectorArrow3\n\t"
-        "_0819924C: .4byte gUnknown_203CA5C\n\t"
+        "_0819924C: .4byte sMenu\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5193,7 +5221,7 @@ __attribute__((naked)) void sub_08199250(void)
         "	add r0, r8\n\t"
         "	b _081992A4\n\t"
         "	.align 2, 0\n\t"
-        "_0819928C: .4byte gUnknown_203CA5C\n\t"
+        "_0819928C: .4byte sMenu\n\t"
         "_08199290:\n\t"
         "	cmp r0, r4\n\t"
         "	blt _081992A0\n\t"
@@ -5334,7 +5362,7 @@ __attribute__((naked)) void sub_08199314(void)
         "	bl sub_08199170\n\t"
         "	b _08199392\n\t"
         "	.align 2, 0\n\t"
-        "_0819938C: .4byte gUnknown_203CA5C\n\t"
+        "_0819938C: .4byte sMenu\n\t"
         "_08199390:\n\t"
         "	strb r7, [r5, #2]\n\t"
         "_08199392:\n\t"
@@ -5369,7 +5397,7 @@ __attribute__((naked)) void sub_081993A0(void)
         "	b _08199448\n\t"
         "	.align 2, 0\n\t"
         "_081993C0: .4byte gMain\n\t"
-        "_081993C4: .4byte gUnknown_203CA5C\n\t"
+        "_081993C4: .4byte sMenu\n\t"
         "_081993C8:\n\t"
         "	movs r0, #2\n\t"
         "	ands r0, r1\n\t"
@@ -5465,7 +5493,7 @@ __attribute__((naked)) void Menu_ProcessInputGridLayout(void)
         "	ldrsb r0, [r5, r0]\n\t"
         "	b _081994EE\n\t"
         "	.align 2, 0\n\t"
-        "_08199470: .4byte gUnknown_203CA5C\n\t"
+        "_08199470: .4byte sMenu\n\t"
         "_08199474: .4byte gMain\n\t"
         "_08199478:\n\t"
         "	movs r0, #2\n\t"
@@ -5560,7 +5588,7 @@ __attribute__((naked)) void sub_081994F4(void)
         "	b _08199598\n\t"
         "	.align 2, 0\n\t"
         "_08199514: .4byte gMain\n\t"
-        "_08199518: .4byte gUnknown_203CA5C\n\t"
+        "_08199518: .4byte sMenu\n\t"
         "_0819951C:\n\t"
         "	movs r0, #2\n\t"
         "	ands r0, r1\n\t"
@@ -5654,7 +5682,7 @@ __attribute__((naked)) void sub_081995A0(void)
         "	ldrsb r0, [r6, r0]\n\t"
         "	b _0819963A\n\t"
         "	.align 2, 0\n\t"
-        "_081995C0: .4byte gUnknown_203CA5C\n\t"
+        "_081995C0: .4byte sMenu\n\t"
         "_081995C4: .4byte gMain\n\t"
         "_081995C8:\n\t"
         "	movs r0, #2\n\t"
@@ -5739,7 +5767,7 @@ __attribute__((naked)) void ClearScheduledBgCopiesToVram()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08199650: .4byte gUnknown_203CA70\n\t"
+        "_08199650: .4byte sScheduledBgCopiesToVram\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5756,7 +5784,7 @@ __attribute__((naked)) void ScheduleBgCopyTilemapToVram(u8 bgId)
         "	strb r1, [r0]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_08199664: .4byte gUnknown_203CA70\n\t"
+        "_08199664: .4byte sScheduledBgCopiesToVram\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5803,7 +5831,7 @@ __attribute__((naked)) void DoScheduledBgTilemapCopiesToVram()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081996B4: .4byte gUnknown_203CA70\n\t"
+        "_081996B4: .4byte sScheduledBgCopiesToVram\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5828,8 +5856,8 @@ __attribute__((naked)) void ResetTempTileDataBuffers()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081996D4: .4byte gUnknown_203CA74\n\t"
-        "_081996D8: .4byte gUnknown_203CA78\n\t"
+        "_081996D4: .4byte sTempTileDataBufferIdx\n\t"
+        "_081996D8: .4byte sTempTileDataBuffer\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5870,8 +5898,8 @@ __attribute__((naked)) bool8 FreeTempTileDataBuffersIfPossible()
         "	movs r0, #0\n\t"
         "	b _08199722\n\t"
         "	.align 2, 0\n\t"
-        "_08199718: .4byte gUnknown_203CA74\n\t"
-        "_0819971C: .4byte gUnknown_203CA78\n\t"
+        "_08199718: .4byte sTempTileDataBufferIdx\n\t"
+        "_0819971C: .4byte sTempTileDataBuffer\n\t"
         "_08199720:\n\t"
         "	movs r0, #1\n\t"
         "_08199722:\n\t"
@@ -5935,8 +5963,8 @@ __attribute__((naked)) void *DecompressAndCopyTileDataToVram(u8 bgId, const void
         "	adds r0, r4, #0\n\t"
         "	b _08199792\n\t"
         "	.align 2, 0\n\t"
-        "_08199788: .4byte gUnknown_203CA74\n\t"
-        "_0819978C: .4byte gUnknown_203CA78\n\t"
+        "_08199788: .4byte sTempTileDataBufferIdx\n\t"
+        "_0819978C: .4byte sTempTileDataBuffer\n\t"
         "_08199790:\n\t"
         "	movs r0, #0\n\t"
         "_08199792:\n\t"

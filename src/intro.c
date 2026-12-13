@@ -6,6 +6,10 @@
 #include "libgcnmultiboot.h"
 #include "intro_credits_graphics.h"
 
+static EWRAM_DATA u16 sIntroCharacterGender = 0;
+static EWRAM_DATA u16 UNUSED sUnusedVar = 0;
+static EWRAM_DATA u16 sFlygonYOffset = 0;
+
 COMMON_DATA u32 gIntroFrameCounter = 0;
 COMMON_DATA struct GcmbStruct gMultibootProgramStruct = {0};
 
@@ -591,7 +595,7 @@ __attribute__((naked)) void Task_IntroLoadPart1Graphics(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0816CEA0: .4byte gUnknown_203B994\n\t"
+        "_0816CEA0: .4byte sIntroCharacterGender\n\t"
         "_0816CEA4: .4byte sIntro1Bg_Gfx\n\t"
         "_0816CEA8: .4byte sIntro1Bg0_Tilemap\n\t"
         "_0816CEAC: .4byte 0x06008000\n\t"
@@ -2087,7 +2091,7 @@ __attribute__((naked)) void Task_IntroLoadPart2Graphics(void)
         "	.align 2, 0\n\t"
         "_0816D2B4: .4byte gIntroCredits_MovingSceneryVBase\n\t"
         "_0816D2B8: .4byte gIntroCredits_MovingSceneryVOffset\n\t"
-        "_0816D2BC: .4byte gUnknown_203B998\n\t"
+        "_0816D2BC: .4byte sFlygonYOffset\n\t"
         "_0816D2C0: .4byte gTasks\n\t"
         "_0816D2C4: .4byte Task_IntroStartBikeRide + 1\n\t"
         ".syntax divided\n\t"
@@ -2110,7 +2114,7 @@ __attribute__((naked)) void Task_IntroStartBikeRide(void)
         "	bl LoadCompressedSpriteSheet\n\t"
         "	b _0816D2EE\n\t"
         "	.align 2, 0\n\t"
-        "_0816D2E0: .4byte gUnknown_203B994\n\t"
+        "_0816D2E0: .4byte sIntroCharacterGender\n\t"
         "_0816D2E4: .4byte gSpriteSheet_IntroBrendan\n\t"
         "_0816D2E8:\n\t"
         "	ldr r0, _0816D350\n\t"
@@ -2166,7 +2170,7 @@ __attribute__((naked)) void Task_IntroStartBikeRide(void)
         "_0816D364: .4byte sSpritePalettes_RunningPokemon\n\t"
         "_0816D368: .4byte sSpriteTemplate_Manectric\n\t"
         "_0816D36C: .4byte sSpriteTemplate_Torchic\n\t"
-        "_0816D370: .4byte gUnknown_203B994\n\t"
+        "_0816D370: .4byte sIntroCharacterGender\n\t"
         "_0816D374:\n\t"
         "	adds r0, r5, #0\n\t"
         "	movs r1, #0x64\n\t"
@@ -2450,7 +2454,7 @@ __attribute__((naked)) void Task_IntroHandleBikeAndFlygonMovement(void)
         "_0816D5B8: .4byte 0x00000572\n\t"
         "_0816D5BC: .4byte 0x00000576\n\t"
         "_0816D5C0: .4byte 0x000006BF\n\t"
-        "_0816D5C4: .4byte gUnknown_203B998\n\t"
+        "_0816D5C4: .4byte sFlygonYOffset\n\t"
         "_0816D5C8: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
         ".syntax divided\n\t"
     );
@@ -7119,7 +7123,7 @@ __attribute__((naked)) void SpriteCB_IntroGraphicsFlygon(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0816F918: .4byte gUnknown_203B998\n\t"
+        "_0816F918: .4byte sFlygonYOffset\n\t"
         ".syntax divided\n\t"
     );
 }

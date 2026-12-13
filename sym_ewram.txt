@@ -88,57 +88,11 @@
 	.include "src/mail.o"
 	.include "src/menu_helpers.o"
 	.include "src/region_map.o"
-gCurDecorationItems:
-	.space 0x4
-gUnknown_2039E1C:
-	.space 0x1
-gUnknown_2039E1D:
-	.space 0x1
-gUnknown_2039E1E:
-	.space 0x10
-gUnknown_2039E2E:
-	.space 0xc
-gUnknown_2039E3A:
-	.space 0x2
-gUnknown_2039E3C:
-	.space 0x2
-gCurDecorationIndex:
-	.space 0x1
-gUnknown_2039E3F:
-	.space 0x9
-gUnknown_2039E48:
-	.space 0xc
-gUnknown_2039E54:
-	.space 0x4
-gUnknown_2039E58:
-	.space 0x4
-gUnknown_2039E5C:
-	.space 0x8a4
-gUnknown_203A700:
-	.space 0x2
-gUnknown_203A702:
-	.space 0x2
-gUnknown_203A704:
-	.space 0x1
-gUnknown_203A705:
-	.space 0x1
-gUnknown_203A706:
-	.space 0x2
-gUnknown_203A708:
-	.space 0x8
-gUnknown_203A710:
-	.space 0x80
-gUnknown_203A790:
-	.space 0x4
+	.include "src/decoration.o"
 	.include "src/slot_machine.o"
 	.include "src/battle_ai_script_commands.o"
 	.include "src/fldeff_misc.o"
-gUnknown_203A814:
-	.space 0x6
-gUnknown_203A81A:
-	.space 0x2
-gUnknown_203A81C:
-	.space 0x4
+	.include "src/pokeblock.o"
 	.include "src/field_specials.o"
 	.include "src/battle_records.o"
 	.include "src/pokedex_area_screen.o"
@@ -158,22 +112,8 @@ gUnknown_203A81C:
 	.include "src/roamer.o"
 	.include "src/battle_tower.o"
 	.include "src/use_pokeblock.o"
-gUnknown_203B97C:
-	.space 0x4
-gUnknown_203B980:
-	.space 0x4
-gPlayerPCItemPageInfo:
-	.space 0x2
-gUnknown_203B986:
-	.space 0x2
-gUnknown_203B988:
-	.space 0x8
-gUnknown_203B990:
-	.space 0x4
-gUnknown_203B994:
-	.space 0x4
-gUnknown_203B998:
-	.space 0x4
+	.include "src/player_pc.o"
+	.include "src/intro.o"
 	.include "src/field_region_map.o"
 	.include "src/hall_of_fame.o"
 	.include "src/credits.o"
@@ -190,50 +130,10 @@ gUnknown_203B998:
 	.include "src/lilycove_lady.o"
 	.include "src/battle_dome.o"
 	.include "src/match_call.o"
-sStartMenuWindowId:
-	.space 0x1
-sMapNamePopupWindowId:
-	.space 0x3
-gUnknown_203CA5C:
-	.space 0xc
-gUnknown_203CA68:
-	.space 0x2
-gUnknown_203CA6A:
-	.space 0x1
-gUnknown_203CA6B:
-	.space 0x1
-gUnknown_203CA6C:
-	.space 0x4
-gUnknown_203CA70:
-	.space 0x4
-gUnknown_203CA74:
-	.space 0x4
-gUnknown_203CA78:
-	.space 0x80
+	.include "src/menu.o"
 	.include "src/battle_factory_screen.o"
 	.include "src/rotating_tile_puzzle.o"
-gUnknown_203CB20:
-	.space 0x4
-gBagPosition:
-	.space 0x5
-gUnknown_203CB29:
-	.space 0x1
-gUnknown_203CB2A:
-	.space 0x2
-gUnknown_203CB2C:
-	.space 0xa
-gUnknown_203CB36:
-	.space 0x6
-gUnknown_203CB3C:
-	.space 0x4
-gUnknown_203CB40:
-	.space 0x4
-gUnknown_203CB44:
-	.space 0x4
-gSpecialVar_ItemId:
-	.space 0x4
-gUnknown_203CB4C:
-	.space 0x4
+	.include "src/item_menu.o"
 	.include "src/list_menu.o"
 	.include "src/dynamic_placeholder_text_util.o"
 	.include "src/item_icon.o"
@@ -241,12 +141,7 @@ gUnknown_203CB4C:
 	.include "src/mirage_tower.o"
 	.include "src/pokemon_summary_screen.o"
 	.include "src/pokedex_area_region_map.o"
-gUnknown_203CBF8:
-	.space 0x4
-gUnknown_203CBFC:
-	.space 0x8
-gUnknown_203CC04:
-	.space 0x4
+	.include "src/battle_pyramid_bag.o"
 	.include "src/pokenav.o"
 	.include "src/pokenav_list.o"
 	.include "src/menu_specialized.o"

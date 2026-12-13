@@ -14,8 +14,6 @@
 #include "constants/items.h"
 
 EWRAM_DATA struct BagPocket gBagPockets[POCKETS_COUNT] = {0};
-extern struct PyramidBagMenuState gUnknown_203CBFC;
-#define gPyramidBagMenuState gUnknown_203CBFC
 
 u16 GetBagItemQuantity(u16 *quantity);
 void SetBagItemQuantity(u16 *quantity, u16 newValue);

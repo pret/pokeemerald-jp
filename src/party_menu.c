@@ -1,6 +1,8 @@
 #include "global.h"
 #include "graphics.h"
 #include "party_menu.h"
+#include "battle_pyramid_bag.h"
+#include "player_pc.h"
 #include "region_map.h"
 #include "pokemon_icon.h"
 #include "bg.h"
@@ -32,8 +34,6 @@ extern const u8 sSlotTilemap_WideEmpty[];
 #define MENU_DIR_UP      -1
 #define MENU_DIR_RIGHT    2
 #define MENU_DIR_LEFT    -2
-#define MENU_B_PRESSED   -1
-#define MENU_NOTHING_CHOSEN -2
 
 #define SUMMARY_MODE_NORMAL      0
 #define SUMMARY_MODE_LOCK_MOVES  1
@@ -82,9 +82,6 @@ extern const struct WindowTemplate sDoWhatWithMailMsgWindowTemplate;
 extern const struct WindowTemplate sDoWhatWithMailMsgWindowTemplate;
 extern const struct WindowTemplate sAlreadyHoldingOneMsgWindowTemplate;
 extern const u8 *const sActionStringTable[];
-extern void DrawStdFrameWithCustomTileAndPalette(u8 windowId, bool8 copyToVram, u16 baseTileNum, u8 paletteNum);
-extern void SetWindowTemplateFields(struct WindowTemplate *template, u8 bg, u8 left, u8 top, u8 width, u8 height, u8 paletteNum, u16 baseBlock);
-extern void AddTextPrinterParameterized4(u8 windowId, u8 fontId, u8 left, u8 top, u8 letterSpacing, u8 lineSpacing, const u8 *color, s8 speed, const u8 *str);
 // JP: 0x0819844C = US static InitMenu (name kept to avoid clash with storage InitMenu)
 void sub_0819844C(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos, bool8 muteAPress);
 #include "constants/items.h"
@@ -101,9 +98,6 @@ void sub_0819844C(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 n
 #include "link_rfu.h"
 #include "main.h"
 #include "text.h"
-extern bool16 AddTextPrinterParameterized2(u8 windowId, u8 fontId, const u8 *str, u8 speed, TextPrinterCallback callback, u8 fgColor, u8 bgColor, u8 shadowColor);
-extern u8 GetPlayerTextSpeedDelay(void);
-extern void SetBgTilemapPalette(u8 bgId, u8 left, u8 top, u8 width, u8 height, u8 palette);
 #include "window.h"
 #include "menu_helpers.h"
 #include "start_menu.h"
@@ -113,7 +107,6 @@ extern void SetBgTilemapPalette(u8 bgId, u8 left, u8 top, u8 width, u8 height, u
 #include "sound.h"
 #include "string_util.h"
 #include "strings.h"
-extern void AddTextPrinterParameterized3(u8 windowId, u8 fontId, u8 left, u8 top, const u8 *color, s8 speed, const u8 *str);
 #include "task.h"
 #include "trade.h"
 
@@ -225,7 +218,6 @@ static void CB2_WriteMailToGiveMon(void);
 static void CB2_ReturnToPartyMenuFromWritingMail(void);
 static void Task_DisplayGaveMailFromPartyMessage(u8 taskId);
 void DoEasyChatScreen(u8 type, u16 *words, MainCallback exitCallback, u8 displayedPersonType);
-void sub_081C47A0(u8 location, MainCallback callback); // GoToBattlePyramidBagMenu
 static EWRAM_DATA struct PartyMenuInternal *sPartyMenuInternal = NULL;
 EWRAM_DATA struct PartyMenu gPartyMenu = {0};
 static EWRAM_DATA struct PartyMenuBox *sPartyMenuBoxes = NULL;
@@ -255,7 +247,6 @@ void CB2_ReturnToField(void);
 int GetUnionRoomTradeMessageId(struct RfuGameCompatibilityData player, struct RfuGameCompatibilityData partner, u16 playerSpecies2, u16 partnerSpecies, u8 requestedType, u16 playerSpecies, bool8 isModernFatefulEncounter); // GetUnionRoomTradeMessageId
 extern const u8 *const sUnionRoomTradeMessages[];
 #define POCKETS_COUNT       5
-#define PYRAMIDBAG_LOC_PARTY 2 // JP enum order differs from US
 #define PYRAMID_LOCATION_NONE 0
 static void CB2_ReadHeldMail(void);
 static void CB2_ReturnToPartyMenuFromReadingMail(void);
@@ -419,7 +410,6 @@ static void Task_SetSacredAshCB(u8 taskId);
 static void GetMedicineItemEffectMessage(u16 item);
 u8 GetPartyLayoutFromBattleType(void); // GetPartyLayoutFromBattleType
 void sub_081B8DE0(void); // CB2_SetUpExitToBattleScreen
-extern MainCallback gUnknown_203CBFC; // gPyramidBagMenuState.exitCallback
 u8 GetPocketByItemId(u16 itemId);
 u8 sub_081984B0(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos); // InitMenuNormal
 void HandleBattleLowHpMusicChange(void);
@@ -432,8 +422,6 @@ extern const struct SpriteTemplate sSpriteTemplate_StatusIcons;
 extern const struct CompressedSpriteSheet sSpriteSheet_StatusIcons;
 extern const struct CompressedSpritePalette sSpritePalette_StatusIcons;
 extern const u8 *const gItemEffectTable[];
-#define PYRAMIDBAG_LOC_PREV 4
-s8 Menu_ProcessInputNoWrapClearOnChoose(void);
 static void Task_ReturnToChooseMonAfterText(u8 taskId);
 void TryEnterMonForMinigame(u8 taskId, u8 slotId); // TryEnterMonForMinigame
 void CancelParticipationPrompt(u8 taskId); // CancelParticipationPrompt
@@ -560,18 +548,6 @@ void IsLastMonThatKnowsSurf(void);
 extern void (*gFieldCallback)(void);
 void FieldCB_ContinueScriptHandleMusic(void);
 extern void (*gCB2_AfterEvolution)(void);
-void sub_081C478C(void); // CB2_ReturnToPyramidBagMenu
-struct PlayerPCItemPageStruct
-{
-    u16 cursorPos;
-    u16 itemsAbove;
-    u8 pageItems;
-    u8 count;
-    u8 filler[3];
-    u8 scrollIndicatorTaskId;
-};
-extern struct PlayerPCItemPageStruct gPlayerPCItemPageInfo;
-void Mailbox_ReturnToMailListAfterDeposit(void);
 extern const u16 gFrontierBannedSpecies[];
 void CB2_ReturnToFieldContinueScriptPlayMapMusic(void);
 #define FACILITY_UNION_ROOM        8
@@ -599,9 +575,6 @@ static void CreateCancelConfirmPokeballSprites(void);
 static void LoadPartyMenuPokeballGfx(void);
 static void LoadPartyMenuAilmentGfx(void);
 void ScanlineEffect_Stop(void);
-s8 Menu_ProcessInputNoWrapAround_other(void);
-s8 ProcessMenuInput_other(void);
-u8 Menu_GetCursorPos(void);
 void ShowPokemonSummaryScreen(u8 mode, void *mons, u8 monIndex, u8 maxMonIndex, void (*callback)(void));
 void UpdatePartyToBattleOrder(void); // UpdatePartyToBattleOrder
 void sub_08199954(u8 bgId, u16 *dest, u8 left, u8 top, u8 width, u8 height); // CopyToBufferFromBgTilemap
@@ -3277,7 +3250,7 @@ static void CB2_SelectBagItemToGive(void)
     if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE == FALSE)
         GoToBagMenu(ITEMMENULOCATION_PARTY, POCKETS_COUNT, CB2_GiveHoldItem);
     else
-        sub_081C47A0(PYRAMIDBAG_LOC_PARTY, CB2_GiveHoldItem); // GoToBattlePyramidBagMenu
+        GoToBattlePyramidBagMenu(PYRAMIDBAG_LOC_PARTY, CB2_GiveHoldItem);
 }
 
 static void CB2_GiveHoldItem(void)
@@ -4460,7 +4433,7 @@ static void CB2_ReturnToBagMenu(void)
     if (CurrentBattlePyramidLocation() != PYRAMID_LOCATION_NONE == FALSE)
         GoToBagMenu(ITEMMENULOCATION_LAST, POCKETS_COUNT, NULL);
     else
-        sub_081C47A0(PYRAMIDBAG_LOC_PREV, gUnknown_203CBFC); // GoToBattlePyramidBagMenu
+        GoToBattlePyramidBagMenu(PYRAMIDBAG_LOC_PREV, gPyramidBagMenuState.exitCallback);
 }
 
 static void Task_SetSacredAshCB(u8 taskId)
@@ -5531,7 +5504,7 @@ void CB2_PartyMenuFromStartMenu(void)
 
 void CB2_ChooseMonToGiveItem(void)
 {
-    MainCallback callback = (CurrentBattlePyramidLocation() == PYRAMID_LOCATION_NONE) ? CB2_ReturnToBagMenu : sub_081C478C; // CB2_ReturnToPyramidBagMenu
+    MainCallback callback = (CurrentBattlePyramidLocation() == PYRAMID_LOCATION_NONE) ? CB2_ReturnToBagMenu : CB2_ReturnToPyramidBagMenu;
     InitPartyMenu(PARTY_MENU_TYPE_FIELD, PARTY_LAYOUT_SINGLE, PARTY_ACTION_GIVE_ITEM, FALSE, PARTY_MSG_GIVE_TO_WHICH_MON, Task_HandleChooseMonInput, callback);
     gPartyMenu.bagItem = gSpecialVar_ItemId;
 }

@@ -33,8 +33,44 @@ struct PlaceDecorationGraphicsDataBuffer
     u16 palette[16];
 };
 
-extern struct PlaceDecorationGraphicsDataBuffer gUnknown_2039E5C;
-extern struct OamData gUnknown_203A708;
+struct DecorRearrangementDataBuffer
+{
+    u8 idx;
+    u8 width;
+    u8 height;
+    u16 flagId;
+};
+
+struct DecorationPCContext
+{
+    u8 *items;
+    u8 *pos;
+    u8 size;
+    u8 isPlayerRoom;
+};
+
+EWRAM_DATA u8 *gCurDecorationItems = NULL;
+EWRAM_DATA static u8 sDecorationActionsCursorPos = 0;
+EWRAM_DATA static u8 sNumOwnedDecorationsInCurCategory = 0;
+EWRAM_DATA static u8 sSecretBaseItemsIndicesBuffer[DECOR_MAX_SECRET_BASE] = {};
+EWRAM_DATA static u8 sPlayerRoomItemsIndicesBuffer[DECOR_MAX_PLAYERS_HOUSE] = {};
+EWRAM_DATA static u16 sDecorationsCursorPos = 0;
+EWRAM_DATA static u16 sDecorationsScrollOffset = 0;
+EWRAM_DATA u8 gCurDecorationIndex = 0;
+EWRAM_DATA static u8 sCurDecorationCategory = DECORCAT_DESK;
+EWRAM_DATA static u32 UNUSED sFiller[2] = {};
+EWRAM_DATA static struct DecorationPCContext sDecorationContext = {};
+EWRAM_DATA static u8 sDecorMenuWindowIds[WINDOW_COUNT] = {};
+EWRAM_DATA static struct DecorationItemsMenu *sDecorationItemsMenu = NULL;
+EWRAM_DATA static struct PlaceDecorationGraphicsDataBuffer sPlaceDecorationGraphicsDataBuffer = {};
+EWRAM_DATA static u16 sCurDecorMapX = 0;
+EWRAM_DATA static u16 sCurDecorMapY = 0;
+EWRAM_DATA static u8 sDecor_CameraSpriteObjectIdx1 = 0;
+EWRAM_DATA static u8 sDecor_CameraSpriteObjectIdx2 = 0;
+EWRAM_DATA static u8 sDecorationLastDirectionMoved = 0;
+EWRAM_DATA static struct OamData sDecorSelectorOam = {};
+EWRAM_DATA static struct DecorRearrangementDataBuffer sDecorRearrangementDataBuffer[DECOR_MAX_SECRET_BASE] = {};
+EWRAM_DATA static u8 sCurDecorSelectedInRearrangement = 0;
 
 void DecorationMenuAction_Decorate(u8 taskId);
 void DecorationMenuAction_PutAway(u8 taskId);
@@ -207,7 +243,7 @@ static const union AnimCmd *const sDecorSelectorAnimCmds[] = { sDecorSelectorAni
 
 static const struct SpriteFrameImage sDecorSelectorSpriteFrameImages =
 {
-    .data = (const u8 *)&gUnknown_2039E5C.image,
+    .data = (const u8 *)&sPlaceDecorationGraphicsDataBuffer.image,
     .size = 0x800,
 };
 
@@ -215,7 +251,7 @@ static const struct SpriteTemplate sDecorationSelectorSpriteTemplate =
 {
     TAG_NONE,
     PLACE_DECORATION_SELECTOR_TAG,
-    &gUnknown_203A708,
+    &sDecorSelectorOam,
     sDecorSelectorAnimCmds,
     &sDecorSelectorSpriteFrameImages,
     gDummySpriteAffineAnimTable,
@@ -226,7 +262,7 @@ static const struct SpriteTemplate sDecorWhilePlacingSpriteTemplate =
 {
     0x0000,
     0x0000,
-    &gUnknown_203A708,
+    &sDecorSelectorOam,
     sDecorSelectorAnimCmds,
     NULL,
     gDummySpriteAffineAnimTable,
@@ -235,7 +271,7 @@ static const struct SpriteTemplate sDecorWhilePlacingSpriteTemplate =
 
 static const struct SpritePalette sSpritePal_PlaceDecoration =
 {
-    .data = (const u16 *)&gUnknown_2039E5C.palette,
+    .data = (const u16 *)&sPlaceDecorationGraphicsDataBuffer.palette,
     .tag = PLACE_DECORATION_SELECTOR_TAG,
 };
 
@@ -412,10 +448,10 @@ __attribute__((naked)) void InitDecorationContextItems()
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08126998: .4byte gUnknown_2039E3F\n\t"
+        "_08126998: .4byte sCurDecorationCategory\n\t"
         "_0812699C: .4byte gCurDecorationItems\n\t"
         "_081269A0: .4byte gDecorationInventories\n\t"
-        "_081269A4: .4byte gUnknown_2039E48\n\t"
+        "_081269A4: .4byte sDecorationContext\n\t"
         "_081269A8: .4byte gSaveBlock1Ptr\n\t"
         "_081269AC: .4byte 0x00001AAE\n\t"
         "_081269B0: .4byte 0x00001ABE\n\t"
@@ -452,7 +488,7 @@ __attribute__((naked)) void sub_081269BC(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_081269F0: .4byte gUnknown_2039E54\n\t"
+        "_081269F0: .4byte sDecorMenuWindowIds\n\t"
         "_081269F4: .4byte sDecorationWindowTemplates\n\t"
         ".syntax divided\n\t"
     );
@@ -481,7 +517,7 @@ __attribute__((naked)) void RemoveDecorationWindow(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08126A24: .4byte gUnknown_2039E54\n\t"
+        "_08126A24: .4byte sDecorMenuWindowIds\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -529,7 +565,7 @@ __attribute__((naked)) void AddDecorationActionsWindow(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08126A7C: .4byte sDecorationMainMenuActions\n\t"
-        "_08126A80: .4byte gUnknown_2039E1C\n\t"
+        "_08126A80: .4byte sDecorationActionsCursorPos\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -548,7 +584,7 @@ __attribute__((naked)) void InitDecorationActionsWindow(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08126A9C: .4byte gUnknown_2039E1C\n\t"
+        "_08126A9C: .4byte sDecorationActionsCursorPos\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -586,7 +622,7 @@ __attribute__((naked)) void DoSecretBaseDecorationMenu(u8 taskId)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08126ADC: .4byte gUnknown_2039E48\n\t"
+        "_08126ADC: .4byte sDecorationContext\n\t"
         "_08126AE0: .4byte gSaveBlock1Ptr\n\t"
         "_08126AE4: .4byte 0x00001AAE\n\t"
         "_08126AE8: .4byte 0x00001ABE\n\t"
@@ -629,7 +665,7 @@ __attribute__((naked)) void DoPlayerRoomDecorationMenu(u8 taskId)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08126B30: .4byte gUnknown_2039E48\n\t"
+        "_08126B30: .4byte sDecorationContext\n\t"
         "_08126B34: .4byte gSaveBlock1Ptr\n\t"
         "_08126B38: .4byte 0x0000271C\n\t"
         "_08126B3C: .4byte 0x00002728\n\t"
@@ -680,7 +716,7 @@ __attribute__((naked)) void HandleDecorationActionsMenuInput(void)
         "	.align 2, 0\n\t"
         "_08126B94: .4byte gPaletteFade\n\t"
         "_08126B98: .4byte sDecorationMainMenuActions\n\t"
-        "_08126B9C: .4byte gUnknown_2039E1C\n\t"
+        "_08126B9C: .4byte sDecorationActionsCursorPos\n\t"
         "_08126BA0:\n\t"
         "	bl Menu_GetCursorPos\n\t"
         "	ldr r1, _08126BB8\n\t"
@@ -693,7 +729,7 @@ __attribute__((naked)) void HandleDecorationActionsMenuInput(void)
         "	bl PrintCurMainMenuDescription\n\t"
         "	b _08126BC8\n\t"
         "	.align 2, 0\n\t"
-        "_08126BB8: .4byte gUnknown_2039E1C\n\t"
+        "_08126BB8: .4byte sDecorationActionsCursorPos\n\t"
         "_08126BBC:\n\t"
         "	movs r0, #5\n\t"
         "	bl PlaySE\n\t"
@@ -740,7 +776,7 @@ __attribute__((naked)) void PrintCurMainMenuDescription(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08126C08: .4byte sSecretBasePCMenuItemDescriptions\n\t"
-        "_08126C0C: .4byte gUnknown_2039E1C\n\t"
+        "_08126C0C: .4byte sDecorationActionsCursorPos\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -788,7 +824,7 @@ __attribute__((naked)) void DecorationMenuAction_Decorate(u8 taskId)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08126C64: .4byte gTasks\n\t"
-        "_08126C68: .4byte gUnknown_2039E3F\n\t"
+        "_08126C68: .4byte sCurDecorationCategory\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -890,7 +926,7 @@ __attribute__((naked)) void DecorationMenuAction_Toss(u8 taskId)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08126D2C: .4byte gTasks\n\t"
-        "_08126D30: .4byte gUnknown_2039E3F\n\t"
+        "_08126D30: .4byte sCurDecorationCategory\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -914,7 +950,7 @@ __attribute__((naked)) void DecorationMenuAction_Cancel(u8 taskId)
         "	bl DestroyTask\n\t"
         "	b _08126D66\n\t"
         "	.align 2, 0\n\t"
-        "_08126D58: .4byte gUnknown_2039E48\n\t"
+        "_08126D58: .4byte sDecorationContext\n\t"
         "_08126D5C: .4byte 0x0821D3D7\n\t"
         "_08126D60:\n\t"
         "	adds r0, r4, #0\n\t"
@@ -1021,7 +1057,7 @@ __attribute__((naked)) void sub_08126DC4(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08126E10: .4byte gUnknown_2039E3F\n\t"
+        "_08126E10: .4byte sCurDecorationCategory\n\t"
         "_08126E14: .4byte gTasks\n\t"
         "_08126E18: .4byte HandleDecorationCategoriesMenuInput + 1\n\t"
         ".syntax divided\n\t"
@@ -1067,8 +1103,8 @@ __attribute__((naked)) void sub_08126E1C(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08126E68: .4byte gUnknown_2039E54\n\t"
-        "_08126E6C: .4byte gUnknown_2039E3F\n\t"
+        "_08126E68: .4byte sDecorMenuWindowIds\n\t"
+        "_08126E6C: .4byte sCurDecorationCategory\n\t"
         "_08126E70: .4byte gTasks\n\t"
         "_08126E74: .4byte HandleDecorationCategoriesMenuInput + 1\n\t"
         ".syntax divided\n\t"
@@ -1121,8 +1157,8 @@ __attribute__((naked)) void PrintDecorationCategoryMenuItems(void)
         "	b _08126EE8\n\t"
         "	.align 2, 0\n\t"
         "_08126EC8: .4byte gTasks + 0x8\n\t"
-        "_08126ECC: .4byte gUnknown_2039E54\n\t"
-        "_08126ED0: .4byte gUnknown_2039E48\n\t"
+        "_08126ECC: .4byte sDecorMenuWindowIds\n\t"
+        "_08126ED0: .4byte sDecorationContext\n\t"
         "_08126ED4:\n\t"
         "	lsls r3, r4, #0x1c\n\t"
         "	lsrs r3, r3, #0x18\n\t"
@@ -1358,7 +1394,7 @@ __attribute__((naked)) void HandleDecorationCategoriesMenuInput(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0812709C: .4byte gUnknown_2039E3F\n\t"
+        "_0812709C: .4byte sCurDecorationCategory\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1403,12 +1439,12 @@ __attribute__((naked)) void SelectDecorationCategory(void)
         "	str r1, [r0]\n\t"
         "	b _08127126\n\t"
         "	.align 2, 0\n\t"
-        "_081270EC: .4byte gUnknown_2039E3F\n\t"
-        "_081270F0: .4byte gUnknown_2039E1D\n\t"
+        "_081270EC: .4byte sCurDecorationCategory\n\t"
+        "_081270F0: .4byte sNumOwnedDecorationsInCurCategory\n\t"
         "_081270F4: .4byte gCurDecorationItems\n\t"
         "_081270F8: .4byte gDecorationInventories\n\t"
-        "_081270FC: .4byte gUnknown_2039E3C\n\t"
-        "_08127100: .4byte gUnknown_2039E3A\n\t"
+        "_081270FC: .4byte sDecorationsScrollOffset\n\t"
+        "_08127100: .4byte sDecorationsCursorPos\n\t"
         "_08127104: .4byte gTasks\n\t"
         "_08127108: .4byte ShowDecorationItemsWindow + 1\n\t"
         "_0812710C:\n\t"
@@ -1551,7 +1587,7 @@ __attribute__((naked)) void ShowDecorationCategoriesWindow(u8 taskId)
         "	.align 2, 0\n\t"
         "_081271FC: .4byte sDecorationMenuPalette\n\t"
         "_08127200: .4byte gTasks\n\t"
-        "_08127204: .4byte gUnknown_2039E3F\n\t"
+        "_08127204: .4byte sCurDecorationCategory\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1620,8 +1656,8 @@ __attribute__((naked)) void InitDecorationItemsMenuLimits(void)
         "	strb r0, [r1]\n\t"
         "	b _08127276\n\t"
         "	.align 2, 0\n\t"
-        "_08127264: .4byte gUnknown_2039E58\n\t"
-        "_08127268: .4byte gUnknown_2039E1D\n\t"
+        "_08127264: .4byte sDecorationItemsMenu\n\t"
+        "_08127268: .4byte sNumOwnedDecorationsInCurCategory\n\t"
         "_0812726C: .4byte 0x000003D9\n\t"
         "_08127270:\n\t"
         "	ldr r2, _0812727C\n\t"
@@ -1656,9 +1692,9 @@ __attribute__((naked)) void sub_08127280(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081272A0: .4byte gUnknown_2039E3C\n\t"
-        "_081272A4: .4byte gUnknown_2039E3A\n\t"
-        "_081272A8: .4byte gUnknown_2039E58\n\t"
+        "_081272A0: .4byte sDecorationsScrollOffset\n\t"
+        "_081272A4: .4byte sDecorationsCursorPos\n\t"
+        "_081272A8: .4byte sDecorationItemsMenu\n\t"
         "_081272AC: .4byte 0x000003D9\n\t"
         ".syntax divided\n\t"
     );
@@ -1688,9 +1724,9 @@ __attribute__((naked)) void sub_081272B0(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081272D8: .4byte gUnknown_2039E3C\n\t"
-        "_081272DC: .4byte gUnknown_2039E3A\n\t"
-        "_081272E0: .4byte gUnknown_2039E58\n\t"
+        "_081272D8: .4byte sDecorationsScrollOffset\n\t"
+        "_081272DC: .4byte sDecorationsCursorPos\n\t"
+        "_081272E0: .4byte sDecorationItemsMenu\n\t"
         "_081272E4: .4byte 0x000003D9\n\t"
         ".syntax divided\n\t"
     );
@@ -1729,8 +1765,8 @@ __attribute__((naked)) void PrintDecorationItemMenuItems(void)
         "	b _08127338\n\t"
         "	.align 2, 0\n\t"
         "_08127320: .4byte gTasks + 0x8\n\t"
-        "_08127324: .4byte gUnknown_2039E3F\n\t"
-        "_08127328: .4byte gUnknown_2039E48\n\t"
+        "_08127324: .4byte sCurDecorationCategory\n\t"
+        "_08127328: .4byte sDecorationContext\n\t"
         "_0812732C: .4byte gStringVar1\n\t"
         "_08127330:\n\t"
         "	ldr r0, _081273E4\n\t"
@@ -1824,12 +1860,12 @@ __attribute__((naked)) void PrintDecorationItemMenuItems(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_081273E4: .4byte gStringVar1\n\t"
-        "_081273E8: .4byte gUnknown_2039E58\n\t"
+        "_081273E8: .4byte sDecorationItemsMenu\n\t"
         "_081273EC: .4byte gCurDecorationItems\n\t"
         "_081273F0: .4byte gText_Cancel\n\t"
         "_081273F4: .4byte gMultiuseListMenuTemplate\n\t"
         "_081273F8: .4byte sDecorationItemsListMenuTemplate\n\t"
-        "_081273FC: .4byte gUnknown_2039E54\n\t"
+        "_081273FC: .4byte sDecorMenuWindowIds\n\t"
         "_08127400: .4byte 0x000003D9\n\t"
         ".syntax divided\n\t"
     );
@@ -1980,9 +2016,9 @@ __attribute__((naked)) void AddDecorationItemsScrollIndicators(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081274F8: .4byte gUnknown_2039E58\n\t"
+        "_081274F8: .4byte sDecorationItemsMenu\n\t"
         "_081274FC: .4byte 0x000003DA\n\t"
-        "_08127500: .4byte gUnknown_2039E3C\n\t"
+        "_08127500: .4byte sDecorationsScrollOffset\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2010,7 +2046,7 @@ __attribute__((naked)) void RemoveDecorationItemsScrollIndicators(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08127528: .4byte gUnknown_2039E58\n\t"
+        "_08127528: .4byte sDecorationItemsMenu\n\t"
         "_0812752C: .4byte 0x000003DA\n\t"
         ".syntax divided\n\t"
     );
@@ -2083,12 +2119,12 @@ __attribute__((naked)) void InitDecorationItemsWindow(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_081275B0: .4byte gTasks + 0x8\n\t"
-        "_081275B4: .4byte gUnknown_2039E3F\n\t"
-        "_081275B8: .4byte gUnknown_2039E58\n\t"
+        "_081275B4: .4byte sCurDecorationCategory\n\t"
+        "_081275B8: .4byte sDecorationItemsMenu\n\t"
         "_081275BC: .4byte 0x000003DA\n\t"
         "_081275C0: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081275C4: .4byte gUnknown_2039E3C\n\t"
-        "_081275C8: .4byte gUnknown_2039E3A\n\t"
+        "_081275C4: .4byte sDecorationsScrollOffset\n\t"
+        "_081275C8: .4byte sDecorationsCursorPos\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2161,8 +2197,8 @@ __attribute__((naked)) void HandleDecorationItemsMenuInput(void)
         "	.align 2, 0\n\t"
         "_08127640: .4byte gTasks + 0x8\n\t"
         "_08127644: .4byte gPaletteFade\n\t"
-        "_08127648: .4byte gUnknown_2039E3C\n\t"
-        "_0812764C: .4byte gUnknown_2039E3A\n\t"
+        "_08127648: .4byte sDecorationsScrollOffset\n\t"
+        "_0812764C: .4byte sDecorationsCursorPos\n\t"
         "_08127650:\n\t"
         "	movs r0, #5\n\t"
         "	bl PlaySE\n\t"
@@ -2210,7 +2246,7 @@ __attribute__((naked)) void HandleDecorationItemsMenuInput(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_081276B8: .4byte gCurDecorationIndex\n\t"
-        "_081276BC: .4byte gUnknown_2039E58\n\t"
+        "_081276BC: .4byte sDecorationItemsMenu\n\t"
         "_081276C0: .4byte sSecretBasePC_SelectedDecorationActions\n\t"
         ".syntax divided\n\t"
     );
@@ -2263,8 +2299,8 @@ __attribute__((naked)) void PrintDecorationItemDescription(void)
         "	ldr r2, _08127718\n\t"
         "	b _08127732\n\t"
         "	.align 2, 0\n\t"
-        "_08127710: .4byte gUnknown_2039E54\n\t"
-        "_08127714: .4byte gUnknown_2039E1D\n\t"
+        "_08127710: .4byte sDecorMenuWindowIds\n\t"
+        "_08127714: .4byte sNumOwnedDecorationsInCurCategory\n\t"
         "_08127718: .4byte gText_GoBackPrevMenu\n\t"
         "_0812771C:\n\t"
         "	ldr r2, _08127750\n\t"
@@ -2332,7 +2368,7 @@ __attribute__((naked)) void sub_0812776C(void)
         "	movs r0, #1\n\t"
         "	b _08127794\n\t"
         "	.align 2, 0\n\t"
-        "_08127784: .4byte gUnknown_2039E1E\n\t"
+        "_08127784: .4byte sSecretBaseItemsIndicesBuffer\n\t"
         "_08127788:\n\t"
         "	adds r0, r1, #1\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -2364,7 +2400,7 @@ __attribute__((naked)) void sub_08127798(void)
         "	movs r0, #1\n\t"
         "	b _081277C0\n\t"
         "	.align 2, 0\n\t"
-        "_081277B0: .4byte gUnknown_2039E2E\n\t"
+        "_081277B0: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
         "_081277B4:\n\t"
         "	adds r0, r1, #1\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -2465,11 +2501,11 @@ __attribute__((naked)) void IdentifyOwnedDecorationsCurrentlyInUseInternal(void)
         "	lsrs r5, r0, #0x10\n\t"
         "	b _08127892\n\t"
         "	.align 2, 0\n\t"
-        "_08127864: .4byte gUnknown_2039E1E\n\t"
-        "_08127868: .4byte gUnknown_2039E2E\n\t"
+        "_08127864: .4byte sSecretBaseItemsIndicesBuffer\n\t"
+        "_08127868: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
         "_0812786C: .4byte gSaveBlock1Ptr\n\t"
         "_08127870: .4byte 0x00001AAE\n\t"
-        "_08127874: .4byte gUnknown_2039E3F\n\t"
+        "_08127874: .4byte sCurDecorationCategory\n\t"
         "_08127878: .4byte gDecorationInventories\n\t"
         "_0812787C: .4byte gCurDecorationItems\n\t"
         "_08127880:\n\t"
@@ -2562,7 +2598,7 @@ __attribute__((naked)) void IdentifyOwnedDecorationsCurrentlyInUseInternal(void)
         "_08127928: .4byte gCurDecorationItems\n\t"
         "_0812792C: .4byte gSaveBlock1Ptr\n\t"
         "_08127930: .4byte 0x0000271C\n\t"
-        "_08127934: .4byte gUnknown_2039E2E\n\t"
+        "_08127934: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
         "_08127938:\n\t"
         "	lsls r0, r4, #0x10\n\t"
         "	lsrs r2, r0, #0x10\n\t"
@@ -2587,7 +2623,7 @@ __attribute__((naked)) void IdentifyOwnedDecorationsCurrentlyInUseInternal(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08127960: .4byte gUnknown_2039E3F\n\t"
+        "_08127960: .4byte sCurDecorationCategory\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2637,10 +2673,10 @@ __attribute__((naked)) bool8 IsSelectedDecorInThePC()
         "	movs r0, #0\n\t"
         "	b _081279BC\n\t"
         "	.align 2, 0\n\t"
-        "_081279A0: .4byte gUnknown_2039E3C\n\t"
-        "_081279A4: .4byte gUnknown_2039E3A\n\t"
-        "_081279A8: .4byte gUnknown_2039E1E\n\t"
-        "_081279AC: .4byte gUnknown_2039E2E\n\t"
+        "_081279A0: .4byte sDecorationsScrollOffset\n\t"
+        "_081279A4: .4byte sDecorationsCursorPos\n\t"
+        "_081279A8: .4byte sSecretBaseItemsIndicesBuffer\n\t"
+        "_081279AC: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
         "_081279B0:\n\t"
         "	adds r0, r2, #1\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -2764,7 +2800,7 @@ __attribute__((naked)) void sub_08127A3C(u8 taskId)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08127A74: .4byte gTasks + 0x8\n\t"
-        "_08127A78: .4byte gUnknown_2039E58\n\t"
+        "_08127A78: .4byte sDecorationItemsMenu\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3358,9 +3394,9 @@ __attribute__((naked)) void SetDecoration(void)
         "_08127ED4: .4byte gSpecialVar_0x8006\n\t"
         "_08127ED8: .4byte gSaveBlock1Ptr\n\t"
         "_08127EDC: .4byte 0x00003F20\n\t"
-        "_08127EE0: .4byte gUnknown_2039E5C\n\t"
-        "_08127EE4: .4byte gUnknown_203A700\n\t"
-        "_08127EE8: .4byte gUnknown_203A702\n\t"
+        "_08127EE0: .4byte sPlaceDecorationGraphicsDataBuffer\n\t"
+        "_08127EE4: .4byte sCurDecorMapX\n\t"
+        "_08127EE8: .4byte sCurDecorMapY\n\t"
         "_08127EEC: .4byte gSpecialVar_0x8007\n\t"
         "_08127EF0:\n\t"
         "	adds r0, r6, #1\n\t"
@@ -3401,7 +3437,7 @@ __attribute__((naked)) void sub_08127F0C(void)
         "	movs r0, #1\n\t"
         "	b _08127F38\n\t"
         "	.align 2, 0\n\t"
-        "_08127F28: .4byte gUnknown_2039E48\n\t"
+        "_08127F28: .4byte sDecorationContext\n\t"
         "_08127F2C:\n\t"
         "	adds r0, r1, #1\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -3444,8 +3480,8 @@ __attribute__((naked)) void sub_08127F3C(u8 taskId)
         "	bl DisplayItemMessageOnField\n\t"
         "	b _08128020\n\t"
         "	.align 2, 0\n\t"
-        "_08127F6C: .4byte gUnknown_2039E48\n\t"
-        "_08127F70: .4byte gUnknown_2039E3F\n\t"
+        "_08127F6C: .4byte sDecorationContext\n\t"
+        "_08127F70: .4byte sCurDecorationCategory\n\t"
         "_08127F74: .4byte gStringVar4\n\t"
         "_08127F78: .4byte gText_CantPlaceInRoom\n\t"
         "_08127F7C: .4byte sub_08127A0C + 1\n\t"
@@ -3492,7 +3528,7 @@ __attribute__((naked)) void sub_08127F3C(u8 taskId)
         "	b _08127FF4\n\t"
         "	.align 2, 0\n\t"
         "_08127FDC: .4byte gStringVar1\n\t"
-        "_08127FE0: .4byte gUnknown_2039E48\n\t"
+        "_08127FE0: .4byte sDecorationContext\n\t"
         "_08127FE4: .4byte gStringVar4\n\t"
         "_08127FE8: .4byte gText_NoMoreDecorations\n\t"
         "_08127FEC:\n\t"
@@ -3601,7 +3637,7 @@ __attribute__((naked)) void sub_08128034(void)
         "	b _081280E6\n\t"
         "	.align 2, 0\n\t"
         "_081280C0: .4byte gPaletteFade\n\t"
-        "_081280C4: .4byte gUnknown_2039E5C\n\t"
+        "_081280C4: .4byte sPlaceDecorationGraphicsDataBuffer\n\t"
         "_081280C8: .4byte gCurDecorationIndex\n\t"
         "_081280CC: .4byte gCurDecorationItems\n\t"
         "_081280D0:\n\t"
@@ -3688,7 +3724,7 @@ __attribute__((naked)) void ConfigureCameraObjectForPlacingDecoration(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08128168: .4byte gUnknown_203A704\n\t"
+        "_08128168: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_0812816C: .4byte gSprites\n\t"
         "_08128170: .4byte gFieldCamera\n\t"
         "_08128174: .4byte sub_081292B0 + 1\n\t"
@@ -3790,9 +3826,9 @@ __attribute__((naked)) void SetUpPlacingDecorationPlayerAvatar(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_0812822C: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08128230: .4byte gUnknown_203A705\n\t"
+        "_08128230: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
         "_08128234: .4byte gSprites\n\t"
-        "_08128238: .4byte gUnknown_203A704\n\t"
+        "_08128238: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_0812823C: .4byte gFieldCamera\n\t"
         ".syntax divided\n\t"
     );
@@ -4008,8 +4044,8 @@ __attribute__((naked)) void sub_08128394(u8 taskId)
         "	.align 2, 0\n\t"
         "_081283DC: .4byte gTasks\n\t"
         "_081283E0: .4byte gSprites\n\t"
-        "_081283E4: .4byte gUnknown_203A704\n\t"
-        "_081283E8: .4byte gUnknown_203A705\n\t"
+        "_081283E4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
+        "_081283E8: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -4060,8 +4096,8 @@ __attribute__((naked)) void sub_081283EC(u8 taskId)
         "	.align 2, 0\n\t"
         "_08128440: .4byte gTasks\n\t"
         "_08128444: .4byte gSprites\n\t"
-        "_08128448: .4byte gUnknown_203A704\n\t"
-        "_0812844C: .4byte gUnknown_203A705\n\t"
+        "_08128448: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
+        "_0812844C: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
         "_08128450: .4byte gStringVar4\n\t"
         "_08128454: .4byte gText_CancelDecorating\n\t"
         "_08128458: .4byte sub_08128B60 + 1\n\t"
@@ -4888,12 +4924,12 @@ __attribute__((naked)) void sub_081289CC(u8 taskId)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08128A70: .4byte gUnknown_203A700\n\t"
+        "_08128A70: .4byte sCurDecorMapX\n\t"
         "_08128A74: .4byte gTasks\n\t"
-        "_08128A78: .4byte gUnknown_203A702\n\t"
+        "_08128A78: .4byte sCurDecorMapY\n\t"
         "_08128A7C: .4byte SecretBase_EventScript_SetDecoration\n\t"
         "_08128A80: .4byte gSprites\n\t"
-        "_08128A84: .4byte gUnknown_203A704\n\t"
+        "_08128A84: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_08128A88: .4byte gMapHeader\n\t"
         ".syntax divided\n\t"
     );
@@ -4935,8 +4971,8 @@ __attribute__((naked)) void sub_08128A8C(void)
         "	bne _08128B08\n\t"
         "	b _08128B28\n\t"
         "	.align 2, 0\n\t"
-        "_08128AC8: .4byte gUnknown_2039E48\n\t"
-        "_08128ACC: .4byte gUnknown_2039E1E\n\t"
+        "_08128AC8: .4byte sDecorationContext\n\t"
+        "_08128ACC: .4byte sSecretBaseItemsIndicesBuffer\n\t"
         "_08128AD0:\n\t"
         "	ldr r0, _08128AFC\n\t"
         "	ldrb r1, [r0]\n\t"
@@ -4989,7 +5025,7 @@ __attribute__((naked)) void sub_08128A8C(void)
         "	strb r0, [r2]\n\t"
         "	b _08128B56\n\t"
         "	.align 2, 0\n\t"
-        "_08128B34: .4byte gUnknown_2039E2E\n\t"
+        "_08128B34: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
         "_08128B38: .4byte gCurDecorationIndex\n\t"
         "_08128B3C:\n\t"
         "	adds r0, r3, #1\n\t"
@@ -5275,7 +5311,7 @@ __attribute__((naked)) void sub_08128CF0(void)
         "	b _08128D42\n\t"
         "	.align 2, 0\n\t"
         "_08128D20: .4byte gTasks + 0x8\n\t"
-        "_08128D24: .4byte gUnknown_203A706\n\t"
+        "_08128D24: .4byte sDecorationLastDirectionMoved\n\t"
         "_08128D28:\n\t"
         "	ldrb r0, [r3]\n\t"
         "	cmp r0, #2\n\t"
@@ -5399,9 +5435,9 @@ __attribute__((naked)) void sub_08128DC0(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08128DEC: .4byte gUnknown_203A706\n\t"
+        "_08128DEC: .4byte sDecorationLastDirectionMoved\n\t"
         "_08128DF0: .4byte gSprites\n\t"
-        "_08128DF4: .4byte gUnknown_203A704\n\t"
+        "_08128DF4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5446,7 +5482,7 @@ __attribute__((naked)) void sub_08128DF8(void)
         "	.align 2, 0\n\t"
         "_08128E38: .4byte gTasks + 0x8\n\t"
         "_08128E3C: .4byte gSprites\n\t"
-        "_08128E40: .4byte gUnknown_203A704\n\t"
+        "_08128E40: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_08128E44: .4byte sPlacePutAwayYesNoFunctions\n\t"
         "_08128E48:\n\t"
         "	cmp r0, #2\n\t"
@@ -5631,10 +5667,10 @@ __attribute__((naked)) void sub_08128DF8(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08128FA4: .4byte gMain\n\t"
-        "_08128FA8: .4byte gUnknown_203A706\n\t"
+        "_08128FA8: .4byte sDecorationLastDirectionMoved\n\t"
         "_08128FAC: .4byte 0x0000FFFE\n\t"
         "_08128FB0: .4byte gSprites\n\t"
-        "_08128FB4: .4byte gUnknown_203A704\n\t"
+        "_08128FB4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5672,7 +5708,7 @@ __attribute__((naked)) void sub_08128FB8(u8 taskId)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08128FF0: .4byte gSprites\n\t"
-        "_08128FF4: .4byte gUnknown_203A704\n\t"
+        "_08128FF4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_08128FF8: .4byte gTasks\n\t"
         "_08128FFC: .4byte sub_08128DF8 + 1\n\t"
         ".syntax divided\n\t"
@@ -6079,7 +6115,7 @@ __attribute__((naked)) void SetDecorSelectionBoxOamAttributes(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081292A0: .4byte gUnknown_203A708\n\t"
+        "_081292A0: .4byte sDecorSelectorOam\n\t"
         "_081292A4: .4byte sDecorationMovementInfo\n\t"
         "_081292A8: .4byte 0xFFFFFE00\n\t"
         "_081292AC: .4byte 0xFFFFFC00\n\t"
@@ -6452,7 +6488,7 @@ __attribute__((naked)) void AddDecorationIconObjectFromEventObject(void)
         "	bl Free\n\t"
         "	b _081295A2\n\t"
         "	.align 2, 0\n\t"
-        "_08129570: .4byte gUnknown_2039E5C\n\t"
+        "_08129570: .4byte sPlaceDecorationGraphicsDataBuffer\n\t"
         "_08129574: .4byte gDecorations\n\t"
         "_08129578: .4byte 0x00000884\n\t"
         "_0812957C: .4byte gTilesetPointer_SecretBaseRedCave\n\t"
@@ -6655,7 +6691,7 @@ __attribute__((naked)) void sub_081296D4(void)
         "	strb r2, [r1]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_081296EC: .4byte gUnknown_2039E48\n\t"
+        "_081296EC: .4byte sDecorationContext\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -6683,7 +6719,7 @@ __attribute__((naked)) void PutAwayDecorationIteration(void)
         "_08129710: .4byte gSpecialVar_0x8005\n\t"
         "_08129714: .4byte gSpecialVar_Result\n\t"
         "_08129718: .4byte gSpecialVar_0x8004\n\t"
-        "_0812971C: .4byte gUnknown_203A790\n\t"
+        "_0812971C: .4byte sCurDecorSelectedInRearrangement\n\t"
         "_08129720:\n\t"
         "	ldr r1, _08129728\n\t"
         "	ldrb r0, [r2]\n\t"
@@ -6741,8 +6777,8 @@ __attribute__((naked)) void PutAwayDecorationIteration(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08129788: .4byte gDecorations\n\t"
-        "_0812978C: .4byte gUnknown_2039E48\n\t"
-        "_08129790: .4byte gUnknown_203A710\n\t"
+        "_0812978C: .4byte sDecorationContext\n\t"
+        "_08129790: .4byte sDecorRearrangementDataBuffer\n\t"
         "_08129794: .4byte gMapHeader\n\t"
         ".syntax divided\n\t"
     );
@@ -6918,11 +6954,11 @@ __attribute__((naked)) void sub_081297E4(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081298C8: .4byte gUnknown_203A710\n\t"
-        "_081298CC: .4byte gUnknown_2039E48\n\t"
+        "_081298C8: .4byte sDecorRearrangementDataBuffer\n\t"
+        "_081298CC: .4byte sDecorationContext\n\t"
         "_081298D0: .4byte gDecorations\n\t"
         "_081298D4: .4byte gMapHeader\n\t"
-        "_081298D8: .4byte gUnknown_203A790\n\t"
+        "_081298D8: .4byte sCurDecorSelectedInRearrangement\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -7039,7 +7075,7 @@ __attribute__((naked)) void sub_0812999C(void)
         "	movs r0, #1\n\t"
         "	b _081299C8\n\t"
         "	.align 2, 0\n\t"
-        "_081299B8: .4byte gUnknown_2039E48\n\t"
+        "_081299B8: .4byte sDecorationContext\n\t"
         "_081299BC:\n\t"
         "	adds r0, r1, #1\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -7093,7 +7129,7 @@ __attribute__((naked)) void SetUpPuttingAwayDecorationPlayerAvatar(void)
         "	movs r0, #0xc1\n\t"
         "	b _08129A34\n\t"
         "	.align 2, 0\n\t"
-        "_08129A14: .4byte gUnknown_203A704\n\t"
+        "_08129A14: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_08129A18: .4byte gSprites\n\t"
         "_08129A1C: .4byte gFieldCamera\n\t"
         "_08129A20: .4byte sPuttingAwayCursorSpriteTemplate\n\t"
@@ -7155,9 +7191,9 @@ __attribute__((naked)) void SetUpPuttingAwayDecorationPlayerAvatar(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08129A98: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08129A9C: .4byte gUnknown_203A705\n\t"
+        "_08129A9C: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
         "_08129AA0: .4byte gSprites\n\t"
-        "_08129AA4: .4byte gUnknown_203A704\n\t"
+        "_08129AA4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_08129AA8: .4byte gFieldCamera\n\t"
         ".syntax divided\n\t"
     );
@@ -7297,9 +7333,9 @@ __attribute__((naked)) void sub_08129B24(u8 taskId)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08129BA4: .4byte gSprites\n\t"
-        "_08129BA8: .4byte gUnknown_203A704\n\t"
+        "_08129BA8: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_08129BAC: .4byte sub_0812A378 + 1\n\t"
-        "_08129BB0: .4byte gUnknown_203A705\n\t"
+        "_08129BB0: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
         "_08129BB4: .4byte gTasks\n\t"
         "_08129BB8: .4byte sub_08128DF8 + 1\n\t"
         ".syntax divided\n\t"
@@ -7384,7 +7420,7 @@ __attribute__((naked)) void sub_08129BE8(u8 taskId)
         "	.align 2, 0\n\t"
         "_08129C48: .4byte gTasks\n\t"
         "_08129C4C: .4byte gSprites\n\t"
-        "_08129C50: .4byte gUnknown_203A704\n\t"
+        "_08129C50: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_08129C54: .4byte SpriteCallbackDummy + 1\n\t"
         "_08129C58: .4byte gStringVar4\n\t"
         "_08129C5C: .4byte gText_StopPuttingAwayDecorations\n\t"
@@ -7413,7 +7449,7 @@ __attribute__((naked)) void sub_08129C64(void)
         "	ldr r2, _08129C94\n\t"
         "	b _08129D04\n\t"
         "	.align 2, 0\n\t"
-        "_08129C88: .4byte gUnknown_203A790\n\t"
+        "_08129C88: .4byte sCurDecorSelectedInRearrangement\n\t"
         "_08129C8C: .4byte gStringVar4\n\t"
         "_08129C90: .4byte gText_ReturnDecorationToPC\n\t"
         "_08129C94: .4byte sub_0812A1AC + 1\n\t"
@@ -7477,7 +7513,7 @@ __attribute__((naked)) void sub_08129C64(void)
         "	.align 2, 0\n\t"
         "_08129D10: .4byte gTasks + 0x8\n\t"
         "_08129D14: .4byte gSprites\n\t"
-        "_08129D18: .4byte gUnknown_203A704\n\t"
+        "_08129D18: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_08129D1C: .4byte SpriteCallbackDummy + 1\n\t"
         "_08129D20: .4byte gStringVar4\n\t"
         "_08129D24: .4byte gText_StopPuttingAwayDecorations\n\t"
@@ -7669,9 +7705,9 @@ __attribute__((naked)) void sub_08129E04(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08129E5C: .4byte gSprites\n\t"
-        "_08129E60: .4byte gUnknown_203A704\n\t"
+        "_08129E60: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
         "_08129E64: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08129E68: .4byte gUnknown_203A705\n\t"
+        "_08129E68: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -7754,7 +7790,7 @@ __attribute__((naked)) void sub_08129E6C(void)
         "	b _08129F0A\n\t"
         "	.align 2, 0\n\t"
         "_08129F00: .4byte gTasks\n\t"
-        "_08129F04: .4byte gUnknown_2039E48\n\t"
+        "_08129F04: .4byte sDecorationContext\n\t"
         "_08129F08:\n\t"
         "	movs r0, #0\n\t"
         "_08129F0A:\n\t"
@@ -7831,9 +7867,9 @@ __attribute__((naked)) void sub_08129F18(void)
         "	strh r0, [r1, #4]\n\t"
         "	b _08129FB2\n\t"
         "	.align 2, 0\n\t"
-        "_08129F8C: .4byte gUnknown_2039E48\n\t"
-        "_08129F90: .4byte gUnknown_203A710\n\t"
-        "_08129F94: .4byte gUnknown_203A790\n\t"
+        "_08129F8C: .4byte sDecorationContext\n\t"
+        "_08129F90: .4byte sDecorRearrangementDataBuffer\n\t"
+        "_08129F94: .4byte sCurDecorSelectedInRearrangement\n\t"
         "_08129F98: .4byte gSaveBlock1Ptr\n\t"
         "_08129F9C: .4byte 0x00000C74\n\t"
         "_08129FA0: .4byte 0x00000C76\n\t"
@@ -7906,10 +7942,10 @@ __attribute__((naked)) void sub_08129FC0(void)
         "	movs r0, #1\n\t"
         "	b _0812A040\n\t"
         "	.align 2, 0\n\t"
-        "_0812A020: .4byte gUnknown_2039E48\n\t"
+        "_0812A020: .4byte sDecorationContext\n\t"
         "_0812A024: .4byte gDecorations\n\t"
-        "_0812A028: .4byte gUnknown_203A710\n\t"
-        "_0812A02C: .4byte gUnknown_203A790\n\t"
+        "_0812A028: .4byte sDecorRearrangementDataBuffer\n\t"
+        "_0812A02C: .4byte sCurDecorSelectedInRearrangement\n\t"
         "_0812A030:\n\t"
         "	adds r0, r6, #1\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -7927,7 +7963,7 @@ __attribute__((naked)) void sub_08129FC0(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_0812A04C: .4byte gUnknown_2039E48\n\t"
+        "_0812A04C: .4byte sDecorationContext\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -8012,10 +8048,10 @@ __attribute__((naked)) void sub_0812A050(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0812A0E4: .4byte gUnknown_2039E48\n\t"
-        "_0812A0E8: .4byte gUnknown_203A790\n\t"
+        "_0812A0E4: .4byte sDecorationContext\n\t"
+        "_0812A0E8: .4byte sCurDecorSelectedInRearrangement\n\t"
         "_0812A0EC: .4byte gDecorations\n\t"
-        "_0812A0F0: .4byte gUnknown_203A710\n\t"
+        "_0812A0F0: .4byte sDecorRearrangementDataBuffer\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -8066,9 +8102,9 @@ __attribute__((naked)) void sub_0812A0F4(void)
         "	strb r0, [r7]\n\t"
         "	b _0812A166\n\t"
         "	.align 2, 0\n\t"
-        "_0812A14C: .4byte gUnknown_203A790\n\t"
-        "_0812A150: .4byte gUnknown_2039E48\n\t"
-        "_0812A154: .4byte gUnknown_203A710\n\t"
+        "_0812A14C: .4byte sCurDecorSelectedInRearrangement\n\t"
+        "_0812A150: .4byte sDecorationContext\n\t"
+        "_0812A154: .4byte sDecorRearrangementDataBuffer\n\t"
         "_0812A158:\n\t"
         "	adds r0, r5, #1\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -8107,9 +8143,9 @@ __attribute__((naked)) void sub_0812A0F4(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0812A1A0: .4byte gUnknown_2039E48\n\t"
-        "_0812A1A4: .4byte gUnknown_203A790\n\t"
-        "_0812A1A8: .4byte gUnknown_203A710\n\t"
+        "_0812A1A0: .4byte sDecorationContext\n\t"
+        "_0812A1A4: .4byte sCurDecorSelectedInRearrangement\n\t"
+        "_0812A1A8: .4byte sDecorRearrangementDataBuffer\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -8586,8 +8622,8 @@ __attribute__((naked)) void sub_0812A488(u8 taskId)
         "	.align 2, 0\n\t"
         "_0812A4D0: .4byte gCurDecorationIndex\n\t"
         "_0812A4D4: .4byte gCurDecorationItems\n\t"
-        "_0812A4D8: .4byte gUnknown_2039E3F\n\t"
-        "_0812A4DC: .4byte gUnknown_2039E1D\n\t"
+        "_0812A4D8: .4byte sCurDecorationCategory\n\t"
+        "_0812A4DC: .4byte sNumOwnedDecorationsInCurCategory\n\t"
         "_0812A4E0: .4byte gStringVar4\n\t"
         "_0812A4E4: .4byte gText_DecorationThrownAway\n\t"
         "_0812A4E8: .4byte sub_08127A0C + 1\n\t"
