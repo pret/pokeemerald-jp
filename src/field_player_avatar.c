@@ -247,7 +247,6 @@ u8 sub_08092FB8(u32 direction); // JP: GetAcroWheelieFaceDirectionMovementAction
 u8 sub_08092FE4(u32 direction); // JP: GetAcroPopWheelieFaceDirectionMovementAction
 u8 sub_0809303C(u32 direction); // JP: GetAcroWheelieHopFaceDirectionMovementAction
 u8 sub_08093094(u32 direction); // JP: GetAcroWheelieJumpDirectionMovementAction
-u8 sub_08092E58(u32 direction); // JP: GetJumpInPlaceTurnAroundMovementAction
 u8 sub_080930C0(u32 direction); // JP: GetAcroWheelieInPlaceDirectionMovementAction
 u8 sub_080930EC(u32 direction); // JP: GetAcroPopWheelieMoveDirectionMovementAction
 u8 sub_08093118(u32 direction); // JP: GetAcroWheelieMoveDirectionMovementAction
@@ -261,12 +260,10 @@ u8 SpawnSpecialEventObject(struct ObjectEventTemplate *);
 void ObjectEventTurn(struct ObjectEvent *, u8);
 u8 GetFishingDirectionAnimNumJP(u32) asm("GetWalkInPlaceNormalMovementAction");
 u8 GetAcroWheelieDirectionAnimNumJP(u32) asm("GetSlideMovementAction");
-u8 GetFaceDirectionAnimNumJP(u32) asm("GetJumpInPlaceMovementAction");
 u8 GetFishingBiteDirectionAnimNumJP(u32) asm("GetWalkNormalMovementAction");
 u8 GetFishingNoCatchDirectionAnimNumJP(u32) asm("GetWalkInPlaceSlowMovementAction");
 u8 GetWalkInPlaceNormalMovementActionJP(u32) asm("sub_08092F08");
 u8 GetWalkSlowMovementActionJP(u32) asm("sub_08092CCC");
-u8 GetJumpInPlaceMovementActionJP(u32) asm("sub_08092E2C");
 u8 GetJumpSpecialMovementActionJP(u32) asm("sub_08092EB0");
 void CameraObjectFreezeJP(void) asm("CameraObjectReset2");
 void LoadMessageBoxAndFrameGfxJP(u8, bool8) asm("sub_08197650");
@@ -275,7 +272,7 @@ void RecordFishingAttemptForTVJP(bool8) asm("sub_080EE470");
 bool8 (*const sForcedMovementTestFuncs[NUM_FORCED_MOVEMENTS])(u8) =
 {
     MetatileBehavior_IsTrickHouseSlipperyFloor,
-    MetatileBehavior_IsIce,
+    MetatileBehavior_IsIce_2,
     MetatileBehavior_IsWalkSouth,
     MetatileBehavior_IsWalkNorth,
     MetatileBehavior_IsWalkWest,
@@ -1223,7 +1220,7 @@ void PlayerLedgeHoppingWheelie(u8 direction)
 void PlayerAcroTurnJump(u8 direction)
 {
     PlaySE(SE_BIKE_HOP);
-    PlayerSetAnimId(sub_08092E58(direction), COPY_MOVE_FACE);
+    PlayerSetAnimId(GetJumpInPlaceTurnAroundMovementAction(direction), COPY_MOVE_FACE);
 }
 
 void PlayerWheelieInPlace(u8 direction) // JP: US PlayerWheelieInPlace
@@ -1572,7 +1569,7 @@ void PlayerUseAcroBikeOnBumpySlope(u8 direction)
 void SetPlayerAvatarWatering(u8 direction)
 {
     ObjectEventSetGraphicsId(&gObjectEvents[gPlayerAvatar.objectEventId], GetPlayerAvatarGraphicsIdByStateId(PLAYER_AVATAR_STATE_WATERING));
-    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFaceDirectionAnimNumJP(direction));
+    StartSpriteAnim(&gSprites[gPlayerAvatar.spriteId], GetFaceDirectionAnimNum(direction));
 }
 
 void HideShowWarpArrow(struct ObjectEvent *objectEvent)
@@ -1681,7 +1678,7 @@ u8 PlayerAvatar_DoSecretBaseMatJump(struct Task *task, struct ObjectEvent *objec
     if (ObjectEventClearHeldMovementIfFinished(objectEvent))
     {
         PlaySE(SE_LEDGE);
-        ObjectEventSetHeldMovement(objectEvent, GetJumpInPlaceMovementActionJP(objectEvent->facingDirection));
+        ObjectEventSetHeldMovement(objectEvent, GetJumpInPlaceMovementAction(objectEvent->facingDirection));
         task->data[1]++;
         if (task->data[1] > 1)
         {

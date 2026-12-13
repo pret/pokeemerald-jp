@@ -50,7 +50,6 @@ u8 sub_08092CCC(u32 direction);
 u8 sub_08092EB0(u32 direction);
 u8 sub_08092F60(u32 direction);
 void MoveEventObjectToMapCoords(struct ObjectEvent *objectEvent, s16 x, s16 y);
-void ShiftEventObjectCoords(struct ObjectEvent *objectEvent, s16 x, s16 y);
 
 u32 FieldEffectStart(u8 id);
 bool8 FieldEffectCmd_loadtiles(u8 **script, u32 *val);
@@ -3769,7 +3768,7 @@ bool8 FldEff_MoveDeoxysRock(struct Sprite *sprite)
         yPos = object->currentCoords.y - MAP_OFFSET;
         xPos = (gFieldEffectArguments[3] - xPos) * 16;
         yPos = (gFieldEffectArguments[4] - yPos) * 16;
-        ShiftEventObjectCoords(object, gFieldEffectArguments[3] + MAP_OFFSET, gFieldEffectArguments[4] + MAP_OFFSET);
+        ShiftObjectEventCoords(object, gFieldEffectArguments[3] + MAP_OFFSET, gFieldEffectArguments[4] + MAP_OFFSET);
         taskId = CreateTask(Task_MoveDeoxysRock, 80);
         gTasks[taskId].data[1] = object->spriteId;
         gTasks[taskId].data[2] = gSprites[object->spriteId].x + xPos;

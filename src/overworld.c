@@ -1,62 +1,204 @@
 #include "global.h"
-#include "bg.h"
 #include "overworld.h"
-#include "main.h"
-#include "task.h"
-#include "link.h"
+#include "battle_pyramid.h"
+#include "battle_setup.h"
+#include "berry.h"
+#include "bg.h"
+#include "cable_club.h"
+#include "clock.h"
 #include "event_data.h"
-#include "heal_location.h"
-extern u16 KeyInterCB_SelfIdle(u32 key);
-#include "constants/map_types.h"
-#include "constants/songs.h"
+#include "event_object_movement.h"
+#include "event_scripts.h"
+#include "field_camera.h"
+#include "field_control_avatar.h"
+#include "field_effect.h"
+#include "field_message_box.h"
+#include "field_player_avatar.h"
 #include "field_screen_effect.h"
+#include "field_special_scene.h"
+#include "field_specials.h"
+#include "field_tasks.h"
+#include "field_weather.h"
+#include "fieldmap.h"
+#include "fldeff.h"
+#include "gpu_regs.h"
+#include "heal_location.h"
+#include "io_reg.h"
+#include "link.h"
+#include "link_rfu.h"
+#include "load_save.h"
+#include "main.h"
+#include "malloc.h"
+#include "m4a.h"
+#include "map_name_popup.h"
+#include "match_call.h"
+#include "menu.h"
+#include "metatile_behavior.h"
+#include "mirage_tower.h"
+#include "money.h"
+#include "new_game.h"
+#include "palette.h"
+#include "play_time.h"
+#include "random.h"
+#include "roamer.h"
+#include "rotating_gate.h"
+#include "safari_zone.h"
+#include "save.h"
+#include "save_location.h"
+#include "script.h"
+#include "script_pokemon_util.h"
+#include "secret_base.h"
+#include "sound.h"
+#include "start_menu.h"
+#include "task.h"
+#include "tileset_anims.h"
+#include "time_events.h"
+#include "trainer_hill.h"
+#include "trainer_pokemon_sprites.h"
+#include "tv.h"
 #include "scanline_effect.h"
+#include "wild_encounter.h"
+#include "frontier_util.h"
+#include "constants/abilities.h"
+#include "constants/layouts.h"
+#include "constants/map_types.h"
+#include "constants/region_map_sections.h"
+#include "constants/songs.h"
+#include "constants/trainer_hill.h"
+#include "constants/weather.h"
 
+struct CableClubPlayer
+{
+    u8 playerId;
+    u8 isLocalPlayer;
+    u8 movementMode;
+    u8 facing;
+    struct MapPosition pos;
+    u16 metatileBehavior;
+};
 
+#define PLAYER_LINK_STATE_IDLE 0x80
+#define PLAYER_LINK_STATE_BUSY 0x81
+#define PLAYER_LINK_STATE_READY 0x82
+#define PLAYER_LINK_STATE_EXITING_ROOM 0x83
 
-#define OVERWORLD_ASM_STRINGIFY_(value) #value
-#define OVERWORLD_ASM_STRINGIFY(value) OVERWORLD_ASM_STRINGIFY_(value)
+#define FACING_NONE 0
+#define FACING_UP 1
+#define FACING_DOWN 2
+#define FACING_LEFT 3
+#define FACING_RIGHT 4
+#define FACING_FORCED_UP 7
+#define FACING_FORCED_DOWN 8
+#define FACING_FORCED_LEFT 9
+#define FACING_FORCED_RIGHT 10
 
-#define linkDirection(obj) ((u8 *)obj)[offsetof(typeof(*obj), range)] // -> rangeX
+extern const struct MapLayout *const gMapLayouts[];
+extern const struct MapHeader *const *const gMapGroups[];
+
+static void Overworld_ResetStateAfterWhiteOut(void);
+static void CB2_ReturnToFieldLocal(void);
+static void CB2_ReturnToFieldLink(void);
+static void CB2_LoadMapOnReturnToFieldCableClub(void);
+static void CB2_LoadMap2(void);
+static void VBlankCB_Field(void);
+static void SpriteCB_LinkPlayer(struct Sprite *);
+static void ChooseAmbientCrySpecies(void);
+static void DoMapLoadLoop(u8 *);
+static bool32 LoadMapInStepsLocal(u8 *, bool32);
+static bool32 LoadMapInStepsLink(u8 *);
+static bool32 ReturnToFieldLocal(u8 *);
+static bool32 ReturnToFieldLink(u8 *);
+static void InitObjectEventsLink(void);
+static void InitObjectEventsLocal(void);
+static void InitOverworldGraphicsRegisters(void);
+static u8 GetSpriteForLinkedPlayer(u8);
+static u16 KeyInterCB_SendNothing(u32);
+static void ResetMirageTowerAndSaveBlockPtrs(void);
+static void ResetScreenForMapLoad(void);
+static void OffsetCameraFocusByLinkPlayerId(void);
+static void SpawnLinkPlayers(void);
+static void SetCameraToTrackGuestPlayer(void);
+static void ResumeMap(bool32);
+static void SetCameraToTrackPlayer(void);
+static void InitObjectEventsReturnToField(void);
+static void InitViewGraphics(void);
+static void SetCameraToTrackGuestPlayer_2(void);
+static void CreateLinkPlayerSprites(void);
+static void ClearAllPlayerKeys(void);
+static void ResetAllPlayerLinkStates(void);
+static void UpdateHeldKeyCode(u16);
+static void UpdateAllLinkPlayers(u16 *, s32);
+static u8 FlipVerticalAndClearForced(u8, u8);
+static u8 LinkPlayerGetCollision(u8, u8, s16, s16);
+static void CreateLinkPlayerSprite(u8, u8);
+static void GetLinkPlayerCoords(u8, s16 *, s16 *);
+static u8 GetLinkPlayerFacingDirection(u8);
+static u8 GetLinkPlayerElevation(u8);
+static u8 GetLinkPlayerIdAt(s16, s16);
+static void SetPlayerFacingDirection(u8, u8);
+static void ZeroObjectEvent(struct ObjectEvent *);
+static void SpawnLinkPlayerObjectEvent(u8, s16, s16, u8);
+static void InitLinkPlayerObjectEventPos(struct ObjectEvent *, s16, s16);
+static u8 GetSpriteForLinkedPlayer(u8);
+static void RunTerminateLinkScript(void);
+static u32 GetLinkSendQueueLength(void);
+static void ZeroLinkPlayerObjectEvent(struct LinkPlayerObjectEvent *);
+static const u8 *TryInteractWithPlayer(struct CableClubPlayer *);
+static u16 GetDirectionForEventScript(const u8 *);
+static void InitLinkPlayerQueueScript(void);
+static void InitLinkRoomStartMenuScript(void);
+static void RunInteractLocalPlayerScript(const u8 *);
+static void RunConfirmLeaveCableClubScript(void);
+static void InitMenuBasedScript(const u8 *);
+static void LoadCableClubPlayer(s32, s32, struct CableClubPlayer *);
+static bool32 IsCableClubPlayerUnfrozen(struct CableClubPlayer *);
+static bool32 CanCableClubPlayerPressStart(struct CableClubPlayer *);
+static const u8 *TryGetTileEventScript(struct CableClubPlayer *);
+static bool32 PlayerIsAtSouthExit(struct CableClubPlayer *);
+static const u8 *TryInteractWithPlayer(struct CableClubPlayer *);
+static u16 KeyInterCB_DeferToRecvQueue(u32);
+static u16 KeyInterCB_DeferToSendQueue(u32);
+static void ResetPlayerHeldKeys(u16 *);
+static u16 KeyInterCB_SelfIdle(u32);
+static u16 KeyInterCB_DeferToEventScript(u32);
+static u16 GetDirectionForDpadKey(u16);
+static void CB1_OverworldLink(void);
+static void SetKeyInterceptCallback(u16 (*func)(u32));
+static void SetFieldVBlankCallback(void);
+static void FieldClearVBlankHBlankCallbacks(void);
+static void TransitionMapMusic(void);
+static u8 GetAdjustedInitialTransitionFlags(struct InitialPlayerAvatarState *, u16, u8);
+static u8 GetAdjustedInitialDirection(struct InitialPlayerAvatarState *, u8, u16, u8);
+static u16 GetCenterScreenMetatileBehavior(void);
 
 static void *sUnusedOverworldCallback;
 static u8 sPlayerLinkStates[MAX_LINK_PLAYERS];
+// This callback is called with a player's key code. It then returns an
+// adjusted key code, effectively intercepting the input before anything
+// can process it.
 static u16 (*sPlayerKeyInterceptCallback)(u32);
 static bool8 sReceivingFromLink;
 static u8 sRfuKeepAliveTimer;
+
 COMMON_DATA u16 *gOverworldTilemapBuffer_Bg2 = NULL;
 COMMON_DATA u16 *gOverworldTilemapBuffer_Bg1 = NULL;
 COMMON_DATA u16 *gOverworldTilemapBuffer_Bg3 = NULL;
 COMMON_DATA u16 gHeldKeyCodeToSend = 0;
 COMMON_DATA void (*gFieldCallback)(void) = NULL;
 COMMON_DATA bool8 (*gFieldCallback2)(void) = NULL;
-COMMON_DATA u8 gLocalLinkPlayerId = 0;
-// Preserve the original four-byte COMMON allocation alignment.
+COMMON_DATA u8 gLocalLinkPlayerId = 0; // This is our player id in a multiplayer mode.
 COMMON_DATA ALIGNED(4) u8 gFieldLinkPlayerCount = 0;
+
 EWRAM_DATA static u8 sObjectEventLoadFlag = 0;
 EWRAM_DATA struct WarpData gLastUsedWarp = {0};
-EWRAM_DATA static struct WarpData sWarpDestination = {0};
+EWRAM_DATA static struct WarpData sWarpDestination = {0};  // new warp position
 EWRAM_DATA static struct WarpData sFixedDiveWarp = {0};
 EWRAM_DATA static struct WarpData sFixedHoleWarp = {0};
-EWRAM_DATA static u16 sLastMapSectionId = 0;
+EWRAM_DATA static mapsec_u16_t sLastMapSectionId = 0;
 EWRAM_DATA static struct InitialPlayerAvatarState sInitialPlayerAvatarState = {0};
 EWRAM_DATA static u16 sAmbientCrySpecies = 0;
 EWRAM_DATA static bool8 sIsAmbientCryWaterMon = FALSE;
 EWRAM_DATA struct LinkPlayerObjectEvent gLinkPlayerObjectEvents[4] = {0};
-
-// The normal agbcc aggregate size matches the four-byte JP state.
-STATIC_ASSERT(sizeof(struct InitialPlayerAvatarState) == 4, InitialPlayerAvatarStateJpSize);
-
-extern struct MapHeader *const *const gMapGroups[];
-
-u8 MovementEventModeCB_Normal(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
-u8 MovementEventModeCB_Ignored(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
-u8 MovementEventModeCB_Scripted(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
-u8 FacingHandler_DoNothing(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
-u8 FacingHandler_DpadMovement(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
-bool8 FacingHandler_ForcedFacingChange(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
-void MovementStatusHandler_EnterFreeMode(struct LinkPlayerObjectEvent *, struct ObjectEvent *);
-void MovementStatusHandler_TryAdvanceScript(struct LinkPlayerObjectEvent *, struct ObjectEvent *);
 
 static const struct WarpData sDummyWarpData =
 {
@@ -69,45 +211,45 @@ static const struct WarpData sDummyWarpData =
 
 static const u32 sUnusedData[] =
 {
-    1200, 3600, 1200, 2400, 50, 80, -44, 44,
+    1200, 3600, 1200, 2400, 50, 80, -44, 44
 };
 
 const struct UCoords32 gDirectionToVectors[] =
 {
     [DIR_NONE] =
     {
-        .x = 0,
-        .y = 0,
+        .x =  0,
+        .y =  0,
     },
     [DIR_SOUTH] =
     {
-        .x = 0,
-        .y = 1,
+        .x =  0,
+        .y =  1,
     },
     [DIR_NORTH] =
     {
-        .x = 0,
+        .x =  0,
         .y = -1,
     },
     [DIR_WEST] =
     {
         .x = -1,
-        .y = 0,
+        .y =  0,
     },
     [DIR_EAST] =
     {
-        .x = 1,
-        .y = 0,
+        .x =  1,
+        .y =  0,
     },
     [DIR_SOUTHWEST] =
     {
         .x = -1,
-        .y = 1,
+        .y =  1,
     },
     [DIR_SOUTHEAST] =
     {
-        .x = 1,
-        .y = 1,
+        .x =  1,
+        .y =  1,
     },
     [DIR_NORTHWEST] =
     {
@@ -116,7 +258,7 @@ const struct UCoords32 gDirectionToVectors[] =
     },
     [DIR_NORTHEAST] =
     {
-        .x = 1,
+        .x =  1,
         .y = -1,
     },
 };
@@ -130,7 +272,7 @@ static const struct BgTemplate sOverworldBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 1,
@@ -139,7 +281,7 @@ static const struct BgTemplate sOverworldBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 1,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 2,
@@ -148,7 +290,7 @@ static const struct BgTemplate sOverworldBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 2,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 3,
@@ -157,8 +299,8 @@ static const struct BgTemplate sOverworldBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 3,
-        .baseTile = 0,
-    },
+        .baseTile = 0
+    }
 };
 
 static const struct ScanlineEffectParams sFlashEffectParams =
@@ -169,13 +311,22 @@ static const struct ScanlineEffectParams sFlashEffectParams =
     0,
 };
 
+static u8 MovementEventModeCB_Normal(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
+static u8 MovementEventModeCB_Ignored(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
+static u8 MovementEventModeCB_Scripted(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
+
 static u8 (*const sLinkPlayerMovementModes[])(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8) =
 {
-    [MOVEMENT_MODE_FREE] = MovementEventModeCB_Normal,
-    [MOVEMENT_MODE_FROZEN] = MovementEventModeCB_Ignored,
+    [MOVEMENT_MODE_FREE]     = MovementEventModeCB_Normal,
+    [MOVEMENT_MODE_FROZEN]   = MovementEventModeCB_Ignored,
     [MOVEMENT_MODE_SCRIPTED] = MovementEventModeCB_Scripted,
 };
 
+static u8 FacingHandler_DoNothing(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
+static u8 FacingHandler_DpadMovement(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
+static u8 FacingHandler_ForcedFacingChange(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8);
+
+// These handlers return TRUE if the movement was scripted and successful, and FALSE otherwise.
 static bool8 (*const sLinkPlayerFacingHandlers[])(struct LinkPlayerObjectEvent *, struct ObjectEvent *, u8) =
 {
     FacingHandler_DoNothing,
@@ -191,195 +342,85 @@ static bool8 (*const sLinkPlayerFacingHandlers[])(struct LinkPlayerObjectEvent *
     FacingHandler_ForcedFacingChange,
 };
 
+static void MovementStatusHandler_EnterFreeMode(struct LinkPlayerObjectEvent *, struct ObjectEvent *);
+static void MovementStatusHandler_TryAdvanceScript(struct LinkPlayerObjectEvent *, struct ObjectEvent *);
+
+// These handlers are run after an attempted movement.
 static void (*const sMovementStatusHandler[])(struct LinkPlayerObjectEvent *, struct ObjectEvent *) =
 {
+    // FALSE:
     MovementStatusHandler_EnterFreeMode,
+    // TRUE:
     MovementStatusHandler_TryAdvanceScript,
 };
 
-__attribute__((naked)) void DoWhiteOut(void)
+// code
+void DoWhiteOut(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08083FE0\n\t"
-        "	bl RunScriptImmediately\n\t"
-        "	ldr r0, _08083FE4\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	movs r0, #0x92\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetMoney\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsrs r1, r1, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetMoney\n\t"
-        "	bl HealPlayerParty\n\t"
-        "	bl Overworld_ResetStateAfterWhiteOut\n\t"
-        "	bl SetWarpDestinationToLastHealLocation\n\t"
-        "	bl WarpIntoMap\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08083FE0: .4byte EventScript_WhiteOut\n\t"
-        "_08083FE4: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    RunScriptImmediately(EventScript_WhiteOut);
+    SetMoney(&gSaveBlock1Ptr->money, GetMoney(&gSaveBlock1Ptr->money) / 2);
+    HealPlayerParty();
+    Overworld_ResetStateAfterWhiteOut();
+    SetWarpDestinationToLastHealLocation();
+    WarpIntoMap();
 }
 
-__attribute__((naked)) void Overworld_ResetStateAfterFly(void)
+void Overworld_ResetStateAfterFly(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ResetInitialPlayerAvatarState\n\t"
-        "	ldr r0, _08084010\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084014\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084018\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _0808401C\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084020\n\t"
-        "	bl FlagClear\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084010: .4byte 0x0000088B\n\t"
-        "_08084014: .4byte 0x0000088D\n\t"
-        "_08084018: .4byte 0x0000088C\n\t"
-        "_0808401C: .4byte 0x00000889\n\t"
-        "_08084020: .4byte 0x00000888\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetInitialPlayerAvatarState();
+    FlagClear(FLAG_SYS_CYCLING_ROAD);
+    FlagClear(FLAG_SYS_CRUISE_MODE);
+    FlagClear(FLAG_SYS_SAFARI_MODE);
+    FlagClear(FLAG_SYS_USE_STRENGTH);
+    FlagClear(FLAG_SYS_USE_FLASH);
 }
 
-__attribute__((naked)) void Overworld_ResetStateAfterTeleport(void)
+void Overworld_ResetStateAfterTeleport(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ResetInitialPlayerAvatarState\n\t"
-        "	ldr r0, _08084054\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084058\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _0808405C\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084060\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084064\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084068\n\t"
-        "	bl RunScriptImmediately\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084054: .4byte 0x0000088B\n\t"
-        "_08084058: .4byte 0x0000088D\n\t"
-        "_0808405C: .4byte 0x0000088C\n\t"
-        "_08084060: .4byte 0x00000889\n\t"
-        "_08084064: .4byte 0x00000888\n\t"
-        "_08084068: .4byte EventScript_ResetMrBriney\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetInitialPlayerAvatarState();
+    FlagClear(FLAG_SYS_CYCLING_ROAD);
+    FlagClear(FLAG_SYS_CRUISE_MODE);
+    FlagClear(FLAG_SYS_SAFARI_MODE);
+    FlagClear(FLAG_SYS_USE_STRENGTH);
+    FlagClear(FLAG_SYS_USE_FLASH);
+    RunScriptImmediately(EventScript_ResetMrBriney);
 }
 
-__attribute__((naked)) void Overworld_ResetStateAfterDigEscRope(void)
+void Overworld_ResetStateAfterDigEscRope(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ResetInitialPlayerAvatarState\n\t"
-        "	ldr r0, _08084094\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084098\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _0808409C\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _080840A0\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _080840A4\n\t"
-        "	bl FlagClear\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084094: .4byte 0x0000088B\n\t"
-        "_08084098: .4byte 0x0000088D\n\t"
-        "_0808409C: .4byte 0x0000088C\n\t"
-        "_080840A0: .4byte 0x00000889\n\t"
-        "_080840A4: .4byte 0x00000888\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetInitialPlayerAvatarState();
+    FlagClear(FLAG_SYS_CYCLING_ROAD);
+    FlagClear(FLAG_SYS_CRUISE_MODE);
+    FlagClear(FLAG_SYS_SAFARI_MODE);
+    FlagClear(FLAG_SYS_USE_STRENGTH);
+    FlagClear(FLAG_SYS_USE_FLASH);
 }
 
-__attribute__((naked)) void Overworld_ResetStateAfterWhiteOut(void)
+static void Overworld_ResetStateAfterWhiteOut(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ResetInitialPlayerAvatarState\n\t"
-        "	ldr r0, _080840F4\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _080840F8\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _080840FC\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084100\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r0, _08084104\n\t"
-        "	bl FlagClear\n\t"
-        "	ldr r4, _08084108\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080840EC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _0808410C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080840EC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080840F4: .4byte 0x0000088B\n\t"
-        "_080840F8: .4byte 0x0000088D\n\t"
-        "_080840FC: .4byte 0x0000088C\n\t"
-        "_08084100: .4byte 0x00000889\n\t"
-        "_08084104: .4byte 0x00000888\n\t"
-        "_08084108: .4byte 0x00004039\n\t"
-        "_0808410C: .4byte 0x00004037\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetInitialPlayerAvatarState();
+    FlagClear(FLAG_SYS_CYCLING_ROAD);
+    FlagClear(FLAG_SYS_CRUISE_MODE);
+    FlagClear(FLAG_SYS_SAFARI_MODE);
+    FlagClear(FLAG_SYS_USE_STRENGTH);
+    FlagClear(FLAG_SYS_USE_FLASH);
+    // If you were defeated by Kyogre/Groudon and the step counter has
+    // maxed out, end the abnormal weather.
+    if (VarGet(VAR_SHOULD_END_ABNORMAL_WEATHER) == 1)
+    {
+        VarSet(VAR_SHOULD_END_ABNORMAL_WEATHER, 0);
+        VarSet(VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_NONE);
+    }
 }
 
-__attribute__((naked)) void UpdateMiscOverworldStates(void)
+static void UpdateMiscOverworldStates(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0808412C\n\t"
-        "	bl FlagClear\n\t"
-        "	bl ChooseAmbientCrySpecies\n\t"
-        "	bl ResetCyclingRoadChallengeData\n\t"
-        "	bl UpdateLocationHistoryForRoamer\n\t"
-        "	bl RoamerMoveToOtherLocationSet\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0808412C: .4byte 0x0000088C\n\t"
-        ".syntax divided\n\t"
-    );
+    FlagClear(FLAG_SYS_SAFARI_MODE);
+    ChooseAmbientCrySpecies();
+    ResetCyclingRoadChallengeData();
+    UpdateLocationHistoryForRoamer();
+    RoamerMoveToOtherLocationSet();
 }
-
 
 void ResetGameStats(void)
 {
@@ -388,7 +429,6 @@ void ResetGameStats(void)
     for (i = 0; i < NUM_GAME_STATS; i++)
         SetGameStat(i, 0);
 }
-
 
 void IncrementGameStat(u8 index)
 {
@@ -426,76 +466,25 @@ void ApplyNewEncryptionKeyToGameStats(u32 newKey)
         ApplyNewEncryptionKeyToWord(&gSaveBlock1Ptr->gameStats[i], newKey);
 }
 
-__attribute__((naked)) void LoadObjEventTemplatesFromHeader(void)
+void LoadObjEventTemplatesFromHeader(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r5, _0808425C\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r4, #0xc7\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r2, _08084260\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, _08084264\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	lsls r2, r3, #1\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #0x13\n\t"
-        "	orrs r2, r3\n\t"
-        "	bl CpuSet\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0808425C: .4byte gSaveBlock1Ptr\n\t"
-        "_08084260: .4byte 0x05000180\n\t"
-        "_08084264: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
+    // Clear map object templates
+    CpuFill32(0, gSaveBlock1Ptr->objectEventTemplates, sizeof(gSaveBlock1Ptr->objectEventTemplates));
+
+    // Copy map header events to save block
+    CpuCopy32(gMapHeader.events->objectEvents,
+              gSaveBlock1Ptr->objectEventTemplates,
+              gMapHeader.events->objectEventCount * sizeof(struct ObjectEventTemplate));
 }
 
-__attribute__((naked)) void LoadSaveblockEventObjScripts(void)
+void LoadSaveblockObjEventScripts(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08084290\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ldr r0, _08084294\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	movs r3, #0xc7\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	movs r3, #0x3f\n\t"
-        "_0808427C:\n\t"
-        "	ldr r0, [r2, #0x10]\n\t"
-        "	str r0, [r1, #0x10]\n\t"
-        "	adds r2, #0x18\n\t"
-        "	adds r1, #0x18\n\t"
-        "	subs r3, #1\n\t"
-        "	cmp r3, #0\n\t"
-        "	bge _0808427C\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084290: .4byte gMapHeader\n\t"
-        "_08084294: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    const struct ObjectEventTemplate *mapHeaderObjTemplates = gMapHeader.events->objectEvents;
+    struct ObjectEventTemplate *savObjTemplates = gSaveBlock1Ptr->objectEventTemplates;
+    s32 i;
+
+    for (i = 0; i < OBJECT_EVENT_TEMPLATES_COUNT; i++)
+        savObjTemplates[i].script = mapHeaderObjTemplates[i].script;
 }
 
 void SetObjEventTemplateCoords(u8 localId, s16 x, s16 y)
@@ -531,55 +520,21 @@ void SetObjEventTemplateMovementType(u8 localId, u8 movementType)
     }
 }
 
-__attribute__((naked)) void InitMapView(void)
+static void InitMapView(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ResetFieldCamera\n\t"
-        "	ldr r4, _0808432C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl CopyMapTilesetsToVram\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl LoadMapTilesetPalettes\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	bl InitTilesetAnimations\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0808432C: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetFieldCamera();
+    CopyMapTilesetsToVram(gMapHeader.mapLayout);
+    LoadMapTilesetPalettes(gMapHeader.mapLayout);
+    DrawWholeMapView();
+    InitTilesetAnimations();
 }
 
-__attribute__((naked)) const struct MapLayout *GetMapLayout(void)
+const struct MapLayout *GetMapLayout(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08084340\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #0x32]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08084344\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0808434E\n\t"
-        "	.align 2, 0\n\t"
-        "_08084340: .4byte gSaveBlock1Ptr\n\t"
-        "_08084344:\n\t"
-        "	ldr r0, _08084354\n\t"
-        "	subs r1, #1\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "_0808434E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08084354: .4byte gMapLayouts\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 mapLayoutId = gSaveBlock1Ptr->mapLayoutId;
+    if (mapLayoutId)
+        return gMapLayouts[mapLayoutId - 1];
+    return NULL;
 }
 
 void ApplyCurrentWarp(void)
@@ -590,7 +545,7 @@ void ApplyCurrentWarp(void)
     sFixedHoleWarp = sDummyWarpData;
 }
 
-void SetWarpData(struct WarpData *warp, s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
+static void SetWarpData(struct WarpData *warp, s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
 {
     warp->mapGroup = mapGroup;
     warp->mapNum = mapNum;
@@ -599,353 +554,94 @@ void SetWarpData(struct WarpData *warp, s8 mapGroup, s8 mapNum, s8 warpId, s8 x,
     warp->y = y;
 }
 
-
-__attribute__((naked)) bool32 IsDummyWarp(struct WarpData *warp)
+static bool32 IsDummyWarp(struct WarpData *warp)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsb r2, [r1, r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080843F0\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _080843F0\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsb r2, [r1, r2]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080843F0\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsh r3, [r1, r0]\n\t"
-        "	cmp r3, r2\n\t"
-        "	bne _080843F0\n\t"
-        "	movs r2, #6\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _080843F0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080843F2\n\t"
-        "_080843F0:\n\t"
-        "	movs r0, #0\n\t"
-        "_080843F2:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (warp->mapGroup != (s8)MAP_GROUP(MAP_UNDEFINED))
+        return FALSE;
+    else if (warp->mapNum != (s8)MAP_NUM(MAP_UNDEFINED))
+        return FALSE;
+    else if (warp->warpId != WARP_ID_NONE)
+        return FALSE;
+    else if (warp->x != -1)
+        return FALSE;
+    else if (warp->y != -1)
+        return FALSE;
+    else
+        return TRUE;
 }
-
 
 struct MapHeader const *const Overworld_GetMapHeaderByGroupAndId(u16 mapGroup, u16 mapNum)
 {
     return gMapGroups[mapGroup][mapNum];
 }
 
-__attribute__((naked)) struct MapHeader const *const GetDestinationWarpMapHeader(void)
+struct MapHeader const *const GetDestinationWarpMapHeader(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _08084430\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08084430: .4byte sWarpDestination\n\t"
-        ".syntax divided\n\t"
-    );
+    return Overworld_GetMapHeaderByGroupAndId(sWarpDestination.mapGroup, sWarpDestination.mapNum);
 }
 
-__attribute__((naked)) void LoadCurrentMapData(void)
+static void LoadCurrentMapData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r1, _08084478\n\t"
-        "	ldr r4, _0808447C\n\t"
-        "	ldrb r0, [r4, #0x14]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r5, _08084480\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrh r0, [r4, #0x12]\n\t"
-        "	strh r0, [r1, #0x32]\n\t"
-        "	bl GetMapLayout\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084478: .4byte sLastMapSectionId\n\t"
-        "_0808447C: .4byte gMapHeader\n\t"
-        "_08084480: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    sLastMapSectionId = gMapHeader.regionMapSectionId;
+    gMapHeader = *Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum);
+    gSaveBlock1Ptr->mapLayoutId = gMapHeader.mapLayoutId;
+    gMapHeader.mapLayout = GetMapLayout();
 }
 
-__attribute__((naked)) void LoadSaveblockMapHeader(void)
+static void LoadSaveblockMapHeader(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _080844BC\n\t"
-        "	ldr r0, _080844C0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl GetMapLayout\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080844BC: .4byte gMapHeader\n\t"
-        "_080844C0: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    gMapHeader = *Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum);
+    gMapHeader.mapLayout = GetMapLayout();
 }
 
-__attribute__((naked)) void SetPlayerCoordsFromWarp(void)
+static void SetPlayerCoordsFromWarp(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080844F4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #6\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	blt _080844FC\n\t"
-        "	ldr r3, _080844F8\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	ldrb r5, [r0, #1]\n\t"
-        "	cmp r1, r5\n\t"
-        "	bge _080844FC\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	strh r0, [r2, #2]\n\t"
-        "	b _08084534\n\t"
-        "	.align 2, 0\n\t"
-        "_080844F4: .4byte gSaveBlock1Ptr\n\t"
-        "_080844F8: .4byte gMapHeader\n\t"
-        "_080844FC:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r3, [r1, #8]\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _08084518\n\t"
-        "	ldrh r2, [r1, #0xa]\n\t"
-        "	movs r5, #0xa\n\t"
-        "	ldrsh r0, [r1, r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _08084518\n\t"
-        "	strh r3, [r1]\n\t"
-        "	strh r2, [r1, #2]\n\t"
-        "	b _08084534\n\t"
-        "_08084518:\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r2, _0808453C\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsrs r1, r0, #0x1f\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	strh r0, [r3]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	lsrs r1, r0, #0x1f\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	strh r0, [r3, #2]\n\t"
-        "_08084534:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0808453C: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->location.warpId >= 0 && gSaveBlock1Ptr->location.warpId < gMapHeader.events->warpCount)
+    {
+        // warpId is a valid warp for this map, use the coords of that warp.
+        gSaveBlock1Ptr->pos.x = gMapHeader.events->warps[gSaveBlock1Ptr->location.warpId].x;
+        gSaveBlock1Ptr->pos.y = gMapHeader.events->warps[gSaveBlock1Ptr->location.warpId].y;
+    }
+    else if (gSaveBlock1Ptr->location.x >= 0 && gSaveBlock1Ptr->location.y >= 0)
+    {
+        // Invalid warpId given. The given coords are valid, use those instead.
+        // WARP_ID_NONE is used to reach this intentionally.
+        gSaveBlock1Ptr->pos.x = gSaveBlock1Ptr->location.x;
+        gSaveBlock1Ptr->pos.y = gSaveBlock1Ptr->location.y;
+    }
+    else
+    {
+        // Invalid warpId and coords given. Put player in center of map.
+        gSaveBlock1Ptr->pos.x = gMapHeader.mapLayout->width / 2;
+        gSaveBlock1Ptr->pos.y = gMapHeader.mapLayout->height / 2;
+    }
 }
 
-__attribute__((naked)) void WarpIntoMap(void)
+void WarpIntoMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ApplyCurrentWarp\n\t"
-        "	bl LoadCurrentMapData\n\t"
-        "	bl SetPlayerCoordsFromWarp\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ApplyCurrentWarp();
+    LoadCurrentMapData();
+    SetPlayerCoordsFromWarp();
 }
 
-__attribute__((naked)) void SetWarpDestination(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
+void SetWarpDestination(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	ldr r0, _0808458C\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	asrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	asrs r6, r6, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl SetWarpData\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0808458C: .4byte sWarpDestination\n\t"
-        ".syntax divided\n\t"
-    );
+    SetWarpData(&sWarpDestination, mapGroup, mapNum, warpId, x, y);
 }
-
 
 void SetWarpDestinationToMapWarp(s8 mapGroup, s8 mapNum, s8 warpId)
 {
     SetWarpDestination(mapGroup, mapNum, warpId, -1, -1);
 }
 
-
-__attribute__((naked)) void SetDynamicWarp(s32 unused, s8 mapGroup, s8 mapNum, s8 warpId)
+void SetDynamicWarp(s32 unused, s8 mapGroup, s8 mapNum, s8 warpId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _080845E0\n\t"
-        "	ldr r5, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x14\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsb r4, [r5, r4]\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r4, #2\n\t"
-        "	ldrsb r4, [r5, r4]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	bl SetWarpData\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080845E0: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    SetWarpData(&gSaveBlock1Ptr->dynamicWarp, mapGroup, mapNum, warpId, gSaveBlock1Ptr->pos.x, gSaveBlock1Ptr->pos.y);
 }
 
-__attribute__((naked)) void SetDynamicWarpWithCoords(s32 unused, s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
+void SetDynamicWarpWithCoords(s32 unused, s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r4, [sp, #0x14]\n\t"
-        "	ldr r5, [sp, #0x18]\n\t"
-        "	ldr r0, _08084618\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x14\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	asrs r5, r5, #0x18\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	bl SetWarpData\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084618: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    SetWarpData(&gSaveBlock1Ptr->dynamicWarp, mapGroup, mapNum, warpId, x, y);
 }
 
 void SetWarpDestinationToDynamicWarp(u8 unusedWarpId)
@@ -972,106 +668,17 @@ void SetLastHealLocationWarp(u8 healLocationId)
         SetWarpData(&gSaveBlock1Ptr->lastHealLocation, healLocation->mapGroup, healLocation->mapNum, WARP_ID_NONE, healLocation->x, healLocation->y);
 }
 
-__attribute__((naked)) void UpdateEscapeWarp(s16 x, s16 y)
+void UpdateEscapeWarp(s16 x, s16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r7, r1, #0x10\n\t"
-        "	bl GetCurrentMapType\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _08084734\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	bl GetMapTypeByGroupAndId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsMapTypeOutdoors\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0808472C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl IsMapTypeOutdoors\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0808472C\n\t"
-        "	ldr r0, _08084738\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	subs r3, r6, #7\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	subs r4, r7, #6\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	bl SetEscapeWarp\n\t"
-        "_0808472C:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084734: .4byte sWarpDestination\n\t"
-        "_08084738: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 currMapType = GetCurrentMapType();
+    u8 destMapType = GetMapTypeByGroupAndId(sWarpDestination.mapGroup, sWarpDestination.mapNum);
+    if (IsMapTypeOutdoors(currMapType) && IsMapTypeOutdoors(destMapType) != TRUE)
+        SetEscapeWarp(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum, WARP_ID_NONE, x - MAP_OFFSET, y - MAP_OFFSET + 1);
 }
 
-__attribute__((naked)) void SetEscapeWarp(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
+void SetEscapeWarp(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	ldr r0, _08084778\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x24\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	asrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	asrs r6, r6, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl SetWarpData\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084778: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    SetWarpData(&gSaveBlock1Ptr->escapeWarp, mapGroup, mapNum, warpId, x, y);
 }
 
 void SetWarpDestinationToEscapeWarp(void)
@@ -1079,41 +686,9 @@ void SetWarpDestinationToEscapeWarp(void)
     sWarpDestination = gSaveBlock1Ptr->escapeWarp;
 }
 
-__attribute__((naked)) void SetFixedDiveWarp(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
+void SetFixedDiveWarp(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	ldr r0, _080847CC\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	asrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	asrs r6, r6, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl SetWarpData\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080847CC: .4byte sFixedDiveWarp\n\t"
-        ".syntax divided\n\t"
-    );
+    SetWarpData(&sFixedDiveWarp, mapGroup, mapNum, warpId, x, y);
 }
 
 static void SetWarpDestinationToDiveWarp(void)
@@ -1121,91 +696,17 @@ static void SetWarpDestinationToDiveWarp(void)
     sWarpDestination = sFixedDiveWarp;
 }
 
-__attribute__((naked)) void SetFixedHoleWarp(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
+void SetFixedHoleWarp(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	ldr r0, _08084820\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	asrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	asrs r6, r6, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl SetWarpData\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084820: .4byte sFixedHoleWarp\n\t"
-        ".syntax divided\n\t"
-    );
+    SetWarpData(&sFixedHoleWarp, mapGroup, mapNum, warpId, x, y);
 }
 
-
-__attribute__((naked)) void SetWarpDestinationToFixedHoleWarp(s16 x, s16 y)
+void SetWarpDestinationToFixedHoleWarp(s16 x, s16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r6, r1, #0x10\n\t"
-        "	ldr r4, _0808484C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsDummyWarp\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08084858\n\t"
-        "	ldr r2, _08084850\n\t"
-        "	ldr r0, _08084854\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	str r1, [r2, #4]\n\t"
-        "	b _08084872\n\t"
-        "	.align 2, 0\n\t"
-        "_0808484C: .4byte sFixedHoleWarp\n\t"
-        "_08084850: .4byte sWarpDestination\n\t"
-        "_08084854: .4byte gLastUsedWarp\n\t"
-        "_08084858:\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	lsls r3, r5, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	lsls r4, r6, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	bl SetWarpDestination\n\t"
-        "_08084872:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (IsDummyWarp(&sFixedHoleWarp) == TRUE)
+        sWarpDestination = gLastUsedWarp;
+    else
+        SetWarpDestination(sFixedHoleWarp.mapGroup, sFixedHoleWarp.mapNum, WARP_ID_NONE, x, y);
 }
 
 static void SetWarpDestinationToContinueGameWarp(void)
@@ -1218,43 +719,11 @@ void SetContinueGameWarp(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y)
     SetWarpData(&gSaveBlock1Ptr->continueGameWarp, mapGroup, mapNum, warpId, x, y);
 }
 
-__attribute__((naked)) void SetContinueGameWarpToHealLocation(u8 healLocationId)
+void SetContinueGameWarpToHealLocation(u8 healLocationId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetHealLocation\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08084908\n\t"
-        "	ldr r0, _08084910\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r5, r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	ldrsb r2, [r5, r2]\n\t"
-        "	movs r3, #1\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	movs r4, #2\n\t"
-        "	ldrsb r4, [r5, r4]\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r4, #4\n\t"
-        "	ldrsb r4, [r5, r4]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	bl SetWarpData\n\t"
-        "_08084908:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084910: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    const struct HealLocation *healLocation = GetHealLocation(healLocationId);
+    if (healLocation)
+        SetWarpData(&gSaveBlock1Ptr->continueGameWarp, healLocation->mapGroup, healLocation->mapNum, WARP_ID_NONE, healLocation->x, healLocation->y);
 }
 
 void SetContinueGameWarpToDynamicWarp(int unused)
@@ -1262,313 +731,141 @@ void SetContinueGameWarpToDynamicWarp(int unused)
     gSaveBlock1Ptr->continueGameWarp = gSaveBlock1Ptr->dynamicWarp;
 }
 
-__attribute__((naked)) const struct MapConnection *GetMapConnection(u8 dir)
+const struct MapConnection *GetMapConnection(u8 dir)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0808493C\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08084944\n\t"
-        "	b _08084958\n\t"
-        "	.align 2, 0\n\t"
-        "_0808493C: .4byte gMapHeader\n\t"
-        "_08084940:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	b _0808495A\n\t"
-        "_08084944:\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r3\n\t"
-        "	bge _08084958\n\t"
-        "_0808494A:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08084940\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r1, #0xc\n\t"
-        "	cmp r2, r3\n\t"
-        "	blt _0808494A\n\t"
-        "_08084958:\n\t"
-        "	movs r0, #0\n\t"
-        "_0808495A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    s32 count = gMapHeader.connections->count;
+    const struct MapConnection *connection = gMapHeader.connections->connections;
+
+    if (connection == NULL)
+        return NULL;
+
+    for(i = 0; i < count; i++, connection++)
+        if (connection->direction == dir)
+            return connection;
+
+    return NULL;
 }
 
-__attribute__((naked)) bool8 SetDiveWarp(u8 dir, u16 x, u16 y)
+static bool8 SetDiveWarp(u8 dir, u16 x, u16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r5, r2, #0x10\n\t"
-        "	bl GetMapConnection\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08084998\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	ldrb r1, [r1, #9]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	lsls r3, r4, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	lsls r4, r5, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	bl SetWarpDestination\n\t"
-        "	b _080849B4\n\t"
-        "_08084998:\n\t"
-        "	bl RunOnDiveWarpMapScript\n\t"
-        "	ldr r0, _080849AC\n\t"
-        "	bl IsDummyWarp\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080849B0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080849B6\n\t"
-        "	.align 2, 0\n\t"
-        "_080849AC: .4byte sFixedDiveWarp\n\t"
-        "_080849B0:\n\t"
-        "	bl SetWarpDestinationToDiveWarp\n\t"
-        "_080849B4:\n\t"
-        "	movs r0, #1\n\t"
-        "_080849B6:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    const struct MapConnection *connection = GetMapConnection(dir);
 
+    if (connection != NULL)
+    {
+        SetWarpDestination(connection->mapGroup, connection->mapNum, WARP_ID_NONE, x, y);
+    }
+    else
+    {
+        RunOnDiveWarpMapScript();
+        if (IsDummyWarp(&sFixedDiveWarp))
+            return FALSE;
+        SetWarpDestinationToDiveWarp();
+    }
+    return TRUE;
+}
 
 bool8 SetDiveWarpEmerge(u16 x, u16 y)
 {
     return SetDiveWarp(CONNECTION_EMERGE, x, y);
 }
 
-
-
 bool8 SetDiveWarpDive(u16 x, u16 y)
 {
     return SetDiveWarp(CONNECTION_DIVE, x, y);
 }
 
-
-__attribute__((naked)) void LoadMapFromCameraTransition(u8 mapGroup, u8 mapNum)
+void LoadMapFromCameraTransition(u8 mapGroup, u8 mapNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	movs r3, #1\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	bl SetWarpDestination\n\t"
-        "	ldr r4, _08084AC0\n\t"
-        "	ldrb r0, [r4, #0x14]\n\t"
-        "	cmp r0, #0x3a\n\t"
-        "	beq _08084A30\n\t"
-        "	bl TransitionMapMusic\n\t"
-        "_08084A30:\n\t"
-        "	bl ApplyCurrentWarp\n\t"
-        "	bl LoadCurrentMapData\n\t"
-        "	bl LoadObjEventTemplatesFromHeader\n\t"
-        "	bl TrySetMapSaveWarpStatus\n\t"
-        "	bl ClearTempFieldEventData\n\t"
-        "	bl ResetCyclingRoadChallengeData\n\t"
-        "	bl RestartWildEncounterImmunitySteps\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl TryUpdateRandomTrainerRematches\n\t"
-        "	bl DoTimeBasedEvents\n\t"
-        "	bl SetSavedWeatherFromCurrMapHeader\n\t"
-        "	bl ChooseAmbientCrySpecies\n\t"
-        "	bl SetDefaultFlashLevel\n\t"
-        "	bl Overworld_ClearSavedMusic\n\t"
-        "	bl RunOnTransitionMapScript\n\t"
-        "	bl InitMap\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl CopySecondaryTilesetToVramUsingHeap\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl LoadSecondaryTilesetPalette\n\t"
-        "	movs r4, #6\n\t"
-        "_08084A7E:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl ApplyWeatherColorMapToPal\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #0xc\n\t"
-        "	ble _08084A7E\n\t"
-        "	bl InitSecondaryTilesetAnimation\n\t"
-        "	bl UpdateLocationHistoryForRoamer\n\t"
-        "	bl RoamerMove\n\t"
-        "	bl DoCurrentWeather\n\t"
-        "	bl ResetFieldTasksArgs\n\t"
-        "	bl RunOnResumeMapScript\n\t"
-        "	ldr r2, _08084AC0\n\t"
-        "	ldrb r0, [r2, #0x14]\n\t"
-        "	cmp r0, #0x3a\n\t"
-        "	bne _08084AB4\n\t"
-        "	ldr r1, _08084AC4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08084AB8\n\t"
-        "_08084AB4:\n\t"
-        "	bl ShowMapNamePopup\n\t"
-        "_08084AB8:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084AC0: .4byte gMapHeader\n\t"
-        "_08084AC4: .4byte sLastMapSectionId\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 paletteIndex;
+
+    SetWarpDestination(mapGroup, mapNum, WARP_ID_NONE, -1, -1);
+
+    // Dont transition map music between BF Outside West/East
+    if (gMapHeader.regionMapSectionId != MAPSEC_BATTLE_FRONTIER)
+        TransitionMapMusic();
+
+    ApplyCurrentWarp();
+    LoadCurrentMapData();
+    LoadObjEventTemplatesFromHeader();
+    TrySetMapSaveWarpStatus();
+    ClearTempFieldEventData();
+    ResetCyclingRoadChallengeData();
+    RestartWildEncounterImmunitySteps();
+    TryUpdateRandomTrainerRematches(mapGroup, mapNum);
+    DoTimeBasedEvents();
+    SetSavedWeatherFromCurrMapHeader();
+    ChooseAmbientCrySpecies();
+    SetDefaultFlashLevel();
+    Overworld_ClearSavedMusic();
+    RunOnTransitionMapScript();
+    InitMap();
+    CopySecondaryTilesetToVramUsingHeap(gMapHeader.mapLayout);
+    LoadSecondaryTilesetPalette(gMapHeader.mapLayout);
+
+    for (paletteIndex = NUM_PALS_IN_PRIMARY; paletteIndex < NUM_PALS_TOTAL; paletteIndex++)
+        ApplyWeatherColorMapToPal(paletteIndex);
+
+    InitSecondaryTilesetAnimation();
+    UpdateLocationHistoryForRoamer();
+    RoamerMove();
+    DoCurrentWeather();
+    ResetFieldTasksArgs();
+    RunOnResumeMapScript();
+
+    if (gMapHeader.regionMapSectionId != MAPSEC_BATTLE_FRONTIER
+     || gMapHeader.regionMapSectionId != sLastMapSectionId)
+        ShowMapNamePopup();
 }
 
-__attribute__((naked)) void LoadMapFromWarp(bool32 a1)
+static void LoadMapFromWarp(bool32 a1)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	bl LoadCurrentMapData\n\t"
-        "	ldr r0, _08084AEC\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08084B0A\n\t"
-        "	ldr r0, _08084AF0\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	ldr r0, _08084AF4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08084AF8\n\t"
-        "	bl LoadBattlePyramidEventObjectTemplates\n\t"
-        "	b _08084B0A\n\t"
-        "	.align 2, 0\n\t"
-        "_08084AEC: .4byte sObjectEventLoadFlag\n\t"
-        "_08084AF0: .4byte gMapHeader\n\t"
-        "_08084AF4: .4byte 0x169\n\t"
-        "_08084AF8:\n\t"
-        "	bl InTrainerHill\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084B06\n\t"
-        "	bl sub_081D56F0\n\t"
-        "	b _08084B0A\n\t"
-        "_08084B06:\n\t"
-        "	bl LoadObjEventTemplatesFromHeader\n\t"
-        "_08084B0A:\n\t"
-        "	ldr r4, _08084B8C\n\t"
-        "	ldrb r0, [r4, #0x17]\n\t"
-        "	bl IsMapTypeOutdoors\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldrb r0, [r4, #0x17]\n\t"
-        "	bl IsMapTypeIndoors\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	bl sub_080EBDB8\n\t"
-        "	bl TrySetMapSaveWarpStatus\n\t"
-        "	bl ClearTempFieldEventData\n\t"
-        "	bl ResetCyclingRoadChallengeData\n\t"
-        "	bl RestartWildEncounterImmunitySteps\n\t"
-        "	ldr r0, _08084B90\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl TryUpdateRandomTrainerRematches\n\t"
-        "	cmp r7, #1\n\t"
-        "	beq _08084B56\n\t"
-        "	bl DoTimeBasedEvents\n\t"
-        "_08084B56:\n\t"
-        "	bl SetSavedWeatherFromCurrMapHeader\n\t"
-        "	bl ChooseAmbientCrySpecies\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08084B68\n\t"
-        "	ldr r0, _08084B94\n\t"
-        "	bl FlagClear\n\t"
-        "_08084B68:\n\t"
-        "	bl SetDefaultFlashLevel\n\t"
-        "	bl Overworld_ClearSavedMusic\n\t"
-        "	bl RunOnTransitionMapScript\n\t"
-        "	bl UpdateLocationHistoryForRoamer\n\t"
-        "	bl RoamerMoveToOtherLocationSet\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	ldr r0, _08084B98\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08084B9C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl InitBattlePyramidMap\n\t"
-        "	b _08084BAE\n\t"
-        "	.align 2, 0\n\t"
-        "_08084B8C: .4byte gMapHeader\n\t"
-        "_08084B90: .4byte gSaveBlock1Ptr\n\t"
-        "_08084B94: .4byte 0x00000888\n\t"
-        "_08084B98: .4byte 0x169\n\t"
-        "_08084B9C:\n\t"
-        "	bl InTrainerHill\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084BAA\n\t"
-        "	bl InitTrainerHillMap\n\t"
-        "	b _08084BAE\n\t"
-        "_08084BAA:\n\t"
-        "	bl InitMap\n\t"
-        "_08084BAE:\n\t"
-        "	cmp r7, #1\n\t"
-        "	beq _08084BC6\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _08084BC6\n\t"
-        "	ldr r1, _08084BCC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, [r1, #4]\n\t"
-        "	bl UpdateTVScreensOnMap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl InitSecretBaseAppearance\n\t"
-        "_08084BC6:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084BCC: .4byte gBackupMapLayout\n\t"
-        ".syntax divided\n\t"
-    );
+    bool8 isOutdoors;
+    bool8 isIndoors;
+
+    LoadCurrentMapData();
+    if (!(sObjectEventLoadFlag & SKIP_OBJECT_EVENT_LOAD))
+    {
+        if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
+            LoadBattlePyramidObjectEventTemplates();
+        else if (InTrainerHill())
+            LoadTrainerHillObjectEventTemplates();
+        else
+            LoadObjEventTemplatesFromHeader();
+    }
+
+    isOutdoors = IsMapTypeOutdoors(gMapHeader.mapType);
+    isIndoors = IsMapTypeIndoors(gMapHeader.mapType);
+
+    CheckLeftFriendsSecretBase();
+    TrySetMapSaveWarpStatus();
+    ClearTempFieldEventData();
+    ResetCyclingRoadChallengeData();
+    RestartWildEncounterImmunitySteps();
+    TryUpdateRandomTrainerRematches(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum);
+    if (a1 != TRUE)
+        DoTimeBasedEvents();
+    SetSavedWeatherFromCurrMapHeader();
+    ChooseAmbientCrySpecies();
+    if (isOutdoors)
+        FlagClear(FLAG_SYS_USE_FLASH);
+    SetDefaultFlashLevel();
+    Overworld_ClearSavedMusic();
+    RunOnTransitionMapScript();
+    UpdateLocationHistoryForRoamer();
+    RoamerMoveToOtherLocationSet();
+    if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
+        InitBattlePyramidMap(FALSE);
+    else if (InTrainerHill())
+        InitTrainerHillMap();
+    else
+        InitMap();
+
+    if (a1 != TRUE && isIndoors)
+    {
+        UpdateTVScreensOnMap(gBackupMapLayout.width, gBackupMapLayout.height);
+        InitSecretBaseAppearance(TRUE);
+    }
 }
 
 void ResetInitialPlayerAvatarState(void)
@@ -1577,321 +874,94 @@ void ResetInitialPlayerAvatarState(void)
     sInitialPlayerAvatarState.transitionFlags = PLAYER_AVATAR_FLAG_ON_FOOT;
 }
 
-__attribute__((naked)) void StoreInitialPlayerAvatarState(void)
+void StoreInitialPlayerAvatarState(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl GetPlayerFacingDirection\n\t"
-        "	ldr r4, _08084BFC\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl TestPlayerAvatarFlags\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084C00\n\t"
-        "	movs r0, #2\n\t"
-        "	b _08084C32\n\t"
-        "	.align 2, 0\n\t"
-        "_08084BFC: .4byte sInitialPlayerAvatarState\n\t"
-        "_08084C00:\n\t"
-        "	movs r0, #4\n\t"
-        "	bl TestPlayerAvatarFlags\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084C10\n\t"
-        "	movs r0, #4\n\t"
-        "	b _08084C32\n\t"
-        "_08084C10:\n\t"
-        "	movs r0, #8\n\t"
-        "	bl TestPlayerAvatarFlags\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084C20\n\t"
-        "	movs r0, #8\n\t"
-        "	b _08084C32\n\t"
-        "_08084C20:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	bl TestPlayerAvatarFlags\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084C30\n\t"
-        "	movs r0, #0x10\n\t"
-        "	b _08084C32\n\t"
-        "_08084C30:\n\t"
-        "	movs r0, #1\n\t"
-        "_08084C32:\n\t"
-        "	strb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sInitialPlayerAvatarState.direction = GetPlayerFacingDirection();
+
+    if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_MACH_BIKE))
+        sInitialPlayerAvatarState.transitionFlags = PLAYER_AVATAR_FLAG_MACH_BIKE;
+    else if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_ACRO_BIKE))
+        sInitialPlayerAvatarState.transitionFlags = PLAYER_AVATAR_FLAG_ACRO_BIKE;
+    else if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING))
+        sInitialPlayerAvatarState.transitionFlags = PLAYER_AVATAR_FLAG_SURFING;
+    else if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_UNDERWATER))
+        sInitialPlayerAvatarState.transitionFlags = PLAYER_AVATAR_FLAG_UNDERWATER;
+    else
+        sInitialPlayerAvatarState.transitionFlags = PLAYER_AVATAR_FLAG_ON_FOOT;
 }
 
-__attribute__((naked)) struct InitialPlayerAvatarState *GetInitialPlayerAvatarState(void)
+static struct InitialPlayerAvatarState *GetInitialPlayerAvatarState(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	bl GetCurrentMapType\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	bl GetCenterScreenMetatileBehavior\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	ldr r6, _08084C88\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl GetAdjustedInitialTransitionFlags\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r0, _08084C8C\n\t"
-        "	ands r7, r0\n\t"
-        "	orrs r7, r1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl GetAdjustedInitialDirection\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _08084C90\n\t"
-        "	ands r7, r1\n\t"
-        "	orrs r7, r0\n\t"
-        "	str r7, [r6]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08084C88: .4byte sInitialPlayerAvatarState\n\t"
-        "_08084C8C: .4byte 0xFFFFFF00\n\t"
-        "_08084C90: .4byte 0xFFFF00FF\n\t"
-        ".syntax divided\n\t"
-    );
+    struct InitialPlayerAvatarState playerStruct;
+    u8 mapType = GetCurrentMapType();
+    u16 metatileBehavior = GetCenterScreenMetatileBehavior();
+    u8 transitionFlags = GetAdjustedInitialTransitionFlags(&sInitialPlayerAvatarState, metatileBehavior, mapType);
+    playerStruct.transitionFlags = transitionFlags;
+    playerStruct.direction = GetAdjustedInitialDirection(&sInitialPlayerAvatarState, transitionFlags, metatileBehavior, mapType);
+    sInitialPlayerAvatarState = playerStruct;
+    return &sInitialPlayerAvatarState;
 }
 
-__attribute__((naked)) u8 GetAdjustedInitialTransitionFlags(struct InitialPlayerAvatarState *a0, u16 a1, u8 a2)
+static u8 GetAdjustedInitialTransitionFlags(struct InitialPlayerAvatarState *playerStruct, u16 metatileBehavior, u8 mapType)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r4, r2, #0x18\n\t"
-        "	cmp r4, #8\n\t"
-        "	beq _08084CB0\n\t"
-        "	ldr r0, _08084CB8\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08084CEA\n\t"
-        "_08084CB0:\n\t"
-        "	cmp r4, #5\n\t"
-        "	bne _08084CBC\n\t"
-        "	movs r0, #0x10\n\t"
-        "	b _08084CEC\n\t"
-        "	.align 2, 0\n\t"
-        "_08084CB8: .4byte 0x0000088D\n\t"
-        "_08084CBC:\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl MetatileBehavior_IsSurfableWaterOrUnderwater\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08084CD0\n\t"
-        "	movs r0, #8\n\t"
-        "	b _08084CEC\n\t"
-        "_08084CD0:\n\t"
-        "	bl Overworld_IsBikingAllowed\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08084CEA\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08084CE2\n\t"
-        "	movs r0, #2\n\t"
-        "	b _08084CEC\n\t"
-        "_08084CE2:\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08084CEA\n\t"
-        "	movs r0, #4\n\t"
-        "	b _08084CEC\n\t"
-        "_08084CEA:\n\t"
-        "	movs r0, #1\n\t"
-        "_08084CEC:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (mapType != MAP_TYPE_INDOOR && FlagGet(FLAG_SYS_CRUISE_MODE))
+        return PLAYER_AVATAR_FLAG_ON_FOOT;
+    else if (mapType == MAP_TYPE_UNDERWATER)
+        return PLAYER_AVATAR_FLAG_UNDERWATER;
+    else if (MetatileBehavior_IsSurfableWaterOrUnderwater(metatileBehavior) == TRUE)
+        return PLAYER_AVATAR_FLAG_SURFING;
+    else if (Overworld_IsBikingAllowed() != TRUE)
+        return PLAYER_AVATAR_FLAG_ON_FOOT;
+    else if (playerStruct->transitionFlags == PLAYER_AVATAR_FLAG_MACH_BIKE)
+        return PLAYER_AVATAR_FLAG_MACH_BIKE;
+    else if (playerStruct->transitionFlags != PLAYER_AVATAR_FLAG_ACRO_BIKE)
+        return PLAYER_AVATAR_FLAG_ON_FOOT;
+    else
+        return PLAYER_AVATAR_FLAG_ACRO_BIKE;
 }
 
-__attribute__((naked)) u8 GetAdjustedInitialDirection(struct InitialPlayerAvatarState *a0, u8 a1, u16 a2, u8 a3)
+static u8 GetAdjustedInitialDirection(struct InitialPlayerAvatarState *playerStruct, u8 transitionFlags, u16 metatileBehavior, u8 mapType)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r4, r2, #0x10\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r5, r3, #0x18\n\t"
-        "	ldr r0, _08084D54\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084D14\n\t"
-        "	cmp r5, #6\n\t"
-        "	beq _08084D74\n\t"
-        "_08084D14:\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r5, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsDeepSouthWarp\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08084D50\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsNonAnimDoor\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08084DAA\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsDoor\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08084DAA\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsSouthArrowWarp\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08084D58\n\t"
-        "_08084D50:\n\t"
-        "	movs r0, #2\n\t"
-        "	b _08084DB0\n\t"
-        "	.align 2, 0\n\t"
-        "_08084D54: .4byte 0x0000088D\n\t"
-        "_08084D58:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsNorthArrowWarp\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08084DAA\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsWestArrowWarp\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08084D78\n\t"
-        "_08084D74:\n\t"
-        "	movs r0, #4\n\t"
-        "	b _08084DB0\n\t"
-        "_08084D78:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsEastArrowWarp\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08084D8A\n\t"
-        "	movs r0, #3\n\t"
-        "	b _08084DB0\n\t"
-        "_08084D8A:\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _08084D94\n\t"
-        "	cmp r7, #8\n\t"
-        "	beq _08084DAE\n\t"
-        "_08084D94:\n\t"
-        "	cmp r0, #8\n\t"
-        "	bne _08084D9C\n\t"
-        "	cmp r7, #0x10\n\t"
-        "	beq _08084DAE\n\t"
-        "_08084D9C:\n\t"
-        "	lsrs r0, r4, #0x18\n\t"
-        "	bl MetatileBehavior_IsLadder\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08084DAE\n\t"
-        "_08084DAA:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08084DB0\n\t"
-        "_08084DAE:\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "_08084DB0:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (FlagGet(FLAG_SYS_CRUISE_MODE) && mapType == MAP_TYPE_OCEAN_ROUTE)
+        return DIR_EAST;
+    else if (MetatileBehavior_IsDeepSouthWarp(metatileBehavior) == TRUE)
+        return DIR_NORTH;
+    else if (MetatileBehavior_IsNonAnimDoor(metatileBehavior) == TRUE || MetatileBehavior_IsDoor(metatileBehavior) == TRUE)
+        return DIR_SOUTH;
+    else if (MetatileBehavior_IsSouthArrowWarp(metatileBehavior) == TRUE)
+        return DIR_NORTH;
+    else if (MetatileBehavior_IsNorthArrowWarp(metatileBehavior) == TRUE)
+        return DIR_SOUTH;
+    else if (MetatileBehavior_IsWestArrowWarp(metatileBehavior) == TRUE)
+        return DIR_EAST;
+    else if (MetatileBehavior_IsEastArrowWarp(metatileBehavior) == TRUE)
+        return DIR_WEST;
+    else if ((playerStruct->transitionFlags == PLAYER_AVATAR_FLAG_UNDERWATER  && transitionFlags == PLAYER_AVATAR_FLAG_SURFING)
+          || (playerStruct->transitionFlags == PLAYER_AVATAR_FLAG_SURFING && transitionFlags == PLAYER_AVATAR_FLAG_UNDERWATER))
+        return playerStruct->direction;
+    else if (MetatileBehavior_IsLadder(metatileBehavior) == TRUE)
+        return playerStruct->direction;
+    else
+        return DIR_SOUTH;
 }
 
-__attribute__((naked)) u16 GetCenterScreenMetatileBehavior(void)
+static u16 GetCenterScreenMetatileBehavior(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08084DD8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	adds r0, #7\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r1, [r1, r2]\n\t"
-        "	adds r1, #7\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08084DD8: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    return MapGridGetMetatileBehaviorAt(gSaveBlock1Ptr->pos.x + MAP_OFFSET, gSaveBlock1Ptr->pos.y + MAP_OFFSET);
 }
 
-__attribute__((naked)) bool32 Overworld_IsBikingAllowed(void)
+bool32 Overworld_IsBikingAllowed(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08084DF0\n\t"
-        "	ldrb r1, [r0, #0x1a]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084DF4\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08084DF6\n\t"
-        "	.align 2, 0\n\t"
-        "_08084DF0: .4byte gMapHeader\n\t"
-        "_08084DF4:\n\t"
-        "	movs r0, #0\n\t"
-        "_08084DF6:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gMapHeader.allowCycling)
+        return FALSE;
+    else
+        return TRUE;
 }
 
+// Flash level of 0 is fully bright
+// Flash level of 1 is the largest flash radius
+// Flash level of 7 is the smallest flash radius
+// Flash level of 8 is fully black
 void SetDefaultFlashLevel(void)
 {
     if (!gMapHeader.cave)
@@ -1909,7 +979,6 @@ void SetFlashLevel(s32 flashLevel)
     gSaveBlock1Ptr->flashLevel = flashLevel;
 }
 
-
 u8 GetFlashLevel(void)
 {
     return gSaveBlock1Ptr->flashLevel;
@@ -1926,298 +995,120 @@ void SetObjectEventLoadFlag(u8 flag)
     sObjectEventLoadFlag = flag;
 }
 
-u8 GetObjectEventLoadFlag(void)
+// sObjectEventLoadFlag is read directly
+static u8 UNUSED GetObjectEventLoadFlag(void)
 {
     return sObjectEventLoadFlag;
 }
 
-__attribute__((naked)) bool16 ShouldLegendaryMusicPlayAtLocation(struct WarpData *warp)
+static bool16 ShouldLegendaryMusicPlayAtLocation(struct WarpData *warp)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _08084F0C\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084F14\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08084F14\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	cmp r0, #5\n\t"
-        "	blt _08084EEC\n\t"
-        "	cmp r0, #8\n\t"
-        "	ble _08084F06\n\t"
-        "	cmp r0, #0x2b\n\t"
-        "	bgt _08084EEC\n\t"
-        "	cmp r0, #0x27\n\t"
-        "	bge _08084F06\n\t"
-        "_08084EEC:\n\t"
-        "	ldr r0, _08084F10\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _08084F14\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	cmp r0, #0x2e\n\t"
-        "	bgt _08084F14\n\t"
-        "	cmp r0, #0x2c\n\t"
-        "	blt _08084F14\n\t"
-        "_08084F06:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08084F16\n\t"
-        "	.align 2, 0\n\t"
-        "_08084F0C: .4byte 0x0000088A\n\t"
-        "_08084F10: .4byte 0x0000405E\n\t"
-        "_08084F14:\n\t"
-        "	movs r0, #0\n\t"
-        "_08084F16:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!FlagGet(FLAG_SYS_WEATHER_CTRL))
+        return FALSE;
+    if (warp->mapGroup == 0)
+    {
+        switch (warp->mapNum)
+        {
+        case MAP_NUM(MAP_LILYCOVE_CITY):
+        case MAP_NUM(MAP_MOSSDEEP_CITY):
+        case MAP_NUM(MAP_SOOTOPOLIS_CITY):
+        case MAP_NUM(MAP_EVER_GRANDE_CITY):
+        case MAP_NUM(MAP_ROUTE124):
+        case MAP_NUM(MAP_ROUTE125):
+        case MAP_NUM(MAP_ROUTE126):
+        case MAP_NUM(MAP_ROUTE127):
+        case MAP_NUM(MAP_ROUTE128):
+            return TRUE;
+        default:
+            if (VarGet(VAR_SOOTOPOLIS_CITY_STATE) < 4)
+                return FALSE;
+            switch (warp->mapNum)
+            {
+            case MAP_NUM(MAP_ROUTE129):
+            case MAP_NUM(MAP_ROUTE130):
+            case MAP_NUM(MAP_ROUTE131):
+                return TRUE;
+            }
+        }
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) bool16 NoMusicInSootopolisWithLegendaries(struct WarpData *warp)
+static bool16 NoMusicInSootopolisWithLegendaries(struct WarpData *warp)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _08084F44\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08084F3E\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08084F3E\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	cmp r0, #7\n\t"
-        "	beq _08084F48\n\t"
-        "_08084F3E:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08084F4A\n\t"
-        "	.align 2, 0\n\t"
-        "_08084F44: .4byte 0x000040CA\n\t"
-        "_08084F48:\n\t"
-        "	movs r0, #1\n\t"
-        "_08084F4A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (VarGet(VAR_SKY_PILLAR_STATE) != 1)
+        return FALSE;
+    else if (warp->mapGroup != MAP_GROUP(MAP_SOOTOPOLIS_CITY))
+        return FALSE;
+    else if (warp->mapNum == MAP_NUM(MAP_SOOTOPOLIS_CITY))
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) bool16 IsInfiltratedWeatherInstitute(struct WarpData *warp)
+static bool16 IsInfiltratedWeatherInstitute(struct WarpData *warp)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _08084F74\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08084F6E\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bne _08084F6E\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _08084F78\n\t"
-        "_08084F6E:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08084F7A\n\t"
-        "	.align 2, 0\n\t"
-        "_08084F74: .4byte 0x000040B3\n\t"
-        "_08084F78:\n\t"
-        "	movs r0, #1\n\t"
-        "_08084F7A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (VarGet(VAR_WEATHER_INSTITUTE_STATE))
+        return FALSE;
+    else if (warp->mapGroup != MAP_GROUP(MAP_ROUTE119_WEATHER_INSTITUTE_1F))
+        return FALSE;
+    else if (warp->mapNum == MAP_NUM(MAP_ROUTE119_WEATHER_INSTITUTE_1F)
+     || warp->mapNum == MAP_NUM(MAP_ROUTE119_WEATHER_INSTITUTE_2F))
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) bool16 IsInfiltratedSpaceCenter(struct WarpData *warp)
+static bool16 IsInfiltratedSpaceCenter(struct WarpData *warp)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r4, _08084FB8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08084FB4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _08084FB4\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bne _08084FB4\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	subs r0, #9\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _08084FBC\n\t"
-        "_08084FB4:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08084FBE\n\t"
-        "	.align 2, 0\n\t"
-        "_08084FB8: .4byte 0x0000405D\n\t"
-        "_08084FBC:\n\t"
-        "	movs r0, #1\n\t"
-        "_08084FBE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (VarGet(VAR_MOSSDEEP_CITY_STATE) == 0)
+        return FALSE;
+    else if (VarGet(VAR_MOSSDEEP_CITY_STATE) > 2)
+        return FALSE;
+    else if (warp->mapGroup != MAP_GROUP(MAP_MOSSDEEP_CITY_SPACE_CENTER_1F))
+        return FALSE;
+    else if (warp->mapNum == MAP_NUM(MAP_MOSSDEEP_CITY_SPACE_CENTER_1F)
+     || warp->mapNum == MAP_NUM(MAP_MOSSDEEP_CITY_SPACE_CENTER_2F))
+        return TRUE;
+    return FALSE;
 }
 
-__attribute__((naked)) u16 GetLocationMusic(struct WarpData *warp)
+u16 GetLocationMusic(struct WarpData *warp)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl NoMusicInSootopolisWithLegendaries\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08084FDC\n\t"
-        "	ldr r0, _08084FD8\n\t"
-        "	b _08085036\n\t"
-        "	.align 2, 0\n\t"
-        "_08084FD8: .4byte 0x0000FFFF\n\t"
-        "_08084FDC:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ShouldLegendaryMusicPlayAtLocation\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08084FF4\n\t"
-        "	ldr r0, _08084FF0\n\t"
-        "	b _08085036\n\t"
-        "	.align 2, 0\n\t"
-        "_08084FF0: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_ABNORMAL_WEATHER) "\n\t"
-        "_08084FF4:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsInfiltratedSpaceCenter\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0808500C\n\t"
-        "	ldr r0, _08085008\n\t"
-        "	b _08085036\n\t"
-        "	.align 2, 0\n\t"
-        "_08085008: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_ENCOUNTER_MAGMA) "\n\t"
-        "_0808500C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsInfiltratedWeatherInstitute\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08085032\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	ldrh r0, [r0, #0x10]\n\t"
-        "	b _08085036\n\t"
-        "_08085032:\n\t"
-        "	movs r0, #0xcb\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "_08085036:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (NoMusicInSootopolisWithLegendaries(warp) == TRUE)
+        return MUS_NONE;
+    else if (ShouldLegendaryMusicPlayAtLocation(warp) == TRUE)
+        return MUS_ABNORMAL_WEATHER;
+    else if (IsInfiltratedSpaceCenter(warp) == TRUE)
+        return MUS_ENCOUNTER_MAGMA;
+    else if (IsInfiltratedWeatherInstitute(warp) == TRUE)
+        return MUS_MT_CHIMNEY;
+    else
+        return Overworld_GetMapHeaderByGroupAndId(warp->mapGroup, warp->mapNum)->music;
 }
 
-__attribute__((naked)) u16 GetCurrLocationDefaultMusic(void)
+u16 GetCurrLocationDefaultMusic(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0808505C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	movs r0, #0xd0\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08085064\n\t"
-        "	bl GetSavedWeather\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #8\n\t"
-        "	bne _08085064\n\t"
-        "	ldr r0, _08085060\n\t"
-        "	b _08085098\n\t"
-        "	.align 2, 0\n\t"
-        "_0808505C: .4byte gSaveBlock1Ptr\n\t"
-        "_08085060: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_DESERT) "\n\t"
-        "_08085064:\n\t"
-        "	ldr r4, _0808507C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #4\n\t"
-        "	bl GetLocationMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _08085080\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08085084\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	b _08085098\n\t"
-        "	.align 2, 0\n\t"
-        "_0808507C: .4byte gSaveBlock1Ptr\n\t"
-        "_08085080: .4byte 0x00007FFF\n\t"
-        "_08085084:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0x17\n\t"
-        "	ble _08085094\n\t"
-        "	movs r0, #0xc9\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	b _08085098\n\t"
-        "_08085094:\n\t"
-        "	movs r0, #0xb4\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "_08085098:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 music;
+
+    // Play the desert music only when the sandstorm is active on Route 111.
+    if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_ROUTE111)
+     && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE111)
+     && GetSavedWeather() == WEATHER_SANDSTORM)
+        return MUS_DESERT;
+
+    music = GetLocationMusic(&gSaveBlock1Ptr->location);
+    if (music != MUS_ROUTE118)
+    {
+        return music;
+    }
+    else
+    {
+        if (gSaveBlock1Ptr->pos.x < 24)
+            return MUS_ROUTE110;
+        else
+            return MUS_ROUTE119;
+    }
 }
 
 u16 GetWarpDestinationMusic(void)
@@ -2242,64 +1133,22 @@ void Overworld_ResetMapMusic(void)
     ResetMapMusic();
 }
 
-__attribute__((naked)) void Overworld_PlaySpecialMapMusic(void)
+void Overworld_PlaySpecialMapMusic(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl GetCurrLocationDefaultMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _08085110\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0808513E\n\t"
-        "	ldr r0, _08085114\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0808513E\n\t"
-        "	ldr r0, _08085118\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #0x2c]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0808511C\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	b _0808513E\n\t"
-        "	.align 2, 0\n\t"
-        "_08085110: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_ABNORMAL_WEATHER) "\n\t"
-        "_08085114: .4byte 0x0000FFFF\n\t"
-        "_08085118: .4byte gSaveBlock1Ptr\n\t"
-        "_0808511C:\n\t"
-        "	bl GetCurrentMapType\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #5\n\t"
-        "	bne _08085130\n\t"
-        "	ldr r4, _0808512C\n\t"
-        "	b _0808513E\n\t"
-        "	.align 2, 0\n\t"
-        "_0808512C: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_UNDERWATER) "\n\t"
-        "_08085130:\n\t"
-        "	movs r0, #8\n\t"
-        "	bl TestPlayerAvatarFlags\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0808513E\n\t"
-        "	ldr r4, _08085158\n\t"
-        "_0808513E:\n\t"
-        "	bl GetCurrentMapMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08085150\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PlayNewMapMusic\n\t"
-        "_08085150:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085158: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_SURF) "\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 music = GetCurrLocationDefaultMusic();
+
+    if (music != MUS_ABNORMAL_WEATHER && music != MUS_NONE)
+    {
+        if (gSaveBlock1Ptr->savedMusic)
+            music = gSaveBlock1Ptr->savedMusic;
+        else if (GetCurrentMapType() == MAP_TYPE_UNDERWATER)
+            music = MUS_UNDERWATER;
+        else if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING))
+            music = MUS_SURF;
+    }
+
+    if (music != GetCurrentMapMusic())
+        PlayNewMapMusic(music);
 }
 
 void Overworld_SetSavedMusic(u16 songNum)
@@ -2312,98 +1161,34 @@ void Overworld_ClearSavedMusic(void)
     gSaveBlock1Ptr->savedMusic = MUS_DUMMY;
 }
 
-__attribute__((naked)) void TransitionMapMusic(void)
+static void TransitionMapMusic(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _080851DC\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080851F8\n\t"
-        "	bl GetWarpDestinationMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	bl GetCurrentMapMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r0, _080851E0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080851BE\n\t"
-        "	ldr r0, _080851E4\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080851BE\n\t"
-        "	ldr r0, _080851E8\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _080851F8\n\t"
-        "	ldr r6, _080851EC\n\t"
-        "	cmp r5, r6\n\t"
-        "	beq _080851F8\n\t"
-        "	movs r0, #8\n\t"
-        "	bl TestPlayerAvatarFlags\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080851BE\n\t"
-        "	adds r4, r6, #0\n\t"
-        "_080851BE:\n\t"
-        "	cmp r4, r5\n\t"
-        "	beq _080851F8\n\t"
-        "	movs r0, #6\n\t"
-        "	bl TestPlayerAvatarFlags\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080851F0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	movs r2, #4\n\t"
-        "	bl FadeOutAndFadeInNewMapMusic\n\t"
-        "	b _080851F8\n\t"
-        "	.align 2, 0\n\t"
-        "_080851DC: .4byte 0x00004001\n\t"
-        "_080851E0: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_ABNORMAL_WEATHER) "\n\t"
-        "_080851E4: .4byte 0x0000FFFF\n\t"
-        "_080851E8: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_UNDERWATER) "\n\t"
-        "_080851EC: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_SURF) "\n\t"
-        "_080851F0:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #8\n\t"
-        "	bl FadeOutAndPlayNewMapMusic\n\t"
-        "_080851F8:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (FlagGet(FLAG_DONT_TRANSITION_MUSIC) != TRUE)
+    {
+        u16 newMusic = GetWarpDestinationMusic();
+        u16 currentMusic = GetCurrentMapMusic();
+        if (newMusic != MUS_ABNORMAL_WEATHER && newMusic != MUS_NONE)
+        {
+            if (currentMusic == MUS_UNDERWATER || currentMusic == MUS_SURF)
+                return;
+            if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_SURFING))
+                newMusic = MUS_SURF;
+        }
+        if (newMusic != currentMusic)
+        {
+            if (TestPlayerAvatarFlags(PLAYER_AVATAR_FLAG_MACH_BIKE | PLAYER_AVATAR_FLAG_ACRO_BIKE))
+                FadeOutAndFadeInNewMapMusic(newMusic, 4, 4);
+            else
+                FadeOutAndPlayNewMapMusic(newMusic, 8);
+        }
+    }
 }
 
-__attribute__((naked)) void Overworld_ChangeMusicToDefault(void)
+void Overworld_ChangeMusicToDefault(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl GetCurrentMapMusic\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	bl GetCurrLocationDefaultMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08085226\n\t"
-        "	bl GetCurrLocationDefaultMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #8\n\t"
-        "	bl FadeOutAndPlayNewMapMusic\n\t"
-        "_08085226:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 currentMusic = GetCurrentMapMusic();
+    if (currentMusic != GetCurrLocationDefaultMusic())
+        FadeOutAndPlayNewMapMusic(GetCurrLocationDefaultMusic(), 8);
 }
 
 void Overworld_ChangeMusicTo(u16 newMusic)
@@ -2412,7 +1197,6 @@ void Overworld_ChangeMusicTo(u16 newMusic)
     if (currentMusic != newMusic && currentMusic != MUS_ABNORMAL_WEATHER)
         FadeOutAndPlayNewMapMusic(newMusic, 8);
 }
-
 
 u8 GetMapMusicFadeoutSpeed(void)
 {
@@ -2423,76 +1207,24 @@ u8 GetMapMusicFadeoutSpeed(void)
         return 4;
 }
 
-
-__attribute__((naked)) void TryFadeOutOldMapMusic(void)
+void TryFadeOutOldMapMusic(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl GetCurrentMapMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	bl GetWarpDestinationMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _080852EC\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080852E6\n\t"
-        "	bl GetCurrentMapMusic\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080852E6\n\t"
-        "	ldr r0, _080852F0\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _080852DA\n\t"
-        "	ldr r0, _080852F4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080852DA\n\t"
-        "	ldr r0, _080852F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080852FC\n\t"
-        "	ldrh r2, [r0, #4]\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080852DA\n\t"
-        "	ldr r3, _08085300\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, r2\n\t"
-        "	bne _080852DA\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	ldr r0, _08085304\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080852E6\n\t"
-        "_080852DA:\n\t"
-        "	bl GetMapMusicFadeoutSpeed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl FadeOutMapMusic\n\t"
-        "_080852E6:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080852EC: .4byte 0x00004001\n\t"
-        "_080852F0: .4byte " OVERWORLD_ASM_STRINGIFY(MUS_SURF) "\n\t"
-        "_080852F4: .4byte 0x000040CA\n\t"
-        "_080852F8: .4byte gSaveBlock1Ptr\n\t"
-        "_080852FC: .4byte 0x0000FFFF\n\t"
-        "_08085300: .4byte sWarpDestination\n\t"
-        "_08085304: .4byte 0x0035001D\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 currentMusic = GetCurrentMapMusic();
+    u16 warpMusic = GetWarpDestinationMusic();
+    if (FlagGet(FLAG_DONT_TRANSITION_MUSIC) != TRUE && warpMusic != GetCurrentMapMusic())
+    {
+        if (currentMusic == MUS_SURF
+            && VarGet(VAR_SKY_PILLAR_STATE) == 2
+            && gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_SOOTOPOLIS_CITY)
+            && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_SOOTOPOLIS_CITY)
+            && sWarpDestination.mapGroup == MAP_GROUP(MAP_SOOTOPOLIS_CITY)
+            && sWarpDestination.mapNum == MAP_NUM(MAP_SOOTOPOLIS_CITY)
+            && sWarpDestination.x == 29
+            && sWarpDestination.y == 53)
+            return;
+        FadeOutMapMusic(GetMapMusicFadeoutSpeed());
+    }
 }
-
 
 bool8 BGMusicStopped(void)
 {
@@ -2504,247 +1236,104 @@ void Overworld_FadeOutMapMusic(void)
     FadeOutMapMusic(4);
 }
 
-__attribute__((naked)) void PlayAmbientCry(void)
+static void PlayAmbientCry(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl PlayerGetDestCoords\n\t"
-        "	ldr r0, _0808539C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08085358\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl MetatileBehavior_IsSurfableWaterOrUnderwater\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085394\n\t"
-        "_08085358:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x58\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #0xd4\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x32\n\t"
-        "	ldr r0, _080853A0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	asrs r2, r2, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl PlayCry_NormalNoDucking\n\t"
-        "_08085394:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0808539C: .4byte sIsAmbientCryWaterMon\n\t"
-        "_080853A0: .4byte sAmbientCrySpecies\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 x, y;
+    s8 pan;
+    s8 volume;
+
+    PlayerGetDestCoords(&x, &y);
+    if (sIsAmbientCryWaterMon == TRUE
+     && !MetatileBehavior_IsSurfableWaterOrUnderwater(MapGridGetMetatileBehaviorAt(x, y)))
+        return;
+    pan = (Random() % 88) + 212;
+    volume = (Random() % 30) + 50;
+    PlayCry_NormalNoDucking(sAmbientCrySpecies, pan, volume, CRY_PRIORITY_AMBIENT);
 }
 
-__attribute__((naked)) void UpdateAmbientCry(s16 *state, u16 *delayCounter)
+// States for UpdateAmbientCry
+enum {
+    AMB_CRY_INIT,
+    AMB_CRY_FIRST,
+    AMB_CRY_RESET,
+    AMB_CRY_WAIT,
+    AMB_CRY_IDLE,
+};
+
+void UpdateAmbientCry(s16 *state, u16 *delayCounter)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08085488\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080853C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080853C4: .4byte _080853C8\n\t"
-        "_080853C8: @ jump table\n\t"
-        "	.4byte _080853DC @ case 0\n\t"
-        "	.4byte _080853F0 @ case 1\n\t"
-        "	.4byte _0808540C @ case 2\n\t"
-        "	.4byte _08085474 @ case 3\n\t"
-        "	.4byte _08085488 @ case 4\n\t"
-        "_080853DC:\n\t"
-        "	ldr r0, _080853E8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080853EC\n\t"
-        "	movs r0, #4\n\t"
-        "	b _08085486\n\t"
-        "	.align 2, 0\n\t"
-        "_080853E8: .4byte sAmbientCrySpecies\n\t"
-        "_080853EC:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08085486\n\t"
-        "_080853F0:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x96\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	bl __umodsi3\n\t"
-        "	movs r1, #0x96\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r7]\n\t"
-        "	movs r0, #3\n\t"
-        "	b _08085486\n\t"
-        "_0808540C:\n\t"
-        "	movs r0, #1\n\t"
-        "	mov sb, r0\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	b _08085424\n\t"
-        "_0808541E:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_08085424:\n\t"
-        "	cmp r5, r8\n\t"
-        "	bhs _0808544C\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r4, _08085470\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #6\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0808541E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetMonAbility\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x44\n\t"
-        "	bne _0808541E\n\t"
-        "	movs r1, #2\n\t"
-        "	mov sb, r1\n\t"
-        "_0808544C:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r4, #0x96\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov r1, sb\n\t"
-        "	bl __divsi3\n\t"
-        "	strh r0, [r7]\n\t"
-        "	movs r0, #3\n\t"
-        "	b _08085486\n\t"
-        "	.align 2, 0\n\t"
-        "_08085470: .4byte gPlayerParty\n\t"
-        "_08085474:\n\t"
-        "	ldrh r0, [r7]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r7]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08085488\n\t"
-        "	bl PlayAmbientCry\n\t"
-        "	movs r0, #2\n\t"
-        "_08085486:\n\t"
-        "	strh r0, [r6]\n\t"
-        "_08085488:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, monsCount, divBy;
+
+    switch (*state)
+    {
+    case AMB_CRY_INIT:
+        // This state will be revisited whenever ResetFieldTasksArgs is called (which happens on map transition)
+        if (sAmbientCrySpecies == SPECIES_NONE)
+            *state = AMB_CRY_IDLE;
+        else
+            *state = AMB_CRY_FIRST;
+        break;
+    case AMB_CRY_FIRST:
+        // It takes between 1200-3599 frames (~20-60 seconds) to play the first ambient cry after entering a map
+        *delayCounter = (Random() % 2400) + 1200;
+        *state = AMB_CRY_WAIT;
+        break;
+    case AMB_CRY_RESET:
+        divBy = 1;
+        monsCount = CalculatePlayerPartyCount();
+        for (i = 0; i < monsCount; i++)
+        {
+            if (!GetMonData(&gPlayerParty[i], MON_DATA_SANITY_IS_EGG)
+                && GetMonAbility(&gPlayerParty[0]) == ABILITY_SWARM)
+            {
+                divBy = 2;
+                break;
+            }
+        }
+        // Ambient cries after the first one take between 1200-2399 frames (~20-40 seconds)
+        // If the player has a Pokémon with the ability Swarm in their party, the time is halved to 600-1199 frames (~10-20 seconds)
+        *delayCounter = ((Random() % 1200) + 1200) / divBy;
+        *state = AMB_CRY_WAIT;
+        break;
+    case AMB_CRY_WAIT:
+        if (--(*delayCounter) == 0)
+        {
+            PlayAmbientCry();
+            *state = AMB_CRY_RESET;
+        }
+        break;
+    case AMB_CRY_IDLE:
+        // No land/water Pokémon on this map
+        break;
+    }
 }
 
-__attribute__((naked)) void ChooseAmbientCrySpecies(void)
+static void ChooseAmbientCrySpecies(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080854BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	movs r0, #0xb4\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080854C4\n\t"
-        "	bl IsMirageIslandPresent\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080854C4\n\t"
-        "	ldr r1, _080854C0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl GetLocalWaterMon\n\t"
-        "	b _080854CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080854BC: .4byte gSaveBlock1Ptr\n\t"
-        "_080854C0: .4byte sIsAmbientCryWaterMon\n\t"
-        "_080854C4:\n\t"
-        "	ldr r0, _080854D4\n\t"
-        "	bl GetLocalWildMon\n\t"
-        "_080854CA:\n\t"
-        "	ldr r1, _080854D8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080854D4: .4byte sIsAmbientCryWaterMon\n\t"
-        "_080854D8: .4byte sAmbientCrySpecies\n\t"
-        ".syntax divided\n\t"
-    );
+    if ((gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_ROUTE130)
+     && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_ROUTE130))
+     && !IsMirageIslandPresent())
+    {
+        // Only play water Pokémon cries on this route
+        // when Mirage Island is not present
+        sIsAmbientCryWaterMon = TRUE;
+        sAmbientCrySpecies = GetLocalWaterMon();
+    }
+    else
+    {
+        sAmbientCrySpecies = GetLocalWildMon(&sIsAmbientCryWaterMon);
+    }
 }
-
 
 u8 GetMapTypeByGroupAndId(s8 mapGroup, s8 mapNum)
 {
     return Overworld_GetMapHeaderByGroupAndId(mapGroup, mapNum)->mapType;
 }
 
-
-
 u8 GetMapTypeByWarpData(struct WarpData *warp)
 {
     return GetMapTypeByGroupAndId(warp->mapGroup, warp->mapNum);
 }
-
 
 u8 GetCurrentMapType(void)
 {
@@ -2768,7 +1357,6 @@ bool8 IsMapTypeOutdoors(u8 mapType)
         return FALSE;
 }
 
-
 bool8 Overworld_MapTypeAllowsTeleportAndFly(u8 mapType)
 {
     if (mapType == MAP_TYPE_ROUTE
@@ -2780,8 +1368,6 @@ bool8 Overworld_MapTypeAllowsTeleportAndFly(u8 mapType)
         return FALSE;
 }
 
-
-
 bool8 IsMapTypeIndoors(u8 mapType)
 {
     if (mapType == MAP_TYPE_INDOOR
@@ -2791,13 +1377,12 @@ bool8 IsMapTypeIndoors(u8 mapType)
         return FALSE;
 }
 
-
-u8 GetSavedWarpRegionMapSectionId(void)
+mapsec_u8_t GetSavedWarpRegionMapSectionId(void)
 {
     return Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->dynamicWarp.mapGroup, gSaveBlock1Ptr->dynamicWarp.mapNum)->regionMapSectionId;
 }
 
-u8 GetCurrentRegionMapSectionId(void)
+mapsec_u8_t GetCurrentRegionMapSectionId(void)
 {
     return Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum)->regionMapSectionId;
 }
@@ -2807,197 +1392,63 @@ u8 GetCurrentMapBattleScene(void)
     return Overworld_GetMapHeaderByGroupAndId(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum)->battleType;
 }
 
-__attribute__((naked)) void InitOverworldBgs(void)
+static void InitOverworldBgs(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	ldr r1, _0808568C\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #5\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #5\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #5\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	ldr r0, _08085690\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	mov r1, r8\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r6, _08085694\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r6]\n\t"
-        "	ldr r5, _08085698\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	bl InitStandardTextBoxWindows\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0808568C: .4byte sOverworldBgTemplates\n\t"
-        "_08085690: .4byte gOverworldTilemapBuffer_Bg1\n\t"
-        "_08085694: .4byte gOverworldTilemapBuffer_Bg2\n\t"
-        "_08085698: .4byte gOverworldTilemapBuffer_Bg3\n\t"
-        ".syntax divided\n\t"
-    );
+    InitBgsFromTemplates(0, sOverworldBgTemplates, ARRAY_COUNT(sOverworldBgTemplates));
+    SetBgAttribute(1, BG_ATTR_MOSAIC, 1);
+    SetBgAttribute(2, BG_ATTR_MOSAIC, 1);
+    SetBgAttribute(3, BG_ATTR_MOSAIC, 1);
+    gOverworldTilemapBuffer_Bg1 = AllocZeroed(BG_SCREEN_SIZE);
+    gOverworldTilemapBuffer_Bg2 = AllocZeroed(BG_SCREEN_SIZE);
+    gOverworldTilemapBuffer_Bg3 = AllocZeroed(BG_SCREEN_SIZE);
+    SetBgTilemapBuffer(1, gOverworldTilemapBuffer_Bg1);
+    SetBgTilemapBuffer(2, gOverworldTilemapBuffer_Bg2);
+    SetBgTilemapBuffer(3, gOverworldTilemapBuffer_Bg3);
+    InitStandardTextBoxWindows();
 }
 
-__attribute__((naked)) void CleanupOverworldWindowsAndTilemaps(void)
+void CleanupOverworldWindowsAndTilemaps(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ClearMirageTowerPulseBlendEffect\n\t"
-        "	bl FreeAllOverworldWindowBuffers\n\t"
-        "	ldr r4, _080856DC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080856B6\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_080856B6:\n\t"
-        "	ldr r4, _080856E0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080856C6\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_080856C6:\n\t"
-        "	ldr r4, _080856E4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080856D6\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_080856D6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080856DC: .4byte gOverworldTilemapBuffer_Bg3\n\t"
-        "_080856E0: .4byte gOverworldTilemapBuffer_Bg2\n\t"
-        "_080856E4: .4byte gOverworldTilemapBuffer_Bg1\n\t"
-        ".syntax divided\n\t"
-    );
+    ClearMirageTowerPulseBlendEffect();
+    FreeAllOverworldWindowBuffers();
+    TRY_FREE_AND_SET_NULL(gOverworldTilemapBuffer_Bg3);
+    TRY_FREE_AND_SET_NULL(gOverworldTilemapBuffer_Bg2);
+    TRY_FREE_AND_SET_NULL(gOverworldTilemapBuffer_Bg1);
 }
 
-__attribute__((naked)) void CB2_OverworldBasic(void)
+static void ResetSafariZoneFlag_(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	@ From src/overworld.c (JP calls SafariZoneRetirePrompt)\n\t"
-        "	push {lr}\n\t"
-        "	bl ResetSafariZoneFlag\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetSafariZoneFlag();
 }
 
-__attribute__((naked)) bool32 IsOverworldLinkActive(void)
+bool32 IsOverworldLinkActive(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08085704\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08085708\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0808570C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0808570E\n\t"
-        "	.align 2, 0\n\t"
-        "_08085704: .4byte gMain\n\t"
-        "_08085708: .4byte CB1_OverworldLink + 1\n\t"
-        "_0808570C:\n\t"
-        "	movs r0, #1\n\t"
-        "_0808570E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gMain.callback1 == CB1_OverworldLink)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) void DoCB1_Overworld(u16 newKeys, u16 heldKeys)
+static void DoCB1_Overworld(u16 newKeys, u16 heldKeys)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	bl UpdatePlayerAvatarTransitionState\n\t"
-        "	mov r6, sp\n\t"
-        "	mov r0, sp\n\t"
-        "	bl FieldClearPlayerInput\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl FieldGetPlayerInput\n\t"
-        "	bl ArePlayerFieldControlsLocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08085762\n\t"
-        "	mov r0, sp\n\t"
-        "	bl ProcessPlayerFieldInput\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08085758\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	bl HideMapNamePopUpWindow\n\t"
-        "	b _08085762\n\t"
-        "_08085758:\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl PlayerStep\n\t"
-        "_08085762:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    struct FieldInput inputStruct;
 
+    UpdatePlayerAvatarTransitionState();
+    FieldClearPlayerInput(&inputStruct);
+    FieldGetPlayerInput(&inputStruct, newKeys, heldKeys);
+    if (!ArePlayerFieldControlsLocked())
+    {
+        if (ProcessPlayerFieldInput(&inputStruct) == 1)
+        {
+            LockPlayerFieldControls();
+            HideMapNamePopUpWindow();
+        }
+        else
+        {
+            PlayerStep(inputStruct.dpadDirection, newKeys, heldKeys);
+        }
+    }
+}
 
 void CB1_Overworld(void)
 {
@@ -3005,66 +1456,33 @@ void CB1_Overworld(void)
         DoCB1_Overworld(gMain.newKeys, gMain.heldKeys);
 }
 
-__attribute__((naked)) void OverworldBasic(void)
+static void OverworldBasic(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ScriptContext_RunScript\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl CameraUpdate\n\t"
-        "	bl UpdateCameraPanning\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	bl UpdateTilesetAnimations\n\t"
-        "	bl DoScheduledBgTilemapCopiesToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ScriptContext_RunScript();
+    RunTasks();
+    AnimateSprites();
+    CameraUpdate();
+    UpdateCameraPanning();
+    BuildOamBuffer();
+    UpdatePaletteFade();
+    UpdateTilesetAnimations();
+    DoScheduledBgTilemapCopiesToVram();
 }
 
-__attribute__((naked)) void ResetSafariZoneFlag_(void)
+// This CB2 is used when starting
+void CB2_OverworldBasic(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OverworldBasic\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    OverworldBasic();
 }
 
-__attribute__((naked)) void CB2_Overworld(void)
+void CB2_Overworld(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080857EC\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	lsrs r0, r0, #7\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080857D8\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "_080857D8:\n\t"
-        "	bl OverworldBasic\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080857E4\n\t"
-        "	bl SetFieldVBlankCallback\n\t"
-        "_080857E4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080857EC: .4byte gPaletteFade\n\t"
-        ".syntax divided\n\t"
-    );
+    bool32 fading = (gPaletteFade.active != 0);
+    if (fading)
+        SetVBlankCallback(NULL);
+    OverworldBasic();
+    if (fading)
+        SetFieldVBlankCallback();
 }
 
 void SetMainCallback1(MainCallback cb)
@@ -3072,1769 +1490,766 @@ void SetMainCallback1(MainCallback cb)
     gMain.callback1 = cb;
 }
 
+// This function is never called.
 void SetUnusedCallback(void *func)
 {
     sUnusedOverworldCallback = func;
 }
 
-
-__attribute__((naked)) bool8 RunFieldCallback(void)
+static bool8 RunFieldCallback(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08085820\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085834\n\t"
-        "	bl _call_via_r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08085824\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08085854\n\t"
-        "	.align 2, 0\n\t"
-        "_08085820: .4byte gFieldCallback2\n\t"
-        "_08085824:\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r4]\n\t"
-        "	ldr r0, _08085830\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _08085852\n\t"
-        "	.align 2, 0\n\t"
-        "_08085830: .4byte gFieldCallback\n\t"
-        "_08085834:\n\t"
-        "	ldr r0, _08085844\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085848\n\t"
-        "	bl _call_via_r0\n\t"
-        "	b _0808584C\n\t"
-        "	.align 2, 0\n\t"
-        "_08085844: .4byte gFieldCallback\n\t"
-        "_08085848:\n\t"
-        "	bl FieldCB_DefaultWarpExit\n\t"
-        "_0808584C:\n\t"
-        "	ldr r1, _0808585C\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "_08085852:\n\t"
-        "	movs r0, #1\n\t"
-        "_08085854:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0808585C: .4byte gFieldCallback\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gFieldCallback2)
+    {
+        if (!gFieldCallback2())
+        {
+            return FALSE;
+        }
+        else
+        {
+            gFieldCallback2 = NULL;
+            gFieldCallback = NULL;
+        }
+    }
+    else
+    {
+        if (gFieldCallback)
+            gFieldCallback();
+        else
+            FieldCB_DefaultWarpExit();
+
+        gFieldCallback = NULL;
+    }
+
+    return TRUE;
 }
 
-__attribute__((naked)) void CB2_NewGame(void)
+void CB2_NewGame(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	bl StopMapMusic\n\t"
-        "	bl CB2_OverworldBasic\n\t"
-        "	bl NewGameInitData\n\t"
-        "	bl ResetInitialPlayerAvatarState\n\t"
-        "	bl PlayTimeCounter_Start\n\t"
-        "	bl ScriptContext_Init\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	ldr r1, _080858A8\n\t"
-        "	ldr r0, _080858AC\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _080858B0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _080858B4\n\t"
-        "	bl DoMapLoadLoop\n\t"
-        "	bl SetFieldVBlankCallback\n\t"
-        "	ldr r0, _080858B8\n\t"
-        "	bl SetMainCallback1\n\t"
-        "	ldr r0, _080858BC\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080858A8: .4byte gFieldCallback\n\t"
-        "_080858AC: .4byte ExecuteTruckSequence + 1\n\t"
-        "_080858B0: .4byte gFieldCallback2\n\t"
-        "_080858B4: .4byte gMain + 0x438\n\t"
-        "_080858B8: .4byte CB1_Overworld + 1\n\t"
-        "_080858BC: .4byte CB2_Overworld + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    FieldClearVBlankHBlankCallbacks();
+    StopMapMusic();
+    ResetSafariZoneFlag_();
+    NewGameInitData();
+    ResetInitialPlayerAvatarState();
+    PlayTimeCounter_Start();
+    ScriptContext_Init();
+    UnlockPlayerFieldControls();
+    gFieldCallback = ExecuteTruckSequence;
+    gFieldCallback2 = NULL;
+    DoMapLoadLoop(&gMain.state);
+    SetFieldVBlankCallback();
+    SetMainCallback1(CB1_Overworld);
+    SetMainCallback2(CB2_Overworld);
 }
 
-__attribute__((naked)) void CB2_WhiteOut(void)
+void CB2_WhiteOut(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _08085920\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x77\n\t"
-        "	bls _08085918\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	bl StopMapMusic\n\t"
-        "	bl CB2_OverworldBasic\n\t"
-        "	bl DoWhiteOut\n\t"
-        "	bl ResetInitialPlayerAvatarState\n\t"
-        "	bl ScriptContext_Init\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	ldr r1, _08085924\n\t"
-        "	ldr r0, _08085928\n\t"
-        "	str r0, [r1]\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl DoMapLoadLoop\n\t"
-        "	bl SetFieldVBlankCallback\n\t"
-        "	ldr r0, _0808592C\n\t"
-        "	bl SetMainCallback1\n\t"
-        "	ldr r0, _08085930\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_08085918:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085920: .4byte gMain\n\t"
-        "_08085924: .4byte gFieldCallback\n\t"
-        "_08085928: .4byte FieldCB_WarpExitFadeFromBlack + 1\n\t"
-        "_0808592C: .4byte CB1_Overworld + 1\n\t"
-        "_08085930: .4byte CB2_Overworld + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 state;
+
+    if (++gMain.state >= 120)
+    {
+        FieldClearVBlankHBlankCallbacks();
+        StopMapMusic();
+        ResetSafariZoneFlag_();
+        DoWhiteOut();
+        ResetInitialPlayerAvatarState();
+        ScriptContext_Init();
+        UnlockPlayerFieldControls();
+        gFieldCallback = FieldCB_WarpExitFadeFromBlack;
+        state = 0;
+        DoMapLoadLoop(&state);
+        SetFieldVBlankCallback();
+        SetMainCallback1(CB1_Overworld);
+        SetMainCallback2(CB2_Overworld);
+    }
 }
 
-__attribute__((naked)) void CB2_LoadMap(void)
+void CB2_LoadMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	bl ScriptContext_Init\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetMainCallback1\n\t"
-        "	ldr r0, _08085958\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r1, _0808595C\n\t"
-        "	ldr r0, _08085960\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085958: .4byte CB2_DoChangeMap + 1\n\t"
-        "_0808595C: .4byte gMain\n\t"
-        "_08085960: .4byte CB2_LoadMap2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    FieldClearVBlankHBlankCallbacks();
+    ScriptContext_Init();
+    UnlockPlayerFieldControls();
+    SetMainCallback1(NULL);
+    SetMainCallback2(CB2_DoChangeMap);
+    gMain.savedCallback = CB2_LoadMap2;
 }
 
-__attribute__((naked)) void CB2_LoadMap2(void)
+static void CB2_LoadMap2(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08085980\n\t"
-        "	bl DoMapLoadLoop\n\t"
-        "	bl SetFieldVBlankCallback\n\t"
-        "	ldr r0, _08085984\n\t"
-        "	bl SetMainCallback1\n\t"
-        "	ldr r0, _08085988\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085980: .4byte gMain + 0x438\n\t"
-        "_08085984: .4byte CB1_Overworld + 1\n\t"
-        "_08085988: .4byte CB2_Overworld + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    DoMapLoadLoop(&gMain.state);
+    SetFieldVBlankCallback();
+    SetMainCallback1(CB1_Overworld);
+    SetMainCallback2(CB2_Overworld);
 }
 
-__attribute__((naked)) void CB2_ReturnToFieldContestHall(void)
+void CB2_ReturnToFieldContestHall(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080859D0\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080859AE\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	bl ScriptContext_Init\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetMainCallback1\n\t"
-        "_080859AE:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl LoadMapInStepsLocal\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080859CA\n\t"
-        "	bl SetFieldVBlankCallback\n\t"
-        "	ldr r0, _080859D4\n\t"
-        "	bl SetMainCallback1\n\t"
-        "	ldr r0, _080859D8\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_080859CA:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080859D0: .4byte gMain\n\t"
-        "_080859D4: .4byte CB1_Overworld + 1\n\t"
-        "_080859D8: .4byte CB2_Overworld + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gMain.state)
+    {
+        FieldClearVBlankHBlankCallbacks();
+        ScriptContext_Init();
+        UnlockPlayerFieldControls();
+        SetMainCallback1(NULL);
+    }
+    if (LoadMapInStepsLocal(&gMain.state, TRUE))
+    {
+        SetFieldVBlankCallback();
+        SetMainCallback1(CB1_Overworld);
+        SetMainCallback2(CB2_Overworld);
+    }
 }
 
-__attribute__((naked)) void CB2_ReturnToFieldCableClub(void)
+void CB2_ReturnToFieldCableClub(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	ldr r0, _080859F4\n\t"
-        "	ldr r1, _080859F8\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _080859FC\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080859F4: .4byte gFieldCallback\n\t"
-        "_080859F8: .4byte FieldCB_ReturnToFieldWirelessLink + 1\n\t"
-        "_080859FC: .4byte CB2_LoadMapOnReturnToFieldCableClub + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    FieldClearVBlankHBlankCallbacks();
+    gFieldCallback = FieldCB_ReturnToFieldWirelessLink;
+    SetMainCallback2(CB2_LoadMapOnReturnToFieldCableClub);
 }
 
-__attribute__((naked)) void CB2_LoadMapOnReturnToFieldCableClub(void)
+static void CB2_LoadMapOnReturnToFieldCableClub(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08085A24\n\t"
-        "	bl LoadMapInStepsLink\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085A20\n\t"
-        "	bl SetFieldVBlankCallback\n\t"
-        "	ldr r0, _08085A28\n\t"
-        "	bl SetMainCallback1\n\t"
-        "	bl ResetAllMultiplayerState\n\t"
-        "	ldr r0, _08085A2C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_08085A20:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085A24: .4byte gMain + 0x438\n\t"
-        "_08085A28: .4byte CB1_OverworldLink + 1\n\t"
-        "_08085A2C: .4byte CB2_Overworld + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (LoadMapInStepsLink(&gMain.state))
+    {
+        SetFieldVBlankCallback();
+        SetMainCallback1(CB1_OverworldLink);
+        ResetAllMultiplayerState();
+        SetMainCallback2(CB2_Overworld);
+    }
 }
 
-__attribute__((naked)) void CB2_ReturnToField(void)
+void CB2_ReturnToField(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl IsOverworldLinkActive\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08085A48\n\t"
-        "	ldr r0, _08085A44\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _08085A52\n\t"
-        "	.align 2, 0\n\t"
-        "_08085A44: .4byte CB2_ReturnToFieldLink + 1\n\t"
-        "_08085A48:\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	ldr r0, _08085A58\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_08085A52:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085A58: .4byte CB2_ReturnToFieldLocal + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (IsOverworldLinkActive() == TRUE)
+    {
+        SetMainCallback2(CB2_ReturnToFieldLink);
+    }
+    else
+    {
+        FieldClearVBlankHBlankCallbacks();
+        SetMainCallback2(CB2_ReturnToFieldLocal);
+    }
 }
 
-__attribute__((naked)) void CB2_ReturnToFieldLocal(void)
+static void CB2_ReturnToFieldLocal(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08085A78\n\t"
-        "	bl ReturnToFieldLocal\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085A72\n\t"
-        "	bl SetFieldVBlankCallback\n\t"
-        "	ldr r0, _08085A7C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_08085A72:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085A78: .4byte gMain + 0x438\n\t"
-        "_08085A7C: .4byte CB2_Overworld + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (ReturnToFieldLocal(&gMain.state))
+    {
+        SetFieldVBlankCallback();
+        SetMainCallback2(CB2_Overworld);
+    }
 }
 
-__attribute__((naked)) void CB2_ReturnToFieldLink(void)
+static void CB2_ReturnToFieldLink(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Overworld_IsRecvQueueAtMax\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08085A9A\n\t"
-        "	ldr r0, _08085AA0\n\t"
-        "	bl ReturnToFieldLink\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085A9A\n\t"
-        "	ldr r0, _08085AA4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_08085A9A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085AA0: .4byte gMain + 0x438\n\t"
-        "_08085AA4: .4byte CB2_Overworld + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!Overworld_IsRecvQueueAtMax() && ReturnToFieldLink(&gMain.state))
+        SetMainCallback2(CB2_Overworld);
 }
 
-__attribute__((naked)) void CB2_ReturnToFieldFromMultiplayer(void)
+void CB2_ReturnToFieldFromMultiplayer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	bl StopMapMusic\n\t"
-        "	ldr r0, _08085ACC\n\t"
-        "	bl SetMainCallback1\n\t"
-        "	bl ResetAllMultiplayerState\n\t"
-        "	ldr r0, _08085AD0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085ADC\n\t"
-        "	ldr r1, _08085AD4\n\t"
-        "	ldr r0, _08085AD8\n\t"
-        "	b _08085AE0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085ACC: .4byte CB1_OverworldLink + 1\n\t"
-        "_08085AD0: .4byte gWirelessCommType\n\t"
-        "_08085AD4: .4byte gFieldCallback\n\t"
-        "_08085AD8: .4byte FieldCB_ReturnToFieldWirelessLink + 1\n\t"
-        "_08085ADC:\n\t"
-        "	ldr r1, _08085AF4\n\t"
-        "	ldr r0, _08085AF8\n\t"
-        "_08085AE0:\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl ScriptContext_Init\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	bl CB2_ReturnToField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085AF4: .4byte gFieldCallback\n\t"
-        "_08085AF8: .4byte FieldCB_ReturnToFieldCableLink + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    FieldClearVBlankHBlankCallbacks();
+    StopMapMusic();
+    SetMainCallback1(CB1_OverworldLink);
+    ResetAllMultiplayerState();
+
+    if (gWirelessCommType != 0)
+        gFieldCallback = FieldCB_ReturnToFieldWirelessLink;
+    else
+        gFieldCallback = FieldCB_ReturnToFieldCableLink;
+
+    ScriptContext_Init();
+    UnlockPlayerFieldControls();
+    CB2_ReturnToField();
 }
 
-__attribute__((naked)) void CB2_ReturnToFieldWithOpenMenu(void)
+void CB2_ReturnToFieldWithOpenMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	ldr r1, _08085B10\n\t"
-        "	ldr r0, _08085B14\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl CB2_ReturnToField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085B10: .4byte gFieldCallback2\n\t"
-        "_08085B14: .4byte FieldCB_ReturnToFieldOpenStartMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    FieldClearVBlankHBlankCallbacks();
+    gFieldCallback2 = FieldCB_ReturnToFieldOpenStartMenu;
+    CB2_ReturnToField();
 }
 
-__attribute__((naked)) void CB2_ReturnToFieldContinueScript(void)
+void CB2_ReturnToFieldContinueScript(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	ldr r1, _08085B2C\n\t"
-        "	ldr r0, _08085B30\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl CB2_ReturnToField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085B2C: .4byte gFieldCallback\n\t"
-        "_08085B30: .4byte FieldCB_ContinueScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    FieldClearVBlankHBlankCallbacks();
+    gFieldCallback = FieldCB_ContinueScript;
+    CB2_ReturnToField();
 }
 
-
-__attribute__((naked)) void CB2_ReturnToFieldContinueScriptPlayMapMusic(void)
+void CB2_ReturnToFieldContinueScriptPlayMapMusic(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	ldr r1, _08085B48\n\t"
-        "	ldr r0, _08085B4C\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl CB2_ReturnToField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085B48: .4byte gFieldCallback\n\t"
-        "_08085B4C: .4byte FieldCB_ContinueScriptHandleMusic + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    FieldClearVBlankHBlankCallbacks();
+    gFieldCallback = FieldCB_ContinueScriptHandleMusic;
+    CB2_ReturnToField();
 }
 
-__attribute__((naked)) void CB2_ReturnToFieldFadeFromBlack(void)
+void CB2_ReturnToFieldFadeFromBlack(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	ldr r1, _08085B64\n\t"
-        "	ldr r0, _08085B68\n\t"
-        "	str r0, [r1]\n\t"
-        "	bl CB2_ReturnToField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085B64: .4byte gFieldCallback\n\t"
-        "_08085B68: .4byte FieldCB_WarpExitFadeFromBlack + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    FieldClearVBlankHBlankCallbacks();
+    gFieldCallback = FieldCB_WarpExitFadeFromBlack;
+    CB2_ReturnToField();
 }
 
-__attribute__((naked)) void FieldCB_FadeTryShowMapPopup(void)
+static void FieldCB_FadeTryShowMapPopup(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08085B94\n\t"
-        "	ldrb r1, [r0, #0x1a]\n\t"
-        "	movs r0, #0xf8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #8\n\t"
-        "	bne _08085B8A\n\t"
-        "	bl SecretBaseMapPopupEnabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08085B8A\n\t"
-        "	bl ShowMapNamePopup\n\t"
-        "_08085B8A:\n\t"
-        "	bl FieldCB_WarpExitFadeFromBlack\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085B94: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gMapHeader.showMapName == TRUE && SecretBaseMapPopupEnabled() == TRUE)
+        ShowMapNamePopup();
+    FieldCB_WarpExitFadeFromBlack();
 }
 
-__attribute__((naked)) void CB2_ContinueSavedGame(void)
+void CB2_ContinueSavedGame(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	bl StopMapMusic\n\t"
-        "	bl CB2_OverworldBasic\n\t"
-        "	ldr r0, _08085BD0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _08085BB2\n\t"
-        "	bl sub_081A36A0\n\t"
-        "_08085BB2:\n\t"
-        "	bl LoadSaveblockMapHeader\n\t"
-        "	bl GetCurrentTrainerHillMapId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _08085BD4\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	ldr r0, _08085BD8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08085BDC\n\t"
-        "	bl LoadBattlePyramidFloorEventObjectScripts\n\t"
-        "	b _08085BEE\n\t"
-        "	.align 2, 0\n\t"
-        "_08085BD0: .4byte gSaveFileStatus\n\t"
-        "_08085BD4: .4byte gMapHeader\n\t"
-        "_08085BD8: .4byte 0x169\n\t"
-        "_08085BDC:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08085BEA\n\t"
-        "	cmp r4, #6\n\t"
-        "	beq _08085BEA\n\t"
-        "	bl sub_081D5840\n\t"
-        "	b _08085BEE\n\t"
-        "_08085BEA:\n\t"
-        "	bl LoadSaveblockEventObjScripts\n\t"
-        "_08085BEE:\n\t"
-        "	bl UnfreezeObjectEvents\n\t"
-        "	bl DoTimeBasedEvents\n\t"
-        "	bl UpdateMiscOverworldStates\n\t"
-        "	ldr r0, _08085C0C\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	ldr r0, _08085C10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08085C14\n\t"
-        "	movs r0, #1\n\t"
-        "	bl InitBattlePyramidMap\n\t"
-        "	b _08085C22\n\t"
-        "	.align 2, 0\n\t"
-        "_08085C0C: .4byte gMapHeader\n\t"
-        "_08085C10: .4byte 0x169\n\t"
-        "_08085C14:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08085C1E\n\t"
-        "	bl InitTrainerHillMap\n\t"
-        "	b _08085C22\n\t"
-        "_08085C1E:\n\t"
-        "	bl InitMapFromSavedGame\n\t"
-        "_08085C22:\n\t"
-        "	bl PlayTimeCounter_Start\n\t"
-        "	bl ScriptContext_Init\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	bl InitMatchCallCounters\n\t"
-        "	bl UseContinueGameWarp\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08085C58\n\t"
-        "	bl ClearContinueGameWarpStatus\n\t"
-        "	bl SetWarpDestinationToContinueGameWarp\n\t"
-        "	bl WarpIntoMap\n\t"
-        "	bl sub_080EE664\n\t"
-        "	ldr r0, _08085C54\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _08085C6C\n\t"
-        "	.align 2, 0\n\t"
-        "_08085C54: .4byte CB2_LoadMap + 1\n\t"
-        "_08085C58:\n\t"
-        "	bl sub_080EE664\n\t"
-        "	ldr r0, _08085C74\n\t"
-        "	ldr r1, _08085C78\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _08085C7C\n\t"
-        "	bl SetMainCallback1\n\t"
-        "	bl CB2_ReturnToField\n\t"
-        "_08085C6C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085C74: .4byte gFieldCallback\n\t"
-        "_08085C78: .4byte FieldCB_FadeTryShowMapPopup + 1\n\t"
-        "_08085C7C: .4byte CB1_Overworld + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 trainerHillMapId;
+
+    FieldClearVBlankHBlankCallbacks();
+    StopMapMusic();
+    ResetSafariZoneFlag_();
+    if (gSaveFileStatus == SAVE_STATUS_ERROR)
+        ResetWinStreaks();
+
+    LoadSaveblockMapHeader();
+    trainerHillMapId = GetCurrentTrainerHillMapId();
+    if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
+        LoadBattlePyramidFloorObjectEventScripts();
+    else if (trainerHillMapId != 0 && trainerHillMapId != TRAINER_HILL_ENTRANCE)
+        LoadTrainerHillFloorObjectEventScripts();
+    else
+        LoadSaveblockObjEventScripts();
+
+    UnfreezeObjectEvents();
+    DoTimeBasedEvents();
+    UpdateMiscOverworldStates();
+    if (gMapHeader.mapLayoutId == LAYOUT_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
+        InitBattlePyramidMap(TRUE);
+    else if (trainerHillMapId != 0)
+        InitTrainerHillMap();
+    else
+        InitMapFromSavedGame();
+
+    PlayTimeCounter_Start();
+    ScriptContext_Init();
+    UnlockPlayerFieldControls();
+    InitMatchCallCounters();
+    if (UseContinueGameWarp() == TRUE)
+    {
+        ClearContinueGameWarpStatus();
+        SetWarpDestinationToContinueGameWarp();
+        WarpIntoMap();
+        TryPutTodaysRivalTrainerOnAir();
+        SetMainCallback2(CB2_LoadMap);
+    }
+    else
+    {
+        TryPutTodaysRivalTrainerOnAir();
+        gFieldCallback = FieldCB_FadeTryShowMapPopup;
+        SetMainCallback1(CB1_Overworld);
+        CB2_ReturnToField();
+    }
 }
 
-__attribute__((naked)) void FieldClearVBlankHBlankCallbacks(void)
+static void FieldClearVBlankHBlankCallbacks(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl warp0_in_pokecenter\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08085C92\n\t"
-        "	bl CloseLink\n\t"
-        "_08085C92:\n\t"
-        "	ldr r0, _08085CA8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085CAC\n\t"
-        "	movs r0, #0xc5\n\t"
-        "	bl EnableInterrupts\n\t"
-        "	movs r0, #2\n\t"
-        "	bl DisableInterrupts\n\t"
-        "	b _08085CC6\n\t"
-        "	.align 2, 0\n\t"
-        "_08085CA8: .4byte gWirelessCommType\n\t"
-        "_08085CAC:\n\t"
-        "	ldr r4, _08085CD8\n\t"
-        "	ldrh r3, [r4]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r2, _08085CDC\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _08085CE0\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	strh r3, [r4]\n\t"
-        "_08085CC6:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetHBlankCallback\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085CD8: .4byte 0x04000208\n\t"
-        "_08085CDC: .4byte 0x04000200\n\t"
-        "_08085CE0: .4byte 0x0000FFFD\n\t"
-        ".syntax divided\n\t"
-    );
+    if (UsedPokemonCenterWarp() == TRUE)
+        CloseLink();
+
+    if (gWirelessCommType != 0)
+    {
+        EnableInterrupts(INTR_FLAG_VBLANK | INTR_FLAG_VCOUNT | INTR_FLAG_TIMER3 | INTR_FLAG_SERIAL);
+        DisableInterrupts(INTR_FLAG_HBLANK);
+    }
+    else
+    {
+        u16 savedIme = REG_IME;
+        REG_IME = 0;
+        REG_IE &= ~INTR_FLAG_HBLANK;
+        REG_IE |= INTR_FLAG_VBLANK;
+        REG_IME = savedIme;
+    }
+
+    SetVBlankCallback(NULL);
+    SetHBlankCallback(NULL);
 }
 
-__attribute__((naked)) void SetFieldVBlankCallback(void)
+static void SetFieldVBlankCallback(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08085CF0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085CF0: .4byte VBlankCB_Field + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetVBlankCallback(VBlankCB_Field);
 }
 
-__attribute__((naked)) void VBlankCB_Field(void)
+static void VBlankCB_Field(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl ScanlineEffect_InitHBlankDmaTransfer\n\t"
-        "	bl FieldUpdateBgTilemapScroll\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	bl TransferTilesetAnimsBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    ScanlineEffect_InitHBlankDmaTransfer();
+    FieldUpdateBgTilemapScroll();
+    TransferPlttBuffer();
+    TransferTilesetAnimsBuffer();
 }
 
-__attribute__((naked)) void InitCurrentFlashLevelScanlineEffect(void)
+static void InitCurrentFlashLevelScanlineEffect(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InBattlePyramid_\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085D38\n\t"
-        "	bl WriteBattlePyramidViewScanlineEffectBuffer\n\t"
-        "	ldr r2, _08085D34\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	ldr r2, [r2, #8]\n\t"
-        "	bl ScanlineEffect_SetParams\n\t"
-        "	b _08085D54\n\t"
-        "	.align 2, 0\n\t"
-        "_08085D34: .4byte sFlashEffectParams\n\t"
-        "_08085D38:\n\t"
-        "	bl GetFlashLevel\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085D54\n\t"
-        "	bl WriteFlashScanlineEffectBuffer\n\t"
-        "	ldr r2, _08085D58\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, [r2, #4]\n\t"
-        "	ldr r2, [r2, #8]\n\t"
-        "	bl ScanlineEffect_SetParams\n\t"
-        "_08085D54:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085D58: .4byte sFlashEffectParams\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 flashLevel;
+
+    if (InBattlePyramid_())
+    {
+        WriteBattlePyramidViewScanlineEffectBuffer();
+        ScanlineEffect_SetParams(sFlashEffectParams);
+    }
+    else if ((flashLevel = GetFlashLevel()))
+    {
+        WriteFlashScanlineEffectBuffer(flashLevel);
+        ScanlineEffect_SetParams(sFlashEffectParams);
+    }
 }
 
-__attribute__((naked)) bool32 LoadMapInStepsLink(u8 *a0)
+static bool32 LoadMapInStepsLink(u8 *state)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bls _08085D68\n\t"
-        "	b _08085E76\n\t"
-        "_08085D68:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08085D74\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085D74: .4byte _08085D78\n\t"
-        "_08085D78: @ jump table\n\t"
-        "	.4byte _08085DB0 @ case 0\n\t"
-        "	.4byte _08085DC6 @ case 1\n\t"
-        "	.4byte _08085DCE @ case 2\n\t"
-        "	.4byte _08085DD6 @ case 3\n\t"
-        "	.4byte _08085DE8 @ case 4\n\t"
-        "	.4byte _08085DF6 @ case 5\n\t"
-        "	.4byte _08085DFC @ case 6\n\t"
-        "	.4byte _08085E0C @ case 7\n\t"
-        "	.4byte _08085E1C @ case 8\n\t"
-        "	.4byte _08085E38 @ case 9\n\t"
-        "	.4byte _08085E3E @ case 10\n\t"
-        "	.4byte _08085E44 @ case 11\n\t"
-        "	.4byte _08085E60 @ case 12\n\t"
-        "	.4byte _08085E72 @ case 13\n\t"
-        "_08085DB0:\n\t"
-        "	bl InitOverworldBgs\n\t"
-        "	bl ScriptContext_Init\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	bl ResetMirageTowerAndSaveBlockPtrs\n\t"
-        "	bl ResetScreenForMapLoad\n\t"
-        "	b _08085E6A\n\t"
-        "_08085DC6:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl LoadMapFromWarp\n\t"
-        "	b _08085E6A\n\t"
-        "_08085DCE:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ResumeMap\n\t"
-        "	b _08085E6A\n\t"
-        "_08085DD6:\n\t"
-        "	bl OffsetCameraFocusByLinkPlayerId\n\t"
-        "	bl InitObjectEventsLink\n\t"
-        "	bl SpawnLinkPlayers\n\t"
-        "	bl SetCameraToTrackGuestPlayer\n\t"
-        "	b _08085E6A\n\t"
-        "_08085DE8:\n\t"
-        "	bl InitCurrentFlashLevelScanlineEffect\n\t"
-        "	bl InitOverworldGraphicsRegisters\n\t"
-        "	bl InitTextBoxGfxAndPrinters\n\t"
-        "	b _08085E6A\n\t"
-        "_08085DF6:\n\t"
-        "	bl ResetFieldCamera\n\t"
-        "	b _08085E6A\n\t"
-        "_08085DFC:\n\t"
-        "	ldr r0, _08085E08\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl CopyPrimaryTilesetToVram\n\t"
-        "	b _08085E6A\n\t"
-        "	.align 2, 0\n\t"
-        "_08085E08: .4byte gMapHeader\n\t"
-        "_08085E0C:\n\t"
-        "	ldr r0, _08085E18\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl CopySecondaryTilesetToVram\n\t"
-        "	b _08085E6A\n\t"
-        "	.align 2, 0\n\t"
-        "_08085E18: .4byte gMapHeader\n\t"
-        "_08085E1C:\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08085E76\n\t"
-        "	ldr r0, _08085E34\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl LoadMapTilesetPalettes\n\t"
-        "	b _08085E6A\n\t"
-        "	.align 2, 0\n\t"
-        "_08085E34: .4byte gMapHeader\n\t"
-        "_08085E38:\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	b _08085E6A\n\t"
-        "_08085E3E:\n\t"
-        "	bl InitTilesetAnimations\n\t"
-        "	b _08085E6A\n\t"
-        "_08085E44:\n\t"
-        "	ldr r0, _08085E5C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085E6A\n\t"
-        "	bl LoadWirelessStatusIndicatorSpriteGfx\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateWirelessStatusIndicatorSprite\n\t"
-        "	b _08085E6A\n\t"
-        "	.align 2, 0\n\t"
-        "_08085E5C: .4byte gWirelessCommType\n\t"
-        "_08085E60:\n\t"
-        "	bl RunFieldCallback\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085E76\n\t"
-        "_08085E6A:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _08085E76\n\t"
-        "_08085E72:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08085E78\n\t"
-        "_08085E76:\n\t"
-        "	movs r0, #0\n\t"
-        "_08085E78:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (*state)
+    {
+    case 0:
+        InitOverworldBgs();
+        ScriptContext_Init();
+        UnlockPlayerFieldControls();
+        ResetMirageTowerAndSaveBlockPtrs();
+        ResetScreenForMapLoad();
+        (*state)++;
+        break;
+    case 1:
+        LoadMapFromWarp(TRUE);
+        (*state)++;
+        break;
+    case 2:
+        ResumeMap(TRUE);
+        (*state)++;
+        break;
+    case 3:
+        OffsetCameraFocusByLinkPlayerId();
+        InitObjectEventsLink();
+        SpawnLinkPlayers();
+        SetCameraToTrackGuestPlayer();
+        (*state)++;
+        break;
+    case 4:
+        InitCurrentFlashLevelScanlineEffect();
+        InitOverworldGraphicsRegisters();
+        InitTextBoxGfxAndPrinters();
+        (*state)++;
+        break;
+    case 5:
+        ResetFieldCamera();
+        (*state)++;
+        break;
+    case 6:
+        CopyPrimaryTilesetToVram(gMapHeader.mapLayout);
+        (*state)++;
+        break;
+    case 7:
+        CopySecondaryTilesetToVram(gMapHeader.mapLayout);
+        (*state)++;
+        break;
+    case 8:
+        if (FreeTempTileDataBuffersIfPossible() != TRUE)
+        {
+            LoadMapTilesetPalettes(gMapHeader.mapLayout);
+            (*state)++;
+        }
+        break;
+    case 9:
+        DrawWholeMapView();
+        (*state)++;
+        break;
+    case 10:
+        InitTilesetAnimations();
+        (*state)++;
+        break;
+    case 11:
+        if (gWirelessCommType != 0)
+        {
+            LoadWirelessStatusIndicatorSpriteGfx();
+            CreateWirelessStatusIndicatorSprite(0, 0);
+        }
+        (*state)++;
+        break;
+    case 12:
+        if (RunFieldCallback())
+            (*state)++;
+        break;
+    case 13:
+        return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) bool32 LoadMapInStepsLocal(u8 *a0, bool32 a1)
+static bool32 LoadMapInStepsLocal(u8 *state, bool32 a2)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bls _08085E8E\n\t"
-        "	b _08085F92\n\t"
-        "_08085E8E:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08085E98\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08085E98: .4byte _08085E9C\n\t"
-        "_08085E9C: @ jump table\n\t"
-        "	.4byte _08085ED4 @ case 0\n\t"
-        "	.4byte _08085EE0 @ case 1\n\t"
-        "	.4byte _08085EEA @ case 2\n\t"
-        "	.4byte _08085EF2 @ case 3\n\t"
-        "	.4byte _08085EFC @ case 4\n\t"
-        "	.4byte _08085F0A @ case 5\n\t"
-        "	.4byte _08085F10 @ case 6\n\t"
-        "	.4byte _08085F20 @ case 7\n\t"
-        "	.4byte _08085F30 @ case 8\n\t"
-        "	.4byte _08085F4C @ case 9\n\t"
-        "	.4byte _08085F52 @ case 10\n\t"
-        "	.4byte _08085F58 @ case 11\n\t"
-        "	.4byte _08085F7C @ case 12\n\t"
-        "	.4byte _08085F8E @ case 13\n\t"
-        "_08085ED4:\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl LoadMapFromWarp\n\t"
-        "	b _08085F86\n\t"
-        "_08085EE0:\n\t"
-        "	bl ResetMirageTowerAndSaveBlockPtrs\n\t"
-        "	bl ResetScreenForMapLoad\n\t"
-        "	b _08085F86\n\t"
-        "_08085EEA:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ResumeMap\n\t"
-        "	b _08085F86\n\t"
-        "_08085EF2:\n\t"
-        "	bl InitObjectEventsLocal\n\t"
-        "	bl SetCameraToTrackPlayer\n\t"
-        "	b _08085F86\n\t"
-        "_08085EFC:\n\t"
-        "	bl InitCurrentFlashLevelScanlineEffect\n\t"
-        "	bl InitOverworldGraphicsRegisters\n\t"
-        "	bl InitTextBoxGfxAndPrinters\n\t"
-        "	b _08085F86\n\t"
-        "_08085F0A:\n\t"
-        "	bl ResetFieldCamera\n\t"
-        "	b _08085F86\n\t"
-        "_08085F10:\n\t"
-        "	ldr r0, _08085F1C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl CopyPrimaryTilesetToVram\n\t"
-        "	b _08085F86\n\t"
-        "	.align 2, 0\n\t"
-        "_08085F1C: .4byte gMapHeader\n\t"
-        "_08085F20:\n\t"
-        "	ldr r0, _08085F2C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl CopySecondaryTilesetToVram\n\t"
-        "	b _08085F86\n\t"
-        "	.align 2, 0\n\t"
-        "_08085F2C: .4byte gMapHeader\n\t"
-        "_08085F30:\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08085F92\n\t"
-        "	ldr r0, _08085F48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl LoadMapTilesetPalettes\n\t"
-        "	b _08085F86\n\t"
-        "	.align 2, 0\n\t"
-        "_08085F48: .4byte gMapHeader\n\t"
-        "_08085F4C:\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	b _08085F86\n\t"
-        "_08085F52:\n\t"
-        "	bl InitTilesetAnimations\n\t"
-        "	b _08085F86\n\t"
-        "_08085F58:\n\t"
-        "	ldr r0, _08085F78\n\t"
-        "	ldrb r1, [r0, #0x1a]\n\t"
-        "	movs r0, #0xf8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #8\n\t"
-        "	bne _08085F86\n\t"
-        "	bl SecretBaseMapPopupEnabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08085F86\n\t"
-        "	bl ShowMapNamePopup\n\t"
-        "	b _08085F86\n\t"
-        "	.align 2, 0\n\t"
-        "_08085F78: .4byte gMapHeader\n\t"
-        "_08085F7C:\n\t"
-        "	bl RunFieldCallback\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085F92\n\t"
-        "_08085F86:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _08085F92\n\t"
-        "_08085F8E:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08085F94\n\t"
-        "_08085F92:\n\t"
-        "	movs r0, #0\n\t"
-        "_08085F94:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (*state)
+    {
+    case 0:
+        FieldClearVBlankHBlankCallbacks();
+        LoadMapFromWarp(a2);
+        (*state)++;
+        break;
+    case 1:
+        ResetMirageTowerAndSaveBlockPtrs();
+        ResetScreenForMapLoad();
+        (*state)++;
+        break;
+    case 2:
+        ResumeMap(a2);
+        (*state)++;
+        break;
+    case 3:
+        InitObjectEventsLocal();
+        SetCameraToTrackPlayer();
+        (*state)++;
+        break;
+    case 4:
+        InitCurrentFlashLevelScanlineEffect();
+        InitOverworldGraphicsRegisters();
+        InitTextBoxGfxAndPrinters();
+        (*state)++;
+        break;
+    case 5:
+        ResetFieldCamera();
+        (*state)++;
+        break;
+    case 6:
+        CopyPrimaryTilesetToVram(gMapHeader.mapLayout);
+        (*state)++;
+        break;
+    case 7:
+        CopySecondaryTilesetToVram(gMapHeader.mapLayout);
+        (*state)++;
+        break;
+    case 8:
+        if (FreeTempTileDataBuffersIfPossible() != TRUE)
+        {
+            LoadMapTilesetPalettes(gMapHeader.mapLayout);
+            (*state)++;
+        }
+        break;
+    case 9:
+        DrawWholeMapView();
+        (*state)++;
+        break;
+    case 10:
+        InitTilesetAnimations();
+        (*state)++;
+        break;
+    case 11:
+        if (gMapHeader.showMapName == TRUE && SecretBaseMapPopupEnabled() == TRUE)
+            ShowMapNamePopup();
+        (*state)++;
+        break;
+    case 12:
+        if (RunFieldCallback())
+            (*state)++;
+        break;
+    case 13:
+        return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) bool32 ReturnToFieldLocal(u8 *a0)
+static bool32 ReturnToFieldLocal(u8 *state)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08085FD2\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08085FB0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085FBA\n\t"
-        "	b _08085FF2\n\t"
-        "_08085FB0:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08085FDC\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08085FEE\n\t"
-        "	b _08085FF2\n\t"
-        "_08085FBA:\n\t"
-        "	bl ResetMirageTowerAndSaveBlockPtrs\n\t"
-        "	bl ResetScreenForMapLoad\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResumeMap\n\t"
-        "	bl InitObjectEventsReturnToField\n\t"
-        "	bl SetCameraToTrackPlayer\n\t"
-        "	b _08085FE6\n\t"
-        "_08085FD2:\n\t"
-        "	bl InitViewGraphics\n\t"
-        "	bl sub_081D5E60\n\t"
-        "	b _08085FE6\n\t"
-        "_08085FDC:\n\t"
-        "	bl RunFieldCallback\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08085FF2\n\t"
-        "_08085FE6:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _08085FF2\n\t"
-        "_08085FEE:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08085FF4\n\t"
-        "_08085FF2:\n\t"
-        "	movs r0, #0\n\t"
-        "_08085FF4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (*state)
+    {
+    case 0:
+        ResetMirageTowerAndSaveBlockPtrs();
+        ResetScreenForMapLoad();
+        ResumeMap(FALSE);
+        InitObjectEventsReturnToField();
+        SetCameraToTrackPlayer();
+        (*state)++;
+        break;
+    case 1:
+        InitViewGraphics();
+        TryLoadTrainerHillEReaderPalette();
+        (*state)++;
+        break;
+    case 2:
+        if (RunFieldCallback())
+            (*state)++;
+        break;
+    case 3:
+        return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) bool32 ReturnToFieldLink(u8 *a0)
+static bool32 ReturnToFieldLink(u8 *state)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bls _08086008\n\t"
-        "	b _0808610C\n\t"
-        "_08086008:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08086014\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086014: .4byte _08086018\n\t"
-        "_08086018: @ jump table\n\t"
-        "	.4byte _08086050 @ case 0\n\t"
-        "	.4byte _0808605E @ case 1\n\t"
-        "	.4byte _08086066 @ case 2\n\t"
-        "	.4byte _08086074 @ case 3\n\t"
-        "	.4byte _08086082 @ case 4\n\t"
-        "	.4byte _08086088 @ case 5\n\t"
-        "	.4byte _08086098 @ case 6\n\t"
-        "	.4byte _080860A8 @ case 7\n\t"
-        "	.4byte _080860C4 @ case 8\n\t"
-        "	.4byte _080860CA @ case 9\n\t"
-        "	.4byte _080860F6 @ case 10\n\t"
-        "	.4byte _080860D0 @ case 11\n\t"
-        "	.4byte _080860EC @ case 12\n\t"
-        "	.4byte _080860FE @ case 13\n\t"
-        "_08086050:\n\t"
-        "	bl FieldClearVBlankHBlankCallbacks\n\t"
-        "	bl ResetMirageTowerAndSaveBlockPtrs\n\t"
-        "	bl ResetScreenForMapLoad\n\t"
-        "	b _080860F6\n\t"
-        "_0808605E:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ResumeMap\n\t"
-        "	b _080860F6\n\t"
-        "_08086066:\n\t"
-        "	bl CreateLinkPlayerSprites\n\t"
-        "	bl InitObjectEventsReturnToField\n\t"
-        "	bl SetCameraToTrackGuestPlayer_2\n\t"
-        "	b _080860F6\n\t"
-        "_08086074:\n\t"
-        "	bl InitCurrentFlashLevelScanlineEffect\n\t"
-        "	bl InitOverworldGraphicsRegisters\n\t"
-        "	bl InitTextBoxGfxAndPrinters\n\t"
-        "	b _080860F6\n\t"
-        "_08086082:\n\t"
-        "	bl ResetFieldCamera\n\t"
-        "	b _080860F6\n\t"
-        "_08086088:\n\t"
-        "	ldr r0, _08086094\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl CopyPrimaryTilesetToVram\n\t"
-        "	b _080860F6\n\t"
-        "	.align 2, 0\n\t"
-        "_08086094: .4byte gMapHeader\n\t"
-        "_08086098:\n\t"
-        "	ldr r0, _080860A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl CopySecondaryTilesetToVram\n\t"
-        "	b _080860F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080860A4: .4byte gMapHeader\n\t"
-        "_080860A8:\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0808610C\n\t"
-        "	ldr r0, _080860C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl LoadMapTilesetPalettes\n\t"
-        "	b _080860F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080860C0: .4byte gMapHeader\n\t"
-        "_080860C4:\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	b _080860F6\n\t"
-        "_080860CA:\n\t"
-        "	bl InitTilesetAnimations\n\t"
-        "	b _080860F6\n\t"
-        "_080860D0:\n\t"
-        "	ldr r0, _080860E8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080860F6\n\t"
-        "	bl LoadWirelessStatusIndicatorSpriteGfx\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateWirelessStatusIndicatorSprite\n\t"
-        "	b _080860F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080860E8: .4byte gWirelessCommType\n\t"
-        "_080860EC:\n\t"
-        "	bl RunFieldCallback\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0808610C\n\t"
-        "_080860F6:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _0808610C\n\t"
-        "_080860FE:\n\t"
-        "	bl SetFieldVBlankCallback\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0808610E\n\t"
-        "_0808610C:\n\t"
-        "	movs r0, #0\n\t"
-        "_0808610E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (*state)
+    {
+    case 0:
+        FieldClearVBlankHBlankCallbacks();
+        ResetMirageTowerAndSaveBlockPtrs();
+        ResetScreenForMapLoad();
+        (*state)++;
+        break;
+    case 1:
+        ResumeMap(TRUE);
+        (*state)++;
+        break;
+    case 2:
+        CreateLinkPlayerSprites();
+        InitObjectEventsReturnToField();
+        SetCameraToTrackGuestPlayer_2();
+        (*state)++;
+        break;
+    case 3:
+        InitCurrentFlashLevelScanlineEffect();
+        InitOverworldGraphicsRegisters();
+        InitTextBoxGfxAndPrinters();
+        (*state)++;
+        break;
+    case 4:
+        ResetFieldCamera();
+        (*state)++;
+        break;
+    case 5:
+        CopyPrimaryTilesetToVram(gMapHeader.mapLayout);
+        (*state)++;
+        break;
+    case 6:
+        CopySecondaryTilesetToVram(gMapHeader.mapLayout);
+        (*state)++;
+        break;
+    case 7:
+        if (FreeTempTileDataBuffersIfPossible() != TRUE)
+        {
+            LoadMapTilesetPalettes(gMapHeader.mapLayout);
+            (*state)++;
+        }
+        break;
+    case 8:
+        DrawWholeMapView();
+        (*state)++;
+        break;
+    case 9:
+        InitTilesetAnimations();
+        (*state)++;
+        break;
+    case 11:
+        if (gWirelessCommType != 0)
+        {
+            LoadWirelessStatusIndicatorSpriteGfx();
+            CreateWirelessStatusIndicatorSprite(0, 0);
+        }
+        (*state)++;
+        break;
+    case 12:
+        if (RunFieldCallback())
+            (*state)++;
+        break;
+    case 10:
+        (*state)++;
+        break;
+    case 13:
+        SetFieldVBlankCallback();
+        (*state)++;
+        return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) void DoMapLoadLoop(u8 *a0)
+static void DoMapLoadLoop(u8 *state)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_08086118:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl LoadMapInStepsLocal\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086118\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    while (!LoadMapInStepsLocal(state, FALSE));
 }
 
-__attribute__((naked)) void ResetMirageTowerAndSaveBlockPtrs(void)
+static void ResetMirageTowerAndSaveBlockPtrs(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ClearMirageTowerPulseBlend\n\t"
-        "	bl MoveSaveBlocks_ResetHeap\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ClearMirageTowerPulseBlend();
+    MoveSaveBlocks_ResetHeap();
 }
 
-__attribute__((naked)) void ResetScreenForMapLoad(void)
+static void ResetScreenForMapLoad(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	ldr r2, _080861B4\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080861B8\n\t"
-        "	mov r0, sp\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r2, [r1, #4]\n\t"
-        "	ldr r0, _080861BC\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #0x13\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #9\n\t"
-        "	mov r4, sp\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #5\n\t"
-        "	ldr r7, _080861C0\n\t"
-        "	movs r0, #0x81\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov ip, r0\n\t"
-        "_0808617A:\n\t"
-        "	strh r6, [r4]\n\t"
-        "	mov r0, sp\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r2, [r1, #4]\n\t"
-        "	str r7, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	subs r3, r3, r5\n\t"
-        "	cmp r3, r5\n\t"
-        "	bhi _0808617A\n\t"
-        "	strh r6, [r4]\n\t"
-        "	mov r0, sp\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r2, [r1, #4]\n\t"
-        "	lsrs r0, r3, #1\n\t"
-        "	mov r2, ip\n\t"
-        "	orrs r0, r2\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x80\n\t"
-        "	bl ResetOamRange\n\t"
-        "	bl LoadOam\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080861B4: .4byte 0x05000002\n\t"
-        "_080861B8: .4byte 0x040000D4\n\t"
-        "_080861BC: .4byte 0x810001FF\n\t"
-        "_080861C0: .4byte 0x81000800\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_DISPCNT, 0);
+    ScanlineEffect_Stop();
+
+    DmaClear16(3, PLTT + 2, PLTT_SIZE - 2);
+    DmaClearLarge16(3, (void *)VRAM, VRAM_SIZE, 0x1000);
+    ResetOamRange(0, 128);
+    LoadOam();
 }
 
-__attribute__((naked)) void InitViewGraphics(void)
+static void InitViewGraphics(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InitCurrentFlashLevelScanlineEffect\n\t"
-        "	bl InitOverworldGraphicsRegisters\n\t"
-        "	bl InitTextBoxGfxAndPrinters\n\t"
-        "	bl InitMapView\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    InitCurrentFlashLevelScanlineEffect();
+    InitOverworldGraphicsRegisters();
+    InitTextBoxGfxAndPrinters();
+    InitMapView();
 }
 
-__attribute__((naked)) void InitOverworldGraphicsRegisters(void)
+static void InitOverworldGraphicsRegisters(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ClearScheduledBgCopiesToVram\n\t"
-        "	bl ResetTempTileDataBuffers\n\t"
-        "	movs r0, #0x4c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080862D4\n\t"
-        "	movs r0, #0x48\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080862D8\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x40\n\t"
-        "	movs r1, #0xff\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0xff\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r4, _080862DC\n\t"
-        "	movs r0, #0x42\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x46\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _080862E0\n\t"
-        "	ldrh r1, [r0, #2]\n\t"
-        "	ldrh r2, [r0, #4]\n\t"
-        "	orrs r1, r2\n\t"
-        "	ldrh r0, [r0, #6]\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r2, #0x82\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080862E4\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	bl InitOverworldBgs\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	ldr r1, _080862E8\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	bl InitFieldMessageBox\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080862D4: .4byte 0x00001F1F\n\t"
-        "_080862D8: .4byte 0x00000101\n\t"
-        "_080862DC: .4byte 0x0000FFFF\n\t"
-        "_080862E0: .4byte gOverworldBackgroundLayerFlags\n\t"
-        "_080862E4: .4byte 0x0000070D\n\t"
-        "_080862E8: .4byte 0x00007060\n\t"
-        ".syntax divided\n\t"
-    );
+    ClearScheduledBgCopiesToVram();
+    ResetTempTileDataBuffers();
+    SetGpuReg(REG_OFFSET_MOSAIC, 0);
+    SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_OBJ | WININ_WIN1_BG_ALL | WININ_WIN1_OBJ);
+    SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG0 | WINOUT_WINOBJ_BG0);
+    SetGpuReg(REG_OFFSET_WIN0H, 0xFF);
+    SetGpuReg(REG_OFFSET_WIN0V, 0xFF);
+    SetGpuReg(REG_OFFSET_WIN1H, 0xFFFF);
+    SetGpuReg(REG_OFFSET_WIN1V, 0xFFFF);
+    SetGpuReg(REG_OFFSET_BLDCNT, gOverworldBackgroundLayerFlags[1] | gOverworldBackgroundLayerFlags[2] | gOverworldBackgroundLayerFlags[3]
+                               | BLDCNT_TGT2_OBJ | BLDCNT_EFFECT_BLEND);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(13, 7));
+    InitOverworldBgs();
+    ScheduleBgCopyTilemapToVram(1);
+    ScheduleBgCopyTilemapToVram(2);
+    ScheduleBgCopyTilemapToVram(3);
+    ChangeBgX(0, 0, BG_COORD_SET);
+    ChangeBgY(0, 0, BG_COORD_SET);
+    ChangeBgX(1, 0, BG_COORD_SET);
+    ChangeBgY(1, 0, BG_COORD_SET);
+    ChangeBgX(2, 0, BG_COORD_SET);
+    ChangeBgY(2, 0, BG_COORD_SET);
+    ChangeBgX(3, 0, BG_COORD_SET);
+    ChangeBgY(3, 0, BG_COORD_SET);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_WIN0_ON | DISPCNT_WIN1_ON
+                                | DISPCNT_OBJ_1D_MAP | DISPCNT_HBLANK_INTERVAL);
+    ShowBg(0);
+    ShowBg(1);
+    ShowBg(2);
+    ShowBg(3);
+    InitFieldMessageBox();
 }
 
-__attribute__((naked)) void ResumeMap(bool32 a0)
+static void ResumeMap(bool32 a1)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ScanlineEffect_Clear\n\t"
-        "	bl ResetAllPicSprites\n\t"
-        "	bl ResetCameraUpdateInfo\n\t"
-        "	bl InstallCameraPanAheadCallback\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08086318\n\t"
-        "	movs r0, #0\n\t"
-        "	bl InitEventObjectPalettes\n\t"
-        "	b _0808631E\n\t"
-        "_08086318:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl InitEventObjectPalettes\n\t"
-        "_0808631E:\n\t"
-        "	bl FieldEffectActiveListClear\n\t"
-        "	bl StartWeather\n\t"
-        "	bl ResumePausedWeather\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08086332\n\t"
-        "	bl SetUpFieldTasks\n\t"
-        "_08086332:\n\t"
-        "	bl RunOnResumeMapScript\n\t"
-        "	bl TryStartMirageTowerPulseBlendEffect\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetTasks();
+    ResetSpriteData();
+    ResetPaletteFade();
+    ScanlineEffect_Clear();
+    ResetAllPicSprites();
+    ResetCameraUpdateInfo();
+    InstallCameraPanAheadCallback();
+    if (!a1)
+        InitObjectEventPalettes(0);
+    else
+        InitObjectEventPalettes(1);
+
+    FieldEffectActiveListClear();
+    StartWeather();
+    ResumePausedWeather();
+    if (!a1)
+        SetUpFieldTasks();
+    RunOnResumeMapScript();
+    TryStartMirageTowerPulseBlendEffect();
 }
 
-__attribute__((naked)) void InitObjectEventsLink(void)
+static void InitObjectEventsLink(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086360\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08086364\n\t"
-        "	strh r1, [r0]\n\t"
-        "	bl ResetEventObjects\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl TrySpawnObjectEvents\n\t"
-        "	bl TryRunOnWarpIntoMapScript\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086360: .4byte gTotalCameraPixelOffsetX\n\t"
-        "_08086364: .4byte gTotalCameraPixelOffsetY\n\t"
-        ".syntax divided\n\t"
-    );
+    gTotalCameraPixelOffsetX = 0;
+    gTotalCameraPixelOffsetY = 0;
+    ResetObjectEvents();
+    TrySpawnObjectEvents(0, 0);
+    TryRunOnWarpIntoMapScript();
 }
 
-__attribute__((naked)) void InitObjectEventsLocal(void)
+static void InitObjectEventsLocal(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _080863C0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080863C4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	bl ResetEventObjects\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetCameraFocusCoords\n\t"
-        "	bl GetInitialPlayerAvatarState\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	ldrb r2, [r5, #1]\n\t"
-        "	ldr r3, _080863C8\n\t"
-        "	ldr r3, [r3]\n\t"
-        "	ldrb r3, [r3, #8]\n\t"
-        "	bl InitPlayerAvatar\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl SetPlayerAvatarTransitionFlags\n\t"
-        "	bl ResetInitialPlayerAvatarState\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl TrySpawnObjectEvents\n\t"
-        "	bl TryRunOnWarpIntoMapScript\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080863C0: .4byte gTotalCameraPixelOffsetX\n\t"
-        "_080863C4: .4byte gTotalCameraPixelOffsetY\n\t"
-        "_080863C8: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 x, y;
+    struct InitialPlayerAvatarState *player;
+
+    gTotalCameraPixelOffsetX = 0;
+    gTotalCameraPixelOffsetY = 0;
+    ResetObjectEvents();
+    GetCameraFocusCoords(&x, &y);
+    player = GetInitialPlayerAvatarState();
+    InitPlayerAvatar(x, y, player->direction, gSaveBlock2Ptr->playerGender);
+    SetPlayerAvatarTransitionFlags(player->transitionFlags);
+    ResetInitialPlayerAvatarState();
+    TrySpawnObjectEvents(0, 0);
+    TryRunOnWarpIntoMapScript();
+}
+
+static void InitObjectEventsReturnToField(void)
+{
+    SpawnObjectEventsOnReturnToField(0, 0);
+    RotatingGate_InitPuzzleAndGraphics();
+    RunOnReturnToFieldMapScript();
+}
+
+static void SetCameraToTrackPlayer(void)
+{
+    gObjectEvents[gPlayerAvatar.objectEventId].trackedByCamera = TRUE;
+    InitCameraUpdateCallback(gPlayerAvatar.spriteId);
+}
+
+static void SetCameraToTrackGuestPlayer(void)
+{
+    InitCameraUpdateCallback(GetSpriteForLinkedPlayer(gLocalLinkPlayerId));
+}
+
+// Duplicate function.
+static void SetCameraToTrackGuestPlayer_2(void)
+{
+    InitCameraUpdateCallback(GetSpriteForLinkedPlayer(gLocalLinkPlayerId));
+}
+
+static void OffsetCameraFocusByLinkPlayerId(void)
+{
+    u16 x, y;
+    GetCameraFocusCoords(&x, &y);
+
+    // This is a hack of some kind; it's undone in SpawnLinkPlayers, which is called
+    // soon after this function.
+    SetCameraFocusCoords(x + gLocalLinkPlayerId, y);
+}
+
+static void SpawnLinkPlayers(void)
+{
+    u16 i;
+    u16 x, y;
+
+    GetCameraFocusCoords(&x, &y);
+    x -= gLocalLinkPlayerId;
+
+    for (i = 0; i < gFieldLinkPlayerCount; i++)
+    {
+        SpawnLinkPlayerObjectEvent(i, i + x, y, gLinkPlayers[i].gender);
+        CreateLinkPlayerSprite(i, gLinkPlayers[i].version);
+    }
+
+    ClearAllPlayerKeys();
+}
+
+static void CreateLinkPlayerSprites(void)
+{
+    u16 i;
+    for (i = 0; i < gFieldLinkPlayerCount; i++)
+        CreateLinkPlayerSprite(i, gLinkPlayers[i].version);
 }
 
 
-__attribute__((naked)) void InitObjectEventsReturnToField(void)
+static void CB1_OverworldLink(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_0808DADC\n\t"
-        "	bl RotatingGate_InitPuzzleAndGraphics\n\t"
-        "	bl RunOnReturnToFieldMapScript\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    if (gWirelessCommType == 0 || !IsRfuRecvQueueEmpty() || !IsSendingKeysToLink())
+    {
+        u8 selfId = gLocalLinkPlayerId;
+        UpdateAllLinkPlayers(gLinkPartnersHeldKeys, selfId);
 
-__attribute__((naked)) void SetCameraToTrackPlayer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _08086408\n\t"
-        "	ldr r3, _0808640C\n\t"
-        "	ldrb r1, [r3, #5]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	bl InitCameraUpdateCallback\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086408: .4byte gObjectEvents\n\t"
-        "_0808640C: .4byte gPlayerAvatar\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetCameraToTrackGuestPlayer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086428\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl GetSpriteForLinkedPlayer\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl InitCameraUpdateCallback\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086428: .4byte gLocalLinkPlayerId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetCameraToTrackGuestPlayer_2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086444\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl GetSpriteForLinkedPlayer\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl InitCameraUpdateCallback\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086444: .4byte gLocalLinkPlayerId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void OffsetCameraFocusByLinkPlayerId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetCameraFocusCoords\n\t"
-        "	mov r2, sp\n\t"
-        "	ldr r0, _08086474\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	bl SetCameraFocusCoords\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086474: .4byte gLocalLinkPlayerId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SpawnLinkPlayers(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetCameraFocusCoords\n\t"
-        "	mov r3, sp\n\t"
-        "	mov r2, sp\n\t"
-        "	ldr r0, _080864F4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strh r0, [r3]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _080864F8\n\t"
-        "	mov r8, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bhs _080864E2\n\t"
-        "	ldr r7, _080864FC\n\t"
-        "_080864A8:\n\t"
-        "	lsls r5, r6, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	lsls r4, r6, #3\n\t"
-        "	subs r4, r4, r6\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	ldrb r3, [r4, #0x13]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SpawnLinkPlayerEventObject\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CreateLinkPlayerSprite\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _080864F8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _080864A8\n\t"
-        "_080864E2:\n\t"
-        "	bl ClearAllPlayerKeys\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080864F4: .4byte gLocalLinkPlayerId\n\t"
-        "_080864F8: .4byte gFieldLinkPlayerCount\n\t"
-        "_080864FC: .4byte gLinkPlayers\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CreateLinkPlayerSprites(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _08086534\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhs _0808652E\n\t"
-        "	ldr r5, _08086538\n\t"
-        "_0808650E:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl CreateLinkPlayerSprite\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _08086534\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	blo _0808650E\n\t"
-        "_0808652E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086534: .4byte gFieldLinkPlayerCount\n\t"
-        "_08086538: .4byte gLinkPlayers\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB1_OverworldLink(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08086580\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086556\n\t"
-        "	bl IsRfuRecvQueueEmpty\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086556\n\t"
-        "	bl IsSendingKeysToLink\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08086578\n\t"
-        "_08086556:\n\t"
-        "	ldr r0, _08086584\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	ldr r0, _08086588\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl UpdateAllLinkPlayers\n\t"
-        "	ldr r0, _0808658C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl UpdateHeldKeyCode\n\t"
-        "	bl ClearAllPlayerKeys\n\t"
-        "_08086578:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086580: .4byte gWirelessCommType\n\t"
-        "_08086584: .4byte gLocalLinkPlayerId\n\t"
-        "_08086588: .4byte gLinkPartnersHeldKeys\n\t"
-        "_0808658C: .4byte sPlayerKeyInterceptCallback\n\t"
-        ".syntax divided\n\t"
-    );
+        // Note: Because guestId is between 0 and 4, while the smallest key code is
+        // LINK_KEY_CODE_EMPTY, this is functionally equivalent to `sPlayerKeyInterceptCallback(0)`.
+        // It is expecting the callback to be KeyInterCB_SelfIdle, and that will
+        // completely ignore any input parameters.
+        //
+        // UpdateHeldKeyCode performs a sanity check on its input; if
+        // sPlayerKeyInterceptCallback echoes back the argument, which is selfId, then
+        // it'll use LINK_KEY_CODE_EMPTY instead.
+        //
+        // Note 2: There are some key intercept callbacks that treat the key as a player
+        // ID. It's so hacky.
+        UpdateHeldKeyCode(sPlayerKeyInterceptCallback(selfId));
+        ClearAllPlayerKeys();
+    }
 }
 
 void ResetAllMultiplayerState(void)
@@ -4843,634 +2258,247 @@ void ResetAllMultiplayerState(void)
     SetKeyInterceptCallback(KeyInterCB_SelfIdle);
 }
 
-__attribute__((naked)) void ClearAllPlayerKeys(void)
+static void ClearAllPlayerKeys(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	@ From src/overworld.c\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080865B0\n\t"
-        "	bl ResetPlayerHeldKeys\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080865B0: .4byte gLinkPartnersHeldKeys\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetPlayerHeldKeys(gLinkPartnersHeldKeys);
 }
 
-__attribute__((naked)) void SetKeyInterceptCallback(u16 (*func)(u32))
+static void SetKeyInterceptCallback(u16 (*func)(u32))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _080865C0\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r2]\n\t"
-        "	ldr r1, _080865C4\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080865C0: .4byte sRfuKeepAliveTimer\n\t"
-        "_080865C4: .4byte sPlayerKeyInterceptCallback\n\t"
-        ".syntax divided\n\t"
-    );
+    sRfuKeepAliveTimer = 0;
+    sPlayerKeyInterceptCallback = func;
 }
 
-__attribute__((naked)) void CheckRfuKeepAliveTimer(void)
+// Once every ~60 frames, if the link state hasn't changed (timer reset by calls
+// to SetKeyInterceptCallback), it does a bunch of sanity checks on the connection.
+// I'm not sure if sRfuKeepAliveTimer is reset in the process, though; rfu stuff is
+// still undocumented.
+static void CheckRfuKeepAliveTimer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080865EC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080865E6\n\t"
-        "	ldr r1, _080865F0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x3c\n\t"
-        "	bls _080865E6\n\t"
-        "	bl LinkRfu_FatalError\n\t"
-        "_080865E6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080865EC: .4byte gWirelessCommType\n\t"
-        "_080865F0: .4byte sRfuKeepAliveTimer\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gWirelessCommType != 0 && ++sRfuKeepAliveTimer > 60)
+        LinkRfu_FatalError();
 }
 
-__attribute__((naked)) void ResetAllPlayerLinkStates(void)
+static void ResetAllPlayerLinkStates(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _08086608\n\t"
-        "	movs r2, #0x80\n\t"
-        "	adds r0, r1, #3\n\t"
-        "_080865FC:\n\t"
-        "	strb r2, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _080865FC\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086608: .4byte sPlayerLinkStates\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    for (i = 0; i < MAX_LINK_PLAYERS; i++)
+        sPlayerLinkStates[i] = PLAYER_LINK_STATE_IDLE;
 }
 
-__attribute__((naked)) bool8 AreAllPlayersInTradingState(void)
+// Returns true if all connected players are in state.
+static bool32 AreAllPlayersInLinkState(u16 state)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	ldr r0, _0808662C\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r1, r2\n\t"
-        "	bge _0808663A\n\t"
-        "	ldr r4, _08086630\n\t"
-        "_0808661E:\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	beq _08086634\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0808663C\n\t"
-        "	.align 2, 0\n\t"
-        "_0808662C: .4byte gFieldLinkPlayerCount\n\t"
-        "_08086630: .4byte sPlayerLinkStates\n\t"
-        "_08086634:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, r2\n\t"
-        "	blt _0808661E\n\t"
-        "_0808663A:\n\t"
-        "	movs r0, #1\n\t"
-        "_0808663C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    s32 count = gFieldLinkPlayerCount;
+
+    for (i = 0; i < count; i++)
+        if (sPlayerLinkStates[i] != state)
+            return FALSE;
+    return TRUE;
 }
 
-__attribute__((naked)) bool8 IsAnyPlayerInTradingState(void)
+static bool32 IsAnyPlayerInLinkState(u16 state)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	ldr r0, _08086664\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r1, r2\n\t"
-        "	bge _08086672\n\t"
-        "	ldr r4, _08086668\n\t"
-        "_08086656:\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0808666C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08086674\n\t"
-        "	.align 2, 0\n\t"
-        "_08086664: .4byte gFieldLinkPlayerCount\n\t"
-        "_08086668: .4byte sPlayerLinkStates\n\t"
-        "_0808666C:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, r2\n\t"
-        "	blt _08086656\n\t"
-        "_08086672:\n\t"
-        "	movs r0, #0\n\t"
-        "_08086674:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    s32 count = gFieldLinkPlayerCount;
+
+    for (i = 0; i < count; i++)
+        if (sPlayerLinkStates[i] == state)
+            return TRUE;
+    return FALSE;
 }
 
-__attribute__((naked)) void HandleLinkPlayerKeyInput(u32 playerId, u16 key, struct CableClubPlayer *trainer, u16 *forceFacing)
+static void HandleLinkPlayerKeyInput(u32 playerId, u16 key, struct CableClubPlayer *trainer, u16 *forceFacing)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	mov sb, r3\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r0, _080866CC\n\t"
-        "	adds r5, r7, r0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	beq _0808669C\n\t"
-        "	b _08086816\n\t"
-        "_0808669C:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl TryGetTileEventScript\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080866D4\n\t"
-        "	bl GetDirectionForEventScript\n\t"
-        "	mov r1, sb\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0x81\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080866BC\n\t"
-        "	b _0808688A\n\t"
-        "_080866BC:\n\t"
-        "	ldr r0, _080866D0\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl RunInteractLocalPlayerScript\n\t"
-        "	b _0808688A\n\t"
-        "	.align 2, 0\n\t"
-        "_080866CC: .4byte sPlayerLinkStates\n\t"
-        "_080866D0: .4byte KeyInterCB_DeferToEventScript + 1\n\t"
-        "_080866D4:\n\t"
-        "	movs r0, #0x83\n\t"
-        "	bl IsAnyPlayerInTradingState\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080866FC\n\t"
-        "	movs r0, #0x81\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080866EA\n\t"
-        "	b _0808688A\n\t"
-        "_080866EA:\n\t"
-        "	ldr r0, _080866F8\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	bl RunTerminateLinkScript\n\t"
-        "	b _0808688A\n\t"
-        "	.align 2, 0\n\t"
-        "_080866F8: .4byte KeyInterCB_DeferToEventScript + 1\n\t"
-        "_080866FC:\n\t"
-        "	mov r0, r8\n\t"
-        "	subs r0, #0x12\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bls _08086706\n\t"
-        "	b _08086816\n\t"
-        "_08086706:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08086710\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086710: .4byte _08086714\n\t"
-        "_08086714: @ jump table\n\t"
-        "	.4byte _0808676C @ case 0\n\t"
-        "	.4byte _08086816 @ case 1\n\t"
-        "	.4byte _08086816 @ case 2\n\t"
-        "	.4byte _08086816 @ case 3\n\t"
-        "	.4byte _08086816 @ case 4\n\t"
-        "	.4byte _08086816 @ case 5\n\t"
-        "	.4byte _08086740 @ case 6\n\t"
-        "	.4byte _08086798 @ case 7\n\t"
-        "	.4byte _08086816 @ case 8\n\t"
-        "	.4byte _080867C8 @ case 9\n\t"
-        "	.4byte _080867F4 @ case 10\n\t"
-        "_08086740:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08086CBC\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086816\n\t"
-        "	ldr r0, _08086764\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #0x81\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086816\n\t"
-        "	ldr r0, _08086768\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	bl InitLinkRoomStartMenuScript\n\t"
-        "	b _08086816\n\t"
-        "	.align 2, 0\n\t"
-        "_08086764: .4byte sPlayerLinkStates\n\t"
-        "_08086768: .4byte KeyInterCB_DeferToEventScript + 1\n\t"
-        "_0808676C:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl PlayerIsAtSouthExit\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086816\n\t"
-        "	ldr r0, _08086790\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #0x81\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086816\n\t"
-        "	ldr r0, _08086794\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	bl RunConfirmLeaveCableClubScript\n\t"
-        "	b _08086816\n\t"
-        "	.align 2, 0\n\t"
-        "_08086790: .4byte sPlayerLinkStates\n\t"
-        "_08086794: .4byte KeyInterCB_DeferToEventScript + 1\n\t"
-        "_08086798:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl TryInteractWithPlayer\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08086816\n\t"
-        "	ldr r0, _080867C0\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #0x81\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086816\n\t"
-        "	ldr r0, _080867C4\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08086ECC\n\t"
-        "	b _08086816\n\t"
-        "	.align 2, 0\n\t"
-        "_080867C0: .4byte sPlayerLinkStates\n\t"
-        "_080867C4: .4byte KeyInterCB_DeferToEventScript + 1\n\t"
-        "_080867C8:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08086CA4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086816\n\t"
-        "	ldr r0, _080867EC\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #0x81\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086816\n\t"
-        "	ldr r0, _080867F0\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	bl sub_08086E74\n\t"
-        "	b _08086816\n\t"
-        "	.align 2, 0\n\t"
-        "_080867EC: .4byte sPlayerLinkStates\n\t"
-        "_080867F0: .4byte KeyInterCB_DeferToRecvQueue + 1\n\t"
-        "_080867F4:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08086CA4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086816\n\t"
-        "	ldr r0, _08086828\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #0x81\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086816\n\t"
-        "	ldr r0, _0808682C\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	bl sub_08086E74\n\t"
-        "_08086816:\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0x17\n\t"
-        "	beq _0808683C\n\t"
-        "	cmp r0, #0x17\n\t"
-        "	bgt _08086830\n\t"
-        "	cmp r0, #0x16\n\t"
-        "	beq _0808684C\n\t"
-        "	b _0808688A\n\t"
-        "	.align 2, 0\n\t"
-        "_08086828: .4byte sPlayerLinkStates\n\t"
-        "_0808682C: .4byte KeyInterCB_DeferToSendQueue + 1\n\t"
-        "_08086830:\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #0x1a\n\t"
-        "	beq _0808685C\n\t"
-        "	cmp r1, #0x1d\n\t"
-        "	beq _0808687C\n\t"
-        "	b _0808688A\n\t"
-        "_0808683C:\n\t"
-        "	ldr r0, _08086848\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #0x83\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _0808688A\n\t"
-        "	.align 2, 0\n\t"
-        "_08086848: .4byte sPlayerLinkStates\n\t"
-        "_0808684C:\n\t"
-        "	ldr r0, _08086858\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #0x82\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _0808688A\n\t"
-        "	.align 2, 0\n\t"
-        "_08086858: .4byte sPlayerLinkStates\n\t"
-        "_0808685C:\n\t"
-        "	ldr r0, _08086874\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	movs r1, #0x80\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0808688A\n\t"
-        "	ldr r0, _08086878\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	b _0808688A\n\t"
-        "	.align 2, 0\n\t"
-        "_08086874: .4byte sPlayerLinkStates\n\t"
-        "_08086878: .4byte KeyInterCB_SelfIdle + 1\n\t"
-        "_0808687C:\n\t"
-        "	ldr r0, _08086898\n\t"
-        "	adds r1, r7, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0x82\n\t"
-        "	bne _0808688A\n\t"
-        "	movs r0, #0x81\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0808688A:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086898: .4byte sPlayerLinkStates\n\t"
-        ".syntax divided\n\t"
-    );
+    const u8 *script;
+
+    if (sPlayerLinkStates[playerId] == PLAYER_LINK_STATE_IDLE)
+    {
+        script = TryGetTileEventScript(trainer);
+        if (script)
+        {
+            *forceFacing = GetDirectionForEventScript(script);
+            sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY;
+            if (trainer->isLocalPlayer)
+            {
+                SetKeyInterceptCallback(KeyInterCB_DeferToEventScript);
+                RunInteractLocalPlayerScript(script);
+            }
+            return;
+        }
+        if (IsAnyPlayerInLinkState(PLAYER_LINK_STATE_EXITING_ROOM) == TRUE)
+        {
+            sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY;
+            if (trainer->isLocalPlayer)
+            {
+                SetKeyInterceptCallback(KeyInterCB_DeferToEventScript);
+                RunTerminateLinkScript();
+            }
+            return;
+        }
+
+        switch (key)
+        {
+        case LINK_KEY_CODE_START_BUTTON:
+            if (CanCableClubPlayerPressStart(trainer))
+            {
+                sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY;
+                if (trainer->isLocalPlayer)
+                {
+                    SetKeyInterceptCallback(KeyInterCB_DeferToEventScript);
+                    InitLinkRoomStartMenuScript();
+                }
+            }
+            break;
+        case LINK_KEY_CODE_DPAD_DOWN:
+            if (PlayerIsAtSouthExit(trainer) == TRUE)
+            {
+                sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY;
+                if (trainer->isLocalPlayer)
+                {
+                    SetKeyInterceptCallback(KeyInterCB_DeferToEventScript);
+                    RunConfirmLeaveCableClubScript();
+                }
+            }
+            break;
+        case LINK_KEY_CODE_A_BUTTON:
+            script = TryInteractWithPlayer(trainer);
+            if (script)
+            {
+                sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY;
+                if (trainer->isLocalPlayer)
+                {
+                    SetKeyInterceptCallback(KeyInterCB_DeferToEventScript);
+                    InitMenuBasedScript(script);
+                }
+            }
+            break;
+        case LINK_KEY_CODE_HANDLE_RECV_QUEUE:
+            if (IsCableClubPlayerUnfrozen(trainer))
+            {
+                sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY;
+                if (trainer->isLocalPlayer)
+                {
+                    SetKeyInterceptCallback(KeyInterCB_DeferToRecvQueue);
+                    InitLinkPlayerQueueScript();
+                }
+            }
+            break;
+        case LINK_KEY_CODE_HANDLE_SEND_QUEUE:
+            if (IsCableClubPlayerUnfrozen(trainer))
+            {
+                sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY;
+                if (trainer->isLocalPlayer)
+                {
+                    SetKeyInterceptCallback(KeyInterCB_DeferToSendQueue);
+                    InitLinkPlayerQueueScript();
+                }
+            }
+            break;
+        }
+    }
+
+    switch (key)
+    {
+    case LINK_KEY_CODE_EXIT_ROOM:
+        sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_EXITING_ROOM;
+        break;
+    case LINK_KEY_CODE_READY:
+        sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_READY;
+        break;
+    case LINK_KEY_CODE_IDLE:
+        sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_IDLE;
+        if (trainer->isLocalPlayer)
+            SetKeyInterceptCallback(KeyInterCB_SelfIdle);
+        break;
+    case LINK_KEY_CODE_EXIT_SEAT:
+        if (sPlayerLinkStates[playerId] == PLAYER_LINK_STATE_READY)
+            sPlayerLinkStates[playerId] = PLAYER_LINK_STATE_BUSY;
+        break;
+    }
 }
 
-__attribute__((naked)) void UpdateAllLinkPlayers(u16 *a0, s32 a1)
+static void UpdateAllLinkPlayers(u16 *keys, s32 selfId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r6, #0\n\t"
-        "	add r5, sp, #0x10\n\t"
-        "	mov sb, r5\n\t"
-        "	adds r7, r0, #0\n\t"
-        "_080868B0:\n\t"
-        "	ldrb r4, [r7]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	mov r2, sp\n\t"
-        "	bl LoadCableClubPlayer\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl HandleLinkPlayerKeyInput\n\t"
-        "	ldr r0, _08086900\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	bne _080868E0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetDirectionForDpadKey\n\t"
-        "	mov r1, sb\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080868E0:\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	bl SetPlayerFacingDirection\n\t"
-        "	adds r7, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _080868B0\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086900: .4byte sPlayerLinkStates\n\t"
-        ".syntax divided\n\t"
-    );
+    struct CableClubPlayer trainer;
+    s32 i;
+
+    for (i = 0; i < MAX_LINK_PLAYERS; i++)
+    {
+        u8 key = keys[i];
+        u16 setFacing = FACING_NONE;
+        LoadCableClubPlayer(i, selfId, &trainer);
+        HandleLinkPlayerKeyInput(i, key, &trainer, &setFacing);
+        if (sPlayerLinkStates[i] == PLAYER_LINK_STATE_IDLE)
+            setFacing = GetDirectionForDpadKey(key);
+        SetPlayerFacingDirection(i, setFacing);
+    }
 }
 
-__attribute__((naked)) void UpdateHeldKeyCode(u16 a0)
+static void UpdateHeldKeyCode(u16 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r1, _0808691C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xc\n\t"
-        "	bhi _08086924\n\t"
-        "	ldr r0, _08086920\n\t"
-        "	strh r4, [r0]\n\t"
-        "	b _0808692A\n\t"
-        "	.align 2, 0\n\t"
-        "_0808691C: .4byte 0xFFEF0000\n\t"
-        "_08086920: .4byte gHeldKeyCodeToSend\n\t"
-        "_08086924:\n\t"
-        "	ldr r1, _08086968\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0808692A:\n\t"
-        "	ldr r0, _0808696C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086960\n\t"
-        "	bl GetLinkSendQueueLength\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _08086960\n\t"
-        "	bl IsOverworldLinkActive\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086960\n\t"
-        "	bl IsSendingKeysToLink\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086960\n\t"
-        "	cmp r4, #0x11\n\t"
-        "	blt _08086960\n\t"
-        "	cmp r4, #0x15\n\t"
-        "	ble _0808695A\n\t"
-        "	cmp r4, #0x19\n\t"
-        "	bgt _08086960\n\t"
-        "	cmp r4, #0x18\n\t"
-        "	blt _08086960\n\t"
-        "_0808695A:\n\t"
-        "	ldr r1, _08086968\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08086960:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086968: .4byte gHeldKeyCodeToSend\n\t"
-        "_0808696C: .4byte gWirelessCommType\n\t"
-        ".syntax divided\n\t"
-    );
+    if (key >= LINK_KEY_CODE_EMPTY && key < LINK_KEY_CODE_UNK_8)
+        gHeldKeyCodeToSend = key;
+    else
+        gHeldKeyCodeToSend = LINK_KEY_CODE_EMPTY;
+
+    if (gWirelessCommType != 0
+        && GetLinkSendQueueLength() > 1
+        && IsOverworldLinkActive() == TRUE
+        && IsSendingKeysToLink() == TRUE)
+    {
+        switch (key)
+        {
+        case LINK_KEY_CODE_EMPTY:
+        case LINK_KEY_CODE_DPAD_DOWN:
+        case LINK_KEY_CODE_DPAD_UP:
+        case LINK_KEY_CODE_DPAD_LEFT:
+        case LINK_KEY_CODE_DPAD_RIGHT:
+        case LINK_KEY_CODE_START_BUTTON:
+        case LINK_KEY_CODE_A_BUTTON:
+            gHeldKeyCodeToSend = LINK_KEY_CODE_NULL;
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) u16 KeyInterCB_ReadButtons(u32 key)
+static u16 KeyInterCB_ReadButtons(u32 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _08086984\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086988\n\t"
-        "	movs r0, #0x13\n\t"
-        "	b _080869C8\n\t"
-        "	.align 2, 0\n\t"
-        "_08086984: .4byte gMain\n\t"
-        "_08086988:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086994\n\t"
-        "	movs r0, #0x12\n\t"
-        "	b _080869C8\n\t"
-        "_08086994:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080869A0\n\t"
-        "	movs r0, #0x14\n\t"
-        "	b _080869C8\n\t"
-        "_080869A0:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080869AC\n\t"
-        "	movs r0, #0x15\n\t"
-        "	b _080869C8\n\t"
-        "_080869AC:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080869BA\n\t"
-        "	movs r0, #0x18\n\t"
-        "	b _080869C8\n\t"
-        "_080869BA:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080869C6\n\t"
-        "	movs r0, #0x11\n\t"
-        "	b _080869C8\n\t"
-        "_080869C6:\n\t"
-        "	movs r0, #0x19\n\t"
-        "_080869C8:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_HELD(DPAD_UP))
+        return LINK_KEY_CODE_DPAD_UP;
+    if (JOY_HELD(DPAD_DOWN))
+        return LINK_KEY_CODE_DPAD_DOWN;
+    if (JOY_HELD(DPAD_LEFT))
+        return LINK_KEY_CODE_DPAD_LEFT;
+    if (JOY_HELD(DPAD_RIGHT))
+        return LINK_KEY_CODE_DPAD_RIGHT;
+    if (JOY_NEW(START_BUTTON))
+        return LINK_KEY_CODE_START_BUTTON;
+    if (JOY_NEW(A_BUTTON))
+        return LINK_KEY_CODE_A_BUTTON;
+    return LINK_KEY_CODE_EMPTY;
 }
 
-__attribute__((naked)) u16 GetDirectionForDpadKey(u16 a0)
+static u16 GetDirectionForDpadKey(u16 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	beq _080869F2\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bgt _080869E2\n\t"
-        "	cmp r0, #0x12\n\t"
-        "	beq _080869F6\n\t"
-        "	b _080869FA\n\t"
-        "_080869E2:\n\t"
-        "	cmp r1, #0x14\n\t"
-        "	beq _080869EE\n\t"
-        "	cmp r1, #0x15\n\t"
-        "	bne _080869FA\n\t"
-        "	movs r0, #4\n\t"
-        "	b _080869FC\n\t"
-        "_080869EE:\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080869FC\n\t"
-        "_080869F2:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080869FC\n\t"
-        "_080869F6:\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080869FC\n\t"
-        "_080869FA:\n\t"
-        "	movs r0, #0\n\t"
-        "_080869FC:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (key)
+    {
+    case LINK_KEY_CODE_DPAD_RIGHT:
+        return FACING_RIGHT;
+    case LINK_KEY_CODE_DPAD_LEFT:
+        return FACING_LEFT;
+    case LINK_KEY_CODE_DPAD_UP:
+        return FACING_UP;
+    case LINK_KEY_CODE_DPAD_DOWN:
+        return FACING_DOWN;
+    default:
+        return FACING_NONE;
+    }
 }
 
-
-void ResetPlayerHeldKeys(u16 *keys)
+// Overwrites the keys with 0x11
+static void ResetPlayerHeldKeys(u16 *keys)
 {
     s32 i;
     for (i = 0; i < 4; i++)
@@ -5478,1010 +2506,405 @@ void ResetPlayerHeldKeys(u16 *keys)
 }
 
 
-__attribute__((naked)) u16 KeyInterCB_SelfIdle(u32 key)
+static u16 KeyInterCB_SelfIdle(u32 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl ArePlayerFieldControlsLocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086A28\n\t"
-        "	movs r0, #0x11\n\t"
-        "	b _08086A4A\n\t"
-        "_08086A28:\n\t"
-        "	bl GetLinkRecvQueueLength\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _08086A34\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	b _08086A4A\n\t"
-        "_08086A34:\n\t"
-        "	bl GetLinkSendQueueLength\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _08086A40\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	b _08086A4A\n\t"
-        "_08086A40:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl KeyInterCB_ReadButtons\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "_08086A4A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (ArePlayerFieldControlsLocked() == TRUE)
+        return LINK_KEY_CODE_EMPTY;
+    if (GetLinkRecvQueueLength() > 4)
+        return LINK_KEY_CODE_HANDLE_RECV_QUEUE;
+    if (GetLinkSendQueueLength() <= 4)
+        return KeyInterCB_ReadButtons(key);
+    return LINK_KEY_CODE_HANDLE_SEND_QUEUE;
 }
 
-__attribute__((naked)) u16 KeyInterCB_Idle(u32 key)
+static u16 KeyInterCB_Idle(u32 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl CheckRfuKeepAliveTimer\n\t"
-        "	movs r0, #0x11\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    CheckRfuKeepAliveTimer();
+    return LINK_KEY_CODE_EMPTY;
 }
 
-__attribute__((naked)) u16 KeyInterCB_DeferToEventScript(u32 key)
+// Ignore the player's inputs as long as there is an event script being executed.
+static u16 KeyInterCB_DeferToEventScript(u32 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ArePlayerFieldControlsLocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r4, #0x11\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08086A74\n\t"
-        "	movs r4, #0x1a\n\t"
-        "	ldr r0, _08086A7C\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "_08086A74:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086A7C: .4byte KeyInterCB_Idle + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 retVal;
+    if (ArePlayerFieldControlsLocked() == TRUE)
+    {
+        retVal = LINK_KEY_CODE_EMPTY;
+    }
+    else
+    {
+        retVal = LINK_KEY_CODE_IDLE;
+        SetKeyInterceptCallback(KeyInterCB_Idle);
+    }
+    return retVal;
 }
 
-__attribute__((naked)) u16 KeyInterCB_DeferToRecvQueue(u32 key)
+// Ignore the player's inputs as long as there are events being recived.
+static u16 KeyInterCB_DeferToRecvQueue(u32 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl GetLinkRecvQueueLength\n\t"
-        "	movs r4, #0x11\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _08086A98\n\t"
-        "	movs r4, #0x1a\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	ldr r0, _08086AA0\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "_08086A98:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086AA0: .4byte KeyInterCB_Idle + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 retVal;
+    if (GetLinkRecvQueueLength() >= OVERWORLD_RECV_QUEUE_MAX)
+    {
+        retVal = LINK_KEY_CODE_EMPTY;
+    }
+    else
+    {
+        retVal = LINK_KEY_CODE_IDLE;
+        UnlockPlayerFieldControls();
+        SetKeyInterceptCallback(KeyInterCB_Idle);
+    }
+    return retVal;
 }
 
-__attribute__((naked)) u16 KeyInterCB_DeferToSendQueue(u32 key)
+// Ignore the player's inputs as long as there are events being sent.
+static u16 KeyInterCB_DeferToSendQueue(u32 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl GetLinkSendQueueLength\n\t"
-        "	movs r4, #0x11\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _08086ABC\n\t"
-        "	movs r4, #0x1a\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	ldr r0, _08086AC4\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "_08086ABC:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086AC4: .4byte KeyInterCB_Idle + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 retVal;
+    if (GetLinkSendQueueLength() > 2)
+    {
+        retVal = LINK_KEY_CODE_EMPTY;
+    }
+    else
+    {
+        retVal = LINK_KEY_CODE_IDLE;
+        UnlockPlayerFieldControls();
+        SetKeyInterceptCallback(KeyInterCB_Idle);
+    }
+    return retVal;
 }
 
-__attribute__((naked)) u16 KeyInterCB_ExitingSeat(u32 key)
+static u16 KeyInterCB_ExitingSeat(u32 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl CheckRfuKeepAliveTimer\n\t"
-        "	movs r0, #0x11\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    CheckRfuKeepAliveTimer();
+    return LINK_KEY_CODE_EMPTY;
 }
 
-__attribute__((naked)) u16 KeyInterCB_Ready(u32 keyOrPlayerId)
+static u16 KeyInterCB_Ready(u32 keyOrPlayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _08086AF8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x82\n\t"
-        "	bne _08086B04\n\t"
-        "	ldr r0, _08086AFC\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086B08\n\t"
-        "	ldr r0, _08086B00\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	movs r0, #0x1d\n\t"
-        "	b _08086B0A\n\t"
-        "	.align 2, 0\n\t"
-        "_08086AF8: .4byte sPlayerLinkStates\n\t"
-        "_08086AFC: .4byte gMain\n\t"
-        "_08086B00: .4byte KeyInterCB_ExitingSeat + 1\n\t"
-        "_08086B04:\n\t"
-        "	bl CheckRfuKeepAliveTimer\n\t"
-        "_08086B08:\n\t"
-        "	movs r0, #0x11\n\t"
-        "_08086B0A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sPlayerLinkStates[keyOrPlayerId] == PLAYER_LINK_STATE_READY)
+    {
+        if (JOY_NEW(B_BUTTON))
+        {
+            SetKeyInterceptCallback(KeyInterCB_ExitingSeat);
+            return LINK_KEY_CODE_EXIT_SEAT;
+        }
+        else
+        {
+            return LINK_KEY_CODE_EMPTY;
+        }
+    }
+    else
+    {
+        CheckRfuKeepAliveTimer();
+        return LINK_KEY_CODE_EMPTY;
+    }
 }
 
-__attribute__((naked)) u16 KeyInterCB_SetReady(u32 key)
+static u16 KeyInterCB_SetReady(u32 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086B20\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	movs r0, #0x16\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086B20: .4byte KeyInterCB_Ready + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetKeyInterceptCallback(KeyInterCB_Ready);
+    return LINK_KEY_CODE_READY;
 }
 
-u16 KeyInterCB_SendNothing_2(u32 key)
+static u16 KeyInterCB_SendNothing(u32 key)
 {
-    return 0x11;
-}
-__attribute__((naked)) u16 KeyInterCB_WaitForPlayersToExit(u32 keyOrPlayerId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _08086B54\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x83\n\t"
-        "	beq _08086B38\n\t"
-        "	bl CheckRfuKeepAliveTimer\n\t"
-        "_08086B38:\n\t"
-        "	movs r0, #0x83\n\t"
-        "	bl AreAllPlayersInTradingState\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086B4E\n\t"
-        "	ldr r0, _08086B58\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	ldr r0, _08086B5C\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "_08086B4E:\n\t"
-        "	movs r0, #0x11\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086B54: .4byte sPlayerLinkStates\n\t"
-        "_08086B58: .4byte EventScript_DoLinkRoomExit\n\t"
-        "_08086B5C: .4byte KeyInterCB_SendNothing_2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    return LINK_KEY_CODE_EMPTY;
 }
 
-__attribute__((naked)) u16 KeyInterCB_SendExitRoomKey(u32 key)
+static u16 KeyInterCB_WaitForPlayersToExit(u32 keyOrPlayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086B70\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	movs r0, #0x17\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086B70: .4byte KeyInterCB_WaitForPlayersToExit + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    // keyOrPlayerId could be any keycode. This callback does no sanity checking
+    // on the size of the key. It's assuming that it is being called from
+    // CB1_OverworldLink.
+    if (sPlayerLinkStates[keyOrPlayerId] != PLAYER_LINK_STATE_EXITING_ROOM)
+        CheckRfuKeepAliveTimer();
+    if (AreAllPlayersInLinkState(PLAYER_LINK_STATE_EXITING_ROOM) == TRUE)
+    {
+        ScriptContext_SetupScript(EventScript_DoLinkRoomExit);
+        SetKeyInterceptCallback(KeyInterCB_SendNothing);
+    }
+    return LINK_KEY_CODE_EMPTY;
 }
 
-u16 KeyInterCB_SendNothing(u32 key)
+static u16 KeyInterCB_SendExitRoomKey(u32 key)
 {
-    return 0x11;
-}
-__attribute__((naked)) u32 GetCableClubPartnersReady(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x83\n\t"
-        "	bl IsAnyPlayerInTradingState\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08086BB4\n\t"
-        "	ldr r0, _08086BB8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _08086BBC\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r2, r1\n\t"
-        "	bne _08086B9E\n\t"
-        "	ldr r1, _08086BC0\n\t"
-        "	ldr r0, _08086BC4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x82\n\t"
-        "	bne _08086BD6\n\t"
-        "_08086B9E:\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r0, _08086BC8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08086BCC\n\t"
-        "	ldr r1, _08086BC0\n\t"
-        "	ldr r0, _08086BC4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x81\n\t"
-        "	bne _08086BCC\n\t"
-        "_08086BB4:\n\t"
-        "	movs r0, #2\n\t"
-        "	b _08086BDC\n\t"
-        "	.align 2, 0\n\t"
-        "_08086BB8: .4byte sPlayerKeyInterceptCallback\n\t"
-        "_08086BBC: .4byte KeyInterCB_Ready + 1\n\t"
-        "_08086BC0: .4byte sPlayerLinkStates\n\t"
-        "_08086BC4: .4byte gLocalLinkPlayerId\n\t"
-        "_08086BC8: .4byte KeyInterCB_ExitingSeat + 1\n\t"
-        "_08086BCC:\n\t"
-        "	movs r0, #0x82\n\t"
-        "	bl AreAllPlayersInTradingState\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08086BDA\n\t"
-        "_08086BD6:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08086BDC\n\t"
-        "_08086BDA:\n\t"
-        "	movs r0, #1\n\t"
-        "_08086BDC:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetKeyInterceptCallback(KeyInterCB_WaitForPlayersToExit);
+    return LINK_KEY_CODE_EXIT_ROOM;
 }
 
-__attribute__((naked)) bool32 IsAnyPlayerExitingCableClub(void)
+// Identical to KeyInterCB_SendNothing
+static u16 KeyInterCB_InLinkActivity(u32 key)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x83\n\t"
-        "	bl IsAnyPlayerInTradingState\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    return LINK_KEY_CODE_EMPTY;
 }
 
-__attribute__((naked)) u16 SetInCableClubSeat(void)
+u32 GetCableClubPartnersReady(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086BFC\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086BFC: .4byte KeyInterCB_SetReady + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (IsAnyPlayerInLinkState(PLAYER_LINK_STATE_EXITING_ROOM) == TRUE)
+        return CABLE_SEAT_FAILED;
+    if (sPlayerKeyInterceptCallback == KeyInterCB_Ready && sPlayerLinkStates[gLocalLinkPlayerId] != PLAYER_LINK_STATE_READY)
+        return CABLE_SEAT_WAITING;
+    if (sPlayerKeyInterceptCallback == KeyInterCB_ExitingSeat && sPlayerLinkStates[gLocalLinkPlayerId] == PLAYER_LINK_STATE_BUSY)
+        return CABLE_SEAT_FAILED;
+    if (AreAllPlayersInLinkState(PLAYER_LINK_STATE_READY))
+        return CABLE_SEAT_SUCCESS;
+    return CABLE_SEAT_WAITING;
 }
 
-__attribute__((naked)) u16 SetLinkWaitingForScript(void)
+static bool32 UNUSED IsAnyPlayerExitingCableClub(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086C10\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086C10: .4byte KeyInterCB_DeferToEventScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    return IsAnyPlayerInLinkState(PLAYER_LINK_STATE_EXITING_ROOM);
 }
 
-__attribute__((naked)) u16 QueueExitLinkRoomKey(void)
+u16 SetInCableClubSeat(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086C24\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086C24: .4byte KeyInterCB_SendExitRoomKey + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetKeyInterceptCallback(KeyInterCB_SetReady);
+    return 0;
 }
 
-__attribute__((naked)) u16 SetStartedCableClubActivity(void)
+u16 SetLinkWaitingForScript(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086C38\n\t"
-        "	bl SetKeyInterceptCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086C38: .4byte KeyInterCB_SendNothing + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetKeyInterceptCallback(KeyInterCB_DeferToEventScript);
+    return 0;
 }
 
-__attribute__((naked)) void LoadCableClubPlayer(s32 a0, s32 a1, struct CableClubPlayer *a2)
+// The exit room key will be sent at the next opportunity.
+// The return value is meaningless.
+u16 QueueExitLinkRoomKey(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	strb r4, [r6]\n\t"
-        "	movs r0, #0\n\t"
-        "	cmp r4, r1\n\t"
-        "	bne _08086C4E\n\t"
-        "	movs r0, #1\n\t"
-        "_08086C4E:\n\t"
-        "	strb r0, [r6, #1]\n\t"
-        "	ldr r1, _08086CA0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	strb r0, [r6, #2]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetLinkPlayerFacingDirection\n\t"
-        "	strb r0, [r6, #3]\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl GetLinkPlayerCoords\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r6, #4]\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	strh r0, [r6, #6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetLinkPlayerElevation\n\t"
-        "	strb r0, [r6, #8]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r5, r2]\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086CA0: .4byte gLinkPlayerObjectEvents\n\t"
-        ".syntax divided\n\t"
-    );
+    SetKeyInterceptCallback(KeyInterCB_SendExitRoomKey);
+    return 0;
 }
 
-
-__attribute__((naked)) void sub_08086CA4(void)
+u16 SetStartedCableClubActivity(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08086CB0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08086CB4\n\t"
-        "_08086CB0:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08086CB6\n\t"
-        "_08086CB4:\n\t"
-        "	movs r0, #0\n\t"
-        "_08086CB6:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    SetKeyInterceptCallback(KeyInterCB_InLinkActivity);
+    return 0;
 }
 
-__attribute__((naked)) void sub_08086CBC(void)
+static void LoadCableClubPlayer(s32 linkPlayerId, s32 myPlayerId, struct CableClubPlayer *trainer)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08086CC8\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08086CCC\n\t"
-        "_08086CC8:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08086CCE\n\t"
-        "_08086CCC:\n\t"
-        "	movs r0, #0\n\t"
-        "_08086CCE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 x, y;
+
+    trainer->playerId = linkPlayerId;
+    trainer->isLocalPlayer = (linkPlayerId == myPlayerId) ? 1 : 0;
+    trainer->movementMode = gLinkPlayerObjectEvents[linkPlayerId].movementMode;
+    trainer->facing = GetLinkPlayerFacingDirection(linkPlayerId);
+    GetLinkPlayerCoords(linkPlayerId, &x, &y);
+    trainer->pos.x = x;
+    trainer->pos.y = y;
+    trainer->pos.elevation = GetLinkPlayerElevation(linkPlayerId);
+    trainer->metatileBehavior = MapGridGetMetatileBehaviorAt(x, y);
 }
 
-__attribute__((naked)) const u8 *TryGetTileEventScript(struct CableClubPlayer *a0)
+static bool32 IsCableClubPlayerUnfrozen(struct CableClubPlayer *player)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08086CE6\n\t"
-        "	adds r0, r1, #4\n\t"
-        "	bl GetCoordEventScriptAtMapPosition\n\t"
-        "	b _08086CE8\n\t"
-        "_08086CE6:\n\t"
-        "	movs r0, #0\n\t"
-        "_08086CE8:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 mode = player->movementMode;
+    if (mode == MOVEMENT_MODE_SCRIPTED || mode == MOVEMENT_MODE_FREE)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) bool32 PlayerIsAtSouthExit(struct CableClubPlayer *a0)
+// Identical to IsCableClubPlayerUnfrozen
+static bool32 CanCableClubPlayerPressStart(struct CableClubPlayer *player)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08086CFA\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08086D10\n\t"
-        "_08086CFA:\n\t"
-        "	ldrb r0, [r4, #0xc]\n\t"
-        "	bl MetatileBehavior_IsSouthArrowWarp\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086D10\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086D10\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08086D12\n\t"
-        "_08086D10:\n\t"
-        "	movs r0, #0\n\t"
-        "_08086D12:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 mode = player->movementMode;
+    if (mode == MOVEMENT_MODE_SCRIPTED || mode == MOVEMENT_MODE_FREE)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) const u8 *TryInteractWithPlayer(struct CableClubPlayer *a0)
+static const u8 *TryGetTileEventScript(struct CableClubPlayer *player)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086D2C\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08086D2C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08086DDA\n\t"
-        "_08086D2C:\n\t"
-        "	ldr r0, [r4, #4]\n\t"
-        "	ldr r1, [r4, #8]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r3, _08086D9C\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _08086DA0\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	ands r2, r1\n\t"
-        "	orrs r2, r0\n\t"
-        "	str r2, [sp]\n\t"
-        "	asrs r1, r2, #0x10\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _08086DA4\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [sp]\n\t"
-        "	ldr r2, _08086DA8\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ands r0, r2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	bl GetLinkPlayerIdAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r1, #4\n\t"
-        "	beq _08086DD0\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086D98\n\t"
-        "	ldr r0, _08086DAC\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	beq _08086DB4\n\t"
-        "_08086D98:\n\t"
-        "	ldr r0, _08086DB0\n\t"
-        "	b _08086DDA\n\t"
-        "	.align 2, 0\n\t"
-        "_08086D9C: .4byte gDirectionToVectors\n\t"
-        "_08086DA0: .4byte 0xFFFF0000\n\t"
-        "_08086DA4: .4byte 0x0000FFFF\n\t"
-        "_08086DA8: .4byte 0xFFFFFF00\n\t"
-        "_08086DAC: .4byte sPlayerLinkStates\n\t"
-        "_08086DB0: .4byte CableClub_EventScript_TooBusyToNotice\n\t"
-        "_08086DB4:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl GetLinkTrainerCardColor\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08086DC8\n\t"
-        "	ldr r0, _08086DC4\n\t"
-        "	b _08086DDA\n\t"
-        "	.align 2, 0\n\t"
-        "_08086DC4: .4byte CableClub_EventScript_ReadTrainerCard\n\t"
-        "_08086DC8:\n\t"
-        "	ldr r0, _08086DCC\n\t"
-        "	b _08086DDA\n\t"
-        "	.align 2, 0\n\t"
-        "_08086DCC: .4byte CableClub_EventScript_ReadTrainerCardColored\n\t"
-        "_08086DD0:\n\t"
-        "	ldrb r1, [r4, #0xc]\n\t"
-        "	ldrb r2, [r4, #3]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl GetInteractedLinkPlayerScript\n\t"
-        "_08086DDA:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (player->movementMode != MOVEMENT_MODE_SCRIPTED)
+        return FACING_NONE;
+    return GetCoordEventScriptAtMapPosition(&player->pos);
 }
 
-__attribute__((naked)) u16 GetDirectionForEventScript(const u8 *a0)
+static bool32 PlayerIsAtSouthExit(struct CableClubPlayer *player)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _08086E30\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E2A\n\t"
-        "	ldr r0, _08086E34\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E6C\n\t"
-        "	ldr r0, _08086E38\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E2A\n\t"
-        "	ldr r0, _08086E3C\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E6C\n\t"
-        "	ldr r0, _08086E40\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E2A\n\t"
-        "	ldr r0, _08086E44\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E6C\n\t"
-        "	ldr r0, _08086E48\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E2A\n\t"
-        "	ldr r0, _08086E4C\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E6C\n\t"
-        "	ldr r0, _08086E50\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E2A\n\t"
-        "	ldr r0, _08086E54\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E6C\n\t"
-        "	ldr r0, _08086E58\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08086E5C\n\t"
-        "_08086E2A:\n\t"
-        "	movs r0, #0xa\n\t"
-        "	b _08086E6E\n\t"
-        "	.align 2, 0\n\t"
-        "_08086E30: .4byte EventScript_BattleColosseum_4P_PlayerSpot0\n\t"
-        "_08086E34: .4byte EventScript_BattleColosseum_4P_PlayerSpot1\n\t"
-        "_08086E38: .4byte EventScript_BattleColosseum_4P_PlayerSpot2\n\t"
-        "_08086E3C: .4byte EventScript_BattleColosseum_4P_PlayerSpot3\n\t"
-        "_08086E40: .4byte EventScript_RecordCenter_Spot0\n\t"
-        "_08086E44: .4byte EventScript_RecordCenter_Spot1\n\t"
-        "_08086E48: .4byte EventScript_RecordCenter_Spot2\n\t"
-        "_08086E4C: .4byte EventScript_RecordCenter_Spot3\n\t"
-        "_08086E50: .4byte EventScript_BattleColosseum_2P_PlayerSpot0\n\t"
-        "_08086E54: .4byte EventScript_BattleColosseum_2P_PlayerSpot1\n\t"
-        "_08086E58: .4byte EventScript_TradeCenter_Chair0\n\t"
-        "_08086E5C:\n\t"
-        "	ldr r0, _08086E68\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086E6C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08086E6E\n\t"
-        "	.align 2, 0\n\t"
-        "_08086E68: .4byte EventScript_TradeCenter_Chair1\n\t"
-        "_08086E6C:\n\t"
-        "	movs r0, #9\n\t"
-        "_08086E6E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (player->movementMode != MOVEMENT_MODE_SCRIPTED && player->movementMode != MOVEMENT_MODE_FREE)
+        return FALSE;
+    else if (!MetatileBehavior_IsSouthArrowWarp(player->metatileBehavior))
+        return FALSE;
+    else if (player->facing != DIR_SOUTH)
+        return FALSE;
+    else
+        return TRUE;
 }
 
-__attribute__((naked)) void sub_08086E74(void)
+static const u8 *TryInteractWithPlayer(struct CableClubPlayer *player)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct MapPosition otherPlayerPos;
+    u8 linkPlayerId;
+
+    if (player->movementMode != MOVEMENT_MODE_FREE && player->movementMode != MOVEMENT_MODE_SCRIPTED)
+        return FACING_NONE;
+
+    otherPlayerPos = player->pos;
+    otherPlayerPos.x += gDirectionToVectors[player->facing].x;
+    otherPlayerPos.y += gDirectionToVectors[player->facing].y;
+    otherPlayerPos.elevation = ELEVATION_TRANSITION;
+    linkPlayerId = GetLinkPlayerIdAt(otherPlayerPos.x, otherPlayerPos.y);
+
+    if (linkPlayerId != MAX_LINK_PLAYERS)
+    {
+        if (!player->isLocalPlayer)
+            return CableClub_EventScript_TooBusyToNotice;
+        else if (sPlayerLinkStates[linkPlayerId] != PLAYER_LINK_STATE_IDLE)
+            return CableClub_EventScript_TooBusyToNotice;
+        else if (!GetLinkTrainerCardColor(linkPlayerId))
+            return CableClub_EventScript_ReadTrainerCard;
+        else
+            return CableClub_EventScript_ReadTrainerCardColored;
+    }
+
+    return GetInteractedLinkPlayerScript(&otherPlayerPos, player->metatileBehavior, player->facing);
 }
 
-__attribute__((naked)) void InitLinkRoomStartMenuScript(void)
+// This returns which direction to force the player to look when one of
+// these event scripts runs.
+static u16 GetDirectionForEventScript(const u8 *script)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #6\n\t"
-        "	bl PlaySE\n\t"
-        "	bl ShowStartMenu\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (script == EventScript_BattleColosseum_4P_PlayerSpot0)
+        return FACING_FORCED_RIGHT;
+    else if (script == EventScript_BattleColosseum_4P_PlayerSpot1)
+        return FACING_FORCED_LEFT;
+    else if (script == EventScript_BattleColosseum_4P_PlayerSpot2)
+        return FACING_FORCED_RIGHT;
+    else if (script == EventScript_BattleColosseum_4P_PlayerSpot3)
+        return FACING_FORCED_LEFT;
+    else if (script == EventScript_RecordCenter_Spot0)
+        return FACING_FORCED_RIGHT;
+    else if (script == EventScript_RecordCenter_Spot1)
+        return FACING_FORCED_LEFT;
+    else if (script == EventScript_RecordCenter_Spot2)
+        return FACING_FORCED_RIGHT;
+    else if (script == EventScript_RecordCenter_Spot3)
+        return FACING_FORCED_LEFT;
+    else if (script == EventScript_BattleColosseum_2P_PlayerSpot0)
+        return FACING_FORCED_RIGHT;
+    else if (script == EventScript_BattleColosseum_2P_PlayerSpot1)
+        return FACING_FORCED_LEFT;
+    else if (script == EventScript_TradeCenter_Chair0)
+        return FACING_FORCED_RIGHT;
+    else if (script == EventScript_TradeCenter_Chair1)
+        return FACING_FORCED_LEFT;
+    else
+        return FACING_NONE;
 }
 
-__attribute__((naked)) void RunInteractLocalPlayerScript(const u8 *a0)
+static void InitLinkPlayerQueueScript(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    LockPlayerFieldControls();
 }
 
-__attribute__((naked)) void RunConfirmLeaveCableClubScript(void)
+static void InitLinkRoomStartMenuScript(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #6\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _08086EC8\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086EC8: .4byte EventScript_ConfirmLeaveCableClubRoom\n\t"
-        ".syntax divided\n\t"
-    );
+    PlaySE(SE_WIN_OPEN);
+    ShowStartMenu();
+    LockPlayerFieldControls();
 }
 
-__attribute__((naked)) void sub_08086ECC(const u8 *a0)
+static void RunInteractLocalPlayerScript(const u8 *script)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    PlaySE(SE_SELECT);
+    ScriptContext_SetupScript(script);
+    LockPlayerFieldControls();
 }
 
-__attribute__((naked)) void RunTerminateLinkScript(void)
+static void RunConfirmLeaveCableClubScript(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086EF8\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08086EF8: .4byte EventScript_TerminateLink\n\t"
-        ".syntax divided\n\t"
-    );
+    PlaySE(SE_WIN_OPEN);
+    ScriptContext_SetupScript(EventScript_ConfirmLeaveCableClubRoom);
+    LockPlayerFieldControls();
 }
 
-__attribute__((naked)) bool32 Overworld_IsRecvQueueAtMax(void)
+static void InitMenuBasedScript(const u8 *script)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl IsOverworldLinkActive\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08086F0A\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08086F24\n\t"
-        "_08086F0A:\n\t"
-        "	bl GetLinkRecvQueueLength\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _08086F1C\n\t"
-        "	ldr r1, _08086F18\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08086F20\n\t"
-        "	.align 2, 0\n\t"
-        "_08086F18: .4byte sReceivingFromLink\n\t"
-        "_08086F1C:\n\t"
-        "	ldr r1, _08086F28\n\t"
-        "	movs r0, #0\n\t"
-        "_08086F20:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "_08086F24:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08086F28: .4byte sReceivingFromLink\n\t"
-        ".syntax divided\n\t"
-    );
+    PlaySE(SE_SELECT);
+    ScriptContext_SetupScript(script);
+    LockPlayerFieldControls();
 }
 
-__attribute__((naked)) bool32 Overworld_RecvKeysFromLinkIsRunning(void)
+static void RunTerminateLinkScript(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetLinkRecvQueueLength\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _08086F90\n\t"
-        "	bl IsOverworldLinkActive\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086F90\n\t"
-        "	bl IsSendingKeysToLink\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086F90\n\t"
-        "	ldr r0, _08086F7C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08086F80\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086F78\n\t"
-        "	ldr r0, _08086F84\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08086F90\n\t"
-        "	ldr r0, _08086F88\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	cmp r2, #1\n\t"
-        "	beq _08086F78\n\t"
-        "	ldr r2, _08086F8C\n\t"
-        "	ldrb r1, [r2, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086F90\n\t"
-        "	ldrb r1, [r2, #0xa]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086F90\n\t"
-        "_08086F78:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08086F92\n\t"
-        "	.align 2, 0\n\t"
-        "_08086F7C: .4byte sPlayerKeyInterceptCallback\n\t"
-        "_08086F80: .4byte KeyInterCB_DeferToRecvQueue + 1\n\t"
-        "_08086F84: .4byte KeyInterCB_DeferToEventScript + 1\n\t"
-        "_08086F88: .4byte sReceivingFromLink\n\t"
-        "_08086F8C: .4byte gPaletteFade\n\t"
-        "_08086F90:\n\t"
-        "	movs r0, #0\n\t"
-        "_08086F92:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ScriptContext_SetupScript(EventScript_TerminateLink);
+    LockPlayerFieldControls();
 }
 
-__attribute__((naked)) bool32 Overworld_SendKeysToLinkIsRunning(void)
+bool32 Overworld_IsRecvQueueAtMax(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetLinkSendQueueLength\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _08086FBC\n\t"
-        "	bl IsOverworldLinkActive\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086FBC\n\t"
-        "	bl IsSendingKeysToLink\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08086FBC\n\t"
-        "	ldr r0, _08086FC0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08086FC4\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08086FC8\n\t"
-        "_08086FBC:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08086FCA\n\t"
-        "	.align 2, 0\n\t"
-        "_08086FC0: .4byte sPlayerKeyInterceptCallback\n\t"
-        "_08086FC4: .4byte KeyInterCB_DeferToSendQueue + 1\n\t"
-        "_08086FC8:\n\t"
-        "	movs r0, #1\n\t"
-        "_08086FCA:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!IsOverworldLinkActive())
+        return FALSE;
+    if (GetLinkRecvQueueLength() >= OVERWORLD_RECV_QUEUE_MAX)
+        sReceivingFromLink = TRUE;
+    else
+        sReceivingFromLink = FALSE;
+    return sReceivingFromLink;
 }
 
-__attribute__((naked)) bool32 IsSendingKeysOverCable(void)
+bool32 Overworld_RecvKeysFromLinkIsRunning(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08086FE8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08086FEC\n\t"
-        "	bl IsSendingKeysToLink\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08086FEC\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08086FEE\n\t"
-        "	.align 2, 0\n\t"
-        "_08086FE8: .4byte gWirelessCommType\n\t"
-        "_08086FEC:\n\t"
-        "	movs r0, #0\n\t"
-        "_08086FEE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 temp;
+
+    if (GetLinkRecvQueueLength() < OVERWORLD_RECV_QUEUE_MAX - 1)
+        return FALSE;
+    else if (IsOverworldLinkActive() != TRUE)
+        return FALSE;
+    else if (IsSendingKeysToLink() != TRUE)
+        return FALSE;
+    else if (sPlayerKeyInterceptCallback == KeyInterCB_DeferToRecvQueue)
+        return TRUE;
+    else if (sPlayerKeyInterceptCallback != KeyInterCB_DeferToEventScript)
+        return FALSE;
+
+    temp = sReceivingFromLink;
+    sReceivingFromLink = FALSE;
+
+    if (temp == TRUE)
+        return TRUE;
+    else if (gPaletteFade.active && gPaletteFade.softwareFadeFinishing)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) u32 GetLinkSendQueueLength(void)
+bool32 Overworld_SendKeysToLinkIsRunning(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08087008\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08087014\n\t"
-        "	ldr r0, _0808700C\n\t"
-        "	ldr r1, _08087010\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _0808701C\n\t"
-        "	.align 2, 0\n\t"
-        "_08087008: .4byte gWirelessCommType\n\t"
-        "_0808700C: .4byte gLink\n\t"
-        "_08087010: .4byte 0x00000339\n\t"
-        "_08087014:\n\t"
-        "	ldr r0, _08087020\n\t"
-        "	ldr r1, _08087024\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_0808701C:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08087020: .4byte gRfu\n\t"
-        "_08087024: .4byte 0x000008D2\n\t"
-        ".syntax divided\n\t"
-    );
+    if (GetLinkSendQueueLength() < 2)
+        return FALSE;
+    else if (IsOverworldLinkActive() != TRUE)
+        return FALSE;
+    else if (IsSendingKeysToLink() != TRUE)
+        return FALSE;
+    else if (sPlayerKeyInterceptCallback == KeyInterCB_DeferToSendQueue)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-void ZeroLinkPlayerObjectEvent(struct LinkPlayerObjectEvent *linkPlayerObjEvent)
+bool32 IsSendingKeysOverCable(void)
+{
+    if (gWirelessCommType != 0)
+        return FALSE;
+    else if (!IsSendingKeysToLink())
+        return FALSE;
+    else
+        return TRUE;
+}
+
+static u32 GetLinkSendQueueLength(void)
+{
+    if (gWirelessCommType != 0)
+        return gRfu.sendQueue.count;
+    else
+        return gLink.sendQueue.count;
+}
+
+static void ZeroLinkPlayerObjectEvent(struct LinkPlayerObjectEvent *linkPlayerObjEvent)
 {
     memset(linkPlayerObjEvent, 0, sizeof(struct LinkPlayerObjectEvent));
 }
@@ -6491,223 +2914,73 @@ void ClearLinkPlayerObjectEvents(void)
     memset(gLinkPlayerObjectEvents, 0, sizeof(gLinkPlayerObjectEvents));
 }
 
-__attribute__((naked)) void ZeroEventObject(void)
+static void ZeroObjectEvent(struct ObjectEvent *objEvent)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x24\n\t"
-        "	bl memset\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    memset(objEvent, 0, sizeof(struct ObjectEvent));
 }
 
+// Note: Emerald reuses the direction and range variables during Link mode
+// as special gender and direction values. The types and placement
+// conflict with the usual Event Object struct, thus the definitions.
+#define linkGender(obj) obj->singleMovementActive
+// not even one can reference *byte* aligned bitfield members...
+#define linkDirection(obj) ((u8 *)obj)[offsetof(typeof(*obj), range)] // -> rangeX
 
-__attribute__((naked)) void SpawnLinkPlayerEventObject(void)
+static void SpawnLinkPlayerObjectEvent(u8 linkPlayerId, s16 x, s16 y, u8 gender)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	mov sb, r1\n\t"
-        "	mov sl, r2\n\t"
-        "	mov r8, r3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov sl, r1\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	bl GetFirstInactiveEventObjectId\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r4, r7, #2\n\t"
-        "	ldr r0, _080870F8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r5, r6, #3\n\t"
-        "	adds r5, r5, r6\n\t"
-        "	lsls r5, r5, #2\n\t"
-        "	ldr r0, _080870FC\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ZeroLinkPlayerObjectEvent\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ZeroEventObject\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r7, [r4, #1]\n\t"
-        "	strb r6, [r4, #2]\n\t"
-        "	strb r2, [r4, #3]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	orrs r0, r1\n\t"
-        "	mov r2, r8\n\t"
-        "	ands r2, r1\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r5]\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r5, #0x19]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strb r0, [r5, #4]\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	mov sl, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	mov r2, sl\n\t"
-        "	bl InitLinkPlayerObjectEventPos\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080870F8: .4byte gLinkPlayerObjectEvents\n\t"
-        "_080870FC: .4byte gObjectEvents\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 objEventId = GetFirstInactiveObjectEventId();
+    struct LinkPlayerObjectEvent *linkPlayerObjEvent = &gLinkPlayerObjectEvents[linkPlayerId];
+    struct ObjectEvent *objEvent = &gObjectEvents[objEventId];
+
+    ZeroLinkPlayerObjectEvent(linkPlayerObjEvent);
+    ZeroObjectEvent(objEvent);
+
+    linkPlayerObjEvent->active = TRUE;
+    linkPlayerObjEvent->linkPlayerId = linkPlayerId;
+    linkPlayerObjEvent->objEventId = objEventId;
+    linkPlayerObjEvent->movementMode = MOVEMENT_MODE_FREE;
+
+    objEvent->active = TRUE;
+    linkGender(objEvent) = gender;
+    linkDirection(objEvent) = DIR_NORTH;
+    objEvent->spriteId = MAX_SPRITES;
+
+    InitLinkPlayerObjectEventPos(objEvent, x, y);
 }
 
-__attribute__((naked)) void InitLinkPlayerObjectEventPos(struct ObjectEvent *a0, s16 a1, s16 a2)
+static void InitLinkPlayerObjectEventPos(struct ObjectEvent *objEvent, s16 x, s16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	strh r1, [r4, #0x12]\n\t"
-        "	strh r0, [r4, #0x14]\n\t"
-        "	strh r1, [r4, #0x16]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0xc\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0xe\n\t"
-        "	bl SetSpritePosToMapCoords\n\t"
-        "	ldrh r0, [r4, #0xc]\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl EventObjectUpdateZCoord\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    objEvent->currentCoords.x = x;
+    objEvent->currentCoords.y = y;
+    objEvent->previousCoords.x = x;
+    objEvent->previousCoords.y = y;
+    SetSpritePosToMapCoords(x, y, &objEvent->initialCoords.x, &objEvent->initialCoords.y);
+    objEvent->initialCoords.x += 8;
+    ObjectEventUpdateElevation(objEvent);
 }
 
-__attribute__((naked)) void SetLinkPlayerObjectRange(u8 linkPlayerId, u8 dir)
+static void UNUSED SetLinkPlayerObjectRange(u8 linkPlayerId, u8 dir)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r2, r1, #0x18\n\t"
-        "	ldr r1, _08087168\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08087162\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _0808716C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r2, [r1, #0x19]\n\t"
-        "_08087162:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08087168: .4byte gLinkPlayerObjectEvents\n\t"
-        "_0808716C: .4byte gObjectEvents\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gLinkPlayerObjectEvents[linkPlayerId].active)
+    {
+        u8 objEventId = gLinkPlayerObjectEvents[linkPlayerId].objEventId;
+        struct ObjectEvent *objEvent = &gObjectEvents[objEventId];
+        linkDirection(objEvent) = dir;
+    }
 }
 
-__attribute__((naked)) void DestroyLinkPlayerObject(u8 linkPlayerId)
+static void UNUSED DestroyLinkPlayerObject(u8 linkPlayerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	ldr r1, _080871B0\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080871B4\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	beq _0808719C\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080871B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySprite\n\t"
-        "_0808719C:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	subs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080871B0: .4byte gLinkPlayerObjectEvents\n\t"
-        "_080871B4: .4byte gObjectEvents\n\t"
-        "_080871B8: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    struct LinkPlayerObjectEvent *linkPlayerObjEvent = &gLinkPlayerObjectEvents[linkPlayerId];
+    u8 objEventId = linkPlayerObjEvent->objEventId;
+    struct ObjectEvent *objEvent = &gObjectEvents[objEventId];
+    if (objEvent->spriteId != MAX_SPRITES)
+        DestroySprite(&gSprites[objEvent->spriteId]);
+    linkPlayerObjEvent->active = 0;
+    objEvent->active = 0;
 }
 
+// Returns the spriteId corresponding to this player.
 static u8 GetSpriteForLinkedPlayer(u8 linkPlayerId)
 {
     u8 objEventId = gLinkPlayerObjectEvents[linkPlayerId].objEventId;
@@ -6744,10 +3017,9 @@ static s16 UNUSED GetLinkPlayerObjectStepTimer(u8 linkPlayerId)
     return 16 - (s8)objEvent->directionSequenceIndex;
 }
 
-u8 GetLinkPlayerIdAt(s16 x, s16 y)
+static u8 GetLinkPlayerIdAt(s16 x, s16 y)
 {
     u8 i;
-
     for (i = 0; i < MAX_LINK_PLAYERS; i++)
     {
         if (gLinkPlayerObjectEvents[i].active
@@ -6758,548 +3030,182 @@ u8 GetLinkPlayerIdAt(s16 x, s16 y)
                 return i;
         }
     }
-    return MAX_LINK_PLAYERS;
+    return 4;
 }
 
-__attribute__((naked)) void SetPlayerFacingDirection(u8 a0, u8 a1)
+static void SetPlayerFacingDirection(u8 linkPlayerId, u8 facing)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	ldr r1, _08087300\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08087304\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0808732C\n\t"
-        "	cmp r3, #0xa\n\t"
-        "	bls _08087308\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _0808732C\n\t"
-        "	.align 2, 0\n\t"
-        "_08087300: .4byte gLinkPlayerObjectEvents\n\t"
-        "_08087304: .4byte gObjectEvents\n\t"
-        "_08087308:\n\t"
-        "	ldr r4, _08087334\n\t"
-        "	ldr r1, _08087338\n\t"
-        "	ldrb r0, [r5, #3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl _call_via_r3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl _call_via_r2\n\t"
-        "_0808732C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08087334: .4byte sMovementStatusHandler\n\t"
-        "_08087338: .4byte sLinkPlayerMovementModes\n\t"
-        ".syntax divided\n\t"
-    );
+    struct LinkPlayerObjectEvent *linkPlayerObjEvent = &gLinkPlayerObjectEvents[linkPlayerId];
+    u8 objEventId = linkPlayerObjEvent->objEventId;
+    struct ObjectEvent *objEvent = &gObjectEvents[objEventId];
+
+    if (!linkPlayerObjEvent->active)
+        return;
+
+    if (facing > FACING_FORCED_RIGHT)
+    {
+        objEvent->triggerGroundEffectsOnMove = TRUE;
+        return;
+    }
+
+    sMovementStatusHandler[sLinkPlayerMovementModes[linkPlayerObjEvent->movementMode](
+        linkPlayerObjEvent, objEvent, facing)](linkPlayerObjEvent, objEvent);
 }
 
-__attribute__((naked)) u8 MovementEventModeCB_Normal(struct LinkPlayerObjectEvent *a0, struct ObjectEvent *a1, u8 a2)
+static u8 MovementEventModeCB_Normal(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent, u8 dir)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r4, _08087358\n\t"
-        "	lsls r3, r2, #2\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldr r3, [r3]\n\t"
-        "	bl _call_via_r3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08087358: .4byte sLinkPlayerFacingHandlers\n\t"
-        ".syntax divided\n\t"
-    );
+    return sLinkPlayerFacingHandlers[dir](linkPlayerObjEvent, objEvent, dir);
 }
 
-u8 MovementEventModeCB_Ignored(struct LinkPlayerObjectEvent *a0, struct ObjectEvent *a1, u8 a2)
+static u8 MovementEventModeCB_Ignored(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent, u8 dir)
 {
-    return 1;
-}
-__attribute__((naked)) u8 MovementEventModeCB_Scripted(struct LinkPlayerObjectEvent *a0, struct ObjectEvent *a1, u8 a2)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r4, _0808737C\n\t"
-        "	lsls r3, r2, #2\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldr r3, [r3]\n\t"
-        "	bl _call_via_r3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0808737C: .4byte sLinkPlayerFacingHandlers\n\t"
-        ".syntax divided\n\t"
-    );
+    return FACING_UP;
 }
 
-u8 FacingHandler_DoNothing(struct LinkPlayerObjectEvent *a0, struct ObjectEvent *a1, u8 a2)
+// Identical to MovementEventModeCB_Normal
+static u8 MovementEventModeCB_Scripted(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent, u8 dir)
 {
-    return 0;
-}
-__attribute__((naked)) u8 FacingHandler_DpadMovement(struct LinkPlayerObjectEvent *a0, struct ObjectEvent *a1, u8 a2)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r5, #0x19]\n\t"
-        "	bl FlipVerticalAndClearForced\n\t"
-        "	strb r0, [r5, #0x19]\n\t"
-        "	ldrb r1, [r5, #0x19]\n\t"
-        "	mov r6, sp\n\t"
-        "	adds r6, #2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl ObjectEventMoveDestCoords\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	ldrb r1, [r5, #0x19]\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r2, r3]\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r3, [r6, r4]\n\t"
-        "	bl LinkPlayerGetCollision\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080873E2\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x21\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strb r0, [r1]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r6, r3]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ShiftEventObjectCoords\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl EventObjectUpdateZCoord\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080873E4\n\t"
-        "_080873E2:\n\t"
-        "	movs r0, #0\n\t"
-        "_080873E4:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    return sLinkPlayerFacingHandlers[dir](linkPlayerObjEvent, objEvent, dir);
 }
 
-bool8 FacingHandler_ForcedFacingChange(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent, u8 dir)
+static bool8 FacingHandler_DoNothing(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent, u8 dir)
+{
+    return FALSE;
+}
+
+static bool8 FacingHandler_DpadMovement(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent, u8 dir)
+{
+    s16 x, y;
+
+    linkDirection(objEvent) = FlipVerticalAndClearForced(dir, linkDirection(objEvent));
+    ObjectEventMoveDestCoords(objEvent, linkDirection(objEvent), &x, &y);
+
+    if (LinkPlayerGetCollision(linkPlayerObjEvent->objEventId, linkDirection(objEvent), x, y))
+    {
+        return FALSE;
+    }
+    else
+    {
+        objEvent->directionSequenceIndex = 16;
+        ShiftObjectEventCoords(objEvent, x, y);
+        ObjectEventUpdateElevation(objEvent);
+        return TRUE;
+    }
+}
+
+static bool8 FacingHandler_ForcedFacingChange(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent, u8 dir)
 {
     linkDirection(objEvent) = FlipVerticalAndClearForced(dir, linkDirection(objEvent));
     return FALSE;
 }
 
-
-void MovementStatusHandler_EnterFreeMode(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent)
+// This is called every time a free movement happens. Most of the time it's a No-Op.
+static void MovementStatusHandler_EnterFreeMode(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent)
 {
     linkPlayerObjEvent->movementMode = MOVEMENT_MODE_FREE;
 }
 
-
-__attribute__((naked)) void MovementStatusHandler_TryAdvanceScript(struct LinkPlayerObjectEvent *a0, struct ObjectEvent *a1)
+static void MovementStatusHandler_TryAdvanceScript(struct LinkPlayerObjectEvent *linkPlayerObjEvent, struct ObjectEvent *objEvent)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r5, #0x21\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r5]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r6, #3]\n\t"
-        "	ldrb r0, [r4, #0x19]\n\t"
-        "	adds r1, #0xc\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0xe\n\t"
-        "	bl MoveCoords\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0808743C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ShiftStillObjectEventCoords\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r6, #3]\n\t"
-        "_0808743C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    objEvent->directionSequenceIndex--;
+    linkPlayerObjEvent->movementMode = MOVEMENT_MODE_FROZEN;
+    MoveCoords(linkDirection(objEvent), &objEvent->initialCoords.x, &objEvent->initialCoords.y);
+    if (!objEvent->directionSequenceIndex)
+    {
+        ShiftStillObjectEventCoords(objEvent);
+        linkPlayerObjEvent->movementMode = MOVEMENT_MODE_SCRIPTED;
+    }
 }
 
-__attribute__((naked)) u8 FlipVerticalAndClearForced(u8 a0, u8 a1)
+// Flip Up/Down facing codes. If newFacing doesn't specify a direction, default
+// to oldFacing. Note that this clears also the "FORCED" part of the facing code,
+// even for Left/Right codes.
+static u8 FlipVerticalAndClearForced(u8 newFacing, u8 oldFacing)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r2, r1, #0x18\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #9\n\t"
-        "	bhi _0808749C\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08087460\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08087460: .4byte _08087464\n\t"
-        "_08087464: @ jump table\n\t"
-        "	.4byte _0808748C @ case 0\n\t"
-        "	.4byte _08087490 @ case 1\n\t"
-        "	.4byte _08087494 @ case 2\n\t"
-        "	.4byte _08087498 @ case 3\n\t"
-        "	.4byte _0808749C @ case 4\n\t"
-        "	.4byte _0808749C @ case 5\n\t"
-        "	.4byte _0808748C @ case 6\n\t"
-        "	.4byte _08087490 @ case 7\n\t"
-        "	.4byte _08087494 @ case 8\n\t"
-        "	.4byte _08087498 @ case 9\n\t"
-        "_0808748C:\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0808749E\n\t"
-        "_08087490:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0808749E\n\t"
-        "_08087494:\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0808749E\n\t"
-        "_08087498:\n\t"
-        "	movs r0, #4\n\t"
-        "	b _0808749E\n\t"
-        "_0808749C:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "_0808749E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (newFacing)
+    {
+    case FACING_UP:
+    case FACING_FORCED_UP:
+        return DIR_NORTH;
+    case FACING_DOWN:
+    case FACING_FORCED_DOWN:
+        return DIR_SOUTH;
+    case FACING_LEFT:
+    case FACING_FORCED_LEFT:
+        return DIR_WEST;
+    case FACING_RIGHT:
+    case FACING_FORCED_RIGHT:
+        return DIR_EAST;
+    }
+    return oldFacing;
 }
 
-__attribute__((naked)) u8 LinkPlayerGetCollision(u8 a0, u8 a1, s16 a2, s16 a3)
+static u8 LinkPlayerGetCollision(u8 selfObjEventId, u8 direction, s16 x, s16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	mov ip, r2\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _08087508\n\t"
-        "	mov sb, r0\n\t"
-        "	lsrs r2, r3, #0x10\n\t"
-        "	mov sl, r2\n\t"
-        "	asrs r6, r3, #0x10\n\t"
-        "_080874C8:\n\t"
-        "	mov r7, ip\n\t"
-        "	lsls r3, r7, #0x10\n\t"
-        "	mov r0, sl\n\t"
-        "	lsls r5, r0, #0x10\n\t"
-        "	cmp r4, r8\n\t"
-        "	beq _0808750C\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	movs r7, #0x10\n\t"
-        "	ldrsh r0, [r1, r7]\n\t"
-        "	asrs r2, r3, #0x10\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _080874F0\n\t"
-        "	movs r7, #0x12\n\t"
-        "	ldrsh r0, [r1, r7]\n\t"
-        "	cmp r0, r6\n\t"
-        "	beq _08087502\n\t"
-        "_080874F0:\n\t"
-        "	movs r7, #0x14\n\t"
-        "	ldrsh r0, [r1, r7]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0808750C\n\t"
-        "	movs r0, #0x16\n\t"
-        "	ldrsh r1, [r1, r0]\n\t"
-        "	asrs r0, r5, #0x10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0808750C\n\t"
-        "_08087502:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08087522\n\t"
-        "	.align 2, 0\n\t"
-        "_08087508: .4byte gObjectEvents\n\t"
-        "_0808750C:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	bls _080874C8\n\t"
-        "	asrs r0, r3, #0x10\n\t"
-        "	asrs r1, r5, #0x10\n\t"
-        "	bl MapGridGetCollisionAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_08087522:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    for (i = 0; i < OBJECT_EVENTS_COUNT; i++)
+    {
+        if (i != selfObjEventId)
+        {
+            if ((gObjectEvents[i].currentCoords.x == x && gObjectEvents[i].currentCoords.y == y)
+             || (gObjectEvents[i].previousCoords.x == x && gObjectEvents[i].previousCoords.y == y))
+            {
+                return 1;
+            }
+        }
+    }
+    return MapGridGetCollisionAt(x, y);
 }
 
-__attribute__((naked)) void CreateLinkPlayerSprite(u8 a0, u8 a1)
+static void CreateLinkPlayerSprite(u8 linkPlayerId, u8 gameVersion)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	ldr r0, _08087564\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08087568\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080875DE\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080875BA\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0808756C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08087564: .4byte gLinkPlayerObjectEvents\n\t"
-        "_08087568: .4byte gObjectEvents\n\t"
-        "_0808756C: .4byte _08087570\n\t"
-        "_08087570: @ jump table\n\t"
-        "	.4byte _08087590 @ case 0\n\t"
-        "	.4byte _08087590 @ case 1\n\t"
-        "	.4byte _0808759C @ case 2\n\t"
-        "	.4byte _08087584 @ case 3\n\t"
-        "	.4byte _08087584 @ case 4\n\t"
-        "_08087584:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	bl GetFRLGAvatarGraphicsIdByGender\n\t"
-        "	b _080875A8\n\t"
-        "_08087590:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	bl GetRSAvatarGraphicsIdByGender\n\t"
-        "	b _080875A8\n\t"
-        "_0808759C:\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r1, r1, #0x1e\n\t"
-        "	lsrs r1, r1, #0x1f\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetRivalAvatarGraphicsIdByStateIdAndGender\n\t"
-        "_080875A8:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080875E8\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddPseudoEventObject\n\t"
-        "	strb r0, [r4, #4]\n\t"
-        "_080875BA:\n\t"
-        "	ldrb r1, [r4, #4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080875EC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r2, #2\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r3]\n\t"
-        "	strh r5, [r0, #0x2e]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r4]\n\t"
-        "_080875DE:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080875E8: .4byte SpriteCB_LinkPlayer + 1\n\t"
-        "_080875EC: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    struct LinkPlayerObjectEvent *linkPlayerObjEvent = &gLinkPlayerObjectEvents[linkPlayerId];
+    u8 objEventId = linkPlayerObjEvent->objEventId;
+    struct ObjectEvent *objEvent = &gObjectEvents[objEventId];
+    struct Sprite *sprite;
+
+    if (linkPlayerObjEvent->active)
+    {
+        switch (gameVersion)
+        {
+        case VERSION_FIRE_RED:
+        case VERSION_LEAF_GREEN:
+            objEvent->spriteId = CreateObjectGraphicsSprite(GetFRLGAvatarGraphicsIdByGender(linkGender(objEvent)), SpriteCB_LinkPlayer, 0, 0, 0);
+            break;
+        case VERSION_RUBY:
+        case VERSION_SAPPHIRE:
+            objEvent->spriteId = CreateObjectGraphicsSprite(GetRSAvatarGraphicsIdByGender(linkGender(objEvent)), SpriteCB_LinkPlayer, 0, 0, 0);
+            break;
+        case VERSION_EMERALD:
+            objEvent->spriteId = CreateObjectGraphicsSprite(GetRivalAvatarGraphicsIdByStateIdAndGender(PLAYER_AVATAR_STATE_NORMAL, linkGender(objEvent)), SpriteCB_LinkPlayer, 0, 0, 0);
+            break;
+        }
+
+        sprite = &gSprites[objEvent->spriteId];
+        sprite->coordOffsetEnabled = TRUE;
+        sprite->data[0] = linkPlayerId;
+        objEvent->triggerGroundEffectsOnMove = FALSE;
+    }
 }
 
-__attribute__((naked)) void SpriteCB_LinkPlayer(struct Sprite *sprite)
+static void SpriteCB_LinkPlayer(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	ldrsh r4, [r5, r0]\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	ldr r0, _08087654\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08087658\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	ldrh r0, [r6, #0xc]\n\t"
-        "	strh r0, [r5, #0x20]\n\t"
-        "	ldrh r0, [r6, #0xe]\n\t"
-        "	strh r0, [r5, #0x22]\n\t"
-        "	ldrb r0, [r6, #0xb]\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SetObjectSubpriorityByElevation\n\t"
-        "	ldrb r0, [r6, #0xb]\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	bl ElevationToPriority\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r2, [r5, #5]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r5, #5]\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0808765C\n\t"
-        "	ldrb r0, [r6, #0x19]\n\t"
-        "	bl GetJumpInPlaceMovementAction\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _0808766E\n\t"
-        "	.align 2, 0\n\t"
-        "_08087654: .4byte gLinkPlayerObjectEvents\n\t"
-        "_08087658: .4byte gObjectEvents\n\t"
-        "_0808765C:\n\t"
-        "	ldrb r0, [r6, #0x19]\n\t"
-        "	bl GetJumpInPlaceTurnAroundMovementAction\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StartSpriteAnimIfDifferent\n\t"
-        "_0808766E:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl UpdateObjectEventSpriteInvisibility\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080876A0\n\t"
-        "	ldrh r0, [r5, #0x3c]\n\t"
-        "	movs r1, #4\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	lsrs r1, r1, #0x12\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldrh r0, [r5, #0x3c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #0x3c]\n\t"
-        "_080876A0:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct LinkPlayerObjectEvent *linkPlayerObjEvent = &gLinkPlayerObjectEvents[sprite->data[0]];
+    struct ObjectEvent *objEvent = &gObjectEvents[linkPlayerObjEvent->objEventId];
+    sprite->x = objEvent->initialCoords.x;
+    sprite->y = objEvent->initialCoords.y;
+    SetObjectSubpriorityByElevation(objEvent->previousElevation, sprite, 1);
+    sprite->oam.priority = ElevationToPriority(objEvent->previousElevation);
+
+    if (linkPlayerObjEvent->movementMode == MOVEMENT_MODE_FREE)
+        StartSpriteAnim(sprite, GetFaceDirectionAnimNum(linkDirection(objEvent)));
+    else
+        StartSpriteAnimIfDifferent(sprite, GetMoveDirectionAnimNum(linkDirection(objEvent)));
+
+    UpdateObjectEventSpriteInvisibility(sprite, FALSE);
+    if (objEvent->triggerGroundEffectsOnMove)
+    {
+        sprite->invisible = ((sprite->data[7] & 4) >> 2);
+        sprite->data[7]++;
+    }
 }

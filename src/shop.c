@@ -2258,7 +2258,7 @@ __attribute__((naked)) void BuyMenuDrawEventObjects(void)
         "	str r0, [sp]\n\t"
         "	adds r0, r4, #0\n\t"
         "	ldr r1, _080DFF50\n\t"
-        "	bl AddPseudoEventObject\n\t"
+        "	bl CreateObjectGraphicsSprite\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r4, r0, #0x18\n\t"
         "	adds r6, r4, #0\n\t"

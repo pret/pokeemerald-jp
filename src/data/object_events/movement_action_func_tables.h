@@ -428,7 +428,6 @@ extern const MovementActionFunc gMovementActionFuncs_LockAnim[];
 extern const MovementActionFunc gMovementActionFuncs_UnlockAnim[];
 extern const MovementActionFunc gMovementActionFuncs_FlyUp[];
 extern const MovementActionFunc gMovementActionFuncs_FlyDown[];
-extern u8 GetJumpInPlaceTurnAroundMovementAction(u32 direction);
 extern u8 GetJumpSpecialMovementAction(u32 direction);
 extern u8 GetPlayerRunMovementAction(u32 direction);
 
@@ -620,7 +619,7 @@ const MovementActionFunc gMovementActionFuncs_FaceRight[] =
 
 static u8 (*const sDirectionAnimFuncsBySpeed[])(u8) =
 {
-    GetJumpInPlaceTurnAroundMovementAction,
+    GetMoveDirectionAnimNum,
     GetMoveDirectionFastAnimNum,
     GetMoveDirectionFastAnimNum,
     GetJumpSpecialMovementAction,

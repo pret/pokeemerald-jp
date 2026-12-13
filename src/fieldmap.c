@@ -29,10 +29,11 @@ EWRAM_DATA static u16 ALIGNED(4) sBackupMapData[MAX_MAP_DATA_SIZE] = {0};
 EWRAM_DATA struct MapHeader gMapHeader = {0};
 EWRAM_DATA struct Camera gCamera = {0};
 EWRAM_DATA static struct ConnectionFlags sMapConnectionFlags = {0};
-EWRAM_DATA static u32 UNUSED sFiller = 0;
+EWRAM_DATA static u32 UNUSED sFiller = 0; // without this, the next file won't align properly
+
 COMMON_DATA ALIGNED(16) struct BackupMapLayout gBackupMapLayout = {0};
+
 static const struct ConnectionFlags sDummyConnectionFlags = {0};
-STATIC_ASSERT(sizeof(struct ConnectionFlags) == 4, MapConnectionFlagsJpCopyLayout);
 
 static void InitMapLayoutData(const struct MapHeader *mapHeader);
 static void InitBackupMapLayoutData(const u16 *map, u16 width, u16 height);
@@ -43,9 +44,9 @@ static void FillEastConnection(struct MapHeader const *mapHeader, struct MapHead
 static void InitBackupMapLayoutConnections(const struct MapHeader *mapHeader);
 static void LoadSavedMapView(void);
 static bool8 SkipCopyingMetatileFromSavedMap(u16 *mapBlock, u16 mapWidth, u8 yMode);
-const struct MapConnection *GetIncomingConnection(u8 direction, s32 x, s32 y);
-bool8 IsPosInIncomingConnectingMap(u8 direction, s32 x, s32 y, const struct MapConnection *connection);
-bool8 IsCoordInIncomingConnectingMap(s32 coord, s32 srcMax, s32 destMax, s32 offset);
+static const struct MapConnection *GetIncomingConnection(u8 direction, s32 x, s32 y);
+static bool8 IsPosInIncomingConnectingMap(u8 direction, s32 x, s32 y, const struct MapConnection *connection);
+static bool8 IsCoordInIncomingConnectingMap(s32 coord, s32 srcMax, s32 destMax, s32 offset);
 
 #define GetBorderBlockAt(x, y) (gMapHeader.mapLayout->border[((x + 1) & 1) + (((y + 1) & 1) << 1)] | MAPGRID_IMPASSABLE)
 
@@ -155,7 +156,7 @@ static void InitBackupMapLayoutConnections(const struct MapHeader *mapHeader)
     }
 }
 
-void FillConnection(s32 x, s32 y, const struct MapHeader *connectedMapHeader, s32 x2, s32 y2, s32 width, s32 height)
+static void FillConnection(s32 x, s32 y, const struct MapHeader *connectedMapHeader, s32 x2, s32 y2, s32 width, s32 height)
 {
     s32 i;
     const u16 *src;
@@ -469,7 +470,7 @@ static void LoadSavedMapView(void)
     ClearSavedMapView();
 }
 
-void MoveMapViewToBackup(u8 direction)
+static void MoveMapViewToBackup(u8 direction)
 {
     s32 width;
     s32 x0, y0;
@@ -478,7 +479,7 @@ void MoveMapViewToBackup(u8 direction)
     s32 i, j;
 
     u16 *mapView = gSaveBlock1Ptr->mapView;
-    
+
     width = gBackupMapLayout.width;
     i = 0;
     j = 0;
@@ -574,7 +575,7 @@ bool32 CanCameraMoveInDirection(s32 direction)
     return TRUE;
 }
 
-void SetPositionFromConnection(const struct MapConnection *connection, s32 direction, s32 x, s32 y)
+static void SetPositionFromConnection(const struct MapConnection *connection, s32 direction, s32 x, s32 y)
 {
     struct MapHeader const *mapHeader;
     mapHeader = GetMapHeaderFromConnection(connection);
@@ -630,7 +631,7 @@ bool8 CameraMove(s32 x, s32 y)
     return gCamera.active;
 }
 
-const struct MapConnection *GetIncomingConnection(u8 direction, s32 x, s32 y)
+static const struct MapConnection *GetIncomingConnection(u8 direction, s32 x, s32 y)
 {
     s32 count;
     s32 i;
@@ -651,7 +652,7 @@ const struct MapConnection *GetIncomingConnection(u8 direction, s32 x, s32 y)
     return NULL;
 }
 
-bool8 IsPosInIncomingConnectingMap(u8 direction, s32 x, s32 y, const struct MapConnection *connection)
+static bool8 IsPosInIncomingConnectingMap(u8 direction, s32 x, s32 y, const struct MapConnection *connection)
 {
     struct MapHeader const *mapHeader;
     mapHeader = GetMapHeaderFromConnection(connection);
@@ -667,7 +668,7 @@ bool8 IsPosInIncomingConnectingMap(u8 direction, s32 x, s32 y, const struct MapC
     return FALSE;
 }
 
-bool8 IsCoordInIncomingConnectingMap(s32 coord, s32 srcMax, s32 destMax, s32 offset)
+static bool8 IsCoordInIncomingConnectingMap(s32 coord, s32 srcMax, s32 destMax, s32 offset)
 {
     s32 min, max;
 
@@ -687,7 +688,7 @@ bool8 IsCoordInIncomingConnectingMap(s32 coord, s32 srcMax, s32 destMax, s32 off
     return FALSE;
 }
 
-s32 IsCoordInConnectingMap(s32 coord, s32 max)
+static s32 IsCoordInConnectingMap(s32 coord, s32 max)
 {
     if (coord >= 0 && coord < max)
         return TRUE;
@@ -695,7 +696,7 @@ s32 IsCoordInConnectingMap(s32 coord, s32 max)
     return FALSE;
 }
 
-s32 IsPosInConnectingMap(const struct MapConnection *connection, s32 x, s32 y)
+static s32 IsPosInConnectingMap(const struct MapConnection *connection, s32 x, s32 y)
 {
     struct MapHeader const *mapHeader;
     mapHeader = GetMapHeaderFromConnection(connection);
@@ -756,7 +757,7 @@ void GetCameraFocusCoords(u16 *x, u16 *y)
     *y = gSaveBlock1Ptr->pos.y + MAP_OFFSET;
 }
 
-void SetCameraCoords(u16 x, u16 y)
+static void UNUSED SetCameraCoords(u16 x, u16 y)
 {
     gSaveBlock1Ptr->pos.x = x;
     gSaveBlock1Ptr->pos.y = y;
@@ -794,7 +795,7 @@ static bool8 SkipCopyingMetatileFromSavedMap(u16 *mapBlock, u16 mapWidth, u8 yMo
     return FALSE;
 }
 
-void CopyTilesetToVram(struct Tileset const *tileset, u16 numTiles, u16 offset)
+static void CopyTilesetToVram(struct Tileset const *tileset, u16 numTiles, u16 offset)
 {
     if (tileset)
     {
@@ -805,7 +806,7 @@ void CopyTilesetToVram(struct Tileset const *tileset, u16 numTiles, u16 offset)
     }
 }
 
-void CopyTilesetToVramUsingHeap(struct Tileset const *tileset, u16 numTiles, u16 offset)
+static void CopyTilesetToVramUsingHeap(struct Tileset const *tileset, u16 numTiles, u16 offset)
 {
     if (tileset)
     {
@@ -817,17 +818,17 @@ void CopyTilesetToVramUsingHeap(struct Tileset const *tileset, u16 numTiles, u16
 }
 
 // Below two are dummied functions from FRLG, used to tint the overworld palettes for the Quest Log
-void ApplyGlobalTintToPaletteEntries(u16 offset, u16 size)
+static void ApplyGlobalTintToPaletteEntries(u16 offset, u16 size)
 {
 
 }
 
-void ApplyGlobalTintToPaletteSlot(u8 slot, u8 count)
+static void UNUSED ApplyGlobalTintToPaletteSlot(u8 slot, u8 count)
 {
 
 }
 
-void LoadTilesetPalette(struct Tileset const *tileset, u16 destOffset, u16 size)
+static void LoadTilesetPalette(struct Tileset const *tileset, u16 destOffset, u16 size)
 {
     u16 black = RGB_BLACK;
 
@@ -867,7 +868,7 @@ void CopySecondaryTilesetToVramUsingHeap(struct MapLayout const *mapLayout)
     CopyTilesetToVramUsingHeap(mapLayout->secondaryTileset, NUM_TILES_TOTAL - NUM_TILES_IN_PRIMARY, NUM_TILES_IN_PRIMARY);
 }
 
-void LoadPrimaryTilesetPalette(struct MapLayout const *mapLayout)
+static void LoadPrimaryTilesetPalette(struct MapLayout const *mapLayout)
 {
     LoadTilesetPalette(mapLayout->primaryTileset, BG_PLTT_ID(0), NUM_PALS_IN_PRIMARY * PLTT_SIZE_4BPP);
 }

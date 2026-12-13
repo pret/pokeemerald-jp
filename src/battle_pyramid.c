@@ -2701,7 +2701,7 @@ __attribute__((naked)) void GenerateBattlePyramidFloorLayout(u16 *backupMapData,
     );
 }
 
-__attribute__((naked)) void LoadBattlePyramidEventObjectTemplates(void)
+__attribute__((naked)) void LoadBattlePyramidObjectEventTemplates(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2843,7 +2843,7 @@ __attribute__((naked)) void LoadBattlePyramidEventObjectTemplates(void)
     );
 }
 
-__attribute__((naked)) void LoadBattlePyramidFloorEventObjectScripts(void)
+__attribute__((naked)) void LoadBattlePyramidFloorObjectEventScripts(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

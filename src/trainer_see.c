@@ -32,7 +32,6 @@ EWRAM_DATA u8 gApproachingTrainerId = 0;
 // names must be corrected with the owning movement module.
 u8 GetFaceDirectionMovementAction(u32 direction);   // JP: facing direction -> movement action
 u8 sub_08092CF8(u32 direction);   // JP: walk normal movement action
-u8 sub_08092E2C(u32 direction);   // JP: jump in place movement action
 void CancelPlayerForcedMovement(void);
 void sub_0809B720(u8 localId);    // JP: SetMovingNpcId
 
@@ -604,7 +603,7 @@ static bool8 JumpInPlaceBuriedTrainer(u8 taskId, struct Task *task, struct Objec
         sprite = &gSprites[trainerObj->spriteId];
         sprite->oam.priority = 2;
         ObjectEventClearHeldMovementIfFinished(trainerObj);
-        ObjectEventSetHeldMovement(trainerObj, sub_08092E2C(trainerObj->facingDirection)); // JP: GetJumpInPlaceMovementAction
+        ObjectEventSetHeldMovement(trainerObj, GetJumpInPlaceMovementAction(trainerObj->facingDirection));
         task->tFuncId++;
     }
 

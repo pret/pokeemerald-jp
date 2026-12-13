@@ -4338,7 +4338,7 @@ __attribute__((naked)) void sub_080EE5A0(void)
     );
 }
 
-__attribute__((naked)) void sub_080EE664(void)
+__attribute__((naked)) void TryPutTodaysRivalTrainerOnAir(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

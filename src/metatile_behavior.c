@@ -209,7 +209,7 @@ bool8 MetatileBehavior_IsReflective(u8 metatileBehavior)
         return FALSE;
 }
 
-bool8 MetatileBehavior_IsIce_2(u8 metatileBehavior)
+bool8 MetatileBehavior_IsIce(u8 metatileBehavior)
 {
     if (metatileBehavior == MB_ICE)
         return TRUE;
@@ -350,7 +350,7 @@ bool8 MetatileBehavior_IsForcedMovementTile(u8 metatileBehavior)
         return FALSE;
 }
 
-bool8 MetatileBehavior_IsIce(u8 metatileBehavior)
+bool8 MetatileBehavior_IsIce_2(u8 metatileBehavior)
 {
     if (metatileBehavior == MB_ICE)
         return TRUE;

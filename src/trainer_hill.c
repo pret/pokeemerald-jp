@@ -1784,7 +1784,7 @@ void SetTimerValue(u32 *dst, u32 val)
     *dst = val;
 }
 
-__attribute__((naked)) void sub_081D56F0(void)
+__attribute__((naked)) void LoadTrainerHillObjectEventTemplates(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1800,7 +1800,7 @@ __attribute__((naked)) void sub_081D56F0(void)
         "	lsls r1, r1, #4\n\t"
         "	adds r1, r0, r1\n\t"
         "	str r1, [sp, #4]\n\t"
-        "	bl sub_081D5840\n\t"
+        "	bl LoadTrainerHillFloorObjectEventScripts\n\t"
         "	cmp r0, #0\n\t"
         "	beq _081D5806\n\t"
         "	bl SetUpDataStruct\n\t"
@@ -1947,7 +1947,7 @@ __attribute__((naked)) void sub_081D56F0(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5840(void)
+__attribute__((naked)) bool32 LoadTrainerHillFloorObjectEventScripts(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2854,7 +2854,7 @@ __attribute__((naked)) void sub_081D5E4C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5E60(void)
+__attribute__((naked)) void TryLoadTrainerHillEReaderPalette(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

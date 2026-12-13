@@ -355,16 +355,14 @@ void Task_HandlePorthole(u8 taskId)
 
 static void ShowSSTidalWhileSailing(void)
 {
-    // JP: uses AddPseudoEventObject + GetJumpInPlaceMovementAction instead of
-    // the US CreateObjectGraphicsSprite + GetFaceDirectionAnimNum pair.
-    u8 spriteId = AddPseudoEventObject(OBJ_EVENT_GFX_SS_TIDAL, SpriteCallbackDummy, 112, 80, 0);
+    u8 spriteId = CreateObjectGraphicsSprite(OBJ_EVENT_GFX_SS_TIDAL, SpriteCallbackDummy, 112, 80, 0);
 
     gSprites[spriteId].coordOffsetEnabled = FALSE;
 
     if (VarGet(VAR_SS_TIDAL_STATE) == SS_TIDAL_DEPART_SLATEPORT)
-        StartSpriteAnim(&gSprites[spriteId], GetJumpInPlaceMovementAction(4));
+        StartSpriteAnim(&gSprites[spriteId], GetFaceDirectionAnimNum(DIR_EAST));
     else
-        StartSpriteAnim(&gSprites[spriteId], GetJumpInPlaceMovementAction(3));
+        StartSpriteAnim(&gSprites[spriteId], GetFaceDirectionAnimNum(DIR_WEST));
 }
 
 void FieldCB_ShowPortholeView(void)

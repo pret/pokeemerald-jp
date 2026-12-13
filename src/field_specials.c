@@ -3215,7 +3215,7 @@ __attribute__((naked)) void BufferVarsForIVRater(void)
     );
 }
 
-__attribute__((naked)) void warp0_in_pokecenter(void)
+__attribute__((naked)) bool8 UsedPokemonCenterWarp(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

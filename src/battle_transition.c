@@ -1009,7 +1009,7 @@ __attribute__((naked)) void BattleTransition_StartOnField(u8 transitionId)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08145FC8: .4byte gMain\n\t"
-        "_08145FCC: .4byte ResetSafariZoneFlag_ + 1\n\t"
+        "_08145FCC: .4byte CB2_OverworldBasic + 1\n\t"
         ".syntax divided\n\t"
     );
 }

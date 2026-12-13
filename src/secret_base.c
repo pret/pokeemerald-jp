@@ -5475,7 +5475,7 @@ __attribute__((naked)) void InitSecretBaseVars(void)
     );
 }
 
-__attribute__((naked)) void sub_080EBDB8(void)
+__attribute__((naked)) void CheckLeftFriendsSecretBase(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

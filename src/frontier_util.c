@@ -4185,7 +4185,7 @@ __attribute__((naked)) void CopyFrontierTrainerText(u8 whichText, u16 trainerId)
     );
 }
 
-__attribute__((naked)) void sub_081A36A0(void)
+__attribute__((naked)) void ResetWinStreaks(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

@@ -1,14 +1,16 @@
 #include "global.h"
 #include "event_data.h"
-#include "field_camera.h"
 #include "field_door.h"
+#include "field_camera.h"
 #include "fieldmap.h"
 #include "metatile_behavior.h"
-#include "overworld.h"
 #include "task.h"
-#include "constants/metatile_labels.h"
 #include "constants/songs.h"
-#include "constants/map_groups.h"
+#include "constants/metatile_labels.h"
+
+#define DOOR_SOUND_NORMAL  0
+#define DOOR_SOUND_SLIDING 1
+#define DOOR_SOUND_ARENA   2
 
 struct DoorGraphics
 {
@@ -25,10 +27,7 @@ struct DoorAnimFrame
     u16 offset;
 };
 
-#define DOOR_SOUND_NORMAL  0
-#define DOOR_SOUND_SLIDING 1
-#define DOOR_SOUND_ARENA   2
-
+static bool8 ShouldUseMultiCorridorDoor(void);
 
 static const u8 sDoorAnimTiles_Littleroot[] = INCGFX_U8("graphics/door_anims/littleroot.png", ".4bpp");
 static const u16 sDoorNullPalette1[16] = {};
@@ -280,12 +279,6 @@ static const struct DoorGraphics sDoorAnimGraphicsTable[] =
     {METATILE_TrainerHill_Door_Elevator_Roof,               DOOR_SOUND_SLIDING, 1, sDoorAnimTiles_TrainerHillRoofElevator, sDoorAnimPalettes_TrainerHillRoofElevator},
     {},
 };
-
-STATIC_ASSERT(sizeof(struct DoorGraphics) == 12, DoorGraphicsJpLayout);
-STATIC_ASSERT(sizeof(struct DoorAnimFrame) == 4, DoorAnimFrameJpLayout);
-
-
-static bool8 ShouldUseMultiCorridorDoor(void);
 
 // NOTE: The tiles of a door's animation must be copied to VRAM because they are not already part of any given tileset.
 //       This means that if there are any pre-existing tiles in this copied region that are visible when the door
