@@ -3819,7 +3819,7 @@ __attribute__((naked)) s8 Menu_ProcessInputNoWrapAround_other()
     );
 }
 
-__attribute__((naked)) void PrintTextArray(void)
+__attribute__((naked)) void PrintMenuActionTextsAtPos(u8 windowId, u8 fontId, u8 left, u8 top, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4007,7 +4007,7 @@ __attribute__((naked)) void PrintMenuActionTextsAtTop(u8 windowId, u8 fontId, u8
         "	mov r0, r8\n\t"
         "	adds r1, r6, #0\n\t"
         "	movs r3, #2\n\t"
-        "	bl PrintTextArray\n\t"
+        "	bl PrintMenuActionTextsAtPos\n\t"
         "	add sp, #0xc\n\t"
         "	pop {r3}\n\t"
         "	mov r8, r3\n\t"

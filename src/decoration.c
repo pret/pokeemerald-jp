@@ -548,7 +548,7 @@ __attribute__((naked)) void AddDecorationActionsWindow(void)
         "	adds r0, r4, #0\n\t"
         "	movs r1, #1\n\t"
         "	movs r3, #2\n\t"
-        "	bl PrintTextArray\n\t"
+        "	bl PrintMenuActionTextsAtPos\n\t"
         "	str r6, [sp]\n\t"
         "	str r5, [sp, #4]\n\t"
         "	ldr r0, _08126A80\n\t"

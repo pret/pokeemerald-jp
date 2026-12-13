@@ -750,7 +750,6 @@ extern const u8 gText_EggNickname[];
 extern void TilemapUtil_Free(void);
 extern void MultiMove_Free(void);
 void RemoveMenu(void);
-extern void PrintTextArray(u8 windowId, u8 fontId, u8 x, u8 y, u8 lineHeight, u8 itemCount, const void *texts);
 extern u8 sub_081984F0(u8 windowId, u8 fontId, u8 x, u8 y, u8 itemCount, u8 initialCursorPos);
 static const struct TilemapDimensions sTilemapDimensions[][4];
 static const struct RestrictedReleaseMove sRestrictedReleaseMoves[];
@@ -1812,7 +1811,7 @@ void sub_080C6E88(u8 whichMenu, s16 *windowIdPtr)
     s16 windowId = AddWindow(&sWindowTemplate_MainMenu);
 
     DrawStdWindowFrame(windowId, FALSE);
-    PrintTextArray(windowId, 1, GetFontAttribute(1, 0), 2, 0x10, 5, sMainMenuTexts);
+    PrintMenuActionTextsAtPos(windowId, FONT_NORMAL, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH), 2, 16, OPTIONS_COUNT, (void *)sMainMenuTexts);
     InitMenuNormal(windowId, 1, 0, 2, 0x10, 5, whichMenu);
     *windowIdPtr = windowId;
 }
@@ -8034,7 +8033,7 @@ void AddMenu(void)
     sStorage->menuWindowId = AddWindow(&sStorage->menuWindow);
     ClearWindowTilemap(sStorage->menuWindowId);
     DrawStdFrameWithCustomTileAndPalette(sStorage->menuWindowId, FALSE, 11, 14);
-    PrintTextArray(sStorage->menuWindowId, 1, 8, 2, 0x10, sStorage->menuItemsCount, sStorage->menuItems);
+    PrintMenuActionTextsAtPos(sStorage->menuWindowId, FONT_NORMAL, 8, 2, 16, sStorage->menuItemsCount, (void *)sStorage->menuItems);
     sub_081984F0(sStorage->menuWindowId, 1, 0, 2, sStorage->menuItemsCount, 0);
     ScheduleBgCopyTilemapToVram(0);
     sStorage->menuUnusedField = 0;

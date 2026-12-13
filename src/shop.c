@@ -302,7 +302,7 @@ __attribute__((naked)) u8 CreateShopMenu(u8 martType)
         "	movs r1, #1\n\t"
         "	movs r2, #8\n\t"
         "	movs r3, #2\n\t"
-        "	bl PrintTextArray\n\t"
+        "	bl PrintMenuActionTextsAtPos\n\t"
         "	ldrb r0, [r4, #0xe]\n\t"
         "	str r5, [sp]\n\t"
         "	str r6, [sp, #4]\n\t"

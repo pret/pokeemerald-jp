@@ -1,179 +1,529 @@
 #include "global.h"
+#include "trainer_pokemon_sprites.h"
 #include "bg.h"
 #include "constants/rgb.h"
-#include "constants/characters.h"
 #include "constants/songs.h"
-#include "constants/species.h"
 #include "constants/trainers.h"
-#include "decompress.h"
 #include "data.h"
+#include "decompress.h"
 #include "event_data.h"
 #include "field_effect.h"
 #include "gpu_regs.h"
+#include "graphics.h"
+#include "international_string_util.h"
 #include "link.h"
-#include "list_menu.h"
 #include "main.h"
 #include "main_menu.h"
-#include "save.h"
+#include "constants/species.h"
+#include "constants/characters.h"
 #include "menu.h"
+#include "list_menu.h"
 #include "mystery_event_menu.h"
-#include "mystery_gift_menu.h"
 #include "naming_screen.h"
 #include "option_menu.h"
 #include "overworld.h"
 #include "palette.h"
-#include "pokedex.h"
 #include "pokeball.h"
+#include "pokedex.h"
+#include "pokemon.h"
 #include "random.h"
 #include "rtc.h"
+#include "save.h"
 #include "scanline_effect.h"
 #include "sound.h"
 #include "sprite.h"
-#include "string_util.h"
 #include "strings.h"
+#include "string_util.h"
 #include "task.h"
 #include "text.h"
 #include "text_window.h"
 #include "title_screen.h"
-#include "trainer_pokemon_sprites.h"
 #include "window.h"
+#include "mystery_gift_menu.h"
 
-static const u16 sMainMenuBgPal[];
-static const u16 sMainMenuTextPal[];
-static const struct BgTemplate sMainMenuBgTemplates[];
-static const struct WindowTemplate sWindowTemplates_MainMenu[];
+/*
+ * Main menu state machine
+ * -----------------------
+ *
+ * Entry point: CB2_InitMainMenu
+ *
+ * Note: States advance sequentially unless otherwise stated.
+ *
+ * CB2_InitMainMenu / CB2_ReinitMainMenu
+ *  - Both of these states call InitMainMenu, which does all the work.
+ *  - In the Reinit case, the init code will check if the user came from
+ *    the options screen. If they did, then the options menu item is
+ *    pre-selected.
+ *
+ * Task_MainMenuCheckSaveFile
+ *  - Determines how many menu options to show based on whether
+ *    the save file is Ok, empty, corrupted, etc.
+ *  - If there was an error loading the save file, advance to
+ *    Task_WaitForSaveFileErrorWindow.
+ *  - If there were no errors, advance to Task_MainMenuCheckBattery.
+ *  - Note that the check to enable Mystery Events would normally happen
+ *    here, but this version of Emerald has them disabled.
+ *
+ * Task_WaitForSaveFileErrorWindow
+ *  - Wait for the text to finish printing and then for the A button
+ *    to be pressed.
+ *
+ * Task_MainMenuCheckBattery
+ *  - If the battery is OK, advance to Task_DisplayMainMenu.
+ *  - If the battery is dry, advance to Task_WaitForBatteryDryErrorWindow.
+ *
+ * Task_WaitForBatteryDryErrorWindow
+ *  - Wait for the text to finish printing and then for the A button
+ *    to be pressed.
+ *
+ * Task_DisplayMainWindow
+ *  - Display the buttons to the user. If the menu is in HAS_MYSTERY_EVENTS
+ *    mode, there are too many buttons for one screen and a scrollbar is added,
+ *    and the scrollbar task is spawned (Task_ScrollIndicatorArrowPairOnMainMenu).
+ *
+ * Task_HighlightSelectedMainMenuItem
+ *  - Update the UI to match the currently selected item.
+ *
+ * Task_HandleMainMenuInput
+ *  - If A is pressed, advance to Task_HandleMainMenuAPressed.
+ *  - If B is pressed, return to the title screen via CB2_InitTitleScreen.
+ *  - If Up or Down is pressed, handle scrolling if there is a scroll bar, change
+ *    the selection, then go back to Task_HighlightSelectedMainMenuItem.
+ *
+ * Task_HandleMainMenuAPressed
+ *  - If the user selected New Game, advance to Task_NewGameBirchSpeech_Init.
+ *  - If the user selected Continue, advance to CB2_ContinueSavedGame.
+ *  - If the user selected the Options menu, advance to CB2_InitOptionMenu.
+ *  - If the user selected Mystery Gift, advance to CB2_InitMysteryGift. However,
+ *    if the wireless adapter was removed, instead advance to
+ *    Task_DisplayMainMenuInvalidActionError.
+ *  - Code to start a Mystery Event is present here, but is unreachable in this
+ *    version.
+ *
+ * Task_HandleMainMenuBPressed
+ *  - Clean up the main menu and go back to CB2_InitTitleScreen.
+ *
+ * Task_DisplayMainMenuInvalidActionError
+ *  - Print one of three different error messages, wait for the text to stop
+ *    printing, and then wait for A or B to be pressed.
+ * - Then advance to Task_HandleMainMenuBPressed.
+ *
+ * Task_NewGameBirchSpeech_Init
+ *  - Load the sprites for the intro speech, start playing music
+ * Task_NewGameBirchSpeech_WaitToShowBirch
+ *  - Spawn Task_NewGameBirchSpeech_FadeInTarget1OutTarget2
+ *  - Spawn Task_NewGameBirchSpeech_FadePlatformOut
+ *  - Both of these tasks destroy themselves when done.
+ * Task_NewGameBirchSpeech_WaitForSpriteFadeInWelcome
+ * Task_NewGameBirchSpeech_ThisIsAPokemon
+ *  - When the text is done printing, spawns Task_NewGameBirchSpeechSub_InitPokeball
+ * Task_NewGameBirchSpeech_MainSpeech
+ * Task_NewGameBirchSpeech_AndYouAre
+ * Task_NewGameBirchSpeech_StartBirchLotadPlatformFade
+ * Task_NewGameBirchSpeech_StartBirchLotadPlatformFade
+ * Task_NewGameBirchSpeech_SlidePlatformAway
+ * Task_NewGameBirchSpeech_StartPlayerFadeIn
+ * Task_NewGameBirchSpeech_WaitForPlayerFadeIn
+ * Task_NewGameBirchSpeech_BoyOrGirl
+ * Task_NewGameBirchSpeech_WaitToShowGenderMenu
+ * Task_NewGameBirchSpeech_ChooseGender
+ *  - Animates by advancing to Task_NewGameBirchSpeech_SlideOutOldGenderSprite
+ *    whenever the player's selection changes.
+ *  - Advances to Task_NewGameBirchSpeech_WhatsYourName when done.
+ *
+ * Task_NewGameBirchSpeech_SlideOutOldGenderSprite
+ * Task_NewGameBirchSpeech_SlideInNewGenderSprite
+ *  - Returns back to Task_NewGameBirchSpeech_ChooseGender.
+ *
+ * Task_NewGameBirchSpeech_WhatsYourName
+ * Task_NewGameBirchSpeech_WaitForWhatsYourNameToPrint
+ * Task_NewGameBirchSpeech_WaitPressBeforeNameChoice
+ * Task_NewGameBirchSpeech_StartNamingScreen
+ * C2_NamingScreen
+ *  - Returns to CB2_NewGameBirchSpeech_ReturnFromNamingScreen when done
+ * CB2_NewGameBirchSpeech_ReturnFromNamingScreen
+ * Task_NewGameBirchSpeech_ReturnFromNamingScreenShowTextbox
+ * Task_NewGameBirchSpeech_SoItsPlayerName
+ * Task_NewGameBirchSpeech_CreateNameYesNo
+ * Task_NewGameBirchSpeech_ProcessNameYesNoMenu
+ *  - If confirmed, advance to Task_NewGameBirchSpeech_SlidePlatformAway2.
+ *  - Otherwise, return to Task_NewGameBirchSpeech_BoyOrGirl.
+ *
+ * Task_NewGameBirchSpeech_SlidePlatformAway2
+ * Task_NewGameBirchSpeech_ReshowBirchLotad
+ * Task_NewGameBirchSpeech_WaitForSpriteFadeInAndTextPrinter
+ * Task_NewGameBirchSpeech_AreYouReady
+ * Task_NewGameBirchSpeech_ShrinkPlayer
+ * Task_NewGameBirchSpeech_WaitForPlayerShrink
+ * Task_NewGameBirchSpeech_FadePlayerToWhite
+ * Task_NewGameBirchSpeech_Cleanup
+ *  - Advances to CB2_NewGame.
+ *
+ * Task_NewGameBirchSpeechSub_InitPokeball
+ *  - Advances to Task_NewGameBirchSpeechSub_WaitForLotad
+ * Task_NewGameBirchSpeechSub_WaitForLotad
+ *  - Destroys itself when done.
+ */
 
-static const struct BgTemplate sBirchBgTemplate;
-static const u32 sBirchSpeechShadowGfx[];
-static const u32 sBirchSpeechBgMap[];
-static const u16 sBirchSpeechBgPals[][16];
-static const u16 sBirchSpeechBgGradientPal[];
-static const struct WindowTemplate sNewGameBirchSpeechTextWindows[];
-extern const u8 gText_Birch_Welcome[];
-extern const u8 gText_ThisIsAPokemon[];
-extern const u8 gText_Birch_MainSpeech[];
-extern const u8 gText_Birch_AndYouAre[];
-extern const u8 gText_Birch_BoyOrGirl[];
-extern const u8 gText_Birch_WhatsYourName[];
-extern const u8 gText_Birch_SoItsPlayer[];
-extern const u8 gText_Birch_YourePlayer[];
-extern const u8 gText_Birch_AreYouReady[];
-static const u8 sTextColor_MenuInfo[];
-static const union AffineAnimCmd *const sSpriteAffineAnimTable_PlayerShrink[];
-static const struct MenuAction sMenuActions_Gender[];
-static const u8 *const sMalePresetNames[];
-static const u8 *const sFemalePresetNames[];
-extern void PrintTextArray(u8 windowId, u8 fontId, u8 x, u8 y, u8 lineHeight, u8 itemCount, const struct MenuAction *texts);
-extern void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
-extern void Task_DisplayMainMenu(u8 taskId);
-void Task_MainMenuCheckSaveFile(u8 taskId);
+#define OPTION_MENU_FLAG (1 << 15)
 
-static const u8 sTextColor_Headers[3];
-static const struct ScrollArrowsTemplate sScrollArrowsTemplate_MainMenu;
-extern void MainMenu_FormatSavegameText(void);
-extern u8 AddScrollIndicatorArrowPair(const struct ScrollArrowsTemplate *template, u16 *ignore);
-extern void Task_ScrollIndicatorArrowPairOnMainMenu(u8 taskId);
-extern void Task_HighlightSelectedMainMenuItem(u8 taskId);
-extern void Task_NewGameBirchSpeech_Init(u8 taskId);
-extern void Task_NewGameBirchSpeech_WaitToShowBirch(u8 taskId);
-extern void Task_NewGameBirchSpeech_WaitForSpriteFadeInWelcome(u8 taskId);
-extern void Task_NewGameBirchSpeech_AndYouAre(u8 taskId);
-extern void AddBirchSpeechObjects(u8 taskId);
-extern void NewGameBirchSpeech_ShowDialogueWindow(u8 taskId, u8 windowId);
-extern void Task_NewGameBirchSpeech_SlidePlatformAway(u8 taskId);
-extern void NewGameBirchSpeech_ShowGenderMenu(void);
-extern s8 NewGameBirchSpeech_ProcessGenderMenuInput(void);
-extern void Task_NewGameBirchSpeech_WhatsYourName(u8 taskId);
-extern void CB2_NewGameBirchSpeech_ReturnFromNamingScreen(void);
-extern void NewGameBirchSpeech_SetDefaultPlayerName(u8 nameId);
-extern void Task_NewGameBirchSpeech_AreYouReady(u8 taskId);
-extern void Task_NewGameBirchSpeech_ReturnFromNamingScreenShowTextbox(u8 taskId);
+// Static type declarations
 
-
-static void Task_HighlightSelectedMainMenuItem(u8 taskId);
-static bool8 HandleMainMenuInput(u8 taskId);
-static void Task_HandleMainMenuInput(u8 taskId);
-static void Task_HandleMainMenuAPressed(u8 taskId);
-static void Task_HandleMainMenuBPressed(u8 taskId);
-static void Task_DisplayMainMenuInvalidActionError(u8 taskId);
-static void HighlightSelectedMainMenuItem(u8 menuType, u8 selectedMenuItem, s16 isScrolled);
-static void Task_NewGameBirchSpeech_WaitForSpriteFadeInWelcome(u8 taskId);
-static void Task_NewGameBirchSpeech_ThisIsAPokemon(u8 taskId);
-static void Task_NewGameBirchSpeech_MainSpeech(u8 taskId);
-static void Task_NewGameBirchSpeechSub_InitPokeBall(u8 taskId);
-static void Task_NewGameBirchSpeechSub_WaitForLotad(u8 taskId);
-static void Task_NewGameBirchSpeech_AndYouAre(u8 taskId);
-static void Task_NewGameBirchSpeech_StartBirchLotadPlatformFade(u8 taskId);
-static void Task_NewGameBirchSpeech_SlidePlatformAway(u8 taskId);
-static void Task_NewGameBirchSpeech_StartPlayerFadeIn(u8 taskId);
-static void Task_NewGameBirchSpeech_WaitForPlayerFadeIn(u8 taskId);
-static void Task_NewGameBirchSpeech_BoyOrGirl(u8 taskId);
-static void Task_NewGameBirchSpeech_WaitToShowGenderMenu(u8 taskId);
-static void Task_NewGameBirchSpeech_ChooseGender(u8 taskId);
-static void Task_NewGameBirchSpeech_SlideOutOldGenderSprite(u8 taskId);
-static void Task_NewGameBirchSpeech_SlideInNewGenderSprite(u8 taskId);
-static void Task_NewGameBirchSpeech_WhatsYourName(u8 taskId);
-static void Task_NewGameBirchSpeech_WaitForWhatsYourNameToPrint(u8 taskId);
-static void Task_NewGameBirchSpeech_WaitPressBeforeNameChoice(u8 taskId);
-static void Task_NewGameBirchSpeech_StartNamingScreen(u8 taskId);
-static void Task_NewGameBirchSpeech_SoItsPlayerName(u8 taskId);
-static void Task_NewGameBirchSpeech_CreateNameYesNo(u8 taskId);
-static void Task_NewGameBirchSpeech_ProcessNameYesNoMenu(u8 taskId);
-static void Task_NewGameBirchSpeech_SlidePlatformAway2(u8 taskId);
-static void Task_NewGameBirchSpeech_ReshowBirchLotad(u8 taskId);
-static void Task_NewGameBirchSpeech_WaitForSpriteFadeInAndTextPrinter(u8 taskId);
-static void Task_NewGameBirchSpeech_AreYouReady(u8 taskId);
-static void Task_NewGameBirchSpeech_ShrinkPlayer(u8 taskId);
-static void Task_NewGameBirchSpeech_WaitForPlayerShrink(u8 taskId);
-static void Task_NewGameBirchSpeech_FadePlayerToWhite(u8 taskId);
-static void Task_NewGameBirchSpeech_Cleanup(u8 taskId);
-static void CB2_NewGameBirchSpeech_ReturnFromNamingScreen(void);
-static void SpriteCB_Null(struct Sprite *sprite);
-static void SpriteCB_MovePlayerDownWhileShrinking(struct Sprite *sprite);
-static u8 NewGameBirchSpeech_CreateLotadSprite(u8 x, u8 y);
-static void AddBirchSpeechObjects(u8 taskId);
-static void NewGameBirchSpeech_StartFadeOutTarget1InTarget2(u8 taskId, u8 delay);
-static void NewGameBirchSpeech_StartFadeInTarget1OutTarget2(u8 taskId, u8 delay);
-static void NewGameBirchSpeech_StartFadePlatformIn(u8 taskId, u8 delay);
-static void NewGameBirchSpeech_StartFadePlatformOut(u8 taskId, u8 delay);
-static void NewGameBirchSpeech_ShowGenderMenu(void);
-static s8 NewGameBirchSpeech_ProcessGenderMenuInput(void);
-static void NewGameBirchSpeech_SetDefaultPlayerName(u8 nameId);
-static void MainMenu_FormatSavegameText(void);
-static void MainMenu_FormatSavegamePlayer(void);
-static void MainMenu_FormatSavegameTime(void);
-static void MainMenu_FormatSavegamePokedex(void);
-static void MainMenu_FormatSavegameBadges(void);
-static void LoadMainMenuWindowFrameTiles(u8 bgId, u16 tileOffset);
-static void DrawMainMenuWindowBorder(const struct WindowTemplate *template, u16 baseTileNum);
-static void ClearMainMenuWindowTilemap(const struct WindowTemplate *template);
-void NewGameBirchSpeech_ClearGenderWindowTilemap(u8 bg, u8 x, u8 y, u8 width, u8 height, u8 unused);
-static void NewGameBirchSpeech_ClearWindow(u8 windowId);
-void CreateYesNoMenuParameterized(u8 x, u8 y, u16 baseTileNum, u16 baseBlock, u8 yesNoPalNum, u8 winPalNum);
-static void NewGameBirchSpeech_ShowDialogueWindow(u8 windowId, u8 copyToVram);
-static void Task_NewGameBirchSpeech_ReturnFromNamingScreenShowTextbox(u8 taskId);
-
-#define NUM_PRESET_NAMES 20
-#define BIRCH_DLG_BASE_TILE_NUM 0xE4
+// Static RAM declarations
 
 static EWRAM_DATA bool8 sStartedPokeBallTask = 0;
 static EWRAM_DATA u16 sCurrItemAndOptionMenuCheck = 0;
 
 static u8 sBirchSpeechMainTaskId;
 
-#define tPlayerSpriteId data[2]
-#define tPlayerGender data[6]
-#define tBG1HOFS data[4]
-#define tTimer data[7]
-#define tBirchSpriteId data[8]
-#define tLotadSpriteId data[9]
-#define tBrendanSpriteId data[10]
-#define tMaySpriteId data[11]
-#define tIsDoneFadingSprites data[5]
+// Static ROM declarations
 
-#define tState data[0]
+static u32 InitMainMenu(bool8);
+static void Task_MainMenuCheckSaveFile(u8);
+static void Task_MainMenuCheckBattery(u8);
+static void Task_WaitForSaveFileErrorWindow(u8);
+static void CreateMainMenuErrorWindow(const u8 *);
+static void ClearMainMenuWindowTilemap(const struct WindowTemplate *);
+static void Task_DisplayMainMenu(u8);
+static void Task_WaitForBatteryDryErrorWindow(u8);
+static void MainMenu_FormatSavegameText(void);
+static void HighlightSelectedMainMenuItem(u8, u8, s16);
+static void Task_HandleMainMenuInput(u8);
+static void Task_HandleMainMenuAPressed(u8);
+static void Task_HandleMainMenuBPressed(u8);
+static void Task_NewGameBirchSpeech_Init(u8);
+static void Task_DisplayMainMenuInvalidActionError(u8);
+static void AddBirchSpeechObjects(u8);
+static void Task_NewGameBirchSpeech_WaitToShowBirch(u8);
+static void NewGameBirchSpeech_StartFadeInTarget1OutTarget2(u8, u8);
+static void NewGameBirchSpeech_StartFadePlatformOut(u8, u8);
+static void Task_NewGameBirchSpeech_WaitForSpriteFadeInWelcome(u8);
+static void NewGameBirchSpeech_ShowDialogueWindow(u8, u8);
+static void NewGameBirchSpeech_ClearWindow(u8);
+static void Task_NewGameBirchSpeech_ThisIsAPokemon(u8);
+static void Task_NewGameBirchSpeech_MainSpeech(u8);
+static void NewGameBirchSpeech_WaitForThisIsPokemonText(struct TextPrinterTemplate *, u16);
+static void Task_NewGameBirchSpeech_AndYouAre(u8);
+static void Task_NewGameBirchSpeechSub_WaitForLotad(u8);
+static void Task_NewGameBirchSpeech_StartBirchLotadPlatformFade(u8);
+static void NewGameBirchSpeech_StartFadeOutTarget1InTarget2(u8, u8);
+static void NewGameBirchSpeech_StartFadePlatformIn(u8, u8);
+static void Task_NewGameBirchSpeech_SlidePlatformAway(u8);
+static void Task_NewGameBirchSpeech_StartPlayerFadeIn(u8);
+static void Task_NewGameBirchSpeech_WaitForPlayerFadeIn(u8);
+static void Task_NewGameBirchSpeech_BoyOrGirl(u8);
+static void LoadMainMenuWindowFrameTiles(u8, u16);
+static void DrawMainMenuWindowBorder(const struct WindowTemplate *, u16);
+static void Task_HighlightSelectedMainMenuItem(u8);
+static void Task_NewGameBirchSpeech_WaitToShowGenderMenu(u8);
+static void Task_NewGameBirchSpeech_ChooseGender(u8);
+static void NewGameBirchSpeech_ShowGenderMenu(void);
+static s8 NewGameBirchSpeech_ProcessGenderMenuInput(void);
+static void NewGameBirchSpeech_ClearGenderWindow(u8, u8);
+static void Task_NewGameBirchSpeech_WhatsYourName(u8);
+static void Task_NewGameBirchSpeech_SlideOutOldGenderSprite(u8);
+static void Task_NewGameBirchSpeech_SlideInNewGenderSprite(u8);
+static void Task_NewGameBirchSpeech_WaitForWhatsYourNameToPrint(u8);
+static void Task_NewGameBirchSpeech_WaitPressBeforeNameChoice(u8);
+static void Task_NewGameBirchSpeech_StartNamingScreen(u8);
+static void CB2_NewGameBirchSpeech_ReturnFromNamingScreen(void);
+static void NewGameBirchSpeech_SetDefaultPlayerName(u8);
+static void Task_NewGameBirchSpeech_CreateNameYesNo(u8);
+static void Task_NewGameBirchSpeech_ProcessNameYesNoMenu(u8);
+void CreateYesNoMenuParameterized(u8, u8, u16, u16, u8, u8);
+static void Task_NewGameBirchSpeech_SlidePlatformAway2(u8);
+static void Task_NewGameBirchSpeech_ReshowBirchLotad(u8);
+static void Task_NewGameBirchSpeech_WaitForSpriteFadeInAndTextPrinter(u8);
+static void Task_NewGameBirchSpeech_AreYouReady(u8);
+static void Task_NewGameBirchSpeech_ShrinkPlayer(u8);
+static void SpriteCB_MovePlayerDownWhileShrinking(struct Sprite *);
+static void Task_NewGameBirchSpeech_WaitForPlayerShrink(u8);
+static void Task_NewGameBirchSpeech_FadePlayerToWhite(u8);
+static void Task_NewGameBirchSpeech_Cleanup(u8);
+static void SpriteCB_Null(struct Sprite *);
+static void Task_NewGameBirchSpeech_ReturnFromNamingScreenShowTextbox(u8);
+static void MainMenu_FormatSavegamePlayer(void);
+static void MainMenu_FormatSavegamePokedex(void);
+static void MainMenu_FormatSavegameTime(void);
+static void MainMenu_FormatSavegameBadges(void);
+static void NewGameBirchSpeech_CreateDialogueWindowBorder(u8, u8, u8, u8, u8, u8);
 
-#define OPTION_MENU_FLAG (1 << 15)
+// .rodata
+
+static const u16 sBirchSpeechBgPals[][16] = {
+    INCGFX_U16("graphics/birch_speech/bg0.pal", ".gbapal"),
+    INCGFX_U16("graphics/birch_speech/bg1.pal", ".gbapal")
+};
+
+static const u32 sBirchSpeechShadowGfx[] = INCGFX_U32("graphics/birch_speech/shadow.png", ".4bpp.lz");
+static const u32 sBirchSpeechBgMap[] = INCGFX_U32("graphics/birch_speech/map.bin", ".lz");
+
+// JP retains two unused bytes outside the compressed map.
+static const u8 sUnusedBirchSpeechBgMap[] = {0x0A, 0xFF};
+
+static const u16 sBirchSpeechBgGradientPal[] = INCGFX_U16("graphics/birch_speech/bg2.pal", ".gbapal");
+
+#define MENU_LEFT 2
+#define MENU_TOP_WIN0 1
+#define MENU_TOP_WIN1 5
+#define MENU_TOP_WIN2 1
+#define MENU_TOP_WIN3 9
+#define MENU_TOP_WIN4 13
+#define MENU_TOP_WIN5 17
+#define MENU_TOP_WIN6 21
+#define MENU_WIDTH 26
+#define MENU_HEIGHT_WIN0 2
+#define MENU_HEIGHT_WIN1 2
+#define MENU_HEIGHT_WIN2 6
+#define MENU_HEIGHT_WIN3 2
+#define MENU_HEIGHT_WIN4 2
+#define MENU_HEIGHT_WIN5 2
+#define MENU_HEIGHT_WIN6 2
+
+#define MENU_LEFT_ERROR 2
+#define MENU_TOP_ERROR 15
+#define MENU_WIDTH_ERROR 26
+#define MENU_HEIGHT_ERROR 4
+
+#define MENU_SHADOW_PADDING 1
+
+#define MENU_WIN_HCOORDS WIN_RANGE(((MENU_LEFT - 1) * 8) + MENU_SHADOW_PADDING, (MENU_LEFT + MENU_WIDTH + 1) * 8 - MENU_SHADOW_PADDING)
+#define MENU_WIN_VCOORDS(n) WIN_RANGE(((MENU_TOP_WIN##n - 1) * 8) + MENU_SHADOW_PADDING, (MENU_TOP_WIN##n + MENU_HEIGHT_WIN##n + 1) * 8 - MENU_SHADOW_PADDING)
+#define MENU_SCROLL_SHIFT WIN_RANGE(32, 32)
+
+static const struct WindowTemplate sWindowTemplates_MainMenu[] =
+{
+    // No saved game
+    // NEW GAME
+    {
+        .bg = 0,
+        .tilemapLeft = MENU_LEFT,
+        .tilemapTop = MENU_TOP_WIN0,
+        .width = MENU_WIDTH,
+        .height = MENU_HEIGHT_WIN0,
+        .paletteNum = 15,
+        .baseBlock = 1
+    },
+    // OPTIONS
+    {
+        .bg = 0,
+        .tilemapLeft = MENU_LEFT,
+        .tilemapTop = MENU_TOP_WIN1,
+        .width = MENU_WIDTH,
+        .height = MENU_HEIGHT_WIN1,
+        .paletteNum = 15,
+        .baseBlock = 0x35
+    },
+    // Has saved game
+    // CONTINUE
+    {
+        .bg = 0,
+        .tilemapLeft = MENU_LEFT,
+        .tilemapTop = MENU_TOP_WIN2,
+        .width = MENU_WIDTH,
+        .height = MENU_HEIGHT_WIN2,
+        .paletteNum = 15,
+        .baseBlock = 1
+    },
+    // NEW GAME
+    {
+        .bg = 0,
+        .tilemapLeft = MENU_LEFT,
+        .tilemapTop = MENU_TOP_WIN3,
+        .width = MENU_WIDTH,
+        .height = MENU_HEIGHT_WIN3,
+        .paletteNum = 15,
+        .baseBlock = 0x9D
+    },
+    // OPTION / MYSTERY GIFT
+    {
+        .bg = 0,
+        .tilemapLeft = MENU_LEFT,
+        .tilemapTop = MENU_TOP_WIN4,
+        .width = MENU_WIDTH,
+        .height = MENU_HEIGHT_WIN4,
+        .paletteNum = 15,
+        .baseBlock = 0xD1
+    },
+    // OPTION / MYSTERY EVENTS
+    {
+        .bg = 0,
+        .tilemapLeft = MENU_LEFT,
+        .tilemapTop = MENU_TOP_WIN5,
+        .width = MENU_WIDTH,
+        .height = MENU_HEIGHT_WIN5,
+        .paletteNum = 15,
+        .baseBlock = 0x105
+    },
+    // OPTION
+    {
+        .bg = 0,
+        .tilemapLeft = MENU_LEFT,
+        .tilemapTop = MENU_TOP_WIN6,
+        .width = MENU_WIDTH,
+        .height = MENU_HEIGHT_WIN6,
+        .paletteNum = 15,
+        .baseBlock = 0x139
+    },
+    // Error message window
+    {
+        .bg = 0,
+        .tilemapLeft = MENU_LEFT_ERROR,
+        .tilemapTop = MENU_TOP_ERROR,
+        .width = MENU_WIDTH_ERROR,
+        .height = MENU_HEIGHT_ERROR,
+        .paletteNum = 15,
+        .baseBlock = 0x16D
+    },
+    DUMMY_WIN_TEMPLATE
+};
+static const struct WindowTemplate sNewGameBirchSpeechTextWindows[] =
+{
+    {
+        .bg = 0,
+        .tilemapLeft = 4,
+        .tilemapTop = 15,
+        .width = 22,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 1
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 3,
+        .tilemapTop = 5,
+        .width = 5,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 0x59
+    },
+    {
+        .bg = 0,
+        .tilemapLeft = 3,
+        .tilemapTop = 2,
+        .width = 9,
+        .height = 10,
+        .paletteNum = 15,
+        .baseBlock = 0x6D
+    },
+    DUMMY_WIN_TEMPLATE
+};
+
+static const u16 sMainMenuBgPal[] = INCGFX_U16("graphics/interface/main_menu_bg.pal", ".gbapal");
+
+static const u16 sMainMenuTextPal[] = INCGFX_U16("graphics/interface/main_menu_text.pal", ".gbapal");
+
+static const u8 sTextColor_Headers[] = {TEXT_DYNAMIC_COLOR_1, TEXT_DYNAMIC_COLOR_2, TEXT_DYNAMIC_COLOR_3};
+
+static const u8 sTextColor_MenuInfo[] = {TEXT_DYNAMIC_COLOR_1, TEXT_COLOR_WHITE, TEXT_DYNAMIC_COLOR_3};
+
+static const struct BgTemplate sMainMenuBgTemplates[] = {
+    {
+        .bg = 0,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0
+    },
+    {
+        .bg = 1,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 7,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0
+    }
+};
+
+static const struct BgTemplate sBirchBgTemplate = {
+    .bg = 0,
+    .charBaseIndex = 3,
+    .mapBaseIndex = 30,
+    .screenSize = 0,
+    .paletteMode = 0,
+    .priority = 0,
+    .baseTile = 0
+};
+
+static const struct ScrollArrowsTemplate sScrollArrowsTemplate_MainMenu = {2, 0x78, 8, 3, 0x78, 0x98, 3, 4, 1, 1, 0};
+
+static const union AffineAnimCmd sSpriteAffineAnim_PlayerShrink[] = {
+    AFFINEANIMCMD_FRAME(-2, -2, 0, 0x30),
+    AFFINEANIMCMD_END
+};
+
+static const union AffineAnimCmd *const sSpriteAffineAnimTable_PlayerShrink[] =
+{
+    sSpriteAffineAnim_PlayerShrink
+};
+
+static const struct MenuAction sMenuActions_Gender[] = {
+    {gText_BirchBoy, {NULL}},
+    {gText_BirchGirl, {NULL}}
+};
+
+static const u8 *const sMalePresetNames[] =
+{
+    gText_DefaultNameItsuo,
+    gText_DefaultNameGyoku,
+    gText_DefaultNameKei,
+    gText_DefaultNameShuusaku,
+    gText_DefaultNameSeigo,
+    gText_DefaultNameDaisaku,
+    gText_DefaultNameTakahito,
+    gText_DefaultNameTatsuya,
+    gText_DefaultNameDaniel,
+    gText_DefaultNameTeruki,
+    gText_DefaultNameTom,
+    gText_DefaultNameTomoya,
+    gText_DefaultNameHitoshi,
+    gText_DefaultNameHiroaki,
+    gText_DefaultNameYukihiko,
+    gText_DefaultNameRaldo,
+    gText_DefaultNameRikuya,
+    gText_DefaultNameRichard,
+    gText_DefaultNameRyuu,
+    gText_DefaultNameRyouta,
+};
+
+static const u8 *const sFemalePresetNames[] =
+{
+    gText_DefaultNameAiko,
+    gText_DefaultNameAyana,
+    gText_DefaultNameAnn,
+    gText_DefaultNameEmii,
+    gText_DefaultNameKaori,
+    gText_DefaultNameKaren,
+    gText_DefaultNameKyouko,
+    gText_DefaultNameSae,
+    gText_DefaultNameSui,
+    gText_DefaultNameJuri,
+    gText_DefaultNameChiemi,
+    gText_DefaultNameChiyoko,
+    gText_DefaultNameTeruko,
+    gText_DefaultNameNanae,
+    gText_DefaultNameHina,
+    gText_DefaultNameMakiko,
+    gText_DefaultNameMisako,
+    gText_DefaultNameMutsumi,
+    gText_DefaultNameMonica,
+    gText_DefaultNameYuume,
+};
+
+// The number of male vs. female names is assumed to be the same.
+// If they aren't, the smaller of the two sizes will be used and any extra names will be ignored.
+#define NUM_PRESET_NAMES min(ARRAY_COUNT(sMalePresetNames), ARRAY_COUNT(sFemalePresetNames))
+
+enum
+{
+    HAS_NO_SAVED_GAME,  //NEW GAME, OPTION
+    HAS_SAVED_GAME,     //CONTINUE, NEW GAME, OPTION
+    HAS_MYSTERY_GIFT,   //CONTINUE, NEW GAME, MYSTERY GIFT, OPTION
+    HAS_MYSTERY_EVENTS, //CONTINUE, NEW GAME, MYSTERY GIFT, MYSTERY EVENTS, OPTION
+};
 
 enum
 {
@@ -186,31 +536,8 @@ enum
     ACTION_INVALID
 };
 
-enum
-{
-    HAS_NO_SAVED_GAME,
-    HAS_SAVED_GAME,
-    HAS_MYSTERY_GIFT,
-    HAS_MYSTERY_EVENTS,
-};
-
-#define tMenuType data[0]
-#define tCurrItem data[1]
-#define tItemCount data[12]
-#define tScrollArrowTaskId data[13]
-#define tIsScrolled data[14]
-#define tWirelessAdapterConnected data[15]
-
-#define tArrowTaskIsScrolled data[15]
-
-static void Task_WaitForBatteryDryErrorWindow(u8 taskId);
-static void Task_MainMenuCheckBattery(u8 taskId);
-static void Task_WaitForSaveFileErrorWindow(u8 taskId);
-static void NewGameBirchSpeech_WaitForThisIsPokemonText(struct TextPrinterTemplate *printer, u16 renderCmd);
-static void NewGameBirchSpeech_ClearGenderWindow(u8 windowId, bool8 copyToVram);
-static void NewGameBirchSpeech_CreateDialogueWindowBorder(u8 bg, u8 x, u8 y, u8 width, u8 height, u8 palNum);
-
-#define MAIN_MENU_BORDER_TILE 0x1D5
+#define MAIN_MENU_BORDER_TILE   0x1D5
+#define BIRCH_DLG_BASE_TILE_NUM 0xE4
 
 static void CB2_MainMenu(void)
 {
@@ -268,7 +595,7 @@ static u32 InitMainMenu(bool8 returningFromOptionsMenu)
     else
         BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, RGB_WHITEALPHA); // fade to white
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sMainMenuBgTemplates, 2);
+    InitBgsFromTemplates(0, sMainMenuBgTemplates, ARRAY_COUNT(sMainMenuBgTemplates));
     ChangeBgX(0, 0, BG_COORD_SET);
     ChangeBgY(0, 0, BG_COORD_SET);
     ChangeBgX(1, 0, BG_COORD_SET);
@@ -296,7 +623,16 @@ static u32 InitMainMenu(bool8 returningFromOptionsMenu)
     return 0;
 }
 
-void Task_MainMenuCheckSaveFile(u8 taskId)
+#define tMenuType data[0]
+#define tCurrItem data[1]
+#define tItemCount data[12]
+#define tScrollArrowTaskId data[13]
+#define tIsScrolled data[14]
+#define tWirelessAdapterConnected data[15]
+
+#define tArrowTaskIsScrolled data[15]   // For scroll indicator arrow task
+
+static void Task_MainMenuCheckSaveFile(u8 taskId)
 {
     register u32 taskOffset asm("r6");
     register u32 paletteFadeActive asm("r5");
@@ -354,12 +690,12 @@ void Task_MainMenuCheckSaveFile(u8 taskId)
             CreateMainMenuErrorWindow(gText_SaveFileErased);
             tMenuType = paletteFadeActive;
             address = (u8 *)gTasks + taskOffset;
-            ((struct Task *)address)->func = Task_WaitForBatteryDryErrorWindow;
+            ((struct Task *)address)->func = Task_WaitForSaveFileErrorWindow;
             break;
         case SAVE_STATUS_ERROR:
             CreateMainMenuErrorWindow(gText_SaveFileCorrupted);
             address = (u8 *)gTasks + taskOffset;
-            ((struct Task *)address)->func = Task_WaitForBatteryDryErrorWindow;
+            ((struct Task *)address)->func = Task_WaitForSaveFileErrorWindow;
             tMenuType = HAS_SAVED_GAME;
             if (!tWirelessAdapterConnected && IsMysteryEventEnabled() == TRUE)
                 tMenuType++;
@@ -375,7 +711,7 @@ void Task_MainMenuCheckSaveFile(u8 taskId)
             CreateMainMenuErrorWindow(gJPText_No1MSubCircuit);
             address = (u8 *)gTasks + taskOffset;
             ((struct Task *)address)->tMenuType = paletteFadeActive;
-            ((struct Task *)address)->func = Task_WaitForBatteryDryErrorWindow;
+            ((struct Task *)address)->func = Task_WaitForSaveFileErrorWindow;
             break;
         }
 
@@ -404,7 +740,7 @@ void Task_MainMenuCheckSaveFile(u8 taskId)
     }
 }
 
-static void Task_WaitForBatteryDryErrorWindow(u8 taskId)
+static void Task_WaitForSaveFileErrorWindow(u8 taskId)
 {
     RunTextPrinters();
     if (!IsTextPrinterActive(7) && (JOY_NEW(A_BUTTON)))
@@ -434,12 +770,12 @@ static void Task_MainMenuCheckBattery(u8 taskId)
         else
         {
             CreateMainMenuErrorWindow(gText_BatteryRunDry);
-            gTasks[taskId].func = Task_WaitForSaveFileErrorWindow;
+            gTasks[taskId].func = Task_WaitForBatteryDryErrorWindow;
         }
     }
 }
 
-static void Task_WaitForSaveFileErrorWindow(u8 taskId)
+static void Task_WaitForBatteryDryErrorWindow(u8 taskId)
 {
     RunTextPrinters();
     if (!IsTextPrinterActive(7) && (JOY_NEW(A_BUTTON)))
@@ -900,9 +1236,18 @@ static void Task_DisplayMainMenuInvalidActionError(u8 taskId)
     }
 }
 
+#undef tMenuType
+#undef tCurrItem
+#undef tItemCount
+#undef tScrollArrowTaskId
+#undef tIsScrolled
+#undef tWirelessAdapterConnected
+
+#undef tArrowTaskIsScrolled
+
 static void HighlightSelectedMainMenuItem(u8 menuType, u8 selectedMenuItem, s16 isScrolled)
 {
-    SetGpuReg(REG_OFFSET_WIN0H, 0x9E7);
+    SetGpuReg(REG_OFFSET_WIN0H, MENU_WIN_HCOORDS);
 
     switch (menuType)
     {
@@ -912,10 +1257,10 @@ static void HighlightSelectedMainMenuItem(u8 menuType, u8 selectedMenuItem, s16 
             {
                 case 0:
                 default:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x11F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(0));
                     break;
                 case 1:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x213F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(1));
                     break;
             }
             break;
@@ -924,13 +1269,13 @@ static void HighlightSelectedMainMenuItem(u8 menuType, u8 selectedMenuItem, s16 
             {
                 case 0:
                 default:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x13F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(2));
                     break;
                 case 1:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x415F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(3));
                     break;
                 case 2:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x617F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(4));
                     break;
             }
             break;
@@ -939,16 +1284,16 @@ static void HighlightSelectedMainMenuItem(u8 menuType, u8 selectedMenuItem, s16 
             {
                 case 0:
                 default:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x13F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(2));
                     break;
                 case 1:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x415F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(3));
                     break;
                 case 2:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x617F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(4));
                     break;
                 case 3:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x819F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(5));
                     break;
             }
             break;
@@ -957,33 +1302,43 @@ static void HighlightSelectedMainMenuItem(u8 menuType, u8 selectedMenuItem, s16 
             {
                 case 0:
                 default:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x13F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(2));
                     break;
                 case 1:
                     if (isScrolled)
-                        SetGpuReg(REG_OFFSET_WIN0V, 0x213F);
+                        SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(3) - MENU_SCROLL_SHIFT);
                     else
-                        SetGpuReg(REG_OFFSET_WIN0V, 0x415F);
+                        SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(3));
                     break;
                 case 2:
                     if (isScrolled)
-                        SetGpuReg(REG_OFFSET_WIN0V, 0x415F);
+                        SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(4) - MENU_SCROLL_SHIFT);
                     else
-                        SetGpuReg(REG_OFFSET_WIN0V, 0x617F);
+                        SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(4));
                     break;
                 case 3:
                     if (isScrolled)
-                        SetGpuReg(REG_OFFSET_WIN0V, 0x617F);
+                        SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(5) - MENU_SCROLL_SHIFT);
                     else
-                        SetGpuReg(REG_OFFSET_WIN0V, 0x819F);
+                        SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(5));
                     break;
                 case 4:
-                    SetGpuReg(REG_OFFSET_WIN0V, 0x819F);
+                    SetGpuReg(REG_OFFSET_WIN0V, MENU_WIN_VCOORDS(6) - MENU_SCROLL_SHIFT);
                     break;
             }
             break;
     }
 }
+
+#define tPlayerSpriteId data[2]
+#define tBG1HOFS data[4]
+#define tIsDoneFadingSprites data[5]
+#define tPlayerGender data[6]
+#define tTimer data[7]
+#define tBirchSpriteId data[8]
+#define tLotadSpriteId data[9]
+#define tBrendanSpriteId data[10]
+#define tMaySpriteId data[11]
 
 static void Task_NewGameBirchSpeech_Init(u8 taskId)
 {
@@ -999,7 +1354,7 @@ static void Task_NewGameBirchSpeech_Init(u8 taskId)
     SetGpuReg(REG_OFFSET_BLDY, 0);
 
     LZ77UnCompVram(sBirchSpeechShadowGfx, (void *)VRAM);
-    LZ77UnCompVram((const u32 *)sBirchSpeechBgMap, (void *)(BG_SCREEN_ADDR(7)));
+    LZ77UnCompVram(sBirchSpeechBgMap, (void *)(BG_SCREEN_ADDR(7)));
     LoadPalette(sBirchSpeechBgPals, BG_PLTT_ID(0), 2 * PLTT_SIZE_4BPP);
     LoadPalette(&sBirchSpeechBgGradientPal[8], BG_PLTT_ID(0) + 1, PLTT_SIZEOF(8));
     ScanlineEffect_Stop();
@@ -1086,6 +1441,7 @@ static void Task_NewGameBirchSpeech_MainSpeech(u8 taskId)
     }
 }
 
+#define tState data[0]
 
 static void Task_NewGameBirchSpeechSub_InitPokeBall(u8 taskId)
 {
@@ -1126,6 +1482,8 @@ static void Task_NewGameBirchSpeechSub_WaitForLotad(u8 taskId)
     if (gTasks[sBirchSpeechMainTaskId].tTimer < 0x4000)
         gTasks[sBirchSpeechMainTaskId].tTimer++;
 }
+
+#undef tState
 
 static void Task_NewGameBirchSpeech_AndYouAre(u8 taskId)
 {
@@ -1786,8 +2144,8 @@ static void NewGameBirchSpeech_ShowGenderMenu(void)
 {
     DrawMainMenuWindowBorder(&sNewGameBirchSpeechTextWindows[1], 0xDB);
     FillWindowPixelBuffer(1, PIXEL_FILL(1));
-    PrintTextArray(1, 1, GetMenuCursorDimensionByFont(1, 0), 2, 0x10, 2, sMenuActions_Gender);
-    InitMenuNormal(1, 1, 0, 2, 0x10, 2, 0);
+    PrintMenuActionTextsAtPos(1, FONT_NORMAL, GetMenuCursorDimensionByFont(FONT_NORMAL, 0), 2, 16, ARRAY_COUNT(sMenuActions_Gender), sMenuActions_Gender);
+    InitMenuNormal(1, FONT_NORMAL, 0, 2, 16, ARRAY_COUNT(sMenuActions_Gender), 0);
     PutWindowTilemap(1);
     CopyWindowToVram(1, COPYWIN_GFX);
 }
@@ -1811,7 +2169,7 @@ static void NewGameBirchSpeech_SetDefaultPlayerName(u8 nameId)
     gSaveBlock2Ptr->playerName[5] = EOS;
 }
 
-void CreateMainMenuErrorWindow(const u8 *str)
+static void CreateMainMenuErrorWindow(const u8 *str)
 {
     FillWindowPixelBuffer(7, PIXEL_FILL(1));
     AddTextPrinterParameterized(7, FONT_NORMAL, str, 0, 2, 2, 0);
@@ -1909,7 +2267,7 @@ static void ClearMainMenuWindowTilemap(const struct WindowTemplate *template)
     CopyBgTilemapBufferToVram(template->bg);
 }
 
-void NewGameBirchSpeech_ClearGenderWindowTilemap(u8 bg, u8 x, u8 y, u8 width, u8 height, u8 unused)
+static void NewGameBirchSpeech_ClearGenderWindowTilemap(u8 bg, u8 x, u8 y, u8 width, u8 height, u8 unused)
 {
     FillBgTilemapBufferRect(bg, 0, x + 255, y + 255, width + 2, height + 2, 2);
 }
@@ -1937,6 +2295,8 @@ static void NewGameBirchSpeech_ClearWindow(u8 windowId)
 
 static void NewGameBirchSpeech_WaitForThisIsPokemonText(struct TextPrinterTemplate *printer, u16 renderCmd)
 {
+    // Wait for Birch's "This is a Pokémon" text to reach the pause
+    // Then start the PokéBall release (if it hasn't been started already)
     if (*(printer->currentChar - 2) == EXT_CTRL_CODE_PAUSE && !sStartedPokeBallTask)
     {
         sStartedPokeBallTask = TRUE;
@@ -2016,324 +2376,3 @@ static void Task_NewGameBirchSpeech_ReturnFromNamingScreenShowTextbox(u8 taskId)
 #undef tDelayBefore
 #undef tDelay
 #undef tDelayTimer
-
-#undef tMenuType
-#undef tCurrItem
-#undef tItemCount
-#undef tScrollArrowTaskId
-#undef tIsScrolled
-#undef tWirelessAdapterConnected
-#undef tArrowTaskIsScrolled
-
-
-static const u16 sBirchSpeechBgPals[][16] =
-{
-    INCGFX_U16("graphics/birch_speech/bg0.pal", ".gbapal"),
-    INCGFX_U16("graphics/birch_speech/bg1.pal", ".gbapal"),
-};
-static const u32 sBirchSpeechShadowGfx[] = INCGFX_U32("graphics/birch_speech/shadow.png", ".4bpp.lz");
-
-static const u32 sBirchSpeechBgMap[] = INCGFX_U32("graphics/birch_speech/map.bin", ".lz");
-
-// JP retains two unused bytes outside the compressed map.
-static const u8 sUnusedBirchSpeechBgMap[] = {0x0A, 0xFF};
-
-static const u16 sBirchSpeechBgGradientPal[] = INCGFX_U16("graphics/birch_speech/bg2.pal", ".gbapal");
-
-
-#define MENU_LEFT 2
-#define MENU_TOP_WIN0 1
-#define MENU_TOP_WIN1 5
-#define MENU_TOP_WIN2 1
-#define MENU_TOP_WIN3 9
-#define MENU_TOP_WIN4 13
-#define MENU_TOP_WIN5 17
-#define MENU_TOP_WIN6 21
-#define MENU_WIDTH 26
-#define MENU_HEIGHT_WIN0 2
-#define MENU_HEIGHT_WIN1 2
-#define MENU_HEIGHT_WIN2 6
-#define MENU_HEIGHT_WIN3 2
-#define MENU_HEIGHT_WIN4 2
-#define MENU_HEIGHT_WIN5 2
-#define MENU_HEIGHT_WIN6 2
-
-#define MENU_LEFT_ERROR 2
-#define MENU_TOP_ERROR 15
-#define MENU_WIDTH_ERROR 26
-#define MENU_HEIGHT_ERROR 4
-
-static const struct WindowTemplate sWindowTemplates_MainMenu[] ALIGNED(4) =
-{
-    // No saved game
-    // NEW GAME
-    {
-        .bg = 0,
-        .tilemapLeft = MENU_LEFT,
-        .tilemapTop = MENU_TOP_WIN0,
-        .width = MENU_WIDTH,
-        .height = MENU_HEIGHT_WIN0,
-        .paletteNum = 15,
-        .baseBlock = 1
-    },
-    // OPTIONS
-    {
-        .bg = 0,
-        .tilemapLeft = MENU_LEFT,
-        .tilemapTop = MENU_TOP_WIN1,
-        .width = MENU_WIDTH,
-        .height = MENU_HEIGHT_WIN1,
-        .paletteNum = 15,
-        .baseBlock = 0x35
-    },
-    // Has saved game
-    // CONTINUE
-    {
-        .bg = 0,
-        .tilemapLeft = MENU_LEFT,
-        .tilemapTop = MENU_TOP_WIN2,
-        .width = MENU_WIDTH,
-        .height = MENU_HEIGHT_WIN2,
-        .paletteNum = 15,
-        .baseBlock = 1
-    },
-    // NEW GAME
-    {
-        .bg = 0,
-        .tilemapLeft = MENU_LEFT,
-        .tilemapTop = MENU_TOP_WIN3,
-        .width = MENU_WIDTH,
-        .height = MENU_HEIGHT_WIN3,
-        .paletteNum = 15,
-        .baseBlock = 0x9D
-    },
-    // OPTION / MYSTERY GIFT
-    {
-        .bg = 0,
-        .tilemapLeft = MENU_LEFT,
-        .tilemapTop = MENU_TOP_WIN4,
-        .width = MENU_WIDTH,
-        .height = MENU_HEIGHT_WIN4,
-        .paletteNum = 15,
-        .baseBlock = 0xD1
-    },
-    // OPTION / MYSTERY EVENTS
-    {
-        .bg = 0,
-        .tilemapLeft = MENU_LEFT,
-        .tilemapTop = MENU_TOP_WIN5,
-        .width = MENU_WIDTH,
-        .height = MENU_HEIGHT_WIN5,
-        .paletteNum = 15,
-        .baseBlock = 0x105
-    },
-    // OPTION
-    {
-        .bg = 0,
-        .tilemapLeft = MENU_LEFT,
-        .tilemapTop = MENU_TOP_WIN6,
-        .width = MENU_WIDTH,
-        .height = MENU_HEIGHT_WIN6,
-        .paletteNum = 15,
-        .baseBlock = 0x139
-    },
-    // Error message window
-    {
-        .bg = 0,
-        .tilemapLeft = MENU_LEFT_ERROR,
-        .tilemapTop = MENU_TOP_ERROR,
-        .width = MENU_WIDTH_ERROR,
-        .height = MENU_HEIGHT_ERROR,
-        .paletteNum = 15,
-        .baseBlock = 0x16D
-    },
-    DUMMY_WIN_TEMPLATE
-};
-static const struct WindowTemplate sNewGameBirchSpeechTextWindows[] =
-{
-    {
-        .bg = 0,
-        .tilemapLeft = 4,
-        .tilemapTop = 15,
-        .width = 22,
-        .height = 4,
-        .paletteNum = 15,
-        .baseBlock = 1
-    },
-    {
-        .bg = 0,
-        .tilemapLeft = 3,
-        .tilemapTop = 5,
-        .width = 5,
-        .height = 4,
-        .paletteNum = 15,
-        .baseBlock = 0x59
-    },
-    {
-        .bg = 0,
-        .tilemapLeft = 3,
-        .tilemapTop = 2,
-        .width = 9,
-        .height = 10,
-        .paletteNum = 15,
-        .baseBlock = 0x6D
-    },
-    DUMMY_WIN_TEMPLATE
-};
-
-static const u16 sMainMenuBgPal[] = INCGFX_U16("graphics/interface/main_menu_bg.pal", ".gbapal");
-
-static const u16 sMainMenuTextPal[] = INCGFX_U16("graphics/interface/main_menu_text.pal", ".gbapal");
-
-static const u8 sTextColor_Headers[3] =
-{
-    TEXT_DYNAMIC_COLOR_1, TEXT_DYNAMIC_COLOR_2, TEXT_DYNAMIC_COLOR_3,
-};
-
-static const u8 sTextColor_MenuInfo[3] =
-{
-    TEXT_DYNAMIC_COLOR_1, TEXT_COLOR_WHITE, TEXT_DYNAMIC_COLOR_3,
-};
-
-static const struct BgTemplate sMainMenuBgTemplates[] ALIGNED(4) =
-{
-    {
-        .bg = 0,
-        .charBaseIndex = 2,
-        .mapBaseIndex = 30,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 0,
-        .baseTile = 0
-    },
-    {
-        .bg = 1,
-        .charBaseIndex = 0,
-        .mapBaseIndex = 7,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 3,
-        .baseTile = 0
-    },
-};
-
-static const struct BgTemplate sBirchBgTemplate =
-{
-    .bg = 0,
-    .charBaseIndex = 3,
-    .mapBaseIndex = 30,
-    .screenSize = 0,
-    .paletteMode = 0,
-    .priority = 0,
-    .baseTile = 0
-};
-
-static const struct ScrollArrowsTemplate sScrollArrowsTemplate_MainMenu =
-{
-    2, 0x78, 8, 3, 0x78, 0x98, 3, 4, 1, 1, 0,
-};
-extern const u8 gText_DefaultName_Itsuo[];
-extern const u8 gText_DefaultName_Gyoku[];
-extern const u8 gText_DefaultName_Kei[];
-extern const u8 gText_DefaultName_Shuusaku[];
-extern const u8 gText_DefaultName_Seigo[];
-extern const u8 gText_DefaultName_Daisaku[];
-extern const u8 gText_DefaultName_Takahito[];
-extern const u8 gText_DefaultName_Tatsuya[];
-extern const u8 gText_DefaultName_Daniel[];
-extern const u8 gText_DefaultName_Teruki[];
-extern const u8 gText_DefaultName_Tom[];
-extern const u8 gText_DefaultName_Tomoya[];
-extern const u8 gText_DefaultName_Hitoshi[];
-extern const u8 gText_DefaultName_Hiroaki[];
-extern const u8 gText_DefaultName_Yukihiko[];
-extern const u8 gText_DefaultName_Raldo[];
-extern const u8 gText_DefaultName_Rikuya[];
-extern const u8 gText_DefaultName_Richard[];
-extern const u8 gText_DefaultName_Ryuu[];
-extern const u8 gText_DefaultName_Ryouta[];
-extern const u8 gText_DefaultName_Aiko[];
-extern const u8 gText_DefaultName_Ayana[];
-extern const u8 gText_DefaultName_Ann[];
-extern const u8 gText_DefaultName_Emii[];
-extern const u8 gText_DefaultName_Kaori[];
-extern const u8 gText_DefaultName_Karen[];
-extern const u8 gText_DefaultName_Kyouko[];
-extern const u8 gText_DefaultName_Sae[];
-extern const u8 gText_DefaultName_Sui[];
-extern const u8 gText_DefaultName_Juri[];
-extern const u8 gText_DefaultName_Chiemi[];
-extern const u8 gText_DefaultName_Chiyoko[];
-extern const u8 gText_DefaultName_Teruko[];
-extern const u8 gText_DefaultName_Nanae[];
-extern const u8 gText_DefaultName_Hina[];
-extern const u8 gText_DefaultName_Makiko[];
-extern const u8 gText_DefaultName_Misako[];
-extern const u8 gText_DefaultName_Mutsumi[];
-extern const u8 gText_DefaultName_Monica[];
-extern const u8 gText_DefaultName_Yuume[];
-
-static const union AffineAnimCmd sSpriteAffineAnim_PlayerShrink[] =
-{
-    AFFINEANIMCMD_FRAME(-2, -2, 0, 0x30),
-    AFFINEANIMCMD_END
-};
-
-static const union AffineAnimCmd *const sSpriteAffineAnimTable_PlayerShrink[] =
-{
-    sSpriteAffineAnim_PlayerShrink,
-};
-
-static const struct MenuAction sMenuActions_Gender[] =
-{
-    {gText_BirchBoy, {NULL}},
-    {gText_BirchGirl, {NULL}}
-};
-
-static const u8 *const sMalePresetNames[] =
-{
-    gText_DefaultName_Itsuo,
-    gText_DefaultName_Gyoku,
-    gText_DefaultName_Kei,
-    gText_DefaultName_Shuusaku,
-    gText_DefaultName_Seigo,
-    gText_DefaultName_Daisaku,
-    gText_DefaultName_Takahito,
-    gText_DefaultName_Tatsuya,
-    gText_DefaultName_Daniel,
-    gText_DefaultName_Teruki,
-    gText_DefaultName_Tom,
-    gText_DefaultName_Tomoya,
-    gText_DefaultName_Hitoshi,
-    gText_DefaultName_Hiroaki,
-    gText_DefaultName_Yukihiko,
-    gText_DefaultName_Raldo,
-    gText_DefaultName_Rikuya,
-    gText_DefaultName_Richard,
-    gText_DefaultName_Ryuu,
-    gText_DefaultName_Ryouta,
-};
-
-static const u8 *const sFemalePresetNames[] =
-{
-    gText_DefaultName_Aiko,
-    gText_DefaultName_Ayana,
-    gText_DefaultName_Ann,
-    gText_DefaultName_Emii,
-    gText_DefaultName_Kaori,
-    gText_DefaultName_Karen,
-    gText_DefaultName_Kyouko,
-    gText_DefaultName_Sae,
-    gText_DefaultName_Sui,
-    gText_DefaultName_Juri,
-    gText_DefaultName_Chiemi,
-    gText_DefaultName_Chiyoko,
-    gText_DefaultName_Teruko,
-    gText_DefaultName_Nanae,
-    gText_DefaultName_Hina,
-    gText_DefaultName_Makiko,
-    gText_DefaultName_Misako,
-    gText_DefaultName_Mutsumi,
-    gText_DefaultName_Monica,
-    gText_DefaultName_Yuume,
-};
