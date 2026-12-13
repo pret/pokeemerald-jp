@@ -12,9 +12,10 @@
 #define PALTAG_SHADOW 55039
 #define GFXTAG_SHADOW 55129
 
-
 static void SpriteCB_SmokescreenImpactMain(struct Sprite *);
 static void SpriteCB_SmokescreenImpact(struct Sprite *);
+
+// The below data for smokescreen starts and ends with some data that belongs to battle_gfx_sfx_util.c
 
 const u8 gBattlePalaceNatureToMoveTarget[NUM_NATURES] =
 {
@@ -47,15 +48,12 @@ const u8 gBattlePalaceNatureToMoveTarget[NUM_NATURES] =
 
 static const struct CompressedSpriteSheet sSmokescreenImpactSpriteSheet =
 {
-    .data = gSmokescreenImpactTiles,
-    .size = 0x180,
-    .tag = TAG_SMOKESCREEN,
+    .data = gSmokescreenImpactTiles, .size = 0x180, .tag = TAG_SMOKESCREEN
 };
 
 static const struct CompressedSpritePalette sSmokescreenImpactSpritePalette =
 {
-    .data = gSmokescreenImpactPalette,
-    .tag = TAG_SMOKESCREEN,
+    .data = gSmokescreenImpactPalette, .tag = TAG_SMOKESCREEN
 };
 
 static const struct OamData sOamData_SmokescreenImpact =
@@ -72,7 +70,7 @@ static const struct OamData sOamData_SmokescreenImpact =
     .tileNum = 0,
     .priority = 1,
     .paletteNum = 0,
-    .affineParam = 0,
+    .affineParam = 0
 };
 
 static const union AnimCmd sAnim_SmokescreenImpact_0[] =
@@ -80,7 +78,7 @@ static const union AnimCmd sAnim_SmokescreenImpact_0[] =
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(4, 4),
     ANIMCMD_FRAME(8, 4),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_SmokescreenImpact_1[] =
@@ -88,7 +86,7 @@ static const union AnimCmd sAnim_SmokescreenImpact_1[] =
     ANIMCMD_FRAME(0, 4, .hFlip = TRUE),
     ANIMCMD_FRAME(4, 4, .hFlip = TRUE),
     ANIMCMD_FRAME(8, 4, .hFlip = TRUE),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_SmokescreenImpact_2[] =
@@ -96,7 +94,7 @@ static const union AnimCmd sAnim_SmokescreenImpact_2[] =
     ANIMCMD_FRAME(0, 4, .vFlip = TRUE),
     ANIMCMD_FRAME(4, 4, .vFlip = TRUE),
     ANIMCMD_FRAME(8, 4, .vFlip = TRUE),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_SmokescreenImpact_3[] =
@@ -104,7 +102,7 @@ static const union AnimCmd sAnim_SmokescreenImpact_3[] =
     ANIMCMD_FRAME(0, 4, .hFlip = TRUE, .vFlip = TRUE),
     ANIMCMD_FRAME(4, 4, .hFlip = TRUE, .vFlip = TRUE),
     ANIMCMD_FRAME(8, 4, .hFlip = TRUE, .vFlip = TRUE),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sAnims_SmokescreenImpact[] =
@@ -123,14 +121,12 @@ static const struct SpriteTemplate sSmokescreenImpactSpriteTemplate =
     .anims = sAnims_SmokescreenImpact,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_SmokescreenImpact,
+    .callback = SpriteCB_SmokescreenImpact
 };
 
 const struct CompressedSpriteSheet gSpriteSheet_EnemyShadow =
 {
-    .data = gEnemyMonShadow_Gfx,
-    .size = 0x80,
-    .tag = GFXTAG_SHADOW,
+    .data = gEnemyMonShadow_Gfx, .size = 0x80, .tag = GFXTAG_SHADOW
 };
 
 static const struct OamData sOamData_EnemyShadow =
@@ -147,7 +143,7 @@ static const struct OamData sOamData_EnemyShadow =
     .tileNum = 0,
     .priority = 3,
     .paletteNum = 0,
-    .affineParam = 0,
+    .affineParam = 0
 };
 
 const struct SpriteTemplate gSpriteTemplate_EnemyShadow =
@@ -158,14 +154,12 @@ const struct SpriteTemplate gSpriteTemplate_EnemyShadow =
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_SetInvisible,
+    .callback = SpriteCB_SetInvisible
 };
 
-
-// JP stores the active-sprite count in data[0] and the persist flag in
-// data[1], unlike US pokeemerald which uses data[1] for both.
 #define sActiveSprites data[0]
 #define sPersist       data[1]
+
 #define sMainSpriteId data[0]
 
 u8 SmokescreenImpact(s16 x, s16 y, bool8 persist)

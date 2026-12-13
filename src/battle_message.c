@@ -2182,9 +2182,9 @@ static const u8 *const sStatNamesTable2[] __attribute__((aligned(4), used)) =
     sText_SpDef, sText_Defense, sText_Speed
 };
 
-const u8 gText_SafariBalls[] = _("{HIGHLIGHT 2}サファリボール");
-const u8 gText_SafariBallLeft[] = _("{HIGHLIGHT 2}のこり　");
-const u8 gText_SafariBallsLeft2[] = _("{HIGHLIGHT 2}こ");
+const u8 gText_SafariBalls[] = _("{HIGHLIGHT DARK_GRAY}サファリボール");
+const u8 gText_SafariBallLeft[] = _("{HIGHLIGHT DARK_GRAY}のこり　");
+const u8 gText_SafariBallCountSuffix[] = _("{HIGHLIGHT DARK_GRAY}こ");
 const u8 gText_Sleep[] = _("ねむり");
 const u8 gText_Poison[] = _("どく");
 const u8 gText_Burn[] = _("やけど");

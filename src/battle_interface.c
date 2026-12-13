@@ -25,8 +25,6 @@
 #include "constants/battle_anim.h"
 #include "constants/rgb.h"
 #include "constants/songs.h"
-extern const u8 gText_SafariBallsLeft2[];
-extern const u8 gSpeciesNames[][6];
 
 struct TestingBar
 {
@@ -160,16 +158,9 @@ enum
     HEALTHBOX_GFX_FRAME_END_BAR,
 };
 
-const u8 *GetHealthboxElementGfxPtr(u8);
+static const u8 *GetHealthboxElementGfxPtr(u8);
 static void UpdateHpTextInHealthboxInDoubles(u8, s16, u8);
-void UpdateNickInHealthbox(u8 healthboxSpriteId, struct Pokemon *mon);
-
-// Defined in asm/battle_interface_mid.s / battle_interface_tail.s (still being converted to C).
-void AddTextPrinterAndCreateWindowOnHealthbox(u8 healthboxSpriteId);
-void UpdateLeftNoOfBallsTextOnHealthbox(u8 healthboxSpriteId);
-static void UpdateStatusIconInHealthbox(u8 healthboxSpriteId);
-static void TryAddPokeballIconToHealthbox(u8 healthboxSpriteId, bool8 noStatus);
-static u8 GetStatusIconForBattlerId(u8 statusElementId, u8 battler);
+static void UpdateStatusIconInHealthbox(u8);
 
 static void Task_HidePartyStatusSummary_BattleStart_1(u8);
 static void Task_HidePartyStatusSummary_BattleStart_2(u8);
@@ -183,21 +174,12 @@ static void SpriteCB_StatusSummaryBalls_Enter(struct Sprite *);
 static void SpriteCB_StatusSummaryBalls_Exit(struct Sprite *);
 static void SpriteCB_StatusSummaryBalls_OnSwitchout(struct Sprite *);
 
+static u8 GetStatusIconForBattlerId(u8, u8);
 static s32 CalcNewBarValue(s32, s32, s32, s32 *, u8, u16);
 static u8 GetScaledExpFraction(s32, s32, s32, u8);
 static void MoveBattleBarGraphically(u8, u8);
 static u8 CalcBarFilledPixels(s32, s32, s32, s32 *, u8 *, u8);
 static void Debug_TestHealthBar_Helper(struct TestingBar *, s32 *, u16 *);
-
-enum
-{
-    PAL_STATUS_PSN,
-    PAL_STATUS_PAR,
-    PAL_STATUS_SLP,
-    PAL_STATUS_FRZ,
-    PAL_STATUS_BRN
-};
-
 
 static const struct OamData sOamData_64x32 =
 {
@@ -225,7 +207,7 @@ static const struct SpriteTemplate sHealthboxPlayerSpriteTemplates[2] =
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCallbackDummy,
+        .callback = SpriteCallbackDummy
     },
     {
         .tileTag = TAG_HEALTHBOX_PLAYER2_TILE,
@@ -234,8 +216,8 @@ static const struct SpriteTemplate sHealthboxPlayerSpriteTemplates[2] =
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCallbackDummy,
-    },
+        .callback = SpriteCallbackDummy
+    }
 };
 
 static const struct SpriteTemplate sHealthboxOpponentSpriteTemplates[2] =
@@ -247,7 +229,7 @@ static const struct SpriteTemplate sHealthboxOpponentSpriteTemplates[2] =
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCallbackDummy,
+        .callback = SpriteCallbackDummy
     },
     {
         .tileTag = TAG_HEALTHBOX_OPPONENT2_TILE,
@@ -256,8 +238,8 @@ static const struct SpriteTemplate sHealthboxOpponentSpriteTemplates[2] =
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCallbackDummy,
-    },
+        .callback = SpriteCallbackDummy
+    }
 };
 
 static const struct SpriteTemplate sHealthboxSafariSpriteTemplate =
@@ -268,7 +250,7 @@ static const struct SpriteTemplate sHealthboxSafariSpriteTemplate =
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
 static const struct OamData sOamData_Healthbar =
@@ -297,7 +279,7 @@ static const struct SpriteTemplate sHealthbarSpriteTemplates[MAX_BATTLERS_COUNT]
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCB_HealthBar,
+        .callback = SpriteCB_HealthBar
     },
     {
         .tileTag = TAG_HEALTHBAR_OPPONENT1_TILE,
@@ -306,7 +288,7 @@ static const struct SpriteTemplate sHealthbarSpriteTemplates[MAX_BATTLERS_COUNT]
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCB_HealthBar,
+        .callback = SpriteCB_HealthBar
     },
     {
         .tileTag = TAG_HEALTHBAR_PLAYER2_TILE,
@@ -315,7 +297,7 @@ static const struct SpriteTemplate sHealthbarSpriteTemplates[MAX_BATTLERS_COUNT]
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCB_HealthBar,
+        .callback = SpriteCB_HealthBar
     },
     {
         .tileTag = TAG_HEALTHBAR_OPPONENT2_TILE,
@@ -324,52 +306,206 @@ static const struct SpriteTemplate sHealthbarSpriteTemplates[MAX_BATTLERS_COUNT]
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCB_HealthBar,
-    },
+        .callback = SpriteCB_HealthBar
+    }
 };
 
-// JP battle-interface subsprite/status-summary data at 0x082FCC18-0x082FCE0C.
+/*   v-- Origin
+[0   +         ][1     ]
+[              ][      ]
+[              ][      ]
+[______________][______]   96x40
+[2     ][3     ][4     ]
+*/
 static const struct Subsprite sUnused_Subsprites_0[] =
 {
-    {.x = -16, .y = 0, .shape = SPRITE_SHAPE(64x32), .size = SPRITE_SIZE(64x32), .tileOffset = 0, .priority = 1},
-    {.x = 48, .y = 0, .shape = SPRITE_SHAPE(32x32), .size = SPRITE_SIZE(32x32), .tileOffset = 32, .priority = 1},
-    {.x = -16, .y = 32, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 48, .priority = 1},
-    {.x = 16, .y = 32, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 52, .priority = 1},
-    {.x = 48, .y = 32, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 56, .priority = 1},
+    {
+        .x = -16,
+        .y = 0,
+        .shape = SPRITE_SHAPE(64x32),
+        .size = SPRITE_SIZE(64x32),
+        .tileOffset = 0,
+        .priority = 1
+    },
+    {
+        .x = 48,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x32),
+        .size = SPRITE_SIZE(32x32),
+        .tileOffset = 32,
+        .priority = 1
+    },
+    {
+        .x = -16,
+        .y = 32,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 48,
+        .priority = 1
+    },
+    {
+        .x = 16,
+        .y = 32,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 52,
+        .priority = 1
+    },
+    {
+        .x = 48,
+        .y = 32,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 56,
+        .priority = 1
+    }
 };
 
+// This subsprite table has the same layout as above, but offset by 64 base tiles.
 static const struct Subsprite sUnused_Subsprites_2[] =
 {
-    {.x = -16, .y = 0, .shape = SPRITE_SHAPE(64x32), .size = SPRITE_SIZE(64x32), .tileOffset = 64, .priority = 1},
-    {.x = 48, .y = 0, .shape = SPRITE_SHAPE(32x32), .size = SPRITE_SIZE(32x32), .tileOffset = 96, .priority = 1},
-    {.x = -16, .y = 32, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 112, .priority = 1},
-    {.x = 16, .y = 32, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 116, .priority = 1},
-    {.x = 48, .y = 32, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 120, .priority = 1},
+    {
+        .x = -16,
+        .y = 0,
+        .shape = SPRITE_SHAPE(64x32),
+        .size = SPRITE_SIZE(64x32),
+        .tileOffset = 64,
+        .priority = 1
+    },
+    {
+        .x = 48,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x32),
+        .size = SPRITE_SIZE(32x32),
+        .tileOffset = 96,
+        .priority = 1
+    },
+    {
+        .x = -16,
+        .y = 32,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 112,
+        .priority = 1
+    },
+    {
+        .x = 16,
+        .y = 32,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 116,
+        .priority = 1
+    },
+    {
+        .x = 48,
+        .y = 32,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 120,
+        .priority = 1
+    }
 };
 
+/*   v-- Origin
+[0   +         ][1     ]
+[              ][      ]
+[              ][      ]
+[              ][      ]   96x32
+*/
 static const struct Subsprite sUnused_Subsprites_1[] =
 {
-    {.x = -16, .y = 0, .shape = SPRITE_SHAPE(64x32), .size = SPRITE_SIZE(64x32), .tileOffset = 0, .priority = 1},
-    {.x = 48, .y = 0, .shape = SPRITE_SHAPE(32x32), .size = SPRITE_SIZE(32x32), .tileOffset = 32, .priority = 1},
+    {
+        .x = -16,
+        .y = 0,
+        .shape = SPRITE_SHAPE(64x32),
+        .size = SPRITE_SIZE(64x32),
+        .tileOffset = 0,
+        .priority = 1
+    },
+    {
+        .x = 48,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x32),
+        .size = SPRITE_SIZE(32x32),
+        .tileOffset = 32,
+        .priority = 1
+    }
 };
 
+// Same as above
 static const struct Subsprite sUnused_Subsprites_3[] =
 {
-    {.x = -16, .y = 0, .shape = SPRITE_SHAPE(64x32), .size = SPRITE_SIZE(64x32), .tileOffset = 0, .priority = 1},
-    {.x = 48, .y = 0, .shape = SPRITE_SHAPE(32x32), .size = SPRITE_SIZE(32x32), .tileOffset = 32, .priority = 1},
+    {
+        .x = -16,
+        .y = 0,
+        .shape = SPRITE_SHAPE(64x32),
+        .size = SPRITE_SIZE(64x32),
+        .tileOffset = 0,
+        .priority = 1
+    },
+    {
+        .x = 48,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x32),
+        .size = SPRITE_SIZE(32x32),
+        .tileOffset = 32,
+        .priority = 1
+    }
 };
 
+/*  v-- Origin
+[0  +  ][1     ]   64x8
+*/
 static const struct Subsprite sHealthBar_Subsprites_Player[] =
 {
-    {.x = -16, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 0, .priority = 1},
-    {.x = 16, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 4, .priority = 1},
+    {
+        .x = -16,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 0,
+        .priority = 1
+    },
+    {
+        .x = 16,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 4,
+        .priority = 1
+    }
 };
 
+/*       v-- Origin
+[]  [0  +  ][1     ]   8x8 + 64x8
+2^ ^--- Note 8px space
+*/
 static const struct Subsprite sHealthBar_Subsprites_Opponent[] =
 {
-    {.x = -16, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 0, .priority = 1},
-    {.x = 16, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 4, .priority = 1},
-    {.x = -32, .y = 0, .shape = SPRITE_SHAPE(8x8), .size = SPRITE_SIZE(8x8), .tileOffset = 8, .priority = 1},
+    {
+        .x = -16,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 0,
+        .priority = 1
+    },
+    {
+        .x = 16,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 4,
+        .priority = 1
+    },
+    {
+        .x = -32,
+        .y = 0,
+        .shape = SPRITE_SHAPE(8x8),
+        .size = SPRITE_SIZE(8x8),
+        .tileOffset = 8,
+        .priority = 1
+    }
 };
 
 static const struct SubspriteTable sUnused_SubspriteTable[] =
@@ -377,65 +513,143 @@ static const struct SubspriteTable sUnused_SubspriteTable[] =
     {ARRAY_COUNT(sUnused_Subsprites_0), sUnused_Subsprites_0},
     {ARRAY_COUNT(sUnused_Subsprites_1), sUnused_Subsprites_1},
     {ARRAY_COUNT(sUnused_Subsprites_2), sUnused_Subsprites_2},
-    {ARRAY_COUNT(sUnused_Subsprites_3), sUnused_Subsprites_3},
+    {ARRAY_COUNT(sUnused_Subsprites_3), sUnused_Subsprites_3}
 };
 
 static const struct SubspriteTable sHealthBar_SubspriteTables[] =
 {
-    [B_SIDE_PLAYER] = {ARRAY_COUNT(sHealthBar_Subsprites_Player), sHealthBar_Subsprites_Player},
-    [B_SIDE_OPPONENT] = {ARRAY_COUNT(sHealthBar_Subsprites_Opponent), sHealthBar_Subsprites_Opponent},
+    [B_SIDE_PLAYER]   = {ARRAY_COUNT(sHealthBar_Subsprites_Player), sHealthBar_Subsprites_Player},
+    [B_SIDE_OPPONENT] = {ARRAY_COUNT(sHealthBar_Subsprites_Opponent), sHealthBar_Subsprites_Opponent}
 };
-
+/*                      v-- Origin
+[0     ][1     ][2     ][3     ]   128x8
+*/
 static const struct Subsprite sStatusSummaryBar_Subsprites_Enter[] =
 {
-    {.x = 32 * -3, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 0, .priority = 1},
-    {.x = 32 * -2, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 4, .priority = 1},
-    {.x = 32 * -1, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 8, .priority = 1},
-    {.x = 0, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 12, .priority = 1},
+    {
+        .x = 32 * -3,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 0,
+        .priority = 1
+    },
+    {
+        .x = 32 * -2,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 4,
+        .priority = 1
+    },
+    {
+        .x = 32 * -1,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 8,
+        .priority = 1
+    },
+    {
+        .x = 0,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 12,
+        .priority = 1
+    }
 };
 
+/*                      v-- Origin
+[0     ][1     ][2     ][3     ][4     ][5     ]   192x8
+                 ^-- uses same tiles --^
+*/
 static const struct Subsprite sStatusSummaryBar_Subsprites_Exit[] =
 {
-    {.x = 32 * -3, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 0, .priority = 1},
-    {.x = 32 * -2, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 4, .priority = 1},
-    {.x = 32 * -1, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 8, .priority = 1},
-    {.x = 32 * 0, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 8, .priority = 1},
-    {.x = 32 * 1, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 8, .priority = 1},
-    {.x = 32 * 2, .y = 0, .shape = SPRITE_SHAPE(32x8), .size = SPRITE_SIZE(32x8), .tileOffset = 12, .priority = 1},
+    {
+        .x = 32 * -3,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 0,
+        .priority = 1
+    },
+    {
+        .x = 32 * -2,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 4,
+        .priority = 1
+    },
+    {
+        .x = 32 * -1,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 8,
+        .priority = 1
+    },
+    {
+        .x = 32 * 0,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 8,
+        .priority = 1
+    },
+    {
+        .x = 32 * 1,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 8,
+        .priority = 1
+    },
+    {
+        .x = 32 * 2,
+        .y = 0,
+        .shape = SPRITE_SHAPE(32x8),
+        .size = SPRITE_SIZE(32x8),
+        .tileOffset = 12,
+        .priority = 1
+    }
 };
 
 static const struct SubspriteTable sStatusSummaryBar_SubspriteTable_Enter[] =
 {
-    {ARRAY_COUNT(sStatusSummaryBar_Subsprites_Enter), sStatusSummaryBar_Subsprites_Enter},
+    {ARRAY_COUNT(sStatusSummaryBar_Subsprites_Enter), sStatusSummaryBar_Subsprites_Enter}
 };
 
 static const struct SubspriteTable sStatusSummaryBar_SubspriteTable_Exit[] =
 {
-    {ARRAY_COUNT(sStatusSummaryBar_Subsprites_Exit), sStatusSummaryBar_Subsprites_Exit},
+    {ARRAY_COUNT(sStatusSummaryBar_Subsprites_Exit), sStatusSummaryBar_Subsprites_Exit}
 };
 
+// unused unknown image
 static const u8 sUnusedStatusSummary[] = INCGFX_U8("graphics/battle_interface/unused_status_summary.png", ".4bpp");
 
 static const struct CompressedSpriteSheet sStatusSummaryBarSpriteSheet =
 {
-    gBattleInterface_BallStatusBarGfx, 0x200, TAG_STATUS_SUMMARY_BAR_TILE,
+    gBattleInterface_BallStatusBarGfx, 0x200, TAG_STATUS_SUMMARY_BAR_TILE
 };
 
 static const struct SpritePalette sStatusSummaryBarSpritePal =
 {
-    gBattleInterface_BallStatusBarPal, TAG_STATUS_SUMMARY_BAR_PAL,
+    gBattleInterface_BallStatusBarPal, TAG_STATUS_SUMMARY_BAR_PAL
 };
 
 static const struct SpritePalette sStatusSummaryBallsSpritePal =
 {
-    gBattleInterface_BallDisplayPal, TAG_STATUS_SUMMARY_BALLS_PAL,
+    gBattleInterface_BallDisplayPal, TAG_STATUS_SUMMARY_BALLS_PAL
 };
 
 static const struct SpriteSheet sStatusSummaryBallsSpriteSheet =
 {
-    &gHealthboxElementsGfxTable[HEALTHBOX_GFX_STATUS_BALL], 0x80, TAG_STATUS_SUMMARY_BALLS_TILE,
+    &gHealthboxElementsGfxTable[HEALTHBOX_GFX_STATUS_BALL], 0x80, TAG_STATUS_SUMMARY_BALLS_TILE
 };
 
+// unused oam data
 static const struct OamData sOamData_Unused64x32 =
 {
     .y = 0,
@@ -472,24 +686,24 @@ static const struct OamData sOamData_StatusSummaryBalls =
 
 static const struct SpriteTemplate sStatusSummaryBarSpriteTemplates[2] =
 {
-    {
+    { // Player
         .tileTag = TAG_STATUS_SUMMARY_BAR_TILE,
         .paletteTag = TAG_STATUS_SUMMARY_BAR_PAL,
         .oam = &sOamData_64x32,
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCB_StatusSummaryBar_Enter,
+        .callback = SpriteCB_StatusSummaryBar_Enter
     },
-    {
+    { // Opponent
         .tileTag = TAG_STATUS_SUMMARY_BAR_TILE,
         .paletteTag = TAG_STATUS_SUMMARY_BAR_PAL,
         .oam = &sOamData_64x32,
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCB_StatusSummaryBar_Enter,
-    },
+        .callback = SpriteCB_StatusSummaryBar_Enter
+    }
 };
 
 static const struct SpriteTemplate sStatusSummaryBallsSpriteTemplates[2] =
@@ -501,7 +715,7 @@ static const struct SpriteTemplate sStatusSummaryBallsSpriteTemplates[2] =
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCB_StatusSummaryBalls_Enter,
+        .callback = SpriteCB_StatusSummaryBalls_Enter
     },
     {
         .tileTag = TAG_STATUS_SUMMARY_BALLS_TILE,
@@ -510,15 +724,25 @@ static const struct SpriteTemplate sStatusSummaryBallsSpriteTemplates[2] =
         .anims = gDummySpriteAnimTable,
         .images = NULL,
         .affineAnims = gDummySpriteAffineAnimTable,
-        .callback = SpriteCB_StatusSummaryBalls_Enter,
-    },
+        .callback = SpriteCB_StatusSummaryBalls_Enter
+    }
 };
 
 // Fixed-size JP text templates intentionally have no EOS; remaining bytes are spaces.
 static const u8 sLvTextTemplate[0x1E] = __("{COLOR WHITE}{HIGHLIGHT DARK_GRAY}");
 static const u8 sEmptyWhiteText_GrayHighlight[0x14] = __("{COLOR WHITE}{HIGHLIGHT DARK_GRAY}");
 static const u8 sEmptyWhiteText_TransparentHighlight[0x14] = __("{COLOR WHITE}{HIGHLIGHT TRANSPARENT}");
-static const u16 sStatusIconColors[5] =
+
+enum
+{
+    PAL_STATUS_PSN,
+    PAL_STATUS_PAR,
+    PAL_STATUS_SLP,
+    PAL_STATUS_FRZ,
+    PAL_STATUS_BRN
+};
+
+static const u16 sStatusIconColors[] =
 {
     [PAL_STATUS_PSN] = RGB(24, 12, 24),
     [PAL_STATUS_PAR] = RGB(23, 23, 3),
@@ -527,45 +751,10 @@ static const u16 sStatusIconColors[5] =
     [PAL_STATUS_BRN] = RGB(28, 14, 10),
 };
 
-
-// Because the healthbox is too large to fit into one sprite, it is divided into two sprites.
-// healthboxLeft  or healthboxMain  is the left part that is used as the 'main' sprite.
-// healthboxRight or healthboxOther is the right part of the healthbox.
-// There's also the third sprite under name of healthbarSprite that refers to the healthbar visible on the healtbox.
-
-// data fields for healthboxMain
-// oam.affineParam holds healthboxRight spriteId
-
-// data fields for healthboxRight
-
-// data fields for healthbar
-
-
-// Syncs the position of healthbar accordingly with the healthbox.
-
-
-// Prints mon's nature, catch and flee rate. Probably used to test pokeblock-related features.
-
-
-// Slide the party summary tray back offscreen
-
-
-// These two functions seem as if they were made for testing the health bar.
-
-
-// JP 0x08073AE4: the C reconstruction reaches the original ABI, but agbcc emits a
-// 0x294 control/literal layout instead of the ROM-required 0x29c layout.
-
-
-// JP 0x08074320: agbcc cannot retain the ROM's r8/r5 loop allocation and
-// OBJ_VRAM0 base sequence (the closest tested C layout was 0xcc, not 0xd0).
-
-
 static s32 DummiedOutFunction(s16 unused1, s16 unused2, s32 unused3)
 {
     return 9;
 }
-
 
 static void Debug_DrawNumber(s16 number, u16 *dest, bool8 unk)
 {
@@ -636,7 +825,6 @@ static void Debug_DrawNumber(s16 number, u16 *dest, bool8 unk)
     }
 }
 
-
 static void UNUSED Debug_DrawNumberPair(s16 number1, s16 number2, u16 *dest)
 {
     dest[4] = 0x1E;
@@ -644,9 +832,21 @@ static void UNUSED Debug_DrawNumberPair(s16 number1, s16 number2, u16 *dest)
     Debug_DrawNumber(number1, dest + 5, TRUE);
 }
 
+// Because the healthbox is too large to fit into one sprite, it is divided into two sprites.
+// healthboxLeft  or healthboxMain  is the left part that is used as the 'main' sprite.
+// healthboxRight or healthboxOther is the right part of the healthbox.
+// There's also the third sprite under name of healthbarSprite that refers to the healthbar visible on the healtbox.
+
+// data fields for healthboxMain
+// oam.affineParam holds healthboxRight spriteId
 #define hMain_HealthBarSpriteId     data[5]
 #define hMain_Battler               data[6]
+#define hMain_Data7                 data[7]
+
+// data fields for healthboxRight
 #define hOther_HealthBoxSpriteId    data[5]
+
+// data fields for healthbar
 #define hBar_HealthBoxSpriteId      data[5]
 #define hBar_Data6                  data[6]
 
@@ -734,11 +934,6 @@ u8 CreateBattlerHealthboxSprites(u8 battler)
     return healthboxLeftSpriteId;
 }
 
-#undef hMain_HealthBarSpriteId
-#undef hMain_Battler
-#undef hBar_HealthBoxSpriteId
-#undef hBar_Data6
-
 u8 CreateSafariPlayerHealthboxSprites(void)
 {
     u8 healthboxLeftSpriteId, healthboxRightSpriteId;
@@ -759,16 +954,12 @@ u8 CreateSafariPlayerHealthboxSprites(void)
     return healthboxLeftSpriteId;
 }
 
-#undef hOther_HealthBoxSpriteId
-
-const u8 *GetHealthboxElementGfxPtr(u8 elementId)
+static const u8 *GetHealthboxElementGfxPtr(u8 elementId)
 {
     return gHealthboxElementsGfxTable[elementId];
 }
 
-#define hBar_HealthBoxSpriteId      data[5]
-#define hBar_Data6                  data[6]
-
+// Syncs the position of healthbar accordingly with the healthbox.
 static void SpriteCB_HealthBar(struct Sprite *sprite)
 {
     u8 healthboxSpriteId = sprite->hBar_HealthBoxSpriteId;
@@ -794,10 +985,6 @@ static void SpriteCB_HealthBar(struct Sprite *sprite)
     sprite->y2 = gSprites[healthboxSpriteId].y2;
 }
 
-#undef hBar_HealthBoxSpriteId
-#undef hBar_Data6
-#define hOther_HealthBoxSpriteId    data[5]
-
 static void SpriteCB_HealthBoxOther(struct Sprite *sprite)
 {
     u8 healthboxMainSpriteId = sprite->hOther_HealthBoxSpriteId;
@@ -809,8 +996,6 @@ static void SpriteCB_HealthBoxOther(struct Sprite *sprite)
     sprite->y2 = gSprites[healthboxMainSpriteId].y2;
 }
 
-#undef hOther_HealthBoxSpriteId
-
 void SetBattleBarStruct(u8 battler, u8 healthboxSpriteId, s32 maxVal, s32 oldVal, s32 receivedValue)
 {
     gBattleSpritesDataPtr->battleBars[battler].healthboxSpriteId = healthboxSpriteId;
@@ -820,15 +1005,12 @@ void SetBattleBarStruct(u8 battler, u8 healthboxSpriteId, s32 maxVal, s32 oldVal
     gBattleSpritesDataPtr->battleBars[battler].currValue = -32768;
 }
 
-#define hMain_HealthBarSpriteId     data[5]
-
 void SetHealthboxSpriteInvisible(u8 healthboxSpriteId)
 {
     gSprites[healthboxSpriteId].invisible = TRUE;
     gSprites[gSprites[healthboxSpriteId].hMain_HealthBarSpriteId].invisible = TRUE;
     gSprites[gSprites[healthboxSpriteId].oam.affineParam].invisible = TRUE;
 }
-
 
 void SetHealthboxSpriteVisible(u8 healthboxSpriteId)
 {
@@ -837,15 +1019,11 @@ void SetHealthboxSpriteVisible(u8 healthboxSpriteId)
     gSprites[gSprites[healthboxSpriteId].oam.affineParam].invisible = FALSE;
 }
 
-#undef hMain_HealthBarSpriteId
-
 static void UpdateSpritePos(u8 spriteId, s16 x, s16 y)
 {
     gSprites[spriteId].x = x;
     gSprites[spriteId].y = y;
 }
-
-#define hMain_HealthBarSpriteId     data[5]
 
 void DestoryHealthboxSprite(u8 healthboxSpriteId)
 {
@@ -854,14 +1032,10 @@ void DestoryHealthboxSprite(u8 healthboxSpriteId)
     DestroySprite(&gSprites[healthboxSpriteId]);
 }
 
-#undef hMain_HealthBarSpriteId
-
 void DummyBattleInterfaceFunc(u8 healthboxSpriteId, bool8 isDoubleBattleBattlerOnly)
 {
 
 }
-
-#define hMain_HealthBarSpriteId     data[5]
 
 void UpdateOamPriorityInAllHealthboxes(u8 priority)
 {
@@ -878,8 +1052,6 @@ void UpdateOamPriorityInAllHealthboxes(u8 priority)
         gSprites[healthbarSpriteId].oam.priority = priority;
     }
 }
-
-#undef hMain_HealthBarSpriteId
 
 void InitBattlerHealthboxCoords(u8 battler)
 {
@@ -913,8 +1085,6 @@ void InitBattlerHealthboxCoords(u8 battler)
 
     UpdateSpritePos(gHealthboxSpriteIds[battler], x, y);
 }
-
-#define hMain_Battler               data[6]
 
 static void UpdateLvlInHealthbox(u8 healthboxSpriteId, u8 lvl)
 {
@@ -966,7 +1136,6 @@ static void UpdateLvlInHealthbox(u8 healthboxSpriteId, u8 lvl)
     }
 }
 
-
 void UpdateHpTextInHealthbox(u8 healthboxSpriteId, s16 value, u8 maxOrCurrent)
 {
     u8 text[20];
@@ -1008,7 +1177,6 @@ void UpdateHpTextInHealthbox(u8 healthboxSpriteId, s16 value, u8 maxOrCurrent)
         }
     }
 }
-
 
 static void UpdateHpTextInHealthboxInDoubles(u8 healthboxSpriteId, s16 value, u8 maxOrCurrent)
 {
@@ -1069,8 +1237,7 @@ static void UpdateHpTextInHealthboxInDoubles(u8 healthboxSpriteId, s16 value, u8
     }
 }
 
-#define hMain_HealthBarSpriteId     data[5]
-
+// Prints mon's nature, catch and flee rate. Probably used to test pokeblock-related features.
 static void PrintSafariMonInfo(u8 healthboxSpriteId, struct Pokemon *mon)
 {
     u8 text[20];
@@ -1134,9 +1301,6 @@ static void PrintSafariMonInfo(u8 healthboxSpriteId, struct Pokemon *mon)
         }
     }
 }
-
-#undef hMain_Battler
-#define hMain_Data7                 data[7]
 
 void SwapHpBarsWithHpText(void)
 {
@@ -1206,12 +1370,11 @@ void SwapHpBarsWithHpText(void)
     }
 }
 
-#undef hMain_HealthBarSpriteId
-#undef hMain_Data7
 #define tBattler                data[0]
 #define tSummaryBarSpriteId     data[1]
 #define tBallIconSpriteId(n)    data[3 + n]
 #define tIsBattleStart          data[10]
+#define tBlend                  data[15]
 
 u8 CreatePartyStatusSummarySprites(u8 battler, struct HpAndStatus *partyInfo, bool8 skipPlayer, bool8 isBattleStart)
 {
@@ -1433,8 +1596,7 @@ u8 CreatePartyStatusSummarySprites(u8 battler, struct HpAndStatus *partyInfo, bo
     return taskId;
 }
 
-#define tBlend                  data[15]
-
+// Slide the party summary tray back offscreen
 void Task_HidePartyStatusSummary(u8 taskId)
 {
     u8 ballIconSpriteIds[PARTY_SIZE];
@@ -1491,11 +1653,6 @@ void Task_HidePartyStatusSummary(u8 taskId)
     }
 }
 
-#undef tBattler
-#undef tSummaryBarSpriteId
-#undef tBallIconSpriteId
-#undef tIsBattleStart
-
 static void Task_HidePartyStatusSummary_BattleStart_1(u8 taskId)
 {
     if ((gTasks[taskId].data[11]++ % 2) == 0)
@@ -1508,10 +1665,6 @@ static void Task_HidePartyStatusSummary_BattleStart_1(u8 taskId)
     if (gTasks[taskId].tBlend == 0)
         gTasks[taskId].func = Task_HidePartyStatusSummary_BattleStart_2;
 }
-
-#define tBattler                data[0]
-#define tSummaryBarSpriteId     data[1]
-#define tBallIconSpriteId(n)    data[3 + n]
 
 static void Task_HidePartyStatusSummary_BattleStart_2(u8 taskId)
 {
@@ -1552,7 +1705,6 @@ static void Task_HidePartyStatusSummary_BattleStart_2(u8 taskId)
     }
 }
 
-
 static void Task_HidePartyStatusSummary_DuringBattle(u8 taskId)
 {
     u8 ballIconSpriteIds[PARTY_SIZE];
@@ -1585,17 +1737,17 @@ static void Task_HidePartyStatusSummary_DuringBattle(u8 taskId)
     }
 }
 
-#undef tBlend
 #undef tBattler
 #undef tSummaryBarSpriteId
 #undef tBallIconSpriteId
+#undef tIsBattleStart
+#undef tBlend
 
 static void SpriteCB_StatusSummaryBar_Enter(struct Sprite *sprite)
 {
     if (sprite->x2 != 0)
         sprite->x2 += sprite->data[0];
 }
-
 
 static void SpriteCB_StatusSummaryBar_Exit(struct Sprite *sprite)
 {
@@ -1606,7 +1758,6 @@ static void SpriteCB_StatusSummaryBar_Exit(struct Sprite *sprite)
         sprite->x2 -= sprite->data[1] >> 4;
     sprite->data[1] &= 0xF;
 }
-
 
 static void SpriteCB_StatusSummaryBalls_Enter(struct Sprite *sprite)
 {
@@ -1653,7 +1804,6 @@ static void SpriteCB_StatusSummaryBalls_Enter(struct Sprite *sprite)
     }
 }
 
-
 static void SpriteCB_StatusSummaryBalls_Exit(struct Sprite *sprite)
 {
     u8 var1;
@@ -1680,7 +1830,6 @@ static void SpriteCB_StatusSummaryBalls_Exit(struct Sprite *sprite)
     }
 }
 
-
 static void SpriteCB_StatusSummaryBalls_OnSwitchout(struct Sprite *sprite)
 {
     u8 barSpriteId = sprite->data[0];
@@ -1689,9 +1838,10 @@ static void SpriteCB_StatusSummaryBalls_OnSwitchout(struct Sprite *sprite)
     sprite->y2 = gSprites[barSpriteId].y2;
 }
 
-
+// JP 0x08073AE4: the C reconstruction reaches the original ABI, but agbcc emits a
+// 0x294 control/literal layout instead of the ROM-required 0x29c layout.
 #ifndef NONMATCHING
-__attribute__((naked)) void UpdateNickInHealthbox(u8 healthboxSpriteId, struct Pokemon *mon)
+static __attribute__((naked)) void UpdateNickInHealthbox(u8 healthboxSpriteId, struct Pokemon *mon)
 {
     __asm__(".syntax unified\n\t"
         "	push {r4, r5, r6, r7, lr}\n\t"
@@ -2015,7 +2165,7 @@ __attribute__((naked)) void UpdateNickInHealthbox(u8 healthboxSpriteId, struct P
     );
 }
 #else
-void UpdateNickInHealthbox(u8 healthboxSpriteId, struct Pokemon *mon)
+static void UpdateNickInHealthbox(u8 healthboxSpriteId, struct Pokemon *mon)
 {
     u8 nickname[POKEMON_NAME_LENGTH + 1];
     void *ptr;
@@ -2074,9 +2224,6 @@ void UpdateNickInHealthbox(u8 healthboxSpriteId, struct Pokemon *mon)
 }
 #endif
 
-#define hMain_HealthBarSpriteId     data[5]
-#define hMain_Battler               data[6]
-
 static void TryAddPokeballIconToHealthbox(u8 healthboxSpriteId, bool8 noStatus)
 {
     u8 battler, healthBarSpriteId;
@@ -2099,7 +2246,6 @@ static void TryAddPokeballIconToHealthbox(u8 healthboxSpriteId, bool8 noStatus)
     else
         CpuFill32(0, (void *)(OBJ_VRAM0 + (gSprites[healthBarSpriteId].oam.tileNum + 8) * TILE_SIZE_4BPP), 32);
 }
-
 
 static void UpdateStatusIconInHealthbox(u8 healthboxSpriteId)
 {
@@ -2182,9 +2328,6 @@ static void UpdateStatusIconInHealthbox(u8 healthboxSpriteId)
     TryAddPokeballIconToHealthbox(healthboxSpriteId, FALSE);
 }
 
-#undef hMain_HealthBarSpriteId
-#undef hMain_Battler
-
 static u8 GetStatusIconForBattlerId(u8 statusElementId, u8 battler)
 {
     u8 ret = statusElementId;
@@ -2242,13 +2385,10 @@ static u8 GetStatusIconForBattlerId(u8 statusElementId, u8 battler)
             ret = HEALTHBOX_GFX_STATUS_BRN_BATTLER3;
         break;
     }
-
     return ret;
 }
 
-#define hMain_Battler               data[6]
-
-void AddTextPrinterAndCreateWindowOnHealthbox(u8 healthboxSpriteId)
+static void UpdateSafariBallsTextOnHealthbox(u8 healthboxSpriteId)
 {
     s32 j, spriteTileNum;
     u8 *barFontGfx;
@@ -2286,9 +2426,9 @@ void AddTextPrinterAndCreateWindowOnHealthbox(u8 healthboxSpriteId)
     }
 }
 
-#undef hMain_Battler
-
-__attribute__((naked)) void UpdateLeftNoOfBallsTextOnHealthbox(u8 healthboxSpriteId)
+// JP 0x08074320: agbcc cannot retain the ROM's r8/r5 loop allocation and
+// OBJ_VRAM0 base sequence (the closest tested C layout was 0xcc, not 0xd0).
+static __attribute__((naked)) void UpdateLeftNoOfBallsTextOnHealthbox(u8 healthboxSpriteId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2379,7 +2519,7 @@ __attribute__((naked)) void UpdateLeftNoOfBallsTextOnHealthbox(u8 healthboxSprit
         "_080743D0: .4byte gDisplayedStringBattle\n\t"
         "_080743D4: .4byte gText_SafariBallLeft\n\t"
         "_080743D8: .4byte gNumSafariBalls\n\t"
-        "_080743DC: .4byte gText_SafariBallsLeft2\n\t"
+        "_080743DC: .4byte gText_SafariBallCountSuffix\n\t"
         "_080743E0: .4byte gSprites\n\t"
         "_080743E4: .4byte gMonSpritesGfxPtr\n\t"
         "_080743E8: .4byte 0x06010000\n\t"
@@ -2387,8 +2527,6 @@ __attribute__((naked)) void UpdateLeftNoOfBallsTextOnHealthbox(u8 healthboxSprit
         ".syntax divided\n\t"
     );
 }
-
-#define hMain_Battler               data[6]
 
 void UpdateHealthboxAttribute(u8 healthboxSpriteId, struct Pokemon *mon, u8 elementId)
 {
@@ -2439,7 +2577,7 @@ void UpdateHealthboxAttribute(u8 healthboxSpriteId, struct Pokemon *mon, u8 elem
         if (elementId == HEALTHBOX_STATUS_ICON || elementId == HEALTHBOX_ALL)
             UpdateStatusIconInHealthbox(healthboxSpriteId);
         if (elementId == HEALTHBOX_SAFARI_ALL_TEXT)
-            AddTextPrinterAndCreateWindowOnHealthbox(healthboxSpriteId);
+            UpdateSafariBallsTextOnHealthbox(healthboxSpriteId);
         if (elementId == HEALTHBOX_SAFARI_ALL_TEXT || elementId == HEALTHBOX_SAFARI_BALLS_TEXT)
             UpdateLeftNoOfBallsTextOnHealthbox(healthboxSpriteId);
     }
@@ -2462,7 +2600,6 @@ void UpdateHealthboxAttribute(u8 healthboxSpriteId, struct Pokemon *mon, u8 elem
     }
 }
 
-#undef hMain_Battler
 #define B_EXPBAR_PIXELS 64
 #define B_HEALTHBAR_PIXELS 48
 
@@ -2502,8 +2639,6 @@ s32 MoveBattleBar(u8 battler, u8 healthboxSpriteId, u8 whichBar, u8 unused)
 
     return currentBarValue;
 }
-
-#define hMain_HealthBarSpriteId     data[5]
 
 static void MoveBattleBarGraphically(u8 battler, u8 whichBar)
 {
@@ -2563,10 +2698,6 @@ static void MoveBattleBarGraphically(u8 battler, u8 whichBar)
         break;
     }
 }
-
-#undef B_EXPBAR_PIXELS
-#undef B_HEALTHBAR_PIXELS
-#undef hMain_HealthBarSpriteId
 
 static s32 CalcNewBarValue(s32 maxValue, s32 oldValue, s32 receivedValue, s32 *currValue, u8 scale, u16 toAdd)
 {
@@ -2647,7 +2778,6 @@ static s32 CalcNewBarValue(s32 maxValue, s32 oldValue, s32 receivedValue, s32 *c
     return ret;
 }
 
-
 static u8 CalcBarFilledPixels(s32 maxValue, s32 oldValue, s32 receivedValue, s32 *currValue, u8 *pixelsArray, u8 scale)
 {
     u8 pixels, filledPixels, totalPixels;
@@ -2696,8 +2826,7 @@ static u8 CalcBarFilledPixels(s32 maxValue, s32 oldValue, s32 receivedValue, s32
     return filledPixels;
 }
 
-#define B_HEALTHBAR_PIXELS 48
-
+// These two functions seem as if they were made for testing the health bar.
 static s16 UNUSED Debug_TestHealthBar(struct TestingBar *barInfo, s32 *currValue, u16 *dest, s32 unused)
 {
     s16 ret, var;
@@ -2718,7 +2847,6 @@ static s16 UNUSED Debug_TestHealthBar(struct TestingBar *barInfo, s32 *currValue
     return ret;
 }
 
-
 static void Debug_TestHealthBar_Helper(struct TestingBar *barInfo, s32 *currValue, u16 *dest)
 {
     u8 pixels[6];
@@ -2733,8 +2861,6 @@ static void Debug_TestHealthBar_Helper(struct TestingBar *barInfo, s32 *currValu
 
     CpuCopy16(src, dest, sizeof(src));
 }
-
-#undef B_HEALTHBAR_PIXELS
 
 static u8 GetScaledExpFraction(s32 oldValue, s32 receivedValue, s32 maxValue, u8 scale)
 {
@@ -2756,7 +2882,6 @@ static u8 GetScaledExpFraction(s32 oldValue, s32 receivedValue, s32 maxValue, u8
     return abs(result);
 }
 
-
 u8 GetScaledHPFraction(s16 hp, s16 maxhp, u8 scale)
 {
     u8 result = hp * scale / maxhp;
@@ -2766,8 +2891,6 @@ u8 GetScaledHPFraction(s16 hp, s16 maxhp, u8 scale)
 
     return result;
 }
-
-#define B_HEALTHBAR_PIXELS 48
 
 u8 GetHPBarLevel(s16 hp, s16 maxhp)
 {
@@ -2792,5 +2915,3 @@ u8 GetHPBarLevel(s16 hp, s16 maxhp)
 
     return result;
 }
-
-#undef B_HEALTHBAR_PIXELS
