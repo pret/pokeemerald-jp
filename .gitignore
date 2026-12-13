@@ -15,10 +15,6 @@ baserom_jp.gba
 *.8bpp
 *.gbapal
 *.lz
-!graphics/pokedex/menu.4bpp
-!graphics/pokedex/interface.4bpp
-!graphics/pokemon/unowna/icon.4bpp
-!graphics/unknown_lz/*.lz
 *.rl
 *.latfont
 *.hwjpnfont
