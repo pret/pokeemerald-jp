@@ -31,7 +31,7 @@ single object or a single ROM range instead of the full build.
 
 ## 2. Choosing a compilation unit
 
-Use `ld_script_jp.txt` and the JP link map to identify the next
+Use `ld_script.ld` and the JP link map to identify the next
 contiguous group in ROM order. Compare its functions, callers, constants
 and assets with the corresponding pokeemerald source. Check code and
 read-only data independently. A shared filename alone does not prove
@@ -61,11 +61,12 @@ For each function in the target asm file:
 
 ### Special cases
 
-* **libc/newlib functions** (`asm/libc_rest_*.s`, `asm/libc_mid_0.s`):
-  copy the source straight from `tools/agbcc-src/libc/` (e.g.
-  `libc/string/memcpy.c`) into `src/libc/`.  These compile byte-exact
-  with the `build/src/libc/%.o` rule.  Do **not** link the official
-  `libc.a` where a source copy can be compiled instead.
+* **libc/newlib functions**: use the agbcc archive for the unchanged
+  memory, string and malloc lock routines listed in `ld_script.ld`.
+  Keep the JP implementations under `src/libc/` for the other members.
+  Check every relocation, including initialized data and RAM references,
+  before moving another member. In particular, the archive's `_sbrk`
+  uses an unresolved `end` where the JP literal is `0x088BA568`.
 * **Flash / RTC / library-style calls** (`agb_flash*`, `siirtc`): they
   came from official libraries and match pokeemerald's split sources
   almost byte-for-byte; port them early.
@@ -78,7 +79,7 @@ For each function in the target asm file:
 The Makefile discovers source files through wildcards. Check the object
 list and generated dependencies after moving a file. Keep source order
 consistent with the JP object output. Use ordinary object inputs such as
-`src/link.o(.text)` and `src/link.o(.rodata)` in `ld_script_jp.txt`
+`src/link.o(.text)` and `src/link.o(.rodata)` in `ld_script.ld`
 and the appropriate RAM inputs in the symbol scripts. If assembly
 interrupts a C unit, split at verified contiguous boundaries and merge
 the parts when conversion allows it.

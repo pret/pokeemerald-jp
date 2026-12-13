@@ -1,35 +1,21 @@
 # 可复现结构审计进度
 
-> 此快照按 JP 源码、ELF 和链接映射统计。历史迁移和审阅工具已移出发行源码树。
-> US 统计参照：Git `731ad5bfd6e6f265508d0efcca0ba42f9dcf5881`；仅使用该提交的真实文件，不混入工作区或未登记的 US 编译产物。
-> US 二进制辅助证据缺失时输出 unavailable/null，而非真实零值；源码归属候选不依赖这些未登记的符号或链接产物。
+> 当前快照记录 2026-12-14 的 JP 工作树。US 对照使用提交 `acea1ac95db43453ea86dc52b45919f7bbf3ac79` 的受 Git 跟踪文件。
 
-## 当前快照
+## 当前工作树与链接顺序
 
-- 严格 C：10864/15975 (68.01%，保守可证下界)；naked 汇编地址：4958；strict/naked 交集：0。
-- 源码函数体库存：非 naked 10869、naked 4958；地址已绑定 15822、未解析 5；指标证据状态：conservative_verified_lower_bound。
-- inline 源码定义：5；对象证实无独立入口 5；其他未解析 0。这些是源码库存单位，不是 ROM 分母。
-- 旧名称 fan-out 指标已失效；修正绑定导致计数下降属于测量纠错，不是反编译退步。排除 naked 前自然交集：旧 79、新 0。
-- 模块归位：10273/10864 (94.56%)；路径对齐：10128/10864 (93.23%)；US 标准名仍为 funcmap 候选，并非语义复核结论。
-- JP 路径独有 C 清单：45；无 US 标准函数 owner 的语义缺口模块：96（两种口径，不沿用旧固定数）；同一源同名多地址未解析定义：0。
-- 过渡文件：tail=1、rest=0、mid=0、stub=0、address=0。
-- incbin：1140 引用、1138 条唯一路径、原始二进制 69、非原始 1071、缺失资源 0；可见 baserom 范围 1 条/0x3F7C8 字节，未限定范围 0 条。
-- 资源采集口径：物理源码引用（含全部源码分支），非默认构建发射量；未解决/条件诊断 0 条。INCGFX 单列 7631 次、6971 个源资产，生成上下文诊断 7631 条，不计入 incbin 分母。
-- 资产命名：97 条 graphics/sound 引用中，精确 US 路径 66、唯一 basename 候选 0、歧义 0。
-- 地图脚本：468/469 (99.79%) 个首 owner 有 scripts.inc；非 owner scripts.inc：0；结构完整地图：518（直接物理文件满足者 468；合法共享 scripts/events owner 50/11；其中首 owner 469）；map.json 总数：518。
-- 地图静态语义复核：recorded；当前证据有效 518/518。仅计显式登记且源码/原生证据仍有效的地图，不代表运行时玩法验证。
-- 有效复核证据版本（同一地图仅计一次）：direct_map_v2=7、direct_map_v3=1、direct_map_v4=460、shared_map_v1=50。v4 包含按实际地址核对的类型化脚本、事件入口与共享调用闭包；版本统计不代表玩法完成度。
-- 三流地图会合：scripts 流 468、events 流 518、共有 468、地图头 518；事件指针状态 direct=507、shared=11；地图内裸 baserom 范围（脚本/事件/资源）=0/0/0。
-- script_data 顶层边界：JP linker 明确 owner 8/US 8；待补 JP owner 0；可见 event_scripts 原始 baserom 范围 0。US 只定义 owner 顺序，JP 范围必须由 JP map/ROM 锚点确认。
+- JP 有 340 个 C 文件，其中 308 个与 US 同路径，32 个为 JP 独有路径。源码扫描识别出 11467 个非 naked 函数定义、4175 个 naked 函数定义。5 个内联定义没有独立入口。
+- 当前链接器输入已移除全部具名 `.rodata.*` 选择器。保留 US 同形的 ROM 头 `.text.*` 与声音驱动 `.bss.code`。已复核 `memory.ld`、EWRAM 和 IWRAM。独立构建副本与主工作区生成的 `memory.ld` 字节一致。
+- 过渡文件剩 `data/rom_tail.s`，含一段显式原始 ROM 引用，长 `0x3F7C8` 字节。沿用资源引用口径共 1140 次 INCBIN、7635 次 INCGFX。
+- 518 张地图有 `map.json`。静态结构检查中，468 张使用自己的脚本文件，50 张复用共享脚本，11 张复用事件表。Makefile 为每张地图列出 `events.inc`、`header.inc` 和 `connections.inc`，共 1554 个地图级目标，均在清理清单中。本次清理后，构建日志记录了 518 次地图转换，1554 个目标均已重新生成。
+- `script_data` 的八个顶层对象均已按归属列在 JP 链接脚本中，`data/event_scripts.s` 没有可见的原始 ROM 引用。
 
-## 自然段与文件归属
+## 构建与地址核验（2026-12-14）
 
-- 链接脚本具名选择器（包含本地 include）：.text=0、.rodata=1136、.bss=1；源码采集状态：available。具名形式包含可能合法的平台／编译器特殊段，不能全部计作临时段。
-- 实际 JP ELF/map 输入证据：map_ELF_extents_consistent。
-- 正长度链接输入段：2425；实际具名输入：.text=1、.rodata=1287、.bss=1。
-- 当前对象内没有具名输入段的对象数：742/856（只观察发射形式，不代表语义归属或高级化完成）。
-- 同一当前对象分散在 rodata 中的连续区间示例：`src/graphics.o`=31、`src/strings.o`=28、`src/menu_specialized.o`=6、`src/battle_factory_screen.o`=5、`src/frontier_util.o`=5。这些是待审查布局，不据此自动指定目标文件。
-- 真实主题归属与细粒度资源边界完成率：unavailable；本统计不作语义验收。普通段、ROM 字节匹配、C 还原率及归属复核须分别验证。
+- 按 JP 链接顺序复核了前 75/290 个游戏 `.text` 对象（25.86%），截至 `src/script.o`。下一项是 `src/scrcmd.o`，起点为 `0x08098C54`。该比例表示顺序复核范围，包含仍保留汇编的对象。
+- 严格 C 的可证下界为 11462/15942（71.90%）。裸汇编占 4175 个独立地址，与严格 C 地址无重叠。另有 50 个独立汇编定义，按源码定义统计。函数边界修正会改变地址总数。
+- 完整清理后以 16 路并行编译，`make compare` 通过。生成 ROM 与 JP 基准逐字节相同，SHA-1 为 `d7cf8f156ba9c455d164e1ea780a6bf1945465c2`。
+- 上次地图静态语义复核记录覆盖 518 张地图。79 批历史证据都缺少现行 Makefile 规则覆盖。进一步定位发现，58 批涉及的源码或构建证据已过期，另有 21 批缺少当前脚本依赖，包括 `include/player_pc.h`、`include/battle_pyramid_bag.h` 和 `src/script_vm.c`。两组合计仍覆盖原来的 518 张地图，原审阅记录仍需单独核验。
 
 ## 指标定义
 
@@ -62,7 +48,7 @@ flock /tmp/pokeemerald-jp-build.lock bash -lc 'make clean && make -j16 && make c
 
 只有末行 `pokeemerald_jp.gba: OK` 才可提交。
 
-## 本阶段的链接清理与临时数据片段
+## 早期链接清理与临时数据片段（历史记录）
 
 链接脚本和三份 RAM 符号源文件均无“名字 = 另一个名字”的兼容赋值。游戏侧累计核验 188 个代码单元，另有 35 个本地 newlib 代码单元恢复普通 .text 输出。已移除逐函数分段编译选项及函数结束对齐过滤。具名选择器余 .text 0、.rodata 1136、.bss 1。ROM 头 .text.* 和声音驱动 .bss.code 与 US 一致。仍有 244 个具名 RAM 预留待核验。
 main_menu 已按 JP ROM 顺序移动两处既有函数定义，将 82 个逐函数代码段及一个专用只读段恢复为普通 .text/.rodata，同时去掉 -ffunction-sections 与逐函数结束对齐过滤。代码范围 0x0802F314–0x080324EC，只读数据范围 0x082D2588–0x082D2A58；图形/调色板可编辑来源及依赖生成链保留。三个私有状态归回本文件的 ewram_data/.bss，替代 sym 中的人工预留；真实类型和后继 int 对齐解释空隙，未添加填充字段。所有兼容赋值仍为零。此前已存在的 Task_MainMenuCheckSaveFile 固定寄存器/内联汇编保持原样，其语义还原与匹配依据仍待后续专门处理，不能因布局通过就宣称已清理该问题。SRC 和审计子工作树继续暂停。
@@ -77,7 +63,7 @@ battle_main / battle_util 已恢复完整的自然输出顺序：代码分别为
 
 battle_script_commands 已恢复完整的 JP 源码及自然输出顺序：285 个函数连续覆盖 0x08045C3C–0x08056B38，24 个只读对象连续归入普通 .rodata，范围 0x082EC694–0x082ECE99。删除 285 个逐函数、24 个只读数据具名选择器，取消 -ffunction-sections 和逐函数结束对齐过滤；保留完整的宏作用域、BUGFIX 两种源码分支、命令表、可编辑升级图形资源、Palace 表及 JP 未使用的“ターン”文本。该单元没有自身 RAM 状态；所有外部状态、函数和数据引用不变。285 个函数的真实预处理体完全一致，19 个 ELF 函数尺寸仅剔除原来被误计入的 2 字节自然对齐，实际 ROM 字节和所有分配段头完全不变。没有新增 C 实现。
 
-与固定 US 源码的同文件命名对照中，283/285 个当前 JP 函数名有同名项；atk7C_trymirrormove 和 Cmd_jumpifattackandspecialattackcannotfall 保留既有定义，尚未在本批独立确认其最终语义名。该数字仅表示同文件名字存在性，不作为函数语义完成率。最终约 99% 的 US 链接结构/风格相似度仍是目标，不是当前已经测得的全工程完成率。
+本轮静态复核已将 battle_script_commands 的 285 个函数名与 US 同文件逐一对应。JP 基线 0x082EC694 起的 249 个指令表指针都指向相应函数，0x0804FD70 和 0x080546B0 根据分发项及函数逻辑分别统一为 Cmd_trymirrormove 和 Cmd_trymemento。此处统计的是命名与原始引用，不计为新增 C 还原。新对象的链接地址与字节仍待全工程统一构建复验。
 
 紧随 battle_script_commands 的六个连续单元已整体复核：battle_util2、battle_controller_player、battle_gfx_sfx_util、battle_controller_opponent、battle_ai_switch_items、battle_controller_link_opponent，代码连续覆盖 0x08056B38–0x08067658，共 370 个既有函数。保留实际源码顺序，删除六单元逐函数结束对齐过滤；四个临时只读表段恢复普通 .rodata，共 808 字节、13 个原生对象，分别维持各自在 JP ROM 中的独立数据位置，不把 text 顺序强加给 rodata。六个完整预处理单元仅数据段属性不同；实际代码、数据和分配段头逐字节一致，43 个函数尺寸元数据仅去掉误计入的 2 字节自然对齐，未新增 C 实现。
 
@@ -220,7 +206,9 @@ sFieldMessageBoxMode 按 US 定义恢复为本文件 static EWRAM_DATA u8，在 
 
 四个 Script 私有状态按固定 US 声明恢复无初始化的普通 BSS：状态字节、两个各 116 字节的 ScriptContext，以及锁定字节。完整普通输入为 0x03000E38–0x03000F2D，245 字节，编译器实际提供八字节段对齐及内部七／四字节类型间隔；删除旧相机 BSS 后四字节加数和两个内部加数。scrcmd 的七个 EWRAM 状态恢复正常 EWRAM_DATA，范围 0x02037260–0x02037272，共 18 字节；盲文窗口状态恢复一字节普通 BSS，位于 0x03000F30。全部 12 个原类型 RAM 对象保持名字、地址、尺寸与绑定，不扩大类型，不增加结构成员。
 
-gRamScriptRetAddr 和 gNullScriptPtr 在固定 US 中本就由 scrcmd.c 定义，本批保持此归属；后者必须与 script.c 分属编译单元，以免优化器看到空值改变原代码。空指针、条件矩阵、字符串变量指针表共三项数据按 JP 顺序形成普通 .rodata 0x084E8900–0x084E8924（36 字节），指针表前两字节自然对齐。删除三个只读与十二个 RAM 具名选择器及其排序属性，不添加 Makefile 配方或对象清单。
+本段记录的是拆分前的布局。原来由 scrcmd.c 定义的 gNullScriptPtr、条件矩阵和字符串变量指针表连续位于 0x084E8900–0x084E8924。
+
+本轮按 US 提交 9103e529c2 的结构拆分，尚待统一构建验证。script_vm.c 接管 0x08098640–0x080987DC 的 12 个虚拟机函数，并以 const u32 定义 gNullScriptPtr。script.c 保留现场控制和脚本上下文，scrcmd.c 保留 gRamScriptRetAddr、条件矩阵及字符串变量指针表。新布局预期依次使用 script_vm.o(.rodata) 的 4 字节和 scrcmd.o(.rodata) 的 32 字节，保留原始指针表前的自然对齐。
 
 原有外侧边界仍明确保留：Script BSS 后 0x03000F2D–0x03000F30、scrcmd BSS 后 0x03000F31–0x03000F34 各三字节，以及下个未处理 EWRAM owner 前 0x02037272–0x02037274 两字节。目前尚无充分证据把它们认定为具体对象或自然对齐；已注释并保留原范围，未用虚构填充对象或强行 ALIGN 隐藏。上述为 Script 批次当时的未完成项；随后玩家交互／事件状态整批已用实际 US／JP 生成器、JP 输入布局和引用证据核实并收口。
 
@@ -817,7 +805,9 @@ region_map 的 28 个函数名及调用点按实码与 US 对照统一。0x08123
 | party_menu | [0x081AFD10, 0x081B9654) | 354 |
 | mirage_tower | [0x081BE308, 0x081BF020) | 27 |
 
-本地 newlib 的 97 个函数由 35 个普通代码段输出。按 US 的库成员划分，freer、mallocr、callocr 分别对应 [0x0829A0F8, 0x0829A378)、[0x0829A72C, 0x0829AC48)、[0x0829BC60, 0x0829BCB8)。它们在原 ROM 中互不相邻。保留 JP 的分配器行为和平台实现。
+本轮基线中 newlib 的 97 个函数由 35 个普通代码段输出。8 个与工具链源码一致的文件改由 agbcc 的 libc.a 提供，覆盖 9 个函数、688 字节。其余 28 个本地编译单元保留，包括仅含数据的 impure。静态核对发现库版 syscalls.o 在 0x0829BBC0 引用未定义的 end，JP 在此处使用 0x088BA568。以上调整待全工程冷构建复核，不计入新增 C 还原。
+
+按 US 的库成员划分，freer、mallocr、callocr 分别对应 [0x0829A0F8, 0x0829A378)、[0x0829A72C, 0x0829AC48)、[0x0829BC60, 0x0829BCB8)。它们在原 ROM 中互不相邻。保留 JP 的分配器行为和平台实现。
 
 清除 1144 个游戏代码选择器、97 个库代码选择器及 2 个失效选择器。ROM 头保留 US 的 .text.*，替代具名 .text.consts。8 个文件的 10 个具名只读选择器改为普通 .rodata。Makefile 不再使用 -ffunction-sections 或逐函数的汇编对齐过滤。
 
@@ -829,7 +819,7 @@ region_map 的 28 个函数名及调用点按实码与 US 对照统一。0x08123
 
 ## RAM 符号生成与声音驱动（2026-12-12）
 
-Makefile 与 ld_script_jp.txt 使用 sym_ewram.txt、sym_bss.txt、sym_common.txt 及 ramscrgen。移除 sym_ewram_jp.txt、sym_iwram_jp.txt 和独立的 sym_tv_common.txt。原 182 个变量均按 JP 地址和大小复核，97 个归入 EWRAM_DATA，14 个归入普通 .bss，71 个通过 COMMON_DATA 生成。5 个本地 newlib 专用 RAM 段改为普通 .data、.bss 或公共变量。联合房间保留日版 8 字节姓名缓冲区，battle_main 从 0x03005A60 开始。
+Makefile 与 ld_script.ld 使用 sym_ewram.txt、sym_bss.txt、sym_common.txt 及 ramscrgen。移除 sym_ewram_jp.txt、sym_iwram_jp.txt 和独立的 sym_tv_common.txt。原 182 个变量均按 JP 地址和大小复核，97 个归入 EWRAM_DATA，14 个归入普通 .bss，71 个通过 COMMON_DATA 生成。5 个本地 newlib 专用 RAM 段改为普通 .data、.bss 或公共变量。联合房间保留日版 8 字节姓名缓冲区，battle_main 从 0x03005A60 开始。
 
 公共区 [0x03002350, 0x03008000) 的 186 条符号记录含 154 个 C 定义及 32 个具名预留。生成器从对象符号读取大小并按 4、8 或 16 字节对齐。仍无类型证据的 RAM 继续以标签和 .space 明示。全工程具名预留由 258 减至 244，统计口径不含旧版以乘法表达的 4 个音轨缓冲区。
 
