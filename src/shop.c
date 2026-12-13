@@ -311,7 +311,7 @@ __attribute__((naked)) u8 CreateShopMenu(u8 martType)
         "	movs r1, #1\n\t"
         "	movs r2, #0\n\t"
         "	movs r3, #2\n\t"
-        "	bl sub_081984B0\n\t"
+        "	bl InitMenuNormal\n\t"
         "	ldrb r0, [r4, #0xe]\n\t"
         "	bl PutWindowTilemap\n\t"
         "	ldrb r0, [r4, #0xe]\n\t"

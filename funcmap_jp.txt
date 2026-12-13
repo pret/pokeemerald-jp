@@ -1015,7 +1015,6 @@ src/union_room_chat.c
 0801dd44 VBlankCB_UnionRoomChatMain VBlankCB_UnionRoomChatMain
 0801dd5c CB2_UnionRoomChatMain CB2_UnionRoomChatMain
 0801dd78 Task_HandlePlayerInput Task_HandlePlayerInput
-0801ddc0 union_room_chat.s sub_0801DDC0_jp
 0801ddd0 Chat_Join Chat_Join
 0801de54 Chat_HandleInput Chat_HandleInput
 0801df44 Chat_Switch Chat_Switch
@@ -1206,11 +1205,11 @@ src/berry_crush.c
 080243d0 SetPaletteFadeArgs SetPaletteFadeArgs
 08024410 SetPrintMessageArgs SetPrintMessageArgs
 src/berry_powder.c
-08024434 berry_powder.s DecryptBerryPowder
-08024448 berry_powder.s SetBerryPowder
+08024434 DecryptBerryPowder DecryptBerryPowder
+08024448 SetBerryPowder SetBerryPowder
 0802445c ApplyNewEncryptionKeyToBerryPowder ApplyNewEncryptionKeyToBerryPowder
 08024478 HasEnoughBerryPowder_ HasEnoughBerryPowder_
-080244a0 berry_powder.s HasEnoughBerryPowder
+080244a0 HasEnoughBerryPowder HasEnoughBerryPowder
 080244cc GiveBerryPowder GiveBerryPowder
 0802450c TakeBerryPowder_ TakeBerryPowder_
 08024548 TakeBerryPowder TakeBerryPowder
@@ -13430,7 +13429,7 @@ src/menu.c
 081987d4 Menu_ProcessInputNoWrapAround_other Menu_ProcessInputNoWrapAround_other
 08198850 PrintMenuActionTextsAtPos PrintMenuActionTextsAtPos
 081988cc PrintMenuActionTextsWithSpacing PrintMenuActionTextsWithSpacing
-08198964 sub_08198964 PrintMenuActionTextsAtTop
+08198964 PrintMenuActionTextsAtTop PrintMenuActionTextsAtTop
 081989b4 AddItemMenuActionTextPrinters PrintMenuActionTexts
 08198ac8 sub_08198AC8 PrintMenuActionTextsAtTopById
 08198b34 menu.s SetWindowTemplateFields

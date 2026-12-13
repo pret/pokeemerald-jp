@@ -1,24 +1,27 @@
 #include "global.h"
+#include "battle_anim.h"
 #include "berry.h"
-#include "berry_crush.h"
-#include "bg.h"
 #include "berry_powder.h"
+#include "bg.h"
 #include "decompress.h"
-#include "digit_obj_util.h"
+#include "dynamic_placeholder_text_util.h"
 #include "event_data.h"
 #include "gpu_regs.h"
 #include "graphics.h"
-#include "item_menu.h"
+#include "international_string_util.h"
 #include "item_icon.h"
+#include "item_menu.h"
 #include "link.h"
 #include "link_rfu.h"
-#include "malloc.h"
 #include "main.h"
+#include "malloc.h"
 #include "math_util.h"
 #include "menu.h"
-#include "minigame_countdown.h"
 #include "overworld.h"
 #include "palette.h"
+#include "minigame_countdown.h"
+#include "random.h"
+#include "digit_obj_util.h"
 #include "save.h"
 #include "scanline_effect.h"
 #include "script.h"
@@ -28,6 +31,7 @@
 #include "strings.h"
 #include "task.h"
 #include "text.h"
+#include "text_window.h"
 #include "trig.h"
 #include "window.h"
 #include "constants/items.h"
@@ -37,38 +41,54 @@
 
 #define MAX_TIME (10 * 60 * 60) // Timer can go up to 9:59:59
 
-#define CRUSHER_START_Y (-104)
-
 #define TAG_CRUSHER_BASE  1
-#define PALTAG_EFFECT     2
+#define PALTAG_EFFECT     2 // The next two gfx tags share this pal tag
 #define GFXTAG_IMPACT     2
 #define GFXTAG_SPARKLE    3
 #define TAG_TIMER_DIGITS  4
+#define TAG_PLAYER1_BERRY 5
+#define TAG_PLAYER2_BERRY 6
+#define TAG_PLAYER3_BERRY 7
+#define TAG_PLAYER4_BERRY 8
+#define TAG_PLAYER5_BERRY 9
 
 #define TAG_COUNTDOWN 0x1000
 
-#define F_MSG_CLEAR  (1 << 0)
-#define F_MSG_EXPAND (1 << 1)
-
-#define F_INPUT_HIT_A (1 << 0)
-#define F_INPUT_HIT_B (1 << 1)
-#define F_INPUT_HIT_SYNC (1 << 2) // Input at same time as another player
-#define INPUT_FLAGS_PER_PLAYER 3
-#define INPUT_FLAG_MASK ((1 << INPUT_FLAGS_PER_PLAYER) - 1)
-
-// Values for the inputState field
-enum {
-    INPUT_STATE_NONE,
-    INPUT_STATE_HIT,      // Hit the crusher
-    INPUT_STATE_HIT_SYNC, // Hit the crusher at same time as another player
-};
-
-// Flag for whether a given player has sent their data this round
-#define SEND_GAME_STATE 2
+#define CRUSHER_START_Y (-104)
 
 enum {
     RUN_CMD,
     SCHEDULE_CMD,
+};
+
+// IDs for the main berry crush game functions
+enum {
+    CMD_NONE,
+    CMD_FADE,
+    CMD_WAIT_FADE,
+    CMD_PRINT_MSG,
+    CMD_SHOW_GAME,
+    CMD_HIDE_GAME,
+    CMD_READY_BEGIN,
+    CMD_ASK_PICK_BERRY,
+    CMD_PICK_BERRY,
+    CMD_WAIT_BERRIES,
+    CMD_DROP_BERRIES,
+    CMD_DROP_LID,
+    CMD_COUNTDOWN,
+    CMD_PLAY_GAME_LEADER,
+    CMD_PLAY_GAME_MEMBER,
+    CMD_FINISH_GAME,
+    CMD_TIMES_UP,
+    CMD_CALC_RESULTS,
+    CMD_SHOW_RESULTS,
+    CMD_SAVE,
+    CMD_ASK_PLAY_AGAIN,
+    CMD_COMM_PLAY_AGAIN,
+    CMD_PLAY_AGAIN_YES,
+    CMD_PLAY_AGAIN_NO,
+    CMD_CLOSE_LINK,
+    CMD_QUIT,
 };
 
 enum {
@@ -83,9 +103,8 @@ enum {
     MSG_COMM_STANDBY,
 };
 
-#define PLAY_AGAIN_YES        0
-#define PLAY_AGAIN_NO         1
-#define PLAY_AGAIN_NO_BERRIES 3
+#define F_MSG_CLEAR  (1 << 0)
+#define F_MSG_EXPAND (1 << 1)
 
 // Main states for the game. Many are assigned but never checked
 enum {
@@ -109,6 +128,30 @@ enum {
 #define RESULTS_STATE_START STATE_RESULTS_PRESSES
 #define RESULTS_STATE_END   STATE_RESULTS_CRUSHING
 
+// IDs for each results page that shows in succession at the game's end.
+// Only 3 pages are shown for a given game. Presses and Crushing are always shown 1st and 3rd.
+// The 2nd page is random, and can be rankings for either Neatness, Cooperative, or Power.
+enum {
+    RESULTS_PAGE_PRESSES,
+    RESULTS_PAGE_RANDOM,
+    RESULTS_PAGE_CRUSHING,
+    NUM_RESULTS_PAGES,
+};
+// Random pages, see above
+// "Neatness" is how many of the player's inputs were at a regular interval
+// "Cooperative" is how often the player pressed A at the same time as others
+// "Power" is how much of the time the player spent pressing A
+enum {
+    RESULTS_PAGE_NEATNESS,
+    RESULTS_PAGE_COOPERATIVE,
+    RESULTS_PAGE_POWER,
+    NUM_RANDOM_RESULTS_PAGES
+};
+
+#define PLAY_AGAIN_YES        0
+#define PLAY_AGAIN_NO         1
+#define PLAY_AGAIN_NO_BERRIES 3
+
 enum {
     COLORID_GRAY,
     COLORID_BLACK,
@@ -117,6 +160,28 @@ enum {
     COLORID_GREEN,
     COLORID_RED,
 };
+
+// Flags for the inputFlags field
+// Field is 16 bits; 3 bits for each player, last bit is unused
+// The first two bits are interchangeable
+// Needlessly complicated system, the inputState field is sufficient by itself
+#define F_INPUT_HIT_A (1 << 0)
+#define F_INPUT_HIT_B (1 << 1)
+#define F_INPUT_HIT_SYNC (1 << 2) // Input at same time as another player
+#define INPUT_FLAGS_PER_PLAYER 3
+#define INPUT_FLAG_MASK ((1 << INPUT_FLAGS_PER_PLAYER) - 1)
+
+// Values for the inputState field
+enum {
+    INPUT_STATE_NONE,
+    INPUT_STATE_HIT,      // Hit the crusher
+    INPUT_STATE_HIT_SYNC, // Hit the crusher at same time as another player
+};
+
+// No reason for this to be 2
+// Simply a flag for whether a given player has sent their data this round
+// Data is only sent if the player is the leader or if they pressed A
+#define SEND_GAME_STATE 2
 
 struct BerryCrushGame_Player
 {
@@ -136,34 +201,27 @@ struct BerryCrushGame_Player
 
 struct BerryCrushGame_LocalState
 {
-    u16 sendFlag;              // +0x5C
+    u16 sendFlag;
     bool8 endGame:1;
     bool8 bigSparkle:1;
     bool8 pushedAButton:1;
-    u8 playerPressedAFlags:5;
-    s8 vibration;              // +0x5F
-    u16 depth;                 // +0x60
-    u16 timer;                 // +0x62
-    u16 inputFlags;            // +0x64
-    u16 sparkleAmount;         // +0x66
+    u8 playerPressedAFlags:5; // 1 bit for each player
+    s8 vibration;
+    u16 depth;
+    u16 timer;
+    u16 inputFlags;
+    u16 sparkleAmount;
 };
 
 struct BerryCrushGame_Results
 {
-    u32 powder;                     // +0x68
-    u16 time;                       // +0x6C
-    u16 targetPressesPerSec;        // +0x6E
-    u16 silkiness;                  // +0x70
-    u16 totalAPresses;              // +0x72
-    u16 stats[2][MAX_RFU_PLAYERS];  // +0x74
-    u8 playerIdsRanked[2][MAX_RFU_PLAYERS + 3]; // +0x88
-};
-
-enum {
-    RESULTS_PAGE_PRESSES,
-    RESULTS_PAGE_RANDOM,
-    RESULTS_PAGE_CRUSHING,
-    NUM_RESULTS_PAGES
+    u32 powder;
+    u16 time;
+    u16 targetPressesPerSec; // Never read
+    u16 silkiness;
+    u16 totalAPresses;
+    u16 stats[2][MAX_RFU_PLAYERS];
+    u8 playerIdsRanked[2][MAX_RFU_PLAYERS + 3];
 };
 
 #define randomPageId playerIdsRanked[0][7]
@@ -183,150 +241,129 @@ struct BerryCrushGame_LinkState
     u16 sparkleAmount;
 };
 
+// Holds position data for various player-associated graphics
+struct BerryCrushPlayerCoords
+{
+    u8 playerId;
+    u8 windowGfxX;
+    u8 windowGfxY;
+    s16 impactXOffset;
+    s16 impactYOffset;
+    s16 berryXOffset;
+    s16 berryXDest;
+};
+
 struct BerryCrushGame_Gfx
 {
-    u8 counter;                               // +0
+    u8 counter;
     u8 vibrationIdx;
     u8 numVibrations;
     bool8 vibrating;
     s16 minutes;
     s16 secondsInt;
     s16 secondsFrac;
-    const struct BerryCrushPlayerCoords *playerCoords[MAX_RFU_PLAYERS]; // +0xC
-    struct Sprite *coreSprite;                // +0x20
-    struct Sprite *impactSprites[MAX_RFU_PLAYERS]; // +0x24
-    struct Sprite *berrySprites[MAX_RFU_PLAYERS]; // +0x38
-    struct Sprite *sparkleSprites[11];        // +0x4C
-    struct Sprite *timerSprites[2];           // +0x78
-    u8 resultsState;                          // +0x80
+    const struct BerryCrushPlayerCoords *playerCoords[MAX_RFU_PLAYERS];
+    struct Sprite *coreSprite;
+    struct Sprite *impactSprites[MAX_RFU_PLAYERS];
+    struct Sprite *berrySprites[MAX_RFU_PLAYERS];
+    struct Sprite *sparkleSprites[11];
+    struct Sprite *timerSprites[2];
+    u8 resultsState;
     u8 unused;
     u8 resultsWindowId;
-    u8 nameWindowIds[MAX_RFU_PLAYERS];        // +0x83
-    u16 bgBuffers[4][0x800];                  // +0x88
+    u8 nameWindowIds[MAX_RFU_PLAYERS];
+    u16 bgBuffers[4][0x800];
 };
 
 struct BerryCrushGame
 {
-    MainCallback exitCallback;                    // +0
-    u32 (*cmdCallback)(struct BerryCrushGame *, u8 *); // +4
-    u8 localId;                                   // +8
-    u8 playerCount;                               // +9
-    u8 taskId;                                    // +A
-    u8 textSpeed;                                 // +B
-    u8 cmdState;                                  // +C
-    u8 unused;                                    // +D
-    u8 nextCmd;                                   // +E
-    u8 afterPalFadeCmd;                           // +F
-    u16 cmdTimer;                                 // +10
-    u16 gameState;                                // +12
-    u16 playAgainState;                           // +14
-    u16 pressingSpeed;                            // +16
-    s16 targetAPresses;                           // +18
-    s16 totalAPresses;                            // +1A
-    s32 powder;                                   // +1C
-    s32 targetDepth;                              // +20
-    u8 newDepth;                                  // +24
-    u8 noRoomForPowder:1;                         // +25
-    u8 newRecord:1;
-    u8 playedSound:1;
-    u8 endGame:1;
-    u8 bigSparkle:1;
+    MainCallback exitCallback;
+    u32 (*cmdCallback)(struct BerryCrushGame *, u8 *);
+    u8 localId;
+    u8 playerCount;
+    u8 taskId;
+    u8 textSpeed;
+    u8 cmdState;
+    u8 unused; // Never read
+    u8 nextCmd;
+    u8 afterPalFadeCmd;
+    u16 cmdTimer;
+    u16 gameState;
+    u16 playAgainState;
+    u16 pressingSpeed;
+    s16 targetAPresses;
+    s16 totalAPresses;
+    s32 powder;
+    s32 targetDepth;
+    u8 newDepth;
+    bool8 noRoomForPowder:1; // Never read
+    bool8 newRecord:1;
+    bool8 playedSound:1;
+    bool8 endGame:1;
+    bool8 bigSparkle:1;
     u8 sparkleAmount:3;
-    u16 leaderTimer;                              // +26
-    u16 timer;                                    // +28
-    s16 depth;                                    // +2A
-    s16 vibration;                                // +2C
-    s16 bigSparkleCounter;                        // +2E
-    s16 numBigSparkles;                           // +30
-    s16 numBigSparkleChecks;                      // +32
-    s16 sparkleCounter;                           // +34
-    u8 commandArgs[12];                           // +36
-    u16 sendCmd[6];                               // +42
-    u16 recvCmd[7];                               // +4E
-    struct BerryCrushGame_LocalState localState;  // +5C
-    struct BerryCrushGame_Results results;        // +68
-    struct BerryCrushGame_Player players[MAX_RFU_PLAYERS]; // +98
-    struct BerryCrushGame_Gfx gfx;                // +124
+    u16 leaderTimer;
+    u16 timer;
+    s16 depth;
+    s16 vibration;
+    s16 bigSparkleCounter;
+    s16 numBigSparkles;
+    s16 numBigSparkleChecks;
+    s16 sparkleCounter;
+    u8 commandArgs[12];
+    u16 sendCmd[6];
+    u16 recvCmd[7];
+    struct BerryCrushGame_LocalState localState;
+    struct BerryCrushGame_Results results;
+    struct BerryCrushGame_Player players[MAX_RFU_PLAYERS];
+    struct BerryCrushGame_Gfx gfx;
 };
 
-static EWRAM_DATA struct BerryCrushGame *sGame = NULL;
-
+static void VBlankCB(void);
+static void MainCB(void);
+static void MainTask(u8);
+static void SetNamesAndTextSpeed(struct BerryCrushGame *);
 static void RunOrScheduleCommand(u16, u8, u8 *);
 static void SetPaletteFadeArgs(u8 *, bool8, u32, s8, u8, u8, u16);
-static void GetBerryFromBag(void);
-
-static void ResetGame(struct BerryCrushGame *);
-static void SetPrintMessageArgs(u8 *, u8, u8, u16, u8);
-static void PrintResultsText(struct BerryCrushGame *, u8, u8, u8);
-static void PrintCrushingResults(struct BerryCrushGame *);
-static void PrintTextCentered(u8 windowId, u8 left, u8 colorId, const u8 *string);
+static s32 UpdateGame(struct BerryCrushGame *);
 static void CreatePlayerNameWindows(struct BerryCrushGame *);
 static void DrawPlayerNameWindows(struct BerryCrushGame *);
 static void CopyPlayerNameWindowGfxToBg(struct BerryCrushGame *);
 static void CreateGameSprites(struct BerryCrushGame *);
 static void DestroyGameSprites(struct BerryCrushGame *);
-static void SpriteCB_Sparkle_Init(struct Sprite *);
-
-static void SaveResults(void);
-static void VBlankCB(void);
-static void MainCB(void);
-static void MainTask(u8 taskId);
-static void SetNamesAndTextSpeed(struct BerryCrushGame *);
-static s32 ShowGameDisplay(void);
-static s32 HideGameDisplay(void);
-static s32 UpdateGame(struct BerryCrushGame *);
 static void PrintTimer(struct BerryCrushGame_Gfx *, u16);
+static void SpriteCB_Sparkle_Init(struct Sprite *);
 static void HideTimer(struct BerryCrushGame_Gfx *);
-static void ResetCrusherPos(struct BerryCrushGame *);
-static void CreateBerrySprites(struct BerryCrushGame *, struct BerryCrushGame_Gfx *);
-static void UpdateInputEffects(struct BerryCrushGame *, struct BerryCrushGame_Gfx *);
+static void ResetGame(struct BerryCrushGame *);
+static void SetPrintMessageArgs(u8 *, u8, u8, u16, u8);
+static void SpriteCB_Impact(struct Sprite *);
+static u32 Cmd_BeginNormalPaletteFade(struct BerryCrushGame *, u8 *);
+static u32 Cmd_WaitPaletteFade(struct BerryCrushGame *, u8 *);
+static u32 Cmd_PrintMessage(struct BerryCrushGame *, u8 *);
+static u32 Cmd_ShowGameDisplay(struct BerryCrushGame *, u8 *);
+static u32 Cmd_HideGameDisplay(struct BerryCrushGame *, u8 *);
+static u32 Cmd_SignalReadyToBegin(struct BerryCrushGame *, u8 *);
+static u32 Cmd_AskPickBerry(struct BerryCrushGame *, u8 *);
+static u32 Cmd_GoToBerryPouch(struct BerryCrushGame *, u8 *);
+static u32 Cmd_WaitForOthersToPickBerries(struct BerryCrushGame *, u8 *);
+static u32 Cmd_DropBerriesIntoCrusher(struct BerryCrushGame *, u8 *);
+static u32 Cmd_DropLid(struct BerryCrushGame *, u8 *);
+static u32 Cmd_Countdown(struct BerryCrushGame *, u8 *);
+static u32 Cmd_PlayGame_Leader(struct BerryCrushGame *, u8 *);
+static u32 Cmd_PlayGame_Member(struct BerryCrushGame *, u8 *);
+static u32 Cmd_FinishGame(struct BerryCrushGame *, u8 *);
+static u32 Cmd_HandleTimeUp(struct BerryCrushGame *, u8 *);
+static u32 Cmd_TabulateResults(struct BerryCrushGame *, u8 *);
+static u32 Cmd_ShowResults(struct BerryCrushGame *, u8 *);
+static u32 Cmd_SaveGame(struct BerryCrushGame *, u8 *);
+static u32 Cmd_AskPlayAgain(struct BerryCrushGame *, u8 *);
+static u32 Cmd_CommunicatePlayAgainResponses(struct BerryCrushGame *, u8 *);
+static u32 Cmd_PlayAgain(struct BerryCrushGame *, u8 *);
+static u32 Cmd_StopGame(struct BerryCrushGame *, u8 *);
+static u32 Cmd_CloseLink(struct BerryCrushGame *, u8 *);
+static u32 Cmd_Quit(struct BerryCrushGame *, u8 *);
 
-static struct BerryCrushGame *GetBerryCrushGame(void);
-static u32 QuitBerryCrush(MainCallback exitCallback);
-void StartBerryCrush(MainCallback exitCallback);
-static void ChooseBerry(void);
-static void BerryCrush_SetVBlankCB(void);
-static void UNUSED BerryCrush_InitVBlankCB(void);
-static void SpriteCB_DropBerryIntoCrusher(struct Sprite *sprite);
-static void BerryCrushFreeBerrySpriteGfx(struct BerryCrushGame *game, struct BerryCrushGame_Gfx *gfx);
-static bool32 AreEffectsFinished(struct BerryCrushGame *game, struct BerryCrushGame_Gfx *gfx);
-static void FramesToMinSec(struct BerryCrushGame_Gfx *gfx, u16 frames);
-static bool32 OpenResultsWindow(struct BerryCrushGame *game, struct BerryCrushGame_Gfx *gfx);
-static void CloseResultsWindow(struct BerryCrushGame *game);
-static void Task_ShowRankings(u8 taskId);
-void ShowBerryCrushRankings(void);
-static void SpriteCB_Impact(struct Sprite *sprite);
-static void SpriteCB_Sparkle_End(struct Sprite *sprite);
-static void SpriteCB_Sparkle(struct Sprite *sprite);
-static u32 Cmd_BeginNormalPaletteFade(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_WaitPaletteFade(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_PrintMessage(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_ShowGameDisplay(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_HideGameDisplay(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_SignalReadyToBegin(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_AskPickBerry(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_GoToBerryPouch(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_WaitForOthersToPickBerries(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_DropBerriesIntoCrusher(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_DropLid(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_Countdown(struct BerryCrushGame *game, u8 *args);
-static void HandlePartnerInput(struct BerryCrushGame *game);
-static void UpdateLeaderGameState(struct BerryCrushGame *game);
-static void HandlePlayerInput(struct BerryCrushGame *game);
-static void RecvLinkData(struct BerryCrushGame *game);
-static u32 Cmd_PlayGame_Leader(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_PlayGame_Member(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_FinishGame(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_HandleTimeUp(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_TabulateResults(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_ShowResults(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_SaveGame(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_AskPlayAgain(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_CommunicatePlayAgainResponses(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_PlayAgain(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_StopGame(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_CloseLink(struct BerryCrushGame *game, u8 *args);
-static u32 Cmd_Quit(struct BerryCrushGame *game, u8 *args);
+static EWRAM_DATA struct BerryCrushGame *sGame = NULL;
 
 // Sprite data for berry sprites. Identical to fields for sparkle sprites
 #define sX         data[0]
@@ -347,9 +384,7 @@ static u32 Cmd_Quit(struct BerryCrushGame *game, u8 *args);
 #define tWindowId          data[1]
 #define tPressingSpeeds(i) data[2 + (i)] // data[2]-[5], for different group sizes
 
-static void Task_ShowRankings(u8 taskId);
-
-static const u8 sBitTable[] ALIGNED(4) = {
+static const u8 sBitTable[] = {
     1 << 0,
     1 << 1,
     1 << 2,
@@ -360,9 +395,10 @@ static const u8 sBitTable[] ALIGNED(4) = {
     1 << 7
 };
 
-static const u8 sSyncPressBonus[MAX_RFU_PLAYERS] ALIGNED(4) = { 0, 1, 2, 3, 5 };
+static const u8 sSyncPressBonus[MAX_RFU_PLAYERS] = { 0, 1, 2, 3, 5 };
 
-static const s8 sIntroOutroVibrationData[][7] ALIGNED(4) =
+ALIGNED(4)
+static const s8 sIntroOutroVibrationData[][7] =
 {
     { 4, 1, 0, -1,  0,  0, 0},
     { 4, 2, 0, -1,  0,  0, 0},
@@ -371,7 +407,8 @@ static const s8 sIntroOutroVibrationData[][7] ALIGNED(4) =
     { 6, 4, 1, -2, -4, -2, 0},
 };
 
-static const u8 sVibrationData[MAX_RFU_PLAYERS][4] ALIGNED(4) =
+ALIGNED(4)
+static const u8 sVibrationData[MAX_RFU_PLAYERS][4] =
 {
     {3, 2, 1, 0},
     {3, 3, 1, 0},
@@ -380,7 +417,7 @@ static const u8 sVibrationData[MAX_RFU_PLAYERS][4] ALIGNED(4) =
     {3, 5, 3, 0},
 };
 
-static const u8 *const sMessages[] ALIGNED(4) =
+static const u8 *const sMessages[] =
 {
     gText_ReadyPickBerry,               // MSG_PICK_BERRY
     gText_WaitForAllChooseBerry,        // MSG_WAIT_PICK
@@ -393,7 +430,7 @@ static const u8 *const sMessages[] ALIGNED(4) =
     gText_CommunicationStandby2,        // MSG_COMM_STANDBY
 };
 
-static const struct BgTemplate sBgTemplates[4] ALIGNED(4) =
+static const struct BgTemplate sBgTemplates[4] =
 {
     {
         .bg = 0,
@@ -433,7 +470,7 @@ static const struct BgTemplate sBgTemplates[4] ALIGNED(4) =
     },
 };
 
-static const u8 sTextColorTable[][3] ALIGNED(4) =
+static const u8 sTextColorTable[][3] =
 {
     [COLORID_GRAY]       = {TEXT_COLOR_WHITE,       TEXT_COLOR_DARK_GRAY,  TEXT_COLOR_LIGHT_GRAY},
     [COLORID_BLACK]      = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,      TEXT_COLOR_DARK_GRAY},
@@ -443,7 +480,7 @@ static const u8 sTextColorTable[][3] ALIGNED(4) =
     [COLORID_RED]        = {TEXT_COLOR_WHITE,       TEXT_COLOR_RED,        TEXT_COLOR_LIGHT_RED},
 };
 
-static const struct WindowTemplate sWindowTemplate_Rankings ALIGNED(4) =
+static const struct WindowTemplate sWindowTemplate_Rankings =
 {
     .bg = 0,
     .tilemapLeft = 3,
@@ -454,7 +491,7 @@ static const struct WindowTemplate sWindowTemplate_Rankings ALIGNED(4) =
     .baseBlock = 1
 };
 
-static const struct WindowTemplate sWindowTemplates_PlayerNames[MAX_RFU_PLAYERS + 1] ALIGNED(4) =
+static const struct WindowTemplate sWindowTemplates_PlayerNames[MAX_RFU_PLAYERS + 1] =
 {
     {
         .bg = 0,
@@ -504,7 +541,7 @@ static const struct WindowTemplate sWindowTemplates_PlayerNames[MAX_RFU_PLAYERS 
     DUMMY_WIN_TEMPLATE,
 };
 
-static const struct WindowTemplate sWindowTemplates_Results[] ALIGNED(4) =
+static const struct WindowTemplate sWindowTemplates_Results[] =
 {
     [STATE_RESULTS_PRESSES - RESULTS_STATE_START] = {
         .bg = 0,
@@ -536,13 +573,13 @@ static const struct WindowTemplate sWindowTemplates_Results[] ALIGNED(4) =
     DUMMY_WIN_TEMPLATE,
 };
 
-static const u8 sResultsWindowHeights[][MAX_RFU_PLAYERS - 1] ALIGNED(4) =
+static const u8 sResultsWindowHeights[][MAX_RFU_PLAYERS - 1] =
 {
     {6, 8, 9, 11},    // "Presses" and "Neatness/Cooperative/Power" pages
     {12, 14, 15, 16}, // "Crushing" page
 };
 
-static const u32 sPressingSpeedConversionTable[] ALIGNED(4) =
+static const u32 sPressingSpeedConversionTable[] =
 {
     50000000, // 50
     25000000, // 25
@@ -573,11 +610,6 @@ static const u8 sBg_Tilemap[] = INCGFX_U8("graphics/berry_crush/bg.bin", ".lz");
 const u32 gBerryCrush_TextWindows_Tilemap[] = INCGFX_U32("graphics/berry_crush/text_windows.bin", ".lz");
 
 
-extern const struct OamData gOamData_AffineOff_ObjNormal_16x16;
-extern const struct OamData gOamData_AffineOff_ObjNormal_32x32;
-extern const struct OamData gOamData_AffineOff_ObjNormal_64x64;
-extern const struct OamData gOamData_AffineOff_ObjNormal_8x16;
-extern const struct OamData gOamData_AffineDouble_ObjNormal_32x32;
 static void SpriteCB_Impact(struct Sprite *sprite); // src/berry_crush.c
 
 // 0x82C7A08 - index into sPlayerCoords by (playerCount - 2) and player slot.
@@ -870,7 +902,7 @@ static const struct DigitObjUtilTemplate sDigitObjTemplates[] =
     },
 };
 
-static const u8 *const sResultsTexts[] ALIGNED(4) =
+static const u8 *const sResultsTexts[] =
 {
     gText_SpaceTimes2,
     gText_XDotY,
@@ -880,7 +912,7 @@ static const u8 *const sResultsTexts[] ALIGNED(4) =
     gText_PressingPowerRankings,
 };
 
-static u32 (*const sBerryCrushCommands[CMD_QUIT + 1])(struct BerryCrushGame *, u8 *) ALIGNED(4) =
+static u32 (*const sBerryCrushCommands[])(struct BerryCrushGame *game, u8 *data) =
 {
     [CMD_NONE]             = NULL,
     [CMD_FADE]             = Cmd_BeginNormalPaletteFade,
@@ -910,17 +942,19 @@ static u32 (*const sBerryCrushCommands[CMD_QUIT + 1])(struct BerryCrushGame *, u
     [CMD_QUIT]             = Cmd_Quit,
 };
 
-static const u8 sSparkleThresholds[MAX_RFU_PLAYERS - 1][4] ALIGNED(4) =
+// Per group size, the number of A presses required to increase the number of sparkles.
+static const u8 sSparkleThresholds[MAX_RFU_PLAYERS - 1][4] =
 {
-    { 2,  4,  6,  7 },
-    { 3,  5,  8, 11 },
-    { 3,  7, 11, 15 },
-    { 4,  8, 12, 17 },
+    {2,  4,  6,  7}, // 2 players
+    {3,  5,  8, 11}, // 3 players
+    {3,  7, 11, 15}, // 4 players
+    {4,  8, 12, 17}, // 5 players
 };
 
-static const u8 sBigSparkleThresholds[MAX_RFU_PLAYERS - 1] ALIGNED(4) = { 5, 7, 9, 12 };
+// Per group size, the number of A presses required to get big sparkles
+static const u8 sBigSparkleThresholds[MAX_RFU_PLAYERS - 1] = {5, 7, 9, 12};
 
-static const u8 sReceivedPlayerBitmasks[] ALIGNED(4) = { 0x03, 0x07, 0x0F, 0x1F };
+static const u8 sReceivedPlayerBitmasks[] = {0x03, 0x07, 0x0F, 0x1F};
 
 static struct BerryCrushGame *GetBerryCrushGame(void)
 {
@@ -936,8 +970,7 @@ static u32 QuitBerryCrush(MainCallback exitCallback)
         exitCallback = sGame->exitCallback;
 
     DestroyTask(sGame->taskId);
-    Free(sGame);
-    sGame = NULL;
+    FREE_AND_SET_NULL(sGame);
     SetMainCallback2(exitCallback);
     if (exitCallback == CB2_ReturnToField)
     {
@@ -1006,10 +1039,10 @@ static void GetBerryFromBag(void)
         RemoveBagItem(gSpecialVar_ItemId, 1);
 
     sGame->players[sGame->localId].berryId = gSpecialVar_ItemId - FIRST_BERRY_INDEX;
-    sGame->nextCmd = 1;
-    sGame->afterPalFadeCmd = 9;
+    sGame->nextCmd = CMD_FADE;
+    sGame->afterPalFadeCmd = CMD_WAIT_BERRIES;
     SetPaletteFadeArgs(sGame->commandArgs, FALSE, PALETTES_ALL, 0, 16, 0, RGB_BLACK);
-    RunOrScheduleCommand(4, 1, sGame->commandArgs);
+    RunOrScheduleCommand(CMD_SHOW_GAME, 1, sGame->commandArgs);
     sGame->taskId = CreateTask(MainTask, 8);
     SetMainCallback2(MainCB);
 }
@@ -1034,6 +1067,7 @@ static void SaveResults(void)
 {
     u32 time, presses;
 
+    // Calculate pressing speed ((time / 60) / presses)
     time = sGame->results.time;
     time = Q_24_8(time);
     time = MathUtil_Div32(time, Q_24_8(60));
@@ -1047,6 +1081,7 @@ static void SaveResults(void)
     case 2:
         if (sGame->pressingSpeed > gSaveBlock2Ptr->berryCrush.pressingSpeeds[0])
         {
+            // New 2-player record
             sGame->newRecord = TRUE;
             gSaveBlock2Ptr->berryCrush.pressingSpeeds[0] = sGame->pressingSpeed;
         }
@@ -1054,6 +1089,7 @@ static void SaveResults(void)
     case 3:
         if (sGame->pressingSpeed > gSaveBlock2Ptr->berryCrush.pressingSpeeds[1])
         {
+            // New 3-player record
             sGame->newRecord = TRUE;
             gSaveBlock2Ptr->berryCrush.pressingSpeeds[1] = sGame->pressingSpeed;
         }
@@ -1061,6 +1097,7 @@ static void SaveResults(void)
     case 4:
         if (sGame->pressingSpeed > gSaveBlock2Ptr->berryCrush.pressingSpeeds[2])
         {
+            // New 4-player record
             sGame->newRecord = TRUE;
             gSaveBlock2Ptr->berryCrush.pressingSpeeds[2] = sGame->pressingSpeed;
         }
@@ -1068,6 +1105,7 @@ static void SaveResults(void)
     case 5:
         if (sGame->pressingSpeed > gSaveBlock2Ptr->berryCrush.pressingSpeeds[3])
         {
+            // New 5-player record
             sGame->newRecord = TRUE;
             gSaveBlock2Ptr->berryCrush.pressingSpeeds[3] = sGame->pressingSpeed;
         }
@@ -1141,7 +1179,6 @@ static void SetNamesAndTextSpeed(struct BerryCrushGame *game)
 static s32 ShowGameDisplay(void)
 {
     struct BerryCrushGame *game = GetBerryCrushGame();
-
     if (!game)
         return -1;
 
@@ -1214,7 +1251,7 @@ static s32 ShowGameDisplay(void)
         break;
     case 8:
         LoadWirelessStatusIndicatorSpriteGfx();
-        CreateWirelessStatusIndicatorSprite(0, 0);
+        CreateWirelessStatusIndicatorSprite(0,  0);
         CreateGameSprites(game);
         SetGpuReg(REG_OFFSET_BG1VOFS, -gSpriteCoordOffsetY);
         ChangeBgX(1, 0, BG_COORD_SET);
@@ -1340,7 +1377,7 @@ static void CreateBerrySprites(struct BerryCrushGame *game, struct BerryCrushGam
         speed = 512;
         sYSpeed = speed;
         sYAccel = 32;
-        sBitfield = 112;
+        sBitfield = 112; // Setting bits in MASK_TARGET_Y
         distance = gfx->playerCoords[i]->berryXDest - gfx->playerCoords[i]->berryXOffset;
         sAmplitude = distance / 4;
         distance *= 128;
@@ -2783,7 +2820,7 @@ static void CreateGameSprites(struct BerryCrushGame *game)
     game->vibration = 0;
     gSpriteCoordOffsetX = 0;
     gSpriteCoordOffsetY = CRUSHER_START_Y;
-    for (i = 0; i <= 3; i++)
+    for (i = 0; i < ARRAY_COUNT(sSpriteSheets) - 1; i++)
         LoadCompressedSpriteSheet(&sSpriteSheets[i]);
     LoadSpritePalettes(sSpritePals);
 
@@ -2811,7 +2848,7 @@ static void CreateGameSprites(struct BerryCrushGame *game)
     }
 
     // Create sprites for sparkle effect
-    for (i = 0; i <= 10; i++)
+    for (i = 0; i < ARRAY_COUNT(game->gfx.sparkleSprites); i++)
     {
         spriteId = CreateSprite(
             &sSpriteTemplate_Sparkle,
@@ -2827,7 +2864,7 @@ static void CreateGameSprites(struct BerryCrushGame *game)
     }
 
     // Create sprites for timer
-    for (i = 0; i <= 1; i++)
+    for (i = 0; i < ARRAY_COUNT(game->gfx.timerSprites); i++)
     {
         spriteId = CreateSprite(&sSpriteTemplate_Timer, 24 * i + 176, 8, 0);
         game->gfx.timerSprites[i] = &gSprites[spriteId];
@@ -3023,9 +3060,10 @@ static u32 Cmd_WaitPaletteFade(struct BerryCrushGame *game, u8 *args)
         RunOrScheduleCommand(game->afterPalFadeCmd, SCHEDULE_CMD, NULL);
         game->cmdState = 0;
         return 0;
+    default:
+        game->cmdState++;
+        return 0;
     }
-    game->cmdState++;
-    return 0;
 }
 
 static u32 Cmd_PrintMessage(struct BerryCrushGame *game, u8 *args)
@@ -3250,7 +3288,7 @@ static u32 Cmd_DropBerriesIntoCrusher(struct BerryCrushGame *game, u8 *args)
     return 0;
 }
 
-static u32 Cmd_DropLid(struct BerryCrushGame *game, u8 *args)
+static u32 Cmd_DropLid(struct BerryCrushGame *game,  u8 *args)
 {
     switch (game->cmdState)
     {
@@ -3297,7 +3335,7 @@ static u32 Cmd_DropLid(struct BerryCrushGame *game, u8 *args)
     return 0;
 }
 
-static u32 Cmd_Countdown(struct BerryCrushGame *game, u8 *args)
+static u32 Cmd_Countdown(struct BerryCrushGame *game,  u8 *args)
 {
     switch (game->cmdState)
     {

@@ -45,7 +45,6 @@ static const struct WindowTemplate sTraderWindowTemplate =
 // JP asm name of the 7-arg menu initializer in asm/menu.s (US:
 // InitMenuInUpperLeftCornerNormal takes 3 args and delegates; JP passes
 // windowId, fontId, x, y, extra, itemCount, initialCursorPos).
-u8 sub_081984B0(u8 windowId, u8 a2, u8 a3, u8 a4, u8 a5, u8 a6, u8 a7);
 
 void TraderSetup(void)
 {
@@ -87,7 +86,7 @@ void CreateAvailableDecorationsMenu(u8 taskId)
             AddTextPrinterParameterized(tWindowId, FONT_NORMAL, gDecorations[trader->decorations[i]].name, 8, 16 * i + 2, TEXT_SKIP_DRAW, NULL);
     }
     AddTextPrinterParameterized(tWindowId, FONT_NORMAL, gText_Cancel2, 8, 16 * i + 2, TEXT_SKIP_DRAW, NULL);
-    sub_081984B0(tWindowId, 1, 0, 2, 16, NUM_TRADER_ITEMS + 1, 0);
+    InitMenuNormal(tWindowId, 1, 0, 2, 16, NUM_TRADER_ITEMS + 1, 0);
     ScheduleBgCopyTilemapToVram(0);
 }
 

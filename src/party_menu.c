@@ -99,6 +99,7 @@ void sub_0819844C(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 n
 #include "main.h"
 #include "text.h"
 #include "window.h"
+#include "menu.h"
 #include "menu_helpers.h"
 #include "start_menu.h"
 #include "battle_pike.h"
@@ -411,7 +412,6 @@ static void GetMedicineItemEffectMessage(u16 item);
 u8 GetPartyLayoutFromBattleType(void); // GetPartyLayoutFromBattleType
 void sub_081B8DE0(void); // CB2_SetUpExitToBattleScreen
 u8 GetPocketByItemId(u16 itemId);
-u8 sub_081984B0(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos); // InitMenuNormal
 void HandleBattleLowHpMusicChange(void);
 extern const struct SpriteTemplate sSpriteTemplate_MenuPokeball;
 extern const struct SpriteTemplate sSpriteTemplate_MenuPokeballSmall;
@@ -4740,7 +4740,7 @@ static void ShowMoveSelectWindow(u8 slot)
         if (move != MOVE_NONE)
             moveCount++;
     }
-    sub_081984B0(windowId, fontId, 0, 2, 0x10, moveCount, 0); // InitMenuNormal; JP: direct call (US wraps in InitMenuInUpperLeftCornerNormal)
+    InitMenuNormal(windowId, fontId, 0, 2, 0x10, moveCount, 0);
     ScheduleBgCopyTilemapToVram(2);
 }
 

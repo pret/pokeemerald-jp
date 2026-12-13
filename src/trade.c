@@ -339,8 +339,6 @@ static void QueueAction(u16 delay, u8 actionId);
 static void PrintTradePartnerPartyNicknames(void);
 static u32 CanTradeSelectedMon(struct Pokemon *playerParty, int partyCount, int monIdx);
 u8 CheckValidityOfTradeMons(u8 *aliveMons, u8 playerPartyCount, u8 playerMonIdx, u8 partnerMonIdx);
-extern void sub_08198964(u8 a1, u8 a2, u8 a3, u8 a4, const u8 *text);
-extern u8 sub_081984B0(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos);
 extern void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
 extern u8 *StringCopy_Nickname(u8 *dest, const u8 *src);
 extern u8 *StringCopy(u8 *dest, const u8 *src);
@@ -1638,8 +1636,8 @@ static void CB_ProcessMenuInput(void)
             // Selected Pokémon in player's party
             DrawTextBorderOuter(1, 1, 14);
             FillWindowPixelBuffer(1, PIXEL_FILL(1));
-            sub_08198964(1, 1, 0x10, 2, (const u8 *)sSelectTradeMonActions); // JP: PrintMenuTable
-            sub_081984B0(1, 1, 0, 2, 0x10, 2, 0); // JP: InitMenuInUpperLeftCornerNormal
+            PrintMenuActionTextsAtTop(1, FONT_NORMAL, 16, 2, sSelectTradeMonActions);
+            InitMenuNormal(1, 1, 0, 2, 0x10, 2, 0); // JP: InitMenuInUpperLeftCornerNormal
             PutWindowTilemap(1);
             CopyWindowToVram(1, COPYWIN_FULL);
             sTradeMenu->callbackId = CB_SELECTED_MON;

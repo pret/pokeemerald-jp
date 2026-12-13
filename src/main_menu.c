@@ -64,7 +64,6 @@ static const struct MenuAction sMenuActions_Gender[];
 static const u8 *const sMalePresetNames[];
 static const u8 *const sFemalePresetNames[];
 extern void PrintTextArray(u8 windowId, u8 fontId, u8 x, u8 y, u8 lineHeight, u8 itemCount, const struct MenuAction *texts);
-extern u8 sub_081984B0(u8 windowId, u8 fontId, u8 x, u8 y, u8 lineHeight, u8 itemCount, u8 initialCursorPos);
 extern void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
 extern void Task_DisplayMainMenu(u8 taskId);
 void Task_MainMenuCheckSaveFile(u8 taskId);
@@ -1788,7 +1787,7 @@ static void NewGameBirchSpeech_ShowGenderMenu(void)
     DrawMainMenuWindowBorder(&sNewGameBirchSpeechTextWindows[1], 0xDB);
     FillWindowPixelBuffer(1, PIXEL_FILL(1));
     PrintTextArray(1, 1, GetMenuCursorDimensionByFont(1, 0), 2, 0x10, 2, sMenuActions_Gender);
-    sub_081984B0(1, 1, 0, 2, 0x10, 2, 0);
+    InitMenuNormal(1, 1, 0, 2, 0x10, 2, 0);
     PutWindowTilemap(1);
     CopyWindowToVram(1, COPYWIN_GFX);
 }

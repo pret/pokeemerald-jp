@@ -1825,7 +1825,7 @@ __attribute__((naked)) void CreateMenuWithAnswers(void)
         "	movs r1, #1\n\t"
         "	movs r2, #0\n\t"
         "	movs r3, #2\n\t"
-        "	bl sub_081984B0\n\t"
+        "	bl InitMenuNormal\n\t"
         "	movs r0, #1\n\t"
         "	adds r1, r7, #0\n\t"
         "	adds r2, r5, #0\n\t"

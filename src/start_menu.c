@@ -914,7 +914,7 @@ __attribute__((naked)) void InitStartMenuStep(void)
         "	movs r1, #1\n\t"
         "	movs r2, #0\n\t"
         "	movs r3, #0xa\n\t"
-        "	bl sub_081984B0\n\t"
+        "	bl InitMenuNormal\n\t"
         "	strb r0, [r4]\n\t"
         "	bl GetStartMenuWindowId\n\t"
         "	lsls r0, r0, #0x18\n\t"

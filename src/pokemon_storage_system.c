@@ -202,7 +202,6 @@ void FieldCb_ReturnToPcMenu(void);
 void sub_080C6E88(u8 whichMenu, s16 *windowIdPtr);
 extern void sub_080C6738(u8 *str, void *dest, u16 width, u8 fillValue, u8 textColor, u8 shadowColor, void *unused);
 struct Sprite *sub_080CCB64(u16 x, u16 y, u8 animId, u8 priority, u8 subpriority);
-u8 sub_081984B0(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 itemCount, u8 initialCursorPos);
 void InitCanRelaseMonVars(void);
 void sub_080CDACC(void);
 bool8 sub_080CDB24(void);
@@ -1814,7 +1813,7 @@ void sub_080C6E88(u8 whichMenu, s16 *windowIdPtr)
 
     DrawStdWindowFrame(windowId, FALSE);
     PrintTextArray(windowId, 1, GetFontAttribute(1, 0), 2, 0x10, 5, sMainMenuTexts);
-    sub_081984B0(windowId, 1, 0, 2, 0x10, 5, whichMenu);
+    InitMenuNormal(windowId, 1, 0, 2, 0x10, 5, whichMenu);
     *windowIdPtr = windowId;
 }
 

@@ -3280,7 +3280,7 @@ __attribute__((naked)) void sub_0819844C(u8 windowId, u8 fontId, u8 left, u8 top
     );
 }
 
-__attribute__((naked)) void sub_081984B0(void)
+__attribute__((naked)) u8 InitMenuNormal(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3358,7 +3358,7 @@ __attribute__((naked)) void sub_081984F0(void)
         "	adds r1, r6, #0\n\t"
         "	ldr r2, [sp, #0xc]\n\t"
         "	ldr r3, [sp, #0x10]\n\t"
-        "	bl sub_081984B0\n\t"
+        "	bl InitMenuNormal\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	add sp, #0x14\n\t"
@@ -3973,7 +3973,7 @@ __attribute__((naked)) void sub_081988CC(void)
     );
 }
 
-__attribute__((naked)) void sub_08198964(void)
+__attribute__((naked)) void PrintMenuActionTextsAtTop(u8 windowId, u8 fontId, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4483,7 +4483,7 @@ __attribute__((naked)) void CreateYesNoMenuAtPos(void)
         "	adds r1, r6, #0\n\t"
         "	mov r2, r8\n\t"
         "	mov r3, sb\n\t"
-        "	bl sub_081984B0\n\t"
+        "	bl InitMenuNormal\n\t"
         "	add sp, #0x1c\n\t"
         "	pop {r3, r4, r5}\n\t"
         "	mov r8, r3\n\t"

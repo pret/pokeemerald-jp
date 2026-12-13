@@ -95,26 +95,26 @@ u32 GetBerryPowder(void)
 static void PrintBerryPowderAmount(u8 windowId, int amount, u8 x, u8 y, u8 speed)
 {
     ConvertIntToDecimalStringN(gStringVar1, amount, STR_CONV_MODE_RIGHT_ALIGN, 5);
-    AddTextPrinterParameterized(windowId, FONT_SMALL, gStringVar1, x, y, speed, NULL); // JP variant: small font
+    AddTextPrinterParameterized(windowId, FONT_SMALL, gStringVar1, x, y, speed, NULL);
 }
 
 static void DrawPlayerPowderAmount(u8 windowId, u16 baseTileOffset, u8 paletteNum, u32 amount)
 {
     DrawStdFrameWithCustomTileAndPalette(windowId, FALSE, baseTileOffset, paletteNum);
-    AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_Powder, 0, 0, TEXT_SKIP_DRAW, NULL); // JP variant: y=0
-    PrintBerryPowderAmount(windowId, amount, 16, 12, 0); // JP variant: (16,12) position
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_Powder, 0, 0, TEXT_SKIP_DRAW, NULL);
+    PrintBerryPowderAmount(windowId, amount, 16, 12, 0);
 }
 
 void PrintPlayerBerryPowderAmount(void)
 {
     u32 amount = GetBerryPowder();
-    PrintBerryPowderAmount(sBerryPowderVendorWindowId, amount, 16, 12, 0); // JP variant: (16,12) position
+    PrintBerryPowderAmount(sBerryPowderVendorWindowId, amount, 16, 12, 0);
 }
 
 void DisplayBerryPowderVendorMenu(void)
 {
     struct WindowTemplate template;
-    SetWindowTemplateFields(&template, 0, 1, 1, 7, 3, 15, 0x20); // JP variant: height 3, baseBlock 0x20
+    SetWindowTemplateFields(&template, 0, 1, 1, 7, 3, 15, 0x20);
     sBerryPowderVendorWindowId = AddWindow(&template);
     FillWindowPixelBuffer(sBerryPowderVendorWindowId, PIXEL_FILL(0));
     PutWindowTilemap(sBerryPowderVendorWindowId);

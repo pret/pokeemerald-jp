@@ -4190,7 +4190,7 @@ __attribute__((naked)) void sub_081AC8BC(void)
         "	movs r1, #1\n\t"
         "	movs r2, #0\n\t"
         "	movs r3, #2\n\t"
-        "	bl sub_081984B0\n\t"
+        "	bl InitMenuNormal\n\t"
         "	add sp, #0x14\n\t"
         "	pop {r3}\n\t"
         "	mov r8, r3\n\t"

@@ -27,7 +27,6 @@ static u8 sLilycoveSSTidalSelections[SSTIDAL_SELECTION_COUNT];
 
 // The JP menu APIs retain explicit spacing parameters.
 void sub_08197650(u8 windowId, bool8 copyToVram);
-u8 sub_081984B0(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 count, u8 cursorPos);
 void sub_081988CC(u8 windowId, u8 fontId, u8 left, u8 top, u8 lineHeight, u8 count, const struct MenuAction *actions, u8 letterSpacing, u8 lineSpacing);
 void sub_08198DA4(u8 windowId, u8 fontId, u8 left, u8 top, u8 optionWidth, u8 rowHeight, u8 columns, u8 rows, const struct MenuAction *actions);
 u8 sub_081990E4(u8 windowId, u8 fontId, u8 left, u8 top, u8 optionWidth, u8 columns, u8 rows, u8 cursorPos);
@@ -137,7 +136,7 @@ void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress, 
 
     SetStandardWindowBorderStyle(windowId, FALSE);
     sub_081988CC(windowId, FONT_NORMAL, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH), 2, 16, count, actions, 0, 0);
-    sub_081984B0(windowId, FONT_NORMAL, 0, 2, 16, count, cursorPos);
+    InitMenuNormal(windowId, FONT_NORMAL, 0, 2, 16, count, cursorPos);
     ScheduleBgCopyTilemapToVram(0);
     InitMultichoiceCheckWrap(ignoreBPress, count, windowId, multichoiceId);
 }
@@ -368,7 +367,7 @@ void CreatePCMultichoice(void)
 
     StringExpandPlaceholders(gStringVar4, gText_PlayersPC);
     PrintPlayerNameOnWindow(windowId, gStringVar4, x, 18);
-    sub_081984B0(windowId, FONT_NORMAL, 0, 2, 16, numChoices, 0);
+    InitMenuNormal(windowId, FONT_NORMAL, 0, 2, 16, numChoices, 0);
     CopyWindowToVram(windowId, COPYWIN_FULL);
     InitMultichoiceCheckWrap(FALSE, numChoices, windowId, MULTI_PC);
 }
@@ -520,7 +519,7 @@ void CreateLilycoveSSTidalMultichoice(void)
             }
         }
 
-        sub_081984B0(windowId, FONT_NORMAL, 0, 2, 16, count, count - 1);
+        InitMenuNormal(windowId, FONT_NORMAL, 0, 2, 16, count, count - 1);
         CopyWindowToVram(windowId, COPYWIN_FULL);
         InitMultichoiceCheckWrap(FALSE, count, windowId, MULTI_SSTIDAL_LILYCOVE);
     }
@@ -690,7 +689,7 @@ void CreateStartMenuForPokenavTutorial(void)
     AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_MenuOptionSave, x, 82, TEXT_SKIP_DRAW, NULL);
     AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_MenuOptionOption, x, 98, TEXT_SKIP_DRAW, NULL);
     AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_MenuOptionExit, x, 114, TEXT_SKIP_DRAW, NULL);
-    sub_081984B0(windowId, FONT_NORMAL, 0, 2, height, count, 0);
+    InitMenuNormal(windowId, FONT_NORMAL, 0, 2, height, count, 0);
     InitMultichoiceNoWrap(FALSE, count, windowId, MULTI_FORCED_START_MENU);
     CopyWindowToVram(windowId, COPYWIN_FULL);
 }
