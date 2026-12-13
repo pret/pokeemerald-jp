@@ -160,7 +160,7 @@ void Cmd_jumpifabilitypresent(void);
 void Cmd_jumpifaffectedbyprotect(void);
 void Cmd_jumpifarrayequal(void);
 void Cmd_jumpifarraynotequal(void);
-void Cmd_jumpifattackandspecialattackcannotfall(void);
+void Cmd_trymemento(void);
 void Cmd_jumpifbyte(void);
 void Cmd_jumpifcantmakeasleep(void);
 void Cmd_jumpifcantswitch(void);
@@ -354,7 +354,7 @@ void TrySetDestinyBondToHappen(void);
 u8 TypeCalc(u16 move, u8 attacker, u8 defender);
 static void UNUSED Unused_ApplyRandomDmgMultiplier(void);
 bool8 UproarWakeUpCheck(u8 battler);
-void atk7C_trymirrormove(void);
+void Cmd_trymirrormove(void);
 
 void (*const gBattleScriptingCommandsTable[])(void)
     =
@@ -483,7 +483,7 @@ void (*const gBattleScriptingCommandsTable[])(void)
     [B_SCR_OP_SETATKHPTOZERO] = Cmd_setatkhptozero,
     [B_SCR_OP_JUMPIFNEXTTARGETVALID] = Cmd_jumpifnexttargetvalid,
     [B_SCR_OP_TRYHEALHALFHEALTH] = Cmd_tryhealhalfhealth,
-    [B_SCR_OP_TRYMIRRORMOVE] = atk7C_trymirrormove, // JP symbol
+    [B_SCR_OP_TRYMIRRORMOVE] = Cmd_trymirrormove,
     [B_SCR_OP_SETRAIN] = Cmd_setrain,
     [B_SCR_OP_SETREFLECT] = Cmd_setreflect,
     [B_SCR_OP_SETSEEDED] = Cmd_setseeded,
@@ -560,7 +560,7 @@ void (*const gBattleScriptingCommandsTable[])(void)
     [B_SCR_OP_CLEARSEMIINVULNERABLEBIT] = Cmd_clearsemiinvulnerablebit,
     [B_SCR_OP_SETMINIMIZE] = Cmd_setminimize,
     [B_SCR_OP_SETHAIL] = Cmd_sethail,
-    [B_SCR_OP_TRYMEMENTO] = Cmd_jumpifattackandspecialattackcannotfall, // JP symbol
+    [B_SCR_OP_TRYMEMENTO] = Cmd_trymemento,
     [B_SCR_OP_SETFORCEDTARGET] = Cmd_setforcedtarget,
     [B_SCR_OP_SETCHARGE] = Cmd_setcharge,
     [B_SCR_OP_CALLENVIRONMENTATTACK] = Cmd_callenvironmentattack,
@@ -6890,7 +6890,7 @@ void Cmd_tryhealhalfhealth(void)
 }
 
 
-__attribute__((naked)) void atk7C_trymirrormove(void)
+__attribute__((naked)) void Cmd_trymirrormove(void)
 {
     __asm__(".syntax unified\n\t"
         "	push {r4, r5, r6, r7, lr}\n\t"
@@ -9539,10 +9539,10 @@ void Cmd_sethail(void)
 }
 
 
-void Cmd_jumpifattackandspecialattackcannotfall(void)
+void Cmd_trymemento(void)
 {
-    if (gBattleMons[gBattlerTarget].statStages[STAT_ATK] == 0
-        && gBattleMons[gBattlerTarget].statStages[STAT_SPATK] == 0
+    if (gBattleMons[gBattlerTarget].statStages[STAT_ATK] == MIN_STAT_STAGE
+        && gBattleMons[gBattlerTarget].statStages[STAT_SPATK] == MIN_STAT_STAGE
         && gBattleCommunication[MISS_TYPE] != B_MSG_PROTECTED)
     {
         gBattlescriptCurrInstr = T1_READ_PTR(gBattlescriptCurrInstr + 1);
