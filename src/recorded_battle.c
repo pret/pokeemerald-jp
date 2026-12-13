@@ -1677,7 +1677,7 @@ __attribute__((naked)) void CB2_RecordedBattleEnd(void)
         "	strh r1, [r0]\n\t"
         "	ldr r0, _081858D0\n\t"
         "	strh r1, [r0]\n\t"
-        "	bl RecordedBattle_SaveParties\n\t"
+        "	bl RecordedBattle_RestoreSavedParties\n\t"
         "	ldr r0, _081858D4\n\t"
         "	ldr r0, [r0]\n\t"
         "	bl SetMainCallback2\n\t"
@@ -2034,7 +2034,7 @@ __attribute__((naked)) void PlayRecordedBattle(void (*CB2_After)(void))
         "	bl CopyRecordedBattleFromSave\n\t"
         "	cmp r0, #1\n\t"
         "	bne _08185BC6\n\t"
-        "	bl RecordedBattle_RestoreSavedParties\n\t"
+        "	bl RecordedBattle_SaveParties\n\t"
         "	adds r0, r4, #0\n\t"
         "	bl SetVariablesForRecordedBattle\n\t"
         "	ldr r0, _08185BD4\n\t"
@@ -2115,80 +2115,26 @@ __attribute__((naked)) u8 GetRecordedBattleFronterBrainSymbol()
     );
 }
 
-__attribute__((naked)) void RecordedBattle_RestoreSavedParties(void)
+void RecordedBattle_SaveParties(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _08185C44\n\t"
-        "_08185C16:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	ldr r1, _08185C48\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, _08185C4C\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r1, _08185C50\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _08185C16\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08185C44: .4byte sSavedPlayerParty\n\t"
-        "_08185C48: .4byte gPlayerParty\n\t"
-        "_08185C4C: .4byte sSavedOpponentParty\n\t"
-        "_08185C50: .4byte gEnemyParty\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        sSavedPlayerParty[i] = gPlayerParty[i];
+        sSavedOpponentParty[i] = gEnemyParty[i];
+    }
 }
 
-__attribute__((naked)) void RecordedBattle_SaveParties()
+static void UNUSED RecordedBattle_RestoreSavedParties(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _08185C88\n\t"
-        "_08185C5A:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	ldr r1, _08185C8C\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, _08185C90\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r1, _08185C94\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x64\n\t"
-        "	bl memcpy\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _08185C5A\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08185C88: .4byte gPlayerParty\n\t"
-        "_08185C8C: .4byte sSavedPlayerParty\n\t"
-        "_08185C90: .4byte gEnemyParty\n\t"
-        "_08185C94: .4byte sSavedOpponentParty\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        gPlayerParty[i] = sSavedPlayerParty[i];
+        gEnemyParty[i] = sSavedOpponentParty[i];
+    }
 }
 
 __attribute__((naked)) u8 GetActiveBattlerLinkPlayerGender()

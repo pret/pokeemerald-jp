@@ -34,8 +34,6 @@ extern void SetCB2ToReshowScreenAfterMenu(u8 cursorPosition, u8 baseTileNum);
 extern void sub_08135944(void);
 extern void SpriteCB_TrainerSlideIn(struct Sprite *sprite);
 extern void StartHealthboxSlideIn(u8 battler);
-extern void sub_0814FA04(const u8 *text, u8 windowId);
-extern void TryGetStatusString(const u8 *text);
 extern void PlayCry_Normal(u16 species, s8 pan);
 extern const SafariBufferCommandFunc sSafariBufferCommands[CONTROLLER_TERMINATOR_NOP + 1];
 
@@ -322,7 +320,7 @@ void SafariHandlePrintString(void)
     gBattle_BG0_Y = 0;
     stringId = (u16 *)&gBattleBufferA[gActiveBattler][2];
     BufferStringBattle(*stringId);
-    sub_0814FA04(gDisplayedStringBattle, 0);
+    BattlePutTextOnWindow(gDisplayedStringBattle, 0);
     gBattlerControllerFuncs[gActiveBattler] = SafariHandlePrintSelectionString;
 }
 
@@ -349,14 +347,14 @@ void SafariHandleChooseAction(void)
     s32 i;
 
     gBattlerControllerFuncs[gActiveBattler] = sub_08159990;
-    sub_0814FA04(gText_SafariZoneMenu, 2);
+    BattlePutTextOnWindow(gText_SafariZoneMenu, 2);
 
     for (i = 0; i < 4; i++)
         ActionSelectionDestroyCursorAt(i);
 
     SetCB2ToReshowScreenAfterMenu(gActionSelectionCursor[gActiveBattler], 0);
-    TryGetStatusString(gText_WhatWillPkmnDo2);
-    sub_0814FA04(gDisplayedStringBattle, 1);
+    BattleStringExpandPlaceholdersToDisplayedString(gText_WhatWillPkmnDo2);
+    BattlePutTextOnWindow(gDisplayedStringBattle, 1);
 }
 
 void SafariHandleUnknownYesNoBox(void)

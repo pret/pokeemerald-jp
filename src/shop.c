@@ -1542,7 +1542,7 @@ __attribute__((naked)) void BuyMenuDecompressBgGraphics(void)
         "	ldr r0, _080DF9A0\n\t"
         "	ldr r1, _080DF9A4\n\t"
         "	ldr r1, [r1]\n\t"
-        "	bl LZDecompressVram\n\t"
+        "	bl LZDecompressWram\n\t"
         "	ldr r0, _080DF9A8\n\t"
         "	movs r1, #0xc0\n\t"
         "	movs r2, #0x20\n\t"

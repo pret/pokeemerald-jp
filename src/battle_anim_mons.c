@@ -1098,7 +1098,7 @@ void AnimLoadCompressedBgGfx(u32 bgId, const u32 *src, u32 tilesOffset)
     u32 tmp = 0;
     CpuSet(&tmp, gBattleAnimBgTileBuffer, 0x05000800);
     // JP decompresses to VRAM instead of Wram.
-    LZDecompressVram(src, gBattleAnimBgTileBuffer);
+    LZDecompressWram(src, gBattleAnimBgTileBuffer);
     LoadBgTiles((u8)bgId, gBattleAnimBgTileBuffer, 0x2000, (u16)tilesOffset);
 }
 

@@ -981,7 +981,7 @@ __attribute__((naked)) void sub_08135C88(void)
         "	ldr r0, _08135D04\n\t"
         "	ldr r4, _08135D08\n\t"
         "	ldr r1, [r4]\n\t"
-        "	bl LZDecompressVram\n\t"
+        "	bl LZDecompressWram\n\t"
         "	ldr r1, [r4]\n\t"
         "	b _08135D32\n\t"
         "	.align 2, 0\n\t"

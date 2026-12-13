@@ -44,8 +44,6 @@ static const u16 sLongStreakPrizeItems[9];
 static const struct SpriteTemplate sSpriteTemplate_JudgmentIcon;
 static const struct CompressedSpriteSheet sBattleArenaJudgmentSymbolsSpriteSheet[2];
 
-extern void TryGetStatusString(const u8 *text);
-extern void sub_0814FA04(const u8 *text, u8 windowId);
 extern void sub_081A482C(void);
 void ShowJudgmentSprite(u8 x, u8 y, u8 category, u8 battler);
 
@@ -87,16 +85,16 @@ u8 BattleArena_ShowJudgmentWindow(u8 *state)
             gBattleTextBuff1[1] = 0xFF;
             gBattleTextBuff2[0] = 0xA1;
             gBattleTextBuff2[1] = 0xFF;
-            TryGetStatusString(gText_PlayerMon1Name);
-            sub_0814FA04(gDisplayedStringBattle, 15);
-            sub_0814FA04(gText_Vs, 16);
-            TryGetStatusString(gText_OpponentMon1Name);
-            sub_0814FA04(gDisplayedStringBattle, 17);
-            sub_0814FA04(gText_Mind, 18);
-            sub_0814FA04(gText_Skill, 19);
-            sub_0814FA04(gText_Body, 20);
-            TryGetStatusString(gText_Judgment);
-            sub_0814FA04(gDisplayedStringBattle, 21);
+            BattleStringExpandPlaceholdersToDisplayedString(gText_PlayerMon1Name);
+            BattlePutTextOnWindow(gDisplayedStringBattle, 15);
+            BattlePutTextOnWindow(gText_Vs, 16);
+            BattleStringExpandPlaceholdersToDisplayedString(gText_OpponentMon1Name);
+            BattlePutTextOnWindow(gDisplayedStringBattle, 17);
+            BattlePutTextOnWindow(gText_Mind, 18);
+            BattlePutTextOnWindow(gText_Skill, 19);
+            BattlePutTextOnWindow(gText_Body, 20);
+            BattleStringExpandPlaceholdersToDisplayedString(gText_Judgment);
+            BattlePutTextOnWindow(gDisplayedStringBattle, 21);
             (*state)++;
         }
         break;
@@ -117,8 +115,8 @@ u8 BattleArena_ShowJudgmentWindow(u8 *state)
         PlaySE(SE_ARENA_TIMEUP1);
         ShowJudgmentSprite(80, 40, 0, 0);
         ShowJudgmentSprite(160, 40, 0, 1);
-        TryGetStatusString(gText_Judgment);
-        sub_0814FA04(gDisplayedStringBattle, 21);
+        BattleStringExpandPlaceholdersToDisplayedString(gText_Judgment);
+        BattlePutTextOnWindow(gDisplayedStringBattle, 21);
         (*state)++;
         result = 1;
         break;
@@ -126,8 +124,8 @@ u8 BattleArena_ShowJudgmentWindow(u8 *state)
         PlaySE(SE_ARENA_TIMEUP1);
         ShowJudgmentSprite(80, 56, 1, 0);
         ShowJudgmentSprite(160, 56, 1, 1);
-        TryGetStatusString(gText_Judgment);
-        sub_0814FA04(gDisplayedStringBattle, 21);
+        BattleStringExpandPlaceholdersToDisplayedString(gText_Judgment);
+        BattlePutTextOnWindow(gDisplayedStringBattle, 21);
         (*state)++;
         result = 1;
         break;
@@ -135,8 +133,8 @@ u8 BattleArena_ShowJudgmentWindow(u8 *state)
         PlaySE(SE_ARENA_TIMEUP1);
         ShowJudgmentSprite(80, 72, 2, 0);
         ShowJudgmentSprite(160, 72, 2, 1);
-        TryGetStatusString(gText_Judgment);
-        sub_0814FA04(gDisplayedStringBattle, 21);
+        BattleStringExpandPlaceholdersToDisplayedString(gText_Judgment);
+        BattlePutTextOnWindow(gDisplayedStringBattle, 21);
         (*state)++;
         result = 1;
         break;

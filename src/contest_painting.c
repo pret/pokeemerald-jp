@@ -362,7 +362,7 @@ static void VBlankCB_ContestPainting(void)
 static void InitContestMonPixels(u16 species, bool8 backPic)
 {
     const void *pal = GetMonSpritePalFromSpeciesAndPersonality(species, gContestPaintingWinner->trainerId, gContestPaintingWinner->personality);
-    LZDecompressWram(pal, gContestPaintingMonPalette);
+    LZDecompressVram(pal, gContestPaintingMonPalette);
     if (!backPic)
     {
         HandleLoadSpecialPokePic_DontHandleDeoxys(

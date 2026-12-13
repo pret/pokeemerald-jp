@@ -956,9 +956,6 @@ static const u8 sUnusedTurnText[]  = _("ターン");
 bool8 sub_0806B7EC(struct Pokemon *mon, u16 item, u8 partyIndex, u8 moveIndex, bool8 usedByAI);
 
 extern const u32 gBitTable[];
-extern void TryGetStatusString(const u8 *text); // JP text-expand helper (US: BattleStringExpandPlaceholdersToDisplayedString)
-extern void sub_0814FA04(const u8 *text, u8 windowId); // JP BattlePutTextOnWindow equivalent
-extern void BtlController_EmitUnknownYesNoBox(u8 bufferId);
 
 
 // Multiplies the damage by a random factor between 85% to 100% inclusive
@@ -1000,9 +997,7 @@ extern const u16 gTrappingMoves[];
 extern const u8 *const gBattleScriptsForMoveEffects[];
 u8 GetItemHoldEffect(u16 item); // JP GetItemHoldEffect
 u8 GetItemHoldEffectParam(u16 item); // JP GetItemHoldEffectParam
-void BtlController_EmitCmd42(u8 bufferId);
-void BtlController_EmitCmd55(u8 bufferId, u8 battleOutcome);
-void sub_0814FA04(const u8 *text, u8 windowId);
+void BattlePutTextOnWindow(const u8 *text, u8 windowId);
 
 
 extern void AdjustFriendshipOnBattleFaint(u8 battler);
@@ -5131,7 +5126,7 @@ void Cmd_openpartyscreen(void)
                 {
                     gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                     gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                    BtlController_EmitCmd42(B_COMM_TO_CONTROLLER);
+                    BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
                     MarkBattlerForControllerExec(gActiveBattler);
                 }
                 else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
@@ -5153,7 +5148,7 @@ void Cmd_openpartyscreen(void)
                 {
                     gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                     gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                    BtlController_EmitCmd42(B_COMM_TO_CONTROLLER);
+                    BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
                     MarkBattlerForControllerExec(gActiveBattler);
                 }
                 else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
@@ -5174,7 +5169,7 @@ void Cmd_openpartyscreen(void)
                 {
                     gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                     gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                    BtlController_EmitCmd42(B_COMM_TO_CONTROLLER);
+                    BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
                     MarkBattlerForControllerExec(gActiveBattler);
                 }
                 else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
@@ -5196,7 +5191,7 @@ void Cmd_openpartyscreen(void)
                 {
                     gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                     gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                    BtlController_EmitCmd42(B_COMM_TO_CONTROLLER);
+                    BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
                     MarkBattlerForControllerExec(gActiveBattler);
                 }
                 else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
@@ -5259,7 +5254,7 @@ void Cmd_openpartyscreen(void)
                     {
                         gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                         gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                        BtlController_EmitCmd42(B_COMM_TO_CONTROLLER);
+                        BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
                         MarkBattlerForControllerExec(gActiveBattler);
                     }
                     else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
@@ -5275,7 +5270,7 @@ void Cmd_openpartyscreen(void)
                     {
                         gAbsentBattlerFlags |= gBitTable[gActiveBattler];
                         gHitMarker &= ~HITMARKER_FAINTED(gActiveBattler);
-                        BtlController_EmitCmd42(B_COMM_TO_CONTROLLER);
+                        BtlController_EmitCantSwitch(B_COMM_TO_CONTROLLER);
                         MarkBattlerForControllerExec(gActiveBattler);
                     }
                     else if (!gSpecialStatuses[gActiveBattler].faintedHasReplacement)
@@ -5561,7 +5556,7 @@ void Cmd_playfaintcry(void)
 void Cmd_endlinkbattle(void)
 {
     gActiveBattler = GetBattlerAtPosition(B_POSITION_PLAYER_LEFT);
-    BtlController_EmitCmd55(B_COMM_TO_CONTROLLER, gBattleOutcome);
+    BtlController_EmitEndLinkBattle(B_COMM_TO_CONTROLLER, gBattleOutcome);
     MarkBattlerForControllerExec(gActiveBattler);
 
     gBattlescriptCurrInstr += 1;
@@ -5627,7 +5622,7 @@ void Cmd_yesnoboxlearnmove(void)
     {
     case 0:
         HandleBattleWindow(YESNOBOX_X_Y, 0);
-        sub_0814FA04(gText_BattleYesNoChoice, B_WIN_YESNO);
+        BattlePutTextOnWindow(gText_BattleYesNoChoice, B_WIN_YESNO);
         gBattleScripting.learnMoveState++;
         gBattleCommunication[CURSOR_POSITION] = 0;
         BattleCreateYesNoCursorAt(0);
@@ -5742,7 +5737,7 @@ void Cmd_yesnoboxstoplearningmove(void)
     {
     case 0:
         HandleBattleWindow(YESNOBOX_X_Y, 0);
-        sub_0814FA04(gText_BattleYesNoChoice, B_WIN_YESNO);
+        BattlePutTextOnWindow(gText_BattleYesNoChoice, B_WIN_YESNO);
         gBattleScripting.learnMoveState++;
         gBattleCommunication[CURSOR_POSITION] = 0;
         BattleCreateYesNoCursorAt(0);
@@ -6050,7 +6045,7 @@ void Cmd_yesnobox(void)
     {
     case 0:
         HandleBattleWindow(YESNOBOX_X_Y, 0);
-        sub_0814FA04(gText_BattleYesNoChoice, B_WIN_YESNO);
+        BattlePutTextOnWindow(gText_BattleYesNoChoice, B_WIN_YESNO);
         gBattleCommunication[0]++;
         gBattleCommunication[CURSOR_POSITION] = 0;
         BattleCreateYesNoCursorAt(0);
@@ -6690,7 +6685,7 @@ void Cmd_various(void)
         gDisableStructs[1].truantSwitchInHack = 1;
         break;
     case VARIOUS_EMIT_YESNOBOX:
-        BtlController_EmitUnknownYesNoBox(B_COMM_TO_CONTROLLER);
+        BtlController_EmitYesNoBox(B_COMM_TO_CONTROLLER);
         MarkBattlerForControllerExec(gActiveBattler);
         break;
     case VARIOUS_DRAW_ARENA_REF_TEXT_BOX:
@@ -6700,8 +6695,8 @@ void Cmd_various(void)
         EraseArenaRefereeTextBox();
         break;
     case VARIOUS_ARENA_JUDGMENT_STRING:
-        TryGetStatusString(gRefereeStringsTable[gBattlescriptCurrInstr[1]]);
-        sub_0814FA04(gDisplayedStringBattle, ARENA_WIN_JUDGMENT_TEXT);
+        BattleStringExpandPlaceholdersToDisplayedString(gRefereeStringsTable[gBattlescriptCurrInstr[1]]);
+        BattlePutTextOnWindow(gDisplayedStringBattle, ARENA_WIN_JUDGMENT_TEXT);
         break;
     case VARIOUS_ARENA_WAIT_STRING:
         if (IsTextPrinterActive(ARENA_WIN_JUDGMENT_TEXT))
@@ -10727,7 +10722,7 @@ void Cmd_trygivecaughtmonnick(void)
     {
     case 0:
         HandleBattleWindow(YESNOBOX_X_Y, 0);
-        sub_0814FA04(gText_BattleYesNoChoice, B_WIN_YESNO);
+        BattlePutTextOnWindow(gText_BattleYesNoChoice, B_WIN_YESNO);
         gBattleCommunication[MULTIUSE_STATE]++;
         gBattleCommunication[CURSOR_POSITION] = 0;
         BattleCreateYesNoCursorAt(0);

@@ -6292,7 +6292,7 @@ __attribute__((naked)) void AddDecorationIconObjectFromIconTable(void)
         "	bl GetDecorationIconPicOrPalette\n\t"
         "	ldr r4, _08129460\n\t"
         "	ldr r1, [r4]\n\t"
-        "	bl LZDecompressVram\n\t"
+        "	bl LZDecompressWram\n\t"
         "	ldr r0, [r4]\n\t"
         "	ldr r4, _08129464\n\t"
         "	ldr r1, [r4]\n\t"

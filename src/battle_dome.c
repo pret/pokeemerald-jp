@@ -12133,7 +12133,7 @@ __attribute__((naked)) void Task_ShowTourneyTree(void)
         "	adds r1, r0, #0\n\t"
         "	str r1, [r4]\n\t"
         "	ldr r0, _08194030\n\t"
-        "	bl LZDecompressVram\n\t"
+        "	bl LZDecompressWram\n\t"
         "	ldr r1, [r4]\n\t"
         "	movs r0, #1\n\t"
         "	bl SetBgTilemapBuffer\n\t"

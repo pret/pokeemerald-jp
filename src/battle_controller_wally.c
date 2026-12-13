@@ -48,8 +48,6 @@ extern void ReshowBattleScreenDummy(void);
 extern u8 *StringCopy_Nickname(u8 *dest, const u8 *src);
 extern void SpriteCB_TrainerSlideIn(struct Sprite *sprite);
 extern void SetBattlerSpriteAffineMode(u8 affineMode);
-extern void sub_0814FA04(const u8 *text, u8 windowId);
-extern void TryGetStatusString(const u8 *text);
 extern void TryShinyAnimation(u8 battler, struct Pokemon *mon);
 extern void StartHealthboxSlideIn(u8 battler);
 extern void Task_PlayerController_RestoreBgmAfterCry(u8 taskId);
@@ -1073,7 +1071,7 @@ void WallyHandlePrintString(void)
     gBattle_BG0_Y = 0;
     stringId = (u16 *)&gBattleBufferA[gActiveBattler][2];
     BufferStringBattle(*stringId);
-    sub_0814FA04(gDisplayedStringBattle, 0);
+    BattlePutTextOnWindow(gDisplayedStringBattle, 0);
     gBattlerControllerFuncs[gActiveBattler] = WallyHandleChosenMonReturnValue;
 }
 
@@ -1100,14 +1098,14 @@ void WallyHandleChooseAction(void)
     s32 i;
 
     gBattlerControllerFuncs[gActiveBattler] = HandleChooseActionAfterDma3;
-    sub_0814FA04(gText_BattleMenu, 2);
+    BattlePutTextOnWindow(gText_BattleMenu, 2);
 
     for (i = 0; i < 4; i++)
         ActionSelectionDestroyCursorAt(i);
 
     SetCB2ToReshowScreenAfterMenu(gActionSelectionCursor[gActiveBattler], 0);
-    TryGetStatusString(gText_WhatWillWallyDo);
-    sub_0814FA04(gDisplayedStringBattle, 1);
+    BattleStringExpandPlaceholdersToDisplayedString(gText_WhatWillWallyDo);
+    BattlePutTextOnWindow(gDisplayedStringBattle, 1);
 }
 
 void WallyHandleUnknownYesNoBox(void)

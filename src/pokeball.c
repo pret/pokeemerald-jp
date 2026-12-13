@@ -1322,7 +1322,7 @@ void LoadBallGfx(u8 ballId)
     default:
         var = GetSpriteTileStartByTag(gBallSpriteSheets[ballId].tag);
         // Keep the JP WRAM decompressor call, including its OBJ VRAM destination.
-        LZDecompressWram(gOpenPokeballGfx, (void *)(OBJ_VRAM0 + 0x100 + var * 32));
+        LZDecompressVram(gOpenPokeballGfx, (void *)(OBJ_VRAM0 + 0x100 + var * 32));
         break;
     }
 }

@@ -58,8 +58,6 @@
 extern struct MusicPlayerInfo gMPlayInfo_SE1;
 extern struct MusicPlayerInfo gMPlayInfo_SE2;
 extern const struct ScanlineEffectParams sIntroScanlineParams16Bit;
-extern void sub_0814FA04(const u8 *text, u8 windowId); // JP BattlePutTextOnWindow equivalent
-extern void TryGetStatusString(const u8 *text); // JP text-expand helper (US: BattleStringExpandPlaceholdersToDisplayedString)
 extern const struct BgTemplate gBattleBgTemplates[];
 extern const struct MonCoords gCastformFrontSpriteCoords[];
 void TurnValuesCleanUp(bool8 var0);
@@ -3136,7 +3134,7 @@ void VBlankCB_Battle(void)
 }
 
 
-void SpriteCallbackDummy_3(struct Sprite *sprite)
+void SpriteCB_VsLetterDummy(struct Sprite *sprite)
 {
 }
 
@@ -3418,7 +3416,7 @@ static void EndLinkBattleInSteps(void)
         if (IsLinkTaskFinished() == TRUE)
         {
             SetLinkStandbyCallback();
-            sub_0814FA04(gText_LinkStandby3, B_WIN_MSG);
+            BattlePutTextOnWindow(gText_LinkStandby3, B_WIN_MSG);
             gBattleCommunication[MULTIUSE_STATE]++;
         }
         break;
@@ -3562,7 +3560,7 @@ static void AskRecordBattle(void)
         if (!gPaletteFade.active)
         {
             // "Would you like to record your battle on your FRONTIER PASS?"
-            sub_0814FA04(gText_RecordBattleToPass, B_WIN_MSG);
+            BattlePutTextOnWindow(gText_RecordBattleToPass, B_WIN_MSG);
             gBattleCommunication[MULTIUSE_STATE]++;
         }
         break;
@@ -3570,7 +3568,7 @@ static void AskRecordBattle(void)
         if (!IsTextPrinterActive(B_WIN_MSG))
         {
             HandleBattleWindow(YESNOBOX_X_Y, 0);
-            sub_0814FA04(gText_BattleYesNoChoice, B_WIN_YESNO);
+            BattlePutTextOnWindow(gText_BattleYesNoChoice, B_WIN_YESNO);
             gBattleCommunication[CURSOR_POSITION] = 1;
             BattleCreateYesNoCursorAt(1);
             gBattleCommunication[MULTIUSE_STATE]++;
@@ -3629,7 +3627,7 @@ static void AskRecordBattle(void)
             {
                 // Other battlers may be recording, wait for them
                 SetLinkStandbyCallback();
-                sub_0814FA04(gText_LinkStandby3, B_WIN_MSG);
+                BattlePutTextOnWindow(gText_LinkStandby3, B_WIN_MSG);
             }
             gBattleCommunication[MULTIUSE_STATE]++; // STATE_END_RECORD_NO
         }
@@ -3659,15 +3657,15 @@ static void AskRecordBattle(void)
         if (gBattleCommunication[1] == 1)
         {
             PlaySE(SE_SAVE);
-            TryGetStatusString(gText_BattleRecordedOnPass);
-            sub_0814FA04(gDisplayedStringBattle, B_WIN_MSG);
+            BattleStringExpandPlaceholdersToDisplayedString(gText_BattleRecordedOnPass);
+            BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MSG);
             gBattleCommunication[1] = 128; // Delay
             gBattleCommunication[MULTIUSE_STATE]++;
         }
         else
         {
-            TryGetStatusString(BattleFrontier_BattleTowerBattleRoom_Text_RecordCouldntBeSaved);
-            sub_0814FA04(gDisplayedStringBattle, B_WIN_MSG);
+            BattleStringExpandPlaceholdersToDisplayedString(BattleFrontier_BattleTowerBattleRoom_Text_RecordCouldntBeSaved);
+            BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MSG);
             gBattleCommunication[1] = 128; // Delay
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -3678,7 +3676,7 @@ static void AskRecordBattle(void)
             if (gMain.anyLinkBattlerHasFrontierPass)
             {
                 SetLinkStandbyCallback();
-                sub_0814FA04(gText_LinkStandby3, B_WIN_MSG);
+                BattlePutTextOnWindow(gText_LinkStandby3, B_WIN_MSG);
             }
             gBattleCommunication[MULTIUSE_STATE]++;
         }
@@ -7269,7 +7267,7 @@ __attribute__((naked)) void TryDoEventsBeforeFirstTurn(void)
         "	strb r1, [r0]\n\t"
         "	ldr r0, _0803B520\n\t"
         "	movs r1, #0\n\t"
-        "	bl sub_0814FA04\n\t"
+        "	bl BattlePutTextOnWindow\n\t"
         "	ldr r1, _0803B524\n\t"
         "	ldr r0, _0803B528\n\t"
         "	str r0, [r1]\n\t"
@@ -7554,7 +7552,7 @@ __attribute__((naked)) void BattleTurnPassed(void)
         "strb r1, [r0]\n\t"
         "mov r0, sb\n\t"
         "movs r1, #0\n\t"
-        "bl sub_0814FA04\n\t"
+        "bl BattlePutTextOnWindow\n\t"
         "ldr r1, _0803B78C\n\t"
         "ldr r0, _0803B790\n\t"
         "str r0, [r1]\n\t"

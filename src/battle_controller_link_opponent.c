@@ -32,7 +32,6 @@
 #undef GetMonData
 #define GetMonData GetMonData3
 
-extern void sub_0814FA04(const u8 *text, u8 windowId);
 extern void StartHealthboxSlideIn(u8 battler);
 extern void UpdateHpTextInHealthbox(u8 healthboxSpriteId, s16 value, u8 maxOrCurrent);
 extern u16 sub_08068688(void);
@@ -1470,7 +1469,7 @@ static void LinkOpponentHandlePrintString(void)
     gBattle_BG0_Y = 0;
     stringId = (u16 *)(&gBattleBufferA[gActiveBattler][2]);
     BufferStringBattle(*stringId);
-    sub_0814FA04(gDisplayedStringBattle, B_WIN_MSG);
+    BattlePutTextOnWindow(gDisplayedStringBattle, B_WIN_MSG);
     gBattlerControllerFuncs[gActiveBattler] = CompleteOnInactiveTextPrinter;
     BattleTv_SetDataBasedOnString(*stringId);
 }

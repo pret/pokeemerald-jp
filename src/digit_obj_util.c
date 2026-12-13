@@ -41,12 +41,31 @@ static void DrawNumObjsMinusInBack(struct DigitPrinter *objWork, s32 num, bool32
 static bool32 SharesTileWithAnyActive(u32 id);
 static bool32 SharesPalWithAnyActive(u32 id);
 
+// ewram
 static EWRAM_DATA struct DigitPrinterAlloc *sOamWork = {0};
 
-static const u8 sTilesPerImage[4][4];
-
-// JP: IWRAM statics used by DrawNumObjsMinusInFront
-// (US source declares them as function-local `static int`s).
+// const rom data
+static const u8 sTilesPerImage[4][4] =
+{
+    [ST_OAM_SQUARE]      = {
+        [ST_OAM_SIZE_0] = 0x01, // SPRITE_SIZE_8x8
+        [ST_OAM_SIZE_1] = 0x04, // SPRITE_SIZE_16x16
+        [ST_OAM_SIZE_2] = 0x10, // SPRITE_SIZE_32x32
+        [ST_OAM_SIZE_3] = 0x40  // SPRITE_SIZE_64x64
+    },
+    [ST_OAM_H_RECTANGLE] = {
+        [ST_OAM_SIZE_0] = 0x02, // SPRITE_SIZE_16x8
+        [ST_OAM_SIZE_1] = 0x04, // SPRITE_SIZE_32x8
+        [ST_OAM_SIZE_2] = 0x08, // SPRITE_SIZE_32x16
+        [ST_OAM_SIZE_3] = 0x20  // SPRITE_SIZE_64x32
+    },
+    [ST_OAM_V_RECTANGLE] = {
+        [ST_OAM_SIZE_0] = 0x02, // SPRITE_SIZE_8x16
+        [ST_OAM_SIZE_1] = 0x04, // SPRITE_SIZE_8x32
+        [ST_OAM_SIZE_2] = 0x08, // SPRITE_SIZE_16x32
+        [ST_OAM_SIZE_3] = 0x20  // SPRITE_SIZE_32x64
+    }
+};
 
 // code
 bool32 DigitObjUtil_Init(u32 count)
@@ -71,8 +90,7 @@ bool32 DigitObjUtil_Init(u32 count)
     for (i = 0; i < count; i++)
     {
         sOamWork->array[i].isActive = FALSE;
-        // JP source used |= 0xFF here (agbcc emits ldrb/orrs/strb).
-        sOamWork->array[i].firstOamId |= 0xFF;
+        sOamWork->array[i].firstOamId = 0xFF;
     }
 
     return TRUE;
@@ -430,25 +448,3 @@ u8 GetTilesPerImage(u32 shape, u32 size)
 {
     return sTilesPerImage[shape][size];
 }
-
-static const u8 sTilesPerImage[4][4] =
-{
-    [ST_OAM_SQUARE]      = {
-        [ST_OAM_SIZE_0] = 0x01,
-        [ST_OAM_SIZE_1] = 0x04,
-        [ST_OAM_SIZE_2] = 0x10,
-        [ST_OAM_SIZE_3] = 0x40
-    },
-    [ST_OAM_H_RECTANGLE] = {
-        [ST_OAM_SIZE_0] = 0x02,
-        [ST_OAM_SIZE_1] = 0x04,
-        [ST_OAM_SIZE_2] = 0x08,
-        [ST_OAM_SIZE_3] = 0x20
-    },
-    [ST_OAM_V_RECTANGLE] = {
-        [ST_OAM_SIZE_0] = 0x02,
-        [ST_OAM_SIZE_1] = 0x04,
-        [ST_OAM_SIZE_2] = 0x08,
-        [ST_OAM_SIZE_3] = 0x20
-    },
-};

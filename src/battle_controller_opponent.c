@@ -5837,7 +5837,7 @@ __attribute__((naked)) void OpponentHandlePrintString(void)
         "	bl BufferStringBattle\n\t"
         "	ldr r0, _08061B68\n\t"
         "	movs r1, #0\n\t"
-        "	bl sub_0814FA04\n\t"
+        "	bl BattlePutTextOnWindow\n\t"
         "	ldr r1, _08061B6C\n\t"
         "	ldrb r0, [r5]\n\t"
         "	lsls r0, r0, #2\n\t"

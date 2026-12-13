@@ -786,7 +786,7 @@ __attribute__((naked)) void LoadBagMenu_Graphics(void)
         "	ldr r4, _081AAEA8\n\t"
         "	ldr r1, [r4]\n\t"
         "	adds r1, #4\n\t"
-        "	bl LZDecompressVram\n\t"
+        "	bl LZDecompressWram\n\t"
         "	ldr r1, [r4]\n\t"
         "	b _081AAF22\n\t"
         "	.align 2, 0\n\t"

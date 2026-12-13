@@ -4754,9 +4754,9 @@ void LoadSlotMachineGfx(void)
 
     LoadReelBackground();
     sDigitalDisplayGfxPtr = Alloc(0x3200);
-    LZDecompressVram(gSlotMachineDigitalDisplay_Gfx, sDigitalDisplayGfxPtr);
+    LZDecompressWram(gSlotMachineDigitalDisplay_Gfx, sDigitalDisplayGfxPtr);
     sReelTimeGfxPtr = Alloc(0x3600);
-    LZDecompressVram(sReelTimeGfx, sReelTimeGfxPtr);
+    LZDecompressWram(sReelTimeGfx, sReelTimeGfxPtr);
     sSlotMachineSpritesheetsPtr = AllocZeroed(sizeof(struct SpriteSheet) * ARRAY_COUNT(sSlotMachineSpriteSheets));
     for (i = 0; i < ARRAY_COUNT(sSlotMachineSpriteSheets); i++)
     {
@@ -4794,7 +4794,7 @@ void LoadReelBackground(void)
 void LoadMenuGfx(void)
 {
     sMenuGfx = Alloc(0x2000);
-    LZDecompressVram(gSlotMachineMenu_Gfx, sMenuGfx);
+    LZDecompressWram(gSlotMachineMenu_Gfx, sMenuGfx);
     LoadBgTiles(2, sMenuGfx, 0x1D20, 0);
     LoadPalette(gSlotMachineMenu_Pal, BG_PLTT_ID(0), 5 * PLTT_SIZE_4BPP);
     LoadPalette(sUnkPalette, BG_PLTT_ID(13), PLTT_SIZE_4BPP);

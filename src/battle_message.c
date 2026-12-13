@@ -2372,8 +2372,6 @@ static const u8 sText_TwoLinkTrainersWantToBattlePause[] __attribute__((used)) =
     "{B_LINK_OPPONENT1_NAME}と　{B_LINK_OPPONENT2_NAME}が\n"
     "しょうぶを　しかけてきた！{PAUSE 49}");
 
-// JP text-expand helper (US: BattleStringExpandPlaceholdersToDisplayedString)
-extern void TryGetStatusString(const u8 *text);
 extern void ChooseMoveUsedParticle(u8 *dest);
 extern void ChooseTypeOfMoveUsedString(u8 *dest);
 
@@ -3588,7 +3586,7 @@ __attribute__((naked)) void BufferStringBattle(u16 stringID)
         "	ldr r7, [r0]\n\t"
         "_0814E788:\n\t"
         "	adds r0, r7, #0\n\t"
-        "	bl TryGetStatusString\n\t"
+        "	bl BattleStringExpandPlaceholdersToDisplayedString\n\t"
         "_0814E78E:\n\t"
         "	pop {r3, r4}\n\t"
         "	mov r8, r3\n\t"
@@ -3602,22 +3600,12 @@ __attribute__((naked)) void BufferStringBattle(u16 stringID)
     );
 }
 
-__attribute__((naked)) void TryGetStatusString(const u8 *text)
+u32 BattleStringExpandPlaceholdersToDisplayedString(const u8 *src)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0814E7AC\n\t"
-        "	bl BattleStringExpandPlaceholdersToDisplayedString\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0814E7AC: .4byte 0x02022AE0\n\t"
-        ".syntax divided\n\t"
-    );
+    return BattleStringExpandPlaceholders(src, gDisplayedStringBattle);
 }
 
-__attribute__((naked)) u32 BattleStringExpandPlaceholdersToDisplayedString(const u8 *src)
+__attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3650,18 +3638,11 @@ __attribute__((naked)) u32 BattleStringExpandPlaceholdersToDisplayedString(const
         "_0814E7E8:\n\t"
         "	mov r0, sb\n\t"
         "	ldrb r1, [r0]\n\t"
-        "	bl sub_0814F63C\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
+        "	bl _0814F63C\n\t"
+        "_0814E7F0:\n\t"
         "	cmp r1, #0xfd\n\t"
         "	beq _0814E7F8\n\t"
-        "	bl BattlePutTextOnWindow\n\t"
+        "	bl _0814F62C\n\t"
         "_0814E7F8:\n\t"
         "	movs r1, #1\n\t"
         "	add sb, r1\n\t"
@@ -5335,14 +5316,7 @@ __attribute__((naked)) u32 BattleStringExpandPlaceholders(const u8 *src, u8 *dst
         "	b _0814F638\n\t"
         "	.align 2, 0\n\t"
         "_0814F628: .4byte 0x0203886E\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BattlePutTextOnWindow(const u8 *text, u8 windowId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
+        "_0814F62C:\n\t"
         "	mov r3, r8\n\t"
         "	adds r0, r3, r6\n\t"
         "	strb r1, [r0]\n\t"
@@ -5352,18 +5326,11 @@ __attribute__((naked)) void BattlePutTextOnWindow(const u8 *text, u8 windowId)
         "_0814F638:\n\t"
         "	mov sb, r3\n\t"
         "	ldrb r1, [r3]\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0814F63C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
+        "_0814F63C:\n\t"
         "	adds r0, r1, #0\n\t"
         "	cmp r0, #0xff\n\t"
         "	beq _0814F646\n\t"
-        "	bl BattleStringExpandPlaceholders\n\t"
+        "	bl _0814E7F0\n\t"
         "_0814F646:\n\t"
         "	mov r5, r8\n\t"
         "	adds r1, r5, r6\n\t"
@@ -5783,7 +5750,7 @@ void ChooseTypeOfMoveUsedString(u8 *dst)
     }
 }
 
-__attribute__((naked)) void sub_0814FA04(void)
+__attribute__((naked)) void BattlePutTextOnWindow(const u8 *text, u8 windowId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

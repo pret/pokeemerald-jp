@@ -29,12 +29,10 @@
 
 #undef GetMonData
 #define GetMonData GetMonData3
-#define BattlePutTextOnWindow sub_0814FA04
 #define InitAndRunAnimFastLinearTranslation StartAnimLinearTranslation
 
 extern void StartHealthboxSlideIn(u8 battler);
 extern void UpdateHpTextInHealthbox(u8 healthboxSpriteId, s16 value, u8 maxOrCurrent);
-extern void sub_0814FA04(const u8 *text, u8 windowId);
 extern void PlayCry_ByMode(u16 species, s8 pan, u8 mode);
 
 static void PlayerPartnerHandleGetMonData(void);

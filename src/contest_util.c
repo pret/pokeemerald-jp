@@ -548,7 +548,7 @@ static __attribute__((naked)) void LoadContestResultsBgGfx(void)
         "	ldr r0, _080F61CC\n\t"
         "	movs r1, #0xc0\n\t"
         "	lsls r1, r1, #0x13\n\t"
-        "	bl LZDecompressWram\n\t"
+        "	bl LZDecompressVram\n\t"
         "	ldr r1, _080F61D0\n\t"
         "	movs r0, #3\n\t"
         "	movs r2, #0\n\t"
