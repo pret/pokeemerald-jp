@@ -1,114 +1,112 @@
 @ Japanese Braille is written as readable kana. The adjacent glyph comment is a
 @ visual checksum only; tools/preproc encodes the kana to the original cells.
-@ The original six-byte brailleformat headers, labels, and physical order stay
-@ byte-exact.
 
-Underwater_SealedChamber_Braille_GoUpHere: @ 0x082635D2
+Underwater_SealedChamber_Braille_GoUpHere:
 	brailleformat 4, 6, 26, 13, 7, 9
 	@ 点字: ⠪⠪⠐⠟⠀⠁⠐⠡⠛
 	.braille "ココデ アガレ$"
 
-SealedChamber_OuterRoom_Braille_ABC: @ 0x082635E2
+SealedChamber_OuterRoom_Braille_ABC:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠁⠃⠉⠋⠊
 	.braille "アイウエオ$"
 
-SealedChamber_OuterRoom_Braille_GHI: @ 0x082635EE
+SealedChamber_OuterRoom_Braille_GHI:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠡⠣⠩⠫⠪
 	.braille "カキクケコ$"
 
-SealedChamber_OuterRoom_Braille_MNO: @ 0x082635FA
+SealedChamber_OuterRoom_Braille_MNO:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠱⠳⠹⠻⠺
 	.braille "サシスセソ$"
 
-SealedChamber_OuterRoom_Braille_TUV: @ 0x08263606
+SealedChamber_OuterRoom_Braille_TUV:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠕⠗⠝⠟⠞
 	.braille "タチツテト$"
 
-SealedChamber_OuterRoom_Braille_DEF: @ 0x08263612
+SealedChamber_OuterRoom_Braille_DEF:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠅⠇⠍⠏⠎
 	.braille "ナニヌネノ$"
 
-SealedChamber_OuterRoom_Braille_JKL: @ 0x0826361E
+SealedChamber_OuterRoom_Braille_JKL:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠥⠧⠭⠯⠮
 	.braille "ハヒフヘホ$"
 
-SealedChamber_OuterRoom_Braille_PQRS: @ 0x0826362A
+SealedChamber_OuterRoom_Braille_PQRS:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠵⠷⠽⠿⠾
 	.braille "マミムメモ$"
 
-SealedChamber_OuterRoom_Braille_Period: @ 0x08263636
+SealedChamber_OuterRoom_Braille_Period:
 	brailleformat 9, 6, 19, 13, 12, 9
 	@ 点字: ⠌⠬⠜
 	.braille "ヤユヨ$"
 
-SealedChamber_OuterRoom_Braille_WXYZ: @ 0x08263640
+SealedChamber_OuterRoom_Braille_WXYZ:
 	brailleformat 7, 6, 21, 13, 10, 9
 	@ 点字: ⠑⠓⠙⠛⠚
 	.braille "ラリルレロ$"
 
-SealedChamber_OuterRoom_Braille_Comma: @ 0x0826364C
+SealedChamber_OuterRoom_Braille_Comma:
 	brailleformat 9, 6, 19, 13, 12, 9
 	@ 点字: ⠄⠔⠴
 	.braille "ワヲン$"
 
-SealedChamber_OuterRoom_Braille_DigHere: @ 0x08263656
+SealedChamber_OuterRoom_Braille_DigHere:
 	brailleformat 7, 4, 23, 15, 10, 7
 	@ 点字: ⠪⠪⠐⠟ / ⠁⠅⠔⠀⠮⠙
 	.braille "ココデ\nアナヲ ホル$"
 
-SealedChamber_InnerRoom_Braille_FirstWailordLastRelicanth: @ 0x08263668
+SealedChamber_InnerRoom_Braille_FirstWailordLastRelicanth:
 	brailleformat 0, 0, 29, 19, 3, 3
 	@ 点字: ⠱⠃⠈⠺⠇⠀⠮⠋⠙⠊⠒ / ⠱⠃⠐⠪⠇⠀⠐⠳⠒⠑⠴⠹ / ⠺⠳⠟⠀⠹⠐⠯⠟⠐⠡ / ⠧⠑⠡⠛⠙
 	.braille "サイショニ ホエルオー\nサイゴニ ジーランス\nソシテ スベテガ\nヒラカレル$"
 
-SealedChamber_InnerRoom_Braille_InThisCaveWeHaveLived: @ 0x08263698
+SealedChamber_InnerRoom_Braille_InThisCaveWeHaveLived:
 	brailleformat 2, 0, 26, 19, 5, 3
 	@ 点字: ⠄⠕⠳⠕⠗⠄ / ⠪⠎⠀⠁⠅⠐⠟ / ⠩⠑⠳⠀⠻⠃⠡⠝⠀⠳ / ⠺⠳⠟⠀⠃⠣⠟⠀⠣⠕
 	.braille "ワタシタチワ\nコノ アナデ\nクラシ セイカツ シ\nソシテ イキテ キタ$"
 
-SealedChamber_InnerRoom_Braille_WeOweAllToThePokemon: @ 0x082636C3
+SealedChamber_InnerRoom_Braille_WeOweAllToThePokemon:
 	brailleformat 7, 2, 23, 17, 10, 5
 	@ 点字: ⠹⠐⠯⠟⠄ / ⠠⠮⠫⠾⠴⠎ / ⠊⠡⠐⠫⠐⠕
 	.braille "スベテワ\nポケモンノ\nオカゲダ$"
 
-SealedChamber_InnerRoom_Braille_ButWeSealedThePokemonAway: @ 0x082636DD
+SealedChamber_InnerRoom_Braille_ButWeSealedThePokemonAway:
 	brailleformat 3, 0, 25, 19, 6, 3
 	@ 点字: ⠐⠕⠐⠡ / ⠄⠕⠳⠕⠗⠄ / ⠁⠎⠀⠠⠮⠫⠾⠴⠔ / ⠞⠐⠳⠪⠿⠕
 	.braille "ダガ\nワタシタチワ\nアノ ポケモンヲ\nトジコメタ$"
 
-SealedChamber_InnerRoom_Braille_WeFearedIt: @ 0x08263700
+SealedChamber_InnerRoom_Braille_WeFearedIt:
 	brailleformat 5, 6, 25, 13, 8, 9
 	@ 点字: ⠪⠄⠡⠂⠕⠎⠐⠕
 	.braille "コワカッタノダ$"
 
-SealedChamber_InnerRoom_Braille_ThoseWithCourageHope: @ 0x0826370F
+SealedChamber_InnerRoom_Braille_ThoseWithCourageHope:
 	brailleformat 6, 0, 24, 19, 9, 3
 	@ 点字: ⠬⠒⠣⠀⠁⠙ / ⠾⠎⠜ / ⠣⠐⠮⠒⠇ / ⠷⠗⠕⠀⠾⠎⠜
 	.braille "ユーキ アル\nモノヨ\nキボーニ\nミチタ モノヨ$"
 
-SealedChamber_InnerRoom_Braille_OpenDoorEternalPokemonWaits: @ 0x0826372E
+SealedChamber_InnerRoom_Braille_OpenDoorEternalPokemonWaits:
 	brailleformat 3, 2, 27, 17, 6, 5
 	@ 点字: ⠞⠐⠧⠑⠔⠀⠁⠫⠜ / ⠺⠪⠇⠀⠋⠃⠋⠴⠎ / ⠠⠮⠫⠾⠴⠐⠡⠀⠃⠙
 	.braille "トビラヲ アケヨ\nソコニ エイエンノ\nポケモンガ イル$"
 
-DesertRuins_Braille_UseRockSmash: @ 0x08263753
+DesertRuins_Braille_UseRockSmash:
 	brailleformat 1, 0, 27, 19, 4, 3
 	@ 点字: ⠧⠐⠕⠓⠀⠧⠐⠕⠓ / ⠳⠕⠀⠳⠕ / ⠺⠪⠐⠟ / ⠃⠄⠩⠐⠕⠣⠔⠀⠝⠡⠋
 	.braille "ヒダリ ヒダリ\nシタ シタ\nソコデ\nイワクダキヲ ツカエ$"
 
-IslandCave_Braille_RunLapAroundWall: @ 0x0826377A
+IslandCave_Braille_RunLapAroundWall:
 	brailleformat 5, 0, 25, 19, 8, 3
 	@ 点字: ⠡⠐⠯⠡⠑ / ⠥⠅⠛⠐⠹ / ⠪⠪⠔ / ⠧⠞⠵⠄⠓⠀⠻⠜
 	.braille "カベカラ\nハナレズ\nココヲ\nヒトマワリ セヨ$"
 
-AncientTomb_Braille_ShineInTheMiddle: @ 0x08263799
+AncientTomb_Braille_ShineInTheMiddle:
 	brailleformat 3, 0, 25, 19, 6, 3
 	@ 点字: ⠄⠛⠄⠛⠎⠀⠃⠳⠔ / ⠝⠐⠣⠳⠀⠾⠎⠜ / ⠵⠴⠅⠡⠐⠟ / ⠧⠡⠓⠡⠐⠡⠌⠫
 	.braille "ワレワレノ イシヲ\nツギシ モノヨ\nマンナカデ\nヒカリカガヤケ$"

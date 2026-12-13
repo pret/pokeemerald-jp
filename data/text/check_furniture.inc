@@ -1,27 +1,27 @@
-Text_PictureBookShelf: @ 0x0826426B
+Text_PictureBookShelf:
 	.string "ポケモンえほんが　そろってる！$"
 
-Text_BookShelf: @ 0x0826427B
+Text_BookShelf:
 	.string "いろんな　ほんが　いっぱいだ！$"
 
-Text_PokemonCenterBookShelf: @ 0x0826428B
+Text_PokemonCenterBookShelf:
 	.string "ポケモンざっしが　ならんでる！\p"
 	.string "⋯⋯‘ポケモンのとも'\n"
 	.string "⋯⋯‘ポケモン　てちょう'\l"
 	.string "⋯⋯‘かわいい　ポケモン'$"
 
-Text_Vase: @ 0x082642C3
+Text_Vase:
 	.string "たかそうな　つぼが　ある！\n"
 	.string "のぞきこむと⋯⋯\p"
 	.string "なかは　からっぽ　だ！$"
 
-Text_EmptyTrashCan: @ 0x082642E6
+Text_EmptyTrashCan:
 	.string "なかは　からっぽ　だ！$"
 
-Text_ShopShelf: @ 0x082642F2
+Text_ShopShelf:
 	.string "たくさんの　ポケモン　グッズが\n"
 	.string "ところせましと　ならべられてる！$"
 
-Text_Blueprint: @ 0x08264313
+Text_Blueprint:
 	.string "なにかの　せっけいず⋯⋯？\n"
 	.string "みても　チンプンカンプン！$"
