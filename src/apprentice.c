@@ -7,6 +7,10 @@
 #include "constants/species.h"
 #include "constants/trainers.h"
 
+COMMON_DATA struct ApprenticePartyMovesData *gApprenticePartyMovesData = NULL;
+COMMON_DATA struct ApprenticeQuestionData *gApprenticeQuestionData = NULL;
+COMMON_DATA void (*gApprenticeFunc)(void) = NULL;
+
 #include "data/battle_frontier/apprentice.h"
 
 __attribute__((naked)) void CopyFriendsApprenticeChallengeText(void)
@@ -527,7 +531,7 @@ __attribute__((naked)) void sub_0819FBD0(void)
         "	bhi _0819FBDE\n\t"
         "	b _0819FC32\n\t"
         "	.align 2, 0\n\t"
-        "_0819FC20: .4byte gUnknown_300602C\n\t"
+        "_0819FC20: .4byte gApprenticePartyMovesData\n\t"
         "_0819FC24:\n\t"
         "	cmp r0, #1\n\t"
         "	bne _0819FC32\n\t"
@@ -826,7 +830,7 @@ __attribute__((naked)) void sub_0819FC3C(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_0819FE64: .4byte sQuestionPossibilities\n\t"
-        "_0819FE68: .4byte gUnknown_300602C\n\t"
+        "_0819FE68: .4byte gApprenticePartyMovesData\n\t"
         "_0819FE6C: .4byte gSaveBlock2Ptr\n\t"
         ".syntax divided\n\t"
     );
@@ -1097,7 +1101,7 @@ __attribute__((naked)) void sub_0819FE70(void)
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
         "_081A0068: .4byte sValidApprenticeMoves\n\t"
-        "_081A006C: .4byte gUnknown_300602C\n\t"
+        "_081A006C: .4byte gApprenticePartyMovesData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1130,7 +1134,7 @@ __attribute__((naked)) void sub_081A0070(void)
         "	movs r0, #0\n\t"
         "	b _081A00BE\n\t"
         "	.align 2, 0\n\t"
-        "_081A009C: .4byte gUnknown_300602C\n\t"
+        "_081A009C: .4byte gApprenticePartyMovesData\n\t"
         "_081A00A0:\n\t"
         "	adds r0, r3, #1\n\t"
         "	lsls r0, r0, #0x18\n\t"
@@ -1717,7 +1721,7 @@ __attribute__((naked)) void CreateMenuWithAnswers(void)
         "	b _081A0556\n\t"
         "	.align 2, 0\n\t"
         "_081A04DC: .4byte gSaveBlock2Ptr\n\t"
-        "_081A04E0: .4byte gUnknown_3006030\n\t"
+        "_081A04E0: .4byte gApprenticeQuestionData\n\t"
         "_081A04E4: .4byte gSpeciesNames\n\t"
         "_081A04E8:\n\t"
         "	movs r0, #0x11\n\t"
@@ -1738,7 +1742,7 @@ __attribute__((naked)) void CreateMenuWithAnswers(void)
         "	str r0, [sp, #0x10]\n\t"
         "	b _081A0556\n\t"
         "	.align 2, 0\n\t"
-        "_081A050C: .4byte gUnknown_3006030\n\t"
+        "_081A050C: .4byte gApprenticeQuestionData\n\t"
         "_081A0510: .4byte gMoveNames\n\t"
         "_081A0514:\n\t"
         "	movs r0, #0x12\n\t"
@@ -2934,7 +2938,7 @@ __attribute__((naked)) void sub_081A0C9C(void)
         "	b _081A0EA6\n\t"
         "	.align 2, 0\n\t"
         "_081A0D4C: .4byte gSaveBlock2Ptr\n\t"
-        "_081A0D50: .4byte gUnknown_3006030\n\t"
+        "_081A0D50: .4byte gApprenticeQuestionData\n\t"
         "_081A0D54: .4byte gSpecialVar_0x8005\n\t"
         "_081A0D58: .4byte gApprentices\n\t"
         "_081A0D5C:\n\t"
@@ -3134,7 +3138,7 @@ __attribute__((naked)) void sub_081A0EBC(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081A0ED0: .4byte gUnknown_3006030\n\t"
+        "_081A0ED0: .4byte gApprenticeQuestionData\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3210,7 +3214,7 @@ __attribute__((naked)) void sub_081A0ED4(void)
         "	adds r1, r1, r0\n\t"
         "	b _081A107C\n\t"
         "	.align 2, 0\n\t"
-        "_081A0F68: .4byte gUnknown_3006030\n\t"
+        "_081A0F68: .4byte gApprenticeQuestionData\n\t"
         "_081A0F6C: .4byte gSpeciesNames\n\t"
         "_081A0F70:\n\t"
         "	ldr r0, _081A0F84\n\t"
@@ -3223,7 +3227,7 @@ __attribute__((naked)) void sub_081A0ED4(void)
         "	adds r1, r1, r0\n\t"
         "	b _081A107C\n\t"
         "	.align 2, 0\n\t"
-        "_081A0F84: .4byte gUnknown_3006030\n\t"
+        "_081A0F84: .4byte gApprenticeQuestionData\n\t"
         "_081A0F88: .4byte gSpeciesNames\n\t"
         "_081A0F8C:\n\t"
         "	ldr r0, _081A0FA0\n\t"
@@ -3236,7 +3240,7 @@ __attribute__((naked)) void sub_081A0ED4(void)
         "	adds r1, r1, r0\n\t"
         "	b _081A107C\n\t"
         "	.align 2, 0\n\t"
-        "_081A0FA0: .4byte gUnknown_3006030\n\t"
+        "_081A0FA0: .4byte gApprenticeQuestionData\n\t"
         "_081A0FA4: .4byte gSpeciesNames\n\t"
         "_081A0FA8:\n\t"
         "	ldr r0, _081A0FB8\n\t"
@@ -3247,7 +3251,7 @@ __attribute__((naked)) void sub_081A0ED4(void)
         "	adds r1, r1, r0\n\t"
         "	b _081A107C\n\t"
         "	.align 2, 0\n\t"
-        "_081A0FB8: .4byte gUnknown_3006030\n\t"
+        "_081A0FB8: .4byte gApprenticeQuestionData\n\t"
         "_081A0FBC: .4byte gMoveNames\n\t"
         "_081A0FC0:\n\t"
         "	ldr r0, _081A0FD0\n\t"
@@ -3258,7 +3262,7 @@ __attribute__((naked)) void sub_081A0ED4(void)
         "	adds r1, r1, r0\n\t"
         "	b _081A107C\n\t"
         "	.align 2, 0\n\t"
-        "_081A0FD0: .4byte gUnknown_3006030\n\t"
+        "_081A0FD0: .4byte gApprenticeQuestionData\n\t"
         "_081A0FD4: .4byte gMoveNames\n\t"
         "_081A0FD8:\n\t"
         "	ldr r0, _081A0FF8\n\t"
@@ -4108,7 +4112,7 @@ __attribute__((naked)) void Task_ExecuteFuncAfterButtonPress(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_081A15C8: .4byte gMain\n\t"
-        "_081A15CC: .4byte gUnknown_3006034\n\t"
+        "_081A15CC: .4byte gApprenticeFunc\n\t"
         "_081A15D0: .4byte gTasks\n\t"
         ".syntax divided\n\t"
     );

@@ -17,6 +17,8 @@
 #include "constants/songs.h"
 #include "overworld.h"
 #include "fieldmap.h"
+
+
 extern void CB2_ShowDiploma(void);
 extern void CB2_ReturnToField(void);
 extern void CB2_ViewWallClock(void);
@@ -45,6 +47,7 @@ extern const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS];
 
 #include "window.h"
 #include "list_menu.h"
+COMMON_DATA struct ListMenuTemplate gScrollableMultichoice_ListMenuTemplate = {0};
 #include "constants/moves.h"
 static const u8 sAbnormalWeatherMapNumbers[16];
 static const u8 sPokeMarts[12][3];
@@ -3887,7 +3890,7 @@ __attribute__((naked)) void sub_0813A318(void)
         "_0813A420: .4byte sFrontierExchangeCorner_NeverRead\n\t"
         "_0813A424: .4byte sScrollableMultichoiceOptions\n\t"
         "_0813A428: .4byte gSpecialVar_0x8004\n\t"
-        "_0813A42C: .4byte gUnknown_3005F10\n\t"
+        "_0813A42C: .4byte gScrollableMultichoice_ListMenuTemplate\n\t"
         "_0813A430: .4byte sub_0813A4F4 + 1\n\t"
         ".syntax divided\n\t"
     );
@@ -3924,7 +3927,7 @@ __attribute__((naked)) void sub_0813A434(void)
         "	strb r0, [r1, #0x17]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_0813A468: .4byte gUnknown_3005F10\n\t"
+        "_0813A468: .4byte gScrollableMultichoice_ListMenuTemplate\n\t"
         "_0813A46C: .4byte sScrollableMultichoice_ListMenuItem\n\t"
         "_0813A470: .4byte sub_0813A474 + 1\n\t"
         ".syntax divided\n\t"

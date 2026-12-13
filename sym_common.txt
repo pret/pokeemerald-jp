@@ -29,50 +29,21 @@
 	.include "image_processing_effects.o"
 	.align 4
 	.include "contest_painting.o"
-	.align 4
-gUnknown_3005F10:
-	.space 0x18
-gCB2_AfterEvolution:
-	.space 0x4
+	.include "field_specials.o"
+	.include "evolution_scene.o"
 	.include "pokedex_cry_screen.o"
 	.include "save.o"
-	.align 2
-gFrontierTempParty:
-	.space 0x8
-gUnknown_3005FE0:
-	.space 0x10
-gUnknown_3005FF0:
-	.space 0x2c
-gUnknown_300601C:
-	.space 0x4
-gUnknown_3006020:
-	.space 0x4
-gUnknown_3006024:
-	.space 0x4
-gUnknown_3006028:
-	.space 0x4
-gUnknown_300602C:
-	.space 0x4
-gUnknown_3006030:
-	.space 0x4
-gUnknown_3006034:
-	.space 0xc
-gListMenuOverride:
-	.space 0x10
-gMultiuseListMenuTemplate:
-	.space 0x18
+	.include "battle_tower.o"
+	.include "intro.o"
+	.include "battle_anim_throw.o"
+	.include "battle_factory_screen.o"
+	.include "apprentice.o"
+	.align 4
+	.include "list_menu.o"
 	.include "party_menu.o"
 	.align 3
-gUnknown_3006070:
-	.space 0x4
-gUnknown_3006074:
-	.space 0x4
-gUnknown_3006078:
-	.space 0x8
-gUnknown_3006080:
-	.space 0x90
-gEReaderData:
-	.space 0x10
+	.include "berry_fix_program.o"
+	.include "ereader_screen.o"
 	.include "m4a.o"
 	.include "agb_flash.o"
 	.include "librfu_stwi.o"

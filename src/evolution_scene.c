@@ -27,6 +27,8 @@
 #include "constants/pokemon.h"
 #include "constants/rgb.h"
 
+COMMON_DATA void (*gCB2_AfterEvolution)(void) = NULL;
+
 struct EvoInfo
 {
     u8 preEvoSpriteId;

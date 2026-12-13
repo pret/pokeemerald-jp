@@ -9,6 +9,8 @@
 #include "window.h"
 #include "constants/rgb.h"
 
+COMMON_DATA u8 (*gFactorySelect_CurrentOptionFunc)(void) = NULL;
+
 static EWRAM_DATA u8 *sSelectMenuTilesetBuffer = NULL;
 static EWRAM_DATA u8 *sSelectMonPicBgTilesetBuffer = NULL;
 static EWRAM_DATA u8 *sSelectMenuTilemapBuffer = NULL;
@@ -3165,7 +3167,7 @@ __attribute__((naked)) void sub_0819B8C0(void)
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_0819B8C8: .4byte gUnknown_3006028\n\t"
+        "_0819B8C8: .4byte gFactorySelect_CurrentOptionFunc\n\t"
         "_0819B8CC: .4byte sSelect_MenuOptionFuncs\n\t"
         "_0819B8D0: .4byte sFactorySelectScreen\n\t"
         ".syntax divided\n\t"

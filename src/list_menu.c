@@ -36,7 +36,7 @@ static const struct Subsprite sSubsprite_RedOutline8;
 // This allows them to have idle animations. Cursors prior to this are simply printed text.
 #define CURSOR_OBJECT_START CURSOR_RED_OUTLINE
 
-extern struct {
+COMMON_DATA struct {
     u8 cursorPal:4;
     u8 fillValue:4;
     u8 cursorShadowPal:4;
@@ -44,7 +44,9 @@ extern struct {
     u8 field_2_2:6; // unused
     u8 fontId:7;
     bool8 enabled:1;
-} gListMenuOverride;
+} gListMenuOverride = {0};
+
+COMMON_DATA struct ListMenuTemplate gMultiuseListMenuTemplate = {0};
 
 struct MysteryGiftLinkMenu
 {

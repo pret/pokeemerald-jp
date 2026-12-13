@@ -20,6 +20,10 @@
 #include "constants/rgb.h"
 #include "constants/songs.h"
 
+COMMON_DATA u32 gMonShrinkDuration = 0;
+COMMON_DATA u16 gMonShrinkDelta = 0;
+COMMON_DATA u16 gMonShrinkDistance = 0;
+
 #define SPECIAL_FoundBlackGlasses 0x13B
 
 struct CaptureStar
@@ -30,9 +34,6 @@ struct CaptureStar
 };
 
 extern void PokeBallOpenParticleAnimation(u8 taskId);
-extern u32 gUnknown_300601C;
-extern u16 gUnknown_3006020;
-extern u16 gUnknown_3006024;
 extern u32 GetBattlePalettesMask(bool8, bool8, bool8, bool8, bool8, bool8, bool8);
 extern u32 CosAsU32(s16 angle, s16 magnitude) __asm__("Cos");
 extern void GreatBallOpenParticleAnimation(u8 taskId);
@@ -894,11 +895,11 @@ void sub_08171024(struct Sprite *sprite)
     case 0:
         PrepareBattlerSpriteForRotScale(battlerSpriteId, 0);
         gTasks[taskId].data[10] = 0x100;
-        gUnknown_300601C = 28;
-        gUnknown_3006024 = gSprites[battlerSpriteId].y + gSprites[battlerSpriteId].y2
+        gMonShrinkDuration = 28;
+        gMonShrinkDistance = gSprites[battlerSpriteId].y + gSprites[battlerSpriteId].y2
                            - (sprite->y + sprite->y2);
-        gUnknown_3006020 = ((u32)gUnknown_3006024 << 8) / 28;
-        gTasks[taskId].data[2] = gUnknown_3006020;
+        gMonShrinkDelta = ((u32)gMonShrinkDistance << 8) / 28;
+        gTasks[taskId].data[2] = gMonShrinkDelta;
         gTasks[taskId].data[0]++;
         break;
     case 1:

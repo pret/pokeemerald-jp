@@ -10,10 +10,11 @@
 extern void LoadBerryFixGraphics(u32 idx);
 extern const u8 gMultiBootProgram_BerryGlitchFix_Start[];
 extern const u8 gMultiBootProgram_BerryGlitchFix_End[];
-extern const u8 *gUnknown_3006070;
-extern s32 gUnknown_3006074;
-extern u32 gUnknown_3006078;
-extern struct MultiBootParam gUnknown_3006080;
+
+COMMON_DATA const u8 *gBerryFixProgram = NULL;
+COMMON_DATA s32 gBerryFixResult = 0;
+COMMON_DATA u32 gBerryFixProgramSize = 0;
+COMMON_DATA struct MultiBootParam gBerryFixMultiBoot = {0};
 
 void berry_fix_main(u8 taskId);
 void berry_fix_text_print(void);
@@ -83,18 +84,18 @@ void berry_fix_main(u8 taskId)
         }
         break;
     case 4:
-        gUnknown_3006070 = gMultiBootProgram_BerryGlitchFix_Start;
-        gUnknown_3006078 = gMultiBootProgram_BerryGlitchFix_End - gMultiBootProgram_BerryGlitchFix_Start;
-        gUnknown_3006080.masterp = gMultiBootProgram_BerryGlitchFix_Start;
-        gUnknown_3006080.server_type = 0;
-        MultiBootInit(&gUnknown_3006080);
+        gBerryFixProgram = gMultiBootProgram_BerryGlitchFix_Start;
+        gBerryFixProgramSize = gMultiBootProgram_BerryGlitchFix_End - gMultiBootProgram_BerryGlitchFix_Start;
+        gBerryFixMultiBoot.masterp = gMultiBootProgram_BerryGlitchFix_Start;
+        gBerryFixMultiBoot.server_type = 0;
+        MultiBootInit(&gBerryFixMultiBoot);
         data[1] = 0;
         data[0] = 5;
         break;
     case 5:
     {
-        u8 probeCount = gUnknown_3006080.probe_count;
-        struct MultiBootParam *multiBoot = &gUnknown_3006080;
+        u8 probeCount = gBerryFixMultiBoot.probe_count;
+        struct MultiBootParam *multiBoot = &gBerryFixMultiBoot;
 
         if (probeCount == 0
          && (multiBoot->response_bit & 2)
@@ -104,8 +105,8 @@ void berry_fix_main(u8 taskId)
             {
                 LoadBerryFixGraphics(2);
                 MultiBootStartMaster(multiBoot,
-                                     gUnknown_3006070 + MULTIBOOT_HEADER_SIZE,
-                                     gUnknown_3006078 - MULTIBOOT_HEADER_SIZE,
+                                     gBerryFixProgram + MULTIBOOT_HEADER_SIZE,
+                                     gBerryFixProgramSize - MULTIBOOT_HEADER_SIZE,
                                      4,
                                      1);
                 data[1] = probeCount;
@@ -118,17 +119,17 @@ void berry_fix_main(u8 taskId)
             data[1] = 0;
         }
 
-        gUnknown_3006074 = MultiBootMain(multiBoot);
+        gBerryFixResult = MultiBootMain(multiBoot);
         break;
     }
     case 6:
-        gUnknown_3006074 = MultiBootMain(&gUnknown_3006080);
-        if (MultiBootCheckComplete(&gUnknown_3006080))
+        gBerryFixResult = MultiBootMain(&gBerryFixMultiBoot);
+        if (MultiBootCheckComplete(&gBerryFixMultiBoot))
         {
             LoadBerryFixGraphics(3);
             data[0] = 7;
         }
-        else if (!(gUnknown_3006080.client_bit & 2))
+        else if (!(gBerryFixMultiBoot.client_bit & 2))
         {
             data[0] = 9;
         }
