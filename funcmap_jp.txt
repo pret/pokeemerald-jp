@@ -1007,7 +1007,7 @@ src/wonder_news.c
 0801dae8 IncrementSentRewardCounter IncrementSentRewardCounter
 0801db20 IncrementRewardCounter IncrementRewardCounter
 0801db54 GetRewardType GetRewardType
-union_room_chat.s
+src/union_room_chat.c
 0801dbbc EnterUnionRoomChat EnterUnionRoomChat
 0801dbf4 InitUnionRoomChat InitUnionRoomChat
 0801dc54 FreeUnionRoomChat FreeUnionRoomChat
@@ -1131,7 +1131,7 @@ union_room_chat.s
 0802080c SpriteCB_TextEntryArrow SpriteCB_TextEntryArrow
 08020838 CreateRButtonSprites CreateRButtonSprites
 08020898 UpdateRButtonLabel UpdateRButtonLabel
-berry_crush.s
+src/berry_crush.c
 08020918 GetBerryCrushGame GetBerryCrushGame
 08020924 QuitBerryCrush QuitBerryCrush
 08020988 StartBerryCrush StartBerryCrush
@@ -1205,7 +1205,7 @@ berry_crush.s
 08024340 ResetGame ResetGame
 080243d0 SetPaletteFadeArgs SetPaletteFadeArgs
 08024410 SetPrintMessageArgs SetPrintMessageArgs
-berry_powder.s
+src/berry_powder.c
 08024434 berry_powder.s DecryptBerryPowder
 08024448 berry_powder.s SetBerryPowder
 0802445c ApplyNewEncryptionKeyToBerryPowder ApplyNewEncryptionKeyToBerryPowder
@@ -1220,7 +1220,7 @@ berry_powder.s
 08024654 PrintPlayerBerryPowderAmount PrintPlayerBerryPowderAmount
 08024678 DisplayBerryPowderVendorMenu DisplayBerryPowderVendorMenu
 080246e0 RemoveBerryPowderVendorMenu RemoveBerryPowderVendorMenu
-dodrio_berry_picking.s
+src/dodrio_berry_picking.c
 08024704 StartDodrioBerryPicking StartDodrioBerryPicking
 080247e4 ResetTasksAndSprites ResetTasksAndSprites
 080247f8 InitDodrioGame InitDodrioGame
@@ -1380,7 +1380,7 @@ dodrio_berry_picking.s
 0802a488 GetPlayAgainState GetPlayAgainState
 0802a49c InitBgs InitBgs
 0802a5dc LoadBgGfx LoadBgGfx
-pokemon_jump.s
+src/pokemon_jump.c
 0802a69c StartPokemonJump StartPokemonJump
 0802a73c FreePokemonJump FreePokemonJump
 0802a754 InitGame InitGame
@@ -1557,6 +1557,7 @@ pokemon_jump.s
 0802e0dc Task_ShowPokemonJumpRecords Task_ShowPokemonJumpRecords
 0802e17c PrintRecordsText PrintRecordsText
 0802e284 TruncateToFirstWordOnly TruncateToFirstWordOnly
+src/minigame_countdown.c
 0802e2a0 CreateStaticCountdownTask CreateStaticCountdownTask
 0802e2ec StartStaticCountdown StartStaticCountdown
 0802e320 IsStaticCountdownRunning IsStaticCountdownRunning
@@ -1577,7 +1578,7 @@ pokemon_jump.s
 0802ebb4 Load321StartGfx Load321StartGfx
 0802ec0c CreateNumberSprite CreateNumberSprite
 0802ec60 CreateStartSprite CreateStartSprite
-rtc.s
+src/rtc.c
 0802ed30 RtcDisableInterrupts RtcDisableInterrupts
 0802ed48 RtcRestoreInterrupts RtcRestoreInterrupts
 0802ed5c ConvertBcdToBinary ConvertBcdToBinary
@@ -1604,7 +1605,7 @@ rtc.s
 0802f260 CalcTimeDifference CalcTimeDifference
 0802f2c8 RtcGetMinuteCount RtcGetMinuteCount
 0802f300 RtcGetLocalDayCount RtcGetLocalDayCount
-main_menu.s
+src/main_menu.c
 0802f314 CB2_MainMenu CB2_MainMenu
 0802f32c VBlankCB_MainMenu VBlankCB_MainMenu
 0802f340 CB2_InitMainMenu CB2_InitMainMenu
@@ -1688,7 +1689,7 @@ main_menu.s
 0803213c sub_0803213c NewGameBirchSpeech_ShowDialogueWindow
 08032174 main_menu.s sub_08032174
 080324b4 Task_NewGameBirchSpeech_ReturnFromNamingScreenShowTextbox Task_NewGameBirchSpeech_ReturnFromNamingScreenShowTextbox
-battle_controllers.s
+src/battle_controllers.c
 080324ec HandleLinkBattleSetup HandleLinkBattleSetup
 08032534 SetUpBattleVarsAndBirchZigzagoon SetUpBattleVarsAndBirchZigzagoon
 08032600 InitBattleControllers InitBattleControllers
@@ -1757,7 +1758,7 @@ battle_controllers.s
 080342bc BtlController_EmitLinkStandbyMsg BtlController_EmitLinkStandbyMsg
 08034300 BtlController_EmitResetActionMoveSelection BtlController_EmitResetActionMoveSelection
 08034320 BtlController_EmitEndLinkBattle BtlController_EmitEndLinkBattle
-decompress.s
+src/decompress.c
 08034370 LZDecompressVram LZDecompressWram
 0803437c LZDecompressWram LZDecompressVram
 08034388 LoadCompressedSpriteSheet LoadCompressedSpriteSheet
@@ -1779,7 +1780,7 @@ decompress.s
 080349a8 HandleLoadSpecialPokePic_DontHandleDeoxys HandleLoadSpecialPokePic_DontHandleDeoxys
 080349d4 LoadSpecialPokePic_DontHandleDeoxys LoadSpecialPokePic_DontHandleDeoxys
 08034a88 DuplicateDeoxysTiles DuplicateDeoxysTiles
-rom_8034C54.s
+src/digit_obj_util.c
 08034aac sub_08034AAC_jp DigitObjUtil_Init
 08034b20 DigitObjUtil_Free DigitObjUtil_Free
 08034b6c DigitObjUtil_CreatePrinter DigitObjUtil_CreatePrinter
@@ -1794,9 +1795,9 @@ rom_8034C54.s
 080353c8 SharesTileWithAnyActive SharesTileWithAnyActive
 0803540c SharesPalWithAnyActive SharesPalWithAnyActive
 08035450 GetTilesPerImage GetTilesPerImage
+src/battle_bg.c
 08035460 UnusedBattleInit UnusedBattleInit
 080354a0 sub_080354A0_jp CB2_UnusedBattleInit
-battle_bg.s
 080354b0 BattleInitBgsAndWindows BattleInitBgsAndWindows
 08035528 InitBattleBgsVideo InitBattleBgsVideo
 08035564 LoadBattleMenuWindowGfx LoadBattleMenuWindowGfx
@@ -1807,7 +1808,7 @@ battle_bg.s
 08035bc8 battle_bg.s sub_08035BC8
 08035fb8 DrawBattleEntryBackground DrawBattleEntryBackground
 08036224 battle_bg.s LoadChosenBattleElement
-battle_main.s
+src/battle_main.c
 080365b4 CB2_InitBattle CB2_InitBattle
 08036628 CB2_InitBattleInternal CB2_InitBattleInternal
 080368b0 BufferPartyVsScreenHealth_AtStart BufferPartyVsScreenHealth_AtStart
@@ -1911,6 +1912,7 @@ battle_main.s
 0803dbb0 ReturnFromBattleToOverworld ReturnFromBattleToOverworld
 0803dc58 RunBattleScriptCommands_PopCallbacksStack RunBattleScriptCommands_PopCallbacksStack
 0803dccc battle_main.c RunBattleScriptCommands
+src/battle_util.c
 0803dcf8 HandleAction_UseMove HandleAction_UseMove
 0803e4a8 HandleAction_Switch HandleAction_Switch
 0803e54c HandleAction_UseItem HandleAction_UseItem
@@ -1925,7 +1927,6 @@ battle_main.s
 0803eee4 battle_util.c HandleAction_TryFinish
 0803ef0c HandleAction_NothingIsFainted HandleAction_NothingIsFainted
 0803ef40 HandleAction_ActionFinished HandleAction_ActionFinished
-battle_util.s
 0803f00c GetBattlerForBattleScript GetBattlerForBattleScript
 0803f0c0 PressurePPLose PressurePPLose
 0803f188 PressurePPLoseOnUsingImprison PressurePPLoseOnUsingImprison
@@ -2254,13 +2255,13 @@ src/battle_script_commands.c
 08056ae0 Cmd_finishaction Cmd_finishaction
 08056aec Cmd_finishturn Cmd_finishturn
 08056b08 Cmd_trainerslideout Cmd_trainerslideout
-battle_util2.s
+src/battle_util2.c
 08056b38 AllocateBattleResources AllocateBattleResources
 08056c38 FreeBattleResources FreeBattleResources
 08056d04 AdjustFriendshipOnBattleFaint AdjustFriendshipOnBattleFaint
 08056dec SwitchPartyOrderInGameMulti SwitchPartyOrderInGameMulti
 08056e6c BattlePalace_TryEscapeStatus BattlePalace_TryEscapeStatus
-battle_controller_player.s
+src/battle_controller_player.c
 08057068 BattleControllerDummy BattleControllerDummy
 0805706c SetControllerToPlayer SetControllerToPlayer
 0805709c PlayerBufferExecCompleted PlayerBufferExecCompleted
@@ -2384,7 +2385,7 @@ battle_controller_player.s
 0805cc48 PlayerHandleResetActionMoveSelection PlayerHandleResetActionMoveSelection
 0805ccb0 PlayerHandleCmd55 PlayerHandleEndLinkBattle
 0805cd30 battle_controller_player.s PlayerCmdEnd
-battle_gfx_sfx_util.s
+src/battle_gfx_sfx_util.c
 0805cd34 AllocateBattleSpritesData AllocateBattleSpritesData
 0805cd74 FreeBattleSpritesData FreeBattleSpritesData
 0805cdb8 ChooseMoveAndTargetInBattlePalace ChooseMoveAndTargetInBattlePalace
@@ -2440,7 +2441,7 @@ battle_gfx_sfx_util.s
 0805ebd8 AllocateMonSpritesGfx AllocateMonSpritesGfx
 0805ecb0 FreeMonSpritesGfx FreeMonSpritesGfx
 0805ed2c ShouldPlayNormalMonCry ShouldPlayNormalMonCry
-battle_controller_opponent.s
+src/battle_controller_opponent.c
 0805ed7c battle_controller_opponent.s nullsub_23
 0805ed80 battle_controller_opponent.s SetControllerToOpponent
 0805ed9c OpponentBufferRunCommand BattleMainCB1
@@ -2528,7 +2529,7 @@ battle_controller_opponent.s
 08062788 sub_08062788 OpponentHandleResetActionMoveSelection
 08062794 OpponentHandleEndLinkBattle OpponentHandleEndLinkBattle
 080627d8 battle_controller_opponent.s sub_080627D8
-battle_ai_switch_items.s
+src/battle_ai_switch_items.c
 080627dc ShouldSwitchIfPerishSong ShouldSwitchIfPerishSong
 0806283c ShouldSwitchIfWonderGuard ShouldSwitchIfWonderGuard
 08062a38 FindMonThatAbsorbsOpponentsMove FindMonThatAbsorbsOpponentsMove
@@ -2542,7 +2543,7 @@ battle_ai_switch_items.s
 08063674 GetMostSuitableMonToSwitchInto GetMostSuitableMonToSwitchInto
 08063a68 GetAI_ItemType GetAI_ItemType
 08063ac4 ShouldUseItem ShouldUseItem
-battle_controller_link_opponent.s
+src/battle_controller_link_opponent.c
 08063f74 battle_controller_link_opponent.s nullsub_28
 08063f78 battle_controller_link_opponent.s SetControllerToLinkOpponent
 08063f94 LinkOpponentBufferRunCommand SafariBufferRunCommand
@@ -2630,7 +2631,7 @@ battle_controller_link_opponent.s
 080675a8 LinkOpponentHandleResetActionMoveSelection LinkOpponentHandleResetActionMoveSelection
 080675b4 LinkOpponentHandleEndLinkBattle LinkOpponentHandleEndLinkBattle
 08067654 battle_controller_link_opponent.s LinkOpponentCmdEnd
-pokemon.s
+src/pokemon.c
 08067658 pokemon.s ZeroBoxMonData
 08067670 ZeroMonData ZeroMonData
 080676f0 ZeroPlayerPartyMons ZeroPlayerPartyMons
@@ -2794,17 +2795,17 @@ pokemon.s
 0806ed30 CreateMonSpritesGfxManager CreateMonSpritesGfxManager
 0806ef00 pokemon.s DestroyMonSpritesGfxManager
 0806ef7c MonSpritesGfxManager_GetSpritePtr MonSpritesGfxManager_GetSpritePtr
-trig.s
+src/trig.c
 0806efb8 Sin Sin
 0806efd4 Cos Cos
 0806eff4 Sin2 Sin2
 0806f038 Cos2 Cos2
-random.s
+src/random.c
 0806f050 Random Random
 0806f07c SeedRng SeedRng
 0806f094 random.s SeedRng2
 0806f0a4 random.s Random2
-util.s
+src/util.c
 0806f0c4 CreateInvisibleSpriteWithCallback CreateInvisibleSpriteWithCallback
 0806f100 StoreWordInTwoHalfwords StoreWordInTwoHalfwords
 0806f108 util.s LoadWordFromTwoHalfwords
@@ -2816,7 +2817,7 @@ util.s
 0806f3ac CalcCRC16WithTable CalcCRC16WithTable
 0806f3f0 CalcByteArraySum CalcByteArraySum
 0806f410 BlendPalette BlendPalette
-daycare.s
+src/daycare.c
 0806f4b0 daycare.c GetMonNickname2
 0806f4d0 daycare.c GetBoxMonNickname
 0806f4f0 CountPokemonInDaycare CountPokemonInDaycare
@@ -2884,7 +2885,7 @@ daycare.s
 08070c24 Task_HandleDaycareLevelMenuInput Task_HandleDaycareLevelMenuInput
 08070ce0 ShowDaycareLevelMenu ShowDaycareLevelMenu
 08070d50 ChooseSendDaycareMon ChooseSendDaycareMon
-egg_hatch.s
+src/egg_hatch.c
 08070d68 egg_hatch.s CreatedHatchedMon
 08070ed0 AddHatchedMonToParty AddHatchedMonToParty
 08070f90 ScriptHatchMon ScriptHatchMon
@@ -2910,7 +2911,7 @@ egg_hatch.s
 08071c24 EggHatchPrintMessage EggHatchPrintMessage
 08071c9c GetEggStepsToSubtract GetEggCyclesToSubtract
 08071cf0 CountPartyAliveNonEggMons CountPartyAliveNonEggMons
-battle_interface.s
+src/battle_interface.c
 08071d14 DummiedOutFunction DummiedOutFunction
 08071d18 battle_interface.s Debug_DrawNumber
 08071eb8 battle_interface.s Debug_DrawNumberPair
@@ -2958,11 +2959,11 @@ battle_interface.s
 08074b78 battle_interface.s GetScaledExpFraction
 08074bc4 battle_interface.s GetScaledHPFraction
 08074bf0 battle_interface.s GetHPBarLevel
-smokescreen.s
+src/battle_anim_smokescreen.c
 08074c24 SmokescreenImpact SmokescreenImpact
 08074d78 SpriteCB_SmokescreenImpactMain SpriteCB_SmokescreenImpactMain
 08074dbc SpriteCB_SmokescreenImpact SpriteCB_SmokescreenImpact
-pokeball.s
+src/pokeball.c
 08074df0 DoPokeballSendOutAnimation DoPokeballSendOutAnimation
 08074e58 Task_DoPokeballSendOutAnim Task_DoPokeballSendOutAnim
 08075028 SpriteCB_BallThrow SpriteCB_BallThrow
@@ -3000,7 +3001,7 @@ pokeball.s
 08076480 LoadBallGfx LoadBallGfx
 080764f0 FreeBallGfx FreeBallGfx
 0807651c GetBattlerPokeballItemId GetBattlerPokeballItemId
-load_save.s
+src/load_save.c
 08076570 CheckForFlashMemory CheckForFlashMemory
 0807659c ClearSav2 ClearSav2
 080765c0 ClearSav1 ClearSav1
@@ -3022,7 +3023,7 @@ load_save.s
 08076b08 ApplyNewEncryptionKeyToHword ApplyNewEncryptionKeyToHword
 08076b20 ApplyNewEncryptionKeyToWord ApplyNewEncryptionKeyToWord
 08076b38 ApplyNewEncryptionKeyToAllEncryptedData ApplyNewEncryptionKeyToAllEncryptedData
-trade.s
+src/trade.c
 08076b78 SendLinkData SendLinkData
 08076bb4 sub_08076BB4_jp RequestLinkData
 08076bc4 sub_08076BC4_jp IsLinkTradeTaskFinished
@@ -3157,7 +3158,7 @@ trade.s
 0807ed1c Task_OpenCenterWhiteColumn Task_OpenCenterWhiteColumn
 0807edd4 sub_0807EDD4_jp Task_CloseCenterWhiteColumn
 0807ee9c CB2_SaveAndEndWirelessTrade CB2_SaveAndEndWirelessTrade
-berry_blender.s
+src/berry_blender.c
 0807f170 UpdateHitPitch UpdateHitPitch
 0807f19c VBlankCB_BerryBlender VBlankCB_BerryBlender
 0807f210 LoadBerryBlenderGfx LoadBerryBlenderGfx
@@ -3239,13 +3240,13 @@ berry_blender.s
 0808391c berry_blender.s TryAddContestLinkTvShow
 08083a5c Blender_AddTextPrinter Blender_AddTextPrinter
 08083b04 Blender_PrintText PrintMessage
-play_time.s
+src/play_time.c
 08083b6c PlayTimeCounter_Reset PlayTimeCounter_Reset
 08083b90 PlayTimeCounter_Start PlayTimeCounter_Start
 08083bb8 play_time.s PlayTimeCounter_Stop
 08083bc4 PlayTimeCounter_Update PlayTimeCounter_Update
 08083c2c PlayTimeCounter_SetToMax PlayTimeCounter_SetToMax
-new_game.s
+src/new_game.c
 08083c54 SetTrainerId SetTrainerId
 08083c64 GetTrainerId GetTrainerId
 08083c7c CopyTrainerId CopyTrainerId
@@ -3259,7 +3260,7 @@ new_game.s
 08083e04 ResetMenuAndMonGlobals ResetMenuAndMonGlobals
 08083e28 NewGameInitData NewGameInitData
 08083f54 ResetMiniGamesRecords ResetMiniGamesRecords
-overworld.s
+src/overworld.c
 08083fa8 DoWhiteOut DoWhiteOut
 08083fe8 Overworld_ResetStateAfterFly Overworld_ResetStateAfterFly
 08084024 Overworld_ResetStateAfterTeleport Overworld_ResetStateAfterTeleport
@@ -3483,7 +3484,7 @@ overworld.s
 080874a4 LinkPlayerGetCollision LinkPlayerGetCollision
 08087530 CreateLinkPlayerSprite CreateLinkPlayerSprite
 080875f0 SpriteCB_LinkPlayer SpriteCB_LinkPlayer
-fieldmap.s
+src/fieldmap.c
 080876a8 GetMapHeaderFromConnection GetMapHeaderFromConnection
 080876b8 InitMap InitMap
 080876d8 InitMapFromSavedGame InitMapFromSavedGame
@@ -3539,7 +3540,7 @@ fieldmap.s
 08088700 LoadSecondaryTilesetPalette LoadSecondaryTilesetPalette
 08088710 copy_map_tileset1_tileset2_to_vram CopyMapTilesetsToVram
 08088738 LoadMapTilesetPalettes LoadMapTilesetPalettes
-metatile_behavior.s
+src/metatile_behavior.c
 08088750 metatile_behavior.s MetatileBehavior_IsATile
 08088754 metatile_behavior.s MetatileBehavior_IsEncounterTile
 08088778 MetatileBehavior_IsJumpEast MetatileBehavior_IsJumpEast
@@ -3684,7 +3685,7 @@ metatile_behavior.s
 08089480 MetatileBehavior_IsLongGrass_Duplicate MetatileBehavior_IsLongGrass_Duplicate
 08089494 MetatileBehavior_IsLongGrassSouthEdge MetatileBehavior_IsLongGrassSouthEdge
 080894a8 MetatileBehavior_IsTrainerHillTimer MetatileBehavior_IsTrainerHillTimer
-field_camera.s
+src/field_camera.c
 080894bc ResetCameraOffset ResetCameraOffset
 080894cc AddCameraTileOffset AddCameraTileOffset
 080894e8 AddCameraPixelOffset AddCameraPixelOffset
@@ -3713,7 +3714,7 @@ field_camera.s
 08089c48 InstallCameraPanAheadCallback InstallCameraPanAheadCallback
 08089c78 UpdateCameraPanning UpdateCameraPanning
 08089cc4 CameraPanningCB_PanAhead CameraPanningCB_PanAhead
-field_door.s
+src/field_door.c
 08089d64 CopyDoorTilesToVram CopyDoorTilesToVram
 08089d9c BuildDoorTiles BuildDoorTiles
 08089ddc DrawCurrentDoorAnimFrame DrawCurrentDoorAnimFrame
@@ -3737,7 +3738,7 @@ field_door.s
 0808a280 field_door.s FieldIsDoorAnimationRunning
 0808a294 GetDoorSoundEffect GetDoorSoundEffect
 0808a2c8 ShouldUseMultiCorridorDoor ShouldUseMultiCorridorDoor
-field_player_avatar.s
+src/field_player_avatar.c
 0808a2fc field_player_avatar.c MovementType_Player
 0808a320 field_player_avatar.c ObjectEventCB2_NoMovement2
 0808a324 field_player_avatar.c PlayerStep
@@ -3907,7 +3908,7 @@ field_player_avatar.s
 0808cb58 field_player_avatar.c IsPlayerSpinExitActive
 0808cb6c field_player_avatar.c Task_DoPlayerSpinEntrance
 0808ccfc field_player_avatar.c TrySpinPlayerForWarp
-event_object_movement.s
+src/event_object_movement.c
 0808cd60 ClearObjectEvent ClearObjectEvent
 0808cd80 ClearAllObjectEvents ClearAllObjectEvents
 0808cda8 ResetEventObjects ResetObjectEvents
@@ -4767,7 +4768,7 @@ event_object_movement.s
 08097a7c MovementAction_FlyDown_Step0 MovementAction_FlyDown_Step0
 08097a90 event_object_movement.s MovementAction_FlyDown_Step1
 08097aac event_object_movement.s MovementAction_Finish
-field_message_box.s
+src/field_message_box.c
 08097ab0 InitFieldMessageBox InitFieldMessageBox
 08097adc Task_DrawFieldMessage Task_DrawFieldMessage
 08097b44 CreateTask_DrawFieldMessage CreateTask_DrawFieldMessage
@@ -4785,7 +4786,7 @@ field_message_box.s
 08097cc4 field_message_box.s IsFieldMessageBoxHidden
 08097ce0 ReplaceFieldMessageWithFrame ReplaceFieldMessageWithFrame
 08097cfc StopFieldMessage StopFieldMessage
-event_obj_lock.s
+src/event_object_lock.c
 08097d10 event_obj_lock.s walkrun_is_standing_still
 08097d2c Task_FreezePlayer Task_FreezePlayer
 08097d4c IsFreezePlayerFinished IsFreezePlayerFinished
@@ -4800,7 +4801,7 @@ event_obj_lock.s
 08097f44 Task_FreezeObjectAndPlayer Task_FreezeObjectAndPlayer
 08097fb8 FreezeForApproachingTrainers FreezeForApproachingTrainers
 080980bc IsFreezeObjectAndPlayerFinished IsFreezeObjectAndPlayerFinished
-text_window.s
+src/text_window.c
 080980e0 GetWindowFrameTilesPal GetWindowFrameTilesPal
 08098104 LoadMessageBoxGfx LoadMessageBoxGfx
 08098144 LoadUserWindowBorderGfx_ LoadUserWindowBorderGfx_
@@ -4853,7 +4854,7 @@ src/script.c
 08098b80 ValidateSavedRamScript ValidateSavedRamScript
 08098bcc GetSavedRamScriptIfValid GetSavedRamScriptIfValid
 08098c28 InitRamScript_NoObjectEvent InitRamScript_NoObjectEvent
-scrcmd.s
+src/scrcmd.c
 08098c54 scrcmd.s ScrCmd_nop
 08098c58 scrcmd.s ScrCmd_nop1
 08098c5c ScrCmd_end ScrCmd_end
@@ -5085,7 +5086,7 @@ scrcmd.s
 0809b6e4 ScrCmd_buffertrainername ScrCmd_buffertrainername
 0809b720 scrcmd.s sub_0809B720
 0809b72c ScrCmd_warpE0 ScrCmd_warpwhitefade
-field_control_avatar.s
+src/field_control_avatar.c
 0809b7b4 FieldClearPlayerInput FieldClearPlayerInput
 0809b7e0 FieldGetPlayerInput FieldGetPlayerInput
 0809b8ec ProcessPlayerFieldInput ProcessPlayerFieldInput
@@ -5127,7 +5128,7 @@ field_control_avatar.s
 0809cac0 TrySetDiveWarp TrySetDiveWarp
 0809cb58 GetObjectEventScriptPointerPlayerFacing GetObjectEventScriptPointerPlayerFacing
 0809cb94 SetCableClubWarp SetCableClubWarp
-event_data.s
+src/event_data.c
 0809cbd8 InitEventData InitEventData
 0809cc1c ClearTempFieldEventData ClearTempFieldEventData
 0809cc78 ClearDailyFlags ClearDailyFlags
@@ -5153,7 +5154,7 @@ event_data.s
 0809d018 FlagSet FlagSet
 0809d040 FlagClear FlagClear
 0809d068 FlagGet FlagGet
-coord_event_weather.s
+src/coord_event_weather.c
 0809d094 CoordEventWeather_Clouds CoordEventWeather_Clouds
 0809d0a0 CoordEventWeather_Sunny CoordEventWeather_Sunny
 0809d0ac CoordEventWeather_Dark CoordEventWeather_Rain
@@ -5168,7 +5169,7 @@ coord_event_weather.s
 0809d118 CoordEventWeather_Route119Cycle CoordEventWeather_Route119Cycle
 0809d124 CoordEventWeather_Route123Cycle CoordEventWeather_Route123Cycle
 0809d130 DoCoordEventWeather DoCoordEventWeather
-field_tasks.s
+src/field_tasks.c
 0809d164 Task_RunPerStepCallback Task_RunPerStepCallback
 0809d190 RunTimeBasedEvents RunTimeBasedEvents
 0809d1e0 Task_RunTimeBasedEvents Task_RunTimeBasedEvents
@@ -5197,14 +5198,14 @@ field_tasks.s
 0809dda4 CrackedFloorPerStepCallback CrackedFloorPerStepCallback
 0809deb4 SetMuddySlopeMetatile SetMuddySlopeMetatile
 0809df10 Task_MuddySlope Task_MuddySlope
-clock.s
+src/clock.c
 0809e050 InitTimeBasedEvents InitTimeBasedEvents
 0809e088 DoTimeBasedEvents DoTimeBasedEvents
 0809e0c0 UpdatePerDay UpdatePerDay
 0809e130 UpdatePerMinute UpdatePerMinute
 0809e18c ReturnFromStartWallClock ReturnFromStartWallClock
 0809e1a0 StartWallClock StartWallClock
-reset_rtc_screen.s
+src/reset_rtc_screen.c
 0809e1c0 SpriteCB_ResetRtcCursor0 SpriteCB_Cursor_UpOrRight
 0809e2dc SpriteCB_ResetRtcCursor1 SpriteCB_Cursor_Down
 0809e3dc CreateCursor CreateCursor
@@ -5224,7 +5225,7 @@ reset_rtc_screen.s
 0809e998 ShowMessage ShowMessage
 0809e9d0 Task_ShowResetRtcPrompt Task_ShowResetRtcPrompt
 0809ead8 Task_ResetRtcScreen Task_ResetRtcScreen
-start_menu.s
+src/start_menu.c
 0809ecf4 SetDexPokemonPokenavFlags SetDexPokemonPokenavFlags
 0809ed18 BuildStartMenuActions BuildStartMenuActions
 0809ed88 AddStartMenuAction AddStartMenuAction
@@ -5305,7 +5306,7 @@ start_menu.s
 080a01dc HideStartMenuWindow HideStartMenuWindow
 080a01fc HideStartMenu HideStartMenu
 080a020c start_menu.s AppendToList
-tileset_anims.s
+src/tileset_anims.c
 080a021c ResetTilesetAnimBuffer ResetTilesetAnimBuffer
 080a0248 AppendTilesetAnimToBuffer AppendTilesetAnimToBuffer
 080a0298 TransferTilesetAnimsBuffer TransferTilesetAnimsBuffer
@@ -5390,7 +5391,7 @@ tileset_anims.s
 080a10b4 QueueAnimTiles_BattlePyramid_StatueShadow QueueAnimTiles_BattlePyramid_StatueShadow
 080a10e0 BlendAnimPalette_BattleDome_FloorLights BlendAnimPalette_BattleDome_FloorLights
 080a114c BlendAnimPalette_BattleDome_FloorLightsNoBlend BlendAnimPalette_BattleDome_FloorLightsNoBlend
-palette.s
+src/palette.c
 080a11bc LoadCompressedPalette LoadCompressedPalette
 080a1200 LoadPalette LoadPalette
 080a1238 FillPalette FillPalette
@@ -5432,7 +5433,7 @@ palette.s
 080a25fc palette.s sub_080A25FC_jp
 080a2604 palette.s sub_080a2604
 080a261c sub_080A261C_jp Task_BlendPalettesGradually
-sound.s
+src/sound.c
 080a269c InitMapMusic InitMapMusic
 080a26b0 MapMusicMain MapMusicMain
 080a27a8 ResetMapMusic ResetMapMusic
@@ -5480,7 +5481,7 @@ sound.s
 080a3168 IsSEPlaying IsSEPlaying
 080a31ac IsBGMPlaying IsBGMPlaying
 080a31d4 IsSpecialSEPlaying IsSpecialSEPlaying
-battle_anim.s
+src/battle_anim.c
 080a31fc ClearBattleAnimationVars ClearBattleAnimationVars
 080a32d8 DoMoveAnim DoMoveAnim
 080a3310 LaunchBattleAnimation LaunchBattleAnimation
@@ -5559,7 +5560,7 @@ battle_anim.s
 080a53c4 Cmd_teamattack_moveback Cmd_teamattack_moveback
 080a5474 Cmd_teamattack_movefwd Cmd_teamattack_movefwd
 080a550c Cmd_stopsound Cmd_stopsound
-battle_anim_mons.s
+src/battle_anim_mons.c
 080a5534 GetBattlerSpriteCoord GetBattlerSpriteCoord
 080a5680 GetBattlerYDelta GetBattlerYDelta
 080a5868 GetBattlerElevation GetBattlerElevation
@@ -5688,7 +5689,7 @@ battle_anim_mons.s
 080a86f8 AnimWeatherBallUp AnimWeatherBallUp
 080a8750 AnimWeatherBallUp_Step AnimWeatherBallUp_Step
 080a87ac AnimWeatherBallDown AnimWeatherBallDown
-task.s
+src/task.c
 080a8818 ResetTasks ResetTasks
 080a8878 CreateTask CreateTask
 080a88cc InsertTask InsertTask
@@ -5703,7 +5704,7 @@ task.s
 080a8b14 GetTaskCount GetTaskCount
 080a8b44 SetWordTaskArg SetWordTaskArg
 080a8b7c GetWordTaskArg GetWordTaskArg
-reshow_battle_screen.s
+src/reshow_battle_screen.c
 080a8bbc ReshowBattleScreenDummy ReshowBattleScreenDummy
 080a8bc0 ReshowBattleScreenAfterMenu ReshowBattleScreenAfterMenu
 080a8c04 CB2_ReshowBattleScreenAfterMenu CB2_ReshowBattleScreenAfterMenu
@@ -5711,7 +5712,7 @@ reshow_battle_screen.s
 080a8edc LoadBattlerSpriteGfx LoadBattlerSpriteGfx
 080a8fd0 CreateBattlerSprite CreateBattlerSprite
 080a93a4 CreateHealthboxSprite CreateHealthboxSprite
-battle_anim_status_effects.s
+src/battle_anim_status_effects.c
 080a9538 Task_FlashingCircleImpacts Task_FlashingCircleImpacts
 080a967c Task_UpdateFlashingCircleImpacts Task_UpdateFlashingCircleImpacts
 080a970c AnimFlashingCircleImpact AnimFlashingCircleImpact
@@ -5724,7 +5725,7 @@ battle_anim_status_effects.s
 080a9a54 AnimTask_StatsChange AnimTask_StatsChange
 080a9c2c LaunchStatusAnimation LaunchStatusAnimation
 080a9c7c Task_DoStatusAnimation Task_DoStatusAnimation
-title_screen.s
+src/title_screen.c
 080a9cd4 SpriteCB_VersionBannerLeft SpriteCB_VersionBannerLeft
 080a9d3c SpriteCB_VersionBannerRight SpriteCB_VersionBannerRight
 080a9d7c SpriteCB_PressStartCopyrightBanner SpriteCB_PressStartCopyrightBanner
@@ -5745,7 +5746,7 @@ title_screen.s
 080aa808 CB2_GoToResetRtcScreen CB2_GoToResetRtcScreen
 080aa824 CB2_GoToBerryFixScreen CB2_GoToBerryFixScreen
 080aa844 UpdateLegendaryMarkingColor UpdateLegendaryMarkingColor
-field_weather.s
+src/field_weather.c
 080aa8a0 StartWeather StartWeather
 080aa994 SetNextWeather SetNextWeather
 080aaa00 SetCurrentAndNextWeather SetCurrentAndNextWeather
@@ -5794,7 +5795,7 @@ field_weather.s
 080abce0 SetWeatherPalStateIdle SetWeatherPalStateIdle
 080abcf4 PreservePaletteInWeather PreservePaletteInWeather
 080abd24 ResetPreservedPalettesInWeather ResetPreservedPalettesInWeather
-field_weather_effect.s
+src/field_weather_effect.c
 080abd34 Clouds_InitVars Clouds_InitVars
 080abd80 Clouds_InitAll Clouds_InitAll
 080abdb0 Clouds_Main Clouds_Main
@@ -5901,7 +5902,7 @@ field_weather_effect.s
 080ae7e4 TranslateWeatherNum TranslateWeatherNum
 080ae8b8 UpdateWeatherPerDay UpdateWeatherPerDay
 080ae8d8 UpdateRainCounter UpdateRainCounter
-field_screen_effect.s
+src/field_screen_effect.c
 080ae8f8 FillPalBufferWhite FillPalBufferWhite
 080ae91c FillPalBufferBlack FillPalBufferBlack
 080ae93c WarpFadeInScreen WarpFadeInScreen
@@ -5979,7 +5980,7 @@ field_screen_effect.s
 080afe88 FadeOutOrbEffect FadeOutOrbEffect
 080afeb0 Script_FadeOutMapMusic Script_FadeOutMapMusic
 080afec8 Task_EnableScriptAfterMusicFade Task_EnableScriptAfterMusicFade
-battle_setup.s
+src/battle_setup.c
 080afeec Task_BattleStart Task_BattleStart
 080aff58 CreateBattleStartTask CreateBattleStartTask
 080aff94 BattleSetup_StartWildBattle BattleSetup_StartWildBattle
@@ -6078,7 +6079,7 @@ battle_setup.s
 080b1ba8 HandleRematchVarsOnBattleEnd HandleRematchVarsOnBattleEnd
 080b1bc4 ShouldTryGetTrainerScript ShouldTryGetTrainerScript
 080b1c04 CountBattledRematchTeams CountBattledRematchTeams
-cable_club.s
+src/cable_club.c
 080b1c58 CreateLinkupTask CreateLinkupTask
 080b1c9c PrintNumPlayersInLink PrintNumPlayersInLink
 080b1cf8 ClearLinkPlayerCountWindow ClearLinkPlayerCountWindow
@@ -6139,7 +6140,7 @@ cable_club.s
 080b3228 ExitLinkToScript ExitLinkToScript
 080b3250 Task_ReconnectWithLinkPlayers Task_ReconnectWithLinkPlayers
 080b331c TrySetBattleTowerLinkType TrySetBattleTowerLinkType
-trainer_see.s
+src/trainer_see.c
 080b3340 CheckForTrainersWantingBattle CheckForTrainersWantingBattle
 080b3458 CheckTrainer CheckTrainer
 080b3548 GetTrainerApproachDistance GetTrainerApproachDistance
@@ -6176,7 +6177,7 @@ trainer_see.s
 080b3f14 GetCurrentApproachingTrainerObjectEventId GetCurrentApproachingTrainerObjectEventId
 080b3f38 GetChosenApproachingTrainerObjectEventId GetChosenApproachingTrainerObjectEventId
 080b3f60 PlayerFaceTrainerAfterBattle PlayerFaceTrainerAfterBattle
-wild_encounter.s
+src/wild_encounter.c
 080b4010 DisableWildEncounters DisableWildEncounters
 080b401c GetFeebasFishingSpotId GetFeebasFishingSpotId
 080b40dc CheckFeebas CheckFeebas
@@ -6211,7 +6212,7 @@ wild_encounter.s
 080b51a8 TryGetAbilityInfluencedWildMonIndex TryGetAbilityInfluencedWildMonIndex
 080b5208 ApplyFluteEncounterRateMod ApplyFluteEncounterRateMod
 080b5248 ApplyCleanseTagEncounterRateMod ApplyCleanseTagEncounterRateMod
-field_effect.s
+src/field_effect.c
 080b5270 FieldEffectStart FieldEffectStart
 080b52b8 FieldEffectCmd_loadtiles FieldEffectCmd_loadtiles
 080b52cc FieldEffectCmd_loadfadedpal FieldEffectCmd_loadfadedpal
@@ -6437,7 +6438,7 @@ field_effect.s
 080b9510 SpriteCB_DeoxysRockFragment SpriteCB_DeoxysRockFragment
 080b9580 FldEff_MoveDeoxysRock FldEff_MoveDeoxysRock
 080b9634 Task_MoveDeoxysRock Task_MoveDeoxysRock
-scanline_effect.s
+src/scanline_effect.c
 080b9710 ScanlineEffect_Stop ScanlineEffect_Stop
 080b9750 ScanlineEffect_Clear ScanlineEffect_Clear
 080b9790 ScanlineEffect_SetParams ScanlineEffect_SetParams
@@ -6447,6 +6448,7 @@ scanline_effect.s
 080b98cc TaskFunc_UpdateWavePerFrame TaskFunc_UpdateWavePerFrame
 080b9a94 GenerateWave GenerateWave
 080b9adc ScanlineEffect_InitWave ScanlineEffect_InitWave
+src/option_menu.c
 080b9c08 MainCB2 MainCB2
 080b9c20 VBlankCB VBlankCB
 080b9c34 CB2_InitOptionMenu CB2_InitOptionMenu
@@ -6471,7 +6473,7 @@ scanline_effect.s
 080ba800 DrawHeaderText DrawHeaderText
 080ba834 DrawOptionMenuTexts DrawOptionMenuTexts
 080ba890 DrawBgWindowFrames DrawBgWindowFrames
-pokedex.s
+src/pokedex.c
 080baa0c ResetPokedex ResetPokedex
 080baa94 ResetPokedexScrollPositions ResetPokedexScrollPositions
 080baaac VBlankCB_Pokedex VBlankCB_Pokedex
@@ -6604,7 +6606,7 @@ pokedex.s
 080c1b38 sub_080C1B38 sub_080C1B38_jp
 080c1b84 sub_080C1B84 sub_080C1B84_jp
 080c1c38 sub_080C1C38 CreateSearchParameterScrollArrows
-trainer_card.s
+src/trainer_card.c
 080c1cbc VblankCb_TrainerCard VblankCb_TrainerCard
 080c1d00 HblankCb_TrainerCard HblankCb_TrainerCard
 080c1d3c CB2_TrainerCard CB2_EasyChatScreen
@@ -6682,7 +6684,7 @@ trainer_card.s
 080c4858 GetSetCardType GetSetCardType
 080c48d0 VersionToCardType VersionToCardType
 080c48f4 sub_080C48F4 sub_080C48F4_jp
-frontier_pass.s
+src/frontier_pass.c
 080c49cc ResetGpuRegsAndBgs ResetGpuRegsAndBgs
 080c4ac0 ShowFrontierPass ShowFrontierPass
 080c4ad4 LeaveFrontierPass LeaveFrontierPass
@@ -6723,7 +6725,7 @@ frontier_pass.s
 080c666c sub_080C666C sub_080C666C_jp
 080c66a4 sub_080C66A4 sub_080C66A4
 080c6738 sub_080C6738 UnusedDrawTextWindow
-pokemon_storage_system.s
+src/pokemon_storage_system.c
 080c682c CountMonsInBox CountMonsInBox
 080c6860 GetFirstFreeBoxSpot GetFirstFreeBoxSpot
 080c6894 CountPartyNonEggMons CountPartyNonEggMons
@@ -7103,7 +7105,7 @@ pokemon_storage_system.s
 080d2428 sub_080D2428 SafariTextIntoHealthboxObject
 080d2460 sub_080D2460 UnkUtil_DmaAdd
 080d24bc sub_080D24BC UnkUtil_DmaRun
-pokemon_icon.s
+src/pokemon_icon.c
 080d2564 CreateMonIcon CreateMonIcon
 080d2618 CreateMonIconNoPersonality CreateMonIconNoPersonality
 080d26a8 GetIconSpecies GetIconSpecies
@@ -7127,7 +7129,7 @@ pokemon_icon.s
 080d2a54 CreateMonIconSprite CreateMonIconSprite
 080d2b2c FreeAndDestroyMonIconSprite_ FreeAndDestroyMonIconSprite_
 080d2b68 SetPartyHPBarSprite SetPartyHPBarSprite
-script_movement.s
+src/script_movement.c
 080d2b88 ScriptMovement_StartObjectMovementScript ScriptMovement_StartObjectMovementScript
 080d2be0 ScriptMovement_IsObjectMovementFinished ScriptMovement_IsObjectMovementFinished
 080d2c2c ScriptMovement_UnfreezeObjectEvents ScriptMovement_UnfreezeObjectEvents
@@ -7147,7 +7149,7 @@ script_movement.s
 080d2ebc ScriptMovement_UnfreezeActiveObjects ScriptMovement_UnfreezeActiveObjects
 080d2f00 ScriptMovement_MoveObjects ScriptMovement_MoveObjects
 080d2f44 ScriptMovement_TakeStep ScriptMovement_TakeStep
-fldeff_cut.s
+src/fldeff_cut.c
 080d2fb8 SetUpFieldMove_Cut SetUpFieldMove_Cut
 080d32f0 FieldCallback_CutGrass FieldCallback_CutGrass
 080d330c FldEff_UseCutOnGrass FldEff_UseCutOnGrass
@@ -7165,7 +7167,7 @@ fldeff_cut.s
 080d3adc FixLongGrassMetatilesWindowTop FixLongGrassMetatilesWindowTop
 080d3b58 FixLongGrassMetatilesWindowBottom FixLongGrassMetatilesWindowBottom
 080d3bf4 StartCutTreeFieldEffect StartCutTreeFieldEffect
-mail_data.s
+src/mail_data.c
 080d3c0c ClearAllMail ClearAllMail
 080d3c3c ClearMail ClearMail
 080d3c90 MonHasMail MonHasMail
@@ -7178,7 +7180,7 @@ mail_data.s
 080d3f64 ClearMailItemId ClearMailItemId
 080d3f84 TakeMailFromMonAndSave TakeMailFromMonAndSave
 080d4040 ItemIsMail ItemIsMail
-map_name_popup.s
+src/map_name_popup.c
 080d4058 StartMenu_ShowMapNamePopup StartMenu_ShowMapNamePopup
 080d4068 ShowMapNamePopup ShowMapNamePopup
 080d4100 Task_MapNamePopUpWindow Task_MapNamePopUpWindow
@@ -7186,7 +7188,7 @@ map_name_popup.s
 080d4234 ShowMapNamePopUpWindow ShowMapNamePopUpWindow
 080d42fc DrawMapNamePopUpFrame DrawMapNamePopUpFrame
 080d4464 LoadMapNamePopUpWindowBg LoadMapNamePopUpWindowBg
-item_menu_icons.s
+src/item_menu_icons.c
 080d452c RemoveBagSprite RemoveBagSprite
 080d4584 AddBagVisualSprite AddBagVisualSprite
 080d45bc SetBagVisualPocketId SetBagVisualPocketId
@@ -7208,7 +7210,7 @@ item_menu_icons.s
 080d4990 FreeBerryTagSpritePalette FreeBerryTagSpritePalette
 080d49a0 CreateSpinningBerrySprite CreateSpinningBerrySprite
 080d4a10 CreateBerryFlavorCircleSprite CreateBerryFlavorCircleSprite
-battle_anim_mon_movement.s
+src/battle_anim_mon_movement.c
 080d4a30 AnimTask_ShakeMon AnimTask_ShakeMon
 080d4aa4 AnimTask_ShakeMon_Step AnimTask_ShakeMon_Step
 080d4b54 AnimTask_ShakeMon2 AnimTask_ShakeMon2
@@ -7243,7 +7245,7 @@ battle_anim_mon_movement.s
 080d5b8c AnimTask_RotateMonSpriteToSide_Step AnimTask_RotateMonSpriteToSide_Step
 080d5c0c AnimTask_ShakeTargetBasedOnMovePowerOrDmg AnimTask_ShakeTargetBasedOnMovePowerOrDmg
 080d5cf0 AnimTask_ShakeTargetBasedOnMovePowerOrDmg_Step AnimTask_ShakeTargetBasedOnMovePowerOrDmg_Step
-item.s
+src/item.c
 080d5dd8 GetBagItemQuantity GetBagItemQuantity
 080d5df0 SetBagItemQuantity SetBagItemQuantity
 080d5e08 GetPCItemQuantity GetPCItemQuantity
@@ -7294,7 +7296,7 @@ item.s
 080d6e20 GetItemBattleUsage GetItemBattleUsage
 080d6e44 GetItemBattleFunc GetItemBattleFunc
 080d6e6c GetItemSecondaryId GetItemSecondaryId
-contest.s
+src/contest.c
 080d6e94 TaskDummy1 TaskDummy1
 080d6e98 ResetLinkContestBoolean ResetLinkContestBoolean
 080d6ea4 SetupContestGpuRegs SetupContestGpuRegs
@@ -7495,7 +7497,7 @@ contest.s
 080dec00 sub_080DEC00 sub_080DEC00_jp
 080dede0 ContestDebugToggleBitfields ContestDebugToggleBitfields
 080dee2c ContestDebugPrintBitStrings ContestDebugPrintBitStrings
-shop.s
+src/shop.c
 080deff0 CreateShopMenu CreateShopMenu
 080df098 SetShopMenuCallback SetShopMenuCallback
 080df0a4 SetShopItemsForSale SetShopItemsForSale
@@ -7553,14 +7555,14 @@ shop.s
 080e07d0 CreatePokemartMenu CreatePokemartMenu
 080e07f4 CreateDecorationShop1Menu CreateDecorationShop1Menu
 080e0814 CreateDecorationShop2Menu CreateDecorationShop2Menu
-fldeff_escalator.s
+src/fldeff_escalator.c
 080e0834 SetEscalatorMetatile SetEscalatorMetatile
 080e0990 Task_DrawEscalator Task_DrawEscalator
 080e0a58 CreateEscalatorTask CreateEscalatorTask
 080e0aa4 StartEscalator StartEscalator
 080e0abc StopEscalator StopEscalator
 080e0ad0 IsEscalatorMoving IsEscalatorMoving
-berry.s
+src/berry.c
 080e0b04 ClearEnigmaBerries ClearEnigmaBerries
 080e0b30 SetEnigmaBerry SetEnigmaBerry
 080e0b5c GetEnigmaBerryChecksum GetEnigmaBerryChecksum
@@ -7594,7 +7596,7 @@ berry.s
 080e11e8 ObjectEventInteractionRemoveBerryTree ObjectEventInteractionRemoveBerryTree
 080e121c PlayerHasBerries PlayerHasBerries
 080e122c SetBerryTreesSeen SetBerryTreesSeen
-script_menu.s
+src/script_menu.c
 080e12c8 ScriptMenu_Multichoice ScriptMenu_Multichoice
 080e1318 ScriptMenu_MultichoiceWithDefault ScriptMenu_MultichoiceWithDefault
 080e1378 GetLengthWithExpandedPlayerName GetLengthWithExpandedPlayerName
@@ -7623,7 +7625,7 @@ script_menu.s
 080e2070 ScriptMenu_CreateStartMenuForPokenavTutorial ScriptMenu_CreateStartMenuForPokenavTutorial
 080e20a0 CreateStartMenuForPokenavTutorial CreateStartMenuForPokenavTutorial
 080e21f8 InitMultichoiceNoWrap InitMultichoiceNoWrap
-naming_screen.s
+src/naming_screen.c
 080e2244 DoNamingScreen DoNamingScreen
 080e22d0 C2_NamingScreen CB2_LoadNamingScreen
 080e2374 NamingScreen_Init NamingScreen_Init
@@ -7744,7 +7746,7 @@ naming_screen.s
 080e4890 sub_080E4890 Debug_NamingScreenBox
 080e48b8 sub_080E48B8 Debug_NamingScreenCaughtMon
 080e48e0 sub_080E48E0 Debug_NamingScreenNickname
-money.s
+src/money.c
 080e4908 GetMoney GetMoney
 080e491c SetMoney SetMoney
 080e4930 IsEnoughMoney IsEnoughMoney
@@ -7760,7 +7762,7 @@ money.s
 080e4b60 HideMoneyBox HideMoneyBox
 080e4b88 AddMoneyLabelObject AddMoneyLabelObject
 080e4bd0 RemoveMoneyLabelObject RemoveMoneyLabelObject
-contest_effect.s
+src/contest_effect.c
 080e4bf0 AreMovesContestCombo AreMovesContestCombo
 080e4c58 ContestEffect_MakeScramblingTurnOrderEasier ContestEffect_MakeScramblingTurnOrderEasier
 080e4c5c ContestEffect_UserMoreEasilyStartled ContestEffect_UserMoreEasilyStartled
@@ -7812,7 +7814,7 @@ contest_effect.s
 080e6318 JamContestant JamContestant
 080e634c RoundTowardsZero RoundTowardsZero
 080e6390 RoundUp RoundUp
-record_mixing.s
+src/record_mixing.c
 080e63c4 RecordMixingPlayerSpotTriggered RecordMixingPlayerSpotTriggered
 080e63d4 SetSrcLookupPointers SetSrcLookupPointers
 080e647c PrepareUnknownExchangePacket PrepareUnknownExchangePacket
@@ -7855,6 +7857,7 @@ record_mixing.s
 080e81e0 sub_080E81E0 GetRecordMixingDaycareMail
 080e823c SanitizeEmeraldBattleTowerRecord SanitizeEmeraldBattleTowerRecord
 080e8290 sub_080E8290 sub_080E8290_jp
+src/sound_check.c
 080e82dc CB2_SoundCheck CB2_SoundCheck
 080e82f4 VBlankCB_SoundCheck VBlankCB_SoundCheck
 080e8320 CB2_InitSoundCheck CB2_InitSoundCheck
@@ -7882,7 +7885,7 @@ record_mixing.s
 080e96dc sub_080E96DC ResetAllBgsCoordinates
 080e9734 SoundCheck_PutWindowTilemapAndCopy SoundCheck_PutWindowTilemapAndCopy
 080e9750 SoundCheck_ClearAndRemoveWindow SoundCheck_ClearAndRemoveWindow
-secret_base.s
+src/secret_base.c
 080e977c ClearSecretBase ClearSecretBase
 080e97b4 ClearSecretBases ClearSecretBases
 080e97e4 SetCurSecretBaseId SetCurSecretBaseId
@@ -7982,7 +7985,7 @@ secret_base.s
 080ec580 CheckInteractedWithFriendsFurnitureMiddle CheckInteractedWithFriendsFurnitureMiddle
 080ec6c8 CheckInteractedWithFriendsFurnitureTop CheckInteractedWithFriendsFurnitureTop
 080eca1c CheckInteractedWithFriendsSandOrnament CheckInteractedWithFriendsSandOrnament
-tv.s
+src/tv.c
 080eca80 ClearTVShowData ClearTVShowData
 080ecadc GetRandomActiveShowIdx GetRandomActiveShowIdx
 080ecb94 FindAnyTVShowOnTheAir FindAnyTVShowOnTheAir
@@ -8186,7 +8189,7 @@ tv.s
 080f5ed0 DoTVShowPokemonContestLiveUpdates2 DoTVShowLilycoveContestLady
 080f5f74 TVShowDone TVShowDone
 080f5fb0 ResetTVShowState ResetTVShowState
-contest_util.s
+src/contest_util.c
 080f5fbc InitContestResultsDisplay InitContestResultsDisplay
 080f6114 LoadContestResultsBgGfx LoadContestResultsBgGfx
 080f626c LoadContestMonName LoadContestMonName
@@ -8299,7 +8302,7 @@ contest_util.s
 080f99c4 IsContestWithRSPlayer IsContestWithRSPlayer
 080f99e4 ClearLinkContestFlags ClearLinkContestFlags
 080f99f0 IsWirelessContest IsWirelessContest
-script_pokemon_util.s
+src/script_pokemon_util.c
 080f9a10 HealPlayerParty HealPlayerParty
 080f9ad4 ScriptGiveMon ScriptGiveMon
 080f9b58 ScriptGiveEgg ScriptGiveEgg
@@ -8313,7 +8316,7 @@ script_pokemon_util.s
 080f9d20 ChoosePartyForBattleFrontier ChoosePartyForBattleFrontier
 080f9d48 CB2_ReturnFromChooseBattleFrontierParty CB2_ReturnFromChooseBattleFrontierParty
 080f9d78 ReducePlayerPartyToSelectedMons ReducePlayerPartyToSelectedMons
-field_poison.s
+src/field_poison.c
 080f9df8 IsMonValidSpecies IsMonValidSpecies
 080f9e1c AllMonsFainted AllMonsFainted
 080f9e50 FaintFromFieldPoison FaintFromFieldPoison
@@ -8321,7 +8324,7 @@ field_poison.s
 080f9ee4 Task_TryFieldPoisonWhiteOut Task_TryFieldPoisonWhiteOut
 080f9fbc TryFieldPoisonWhiteOut TryFieldPoisonWhiteOut
 080f9fd4 DoPoisonFieldEffect DoPoisonFieldEffect
-pokemon_size_record.s
+src/pokemon_size_record.c
 080fa058 GetMonSizeHash GetMonSizeHash
 080fa0fc TranslateBigMonSizeTableIndex TranslateBigMonSizeTableIndex
 080fa12c GetMonSize GetMonSize
@@ -8334,9 +8337,9 @@ pokemon_size_record.s
 080fa344 InitLotadSizeRecord InitLotadSizeRecord
 080fa358 GetLotadSizeRecordInfo GetLotadSizeRecordInfo
 080fa374 CompareLotadSize CompareLotadSize
-give_gift_ribbon_to_party.s
+src/give_gift_ribbon_to_party.c
 080fa3a0 GiveGiftRibbonToParty GiveGiftRibbonToParty
-fldeff_misc.s
+src/fldeff_misc.c
 080fa43c ComputerScreenOpenEffect ComputerScreenOpenEffect
 080fa464 ComputerScreenCloseEffect ComputerScreenCloseEffect
 080fa48c IsComputerScreenOpenEffectActive IsComputerScreenOpenEffectActive
@@ -8399,7 +8402,7 @@ fldeff_misc.s
 080fb868 DoWateringBerryTreeAnim DoWateringBerryTreeAnim
 080fb87c CreateRecordMixingLights CreateRecordMixingLights
 080fb8e4 DestroyRecordMixingLights DestroyRecordMixingLights
-field_special_scene.s
+src/field_special_scene.c
 080fb920 GetTruckCameraBobbingY GetTruckCameraBobbingY
 080fb94c GetTruckBoxYMovement GetTruckBoxYMovement
 080fb968 Task_Truck1 Task_Truck1
@@ -8413,7 +8416,7 @@ field_special_scene.s
 080fbf5c ShowSSTidalWhileSailing ShowSSTidalWhileSailing
 080fbfd8 FieldCB_ShowPortholeView FieldCB_ShowPortholeView
 080fc014 LookThroughPorthole LookThroughPorthole
-rotating_gate.s
+src/rotating_gate.c
 080fc058 GetCurrentMapRotatingGatePuzzleType GetCurrentMapRotatingGatePuzzleType
 080fc088 RotatingGate_ResetAllGateOrientations RotatingGate_ResetAllGateOrientations
 080fc0c4 RotatingGate_GetGateOrientation RotatingGate_GetGateOrientation
@@ -8435,7 +8438,7 @@ rotating_gate.s
 080fc740 RotatingGate_InitPuzzleAndGraphics RotatingGate_InitPuzzleAndGraphics
 080fc760 CheckForRotatingGatePuzzleCollision CheckForRotatingGatePuzzleCollision
 080fc844 CheckForRotatingGatePuzzleCollisionWithoutAnimation CheckForRotatingGatePuzzleCollisionWithoutAnimation
-safari_zone.s
+src/safari_zone.c
 080fc910 GetSafariZoneFlag GetSafariZoneFlag
 080fc924 SetSafariZoneFlag SetSafariZoneFlag
 080fc934 ResetSafariZoneFlag ResetSafariZoneFlag
@@ -8453,7 +8456,7 @@ safari_zone.s
 080fcc58 SafariZoneActivatePokeblockFeeder SafariZoneActivatePokeblockFeeder
 080fccf0 DecrementFeederStepCounters DecrementFeederStepCounters
 080fcd24 GetInFrontFeederPokeblockAndSteps GetInFrontFeederPokeblockAndSteps
-contest_link_80FC4F4.s
+src/contest_link.c
 080fcd64 LinkContest_SendBlock LinkContest_SendBlock
 080fcda0 LinkContest_GetBlockReceived LinkContest_GetBlockReceived
 080fcdcc LinkContest_GetBlockReceivedFromAllPlayers LinkContest_GetBlockReceivedFromAllPlayers
@@ -8471,7 +8474,7 @@ contest_link_80FC4F4.s
 080fd69c Task_LinkContest_CommunicateLeaderIdsRS Task_LinkContest_CommunicateLeaderIdsRS
 080fd794 Task_LinkContest_CommunicateRound1Points Task_LinkContest_CommunicateRound1Points
 080fd824 Task_LinkContest_CommunicateTurnOrder Task_LinkContest_CommunicateTurnOrder
-item_use.s
+src/item_use.c
 080fd8b4 SetUpItemUseCallback SetUpItemUseCallback
 080fd930 SetUpItemUseOnFieldCallback SetUpItemUseOnFieldCallback
 080fd978 FieldCB_UseItemOnField FieldCB_UseItemOnField
@@ -8546,7 +8549,7 @@ item_use.s
 080feea0 ItemUseOutOfBattle_EnigmaBerry ItemUseOutOfBattle_EnigmaBerry
 080fefcc ItemUseInBattle_EnigmaBerry ItemUseInBattle_EnigmaBerry
 080ff070 ItemUseOutOfBattle_CannotUse ItemUseOutOfBattle_CannotUse
-battle_anim_effects_1.s
+src/battle_anim_effects_1.c
 080ff090 AnimMovePowderParticle AnimMovePowderParticle
 080ff0e8 AnimMovePowderParticle_Step AnimMovePowderParticle_Step
 080ff130 AnimPowerAbsorptionOrb AnimPowerAbsorptionOrb
@@ -8701,7 +8704,7 @@ battle_anim_effects_1.s
 08103be0 AnimTauntFinger AnimTauntFinger
 08103c40 AnimTauntFinger_Step1 AnimTauntFinger_Step1
 08103c7c AnimTauntFinger_Step2 AnimTauntFinger_Step2
-battle_anim_effects_2.s
+src/battle_anim_effects_2.c
 08103c98 AnimCirclingFinger AnimCirclingFinger
 08103ce8 AnimBouncingMusicNote AnimBouncingMusicNote
 08103d28 AnimBouncingMusicNote_Step AnimBouncingMusicNote_Step
@@ -8823,7 +8826,7 @@ battle_anim_effects_2.s
 081078fc AnimGuardRing AnimGuardRing
 08107994 AnimTask_IsFuryCutterHitRight AnimTask_IsFuryCutterHitRight
 081079b8 AnimTask_GetFuryCutterHitCount AnimTask_GetFuryCutterHitCount
-water.s
+src/battle_anim_water.c
 081079d8 AnimTask_CreateRaindrops AnimTask_CreateRaindrops
 08107a6c AnimRainDrop AnimRainDrop
 08107a78 AnimRainDrop_Step AnimRainDrop_Step
@@ -8872,7 +8875,7 @@ water.s
 081094e4 AnimWaterPulseRing AnimWaterPulseRing
 0810952c AnimWaterPulseRing_Step AnimWaterPulseRing_Step
 081095a4 CreateWaterPulseRingBubbles CreateWaterPulseRingBubbles
-fire.s
+src/battle_anim_fire.c
 08109718 AnimFireSpiralInward AnimFireSpiralInward
 08109758 AnimFireSpread AnimFireSpread
 0810979c AnimFirePlume AnimFirePlume
@@ -8908,7 +8911,7 @@ fire.s
 0810a67c AnimTask_MoveHeatWaveTargets_Step AnimTask_MoveHeatWaveTargets_Step
 0810a8b0 AnimTask_BlendBackground AnimTask_BlendBackground
 0810a8e4 AnimTask_ShakeTargetInPattern AnimTask_ShakeTargetInPattern
-electric.s
+src/battle_anim_electric.c
 0810a9f8 AnimLightning AnimLightning
 0810aa48 AnimLightning_Step AnimLightning_Step
 0810aa64 AnimUnusedSpinningFist AnimUnusedSpinningFist
@@ -8946,7 +8949,7 @@ electric.s
 0810bdac AnimTask_ShockWaveLightning AnimTask_ShockWaveLightning
 0810be64 CreateShockWaveLightningSprite CreateShockWaveLightningSprite
 0810bed4 AnimShockWaveLightning AnimShockWaveLightning
-ice.s
+src/battle_anim_ice.c
 0810bf14 AnimUnusedIceCrystalThrow AnimUnusedIceCrystalThrow
 0810c098 AnimUnusedIceCrystalThrow_Step AnimUnusedIceCrystalThrow_Step
 0810c0fc AnimIcePunchSwirlingParticle AnimIcePunchSwirlingParticle
@@ -8979,7 +8982,7 @@ ice.s
 0810d59c InitIceBallParticle InitIceBallParticle
 0810d600 AnimIceBallParticle AnimIceBallParticle
 0810d64c AnimTask_GetIceBallCounter AnimTask_GetIceBallCounter
-fight.s
+src/battle_anim_fight.c
 0810d67c AnimUnusedHumanoidFoot AnimUnusedHumanoidFoot
 0810d6b8 AnimSlideHandOrFootToTarget AnimSlideHandOrFootToTarget
 0810d704 AnimJumpKick AnimJumpKick
@@ -9011,7 +9014,7 @@ fight.s
 0810e260 AnimRevengeScratch AnimRevengeScratch
 0810e2cc AnimFocusPunchFist AnimFocusPunchFist
 0810e30c AnimTask_MoveSkyUppercutBg AnimTask_MoveSkyUppercutBg
-poison.s
+src/battle_anim_poison.c
 0810e3fc AnimSludgeProjectile AnimSludgeProjectile
 0810e460 AnimSludgeProjectile_Step AnimSludgeProjectile_Step
 0810e47c AnimAcidPoisonBubble AnimAcidPoisonBubble
@@ -9021,7 +9024,7 @@ poison.s
 0810e5a0 AnimAcidPoisonDroplet AnimAcidPoisonDroplet
 0810e614 AnimBubbleEffect AnimBubbleEffect
 0810e67c AnimBubbleEffect_Step AnimBubbleEffect_Step
-flying.s
+src/battle_anim_flying.c
 0810e6c0 AnimEllipticalGust AnimEllipticalGust
 0810e6e8 AnimEllipticalGust_Step AnimEllipticalGust_Step
 0810e728 AnimTask_AnimateGustTornadoPalette AnimTask_AnimateGustTornadoPalette
@@ -9053,7 +9056,7 @@ flying.s
 0810f8d4 AnimSkyAttackBird AnimSkyAttackBird
 0810f990 AnimSkyAttackBird_Step AnimSkyAttackBird_Step
 0810f9d4 AnimTask_SetAttackerVisibility AnimTask_SetAttackerVisibility
-psychic.s
+src/battle_anim_psychic.c
 0810fa3c AnimDefensiveWall AnimDefensiveWall
 0810fb90 AnimDefensiveWall_Step1 AnimDefensiveWall_Step1
 0810fc18 AnimDefensiveWall_Step2 AnimDefensiveWall_Step2
@@ -9081,7 +9084,7 @@ psychic.s
 08110884 AnimTask_TransparentCloneGrowAndShrink AnimTask_TransparentCloneGrowAndShrink
 08110984 AnimTask_TransparentCloneGrowAndShrink_Step AnimTask_TransparentCloneGrowAndShrink_Step
 08110a90 AnimPsychoBoost AnimPsychoBoost
-bug.s
+src/battle_anim_bug.c
 08110bb8 AnimMegahornHorn AnimMegahornHorn
 08110c88 AnimLeechLifeNeedle AnimLeechLifeNeedle
 08110d34 AnimTranslateWebThread AnimTranslateWebThread
@@ -9095,7 +9098,7 @@ bug.s
 081110a0 AnimMissileArc AnimMissileArc
 0811111c AnimMissileArc_Step AnimMissileArc_Step
 081111e4 AnimTailGlowOrb AnimTailGlowOrb
-rock.s
+src/battle_anim_rock.c
 08111240 AnimFallingRock AnimFallingRock
 081112c0 AnimFallingRock_Step AnimFallingRock_Step
 08111304 AnimRockFragment AnimRockFragment
@@ -9118,7 +9121,7 @@ rock.s
 08111d3c AnimTask_GetSeismicTossDamageLevel AnimTask_GetSeismicTossDamageLevel
 08111d7c AnimTask_MoveSeismicTossBg AnimTask_MoveSeismicTossBg
 08111de0 AnimTask_SeismicTossBgAccelerateDownAtEnd AnimTask_SeismicTossBgAccelerateDownAtEnd
-ghost.s
+src/battle_anim_ghost.c
 08111e5c AnimConfuseRayBallBounce AnimConfuseRayBallBounce
 08111ec4 AnimConfuseRayBallBounce_Step1 AnimConfuseRayBallBounce_Step1
 08111f38 AnimConfuseRayBallBounce_Step2 AnimConfuseRayBallBounce_Step2
@@ -9156,8 +9159,8 @@ ghost.s
 08113560 AnimTask_GrudgeFlames_Step AnimTask_GrudgeFlames_Step
 081136ec AnimGrudgeFlame AnimGrudgeFlame
 081137b0 AnimMonMoveCircular AnimMonMoveCircular
-dragon.s
 08113808 AnimMonMoveCircular_Step AnimMonMoveCircular_Step
+src/battle_anim_dragon.c
 081138b4 AnimOutrageFlame AnimOutrageFlame
 08113950 StartDragonFireTranslation StartDragonFireTranslation
 08113a04 AnimDragonRageFirePlume AnimDragonRageFirePlume
@@ -9168,8 +9171,8 @@ dragon.s
 08113d08 AnimTask_DragonDanceWaver_Step AnimTask_DragonDanceWaver_Step
 08113dc4 UpdateDragonDanceScanlineEffect UpdateDragonDanceScanlineEffect
 08113e3c AnimOverheatFlame AnimOverheatFlame
-dark.s
 08113eec AnimOverheatFlame_Step AnimOverheatFlame_Step
+src/battle_anim_dark.c
 08113f38 AnimTask_AttackerFadeToInvisible AnimTask_AttackerFadeToInvisible
 08113fac AnimTask_AttackerFadeToInvisible_Step AnimTask_AttackerFadeToInvisible_Step
 08114034 AnimTask_AttackerFadeFromInvisible AnimTask_AttackerFadeFromInvisible
@@ -9195,7 +9198,7 @@ dark.s
 08114f98 AnimTask_MetallicShine_Step AnimTask_MetallicShine_Step
 081150ec AnimTask_SetGrayscaleOrOriginalPal AnimTask_SetGrayscaleOrOriginalPal
 081151b0 GetIsDoomDesireHitTurn GetIsDoomDesireHitTurn
-ground.s
+src/battle_anim_ground.c
 081151e4 AnimBonemerangProjectile AnimBonemerangProjectile
 0811524c AnimBonemerangProjectile_Step AnimBonemerangProjectile_Step
 081152b0 AnimBonemerangProjectile_End AnimBonemerangProjectile_End
@@ -9221,7 +9224,7 @@ ground.s
 08115e50 AnimTask_IsPowerOver99 AnimTask_IsPowerOver99
 08115e78 AnimTask_PositionFissureBgOnBattler AnimTask_PositionFissureBgOnBattler
 08115f20 WaitForFissureCompletion WaitForFissureCompletion
-normal.s
+src/battle_anim_normal.c
 08115f7c AnimConfusionDuck AnimConfusionDuck
 08115fe8 AnimConfusionDuck_Step AnimConfusionDuck_Step
 0811604c AnimSimplePaletteBlend AnimSimplePaletteBlend
@@ -9258,7 +9261,7 @@ normal.s
 08116db0 AnimCrossImpact AnimCrossImpact
 08116df8 AnimFlashingHitSplat AnimFlashingHitSplat
 08116e34 AnimFlashingHitSplat_Step AnimFlashingHitSplat_Step
-battle_anim_utility_funcs.s
+src/battle_anim_utility_funcs.c
 08116e70 AnimTask_BlendBattleAnimPal AnimTask_BlendBattleAnimPal
 08116eb4 AnimTask_BlendBattleAnimPalExclude AnimTask_BlendBattleAnimPalExclude
 08116fac AnimTask_SetCamouflageBlend AnimTask_SetCamouflageBlend
@@ -9301,9 +9304,9 @@ battle_anim_utility_funcs.s
 08118780 AnimTask_SetAnimAttackerAndTargetForEffectAtk AnimTask_SetAnimAttackerAndTargetForEffectAtk
 081187b0 AnimTask_SetAttackerInvisibleWaitForSignal AnimTask_SetAttackerInvisibleWaitForSignal
 08118820 AnimTask_WaitAndRestoreVisibility AnimTask_WaitAndRestoreVisibility
-battle_intro.s
 0811887c SetAnimBgAttribute SetAnimBgAttribute
 08118990 GetAnimBgAttribute GetAnimBgAttribute
+src/battle_intro.c
 08118a24 HandleIntroSlide HandleIntroSlide
 08118adc BattleIntroSlideEnd BattleIntroSlideEnd
 08118b3c BattleIntroSlide1 BattleIntroSlide1
@@ -9313,7 +9316,7 @@ battle_intro.s
 081195b8 BattleIntroSlidePartner BattleIntroSlidePartner
 0811980c DrawBattlerOnBg DrawBattlerOnBg
 081198e4 DrawBattlerOnBgDMA DrawBattlerOnBgDMA
-bike.s
+src/bike.c
 081199b4 MovePlayerOnBike MovePlayerOnBike
 081199ec MovePlayerOnMachBike MovePlayerOnMachBike
 08119a10 bike.s MovePlayerOnMachBike_Return
@@ -9368,7 +9371,7 @@ bike.s
 0811a988 GetPlayerSpeed GetPlayerSpeed
 0811a9d8 Bike_HandleBumpySlopeJump Bike_HandleBumpySlopeJump
 0811aa2c IsRunningDisallowed IsRunningDisallowed
-easy_chat.s
+src/easy_chat.c
 0811aa5c DoEasyChatScreen DoEasyChatScreen
 0811aac8 MainCallback_EasyChatScreen MainCallback_EasyChatScreen
 0811aae0 VBlankCallback_EasyChatScreen VBlankCB_FlyMap
@@ -9611,8 +9614,8 @@ easy_chat.s
 0811fdb4 IsEasyChatWordUnlocked IsEasyChatWordUnlocked
 0811fde0 InitializeEasyChatWordArray InitializeEasyChatWordArray
 0811fe10 InitQuestionnaireWords InitQuestionnaireWords
+src/mon_markings.c
 0811fe2c easy_chat.s InitMonMarkingsMenu
-mon_markings.s
 0811fe38 BufferMenuWindowTiles BufferMenuWindowTiles
 0811fe80 BufferMenuFrameTiles BufferMenuFrameTiles
 0811ffb0 BufferMonMarkingsMenuTiles BufferMonMarkingsMenuTiles
@@ -9627,7 +9630,7 @@ mon_markings.s
 081204d4 CreateMonMarkingComboSprite CreateMonMarkingComboSprite
 081204f4 CreateMarkingComboSprite CreateMarkingComboSprite
 081205a4 UpdateMonMarkingTiles UpdateMonMarkingTiles
-mauville_old_man.s
+src/mauville_old_man.c
 081205c0 SetupBard SetupBard
 08120618 SetupHipster SetupHipster
 0812063c ResetStorytellerFlag SetupStoryteller
@@ -9684,7 +9687,7 @@ mauville_old_man.s
 081214c8 StorytellerUpdateStat StorytellerUpdateStat
 08121514 HasStorytellerAlreadyRecorded HasStorytellerAlreadyRecorded
 08121540 Script_StorytellerInitializeRandomStat Script_StorytellerInitializeRandomStat
-mail.s
+src/mail.c
 08121568 ReadMail ReadMail
 08121688 MailReadBuildGraphics MailReadBuildGraphics
 08121a60 CB2_InitMailRead CB2_InitMailRead
@@ -9696,7 +9699,7 @@ mail.s
 08121ca0 CB2_WaitForPaletteExitOnKeyPress CB2_WaitForPaletteExitOnKeyPress
 08121cc4 CB2_ExitOnKeyPress CB2_ExitOnKeyPress
 08121d00 CB2_ExitMailReadFreeVars CB2_ExitMailReadFreeVars
-menu_helpers.s
+src/menu_helpers.c
 08121d90 ResetVramOamAndBgCntRegs ResetVramOamAndBgCntRegs
 08121e00 ResetAllBgsCoordinates ResetAllBgsCoordinates
 08121e58 SetVBlankHBlankCallbacksToNull SetVBlankHBlankCallbacksToNull
@@ -9722,7 +9725,7 @@ menu_helpers.s
 081223bc DestroySwapLineSprites DestroySwapLineSprites
 08122408 SetSwapLineSpritesInvisibility SetSwapLineSpritesInvisibility
 08122454 UpdateSwapLineSpritesPos UpdateSwapLineSpritesPos
-dewford_trend.s
+src/dewford_trend.c
 081224e0 InitDewfordTrend InitDewfordTrend
 0812258c UpdateDewfordTrendPerDay UpdateDewfordTrendPerDay
 081226e4 TrySetTrendyPhrase TrySetTrendyPhrase
@@ -9736,11 +9739,11 @@ dewford_trend.s
 08122bbc dewford_trend.s IsPhraseInSavedTrends
 08122bfc dewford_trend.s IsEasyChatPairEqual
 08122c28 GetSavedTrendIndex GetSavedTrendIndex
-heal_location.s
+src/heal_location.c
 08122c68 GetHealLocationIndexByMap GetHealLocationIndexByMap
 08122ca0 GetHealLocationByMap GetHealLocationByMap
 08122cc8 heal_location.s GetHealLocation
-region_map.s
+src/region_map.c
 08122ce8 InitRegionMap InitRegionMap
 08122d04 InitRegionMapData InitRegionMapData
 08122d94 ShowRegionMapForPokedexAreaScreen ShowRegionMapForPokedexAreaScreen
@@ -9801,7 +9804,7 @@ region_map.s
 08124cfc CB_FadeInFlyMap CB_FadeInFlyMap
 08124d4c CB_HandleFlyMapInput CB_HandleFlyMapInput
 08124df4 CB_ExitFlyMap CB_ExitFlyMap
-contest_painting_effects.s
+src/image_processing_effects.c
 08124f14 ApplyImageProcessingEffects ApplyImageProcessingEffects
 081250a0 ApplyImageEffect_RedChannelGrayscale ApplyImageEffect_RedChannelGrayscale
 08125158 ApplyImageEffect_RedChannelGrayscaleHighlight ApplyImageEffect_RedChannelGrayscaleHighlight
@@ -9840,7 +9843,7 @@ contest_painting_effects.s
 08126820 QuantizePixel_PrimaryColors QuantizePixel_PrimaryColors
 081268f0 QuantizePixel_GrayscaleSmall QuantizePixel_GrayscaleSmall
 08126924 QuantizePixel_Grayscale QuantizePixel_Grayscale
-decoration.s
+src/decoration.c
 08126950 InitDecorationContextItems InitDecorationContextItems
 081269bc decoration.s sub_081269BC_jp
 081269f8 RemoveDecorationWindow RemoveDecorationWindow
@@ -9976,7 +9979,7 @@ decoration.s
 0812a3e0 sub_0812A3E0_jp DecorationItemsMenuAction_AttemptToss
 0812a468 sub_0812A468_jp TossDecorationPrompt
 0812a488 TossDecoration TossDecoration
-slot_machine.s
+src/slot_machine.c
 0812a4ec Task_FadeToSlotMachine Task_FadeToSlotMachine
 0812a550 PlaySlotMachine PlaySlotMachine
 0812a598 CB2_SlotMachineSetup CB2_SlotMachineSetup
@@ -10234,7 +10237,7 @@ slot_machine.s
 0812fb18 LoadInfoBoxTilemap LoadInfoBoxTilemap
 0812fb4c SetDigitalDisplayImagePtrs SetDigitalDisplayImagePtrs
 0812fbfc AllocDigitalDisplayGfx AllocDigitalDisplayGfx
-contest_painting.s
+src/contest_painting.c
 0812fde0 SetContestWinnerForPainting SetContestWinnerForPainting
 0812fe24 CB2_ContestPainting CB2_ContestPainting
 0812fe30 CB2_HoldContestPainting CB2_HoldContestPainting
@@ -10371,6 +10374,7 @@ src/battle_ai_script_commands.c
 081339a0 AIStackPushVar AIStackPushVar
 081339c4 AIStackPushVar_cursor AIStackPushVar_cursor
 081339ec AIStackPop AIStackPop
+src/trader.c
 08133a2c trader.s TraderSetup
 08133a94 Trader_ResetFlag Trader_ResetFlag
 08133aac trader.s CreateAvailableDecorationsMenu
@@ -10384,7 +10388,7 @@ src/battle_ai_script_commands.c
 08133dd8 ExitTraderMenu ExitTraderMenu
 08133df4 ScrSpecial_TraderDoDecorationTrade TraderDoDecorationTrade
 08133e78 TraderMenuGetDecoration TraderMenuGetDecoration
-starter_choose.s
+src/starter_choose.c
 08133e94 GetStarterPokemon GetStarterPokemon
 08133eb0 VblankCB_StarterChoose VblankCB_StarterChoose
 08133ec4 CB2_ChooseStarter CB2_ChooseStarter
@@ -10403,7 +10407,7 @@ starter_choose.s
 08134724 SpriteCB_SelectionHand SpriteCB_SelectionHand
 08134784 SpriteCB_Pokeball SpriteCB_Pokeball
 081347bc SpriteCB_StarterPokemon SpriteCB_StarterPokemon
-wallclock.s
+src/wallclock.c
 081347fc WallClockVblankCallback VBlankCB_WallClock
 08134810 LoadWallClockGraphics LoadWallClockGraphics
 081349d4 WallClockInit WallClockInit
@@ -10429,7 +10433,7 @@ wallclock.s
 08135298 SpriteCB_HourHand SpriteCB_HourHand
 08135330 SpriteCB_PMIndicator SpriteCB_PMIndicator
 081353d4 SpriteCB_AMIndicator SpriteCB_AMIndicator
-fldeff_rocksmash.s
+src/fldeff_rocksmash.c
 08135478 CheckObjectGraphicsInFrontOfPlayer CheckObjectGraphicsInFrontOfPlayer
 081354cc CreateFieldMoveTask CreateFieldMoveTask
 081354f0 Task_DoFieldMove_Init Task_DoFieldMove_Init
@@ -10440,11 +10444,12 @@ fldeff_rocksmash.s
 08135718 sub_08135718_jp FieldCallback_RockSmash
 08135738 FldEff_UseRockSmash FldEff_UseRockSmash
 08135768 sub_08135768_jp FieldMove_RockSmash
+src/fldeff_dig.c
 08135780 SetUpFieldMove_Dig SetUpFieldMove_Dig
 081357b4 FieldCallback_Dig FieldCallback_Dig
 081357d4 FldEff_UseDig FldEff_UseDig
 08135810 StartDigFieldEffect StartDigFieldEffect
-pokeblock.spokeblock.s
+src/pokeblock.c
 08135850 sub_08135850 OpenPokeblockCase
 08135944 sub_08135944 CB2_OpenPokeblockFromBag
 08135958 OpenPokeblockCaseOnFeeder OpenPokeblockCaseOnFeeder
@@ -10503,7 +10508,7 @@ pokeblock.spokeblock.s
 081370b4 PokeblockCopyName PokeblockCopyName
 081370d8 sub_081370D8 CopyMonFavoritePokeblockName
 08137124 pokeblock.spokeblock.s sub_08137124
-fldeff_flash.s
+src/fldeff_flash.c
 0813716c SetUpFieldMove_Flash SetUpFieldMove_Flash
 081371e8 FieldCallback_Flash FieldCallback_Flash
 08137224 FldEff_UseFlash FldEff_UseFlash
@@ -10524,10 +10529,10 @@ fldeff_flash.s
 08137648 Task_EnterCaveTransition2 Task_EnterCaveTransition2
 081376e8 Task_EnterCaveTransition3 Task_EnterCaveTransition3
 0813774c Task_EnterCaveTransition4 Task_EnterCaveTransition4
-post_battle_event_funcs.s
+src/post_battle_event_funcs.c
 081377a4 GameClear GameClear
 081378ec sp0C8_whiteout_maybe SetCB2WhiteOut
-time_events.s
+src/time_events.c
 08137900 GetMirageRnd GetMirageRnd
 0813792c SetMirageRnd SetMirageRnd
 08137954 InitMirageRnd InitMirageRnd
@@ -10538,16 +10543,16 @@ time_events.s
 08137a68 WaitWeather WaitWeather
 08137a7c InitBirchState InitBirchState
 08137a90 UpdateBirchState UpdateBirchState
-birch_pc.s
+src/birch_pc.c
 08137abc ScriptGetPokedexInfo ScriptGetPokedexInfo
 08137b08 GetPokedexRatingText GetPokedexRatingText
 08137c80 ShowPokedexRatingMessage ShowPokedexRatingMessage
-hof_pc.s
+src/hof_pc.c
 08137c98 AccessHallOfFamePC AccessHallOfFamePC
 08137cac ReturnFromHallOfFamePC ReturnFromHallOfFamePC
 08137ccc ReshowPCMenuAfterHallOfFamePC ReshowPCMenuAfterHallOfFamePC
 08137d04 Task_WaitForPaletteFade DestroyBlendPalettesGraduallyTask
-field_specials.s
+src/field_specials.c
 08137d24 Special_ShowDiploma Special_ShowDiploma
 08137d38 Special_ViewWallClock Special_ViewWallClock
 08137d5c ResetCyclingRoadChallengeData ResetCyclingRoadChallengeData
@@ -10739,7 +10744,7 @@ field_specials.s
 0813bf68 DidPlayerGetFirstFans DidPlayerGetFirstFans
 0813bf84 SetPlayerGotFirstFans SetPlayerGotFirstFans
 0813bfa0 Script_TryGainNewFanFromCounter Script_TryGainNewFanFromCounter
-battle_records.s
+src/battle_records.c
 0813bfb8 ClearLinkBattleRecord ClearLinkBattleRecord
 0813bfe8 ClearLinkBattleRecords ClearLinkBattleRecords
 0813c01c battle_records.s GetLinkBattleRecordTotalBattles
@@ -10771,7 +10776,7 @@ battle_records.s
 0813c8c8 MainCB2_TrainerHillRecords MainCB2_TrainerHillRecords
 0813c8e0 ShowTrainerHillRecords ShowTrainerHillRecords
 0813c8f8 CB2_ShowTrainerHillRecords CB2_ShowTrainerHillRecords
-pokedex_area_screen.s
+src/pokedex_area_screen.c
 0813ca30 ResetDrawAreaGlowState ResetDrawAreaGlowState
 0813ca44 DrawAreaGlow DrawAreaGlow
 0813cb1c FindMapsWithMon FindMapsWithMon
@@ -10793,7 +10798,7 @@ pokedex_area_screen.s
 0813d9ec CreateAreaUnknownSprites CreateAreaUnknownSprites
 0813dab4 sub_0813DAB4 CB2_BeginEvolutionScene
 0813dac4 Task_BeginEvolutionScene Task_BeginEvolutionScene
-evolution_scene.s
+src/evolution_scene.c
 0813db44 BeginEvolutionScene BeginEvolutionScene
 0813db90 EvolutionScene EvolutionScene
 0813de80 CB2_EvolutionSceneLoadGraphics CB2_EvolutionSceneLoadGraphics
@@ -10817,7 +10822,7 @@ evolution_scene.s
 0814023c RestoreBgAfterAnim RestoreBgAfterAnim
 081402a8 EvoScene_DoMonAnimAndCry EvoScene_DoMonAnimAndCry
 081402d0 evolution_scene.s EvoScene_IsMonAnimFinished
-roulette.s
+src/roulette.c
 08140300 CB2_Roulette CB2_Roulette
 0814032c VBlankCB_Roulette VBlankCB_Roulette
 08140450 InitRouletteBgAndWindows InitRouletteBgAndWindows
@@ -10922,7 +10927,7 @@ roulette.s
 081451a4 SpriteCB_Taillow_FlyIn SpriteCB_Taillow_FlyIn
 081452e4 SpriteCB_TaillowShadow_FlyIn SpriteCB_TaillowShadow_FlyIn
 08145360 SpriteCB_Taillow SpriteCB_Taillow
-pokedex_cry_screen.s
+src/pokedex_cry_screen.c
 08145420 LoadCryWaveformWindow LoadCryWaveformWindow
 08145528 UpdateCryWaveformWindow UpdateCryWaveformWindow
 08145600 CryScreenPlayButton CryScreenPlayButton
@@ -10937,7 +10942,7 @@ pokedex_cry_screen.s
 081459e0 FreeCryScreen FreeCryScreen
 08145a38 SpriteCB_CryMeterNeedle SpriteCB_CryMeterNeedle
 08145bf0 SetCryMeterNeedleTarget SetCryMeterNeedleTarget
-coins.s
+src/coins.c
 08145c20 coins.s PrintCoinsString
 08145c6c ShowCoinsWindow ShowCoinsWindow
 08145cd4 HideCoinsWindow HideCoinsWindow
@@ -10945,15 +10950,15 @@ coins.s
 08145d18 SetCoins SetCoins
 08145d40 AddCoins AddCoins
 08145d8c RemoveCoins RemoveCoins
-landmark.s
+src/landmark.c
 08145db4 GetLandmarkName GetLandmarkName
 08145e08 GetLandmarks GetLandmarks
-fldeff_strength.s
+src/fldeff_strength.c
 08145e84 SetUpFieldMove_Strength SetUpFieldMove_Strength
 08145ecc FldEff_UseStrength FieldCallback_Strength
 08145eec FldEff_UseStrength FldEff_UseStrength
 08145f34 StartStrengthFieldEffect StartStrengthFieldEffect
-battle_transition.s
+src/battle_transition.c
 08145f44 CB2_TestBattleTransition CB2_TestBattleTransition
 08145f9c TestBattleTransition TestBattleTransition
 08145fb4 BattleTransition_StartOnField BattleTransition_StartOnField
@@ -11164,7 +11169,7 @@ battle_transition.s
 0814ae74 FrontierSquaresScroll_SetBlack FrontierSquaresScroll_SetBlack
 0814ae98 FrontierSquaresScroll_Erase FrontierSquaresScroll_Erase
 0814af00 FrontierSquaresScroll_End FrontierSquaresScroll_End
-battle_controller_link_partner.s
+src/battle_controller_link_partner.c
 0814af6c battle_controller_link_partner.s SpriteCB_Null2
 0814af70 battle_controller_link_partner.s SetControllerToLinkPartner
 0814af8c LinkPartnerBufferRunCommand WallyBufferRunCommand
@@ -11250,7 +11255,7 @@ battle_controller_link_partner.s
 0814e0f4 battle_controller_link_partner.s LinkPartnerHandleResetActionMoveSelection
 0814e100 battle_controller_link_partner.s LinkPartnerHandleCmd55
 0814e180 battle_controller_link_partner.s LinkPartnerCmdEnd
-battle_message.s
+src/battle_message.c
 0814e184 battle_message.s BufferStringBattle
 0814e7a0 BattleStringExpandPlaceholdersToDisplayedString BattleStringExpandPlaceholdersToDisplayedString
 0814e7b0 battle_message.s BattleStringExpandPlaceholdersToDisplayedString
@@ -11263,7 +11268,7 @@ battle_message.s
 0814fa04 battle_message.s sub_0814FA04
 0814fb80 battle_message.s SetPpNumbersPaletteInMoveSelection
 0814fbfc battle_message.s GetCurrentPpToMaxPpState
-cable_car.s
+src/cable_car.c
 0814fc4c Task_LoadCableCar Task_LoadCableCar
 0814fc78 CableCar CableCar
 0814fca4 CB2_LoadCableCar CB2_LoadCableCar
@@ -11285,8 +11290,8 @@ cable_car.s
 08151194 AnimateGroundGoingDown AnimateGroundGoingDown
 081511f0 DrawNextGroundSegmentGoingUp DrawNextGroundSegmentGoingUp
 08151364 DrawNextGroundSegmentGoingDown DrawNextGroundSegmentGoingDown
-math_util.s
 081514a4 InitGroundTilemapData InitGroundTilemapData
+src/math_util.c
 08151510 MathUtil_Mul16 MathUtil_Mul16
 0815152c MathUtil_Mul16Shift MathUtil_Mul16Shift
 08151550 MathUtil_Mul32 MathUtil_Mul32
@@ -11295,8 +11300,8 @@ math_util.s
 081515d8 MathUtil_Div32 MathUtil_Div32
 08151600 MathUtil_Inv16 MathUtil_Inv16
 08151618 MathUtil_Inv16Shift MathUtil_Inv16Shift
-roulette_util.s
 08151638 MathUtil_Inv32 MathUtil_Inv32
+src/palette_util.c
 08151654 RouletteFlash_Reset RouletteFlash_Reset
 08151668 RouletteFlash_Add RouletteFlash_Add
 081516ec RouletteFlash_Remove RouletteFlash_Remove
@@ -11314,9 +11319,9 @@ roulette_util.s
 08151e2c UpdatePulseBlend UpdatePulseBlend
 08151fe4 FillTilemapRect FillTilemapRect
 08152034 SetTilemapRect SetTilemapRect
-rom_81520A8.s
 08152084 rom_81520A8.s sub_08152084_jp
 08152110 rom_81520A8.s sub_08152110_jp
+src/confetti_util.c
 0815219c ConfettiUtil_Init ConfettiUtil_Init
 08152230 ConfettiUtil_Free ConfettiUtil_Free
 081522b0 ConfettiUtil_Update ConfettiUtil_Update
@@ -11325,7 +11330,7 @@ rom_81520A8.s
 08152450 rom_81520A8.s sub_08152450_jp
 081524a0 ConfettiUtil_AddNew ConfettiUtil_AddNew
 081525ac ConfettiUtil_Remove ConfettiUtil_Remove
-save.s
+src/save.c
 0815262c ClearSaveData ClearSaveData
 0815265c Save_ResetSaveCounters Save_ResetSaveCounters
 08152678 SetDamagedSectorBits SetDamagedSectorBits
@@ -11360,7 +11365,7 @@ save.s
 08153518 TryReadSpecialSaveSector TryReadSpecialSaveSector
 08153570 TryWriteSpecialSaveSector TryWriteSpecialSaveSector
 081535c4 Task_LinkFullSave Task_LinkFullSave
-mystery_event_script.s
+src/mystery_event_script.c
 08153708 CheckCompatibility CheckCompatibility
 08153740 SetIncompatible SetIncompatible
 0815375c InitMysteryEventScript InitMysteryEventScript
@@ -11391,7 +11396,7 @@ mystery_event_script.s
 08153d58 MEScrCmd_givenationaldex MEScrCmd_enableresetrtc
 08153d7c MEScrCmd_checksum MEScrCmd_checksum
 08153dc4 MEScrCmd_crc MEScrCmd_crc
-field_effect_helpers.s
+src/field_effect_helpers.c
 08153e10 SetUpReflection SetUpReflection
 08153ed4 GetReflectionVerticalOffset GetReflectionVerticalOffset
 08153ee8 LoadObjectReflectionPalette LoadObjectReflectionPalette
@@ -11471,7 +11476,7 @@ field_effect_helpers.s
 081560d0 sub_081560D0_jp UpdateJumpImpactEffect
 0815610c WaitFieldEffectSpriteAnim WaitFieldEffectSpriteAnim
 08156138 UpdateGrassFieldEffectSubpriority UpdateGrassFieldEffectSubpriority
-contest_ai.s
+src/contest_ai.c
 08156200 ContestAI_ResetAI ContestAI_ResetAI
 08156260 ContestAI_GetActionToUse ContestAI_GetActionToUse
 081562ec ContestAI_DoAIProcessing ContestAI_DoAIProcessing
@@ -11614,7 +11619,7 @@ contest_ai.s
 08158970 ContestAICmd_check_user_has_move ContestAICmd_check_user_has_move
 081589dc ContestAICmd_unk_86 ContestAICmd_if_user_has_move
 08158a24 ContestAICmd_if_effect_in_user_moveset ContestAICmd_if_user_doesnt_have_move
-battle_anim_sound_tasks.s
+src/battle_anim_sound_tasks.c
 08158a6c SoundTask_FireBlast SoundTask_FireBlast
 08158ad4 SoundTask_FireBlast_Step1 SoundTask_FireBlast_Step1
 08158b40 SoundTask_FireBlast_Step2 SoundTask_FireBlast_Step2
@@ -11632,7 +11637,7 @@ battle_anim_sound_tasks.s
 081591b4 SoundTask_AdjustPanningVar SoundTask_AdjustPanningVar
 0815922c battle_anim_sound_tasks.s sub_0815922C
 08159244 SoundTask_AdjustPanningVar_Step SoundTask_AdjustPanningVar_Step
-battle_controller_safari.s
+src/battle_controller_safari.c
 081592a4 battle_controller_safari.s SpriteCB_Null4
 081592a8 battle_controller_safari.s SetControllerToSafari
 081592c4 SafariBufferRunCommand PlayerPartnerBufferRunCommand
@@ -11705,14 +11710,14 @@ battle_controller_safari.s
 08159dc0 battle_controller_safari.s SafariHandleResetActionMoveSelection
 08159dcc battle_controller_safari.s SafariHandleCmd55
 08159e28 battle_controller_safari.s SafariCmdEnd
-fldeff_sweetscent.s
+src/fldeff_sweetscent.c
 08159e2c SetUpFieldMove_SweetScent SetUpFieldMove_SweetScent
 08159e4c FieldCallback_SweetScent FieldCallback_SweetScent
 08159e68 FldEff_SweetScent FldEff_SweetScent
 08159e98 StartSweetScentFieldEffect StartSweetScentFieldEffect
 08159f28 TrySweetScentEncounter TrySweetScentEncounter
 08159fcc FailSweetScentEncounter FailSweetScentEncounter
-battle_anim_effects_3.s
+src/battle_anim_effects_3.c
 0815a010 AnimBlackSmoke AnimBlackSmoke
 0815a050 sub_0815A050_jp AnimBlackSmoke_Step
 0815a09c AnimTask_SmokescreenImpact AnimTask_SmokescreenImpact
@@ -11853,7 +11858,7 @@ battle_anim_effects_3.s
 08160428 AnimTask_GetWeather AnimTask_GetWeather
 0816047c AnimTask_SlackOffSquish AnimTask_SlackOffSquish
 081604c4 AnimTask_SlackOffSquish_Step AnimTask_SlackOffSquish_Step
-move_relearner.s
+src/move_relearner.c
 0816055c VBlankCB_MoveRelearner VBlankCB_MoveRelearner
 08160570 TeachMoveRelearnerMove TeachMoveRelearnerMove
 0816059c Task_WaitForFadeOut Task_WaitForFadeOut
@@ -11873,7 +11878,7 @@ move_relearner.s
 0816114c RemoveScrollArrows RemoveScrollArrows
 08161198 CreateLearnableMovesList CreateLearnableMovesList
 08161280 MoveRelearnerShowHideHearts MoveRelearnerShowHideHearts
-fldeff_softboiled.s
+src/fldeff_softboiled.c
 0816140c SetUpFieldMove_SoftBoiled SetUpFieldMove_SoftBoiled
 08161464 ChooseMonForSoftboiled ChooseMonForSoftboiled
 081614ac Task_TryUseSoftboiledOnPartyMon Task_TryUseSoftboiledOnPartyMon
@@ -11882,7 +11887,7 @@ fldeff_softboiled.s
 08161628 Task_FinishSoftboiled Task_FinishSoftboiled
 08161688 Task_ChooseNewMonForSoftboiled Task_ChooseNewMonForSoftboiled
 081616bc CantUseSoftboiledOnMon CantUseSoftboiledOnMon
-decoration_inventory.s
+src/decoration_inventory.c
 081616f8 SetDecorationInventoriesPointers SetDecorationInventoriesPointers
 08161784 ClearDecorationInventory ClearDecorationInventory
 081617b8 ClearDecorationInventories ClearDecorationInventories
@@ -11894,7 +11899,7 @@ decoration_inventory.s
 0816194c CondenseDecorationsInCategory CondenseDecorationsInCategory
 081619e4 GetNumOwnedDecorationsInCategory GetNumOwnedDecorationsInCategory
 08161a24 GetNumOwnedDecorations GetNumOwnedDecorations
-roamer.s
+src/roamer.c
 08161a48 ClearRoamerData ClearRoamerData
 08161a74 ClearRoamerLocationData ClearRoamerLocationData
 08161aa8 CreateInitialRoamerMon CreateInitialRoamerMon
@@ -11908,7 +11913,7 @@ roamer.s
 08161e2c UpdateRoamerHPStatus UpdateRoamerHPStatus
 08161e60 SetRoamerInactive SetRoamerInactive
 08161e78 GetRoamerLocation GetRoamerLocation
-battle_tower.s
+src/battle_tower.c
 08161e88 CallBattleTowerFunc CallBattleTowerFunc
 08161e9c battle_tower.s nullsub_61
 08161ea8 InitTowerChallenge InitTowerChallenge
@@ -11990,7 +11995,7 @@ battle_tower.s
 08165ec4 FacilityClassToGraphicsId FacilityClassToGraphicsId
 08165f30 ValidateBattleTowerRecord ValidateBattleTowerRecord
 08165f94 TrySetLinkBattleTowerEnemyPartyLevel TrySetLinkBattleTowerEnemyPartyLevel
-use_pokeblock.s
+src/use_pokeblock.c
 08166010 ChooseMonToGivePokeblock ChooseMonToGivePokeblock
 08166058 CB2_ReturnAndChooseMonToGivePokeblock CB2_ReturnAndChooseMonToGivePokeblock
 081660cc use_pokeblock.s sub_081660CC_jp
@@ -12044,7 +12049,7 @@ use_pokeblock.s
 0816809c CreateConditionSprite CreateConditionSprite
 08168130 LoadConditionTitle LoadConditionTitle
 0816817c SpriteCB_Condition SpriteCB_Condition
-battle_controller_wally.s
+src/battle_controller_wally.c
 081681bc battle_controller_wally.s WallyCmdEnd
 081681c0 SetControllerToWally SetControllerToWally
 081681fc battle_controller_wally.s WallyBufferRunCommand
@@ -12126,7 +12131,7 @@ battle_controller_wally.s
 0816ab90 battle_controller_wally.s WallyHandleResetActionMoveSelection
 0816ab9c WallyHandleCmd55 SafariHandleEndLinkBattle
 0816abf8 battle_controller_wally.s SpriteCB_Null7
-player_pc.s
+src/player_pc.c
 0816abfc NewGameInitPCItems NewGameInitPCItems
 0816ac60 BedroomPC BedroomPC
 0816aca0 PlayerPC PlayerPC
@@ -12211,7 +12216,7 @@ player_pc.s
 0816c914 ItemStorage_HandleRemoveItem ItemStorage_HandleRemoveItem
 0816c984 ItemStorage_HandleErrorMessageInput ItemStorage_HandleErrorMessageInput
 0816c9d0 ItemStorage_StartScrollIndicatorAndProcessInput ItemStorage_ReturnToListInput
-intro.s
+src/intro.c
 0816c9f8 VBlankCB_Intro VBlankCB_Intro
 0816ca10 MainCB2_Intro MainCB2_Intro
 0816ca64 MainCB2_EndIntro MainCB2_EndIntro
@@ -12281,16 +12286,16 @@ intro.s
 0816fbb0 CreateGameFreakLogoSprites CreateGameFreakLogoSprites
 0816fcd4 SpriteCB_FlygonSilhouette SpriteCB_FlygonSilhouette
 0816fe38 SpriteCB_RayquazaOrb SpriteCB_RayquazaOrb
-reset_save_heap.s
+src/reload_save.c
 0816fef0 ReloadSave ReloadSave
-field_region_map.s
+src/field_region_map.c
 0816ff84 FieldInitRegionMap FieldInitRegionMap
 0816ffbc MCB2_InitRegionMapRegisters MCB2_InitRegionMapRegisters
 08170058 VBCB_FieldUpdateRegionMap VBlankCB_Credits
 0817006c MCB2_FieldUpdateRegionMap MCB2_FieldUpdateRegionMap
 08170088 field_region_map.s FieldUpdateRegionMap
 08170214 field_region_map.s PrintRegionMapSecName
-battle_anim_special.s
+src/battle_anim_throw.c
 0817025c AnimTask_UnusedLevelUpHealthBox AnimTask_UnusedLevelUpHealthBox
 08170444 AnimTask_UnusedLevelUpHealthBox_Step AnimTask_UnusedLevelUpHealthBox_Step
 08170618 LoadHealthboxPalsForLevelUp LoadHealthboxPalsForLevelUp
@@ -12369,7 +12374,7 @@ battle_anim_special.s
 08173240 AnimTask_SetAttackerTargetLeftPos AnimTask_SetAttackerTargetLeftPos
 08173298 AnimTask_GetTrappedMoveAnimId AnimTask_GetTrappedMoveAnimId
 08173300 AnimTask_GetBattlersFromArg AnimTask_GetBattlersFromArg
-hall_of_fame.s
+src/hall_of_fame.c
 08173330 VBlankCB_HallOfFame VblankCB
 08173344 CB2_HallOfFame CB2_TourneyTree
 08173360 InitHallOfFameScreen InitHallOfFameScreen
@@ -12415,7 +12420,7 @@ hall_of_fame.s
 081751c4 StopDomeConfetti StopDomeConfetti
 081751f8 UpdateDomeConfetti UpdateDomeConfetti
 08175268 Task_DoDomeConfetti Task_DoDomeConfetti
-credits.s
+src/credits.c
 081753cc sub_081753CC_jp VBlankCB_PokeblockFeed
 081753e0 CB2_Credits CB2_Credits
 0817544c InitCreditsBgsAndWindows InitCreditsBgsAndWindows
@@ -12454,7 +12459,7 @@ credits.s
 081770b0 CreateCreditsMonSprite CreateCreditsMonSprite
 08177144 sub_08177144_jp SpriteCB_CreditsMonBg
 08177214 sub_08177214_jp DeterminePokemonToShow
-lottery_corner.s
+src/lottery_corner.c
 081773e4 ResetLotteryCorner ResetLotteryCorner
 08177410 SetRandomLotteryNumber SetRandomLotteryNumber
 08177458 RetrieveLotteryNumber RetrieveLotteryNumber
@@ -12464,8 +12469,8 @@ lottery_corner.s
 081776c8 GetLotteryNumber GetLotteryNumber
 081776f0 lottery_corner.s SetLotteryNumber16_Unused
 08177700 sub_08177700 VBlankCB_SelectScreen
+src/diploma.c
 08177714 CB2_ShowDiploma CB2_ShowDiploma
-option_menu.s
 08177894 MainCB2 MainCB2
 081778ac option_menu.s Task_DiplomaFadeIn
 081778dc Task_DiplomaWaitForKeyPress Task_DiplomaWaitForKeyPress
@@ -12474,7 +12479,7 @@ option_menu.s
 08177a2c InitDiplomaBg InitDiplomaBg
 08177a84 InitDiplomaWindow InitDiplomaWindow
 08177ab4 PrintDiplomaText PrintDiplomaText
-berry_tag_screen.s
+src/berry_tag_screen.c
 08177afc DoBerryTagScreen DoBerryTagScreen
 08177b3c CB2_BerryTagScreen CB2_PokeblockFeed
 08177b58 VblankCB Swap_VblankCb
@@ -12502,13 +12507,14 @@ berry_tag_screen.s
 08178564 TryChangeDisplayedBerry TryChangeDisplayedBerry
 081785e0 HandleBagCursorPositionChange HandleBagCursorPositionChange
 08178664 Task_DisplayAnotherBerry Task_DisplayAnotherBerry
+src/mystery_event_menu.c
 081787fc sub_081787FC VBlankCB_BagMenuRun
 08178810 CheckLanguageMatch CheckLanguageMatch
 0817882c CB2_InitMysteryEventMenu CB2_InitMysteryEventMenu
 081788f8 GetEventLoadMessage GetEventLoadMessage
 08178930 CB2_MysteryEventMenu CB2_MysteryEventMenu
 08178d7c sub_08178D7C PrintMysteryMenuText
-save_failed_screen.s
+src/save_failed_screen.c
 08178dfc SaveFailedScreenTextPrint SaveFailedScreenTextPrint
 08178e48 DoSaveFailedScreen DoSaveFailedScreen
 08178e80 sub_08178E80 VBlankCB
@@ -12521,7 +12527,7 @@ save_failed_screen.s
 081793cc VerifySectorWipe VerifySectorWipe
 0817940c WipeSector WipeSector
 08179464 WipeSectors WipeSectors
-braille_puzzles.s
+src/braille_puzzles.c
 081794a0 ShouldDoBrailleDigEffect ShouldDoBrailleDigEffect
 081794f4 DoBrailleDigEffect DoBrailleDigEffect
 08179564 CheckRelicanthWailord CheckRelicanthWailord
@@ -12540,7 +12546,7 @@ braille_puzzles.s
 0817986c braille_puzzles.s DoBrailleWait
 08179870 FldEff_UsePuzzleEffect FldEff_UsePuzzleEffect
 081798bc ShouldDoBrailleRegicePuzzle ShouldDoBrailleRegicePuzzle
-pokeblock_feed.s
+src/pokeblock_feed.c
 08179a20 CB2_PokeblockFeed CB2_BagMenuRun
 08179a3c VBlankCB_PokeblockFeed VBlank
 08179a50 TransitionToPokeblockFeedScene LoadPokeblockFeedScene
@@ -12569,18 +12575,17 @@ pokeblock_feed.s
 0817a8f4 FreeMonSpriteOamMatrix FreeMonSpriteOamMatrix
 0817a90c CalculateMonAnimMovementEnd CalculateMonAnimMovementEnd
 0817aa20 CalculateMonAnimMovement CalculateMonAnimMovement
-clear_save_data_screen.s
+src/clear_save_data_screen.c
 0817ab80 CB2_InitClearSaveDataScreen CB2_InitClearSaveDataScreen
 0817ab9c clear_save_data_screen.s Task_DoClearSaveDataScreenYesNo
 0817ac00 Task_ClearSaveDataScreenYesNoChoice Task_ClearSaveDataScreenYesNoChoice
 0817ac80 Task_ClearSaveData Task_ClearSaveData
 0817aca4 MainCB MainCB
-diploma.s
 0817acb4 VBlankCB VBlankCB
 0817acc0 SetupClearSaveDataScreen SetupClearSaveDataScreen
 0817ae94 CB2_FadeAndDoReset CB2_FadeAndDoReset
 0817aeec InitClearSaveDataScreenWindows InitClearSaveDataScreenWindows
-intro_credits_graphics.s
+src/intro_credits_graphics.c
 0817af24 LoadIntroPart2Graphics LoadIntroPart2Graphics
 0817b010 SetIntroPart2BgCnt SetIntroPart2BgCnt
 0817b088 LoadCreditsSceneGraphics LoadCreditsSceneGraphics
@@ -12601,7 +12606,7 @@ intro_credits_graphics.s
 0817b7a8 SpriteCB_FlygonRightHalf SpriteCB_FlygonRightHalf
 0817b808 intro_create_flygon_sprite CreateIntroFlygonSprite_Unused
 0817b884 sub_0817B884_jp CreateIntroFlygonSprite
-evolution_graphics.s
+src/evolution_graphics.c
 0817b900 evolution_graphics.s PokeEvoSprite_DummySpriteCB
 0817b904 SetEvoSparklesMatrices SetEvoSparklesMatrices
 0817b93c SpriteCB_PreEvoSparkleSet1 SpriteCB_Sparkle_SpiralUpward
@@ -12639,16 +12644,16 @@ evolution_graphics.s
 0817c420 Task_CycleEvolutionMonSprite_UpdateSize Task_CycleEvolutionMonSprite_UpdateSize
 0817c53c EndOnPostEvoMon EndOnPostEvoMon
 0817c5ec EndOnPreEvoMon EndOnPreEvoMon
-bard_music.s
+src/bard_music.c
 0817c69c bard_music.s CalcWordPitch
 0817c6b0 bard_music.s GetWordPhonemes
 0817c704 bard_music.s GetWordSounds
-fldeff_teleport.s
+src/fldeff_teleport.c
 0817c768 SetUpFieldMove_Teleport SetUpFieldMove_Teleport
 0817c7a8 FieldCallback_Teleport FieldCallback_Teleport
 0817c7c8 FldEff_UseTeleport FldEff_UseTeleport
 0817c7f8 StartTeleportFieldEffect StartTeleportFieldEffect
-battle_tv.s
+src/battle_tv.c
 0817c808 battle_tv.s BattleTv_SetDataBasedOnString
 0817d9bc battle_tv.s sub_0817D9BC_jp
 0817df64 IsNotSpecialBattleString IsNotSpecialBattleString
@@ -12662,7 +12667,7 @@ battle_tv.s
 0817f154 BattleTv_ClearExplosionFaintCause BattleTv_ClearExplosionFaintCause
 0817f1e8 GetBattlerMoveSlotId GetBattlerMoveSlotId
 0817f240 AddPointsBasedOnWeather AddPointsBasedOnWeather
-pokemon_animation.s
+src/pokemon_animation.c
 0817f298 pokemon_animation.s MonAnimDummySpriteCallback
 0817f29c SetPosForRotation SetPosForRotation
 0817f320 pokemon_animation.s GetSpeciesBackAnimSet
@@ -12903,7 +12908,7 @@ pokemon_animation.s
 08184b5c pokemonanimfunc_95 Anim_ShakeGlowBlue
 08184bc8 pokemonanimfunc_96 Anim_ShakeGlowBlue_Slow
 08184c34 pokemon_animation.s SpriteCB_SetDummyOnAnimEnd
-recorded_battle.s
+src/recorded_battle.c
 08184c50 RecordedBattle_Init RecordedBattle_Init
 08184d04 recorded_battle.s RecordedBattle_SetTrainerInfo
 08184e1c RecordedBattle_SetBattlerAction RecordedBattle_SetBattlerAction
@@ -12965,7 +12970,7 @@ recorded_battle.s
 08186db0 sub_08186DB0 SwitchIn_TryShinyAnim
 08186e78 sub_08186E78 CompleteOnFinishedStatusAnimation
 08186ea8 sub_08186EA8 CompleteOnFinishedBattleAnimation
-battle_controller_recorded_opponent.s
+src/battle_controller_recorded_opponent.c
 08186ed8 battle_controller_recorded_opponent.s RecordedOpponentBufferExecCompleted
 08186f50 RecordedOpponentHandleGetMonData RecordedPlayerHandleGetMonData
 08186fc4 CopyRecordedOpponentMonData CopyRecordedOpponentMonData
@@ -13032,7 +13037,7 @@ battle_controller_recorded_opponent.s
 08189600 battle_controller_recorded_opponent.s RecordedOpponentHandleResetActionMoveSelection
 0818960c battle_controller_recorded_opponent.s RecordedOpponentHandleEndLinkBattle
 08189670 battle_controller_recorded_opponent.s RecordedOpponentCmdEnd
-battle_controller_recorded_player.s
+src/battle_controller_recorded_player.c
 08189674 battle_controller_recorded_player.s nullsub_120
 08189678 battle_controller_recorded_player.s SetControllerToRecordedPlayer
 08189694 battle_controller_recorded_player.s RecordedPlayerBufferRunCommand
@@ -13119,7 +13124,7 @@ battle_controller_recorded_player.s
 0818cc98 battle_controller_recorded_player.s RecordedPlayerHandleResetActionMoveSelection
 0818cca4 RecordedPlayerHandleCmd55 RecordedPlayerHandleEndLinkBattle
 0818ccf0 battle_controller_recorded_player.s RecordedPlayerCmdEnd
-trainer_pokemon_sprites.s
+src/trainer_pokemon_sprites.c
 0818ccf4 trainer_pokemon_sprites.s DummyPicSpriteCallback
 0818ccf8 ResetAllPicSprites ResetAllPicSprites
 0818cd20 DecompressPic DecompressPic
@@ -13143,7 +13148,7 @@ trainer_pokemon_sprites.s
 0818d630 LoadTrainerPicInWindow LoadTrainerPicInWindow
 0818d664 CreateTrainerCardTrainerPicSprite CreateTrainerCardTrainerPicSprite
 0818d6a8 PlayerGenderToFrontTrainerPicId_Debug PlayerGenderToFrontTrainerPicId_Debug
-lilycove_lady.s
+src/lilycove_lady.c
 0818d6d8 GetLilycoveLadyId GetLilycoveLadyId
 0818d6ec SetLilycoveLadyGfx SetLilycoveLadyGfx
 0818d75c SetLilycoveLady InitLilycoveLady
@@ -13216,8 +13221,8 @@ lilycove_lady.s
 0818e59c SetContestLadyGivenPokeblock SetContestLadyGivenPokeblock
 0818e5bc GetContestLadyMonSpecies GetContestLadyMonSpecies
 0818e5ec GetContestLadyCategory GetContestLadyCategory
+src/battle_dome.c
 0818e608 lilycove_lady.s sub_0818E608_jp
-battle_dome.s
 0818e61c battle_dome.s ReduceDomePlayerPartyTo3Mons
 0818e628 InitDomeChallenge InitDomeChallenge
 0818e6e0 GetDomeData GetDomeData
@@ -13289,7 +13294,7 @@ battle_dome.s
 08195510 battle_dome.s CallBattleDomeFunction
 08195524 battle_dome.s GetDomeBrainTrainerClass
 08195538 CopyDomeBrainTrainerName CopyDomeBrainTrainerName
-battle_palace.s
+src/battle_palace.c
 08195560 battle_palace.s CallBattlePalaceFunction
 08195574 battle_palace.s sub_08195574
 08195580 InitPalaceChallenge InitPalaceChallenge
@@ -13302,7 +13307,7 @@ battle_palace.s
 081958e4 sub_081958E4_jp SavePalaceChallenge
 08195928 SetRandomPalacePrize SetRandomPalacePrize
 081959b8 GivePalacePrize GivePalacePrize
-match_call.s
+src/match_call.c
 08195a10 InitMatchCallCounters InitMatchCallCounters
 08195a34 GetCurrentTotalMinutes GetCurrentTotalMinutes
 08195a58 UpdateMatchCallMinutesCounter UpdateMatchCallMinutesCounter
@@ -13357,7 +13362,7 @@ match_call.s
 08196c74 BufferPokedexRatingForMatchCall BufferPokedexRatingForMatchCall
 08196d78 LoadMatchCallWindowGfx LoadMatchCallWindowGfx
 08196db8 sub_08196DB8_jp DrawMatchCallTextBoxBorder
-menu.s
+src/menu.c
 08196dc4 InitStandardTextBoxWindows InitStandardTextBoxWindows
 08196de8 FreeAllOverworldWindowBuffers FreeAllOverworldWindowBuffers
 08196df4 InitTextBoxGfxAndPrinters InitTextBoxGfxAndPrinters
@@ -13473,7 +13478,7 @@ menu.s
 08199f54 ListMenuLoadStdPalAt ListMenuLoadStdPalAt
 08199f90 BlitMenuInfoIcon BlitMenuInfoIcon
 08199fdc menu.s sub_08199FDC_jp
-battle_factory_screen.s
+src/battle_factory_screen.c
 0819a0ec SpriteCB_Pokeball SpriteCB_Pokeball
 0819a168 battle_factory_screen.s Select_CB2
 0819a184 Select_VblankCb VBlankCB_PyramidBag
@@ -13593,7 +13598,7 @@ battle_factory_screen.s
 0819f588 sub_0819F588_jp Task_OpenMonPic
 0819f6a0 sub_0819F6A0 Task_CloseMonPic
 0819f7cc Swap_CreateMonSprite Swap_CreateMonSprite
-apprentice.s
+src/apprentice.c
 0819f888 apprentice.s CopyFriendsApprenticeChallengeText
 0819f928 apprentice.s Apprentice_EnableBothScriptContexts
 0819f934 ResetApprenticeStruct ResetApprenticeStruct
@@ -13647,7 +13652,7 @@ apprentice.s
 081a1584 Task_ExecuteFuncAfterButtonPress Task_ExecuteFuncAfterButtonPress
 081a15d4 ExecuteFuncAfterButtonPress ExecuteFuncAfterButtonPress
 081a1604 ExecuteFollowupFuncAfterButtonPress ExecuteFollowupFuncAfterButtonPress
-frontier_util.s
+src/frontier_util.c
 081a1628 frontier_util.s CallFrontierUtilFunc
 081a163c frontier_util.s sub_081A163C_jp
 081a1648 GetChallengeStatus GetChallengeStatus
@@ -13739,7 +13744,7 @@ frontier_util.s
 081a4ce0 GetFrontierBrainMonEvs GetFrontierBrainMonEvs
 081a4d2c GetFronterBrainSymbol GetFronterBrainSymbol
 081a4d98 CopyFrontierBrainText CopyFrontierBrainText
-battle_arena.s
+src/battle_arena.c
 081a4e28 battle_arena.s CallBattleArenaFunction
 081a4e3c battle_arena.s sub_081A4E3C_jp
 081a4e48 BattleArena_ShowJudgmentWindow BattleArena_ShowJudgmentWindow
@@ -13759,7 +13764,7 @@ battle_arena.s
 081a57d0 battle_arena.s BufferArenaOpponentName
 081a57e8 battle_arena.s DrawArenaRefereeTextBox
 081a5ad8 RemoveArenaRefereeTextBox EraseArenaRefereeTextBox
-battle_factory.s
+src/battle_factory.c
 081a5c0c battle_factory.s CallBattleFactoryFunction
 081a5c20 battle_factory.s nullsub_75
 081a5c2c InitFactoryChallenge InitFactoryChallenge
@@ -13787,7 +13792,7 @@ battle_factory.s
 081a6d08 GetNumPastRentalsRank GetNumPastRentalsRank
 081a6d4c GetAiScriptsInBattleFactory GetAiScriptsInBattleFactory
 081a6dbc SetMonMoveAvoidReturn SetMonMoveAvoidReturn
-battle_pike.s
+src/battle_pike.c
 081a6dd4 battle_pike.s CallBattlePikeFunction
 081a6de8 battle_pike.s nullsub_76
 081a6df4 SetRoomType SetRoomType
@@ -13843,14 +13848,14 @@ battle_pike.s
 081a85b0 InitPikeChallenge InitPikeChallenge
 081a8630 CanEncounterWildMon CanEncounterWildMon
 081a868c SpeciesToPikeMonId SpeciesToPikeMonId
-mossdeep_gym.s
+src/rotating_tile_puzzle.c
 081a86b4 InitRotatingTilePuzzle InitRotatingTilePuzzle
 081a86dc FreeRotatingTilePuzzle FreeRotatingTilePuzzle
 081a8720 MoveRotatingTileObjects MoveRotatingTileObjects
 081a8878 TurnRotatingTileObjects TurnRotatingTileObjects
 081a8ae0 SaveRotatingTileObject SaveRotatingTileObject
 081a8b14 TurnUnsavedRotatingTileObject TurnUnsavedRotatingTileObject
-battle_pyramid.s
+src/battle_pyramid.c
 081a8bfc battle_pyramid.s CallBattlePyramidFunction
 081a8c10 battle_pyramid.s sub_081A8C10_jp
 081a8c1c InitPyramidChallenge InitPyramidChallenge
@@ -13903,7 +13908,7 @@ battle_pyramid.s
 081aa7b8 battle_pyramid.s GetNumBattlePyramidEventObjects
 081aa7f4 InitPyramidBagItems InitPyramidBagItems
 081aa858 GetBattlePyramidPickupItemId GetBattlePyramidPickupItemId
-item_menu.s
+src/item_menu.c
 081aa8e8 ResetBagScrollPositions ResetBagScrollPositions
 081aa914 CB2_BagMenuFromStartMenu CB2_BagMenuFromStartMenu
 081aa928 CB2_BagMenuFromBattle CB2_BagMenuFromBattle
@@ -14025,7 +14030,7 @@ item_menu.s
 081adf7c RemoveMoneyWindow RemoveMoneyWindow
 081adf8c BagMenu_PrepareTMHMMoveWindow PrepareTMHMMoveWindow
 081adfd4 PrintTMHMMoveData PrintTMHMMoveData
-list_menu.s
+src/list_menu.c
 081ae130 list_menu.s Task_RedArrowCursor
 081ae134 DoMysteryGiftListMenu DoMysteryGiftListMenu
 081ae25c ListMenuInit ListMenuInit
@@ -14074,12 +14079,12 @@ list_menu.s
 081af738 ListMenuAddRedArrowCursorObject ListMenuAddRedArrowCursorObject
 081af840 ListMenuUpdateRedArrowCursorObject ListMenuUpdateRedArrowCursorObject
 081af878 ListMenuRemoveRedArrowCursorObject ListMenuRemoveRedArrowCursorObject
-dynamic_placeholder_text_util.s
+src/dynamic_placeholder_text_util.c
 081af8c8 DynamicPlaceholderTextUtil_Reset DynamicPlaceholderTextUtil_Reset
 081af8e4 DynamicPlaceholderTextUtil_SetPlaceholderPtr DynamicPlaceholderTextUtil_SetPlaceholderPtr
 081af900 DynamicPlaceholderTextUtil_ExpandPlaceholders DynamicPlaceholderTextUtil_ExpandPlaceholders
 081af94c dynamic_placeholder_text_util.s DynamicPlaceholderTextUtil_GetPlaceholderPtr
-save_location.s
+src/save_location.c
 081af95c IsCurMapInLocationList IsCurMapInLocationList
 081af9a4 IsCurMapPokeCenter IsCurMapPokeCenter
 081af9b4 IsCurMapReloadLocation IsCurMapReloadLocation
@@ -14090,14 +14095,14 @@ save_location.s
 081afa64 TrySetMapSaveWarpStatus TrySetMapSaveWarpStatus
 081afa78 SetUnlockedPokedexFlags SetUnlockedPokedexFlags
 081afaa8 SetChampionSaveWarp SetChampionSaveWarp
-item_icon.s
+src/item_icon.c
 081afabc AllocItemIconTemporaryBuffers AllocItemIconTemporaryBuffers
 081afafc FreeItemIconTemporaryBuffers FreeItemIconTemporaryBuffers
 081afb1c CopyItemIconPicTo4x4Buffer CopyItemIconPicTo4x4Buffer
 081afb48 AddItemIconSprite AddItemIconSprite
 081afc0c AddCustomItemIconSprite AddCustomItemIconSprite
 081afcd4 GetItemIconPicOrPalette GetItemIconPicOrPalette
-party_menu.s
+src/party_menu.c
 081afd10 InitPartyMenu InitPartyMenu
 081afe88 PartyMenuCallback MainCB2
 081afea4 party_menu.s PartyMenuVBlankCallback
@@ -14452,7 +14457,7 @@ party_menu.s
 081b947c ShiftMoveSlot ShiftMoveSlot
 081b957c IsSelectedMonEgg IsSelectedMonEgg
 081b95b8 IsLastMonThatKnowsSurf IsLastMonThatKnowsSurf
-battle_tent.s
+src/battle_tent.c
 081b9654 battle_tent.s CallVerdanturfTentFunction
 081b9668 battle_tent.s sub_081B9668
 081b9674 sub_081B9674_jp InitVerdanturfTentChallenge
@@ -14485,11 +14490,11 @@ battle_tent.s
 081b9b34 InSlateportBattleTent InSlateportBattleTent
 081b9b60 GenerateInitialRentalMons GenerateInitialRentalMons
 081b9ce0 GenerateOpponentMons GenerateOpponentMons
-unk_text_util_2.s
+src/braille.c
 081b9ef0 FontFunc_Braille FontFunc_Braille
 081ba308 DecompressGlyph_Braille DecompressGlyph_Braille
+src/multiboot.c
 081ba36c MultiBootInit MultiBootInit
-multiboot.s
 081ba3a8 MultiBootMain MultiBootMain
 081ba798 sub_081BA798 MultiBootSend
 081ba7e4 sub_081BA7E4 MultiBootStartProbe
@@ -14498,9 +14503,9 @@ multiboot.s
 081ba8e0 sub_081BA8E0 MultiBootHandShake
 081ba9cc MultiBootWaitCycles MultiBootWaitCycles
 081ba9e4 MultiBootWaitSendDone MultiBootWaitSendDone
-unk_81BAD84.s
+src/berry_fix_graphics.c
 081baa20 LoadBerryFixGraphics LoadBerryFixGraphics
-battle_controller_player_partner.s
+src/battle_controller_player_partner.c
 081baa8c battle_controller_player_partner.s PlayerPartnerCmdEnd
 081baa90 battle_controller_player_partner.s SetControllerToPlayerPartner
 081baaac battle_controller_player_partner.s PlayerPartnerBufferRunCommand
@@ -14593,7 +14598,7 @@ battle_controller_player_partner.s
 081be2ac battle_controller_player_partner.s PlayerPartnerHandleResetActionMoveSelection
 081be2b8 battle_controller_player_partner.s PlayerPartnerHandleCmd55
 081be304 battle_controller_player_partner.s nullsub_77
-mirage_tower.s
+src/mirage_tower.c
 081be308 IsMirageTowerVisible IsMirageTowerVisible
 081be334 UpdateMirageTowerPulseBlend UpdateMirageTowerPulseBlend
 081be348 mirage_tower.s ClearMirageTowerPulseBlend
@@ -14619,13 +14624,13 @@ mirage_tower.s
 081be890 InitMirageTowerShake InitMirageTowerShake
 081be9ec DoMirageTowerDisintegration DoMirageTowerDisintegration
 081becc4 Task_FossilFallAndSink Task_FossilFallAndSink
-berry_fix_program.s
 081beee4 SpriteCB_FallingFossil SpriteCB_FallingFossil
 081bef54 UpdateDisintegrationEffect UpdateDisintegrationEffect
+src/berry_fix_program.c
 081bf020 berry_fix_program.s berry_fix_bg_hide
 081bf0b0 berry_fix_program.s berry_fix_text_print
 081bf0bc berry_fix_program.s berry_fix_main
-pokemon_summary_screen.s
+src/pokemon_summary_screen.c
 081bf280 ShowPokemonSummaryScreen ShowPokemonSummaryScreen
 081bf3cc ShowSelectMovePokemonSummaryScreen ShowSelectMovePokemonSummaryScreen
 081bf414 SummaryScreen_VBlank CB2_PyramidBag
@@ -14765,12 +14770,12 @@ pokemon_summary_screen.s
 081c4468 sub_081C4468_jp DestroyMoveSelectorSprites
 081c448c SetMainMoveSelectorColor SetMainMoveSelectorColor
 081c4520 KeepMoveSelectorVisible KeepMoveSelectorVisible
-unk_pokedex_area_screen_helper.s
+src/pokedex_area_region_map.c
 081c4578 LoadPokedexAreaMapGfx LoadPokedexAreaMapGfx
 081c4698 TryShowPokedexAreaMap TryShowPokedexAreaMap
 081c46bc unk_pokedex_area_screen_helper.s sub_081C46BC_jp
 081c46d8 PokedexAreaMapChangeBgY PokedexAreaMapChangeBgY
-battle_pyramid_bag.s
+src/battle_pyramid_bag.c
 081c46f4 InitBattlePyramidBagCursorPosition InitBattlePyramidBagCursorPosition
 081c4704 CB2_PyramidBagMenuFromStartMenu CB2_PyramidBagMenuFromStartMenu
 081c4718 sub_081C4718 OpenBattlePyramidBagInBattle
@@ -14851,7 +14856,7 @@ battle_pyramid_bag.s
 081c67cc CreateSwapLine CreateSwapLine
 081c67e8 SetSwapLineInvisibility SetSwapLineInvisibility
 081c680c UpdateSwapLinePos UpdateSwapLinePos
-pokenav.s
+src/pokenav.c
 081c6838 CreateLoopedTask CreateLoopedTask
 081c6898 pokenav.s IsLoopedTaskActive
 081c68e4 FuncIsActiveLoopedTask FuncIsActiveLoopedTask
@@ -14881,7 +14886,7 @@ pokenav.s
 081c6e54 SetSelectedConditionSearch SetSelectedConditionSearch
 081c6e6c GetSelectedConditionSearch GetSelectedConditionSearch
 081c6e78 CanViewRibbonsMenu CanViewRibbonsMenu
-pokenav_main_menu.s
+src/pokenav_main_menu.c
 081c6e84 InitPokenavMainMenu InitPokenavMainMenu
 081c6ebc PokenavMainMenuLoopedTaskIsActive PokenavMainMenuLoopedTaskIsActive
 081c6ed0 ShutdownPokenav ShutdownPokenav
@@ -14927,7 +14932,7 @@ pokenav_main_menu.s
 081c78b8 HideLeftHeaderSubmenuSprites HideLeftHeaderSubmenuSprites
 081c78f4 MoveLeftHeader MoveLeftHeader
 081c7924 SpriteCB_MoveLeftHeader SpriteCB_MoveLeftHeader
-pokenav_match_call_ui.s
+src/pokenav_list.c
 081c797c CreatePokenavList CreatePokenavList
 081c79cc sub_081C79CC_jp IsCreatePokenavListTaskActive
 081c79dc DestroyPokenavList DestroyPokenavList
@@ -14977,7 +14982,7 @@ pokenav_match_call_ui.s
 081c88fc PokenavList_ToggleVerticalArrows PokenavList_ToggleVerticalArrows
 081c8914 InitPokenavListWindowState InitPokenavListWindowState
 081c8960 pokenav_match_call_ui.s CopyPokenavListMenuTemplate
-pokenav_unk_1.s
+src/pokenav_menu_handler.c
 081c8a14 GetPokenavMainMenuType GetPokenavMainMenuType
 081c8a44 PokenavCallback_Init_MainMenuCursorOnMap PokenavCallback_Init_MainMenuCursorOnMap
 081c8a78 sub_081C8A78_jp PokenavCallback_Init_MainMenuCursorOnMatchCall
@@ -15005,7 +15010,7 @@ pokenav_unk_1.s
 081c9050 GetPokenavCursorPos GetPokenavCursorPos
 081c9060 sub_081C9060_jp GetCurrentMenuItemId
 081c9070 sub_081C9070_jp GetHelpBarTextId
-pokenav_unk_2.s
+src/pokenav_menu_handler_gfx.c
 081c9080 sub_081C9080_jp AreAnyTrainerRematchesNearby
 081c90d0 sub_081C90D0_jp OpenPokenavMenuInitial
 081c90ec OpenPokenavMenuNotInitial OpenPokenavMenuNotInitial
@@ -15062,7 +15067,7 @@ pokenav_unk_2.s
 081ca198 Task_CurrentMenuOptionGlow Task_CurrentMenuOptionGlow
 081ca1e8 SetMenuOptionGlow SetMenuOptionGlow
 081ca288 sub_081CA288 ResetBldCnt_
-pokenav_unk_3.s
+src/pokenav_match_call_list.c
 081ca294 PokenavCallback_Init_MatchCall PokenavCallback_Init_MatchCall
 081ca2d0 sub_081CA2D0_jp GetMatchCallCallback
 081ca2e4 sub_081CA2E4_jp FreeMatchCallSubstruct1
@@ -15092,7 +15097,7 @@ pokenav_unk_3.s
 081ca8cc sub_081CA8CC GetIndexDeltaOfNextCheckPageUp
 081ca910 pokenav_unk_3.s HasRematchEntry
 081ca974 ShouldDoNearbyMessage ShouldDoNearbyMessage
-pokenav_unk_4.s
+src/pokenav_match_call_gfx.c
 081caa04 OpenMatchCall OpenMatchCall
 081caa40 CreateMatchCallLoopedTask CreateMatchCallLoopedTask
 081caa70 sub_081CAA70_jp IsMatchCallLoopedTaskActive
@@ -15157,6 +15162,7 @@ pokenav_unk_4.s
 081cbb80 WaitForTrainerPic WaitForTrainerPic
 081cbb94 SpriteCB_TrainerPicSlideOnscreen SpriteCB_TrainerPicSlideOnscreen
 081cbbf8 SpriteCB_TrainerPicSlideOffscreen SpriteCB_TrainerPicSlideOffscreen
+src/pokenav_region_map.c
 081cbc28 PokenavCallback_Init_RegionMap PokenavCallback_Init_RegionMap
 081cbc78 FreeRegionMapSubstruct1 FreeRegionMapSubstruct1
 081cbca8 sub_081CBCA8 GetRegionMapCallback
@@ -15194,6 +15200,7 @@ pokenav_unk_4.s
 081cc634 pokenav_unk_4.s SpriteCB_CityZoomText
 081cc6b8 sub_081CC6B8 UpdateCityZoomTextPosition
 081cc6e4 SetCityZoomTextInvisibility SetCityZoomTextInvisibility
+src/pokenav_conditions.c
 081cc718 sub_081CC718 PokenavCallback_Init_ConditionGraph_Party
 081cc764 sub_081CC764 PokenavCallback_Init_ConditionGraph_Search
 081cc7b0 GetConditionGraphMenuCallback GetConditionGraphMenuCallback
@@ -15226,6 +15233,7 @@ pokenav_unk_4.s
 081cd4bc sub_081CD4BC IsConditionMenuSearchMode
 081cd4dc TryGetMonMarkId TryGetMonMarkId
 081cd510 GetNumConditionMonSparkles GetNumConditionMonSparkles
+src/pokenav_conditions_gfx.c
 081cd534 OpenConditionGraphMenu OpenConditionGraphMenu
 081cd58c CreateConditionGraphMenuLoopedTask CreateConditionGraphMenuLoopedTask
 081cd5c4 sub_081CD5C4 IsSearchResultLoopedTaskActive
@@ -15255,6 +15263,7 @@ pokenav_unk_4.s
 081ce5c4 DoConditionGraphEnterTransition DoConditionGraphEnterTransition
 081ce5fc sub_081CE5FC DoConditionGraphExitTransition
 081ce648 GetMonMarkingsData GetMonMarkingsData
+src/pokenav_conditions_search_results.c
 081ce670 PokenavCallback_Init_ConditionSearch PokenavCallback_Init_ConditionSearch
 081ce6cc PokenavCallback_Init_ReturnToMonSearchList PokenavCallback_Init_ReturnToMonSearchList
 081ce710 sub_081CE710 GetConditionSearchResultsCallback
@@ -15292,6 +15301,7 @@ pokenav_unk_4.s
 081ceee8 pokenav_unk_4.s PrintSearchResultListMenuItems
 081cef4c sub_081CEF4C CreateSearchResultsList
 081cefa0 pokenav_unk_4.s BufferSearchMonListItem
+src/pokenav_ribbons_list.c
 081cf090 PokenavCallback_Init_MonRibbonList PokenavCallback_Init_MonRibbonList
 081cf0d8 PokenavCallback_Init_RibbonsMonListFromSummary PokenavCallback_Init_RibbonsMonListFromSummary
 081cf108 sub_081CF108 GetRibbonsMonListCallback
@@ -15329,7 +15339,7 @@ pokenav_unk_4.s
 081cf95c pokenav_unk_4.s AddRibbonsMonListWindow
 081cf9a4 sub_081CF9A4 CreateRibbonMonsList
 081cf9f8 pokenav_unk_4.s BufferRibbonMonInfoText
-pokenav_unk_10.s
+src/pokenav_ribbons_summary.c
 081cfb00 PokenavCallback_Init_RibbonsSummaryMenu PokenavCallback_Init_RibbonsSummaryMenu
 081cfb50 sub_081CFB50_jp GetRibbonsSummaryMenuCallback
 081cfb68 FreeRibbonsSummaryScreen1 FreeRibbonsSummaryScreen1
@@ -15386,7 +15396,7 @@ pokenav_unk_10.s
 081d0c1c ZoomOutSelectedRibbon ZoomOutSelectedRibbon
 081d0c40 IsRibbonAnimating IsRibbonAnimating
 081d0c54 SpriteCB_WaitForRibbonAnimation SpriteCB_WaitForRibbonAnimation
-pokenav_match_call_data.s
+src/pokenav_match_call_data.c
 081d0c90 pokenav_match_call_data.s MatchCallGetFunctionIndex
 081d0cd8 GetTrainerIdxByRematchIdx GetTrainerIdxByRematchIdx
 081d0ce8 GetRematchIdxByTrainerIdx GetRematchIdxByTrainerIdx
@@ -15439,7 +15449,7 @@ pokenav_match_call_data.s
 081d12cc MatchCall_GetOverrideFacilityClass MatchCall_GetOverrideFacilityClass
 081d12f4 sub_081D12F4_jp MatchCall_HasRematchId
 081d131c SetMatchCallRegisteredFlag SetMatchCallRegisteredFlag
-menu_specialized.s
+src/menu_specialized.c
 081d1340 MailboxMenu_Alloc MailboxMenu_Alloc
 081d1380 menu_specialized.s MailboxMenu_AddWindow
 081d13b4 MailboxMenu_RemoveWindow MailboxMenu_RemoveWindow
@@ -15494,7 +15504,7 @@ menu_specialized.s
 081d2c70 DrawLevelUpWindowPg1 DrawLevelUpWindowPg1
 081d2db4 DrawLevelUpWindowPg2 DrawLevelUpWindowPg2
 081d2eb8 GetMonLevelUpWindowStats GetMonLevelUpWindowStats
-ereader_helpers.s
+src/ereader_helpers.c
 081d2f00 GetTrainerHillUnkVal GetTrainerHillUnkVal
 081d2f28 Struct_Unk81D38FC_ValidateChecksum ValidateTrainerChecksum
 081d2f4c EReader_IsReceivedDataValid ValidateTrainerHillData
@@ -15521,7 +15531,7 @@ ereader_helpers.s
 081d3820 EReaderHelper_SaveRegsState EReaderHelper_SaveRegsState
 081d3874 EReaderHelper_RestoreRegsState EReaderHelper_RestoreRegsState
 081d38b8 EReaderHelper_ClearSendRecvMgr EReaderHelper_ClearSendRecvMgr
-faraway_island.s
+src/faraway_island.c
 081d38d8 GetMewObjectEventId GetMewObjectEventId
 081d38fc GetMewMoveDirection GetMewMoveDirection
 081d3eb4 CanMewWalkToCoords CanMewMoveToCoords
@@ -15537,7 +15547,7 @@ faraway_island.s
 081d431c ShouldMewMoveSouth ShouldMewMoveSouth
 081d4360 ShouldMewMoveWest ShouldMewMoveWest
 081d43a4 GetRandomMewDirectionCandidate GetRandomMewDirectionCandidate
-ereader_screen.s
+src/ereader_screen.c
 081d43d0 EReader_Load EReader_Load
 081d4438 EReader_Reset EReader_Reset
 081d4468 EReader_Transfer EReader_Transfer
@@ -15549,7 +15559,7 @@ ereader_screen.s
 081d46dc ereader_screen.s ResetTimer
 081d46e4 UpdateTimer UpdateTimer
 081d4704 Task_EReader Task_EReader
-trainer_hill.s
+src/trainer_hill.c
 081d4b14 CallTrainerHillFunction CallTrainerHillFunction
 081d4b3c trainer_hill.s ResetTrainerHillResults
 081d4b80 GetFloorId GetFloorId
@@ -15608,7 +15618,7 @@ trainer_hill.s
 081d5f08 GetChallengeWon GetChallengeWon
 081d5f40 sub_081D5F40_jp GetPrizeListId
 081d5f98 trainer_hill.s sub_081D5F98_jp
-rayquaza_scene.s
+src/rayquaza_scene.c
 081d605c DoRayquazaScene DoRayquazaScene
 081d60b0 CB2_InitRayquazaScene CB2_InitRayquazaScene
 081d610c rayquaza_scene.s CB2_RayquazaScene
@@ -15681,7 +15691,7 @@ rayquaza_scene.s
 081d911c SpriteCB_ChasesAway_RayquazaFloat SpriteCB_ChasesAway_RayquazaFloat
 081d91a4 ChasesAway_SetRayquazaAnim ChasesAway_SetRayquazaAnim
 081d91f0 Task_ChasesAway_AnimateRing Task_ChasesAway_AnimateRing
-walda_phrase.s
+src/walda_phrase.c
 081d92f8 TryBufferWaldaPhrase TryBufferWaldaPhrase
 081d9320 DoWaldaNamingScreen DoWaldaNamingScreen
 081d9358 CB2_HandleGivenWaldaPhrase CB2_HandleGivenWaldaPhrase
@@ -15694,9 +15704,9 @@ walda_phrase.s
 081d960c SetWallpaperDataBit SetWallpaperDataBit
 081d9624 walda_phrase.s sub_081D9624_jp
 081d9640 SetWallpaperDataFromLetter SetWallpaperDataFromLetter
+src/contest_link_util.c
 081d9690 Task_LinkContest_StartCommunicationEm Task_LinkContest_StartCommunicationEm
 081d97c0 GetLetterTableId Task_LinkContest_StartCommunicateRngEm
-contest_link_81D9DE4.s
 081d97dc sub_081D97DC_jp Task_LinkContest_StartCommunicateLeaderIdsEm
 081d97f8 sub_081D97F8_jp Task_LinkContest_StartCommunicateCategoryEm
 081d9814 Task_LinkContest_SetUpContestEm Task_LinkContest_SetUpContestEm
@@ -15707,11 +15717,11 @@ contest_link_81D9DE4.s
 081d9b78 Task_LinkContest_CommunicateLeaderIdsEm Task_LinkContest_CommunicateLeaderIdsEm
 081d9c48 Task_LinkContest_CommunicateCategoryEm Task_LinkContest_CommunicateCategoryEm
 081d9d18 contest_link_81D9DE4.s sub_081D9D18_jp
-gym_leader_rematch.s
+src/gym_leader_rematch.c
 081d9dcc UpdateGymLeaderRematch UpdateGymLeaderRematch
 081d9e24 UpdateGymLeaderRematchFromArray UpdateGymLeaderRematchFromArray
 081d9f1c GetRematchIndex GetRematchIndex
-unk_transition.s
+src/battle_transition_frontier.c
 081d9f50 LoadLogoGfx LoadLogoGfx
 081d9f9c CreateSlidingLogoCircleSprite CreateSlidingLogoCircleSprite
 081da098 unk_transition.s sub_081DA098_jp
