@@ -1,10 +1,9 @@
 #include "global.h"
+#include "bard_music.h"
 #include "m4a.h"
 #include "gba/m4a_internal.h"
 
-// JP-only word voice helpers (no US pokeemerald counterpart): the old man
-// in Mauville reads word data out of the JP ROM tables below, which are
-// bound via ld aliases.
+// Japanese lyrics use a single phoneme table indexed by character.
 struct WordPhoneme
 {
     s16 phoneme;
@@ -21,11 +20,93 @@ struct WordInfo
     s16 field1C; // retry counter
 };
 
-#define BARD_MUSIC_DATA __attribute__((section(".rodata.bard_music_data"), aligned(1)))
+#define PITCH_END 0x1800
 
-#include "data/bard_music/jp_word_voice.h"
+static const s16 sPitch1_0[] = { -0x300, PITCH_END };
+static const s16 sPitch1_1[] = { 0x0900, PITCH_END };
+static const s16 sPitch1_2[] = { 0x0100, PITCH_END };
+static const s16 sPitch1_3[] = { 0x0400, PITCH_END };
+static const s16 sPitch1_4[] = { 0x0b00, PITCH_END };
 
-#undef BARD_MUSIC_DATA
+static const s16 sPitch2_0[] = { -0x300, -0x100, PITCH_END };
+static const s16 sPitch2_1[] = { -0x300, 0x0200, PITCH_END };
+static const s16 sPitch2_2[] = { 0x0200, 0x0400, PITCH_END };
+static const s16 sPitch2_3[] = { 0x0600, 0x0800, PITCH_END };
+static const s16 sPitch2_4[] = { 0x0900, 0x0800, PITCH_END };
+
+static const s16 sPitch3_0[] = { -0x300, -0x100, -0x300, PITCH_END };
+static const s16 sPitch3_1[] = { 0x0400, -0x300, 0x0400, PITCH_END };
+static const s16 sPitch3_2[] = { 0x0900, 0x0800, 0x0600, PITCH_END };
+static const s16 sPitch3_3[] = { 0x0100, 0x0200, 0x0400, PITCH_END };
+static const s16 sPitch3_4[] = { 0x0600, 0x1000, 0x0d00, PITCH_END };
+
+static const s16 sPitch4_0[] = { 0x0400, 0x0900, 0x0400, 0x0900, PITCH_END };
+static const s16 sPitch4_1[] = { 0x0900, 0x0400, 0x0d00, 0x0400, PITCH_END };
+static const s16 sPitch4_2[] = { 0x0100, 0x0200, 0x0400, 0x0600, PITCH_END };
+static const s16 sPitch4_3[] = { 0x0800, 0x0600, 0x0400, 0x0200, PITCH_END };
+static const s16 sPitch4_4[] = { 0x0f00, 0x0d00, 0x0b00, 0x0a00, PITCH_END };
+
+static const s16 sPitch5_0[] = { -0x300, -0x100, 0x0100, 0x0200, 0x0400, PITCH_END };
+static const s16 sPitch5_1[] = { 0x0900, 0x0800, 0x0600, 0x0400, 0x0200, PITCH_END };
+static const s16 sPitch5_2[] = { 0x0100, 0x0400, 0x0900, 0x0400, 0x0100, PITCH_END };
+static const s16 sPitch5_3[] = { 0x0900, 0x0400, 0x0900, 0x0400, -0x300, PITCH_END };
+static const s16 sPitch5_4[] = { 0x0b00, 0x0800, 0x0400, 0x0400, 0x0600, PITCH_END };
+
+static const s16 sPitch6_0[] = { -0x300, -0x100, 0x0100, 0x0200, 0x0400, 0x0600, PITCH_END };
+static const s16 sPitch6_1[] = { 0x0800, 0x0600, 0x0400, 0x0200, 0x0100, -0x100, PITCH_END };
+static const s16 sPitch6_2[] = { 0x0100, 0x0200, 0x0400, 0x0100, 0x0200, 0x1000, PITCH_END };
+static const s16 sPitch6_3[] = { 0x0400, -0x300, 0x0900, 0x0400, 0x0900, 0x0400, PITCH_END };
+static const s16 sPitch6_4[] = { 0x0800, 0x0900, 0x0800, 0x0900, 0x0800, 0x0900, PITCH_END };
+
+static const s16 sPitch7_0[] = { 0x0200, 0x0100, 0x0200, 0x0100, 0x0200, 0x0400, 0x0200, PITCH_END };
+static const s16 sPitch7_1[] = { 0x0100, 0x0100, -0x100, -0x100, -0x300, 0x0400, -0x300, PITCH_END };
+static const s16 sPitch7_2[] = { 0x0800, 0x0900, 0x0b00, 0x0d00, 0x0e00, 0x0d00, 0x0b00, PITCH_END };
+static const s16 sPitch7_3[] = { 0x0800, 0x0600, 0x0400, 0x0200, 0x0d00, 0x0b00, 0x0900, PITCH_END };
+static const s16 sPitch7_4[] = { 0x0300, 0x0400, 0x0600, 0x0800, 0x0700, 0x0800, 0x0400, PITCH_END };
+
+static const s16 *const sPitchTables[NUM_BARD_PITCH_TABLES_PER_SIZE * 7] = {
+    sPitch1_0, sPitch1_1, sPitch1_2, sPitch1_3, sPitch1_4,
+    sPitch2_0, sPitch2_1, sPitch2_2, sPitch2_3, sPitch2_4,
+    sPitch3_0, sPitch3_1, sPitch3_2, sPitch3_3, sPitch3_4,
+    sPitch4_0, sPitch4_1, sPitch4_2, sPitch4_3, sPitch4_4,
+    sPitch5_0, sPitch5_1, sPitch5_2, sPitch5_3, sPitch5_4,
+    sPitch6_0, sPitch6_1, sPitch6_2, sPitch6_3, sPitch6_4,
+    sPitch7_0, sPitch7_1, sPitch7_2, sPitch7_3, sPitch7_4
+};
+
+const struct WordPhoneme sWordPhonemes[] =
+{
+    { -2, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 },
+    { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 },
+    { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 },
+    { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 },
+    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 27, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 },
+    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 29, 0x0100 }, { 30, 0x0100 }, { 25, 0x00C0 },
+    { 26, 0x00C0 }, { 27, 0x00C0 }, { 28, 0x00C0 }, { 29, 0x00C0 }, { 25, 0x00C0 }, { 27, 0x00C0 }, { 29, 0x00C0 }, { 25, 0x0100 },
+    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 },
+    { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 },
+    { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 },
+    { -2, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 },
+    { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 },
+    { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 },
+    { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 },
+    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 27, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 },
+    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 29, 0x0100 }, { 30, 0x0100 }, { 25, 0x00C0 },
+    { 26, 0x00C0 }, { 27, 0x00C0 }, { 28, 0x00C0 }, { 29, 0x00C0 }, { 25, 0x00C0 }, { 27, 0x00C0 }, { 29, 0x00C0 }, { 25, 0x0100 },
+    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 },
+    { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 },
+    { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 },
+    { -2, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 29, 0x0100 }, { 29, 0x0100 },
+    { 25, 0x0100 }, { 25, 0x0100 }, { 27, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -1, 0x0100 }, { -2, 0x0100 },
+    { 0, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { 25, 0x0100 },
+    { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 },
+    { 28, 0x0100 }, { 26, 0x0100 }, { 28, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 },
+    { 28, 0x0100 }, { 29, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 },
+    { 27, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 },
+    { 26, 0x0100 }, { 26, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 28, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 },
+    { 28, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 },
+    { 26, 0x0100 }, { 27, 0x0100 }, { 27, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { -2, 0x0100 },
+};
 
 void CalcWordPitch(struct WordInfo *word, u16 pitch, u16 volume)
 {
@@ -98,7 +179,7 @@ void GetWordSounds(struct WordInfo *word)
         const s16 *soundData;
 
         m4aMPlayVolumeControl(&gMPlayInfo_SE1, TRACKS_ALL, word->field14);
-        soundData = sWordSounds[word->field18 * 5 + word->field1A];
+        soundData = sPitchTables[word->field18 * NUM_BARD_PITCH_TABLES_PER_SIZE + word->field1A];
         pitch = soundData[word->field16];
         m4aMPlayPitchControl(&gMPlayInfo_SE1, TRACKS_ALL, pitch);
     }

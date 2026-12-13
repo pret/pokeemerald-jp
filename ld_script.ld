@@ -1144,7 +1144,7 @@ SECTIONS {
         src/clear_save_data_screen.o(.rodata.clear_save_data_screen_data);
         src/intro_credits_graphics.o(.rodata.intro_credits_graphics_data);
         src/evolution_graphics.o(.rodata.evolution_sparkle_data);
-        src/bard_music.o(.rodata.bard_music_data);
+        src/bard_music.o(.rodata);
         src/battle_tv.o(.rodata);
         src/pokemon_animation.o(.rodata.pokemon_animation_species_to_back_anim_set);
         src/pokemon_animation.o(.rodata.pokemon_animation_yellow_flash_data);
