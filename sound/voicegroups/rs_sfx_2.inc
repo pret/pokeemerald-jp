@@ -1,4 +1,3 @@
-@ JP keeps its original sample binding and waveform order.
 voice_group rs_sfx_2
 	voice_directsound_no_resample 60, 0, DirectSoundWaveData_bicycle_bell, 255, 249, 0, 165
 	voice_directsound_reverse 60, 0, DirectSoundWaveData_bicycle_bell, 255, 0, 255, 165
@@ -64,7 +63,7 @@ voice_group rs_sfx_2
 	voice_directsound 60, 0, DirectSoundWaveData_sc88pro_french_horn_72, 11, 242, 0, 127
 	voice_square_1_alt 60, 0, 0, 2, 4, 6, 0, 0
 	voice_directsound 60, 0, DirectSoundWaveData_unknown_11, 255, 255, 255, 127
-	voice_directsound 60, 0, DirectSoundWaveData_sc88pro_accordion_duplicate, 255, 0, 255, 165
+	voice_directsound 60, 0, DirectSoundWaveData_sc88pro_accordion, 255, 0, 255, 165
 	voice_directsound 60, 0, DirectSoundWaveData_unused_sc55_tom, 255, 0, 255, 165
 	voice_noise_alt 60, 0, 0, 5, 7, 15, 1
 	voice_directsound 60, 0, DirectSoundWaveData_sc88pro_square_wave, 128, 242, 0, 165

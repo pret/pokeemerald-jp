@@ -151,16 +151,22 @@ $(C_BUILDDIR)/libisagbprn_a.o: CPPFLAGS += -DLIBISAGBPRN_PART_A
 $(C_BUILDDIR)/libisagbprn_putc.o: CPPFLAGS += -DLIBISAGBPRN_PART_PUTC
 $(C_BUILDDIR)/libisagbprn_b.o: CPPFLAGS += -DLIBISAGBPRN_PART_B
 
-SONG_SUBDIR := sound/songs/midi
+SONG_SUBDIR := sound/songs
+MID_SUBDIR := $(SONG_SUBDIR)/midi
+SONG_BUILDDIR = $(OBJ_DIR)/$(SONG_SUBDIR)
+MID_BUILDDIR = $(OBJ_DIR)/$(MID_SUBDIR)
 SONG_SRCS := $(wildcard $(SONG_SUBDIR)/*.s)
-SONG_OBJS := $(patsubst $(SONG_SUBDIR)/%.s,$(OBJ_DIR)/sound/songs/midi/%.o,$(SONG_SRCS))
+SONG_OBJS := $(patsubst $(SONG_SUBDIR)/%.s,$(SONG_BUILDDIR)/%.o,$(SONG_SRCS))
+
+MID_SRCS := $(wildcard $(MID_SUBDIR)/*.mid)
+MID_OBJS := $(patsubst $(MID_SUBDIR)/%.mid,$(MID_BUILDDIR)/%.o,$(MID_SRCS))
 
 DATA_ASM_SUBDIR := data
 DATA_ASM_BUILDDIR = $(OBJ_DIR)/$(DATA_ASM_SUBDIR)
 DATA_ASM_SRCS := $(wildcard $(DATA_ASM_SUBDIR)/*.s)
 DATA_ASM_OBJS := $(patsubst $(DATA_ASM_SUBDIR)/%.s,$(DATA_ASM_BUILDDIR)/%.o,$(DATA_ASM_SRCS))
 
-OBJFILE := $(AS_OBJS) $(C_ASM_OBJS) $(C_OBJECTS) $(SONG_OBJS) $(DATA_ASM_OBJS)
+OBJFILE := $(AS_OBJS) $(C_ASM_OBJS) $(C_OBJECTS) $(SONG_OBJS) $(MID_OBJS) $(DATA_ASM_OBJS)
 OBJFILE_REL := $(patsubst $(OBJ_DIR)/%,%,$(OBJFILE))
 NAME := pokeemerald_jp
 ROM := $(NAME).gba
@@ -242,11 +248,7 @@ $(C_ASM_PREPROC_OBJS): $(OBJ_DIR)/src/%.o: $(C_SUBDIR)/%.s Makefile $(PREPROC) c
 	@mkdir -p $(dir $@)
 	@set -o pipefail; $(PREPROC) -i $< charmap.txt < $< | $(AS) $(ASFLAGS) --MD $(@:.o=.d) -o $@ -
 
-$(OBJ_DIR)/sound/songs/midi/%.o: $(SONG_SUBDIR)/%.s Makefile
-	@mkdir -p $(dir $@)
-	$(AS) $(ASFLAGS) --MD $(@:.o=.d) -o $@ $<
-
-ASM_DEPFILES := $(AS_OBJS:.o=.d) $(C_ASM_OBJS:.o=.d) $(SONG_OBJS:.o=.d)
+ASM_DEPFILES := $(AS_OBJS:.o=.d) $(C_ASM_OBJS:.o=.d) $(SONG_OBJS:.o=.d) $(MID_OBJS:.o=.d)
 ifneq ($(NODEP),1)
 -include $(wildcard $(ASM_DEPFILES))
 endif

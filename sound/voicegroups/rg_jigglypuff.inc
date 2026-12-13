@@ -1,4 +1,3 @@
-@ JP keeps its original sample binding and waveform order.
 voice_group rg_jigglypuff
 	voice_keysplit_all voicegroup_frlg_drumset
 	voice_square_1 60, 0, 0, 2, 0, 0, 15, 0
@@ -21,7 +20,7 @@ voice_group rg_jigglypuff
 	voice_square_1 60, 0, 0, 2, 0, 0, 15, 0
 	voice_square_1 60, 0, 0, 2, 0, 0, 15, 0
 	voice_square_1 60, 0, 0, 2, 0, 0, 15, 0
-	voice_directsound 60, 0, DirectSoundWaveData_sc88pro_accordion_duplicate, 85, 137, 180, 204
+	voice_directsound 60, 0, DirectSoundWaveData_sc88pro_accordion, 85, 137, 180, 204
 	voice_square_1 60, 0, 0, 2, 0, 0, 15, 0
 	voice_square_1 60, 0, 0, 2, 0, 0, 15, 0
 	voice_square_1 60, 0, 0, 2, 0, 0, 15, 0

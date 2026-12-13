@@ -1,5 +1,3 @@
-@ JP retains its original waveform order and a localized Zangoose endpoint.
-@ unknown_jp_1 is a referenced JP PCM sample with no established instrument name.
 	.align 2
 DirectSoundWaveData_sc88pro_glockenspiel::
 	.incbin "sound/direct_sound_samples/sc88pro_glockenspiel.bin"
@@ -193,8 +191,8 @@ DirectSoundWaveData_sc88pro_trumpet_84::
 	.incbin "sound/direct_sound_samples/sc88pro_trumpet_84.bin"
 
 	.align 2
-DirectSoundWaveData_unknown_jp_1::
-	.incbin "sound/direct_sound_samples/unknown_jp_1.bin"
+DirectSoundWaveData_sc88pro_tuba_39:: @N.B.: These tuba samples are actually sampled at 36 and 48, then pitched up
+	.incbin "sound/direct_sound_samples/sc88pro_tuba_39.bin"
 
 	.align 2
 DirectSoundWaveData_sc88pro_tuba_51::
@@ -361,8 +359,8 @@ DirectSoundWaveData_unknown_11::
 	.incbin "sound/direct_sound_samples/unknown_11.bin"
 
 	.align 2
-DirectSoundWaveData_sc88pro_accordion_duplicate::
-	.incbin "sound/direct_sound_samples/sc88pro_accordion_duplicate.bin"
+DirectSoundWaveData_sc88pro_accordion::
+	.incbin "sound/direct_sound_samples/sc88pro_accordion.bin"
 
 	.align 2
 DirectSoundWaveData_unknown_12::
@@ -1957,8 +1955,8 @@ DirectSoundWaveData_sd90_special_scream_drive::
 	.incbin "sound/direct_sound_samples/sd90_special_scream_drive.bin"
 
 	.align 2
-DirectSoundWaveData_sc88pro_accordion::
-	.incbin "sound/direct_sound_samples/sc88pro_accordion.bin"
+DirectSoundWaveData_sc88pro_accordion_duplicate::
+	.incbin "sound/direct_sound_samples/sc88pro_accordion_duplicate.bin"
 
 	.align 2
 DirectSoundWaveData_steinway_b_piano::
