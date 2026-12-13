@@ -11,16 +11,6 @@
 #include "strings.h"
 #include "constants/characters.h"
 
-#define POKEBLOCK_FLAVOR_DATA __attribute__((section(".rodata.pokeblock_flavor_data")))
-#define POKEBLOCK_MENU_BG_DATA __attribute__((section(".rodata.pokeblock_menu_bg_data")))
-#define POKEBLOCK_NAME_TABLE_DATA __attribute__((section(".rodata.pokeblock_name_table_data")))
-#define POKEBLOCK_MENU_ACTION_DATA __attribute__((section(".rodata.pokeblock_menu_action_data")))
-#define POKEBLOCK_CASE_ANIM_DATA __attribute__((section(".rodata.pokeblock_case_anim_data")))
-#define POKEBLOCK_CASE_AFFINE_ANIM_DATA __attribute__((section(".rodata.pokeblock_case_affine_anim_data")))
-#define POKEBLOCK_CASE_GRAPHICS_DATA __attribute__((section(".rodata.pokeblock_case_graphics_data")))
-#define POKEBLOCK_CASE_FAVORITE_DATA __attribute__((section(".rodata.pokeblock_case_favorite_data")))
-#define POKEBLOCK_WINDOW_TEMPLATE_DATA __attribute__((section(".rodata.pokeblock_window_template_data")))
-
 #define TAG_POKEBLOCK_CASE 14800
 
 enum
@@ -58,7 +48,7 @@ void sub_08136BE8(void);
 void sub_08136CC4(void);
 void sub_08135FB4(void);
 
-const s8 gPokeblockFlavorCompatibilityTable[NUM_NATURES * FLAVOR_COUNT] POKEBLOCK_FLAVOR_DATA =
+const s8 gPokeblockFlavorCompatibilityTable[NUM_NATURES * FLAVOR_COUNT] =
 {
      // Spicy,  Dry, Sweet, Bitter, Sour
           0,      0,    0,     0,     0, // Hardy
@@ -88,9 +78,9 @@ const s8 gPokeblockFlavorCompatibilityTable[NUM_NATURES * FLAVOR_COUNT] POKEBLOC
           0,      0,    0,     0,     0  // Quirky
 };
 
-static const u8 sPokeblockFlavorCompatibilityTablePadding[3] POKEBLOCK_FLAVOR_DATA __attribute__((used)) = {0};
+static const u8 sPokeblockFlavorCompatibilityTablePadding[3] __attribute__((used)) = {0};
 
-static const struct BgTemplate sBgTemplatesForPokeblockMenu[] POKEBLOCK_MENU_BG_DATA =
+static const struct BgTemplate sBgTemplatesForPokeblockMenu[] =
 {
     {
         .bg = 0,
@@ -122,7 +112,7 @@ static const struct BgTemplate sBgTemplatesForPokeblockMenu[] POKEBLOCK_MENU_BG_
 };
 
 
-const u8 *const gPokeblockNames[] POKEBLOCK_NAME_TABLE_DATA =
+const u8 *const gPokeblockNames[] =
 {
     [PBLOCK_CLR_NONE]      = NULL,
     [PBLOCK_CLR_RED]       = gText_RedPokeblock,
@@ -141,7 +131,7 @@ const u8 *const gPokeblockNames[] POKEBLOCK_NAME_TABLE_DATA =
     [PBLOCK_CLR_GOLD]      = gText_GoldPokeblock,
 };
 
-static const struct MenuAction sPokeblockMenuActions[] POKEBLOCK_MENU_ACTION_DATA =
+static const struct MenuAction sPokeblockMenuActions[] =
 {
     [PKBL_USE_ON_FIELD]  = {gMenuText_Use, {(void (*)(u8))sub_08136AC0}},
     [PKBL_TOSS]          = {gMenuText_Toss, {(void (*)(u8))sub_08136B24}},
@@ -151,19 +141,19 @@ static const struct MenuAction sPokeblockMenuActions[] POKEBLOCK_MENU_ACTION_DAT
     [PKBL_GIVE_TO_LADY]  = {gMenuText_Give2, {(void (*)(u8))sub_08136E00}},
 };
 
-static const u8 sActionsOnField[] POKEBLOCK_MENU_ACTION_DATA = {PKBL_USE_ON_FIELD, PKBL_TOSS, PKBL_CANCEL};
-static const u8 sActionsInBattle[] POKEBLOCK_MENU_ACTION_DATA = {PKBL_USE_IN_BATTLE, PKBL_CANCEL};
-static const u8 sActionsOnPokeblockFeeder[] POKEBLOCK_MENU_ACTION_DATA = {PKBL_USE_ON_FEEDER, PKBL_CANCEL};
-static const u8 sActionsWhenGivingToLady[] POKEBLOCK_MENU_ACTION_DATA = {PKBL_GIVE_TO_LADY, PKBL_CANCEL};
-static const u8 sPokeblockMenuActionDataPadding[3] POKEBLOCK_MENU_ACTION_DATA = {0};
+static const u8 sActionsOnField[] = {PKBL_USE_ON_FIELD, PKBL_TOSS, PKBL_CANCEL};
+static const u8 sActionsInBattle[] = {PKBL_USE_IN_BATTLE, PKBL_CANCEL};
+static const u8 sActionsOnPokeblockFeeder[] = {PKBL_USE_ON_FEEDER, PKBL_CANCEL};
+static const u8 sActionsWhenGivingToLady[] = {PKBL_GIVE_TO_LADY, PKBL_CANCEL};
+static const u8 sPokeblockMenuActionDataPadding[3] = {0};
 
-static const struct YesNoFuncTable sTossYesNoFuncTable POKEBLOCK_CASE_ANIM_DATA =
+static const struct YesNoFuncTable sTossYesNoFuncTable =
 {
     (TaskFunc)sub_08136BE8,
     (TaskFunc)sub_08136CC4,
 };
 
-static const u8 sContestStatsMonData[] POKEBLOCK_CASE_ANIM_DATA =
+static const u8 sContestStatsMonData[] =
 {
     MON_DATA_COOL,
     MON_DATA_BEAUTY,
@@ -172,9 +162,9 @@ static const u8 sContestStatsMonData[] POKEBLOCK_CASE_ANIM_DATA =
     MON_DATA_TOUGH,
 };
 
-static const u8 sContestStatsMonDataPadding[3] POKEBLOCK_CASE_ANIM_DATA = {0};
+static const u8 sContestStatsMonDataPadding[3] = {0};
 
-static const struct OamData sOamData_PokeblockCase POKEBLOCK_CASE_ANIM_DATA =
+static const struct OamData sOamData_PokeblockCase =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -191,18 +181,18 @@ static const struct OamData sOamData_PokeblockCase POKEBLOCK_CASE_ANIM_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sSpriteAnim_PokeblockCase[] POKEBLOCK_CASE_ANIM_DATA =
+static const union AnimCmd sSpriteAnim_PokeblockCase[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_PokeblockCase[] POKEBLOCK_CASE_ANIM_DATA =
+static const union AnimCmd *const sSpriteAnimTable_PokeblockCase[] =
 {
     sSpriteAnim_PokeblockCase,
 };
 
-static const union AffineAnimCmd sAffineAnim_PokeblockCaseShake[] POKEBLOCK_CASE_AFFINE_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_PokeblockCaseShake[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, -2, 2),
     AFFINEANIMCMD_FRAME(0, 0, 2, 4),
@@ -211,25 +201,25 @@ static const union AffineAnimCmd sAffineAnim_PokeblockCaseShake[] POKEBLOCK_CASE
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_PokeblockCaseShake[] POKEBLOCK_CASE_AFFINE_ANIM_DATA =
+static const union AffineAnimCmd *const sAffineAnims_PokeblockCaseShake[] =
 {
     sAffineAnim_PokeblockCaseShake,
 };
 
-const struct CompressedSpriteSheet gPokeblockCase_SpriteSheet POKEBLOCK_CASE_GRAPHICS_DATA =
+const struct CompressedSpriteSheet gPokeblockCase_SpriteSheet =
 {
     .data = gMenuPokeblockDevice_Gfx,
     .size = 0x800,
     .tag = TAG_POKEBLOCK_CASE,
 };
 
-const struct CompressedSpritePalette gPokeblockCase_SpritePal POKEBLOCK_CASE_GRAPHICS_DATA =
+const struct CompressedSpritePalette gPokeblockCase_SpritePal =
 {
     .data = gMenuPokeblockDevice_Pal,
     .tag = TAG_POKEBLOCK_CASE,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_PokeblockCase POKEBLOCK_CASE_GRAPHICS_DATA =
+static const struct SpriteTemplate sSpriteTemplate_PokeblockCase =
 {
     .tileTag = TAG_POKEBLOCK_CASE,
     .paletteTag = TAG_POKEBLOCK_CASE,
@@ -240,16 +230,16 @@ static const struct SpriteTemplate sSpriteTemplate_PokeblockCase POKEBLOCK_CASE_
     .callback = SpriteCallbackDummy,
 };
 
-static const u8 sTextColor[3] POKEBLOCK_CASE_FAVORITE_DATA =
+static const u8 sTextColor[3] =
 {
     TEXT_COLOR_TRANSPARENT,
     TEXT_COLOR_DARK_GRAY,
     TEXT_COLOR_LIGHT_GRAY,
 };
 
-static const u8 sTextColorPadding[1] POKEBLOCK_CASE_FAVORITE_DATA = {0};
+static const u8 sTextColorPadding[1] = {0};
 
-static const struct Pokeblock sFavoritePokeblocksTable[FLAVOR_COUNT] POKEBLOCK_CASE_FAVORITE_DATA =
+static const struct Pokeblock sFavoritePokeblocksTable[FLAVOR_COUNT] =
 {
     [FLAVOR_SPICY]  = {PBLOCK_CLR_RED,    20,  0,  0,  0,  0, 20},
     [FLAVOR_DRY]    = {PBLOCK_CLR_BLUE,    0, 20,  0,  0,  0, 20},
@@ -258,7 +248,7 @@ static const struct Pokeblock sFavoritePokeblocksTable[FLAVOR_COUNT] POKEBLOCK_C
     [FLAVOR_SOUR]   = {PBLOCK_CLR_YELLOW,  0,  0,  0,  0, 20, 20},
 };
 
-static const struct WindowTemplate sWindowTemplates[] POKEBLOCK_WINDOW_TEMPLATE_DATA =
+static const struct WindowTemplate sWindowTemplates[] =
 {
     [WIN_TITLE] = {
         .bg = 0,
@@ -363,7 +353,7 @@ static const struct WindowTemplate sWindowTemplates[] POKEBLOCK_WINDOW_TEMPLATE_
 };
 
 // These remain visible to the JP naked routines until their C conversion.
-static const struct WindowTemplate sTossPkblockWindowTemplate POKEBLOCK_WINDOW_TEMPLATE_DATA =
+static const struct WindowTemplate sTossPkblockWindowTemplate =
 {
     .bg = 1,
     .tilemapLeft = 21,
@@ -374,7 +364,7 @@ static const struct WindowTemplate sTossPkblockWindowTemplate POKEBLOCK_WINDOW_T
     .baseBlock = 0x1C6,
 };
 
-static const struct ListMenuTemplate sPokeblockListMenuTemplate POKEBLOCK_WINDOW_TEMPLATE_DATA =
+static const struct ListMenuTemplate sPokeblockListMenuTemplate =
 {
     .items = NULL,
     .moveCursorFunc = (void (*)(s32, bool8, struct ListMenu *))sub_08135FB4,
@@ -396,15 +386,6 @@ static const struct ListMenuTemplate sPokeblockListMenuTemplate POKEBLOCK_WINDOW
     .cursorKind = CURSOR_INVISIBLE,
 };
 
-#undef POKEBLOCK_FLAVOR_DATA
-#undef POKEBLOCK_MENU_BG_DATA
-#undef POKEBLOCK_NAME_TABLE_DATA
-#undef POKEBLOCK_MENU_ACTION_DATA
-#undef POKEBLOCK_CASE_ANIM_DATA
-#undef POKEBLOCK_CASE_AFFINE_ANIM_DATA
-#undef POKEBLOCK_CASE_GRAPHICS_DATA
-#undef POKEBLOCK_CASE_FAVORITE_DATA
-#undef POKEBLOCK_WINDOW_TEMPLATE_DATA
 #undef POKEBLOCK_NAME_TEXT_DATA
 
 __attribute__((naked)) void sub_08135850(void)

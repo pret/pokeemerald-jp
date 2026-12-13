@@ -14,9 +14,7 @@ COMMON_DATA u8 gCanvasWidth = 0;
 COMMON_DATA u16 *gCanvasPalette = NULL;
 COMMON_DATA u16 gCanvasPaletteStart = 0;
 
-#define IMAGE_PROCESSING_EFFECTS_DATA __attribute__((section(".rodata.image_processing_effects"), aligned(4)))
 #include "data/pointillism_points.h"
-#undef IMAGE_PROCESSING_EFFECTS_DATA
 
 #define MAX_DIMENSION 64
 

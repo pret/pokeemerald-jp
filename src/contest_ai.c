@@ -1,8 +1,6 @@
 #include "global.h"
 #include "contest_ai.h"
 
-#define CONTEST_AI_DISPATCH_DATA __attribute__((section(".rodata.contest_ai_dispatch_data")))
-
 typedef void (*ContestAICmdFunc)(void);
 
 __attribute__((naked)) void ContestAI_ResetAI(u8 contestantAI)
@@ -6207,7 +6205,7 @@ __attribute__((naked)) void ContestAICmd_if_effect_in_user_moveset(void)
 }
 
 // JP: command IDs 0x00-0x87 dispatch through this table in ContestAI_DoAIProcessing.
-CONTEST_AI_DISPATCH_DATA const ContestAICmdFunc sContestAICmdTable[0x88] =
+const ContestAICmdFunc sContestAICmdTable[0x88] =
 {
     [0x00] = ContestAICmd_score,
     [0x01] = ContestAICmd_get_turn,

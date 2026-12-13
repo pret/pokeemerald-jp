@@ -35,16 +35,14 @@ struct BerryTagScreenStruct
     u16 unused;
 };
 
-// Address defined in ld_script_jp.txt (ABSOLUTE 0x0203B9C0).
 extern struct BerryTagScreenStruct *sBerryTag;
 #define BG_TILE 0x42
 #define tBerryY data[0]
 #define tBgOp data[1]
-#define BERRY_TAG_SCREEN_DATA __attribute__((section(".rodata.berry_tag_screen_data")))
 
 // These JP tables occupy 0x085CD068-0x085CD0DC in the original ROM.
 // Keep their source order and JP-specific window geometry byte-exact.
-static BERRY_TAG_SCREEN_DATA const struct BgTemplate sBackgroundTemplates[] =
+static const struct BgTemplate sBackgroundTemplates[] =
 {
     { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
     { .bg = 1, .charBaseIndex = 0, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 0 },
@@ -52,16 +50,16 @@ static BERRY_TAG_SCREEN_DATA const struct BgTemplate sBackgroundTemplates[] =
     { .bg = 3, .charBaseIndex = 0, .mapBaseIndex = 28, .screenSize = 0, .paletteMode = 0, .priority = 3, .baseTile = 0 },
 };
 
-static BERRY_TAG_SCREEN_DATA const u16 sFontPalette[] =
+static const u16 sFontPalette[] =
 INCGFX_U16("graphics/bag/berry_tag_screen.pal", ".gbapal");
 
-static BERRY_TAG_SCREEN_DATA const u8 sTextColors[2][3] =
+static const u8 sTextColors[2][3] =
 {
     { 0, 2, 3 },
     { 15, 14, 13 },
 };
 
-static BERRY_TAG_SCREEN_DATA const struct WindowTemplate sWindowTemplates[] =
+static const struct WindowTemplate sWindowTemplates[] =
 {
     { .bg = 1, .tilemapLeft = 11, .tilemapTop = 4, .width = 7, .height = 2, .paletteNum = 15, .baseBlock = 69 },
     { .bg = 1, .tilemapLeft = 11, .tilemapTop = 7, .width = 15, .height = 4, .paletteNum = 15, .baseBlock = 83 },
@@ -70,7 +68,7 @@ static BERRY_TAG_SCREEN_DATA const struct WindowTemplate sWindowTemplates[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-static BERRY_TAG_SCREEN_DATA const u8 *const sBerryFirmnessStrings[] =
+static const u8 *const sBerryFirmnessStrings[] =
 {
     gBerryFirmnessString_VerySoft,
     gBerryFirmnessString_Soft,

@@ -24,8 +24,6 @@
 #include "window.h"
 #include "constants/rgb.h"
 
-#define POKEBLOCK_FEED_DATA __attribute__((section(".rodata.pokeblock_feed_data")))
-
 void SpriteCB_ThrownPokeblock(struct Sprite *sprite);
 void sub_0817A320(struct Sprite *sprite);
 void sub_0817A484(void);
@@ -65,141 +63,6 @@ extern void PlayCry_Normal(u16 species, s8 pan);
 #define sSpeed data[0]
 #define sAccel data[1]
 #define sSpecies data[2]
-
-// - 1 excludes PBLOCK_CLR_NONE.
-static const u32 *const sPokeblocksPals[] POKEBLOCK_FEED_DATA =
-{
-    [PBLOCK_CLR_RED - 1]       = gPokeblockRed_Pal,
-    [PBLOCK_CLR_BLUE - 1]      = gPokeblockBlue_Pal,
-    [PBLOCK_CLR_PINK - 1]      = gPokeblockPink_Pal,
-    [PBLOCK_CLR_GREEN - 1]     = gPokeblockGreen_Pal,
-    [PBLOCK_CLR_YELLOW - 1]    = gPokeblockYellow_Pal,
-    [PBLOCK_CLR_PURPLE - 1]    = gPokeblockPurple_Pal,
-    [PBLOCK_CLR_INDIGO - 1]    = gPokeblockIndigo_Pal,
-    [PBLOCK_CLR_BROWN - 1]     = gPokeblockBrown_Pal,
-    [PBLOCK_CLR_LITE_BLUE - 1] = gPokeblockLiteBlue_Pal,
-    [PBLOCK_CLR_OLIVE - 1]     = gPokeblockOlive_Pal,
-    [PBLOCK_CLR_GRAY - 1]      = gPokeblockGray_Pal,
-    [PBLOCK_CLR_BLACK - 1]     = gPokeblockBlack_Pal,
-    [PBLOCK_CLR_WHITE - 1]     = gPokeblockWhite_Pal,
-    [PBLOCK_CLR_GOLD - 1]      = gPokeblockGold_Pal,
-};
-
-static const union AffineAnimCmd sAffineAnim_Still[] POKEBLOCK_FEED_DATA =
-{
-    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd *const sSpriteAffineAnimTable_MonNoFlip[] POKEBLOCK_FEED_DATA =
-{
-    sAffineAnim_Still,
-};
-
-static const union AffineAnimCmd sAffineAnim_PokeblockCase_ThrowFromVertical[] POKEBLOCK_FEED_DATA =
-{
-    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 0, 8),
-    AFFINEANIMCMD_FRAME(0, 0, 16, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 16, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 16, 1),
-    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd sAffineAnim_PokeblockCase_ThrowFromHorizontal[] POKEBLOCK_FEED_DATA =
-{
-    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 0, 8),
-    AFFINEANIMCMD_FRAME(0, 0, -16, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -16, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -16, 1),
-    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_END,
-};
-
-static const union AffineAnimCmd *const sAffineAnims_PokeblockCase_Still[] POKEBLOCK_FEED_DATA =
-{
-    sAffineAnim_Still,
-};
-
-static const union AffineAnimCmd *const sAffineAnims_PokeblockCase_ThrowFromVertical[] POKEBLOCK_FEED_DATA =
-{
-    sAffineAnim_PokeblockCase_ThrowFromVertical,
-};
-
-static const union AffineAnimCmd *const sAffineAnims_PokeblockCase_ThrowFromHorizontal[] POKEBLOCK_FEED_DATA =
-{
-    sAffineAnim_PokeblockCase_ThrowFromHorizontal,
-};
-
-static const struct OamData sOamData_Pokeblock POKEBLOCK_FEED_DATA =
-{
-    .y = 0,
-    .affineMode = ST_OAM_AFFINE_DOUBLE,
-    .objMode = ST_OAM_OBJ_NORMAL,
-    .mosaic = FALSE,
-    .bpp = ST_OAM_4BPP,
-    .shape = SPRITE_SHAPE(8x8),
-    .x = 0,
-    .matrixNum = 0,
-    .size = SPRITE_SIZE(8x8),
-    .tileNum = 0,
-    .priority = 1,
-    .paletteNum = 0,
-    .affineParam = 0,
-};
-
-static const union AnimCmd sAnim_Pokeblock[] POKEBLOCK_FEED_DATA =
-{
-    ANIMCMD_FRAME(0, 0),
-    ANIMCMD_END,
-};
-
-static const union AnimCmd *const sAnims_Pokeblock[] POKEBLOCK_FEED_DATA =
-{
-    sAnim_Pokeblock,
-};
-
-static const union AffineAnimCmd sAffineAnim_Pokeblock[] POKEBLOCK_FEED_DATA =
-{
-    AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_FRAME(-8, -8, 0, 1),
-    AFFINEANIMCMD_JUMP(1),
-};
-
-static const union AffineAnimCmd *const sAffineAnims_Pokeblock[] POKEBLOCK_FEED_DATA =
-{
-    sAffineAnim_Pokeblock,
-};
-
-static const struct CompressedSpriteSheet sSpriteSheet_Pokeblock POKEBLOCK_FEED_DATA =
-{
-    .data = gPokeblock_Gfx,
-    .size = 0x20,
-    .tag = TAG_POKEBLOCK,
-};
-
-static const struct SpriteTemplate sSpriteTemplate_Pokeblock POKEBLOCK_FEED_DATA =
-{
-    .tileTag = TAG_POKEBLOCK,
-    .paletteTag = TAG_POKEBLOCK,
-    .oam = &sOamData_Pokeblock,
-    .anims = sAnims_Pokeblock,
-    .images = NULL,
-    .affineAnims = sAffineAnims_Pokeblock,
-    .callback = SpriteCB_ThrownPokeblock,
-};
-
-#undef POKEBLOCK_FEED_DATA
 
 enum
 {
@@ -290,9 +153,7 @@ struct PokeblockFeed
 #define ANIM_CAREFUL (ANIM_SASSY + 1)
 #define ANIM_QUIRKY  (ANIM_CAREFUL + 5)
 
-#define POKEBLOCK_FEED_ANIM_DATA __attribute__((section(".rodata.pokeblock_feed_anim_data")))
-
-static const u8 sNatureToMonPokeblockAnim[NUM_NATURES][2] POKEBLOCK_FEED_ANIM_DATA =
+static const u8 sNatureToMonPokeblockAnim[NUM_NATURES][2] =
 {
     [NATURE_HARDY]   = { ANIM_HARDY,   AFFINE_NONE },
     [NATURE_LONELY]  = { ANIM_LONELY,  AFFINE_NONE },
@@ -335,7 +196,7 @@ static const u8 sNatureToMonPokeblockAnim[NUM_NATURES][2] POKEBLOCK_FEED_ANIM_DA
 // - ANIMDATA_APPR_TIME    : The time over which the target position should be approached
 // - ANIMDATA_IS_LAST      : TRUE if it's the last anim stage for this nature, FALSE otherwise
 //
-static const s16 sMonPokeblockAnims[][NUM_ANIMDATA] POKEBLOCK_FEED_ANIM_DATA =
+static const s16 sMonPokeblockAnims[][NUM_ANIMDATA] =
 {
     [ANIM_HARDY] =
     {   0,   4,   0,   8,  24,   0,   0,   0,  12,   FALSE},
@@ -443,13 +304,13 @@ static const s16 sMonPokeblockAnims[][NUM_ANIMDATA] POKEBLOCK_FEED_ANIM_DATA =
     {   0,  -4,  16,  12,  64,   0,   0,   0,   0,   TRUE},
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_None[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_None[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnUp[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnUp[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 12, 1),
     AFFINEANIMCMD_FRAME(0, 0, 0, 30),
@@ -457,7 +318,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnUp[] POKEBLOCK_FEED_ANIM_DA
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnUp_Flipped[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnUp_Flipped[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 12, 1),
@@ -466,7 +327,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnUp_Flipped[] POKEBLOCK_FEED
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnUpAndDown[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnUpAndDown[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 1, 16),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -1, 32),
@@ -474,7 +335,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnUpAndDown[] POKEBLOCK_FEED_
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnUpAndDown_Flipped[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnUpAndDown_Flipped[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 1, 16),
@@ -483,7 +344,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnUpAndDown_Flipped[] POKEBLO
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnDown[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnDown[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -1, 8),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 16),
@@ -491,7 +352,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnDown[] POKEBLOCK_FEED_ANIM_
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnDown_Flipped[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnDown_Flipped[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -1, 8),
@@ -500,7 +361,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnDown_Flipped[] POKEBLOCK_FE
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlow[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlow[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -1, 8),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 32),
@@ -508,7 +369,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlow[] POKEBLOCK_FEED_A
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlow_Flipped[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlow_Flipped[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -1, 8),
@@ -517,7 +378,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlow_Flipped[] POKEBLOC
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlight[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlight[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, -1, 4),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 24),
@@ -525,7 +386,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlight[] POKEBLOCK_FEED
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlight_Flipped[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlight_Flipped[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, -1, 4),
@@ -534,7 +395,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnDownSlight_Flipped[] POKEBL
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnUpHigh[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnUpHigh[] =
 {
     AFFINEANIMCMD_FRAME(0x0, 0x0, 1, 24),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 16),
@@ -542,7 +403,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnUpHigh[] POKEBLOCK_FEED_ANI
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd sAffineAnim_Mon_TurnUpHigh_Flipped[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd sAffineAnim_Mon_TurnUpHigh_Flipped[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(0x0, 0x0, 1, 24),
@@ -551,7 +412,7 @@ static const union AffineAnimCmd sAffineAnim_Mon_TurnUpHigh_Flipped[] POKEBLOCK_
     AFFINEANIMCMD_END
 };
 
-static const union AffineAnimCmd *const sAffineAnims_Mon[] POKEBLOCK_FEED_ANIM_DATA =
+static const union AffineAnimCmd *const sAffineAnims_Mon[] =
 {
     // Animations for non-flipped mon sprites
     [AFFINE_NONE]             = sAffineAnim_Mon_None,
@@ -580,7 +441,7 @@ static const union AffineAnimCmd *const sAffineAnims_Mon[] POKEBLOCK_FEED_ANIM_D
     sAffineAnim_Mon_None, // ? Extra for some reason
 };
 
-static const struct BgTemplate sBackgroundTemplates[] POKEBLOCK_FEED_ANIM_DATA =
+static const struct BgTemplate sBackgroundTemplates[] =
 {
     {
         .bg = 0,
@@ -602,7 +463,7 @@ static const struct BgTemplate sBackgroundTemplates[] POKEBLOCK_FEED_ANIM_DATA =
     }
 };
 
-static const struct WindowTemplate sWindowTemplates[] POKEBLOCK_FEED_ANIM_DATA =
+static const struct WindowTemplate sWindowTemplates[] =
 {
     {
         .bg = 0,
@@ -616,7 +477,138 @@ static const struct WindowTemplate sWindowTemplates[] POKEBLOCK_FEED_ANIM_DATA =
     DUMMY_WIN_TEMPLATE
 };
 
-#undef POKEBLOCK_FEED_ANIM_DATA
+// - 1 excludes PBLOCK_CLR_NONE.
+static const u32 *const sPokeblocksPals[] =
+{
+    [PBLOCK_CLR_RED - 1]       = gPokeblockRed_Pal,
+    [PBLOCK_CLR_BLUE - 1]      = gPokeblockBlue_Pal,
+    [PBLOCK_CLR_PINK - 1]      = gPokeblockPink_Pal,
+    [PBLOCK_CLR_GREEN - 1]     = gPokeblockGreen_Pal,
+    [PBLOCK_CLR_YELLOW - 1]    = gPokeblockYellow_Pal,
+    [PBLOCK_CLR_PURPLE - 1]    = gPokeblockPurple_Pal,
+    [PBLOCK_CLR_INDIGO - 1]    = gPokeblockIndigo_Pal,
+    [PBLOCK_CLR_BROWN - 1]     = gPokeblockBrown_Pal,
+    [PBLOCK_CLR_LITE_BLUE - 1] = gPokeblockLiteBlue_Pal,
+    [PBLOCK_CLR_OLIVE - 1]     = gPokeblockOlive_Pal,
+    [PBLOCK_CLR_GRAY - 1]      = gPokeblockGray_Pal,
+    [PBLOCK_CLR_BLACK - 1]     = gPokeblockBlack_Pal,
+    [PBLOCK_CLR_WHITE - 1]     = gPokeblockWhite_Pal,
+    [PBLOCK_CLR_GOLD - 1]      = gPokeblockGold_Pal,
+};
+
+static const union AffineAnimCmd sAffineAnim_Still[] =
+{
+    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
+    AFFINEANIMCMD_END,
+};
+
+static const union AffineAnimCmd *const sSpriteAffineAnimTable_MonNoFlip[] =
+{
+    sAffineAnim_Still,
+};
+
+static const union AffineAnimCmd sAffineAnim_PokeblockCase_ThrowFromVertical[] =
+{
+    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
+    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
+    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
+    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
+    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
+    AFFINEANIMCMD_FRAME(0, 0, 0, 8),
+    AFFINEANIMCMD_FRAME(0, 0, 16, 1),
+    AFFINEANIMCMD_FRAME(0, 0, 16, 1),
+    AFFINEANIMCMD_FRAME(0, 0, 16, 1),
+    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
+    AFFINEANIMCMD_END,
+};
+
+static const union AffineAnimCmd sAffineAnim_PokeblockCase_ThrowFromHorizontal[] =
+{
+    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
+    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
+    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
+    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
+    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
+    AFFINEANIMCMD_FRAME(0, 0, 0, 8),
+    AFFINEANIMCMD_FRAME(0, 0, -16, 1),
+    AFFINEANIMCMD_FRAME(0, 0, -16, 1),
+    AFFINEANIMCMD_FRAME(0, 0, -16, 1),
+    AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
+    AFFINEANIMCMD_END,
+};
+
+static const union AffineAnimCmd *const sAffineAnims_PokeblockCase_Still[] =
+{
+    sAffineAnim_Still,
+};
+
+static const union AffineAnimCmd *const sAffineAnims_PokeblockCase_ThrowFromVertical[] =
+{
+    sAffineAnim_PokeblockCase_ThrowFromVertical,
+};
+
+static const union AffineAnimCmd *const sAffineAnims_PokeblockCase_ThrowFromHorizontal[] =
+{
+    sAffineAnim_PokeblockCase_ThrowFromHorizontal,
+};
+
+static const struct OamData sOamData_Pokeblock =
+{
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_DOUBLE,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
+    .shape = SPRITE_SHAPE(8x8),
+    .x = 0,
+    .matrixNum = 0,
+    .size = SPRITE_SIZE(8x8),
+    .tileNum = 0,
+    .priority = 1,
+    .paletteNum = 0,
+    .affineParam = 0,
+};
+
+static const union AnimCmd sAnim_Pokeblock[] =
+{
+    ANIMCMD_FRAME(0, 0),
+    ANIMCMD_END,
+};
+
+static const union AnimCmd *const sAnims_Pokeblock[] =
+{
+    sAnim_Pokeblock,
+};
+
+static const union AffineAnimCmd sAffineAnim_Pokeblock[] =
+{
+    AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
+    AFFINEANIMCMD_FRAME(-8, -8, 0, 1),
+    AFFINEANIMCMD_JUMP(1),
+};
+
+static const union AffineAnimCmd *const sAffineAnims_Pokeblock[] =
+{
+    sAffineAnim_Pokeblock,
+};
+
+static const struct CompressedSpriteSheet sSpriteSheet_Pokeblock =
+{
+    .data = gPokeblock_Gfx,
+    .size = 0x20,
+    .tag = TAG_POKEBLOCK,
+};
+
+static const struct SpriteTemplate sSpriteTemplate_Pokeblock =
+{
+    .tileTag = TAG_POKEBLOCK,
+    .paletteTag = TAG_POKEBLOCK,
+    .oam = &sOamData_Pokeblock,
+    .anims = sAnims_Pokeblock,
+    .images = NULL,
+    .affineAnims = sAffineAnims_Pokeblock,
+    .callback = SpriteCB_ThrownPokeblock,
+};
 
 void CB2_PokeblockFeed(void)
 {

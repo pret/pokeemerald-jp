@@ -21,8 +21,6 @@
 #include "window.h"
 #include "constants/rgb.h"
 
-#define CONTEST_PAINTING_DATA __attribute__((section(".rodata.contest_painting_data")))
-
 COMMON_DATA u16 (*gContestMonPixels)[][32] = {0};
 COMMON_DATA struct ImageProcessingContext gImageProcessingContext = {0};
 COMMON_DATA struct ContestWinner *gContestPaintingWinner = {0};
@@ -72,21 +70,21 @@ extern const u8 gContestPaintingTough1[];
 extern const u8 gContestPaintingTough2[];
 extern const u8 gContestPaintingTough3[];
 
-static const u16 sPictureFramePalettes[] CONTEST_PAINTING_DATA = INCGFX_U16("graphics/picture_frame/bg.pal", ".gbapal");
-static const u32 sPictureFrameTiles_Cool[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/cool.png", ".4bpp.rl");
-static const u32 sPictureFrameTiles_Beauty[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/beauty.png", ".4bpp.rl");
-static const u32 sPictureFrameTiles_Cute[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/cute.png", ".4bpp.rl");
-static const u32 sPictureFrameTiles_Smart[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/smart.png", ".4bpp.rl");
-static const u32 sPictureFrameTiles_Tough[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/tough.png", ".4bpp.rl");
-static const u32 sPictureFrameTiles_HallLobby[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/lobby.png", ".4bpp.rl", "-num_tiles 86 -Wnum_tiles");
-static const u32 sPictureFrameTilemap_Cool[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/cool_map.bin", ".rl");
-static const u32 sPictureFrameTilemap_Beauty[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/beauty_map.bin", ".rl");
-static const u32 sPictureFrameTilemap_Cute[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/cute_map.bin", ".rl");
-static const u32 sPictureFrameTilemap_Smart[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/smart_map.bin", ".rl");
-static const u32 sPictureFrameTilemap_Tough[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/tough_map.bin", ".rl");
-static const u32 sPictureFrameTilemap_HallLobby[] CONTEST_PAINTING_DATA = INCGFX_U32("graphics/picture_frame/lobby_map.bin", ".rl");
+static const u16 sPictureFramePalettes[] = INCGFX_U16("graphics/picture_frame/bg.pal", ".gbapal");
+static const u32 sPictureFrameTiles_Cool[] = INCGFX_U32("graphics/picture_frame/cool.png", ".4bpp.rl");
+static const u32 sPictureFrameTiles_Beauty[] = INCGFX_U32("graphics/picture_frame/beauty.png", ".4bpp.rl");
+static const u32 sPictureFrameTiles_Cute[] = INCGFX_U32("graphics/picture_frame/cute.png", ".4bpp.rl");
+static const u32 sPictureFrameTiles_Smart[] = INCGFX_U32("graphics/picture_frame/smart.png", ".4bpp.rl");
+static const u32 sPictureFrameTiles_Tough[] = INCGFX_U32("graphics/picture_frame/tough.png", ".4bpp.rl");
+static const u32 sPictureFrameTiles_HallLobby[] = INCGFX_U32("graphics/picture_frame/lobby.png", ".4bpp.rl", "-num_tiles 86 -Wnum_tiles");
+static const u32 sPictureFrameTilemap_Cool[] = INCGFX_U32("graphics/picture_frame/cool_map.bin", ".rl");
+static const u32 sPictureFrameTilemap_Beauty[] = INCGFX_U32("graphics/picture_frame/beauty_map.bin", ".rl");
+static const u32 sPictureFrameTilemap_Cute[] = INCGFX_U32("graphics/picture_frame/cute_map.bin", ".rl");
+static const u32 sPictureFrameTilemap_Smart[] = INCGFX_U32("graphics/picture_frame/smart_map.bin", ".rl");
+static const u32 sPictureFrameTilemap_Tough[] = INCGFX_U32("graphics/picture_frame/tough_map.bin", ".rl");
+static const u32 sPictureFrameTilemap_HallLobby[] = INCGFX_U32("graphics/picture_frame/lobby_map.bin", ".rl");
 
-static const u8 *const sContestCategoryNames_Unused[] CONTEST_PAINTING_DATA =
+static const u8 *const sContestCategoryNames_Unused[] =
 {
     [CONTEST_CATEGORY_COOL]   = gContestCoolness,
     [CONTEST_CATEGORY_BEAUTY] = gContestBeauty,
@@ -95,7 +93,7 @@ static const u8 *const sContestCategoryNames_Unused[] CONTEST_PAINTING_DATA =
     [CONTEST_CATEGORY_TOUGH]  = gContestToughness,
 };
 
-static const u8 *const sContestRankNames[] CONTEST_PAINTING_DATA =
+static const u8 *const sContestRankNames[] =
 {
     [CONTEST_RANK_NORMAL] = gContestRankNormal,
     [CONTEST_RANK_SUPER]  = gContestRankSuper,
@@ -104,7 +102,7 @@ static const u8 *const sContestRankNames[] CONTEST_PAINTING_DATA =
     [CONTEST_RANK_LINK]   = gContestLink,
 };
 
-static const struct BgTemplate sBgTemplates[] CONTEST_PAINTING_DATA =
+static const struct BgTemplate sBgTemplates[] =
 {
     {
         .bg = 1,
@@ -118,7 +116,7 @@ static const struct BgTemplate sBgTemplates[] CONTEST_PAINTING_DATA =
 };
 
 // JP uses a centered 20-tile caption window instead of the US 26-tile window.
-static const struct WindowTemplate sWindowTemplate CONTEST_PAINTING_DATA =
+static const struct WindowTemplate sWindowTemplate =
 {
     .bg = 1,
     .tilemapLeft = 5,
@@ -129,7 +127,7 @@ static const struct WindowTemplate sWindowTemplate CONTEST_PAINTING_DATA =
     .baseBlock = 1,
 };
 
-static const u8 *const sMuseumCaptions[NUM_PAINTING_CAPTIONS * CONTEST_CATEGORIES_COUNT] CONTEST_PAINTING_DATA =
+static const u8 *const sMuseumCaptions[NUM_PAINTING_CAPTIONS * CONTEST_CATEGORIES_COUNT] =
 {
     [0 + NUM_PAINTING_CAPTIONS * CONTEST_CATEGORY_COOL]   = gContestPaintingCool1,
     [1 + NUM_PAINTING_CAPTIONS * CONTEST_CATEGORY_COOL]   = gContestPaintingCool2,
@@ -148,7 +146,7 @@ static const u8 *const sMuseumCaptions[NUM_PAINTING_CAPTIONS * CONTEST_CATEGORIE
     [2 + NUM_PAINTING_CAPTIONS * CONTEST_CATEGORY_TOUGH]  = gContestPaintingTough3,
 };
 
-static const struct OamData sContestPaintingMonOamData CONTEST_PAINTING_DATA =
+static const struct OamData sContestPaintingMonOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -163,7 +161,7 @@ static const struct OamData sContestPaintingMonOamData CONTEST_PAINTING_DATA =
     .paletteNum = 0,
 };
 
-static const u16 sBgPalette[] CONTEST_PAINTING_DATA = {RGB_BLACK, RGB_BLACK};
+static const u16 sBgPalette[] = {RGB_BLACK, RGB_BLACK};
 
 void SetContestWinnerForPainting(int contestWinnerId)
 {
