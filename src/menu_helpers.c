@@ -18,7 +18,6 @@
 #include "constants/items.h"
 
 #define TAG_SWAP_LINE 109
-#define MENU_HELPERS_SWAP_LINE_DATA __attribute__((section(".rodata.menu_helpers_swap_line_data")))
 
 static void Task_ContinueTaskAfterMessagePrints(u8 taskId);
 static void Task_CallYesOrNoCallback(u8 taskId);
@@ -27,7 +26,7 @@ extern EWRAM_DATA struct YesNoFuncTable sYesNo;
 extern EWRAM_DATA u8 sMessageWindowId;
 extern IWRAM_DATA TaskFunc sMessageNextTask;
 
-static const struct OamData sOamData_SwapLine MENU_HELPERS_SWAP_LINE_DATA =
+static const struct OamData sOamData_SwapLine =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -44,42 +43,42 @@ static const struct OamData sOamData_SwapLine MENU_HELPERS_SWAP_LINE_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_SwapLine_RightArrow[] MENU_HELPERS_SWAP_LINE_DATA =
+static const union AnimCmd sAnim_SwapLine_RightArrow[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_SwapLine_Line[] MENU_HELPERS_SWAP_LINE_DATA =
+static const union AnimCmd sAnim_SwapLine_Line[] =
 {
     ANIMCMD_FRAME(4, 0),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_SwapLine_LeftArrow[] MENU_HELPERS_SWAP_LINE_DATA =
+static const union AnimCmd sAnim_SwapLine_LeftArrow[] =
 {
     ANIMCMD_FRAME(0, 0, .hFlip = TRUE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_SwapLine[] MENU_HELPERS_SWAP_LINE_DATA =
+static const union AnimCmd *const sAnims_SwapLine[] =
 {
     sAnim_SwapLine_RightArrow,
     sAnim_SwapLine_Line,
     sAnim_SwapLine_LeftArrow,
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_SwapLine MENU_HELPERS_SWAP_LINE_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_SwapLine =
 {
     gSwapLineGfx, 0x100, TAG_SWAP_LINE,
 };
 
-const struct CompressedSpritePalette sSpritePalette_SwapLine MENU_HELPERS_SWAP_LINE_DATA =
+const struct CompressedSpritePalette sSpritePalette_SwapLine =
 {
     gSwapLinePal, TAG_SWAP_LINE,
 };
 
-const struct SpriteTemplate sSpriteTemplate_SwapLine MENU_HELPERS_SWAP_LINE_DATA =
+const struct SpriteTemplate sSpriteTemplate_SwapLine =
 {
     .tileTag = TAG_SWAP_LINE,
     .paletteTag = TAG_SWAP_LINE,
@@ -89,8 +88,6 @@ const struct SpriteTemplate sSpriteTemplate_SwapLine MENU_HELPERS_SWAP_LINE_DATA
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy,
 };
-
-#undef MENU_HELPERS_SWAP_LINE_DATA
 
 void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
 

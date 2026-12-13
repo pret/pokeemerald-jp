@@ -21,7 +21,6 @@ struct FrontierBrainMon
     u16 moves[MAX_MON_MOVES];
 };
 
-
 __attribute__((naked)) void CallFrontierUtilFunc()
 {
     __asm__(".syntax unified\n\t"
@@ -7337,9 +7336,7 @@ __attribute__((naked)) void CopyFrontierBrainText(void)
     );
 }
 
-
-
-static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __attribute__((section(".rodata.frontier_brain_core.sFrontierBrainStreakAppearances"), aligned(1), used)) =
+static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __attribute__((aligned(1), used)) =
 {
     [FRONTIER_FACILITY_TOWER] = {35, 70, 35, 1},
     [FRONTIER_FACILITY_DOME] = {4, 9, 5, 0},
@@ -7350,7 +7347,7 @@ static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __at
     [FRONTIER_FACILITY_PYRAMID] = {21, 70, 35, 0},
 };
 
-static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES][2][FRONTIER_PARTY_SIZE] __attribute__((section(".rodata.frontier_brain_core.sFrontierBrainsMons"), aligned(2), used)) =
+static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES][2][FRONTIER_PARTY_SIZE] __attribute__((aligned(2), used)) =
 {
     [FRONTIER_FACILITY_TOWER] =
     {
@@ -7753,7 +7750,7 @@ static const struct FrontierBrainMon sFrontierBrainsMons[NUM_FRONTIER_FACILITIES
     },
 };
 
-static const u8 sBattlePointAwards[30][NUM_FRONTIER_FACILITIES][FRONTIER_MODE_COUNT] __attribute__((section(".rodata.frontier_brain_core.sBattlePointAwards"), aligned(1), used)) =
+static const u8 sBattlePointAwards[30][NUM_FRONTIER_FACILITIES][FRONTIER_MODE_COUNT] __attribute__((aligned(1), used)) =
 {
     {
         [FRONTIER_FACILITY_TOWER] = {1, 2, 3, 3},
@@ -8027,7 +8024,7 @@ static const u8 sBattlePointAwards[30][NUM_FRONTIER_FACILITIES][FRONTIER_MODE_CO
     },
 };
 
-static const u16 sBattledBrainBitFlags[NUM_FRONTIER_FACILITIES][2] __attribute__((section(".rodata.frontier_brain_core.sBattledBrainBitFlags"), aligned(2), used)) =
+static const u16 sBattledBrainBitFlags[NUM_FRONTIER_FACILITIES][2] __attribute__((aligned(2), used)) =
 {
     [FRONTIER_FACILITY_TOWER] = {1 << 0, 1 << 1},
     [FRONTIER_FACILITY_DOME] = {1 << 2, 1 << 3},
@@ -8038,7 +8035,7 @@ static const u16 sBattledBrainBitFlags[NUM_FRONTIER_FACILITIES][2] __attribute__
     [FRONTIER_FACILITY_PYRAMID] = {1 << 12, 1 << 13},
 };
 
-static void (*const sFrontierUtilFuncs[])(void) __attribute__((section(".rodata.frontier_brain_core.sFrontierUtilFuncs"), aligned(4), used)) =
+static void (*const sFrontierUtilFuncs[])(void) __attribute__((aligned(4), used)) =
 {
     [FRONTIER_UTIL_FUNC_GET_STATUS] = sub_081A1648,
     [FRONTIER_UTIL_FUNC_GET_DATA] = sub_081A16D8,
@@ -8065,7 +8062,7 @@ static void (*const sFrontierUtilFuncs[])(void) __attribute__((section(".rodata.
     [FRONTIER_UTIL_FUNC_SET_BRAIN_OBJECT] = (void (*)(void))GetFrontierBrainTrainerPicIndex,
 };
 
-static const struct WindowTemplate sTowerResultsWindowTemplate __attribute__((section(".rodata.frontier_brain_core.sTowerResultsWindowTemplate"), aligned(2), used)) =
+static const struct WindowTemplate sTowerResultsWindowTemplate __attribute__((aligned(2), used)) =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -8076,7 +8073,7 @@ static const struct WindowTemplate sTowerResultsWindowTemplate __attribute__((se
     .baseBlock = 1,
 };
 
-static const struct WindowTemplate sDomeResultsWindowTemplate __attribute__((section(".rodata.frontier_brain_core.sDomeResultsWindowTemplate"), aligned(2), used)) =
+static const struct WindowTemplate sDomeResultsWindowTemplate __attribute__((aligned(2), used)) =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -8087,7 +8084,7 @@ static const struct WindowTemplate sDomeResultsWindowTemplate __attribute__((sec
     .baseBlock = 1,
 };
 
-static const struct WindowTemplate sPalaceResultsWindowTemplate __attribute__((section(".rodata.frontier_brain_core.sPalaceResultsWindowTemplate"), aligned(2), used)) =
+static const struct WindowTemplate sPalaceResultsWindowTemplate __attribute__((aligned(2), used)) =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -8098,7 +8095,7 @@ static const struct WindowTemplate sPalaceResultsWindowTemplate __attribute__((s
     .baseBlock = 1,
 };
 
-static const struct WindowTemplate sPikeResultsWindowTemplate __attribute__((section(".rodata.frontier_brain_core.sPikeResultsWindowTemplate"), aligned(2), used)) =
+static const struct WindowTemplate sPikeResultsWindowTemplate __attribute__((aligned(2), used)) =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -8109,7 +8106,7 @@ static const struct WindowTemplate sPikeResultsWindowTemplate __attribute__((sec
     .baseBlock = 1,
 };
 
-static const struct WindowTemplate sArenaResultsWindowTemplate __attribute__((section(".rodata.frontier_brain_core.sArenaResultsWindowTemplate"), aligned(2), used)) =
+static const struct WindowTemplate sArenaResultsWindowTemplate __attribute__((aligned(2), used)) =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -8120,7 +8117,7 @@ static const struct WindowTemplate sArenaResultsWindowTemplate __attribute__((se
     .baseBlock = 1,
 };
 
-static const struct WindowTemplate sFactoryResultsWindowTemplate __attribute__((section(".rodata.frontier_brain_core.sFactoryResultsWindowTemplate"), aligned(2), used)) =
+static const struct WindowTemplate sFactoryResultsWindowTemplate __attribute__((aligned(2), used)) =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -8131,7 +8128,7 @@ static const struct WindowTemplate sFactoryResultsWindowTemplate __attribute__((
     .baseBlock = 1,
 };
 
-static const struct WindowTemplate sPyramidResultsWindowTemplate __attribute__((section(".rodata.frontier_brain_core.sPyramidResultsWindowTemplate"), aligned(2), used)) =
+static const struct WindowTemplate sPyramidResultsWindowTemplate __attribute__((aligned(2), used)) =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -8142,7 +8139,7 @@ static const struct WindowTemplate sPyramidResultsWindowTemplate __attribute__((
     .baseBlock = 1,
 };
 
-static const struct WindowTemplate sLinkContestResultsWindowTemplate __attribute__((section(".rodata.frontier_brain_core.sLinkContestResultsWindowTemplate"), aligned(2), used)) =
+static const struct WindowTemplate sLinkContestResultsWindowTemplate __attribute__((aligned(2), used)) =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -8153,7 +8150,7 @@ static const struct WindowTemplate sLinkContestResultsWindowTemplate __attribute
     .baseBlock = 1,
 };
 
-static const struct WindowTemplate sRankingHallRecordsWindowTemplate __attribute__((section(".rodata.frontier_brain_core.sRankingHallRecordsWindowTemplate"), aligned(2), used)) =
+static const struct WindowTemplate sRankingHallRecordsWindowTemplate __attribute__((aligned(2), used)) =
 {
     .bg = 0,
     .tilemapLeft = 2,
@@ -8164,8 +8161,38 @@ static const struct WindowTemplate sRankingHallRecordsWindowTemplate __attribute
     .baseBlock = 1,
 };
 
+ALIGNED(1) const u8 gText_3Dashes[] = _("ーーー");
+ALIGNED(1) const u8 gText_SingleBattleRoomResults[] = _("　{PLAYER}　の　シングル　バトルルーム　せいせき");
+ALIGNED(1) const u8 gText_DoubleBattleRoomResults[] = _("　　{PLAYER}　の　ダブル　バトルルーム　せいせき");
+ALIGNED(1) const u8 gText_MultiBattleRoomResults[] = _("　　{PLAYER}　の　マルチ　バトルルーム　せいせき");
+ALIGNED(1) const u8 gText_LinkMultiBattleRoomResults[] = _("{PLAYER}　の　つうしんマルチ　バトルルーム　せいせき");
+ALIGNED(1) const u8 gText_SingleBattleTourneyResults[] = _("{PLAYER}　の　シングル　バトルトーナメント　せいせき");
+ALIGNED(1) const u8 gText_DoubleBattleTourneyResults[] = _("{PLAYER}　の　ダブル　バトルトーナメント　せいせき");
+ALIGNED(1) const u8 gText_SingleBattleHallResults[] = _("{PLAYER}　の　シングル　バトルホール　せいせき");
+ALIGNED(1) const u8 gText_DoubleBattleHallResults[] = _("{PLAYER}　の　ダブル　バトルホール　せいせき");
+ALIGNED(1) const u8 gText_BattleChoiceResults[] = _("{PLAYER}　の　バトルゲーム　せいせき");
+ALIGNED(1) const u8 gText_SetKOTourneyResults[] = _("{PLAYER}　の　かちぬきチームバトル　せいせき");
+ALIGNED(1) const u8 gText_BattleSwapSingleResults[] = _("{PLAYER}　の　バトルトレード　シングル　せいせき");
+ALIGNED(1) const u8 gText_BattleSwapDoubleResults[] = _("{PLAYER}　の　バトルトレード　ダブル　せいせき");
+ALIGNED(1) const u8 gText_BattleQuestResults[] = _("{PLAYER}　の　バトルアドベンチャー　せいせき");
+ALIGNED(1) const u8 gText_Lv502[] = _("レベル　50");
+ALIGNED(1) const u8 gText_OpenLv[] = _("オープンレベル");
+ALIGNED(1) const u8 gText_WinStreak[] = _("{STR_VAR_1}れんしょう");
+ALIGNED(1) const u8 gText_Current[] = _("げんざい");
+ALIGNED(1) const u8 gText_Record[] = _("さいこう");
+ALIGNED(1) const u8 gText_Prev[] = _("ぜんかい");
+ALIGNED(1) const u8 gText_FrontierBattle[] = _("バトル");
+ALIGNED(1) const u8 gText_RentalSwap[] = _("レンタル/こうかん");
+ALIGNED(1) const u8 gText_Total[] = _("つうさん");
+ALIGNED(1) const u8 gText_ClearStreak[] = _("{STR_VAR_1}れんぱ");
+ALIGNED(1) const u8 gText_Championships[] = _("{STR_VAR_1}かい　ゆうしょう");
+ALIGNED(1) const u8 gText_RoomsCleared[] = _("{STR_VAR_1}へや　とっぱ");
+ALIGNED(1) const u8 gText_TimesCleared[] = _("{STR_VAR_1}かい　クリア");
+ALIGNED(1) const u8 gText_KOsInARow[] = _("{STR_VAR_1}にんぬき");
+ALIGNED(1) const u8 gText_TimesVar1[] = _("{STR_VAR_1}かい");
+ALIGNED(1) const u8 gText_FloorsCleared[] = _("{STR_VAR_1}だん　せいは");
 
-static const u8 sFrontierBrainObjEventGfx[NUM_FRONTIER_FACILITIES][2] __attribute__((section(".rodata.frontier_records_data.sFrontierBrainObjEventGfx"), aligned(1), used)) =
+static const u8 sFrontierBrainObjEventGfx[NUM_FRONTIER_FACILITIES][2] __attribute__((aligned(1), used)) =
 {
     [FRONTIER_FACILITY_TOWER]   = {OBJ_EVENT_GFX_ANABEL,  TRUE},
     [FRONTIER_FACILITY_DOME]    = {OBJ_EVENT_GFX_TUCKER,  FALSE},
@@ -8176,13 +8203,13 @@ static const u8 sFrontierBrainObjEventGfx[NUM_FRONTIER_FACILITIES][2] __attribut
     [FRONTIER_FACILITY_PYRAMID] = {OBJ_EVENT_GFX_BRANDON, FALSE},
 };
 
-const u16 gFrontierBannedSpecies[] __attribute__((section(".rodata.frontier_records_data.gFrontierBannedSpecies"), aligned(2), used)) =
+const u16 gFrontierBannedSpecies[] __attribute__((aligned(2), used)) =
 {
     SPECIES_MEW, SPECIES_MEWTWO, SPECIES_HO_OH, SPECIES_LUGIA, SPECIES_CELEBI,
     SPECIES_KYOGRE, SPECIES_GROUDON, SPECIES_RAYQUAZA, SPECIES_JIRACHI, SPECIES_DEOXYS, 0xFFFF
 };
 
-static const u8 *const sRecordsWindowChallengeTexts[][2] __attribute__((section(".rodata.frontier_records_data.sRecordsWindowChallengeTexts"), aligned(4), used)) =
+static const u8 *const sRecordsWindowChallengeTexts[][2] __attribute__((aligned(4), used)) =
 {
     [RANKING_HALL_TOWER_SINGLES] = {gText_BattleTower,  gText_FacilitySingle},
     [RANKING_HALL_TOWER_DOUBLES] = {gText_BattleTower,  gText_FacilityDouble},
@@ -8196,13 +8223,22 @@ static const u8 *const sRecordsWindowChallengeTexts[][2] __attribute__((section(
     [RANKING_HALL_TOWER_LINK]    = {gText_BattleTower,  gText_FacilityLink},
 };
 
-static const u8 *const sLevelModeText[] __attribute__((section(".rodata.frontier_records_data.sLevelModeText"), aligned(4), used)) =
+__attribute__((aligned(4), used)) const u8 gText_RecordsLv50[] = _("　レベル50");
+__attribute__((aligned(4), used)) const u8 gText_RecordsOpenLevel[] = _("オープンレベル");
+
+static const u8 *const sLevelModeText[] __attribute__((aligned(4), used)) =
 {
     [FRONTIER_LVL_50]   = gText_RecordsLv50,
     [FRONTIER_LVL_OPEN] = gText_RecordsOpenLevel,
 };
 
-static const u8 *const sHallFacilityToRecordsText[] __attribute__((section(".rodata.frontier_records_data.sHallFacilityToRecordsText"), aligned(4), used)) =
+__attribute__((aligned(4), used)) const u8 gText_FrontierFacilityWinStreak[] = _("{STR_VAR_2}れんしょう");
+__attribute__((aligned(4), used)) const u8 gText_FrontierFacilityClearStreak[] = _("{STR_VAR_2}れんぱ");
+__attribute__((aligned(4), used)) const u8 gText_FrontierFacilityRoomsCleared[] = _("{STR_VAR_2}へや　とっぱ");
+__attribute__((aligned(4), used)) const u8 gText_FrontierFacilityKOsStreak[] = _("{STR_VAR_2}にんぬき");
+__attribute__((aligned(4), used)) const u8 gText_FrontierFacilityFloorsCleared[] = _("{STR_VAR_2}だん　せいは");
+
+static const u8 *const sHallFacilityToRecordsText[] __attribute__((aligned(4), used)) =
 {
     [RANKING_HALL_TOWER_SINGLES] = gText_FrontierFacilityWinStreak,
     [RANKING_HALL_TOWER_DOUBLES] = gText_FrontierFacilityWinStreak,
@@ -8216,7 +8252,9 @@ static const u8 *const sHallFacilityToRecordsText[] __attribute__((section(".rod
     [RANKING_HALL_TOWER_LINK]    = gText_FrontierFacilityWinStreak,
 };
 
-static const u16 sFrontierBrainTrainerIds[NUM_FRONTIER_FACILITIES] __attribute__((section(".rodata.frontier_records_data.sFrontierBrainTrainerIds"), aligned(2), used)) =
+__attribute__((aligned(4), used)) const u8 gText_123Dot[][2] = {_("1"), _("2"), _("3")};
+
+static const u16 sFrontierBrainTrainerIds[NUM_FRONTIER_FACILITIES] __attribute__((aligned(2), used)) =
 {
     [FRONTIER_FACILITY_TOWER]   = TRAINER_ANABEL,
     [FRONTIER_FACILITY_DOME]    = TRAINER_TUCKER,
@@ -8227,7 +8265,7 @@ static const u16 sFrontierBrainTrainerIds[NUM_FRONTIER_FACILITIES] __attribute__
     [FRONTIER_FACILITY_PYRAMID] = TRAINER_BRANDON,
 };
 
-static const u8 *const sFrontierBrainPlayerLostSilverTexts[NUM_FRONTIER_FACILITIES] __attribute__((section(".rodata.frontier_records_data.sFrontierBrainPlayerLostSilverTexts"), aligned(4), used)) =
+static const u8 *const sFrontierBrainPlayerLostSilverTexts[NUM_FRONTIER_FACILITIES] __attribute__((aligned(4), used)) =
 {
     [FRONTIER_FACILITY_TOWER]   = gText_AnabelWonSilver,
     [FRONTIER_FACILITY_DOME]    = gText_TuckerWonSilver,
@@ -8238,7 +8276,7 @@ static const u8 *const sFrontierBrainPlayerLostSilverTexts[NUM_FRONTIER_FACILITI
     [FRONTIER_FACILITY_PYRAMID] = gText_BrandonWonSilver,
 };
 
-static const u8 *const sFrontierBrainPlayerWonSilverTexts[NUM_FRONTIER_FACILITIES] __attribute__((section(".rodata.frontier_records_data.sFrontierBrainPlayerWonSilverTexts"), aligned(4), used)) =
+static const u8 *const sFrontierBrainPlayerWonSilverTexts[NUM_FRONTIER_FACILITIES] __attribute__((aligned(4), used)) =
 {
     [FRONTIER_FACILITY_TOWER]   = gText_AnabelDefeatSilver,
     [FRONTIER_FACILITY_DOME]    = gText_TuckerDefeatSilver,
@@ -8249,7 +8287,7 @@ static const u8 *const sFrontierBrainPlayerWonSilverTexts[NUM_FRONTIER_FACILITIE
     [FRONTIER_FACILITY_PYRAMID] = gText_BrandonDefeatSilver,
 };
 
-static const u8 *const sFrontierBrainPlayerLostGoldTexts[NUM_FRONTIER_FACILITIES] __attribute__((section(".rodata.frontier_records_data.sFrontierBrainPlayerLostGoldTexts"), aligned(4), used)) =
+static const u8 *const sFrontierBrainPlayerLostGoldTexts[NUM_FRONTIER_FACILITIES] __attribute__((aligned(4), used)) =
 {
     [FRONTIER_FACILITY_TOWER]   = gText_AnabelWonGold,
     [FRONTIER_FACILITY_DOME]    = gText_TuckerWonGold,
@@ -8260,7 +8298,7 @@ static const u8 *const sFrontierBrainPlayerLostGoldTexts[NUM_FRONTIER_FACILITIES
     [FRONTIER_FACILITY_PYRAMID] = gText_BrandonWonGold,
 };
 
-static const u8 *const sFrontierBrainPlayerWonGoldTexts[NUM_FRONTIER_FACILITIES] __attribute__((section(".rodata.frontier_records_data.sFrontierBrainPlayerWonGoldTexts"), aligned(4), used)) =
+static const u8 *const sFrontierBrainPlayerWonGoldTexts[NUM_FRONTIER_FACILITIES] __attribute__((aligned(4), used)) =
 {
     [FRONTIER_FACILITY_TOWER]   = gText_AnabelDefeatGold,
     [FRONTIER_FACILITY_DOME]    = gText_TuckerDefeatGold,
@@ -8271,13 +8309,13 @@ static const u8 *const sFrontierBrainPlayerWonGoldTexts[NUM_FRONTIER_FACILITIES]
     [FRONTIER_FACILITY_PYRAMID] = gText_BrandonDefeatGold,
 };
 
-static const u8 *const *const sFrontierBrainPlayerLostTexts[] __attribute__((section(".rodata.frontier_records_data.sFrontierBrainPlayerLostTexts"), aligned(4), used)) =
+static const u8 *const *const sFrontierBrainPlayerLostTexts[] __attribute__((aligned(4), used)) =
 {
     sFrontierBrainPlayerLostSilverTexts,
     sFrontierBrainPlayerLostGoldTexts,
 };
 
-static const u8 *const *const sFrontierBrainPlayerWonTexts[] __attribute__((section(".rodata.frontier_records_data.sFrontierBrainPlayerWonTexts"), aligned(4), used)) =
+static const u8 *const *const sFrontierBrainPlayerWonTexts[] __attribute__((aligned(4), used)) =
 {
     sFrontierBrainPlayerWonSilverTexts,
     sFrontierBrainPlayerWonGoldTexts,

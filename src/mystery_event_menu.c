@@ -36,7 +36,34 @@ enum
     WIN_LOADING,
 };
 
-static const struct BgTemplate sBgTemplates[] __attribute__((section(".rodata.mystery_event_menu_templates"))) =
+ALIGNED(1) const u8 gText_LinkStandby2[] = _(
+    "つうしん　たいき　ちゅう　です\n"
+    "⋯⋯Bボタンで　キャンセル　します");
+ALIGNED(1) const u8 gText_PressAToLoadEvent[] = _(
+    "Aボタンで　できごとを　よみこみます\n"
+    "⋯⋯Bボタンで　キャンセル　します");
+ALIGNED(1) const u8 gText_LoadingEvent[] = _("できごとを　よみこみちゅう！！");
+ALIGNED(1) const u8 gText_DontRemoveCableTurnOff[] = _(
+    "つうしんケーブルを　ぬかないで　ください\n"
+    "でんげんを　きらないで　ください");
+ALIGNED(1) const u8 gText_EventSafelyLoaded[] = _(
+    "できごとの　よみこみが\n"
+    "せいじょうに　しゅうりょう　しました");
+ALIGNED(1) const u8 gText_MysteryEventIncorrectDevice[] = _(
+    "せつぞく　できない　ききの　ようです\n"
+    "ただしい　ききと　やりなおしてください");
+ALIGNED(1) const u8 gText_LoadErrorEndingSession[] = _(
+    "エラーがはっせいしました\n"
+    "しゅうりょうします");
+ALIGNED(1) const u8 gText_MysteryEventPressA[] = _("Aボタンを　おしてください");
+ALIGNED(1) const u8 gText_MysteryEventConnected[] = _("つながりました");
+ALIGNED(1) const u8 gText_MysteryEventDataReceived[] = _("データを　じゅしんしました");
+ALIGNED(1) const u8 gText_MysteryEventSaveFailed[] = _("セーブできませんでした");
+ALIGNED(1) const u8 gText_MysteryEventSaveSucceeded[] = _("セーブできました");
+ALIGNED(1) const u8 gText_MysteryEventLoadFailed[] = _("ロードできませんでした");
+ALIGNED(1) const u8 gText_MysteryEventLoadSucceeded[] = _("ロードできました");
+
+static const struct BgTemplate sBgTemplates[] =
 {
     {
         .bg = 0,
@@ -49,7 +76,7 @@ static const struct BgTemplate sBgTemplates[] __attribute__((section(".rodata.my
     },
 };
 
-static const struct WindowTemplate sWindowTemplates[] __attribute__((section(".rodata.mystery_event_menu_templates"))) =
+static const struct WindowTemplate sWindowTemplates[] =
 {
     [WIN_MSG] = {
         .bg = 0,

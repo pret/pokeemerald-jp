@@ -1,6 +1,6 @@
 // Battle Frontier FacilityMon table, section-annotated for JP ROM placement.
 
-const struct FacilityMon gBattleFrontierMons[NUM_FRONTIER_MONS] BATTLE_FRONTIER_MONS_DATA =
+const struct FacilityMon gBattleFrontierMons[NUM_FRONTIER_MONS] =
 {
     [FRONTIER_MON_SUNKERN] = {
         .species = SPECIES_SUNKERN,

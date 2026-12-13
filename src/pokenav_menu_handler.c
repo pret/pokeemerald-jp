@@ -31,10 +31,8 @@ static u32 HandleMainMenuInput(struct Pokenav_Menu *);
 static u32 (*GetMainMenuInputHandler(void))(struct Pokenav_Menu *);
 static void SetMenuInputHandler(struct Pokenav_Menu *);
 
-#define POKENAV_MENU_HANDLER_DATA __attribute__((section(".rodata.pokenav_menu_handler_data")))
-
-POKENAV_MENU_HANDLER_DATA static const u8 sLastCursorPositions[] = {2, 3, 4, 2, 5};
-POKENAV_MENU_HANDLER_DATA static const u8 sMenuItems[][MAX_POKENAV_MENUITEMS] =
+static const u8 sLastCursorPositions[] = {2, 3, 4, 2, 5};
+static const u8 sMenuItems[][MAX_POKENAV_MENUITEMS] =
 {
     {0, 1, 4, 4, 4, 4},
     {0, 1, 2, 4, 4, 4},

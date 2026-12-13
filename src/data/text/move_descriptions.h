@@ -2,9 +2,7 @@
 #define GUARD_DATA_TEXT_MOVE_DESCRIPTIONS_H
 
 // The JP ROM stores fixed-width records instead of a pointer table.
-#define JP_MOVE_DESCRIPTIONS_DATA __attribute__((section(".rodata.move_descriptions_jp")))
 
-JP_MOVE_DESCRIPTIONS_DATA
 const u8 gMoveDescriptions[MOVES_COUNT - 1][JP_MOVE_DESCRIPTION_LENGTH] =
 {
     [MOVE_POUND - 1] = _(
@@ -1423,7 +1421,5 @@ const u8 gMoveDescriptions[MOVES_COUNT - 1][JP_MOVE_DESCRIPTION_LENGTH] =
         "フルパワーで　こうげき　できるが\n"
         "とくこうが　ガクッと　さがってしまう"),
 };
-
-#undef JP_MOVE_DESCRIPTIONS_DATA
 
 #endif

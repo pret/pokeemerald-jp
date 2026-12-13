@@ -8,11 +8,10 @@
 
 extern u8 *gItemIconDecompressionBuffer;
 extern u8 *gItemIcon4x4Buffer;
-#define ITEM_ICON_DATA(name) __attribute__((section(".rodata.item_icon_data." #name)))
 
 #include "data/item_icon_table.h"
 
-ITEM_ICON_DATA(sOamData_ItemIcon) static const struct OamData sOamData_ItemIcon =
+static const struct OamData sOamData_ItemIcon =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -29,18 +28,18 @@ ITEM_ICON_DATA(sOamData_ItemIcon) static const struct OamData sOamData_ItemIcon 
     .affineParam = 0
 };
 
-ITEM_ICON_DATA(sSpriteAnim_ItemIcon) static const union AnimCmd sSpriteAnim_ItemIcon[] =
+static const union AnimCmd sSpriteAnim_ItemIcon[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END
 };
 
-ITEM_ICON_DATA(sSpriteAnimTable_ItemIcon) static const union AnimCmd *const sSpriteAnimTable_ItemIcon[] =
+static const union AnimCmd *const sSpriteAnimTable_ItemIcon[] =
 {
     sSpriteAnim_ItemIcon
 };
 
-ITEM_ICON_DATA(gItemIconSpriteTemplate) const struct SpriteTemplate gItemIconSpriteTemplate =
+const struct SpriteTemplate gItemIconSpriteTemplate =
 {
     .tileTag = 0,
     .paletteTag = 0,

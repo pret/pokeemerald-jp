@@ -17,19 +17,14 @@
 #include "constants/rgb.h"
 #include "gba/macro.h"
 
-#define DIPLOMA_ASSETS __attribute__((section(".rodata.diploma_assets")))
-
-DIPLOMA_ASSETS
 static const u16 sDiplomaPalettes[][16] =
 {
     INCGFX_U16("graphics/diploma/national.pal", ".gbapal"),
     INCGFX_U16("graphics/diploma/hoenn.pal", ".gbapal"),
 };
 
-DIPLOMA_ASSETS
 static const u32 sDiplomaTilemap[] = INCGFX_U32("graphics/diploma/tilemap.bin", ".lz");
 
-DIPLOMA_ASSETS
 static const u32 sDiplomaTiles[] = INCGFX_U32("graphics/diploma/tiles.png", ".4bpp.lz");
 
 extern const u16 gStandardMenuPalette[];
@@ -41,24 +36,31 @@ extern const u8 gText_Diploma_National[];
 extern const u8 gText_Diploma_Hoenn[];
 extern const u8 gText_Diploma_4[];
 
-__attribute__((section(".rodata.diploma")))
+const u8 gText_Diploma_1[] __attribute__((aligned(1), used)) = _("プレイヤー");
+const u8 gText_Diploma_2[] __attribute__((aligned(1), used)) = _("さま");
+const u8 gText_Diploma_Hoenn[] __attribute__((aligned(1), used)) = _("ホウエン");
+const u8 gText_Diploma_National[] __attribute__((aligned(1), used)) = _("ぜんこく");
+const u8 gText_Diploma_3[] __attribute__((aligned(1), used)) = _(
+    "　　　　　ポケモンずかんを\n"
+    "みごと　かんせい　させた\n"
+    "いだいなこうせきを　たたえ\n"
+    "ここに　しょうめい　します");
+const u8 gText_Diploma_4[] __attribute__((aligned(1), used)) = _("{COLOR 4}{SHADOW 5}ゲームフリーク");
+
 const u8 gText_Diploma_NameTemplate[] = {0xFC, 0x01, 0x04, 0xFC, 0x03, 0x05, EOS, 0};
 
-__attribute__((section(".rodata.diploma")))
 static const struct BgTemplate sDiplomaBgTemplates[2] =
 {
     {0, 1, 31, 0, 0, 0, 0},
     {1, 0, 6, 1, 0, 1, 0},
 };
 
-__attribute__((section(".rodata.diploma")))
 static const struct WindowTemplate sDiplomaWinTemplates[2] =
 {
     {0, 8, 2, 13, 16, 15, 1},
     DUMMY_WIN_TEMPLATE,
 };
 
-__attribute__((section(".rodata.diploma")))
 static const u8 sDiplomaTextColors[4] = {0, 2, 3, 0};
 
 void VBlankCB_SelectScreen(void);

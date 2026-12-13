@@ -1,14 +1,8 @@
-#ifndef GUARD_DATA_OBJECT_EVENTS_OBJECT_EVENT_GRAPHICS_H
-#define GUARD_DATA_OBJECT_EVENTS_OBJECT_EVENT_GRAPHICS_H
-
-// This JP-owned subset is emitted by event_object_movement.c at its original ROM range.
 const u32 gObjectEventPic_BrendanNormal[] = INCGFX_U32("graphics/object_events/pics/people/brendan/walking.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_BrendanRunning[] = INCGFX_U32("graphics/object_events/pics/people/brendan/running.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u16 gObjectEventPal_Brendan[] = INCGFX_U16("graphics/object_events/palettes/brendan.pal", ".gbapal");
 const u32 gObjectEventPic_RubySapphireBrendanNormal[] = INCGFX_U32("graphics/object_events/pics/people/ruby_sapphire_brendan/walking.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_RubySapphireBrendanRunning[] = INCGFX_U32("graphics/object_events/pics/people/ruby_sapphire_brendan/running.png", ".4bpp", "-mwidth 2 -mheight 4");
-
-// This JP-owned player graphics family follows the Brendan base data in ROM.
 const u16 gObjectEventPal_RubySapphireBrendan[] = INCGFX_U16("graphics/object_events/palettes/ruby_sapphire_brendan.pal", ".gbapal");
 const u16 gObjectEventPal_Null1[16] = {};
 const u16 gObjectEventPal_Null2[16] = {};
@@ -40,14 +34,10 @@ const u32 gObjectEventPic_MayUnderwater[] = INCGFX_U32("graphics/object_events/p
 const u16 gObjectEventPal_PlayerUnderwater[] = INCGFX_U16("graphics/object_events/palettes/player_underwater.pal", ".gbapal");
 const u32 gObjectEventPic_MayNormal[] = INCGFX_U32("graphics/object_events/pics/people/may/walking.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_MayRunning[] = INCGFX_U32("graphics/object_events/pics/people/may/running.png", ".4bpp", "-mwidth 2 -mheight 4");
-
-// This JP-owned May base graphics family follows the extended player graphics.
 const u16 gObjectEventPal_May[] = INCGFX_U16("graphics/object_events/palettes/may.pal", ".gbapal");
 const u16 gObjectEventPal_MayReflection[] = INCGFX_U16("graphics/object_events/palettes/may_reflection.pal", ".gbapal");
 const u32 gObjectEventPic_RubySapphireMayNormal[] = INCGFX_U32("graphics/object_events/pics/people/ruby_sapphire_may/walking.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_RubySapphireMayRunning[] = INCGFX_U32("graphics/object_events/pics/people/ruby_sapphire_may/running.png", ".4bpp", "-mwidth 2 -mheight 4");
-
-// This JP-owned May action graphics family follows the Ruby/Sapphire May base graphics.
 const u16 gObjectEventPal_RubySapphireMay[] = INCGFX_U16("graphics/object_events/palettes/ruby_sapphire_may.pal", ".gbapal");
 const u16 gUnusedObjectEventPalette[] = INCGFX_U16("graphics/object_events/palettes/unused_palette.pal", ".gbapal");
 const u16 gObjectEventPal_Null16[16] = {};
@@ -70,8 +60,6 @@ const u32 gObjectEventPic_MaySurfing[] = INCGFX_U32("graphics/object_events/pics
 const u32 gObjectEventPic_MayFieldMove[] = INCGFX_U32("graphics/object_events/pics/people/may/field_move.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u32 gObjectEventPic_MayFishing[] = INCGFX_U32("graphics/object_events/pics/people/may/fishing.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u32 gObjectEventPic_MayWatering[] = INCGFX_U32("graphics/object_events/pics/people/may/watering.png", ".4bpp", "-mwidth 4 -mheight 4");
-
-// This JP-owned generic NPC graphics family follows the May action graphics.
 const u16 gObjectEventPal_Npc1[] = INCGFX_U16("graphics/object_events/palettes/npc_1.pal", ".gbapal");
 const u16 gObjectEventPal_Npc2[] = INCGFX_U16("graphics/object_events/palettes/npc_2.pal", ".gbapal");
 const u16 gObjectEventPal_Npc3[] = INCGFX_U16("graphics/object_events/palettes/npc_3.pal", ".gbapal");
@@ -116,8 +104,6 @@ const u32 gObjectEventPic_PsychicM[] = INCGFX_U32("graphics/object_events/pics/p
 const u32 gObjectEventPic_SchoolKidM[] = INCGFX_U32("graphics/object_events/pics/people/school_kid_m.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_Maniac[] = INCGFX_U32("graphics/object_events/pics/people/maniac.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_HexManiac[] = INCGFX_U32("graphics/object_events/pics/people/hex_maniac.png", ".4bpp", "-mwidth 2 -mheight 4");
-
-// This JP-owned continuation keeps the remaining generic people graphics in ROM order.
 const u32 gObjectEventPic_UnusedWoman[] = INCGFX_U32("graphics/object_events/pics/people/unused_woman.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_SwimmerM[] = INCGFX_U32("graphics/object_events/pics/people/swimmer_m.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_SwimmerF[] = INCGFX_U32("graphics/object_events/pics/people/swimmer_f.png", ".4bpp", "-mwidth 2 -mheight 4");
@@ -138,8 +124,6 @@ const u32 gObjectEventPic_CyclingTriathleteF[] = INCGFX_U32("graphics/object_eve
 const u32 gObjectEventPic_Man4[] = INCGFX_U32("graphics/object_events/pics/people/man_4.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_Man5[] = INCGFX_U32("graphics/object_events/pics/people/man_5.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_Nurse[] = INCGFX_U32("graphics/object_events/pics/people/nurse.png", ".4bpp", "-mwidth 2 -mheight 4");
-
-// This JP-owned special object family follows the generic NPC people graphics.
 const u32 gObjectEventPic_ItemBall[] = INCGFX_U32("graphics/object_events/pics/misc/item_ball.png", ".4bpp");
 const u32 gObjectEventPic_ProfBirch[] = INCGFX_U32("graphics/object_events/pics/people/prof_birch.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_ReporterM[] = INCGFX_U32("graphics/object_events/pics/people/reporter_m.png", ".4bpp", "-mwidth 2 -mheight 4");
@@ -197,8 +181,6 @@ const u16 gObjectEventPal_Kyogre[] = INCGFX_U16("graphics/object_events/palettes
 const u16 gObjectEventPal_KyogreReflection[] = INCGFX_U16("graphics/object_events/palettes/kyogre_reflection.pal", ".gbapal");
 const u16 gObjectEventPal_Groudon[] = INCGFX_U16("graphics/object_events/palettes/groudon.pal", ".gbapal");
 const u16 gObjectEventPal_GroudonReflection[] = INCGFX_U16("graphics/object_events/palettes/groudon_reflection.pal", ".gbapal");
-
-// Dolls and cushions are a contiguous object-event graphics family in the JP ROM.
 const u32 gObjectEventPic_UnusedNatuDoll[] = INCGFX_U32("graphics/object_events/pics/dolls/unused_natu_doll.png", ".4bpp");
 const u32 gObjectEventPic_UnusedMagnemiteDoll[] = INCGFX_U32("graphics/object_events/pics/dolls/unused_magnemite_doll.png", ".4bpp");
 const u32 gObjectEventPic_UnusedSquirtleDoll[] = INCGFX_U32("graphics/object_events/pics/dolls/unused_squirtle_doll.png", ".4bpp");
@@ -250,8 +232,6 @@ const u32 gObjectEventPic_BigWailmerDoll[] = INCGFX_U32("graphics/object_events/
 const u32 gObjectEventPic_BigRegirockDoll[] = INCGFX_U32("graphics/object_events/pics/dolls/big_regirock_doll.png", ".4bpp");
 const u32 gObjectEventPic_BigRegiceDoll[] = INCGFX_U32("graphics/object_events/pics/dolls/big_regice_doll.png", ".4bpp");
 const u32 gObjectEventPic_BigRegisteelDoll[] = INCGFX_U32("graphics/object_events/pics/dolls/big_registeel_doll.png", ".4bpp");
-
-// This JP-owned static misc-object graphics family follows the dolls and cushions.
 const u32 gObjectEventPic_CuttableTree[] = INCGFX_U32("graphics/object_events/pics/misc/cuttable_tree.png", ".4bpp", "-mwidth 2 -mheight 2");
 const u32 gObjectEventPic_BreakableRock[] = INCGFX_U32("graphics/object_events/pics/misc/breakable_rock.png", ".4bpp", "-mwidth 2 -mheight 2");
 const u32 gObjectEventPic_PushableBoulder[] = INCGFX_U32("graphics/object_events/pics/misc/pushable_boulder.png", ".4bpp");
@@ -261,8 +241,6 @@ const u32 gObjectEventPic_SubmarineShadow[] = INCGFX_U32("graphics/object_events
 const u16 gObjectEventPal_SubmarineShadow[] = INCGFX_U16("graphics/object_events/palettes/submarine_shadow.pal", ".gbapal");
 const u32 gObjectEventPic_Truck[] = INCGFX_U32("graphics/object_events/pics/misc/truck.png", ".4bpp");
 const u16 gObjectEventPal_Truck[] = INCGFX_U16("graphics/object_events/palettes/truck.pal", ".gbapal");
-
-// This JP-owned opening-story graphics family follows the static misc-object graphics.
 const u32 gObjectEventPic_Vigoroth[] = INCGFX_U32("graphics/object_events/pics/pokemon/vigoroth.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u16 gObjectEventPal_Vigoroth[] = INCGFX_U16("graphics/object_events/palettes/vigoroth.pal", ".gbapal");
 const u32 gObjectEventPic_BirchsBag[] = INCGFX_U32("graphics/object_events/pics/misc/birchs_bag.png", ".4bpp");
@@ -270,107 +248,89 @@ const u32 gObjectEventPic_EnemyZigzagoon[] = INCGFX_U32("graphics/object_events/
 const u16 gObjectEventPal_EnemyZigzagoon[] = INCGFX_U16("graphics/object_events/palettes/enemy_zigzagoon.pal", ".gbapal");
 const u32 gObjectEventPic_Poochyena[] = INCGFX_U32("graphics/object_events/pics/pokemon/poochyena.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u16 gObjectEventPal_Poochyena[] = INCGFX_U16("graphics/object_events/palettes/poochyena.pal", ".gbapal");
-
-// This JP-owned transport graphics family follows the opening-story objects.
 const u32 gObjectEventPic_CableCar[] = INCGFX_U32("graphics/object_events/pics/misc/cable_car.png", ".4bpp");
 const u16 gObjectEventPal_CableCar[] = INCGFX_U16("graphics/object_events/palettes/cable_car.pal", ".gbapal");
 const u32 gObjectEventPic_SSTidal[] = INCGFX_U32("graphics/object_events/pics/misc/ss_tidal.png", ".4bpp");
 const u16 gObjectEventPal_SSTidal[] = INCGFX_U16("graphics/object_events/palettes/ss_tidal.pal", ".gbapal");
-const u8 gFieldEffectObjectPic_Sparkle[] = INCGFX_U8("graphics/field_effects/pics/sparkle.png", ".4bpp", "-mwidth 2 -mheight 2");
-
-// This JP-owned berry-tree graphics family follows the transport objects.
+const u32 gFieldEffectObjectPic_Sparkle[] = INCGFX_U32("graphics/field_effects/pics/sparkle.png", ".4bpp", "-mwidth 2 -mheight 2");
 const u32 gObjectEventPic_BerryTreeDirtPile[] = INCGFX_U32("graphics/object_events/pics/berry_trees/dirt_pile.png", ".4bpp");
-const u8 gObjectEventPic_BerryTreeSprout[] = INCGFX_U8("graphics/object_events/pics/berry_trees/sprout.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gObjectEventPic_PechaBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/pecha.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_KelpsyBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/kelpsy.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_WepearBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/wepear.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_IapapaBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/iapapa.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_CheriBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/cheri.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_FigyBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/figy.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_MagoBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/mago.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_LumBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/lum.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_RazzBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/razz.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_GrepaBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/grepa.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_RabutaBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/rabuta.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_NomelBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/nomel.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_LeppaBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/leppa.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_LiechiBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/liechi.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_HondewBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/hondew.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_AguavBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/aguav.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_WikiBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/wiki.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_PomegBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/pomeg.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_RawstBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/rawst.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_SpelonBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/spelon.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_ChestoBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/chesto.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_OranBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/oran.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_PersimBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/persim.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_SitrusBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/sitrus.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_AspearBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/aspear.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_PamtreBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/pamtre.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_CornnBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/cornn.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_LansatBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/lansat.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_DurinBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/durin.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gObjectEventPic_TamatoBerryTree[] = INCGFX_U8("graphics/object_events/pics/berry_trees/tamato.png", ".4bpp", "-mwidth 2 -mheight 4");
-
-// This JP-owned Surf Blob field-effect graphic follows the berry-tree family.
-const u8 gFieldEffectObjectPic_SurfBlob[] = INCGFX_U8("graphics/field_effects/pics/surf_blob.png", ".4bpp", "-mwidth 4 -mheight 4");
-
-// This JP-owned Quinty Plump graphics family follows the Surf Blob field effect.
+const u32 gObjectEventPic_BerryTreeSprout[] = INCGFX_U32("graphics/object_events/pics/berry_trees/sprout.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gObjectEventPic_PechaBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/pecha.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_KelpsyBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/kelpsy.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_WepearBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/wepear.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_IapapaBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/iapapa.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_CheriBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/cheri.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_FigyBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/figy.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_MagoBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/mago.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_LumBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/lum.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_RazzBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/razz.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_GrepaBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/grepa.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_RabutaBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/rabuta.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_NomelBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/nomel.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_LeppaBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/leppa.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_LiechiBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/liechi.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_HondewBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/hondew.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_AguavBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/aguav.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_WikiBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/wiki.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_PomegBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/pomeg.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_RawstBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/rawst.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_SpelonBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/spelon.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_ChestoBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/chesto.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_OranBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/oran.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_PersimBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/persim.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_SitrusBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/sitrus.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_AspearBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/aspear.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_PamtreBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/pamtre.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_CornnBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/cornn.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_LansatBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/lansat.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_DurinBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/durin.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gObjectEventPic_TamatoBerryTree[] = INCGFX_U32("graphics/object_events/pics/berry_trees/tamato.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gFieldEffectObjectPic_SurfBlob[] = INCGFX_U32("graphics/field_effects/pics/surf_blob.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u32 gObjectEventPic_QuintyPlump[] = INCGFX_U32("graphics/object_events/pics/people/quinty_plump.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u16 gObjectEventPal_QuintyPlump[] = INCGFX_U16("graphics/object_events/palettes/quinty_plump.pal", ".gbapal");
 const u16 gObjectEventPal_QuintyPlumpReflection[] = INCGFX_U16("graphics/object_events/palettes/quinty_plump_reflection.pal", ".gbapal");
-
-// This JP-owned field-effect shadow graphics family follows Quinty Plump.
-const u8 gFieldEffectObjectPic_ShadowSmall[] = INCGFX_U8("graphics/field_effects/pics/shadow_small.png", ".4bpp");
-const u8 gFieldEffectObjectPic_ShadowMedium[] = INCGFX_U8("graphics/field_effects/pics/shadow_medium.png", ".4bpp");
-const u8 gFieldEffectObjectPic_ShadowLarge[] = INCGFX_U8("graphics/field_effects/pics/shadow_large.png", ".4bpp");
-const u8 gFieldEffectObjectPic_ShadowExtraLarge[] = INCGFX_U8("graphics/field_effects/pics/shadow_extra_large.png", ".4bpp");
+const u32 gFieldEffectObjectPic_ShadowSmall[] = INCGFX_U32("graphics/field_effects/pics/shadow_small.png", ".4bpp");
+const u32 gFieldEffectObjectPic_ShadowMedium[] = INCGFX_U32("graphics/field_effects/pics/shadow_medium.png", ".4bpp");
+const u32 gFieldEffectObjectPic_ShadowLarge[] = INCGFX_U32("graphics/field_effects/pics/shadow_large.png", ".4bpp");
+const u32 gFieldEffectObjectPic_ShadowExtraLarge[] = INCGFX_U32("graphics/field_effects/pics/shadow_extra_large.png", ".4bpp");
 static const u32 sFiller[0x48] = {};
-
 const u8 gFieldEffectPic_CutGrass[] = INCGFX_U8("graphics/field_effects/pics/cut_grass.png", ".4bpp");
 const u32 gFieldEffectPic_CutGrass_Copy[] = INCGFX_U32("graphics/field_effects/pics/cut_grass.png", ".4bpp");
 const u16 gFieldEffectPal_CutGrass[] = INCGFX_U16("graphics/field_effects/palettes/cut_grass.pal", ".gbapal");
-
 const u32 gFieldEffectObjectPic_Ripple[] = INCGFX_U32("graphics/field_effects/pics/ripple.png", ".4bpp", "-mwidth 2 -mheight 2");
 const u32 gFieldEffectObjectPic_Ash[] = INCGFX_U32("graphics/field_effects/pics/ash.png", ".4bpp", "-mwidth 2 -mheight 2");
 const u32 gFieldEffectObjectPic_Arrow[] = INCGFX_U32("graphics/field_effects/pics/arrow.png", ".4bpp", "-mwidth 2 -mheight 2");
-
-// These two palettes are physically later in the JP ROM than the Cut Grass data.
 const u16 gFieldEffectObjectPalette0[] = INCGFX_U16("graphics/field_effects/palettes/general_0.pal", ".gbapal");
 const u16 gFieldEffectObjectPalette1[] = INCGFX_U16("graphics/field_effects/palettes/general_1.pal", ".gbapal");
-
-// This JP-owned field-effect graphics family follows the general palettes.
-const u8 gFieldEffectObjectPic_GroundImpactDust[] = INCGFX_U8("graphics/field_effects/pics/ground_impact_dust.png", ".4bpp", "-mwidth 2 -mheight 1");
-const u8 gFieldEffectObjectPic_JumpTallGrass[] = INCGFX_U8("graphics/field_effects/pics/jump_tall_grass.png", ".4bpp", "-mwidth 2 -mheight 1");
-const u8 gUnusedGrass3[] = INCGFX_U8("graphics/field_effects/pics/unused_grass_3.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_JumpLongGrass[] = INCGFX_U8("graphics/field_effects/pics/jump_long_grass.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_Unknown17[] = INCGFX_U8("graphics/field_effects/pics/unknown_17.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_UnusedGrass2[] = INCGFX_U8("graphics/field_effects/pics/unused_grass_2.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_LongGrass[] = INCGFX_U8("graphics/field_effects/pics/long_grass.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_TallGrass[] = INCGFX_U8("graphics/field_effects/pics/tall_grass.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_ShortGrass[] = INCGFX_U8("graphics/field_effects/pics/short_grass.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_SandFootprints[] = INCGFX_U8("graphics/field_effects/pics/sand_footprints.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_DeepSandFootprints[] = INCGFX_U8("graphics/field_effects/pics/deep_sand_footprints.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_BikeTireTracks[] = INCGFX_U8("graphics/field_effects/pics/bike_tire_tracks.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_UnusedSand[] = INCGFX_U8("graphics/field_effects/pics/unused_sand.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_SandPile[] = INCGFX_U8("graphics/field_effects/pics/sand_pile.png", ".4bpp", "-mwidth 2 -mheight 1");
-const u8 gFieldEffectObjectPic_JumpBigSplash[] = INCGFX_U8("graphics/field_effects/pics/jump_big_splash.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_Splash[] = INCGFX_U8("graphics/field_effects/pics/splash.png", ".4bpp");
-const u8 gFieldEffectObjectPic_JumpSmallSplash[] = INCGFX_U8("graphics/field_effects/pics/jump_small_splash.png", ".4bpp", "-mwidth 2 -mheight 1");
-const u8 gFieldEffectObjectPic_WaterSurfacing[] = INCGFX_U8("graphics/field_effects/pics/water_surfacing.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_TreeDisguise[] = INCGFX_U8("graphics/field_effects/pics/tree_disguise.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gFieldEffectObjectPic_MountainDisguise[] = INCGFX_U8("graphics/field_effects/pics/mountain_disguise.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gFieldEffectObjectPic_SandDisguisePlaceholder[] = INCGFX_U8("graphics/field_effects/pics/sand_disguise_placeholder.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gFieldEffectObjectPic_HotSpringsWater[] = INCGFX_U8("graphics/field_effects/pics/hot_springs_water.png", ".4bpp");
+const u32 gFieldEffectObjectPic_GroundImpactDust[] = INCGFX_U32("graphics/field_effects/pics/ground_impact_dust.png", ".4bpp", "-mwidth 2 -mheight 1");
+const u32 gFieldEffectObjectPic_JumpTallGrass[] = INCGFX_U32("graphics/field_effects/pics/jump_tall_grass.png", ".4bpp", "-mwidth 2 -mheight 1");
+const u32 gUnusedGrass3[] = INCGFX_U32("graphics/field_effects/pics/unused_grass_3.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_JumpLongGrass[] = INCGFX_U32("graphics/field_effects/pics/jump_long_grass.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_Unknown17[] = INCGFX_U32("graphics/field_effects/pics/unknown_17.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_UnusedGrass2[] = INCGFX_U32("graphics/field_effects/pics/unused_grass_2.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_LongGrass[] = INCGFX_U32("graphics/field_effects/pics/long_grass.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_TallGrass[] = INCGFX_U32("graphics/field_effects/pics/tall_grass.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_ShortGrass[] = INCGFX_U32("graphics/field_effects/pics/short_grass.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_SandFootprints[] = INCGFX_U32("graphics/field_effects/pics/sand_footprints.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_DeepSandFootprints[] = INCGFX_U32("graphics/field_effects/pics/deep_sand_footprints.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_BikeTireTracks[] = INCGFX_U32("graphics/field_effects/pics/bike_tire_tracks.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_UnusedSand[] = INCGFX_U32("graphics/field_effects/pics/unused_sand.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_SandPile[] = INCGFX_U32("graphics/field_effects/pics/sand_pile.png", ".4bpp", "-mwidth 2 -mheight 1");
+const u32 gFieldEffectObjectPic_JumpBigSplash[] = INCGFX_U32("graphics/field_effects/pics/jump_big_splash.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_Splash[] = INCGFX_U32("graphics/field_effects/pics/splash.png", ".4bpp");
+const u32 gFieldEffectObjectPic_JumpSmallSplash[] = INCGFX_U32("graphics/field_effects/pics/jump_small_splash.png", ".4bpp", "-mwidth 2 -mheight 1");
+const u32 gFieldEffectObjectPic_WaterSurfacing[] = INCGFX_U32("graphics/field_effects/pics/water_surfacing.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_TreeDisguise[] = INCGFX_U32("graphics/field_effects/pics/tree_disguise.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gFieldEffectObjectPic_MountainDisguise[] = INCGFX_U32("graphics/field_effects/pics/mountain_disguise.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gFieldEffectObjectPic_SandDisguisePlaceholder[] = INCGFX_U32("graphics/field_effects/pics/sand_disguise_placeholder.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gFieldEffectObjectPic_HotSpringsWater[] = INCGFX_U32("graphics/field_effects/pics/hot_springs_water.png", ".4bpp");
 const u16 gFieldEffectPal_Ash[] = INCGFX_U16("graphics/field_effects/palettes/ash.pal", ".gbapal");
-const u8 gFieldEffectObjectPic_AshPuff[] = INCGFX_U8("graphics/field_effects/pics/ash_puff.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_AshLaunch[] = INCGFX_U8("graphics/field_effects/pics/ash_launch.png", ".4bpp", "-mwidth 2 -mheight 2");
-const u8 gFieldEffectObjectPic_Bubbles[] = INCGFX_U8("graphics/field_effects/pics/bubbles.png", ".4bpp", "-mwidth 2 -mheight 4");
-const u8 gFieldEffectObjectPic_SmallSparkle[] = INCGFX_U8("graphics/field_effects/pics/small_sparkle.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_AshPuff[] = INCGFX_U32("graphics/field_effects/pics/ash_puff.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_AshLaunch[] = INCGFX_U32("graphics/field_effects/pics/ash_launch.png", ".4bpp", "-mwidth 2 -mheight 2");
+const u32 gFieldEffectObjectPic_Bubbles[] = INCGFX_U32("graphics/field_effects/pics/bubbles.png", ".4bpp", "-mwidth 2 -mheight 4");
+const u32 gFieldEffectObjectPic_SmallSparkle[] = INCGFX_U32("graphics/field_effects/pics/small_sparkle.png", ".4bpp", "-mwidth 2 -mheight 2");
 const u16 gFieldEffectPal_SmallSparkle[] = INCGFX_U16("graphics/field_effects/palettes/small_sparkle.pal", ".gbapal");
-const u8 gFieldEffectObjectPic_Bird[] = INCGFX_U8("graphics/field_effects/pics/bird.png", ".4bpp");
-
-// This JP-owned special object graphics family follows the extended field effects.
+const u32 gFieldEffectObjectPic_Bird[] = INCGFX_U32("graphics/field_effects/pics/bird.png", ".4bpp");
 const u32 gObjectEventPic_Juan[] = INCGFX_U32("graphics/object_events/pics/people/gym_leaders/juan.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_Scott[] = INCGFX_U32("graphics/object_events/pics/people/scott.png", ".4bpp", "-mwidth 2 -mheight 4");
 const u32 gObjectEventPic_Statue[] = INCGFX_U32("graphics/object_events/pics/misc/statue.png", ".4bpp");
@@ -400,5 +360,3 @@ const u32 gObjectEventPic_Lugia[] = INCGFX_U32("graphics/object_events/pics/poke
 const u16 gObjectEventPal_Lugia[] = INCGFX_U16("graphics/object_events/palettes/lugia.pal", ".gbapal");
 const u32 gObjectEventPic_HoOh[] = INCGFX_U32("graphics/object_events/pics/pokemon/ho_oh.png", ".4bpp", "-mwidth 4 -mheight 4");
 const u16 gObjectEventPal_HoOh[] = INCGFX_U16("graphics/object_events/palettes/ho_oh.pal", ".gbapal");
-
-#endif // GUARD_DATA_OBJECT_EVENTS_OBJECT_EVENT_GRAPHICS_H

@@ -1,4 +1,4 @@
-static PARTY_LAYOUT_DATA(sPartyMenuBgTemplates) const struct BgTemplate sPartyMenuBgTemplates[] =
+static const struct BgTemplate sPartyMenuBgTemplates[] =
 {
     {
         .bg = 0,
@@ -29,7 +29,7 @@ static PARTY_LAYOUT_DATA(sPartyMenuBgTemplates) const struct BgTemplate sPartyMe
     },
 };
 
-static PARTY_LAYOUT_DATA(sPartyBoxInfoRects) const struct PartyMenuBoxInfoRects sPartyBoxInfoRects[] =
+static const struct PartyMenuBoxInfoRects sPartyBoxInfoRects[] =
 {
     [PARTY_BOX_LEFT_COLUMN] =
     {
@@ -59,7 +59,7 @@ static PARTY_LAYOUT_DATA(sPartyBoxInfoRects) const struct PartyMenuBoxInfoRects 
     },
 };
 
-static PARTY_LAYOUT_DATA(sPartyMenuSpriteCoords) const u8 sPartyMenuSpriteCoords[PARTY_LAYOUT_COUNT][PARTY_SIZE][4 * 2] =
+static const u8 sPartyMenuSpriteCoords[PARTY_LAYOUT_COUNT][PARTY_SIZE][4 * 2] =
 {
     [PARTY_LAYOUT_SINGLE] =
     {
@@ -99,11 +99,11 @@ static PARTY_LAYOUT_DATA(sPartyMenuSpriteCoords) const u8 sPartyMenuSpriteCoords
     },
 };
 
-PARTY_LAYOUT_DATA(sConfirmButton_Tilemap) const u32 sConfirmButton_Tilemap[] = INCBIN_U32("graphics/party_menu/confirm_button.bin");
+const u32 sConfirmButton_Tilemap[] = INCBIN_U32("graphics/party_menu/confirm_button.bin");
 
-PARTY_LAYOUT_DATA(sCancelButton_Tilemap) const u32 sCancelButton_Tilemap[] = INCBIN_U32("graphics/party_menu/cancel_button.bin");
+const u32 sCancelButton_Tilemap[] = INCBIN_U32("graphics/party_menu/cancel_button.bin");
 
-PARTY_LAYOUT_DATA(sFontColorTable) const u8 sFontColorTable[][3] =
+const u8 sFontColorTable[][3] =
 {
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_GRAY, TEXT_COLOR_DARK_GRAY},  // Default
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,      TEXT_COLOR_GREEN},      // Unused
@@ -113,7 +113,7 @@ PARTY_LAYOUT_DATA(sFontColorTable) const u8 sFontColorTable[][3] =
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,      TEXT_COLOR_DARK_GRAY},  // Unused
 };
 
-PARTY_LAYOUT_DATA(sSinglePartyMenuWindowTemplate) const struct WindowTemplate sSinglePartyMenuWindowTemplate[] =
+const struct WindowTemplate sSinglePartyMenuWindowTemplate[] =
 {
     {
         .bg = 0,
@@ -181,7 +181,7 @@ PARTY_LAYOUT_DATA(sSinglePartyMenuWindowTemplate) const struct WindowTemplate sS
     DUMMY_WIN_TEMPLATE,
 };
 
-PARTY_LAYOUT_DATA(sDoublePartyMenuWindowTemplate) const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
+const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
 {
     {
         .bg = 0,
@@ -249,7 +249,7 @@ PARTY_LAYOUT_DATA(sDoublePartyMenuWindowTemplate) const struct WindowTemplate sD
     DUMMY_WIN_TEMPLATE,
 };
 
-PARTY_LAYOUT_DATA(sMultiPartyMenuWindowTemplate) const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
+const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
 {
     {
         .bg = 0,
@@ -317,7 +317,7 @@ PARTY_LAYOUT_DATA(sMultiPartyMenuWindowTemplate) const struct WindowTemplate sMu
     DUMMY_WIN_TEMPLATE,
 };
 
-PARTY_LAYOUT_DATA(sShowcaseMultiPartyMenuWindowTemplate) const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
+const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
 {
     {
         .bg = 0,
@@ -376,7 +376,7 @@ PARTY_LAYOUT_DATA(sShowcaseMultiPartyMenuWindowTemplate) const struct WindowTemp
     DUMMY_WIN_TEMPLATE,
 };
 
-PARTY_LAYOUT_DATA(sCancelButtonWindowTemplate) const struct WindowTemplate sCancelButtonWindowTemplate =
+const struct WindowTemplate sCancelButtonWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 24,
@@ -387,7 +387,7 @@ PARTY_LAYOUT_DATA(sCancelButtonWindowTemplate) const struct WindowTemplate sCanc
     .baseBlock = 0x1c7,
 };
 
-PARTY_LAYOUT_DATA(sMultiCancelButtonWindowTemplate) const struct WindowTemplate sMultiCancelButtonWindowTemplate =
+const struct WindowTemplate sMultiCancelButtonWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 24,
@@ -398,7 +398,7 @@ PARTY_LAYOUT_DATA(sMultiCancelButtonWindowTemplate) const struct WindowTemplate 
     .baseBlock = 0x1c7,
 };
 
-PARTY_LAYOUT_DATA(sConfirmButtonWindowTemplate) const struct WindowTemplate sConfirmButtonWindowTemplate =
+const struct WindowTemplate sConfirmButtonWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 24,
@@ -409,7 +409,7 @@ PARTY_LAYOUT_DATA(sConfirmButtonWindowTemplate) const struct WindowTemplate sCon
     .baseBlock = 0x1d1,
 };
 
-PARTY_LAYOUT_DATA(sDefaultPartyMsgWindowTemplate) const struct WindowTemplate sDefaultPartyMsgWindowTemplate =
+const struct WindowTemplate sDefaultPartyMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -420,7 +420,7 @@ PARTY_LAYOUT_DATA(sDefaultPartyMsgWindowTemplate) const struct WindowTemplate sD
     .baseBlock = 0x235,
 };
 
-PARTY_LAYOUT_DATA(sDoWhatWithMonMsgWindowTemplate) const struct WindowTemplate sDoWhatWithMonMsgWindowTemplate =
+const struct WindowTemplate sDoWhatWithMonMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -431,7 +431,7 @@ PARTY_LAYOUT_DATA(sDoWhatWithMonMsgWindowTemplate) const struct WindowTemplate s
     .baseBlock = 0x25f,
 };
 
-PARTY_LAYOUT_DATA(sDoWhatWithItemMsgWindowTemplate) const struct WindowTemplate sDoWhatWithItemMsgWindowTemplate =
+const struct WindowTemplate sDoWhatWithItemMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -442,7 +442,7 @@ PARTY_LAYOUT_DATA(sDoWhatWithItemMsgWindowTemplate) const struct WindowTemplate 
     .baseBlock = 0x283,
 };
 
-PARTY_LAYOUT_DATA(sDoWhatWithMailMsgWindowTemplate) const struct WindowTemplate sDoWhatWithMailMsgWindowTemplate =
+const struct WindowTemplate sDoWhatWithMailMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -453,7 +453,7 @@ PARTY_LAYOUT_DATA(sDoWhatWithMailMsgWindowTemplate) const struct WindowTemplate 
     .baseBlock = 0x283,
 };
 
-PARTY_LAYOUT_DATA(sWhichMoveMsgWindowTemplate) const struct WindowTemplate sWhichMoveMsgWindowTemplate =
+const struct WindowTemplate sWhichMoveMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -464,7 +464,7 @@ PARTY_LAYOUT_DATA(sWhichMoveMsgWindowTemplate) const struct WindowTemplate sWhic
     .baseBlock = 0x283,
 };
 
-PARTY_LAYOUT_DATA(sAlreadyHoldingOneMsgWindowTemplate) const struct WindowTemplate sAlreadyHoldingOneMsgWindowTemplate =
+const struct WindowTemplate sAlreadyHoldingOneMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -475,7 +475,7 @@ PARTY_LAYOUT_DATA(sAlreadyHoldingOneMsgWindowTemplate) const struct WindowTempla
     .baseBlock = 0x283,
 };
 
-PARTY_LAYOUT_DATA(sItemGiveTakeWindowTemplate) const struct WindowTemplate sItemGiveTakeWindowTemplate =
+const struct WindowTemplate sItemGiveTakeWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 23,
@@ -486,7 +486,7 @@ PARTY_LAYOUT_DATA(sItemGiveTakeWindowTemplate) const struct WindowTemplate sItem
     .baseBlock = 0x363,
 };
 
-PARTY_LAYOUT_DATA(sMailReadTakeWindowTemplate) const struct WindowTemplate sMailReadTakeWindowTemplate =
+const struct WindowTemplate sMailReadTakeWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 21,
@@ -497,7 +497,7 @@ PARTY_LAYOUT_DATA(sMailReadTakeWindowTemplate) const struct WindowTemplate sMail
     .baseBlock = 0x363,
 };
 
-PARTY_LAYOUT_DATA(sMoveSelectWindowTemplate) const struct WindowTemplate sMoveSelectWindowTemplate =
+const struct WindowTemplate sMoveSelectWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 21,
@@ -508,7 +508,7 @@ PARTY_LAYOUT_DATA(sMoveSelectWindowTemplate) const struct WindowTemplate sMoveSe
     .baseBlock = 0x2d3,
 };
 
-PARTY_LAYOUT_DATA(sPartyMenuYesNoWindowTemplate) const struct WindowTemplate sPartyMenuYesNoWindowTemplate =
+const struct WindowTemplate sPartyMenuYesNoWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 21,
@@ -519,7 +519,7 @@ PARTY_LAYOUT_DATA(sPartyMenuYesNoWindowTemplate) const struct WindowTemplate sPa
     .baseBlock = 0x2d3,
 };
 
-PARTY_LAYOUT_DATA(sLevelUpStatsWindowTemplate) const struct WindowTemplate sLevelUpStatsWindowTemplate =
+const struct WindowTemplate sLevelUpStatsWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 19,
@@ -530,7 +530,7 @@ PARTY_LAYOUT_DATA(sLevelUpStatsWindowTemplate) const struct WindowTemplate sLeve
     .baseBlock = 0x2d3,
 };
 
-static PARTY_LAYOUT_DATA(sUnusedWindowTemplate1) const struct WindowTemplate sUnusedWindowTemplate1 =
+static const struct WindowTemplate sUnusedWindowTemplate1 =
 {
     .bg = 2,
     .tilemapLeft = 4,
@@ -541,7 +541,7 @@ static PARTY_LAYOUT_DATA(sUnusedWindowTemplate1) const struct WindowTemplate sUn
     .baseBlock = 0x1dd,
 };
 
-static PARTY_LAYOUT_DATA(sUnusedWindowTemplate2) const struct WindowTemplate sUnusedWindowTemplate2 =
+static const struct WindowTemplate sUnusedWindowTemplate2 =
 {
     .bg = 2,
     .tilemapLeft = 0,
@@ -552,63 +552,63 @@ static PARTY_LAYOUT_DATA(sUnusedWindowTemplate2) const struct WindowTemplate sUn
     .baseBlock = 0x363,
 };
 
-PARTY_LAYOUT_DATA(sSlotTilemap_Main) const u8 sSlotTilemap_Main[]      = INCBIN_U8("graphics/party_menu/slot_main.bin");
+const u8 sSlotTilemap_Main[] = INCBIN_U8("graphics/party_menu/slot_main.bin");
 
-PARTY_LAYOUT_DATA(sSlotTilemap_MainNoHP) const u8 sSlotTilemap_MainNoHP[]  = INCBIN_U8("graphics/party_menu/slot_main_no_hp.bin");
+const u8 sSlotTilemap_MainNoHP[] = INCBIN_U8("graphics/party_menu/slot_main_no_hp.bin");
 
-PARTY_LAYOUT_DATA(sSlotTilemap_Wide) const u8 sSlotTilemap_Wide[]      = INCBIN_U8("graphics/party_menu/slot_wide.bin");
+const u8 sSlotTilemap_Wide[] = INCBIN_U8("graphics/party_menu/slot_wide.bin");
 
-PARTY_LAYOUT_DATA(sSlotTilemap_WideNoHP) const u8 sSlotTilemap_WideNoHP[]  = INCBIN_U8("graphics/party_menu/slot_wide_no_hp.bin");
+const u8 sSlotTilemap_WideNoHP[] = INCBIN_U8("graphics/party_menu/slot_wide_no_hp.bin");
 
-PARTY_LAYOUT_DATA(sSlotTilemap_WideEmpty) const u8 sSlotTilemap_WideEmpty[] = INCBIN_U8("graphics/party_menu/slot_wide_empty.bin");
+const u8 sSlotTilemap_WideEmpty[] = INCBIN_U8("graphics/party_menu/slot_wide_empty.bin");
 
-PARTY_LAYOUT_DATA(sGenderPalOffsets) const u8 sGenderPalOffsets[] = {11, 12};
+const u8 sGenderPalOffsets[] = {11, 12};
 
-PARTY_LAYOUT_DATA(sHPBarPalOffsets) const u8 sHPBarPalOffsets[] = {9, 10};
+const u8 sHPBarPalOffsets[] = {9, 10};
 
-PARTY_LAYOUT_DATA(sPartyBoxPalOffsets1) const u8 sPartyBoxPalOffsets1[] = {4, 5, 6};
+const u8 sPartyBoxPalOffsets1[] = {4, 5, 6};
 
-PARTY_LAYOUT_DATA(sPartyBoxPalOffsets2) const u8 sPartyBoxPalOffsets2[] = {1, 7, 8};
+const u8 sPartyBoxPalOffsets2[] = {1, 7, 8};
 
-PARTY_LAYOUT_DATA(sPartyBoxNoMonPalOffsets) const u8 sPartyBoxNoMonPalOffsets[] = {1, 11, 12};
+const u8 sPartyBoxNoMonPalOffsets[] = {1, 11, 12};
 
-PARTY_LAYOUT_DATA(sGenderMalePalIds) const u8 sGenderMalePalIds[] = {59, 60};
+const u8 sGenderMalePalIds[] = {59, 60};
 
-PARTY_LAYOUT_DATA(sGenderFemalePalIds) const u8 sGenderFemalePalIds[] = {75, 76};
+const u8 sGenderFemalePalIds[] = {75, 76};
 
-PARTY_LAYOUT_DATA(sHPBarGreenPalIds) const u8 sHPBarGreenPalIds[] = {57, 58};
+const u8 sHPBarGreenPalIds[] = {57, 58};
 
-PARTY_LAYOUT_DATA(sHPBarYellowPalIds) const u8 sHPBarYellowPalIds[] = {73, 74};
+const u8 sHPBarYellowPalIds[] = {73, 74};
 
-PARTY_LAYOUT_DATA(sHPBarRedPalIds) const u8 sHPBarRedPalIds[] = {89, 90};
+const u8 sHPBarRedPalIds[] = {89, 90};
 
-PARTY_LAYOUT_DATA(sPartyBoxEmptySlotPalIds1) const u8 sPartyBoxEmptySlotPalIds1[] = {52, 53, 54};
+const u8 sPartyBoxEmptySlotPalIds1[] = {52, 53, 54};
 
-PARTY_LAYOUT_DATA(sPartyBoxMultiPalIds1) const u8 sPartyBoxMultiPalIds1[] = {68, 69, 70};
+const u8 sPartyBoxMultiPalIds1[] = {68, 69, 70};
 
-PARTY_LAYOUT_DATA(sPartyBoxFaintedPalIds1) const u8 sPartyBoxFaintedPalIds1[] = {84, 85, 86};
+const u8 sPartyBoxFaintedPalIds1[] = {84, 85, 86};
 
-PARTY_LAYOUT_DATA(sPartyBoxCurrSelectionPalIds1) const u8 sPartyBoxCurrSelectionPalIds1[] = {116, 117, 118};
+const u8 sPartyBoxCurrSelectionPalIds1[] = {116, 117, 118};
 
-PARTY_LAYOUT_DATA(sPartyBoxCurrSelectionMultiPalIds) const u8 sPartyBoxCurrSelectionMultiPalIds[] = {132, 133, 134};
+const u8 sPartyBoxCurrSelectionMultiPalIds[] = {132, 133, 134};
 
-PARTY_LAYOUT_DATA(sPartyBoxCurrSelectionFaintedPalIds) const u8 sPartyBoxCurrSelectionFaintedPalIds[] = {148, 149, 150};
+const u8 sPartyBoxCurrSelectionFaintedPalIds[] = {148, 149, 150};
 
-PARTY_LAYOUT_DATA(sPartyBoxSelectedForActionPalIds1) const u8 sPartyBoxSelectedForActionPalIds1[] = {100, 101, 102};
+const u8 sPartyBoxSelectedForActionPalIds1[] = {100, 101, 102};
 
-PARTY_LAYOUT_DATA(sPartyBoxEmptySlotPalIds2) const u8 sPartyBoxEmptySlotPalIds2[] = {49, 55, 56};
+const u8 sPartyBoxEmptySlotPalIds2[] = {49, 55, 56};
 
-PARTY_LAYOUT_DATA(sPartyBoxMultiPalIds2) const u8 sPartyBoxMultiPalIds2[] = {65, 71, 72};
+const u8 sPartyBoxMultiPalIds2[] = {65, 71, 72};
 
-PARTY_LAYOUT_DATA(sPartyBoxFaintedPalIds2) const u8 sPartyBoxFaintedPalIds2[] = {81, 87, 88};
+const u8 sPartyBoxFaintedPalIds2[] = {81, 87, 88};
 
-PARTY_LAYOUT_DATA(sPartyBoxCurrSelectionPalIds2) const u8 sPartyBoxCurrSelectionPalIds2[] = {97, 103, 104};
+const u8 sPartyBoxCurrSelectionPalIds2[] = {97, 103, 104};
 
-PARTY_LAYOUT_DATA(sPartyBoxSelectedForActionPalIds2) const u8 sPartyBoxSelectedForActionPalIds2[] = {161, 167, 168};
+const u8 sPartyBoxSelectedForActionPalIds2[] = {161, 167, 168};
 
-PARTY_LAYOUT_DATA(sPartyBoxNoMonPalIds) const u8 sPartyBoxNoMonPalIds[] = {17, 27, 28};
+const u8 sPartyBoxNoMonPalIds[] = {17, 27, 28};
 
-PARTY_ACTION_DATA(sActionStringTable) const u8 *const sActionStringTable[] =
+const u8 *const sActionStringTable[] =
 {
     [PARTY_MSG_CHOOSE_MON]             = gText_ChoosePokemon,
     [PARTY_MSG_CHOOSE_MON_OR_CANCEL]   = gText_ChoosePokemonCancel,
@@ -639,7 +639,7 @@ PARTY_ACTION_DATA(sActionStringTable) const u8 *const sActionStringTable[] =
     [PARTY_MSG_ALREADY_HOLDING_ONE]    = gText_AlreadyHoldingOne,
 };
 
-PARTY_ACTION_DATA(sDescriptionStringTable) const u8 *const sDescriptionStringTable[] =
+const u8 *const sDescriptionStringTable[] =
 {
     [PARTYBOX_DESC_NO_USE]     = gText_NoUse,
     [PARTYBOX_DESC_ABLE_3]     = gText_NotParticipating, // JP nonparticipating description
@@ -656,7 +656,7 @@ PARTY_ACTION_DATA(sDescriptionStringTable) const u8 *const sDescriptionStringTab
     [PARTYBOX_DESC_DONT_HAVE]  = gText_DontHave,
 };
 
-static PARTY_ACTION_DATA(sUnusedData) const u16 sUnusedData[] =
+static const u16 sUnusedData[] =
 {
     0x0108, 0x0151, 0x0160, 0x015b, 0x002e, 0x005c, 0x0102, 0x0153, 0x014b, 0x00ed, 0x00f1, 0x010d, 0x003a, 0x003b, 0x003f, 0x0071,
     0x00b6, 0x00f0, 0x00ca, 0x00db, 0x00da, 0x004c, 0x00e7, 0x0055, 0x0057, 0x0059, 0x00d8, 0x005b, 0x005e, 0x00f7, 0x0118, 0x0068,
@@ -668,7 +668,7 @@ struct
 {
     const u8 *text;
     TaskFunc func;
-} const sCursorOptions[] PARTY_ACTION_DATA(sCursorOptions) =
+} const sCursorOptions[] =
 {
     [MENU_SUMMARY] = {gText_Summary5, CursorCb_Summary},
     [MENU_SWITCH] = {gText_Switch2, CursorCb_Switch},
@@ -705,33 +705,33 @@ struct
     [MENU_FIELD_MOVES + FIELD_MOVE_SWEET_SCENT] = {gMoveNames[MOVE_SWEET_SCENT], CursorCb_FieldMove},
 };
 
-static PARTY_ACTION_DATA(sPartyMenuAction_SummarySwitchCancel) const u8 sPartyMenuAction_SummarySwitchCancel[] = {MENU_SUMMARY, MENU_SWITCH, MENU_CANCEL1};
+static const u8 sPartyMenuAction_SummarySwitchCancel[] = {MENU_SUMMARY, MENU_SWITCH, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_ShiftSummaryCancel) const u8 sPartyMenuAction_ShiftSummaryCancel[] = {MENU_SHIFT, MENU_SUMMARY, MENU_CANCEL1};
+static const u8 sPartyMenuAction_ShiftSummaryCancel[] = {MENU_SHIFT, MENU_SUMMARY, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_SendOutSummaryCancel) const u8 sPartyMenuAction_SendOutSummaryCancel[] = {MENU_SEND_OUT, MENU_SUMMARY, MENU_CANCEL1};
+static const u8 sPartyMenuAction_SendOutSummaryCancel[] = {MENU_SEND_OUT, MENU_SUMMARY, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_SummaryCancel) const u8 sPartyMenuAction_SummaryCancel[] = {MENU_SUMMARY, MENU_CANCEL1};
+static const u8 sPartyMenuAction_SummaryCancel[] = {MENU_SUMMARY, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_EnterSummaryCancel) const u8 sPartyMenuAction_EnterSummaryCancel[] = {MENU_ENTER, MENU_SUMMARY, MENU_CANCEL1};
+static const u8 sPartyMenuAction_EnterSummaryCancel[] = {MENU_ENTER, MENU_SUMMARY, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_NoEntrySummaryCancel) const u8 sPartyMenuAction_NoEntrySummaryCancel[] = {MENU_NO_ENTRY, MENU_SUMMARY, MENU_CANCEL1};
+static const u8 sPartyMenuAction_NoEntrySummaryCancel[] = {MENU_NO_ENTRY, MENU_SUMMARY, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_StoreSummaryCancel) const u8 sPartyMenuAction_StoreSummaryCancel[] = {MENU_STORE, MENU_SUMMARY, MENU_CANCEL1};
+static const u8 sPartyMenuAction_StoreSummaryCancel[] = {MENU_STORE, MENU_SUMMARY, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_GiveTakeItemCancel) const u8 sPartyMenuAction_GiveTakeItemCancel[] = {MENU_GIVE, MENU_TAKE_ITEM, MENU_CANCEL2};
+static const u8 sPartyMenuAction_GiveTakeItemCancel[] = {MENU_GIVE, MENU_TAKE_ITEM, MENU_CANCEL2};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_ReadTakeMailCancel) const u8 sPartyMenuAction_ReadTakeMailCancel[] = {MENU_READ, MENU_TAKE_MAIL, MENU_CANCEL2};
+static const u8 sPartyMenuAction_ReadTakeMailCancel[] = {MENU_READ, MENU_TAKE_MAIL, MENU_CANCEL2};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_RegisterSummaryCancel) const u8 sPartyMenuAction_RegisterSummaryCancel[] = {MENU_REGISTER, MENU_SUMMARY, MENU_CANCEL1};
+static const u8 sPartyMenuAction_RegisterSummaryCancel[] = {MENU_REGISTER, MENU_SUMMARY, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_TradeSummaryCancel1) const u8 sPartyMenuAction_TradeSummaryCancel1[] = {MENU_TRADE1, MENU_SUMMARY, MENU_CANCEL1};
+static const u8 sPartyMenuAction_TradeSummaryCancel1[] = {MENU_TRADE1, MENU_SUMMARY, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_TradeSummaryCancel2) const u8 sPartyMenuAction_TradeSummaryCancel2[] = {MENU_TRADE2, MENU_SUMMARY, MENU_CANCEL1};
+static const u8 sPartyMenuAction_TradeSummaryCancel2[] = {MENU_TRADE2, MENU_SUMMARY, MENU_CANCEL1};
 
-static PARTY_ACTION_DATA(sPartyMenuAction_TakeItemTossCancel) const u8 sPartyMenuAction_TakeItemTossCancel[] = {MENU_TAKE_ITEM, MENU_TOSS, MENU_CANCEL1};
+static const u8 sPartyMenuAction_TakeItemTossCancel[] = {MENU_TAKE_ITEM, MENU_TOSS, MENU_CANCEL1};
 
-PARTY_ACTION_DATA(sPartyMenuActions) const u8 *const sPartyMenuActions[] =
+const u8 *const sPartyMenuActions[] =
 {
     [ACTIONS_NONE]          = NULL,
     [ACTIONS_SWITCH]        = sPartyMenuAction_SummarySwitchCancel,
@@ -749,7 +749,7 @@ PARTY_ACTION_DATA(sPartyMenuActions) const u8 *const sPartyMenuActions[] =
     [ACTIONS_TAKEITEM_TOSS] = sPartyMenuAction_TakeItemTossCancel,
 };
 
-PARTY_ACTION_DATA(sPartyMenuActionCounts) const u8 sPartyMenuActionCounts[] =
+const u8 sPartyMenuActionCounts[] =
 {
     [ACTIONS_NONE]          = 0,
     [ACTIONS_SWITCH]        = ARRAY_COUNT(sPartyMenuAction_SummarySwitchCancel),
@@ -767,7 +767,7 @@ PARTY_ACTION_DATA(sPartyMenuActionCounts) const u8 sPartyMenuActionCounts[] =
     [ACTIONS_TAKEITEM_TOSS] = ARRAY_COUNT(sPartyMenuAction_TakeItemTossCancel)
 };
 
-PARTY_ACTION_DATA(sFieldMoves) const u16 sFieldMoves[FIELD_MOVES_COUNT + 1] =
+const u16 sFieldMoves[FIELD_MOVES_COUNT + 1] =
 {
     [FIELD_MOVE_CUT]          = MOVE_CUT,
     [FIELD_MOVE_FLASH]        = MOVE_FLASH,
@@ -792,7 +792,7 @@ struct
 {
     bool8 (*fieldMoveFunc)(void);
     u8 msgId;
-} const sFieldMoveCursorCallbacks[FIELD_MOVES_COUNT] PARTY_ACTION_DATA(sFieldMoveCursorCallbacks) =
+} const sFieldMoveCursorCallbacks[FIELD_MOVES_COUNT] =
 {
     [FIELD_MOVE_CUT]          = {SetUpFieldMove_Cut,         PARTY_MSG_NOTHING_TO_CUT},
     [FIELD_MOVE_FLASH]        = {SetUpFieldMove_Flash,       PARTY_MSG_CANT_USE_HERE},
@@ -811,7 +811,7 @@ struct
 };
 
 // JP starts these three messages after the leading spaces in the shared strings.
-PARTY_ACTION_DATA(sUnionRoomTradeMessages) const u8 *const sUnionRoomTradeMessages[] =
+const u8 *const sUnionRoomTradeMessages[] =
 {
     [UR_TRADE_MSG_NOT_MON_PARTNER_WANTS - 1]       = gText_NotPkmnOtherTrainerWants + 3,
     [UR_TRADE_MSG_NOT_EGG - 1]                     = gText_ThatIsntAnEgg + 1,
@@ -824,11 +824,11 @@ PARTY_ACTION_DATA(sUnionRoomTradeMessages) const u8 *const sUnionRoomTradeMessag
     [UR_TRADE_MSG_CANT_TRADE_WITH_PARTNER_2 - 1]   = gText_CantTradeWithTrainer,
 };
 
-static PARTY_ACTION_DATA(sHeldItemGfx) const u32 sHeldItemGfx[] = INCGFX_U32("graphics/party_menu/hold_icons.png", ".4bpp");
+static const u32 sHeldItemGfx[] = INCGFX_U32("graphics/party_menu/hold_icons.png", ".4bpp");
 
-static PARTY_ACTION_DATA(sHeldItemPalette) const u16 sHeldItemPalette[] = INCGFX_U16("graphics/party_menu/hold_icons.png", ".gbapal");
+static const u16 sHeldItemPalette[] = INCGFX_U16("graphics/party_menu/hold_icons.png", ".gbapal");
 
-static PARTY_ACTION_DATA(sOamData_HeldItem) const struct OamData sOamData_HeldItem =
+static const struct OamData sOamData_HeldItem =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -845,35 +845,35 @@ static PARTY_ACTION_DATA(sOamData_HeldItem) const struct OamData sOamData_HeldIt
     .affineParam = 0,
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_HeldItem) const union AnimCmd sSpriteAnim_HeldItem[] =
+static const union AnimCmd sSpriteAnim_HeldItem[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_HeldMail) const union AnimCmd sSpriteAnim_HeldMail[] =
+static const union AnimCmd sSpriteAnim_HeldMail[] =
 {
     ANIMCMD_FRAME(1, 1),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnimTable_HeldItem) const union AnimCmd *const sSpriteAnimTable_HeldItem[] =
+static const union AnimCmd *const sSpriteAnimTable_HeldItem[] =
 {
     sSpriteAnim_HeldItem,
     sSpriteAnim_HeldMail,
 };
 
-PARTY_ACTION_DATA(sSpriteSheet_HeldItem) const struct SpriteSheet sSpriteSheet_HeldItem =
+const struct SpriteSheet sSpriteSheet_HeldItem =
 {
     .data = sHeldItemGfx, .size = sizeof(sHeldItemGfx), .tag = TAG_HELD_ITEM
 };
 
-PARTY_ACTION_DATA(sSpritePalette_HeldItem) const struct SpritePalette sSpritePalette_HeldItem =
+const struct SpritePalette sSpritePalette_HeldItem =
 {
     .data = sHeldItemPalette, .tag = TAG_HELD_ITEM
 };
 
-PARTY_ACTION_DATA(sSpriteTemplate_HeldItem) const struct SpriteTemplate sSpriteTemplate_HeldItem =
+const struct SpriteTemplate sSpriteTemplate_HeldItem =
 {
     .tileTag = TAG_HELD_ITEM,
     .paletteTag = TAG_HELD_ITEM,
@@ -884,7 +884,7 @@ PARTY_ACTION_DATA(sSpriteTemplate_HeldItem) const struct SpriteTemplate sSpriteT
     .callback = SpriteCallbackDummy
 };
 
-static PARTY_ACTION_DATA(sOamData_MenuPokeball) const struct OamData sOamData_MenuPokeball =
+static const struct OamData sOamData_MenuPokeball =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -901,35 +901,35 @@ static PARTY_ACTION_DATA(sOamData_MenuPokeball) const struct OamData sOamData_Me
     .affineParam = 0
 };
 
-static PARTY_ACTION_DATA(sPokeballAnim_Closed) const union AnimCmd sPokeballAnim_Closed[] =
+static const union AnimCmd sPokeballAnim_Closed[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sPokeballAnim_Open) const union AnimCmd sPokeballAnim_Open[] =
+static const union AnimCmd sPokeballAnim_Open[] =
 {
     ANIMCMD_FRAME(16, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnimTable_MenuPokeball) const union AnimCmd *const sSpriteAnimTable_MenuPokeball[] =
+static const union AnimCmd *const sSpriteAnimTable_MenuPokeball[] =
 {
     sPokeballAnim_Closed,
     sPokeballAnim_Open
 };
 
-PARTY_ACTION_DATA(sSpriteSheet_MenuPokeball) const struct CompressedSpriteSheet sSpriteSheet_MenuPokeball =
+const struct CompressedSpriteSheet sSpriteSheet_MenuPokeball =
 {
     gPartyMenuPokeball_Gfx, 0x400, TAG_POKEBALL
 };
 
-PARTY_ACTION_DATA(sSpritePalette_MenuPokeball) const struct CompressedSpritePalette sSpritePalette_MenuPokeball =
+const struct CompressedSpritePalette sSpritePalette_MenuPokeball =
 {
     gPartyMenuPokeball_Pal, TAG_POKEBALL
 };
 
-PARTY_ACTION_DATA(sSpriteTemplate_MenuPokeball) const struct SpriteTemplate sSpriteTemplate_MenuPokeball =
+const struct SpriteTemplate sSpriteTemplate_MenuPokeball =
 {
     .tileTag = TAG_POKEBALL,
     .paletteTag = TAG_POKEBALL,
@@ -940,7 +940,7 @@ PARTY_ACTION_DATA(sSpriteTemplate_MenuPokeball) const struct SpriteTemplate sSpr
     .callback = SpriteCallbackDummy,
 };
 
-static PARTY_ACTION_DATA(sOamData_MenuPokeballSmall) const struct OamData sOamData_MenuPokeballSmall =
+static const struct OamData sOamData_MenuPokeballSmall =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -957,43 +957,43 @@ static PARTY_ACTION_DATA(sOamData_MenuPokeballSmall) const struct OamData sOamDa
     .affineParam = 0
 };
 
-static PARTY_ACTION_DATA(sSmallPokeballAnim_Closed) const union AnimCmd sSmallPokeballAnim_Closed[] =
+static const union AnimCmd sSmallPokeballAnim_Closed[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSmallPokeballAnim_Open) const union AnimCmd sSmallPokeballAnim_Open[] =
+static const union AnimCmd sSmallPokeballAnim_Open[] =
 {
     ANIMCMD_FRAME(4, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSmallPokeballAnim_Blank1) const union AnimCmd sSmallPokeballAnim_Blank1[] =
+static const union AnimCmd sSmallPokeballAnim_Blank1[] =
 {
     ANIMCMD_FRAME(8, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSmallPokeballAnim_Blank2) const union AnimCmd sSmallPokeballAnim_Blank2[] =
+static const union AnimCmd sSmallPokeballAnim_Blank2[] =
 {
     ANIMCMD_FRAME(12, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSmallPokeballAnim_Blank3) const union AnimCmd sSmallPokeballAnim_Blank3[] =
+static const union AnimCmd sSmallPokeballAnim_Blank3[] =
 {
     ANIMCMD_FRAME(16, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSmallPokeballAnim_Blank4) const union AnimCmd sSmallPokeballAnim_Blank4[] =
+static const union AnimCmd sSmallPokeballAnim_Blank4[] =
 {
     ANIMCMD_FRAME(20, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnimTable_MenuPokeballSmall) const union AnimCmd *const sSpriteAnimTable_MenuPokeballSmall[] =
+static const union AnimCmd *const sSpriteAnimTable_MenuPokeballSmall[] =
 {
     sSmallPokeballAnim_Closed,
     sSmallPokeballAnim_Open,
@@ -1003,12 +1003,12 @@ static PARTY_ACTION_DATA(sSpriteAnimTable_MenuPokeballSmall) const union AnimCmd
     sSmallPokeballAnim_Blank4
 };
 
-PARTY_ACTION_DATA(sSpriteSheet_MenuPokeballSmall) const struct CompressedSpriteSheet sSpriteSheet_MenuPokeballSmall =
+const struct CompressedSpriteSheet sSpriteSheet_MenuPokeballSmall =
 {
     gPartyMenuPokeballSmall_Gfx, 0x0300, TAG_POKEBALL_SMALL
 };
 
-PARTY_ACTION_DATA(sSpriteTemplate_MenuPokeballSmall) const struct SpriteTemplate sSpriteTemplate_MenuPokeballSmall =
+const struct SpriteTemplate sSpriteTemplate_MenuPokeballSmall =
 {
     .tileTag = TAG_POKEBALL_SMALL,
     .paletteTag = TAG_POKEBALL,
@@ -1019,7 +1019,7 @@ PARTY_ACTION_DATA(sSpriteTemplate_MenuPokeballSmall) const struct SpriteTemplate
     .callback = SpriteCallbackDummy,
 };
 
-static PARTY_ACTION_DATA(sOamData_StatusCondition) const struct OamData sOamData_StatusCondition =
+static const struct OamData sOamData_StatusCondition =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -1036,55 +1036,55 @@ static PARTY_ACTION_DATA(sOamData_StatusCondition) const struct OamData sOamData
     .affineParam = 0
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_StatusPoison) const union AnimCmd sSpriteAnim_StatusPoison[] =
+static const union AnimCmd sSpriteAnim_StatusPoison[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_StatusParalyzed) const union AnimCmd sSpriteAnim_StatusParalyzed[] =
+static const union AnimCmd sSpriteAnim_StatusParalyzed[] =
 {
     ANIMCMD_FRAME(4, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_StatusSleep) const union AnimCmd sSpriteAnim_StatusSleep[] =
+static const union AnimCmd sSpriteAnim_StatusSleep[] =
 {
     ANIMCMD_FRAME(8, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_StatusFrozen) const union AnimCmd sSpriteAnim_StatusFrozen[] =
+static const union AnimCmd sSpriteAnim_StatusFrozen[] =
 {
     ANIMCMD_FRAME(12, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_StatusBurn) const union AnimCmd sSpriteAnim_StatusBurn[] =
+static const union AnimCmd sSpriteAnim_StatusBurn[] =
 {
     ANIMCMD_FRAME(16, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_StatusPokerus) const union AnimCmd sSpriteAnim_StatusPokerus[] =
+static const union AnimCmd sSpriteAnim_StatusPokerus[] =
 {
     ANIMCMD_FRAME(20, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_StatusFaint) const union AnimCmd sSpriteAnim_StatusFaint[] =
+static const union AnimCmd sSpriteAnim_StatusFaint[] =
 {
     ANIMCMD_FRAME(24, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteAnim_Blank) const union AnimCmd sSpriteAnim_Blank[] =
+static const union AnimCmd sSpriteAnim_Blank[] =
 {
     ANIMCMD_FRAME(28, 0),
     ANIMCMD_END
 };
 
-static PARTY_ACTION_DATA(sSpriteTemplate_StatusCondition) const union AnimCmd *const sSpriteTemplate_StatusCondition[] =
+static const union AnimCmd *const sSpriteTemplate_StatusCondition[] =
 {
     sSpriteAnim_StatusPoison,
     sSpriteAnim_StatusParalyzed,
@@ -1096,17 +1096,17 @@ static PARTY_ACTION_DATA(sSpriteTemplate_StatusCondition) const union AnimCmd *c
     sSpriteAnim_Blank
 };
 
-PARTY_ACTION_DATA(sSpriteSheet_StatusIcons) const struct CompressedSpriteSheet sSpriteSheet_StatusIcons =
+const struct CompressedSpriteSheet sSpriteSheet_StatusIcons =
 {
     gStatusGfx_Icons, 0x400, TAG_STATUS_ICONS
 };
 
-PARTY_ACTION_DATA(sSpritePalette_StatusIcons) const struct CompressedSpritePalette sSpritePalette_StatusIcons =
+const struct CompressedSpritePalette sSpritePalette_StatusIcons =
 {
     gStatusPal_Icons, TAG_STATUS_ICONS
 };
 
-PARTY_ACTION_DATA(sSpriteTemplate_StatusIcons) const struct SpriteTemplate sSpriteTemplate_StatusIcons =
+const struct SpriteTemplate sSpriteTemplate_StatusIcons =
 {
     .tileTag = TAG_STATUS_ICONS,
     .paletteTag = TAG_STATUS_ICONS,
@@ -1117,7 +1117,7 @@ PARTY_ACTION_DATA(sSpriteTemplate_StatusIcons) const struct SpriteTemplate sSpri
     .callback = SpriteCallbackDummy,
 };
 
-PARTY_ACTION_DATA(sMultiBattlePartnersPartyMask) const bool8 sMultiBattlePartnersPartyMask[PARTY_SIZE + 2] =
+const bool8 sMultiBattlePartnersPartyMask[PARTY_SIZE + 2] =
 {
     FALSE,
     TRUE,
@@ -1128,7 +1128,7 @@ PARTY_ACTION_DATA(sMultiBattlePartnersPartyMask) const bool8 sMultiBattlePartner
     FALSE
 };
 
-static PARTY_ACTION_DATA(sUnused_StatStrings) const u8 *const sUnused_StatStrings[] =
+static const u8 *const sUnused_StatStrings[] =
 {
     gText_HP4,
     gText_Attack3,
@@ -1139,7 +1139,7 @@ static PARTY_ACTION_DATA(sUnused_StatStrings) const u8 *const sUnused_StatString
 };
 
 #define TMHM_MOVE(id) CAT(MOVE_, id),
-PARTY_TMHM_DATA static const u16 sTMHMMoves[] =
+static const u16 sTMHMMoves[] =
 {
     FOREACH_TMHM(TMHM_MOVE)
 };

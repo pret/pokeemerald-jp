@@ -12,8 +12,6 @@
 #include "link.h"
 #include "constants/game_stat.h"
 
-#define SAVE_SLOT_LAYOUT __attribute__((section(".rodata.save_slot_layout"), aligned(4)))
-
 void SaveMapView(void);
 
 u16 CalculateChecksum(void *, u16);
@@ -44,7 +42,7 @@ STATIC_ASSERT(sizeof(gSaveDataBuffer) == SECTOR_SIZE, SaveSectorBufferJpSize);
 STATIC_ASSERT(sizeof(gRamSaveSectorLocations) == 112, SaveSectorLocationsJpSize);
 
 // Keep the JP ROM's byte-exact sector layout at 0x085ACA08 explicit.
-SAVE_SLOT_LAYOUT static const struct
+ALIGNED(4) static const struct
 {
     u16 offset;
     u16 size;
@@ -67,6 +65,11 @@ SAVE_SLOT_LAYOUT static const struct
     { 0x6C80, 0x0F80 },
     { 0x7C00, 0x07D0 }, // SECTOR_ID_PKMN_STORAGE_END
 };
+
+// Link-time capacity checks only. No save data is emitted to ROM.
+__attribute__((section(".pseudo.save_block_1"))) const struct SaveBlock1 _saveBlock1 = {0};
+__attribute__((section(".pseudo.save_block_2"))) const struct SaveBlock2 _saveBlock2 = {0};
+__attribute__((section(".pseudo.pokemon_storage"))) const struct PokemonStorage _pokemonStorage = {0};
 
 void ClearSaveData(void)
 {

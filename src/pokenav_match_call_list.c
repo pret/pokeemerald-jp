@@ -38,10 +38,6 @@ static bool32 ShouldDoNearbyMessage(void);
 
 #include "data/text/match_call_messages.h"
 
-
-
-
-// JP ROM data tables (defined at fixed addresses in ld_script_jp.txt).
 static const u8 sMatchCallOptionsNoCheckPage[] =
 {
     MATCH_CALL_OPTION_CALL,
@@ -54,6 +50,8 @@ static const u8 sMatchCallOptionsHasCheckPage[] =
     MATCH_CALL_OPTION_CHECK,
     MATCH_CALL_OPTION_CANCEL
 };
+
+ALIGNED(1) const u8 gText_CallCantBeMadeHere[] = _("ここでは　よびだすことが　できないようだ");
 
 extern void MatchCall_GetNameAndDesc(u32 headerId, const u8 **className, const u8 **trainerName);
 extern bool32 MatchCall_GetEnabled(u32 rematchIndex);

@@ -176,32 +176,30 @@ static void MatchCall_GetNameAndDescByRematchIdx(u32, const u8 **, const u8 **);
 
 // .rodata
 
-#define MATCH_CALL_STRUCT_DATA __attribute__((section(".rodata.match_call_struct_data")))
+static const u8 sText_MrStoneMatchCallDesc[] = _("デボンしゃちょう");
+static const u8 sText_MrStoneMatchCallName[] = _("ツワブキ");
+static const u8 sText_StevenMatchCallDesc[] = _("いしがかたいひと");
+static const u8 sText_StevenMatchCallName[] = _("ダイゴ");
+static const u8 sText_RivalMatchCallDesc[] = _("おとなりさん");
+static const u8 sText_NormanMatchCallDesc[] = _("つよくてたのもしい");
+static const u8 sText_MomMatchCallDesc[] = _("やさしくてきれい");
+static const u8 sText_WallyMatchCallDesc[] = _("ポケモンがだいすき");
+static const u8 sText_NormanMatchCallName[] = _("パパ");
+static const u8 sText_MomMatchCallName[] = _("ママ");
+static const u8 sText_ScottMatchCallDesc[] = _("しんしゅつきぼつ");
+static const u8 sText_ScottMatchCallName[] = _("エニシダ");
+static const u8 sText_RoxanneMatchCallDesc[] = _("いわのゆうとうせい");
+static const u8 sText_BrawlyMatchCallDesc[] = _("ビッグなウェーブ");
+static const u8 sText_WattsonMatchCallDesc[] = _("でんげきおやじ");
+static const u8 sText_FlanneryMatchCallDesc[] = _("じょうねつのひと");
+static const u8 sText_WinonaMatchCallDesc[] = _("せかいのとりつかい");
+static const u8 sText_TateLizaMatchCallDesc[] = _("しんぴてきなコンビ");
+static const u8 sText_JuanMatchCallDesc[] = _("みわくのダンディ");
+static const u8 sText_EliteFourMatchCallDesc[] = _("してんのう");
+static const u8 sText_ChampionMatchCallDesc[] = _("チャンピオン");
+static const u8 sText_ProfBirchMatchCallDesc[] = _("ポケモンはかせ");
 
-static const u8 sText_MrStoneMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("デボンしゃちょう");
-static const u8 sText_MrStoneMatchCallName[] MATCH_CALL_STRUCT_DATA = _("ツワブキ");
-static const u8 sText_StevenMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("いしがかたいひと");
-static const u8 sText_StevenMatchCallName[] MATCH_CALL_STRUCT_DATA = _("ダイゴ");
-static const u8 sText_RivalMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("おとなりさん");
-static const u8 sText_NormanMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("つよくてたのもしい");
-static const u8 sText_MomMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("やさしくてきれい");
-static const u8 sText_WallyMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("ポケモンがだいすき");
-static const u8 sText_NormanMatchCallName[] MATCH_CALL_STRUCT_DATA = _("パパ");
-static const u8 sText_MomMatchCallName[] MATCH_CALL_STRUCT_DATA = _("ママ");
-static const u8 sText_ScottMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("しんしゅつきぼつ");
-static const u8 sText_ScottMatchCallName[] MATCH_CALL_STRUCT_DATA = _("エニシダ");
-static const u8 sText_RoxanneMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("いわのゆうとうせい");
-static const u8 sText_BrawlyMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("ビッグなウェーブ");
-static const u8 sText_WattsonMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("でんげきおやじ");
-static const u8 sText_FlanneryMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("じょうねつのひと");
-static const u8 sText_WinonaMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("せかいのとりつかい");
-static const u8 sText_TateLizaMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("しんぴてきなコンビ");
-static const u8 sText_JuanMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("みわくのダンディ");
-static const u8 sText_EliteFourMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("してんのう");
-static const u8 sText_ChampionMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("チャンピオン");
-static const u8 sText_ProfBirchMatchCallDesc[] MATCH_CALL_STRUCT_DATA = _("ポケモンはかせ");
-
-static const match_call_text_data_t sMrStoneTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sMrStoneTextScripts[] =
 {
     { MatchCall_Text_MrStone1,  ALWAYS_AVAILABLE,                    FLAG_ENABLE_MR_STONE_POKENAV },
     { MatchCall_Text_MrStone2,  FLAG_ENABLE_MR_STONE_POKENAV,        NO_FLAG_TO_SET },
@@ -217,7 +215,7 @@ static const match_call_text_data_t sMrStoneTextScripts[] MATCH_CALL_STRUCT_DATA
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructNPC sMrStoneMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructNPC sMrStoneMatchCallHeader =
 {
     .type = MC_TYPE_NPC,
     .mapSec = MAPSEC_RUSTBORO_CITY,
@@ -227,7 +225,7 @@ static const struct MatchCallStructNPC sMrStoneMatchCallHeader MATCH_CALL_STRUCT
     .textData = sMrStoneTextScripts
 };
 
-static const match_call_text_data_t sNormanTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sNormanTextScripts[] =
 {
     { MatchCall_Text_Norman1,                  FLAG_ENABLE_NORMAN_MATCH_CALL, NO_FLAG_TO_SET },
     { MatchCall_Text_Norman2,                  FLAG_DEFEATED_DEWFORD_GYM,     NO_FLAG_TO_SET },
@@ -241,7 +239,7 @@ static const match_call_text_data_t sNormanTextScripts[] MATCH_CALL_STRUCT_DATA 
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sNormanMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sNormanMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_PETALBURG_CITY,
@@ -252,7 +250,7 @@ static const struct MatchCallStructTrainer sNormanMatchCallHeader MATCH_CALL_STR
     .textData = sNormanTextScripts
 };
 
-static const struct MatchCallBirch sProfBirchMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallBirch sProfBirchMatchCallHeader =
 {
     .type = MC_TYPE_BIRCH,
     .mapSec = 0,
@@ -261,7 +259,7 @@ static const struct MatchCallBirch sProfBirchMatchCallHeader MATCH_CALL_STRUCT_D
     .name = gText_ProfBirchMatchCallName
 };
 
-static const match_call_text_data_t sMomTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sMomTextScripts[] =
 {
     { MatchCall_Text_Mom1, ALWAYS_AVAILABLE,            NO_FLAG_TO_SET },
     { MatchCall_Text_Mom2, FLAG_DEFEATED_PETALBURG_GYM, NO_FLAG_TO_SET },
@@ -269,7 +267,7 @@ static const match_call_text_data_t sMomTextScripts[] MATCH_CALL_STRUCT_DATA =
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructNPC sMomMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructNPC sMomMatchCallHeader =
 {
     .type = MC_TYPE_NPC,
     .mapSec = MAPSEC_LITTLEROOT_TOWN,
@@ -279,7 +277,7 @@ static const struct MatchCallStructNPC sMomMatchCallHeader MATCH_CALL_STRUCT_DAT
     .textData = sMomTextScripts
 };
 
-static const match_call_text_data_t sStevenTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sStevenTextScripts[] =
 {
     { MatchCall_Text_Steven1, ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_Steven2, FLAG_RUSTURF_TUNNEL_OPENED,          NO_FLAG_TO_SET },
@@ -291,7 +289,7 @@ static const match_call_text_data_t sStevenTextScripts[] MATCH_CALL_STRUCT_DATA 
     MATCH_CALL_TEXT_END,
 };
 
-static const struct MatchCallStructNPC sStevenMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructNPC sStevenMatchCallHeader =
 {
     .type = MC_TYPE_NPC,
     .mapSec = MAPSEC_NONE,
@@ -301,7 +299,7 @@ static const struct MatchCallStructNPC sStevenMatchCallHeader MATCH_CALL_STRUCT_
     .textData = sStevenTextScripts
 };
 
-static const match_call_text_data_t sMayTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sMayTextScripts[] =
 {
     { MatchCall_Text_May1,  ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_May2,  FLAG_DEFEATED_DEWFORD_GYM,           NO_FLAG_TO_SET },
@@ -321,7 +319,7 @@ static const match_call_text_data_t sMayTextScripts[] MATCH_CALL_STRUCT_DATA =
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallRival sMayMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallRival sMayMatchCallHeader =
 {
     .type = MC_TYPE_RIVAL,
     .playerGender = MALE,
@@ -331,7 +329,7 @@ static const struct MatchCallRival sMayMatchCallHeader MATCH_CALL_STRUCT_DATA =
     .textData = sMayTextScripts
 };
 
-static const match_call_text_data_t sBrendanTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sBrendanTextScripts[] =
 {
     { MatchCall_Text_Brendan1,  ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_Brendan2,  FLAG_DEFEATED_DEWFORD_GYM,           NO_FLAG_TO_SET },
@@ -351,7 +349,7 @@ static const match_call_text_data_t sBrendanTextScripts[] MATCH_CALL_STRUCT_DATA
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallRival sBrendanMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallRival sBrendanMatchCallHeader =
 {
     .type = MC_TYPE_RIVAL,
     .playerGender = FEMALE,
@@ -361,7 +359,7 @@ static const struct MatchCallRival sBrendanMatchCallHeader MATCH_CALL_STRUCT_DAT
     .textData = sBrendanTextScripts
 };
 
-static const match_call_text_data_t sWallyTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sWallyTextScripts[] =
 {
     { MatchCall_Text_Wally1, ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_Wally2, FLAG_RUSTURF_TUNNEL_OPENED,          NO_FLAG_TO_SET },
@@ -373,7 +371,7 @@ static const match_call_text_data_t sWallyTextScripts[] MATCH_CALL_STRUCT_DATA =
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallLocationOverride sWallyLocationData[] MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallLocationOverride sWallyLocationData[] =
 {
     { FLAG_HIDE_MAUVILLE_CITY_WALLY,          MAPSEC_VERDANTURF_TOWN },
     { FLAG_GROUDON_AWAKENED_MAGMA_HIDEOUT,    MAPSEC_NONE },
@@ -381,7 +379,7 @@ static const struct MatchCallLocationOverride sWallyLocationData[] MATCH_CALL_ST
     { 0xFFFF,                                 MAPSEC_NONE }
 };
 
-static const struct MatchCallWally sWallyMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallWally sWallyMatchCallHeader =
 {
     .type = MC_TYPE_WALLY,
     .mapSec = 0,
@@ -392,7 +390,7 @@ static const struct MatchCallWally sWallyMatchCallHeader MATCH_CALL_STRUCT_DATA 
     .locationData = sWallyLocationData
 };
 
-static const match_call_text_data_t sScottTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sScottTextScripts[] =
 {
     { MatchCall_Text_Scott1, ALWAYS_AVAILABLE,                    NO_FLAG_TO_SET },
     { MatchCall_Text_Scott2, FLAG_DEFEATED_EVIL_TEAM_MT_CHIMNEY,  NO_FLAG_TO_SET },
@@ -404,7 +402,7 @@ static const match_call_text_data_t sScottTextScripts[] MATCH_CALL_STRUCT_DATA =
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructNPC sScottMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructNPC sScottMatchCallHeader =
 {
     .type = 0,
     .mapSec = MAPSEC_NONE,
@@ -414,7 +412,7 @@ static const struct MatchCallStructNPC sScottMatchCallHeader MATCH_CALL_STRUCT_D
     .textData = sScottTextScripts
 };
 
-static const match_call_text_data_t sRoxanneTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sRoxanneTextScripts[] =
 {
     { MatchCall_Text_Roxanne_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Roxanne_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -423,7 +421,7 @@ static const match_call_text_data_t sRoxanneTextScripts[] MATCH_CALL_STRUCT_DATA
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sRoxanneMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sRoxanneMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_RUSTBORO_CITY,
@@ -434,7 +432,7 @@ static const struct MatchCallStructTrainer sRoxanneMatchCallHeader MATCH_CALL_ST
     .textData = sRoxanneTextScripts
 };
 
-static const match_call_text_data_t sBrawlyTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sBrawlyTextScripts[] =
 {
     { MatchCall_Text_Brawly_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Brawly_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -443,7 +441,7 @@ static const match_call_text_data_t sBrawlyTextScripts[] MATCH_CALL_STRUCT_DATA 
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sBrawlyMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sBrawlyMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_DEWFORD_TOWN,
@@ -454,7 +452,7 @@ static const struct MatchCallStructTrainer sBrawlyMatchCallHeader MATCH_CALL_STR
     .textData = sBrawlyTextScripts
 };
 
-static const match_call_text_data_t sWattsonTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sWattsonTextScripts[] =
 {
     { MatchCall_Text_Wattson_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Wattson_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -463,7 +461,7 @@ static const match_call_text_data_t sWattsonTextScripts[] MATCH_CALL_STRUCT_DATA
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sWattsonMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sWattsonMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_MAUVILLE_CITY,
@@ -474,7 +472,7 @@ static const struct MatchCallStructTrainer sWattsonMatchCallHeader MATCH_CALL_ST
     .textData = sWattsonTextScripts
 };
 
-static const match_call_text_data_t sFlanneryTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sFlanneryTextScripts[] =
 {
     { MatchCall_Text_Flannery_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Flannery_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -483,7 +481,7 @@ static const match_call_text_data_t sFlanneryTextScripts[] MATCH_CALL_STRUCT_DAT
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sFlanneryMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sFlanneryMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_LAVARIDGE_TOWN,
@@ -494,7 +492,7 @@ static const struct MatchCallStructTrainer sFlanneryMatchCallHeader MATCH_CALL_S
     .textData = sFlanneryTextScripts
 };
 
-static const match_call_text_data_t sWinonaTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sWinonaTextScripts[] =
 {
     { MatchCall_Text_Winona_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Winona_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -503,7 +501,7 @@ static const match_call_text_data_t sWinonaTextScripts[] MATCH_CALL_STRUCT_DATA 
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sWinonaMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sWinonaMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_FORTREE_CITY,
@@ -514,7 +512,7 @@ static const struct MatchCallStructTrainer sWinonaMatchCallHeader MATCH_CALL_STR
     .textData = sWinonaTextScripts
 };
 
-static const match_call_text_data_t sTateLizaTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sTateLizaTextScripts[] =
 {
     { MatchCall_Text_TateLiza_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_TateLiza_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -523,7 +521,7 @@ static const match_call_text_data_t sTateLizaTextScripts[] MATCH_CALL_STRUCT_DAT
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sTateLizaMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sTateLizaMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_MOSSDEEP_CITY,
@@ -534,7 +532,7 @@ static const struct MatchCallStructTrainer sTateLizaMatchCallHeader MATCH_CALL_S
     .textData = sTateLizaTextScripts
 };
 
-static const match_call_text_data_t sJuanTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sJuanTextScripts[] =
 {
     { MatchCall_Text_Juan_Preparing,         REMATCH_CALL_START,  NO_FLAG_TO_SET },
     { MatchCall_Text_Juan_PreparingPostGame, ALWAYS_AVAILABLE,    NO_FLAG_TO_SET },
@@ -543,7 +541,7 @@ static const match_call_text_data_t sJuanTextScripts[] MATCH_CALL_STRUCT_DATA =
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sJuanMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sJuanMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_SOOTOPOLIS_CITY,
@@ -554,13 +552,13 @@ static const struct MatchCallStructTrainer sJuanMatchCallHeader MATCH_CALL_STRUC
     .textData = sJuanTextScripts
 };
 
-static const match_call_text_data_t sSidneyTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sSidneyTextScripts[] =
 {
     { MatchCall_Text_Sidney, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sSidneyMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sSidneyMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
@@ -571,13 +569,13 @@ static const struct MatchCallStructTrainer sSidneyMatchCallHeader MATCH_CALL_STR
     .textData = sSidneyTextScripts
 };
 
-static const match_call_text_data_t sPhoebeTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sPhoebeTextScripts[] =
 {
     { MatchCall_Text_Phoebe, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sPhoebeMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sPhoebeMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
@@ -588,13 +586,13 @@ static const struct MatchCallStructTrainer sPhoebeMatchCallHeader MATCH_CALL_STR
     .textData = sPhoebeTextScripts
 };
 
-static const match_call_text_data_t sGlaciaTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sGlaciaTextScripts[] =
 {
     { MatchCall_Text_Glacia, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sGlaciaMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sGlaciaMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
@@ -605,13 +603,13 @@ static const struct MatchCallStructTrainer sGlaciaMatchCallHeader MATCH_CALL_STR
     .textData = sGlaciaTextScripts
 };
 
-static const match_call_text_data_t sDrakeTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sDrakeTextScripts[] =
 {
     { MatchCall_Text_Drake, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sDrakeMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sDrakeMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
@@ -622,13 +620,13 @@ static const struct MatchCallStructTrainer sDrakeMatchCallHeader MATCH_CALL_STRU
     .textData = sDrakeTextScripts
 };
 
-static const match_call_text_data_t sWallaceTextScripts[] MATCH_CALL_STRUCT_DATA =
+static const match_call_text_data_t sWallaceTextScripts[] =
 {
     { MatchCall_Text_Wallace, ALWAYS_AVAILABLE, NO_FLAG_TO_SET },
     MATCH_CALL_TEXT_END
 };
 
-static const struct MatchCallStructTrainer sWallaceMatchCallHeader MATCH_CALL_STRUCT_DATA =
+static const struct MatchCallStructTrainer sWallaceMatchCallHeader =
 {
     .type = MC_TYPE_LEADER,
     .mapSec = MAPSEC_EVER_GRANDE_CITY,
@@ -639,7 +637,7 @@ static const struct MatchCallStructTrainer sWallaceMatchCallHeader MATCH_CALL_ST
     .textData = sWallaceTextScripts
 };
 
-static const match_call_t sMatchCallHeaders[] MATCH_CALL_STRUCT_DATA =
+static const match_call_t sMatchCallHeaders[] =
 {
     [MC_HEADER_MR_STONE]   = {.npc    = &sMrStoneMatchCallHeader},
     [MC_HEADER_PROF_BIRCH] = {.birch  = &sProfBirchMatchCallHeader},
@@ -664,9 +662,45 @@ static const match_call_t sMatchCallHeaders[] MATCH_CALL_STRUCT_DATA =
     [MC_HEADER_WALLACE]    = {.leader = &sWallaceMatchCallHeader}
 };
 
-#define MATCH_CALL_CHECK_PAGE_OVERRIDES __attribute__((section(".rodata.match_call_check_page_overrides")))
+static bool32 (*const sMatchCallGetEnabledFuncs[])(match_call_t) =
+{
+    MatchCall_GetEnabled_NPC, MatchCall_GetEnabled_Trainer, MatchCall_GetEnabled_Wally,
+    MatchCall_GetEnabled_Rival, MatchCall_GetEnabled_Birch,
+};
+static mapsec_u8_t (*const sMatchCallGetMapSecFuncs[])(match_call_t) =
+{
+    MatchCall_GetMapSec_NPC, MatchCall_GetMapSec_Trainer, MatchCall_GetMapSec_Wally,
+    MatchCall_GetMapSec_Rival, MatchCall_GetMapSec_Birch,
+};
+static bool32 (*const sMatchCall_IsRematchableFunctions[])(match_call_t) =
+{
+    MatchCall_IsRematchable_Birch, MatchCall_IsRematchable_Trainer, MatchCall_IsRematchable_Wally,
+    MatchCall_IsRematchable_Rival, MatchCall_HasCheckPage_NPC,
+};
+static bool32 (*const sMatchCall_HasCheckPageFunctions[])(match_call_t) =
+{
+    MatchCall_HasCheckPage_Trainer, MatchCall_HasCheckPage_Wally, MatchCall_HasCheckPage_Rival,
+    MatchCall_HasCheckPage_Birch, MatchCall_IsRematchable_NPC,
+};
+static u32 (*const sMatchCall_GetRematchTableIdxFunctions[])(match_call_t) =
+{
+    MatchCall_GetRematchTableIdx_Birch, MatchCall_GetRematchTableIdx_Trainer,
+    MatchCall_GetRematchTableIdx_Wally, MatchCall_GetRematchTableIdx_Rival,
+    MatchCall_GetRematchTableIdx_NPC,
+};
+static void (*const sMatchCall_GetMessageFunctions[])(match_call_t, u8 *) =
+{
+    MatchCall_GetMessage_NPC, MatchCall_GetMessage_Trainer, MatchCall_GetMessage_Wally,
+    MatchCall_GetMessage_Rival, MatchCall_GetMessage_Birch,
+};
+static void (*const sMatchCall_GetNameAndDescFunctions[])(match_call_t, const u8 **, const u8 **) =
+{
+    MatchCall_GetNameAndDesc_Birch, MatchCall_GetNameAndDesc_Trainer,
+    MatchCall_GetNameAndDesc_Wally, MatchCall_GetNameAndDesc_Rival,
+    MatchCall_GetNameAndDesc_NPC,
+};
 
-static const struct MatchCallCheckPageOverride sCheckPageOverrides[] MATCH_CALL_CHECK_PAGE_OVERRIDES =
+static const struct MatchCallCheckPageOverride sCheckPageOverrides[] =
 {
     {
         .idx = MC_HEADER_STEVEN,
@@ -704,45 +738,6 @@ static const struct MatchCallCheckPageOverride sCheckPageOverrides[] MATCH_CALL_
     }
 };
 
-#define MATCH_CALL_DISPATCH_TABLES __attribute__((section(".rodata.match_call_dispatch_tables")))
-
-static bool32 (*const sMatchCallGetEnabledFuncs[])(match_call_t) MATCH_CALL_DISPATCH_TABLES =
-{
-    MatchCall_GetEnabled_NPC, MatchCall_GetEnabled_Trainer, MatchCall_GetEnabled_Wally,
-    MatchCall_GetEnabled_Rival, MatchCall_GetEnabled_Birch,
-};
-static mapsec_u8_t (*const sMatchCallGetMapSecFuncs[])(match_call_t) MATCH_CALL_DISPATCH_TABLES =
-{
-    MatchCall_GetMapSec_NPC, MatchCall_GetMapSec_Trainer, MatchCall_GetMapSec_Wally,
-    MatchCall_GetMapSec_Rival, MatchCall_GetMapSec_Birch,
-};
-static bool32 (*const sMatchCall_IsRematchableFunctions[])(match_call_t) MATCH_CALL_DISPATCH_TABLES =
-{
-    MatchCall_IsRematchable_Birch, MatchCall_IsRematchable_Trainer, MatchCall_IsRematchable_Wally,
-    MatchCall_IsRematchable_Rival, MatchCall_HasCheckPage_NPC,
-};
-static bool32 (*const sMatchCall_HasCheckPageFunctions[])(match_call_t) MATCH_CALL_DISPATCH_TABLES =
-{
-    MatchCall_HasCheckPage_Trainer, MatchCall_HasCheckPage_Wally, MatchCall_HasCheckPage_Rival,
-    MatchCall_HasCheckPage_Birch, MatchCall_IsRematchable_NPC,
-};
-static u32 (*const sMatchCall_GetRematchTableIdxFunctions[])(match_call_t) MATCH_CALL_DISPATCH_TABLES =
-{
-    MatchCall_GetRematchTableIdx_Birch, MatchCall_GetRematchTableIdx_Trainer,
-    MatchCall_GetRematchTableIdx_Wally, MatchCall_GetRematchTableIdx_Rival,
-    MatchCall_GetRematchTableIdx_NPC,
-};
-static void (*const sMatchCall_GetMessageFunctions[])(match_call_t, u8 *) MATCH_CALL_DISPATCH_TABLES =
-{
-    MatchCall_GetMessage_NPC, MatchCall_GetMessage_Trainer, MatchCall_GetMessage_Wally,
-    MatchCall_GetMessage_Rival, MatchCall_GetMessage_Birch,
-};
-static void (*const sMatchCall_GetNameAndDescFunctions[])(match_call_t, const u8 **, const u8 **) MATCH_CALL_DISPATCH_TABLES =
-{
-    MatchCall_GetNameAndDesc_Birch, MatchCall_GetNameAndDesc_Trainer,
-    MatchCall_GetNameAndDesc_Wally, MatchCall_GetNameAndDesc_Rival,
-    MatchCall_GetNameAndDesc_NPC,
-};
 extern void BufferPokedexRatingForMatchCall(u8 *dest);
 
 

@@ -13,10 +13,12 @@
 #include "menu.h"
 #include "dma3.h"
 
-#define POKENAV_INTERFACE_DATA(symbol) __attribute__((section(".rodata.pokenav_interface." #symbol)))
+const u16 gPokenavHeader_Pal[] = INCGFX_U16("graphics/pokenav/header.png", ".gbapal");
+const u32 gPokenavHeader_Gfx[] = INCGFX_U32("graphics/pokenav/header.png", ".4bpp.lz", "-num_tiles 53 -Wnum_tiles");
+const u32 gPokenavHeader_Tilemap[] = INCGFX_U32("graphics/pokenav/header.bin", ".lz");
 
-POKENAV_INTERFACE_DATA(sSpinningPokenav_Pal) static const u16 sSpinningPokenav_Pal[] = INCGFX_U16("graphics/pokenav/nav_icon.png", ".gbapal");
-POKENAV_INTERFACE_DATA(sSpinningPokenav_Pal) static const u32 sSpinningPokenav_Gfx[] = INCGFX_U32("graphics/pokenav/nav_icon.png", ".4bpp.lz");
+static const u16 sSpinningPokenav_Pal[] = INCGFX_U16("graphics/pokenav/nav_icon.png", ".gbapal");
+static const u32 sSpinningPokenav_Gfx[] = INCGFX_U32("graphics/pokenav/nav_icon.png", ".4bpp.lz");
 
 struct Pokenav_MainMenu
 {
@@ -58,9 +60,23 @@ static void DrawHelpBar(u32);
 static void SpriteCB_SpinningPokenav(struct Sprite *);
 static u32 LoopedTask_InitPokenavMenu(s32);
 
-#define POKENAV_MAIN_DATA __attribute__((section(".rodata.pokenav_main_menu_data")))
+// JP retains an unreferenced second copy of the Match Call light tiles.
+static const u32 sBlueLightCopy[] = INCGFX_U32("graphics/pokenav/blue_light.png", ".4bpp.lz"); // Unused copy of sMatchCallBlueLightTiles
+const u16 gPokenavLeftHeader_Pal[] = INCGFX_U16("graphics/pokenav/left_headers/palette.pal", ".gbapal");
+const u32 gPokenavLeftHeaderMainMenu_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/main_menu.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderMatchCall_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/match_call.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderRibbons_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/ribbons.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderCondition_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/condition.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderHoennMap_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/hoenn_map.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderParty_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/party.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderSearch_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/search.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderCool_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/cool.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderBeauty_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/beauty.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderCute_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/cute.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderSmart_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/smart.png", ".4bpp.lz");
+const u32 gPokenavLeftHeaderTough_Gfx[] = INCGFX_U32("graphics/pokenav/left_headers/tough.png", ".4bpp.lz");
 
-POKENAV_MAIN_DATA const struct BgTemplate gPokenavMainMenuBgTemplates[] =
+const struct BgTemplate gPokenavMainMenuBgTemplates[] =
 {
     {
         .bg = 0,
@@ -73,7 +89,7 @@ POKENAV_MAIN_DATA const struct BgTemplate gPokenavMainMenuBgTemplates[] =
     }
 };
 
-POKENAV_MAIN_DATA static const struct WindowTemplate sHelpBarWindowTemplate[] =
+static const struct WindowTemplate sHelpBarWindowTemplate[] =
 {
     {
         .bg = 0,
@@ -87,7 +103,7 @@ POKENAV_MAIN_DATA static const struct WindowTemplate sHelpBarWindowTemplate[] =
     DUMMY_WIN_TEMPLATE
 };
 
-POKENAV_MAIN_DATA static const u8 *const sHelpBarTexts[HELPBAR_COUNT] =
+static const u8 *const sHelpBarTexts[HELPBAR_COUNT] =
 {
     [HELPBAR_NONE]                 = gText_Pokenav_ClearButtonList,
     [HELPBAR_MAP_ZOOMED_OUT]       = gText_PokenavMap_ZoomedOutButtons,
@@ -103,12 +119,12 @@ POKENAV_MAIN_DATA static const u8 *const sHelpBarTexts[HELPBAR_COUNT] =
     [HELPBAR_RIBBONS_CHECK]        = gText_PokenavRibbons_RibbonCheckButtons,
 };
 
-POKENAV_MAIN_DATA static const u8 sHelpBarTextColors[3] =
+static const u8 sHelpBarTextColors[3] =
 {
     TEXT_COLOR_RED, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY
 };
 
-POKENAV_MAIN_DATA static const struct CompressedSpriteSheet sSpinningPokenavSpriteSheet[] =
+static const struct CompressedSpriteSheet sSpinningPokenavSpriteSheet[] =
 {
     {
         .data = sSpinningPokenav_Gfx,
@@ -117,7 +133,7 @@ POKENAV_MAIN_DATA static const struct CompressedSpriteSheet sSpinningPokenavSpri
     }
 };
 
-POKENAV_MAIN_DATA static const struct SpritePalette sSpinningNavgearPalettes[] =
+static const struct SpritePalette sSpinningNavgearPalettes[] =
 {
     {
         .data = sSpinningPokenav_Pal,
@@ -126,14 +142,14 @@ POKENAV_MAIN_DATA static const struct SpritePalette sSpinningNavgearPalettes[] =
     {}
 };
 
-POKENAV_MAIN_DATA static const struct CompressedSpriteSheet sMenuLeftHeaderSpriteSheet =
+static const struct CompressedSpriteSheet sMenuLeftHeaderSpriteSheet =
 {
     .data = gPokenavLeftHeaderHoennMap_Gfx, // Hoenn map is the first of the headers listed
     .size = 0xC00,
     .tag = 2
 };
 
-POKENAV_MAIN_DATA static const struct CompressedSpriteSheet sMenuLeftHeaderSpriteSheets[] =
+static const struct CompressedSpriteSheet sMenuLeftHeaderSpriteSheets[] =
 {
     [POKENAV_GFX_MAIN_MENU] = {
         .data = gPokenavLeftHeaderMainMenu_Gfx,
@@ -167,7 +183,7 @@ POKENAV_MAIN_DATA static const struct CompressedSpriteSheet sMenuLeftHeaderSprit
     }
 };
 
-POKENAV_MAIN_DATA static const struct CompressedSpriteSheetNoSize sPokenavSubMenuLeftHeaderSpriteSheets[] =
+static const struct CompressedSpriteSheetNoSize sPokenavSubMenuLeftHeaderSpriteSheets[] =
 {
     [POKENAV_GFX_PARTY_MENU - POKENAV_GFX_SUBMENUS_START] = {
         .data = gPokenavLeftHeaderParty_Gfx,
@@ -199,7 +215,7 @@ POKENAV_MAIN_DATA static const struct CompressedSpriteSheetNoSize sPokenavSubMen
     }
 };
 
-POKENAV_MAIN_DATA static const struct OamData sSpinningPokenavSpriteOam =
+static const struct OamData sSpinningPokenavSpriteOam =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -213,7 +229,7 @@ POKENAV_MAIN_DATA static const struct OamData sSpinningPokenavSpriteOam =
     .paletteNum = 0,
 };
 
-POKENAV_MAIN_DATA static const union AnimCmd sSpinningPokenavAnims[] =
+static const union AnimCmd sSpinningPokenavAnims[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_FRAME(16, 8),
@@ -226,12 +242,12 @@ POKENAV_MAIN_DATA static const union AnimCmd sSpinningPokenavAnims[] =
     ANIMCMD_JUMP(0)
 };
 
-POKENAV_MAIN_DATA static const union AnimCmd *const sSpinningPokenavAnimTable[] =
+static const union AnimCmd *const sSpinningPokenavAnimTable[] =
 {
     sSpinningPokenavAnims
 };
 
-POKENAV_MAIN_DATA static const struct SpriteTemplate sSpinningPokenavSpriteTemplate =
+static const struct SpriteTemplate sSpinningPokenavSpriteTemplate =
 {
     .tileTag = 0,
     .paletteTag = 0,
@@ -242,7 +258,7 @@ POKENAV_MAIN_DATA static const struct SpriteTemplate sSpinningPokenavSpriteTempl
     .callback = SpriteCB_SpinningPokenav
 };
 
-POKENAV_MAIN_DATA static const struct OamData sOamData_LeftHeader =
+static const struct OamData sOamData_LeftHeader =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -256,7 +272,7 @@ POKENAV_MAIN_DATA static const struct OamData sOamData_LeftHeader =
     .paletteNum = 0,
 };
 
-POKENAV_MAIN_DATA static const struct OamData sOamData_SubmenuLeftHeader =
+static const struct OamData sOamData_SubmenuLeftHeader =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -271,7 +287,7 @@ POKENAV_MAIN_DATA static const struct OamData sOamData_SubmenuLeftHeader =
     .paletteNum = 0,
 };
 
-POKENAV_MAIN_DATA static const struct SpriteTemplate sLeftHeaderSpriteTemplate =
+static const struct SpriteTemplate sLeftHeaderSpriteTemplate =
 {
     .tileTag = 2,
     .paletteTag = 1,
@@ -282,7 +298,7 @@ POKENAV_MAIN_DATA static const struct SpriteTemplate sLeftHeaderSpriteTemplate =
     .callback = SpriteCallbackDummy
 };
 
-POKENAV_MAIN_DATA static const struct SpriteTemplate sSubmenuLeftHeaderSpriteTemplate =
+static const struct SpriteTemplate sSubmenuLeftHeaderSpriteTemplate =
 {
     .tileTag = 2,
     .paletteTag = 2,
@@ -845,5 +861,3 @@ static void SpriteCB_MoveLeftHeader(struct Sprite *sprite)
         sprite->callback = SpriteCallbackDummy;
     }
 }
-
-#undef POKENAV_INTERFACE_DATA

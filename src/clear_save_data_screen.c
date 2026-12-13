@@ -14,19 +14,25 @@
 
 extern const u8 gText_ClearAllSaveData[];
 extern const u8 gText_ClearingData[];
-#define CLEAR_SAVE_DATA __attribute__((section(".rodata.clear_save_data_screen_data")))
 
-static CLEAR_SAVE_DATA const struct BgTemplate sClearSaveBgTemplates[2] =
+const u8 gText_ClearAllSaveData[] = _(
+    "すべての　セーブデータエリアを\n"
+    "クリア　しますか？");
+const u8 gText_ClearingData[22] = _(
+    "クリア　しています\n"
+    "おまち　ください");
+
+static const struct BgTemplate sClearSaveBgTemplates[2] =
 {
     { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
     { .bg = 3, .charBaseIndex = 0, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 0 },
 };
-static CLEAR_SAVE_DATA const struct WindowTemplate sClearSaveTextWindow[] =
+static const struct WindowTemplate sClearSaveTextWindow[] =
 {
     { .bg = 0, .tilemapLeft = 3, .tilemapTop = 15, .width = 26, .height = 4, .paletteNum = 15, .baseBlock = 11 },
     DUMMY_WIN_TEMPLATE
 };
-static CLEAR_SAVE_DATA const struct WindowTemplate sClearSaveYesNo[] =
+static const struct WindowTemplate sClearSaveYesNo[] =
 {
     { .bg = 0, .tilemapLeft = 3, .tilemapTop = 2, .width = 5, .height = 4, .paletteNum = 15, .baseBlock = 115 }
 };

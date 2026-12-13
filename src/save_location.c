@@ -17,9 +17,7 @@ static bool32 IsCurMapInLocationList(const u16 *list)
     return FALSE;
 }
 
-#define SAVE_LOCATION_DATA(name) __attribute__((section(".rodata.save_location_data." #name)))
-
-SAVE_LOCATION_DATA(sSaveLocationPokeCenterList) const u16 sSaveLocationPokeCenterList[] =
+const u16 sSaveLocationPokeCenterList[] =
 {
     MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
     MAP_OLDALE_TOWN_POKEMON_CENTER_2F,
@@ -62,13 +60,13 @@ SAVE_LOCATION_DATA(sSaveLocationPokeCenterList) const u16 sSaveLocationPokeCente
     LIST_END,
 };
 
-SAVE_LOCATION_DATA(sSaveLocationReloadLocList) const u16 sSaveLocationReloadLocList[] =
+const u16 sSaveLocationReloadLocList[] =
 {
     MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY,
     LIST_END,
 };
 
-SAVE_LOCATION_DATA(sEmptyMapList) const u16 sEmptyMapList[] =
+const u16 sEmptyMapList[] =
 {
     LIST_END,
 };

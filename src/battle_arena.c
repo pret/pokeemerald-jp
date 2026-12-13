@@ -539,7 +539,7 @@ void EraseArenaRefereeTextBox(void)
 //    - Fake Out subtracts 1 point
 // All moves with power == 0 give 0 points, with the following exceptions:
 //    - Protect, Detect, and Endure subtract 1 point
-__attribute__((section(".rodata.sMindRatings"))) static const s8 sMindRatings[MOVES_COUNT] =
+static const s8 sMindRatings[MOVES_COUNT] =
 {
     [MOVE_POUND] = 1,
     [MOVE_KARATE_CHOP] = 1,
@@ -759,7 +759,7 @@ __attribute__((section(".rodata.sMindRatings"))) static const s8 sMindRatings[MO
     [MOVE_PSYCHO_BOOST] = 1,
 };
 
-__attribute__((section(".rodata.sOam_JudgmentIcon"))) static const struct OamData sOam_JudgmentIcon =
+static const struct OamData sOam_JudgmentIcon =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -776,31 +776,31 @@ __attribute__((section(".rodata.sOam_JudgmentIcon"))) static const struct OamDat
     .affineParam = 0
 };
 
-__attribute__((section(".rodata.sAnim_JudgmentIcon_X"))) static const union AnimCmd sAnim_JudgmentIcon_X[] =
+static const union AnimCmd sAnim_JudgmentIcon_X[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-__attribute__((section(".rodata.sAnim_JudgmentIcon_Triangle"))) static const union AnimCmd sAnim_JudgmentIcon_Triangle[] =
+static const union AnimCmd sAnim_JudgmentIcon_Triangle[] =
 {
     ANIMCMD_FRAME(4, 1),
     ANIMCMD_END
 };
 
-__attribute__((section(".rodata.sAnim_JudgmentIcon_Circle"))) static const union AnimCmd sAnim_JudgmentIcon_Circle[] =
+static const union AnimCmd sAnim_JudgmentIcon_Circle[] =
 {
     ANIMCMD_FRAME(8, 1),
     ANIMCMD_END
 };
 
-__attribute__((section(".rodata.sAnim_JudgmentIcon_Line"))) static const union AnimCmd sAnim_JudgmentIcon_Line[] =
+static const union AnimCmd sAnim_JudgmentIcon_Line[] =
 {
     ANIMCMD_FRAME(12, 1),
     ANIMCMD_END
 };
 
-__attribute__((section(".rodata.sAnims_JudgmentIcon"))) static const union AnimCmd *const sAnims_JudgmentIcon[] =
+static const union AnimCmd *const sAnims_JudgmentIcon[] =
 {
     [ANIM_ICON_X]        = sAnim_JudgmentIcon_X,
     [ANIM_ICON_TRIANGLE] = sAnim_JudgmentIcon_Triangle,
@@ -808,7 +808,7 @@ __attribute__((section(".rodata.sAnims_JudgmentIcon"))) static const union AnimC
     [ANIM_ICON_LINE]     = sAnim_JudgmentIcon_Line,
 };
 
-__attribute__((section(".rodata.sSpriteTemplate_JudgmentIcon"))) static const struct SpriteTemplate sSpriteTemplate_JudgmentIcon =
+static const struct SpriteTemplate sSpriteTemplate_JudgmentIcon =
 {
     .tileTag = TAG_JUDGMENT_ICON,
     .paletteTag = TAG_NONE,
@@ -819,13 +819,13 @@ __attribute__((section(".rodata.sSpriteTemplate_JudgmentIcon"))) static const st
     .callback = SpriteCB_JudgmentIcon,
 };
 
-__attribute__((section(".rodata.sBattleArenaJudgmentSymbolsSpriteSheet"))) static const struct CompressedSpriteSheet sBattleArenaJudgmentSymbolsSpriteSheet[] =
+static const struct CompressedSpriteSheet sBattleArenaJudgmentSymbolsSpriteSheet[] =
 {
     {gBattleArenaJudgmentSymbolsGfx, 0x200, TAG_JUDGMENT_ICON},
     {0}
 };
 
-__attribute__((section(".rodata.sArenaFunctions"))) static void (*const sArenaFunctions[])(void) =
+static void (*const sArenaFunctions[])(void) =
 {
     [BATTLE_ARENA_FUNC_INIT]             = InitArenaChallenge,
     [BATTLE_ARENA_FUNC_GET_DATA]         = GetArenaData,
@@ -836,7 +836,7 @@ __attribute__((section(".rodata.sArenaFunctions"))) static void (*const sArenaFu
     [BATTLE_ARENA_FUNC_GET_TRAINER_NAME] = BufferArenaOpponentName,
 };
 
-__attribute__((section(".rodata.sShortStreakPrizeItems"))) static const u16 sShortStreakPrizeItems[] =
+static const u16 sShortStreakPrizeItems[] =
 {
     ITEM_HP_UP,
     ITEM_PROTEIN,
@@ -846,7 +846,7 @@ __attribute__((section(".rodata.sShortStreakPrizeItems"))) static const u16 sSho
     ITEM_ZINC,
 };
 
-__attribute__((section(".rodata.sLongStreakPrizeItems"))) static const u16 sLongStreakPrizeItems[] =
+static const u16 sLongStreakPrizeItems[] =
 {
     ITEM_BRIGHT_POWDER,
     ITEM_WHITE_HERB,

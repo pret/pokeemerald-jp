@@ -56,14 +56,6 @@ struct BattleFrontierStreakInfo
 extern struct MatchCallState sMatchCallState;           // 0x0203CA4C
 extern struct BattleFrontierStreakInfo sBattleFrontierStreakInfo; // 0x0203CA54
 
-#define MATCH_CALL_UI_DATA __attribute__((section(".rodata.match_call_ui_data")))
-
-static const u16 sMatchCallWindow_Pal[] MATCH_CALL_UI_DATA = INCGFX_U16("graphics/pokenav/match_call/window.png", ".gbapal");
-static const u8 sMatchCallWindow_Gfx[] MATCH_CALL_UI_DATA = INCGFX_U8("graphics/pokenav/match_call/window.png", ".4bpp");
-static const u16 sPokenavIcon_Pal[] MATCH_CALL_UI_DATA = INCGFX_U16("graphics/pokenav/match_call/nav_icon.png", ".gbapal");
-static const u32 sPokenavIcon_Gfx[] MATCH_CALL_UI_DATA = INCGFX_U32("graphics/pokenav/match_call/nav_icon.png", ".4bpp.lz");
-static const u8 sText_PokenavCallEllipsis[] MATCH_CALL_UI_DATA = _("⋯⋯⋯⋯⋯⋯\p");
-
 // JP ROM sizes of the Match Call UI assets.
 #define MATCH_CALL_WINDOW_GFX_LENGTH 0x100
 #define MATCH_CALL_WINDOW_PAL_LENGTH 0x20
@@ -132,476 +124,6 @@ enum
 
 #define NUM_STRVARS_IN_MSG 3
 
-static bool32 (*const sMatchCallTaskFuncs[])(u8) __attribute__((section(".rodata.sMatchCallTaskFuncs"))) =
-{
-    MatchCall_LoadGfx,
-    MatchCall_DrawWindow,
-    MatchCall_ReadyIntro,
-    MatchCall_SlideWindowIn,
-    MatchCall_PrintIntro,
-    MatchCall_PrintMessage,
-    MatchCall_SlideWindowOut,
-    MatchCall_EndCall,
-};
-
-static const struct WindowTemplate sMatchCallTextWindow __attribute__((section(".rodata.sMatchCallTextWindow"))) =
-{
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 15,
-    .width = 28,
-    .height = 4,
-    .paletteNum = 15,
-    .baseBlock = 0x200,
-};
-
-static u8 *const sMatchCallTextStringVars[] __attribute__((section(".rodata.sMatchCallTextStringVars"))) =
-{
-    gStringVar1,
-    gStringVar2,
-    gStringVar3,
-};
-
-static void (*const sPopulateMatchCallStringVarFuncs[])(int, u8 *) __attribute__((section(".rodata.sPopulateMatchCallStringVarFuncs"))) =
-{
-    [STR_TRAINER_NAME]     = PopulateTrainerName,
-    [STR_MAP_NAME]         = PopulateMapName,
-    [STR_SPECIES_IN_ROUTE] = PopulateSpeciesFromTrainerLocation,
-    [STR_SPECIES_IN_PARTY] = PopulateSpeciesFromTrainerParty,
-    [STR_FACILITY_NAME]    = PopulateBattleFrontierFacilityName,
-    [STR_FRONTIER_STREAK]  = PopulateBattleFrontierStreak,
-};
-
-static const struct MultiTrainerMatchCallText sMultiTrainerMatchCallTexts[] __attribute__((section(".rodata.sMultiTrainerMatchCallTexts"))) =
-{
-    { .trainerId = TRAINER_KIRA_AND_DAN_1, .text = gText_Kira },
-    { .trainerId = TRAINER_AMY_AND_LIV_1,  .text = gText_Amy },
-    { .trainerId = TRAINER_JOHN_AND_JAY_1, .text = gText_John },
-    { .trainerId = TRAINER_LILA_AND_ROY_1, .text = gText_Roy },
-    { .trainerId = TRAINER_GABBY_AND_TY_1, .text = gText_Gabby },
-    { .trainerId = TRAINER_ANNA_AND_MEG_1, .text = gText_Anna },
-};
-
-static const u8 *const sBattleFrontierFacilityNames[NUM_FRONTIER_FACILITIES] __attribute__((section(".rodata.sBattleFrontierFacilityNames"))) =
-{
-    [FRONTIER_FACILITY_TOWER]   = gText_BattleTower,
-    [FRONTIER_FACILITY_DOME]    = gText_BattleDome,
-    [FRONTIER_FACILITY_PALACE]  = gText_BattlePalace,
-    [FRONTIER_FACILITY_ARENA]   = gText_BattleArena,
-    [MATCH_CALL_PIKE]           = gText_BattlePike,
-    [MATCH_CALL_FACTORY]        = gText_BattleFactory,
-    [FRONTIER_FACILITY_PYRAMID] = gText_BattlePyramid,
-};
-
-static const u16 sBadgeFlags[NUM_BADGES] __attribute__((section(".rodata.sBadgeFlags"))) =
-{
-    FLAG_BADGE01_GET,
-    FLAG_BADGE02_GET,
-    FLAG_BADGE03_GET,
-    FLAG_BADGE04_GET,
-    FLAG_BADGE05_GET,
-    FLAG_BADGE06_GET,
-    FLAG_BADGE07_GET,
-    FLAG_BADGE08_GET,
-};
-
-static const u8 *const sBirchDexRatingTexts[] __attribute__((section(".rodata.sBirchDexRatingTexts"))) =
-{
-    gBirchDexRatingText_LessThan10,
-    gBirchDexRatingText_LessThan20,
-    gBirchDexRatingText_LessThan30,
-    gBirchDexRatingText_LessThan40,
-    gBirchDexRatingText_LessThan50,
-    gBirchDexRatingText_LessThan60,
-    gBirchDexRatingText_LessThan70,
-    gBirchDexRatingText_LessThan80,
-    gBirchDexRatingText_LessThan90,
-    gBirchDexRatingText_LessThan100,
-    gBirchDexRatingText_LessThan110,
-    gBirchDexRatingText_LessThan120,
-    gBirchDexRatingText_LessThan130,
-    gBirchDexRatingText_LessThan140,
-    gBirchDexRatingText_LessThan150,
-    gBirchDexRatingText_LessThan160,
-    gBirchDexRatingText_LessThan170,
-    gBirchDexRatingText_LessThan180,
-    gBirchDexRatingText_LessThan190,
-    gBirchDexRatingText_LessThan200,
-    gBirchDexRatingText_DexCompleted,
-};
-
-void InitMatchCallCounters(void)
-{
-    RtcCalcLocalTime();
-    sMatchCallState.minutes = GetCurrentTotalMinutes(&gLocalTime) + 10;
-    sMatchCallState.stepCounter = 0;
-}
-
-static u32 GetCurrentTotalMinutes(struct Time *time)
-{
-    return time->days * 24 * 60 + time->hours * 60 + time->minutes;
-}
-
-static bool32 UpdateMatchCallMinutesCounter(void)
-{
-    int curMinutes;
-    RtcCalcLocalTime();
-    curMinutes = GetCurrentTotalMinutes(&gLocalTime);
-    if (sMatchCallState.minutes > curMinutes || curMinutes - sMatchCallState.minutes > 9)
-    {
-        sMatchCallState.minutes = curMinutes;
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-static bool32 CheckMatchCallChance(void)
-{
-    int callChance = 1;
-    if (!GetMonData2(&gPlayerParty[0], MON_DATA_SANITY_IS_EGG) && GetMonAbility(&gPlayerParty[0]) == ABILITY_LIGHTNING_ROD)
-        callChance = 2;
-
-    if (Random() % 10 < callChance * 3)
-        return TRUE;
-    else
-        return FALSE;
-}
-
-static bool32 MapAllowsMatchCall(void)
-{
-    if (!Overworld_MapTypeAllowsTeleportAndFly(gMapHeader.mapType) || gMapHeader.regionMapSectionId == MAPSEC_SAFARI_ZONE)
-        return FALSE;
-
-    if (gMapHeader.regionMapSectionId == MAPSEC_SOOTOPOLIS_CITY
-     && FlagGet(FLAG_HIDE_SOOTOPOLIS_CITY_RAYQUAZA) == TRUE
-     && FlagGet(FLAG_NEVER_SET_0x0DC) == FALSE)
-        return FALSE;
-
-    if (gMapHeader.regionMapSectionId == MAPSEC_MT_CHIMNEY
-     && FlagGet(FLAG_MET_ARCHIE_METEOR_FALLS) == TRUE
-     && FlagGet(FLAG_DEFEATED_EVIL_TEAM_MT_CHIMNEY) == FALSE)
-        return FALSE;
-
-    return TRUE;
-}
-
-static bool32 UpdateMatchCallStepCounter(void)
-{
-    if (++sMatchCallState.stepCounter >= 10)
-    {
-        sMatchCallState.stepCounter = 0;
-        return TRUE;
-    }
-    else
-    {
-        return FALSE;
-    }
-}
-
-static bool32 SelectMatchCallTrainer(void)
-{
-    u32 matchCallId;
-    u32 numRegistered = GetNumRegisteredNPCs();
-    if (numRegistered == 0)
-        return FALSE;
-
-    sMatchCallState.trainerId = GetActiveMatchCallTrainerId(Random() % numRegistered);
-    sMatchCallState.triggeredFromScript = FALSE;
-    if (sMatchCallState.trainerId == REMATCH_TABLE_ENTRIES)
-        return FALSE;
-
-    matchCallId = GetTrainerMatchCallId(sMatchCallState.trainerId);
-    if (GetRematchTrainerLocation(matchCallId) == gMapHeader.regionMapSectionId && !TrainerIsEligibleForRematch(matchCallId))
-        return FALSE;
-
-    return TRUE;
-}
-
-// Ignores registrable non-trainer NPCs, and special trainers like Wally and the gym leaders.
-static u32 GetNumRegisteredNPCs(void)
-{
-    u32 i, count;
-    for (i = 0, count = 0; i < REMATCH_SPECIAL_TRAINER_START; i++)
-    {
-        if (FlagGet(TRAINER_REGISTERED_FLAGS_START + i))
-            count++;
-    }
-
-    return count;
-}
-
-static u32 GetActiveMatchCallTrainerId(u32 activeMatchCallId)
-{
-    u32 i;
-    for (i = 0; i < REMATCH_SPECIAL_TRAINER_START; i++)
-    {
-        if (FlagGet(TRAINER_REGISTERED_FLAGS_START + i))
-        {
-            if (!activeMatchCallId)
-                return gRematchTable[i].trainerIds[0];
-
-            activeMatchCallId--;
-        }
-    }
-
-    return REMATCH_TABLE_ENTRIES;
-}
-
-bool32 TryStartMatchCall(void)
-{
-    if (FlagGet(FLAG_HAS_MATCH_CALL)
-        && UpdateMatchCallStepCounter()
-        && UpdateMatchCallMinutesCounter()
-        && CheckMatchCallChance()
-        && MapAllowsMatchCall()
-        && SelectMatchCallTrainer())
-    {
-        StartMatchCall();
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-void StartMatchCallFromScript(const u8 *message)
-{
-    sMatchCallState.triggeredFromScript = TRUE;
-    StartMatchCall();
-}
-
-bool32 IsMatchCallTaskActive(void)
-{
-    return FuncIsActiveTask(ExecuteMatchCall);
-}
-
-static void StartMatchCall(void)
-{
-    if (!sMatchCallState.triggeredFromScript)
-    {
-        LockPlayerFieldControls();
-        FreezeObjectEvents();
-        PlayerFreeze();
-        StopPlayerAvatar();
-    }
-
-    PlaySE(SE_POKENAV_CALL);
-    CreateTask(ExecuteMatchCall, 1);
-}
-
-#define tState      data[0]
-#define tWindowId   data[2]
-#define tIconTaskId data[5]
-
-static void ExecuteMatchCall(u8 taskId)
-{
-    s16 *data = gTasks[taskId].data;
-    if (sMatchCallTaskFuncs[tState](taskId))
-    {
-        tState++;
-        data[1] = 0; // Never read
-        if ((u16)tState > 7)
-            DestroyTask(taskId);
-    }
-}
-
-#define TILE_MC_WINDOW    0x270
-#define TILE_POKENAV_ICON 0x279
-
-bool32 MatchCall_LoadGfx(u8 taskId)
-{
-    s16 *data = gTasks[taskId].data;
-    tWindowId = AddWindow(&sMatchCallTextWindow);
-    if (tWindowId == WINDOW_NONE)
-    {
-        DestroyTask(taskId);
-        return FALSE;
-    }
-
-    if (LoadBgTiles(0, sMatchCallWindow_Gfx, MATCH_CALL_WINDOW_GFX_LENGTH, TILE_MC_WINDOW) == 0xFFFF)
-    {
-        RemoveWindow(tWindowId);
-        DestroyTask(taskId);
-        return FALSE;
-    }
-
-    if (!DecompressAndCopyTileDataToVram(0, sPokenavIcon_Gfx, 0, TILE_POKENAV_ICON, 0))
-    {
-        RemoveWindow(tWindowId);
-        DestroyTask(taskId);
-        return FALSE;
-    }
-
-    FillWindowPixelBuffer(tWindowId, PIXEL_FILL(8));
-    LoadPalette(sMatchCallWindow_Pal, BG_PLTT_ID(14), MATCH_CALL_WINDOW_PAL_LENGTH);
-    LoadPalette(sPokenavIcon_Pal, BG_PLTT_ID(15), POKENAV_ICON_PAL_LENGTH);
-    ChangeBgY(0, -0x2000, BG_COORD_SET);
-    return TRUE;
-}
-
-bool32 MatchCall_DrawWindow(u8 taskId)
-{
-    s16 *data = gTasks[taskId].data;
-    if (FreeTempTileDataBuffersIfPossible())
-        return FALSE;
-
-    PutWindowTilemap(tWindowId);
-    DrawMatchCallTextBoxBorder_Internal(tWindowId, TILE_MC_WINDOW, 14);
-    WriteSequenceToBgTilemapBuffer(0, (0xF << 12) | TILE_POKENAV_ICON, 1, 15, 4, 4, 17, 1);
-    tIconTaskId = CreateTask(Task_SpinPokenavIcon, 10);
-    CopyWindowToVram(tWindowId, COPYWIN_GFX);
-    CopyBgTilemapBufferToVram(0);
-    return TRUE;
-}
-
-bool32 MatchCall_ReadyIntro(u8 taskId)
-{
-    s16 *data = gTasks[taskId].data;
-    if (!IsDma3ManagerBusyWithBgCopy())
-    {
-        // Note that "..." is not printed yet, just readied
-        InitMatchCallTextPrinter(tWindowId, sText_PokenavCallEllipsis);
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-bool32 MatchCall_SlideWindowIn(u8 taskId)
-{
-    if (ChangeBgY(0, 0x600, BG_COORD_ADD) >= 0)
-    {
-        ChangeBgY(0, 0, BG_COORD_SET);
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-bool32 MatchCall_PrintIntro(u8 taskId)
-{
-    s16 *data = gTasks[taskId].data;
-    if (!RunMatchCallTextPrinter(tWindowId))
-    {
-        FillWindowPixelBuffer(tWindowId, PIXEL_FILL(8));
-
-        // Ready the message
-        if (!sMatchCallState.triggeredFromScript)
-            SelectMatchCallMessage(sMatchCallState.trainerId, gStringVar4);
-        InitMatchCallTextPrinter(tWindowId, gStringVar4);
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-bool32 MatchCall_PrintMessage(u8 taskId)
-{
-    s16 *data = gTasks[taskId].data;
-    if (!RunMatchCallTextPrinter(tWindowId) && !IsSEPlaying() && JOY_NEW(A_BUTTON | B_BUTTON))
-    {
-        FillWindowPixelBuffer(tWindowId, PIXEL_FILL(8));
-        CopyWindowToVram(tWindowId, COPYWIN_GFX);
-        PlaySE(SE_POKENAV_HANG_UP);
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-bool32 MatchCall_SlideWindowOut(u8 taskId)
-{
-    s16 *data = gTasks[taskId].data;
-    if (ChangeBgY(0, 0x600, BG_COORD_SUB) <= -0x2000)
-    {
-        FillBgTilemapBufferRect_Palette0(0, 0, 0, 14, 30, 6);
-        DestroyTask(tIconTaskId);
-        RemoveWindow(tWindowId);
-        CopyBgTilemapBufferToVram(0);
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-bool32 MatchCall_EndCall(u8 taskId)
-{
-    u8 playerObjectId;
-    if (!IsDma3ManagerBusyWithBgCopy() && !IsSEPlaying())
-    {
-        ChangeBgY(0, 0, BG_COORD_SET);
-        if (!sMatchCallState.triggeredFromScript)
-        {
-            LoadMessageBoxAndBorderGfx();
-            playerObjectId = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
-            ObjectEventClearHeldMovementIfFinished(&gObjectEvents[playerObjectId]);
-            ScriptMovement_UnfreezeObjectEvents();
-            UnfreezeObjectEvents();
-            UnlockPlayerFieldControls();
-        }
-
-        return TRUE;
-    }
-
-    return FALSE;
-}
-
-void DrawMatchCallTextBoxBorder_Internal(u32 windowId, u32 tileOffset, u32 paletteId)
-{
-    int bg, x, y, width, height;
-    int tileNum;
-
-    bg = GetWindowAttribute(windowId, WINDOW_BG);
-    x = GetWindowAttribute(windowId, WINDOW_TILEMAP_LEFT);
-    y = GetWindowAttribute(windowId, WINDOW_TILEMAP_TOP);
-    width = GetWindowAttribute(windowId, WINDOW_WIDTH);
-    height = GetWindowAttribute(windowId, WINDOW_HEIGHT);
-    tileNum = tileOffset + GetBgAttribute(bg, BG_ATTR_BASETILE);
-
-    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 0), x - 1, y - 1, 1, 1);
-    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 1), x, y - 1, width, 1);
-    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 2), x + width, y - 1, 1, 1);
-    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 3), x - 1, y, 1, height);
-    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 4), x + width, y, 1, height);
-    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 5), x - 1, y + height, 1, 1);
-    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 6), x, y + height, width, 1);
-    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 7), x + width, y + height, 1, 1);
-}
-
-static void InitMatchCallTextPrinter(int windowId, const u8 *str)
-{
-    struct TextPrinterTemplate printerTemplate;
-    printerTemplate.currentChar = str;
-    printerTemplate.windowId = windowId;
-    printerTemplate.fontId = FONT_NORMAL;
-    printerTemplate.x = 32;
-    printerTemplate.y = 2;
-    printerTemplate.currentX = 32;
-    printerTemplate.currentY = 2;
-    printerTemplate.letterSpacing = 0;
-    printerTemplate.lineSpacing = 0;
-    printerTemplate.unk = 0;
-    printerTemplate.fgColor = TEXT_DYNAMIC_COLOR_1;
-    printerTemplate.bgColor = TEXT_COLOR_BLUE;
-    printerTemplate.shadowColor = TEXT_DYNAMIC_COLOR_5;
-    gTextFlags.useAlternateDownArrow = FALSE;
-
-    AddTextPrinter(&printerTemplate, GetPlayerTextSpeedDelay(), NULL);
-}
-
-static bool32 RunMatchCallTextPrinter(int windowId)
-{
-    if (JOY_HELD(A_BUTTON))
-        gTextFlags.canABSpeedUpPrint = TRUE;
-    else
-        gTextFlags.canABSpeedUpPrint = FALSE;
-
-    RunTextPrinters();
-    return IsTextPrinterActive(windowId);
-}
-
-// ---- Second stage: message selection / string population ----
-
 // Topic IDs for sMatchCallGeneralTopics
 enum {
     GEN_TOPIC_PERSONAL = 1,
@@ -652,9 +174,7 @@ struct MatchCallText
 #define STRS_FRONTIER        {STR_TRAINER_NAME, STR_FACILITY_NAME,    STR_FRONTIER_STREAK}
 #define BATTLE_TEXT_IDS(msgId) {TEXT_ID(B_TOPIC_WILD, (msgId)), TEXT_ID(B_TOPIC_NEGATIVE, (msgId)), TEXT_ID(B_TOPIC_POSITIVE, (msgId))}
 
-#define MATCH_CALL_DATA __attribute__((section(".rodata.match_call_data")))
-
-static const struct MatchCallTrainerTextInfo sMatchCallTrainers[] MATCH_CALL_DATA =
+static const struct MatchCallTrainerTextInfo sMatchCallTrainers[] =
 {
     {
         .trainerId = TRAINER_ROSE_1,
@@ -1236,7 +756,7 @@ static const struct MatchCallTrainerTextInfo sMatchCallTrainers[] MATCH_CALL_DAT
     },
 };
 
-static const struct MatchCallText sMatchCallWildBattleTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallWildBattleTexts[] =
 {
     { .text = MatchCall_WildBattleText1,  .stringVarFuncIds = STRS_WILD_BATTLE },
     { .text = MatchCall_WildBattleText2,  .stringVarFuncIds = STRS_WILD_BATTLE },
@@ -1255,7 +775,7 @@ static const struct MatchCallText sMatchCallWildBattleTexts[] MATCH_CALL_DATA =
     { .text = MatchCall_WildBattleText15, .stringVarFuncIds = STRS_WILD_BATTLE },
 };
 
-static const struct MatchCallText sMatchCallNegativeBattleTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallNegativeBattleTexts[] =
 {
     { .text = MatchCall_NegativeBattleText1,  .stringVarFuncIds = STRS_BATTLE_NEGATIVE },
     { .text = MatchCall_NegativeBattleText2,  .stringVarFuncIds = STRS_BATTLE_NEGATIVE },
@@ -1273,7 +793,7 @@ static const struct MatchCallText sMatchCallNegativeBattleTexts[] MATCH_CALL_DAT
     { .text = MatchCall_NegativeBattleText14, .stringVarFuncIds = STRS_BATTLE_NEGATIVE },
 };
 
-static const struct MatchCallText sMatchCallPositiveBattleTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallPositiveBattleTexts[] =
 {
     { .text = MatchCall_PositiveBattleText1,  .stringVarFuncIds = STRS_BATTLE_POSITIVE },
     { .text = MatchCall_PositiveBattleText2,  .stringVarFuncIds = STRS_BATTLE_POSITIVE },
@@ -1291,7 +811,7 @@ static const struct MatchCallText sMatchCallPositiveBattleTexts[] MATCH_CALL_DAT
     { .text = MatchCall_PositiveBattleText14, .stringVarFuncIds = STRS_BATTLE_POSITIVE },
 };
 
-static const struct MatchCallText sMatchCallSameRouteBattleRequestTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallSameRouteBattleRequestTexts[] =
 {
     { .text = MatchCall_SameRouteBattleRequestText1,  .stringVarFuncIds = STRS_BATTLE_REQUEST },
     { .text = MatchCall_SameRouteBattleRequestText2,  .stringVarFuncIds = STRS_BATTLE_REQUEST },
@@ -1309,7 +829,7 @@ static const struct MatchCallText sMatchCallSameRouteBattleRequestTexts[] MATCH_
     { .text = MatchCall_SameRouteBattleRequestText14, .stringVarFuncIds = STRS_BATTLE_REQUEST },
 };
 
-static const struct MatchCallText sMatchCallDifferentRouteBattleRequestTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallDifferentRouteBattleRequestTexts[] =
 {
     { .text = MatchCall_DifferentRouteBattleRequestText1,  .stringVarFuncIds = STRS_BATTLE_REQUEST },
     { .text = MatchCall_DifferentRouteBattleRequestText2,  .stringVarFuncIds = STRS_BATTLE_REQUEST },
@@ -1327,7 +847,7 @@ static const struct MatchCallText sMatchCallDifferentRouteBattleRequestTexts[] M
     { .text = MatchCall_DifferentRouteBattleRequestText14, .stringVarFuncIds = STRS_BATTLE_REQUEST },
 };
 
-static const struct MatchCallText sMatchCallPersonalizedTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallPersonalizedTexts[] =
 {
     { .text = MatchCall_PersonalizedText1,  .stringVarFuncIds = { STR_TRAINER_NAME, STR_MAP_NAME, STR_NONE } },
     { .text = MatchCall_PersonalizedText2,  .stringVarFuncIds = STRS_NORMAL_MSG },
@@ -1395,7 +915,7 @@ static const struct MatchCallText sMatchCallPersonalizedTexts[] MATCH_CALL_DATA 
     { .text = MatchCall_PersonalizedText64, .stringVarFuncIds = STRS_NORMAL_MSG },
 };
 
-static const struct MatchCallText sMatchCallBattleFrontierStreakTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallBattleFrontierStreakTexts[] =
 {
     { .text = MatchCall_BattleFrontierStreakText1,  .stringVarFuncIds = STRS_FRONTIER },
     { .text = MatchCall_BattleFrontierStreakText2,  .stringVarFuncIds = STRS_FRONTIER },
@@ -1413,7 +933,7 @@ static const struct MatchCallText sMatchCallBattleFrontierStreakTexts[] MATCH_CA
     { .text = MatchCall_BattleFrontierStreakText14, .stringVarFuncIds = STRS_FRONTIER },
 };
 
-static const struct MatchCallText sMatchCallBattleFrontierRecordStreakTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallBattleFrontierRecordStreakTexts[] =
 {
     { .text = MatchCall_BattleFrontierRecordStreakText1,  .stringVarFuncIds = STRS_FRONTIER },
     { .text = MatchCall_BattleFrontierRecordStreakText2,  .stringVarFuncIds = STRS_FRONTIER },
@@ -1431,7 +951,7 @@ static const struct MatchCallText sMatchCallBattleFrontierRecordStreakTexts[] MA
     { .text = MatchCall_BattleFrontierRecordStreakText14, .stringVarFuncIds = STRS_FRONTIER },
 };
 
-static const struct MatchCallText sMatchCallBattleDomeTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallBattleDomeTexts[] =
 {
     { .text = MatchCall_BattleDomeText1,  .stringVarFuncIds = STRS_FRONTIER },
     { .text = MatchCall_BattleDomeText2,  .stringVarFuncIds = STRS_FRONTIER },
@@ -1449,7 +969,7 @@ static const struct MatchCallText sMatchCallBattleDomeTexts[] MATCH_CALL_DATA =
     { .text = MatchCall_BattleDomeText14, .stringVarFuncIds = STRS_FRONTIER },
 };
 
-static const struct MatchCallText sMatchCallBattlePikeTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallBattlePikeTexts[] =
 {
     { .text = MatchCall_BattlePikeText1,  .stringVarFuncIds = STRS_FRONTIER },
     { .text = MatchCall_BattlePikeText2,  .stringVarFuncIds = STRS_FRONTIER },
@@ -1467,7 +987,7 @@ static const struct MatchCallText sMatchCallBattlePikeTexts[] MATCH_CALL_DATA =
     { .text = MatchCall_BattlePikeText14, .stringVarFuncIds = STRS_FRONTIER },
 };
 
-static const struct MatchCallText sMatchCallBattlePyramidTexts[] MATCH_CALL_DATA =
+static const struct MatchCallText sMatchCallBattlePyramidTexts[] =
 {
     { .text = MatchCall_BattlePyramidText1,  .stringVarFuncIds = STRS_FRONTIER },
     { .text = MatchCall_BattlePyramidText2,  .stringVarFuncIds = STRS_FRONTIER },
@@ -1485,20 +1005,20 @@ static const struct MatchCallText sMatchCallBattlePyramidTexts[] MATCH_CALL_DATA
     { .text = MatchCall_BattlePyramidText14, .stringVarFuncIds = STRS_FRONTIER },
 };
 
-static const struct MatchCallText *const sMatchCallBattleTopics[] MATCH_CALL_DATA =
+static const struct MatchCallText *const sMatchCallBattleTopics[] =
 {
     [B_TOPIC_WILD - 1]     = sMatchCallWildBattleTexts,
     [B_TOPIC_NEGATIVE - 1] = sMatchCallNegativeBattleTexts,
     [B_TOPIC_POSITIVE - 1] = sMatchCallPositiveBattleTexts,
 };
 
-static const struct MatchCallText *const sMatchCallBattleRequestTopics[] MATCH_CALL_DATA =
+static const struct MatchCallText *const sMatchCallBattleRequestTopics[] =
 {
     [REQ_TOPIC_SAME_ROUTE - 1] = sMatchCallSameRouteBattleRequestTexts,
     [REQ_TOPIC_DIFF_ROUTE - 1] = sMatchCallDifferentRouteBattleRequestTexts,
 };
 
-static const struct MatchCallText *const sMatchCallGeneralTopics[] MATCH_CALL_DATA =
+static const struct MatchCallText *const sMatchCallGeneralTopics[] =
 {
     [GEN_TOPIC_PERSONAL - 1]      = sMatchCallPersonalizedTexts,
     [GEN_TOPIC_STREAK - 1]        = sMatchCallBattleFrontierStreakTexts,
@@ -1507,6 +1027,487 @@ static const struct MatchCallText *const sMatchCallGeneralTopics[] MATCH_CALL_DA
     [GEN_TOPIC_B_PIKE - 1]        = sMatchCallBattlePikeTexts,
     [GEN_TOPIC_B_PYRAMID - 1]     = sMatchCallBattlePyramidTexts,
 };
+
+static const u16 sMatchCallWindow_Pal[] = INCGFX_U16("graphics/pokenav/match_call/window.png", ".gbapal");
+static const u8 sMatchCallWindow_Gfx[] = INCGFX_U8("graphics/pokenav/match_call/window.png", ".4bpp");
+static const u16 sPokenavIcon_Pal[] = INCGFX_U16("graphics/pokenav/match_call/nav_icon.png", ".gbapal");
+static const u32 sPokenavIcon_Gfx[] = INCGFX_U32("graphics/pokenav/match_call/nav_icon.png", ".4bpp.lz");
+static const u8 sText_PokenavCallEllipsis[] = _("⋯⋯⋯⋯⋯⋯\p");
+
+static bool32 (*const sMatchCallTaskFuncs[])(u8) =
+{
+    MatchCall_LoadGfx,
+    MatchCall_DrawWindow,
+    MatchCall_ReadyIntro,
+    MatchCall_SlideWindowIn,
+    MatchCall_PrintIntro,
+    MatchCall_PrintMessage,
+    MatchCall_SlideWindowOut,
+    MatchCall_EndCall,
+};
+
+static const struct WindowTemplate sMatchCallTextWindow =
+{
+    .bg = 0,
+    .tilemapLeft = 1,
+    .tilemapTop = 15,
+    .width = 28,
+    .height = 4,
+    .paletteNum = 15,
+    .baseBlock = 0x200,
+};
+
+static u8 *const sMatchCallTextStringVars[] =
+{
+    gStringVar1,
+    gStringVar2,
+    gStringVar3,
+};
+
+static void (*const sPopulateMatchCallStringVarFuncs[])(int, u8 *) =
+{
+    [STR_TRAINER_NAME]     = PopulateTrainerName,
+    [STR_MAP_NAME]         = PopulateMapName,
+    [STR_SPECIES_IN_ROUTE] = PopulateSpeciesFromTrainerLocation,
+    [STR_SPECIES_IN_PARTY] = PopulateSpeciesFromTrainerParty,
+    [STR_FACILITY_NAME]    = PopulateBattleFrontierFacilityName,
+    [STR_FRONTIER_STREAK]  = PopulateBattleFrontierStreak,
+};
+
+ALIGNED(1) const u8 gText_Kira[] = _("ナツ");
+ALIGNED(1) const u8 gText_Amy[] = _("クミ");
+ALIGNED(1) const u8 gText_John[] = _("ゲン");
+ALIGNED(1) const u8 gText_Roy[] = _("コウ");
+ALIGNED(1) const u8 gText_Gabby[] = _("マリ");
+ALIGNED(1) const u8 gText_Anna[] = _("ミホ");
+
+static const struct MultiTrainerMatchCallText sMultiTrainerMatchCallTexts[] =
+{
+    { .trainerId = TRAINER_KIRA_AND_DAN_1, .text = gText_Kira },
+    { .trainerId = TRAINER_AMY_AND_LIV_1,  .text = gText_Amy },
+    { .trainerId = TRAINER_JOHN_AND_JAY_1, .text = gText_John },
+    { .trainerId = TRAINER_LILA_AND_ROY_1, .text = gText_Roy },
+    { .trainerId = TRAINER_GABBY_AND_TY_1, .text = gText_Gabby },
+    { .trainerId = TRAINER_ANNA_AND_MEG_1, .text = gText_Anna },
+};
+
+static const u8 *const sBattleFrontierFacilityNames[NUM_FRONTIER_FACILITIES] =
+{
+    [FRONTIER_FACILITY_TOWER]   = gText_BattleTower,
+    [FRONTIER_FACILITY_DOME]    = gText_BattleDome,
+    [FRONTIER_FACILITY_PALACE]  = gText_BattlePalace,
+    [FRONTIER_FACILITY_ARENA]   = gText_BattleArena,
+    [MATCH_CALL_PIKE]           = gText_BattlePike,
+    [MATCH_CALL_FACTORY]        = gText_BattleFactory,
+    [FRONTIER_FACILITY_PYRAMID] = gText_BattlePyramid,
+};
+
+static const u16 sBadgeFlags[NUM_BADGES] =
+{
+    FLAG_BADGE01_GET,
+    FLAG_BADGE02_GET,
+    FLAG_BADGE03_GET,
+    FLAG_BADGE04_GET,
+    FLAG_BADGE05_GET,
+    FLAG_BADGE06_GET,
+    FLAG_BADGE07_GET,
+    FLAG_BADGE08_GET,
+};
+
+static const u8 *const sBirchDexRatingTexts[] =
+{
+    gBirchDexRatingText_LessThan10,
+    gBirchDexRatingText_LessThan20,
+    gBirchDexRatingText_LessThan30,
+    gBirchDexRatingText_LessThan40,
+    gBirchDexRatingText_LessThan50,
+    gBirchDexRatingText_LessThan60,
+    gBirchDexRatingText_LessThan70,
+    gBirchDexRatingText_LessThan80,
+    gBirchDexRatingText_LessThan90,
+    gBirchDexRatingText_LessThan100,
+    gBirchDexRatingText_LessThan110,
+    gBirchDexRatingText_LessThan120,
+    gBirchDexRatingText_LessThan130,
+    gBirchDexRatingText_LessThan140,
+    gBirchDexRatingText_LessThan150,
+    gBirchDexRatingText_LessThan160,
+    gBirchDexRatingText_LessThan170,
+    gBirchDexRatingText_LessThan180,
+    gBirchDexRatingText_LessThan190,
+    gBirchDexRatingText_LessThan200,
+    gBirchDexRatingText_DexCompleted,
+};
+
+void InitMatchCallCounters(void)
+{
+    RtcCalcLocalTime();
+    sMatchCallState.minutes = GetCurrentTotalMinutes(&gLocalTime) + 10;
+    sMatchCallState.stepCounter = 0;
+}
+
+static u32 GetCurrentTotalMinutes(struct Time *time)
+{
+    return time->days * 24 * 60 + time->hours * 60 + time->minutes;
+}
+
+static bool32 UpdateMatchCallMinutesCounter(void)
+{
+    int curMinutes;
+    RtcCalcLocalTime();
+    curMinutes = GetCurrentTotalMinutes(&gLocalTime);
+    if (sMatchCallState.minutes > curMinutes || curMinutes - sMatchCallState.minutes > 9)
+    {
+        sMatchCallState.minutes = curMinutes;
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool32 CheckMatchCallChance(void)
+{
+    int callChance = 1;
+    if (!GetMonData2(&gPlayerParty[0], MON_DATA_SANITY_IS_EGG) && GetMonAbility(&gPlayerParty[0]) == ABILITY_LIGHTNING_ROD)
+        callChance = 2;
+
+    if (Random() % 10 < callChance * 3)
+        return TRUE;
+    else
+        return FALSE;
+}
+
+static bool32 MapAllowsMatchCall(void)
+{
+    if (!Overworld_MapTypeAllowsTeleportAndFly(gMapHeader.mapType) || gMapHeader.regionMapSectionId == MAPSEC_SAFARI_ZONE)
+        return FALSE;
+
+    if (gMapHeader.regionMapSectionId == MAPSEC_SOOTOPOLIS_CITY
+     && FlagGet(FLAG_HIDE_SOOTOPOLIS_CITY_RAYQUAZA) == TRUE
+     && FlagGet(FLAG_NEVER_SET_0x0DC) == FALSE)
+        return FALSE;
+
+    if (gMapHeader.regionMapSectionId == MAPSEC_MT_CHIMNEY
+     && FlagGet(FLAG_MET_ARCHIE_METEOR_FALLS) == TRUE
+     && FlagGet(FLAG_DEFEATED_EVIL_TEAM_MT_CHIMNEY) == FALSE)
+        return FALSE;
+
+    return TRUE;
+}
+
+static bool32 UpdateMatchCallStepCounter(void)
+{
+    if (++sMatchCallState.stepCounter >= 10)
+    {
+        sMatchCallState.stepCounter = 0;
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
+}
+
+static bool32 SelectMatchCallTrainer(void)
+{
+    u32 matchCallId;
+    u32 numRegistered = GetNumRegisteredNPCs();
+    if (numRegistered == 0)
+        return FALSE;
+
+    sMatchCallState.trainerId = GetActiveMatchCallTrainerId(Random() % numRegistered);
+    sMatchCallState.triggeredFromScript = FALSE;
+    if (sMatchCallState.trainerId == REMATCH_TABLE_ENTRIES)
+        return FALSE;
+
+    matchCallId = GetTrainerMatchCallId(sMatchCallState.trainerId);
+    if (GetRematchTrainerLocation(matchCallId) == gMapHeader.regionMapSectionId && !TrainerIsEligibleForRematch(matchCallId))
+        return FALSE;
+
+    return TRUE;
+}
+
+// Ignores registrable non-trainer NPCs, and special trainers like Wally and the gym leaders.
+static u32 GetNumRegisteredNPCs(void)
+{
+    u32 i, count;
+    for (i = 0, count = 0; i < REMATCH_SPECIAL_TRAINER_START; i++)
+    {
+        if (FlagGet(TRAINER_REGISTERED_FLAGS_START + i))
+            count++;
+    }
+
+    return count;
+}
+
+static u32 GetActiveMatchCallTrainerId(u32 activeMatchCallId)
+{
+    u32 i;
+    for (i = 0; i < REMATCH_SPECIAL_TRAINER_START; i++)
+    {
+        if (FlagGet(TRAINER_REGISTERED_FLAGS_START + i))
+        {
+            if (!activeMatchCallId)
+                return gRematchTable[i].trainerIds[0];
+
+            activeMatchCallId--;
+        }
+    }
+
+    return REMATCH_TABLE_ENTRIES;
+}
+
+bool32 TryStartMatchCall(void)
+{
+    if (FlagGet(FLAG_HAS_MATCH_CALL)
+        && UpdateMatchCallStepCounter()
+        && UpdateMatchCallMinutesCounter()
+        && CheckMatchCallChance()
+        && MapAllowsMatchCall()
+        && SelectMatchCallTrainer())
+    {
+        StartMatchCall();
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+void StartMatchCallFromScript(const u8 *message)
+{
+    sMatchCallState.triggeredFromScript = TRUE;
+    StartMatchCall();
+}
+
+bool32 IsMatchCallTaskActive(void)
+{
+    return FuncIsActiveTask(ExecuteMatchCall);
+}
+
+static void StartMatchCall(void)
+{
+    if (!sMatchCallState.triggeredFromScript)
+    {
+        LockPlayerFieldControls();
+        FreezeObjectEvents();
+        PlayerFreeze();
+        StopPlayerAvatar();
+    }
+
+    PlaySE(SE_POKENAV_CALL);
+    CreateTask(ExecuteMatchCall, 1);
+}
+
+#define tState      data[0]
+#define tWindowId   data[2]
+#define tIconTaskId data[5]
+
+static void ExecuteMatchCall(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (sMatchCallTaskFuncs[tState](taskId))
+    {
+        tState++;
+        data[1] = 0; // Never read
+        if ((u16)tState > 7)
+            DestroyTask(taskId);
+    }
+}
+
+#define TILE_MC_WINDOW    0x270
+#define TILE_POKENAV_ICON 0x279
+
+bool32 MatchCall_LoadGfx(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    tWindowId = AddWindow(&sMatchCallTextWindow);
+    if (tWindowId == WINDOW_NONE)
+    {
+        DestroyTask(taskId);
+        return FALSE;
+    }
+
+    if (LoadBgTiles(0, sMatchCallWindow_Gfx, MATCH_CALL_WINDOW_GFX_LENGTH, TILE_MC_WINDOW) == 0xFFFF)
+    {
+        RemoveWindow(tWindowId);
+        DestroyTask(taskId);
+        return FALSE;
+    }
+
+    if (!DecompressAndCopyTileDataToVram(0, sPokenavIcon_Gfx, 0, TILE_POKENAV_ICON, 0))
+    {
+        RemoveWindow(tWindowId);
+        DestroyTask(taskId);
+        return FALSE;
+    }
+
+    FillWindowPixelBuffer(tWindowId, PIXEL_FILL(8));
+    LoadPalette(sMatchCallWindow_Pal, BG_PLTT_ID(14), MATCH_CALL_WINDOW_PAL_LENGTH);
+    LoadPalette(sPokenavIcon_Pal, BG_PLTT_ID(15), POKENAV_ICON_PAL_LENGTH);
+    ChangeBgY(0, -0x2000, BG_COORD_SET);
+    return TRUE;
+}
+
+bool32 MatchCall_DrawWindow(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (FreeTempTileDataBuffersIfPossible())
+        return FALSE;
+
+    PutWindowTilemap(tWindowId);
+    DrawMatchCallTextBoxBorder_Internal(tWindowId, TILE_MC_WINDOW, 14);
+    WriteSequenceToBgTilemapBuffer(0, (0xF << 12) | TILE_POKENAV_ICON, 1, 15, 4, 4, 17, 1);
+    tIconTaskId = CreateTask(Task_SpinPokenavIcon, 10);
+    CopyWindowToVram(tWindowId, COPYWIN_GFX);
+    CopyBgTilemapBufferToVram(0);
+    return TRUE;
+}
+
+bool32 MatchCall_ReadyIntro(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (!IsDma3ManagerBusyWithBgCopy())
+    {
+        // Note that "..." is not printed yet, just readied
+        InitMatchCallTextPrinter(tWindowId, sText_PokenavCallEllipsis);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+bool32 MatchCall_SlideWindowIn(u8 taskId)
+{
+    if (ChangeBgY(0, 0x600, BG_COORD_ADD) >= 0)
+    {
+        ChangeBgY(0, 0, BG_COORD_SET);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+bool32 MatchCall_PrintIntro(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (!RunMatchCallTextPrinter(tWindowId))
+    {
+        FillWindowPixelBuffer(tWindowId, PIXEL_FILL(8));
+
+        // Ready the message
+        if (!sMatchCallState.triggeredFromScript)
+            SelectMatchCallMessage(sMatchCallState.trainerId, gStringVar4);
+        InitMatchCallTextPrinter(tWindowId, gStringVar4);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+bool32 MatchCall_PrintMessage(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (!RunMatchCallTextPrinter(tWindowId) && !IsSEPlaying() && JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        FillWindowPixelBuffer(tWindowId, PIXEL_FILL(8));
+        CopyWindowToVram(tWindowId, COPYWIN_GFX);
+        PlaySE(SE_POKENAV_HANG_UP);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+bool32 MatchCall_SlideWindowOut(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (ChangeBgY(0, 0x600, BG_COORD_SUB) <= -0x2000)
+    {
+        FillBgTilemapBufferRect_Palette0(0, 0, 0, 14, 30, 6);
+        DestroyTask(tIconTaskId);
+        RemoveWindow(tWindowId);
+        CopyBgTilemapBufferToVram(0);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+bool32 MatchCall_EndCall(u8 taskId)
+{
+    u8 playerObjectId;
+    if (!IsDma3ManagerBusyWithBgCopy() && !IsSEPlaying())
+    {
+        ChangeBgY(0, 0, BG_COORD_SET);
+        if (!sMatchCallState.triggeredFromScript)
+        {
+            LoadMessageBoxAndBorderGfx();
+            playerObjectId = GetObjectEventIdByLocalIdAndMap(LOCALID_PLAYER, 0, 0);
+            ObjectEventClearHeldMovementIfFinished(&gObjectEvents[playerObjectId]);
+            ScriptMovement_UnfreezeObjectEvents();
+            UnfreezeObjectEvents();
+            UnlockPlayerFieldControls();
+        }
+
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+void DrawMatchCallTextBoxBorder_Internal(u32 windowId, u32 tileOffset, u32 paletteId)
+{
+    int bg, x, y, width, height;
+    int tileNum;
+
+    bg = GetWindowAttribute(windowId, WINDOW_BG);
+    x = GetWindowAttribute(windowId, WINDOW_TILEMAP_LEFT);
+    y = GetWindowAttribute(windowId, WINDOW_TILEMAP_TOP);
+    width = GetWindowAttribute(windowId, WINDOW_WIDTH);
+    height = GetWindowAttribute(windowId, WINDOW_HEIGHT);
+    tileNum = tileOffset + GetBgAttribute(bg, BG_ATTR_BASETILE);
+
+    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 0), x - 1, y - 1, 1, 1);
+    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 1), x, y - 1, width, 1);
+    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 2), x + width, y - 1, 1, 1);
+    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 3), x - 1, y, 1, height);
+    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 4), x + width, y, 1, height);
+    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 5), x - 1, y + height, 1, 1);
+    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 6), x, y + height, width, 1);
+    FillBgTilemapBufferRect_Palette0(bg, ((paletteId << 12) & 0xF000) | (tileNum + 7), x + width, y + height, 1, 1);
+}
+
+static void InitMatchCallTextPrinter(int windowId, const u8 *str)
+{
+    struct TextPrinterTemplate printerTemplate;
+    printerTemplate.currentChar = str;
+    printerTemplate.windowId = windowId;
+    printerTemplate.fontId = FONT_NORMAL;
+    printerTemplate.x = 32;
+    printerTemplate.y = 2;
+    printerTemplate.currentX = 32;
+    printerTemplate.currentY = 2;
+    printerTemplate.letterSpacing = 0;
+    printerTemplate.lineSpacing = 0;
+    printerTemplate.unk = 0;
+    printerTemplate.fgColor = TEXT_DYNAMIC_COLOR_1;
+    printerTemplate.bgColor = TEXT_COLOR_BLUE;
+    printerTemplate.shadowColor = TEXT_DYNAMIC_COLOR_5;
+    gTextFlags.useAlternateDownArrow = FALSE;
+
+    AddTextPrinter(&printerTemplate, GetPlayerTextSpeedDelay(), NULL);
+}
+
+static bool32 RunMatchCallTextPrinter(int windowId)
+{
+    if (JOY_HELD(A_BUTTON))
+        gTextFlags.canABSpeedUpPrint = TRUE;
+    else
+        gTextFlags.canABSpeedUpPrint = FALSE;
+
+    RunTextPrinters();
+    return IsTextPrinterActive(windowId);
+}
 
 extern const u8 gBirchDexRatingText_AreYouCurious[];
 extern const u8 gBirchDexRatingText_SoYouveSeenAndCaught[];

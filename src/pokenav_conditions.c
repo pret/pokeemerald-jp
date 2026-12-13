@@ -62,7 +62,6 @@ static void ConditionGraphDrawMonPic(s16, u8);
 
 
 
-// JP ROM data tables (defined at fixed addresses in ld_script_jp.txt).
 extern const struct BgTemplate sMenuBgTemplates[3];
 extern const u32 gPokenavCondition_Gfx[];
 extern const u32 sConditionGraphData_Gfx[];

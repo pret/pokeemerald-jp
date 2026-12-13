@@ -3,15 +3,13 @@
 #include "constants/moves.h"
 #include "pokemon_summary_screen.h"
 #include "data/text/move_descriptions.h"
+#include "constants/pokemon.h"
+
+#include "data/text/nature_names.h"
 #include "bg.h"
 #include "window.h"
 #include "graphics.h"
 
-#define SUMMARY_LAYOUT_DATA __attribute__((section(".rodata.pokemon_summary_layout_data")))
-
-#define SUMMARY_PREFIX_DATA __attribute__((section(".rodata.pokemon_summary_prefix_data")))
-
-SUMMARY_PREFIX_DATA
 static const struct BgTemplate sBgTemplates[] =
 {
     { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
@@ -20,8 +18,14 @@ static const struct BgTemplate sBgTemplates[] =
     { .bg = 3, .charBaseIndex = 2, .mapBaseIndex = 29, .screenSize = 1, .paletteMode = 0, .priority = 3, .baseTile = 0 },
 };
 
-SUMMARY_PREFIX_DATA
 static const u16 sStatusTilemap[] = INCBIN_U16("graphics/summary_screen/status_tilemap.bin");
+
+const u16 gSummaryScreen_MoveEffect_Battle_Tilemap[] =
+    INCBIN_U16("graphics/summary_screen/effect_battle.bin");
+const u16 gSummaryScreen_MoveEffect_Contest_Tilemap[] =
+    INCBIN_U16("graphics/summary_screen/effect_contest.bin");
+const u16 gSummaryScreen_MoveEffect_Cancel_Tilemap[] =
+    INCBIN_U16("graphics/summary_screen/effect_cancel.bin");
 
 #define SUMMARY_WIN(bg_, left_, top_, width_, height_, pal_, base_) \
     { .bg = (bg_), .tilemapLeft = (left_), .tilemapTop = (top_), .width = (width_), .height = (height_), .paletteNum = (pal_), .baseBlock = (base_) }
@@ -36,17 +40,16 @@ struct SlidingWindow
     u8 top;
 };
 
-SUMMARY_LAYOUT_DATA static const struct SlidingWindow sStatusSlidingWindow1 =
+static const struct SlidingWindow sStatusSlidingWindow1 =
 { sStatusTilemap, 1, 10, 2, 0, 17 };
-SUMMARY_LAYOUT_DATA static const struct SlidingWindow sStatusSlidingWindow2 =
+static const struct SlidingWindow sStatusSlidingWindow2 =
 { sStatusTilemap, 1, 10, 2, 0, 49 };
-SUMMARY_LAYOUT_DATA static const struct SlidingWindow sPowerAccSlidingWindow =
+static const struct SlidingWindow sPowerAccSlidingWindow =
 { gSummaryScreen_MoveEffect_Battle_Tilemap, 0, 9, 7, 1, 45 };
-SUMMARY_LAYOUT_DATA static const struct SlidingWindow sAppealJamSlidingWindow =
+static const struct SlidingWindow sAppealJamSlidingWindow =
 { gSummaryScreen_MoveEffect_Contest_Tilemap, 0, 9, 7, 1, 45 };
-SUMMARY_LAYOUT_DATA static const s8 sMultiBattleOrder[] = {0, 2, 3, 1, 4, 5};
+static const s8 sMultiBattleOrder[] = {0, 2, 3, 1, 4, 5};
 
-SUMMARY_LAYOUT_DATA
 static const struct WindowTemplate sSummaryTemplate[] =
 {
     SUMMARY_WIN(0, 1, 0, 9, 2, 6, 1),
@@ -72,7 +75,6 @@ static const struct WindowTemplate sSummaryTemplate[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-SUMMARY_LAYOUT_DATA
 static const struct WindowTemplate sPageInfoTemplate[] =
 {
     SUMMARY_WIN(0, 14, 4, 7, 2, 6, 347),
@@ -81,7 +83,6 @@ static const struct WindowTemplate sPageInfoTemplate[] =
     SUMMARY_WIN(0, 11, 14, 18, 4, 6, 443),
 };
 
-SUMMARY_LAYOUT_DATA
 static const struct WindowTemplate sPageSkillsTemplate[] =
 {
     SUMMARY_WIN(0, 11, 4, 9, 2, 6, 347),
@@ -91,7 +92,6 @@ static const struct WindowTemplate sPageSkillsTemplate[] =
     SUMMARY_WIN(0, 21, 14, 8, 4, 6, 441),
 };
 
-SUMMARY_LAYOUT_DATA
 static const struct WindowTemplate sPageMovesTemplate[] =
 {
     SUMMARY_WIN(0, 15, 4, 7, 10, 6, 347),
@@ -99,11 +99,6 @@ static const struct WindowTemplate sPageMovesTemplate[] =
     SUMMARY_WIN(0, 11, 15, 18, 4, 6, 477),
     SUMMARY_WIN(0, 6, 15, 3, 4, 6, 549),
 };
-
-
-
-
-#define SUMMARY_TEXT_DATA __attribute__((section(".rodata.pokemon_summary_text_data")))
 
 void PrintInfoPageText(void);
 void PrintSkillsPageText(void);
@@ -114,7 +109,6 @@ void Task_PrintSkillsPage(void);
 void Task_PrintBattleMoves(void);
 void Task_PrintContestMoves(void);
 
-SUMMARY_TEXT_DATA
 static const u8 sTextColors[][3] =
 {
     {0, 1, 2}, {0, 3, 4}, {0, 5, 6}, {0, 7, 8}, {0, 9, 10},
@@ -122,39 +116,34 @@ static const u8 sTextColors[][3] =
     {0, 1, 2}, {0, 3, 4}, {0, 5, 6}, {0, 7, 8},
 };
 
-SUMMARY_TEXT_DATA
 static const u8 sButtons_Gfx[][4 * TILE_SIZE_4BPP] =
 {
     INCGFX_U8("graphics/summary_screen/a_button.png", ".4bpp"),
     INCGFX_U8("graphics/summary_screen/b_button.png", ".4bpp"),
 };
 
-SUMMARY_TEXT_DATA
 static void (*const sTextPrinterFunctions[])(void) =
 {
     PrintInfoPageText, PrintSkillsPageText, PrintBattleMoves, PrintContestMoves,
 };
 
-SUMMARY_TEXT_DATA
 static void (*const sTextPrinterTasks[])(void) =
 {
     Task_PrintInfoPage, Task_PrintSkillsPage, Task_PrintBattleMoves, Task_PrintContestMoves,
 };
 
-SUMMARY_TEXT_DATA static const u8 sMemoNatureTextColor[] = _("{COLOR 5}{SHADOW 6}");
-SUMMARY_TEXT_DATA static const u8 sMemoMiscTextColor[] = _("{COLOR 1}{SHADOW 2}");
-SUMMARY_TEXT_DATA static const u8 sStatsLeftColumnLayout[] = _("{DYNAMIC 0}/{DYNAMIC 1}\n{DYNAMIC 2}\n{DYNAMIC 3}");
-SUMMARY_TEXT_DATA static const u8 sStatsRightColumnLayout[] = _("{DYNAMIC 0}\n{DYNAMIC 1}\n{DYNAMIC 2}");
-SUMMARY_TEXT_DATA static const u8 sMovesPPLayout[] = _("{PP}{DYNAMIC 0}/{DYNAMIC 1}");
-
-#define SUMMARY_SPRITE_DATA __attribute__((section(".rodata.pokemon_summary_sprite_data")))
+static const u8 sMemoNatureTextColor[] = _("{COLOR 5}{SHADOW 6}");
+static const u8 sMemoMiscTextColor[] = _("{COLOR 1}{SHADOW 2}");
+static const u8 sStatsLeftColumnLayout[] = _("{DYNAMIC 0}/{DYNAMIC 1}\n{DYNAMIC 2}\n{DYNAMIC 3}");
+static const u8 sStatsRightColumnLayout[] = _("{DYNAMIC 0}\n{DYNAMIC 1}\n{DYNAMIC 2}");
+static const u8 sMovesPPLayout[] = _("{PP}{DYNAMIC 0}/{DYNAMIC 1}");
 
 #define TAG_MOVE_SELECTOR 30000
 #define TAG_MON_STATUS 30001
 #define TAG_MOVE_TYPES 30002
 #define TAG_MON_MARKINGS 30003
 
-SUMMARY_SPRITE_DATA static const struct OamData sOamData_MoveTypes =
+static const struct OamData sOamData_MoveTypes =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -170,99 +159,99 @@ SUMMARY_SPRITE_DATA static const struct OamData sOamData_MoveTypes =
     .paletteNum = 0,
     .affineParam = 0,
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeNormal[] = {
+static const union AnimCmd sSpriteAnim_TypeNormal[] = {
     ANIMCMD_FRAME(TYPE_NORMAL * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeFighting[] = {
+static const union AnimCmd sSpriteAnim_TypeFighting[] = {
     ANIMCMD_FRAME(TYPE_FIGHTING * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeFlying[] = {
+static const union AnimCmd sSpriteAnim_TypeFlying[] = {
     ANIMCMD_FRAME(TYPE_FLYING * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypePoison[] = {
+static const union AnimCmd sSpriteAnim_TypePoison[] = {
     ANIMCMD_FRAME(TYPE_POISON * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeGround[] = {
+static const union AnimCmd sSpriteAnim_TypeGround[] = {
     ANIMCMD_FRAME(TYPE_GROUND * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeRock[] = {
+static const union AnimCmd sSpriteAnim_TypeRock[] = {
     ANIMCMD_FRAME(TYPE_ROCK * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeBug[] = {
+static const union AnimCmd sSpriteAnim_TypeBug[] = {
     ANIMCMD_FRAME(TYPE_BUG * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeGhost[] = {
+static const union AnimCmd sSpriteAnim_TypeGhost[] = {
     ANIMCMD_FRAME(TYPE_GHOST * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeSteel[] = {
+static const union AnimCmd sSpriteAnim_TypeSteel[] = {
     ANIMCMD_FRAME(TYPE_STEEL * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeMystery[] = {
+static const union AnimCmd sSpriteAnim_TypeMystery[] = {
     ANIMCMD_FRAME(TYPE_MYSTERY * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeFire[] = {
+static const union AnimCmd sSpriteAnim_TypeFire[] = {
     ANIMCMD_FRAME(TYPE_FIRE * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeWater[] = {
+static const union AnimCmd sSpriteAnim_TypeWater[] = {
     ANIMCMD_FRAME(TYPE_WATER * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeGrass[] = {
+static const union AnimCmd sSpriteAnim_TypeGrass[] = {
     ANIMCMD_FRAME(TYPE_GRASS * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeElectric[] = {
+static const union AnimCmd sSpriteAnim_TypeElectric[] = {
     ANIMCMD_FRAME(TYPE_ELECTRIC * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypePsychic[] = {
+static const union AnimCmd sSpriteAnim_TypePsychic[] = {
     ANIMCMD_FRAME(TYPE_PSYCHIC * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeIce[] = {
+static const union AnimCmd sSpriteAnim_TypeIce[] = {
     ANIMCMD_FRAME(TYPE_ICE * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeDragon[] = {
+static const union AnimCmd sSpriteAnim_TypeDragon[] = {
     ANIMCMD_FRAME(TYPE_DRAGON * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_TypeDark[] = {
+static const union AnimCmd sSpriteAnim_TypeDark[] = {
     ANIMCMD_FRAME(TYPE_DARK * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_CategoryCool[] = {
+static const union AnimCmd sSpriteAnim_CategoryCool[] = {
     ANIMCMD_FRAME((CONTEST_CATEGORY_COOL + NUMBER_OF_MON_TYPES) * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_CategoryBeauty[] = {
+static const union AnimCmd sSpriteAnim_CategoryBeauty[] = {
     ANIMCMD_FRAME((CONTEST_CATEGORY_BEAUTY + NUMBER_OF_MON_TYPES) * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_CategoryCute[] = {
+static const union AnimCmd sSpriteAnim_CategoryCute[] = {
     ANIMCMD_FRAME((CONTEST_CATEGORY_CUTE + NUMBER_OF_MON_TYPES) * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_CategorySmart[] = {
+static const union AnimCmd sSpriteAnim_CategorySmart[] = {
     ANIMCMD_FRAME((CONTEST_CATEGORY_SMART + NUMBER_OF_MON_TYPES) * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_CategoryTough[] = {
+static const union AnimCmd sSpriteAnim_CategoryTough[] = {
     ANIMCMD_FRAME((CONTEST_CATEGORY_TOUGH + NUMBER_OF_MON_TYPES) * 8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd *const sSpriteAnimTable_MoveTypes[NUMBER_OF_MON_TYPES + CONTEST_CATEGORIES_COUNT] = {
+static const union AnimCmd *const sSpriteAnimTable_MoveTypes[NUMBER_OF_MON_TYPES + CONTEST_CATEGORIES_COUNT] = {
     sSpriteAnim_TypeNormal,
     sSpriteAnim_TypeFighting,
     sSpriteAnim_TypeFlying,
@@ -288,13 +277,13 @@ SUMMARY_SPRITE_DATA static const union AnimCmd *const sSpriteAnimTable_MoveTypes
     sSpriteAnim_CategoryTough,
 };
 
-SUMMARY_SPRITE_DATA static const struct CompressedSpriteSheet sSpriteSheet_MoveTypes =
+static const struct CompressedSpriteSheet sSpriteSheet_MoveTypes =
 {
     .data = gMoveTypes_Gfx,
     .size = (NUMBER_OF_MON_TYPES + CONTEST_CATEGORIES_COUNT) * 0x100,
     .tag = TAG_MOVE_TYPES
 };
-SUMMARY_SPRITE_DATA static const struct SpriteTemplate sSpriteTemplate_MoveTypes =
+static const struct SpriteTemplate sSpriteTemplate_MoveTypes =
 {
     .tileTag = TAG_MOVE_TYPES,
     .paletteTag = TAG_MOVE_TYPES,
@@ -304,7 +293,7 @@ SUMMARY_SPRITE_DATA static const struct SpriteTemplate sSpriteTemplate_MoveTypes
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy
 };
-SUMMARY_SPRITE_DATA static const u8 sMoveTypeToOamPaletteNum[NUMBER_OF_MON_TYPES + CONTEST_CATEGORIES_COUNT] =
+static const u8 sMoveTypeToOamPaletteNum[NUMBER_OF_MON_TYPES + CONTEST_CATEGORIES_COUNT] =
 {
     [TYPE_NORMAL] = 13,
     [TYPE_FIGHTING] = 13,
@@ -330,7 +319,7 @@ SUMMARY_SPRITE_DATA static const u8 sMoveTypeToOamPaletteNum[NUMBER_OF_MON_TYPES
     [NUMBER_OF_MON_TYPES + CONTEST_CATEGORY_SMART] = 15,
     [NUMBER_OF_MON_TYPES + CONTEST_CATEGORY_TOUGH] = 13,
 };
-SUMMARY_SPRITE_DATA static const struct OamData sOamData_MoveSelector =
+static const struct OamData sOamData_MoveSelector =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -346,48 +335,48 @@ SUMMARY_SPRITE_DATA static const struct OamData sOamData_MoveSelector =
     .paletteNum = 0,
     .affineParam = 0,
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelector0[] = {
+static const union AnimCmd sSpriteAnim_MoveSelector0[] = {
     ANIMCMD_FRAME(0, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelector1[] = {
+static const union AnimCmd sSpriteAnim_MoveSelector1[] = {
     ANIMCMD_FRAME(4, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelector2[] = {
+static const union AnimCmd sSpriteAnim_MoveSelector2[] = {
     ANIMCMD_FRAME(8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelector3[] = {
+static const union AnimCmd sSpriteAnim_MoveSelector3[] = {
     ANIMCMD_FRAME(12, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelectorLeft[] = {
+static const union AnimCmd sSpriteAnim_MoveSelectorLeft[] = {
     ANIMCMD_FRAME(16, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelectorRight[] = {
+static const union AnimCmd sSpriteAnim_MoveSelectorRight[] = {
     ANIMCMD_FRAME(16, 0, TRUE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelectorMiddle[] = {
+static const union AnimCmd sSpriteAnim_MoveSelectorMiddle[] = {
     ANIMCMD_FRAME(20, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelector7[] = {
+static const union AnimCmd sSpriteAnim_MoveSelector7[] = {
     ANIMCMD_FRAME(24, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelector8[] = {
+static const union AnimCmd sSpriteAnim_MoveSelector8[] = {
     ANIMCMD_FRAME(24, 0, TRUE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_MoveSelector9[] = {
+static const union AnimCmd sSpriteAnim_MoveSelector9[] = {
     ANIMCMD_FRAME(28, 0, FALSE, FALSE),
     ANIMCMD_END
 };
 // All except left, middle and right are unused
-SUMMARY_SPRITE_DATA static const union AnimCmd *const sSpriteAnimTable_MoveSelector[] = {
+static const union AnimCmd *const sSpriteAnimTable_MoveSelector[] = {
     sSpriteAnim_MoveSelector0,
     sSpriteAnim_MoveSelector1,
     sSpriteAnim_MoveSelector2,
@@ -399,18 +388,18 @@ SUMMARY_SPRITE_DATA static const union AnimCmd *const sSpriteAnimTable_MoveSelec
     sSpriteAnim_MoveSelector8,
     sSpriteAnim_MoveSelector9,
 };
-SUMMARY_SPRITE_DATA static const struct CompressedSpriteSheet sMoveSelectorSpriteSheet =
+static const struct CompressedSpriteSheet sMoveSelectorSpriteSheet =
 {
     .data = gSummaryMoveSelect_Gfx,
     .size = 0x400,
     .tag = TAG_MOVE_SELECTOR
 };
-SUMMARY_SPRITE_DATA static const struct CompressedSpritePalette sMoveSelectorSpritePal =
+static const struct CompressedSpritePalette sMoveSelectorSpritePal =
 {
     .data = gSummaryMoveSelect_Pal,
     .tag = TAG_MOVE_SELECTOR
 };
-SUMMARY_SPRITE_DATA static const struct SpriteTemplate sMoveSelectorSpriteTemplate =
+static const struct SpriteTemplate sMoveSelectorSpriteTemplate =
 {
     .tileTag = TAG_MOVE_SELECTOR,
     .paletteTag = TAG_MOVE_SELECTOR,
@@ -420,7 +409,7 @@ SUMMARY_SPRITE_DATA static const struct SpriteTemplate sMoveSelectorSpriteTempla
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy
 };
-SUMMARY_SPRITE_DATA static const struct OamData sOamData_StatusCondition =
+static const struct OamData sOamData_StatusCondition =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -436,35 +425,35 @@ SUMMARY_SPRITE_DATA static const struct OamData sOamData_StatusCondition =
     .paletteNum = 0,
     .affineParam = 0,
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_StatusPoison[] = {
+static const union AnimCmd sSpriteAnim_StatusPoison[] = {
     ANIMCMD_FRAME(0, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_StatusParalyzed[] = {
+static const union AnimCmd sSpriteAnim_StatusParalyzed[] = {
     ANIMCMD_FRAME(4, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_StatusSleep[] = {
+static const union AnimCmd sSpriteAnim_StatusSleep[] = {
     ANIMCMD_FRAME(8, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_StatusFrozen[] = {
+static const union AnimCmd sSpriteAnim_StatusFrozen[] = {
     ANIMCMD_FRAME(12, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_StatusBurn[] = {
+static const union AnimCmd sSpriteAnim_StatusBurn[] = {
     ANIMCMD_FRAME(16, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_StatusPokerus[] = {
+static const union AnimCmd sSpriteAnim_StatusPokerus[] = {
     ANIMCMD_FRAME(20, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd sSpriteAnim_StatusFaint[] = {
+static const union AnimCmd sSpriteAnim_StatusFaint[] = {
     ANIMCMD_FRAME(24, 0, FALSE, FALSE),
     ANIMCMD_END
 };
-SUMMARY_SPRITE_DATA static const union AnimCmd *const sSpriteAnimTable_StatusCondition[] = {
+static const union AnimCmd *const sSpriteAnimTable_StatusCondition[] = {
     sSpriteAnim_StatusPoison,
     sSpriteAnim_StatusParalyzed,
     sSpriteAnim_StatusSleep,
@@ -473,18 +462,18 @@ SUMMARY_SPRITE_DATA static const union AnimCmd *const sSpriteAnimTable_StatusCon
     sSpriteAnim_StatusPokerus,
     sSpriteAnim_StatusFaint,
 };
-SUMMARY_SPRITE_DATA static const struct CompressedSpriteSheet sStatusIconsSpriteSheet =
+static const struct CompressedSpriteSheet sStatusIconsSpriteSheet =
 {
     .data = gStatusGfx_Icons,
     .size = 0x380,
     .tag = TAG_MON_STATUS
 };
-SUMMARY_SPRITE_DATA static const struct CompressedSpritePalette sStatusIconsSpritePalette =
+static const struct CompressedSpritePalette sStatusIconsSpritePalette =
 {
     .data = gStatusPal_Icons,
     .tag = TAG_MON_STATUS
 };
-SUMMARY_SPRITE_DATA static const struct SpriteTemplate sSpriteTemplate_StatusCondition =
+static const struct SpriteTemplate sSpriteTemplate_StatusCondition =
 {
     .tileTag = TAG_MON_STATUS,
     .paletteTag = TAG_MON_STATUS,
@@ -494,10 +483,8 @@ SUMMARY_SPRITE_DATA static const struct SpriteTemplate sSpriteTemplate_StatusCon
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCallbackDummy
 };
-SUMMARY_SPRITE_DATA static const u16 sMarkings_Pal[] =
+static const u16 sMarkings_Pal[] =
 INCGFX_U16("graphics/summary_screen/markings.pal", ".gbapal");
-
-
 
 __attribute__((naked)) void ShowPokemonSummaryScreen(u8 mode, void *mons, u8 monIndex, u8 maxMonIndex, void (*callback)(void))
 {
@@ -11281,10 +11268,3 @@ __attribute__((naked)) void sub_081C4520(void)
         ".syntax divided\n\t"
     );
 }
-
-// Keep the native JP data order while retaining the existing code layout.
-#include "constants/pokemon.h"
-
-#define NATURE_NAME_DATA __attribute__((section(".rodata.pokemon_nature_names")))
-#include "data/text/nature_names.h"
-#undef NATURE_NAME_DATA

@@ -19,13 +19,6 @@
 #include "window.h"
 #include "constants/songs.h"
 
-#define POKENAV_INTERFACE_DATA(symbol) __attribute__((section(".rodata.pokenav_interface." #symbol)))
-
-POKENAV_INTERFACE_DATA(sMonRibbonListFramePal) static const u16 sMonRibbonListFramePal[] = INCGFX_U16("graphics/pokenav/ribbons/list_bg.png", ".gbapal");
-POKENAV_INTERFACE_DATA(sMonRibbonListFramePal) static const u32 sMonRibbonListFrameTiles[] = INCGFX_U32("graphics/pokenav/ribbons/list_bg.png", ".4bpp.lz");
-POKENAV_INTERFACE_DATA(sMonRibbonListFramePal) static const u32 sMonRibbonListFrameTilemap[] = INCGFX_U32("graphics/pokenav/ribbons/list_bg.bin", ".lz");
-POKENAV_INTERFACE_DATA(sMonRibbonListFramePal) static const u16 sMonRibbonListUi_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/list_ui.pal", ".gbapal");
-
 typedef u8 ALIGNED(4) TilemapBuffer[BG_SCREEN_SIZE];
 
 struct Pokenav_ConditionMenuGfx
@@ -117,7 +110,6 @@ enum
     RIBBONS_MON_LIST_FUNC_EXIT,
     RIBBONS_MON_LIST_FUNC_OPEN_RIBBONS_SUMMARY
 };
-
 
 // JP sign-extends the u8 load id at call sites (pokeemerald gfx.c declared it s8).
 extern s8 GetConditionGraphMenuCurrentLoadIndex(void);
@@ -219,38 +211,66 @@ void FreeRibbonsMonMenu(void);
 u32 LoopedTask_RibbonsListReturnToMainMenu(s32 state);
 u32 LoopedTask_RibbonsListOpenSummary(s32 state);
 
-// JP ROM data tables (defined at fixed addresses in ld_script_jp.txt).
-extern const struct BgTemplate sMenuBgTemplates[3];
-extern const u32 gPokenavCondition_Gfx[];
-extern const u32 sConditionGraphData_Gfx[];
-extern const u32 gPokenavCondition_Tilemap[];
-extern const u16 gPokenavOptions_Tilemap[];
-extern const u16 gPokenavCondition_Pal[];
-extern const u16 gConditionText_Pal[];
-extern const u32 sConditionGraphData_Tilemap[];
-extern const u16 gConditionGraphData_Pal[];
-extern const struct WindowTemplate sMonNameGenderWindowTemplate;
-extern const struct WindowTemplate sListIndexWindowTemplate;
-extern const struct WindowTemplate sUnusedWindowTemplate1;
-extern const struct WindowTemplate sUnusedWindowTemplate2;
-extern const LoopedTask sLoopedTaskFuncs[];
-extern const u32 sSearchMonDataIds[];
-extern const LoopedTask sConditionSearchLoopedTaskFuncs[];
-extern const struct BgTemplate sConditionSearchResultBgTemplates[];
-extern const LoopedTask sSearchResultLoopTaskFuncs[];
-extern const struct WindowTemplate sSearchResultListMenuWindowTemplate;
-extern const u8 gText_RibbonsMonListCount[];       // JP 0x085F5DCC
-extern const u8 sText_RibbonsMonListItemMale[];    // JP 0x085F5DD3
-extern const u8 sText_RibbonsMonListItemFemale[];  // JP 0x085F5DEB
-extern const u8 sText_RibbonsMonListItemUnknown[]; // JP 0x085F5E03
-extern const u16 sMonMarkings_Pal[];
-extern const LoopedTask sMonRibbonListLoopTaskFuncs[];
-extern const struct BgTemplate sMonRibbonListBgTemplates[];
-extern const LoopedTask sRibbonsMonMenuLoopTaskFuncs[];
-extern const struct WindowTemplate sRibbonsMonListWindowTemplate;
-extern const struct SpriteSheet sConditionSelectionSpriteSheets[];
-extern const struct SpriteTemplate sConditionSelectionSpriteTemplate;
-extern const struct SpritePalette sConditionSelectionSpritePalettes[];
+const LoopedTask sMonRibbonListLoopTaskFuncs[] =
+{
+    BuildPartyMonRibbonList,
+    InitBoxMonRibbonList,
+    BuildBoxMonRibbonList
+};
+
+static const u16 sMonRibbonListFramePal[] = INCGFX_U16("graphics/pokenav/ribbons/list_bg.png", ".gbapal");
+static const u32 sMonRibbonListFrameTiles[] = INCGFX_U32("graphics/pokenav/ribbons/list_bg.png", ".4bpp.lz");
+static const u32 sMonRibbonListFrameTilemap[] = INCGFX_U32("graphics/pokenav/ribbons/list_bg.bin", ".lz");
+static const u16 sMonRibbonListUi_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/list_ui.pal", ".gbapal");
+
+const struct BgTemplate sMonRibbonListBgTemplates[] =
+{
+    {
+        .bg = 1,
+        .charBaseIndex = 1,
+        .mapBaseIndex = 0x06,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 2,
+        .baseTile = 0
+    }, {
+        .bg = 2,
+        .charBaseIndex = 2,
+        .mapBaseIndex = 0x07,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 3,
+        .baseTile = 0
+    }
+};
+const LoopedTask sRibbonsMonMenuLoopTaskFuncs[] =
+{
+    [RIBBONS_MON_LIST_FUNC_NONE]                 = NULL,
+    [RIBBONS_MON_LIST_FUNC_MOVE_UP]              = LoopedTask_RibbonsListMoveCursorUp,
+    [RIBBONS_MON_LIST_FUNC_MOVE_DOWN]            = LoopedTask_RibbonsListMoveCursorDown,
+    [RIBBONS_MON_LIST_FUNC_PAGE_UP]              = LoopedTask_RibbonsListMovePageUp,
+    [RIBBONS_MON_LIST_FUNC_PAGE_DOWN]            = LoopedTask_RibbonsListMovePageDown,
+    [RIBBONS_MON_LIST_FUNC_EXIT]                 = LoopedTask_RibbonsListReturnToMainMenu,
+    [RIBBONS_MON_LIST_FUNC_OPEN_RIBBONS_SUMMARY] = LoopedTask_RibbonsListOpenSummary
+};
+
+const struct WindowTemplate sRibbonsMonListWindowTemplate =
+{
+    .bg = 1,
+    .tilemapLeft = 1,
+    .tilemapTop = 6,
+    .width = 7,
+    .height = 2,
+    .paletteNum = 1,
+    .baseBlock = 20
+};
+
+// Ribbons mon list texts.
+const u8 gText_RibbonsMonListCount[] = _("　　　/{DYNAMIC 0}");
+const u8 sText_RibbonsMonListItemMale[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW 5 1 6}♂{COLOR_HIGHLIGHT_SHADOW 2 1 3}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
+const u8 sText_RibbonsMonListItemFemale[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW 7 1 8}♀{COLOR_HIGHLIGHT_SHADOW 2 1 3}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
+// JP text carries its own $ and trailing full-width spaces (no auto terminator).
+const u8 sText_RibbonsMonListItemUnknown[] = __("{DYNAMIC 0}　　/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ$　　");
 
 bool32 PokenavCallback_Init_MonRibbonList(void)
 {
@@ -869,5 +889,3 @@ static void BufferRibbonMonInfoText(struct PokenavListItem *listItem, u8 *dest)
     }
     DynamicPlaceholderTextUtil_ExpandPlaceholders(dest, genderStr);
 }
-
-#undef POKENAV_INTERFACE_DATA

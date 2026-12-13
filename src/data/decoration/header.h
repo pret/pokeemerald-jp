@@ -1,4 +1,4 @@
-DECORATION_DATA const struct Decoration gDecorations[] =
+const struct Decoration gDecorations[] =
 {
     [DECOR_NONE] =
     {

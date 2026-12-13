@@ -619,52 +619,40 @@ __attribute__((naked)) void Task_IntroLoadPart1Graphics(void)
     );
 }
 
-#define INTRO_SCENE_1_LOGO_GRAPHICS __attribute__((section(".rodata.intro_scene_1_logo_graphics")))
+const u16 gIntroCopyright_Pal[16] = INCGFX_U16("graphics/intro/copyright.png", ".gbapal");
+const u32 gIntroCopyright_Gfx[] = INCGFX_U32("graphics/intro/copyright.png", ".4bpp.lz");
+const u32 gIntroCopyright_Tilemap[] = INCGFX_U32("graphics/intro/copyright.bin", ".lz");
 
-static const u16 sIntroDrops_Pal[] INTRO_SCENE_1_LOGO_GRAPHICS = INCGFX_U16("graphics/intro/scene_1/drops.pal", ".gbapal");
-static const u16 sIntroLogo_Pal[] INTRO_SCENE_1_LOGO_GRAPHICS = INCGFX_U16("graphics/intro/scene_1/logo.pal", ".gbapal");
-static const u32 sIntroDropsLogo_Gfx[] INTRO_SCENE_1_LOGO_GRAPHICS = INCGFX_U32("graphics/intro/scene_1/drops_logo.png", ".4bpp.lz");
+static const u16 sIntroDrops_Pal[] = INCGFX_U16("graphics/intro/scene_1/drops.pal", ".gbapal");
+static const u16 sIntroLogo_Pal[] = INCGFX_U16("graphics/intro/scene_1/logo.pal", ".gbapal");
+static const u32 sIntroDropsLogo_Gfx[] = INCGFX_U32("graphics/intro/scene_1/drops_logo.png", ".4bpp.lz");
 
-#undef INTRO_SCENE_1_LOGO_GRAPHICS
+static const u16 sIntro1Bg_Pal[] = INCGFX_U16("graphics/intro/scene_1/bg.png", ".gbapal");
+static const u32 sIntro1Bg0_Tilemap[] = INCGFX_U32("graphics/intro/scene_1/bg0_map.bin", ".lz");
+static const u32 sIntro1Bg1_Tilemap[] = INCGFX_U32("graphics/intro/scene_1/bg1_map.bin", ".lz");
+static const u32 sIntro1Bg2_Tilemap[] = INCGFX_U32("graphics/intro/scene_1/bg2_map.bin", ".lz");
+static const u32 sIntro1Bg3_Tilemap[] = INCGFX_U32("graphics/intro/scene_1/bg3_map.bin", ".lz");
+static const u32 sIntro1Bg_Gfx[] = INCGFX_U32("graphics/intro/scene_1/bg.png", ".4bpp.lz");
 
-#define INTRO_SCENE_1_GRAPHICS __attribute__((section(".rodata.intro_scene_1_graphics")))
+static const u16 sIntroPokeball_Pal[] = INCGFX_U16("graphics/intro/scene_3/pokeball.png", ".gbapal");
+static const u32 sIntroPokeball_Tilemap[] = INCGFX_U32("graphics/intro/scene_3/pokeball_map.bin", ".lz");
+static const u32 sIntroPokeball_Gfx[] = INCGFX_U32("graphics/intro/scene_3/pokeball.png", ".8bpp.lz");
 
-static const u16 sIntro1Bg_Pal[] INTRO_SCENE_1_GRAPHICS = INCGFX_U16("graphics/intro/scene_1/bg.png", ".gbapal");
-static const u32 sIntro1Bg0_Tilemap[] INTRO_SCENE_1_GRAPHICS = INCGFX_U32("graphics/intro/scene_1/bg0_map.bin", ".lz");
-static const u32 sIntro1Bg1_Tilemap[] INTRO_SCENE_1_GRAPHICS = INCGFX_U32("graphics/intro/scene_1/bg1_map.bin", ".lz");
-static const u32 sIntro1Bg2_Tilemap[] INTRO_SCENE_1_GRAPHICS = INCGFX_U32("graphics/intro/scene_1/bg2_map.bin", ".lz");
-static const u32 sIntro1Bg3_Tilemap[] INTRO_SCENE_1_GRAPHICS = INCGFX_U32("graphics/intro/scene_1/bg3_map.bin", ".lz");
-static const u32 sIntro1Bg_Gfx[] INTRO_SCENE_1_GRAPHICS = INCGFX_U32("graphics/intro/scene_1/bg.png", ".4bpp.lz");
-
-#undef INTRO_SCENE_1_GRAPHICS
-
-#define INTRO_SCENE_3_POKEBALL_GRAPHICS __attribute__((section(".rodata.intro_scene_3_pokeball_graphics")))
-
-static const u16 sIntroPokeball_Pal[] INTRO_SCENE_3_POKEBALL_GRAPHICS = INCGFX_U16("graphics/intro/scene_3/pokeball.png", ".gbapal");
-static const u32 sIntroPokeball_Tilemap[] INTRO_SCENE_3_POKEBALL_GRAPHICS = INCGFX_U32("graphics/intro/scene_3/pokeball_map.bin", ".lz");
-static const u32 sIntroPokeball_Gfx[] INTRO_SCENE_3_POKEBALL_GRAPHICS = INCGFX_U32("graphics/intro/scene_3/pokeball.png", ".8bpp.lz");
-
-#undef INTRO_SCENE_3_POKEBALL_GRAPHICS
-
-#define INTRO_SCENE_3_AUXILIARY_GRAPHICS __attribute__((section(".rodata.intro_scene_3_auxiliary_graphics")))
-
-static const u16 sIntroStreaks_Pal[] INTRO_SCENE_3_AUXILIARY_GRAPHICS = INCGFX_U16("graphics/intro/scene_3/streaks.png", ".gbapal");
-static const u32 sIntroStreaks_Gfx[] INTRO_SCENE_3_AUXILIARY_GRAPHICS = INCGFX_U32("graphics/intro/scene_3/streaks.png", ".4bpp.lz");
-static const u32 sIntroStreaks_Tilemap[] INTRO_SCENE_3_AUXILIARY_GRAPHICS = INCGFX_U32("graphics/intro/scene_3/streaks_map.bin", ".lz");
-static const u16 sIntroRayquzaOrb_Pal[] INTRO_SCENE_3_AUXILIARY_GRAPHICS = INCGFX_U16("graphics/intro/scene_3/rayquaza_orb.pal", ".gbapal");
-static const u16 sIntroMisc_Pal[] INTRO_SCENE_3_AUXILIARY_GRAPHICS = INCGFX_U16("graphics/intro/scene_3/misc.pal", ".gbapal");
-static const u32 sIntroMisc_Gfx[] INTRO_SCENE_3_AUXILIARY_GRAPHICS = INCGFX_U32("graphics/intro/scene_3/misc.png", ".4bpp.lz");
-static const u16 sIntroFlygonSilhouette_Pal[] INTRO_SCENE_3_AUXILIARY_GRAPHICS = INCGFX_U16("graphics/intro/scene_1/flygon.png", ".gbapal");
-static const u32 sIntroLati_Gfx[] INTRO_SCENE_3_AUXILIARY_GRAPHICS = INCGFX_U32("graphics/intro/scene_1/lati.png", ".4bpp.lz");
-static const u8 sUnusedData[] INTRO_SCENE_3_AUXILIARY_GRAPHICS =
+static const u16 sIntroStreaks_Pal[] = INCGFX_U16("graphics/intro/scene_3/streaks.png", ".gbapal");
+static const u32 sIntroStreaks_Gfx[] = INCGFX_U32("graphics/intro/scene_3/streaks.png", ".4bpp.lz");
+static const u32 sIntroStreaks_Tilemap[] = INCGFX_U32("graphics/intro/scene_3/streaks_map.bin", ".lz");
+static const u16 sIntroRayquzaOrb_Pal[] = INCGFX_U16("graphics/intro/scene_3/rayquaza_orb.pal", ".gbapal");
+static const u16 sIntroMisc_Pal[] = INCGFX_U16("graphics/intro/scene_3/misc.pal", ".gbapal");
+static const u32 sIntroMisc_Gfx[] = INCGFX_U32("graphics/intro/scene_3/misc.png", ".4bpp.lz");
+static const u16 sIntroFlygonSilhouette_Pal[] = INCGFX_U16("graphics/intro/scene_1/flygon.png", ".gbapal");
+static const u32 sIntroLati_Gfx[] = INCGFX_U32("graphics/intro/scene_1/lati.png", ".4bpp.lz");
+static const u8 sUnusedData[] =
 {
     0x02, 0x03, 0x04, 0x05, 0x01, 0x01, 0x01, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x02, 0x0D,
     0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x02, 0x0D, 0x0E, 0x0F,
     0x10, 0x11, 0x12, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x02, 0x0D, 0x0E, 0x0F, 0x10,
     0x11, 0x12, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x00,
 };
-
-#undef INTRO_SCENE_3_AUXILIARY_GRAPHICS
 
 #define TAG_VOLBEAT 0x5DC
 #define TAG_TORCHIC 0x5DD
@@ -674,7 +662,6 @@ static const u8 sUnusedData[] INTRO_SCENE_3_AUXILIARY_GRAPHICS =
 #define TAG_SPARKLE 0x5E1
 #define TAG_FLYGON_SILHOUETTE 0x7D2
 #define TAG_RAYQUAZA_ORB 0x7D3
-#define INTRO_SPARKLE_DATA __attribute__((section(".rodata.intro_sparkle_data")))
 
 extern const u32 gIntroSparkle_Gfx[];
 extern const u32 gIntroLightning_Gfx[];
@@ -689,19 +676,19 @@ extern const u16 gIntroTorchic_Pal[];
 extern const u16 gIntroManectric_Pal[];
 extern const u32 gIntroFlygonSilhouette_Gfx[];
 
-static const struct CompressedSpriteSheet sSpriteSheet_Sparkle[] INTRO_SPARKLE_DATA =
+static const struct CompressedSpriteSheet sSpriteSheet_Sparkle[] =
 {
     {gIntroSparkle_Gfx, 0x400, TAG_SPARKLE},
     {},
 };
 
-static const struct SpritePalette sSpritePalette_Sparkle[] INTRO_SPARKLE_DATA =
+static const struct SpritePalette sSpritePalette_Sparkle[] =
 {
     {gIntroLightning_Pal, TAG_SPARKLE},
     {},
 };
 
-static const struct OamData sOamData_Sparkle INTRO_SPARKLE_DATA =
+static const struct OamData sOamData_Sparkle =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -718,7 +705,7 @@ static const struct OamData sOamData_Sparkle INTRO_SPARKLE_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_Sparkle[] INTRO_SPARKLE_DATA =
+static const union AnimCmd sAnim_Sparkle[] =
 {
     ANIMCMD_FRAME(0, 2),
     ANIMCMD_FRAME(4, 2),
@@ -728,12 +715,12 @@ static const union AnimCmd sAnim_Sparkle[] INTRO_SPARKLE_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_Sparkle[] INTRO_SPARKLE_DATA =
+static const union AnimCmd *const sAnims_Sparkle[] =
 {
     sAnim_Sparkle,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Sparkle INTRO_SPARKLE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_Sparkle =
 {
     .tileTag = TAG_SPARKLE,
     .paletteTag = TAG_SPARKLE,
@@ -744,7 +731,7 @@ static const struct SpriteTemplate sSpriteTemplate_Sparkle INTRO_SPARKLE_DATA =
     .callback = SpriteCB_Sparkle,
 };
 
-static const u8 sSparkleCoords[][2] INTRO_SPARKLE_DATA =
+static const u8 sSparkleCoords[][2] =
 {
     {124, 40},
     {102, 30},
@@ -760,11 +747,7 @@ static const u8 sSparkleCoords[][2] INTRO_SPARKLE_DATA =
     {},
 };
 
-#undef INTRO_SPARKLE_DATA
-
-#define INTRO_RUNNING_POKEMON_DATA __attribute__((section(".rodata.intro_running_pokemon_data")))
-
-static const struct CompressedSpriteSheet sSpriteSheet_RunningPokemon[] INTRO_RUNNING_POKEMON_DATA =
+static const struct CompressedSpriteSheet sSpriteSheet_RunningPokemon[] =
 {
     {gIntroVolbeat_Gfx, 0x400, TAG_VOLBEAT},
     {gIntroTorchic_Gfx, 0xC00, TAG_TORCHIC},
@@ -772,7 +755,7 @@ static const struct CompressedSpriteSheet sSpriteSheet_RunningPokemon[] INTRO_RU
     {},
 };
 
-static const struct SpritePalette sSpritePalettes_RunningPokemon[] INTRO_RUNNING_POKEMON_DATA =
+static const struct SpritePalette sSpritePalettes_RunningPokemon[] =
 {
     {gIntroVolbeat_Pal, TAG_VOLBEAT},
     {gIntroTorchic_Pal, TAG_TORCHIC},
@@ -780,7 +763,7 @@ static const struct SpritePalette sSpritePalettes_RunningPokemon[] INTRO_RUNNING
     {},
 };
 
-static const struct OamData sOamData_Volbeat INTRO_RUNNING_POKEMON_DATA =
+static const struct OamData sOamData_Volbeat =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -797,19 +780,19 @@ static const struct OamData sOamData_Volbeat INTRO_RUNNING_POKEMON_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_Volbeat[] INTRO_RUNNING_POKEMON_DATA =
+static const union AnimCmd sAnim_Volbeat[] =
 {
     ANIMCMD_FRAME(0, 2),
     ANIMCMD_FRAME(16, 2),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_Volbeat[] INTRO_RUNNING_POKEMON_DATA =
+static const union AnimCmd *const sAnims_Volbeat[] =
 {
     sAnim_Volbeat,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Volbeat INTRO_RUNNING_POKEMON_DATA =
+static const struct SpriteTemplate sSpriteTemplate_Volbeat =
 {
     .tileTag = TAG_VOLBEAT,
     .paletteTag = TAG_VOLBEAT,
@@ -820,7 +803,7 @@ static const struct SpriteTemplate sSpriteTemplate_Volbeat INTRO_RUNNING_POKEMON
     .callback = SpriteCB_Volbeat,
 };
 
-static const struct OamData sOamData_Torchic INTRO_RUNNING_POKEMON_DATA =
+static const struct OamData sOamData_Torchic =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -837,7 +820,7 @@ static const struct OamData sOamData_Torchic INTRO_RUNNING_POKEMON_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_Torchic_Walk[] INTRO_RUNNING_POKEMON_DATA =
+static const union AnimCmd sAnim_Torchic_Walk[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(16, 5),
@@ -846,7 +829,7 @@ static const union AnimCmd sAnim_Torchic_Walk[] INTRO_RUNNING_POKEMON_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_Torchic_Run[] INTRO_RUNNING_POKEMON_DATA =
+static const union AnimCmd sAnim_Torchic_Run[] =
 {
     ANIMCMD_FRAME(0, 3),
     ANIMCMD_FRAME(16, 3),
@@ -855,7 +838,7 @@ static const union AnimCmd sAnim_Torchic_Run[] INTRO_RUNNING_POKEMON_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_Torchic_Trip[] INTRO_RUNNING_POKEMON_DATA =
+static const union AnimCmd sAnim_Torchic_Trip[] =
 {
     ANIMCMD_FRAME(48, 4),
     ANIMCMD_FRAME(64, 6),
@@ -870,14 +853,14 @@ enum
     TORCHIC_ANIM_TRIP,
 };
 
-static const union AnimCmd *const sAnims_Torchic[] INTRO_RUNNING_POKEMON_DATA =
+static const union AnimCmd *const sAnims_Torchic[] =
 {
     [TORCHIC_ANIM_WALK] = sAnim_Torchic_Walk,
     [TORCHIC_ANIM_RUN] = sAnim_Torchic_Run,
     [TORCHIC_ANIM_TRIP] = sAnim_Torchic_Trip,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Torchic INTRO_RUNNING_POKEMON_DATA =
+static const struct SpriteTemplate sSpriteTemplate_Torchic =
 {
     .tileTag = TAG_TORCHIC,
     .paletteTag = TAG_TORCHIC,
@@ -888,7 +871,7 @@ static const struct SpriteTemplate sSpriteTemplate_Torchic INTRO_RUNNING_POKEMON
     .callback = SpriteCB_Torchic,
 };
 
-static const struct OamData sOamData_Manectric INTRO_RUNNING_POKEMON_DATA =
+static const struct OamData sOamData_Manectric =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -905,7 +888,7 @@ static const struct OamData sOamData_Manectric INTRO_RUNNING_POKEMON_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_Manectric[] INTRO_RUNNING_POKEMON_DATA =
+static const union AnimCmd sAnim_Manectric[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(64, 4),
@@ -914,12 +897,12 @@ static const union AnimCmd sAnim_Manectric[] INTRO_RUNNING_POKEMON_DATA =
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_Manectric[] INTRO_RUNNING_POKEMON_DATA =
+static const union AnimCmd *const sAnims_Manectric[] =
 {
     sAnim_Manectric,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Manectric INTRO_RUNNING_POKEMON_DATA =
+static const struct SpriteTemplate sSpriteTemplate_Manectric =
 {
     .tileTag = TAG_MANECTRIC,
     .paletteTag = TAG_MANECTRIC,
@@ -930,23 +913,19 @@ static const struct SpriteTemplate sSpriteTemplate_Manectric INTRO_RUNNING_POKEM
     .callback = SpriteCB_Manectric,
 };
 
-#undef INTRO_RUNNING_POKEMON_DATA
-
-#define INTRO_SCENE_3_SPRITE_DATA __attribute__((section(".rodata.intro_scene_3_sprite_data")))
-
-static const struct CompressedSpriteSheet sSpriteSheet_Lightning[] INTRO_SCENE_3_SPRITE_DATA =
+static const struct CompressedSpriteSheet sSpriteSheet_Lightning[] =
 {
     {gIntroLightning_Gfx, 0xC00, TAG_LIGHTNING},
     {},
 };
 
-static const struct SpritePalette sSpritePalette_Lightning[] INTRO_SCENE_3_SPRITE_DATA =
+static const struct SpritePalette sSpritePalette_Lightning[] =
 {
     {gIntroLightning_Pal, TAG_LIGHTNING},
     {},
 };
 
-static const struct OamData sOamData_Lightning INTRO_SCENE_3_SPRITE_DATA =
+static const struct OamData sOamData_Lightning =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -963,35 +942,35 @@ static const struct OamData sOamData_Lightning INTRO_SCENE_3_SPRITE_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_Lightning_Top[] INTRO_SCENE_3_SPRITE_DATA =
+static const union AnimCmd sAnim_Lightning_Top[] =
 {
     ANIMCMD_FRAME(0, 2),
     ANIMCMD_FRAME(48, 2),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Lightning_Middle[] INTRO_SCENE_3_SPRITE_DATA =
+static const union AnimCmd sAnim_Lightning_Middle[] =
 {
     ANIMCMD_FRAME(16, 2),
     ANIMCMD_FRAME(64, 2),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Lightning_Bottom[] INTRO_SCENE_3_SPRITE_DATA =
+static const union AnimCmd sAnim_Lightning_Bottom[] =
 {
     ANIMCMD_FRAME(32, 2),
     ANIMCMD_FRAME(80, 2),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_Lightning[] INTRO_SCENE_3_SPRITE_DATA =
+static const union AnimCmd *const sAnims_Lightning[] =
 {
     sAnim_Lightning_Top,
     sAnim_Lightning_Middle,
     sAnim_Lightning_Bottom,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Lightning INTRO_SCENE_3_SPRITE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_Lightning =
 {
     .tileTag = TAG_LIGHTNING,
     .paletteTag = TAG_LIGHTNING,
@@ -1002,7 +981,7 @@ static const struct SpriteTemplate sSpriteTemplate_Lightning INTRO_SCENE_3_SPRIT
     .callback = SpriteCB_Lightning,
 };
 
-static const s16 sGroudonRockData[][3] INTRO_SCENE_3_SPRITE_DATA =
+static const s16 sGroudonRockData[][3] =
 {
     {104, 0, 0x0C0},
     {142, 3, 0x280},
@@ -1012,13 +991,13 @@ static const s16 sGroudonRockData[][3] INTRO_SCENE_3_SPRITE_DATA =
     {174, 1, 0x100},
 };
 
-static const struct CompressedSpriteSheet sSpriteSheet_Bubbles[] INTRO_SCENE_3_SPRITE_DATA =
+static const struct CompressedSpriteSheet sSpriteSheet_Bubbles[] =
 {
     {gIntroBubbles_Gfx, 0x600, TAG_BUBBLES},
     {},
 };
 
-static const struct SpritePalette sSpritePalette_Bubbles[] INTRO_SCENE_3_SPRITE_DATA =
+static const struct SpritePalette sSpritePalette_Bubbles[] =
 {
     {gIntroBubbles_Pal, TAG_BUBBLES},
     {},
@@ -1026,7 +1005,7 @@ static const struct SpritePalette sSpritePalette_Bubbles[] INTRO_SCENE_3_SPRITE_
 
 #define NUM_BUBBLES_IN_SET 6
 
-static const s16 sKyogreBubbleData[NUM_BUBBLES_IN_SET * 2][3] INTRO_SCENE_3_SPRITE_DATA =
+static const s16 sKyogreBubbleData[NUM_BUBBLES_IN_SET * 2][3] =
 {
     { 66,  64, 1},
     { 96,  96, 8},
@@ -1044,7 +1023,7 @@ static const s16 sKyogreBubbleData[NUM_BUBBLES_IN_SET * 2][3] INTRO_SCENE_3_SPRI
 
 #undef NUM_BUBBLES_IN_SET
 
-static const struct OamData sOamData_Bubbles INTRO_SCENE_3_SPRITE_DATA =
+static const struct OamData sOamData_Bubbles =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -1061,7 +1040,7 @@ static const struct OamData sOamData_Bubbles INTRO_SCENE_3_SPRITE_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_Bubbles[] INTRO_SCENE_3_SPRITE_DATA =
+static const union AnimCmd sAnim_Bubbles[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(8, 4),
@@ -1071,12 +1050,12 @@ static const union AnimCmd sAnim_Bubbles[] INTRO_SCENE_3_SPRITE_DATA =
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_Bubbles[] INTRO_SCENE_3_SPRITE_DATA =
+static const union AnimCmd *const sAnims_Bubbles[] =
 {
     sAnim_Bubbles,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Bubbles INTRO_SCENE_3_SPRITE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_Bubbles =
 {
     .tileTag = TAG_BUBBLES,
     .paletteTag = TAG_BUBBLES,
@@ -1087,14 +1066,11 @@ static const struct SpriteTemplate sSpriteTemplate_Bubbles INTRO_SCENE_3_SPRITE_
     .callback = SpriteCB_KyogreBubbles,
 };
 
-#undef INTRO_SCENE_3_SPRITE_DATA
-
 #define GFXTAG_DROPS_LOGO 0x7D0
 #define PALTAG_DROPS 0x7D0
 #define PALTAG_LOGO 0x7D1
-#define INTRO_WATER_DROP_AND_BICYCLE_DATA __attribute__((section(".rodata.intro_water_drop_and_bicycle_data")))
 
-static const struct OamData sOamData_WaterDrop INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const struct OamData sOamData_WaterDrop =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -1119,31 +1095,31 @@ enum
     DROP_ANIM_RIPPLE,
 };
 
-static const union AnimCmd sAnim_WaterDrop_UpperHalf[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd sAnim_WaterDrop_UpperHalf[] =
 {
     ANIMCMD_FRAME(16, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_WaterDrop_LowerHalf[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd sAnim_WaterDrop_LowerHalf[] =
 {
     ANIMCMD_FRAME(24, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_WaterDrop_Reflection[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd sAnim_WaterDrop_Reflection[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_WaterDrop_Ripple[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd sAnim_WaterDrop_Ripple[] =
 {
     ANIMCMD_FRAME(48, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_WaterDrop[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd *const sAnims_WaterDrop[] =
 {
     [DROP_ANIM_UPPER_HALF] = sAnim_WaterDrop_UpperHalf,
     [DROP_ANIM_LOWER_HALF] = sAnim_WaterDrop_LowerHalf,
@@ -1151,7 +1127,7 @@ static const union AnimCmd *const sAnims_WaterDrop[] INTRO_WATER_DROP_AND_BICYCL
     [DROP_ANIM_RIPPLE] = sAnim_WaterDrop_Ripple,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_WaterDrop INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_WaterDrop =
 {
     .tileTag = GFXTAG_DROPS_LOGO,
     .paletteTag = PALTAG_DROPS,
@@ -1162,7 +1138,7 @@ static const struct SpriteTemplate sSpriteTemplate_WaterDrop INTRO_WATER_DROP_AN
     .callback = SpriteCB_WaterDrop,
 };
 
-static const union AnimCmd sAnim_PlayerBicycle_Fast[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd sAnim_PlayerBicycle_Fast[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_FRAME(64, 4),
@@ -1171,7 +1147,7 @@ static const union AnimCmd sAnim_PlayerBicycle_Fast[] INTRO_WATER_DROP_AND_BICYC
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_PlayerBicycle_Slow[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd sAnim_PlayerBicycle_Slow[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_FRAME(64, 8),
@@ -1180,7 +1156,7 @@ static const union AnimCmd sAnim_PlayerBicycle_Slow[] INTRO_WATER_DROP_AND_BICYC
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd sAnim_PlayerBicycle_LookBack[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd sAnim_PlayerBicycle_LookBack[] =
 {
     ANIMCMD_FRAME(256, 4),
     ANIMCMD_FRAME(320, 4),
@@ -1188,7 +1164,7 @@ static const union AnimCmd sAnim_PlayerBicycle_LookBack[] INTRO_WATER_DROP_AND_B
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_PlayerBicycle_LookForward[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd sAnim_PlayerBicycle_LookForward[] =
 {
     ANIMCMD_FRAME(384, 16),
     ANIMCMD_FRAME(320, 16),
@@ -1196,7 +1172,7 @@ static const union AnimCmd sAnim_PlayerBicycle_LookForward[] INTRO_WATER_DROP_AN
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_PlayerBicycle[] INTRO_WATER_DROP_AND_BICYCLE_DATA =
+static const union AnimCmd *const sAnims_PlayerBicycle[] =
 {
     sAnim_PlayerBicycle_Fast,
     sAnim_PlayerBicycle_Slow,
@@ -1204,11 +1180,7 @@ static const union AnimCmd *const sAnims_PlayerBicycle[] INTRO_WATER_DROP_AND_BI
     sAnim_PlayerBicycle_LookForward,
 };
 
-#undef INTRO_WATER_DROP_AND_BICYCLE_DATA
-
-#define INTRO_GAME_FREAK_LETTER_ANIM_DATA __attribute__((section(".rodata.intro_game_freak_letter_anim_data")))
-
-static const struct OamData sOamData_GameFreakLetter INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const struct OamData sOamData_GameFreakLetter =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -1225,7 +1197,7 @@ static const struct OamData sOamData_GameFreakLetter INTRO_GAME_FREAK_LETTER_ANI
     .affineParam = 0,
 };
 
-static const struct OamData sOamData_PresentsLetter INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const struct OamData sOamData_PresentsLetter =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -1242,7 +1214,7 @@ static const struct OamData sOamData_PresentsLetter INTRO_GAME_FREAK_LETTER_ANIM
     .affineParam = 0,
 };
 
-static const struct OamData sOamData_GameFreakLogo INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const struct OamData sOamData_GameFreakLogo =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -1259,85 +1231,85 @@ static const struct OamData sOamData_GameFreakLogo INTRO_GAME_FREAK_LETTER_ANIM_
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_GameFreakLetter_G[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_GameFreakLetter_G[] =
 {
     ANIMCMD_FRAME(80, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_GameFreakLetter_A[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_GameFreakLetter_A[] =
 {
     ANIMCMD_FRAME(84, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_GameFreakLetter_M[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_GameFreakLetter_M[] =
 {
     ANIMCMD_FRAME(88, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_GameFreakLetter_E[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_GameFreakLetter_E[] =
 {
     ANIMCMD_FRAME(92, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_GameFreakLetter_F[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_GameFreakLetter_F[] =
 {
     ANIMCMD_FRAME(96, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_GameFreakLetter_R[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_GameFreakLetter_R[] =
 {
     ANIMCMD_FRAME(100, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_GameFreakLetter_K[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_GameFreakLetter_K[] =
 {
     ANIMCMD_FRAME(104, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_PresentsLetter_P[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_PresentsLetter_P[] =
 {
     ANIMCMD_FRAME(112, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_PresentsLetter_R[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_PresentsLetter_R[] =
 {
     ANIMCMD_FRAME(113, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_PresentsLetter_E[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_PresentsLetter_E[] =
 {
     ANIMCMD_FRAME(114, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_PresentsLetter_S[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_PresentsLetter_S[] =
 {
     ANIMCMD_FRAME(115, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_PresentsLetter_N[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_PresentsLetter_N[] =
 {
     ANIMCMD_FRAME(116, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_PresentsLetter_T[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_PresentsLetter_T[] =
 {
     ANIMCMD_FRAME(117, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_GameFreakLogo[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd sAnim_GameFreakLogo[] =
 {
     ANIMCMD_FRAME(128, 8),
     ANIMCMD_END,
@@ -1364,7 +1336,7 @@ enum
     PRESENTS_T,
 };
 
-static const union AnimCmd *const sAnims_GameFreakLetter[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd *const sAnims_GameFreakLetter[] =
 {
     [GAMEFREAK_G] = sAnim_GameFreakLetter_G,
     [GAMEFREAK_A] = sAnim_GameFreakLetter_A,
@@ -1375,7 +1347,7 @@ static const union AnimCmd *const sAnims_GameFreakLetter[] INTRO_GAME_FREAK_LETT
     [GAMEFREAK_K] = sAnim_GameFreakLetter_K,
 };
 
-static const union AnimCmd *const sAnims_PresentsLetter[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd *const sAnims_PresentsLetter[] =
 {
     [PRESENTS_P] = sAnim_PresentsLetter_P,
     [PRESENTS_R] = sAnim_PresentsLetter_R,
@@ -1385,17 +1357,14 @@ static const union AnimCmd *const sAnims_PresentsLetter[] INTRO_GAME_FREAK_LETTE
     [PRESENTS_T] = sAnim_PresentsLetter_T,
 };
 
-static const union AnimCmd *const sAnims_GameFreakLogo[] INTRO_GAME_FREAK_LETTER_ANIM_DATA =
+static const union AnimCmd *const sAnims_GameFreakLogo[] =
 {
     sAnim_GameFreakLogo,
 };
 
-#undef INTRO_GAME_FREAK_LETTER_ANIM_DATA
-
 #define NUM_GF_LETTERS 9
-#define INTRO_GAME_FREAK_LETTER_DATA __attribute__((section(".rodata.intro_game_freak_letter_data")))
 
-static const s16 sGameFreakLetterData[NUM_GF_LETTERS][2] INTRO_GAME_FREAK_LETTER_DATA =
+static const s16 sGameFreakLetterData[NUM_GF_LETTERS][2] =
 {
     {GAMEFREAK_G, -72},
     {GAMEFREAK_A, -56},
@@ -1408,7 +1377,7 @@ static const s16 sGameFreakLetterData[NUM_GF_LETTERS][2] INTRO_GAME_FREAK_LETTER
     {GAMEFREAK_K,  72},
 };
 
-static const s16 sPresentsLetterData[][2] INTRO_GAME_FREAK_LETTER_DATA =
+static const s16 sPresentsLetterData[][2] =
 {
     {PRESENTS_P, -28},
     {PRESENTS_R, -20},
@@ -1420,13 +1389,13 @@ static const s16 sPresentsLetterData[][2] INTRO_GAME_FREAK_LETTER_DATA =
     {PRESENTS_S,  28},
 };
 
-static const union AffineAnimCmd sAffineAnim_GameFreak_Small[] INTRO_GAME_FREAK_LETTER_DATA =
+static const union AffineAnimCmd sAffineAnim_GameFreak_Small[] =
 {
     AFFINEANIMCMD_FRAME(128, 128, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_GameFreak_GrowAndShrink[] INTRO_GAME_FREAK_LETTER_DATA =
+static const union AffineAnimCmd sAffineAnim_GameFreak_GrowAndShrink[] =
 {
     AFFINEANIMCMD_FRAME(128, 128, 0, 0),
     AFFINEANIMCMD_FRAME(16, 16, 0, 16),
@@ -1434,21 +1403,21 @@ static const union AffineAnimCmd sAffineAnim_GameFreak_GrowAndShrink[] INTRO_GAM
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_GameFreak_GrowBig[] INTRO_GAME_FREAK_LETTER_DATA =
+static const union AffineAnimCmd sAffineAnim_GameFreak_GrowBig[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_FRAME(8, 8, 0, 48),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_GameFreak_GrowMedium[] INTRO_GAME_FREAK_LETTER_DATA =
+static const union AffineAnimCmd sAffineAnim_GameFreak_GrowMedium[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_FRAME(2, 2, 0, 48),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_GameFreak[] INTRO_GAME_FREAK_LETTER_DATA =
+static const union AffineAnimCmd *const sAffineAnims_GameFreak[] =
 {
     sAffineAnim_GameFreak_Small,
     sAffineAnim_GameFreak_GrowAndShrink,
@@ -1456,7 +1425,7 @@ static const union AffineAnimCmd *const sAffineAnims_GameFreak[] INTRO_GAME_FREA
     sAffineAnim_GameFreak_GrowMedium,
 };
 
-static const u16 sGameFreakLettersMoveSpeed[NUM_GF_LETTERS] INTRO_GAME_FREAK_LETTER_DATA =
+static const u16 sGameFreakLettersMoveSpeed[NUM_GF_LETTERS] =
 {
     256,
     192,
@@ -1469,13 +1438,9 @@ static const u16 sGameFreakLettersMoveSpeed[NUM_GF_LETTERS] INTRO_GAME_FREAK_LET
     256,
 };
 
-static const u8 sGameFreakLettersMoveSpeedPadding[2] INTRO_GAME_FREAK_LETTER_DATA = {};
+static const u8 sGameFreakLettersMoveSpeedPadding[2] = {};
 
-#undef INTRO_GAME_FREAK_LETTER_DATA
-
-#define INTRO_GAME_FREAK_LETTER_TEMPLATE_DATA __attribute__((section(".rodata.intro_game_freak_letter_template_data")))
-
-static const struct SpriteTemplate sSpriteTemplate_GameFreakLetter INTRO_GAME_FREAK_LETTER_TEMPLATE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_GameFreakLetter =
 {
     .tileTag = GFXTAG_DROPS_LOGO,
     .paletteTag = PALTAG_LOGO,
@@ -1486,7 +1451,7 @@ static const struct SpriteTemplate sSpriteTemplate_GameFreakLetter INTRO_GAME_FR
     .callback = SpriteCB_LogoLetter,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_PresentsLetter INTRO_GAME_FREAK_LETTER_TEMPLATE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_PresentsLetter =
 {
     .tileTag = GFXTAG_DROPS_LOGO,
     .paletteTag = PALTAG_LOGO,
@@ -1497,7 +1462,7 @@ static const struct SpriteTemplate sSpriteTemplate_PresentsLetter INTRO_GAME_FRE
     .callback = SpriteCB_LogoLetter,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_GameFreakLogo INTRO_GAME_FREAK_LETTER_TEMPLATE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_GameFreakLogo =
 {
     .tileTag = GFXTAG_DROPS_LOGO,
     .paletteTag = PALTAG_LOGO,
@@ -1508,7 +1473,7 @@ static const struct SpriteTemplate sSpriteTemplate_GameFreakLogo INTRO_GAME_FREA
     .callback = SpriteCB_GameFreakLogo,
 };
 
-static const u8 sGameFreakLetterStartDelays[NUM_GF_LETTERS] INTRO_GAME_FREAK_LETTER_TEMPLATE_DATA =
+static const u8 sGameFreakLetterStartDelays[NUM_GF_LETTERS] =
 {
     0,
     23,
@@ -1521,13 +1486,9 @@ static const u8 sGameFreakLetterStartDelays[NUM_GF_LETTERS] INTRO_GAME_FREAK_LET
     10,
 };
 
-static const u8 sGameFreakLetterStartDelaysPadding[3] INTRO_GAME_FREAK_LETTER_TEMPLATE_DATA = {};
+static const u8 sGameFreakLetterStartDelaysPadding[3] = {};
 
-#undef INTRO_GAME_FREAK_LETTER_TEMPLATE_DATA
-
-#define INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA __attribute__((section(".rodata.intro_flygon_and_rayquaza_sprite_data")))
-
-static const struct OamData sOamData_FlygonSilhouette INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const struct OamData sOamData_FlygonSilhouette =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -1544,18 +1505,18 @@ static const struct OamData sOamData_FlygonSilhouette INTRO_FLYGON_AND_RAYQUAZA_
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_FlygonSilhouette[] INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const union AnimCmd sAnim_FlygonSilhouette[] =
 {
     ANIMCMD_FRAME(0, 10),
     ANIMCMD_JUMP(0),
 };
 
-static const union AnimCmd *const sAnims_FlygonSilhouette[] INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const union AnimCmd *const sAnims_FlygonSilhouette[] =
 {
     sAnim_FlygonSilhouette,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_FlygonSilhouette INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_FlygonSilhouette =
 {
     .tileTag = TAG_FLYGON_SILHOUETTE,
     .paletteTag = TAG_FLYGON_SILHOUETTE,
@@ -1566,19 +1527,19 @@ static const struct SpriteTemplate sSpriteTemplate_FlygonSilhouette INTRO_FLYGON
     .callback = SpriteCB_FlygonSilhouette,
 };
 
-static const struct CompressedSpriteSheet sSpriteSheet_WaterDropsAndLogo[] INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const struct CompressedSpriteSheet sSpriteSheet_WaterDropsAndLogo[] =
 {
     {sIntroDropsLogo_Gfx, 0x1400, GFXTAG_DROPS_LOGO},
     {},
 };
 
-static const struct CompressedSpriteSheet sSpriteSheet_FlygonSilhouette[] INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const struct CompressedSpriteSheet sSpriteSheet_FlygonSilhouette[] =
 {
     {gIntroFlygonSilhouette_Gfx, 0x400, TAG_FLYGON_SILHOUETTE},
     {},
 };
 
-static const struct SpritePalette sSpritePalettes_Intro1[] INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const struct SpritePalette sSpritePalettes_Intro1[] =
 {
     {sIntroDrops_Pal, PALTAG_DROPS},
     {sIntroLogo_Pal, PALTAG_LOGO},
@@ -1586,7 +1547,7 @@ static const struct SpritePalette sSpritePalettes_Intro1[] INTRO_FLYGON_AND_RAYQ
     {},
 };
 
-static const struct OamData sOamData_RayquazaOrb INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const struct OamData sOamData_RayquazaOrb =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -1603,18 +1564,18 @@ static const struct OamData sOamData_RayquazaOrb INTRO_FLYGON_AND_RAYQUAZA_SPRIT
     .affineParam = 0,
 };
 
-static const union AnimCmd sAnim_RayquazaOrb[] INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const union AnimCmd sAnim_RayquazaOrb[] =
 {
     ANIMCMD_FRAME(16, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_RayquazaOrb[] INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const union AnimCmd *const sAnims_RayquazaOrb[] =
 {
     sAnim_RayquazaOrb,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_RayquazaOrb INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const struct SpriteTemplate sSpriteTemplate_RayquazaOrb =
 {
     .tileTag = TAG_RAYQUAZA_ORB,
     .paletteTag = TAG_RAYQUAZA_ORB,
@@ -1625,19 +1586,17 @@ static const struct SpriteTemplate sSpriteTemplate_RayquazaOrb INTRO_FLYGON_AND_
     .callback = SpriteCB_RayquazaOrb,
 };
 
-static const struct CompressedSpriteSheet sSpriteSheet_RayquazaOrb[] INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const struct CompressedSpriteSheet sSpriteSheet_RayquazaOrb[] =
 {
     {sIntroMisc_Gfx, 0xA00, TAG_RAYQUAZA_ORB},
     {},
 };
 
-static const struct SpritePalette sSpritePalette_RayquazaOrb[] INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA =
+static const struct SpritePalette sSpritePalette_RayquazaOrb[] =
 {
     {sIntroRayquzaOrb_Pal, TAG_RAYQUAZA_ORB},
     {},
 };
-
-#undef INTRO_FLYGON_AND_RAYQUAZA_SPRITE_DATA
 
 __attribute__((naked)) void Task_IntroFadeIn(void)
 {

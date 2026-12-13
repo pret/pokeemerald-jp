@@ -29,7 +29,6 @@
 
 #define TAG_NEEDLE 0x2000
 
-#define POKEDEX_CRY_SCREEN_DATA __attribute__((section(".rodata.pokedex_cry_screen_data")))
 #define WAVEFORM_OFFSET_ROW(offset) \
     (offset) + 0x0000, (offset) + 0x0004, (offset) + 0x0008, (offset) + 0x000C, (offset) + 0x0010, (offset) + 0x0014, (offset) + 0x0018, (offset) + 0x001C, \
     (offset) + 0x0400, (offset) + 0x0404, (offset) + 0x0408, (offset) + 0x040C, (offset) + 0x0410, (offset) + 0x0414, (offset) + 0x0418, (offset) + 0x041C, \
@@ -79,13 +78,13 @@ static EWRAM_DATA struct PokedexCryScreen *sDexCryScreen = NULL;
 static EWRAM_DATA u8 *sCryWaveformWindowTiledata = NULL;
 static EWRAM_DATA struct PokedexCryMeterNeedle *sCryMeterNeedle = NULL;
 
-static const u16 ALIGNED(4) sCryMeterNeedle_Pal[] POKEDEX_CRY_SCREEN_DATA = INCGFX_U16("graphics/pokedex/cry_meter_needle.png", ".gbapal");
-static const u8 sCryMeterNeedle_Gfx[] POKEDEX_CRY_SCREEN_DATA = INCGFX_U8("graphics/pokedex/cry_meter_needle.png", ".4bpp");
-static const u16 sCryMeter_Tilemap[] POKEDEX_CRY_SCREEN_DATA = INCBIN_U16("graphics/pokedex/cry_meter_map.bin"); // Unused
-static const u16 sCryMeter_Pal[] POKEDEX_CRY_SCREEN_DATA = INCGFX_U16("graphics/pokedex/cry_meter.png", ".gbapal");
-static const u8 sCryMeter_Gfx[] POKEDEX_CRY_SCREEN_DATA = INCGFX_U8("graphics/pokedex/cry_meter.png", ".4bpp.lz");
+static const u16 ALIGNED(4) sCryMeterNeedle_Pal[] = INCGFX_U16("graphics/pokedex/cry_meter_needle.png", ".gbapal");
+static const u8 sCryMeterNeedle_Gfx[] = INCGFX_U8("graphics/pokedex/cry_meter_needle.png", ".4bpp");
+static const u16 sCryMeter_Tilemap[] = INCBIN_U16("graphics/pokedex/cry_meter_map.bin"); // Unused
+static const u16 sCryMeter_Pal[] = INCGFX_U16("graphics/pokedex/cry_meter.png", ".gbapal");
+static const u8 sCryMeter_Gfx[] = INCGFX_U8("graphics/pokedex/cry_meter.png", ".4bpp.lz");
 
-static const u16 sWaveformOffsets[][72] POKEDEX_CRY_SCREEN_DATA =
+static const u16 sWaveformOffsets[][72] =
 {
     { WAVEFORM_OFFSET_ROW(0x0000) },
     { WAVEFORM_OFFSET_ROW(0x0000) },
@@ -97,14 +96,14 @@ static const u16 sWaveformOffsets[][72] POKEDEX_CRY_SCREEN_DATA =
     { WAVEFORM_OFFSET_ROW(0x0003) },
 };
 
-static const u16 sCryScreenBg_Pal[] POKEDEX_CRY_SCREEN_DATA = INCGFX_U16("graphics/pokedex/cry_screen_bg.png", ".gbapal");
-static const u8 sCryScreenBg_Gfx[] POKEDEX_CRY_SCREEN_DATA = INCGFX_U8("graphics/pokedex/cry_screen_bg.png", ".4bpp");
+static const u16 sCryScreenBg_Pal[] = INCGFX_U16("graphics/pokedex/cry_screen_bg.png", ".gbapal");
+static const u8 sCryScreenBg_Gfx[] = INCGFX_U8("graphics/pokedex/cry_screen_bg.png", ".4bpp");
 
-static const u8 sWaveformTileDataNybbleMasks[] POKEDEX_CRY_SCREEN_DATA = {0xF0, 0x0F};
+static const u8 sWaveformTileDataNybbleMasks[] = {0xF0, 0x0F};
 
 // Waveform is blue in the middle (8) grading to white at peaks (15).
 // Split into two arrays for the two vertical slice halves.
-static const u8 sWaveformColor[][16] POKEDEX_CRY_SCREEN_DATA =
+static const u8 sWaveformColor[][16] =
 {
     {
         15,      14,      13,      12,      11,      10,       9,       8,
@@ -115,18 +114,18 @@ static const u8 sWaveformColor[][16] POKEDEX_CRY_SCREEN_DATA =
     }
 };
 
-static const union AnimCmd sSpriteAnim_CryMeterNeedle[] POKEDEX_CRY_SCREEN_DATA =
+static const union AnimCmd sSpriteAnim_CryMeterNeedle[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_END
 };
 
-static const union AnimCmd *const sSpriteAnimTable_CryMeterNeedle[] POKEDEX_CRY_SCREEN_DATA =
+static const union AnimCmd *const sSpriteAnimTable_CryMeterNeedle[] =
 {
     sSpriteAnim_CryMeterNeedle
 };
 
-static const struct OamData sOamData_CryMeterNeedle POKEDEX_CRY_SCREEN_DATA =
+static const struct OamData sOamData_CryMeterNeedle =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -140,7 +139,7 @@ static const struct OamData sOamData_CryMeterNeedle POKEDEX_CRY_SCREEN_DATA =
     .paletteNum = 0,
 };
 
-static const struct SpriteTemplate sCryMeterNeedleSpriteTemplate POKEDEX_CRY_SCREEN_DATA =
+static const struct SpriteTemplate sCryMeterNeedleSpriteTemplate =
 {
     .tileTag = TAG_NEEDLE,
     .paletteTag = TAG_NEEDLE,
@@ -151,13 +150,13 @@ static const struct SpriteTemplate sCryMeterNeedleSpriteTemplate POKEDEX_CRY_SCR
     .callback = SpriteCB_CryMeterNeedle
 };
 
-static const struct SpriteSheet sCryMeterNeedleSpriteSheets[] POKEDEX_CRY_SCREEN_DATA =
+static const struct SpriteSheet sCryMeterNeedleSpriteSheets[] =
 {
     {sCryMeterNeedle_Gfx, sizeof(sCryMeterNeedle_Gfx), TAG_NEEDLE},
     {}
 };
 
-static const struct SpritePalette sCryMeterNeedleSpritePalettes[] POKEDEX_CRY_SCREEN_DATA =
+static const struct SpritePalette sCryMeterNeedleSpritePalettes[] =
 {
     {sCryMeterNeedle_Pal, TAG_NEEDLE},
     {}

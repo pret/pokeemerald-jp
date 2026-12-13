@@ -8,10 +8,8 @@
 //          of coming after its corresponding challenge (see SetUpDataStruct in trainer_hill.c).
 //          Do not insert data between a pair of 'sChallenge_Mode' and 'sFloors_Mode'.
 
-#define TRAINER_HILL_JP_DEFAULT_DATA __attribute__((section(".rodata.trainer_hill_jp_default_data")))
-
 // Unused
-static const struct TrainerHillChallenge sChallenge_JPDefault TRAINER_HILL_JP_DEFAULT_DATA = {
+static const struct TrainerHillChallenge sChallenge_JPDefault = {
     .numTrainers = NUM_TRAINER_HILL_TRAINERS_JP,
     .unused1 = 1,
     .numFloors = NUM_TRAINER_HILL_FLOORS_JP,
@@ -19,7 +17,7 @@ static const struct TrainerHillChallenge sChallenge_JPDefault TRAINER_HILL_JP_DE
 };
 
 // Unused
-static const struct TrainerHillFloor sFloors_JPDefault[] TRAINER_HILL_JP_DEFAULT_DATA = {
+static const struct TrainerHillFloor sFloors_JPDefault[] = {
     [0] = {
         .trainerNum1 = 0,
         .trainerNum2 = 0,

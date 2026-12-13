@@ -1,4 +1,4 @@
-TUTOR_DATA(gTutorMoves) const u16 gTutorMoves[TUTOR_MOVE_COUNT] =
+const u16 gTutorMoves[TUTOR_MOVE_COUNT] =
 {
     [TUTOR_MOVE_MEGA_PUNCH] = MOVE_MEGA_PUNCH,
     [TUTOR_MOVE_SWORDS_DANCE] = MOVE_SWORDS_DANCE,
@@ -34,7 +34,7 @@ TUTOR_DATA(gTutorMoves) const u16 gTutorMoves[TUTOR_MOVE_COUNT] =
 
 #define TUTOR(move) (1u << (TUTOR_##move))
 
-TUTOR_DATA(sTutorLearnsets) static const u32 sTutorLearnsets[] =
+static const u32 sTutorLearnsets[] =
 {
     [SPECIES_NONE]             = (0),
 

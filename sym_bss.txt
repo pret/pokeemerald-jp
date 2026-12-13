@@ -90,7 +90,7 @@ sRandMonId:
 MultiBoot_required_data:
 	.space 0x8
 	.include "src/mirage_tower.o"
-	.include "src/pokenav_conditions_gfx_tail.o"
+	.include "src/pokenav_conditions_gfx.o"
 	.space 0x3
 	.include "src/pokenav_ribbons_summary.o"
 	.space 0x4

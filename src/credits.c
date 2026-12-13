@@ -5,8 +5,6 @@
 #include "decompress.h"
 #include "intro_credits_graphics.h"
 
-#define CREDITS_STATIC_DATA __attribute__((section(".rodata.credits_static_data")))
-
 #define TAG_MON_BG 1001
 #define MONBG_OFFSET (MON_PIC_SIZE * 3)
 
@@ -19,13 +17,10 @@ struct CreditsEntry
 
 void SpriteCB_CreditsMonBg(struct Sprite *sprite);
 
-CREDITS_STATIC_DATA
 static const u16 sCredits_Pal[] = INCGFX_U16("graphics/credits/credits.pal", ".gbapal");
 
-CREDITS_STATIC_DATA
 static const u32 sCreditsCopyrightEnd_Gfx[] = INCGFX_U32("graphics/credits/the_end_copyright.png", ".4bpp.lz");
 
-CREDITS_STATIC_DATA
 static const u8 sTheEnd_LetterMap_T[] =
 {
     0,    1, 0,
@@ -35,7 +30,6 @@ static const u8 sTheEnd_LetterMap_T[] =
     0xFF, 1, 0xFF,
 };
 
-CREDITS_STATIC_DATA
 static const u8 sTheEnd_LetterMap_H[] =
 {
     1, 0xFF, 1,
@@ -45,7 +39,6 @@ static const u8 sTheEnd_LetterMap_H[] =
     1, 0xFF, 1,
 };
 
-CREDITS_STATIC_DATA
 static const u8 sTheEnd_LetterMap_E[] =
 {
     1, 0, 0,
@@ -55,7 +48,6 @@ static const u8 sTheEnd_LetterMap_E[] =
     1, 0x80, 0x80,
 };
 
-CREDITS_STATIC_DATA
 static const u8 sTheEnd_LetterMap_N[] =
 {
     1, 3, 1,
@@ -65,7 +57,6 @@ static const u8 sTheEnd_LetterMap_N[] =
     1, 0xC3, 1,
 };
 
-CREDITS_STATIC_DATA
 static const u8 sTheEnd_LetterMap_D[] =
 {
     1, 6, 7,
@@ -77,7 +68,6 @@ static const u8 sTheEnd_LetterMap_D[] =
 
 #include "data/credits.h"
 
-CREDITS_STATIC_DATA
 static const struct BgTemplate sBackgroundTemplates[] =
 {
     {
@@ -91,7 +81,6 @@ static const struct BgTemplate sBackgroundTemplates[] =
     },
 };
 
-CREDITS_STATIC_DATA
 static const struct WindowTemplate sWindowTemplates[] =
 {
     {
@@ -106,7 +95,6 @@ static const struct WindowTemplate sWindowTemplates[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-CREDITS_STATIC_DATA
 static const u8 sMonSpritePos[][2] =
 {
     {104, 36},
@@ -114,7 +102,6 @@ static const u8 sMonSpritePos[][2] =
     {136, 36},
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_Player_Slow[] =
 {
     ANIMCMD_FRAME(0, 8),
@@ -124,7 +111,6 @@ static const union AnimCmd sAnim_Player_Slow[] =
     ANIMCMD_JUMP(0),
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_Player_Fast[] =
 {
     ANIMCMD_FRAME(0, 4),
@@ -134,7 +120,6 @@ static const union AnimCmd sAnim_Player_Fast[] =
     ANIMCMD_JUMP(0),
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_Player_LookBack[] =
 {
     ANIMCMD_FRAME(256, 4),
@@ -143,7 +128,6 @@ static const union AnimCmd sAnim_Player_LookBack[] =
     ANIMCMD_END,
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_Player_LookForward[] =
 {
     ANIMCMD_FRAME(384, 30),
@@ -153,7 +137,6 @@ static const union AnimCmd sAnim_Player_LookForward[] =
     ANIMCMD_END,
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd *const sAnims_Player[] =
 {
     sAnim_Player_Slow,
@@ -162,7 +145,6 @@ static const union AnimCmd *const sAnims_Player[] =
     sAnim_Player_LookForward,
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_Rival_Slow[] =
 {
     ANIMCMD_FRAME(0, 8),
@@ -172,7 +154,6 @@ static const union AnimCmd sAnim_Rival_Slow[] =
     ANIMCMD_JUMP(0),
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_Rival_Fast[] =
 {
     ANIMCMD_FRAME(0, 4),
@@ -182,14 +163,12 @@ static const union AnimCmd sAnim_Rival_Fast[] =
     ANIMCMD_JUMP(0),
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_Rival_Still[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_END,
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd *const sAnims_Rival[] =
 {
     sAnim_Rival_Slow,
@@ -197,21 +176,18 @@ static const union AnimCmd *const sAnims_Rival[] =
     sAnim_Rival_Still,
 };
 
-CREDITS_STATIC_DATA
 static const struct SpriteSheet sSpriteSheet_MonBg[] =
 {
     { gDecompressionBuffer, MONBG_OFFSET, TAG_MON_BG },
     {},
 };
 
-CREDITS_STATIC_DATA
 static const struct SpritePalette sSpritePalette_MonBg[] =
 {
     { (const u16 *)&gDecompressionBuffer[MONBG_OFFSET], TAG_MON_BG },
     {},
 };
 
-CREDITS_STATIC_DATA
 static const struct OamData sOamData_MonBg =
 {
     .y = DISPLAY_HEIGHT,
@@ -229,28 +205,24 @@ static const struct OamData sOamData_MonBg =
     .affineParam = 0,
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_MonBg_Yellow[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_END,
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_MonBg_Red[] =
 {
     ANIMCMD_FRAME(64, 8),
     ANIMCMD_END,
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd sAnim_MonBg_Blue[] =
 {
     ANIMCMD_FRAME(128, 8),
     ANIMCMD_END,
 };
 
-CREDITS_STATIC_DATA
 static const union AnimCmd *const sAnims_MonBg[] =
 {
     sAnim_MonBg_Yellow,
@@ -258,7 +230,6 @@ static const union AnimCmd *const sAnims_MonBg[] =
     sAnim_MonBg_Blue,
 };
 
-CREDITS_STATIC_DATA
 static const struct SpriteTemplate sSpriteTemplate_CreditsMonBg =
 {
     .tileTag = TAG_MON_BG,

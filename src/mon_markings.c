@@ -22,19 +22,16 @@ static void SpriteCB_Marking(struct Sprite *);
 static void SpriteCB_Cursor(struct Sprite *);
 static struct Sprite *CreateMarkingComboSprite(u16, u16, const u16 *, u16);
 
-#define MON_MARKINGS_DATA __attribute__((section(".rodata.mon_markings_data")))
+ALIGNED(1) const u16 gMonMarkingsMenu_Pal[] = INCGFX_U16("graphics/interface/mon_markings_menu.png", ".gbapal");
+ALIGNED(1) const u8 gMonMarkingsMenu_Gfx[] = INCGFX_U8("graphics/interface/mon_markings_menu.png", ".4bpp");
 
-#define MON_MARKINGS_GRAPHICS_DATA __attribute__((section(".rodata.mon_markings_graphics_data")))
-
-MON_MARKINGS_GRAPHICS_DATA static const u16 sMonMarkings_Pal[] = INCGFX_U16("graphics/interface/mon_markings.png", ".gbapal");
-MON_MARKINGS_GRAPHICS_DATA static const ALIGNED(4) u8 sMonMarkings_Gfx[] = INCGFX_U8("graphics/interface/mon_markings.png", ".4bpp"); // dma
+static const u16 sMonMarkings_Pal[] = INCGFX_U16("graphics/interface/mon_markings.png", ".gbapal");
+static const ALIGNED(4) u8 sMonMarkings_Gfx[] = INCGFX_U8("graphics/interface/mon_markings.png", ".4bpp"); // dma
 
 // JP retains an unused confirmation string immediately after the marking tiles.
-MON_MARKINGS_GRAPHICS_DATA static const u8 sText_Confirm[] = _("けってい");
+static const u8 sText_Confirm[] = _("けってい");
 
-#undef MON_MARKINGS_GRAPHICS_DATA
-
-MON_MARKINGS_DATA const struct OamData sOamData_MenuWindow =
+const struct OamData sOamData_MenuWindow =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -51,7 +48,7 @@ MON_MARKINGS_DATA const struct OamData sOamData_MenuWindow =
     .affineParam = 0,
 };
 
-MON_MARKINGS_DATA const struct OamData sOamData_8x8 =
+const struct OamData sOamData_8x8 =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -68,67 +65,67 @@ MON_MARKINGS_DATA const struct OamData sOamData_8x8 =
     .affineParam = 0,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_Marking_CircleOff[] =
+static const union AnimCmd sAnim_Marking_CircleOff[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_Marking_CircleOn[] =
+static const union AnimCmd sAnim_Marking_CircleOn[] =
 {
     ANIMCMD_FRAME(1, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_Marking_SquareOff[] =
+static const union AnimCmd sAnim_Marking_SquareOff[] =
 {
     ANIMCMD_FRAME(2, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_Marking_SquareOn[] =
+static const union AnimCmd sAnim_Marking_SquareOn[] =
 {
     ANIMCMD_FRAME(3, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_Marking_TriangleOff[] =
+static const union AnimCmd sAnim_Marking_TriangleOff[] =
 {
     ANIMCMD_FRAME(4, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_Marking_TriangleOn[] =
+static const union AnimCmd sAnim_Marking_TriangleOn[] =
 {
     ANIMCMD_FRAME(5, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_Marking_HeartOff[] =
+static const union AnimCmd sAnim_Marking_HeartOff[] =
 {
     ANIMCMD_FRAME(6, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_Marking_HeartOn[] =
+static const union AnimCmd sAnim_Marking_HeartOn[] =
 {
     ANIMCMD_FRAME(7, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_Cursor[] =
+static const union AnimCmd sAnim_Cursor[] =
 {
     ANIMCMD_FRAME(8, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_OKCancelText[] =
+static const union AnimCmd sAnim_OKCancelText[] =
 {
     ANIMCMD_FRAME(9, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA const union AnimCmd *const sAnims_MenuSprite[] =
+const union AnimCmd *const sAnims_MenuSprite[] =
 {
     sAnim_Marking_CircleOff,
     sAnim_Marking_CircleOn,
@@ -142,25 +139,25 @@ MON_MARKINGS_DATA const union AnimCmd *const sAnims_MenuSprite[] =
     [ANIM_TEXT] = sAnim_OKCancelText,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MenuWindow_UpperHalf[] =
+static const union AnimCmd sAnim_MenuWindow_UpperHalf[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MenuWindow_LowerHalf[] =
+static const union AnimCmd sAnim_MenuWindow_LowerHalf[] =
 {
     ANIMCMD_FRAME(64, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA const union AnimCmd *const sAnims_MenuWindow[] =
+const union AnimCmd *const sAnims_MenuWindow[] =
 {
     sAnim_MenuWindow_UpperHalf,
     sAnim_MenuWindow_LowerHalf,
 };
 
-MON_MARKINGS_DATA const struct OamData sOamData_MarkingCombo =
+const struct OamData sOamData_MarkingCombo =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -177,103 +174,103 @@ MON_MARKINGS_DATA const struct OamData sOamData_MarkingCombo =
     .affineParam = 0,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_AllOff[] =
+static const union AnimCmd sAnim_MarkingCombo_AllOff[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_Circle[] =
+static const union AnimCmd sAnim_MarkingCombo_Circle[] =
 {
     ANIMCMD_FRAME(4, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_Square[] =
+static const union AnimCmd sAnim_MarkingCombo_Square[] =
 {
     ANIMCMD_FRAME(8, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_CircleSquare[] =
+static const union AnimCmd sAnim_MarkingCombo_CircleSquare[] =
 {
     ANIMCMD_FRAME(12, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_Triangle[] =
+static const union AnimCmd sAnim_MarkingCombo_Triangle[] =
 {
     ANIMCMD_FRAME(16, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_CircleTriangle[] =
+static const union AnimCmd sAnim_MarkingCombo_CircleTriangle[] =
 {
     ANIMCMD_FRAME(20, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_SquareTriangle[] =
+static const union AnimCmd sAnim_MarkingCombo_SquareTriangle[] =
 {
     ANIMCMD_FRAME(24, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_CircleSquareTriangle[] =
+static const union AnimCmd sAnim_MarkingCombo_CircleSquareTriangle[] =
 {
     ANIMCMD_FRAME(28, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_Heart[] =
+static const union AnimCmd sAnim_MarkingCombo_Heart[] =
 {
     ANIMCMD_FRAME(32, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_CircleHeart[] =
+static const union AnimCmd sAnim_MarkingCombo_CircleHeart[] =
 {
     ANIMCMD_FRAME(36, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_SquareHeart[] =
+static const union AnimCmd sAnim_MarkingCombo_SquareHeart[] =
 {
     ANIMCMD_FRAME(40, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_CircleSquareHeart[] =
+static const union AnimCmd sAnim_MarkingCombo_CircleSquareHeart[] =
 {
     ANIMCMD_FRAME(44, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_TriangleHeart[] =
+static const union AnimCmd sAnim_MarkingCombo_TriangleHeart[] =
 {
     ANIMCMD_FRAME(48, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_CircleTriangleHeart[] =
+static const union AnimCmd sAnim_MarkingCombo_CircleTriangleHeart[] =
 {
     ANIMCMD_FRAME(52, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_SquareTriangleHeart[] =
+static const union AnimCmd sAnim_MarkingCombo_SquareTriangleHeart[] =
 {
     ANIMCMD_FRAME(56, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA static const union AnimCmd sAnim_MarkingCombo_AllOn[] =
+static const union AnimCmd sAnim_MarkingCombo_AllOn[] =
 {
     ANIMCMD_FRAME(60, 5),
     ANIMCMD_END,
 };
 
-MON_MARKINGS_DATA const union AnimCmd *const sAnims_MarkingCombo[] =
+const union AnimCmd *const sAnims_MarkingCombo[] =
 {
     sAnim_MarkingCombo_AllOff,
     sAnim_MarkingCombo_Circle,
@@ -292,8 +289,6 @@ MON_MARKINGS_DATA const union AnimCmd *const sAnims_MarkingCombo[] =
     sAnim_MarkingCombo_SquareTriangleHeart,
     sAnim_MarkingCombo_AllOn,
 };
-
-#undef MON_MARKINGS_DATA
 
 extern struct MonMarkingsMenu *sMenu;
 

@@ -1,14 +1,14 @@
 #define DECOR_TILE(name) (METATILE_SecretBase_##name - NUM_TILES_IN_PRIMARY)
 
-DECORATION_DATA const u16 DecorGfx_SMALL_DESK[] = {
+const u16 DecorGfx_SMALL_DESK[] = {
     DECOR_TILE(SmallDesk)
 };
 
-DECORATION_DATA const u16 DecorGfx_POKEMON_DESK[] = {
+const u16 DecorGfx_POKEMON_DESK[] = {
     DECOR_TILE(PokemonDesk)
 };
 
-DECORATION_DATA const u16 DecorGfx_HEAVY_DESK[] = {
+const u16 DecorGfx_HEAVY_DESK[] = {
     DECOR_TILE(HeavyDesk_TopLeft),
     DECOR_TILE(HeavyDesk_TopMid),
     DECOR_TILE(HeavyDesk_TopRight),
@@ -17,7 +17,7 @@ DECORATION_DATA const u16 DecorGfx_HEAVY_DESK[] = {
     DECOR_TILE(HeavyDesk_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_RAGGED_DESK[] = {
+const u16 DecorGfx_RAGGED_DESK[] = {
     DECOR_TILE(RaggedDesk_TopLeft),
     DECOR_TILE(RaggedDesk_TopMid),
     DECOR_TILE(RaggedDesk_TopRight),
@@ -26,7 +26,7 @@ DECORATION_DATA const u16 DecorGfx_RAGGED_DESK[] = {
     DECOR_TILE(RaggedDesk_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_COMFORT_DESK[] = {
+const u16 DecorGfx_COMFORT_DESK[] = {
     DECOR_TILE(ComfortDesk_TopLeft),
     DECOR_TILE(ComfortDesk_TopMid),
     DECOR_TILE(ComfortDesk_TopRight),
@@ -35,7 +35,7 @@ DECORATION_DATA const u16 DecorGfx_COMFORT_DESK[] = {
     DECOR_TILE(ComfortDesk_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_PRETTY_DESK[] = {
+const u16 DecorGfx_PRETTY_DESK[] = {
     DECOR_TILE(PrettyDesk_TopLeft),
     DECOR_TILE(PrettyDesk_TopMid),
     DECOR_TILE(PrettyDesk_TopRight),
@@ -47,7 +47,7 @@ DECORATION_DATA const u16 DecorGfx_PRETTY_DESK[] = {
     DECOR_TILE(PrettyDesk_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_BRICK_DESK[] = {
+const u16 DecorGfx_BRICK_DESK[] = {
     DECOR_TILE(BrickDesk_TopLeft),
     DECOR_TILE(BrickDesk_TopMid),
     DECOR_TILE(BrickDesk_TopRight),
@@ -59,7 +59,7 @@ DECORATION_DATA const u16 DecorGfx_BRICK_DESK[] = {
     DECOR_TILE(BrickDesk_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_CAMP_DESK[] = {
+const u16 DecorGfx_CAMP_DESK[] = {
     DECOR_TILE(CampDesk_TopLeft),
     DECOR_TILE(CampDesk_TopMid),
     DECOR_TILE(CampDesk_TopRight),
@@ -71,7 +71,7 @@ DECORATION_DATA const u16 DecorGfx_CAMP_DESK[] = {
     DECOR_TILE(CampDesk_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_HARD_DESK[] = {
+const u16 DecorGfx_HARD_DESK[] = {
     DECOR_TILE(HardDesk_TopLeft),
     DECOR_TILE(HardDesk_TopMid),
     DECOR_TILE(HardDesk_TopRight),
@@ -83,106 +83,106 @@ DECORATION_DATA const u16 DecorGfx_HARD_DESK[] = {
     DECOR_TILE(HardDesk_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_SMALL_CHAIR[] = {
+const u16 DecorGfx_SMALL_CHAIR[] = {
     DECOR_TILE(SmallChair)
 };
 
-DECORATION_DATA const u16 DecorGfx_POKEMON_CHAIR[] = {
+const u16 DecorGfx_POKEMON_CHAIR[] = {
     DECOR_TILE(PokemonChair)
 };
 
-DECORATION_DATA const u16 DecorGfx_HEAVY_CHAIR[] = {
+const u16 DecorGfx_HEAVY_CHAIR[] = {
     DECOR_TILE(HeavyChair)
 };
 
-DECORATION_DATA const u16 DecorGfx_PRETTY_CHAIR[] = {
+const u16 DecorGfx_PRETTY_CHAIR[] = {
     DECOR_TILE(PrettyChair)
 };
 
-DECORATION_DATA const u16 DecorGfx_COMFORT_CHAIR[] = {
+const u16 DecorGfx_COMFORT_CHAIR[] = {
     DECOR_TILE(ComfortChair)
 };
 
-DECORATION_DATA const u16 DecorGfx_RAGGED_CHAIR[] = {
+const u16 DecorGfx_RAGGED_CHAIR[] = {
     DECOR_TILE(RaggedChair)
 };
 
-DECORATION_DATA const u16 DecorGfx_BRICK_CHAIR[] = {
+const u16 DecorGfx_BRICK_CHAIR[] = {
     DECOR_TILE(BrickChair)
 };
 
-DECORATION_DATA const u16 DecorGfx_CAMP_CHAIR[] = {
+const u16 DecorGfx_CAMP_CHAIR[] = {
     DECOR_TILE(CampChair)
 };
 
-DECORATION_DATA const u16 DecorGfx_HARD_CHAIR[] = {
+const u16 DecorGfx_HARD_CHAIR[] = {
     DECOR_TILE(HardChair)
 };
 
-DECORATION_DATA const u16 DecorGfx_RED_PLANT[] = {
+const u16 DecorGfx_RED_PLANT[] = {
     DECOR_TILE(RedPlant_Top),
     DECOR_TILE(RedPlant_Base1)
 };
 
-DECORATION_DATA const u16 DecorGfx_TROPICAL_PLANT[] = {
+const u16 DecorGfx_TROPICAL_PLANT[] = {
     DECOR_TILE(TropicalPlant_Top),
     DECOR_TILE(TropicalPlant_Base1)
 };
 
-DECORATION_DATA const u16 DecorGfx_PRETTY_FLOWERS[] = {
+const u16 DecorGfx_PRETTY_FLOWERS[] = {
     DECOR_TILE(PrettyFlowers_Top),
     DECOR_TILE(PrettyFlowers_Base1)
 };
 
-DECORATION_DATA const u16 DecorGfx_COLORFUL_PLANT[] = {
+const u16 DecorGfx_COLORFUL_PLANT[] = {
     DECOR_TILE(ColorfulPlant_TopLeft),
     DECOR_TILE(ColorfulPlant_TopRight),
     DECOR_TILE(ColorfulPlant_BaseLeft1),
     DECOR_TILE(ColorfulPlant_BaseRight1)
 };
 
-DECORATION_DATA const u16 DecorGfx_BIG_PLANT[] = {
+const u16 DecorGfx_BIG_PLANT[] = {
     DECOR_TILE(BigPlant_TopLeft),
     DECOR_TILE(BigPlant_TopRight),
     DECOR_TILE(BigPlant_BaseLeft1),
     DECOR_TILE(BigPlant_BaseRight1)
 };
 
-DECORATION_DATA const u16 DecorGfx_GORGEOUS_PLANT[] = {
+const u16 DecorGfx_GORGEOUS_PLANT[] = {
     DECOR_TILE(GorgeousPlant_TopLeft),
     DECOR_TILE(GorgeousPlant_TopRight),
     DECOR_TILE(GorgeousPlant_BaseLeft1),
     DECOR_TILE(GorgeousPlant_BaseRight1)
 };
 
-DECORATION_DATA const u16 DecorGfx_RED_BRICK[] = {
+const u16 DecorGfx_RED_BRICK[] = {
     DECOR_TILE(RedBrick_Top),
     DECOR_TILE(RedBrick_Bottom)
 };
 
-DECORATION_DATA const u16 DecorGfx_YELLOW_BRICK[] = {
+const u16 DecorGfx_YELLOW_BRICK[] = {
     DECOR_TILE(YellowBrick_Top),
     DECOR_TILE(YellowBrick_Bottom)
 };
 
-DECORATION_DATA const u16 DecorGfx_BLUE_BRICK[] = {
+const u16 DecorGfx_BLUE_BRICK[] = {
     DECOR_TILE(BlueBrick_Top),
     DECOR_TILE(BlueBrick_Bottom)
 };
 
-DECORATION_DATA const u16 DecorGfx_RED_BALLOON[] = {
+const u16 DecorGfx_RED_BALLOON[] = {
     DECOR_TILE(RedBalloon)
 };
 
-DECORATION_DATA const u16 DecorGfx_BLUE_BALLOON[] = {
+const u16 DecorGfx_BLUE_BALLOON[] = {
     DECOR_TILE(BlueBalloon)
 };
 
-DECORATION_DATA const u16 DecorGfx_YELLOW_BALLOON[] = {
+const u16 DecorGfx_YELLOW_BALLOON[] = {
     DECOR_TILE(YellowBalloon)
 };
 
-DECORATION_DATA const u16 DecorGfx_RED_TENT[] = {
+const u16 DecorGfx_RED_TENT[] = {
     DECOR_TILE(RedTent_TopLeft),
     DECOR_TILE(RedTent_TopMid),
     DECOR_TILE(RedTent_TopRight),
@@ -194,7 +194,7 @@ DECORATION_DATA const u16 DecorGfx_RED_TENT[] = {
     DECOR_TILE(RedTent_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_BLUE_TENT[] = {
+const u16 DecorGfx_BLUE_TENT[] = {
     DECOR_TILE(BlueTent_TopLeft),
     DECOR_TILE(BlueTent_TopMid),
     DECOR_TILE(BlueTent_TopRight),
@@ -206,12 +206,12 @@ DECORATION_DATA const u16 DecorGfx_BLUE_TENT[] = {
     DECOR_TILE(BlueTent_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_SOLID_BOARD[] = {
+const u16 DecorGfx_SOLID_BOARD[] = {
     DECOR_TILE(SolidBoard_Top),
     DECOR_TILE(SolidBoard_Bottom)
 };
 
-DECORATION_DATA const u16 DecorGfx_SLIDE[] = {
+const u16 DecorGfx_SLIDE[] = {
     DECOR_TILE(Slide_TopLeft),
     DECOR_TILE(Slide_TopRight),
     DECOR_TILE(Slide_StairLanding),
@@ -222,22 +222,22 @@ DECORATION_DATA const u16 DecorGfx_SLIDE[] = {
     DECOR_TILE(Slide_MatRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_FENCE_LENGTH[] = {
+const u16 DecorGfx_FENCE_LENGTH[] = {
     DECOR_TILE(Fence_Vertical)
 };
 
-DECORATION_DATA const u16 DecorGfx_FENCE_WIDTH[] = {
+const u16 DecorGfx_FENCE_WIDTH[] = {
     DECOR_TILE(Fence_Horizontal)
 };
 
-DECORATION_DATA const u16 DecorGfx_TIRE[] = {
+const u16 DecorGfx_TIRE[] = {
     DECOR_TILE(Tire_TopLeft),
     DECOR_TILE(Tire_TopRight),
     DECOR_TILE(Tire_BottomLeft),
     DECOR_TILE(Tire_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_STAND[] = {
+const u16 DecorGfx_STAND[] = {
     DECOR_TILE(Stand_CornerLeft),
     DECOR_TILE(Stand_MidLeft),
     DECOR_TILE(Stand_MidRight),
@@ -248,92 +248,92 @@ DECORATION_DATA const u16 DecorGfx_STAND[] = {
     DECOR_TILE(Stand_StairsRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_MUD_BALL[] = {
+const u16 DecorGfx_MUD_BALL[] = {
     DECOR_TILE(MudBall)
 };
 
-DECORATION_DATA const u16 DecorGfx_BREAKABLE_DOOR[] = {
+const u16 DecorGfx_BREAKABLE_DOOR[] = {
     DECOR_TILE(BreakableDoor_TopClosed),
     DECOR_TILE(BreakableDoor_BottomClosed)
 };
 
-DECORATION_DATA const u16 DecorGfx_SAND_ORNAMENT[] = {
+const u16 DecorGfx_SAND_ORNAMENT[] = {
     DECOR_TILE(SandOrnament_Top),
     DECOR_TILE(SandOrnament_Base1)
 };
 
-DECORATION_DATA const u16 DecorGfx_SILVER_SHIELD[] = {
+const u16 DecorGfx_SILVER_SHIELD[] = {
     DECOR_TILE(SilverShield_Top),
     DECOR_TILE(SilverShield_Base1)
 };
 
-DECORATION_DATA const u16 DecorGfx_GOLD_SHIELD[] = {
+const u16 DecorGfx_GOLD_SHIELD[] = {
     DECOR_TILE(GoldShield_Top),
     DECOR_TILE(GoldShield_Base1)
 };
 
-DECORATION_DATA const u16 DecorGfx_GLASS_ORNAMENT[] = {
+const u16 DecorGfx_GLASS_ORNAMENT[] = {
     DECOR_TILE(GlassOrnament_Top),
     DECOR_TILE(GlassOrnament_Base1)
 };
 
-DECORATION_DATA const u16 DecorGfx_TV[] = {
+const u16 DecorGfx_TV[] = {
     DECOR_TILE(TV)
 };
 
-DECORATION_DATA const u16 DecorGfx_ROUND_TV[] = {
+const u16 DecorGfx_ROUND_TV[] = {
     DECOR_TILE(RoundTV)
 };
 
-DECORATION_DATA const u16 DecorGfx_CUTE_TV[] = {
+const u16 DecorGfx_CUTE_TV[] = {
     DECOR_TILE(CuteTV)
 };
 
-DECORATION_DATA const u16 DecorGfx_GLITTER_MAT[] = {
+const u16 DecorGfx_GLITTER_MAT[] = {
     DECOR_TILE(GlitterMat)
 };
 
-DECORATION_DATA const u16 DecorGfx_JUMP_MAT[] = {
+const u16 DecorGfx_JUMP_MAT[] = {
     DECOR_TILE(JumpMat)
 };
 
-DECORATION_DATA const u16 DecorGfx_SPIN_MAT[] = {
+const u16 DecorGfx_SPIN_MAT[] = {
     DECOR_TILE(SpinMat)
 };
 
-DECORATION_DATA const u16 DecorGfx_C_LOW_NOTE_MAT[] = {
+const u16 DecorGfx_C_LOW_NOTE_MAT[] = {
     DECOR_TILE(NoteMat_C_Low)
 };
 
-DECORATION_DATA const u16 DecorGfx_D_NOTE_MAT[] = {
+const u16 DecorGfx_D_NOTE_MAT[] = {
     DECOR_TILE(NoteMat_D)
 };
 
-DECORATION_DATA const u16 DecorGfx_E_NOTE_MAT[] = {
+const u16 DecorGfx_E_NOTE_MAT[] = {
     DECOR_TILE(NoteMat_E)
 };
 
-DECORATION_DATA const u16 DecorGfx_F_NOTE_MAT[] = {
+const u16 DecorGfx_F_NOTE_MAT[] = {
     DECOR_TILE(NoteMat_F)
 };
 
-DECORATION_DATA const u16 DecorGfx_G_NOTE_MAT[] = {
+const u16 DecorGfx_G_NOTE_MAT[] = {
     DECOR_TILE(NoteMat_G)
 };
 
-DECORATION_DATA const u16 DecorGfx_A_NOTE_MAT[] = {
+const u16 DecorGfx_A_NOTE_MAT[] = {
     DECOR_TILE(NoteMat_A)
 };
 
-DECORATION_DATA const u16 DecorGfx_B_NOTE_MAT[] = {
+const u16 DecorGfx_B_NOTE_MAT[] = {
     DECOR_TILE(NoteMat_B)
 };
 
-DECORATION_DATA const u16 DecorGfx_C_HIGH_NOTE_MAT[] = {
+const u16 DecorGfx_C_HIGH_NOTE_MAT[] = {
     DECOR_TILE(NoteMat_C_High)
 };
 
-DECORATION_DATA const u16 DecorGfx_SURF_MAT[] = {
+const u16 DecorGfx_SURF_MAT[] = {
     DECOR_TILE(SurfMat_TopLeft),
     DECOR_TILE(SurfMat_TopMid),
     DECOR_TILE(SurfMat_TopRight),
@@ -345,7 +345,7 @@ DECORATION_DATA const u16 DecorGfx_SURF_MAT[] = {
     DECOR_TILE(SurfMat_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_THUNDER_MAT[] = {
+const u16 DecorGfx_THUNDER_MAT[] = {
     DECOR_TILE(ThunderMat_TopLeft),
     DECOR_TILE(ThunderMat_TopMid),
     DECOR_TILE(ThunderMat_TopRight),
@@ -357,7 +357,7 @@ DECORATION_DATA const u16 DecorGfx_THUNDER_MAT[] = {
     DECOR_TILE(ThunderMat_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_FIRE_BLAST_MAT[] = {
+const u16 DecorGfx_FIRE_BLAST_MAT[] = {
     DECOR_TILE(FireBlastMat_TopLeft),
     DECOR_TILE(FireBlastMat_TopMid),
     DECOR_TILE(FireBlastMat_TopRight),
@@ -369,7 +369,7 @@ DECORATION_DATA const u16 DecorGfx_FIRE_BLAST_MAT[] = {
     DECOR_TILE(FireBlastMat_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_POWDER_SNOW_MAT[] = {
+const u16 DecorGfx_POWDER_SNOW_MAT[] = {
     DECOR_TILE(PowderSnowMat_TopLeft),
     DECOR_TILE(PowderSnowMat_TopMid),
     DECOR_TILE(PowderSnowMat_TopRight),
@@ -381,7 +381,7 @@ DECORATION_DATA const u16 DecorGfx_POWDER_SNOW_MAT[] = {
     DECOR_TILE(PowderSnowMat_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_ATTRACT_MAT[] = {
+const u16 DecorGfx_ATTRACT_MAT[] = {
     DECOR_TILE(AttractMat_TopLeft),
     DECOR_TILE(AttractMat_TopMid),
     DECOR_TILE(AttractMat_TopRight),
@@ -393,7 +393,7 @@ DECORATION_DATA const u16 DecorGfx_ATTRACT_MAT[] = {
     DECOR_TILE(AttractMat_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_FISSURE_MAT[] = {
+const u16 DecorGfx_FISSURE_MAT[] = {
     DECOR_TILE(FissureMat_TopLeft),
     DECOR_TILE(FissureMat_TopMid),
     DECOR_TILE(FissureMat_TopRight),
@@ -405,7 +405,7 @@ DECORATION_DATA const u16 DecorGfx_FISSURE_MAT[] = {
     DECOR_TILE(FissureMat_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_SPIKES_MAT[] = {
+const u16 DecorGfx_SPIKES_MAT[] = {
     DECOR_TILE(SpikesMat_TopLeft),
     DECOR_TILE(SpikesMat_TopMid),
     DECOR_TILE(SpikesMat_TopRight),
@@ -417,227 +417,227 @@ DECORATION_DATA const u16 DecorGfx_SPIKES_MAT[] = {
     DECOR_TILE(SpikesMat_BottomRight)
 };
 
-DECORATION_DATA const u16 DecorGfx_BALL_POSTER[] = {
+const u16 DecorGfx_BALL_POSTER[] = {
     DECOR_TILE(BallPoster)
 };
 
-DECORATION_DATA const u16 DecorGfx_GREEN_POSTER[] = {
+const u16 DecorGfx_GREEN_POSTER[] = {
     DECOR_TILE(GreenPoster)
 };
 
-DECORATION_DATA const u16 DecorGfx_RED_POSTER[] = {
+const u16 DecorGfx_RED_POSTER[] = {
     DECOR_TILE(RedPoster)
 };
 
-DECORATION_DATA const u16 DecorGfx_BLUE_POSTER[] = {
+const u16 DecorGfx_BLUE_POSTER[] = {
     DECOR_TILE(BluePoster)
 };
 
-DECORATION_DATA const u16 DecorGfx_CUTE_POSTER[] = {
+const u16 DecorGfx_CUTE_POSTER[] = {
     DECOR_TILE(CutePoster)
 };
 
-DECORATION_DATA const u16 DecorGfx_PIKA_POSTER[] = {
+const u16 DecorGfx_PIKA_POSTER[] = {
     DECOR_TILE(PikaPoster_Left),
     DECOR_TILE(PikaPoster_Right)
 };
 
-DECORATION_DATA const u16 DecorGfx_LONG_POSTER[] = {
+const u16 DecorGfx_LONG_POSTER[] = {
     DECOR_TILE(LongPoster_Left),
     DECOR_TILE(LongPoster_Right)
 };
 
-DECORATION_DATA const u16 DecorGfx_SEA_POSTER[] = {
+const u16 DecorGfx_SEA_POSTER[] = {
     DECOR_TILE(SeaPoster_Left),
     DECOR_TILE(SeaPoster_Right)
 };
 
-DECORATION_DATA const u16 DecorGfx_SKY_POSTER[] = {
+const u16 DecorGfx_SKY_POSTER[] = {
     DECOR_TILE(SkyPoster_Left),
     DECOR_TILE(SkyPoster_Right)
 };
 
-DECORATION_DATA const u16 DecorGfx_KISS_POSTER[] = {
+const u16 DecorGfx_KISS_POSTER[] = {
     DECOR_TILE(KissPoster_Left),
     DECOR_TILE(KissPoster_Right)
 };
 
-DECORATION_DATA const u16 DecorGfx_PICHU_DOLL[] = {
+const u16 DecorGfx_PICHU_DOLL[] = {
     OBJ_EVENT_GFX_PICHU_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_PIKACHU_DOLL[] = {
+const u16 DecorGfx_PIKACHU_DOLL[] = {
     OBJ_EVENT_GFX_PIKACHU_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_MARILL_DOLL[] = {
+const u16 DecorGfx_MARILL_DOLL[] = {
     OBJ_EVENT_GFX_MARILL_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_TOGEPI_DOLL[] = {
+const u16 DecorGfx_TOGEPI_DOLL[] = {
     OBJ_EVENT_GFX_TOGEPI_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_CYNDAQUIL_DOLL[] = {
+const u16 DecorGfx_CYNDAQUIL_DOLL[] = {
     OBJ_EVENT_GFX_CYNDAQUIL_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_CHIKORITA_DOLL[] = {
+const u16 DecorGfx_CHIKORITA_DOLL[] = {
     OBJ_EVENT_GFX_CHIKORITA_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_TOTODILE_DOLL[] = {
+const u16 DecorGfx_TOTODILE_DOLL[] = {
     OBJ_EVENT_GFX_TOTODILE_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_JIGGLYPUFF_DOLL[] = {
+const u16 DecorGfx_JIGGLYPUFF_DOLL[] = {
     OBJ_EVENT_GFX_JIGGLYPUFF_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_MEOWTH_DOLL[] = {
+const u16 DecorGfx_MEOWTH_DOLL[] = {
     OBJ_EVENT_GFX_MEOWTH_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_CLEFAIRY_DOLL[] = {
+const u16 DecorGfx_CLEFAIRY_DOLL[] = {
     OBJ_EVENT_GFX_CLEFAIRY_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_DITTO_DOLL[] = {
+const u16 DecorGfx_DITTO_DOLL[] = {
     OBJ_EVENT_GFX_DITTO_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_SMOOCHUM_DOLL[] = {
+const u16 DecorGfx_SMOOCHUM_DOLL[] = {
     OBJ_EVENT_GFX_SMOOCHUM_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_TREECKO_DOLL[] = {
+const u16 DecorGfx_TREECKO_DOLL[] = {
     OBJ_EVENT_GFX_TREECKO_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_TORCHIC_DOLL[] = {
+const u16 DecorGfx_TORCHIC_DOLL[] = {
     OBJ_EVENT_GFX_TORCHIC_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_MUDKIP_DOLL[] = {
+const u16 DecorGfx_MUDKIP_DOLL[] = {
     OBJ_EVENT_GFX_MUDKIP_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_DUSKULL_DOLL[] = {
+const u16 DecorGfx_DUSKULL_DOLL[] = {
     OBJ_EVENT_GFX_DUSKULL_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_WYNAUT_DOLL[] = {
+const u16 DecorGfx_WYNAUT_DOLL[] = {
     OBJ_EVENT_GFX_WYNAUT_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_BALTOY_DOLL[] = {
+const u16 DecorGfx_BALTOY_DOLL[] = {
     OBJ_EVENT_GFX_BALTOY_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_KECLEON_DOLL[] = {
+const u16 DecorGfx_KECLEON_DOLL[] = {
     OBJ_EVENT_GFX_KECLEON_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_AZURILL_DOLL[] = {
+const u16 DecorGfx_AZURILL_DOLL[] = {
     OBJ_EVENT_GFX_AZURILL_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_SKITTY_DOLL[] = {
+const u16 DecorGfx_SKITTY_DOLL[] = {
     OBJ_EVENT_GFX_SKITTY_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_SWABLU_DOLL[] = {
+const u16 DecorGfx_SWABLU_DOLL[] = {
     OBJ_EVENT_GFX_SWABLU_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_GULPIN_DOLL[] = {
+const u16 DecorGfx_GULPIN_DOLL[] = {
     OBJ_EVENT_GFX_GULPIN_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_LOTAD_DOLL[] = {
+const u16 DecorGfx_LOTAD_DOLL[] = {
     OBJ_EVENT_GFX_LOTAD_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_SEEDOT_DOLL[] = {
+const u16 DecorGfx_SEEDOT_DOLL[] = {
     OBJ_EVENT_GFX_SEEDOT_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_PIKA_CUSHION[] = {
+const u16 DecorGfx_PIKA_CUSHION[] = {
     OBJ_EVENT_GFX_PIKA_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_ROUND_CUSHION[] = {
+const u16 DecorGfx_ROUND_CUSHION[] = {
     OBJ_EVENT_GFX_ROUND_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_KISS_CUSHION[] = {
+const u16 DecorGfx_KISS_CUSHION[] = {
     OBJ_EVENT_GFX_KISS_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_ZIGZAG_CUSHION[] = {
+const u16 DecorGfx_ZIGZAG_CUSHION[] = {
     OBJ_EVENT_GFX_ZIGZAG_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_SPIN_CUSHION[] = {
+const u16 DecorGfx_SPIN_CUSHION[] = {
     OBJ_EVENT_GFX_SPIN_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_DIAMOND_CUSHION[] = {
+const u16 DecorGfx_DIAMOND_CUSHION[] = {
     OBJ_EVENT_GFX_DIAMOND_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_BALL_CUSHION[] = {
+const u16 DecorGfx_BALL_CUSHION[] = {
     OBJ_EVENT_GFX_BALL_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_GRASS_CUSHION[] = {
+const u16 DecorGfx_GRASS_CUSHION[] = {
     OBJ_EVENT_GFX_GRASS_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_FIRE_CUSHION[] = {
+const u16 DecorGfx_FIRE_CUSHION[] = {
     OBJ_EVENT_GFX_FIRE_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_WATER_CUSHION[] = {
+const u16 DecorGfx_WATER_CUSHION[] = {
     OBJ_EVENT_GFX_WATER_CUSHION
 };
 
-DECORATION_DATA const u16 DecorGfx_SNORLAX_DOLL[] = {
+const u16 DecorGfx_SNORLAX_DOLL[] = {
     OBJ_EVENT_GFX_BIG_SNORLAX_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_RHYDON_DOLL[] = {
+const u16 DecorGfx_RHYDON_DOLL[] = {
     OBJ_EVENT_GFX_BIG_RHYDON_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_LAPRAS_DOLL[] = {
+const u16 DecorGfx_LAPRAS_DOLL[] = {
     OBJ_EVENT_GFX_BIG_LAPRAS_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_VENUSAUR_DOLL[] = {
+const u16 DecorGfx_VENUSAUR_DOLL[] = {
     OBJ_EVENT_GFX_BIG_VENUSAUR_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_CHARIZARD_DOLL[] = {
+const u16 DecorGfx_CHARIZARD_DOLL[] = {
     OBJ_EVENT_GFX_BIG_CHARIZARD_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_BLASTOISE_DOLL[] = {
+const u16 DecorGfx_BLASTOISE_DOLL[] = {
     OBJ_EVENT_GFX_BIG_BLASTOISE_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_WAILMER_DOLL[] = {
+const u16 DecorGfx_WAILMER_DOLL[] = {
     OBJ_EVENT_GFX_BIG_WAILMER_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_REGIROCK_DOLL[] = {
+const u16 DecorGfx_REGIROCK_DOLL[] = {
     OBJ_EVENT_GFX_BIG_REGIROCK_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_REGICE_DOLL[] = {
+const u16 DecorGfx_REGICE_DOLL[] = {
     OBJ_EVENT_GFX_BIG_REGICE_DOLL
 };
 
-DECORATION_DATA const u16 DecorGfx_REGISTEEL_DOLL[] = {
+const u16 DecorGfx_REGISTEEL_DOLL[] = {
     OBJ_EVENT_GFX_BIG_REGISTEEL_DOLL
 };

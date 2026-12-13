@@ -23,38 +23,32 @@ struct SwapScreenAction
 #include "sprite.h"
 #include "starter_choose.h"
 
-#define BATTLE_FACTORY_SCREEN_GRAPHICS __attribute__((section(".rodata.battle_factory_screen_graphics"), aligned(1)))
-
 // Keep the JP Battle Factory screen resources in pokeemerald's final hierarchy.
 // The assets retain their original JP palette and tile streams.
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u16 sPokeballGray_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_gray.pal", ".gbapal");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u16 sPokeballSelected_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_selected.pal", ".gbapal");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u16 sInterface_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/interface.pal", ".gbapal");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sPokeball_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/pokeball.png", ".4bpp");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sArrow_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/arrow.png", ".4bpp");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sMenuHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_left.png", ".4bpp");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sMenuHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_right.png", ".4bpp");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sActionBoxLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_left.png", ".4bpp");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sActionBoxRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_right.png", ".4bpp");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sActionHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_left.png", ".4bpp");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sActionHighlightMiddle_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_middle.png", ".4bpp");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sActionHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_right.png", ".4bpp");
-BATTLE_FACTORY_SCREEN_GRAPHICS static const u8 sMonPicBgAnim_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/mon_pic_bg_anim.png", ".4bpp");
+ALIGNED(1) static const u16 sPokeballGray_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_gray.pal", ".gbapal");
+ALIGNED(1) static const u16 sPokeballSelected_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/pokeball_selected.pal", ".gbapal");
+ALIGNED(1) static const u16 sInterface_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/interface.pal", ".gbapal");
+ALIGNED(1) static const u8 sPokeball_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/pokeball.png", ".4bpp");
+ALIGNED(1) static const u8 sArrow_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/arrow.png", ".4bpp");
+ALIGNED(1) static const u8 sMenuHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_left.png", ".4bpp");
+ALIGNED(1) static const u8 sMenuHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/menu_highlight_right.png", ".4bpp");
+ALIGNED(1) static const u8 sActionBoxLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_left.png", ".4bpp");
+ALIGNED(1) static const u8 sActionBoxRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_box_right.png", ".4bpp");
+ALIGNED(1) static const u8 sActionHighlightLeft_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_left.png", ".4bpp");
+ALIGNED(1) static const u8 sActionHighlightMiddle_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_middle.png", ".4bpp");
+ALIGNED(1) static const u8 sActionHighlightRight_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/action_highlight_right.png", ".4bpp");
+ALIGNED(1) static const u8 sMonPicBgAnim_Gfx[] = INCGFX_U8("graphics/battle_frontier/factory_screen/mon_pic_bg_anim.png", ".4bpp");
 
-#undef BATTLE_FACTORY_SCREEN_GRAPHICS
+// The JP menu uses two 4bpp palette banks.
+ALIGNED(1) const u16 gFrontierFactoryMenu_Gfx[] = INCGFX_U16("graphics/battle_frontier/factory_screen/menu.png", ".4bpp");
+ALIGNED(1) const u16 gFrontierFactoryMenu_Tilemap[] = INCBIN_U16("graphics/battle_frontier/factory_screen/menu.bin");
 
-#define BATTLE_FACTORY_SCREEN_MON_PIC_BG_TILES __attribute__((section(".rodata.battle_factory_screen_mon_pic_bg_tiles"), aligned(1)))
+ALIGNED(1) static const u8 sMonPicBg_Tilemap[] = INCBIN_U8("graphics/battle_frontier/factory_screen/mon_pic_bg.bin");
+ALIGNED(1) static const u16 sMonPicBg_Gfx[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".4bpp");
 
-BATTLE_FACTORY_SCREEN_MON_PIC_BG_TILES static const u8 sMonPicBg_Tilemap[] = INCBIN_U8("graphics/battle_frontier/factory_screen/mon_pic_bg.bin");
-BATTLE_FACTORY_SCREEN_MON_PIC_BG_TILES static const u16 sMonPicBg_Gfx[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".4bpp");
+ALIGNED(1) const u16 gFrontierFactoryMenu_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/menu.png", ".gbapal");
 
-#undef BATTLE_FACTORY_SCREEN_MON_PIC_BG_TILES
-
-#define BATTLE_FACTORY_SCREEN_MON_PIC_BG_PAL __attribute__((section(".rodata.battle_factory_screen_mon_pic_bg_pal"), aligned(1)))
-
-BATTLE_FACTORY_SCREEN_MON_PIC_BG_PAL static const u16 sMonPicBg_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".gbapal");
-
-#undef BATTLE_FACTORY_SCREEN_MON_PIC_BG_PAL
+ALIGNED(1) static const u16 sMonPicBg_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/mon_pic_bg.png", ".gbapal");
 
 enum
 {
@@ -78,9 +72,7 @@ enum
     GFXTAG_MON_PIC_BG_ANIM,
 };
 
-#define BATTLE_FACTORY_SCREEN_SELECT_SPRITE_SHEETS __attribute__((section(".rodata.battle_factory_screen_select_sprite_sheets"), aligned(1)))
-
-BATTLE_FACTORY_SCREEN_SELECT_SPRITE_SHEETS static const struct SpriteSheet sSelect_SpriteSheets[] =
+ALIGNED(1) static const struct SpriteSheet sSelect_SpriteSheets[] =
 {
     {sArrow_Gfx,              sizeof(sArrow_Gfx),              GFXTAG_ARROW},
     {sMenuHighlightLeft_Gfx,  sizeof(sMenuHighlightLeft_Gfx),  GFXTAG_MENU_HIGHLIGHT_LEFT},
@@ -89,21 +81,13 @@ BATTLE_FACTORY_SCREEN_SELECT_SPRITE_SHEETS static const struct SpriteSheet sSele
     {},
 };
 
-#undef BATTLE_FACTORY_SCREEN_SELECT_SPRITE_SHEETS
-
-#define BATTLE_FACTORY_SCREEN_SELECT_BALL_GFX __attribute__((section(".rodata.battle_factory_screen_select_ball_gfx"), aligned(1)))
-
-BATTLE_FACTORY_SCREEN_SELECT_BALL_GFX static const struct CompressedSpriteSheet sSelect_BallGfx[] =
+ALIGNED(1) static const struct CompressedSpriteSheet sSelect_BallGfx[] =
 {
     {gPokeballSelection_Gfx, 0x800, GFXTAG_BALL},
     {},
 };
 
-#undef BATTLE_FACTORY_SCREEN_SELECT_BALL_GFX
-
-#define BATTLE_FACTORY_SCREEN_SELECT_SPRITE_PALETTES __attribute__((section(".rodata.battle_factory_screen_select_sprite_palettes"), aligned(1)))
-
-BATTLE_FACTORY_SCREEN_SELECT_SPRITE_PALETTES static const struct SpritePalette sSelect_SpritePalettes[] =
+ALIGNED(1) static const struct SpritePalette sSelect_SpritePalettes[] =
 {
     {sPokeballGray_Pal,     PALTAG_BALL_GRAY},
     {sPokeballSelected_Pal, PALTAG_BALL_SELECTED},
@@ -111,8 +95,6 @@ BATTLE_FACTORY_SCREEN_SELECT_SPRITE_PALETTES static const struct SpritePalette s
     {sMonPicBg_Pal,         PALTAG_MON_PIC_BG},
     {},
 };
-
-#undef BATTLE_FACTORY_SCREEN_SELECT_SPRITE_PALETTES
 
 // Return states for the Select Actions
 enum
@@ -3263,12 +3245,10 @@ __attribute__((naked)) void sub_0819B940(void)
     );
 }
 
-
 u8 Select_OptionSummary(void)
 {
     return SELECT_SUMMARY;
 }
-
 
 __attribute__((naked)) void Select_OptionOthers(void)
 {
@@ -11510,14 +11490,27 @@ __attribute__((naked)) void Swap_ShowMonSprite(void)
     );
 }
 
-static u8 (*const sSelect_MenuOptionFuncs[])(void) __attribute__((section(".rodata.factory_screen_typed_data.sSelect_MenuOptionFuncs"), aligned(4), used)) =
+ALIGNED(1) const u8 gText_RentalPkmn2[] = _("ポケモンレンタル");
+ALIGNED(1) const u8 gText_SelectFirstPkmn[] = _("1ばんめのポケモンを　えらんでください");
+ALIGNED(1) const u8 gText_SelectSecondPkmn[] = _("2ばんめのポケモンを　えらんでください");
+ALIGNED(1) const u8 gText_SelectThirdPkmn[] = _("3ばんめのポケモンを　えらんでください");
+ALIGNED(1) const u8 gText_Rent[] = _("レンタルする");
+ALIGNED(1) const u8 gText_Summary[] = _("つよさをみる");
+ALIGNED(1) const u8 gText_Others2[] = _("べつのにする");
+ALIGNED(1) const u8 gText_Deselect[] = _("はずす");
+ALIGNED(1) const u8 gText_TheseThreePkmnOkay[] = _("いじょうの　3ひきで　よろしいですか？");
+ALIGNED(1) const u8 gText_Yes2[] = _("はい");
+ALIGNED(1) const u8 gText_No2[] = _("いいえ");
+const u8 gText_CantSelectSamePkmn[] __attribute__((aligned(1), used)) = _("おなじポケモンは　えらべません");
+
+static u8 (*const sSelect_MenuOptionFuncs[])(void) __attribute__((aligned(4), used)) =
 {
     (u8 (*)(void))Select_OptionSummary,
     (u8 (*)(void))Select_OptionRentDeselect,
     (u8 (*)(void))Select_OptionOthers,
 };
 
-static const struct BgTemplate sSelect_BgTemplates[] __attribute__((section(".rodata.factory_screen_typed_data.sSelect_BgTemplates"), aligned(4), used)) =
+static const struct BgTemplate sSelect_BgTemplates[] __attribute__((aligned(4), used)) =
 {
     {
         .bg = 0,
@@ -11548,7 +11541,7 @@ static const struct BgTemplate sSelect_BgTemplates[] __attribute__((section(".ro
     },
 };
 
-static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((section(".rodata.factory_screen_typed_data.sSelect_WindowTemplates"), aligned(4), used)) =
+static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((aligned(4), used)) =
 {
     {
         .bg = 0,
@@ -11607,13 +11600,13 @@ static const struct WindowTemplate sSelect_WindowTemplates[] __attribute__((sect
     DUMMY_WIN_TEMPLATE,
 };
 
-__attribute__((section(".rodata.factory_screen_typed_data.sSelectText_Pal"), aligned(2), used)) static const u16 sSelectText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal");
+__attribute__((aligned(2), used)) static const u16 sSelectText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal");
 
-static const u8 sMenuOptionTextColors[] __attribute__((section(".rodata.factory_screen_typed_data.sMenuOptionTextColors"), aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
+static const u8 sMenuOptionTextColors[] __attribute__((aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
 
-static const u8 sSpeciesNameTextColors[] __attribute__((section(".rodata.factory_screen_typed_data.sSpeciesNameTextColors"), aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
+static const u8 sSpeciesNameTextColors[] __attribute__((aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
 
-static const struct OamData sOam_Select_Pokeball __attribute__((section(".rodata.factory_screen_typed_data.sOam_Select_Pokeball"), aligned(4), used)) =
+static const struct OamData sOam_Select_Pokeball __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11630,7 +11623,7 @@ static const struct OamData sOam_Select_Pokeball __attribute__((section(".rodata
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Select_Arrow __attribute__((section(".rodata.factory_screen_typed_data.sOam_Select_Arrow"), aligned(4), used)) =
+static const struct OamData sOam_Select_Arrow __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11647,7 +11640,7 @@ static const struct OamData sOam_Select_Arrow __attribute__((section(".rodata.fa
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Select_MenuHighlight __attribute__((section(".rodata.factory_screen_typed_data.sOam_Select_MenuHighlight"), aligned(4), used)) =
+static const struct OamData sOam_Select_MenuHighlight __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11664,7 +11657,7 @@ static const struct OamData sOam_Select_MenuHighlight __attribute__((section(".r
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Select_MonPicBgAnim __attribute__((section(".rodata.factory_screen_typed_data.sOam_Select_MonPicBgAnim"), aligned(4), used)) =
+static const struct OamData sOam_Select_MonPicBgAnim __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -11681,25 +11674,25 @@ static const struct OamData sOam_Select_MonPicBgAnim __attribute__((section(".ro
     .affineParam = 1,
 };
 
-static const union AnimCmd sAnim_Select_Interface[] __attribute__((section(".rodata.factory_screen_typed_data.sAnim_Select_Interface"), aligned(4), used)) =
+static const union AnimCmd sAnim_Select_Interface[] __attribute__((aligned(4), used)) =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Select_MonPicBgAnim[] __attribute__((section(".rodata.factory_screen_typed_data.sAnim_Select_MonPicBgAnim"), aligned(4), used)) =
+static const union AnimCmd sAnim_Select_MonPicBgAnim[] __attribute__((aligned(4), used)) =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Select_Pokeball_Still[] __attribute__((section(".rodata.factory_screen_typed_data.sAnim_Select_Pokeball_Still"), aligned(4), used)) =
+static const union AnimCmd sAnim_Select_Pokeball_Still[] __attribute__((aligned(4), used)) =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Select_Pokeball_Moving[] __attribute__((section(".rodata.factory_screen_typed_data.sAnim_Select_Pokeball_Moving"), aligned(4), used)) =
+static const union AnimCmd sAnim_Select_Pokeball_Moving[] __attribute__((aligned(4), used)) =
 {
     ANIMCMD_FRAME(16, 4),
     ANIMCMD_FRAME(0, 4),
@@ -11721,23 +11714,23 @@ static const union AnimCmd sAnim_Select_Pokeball_Moving[] __attribute__((section
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_Select_Interface[] __attribute__((section(".rodata.factory_screen_typed_data.sAnims_Select_Interface"), aligned(4), used)) =
+static const union AnimCmd *const sAnims_Select_Interface[] __attribute__((aligned(4), used)) =
 {
     sAnim_Select_Interface,
 };
 
-static const union AnimCmd *const sAnims_Select_MonPicBgAnim[] __attribute__((section(".rodata.factory_screen_typed_data.sAnims_Select_MonPicBgAnim"), aligned(4), used)) =
+static const union AnimCmd *const sAnims_Select_MonPicBgAnim[] __attribute__((aligned(4), used)) =
 {
     sAnim_Select_MonPicBgAnim,
 };
 
-static const union AnimCmd *const sAnims_Select_Pokeball[] __attribute__((section(".rodata.factory_screen_typed_data.sAnims_Select_Pokeball"), aligned(4), used)) =
+static const union AnimCmd *const sAnims_Select_Pokeball[] __attribute__((aligned(4), used)) =
 {
     sAnim_Select_Pokeball_Still,
     sAnim_Select_Pokeball_Moving,
 };
 
-static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Opening[] __attribute__((section(".rodata.factory_screen_typed_data.sAffineAnim_Select_MonPicBg_Opening"), aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Opening[] __attribute__((aligned(4), used)) =
 {
     AFFINEANIMCMD_FRAME(5, 5, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 0, 1),
@@ -11753,7 +11746,7 @@ static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Opening[] __attribu
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Closing[] __attribute__((section(".rodata.factory_screen_typed_data.sAffineAnim_Select_MonPicBg_Closing"), aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Closing[] __attribute__((aligned(4), used)) =
 {
     AFFINEANIMCMD_FRAME(128, 5, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 0, 1),
@@ -11767,20 +11760,20 @@ static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Closing[] __attribu
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Open[] __attribute__((section(".rodata.factory_screen_typed_data.sAffineAnim_Select_MonPicBg_Open"), aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Select_MonPicBg_Open[] __attribute__((aligned(4), used)) =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_Select_MonPicBgAnim[] __attribute__((section(".rodata.factory_screen_typed_data.sAffineAnims_Select_MonPicBgAnim"), aligned(4), used)) =
+static const union AffineAnimCmd *const sAffineAnims_Select_MonPicBgAnim[] __attribute__((aligned(4), used)) =
 {
     sAffineAnim_Select_MonPicBg_Opening,
     sAffineAnim_Select_MonPicBg_Closing,
     sAffineAnim_Select_MonPicBg_Open,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_Pokeball __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Select_Pokeball"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_Pokeball __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_BALL,
     .paletteTag = PALTAG_BALL_GRAY,
@@ -11791,7 +11784,7 @@ static const struct SpriteTemplate sSpriteTemplate_Select_Pokeball __attribute__
     .callback = (SpriteCallback)sub_0819A0EC
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_Arrow __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Select_Arrow"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_Arrow __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_ARROW,
     .paletteTag = PALTAG_INTERFACE,
@@ -11802,7 +11795,7 @@ static const struct SpriteTemplate sSpriteTemplate_Select_Arrow __attribute__((s
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightLeft __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Select_MenuHighlightLeft"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightLeft __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_MENU_HIGHLIGHT_LEFT,
     .paletteTag = PALTAG_INTERFACE,
@@ -11813,7 +11806,7 @@ static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightLeft __at
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightRight __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Select_MenuHighlightRight"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightRight __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_MENU_HIGHLIGHT_RIGHT,
     .paletteTag = PALTAG_INTERFACE,
@@ -11824,7 +11817,7 @@ static const struct SpriteTemplate sSpriteTemplate_Select_MenuHighlightRight __a
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Select_MonPicBgAnim __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Select_MonPicBgAnim"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Select_MonPicBgAnim __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_MON_PIC_BG_ANIM,
     .paletteTag = PALTAG_MON_PIC_BG,
@@ -11835,7 +11828,7 @@ static const struct SpriteTemplate sSpriteTemplate_Select_MonPicBgAnim __attribu
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteSheet sSwap_SpriteSheets[] __attribute__((section(".rodata.factory_screen_typed_data.sSwap_SpriteSheets"), aligned(4), used)) =
+static const struct SpriteSheet sSwap_SpriteSheets[] __attribute__((aligned(4), used)) =
 {
     {sArrow_Gfx,                 sizeof(sArrow_Gfx),                 GFXTAG_ARROW},
     {sMenuHighlightLeft_Gfx,     sizeof(sMenuHighlightLeft_Gfx),     GFXTAG_MENU_HIGHLIGHT_LEFT},
@@ -11853,13 +11846,13 @@ static const struct SpriteSheet sSwap_SpriteSheets[] __attribute__((section(".ro
     {},
 };
 
-static const struct CompressedSpriteSheet sSwap_BallGfx[] __attribute__((section(".rodata.factory_screen_typed_data.sSwap_BallGfx"), aligned(4), used)) =
+static const struct CompressedSpriteSheet sSwap_BallGfx[] __attribute__((aligned(4), used)) =
 {
     {gPokeballSelection_Gfx, 0x800, GFXTAG_BALL},
     {},
 };
 
-static const struct SpritePalette sSwap_SpritePalettes[] __attribute__((section(".rodata.factory_screen_typed_data.sSwap_SpritePalettes"), aligned(4), used)) =
+static const struct SpritePalette sSwap_SpritePalettes[] __attribute__((aligned(4), used)) =
 {
     {sPokeballGray_Pal,     PALTAG_BALL_GRAY},
     {sPokeballSelected_Pal, PALTAG_BALL_SELECTED},
@@ -11868,7 +11861,7 @@ static const struct SpritePalette sSwap_SpritePalettes[] __attribute__((section(
     {},
 };
 
-static const struct OamData sOam_Swap_Pokeball __attribute__((section(".rodata.factory_screen_typed_data.sOam_Swap_Pokeball"), aligned(4), used)) =
+static const struct OamData sOam_Swap_Pokeball __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11885,7 +11878,7 @@ static const struct OamData sOam_Swap_Pokeball __attribute__((section(".rodata.f
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Swap_Arrow __attribute__((section(".rodata.factory_screen_typed_data.sOam_Swap_Arrow"), aligned(4), used)) =
+static const struct OamData sOam_Swap_Arrow __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11902,7 +11895,7 @@ static const struct OamData sOam_Swap_Arrow __attribute__((section(".rodata.fact
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Swap_MenuHighlight __attribute__((section(".rodata.factory_screen_typed_data.sOam_Swap_MenuHighlight"), aligned(4), used)) =
+static const struct OamData sOam_Swap_MenuHighlight __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -11919,7 +11912,7 @@ static const struct OamData sOam_Swap_MenuHighlight __attribute__((section(".rod
     .affineParam = 0,
 };
 
-static const struct OamData sOam_Swap_MonPicBgAnim __attribute__((section(".rodata.factory_screen_typed_data.sOam_Swap_MonPicBgAnim"), aligned(4), used)) =
+static const struct OamData sOam_Swap_MonPicBgAnim __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -11936,25 +11929,25 @@ static const struct OamData sOam_Swap_MonPicBgAnim __attribute__((section(".roda
     .affineParam = 1,
 };
 
-static const union AnimCmd sAnim_Swap_Interface[] __attribute__((section(".rodata.factory_screen_typed_data.sAnim_Swap_Interface"), aligned(4), used)) =
+static const union AnimCmd sAnim_Swap_Interface[] __attribute__((aligned(4), used)) =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Swap_MonPicBgAnim[] __attribute__((section(".rodata.factory_screen_typed_data.sAnim_Swap_MonPicBgAnim"), aligned(4), used)) =
+static const union AnimCmd sAnim_Swap_MonPicBgAnim[] __attribute__((aligned(4), used)) =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Swap_Pokeball_Still[] __attribute__((section(".rodata.factory_screen_typed_data.sAnim_Swap_Pokeball_Still"), aligned(4), used)) =
+static const union AnimCmd sAnim_Swap_Pokeball_Still[] __attribute__((aligned(4), used)) =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sAnim_Swap_Pokeball_Moving[] __attribute__((section(".rodata.factory_screen_typed_data.sAnim_Swap_Pokeball_Moving"), aligned(4), used)) =
+static const union AnimCmd sAnim_Swap_Pokeball_Moving[] __attribute__((aligned(4), used)) =
 {
     ANIMCMD_FRAME(16, 4),
     ANIMCMD_FRAME(0, 4),
@@ -11976,23 +11969,23 @@ static const union AnimCmd sAnim_Swap_Pokeball_Moving[] __attribute__((section("
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sAnims_Swap_Interface[] __attribute__((section(".rodata.factory_screen_typed_data.sAnims_Swap_Interface"), aligned(4), used)) =
+static const union AnimCmd *const sAnims_Swap_Interface[] __attribute__((aligned(4), used)) =
 {
     sAnim_Swap_Interface,
 };
 
-static const union AnimCmd *const sAnims_Swap_MonPicBgAnim[] __attribute__((section(".rodata.factory_screen_typed_data.sAnims_Swap_MonPicBgAnim"), aligned(4), used)) =
+static const union AnimCmd *const sAnims_Swap_MonPicBgAnim[] __attribute__((aligned(4), used)) =
 {
     sAnim_Swap_MonPicBgAnim,
 };
 
-static const union AnimCmd *const sAnims_Swap_Pokeball[] __attribute__((section(".rodata.factory_screen_typed_data.sAnims_Swap_Pokeball"), aligned(4), used)) =
+static const union AnimCmd *const sAnims_Swap_Pokeball[] __attribute__((aligned(4), used)) =
 {
     sAnim_Swap_Pokeball_Still,
     sAnim_Swap_Pokeball_Moving,
 };
 
-static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Opening[] __attribute__((section(".rodata.factory_screen_typed_data.sAffineAnim_Swap_MonPicBg_Opening"), aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Opening[] __attribute__((aligned(4), used)) =
 {
     AFFINEANIMCMD_FRAME(5, 5, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 0, 1),
@@ -12008,7 +12001,7 @@ static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Opening[] __attribute
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Closing[] __attribute__((section(".rodata.factory_screen_typed_data.sAffineAnim_Swap_MonPicBg_Closing"), aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Closing[] __attribute__((aligned(4), used)) =
 {
     AFFINEANIMCMD_FRAME(128, 5, 0, 0),
     AFFINEANIMCMD_FRAME(0, 0, 0, 1),
@@ -12022,20 +12015,20 @@ static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Closing[] __attribute
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Open[] __attribute__((section(".rodata.factory_screen_typed_data.sAffineAnim_Swap_MonPicBg_Open"), aligned(4), used)) =
+static const union AffineAnimCmd sAffineAnim_Swap_MonPicBg_Open[] __attribute__((aligned(4), used)) =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-static const union AffineAnimCmd *const sAffineAnims_Swap_MonPicBgAnim[] __attribute__((section(".rodata.factory_screen_typed_data.sAffineAnims_Swap_MonPicBgAnim"), aligned(4), used)) =
+static const union AffineAnimCmd *const sAffineAnims_Swap_MonPicBgAnim[] __attribute__((aligned(4), used)) =
 {
     sAffineAnim_Swap_MonPicBg_Opening,
     sAffineAnim_Swap_MonPicBg_Closing,
     sAffineAnim_Swap_MonPicBg_Open,
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_Pokeball __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Swap_Pokeball"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_Pokeball __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_BALL,
     .paletteTag = PALTAG_BALL_GRAY,
@@ -12046,7 +12039,7 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_Pokeball __attribute__((
     .callback = (SpriteCallback)sub_0819A0EC
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_Arrow __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Swap_Arrow"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_Arrow __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_ARROW,
     .paletteTag = PALTAG_INTERFACE,
@@ -12057,7 +12050,7 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_Arrow __attribute__((sec
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightLeft __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Swap_MenuHighlightLeft"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightLeft __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_MENU_HIGHLIGHT_LEFT,
     .paletteTag = PALTAG_INTERFACE,
@@ -12068,7 +12061,7 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightLeft __attr
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightRight __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Swap_MenuHighlightRight"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightRight __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_MENU_HIGHLIGHT_RIGHT,
     .paletteTag = PALTAG_INTERFACE,
@@ -12079,7 +12072,7 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_MenuHighlightRight __att
     .callback = SpriteCallbackDummy
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Swap_MonPicBgAnim __attribute__((section(".rodata.factory_screen_typed_data.sSpriteTemplate_Swap_MonPicBgAnim"), aligned(4), used)) =
+static const struct SpriteTemplate sSpriteTemplate_Swap_MonPicBgAnim __attribute__((aligned(4), used)) =
 {
     .tileTag = GFXTAG_MON_PIC_BG_ANIM,
     .paletteTag = PALTAG_MON_PIC_BG,
@@ -12090,14 +12083,31 @@ static const struct SpriteTemplate sSpriteTemplate_Swap_MonPicBgAnim __attribute
     .callback = SpriteCallbackDummy
 };
 
-static const TaskFunc sSwap_MenuOptionFuncs[] __attribute__((section(".rodata.factory_screen_typed_data.sSwap_MenuOptionFuncs"), aligned(4), used)) =
+ALIGNED(1) const u8 gText_PkmnSwap[] = _("ポケモンこうかん　　　　　");
+ALIGNED(1) const u8 gText_SelectPkmnToSwap[] = _("てばなすポケモンを　えらんでください");
+ALIGNED(1) const u8 gText_SelectPkmnToAccept[] = _("うけとるポケモンを　えらんでください");
+ALIGNED(1) const u8 gText_Swap[] = _("てばなす");
+ALIGNED(1) const u8 gText_Summary2[] = _("つよさをみる");
+ALIGNED(1) const u8 gText_Rechoose[] = _("べつのにする");
+ALIGNED(1) const u8 gText_QuitSwapping[] = _("こうかんを　ちゅうし　しますか？");
+ALIGNED(1) const u8 gText_Yes3[] = _("はい");
+ALIGNED(1) const u8 gText_No3[] = _("いいえ");
+ALIGNED(1) const u8 gText_PkmnForSwap[] = _("てばなすポケモン");
+ALIGNED(1) const u8 gText_Cancel3[] = _("ちゅうし");
+ALIGNED(1) const u8 gText_Swap2[] = _("てばなす");
+ALIGNED(1) const u8 gText_Accept[] = _("うけとる");
+ALIGNED(1) const u8 gText_AcceptThisPkmn[] = _("このポケモンを　うけとりますか？");
+ALIGNED(1) const u8 gText_4Spaces[] = _("　　　　");
+const u8 gText_SamePkmnInPartyAlready[] __attribute__((aligned(1), used)) = _("てもちに　おなじ　ポケモンが　います！");
+
+static const TaskFunc sSwap_MenuOptionFuncs[] __attribute__((aligned(4), used)) =
 {
     (TaskFunc)sub_0819F000,
     (TaskFunc)sub_0819EFB8,
     (TaskFunc)sub_0819F020,
 };
 
-static const struct BgTemplate sSwap_BgTemplates[4] __attribute__((section(".rodata.factory_screen_typed_data.sSwap_BgTemplates"), aligned(4), used)) =
+static const struct BgTemplate sSwap_BgTemplates[4] __attribute__((aligned(4), used)) =
 {
     {
         .bg = 0,
@@ -12137,7 +12147,7 @@ static const struct BgTemplate sSwap_BgTemplates[4] __attribute__((section(".rod
     },
 };
 
-static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((section(".rodata.factory_screen_typed_data.sSwap_WindowTemplates"), aligned(4), used)) =
+static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((aligned(4), used)) =
 {
     {
         .bg = 0,
@@ -12223,13 +12233,13 @@ static const struct WindowTemplate sSwap_WindowTemplates[] __attribute__((sectio
     DUMMY_WIN_TEMPLATE,
 };
 
-__attribute__((section(".rodata.factory_screen_typed_data.sSwapText_Pal"), aligned(2), used)) static const u16 sSwapText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal");
+__attribute__((aligned(2), used)) static const u16 sSwapText_Pal[] = INCGFX_U16("graphics/battle_frontier/factory_screen/text.pal", ".gbapal");
 
-static const u8 sSwapMenuOptionsTextColors[] __attribute__((section(".rodata.factory_screen_typed_data.sSwapMenuOptionsTextColors"), aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
+static const u8 sSwapMenuOptionsTextColors[] __attribute__((aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_TRANSPARENT};
 
-static const u8 sSwapSpeciesNameTextColors[] __attribute__((section(".rodata.factory_screen_typed_data.sSwapSpeciesNameTextColors"), aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
+static const u8 sSwapSpeciesNameTextColors[] __attribute__((aligned(1), used)) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_RED, TEXT_COLOR_TRANSPARENT};
 
-static const struct SwapScreenAction sSwap_PlayerScreenActions[] __attribute__((section(".rodata.factory_screen_typed_data.sSwap_PlayerScreenActions"), aligned(4), used)) =
+static const struct SwapScreenAction sSwap_PlayerScreenActions[] __attribute__((aligned(4), used)) =
 {
     {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},
     {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},
@@ -12237,7 +12247,7 @@ static const struct SwapScreenAction sSwap_PlayerScreenActions[] __attribute__((
     {SWAPACTION_CANCEL, (TaskFunc)Swap_ActionCancel},
 };
 
-static const struct SwapScreenAction sSwap_EnemyScreenActions[] __attribute__((section(".rodata.factory_screen_typed_data.sSwap_EnemyScreenActions"), aligned(4), used)) =
+static const struct SwapScreenAction sSwap_EnemyScreenActions[] __attribute__((aligned(4), used)) =
 {
     {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},
     {SWAPACTION_MON, (TaskFunc)Swap_ActionMon},

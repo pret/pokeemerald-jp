@@ -10,7 +10,6 @@
 #include "window.h"
 #include "constants/rgb.h"
 
-#define HALL_OF_FAME_STATIC_DATA __attribute__((section(".rodata.hall_of_fame_static_data")))
 #define HALL_OF_FAME_MON_NICKNAME_LENGTH 10
 #define TAG_CONFETTI 1001
 
@@ -26,7 +25,6 @@ struct HallofFameMon
 
 extern void SpriteCB_HofConfetti(struct Sprite *sprite);
 
-HALL_OF_FAME_STATIC_DATA
 static const struct BgTemplate sHof_BgTemplates[] =
 {
     {
@@ -58,7 +56,6 @@ static const struct BgTemplate sHof_BgTemplates[] =
     },
 };
 
-HALL_OF_FAME_STATIC_DATA
 static const struct WindowTemplate sHof_WindowTemplate =
 {
     .bg = 0,
@@ -70,30 +67,24 @@ static const struct WindowTemplate sHof_WindowTemplate =
     .baseBlock = 1,
 };
 
-HALL_OF_FAME_STATIC_DATA
 static const u8 sMonInfoTextColors[4] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
 
-HALL_OF_FAME_STATIC_DATA
 static const u8 sPlayerInfoTextColors[4] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
 
-HALL_OF_FAME_STATIC_DATA
 static const u8 sUnusedTextColors[4] = {TEXT_COLOR_RED, TEXT_COLOR_LIGHT_RED, TEXT_COLOR_TRANSPARENT};
 
-HALL_OF_FAME_STATIC_DATA
 static const struct CompressedSpriteSheet sSpriteSheet_Confetti[] =
 {
     {.data = gConfetti_Gfx, .size = 0x220, .tag = TAG_CONFETTI},
     {},
 };
 
-HALL_OF_FAME_STATIC_DATA
 static const struct CompressedSpritePalette sSpritePalette_Confetti[] =
 {
     {.data = gConfetti_Pal, .tag = TAG_CONFETTI},
     {},
 };
 
-HALL_OF_FAME_STATIC_DATA
 static const s16 sHallOfFame_MonFullTeamPositions[PARTY_SIZE][4] =
 {
     {120,   210,    120,    40},
@@ -104,7 +95,6 @@ static const s16 sHallOfFame_MonFullTeamPositions[PARTY_SIZE][4] =
     {310,   -92,    40,     88},
 };
 
-HALL_OF_FAME_STATIC_DATA
 static const s16 sHallOfFame_MonHalfTeamPositions[PARTY_SIZE / 2][4] =
 {
     {120,   234,    120,    64},
@@ -112,7 +102,6 @@ static const s16 sHallOfFame_MonHalfTeamPositions[PARTY_SIZE / 2][4] =
     {-86,   244,    184,    64},
 };
 
-HALL_OF_FAME_STATIC_DATA
 static const struct OamData sOamData_Confetti =
 {
     .y = 0,
@@ -130,58 +119,40 @@ static const struct OamData sOamData_Confetti =
     .affineParam = 0,
 };
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_PinkConfettiA[] = {ANIMCMD_FRAME(0, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_RedConfettiA[] = {ANIMCMD_FRAME(1, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_BlueConfettiA[] = {ANIMCMD_FRAME(2, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_RedConfettiB[] = {ANIMCMD_FRAME(3, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_BlueConfettiB[] = {ANIMCMD_FRAME(4, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_YellowConfettiA[] = {ANIMCMD_FRAME(5, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_WhiteConfettiA[] = {ANIMCMD_FRAME(6, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_GreenConfettiA[] = {ANIMCMD_FRAME(7, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_PinkConfettiB[] = {ANIMCMD_FRAME(8, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_BlueConfettiC[] = {ANIMCMD_FRAME(9, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_YellowConfettiB[] = {ANIMCMD_FRAME(10, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_WhiteConfettiB[] = {ANIMCMD_FRAME(11, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_GreenConfettiB[] = {ANIMCMD_FRAME(12, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_PinkConfettiC[] = {ANIMCMD_FRAME(13, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_RedConfettiC[] = {ANIMCMD_FRAME(14, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_YellowConfettiC[] = {ANIMCMD_FRAME(15, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd sAnim_WhiteConfettiC[] = {ANIMCMD_FRAME(16, 30), ANIMCMD_END};
 
-HALL_OF_FAME_STATIC_DATA
 static const union AnimCmd *const sAnims_Confetti[] =
 {
     sAnim_PinkConfettiA,
@@ -203,7 +174,6 @@ static const union AnimCmd *const sAnims_Confetti[] =
     sAnim_WhiteConfettiC,
 };
 
-HALL_OF_FAME_STATIC_DATA
 static const struct SpriteTemplate sSpriteTemplate_HofConfetti =
 {
     .tileTag = TAG_CONFETTI,
@@ -215,13 +185,10 @@ static const struct SpriteTemplate sSpriteTemplate_HofConfetti =
     .callback = SpriteCB_HofConfetti,
 };
 
-HALL_OF_FAME_STATIC_DATA
 static const u16 sHallOfFame_Pal[] = INCGFX_U16("graphics/misc/japanese_hof.png", ".gbapal");
 
-HALL_OF_FAME_STATIC_DATA
 static const u32 sHallOfFame_Gfx[] = INCGFX_U32("graphics/misc/japanese_hof.png", ".4bpp.lz", "-num_tiles 29 -Wnum_tiles");
 
-HALL_OF_FAME_STATIC_DATA
 static const struct HallofFameMon sDummyFameMon =
 {
     .tid = 0x3EA03EA,
@@ -232,11 +199,9 @@ static const struct HallofFameMon sDummyFameMon =
 };
 
 // Unused, order of party slots on Hall of Fame screen.
-HALL_OF_FAME_STATIC_DATA
 static const u8 sHallOfFame_SlotOrder[] = {2, 1, 3, 6, 4, 5};
 
 // Preserve the original four-byte section boundary before the following data owner.
-HALL_OF_FAME_STATIC_DATA
 static const u8 sHallOfFame_StaticDataPadding[2] = {0};
 
 __attribute__((naked)) void VBlankCB_HallOfFame(void)

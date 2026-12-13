@@ -37,7 +37,7 @@ struct
 {
     u8 trainerClass;
     u8 musicId;
-} static const sTrainerClassesAndMusic[] __attribute__((section(".rodata.sTrainerClassesAndMusic"))) =
+} static const sTrainerClassesAndMusic[] =
 {
     {TRAINER_CLASS_TEAM_AQUA, TRAINER_ENCOUNTER_MUSIC_AQUA},
     {TRAINER_CLASS_AQUA_ADMIN, TRAINER_ENCOUNTER_MUSIC_AQUA},
@@ -95,29 +95,29 @@ struct
     {TRAINER_CLASS_SCHOOL_KID, TRAINER_ENCOUNTER_MUSIC_MALE},
 };
 
-static const u16 sPrizeListRareCandy1[] __attribute__((section(".rodata.sPrizeListRareCandy1"))) = {ITEM_RARE_CANDY,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListLuxuryBall1[] __attribute__((section(".rodata.sPrizeListLuxuryBall1"))) = {ITEM_LUXURY_BALL,      ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListMaxRevive1[] __attribute__((section(".rodata.sPrizeListMaxRevive1"))) = {ITEM_MAX_REVIVE,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListMaxEther1[] __attribute__((section(".rodata.sPrizeListMaxEther1"))) = {ITEM_MAX_ETHER,        ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListElixir1[] __attribute__((section(".rodata.sPrizeListElixir1"))) = {ITEM_ELIXIR,           ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListRoar[] __attribute__((section(".rodata.sPrizeListRoar"))) = {ITEM_TM05,          ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListSludgeBomb[] __attribute__((section(".rodata.sPrizeListSludgeBomb"))) = {ITEM_TM36,   ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListToxic[] __attribute__((section(".rodata.sPrizeListToxic"))) = {ITEM_TM06,         ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListSunnyDay[] __attribute__((section(".rodata.sPrizeListSunnyDay"))) = {ITEM_TM11,     ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListEarthQuake[] __attribute__((section(".rodata.sPrizeListEarthQuake"))) = {ITEM_TM26,    ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListRareCandy1[] = {ITEM_RARE_CANDY,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListLuxuryBall1[] = {ITEM_LUXURY_BALL,      ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListMaxRevive1[] = {ITEM_MAX_REVIVE,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListMaxEther1[] = {ITEM_MAX_ETHER,        ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListElixir1[] = {ITEM_ELIXIR,           ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListRoar[] = {ITEM_TM05,          ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListSludgeBomb[] = {ITEM_TM36,   ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListToxic[] = {ITEM_TM06,         ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListSunnyDay[] = {ITEM_TM11,     ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListEarthQuake[] = {ITEM_TM26,    ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
 
-static const u16 sPrizeListRareCandy2[] __attribute__((section(".rodata.sPrizeListRareCandy2"))) = {ITEM_RARE_CANDY,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListLuxuryBall2[] __attribute__((section(".rodata.sPrizeListLuxuryBall2"))) = {ITEM_LUXURY_BALL,      ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListMaxRevive2[] __attribute__((section(".rodata.sPrizeListMaxRevive2"))) = {ITEM_MAX_REVIVE,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListMaxEther2[] __attribute__((section(".rodata.sPrizeListMaxEther2"))) = {ITEM_MAX_ETHER,        ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListElixir2[] __attribute__((section(".rodata.sPrizeListElixir2"))) = {ITEM_ELIXIR,           ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListBrickBreak[] __attribute__((section(".rodata.sPrizeListBrickBreak"))) = {ITEM_TM31,   ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListTorment[] __attribute__((section(".rodata.sPrizeListTorment"))) = {ITEM_TM41,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListSkillSwap[] __attribute__((section(".rodata.sPrizeListSkillSwap"))) = {ITEM_TM48,    ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListGigaDrain[] __attribute__((section(".rodata.sPrizeListGigaDrain"))) = {ITEM_TM19,    ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
-static const u16 sPrizeListAttract[] __attribute__((section(".rodata.sPrizeListAttract"))) = {ITEM_TM45,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListRareCandy2[] = {ITEM_RARE_CANDY,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListLuxuryBall2[] = {ITEM_LUXURY_BALL,      ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListMaxRevive2[] = {ITEM_MAX_REVIVE,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListMaxEther2[] = {ITEM_MAX_ETHER,        ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListElixir2[] = {ITEM_ELIXIR,           ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListBrickBreak[] = {ITEM_TM31,   ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListTorment[] = {ITEM_TM41,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListSkillSwap[] = {ITEM_TM48,    ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListGigaDrain[] = {ITEM_TM19,    ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
+static const u16 sPrizeListAttract[] = {ITEM_TM45,       ITEM_ETHER, ITEM_MAX_POTION, ITEM_REVIVE, ITEM_FLUFFY_TAIL, ITEM_GREAT_BALL};
 
-static const u16 *const sPrizeLists1[NUM_TRAINER_HILL_PRIZE_LISTS] __attribute__((section(".rodata.sPrizeLists1"))) =
+static const u16 *const sPrizeLists1[NUM_TRAINER_HILL_PRIZE_LISTS] =
 {
     sPrizeListRareCandy1,
     sPrizeListLuxuryBall1,
@@ -131,7 +131,7 @@ static const u16 *const sPrizeLists1[NUM_TRAINER_HILL_PRIZE_LISTS] __attribute__
     sPrizeListEarthQuake
 };
 
-static const u16 *const sPrizeLists2[NUM_TRAINER_HILL_PRIZE_LISTS] __attribute__((section(".rodata.sPrizeLists2"))) =
+static const u16 *const sPrizeLists2[NUM_TRAINER_HILL_PRIZE_LISTS] =
 {
     sPrizeListRareCandy2,
     sPrizeListLuxuryBall2,
@@ -145,26 +145,25 @@ static const u16 *const sPrizeLists2[NUM_TRAINER_HILL_PRIZE_LISTS] __attribute__
     sPrizeListAttract
 };
 
-static const u16 *const *const sPrizeListSets[] __attribute__((section(".rodata.sPrizeListSets"))) =
+static const u16 *const *const sPrizeListSets[] =
 {
     sPrizeLists1,
     sPrizeLists2
 };
 
-static const u16 sEReader_Pal[] __attribute__((section(".rodata.sEReader_Pal"))) = INCGFX_U16("graphics/trainer_hill/ereader.pal", ".gbapal");
-static const u8 sRecordWinColors[] __attribute__((section(".rodata.sRecordWinColors"))) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
+static const u16 sEReader_Pal[] = INCGFX_U16("graphics/trainer_hill/ereader.pal", ".gbapal");
+static const u8 sRecordWinColors[] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY};
 
-
-
-
-
-
-
-
-
+ALIGNED(1) const u8 gText_TimeBoard[] = _("タイムボード");
+ALIGNED(1) const u8 gText_TimeCleared[] = _("クリアタイム");
+ALIGNED(1) const u8 gText_XMinYDotZSec[] = _("{STR_VAR_1}ふん　{STR_VAR_2}びょう　{STR_VAR_3}");
+ALIGNED(1) const u8 gText_TrainerHill1F[] = _("1F");
+ALIGNED(1) const u8 gText_TrainerHill2F[] = _("2F");
+ALIGNED(1) const u8 gText_TrainerHill3F[] = _("3F");
+ALIGNED(1) const u8 gText_TrainerHill4F[] = _("4F");
 
 // Unused
-static const u8 *const sFloorStrings[] __attribute__((section(".rodata.sFloorStrings"))) =
+static const u8 *const sFloorStrings[] =
 {
     gText_TrainerHill1F,
     gText_TrainerHill2F,
@@ -173,7 +172,7 @@ static const u8 *const sFloorStrings[] __attribute__((section(".rodata.sFloorStr
 };
 
 // JP has 17 dispatch entries and no TRAINER_HILL_FUNC_SET_MODE slot.
-static void (*const sHillFunctions[])(void) __attribute__((section(".rodata.sHillFunctions"))) =
+static void (*const sHillFunctions[])(void) =
 {
     TrainerHillStartChallenge,
     sub_081D4F2C,
@@ -194,10 +193,10 @@ static void (*const sHillFunctions[])(void) __attribute__((section(".rodata.sHil
     sub_081D5F08,
 };
 
-static const u8 sText_TimeRecordEmpty[] __attribute__((section(".rodata.sText_TimeRecordEmpty"))) = _("ーーーーーーーーー");
+static const u8 sText_TimeRecordEmpty[] = _("ーーーーーーーーー");
 
 // This template is byte-backed so agbcc keeps the original JP 4-byte placement.
-static const u8 sTrainerObjectEventTemplate[sizeof(struct ObjectEventTemplate)] __attribute__((section(".rodata.trainer_hill_ui_tail"), aligned(4))) =
+static const u8 sTrainerObjectEventTemplate[sizeof(struct ObjectEventTemplate)] ALIGNED(4) =
 {
     0, OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL, 0, 0,
     0, 0, 0, 0,
@@ -207,7 +206,7 @@ static const u8 sTrainerObjectEventTemplate[sizeof(struct ObjectEventTemplate)] 
     0, 0, 0, 0,
 };
 
-static const u32 sNextFloorMapNum[NUM_TRAINER_HILL_FLOORS] __attribute__((section(".rodata.trainer_hill_ui_tail"))) =
+static const u32 sNextFloorMapNum[NUM_TRAINER_HILL_FLOORS] =
 {
     MAP_NUM(MAP_TRAINER_HILL_2F),
     MAP_NUM(MAP_TRAINER_HILL_3F),
@@ -215,13 +214,13 @@ static const u32 sNextFloorMapNum[NUM_TRAINER_HILL_FLOORS] __attribute__((sectio
     MAP_NUM(MAP_TRAINER_HILL_ROOF),
 };
 
-static const u8 sTrainerPartySlots[HILL_TRAINERS_PER_FLOOR][PARTY_SIZE / 2] __attribute__((section(".rodata.trainer_hill_ui_tail"))) =
+static const u8 sTrainerPartySlots[HILL_TRAINERS_PER_FLOOR][PARTY_SIZE / 2] =
 {
     {0, 1, 2},
     {3, 4, 5},
 };
 
-static const u8 sTrainerHillUiTailPadding[2] __attribute__((section(".rodata.trainer_hill_ui_tail"))) = {0};
+static const u8 sTrainerHillUiTailPadding[2] = {0};
 
 __attribute__((naked)) void CallTrainerHillFunction()
 {
@@ -1805,13 +1804,10 @@ u32 GetTimerValue(u32 *src)
     return *src;
 }
 
-
-
 void SetTimerValue(u32 *dst, u32 val)
 {
     *dst = val;
 }
-
 
 __attribute__((naked)) void sub_081D56F0(void)
 {

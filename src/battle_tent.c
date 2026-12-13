@@ -61,9 +61,7 @@ extern u16 sRandMonId;
 // JP asm name for the still-asm frontier save helper; US: SaveGameFrontier.
 void sub_081A482C(void);
 
-#define BATTLE_TENT_DATA(name) __attribute__((section(".rodata.battle_tent_data." #name)))
-
-BATTLE_TENT_DATA(sVerdanturfTentFuncs) void (*const sVerdanturfTentFuncs[])(void) =
+void (*const sVerdanturfTentFuncs[])(void) =
 {
     [VERDANTURF_TENT_FUNC_INIT]               = InitVerdanturfTentChallenge,
     [VERDANTURF_TENT_FUNC_GET_PRIZE]          = GetVerdanturfTentPrize,
@@ -75,9 +73,9 @@ BATTLE_TENT_DATA(sVerdanturfTentFuncs) void (*const sVerdanturfTentFuncs[])(void
     [VERDANTURF_TENT_FUNC_GIVE_PRIZE]         = GiveVerdanturfTentPrize
 };
 
-BATTLE_TENT_DATA(sVerdanturfTentRewards) const u16 sVerdanturfTentRewards[] = {ITEM_NEST_BALL};
+const u16 sVerdanturfTentRewards[] = {ITEM_NEST_BALL};
 
-BATTLE_TENT_DATA(sFallarborTentFuncs) void (*const sFallarborTentFuncs[])(void) =
+void (*const sFallarborTentFuncs[])(void) =
 {
     [FALLARBOR_TENT_FUNC_INIT]              = InitFallarborTentChallenge,
     [FALLARBOR_TENT_FUNC_GET_PRIZE]         = GetFallarborTentPrize,
@@ -88,9 +86,9 @@ BATTLE_TENT_DATA(sFallarborTentFuncs) void (*const sFallarborTentFuncs[])(void) 
     [FALLARBOR_TENT_FUNC_GET_OPPONENT_NAME] = BufferFallarborTentTrainerName
 };
 
-BATTLE_TENT_DATA(sFallarborTentRewards) const u16 sFallarborTentRewards[] = {ITEM_HYPER_POTION};
+const u16 sFallarborTentRewards[] = {ITEM_HYPER_POTION};
 
-BATTLE_TENT_DATA(sSlateportTentFuncs) void (*const sSlateportTentFuncs[])(void) =
+void (*const sSlateportTentFuncs[])(void) =
 {
     [SLATEPORT_TENT_FUNC_INIT]                   = InitSlateportTentChallenge,
     [SLATEPORT_TENT_FUNC_GET_PRIZE]              = GetSlateportTentPrize,
@@ -104,7 +102,7 @@ BATTLE_TENT_DATA(sSlateportTentFuncs) void (*const sSlateportTentFuncs[])(void) 
     [SLATEPORT_TENT_FUNC_GENERATE_RENTAL_MONS]   = GenerateInitialRentalMons
 };
 
-BATTLE_TENT_DATA(sSlateportTentRewards) const u16 sSlateportTentRewards[] = {ITEM_FULL_HEAL};
+const u16 sSlateportTentRewards[] = {ITEM_FULL_HEAL};
 
 
 // code

@@ -48,8 +48,6 @@
 #define MAX_AREA_HIGHLIGHTS 64
 #define MAX_AREA_MARKERS 32
 
-#define POKEDEX_AREA_SCREEN_DATA __attribute__((section(".rodata.pokedex_area_screen_data")))
-
 struct OverworldArea
 {
     u8 mapGroup;
@@ -94,31 +92,28 @@ extern s16 gUnknown_3001200;
 extern s16 gUnknown_3001202;
 extern s16 gUnknown_3001204;
 
-#define POKEDEX_AREA_SCREEN_GRAPHICS_PREFIX __attribute__((section(".rodata.pokedex_area_screen_graphics_prefix"), aligned(4)))
-#define POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX __attribute__((section(".rodata.pokedex_area_screen_graphics_suffix"), aligned(4)))
+static const u32 sAreaGlow_Pal[] ALIGNED(4) = INCGFX_U32("graphics/pokedex/area_glow.png", ".gbapal");
+static const u32 sAreaGlow_Gfx[] ALIGNED(4) = INCGFX_U32("graphics/pokedex/area_glow.png", ".4bpp.lz");
 
-static const u32 sAreaGlow_Pal[] POKEDEX_AREA_SCREEN_GRAPHICS_PREFIX = INCGFX_U32("graphics/pokedex/area_glow.png", ".gbapal");
-static const u32 sAreaGlow_Gfx[] POKEDEX_AREA_SCREEN_GRAPHICS_PREFIX = INCGFX_U32("graphics/pokedex/area_glow.png", ".4bpp.lz");
-
-static const u16 sSpeciesHiddenFromAreaScreen[] POKEDEX_AREA_SCREEN_DATA =
+static const u16 sSpeciesHiddenFromAreaScreen[] =
 {
     SPECIES_WYNAUT,
 };
 
-static const mapsec_u16_t sMovingRegionMapSections[] POKEDEX_AREA_SCREEN_DATA =
+static const mapsec_u16_t sMovingRegionMapSections[] =
 {
     MAPSEC_MARINE_CAVE,
     MAPSEC_UNDERWATER_MARINE_CAVE,
     MAPSEC_TERRA_CAVE,
 };
 
-static const u16 sFeebasData[][3] POKEDEX_AREA_SCREEN_DATA =
+static const u16 sFeebasData[][3] =
 {
     { SPECIES_FEEBAS, MAP_GROUP(MAP_ROUTE119), MAP_NUM(MAP_ROUTE119) },
     { NUM_SPECIES },
 };
 
-static const mapsec_u16_t sLandmarkData[][2] POKEDEX_AREA_SCREEN_DATA =
+static const mapsec_u16_t sLandmarkData[][2] =
 {
     { MAPSEC_SKY_PILLAR,      FLAG_LANDMARK_SKY_PILLAR },
     { MAPSEC_SEAFLOOR_CAVERN, FLAG_LANDMARK_SEAFLOOR_CAVERN },
@@ -129,7 +124,7 @@ static const mapsec_u16_t sLandmarkData[][2] POKEDEX_AREA_SCREEN_DATA =
     { MAPSEC_NONE },
 };
 
-static const struct PokedexAreaMapTemplate sPokedexAreaMapTemplate POKEDEX_AREA_SCREEN_DATA =
+static const struct PokedexAreaMapTemplate sPokedexAreaMapTemplate =
 {
     .bg = 3,
     .offset = 0,
@@ -138,25 +133,25 @@ static const struct PokedexAreaMapTemplate sPokedexAreaMapTemplate POKEDEX_AREA_
 };
 
 static const u8 sAreaMarkerTiles[];
-static const struct SpriteSheet sAreaMarkerSpriteSheet POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX =
+static const struct SpriteSheet sAreaMarkerSpriteSheet ALIGNED(4) =
 {
     .data = sAreaMarkerTiles, .size = 0x80, .tag = TAG_AREA_MARKER
 };
 
 static const u16 sAreaMarkerPalette[];
-static const struct SpritePalette sAreaMarkerSpritePalette POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX =
+static const struct SpritePalette sAreaMarkerSpritePalette ALIGNED(4) =
 {
     .data = sAreaMarkerPalette, .tag = TAG_AREA_MARKER
 };
 
-static const struct OamData sAreaMarkerOamData POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX =
+static const struct OamData sAreaMarkerOamData ALIGNED(4) =
 {
     .shape = SPRITE_SHAPE(16x16),
     .size = SPRITE_SIZE(16x16),
     .priority = 1
 };
 
-static const struct SpriteTemplate sAreaMarkerSpriteTemplate POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX =
+static const struct SpriteTemplate sAreaMarkerSpriteTemplate ALIGNED(4) =
 {
     .tileTag = TAG_AREA_MARKER,
     .paletteTag = TAG_AREA_MARKER,
@@ -167,22 +162,22 @@ static const struct SpriteTemplate sAreaMarkerSpriteTemplate POKEDEX_AREA_SCREEN
     .callback = SpriteCallbackDummy
 };
 
-static const u16 sAreaMarkerPalette[] POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX = INCGFX_U16("graphics/pokedex/area_marker.png", ".gbapal");
-static const u8 sAreaMarkerTiles[] POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX = INCGFX_U8("graphics/pokedex/area_marker.png", ".4bpp");
+static const u16 sAreaMarkerPalette[] ALIGNED(4) = INCGFX_U16("graphics/pokedex/area_marker.png", ".gbapal");
+static const u8 sAreaMarkerTiles[] ALIGNED(4) = INCGFX_U8("graphics/pokedex/area_marker.png", ".4bpp");
 
-static const struct SpritePalette sAreaUnknownSpritePalette POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX =
+static const struct SpritePalette sAreaUnknownSpritePalette ALIGNED(4) =
 {
     .data = gPokedexAreaScreenAreaUnknown_Pal, .tag = TAG_AREA_UNKNOWN
 };
 
-static const struct OamData sAreaUnknownOamData POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX =
+static const struct OamData sAreaUnknownOamData ALIGNED(4) =
 {
     .shape = SPRITE_SHAPE(32x32),
     .size = SPRITE_SIZE(32x32),
     .priority = 1
 };
 
-static const struct SpriteTemplate sAreaUnknownSpriteTemplate POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX =
+static const struct SpriteTemplate sAreaUnknownSpriteTemplate ALIGNED(4) =
 {
     .tileTag = TAG_AREA_UNKNOWN,
     .paletteTag = TAG_AREA_UNKNOWN,
@@ -193,8 +188,8 @@ static const struct SpriteTemplate sAreaUnknownSpriteTemplate POKEDEX_AREA_SCREE
     .callback = SpriteCallbackDummy
 };
 
-#undef POKEDEX_AREA_SCREEN_GRAPHICS_PREFIX
-#undef POKEDEX_AREA_SCREEN_GRAPHICS_SUFFIX
+ALIGNED(4) const u16 gPokedexAreaScreenAreaUnknown_Pal[] = INCGFX_U16("graphics/pokedex/area_unknown.png", ".gbapal");
+ALIGNED(4) const u32 gPokedexAreaScreenAreaUnknown_Gfx[] = INCGFX_U32("graphics/pokedex/area_unknown.png", ".4bpp.lz");
 
 bool8 DrawAreaGlow(void);
 void FindMapsWithMon(u16 species);

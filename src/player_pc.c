@@ -4095,9 +4095,7 @@ enum
     ITEMPC_WIN_COUNT,
 };
 
-#define PLAYER_PC_STATIC_DATA __attribute__((section(".rodata.player_pc_static_data")))
-
-static const u8 *const sItemStorage_OptionDescriptions[] PLAYER_PC_STATIC_DATA =
+static const u8 *const sItemStorage_OptionDescriptions[] =
 {
     [MENU_WITHDRAW] = gText_TakeOutItemsFromPC,
     [MENU_DEPOSIT]  = gText_StoreItemsInPC,
@@ -4105,7 +4103,7 @@ static const u8 *const sItemStorage_OptionDescriptions[] PLAYER_PC_STATIC_DATA =
     [MENU_EXIT]     = gText_GoBackPrevMenu,
 };
 
-static const struct MenuAction sPlayerPCMenuActions[] PLAYER_PC_STATIC_DATA =
+static const struct MenuAction sPlayerPCMenuActions[] =
 {
     [MENU_ITEMSTORAGE] = {gText_ItemStorage, {(void (*)(u8))PlayerPC_ItemStorage}},
     [MENU_MAILBOX]     = {gText_Mailbox,     {(void (*)(u8))PlayerPC_Mailbox}},
@@ -4113,7 +4111,7 @@ static const struct MenuAction sPlayerPCMenuActions[] PLAYER_PC_STATIC_DATA =
     [MENU_TURNOFF]     = {gText_TurnOff,     {(void (*)(u8))PlayerPC_TurnOff}},
 };
 
-static const u8 sBedroomPC_OptionOrder[] PLAYER_PC_STATIC_DATA =
+static const u8 sBedroomPC_OptionOrder[] =
 {
     MENU_ITEMSTORAGE,
     MENU_MAILBOX,
@@ -4121,16 +4119,16 @@ static const u8 sBedroomPC_OptionOrder[] PLAYER_PC_STATIC_DATA =
     MENU_TURNOFF,
 };
 
-static const u8 sPlayerPC_OptionOrder[] PLAYER_PC_STATIC_DATA =
+static const u8 sPlayerPC_OptionOrder[] =
 {
     MENU_ITEMSTORAGE,
     MENU_MAILBOX,
     MENU_TURNOFF,
 };
 
-static const u8 sPlayerPC_OptionOrderPadding PLAYER_PC_STATIC_DATA = 0;
+static const u8 sPlayerPC_OptionOrderPadding = 0;
 
-static const struct MenuAction sItemStorage_MenuActions[] PLAYER_PC_STATIC_DATA =
+static const struct MenuAction sItemStorage_MenuActions[] =
 {
     [MENU_WITHDRAW] = {gText_WithdrawItem, {(void (*)(u8))ItemStorage_Withdraw}},
     [MENU_DEPOSIT]  = {gText_DepositItem,  {(void (*)(u8))ItemStorage_Deposit}},
@@ -4138,13 +4136,13 @@ static const struct MenuAction sItemStorage_MenuActions[] PLAYER_PC_STATIC_DATA 
     [MENU_EXIT]     = {gText_Cancel,       {(void (*)(u8))ItemStorage_Exit}},
 };
 
-static const u16 sNewGamePCItems[][2] PLAYER_PC_STATIC_DATA =
+static const u16 sNewGamePCItems[][2] =
 {
     {ITEM_POTION, 1},
     {ITEM_NONE, 0},
 };
 
-PLAYER_PC_STATIC_DATA const struct MenuAction gMailboxMailOptions[] =
+const struct MenuAction gMailboxMailOptions[] =
 {
     {gText_Read,      {(void (*)(u8))Mailbox_DoMailRead}},
     {gText_MoveToBag, {(void (*)(u8))Mailbox_MoveToBag}},
@@ -4152,7 +4150,7 @@ PLAYER_PC_STATIC_DATA const struct MenuAction gMailboxMailOptions[] =
     {gText_Cancel2,   {(void (*)(u8))Mailbox_Cancel}}, // JP Cancel2 says やめる; retain the native text pointer.
 };
 
-static const struct WindowTemplate sWindowTemplates_MainMenus[] PLAYER_PC_STATIC_DATA =
+static const struct WindowTemplate sWindowTemplates_MainMenus[] =
 {
     [WIN_MAIN_MENU] = {
         .bg = 0,
@@ -4183,13 +4181,13 @@ static const struct WindowTemplate sWindowTemplates_MainMenus[] PLAYER_PC_STATIC
     },
 };
 
-static const struct YesNoFuncTable sItemTossYesNoFuncs PLAYER_PC_STATIC_DATA =
+static const struct YesNoFuncTable sItemTossYesNoFuncs =
 {
     (TaskFunc)ItemStorage_ResumeInputFromYesToss,
     (TaskFunc)ItemStorage_ResumeInputFromNoToss,
 };
 
-static const struct ListMenuTemplate sListMenuTemplate_ItemStorage PLAYER_PC_STATIC_DATA =
+static const struct ListMenuTemplate sListMenuTemplate_ItemStorage =
 {
     .items = NULL,
     .moveCursorFunc = (void (*)(s32, bool8, struct ListMenu *))ItemStorage_MoveCursor,
@@ -4212,7 +4210,7 @@ static const struct ListMenuTemplate sListMenuTemplate_ItemStorage PLAYER_PC_STA
     .cursorKind = CURSOR_BLACK_ARROW,
 };
 
-static const struct WindowTemplate sWindowTemplates_ItemStorage[ITEMPC_WIN_COUNT] PLAYER_PC_STATIC_DATA =
+static const struct WindowTemplate sWindowTemplates_ItemStorage[ITEMPC_WIN_COUNT] =
 {
     [ITEMPC_WIN_LIST] = {
         .bg = 0,
@@ -4261,7 +4259,7 @@ static const struct WindowTemplate sWindowTemplates_ItemStorage[ITEMPC_WIN_COUNT
     },
 };
 
-static const struct WindowTemplate sItemTossYesNoWindowTemplate PLAYER_PC_STATIC_DATA =
+static const struct WindowTemplate sItemTossYesNoWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 8,
@@ -4272,11 +4270,11 @@ static const struct WindowTemplate sItemTossYesNoWindowTemplate PLAYER_PC_STATIC
     .baseBlock = 0x1BC,
 };
 
-static const u8 sSwapArrowTextColors[] PLAYER_PC_STATIC_DATA =
+static const u8 sSwapArrowTextColors[] =
 {
     TEXT_COLOR_WHITE,
     TEXT_COLOR_LIGHT_GRAY,
     TEXT_COLOR_DARK_GRAY,
 };
 
-static const u8 sSwapArrowTextColorsPadding PLAYER_PC_STATIC_DATA = 0;
+static const u8 sSwapArrowTextColorsPadding = 0;

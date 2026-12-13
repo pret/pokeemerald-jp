@@ -25,9 +25,7 @@ extern const u8 gText_SaveCompleteGameCannotContinue[];
 extern const u8 gText_SaveCompletePressA[];
 extern const u8 gText_GamePlayCannotBeContinued[];
 
-#define SAVE_FAILED_DATA __attribute__((section(".rodata.save_failed_screen_data")))
-
-static SAVE_FAILED_DATA const struct OamData sClockOamData =
+static const struct OamData sClockOamData =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -44,30 +42,30 @@ static SAVE_FAILED_DATA const struct OamData sClockOamData =
     .affineParam = 0
 };
 
-static SAVE_FAILED_DATA const struct BgTemplate sSaveFailedBgTemplates[3] =
+static const struct BgTemplate sSaveFailedBgTemplates[3] =
 {
     { .bg = 0, .charBaseIndex = 2, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
     { .bg = 2, .charBaseIndex = 0, .mapBaseIndex = 14, .screenSize = 0, .paletteMode = 0, .priority = 2, .baseTile = 0 },
     { .bg = 3, .charBaseIndex = 0, .mapBaseIndex = 15, .screenSize = 0, .paletteMode = 0, .priority = 3, .baseTile = 0 },
 };
 
-static SAVE_FAILED_DATA const struct WindowTemplate sDummyWindowTemplate[] = { DUMMY_WIN_TEMPLATE };
-static SAVE_FAILED_DATA const struct WindowTemplate sWindowTemplate_Text[] =
+static const struct WindowTemplate sDummyWindowTemplate[] = { DUMMY_WIN_TEMPLATE };
+static const struct WindowTemplate sWindowTemplate_Text[] =
 {
     { .bg = 0, .tilemapLeft = 1, .tilemapTop = 13, .width = 28, .height = 6, .paletteNum = 15, .baseBlock = 1 }
 };
-static SAVE_FAILED_DATA const struct WindowTemplate sWindowTemplate_Clock[] =
+static const struct WindowTemplate sWindowTemplate_Clock[] =
 {
     { .bg = 0, .tilemapLeft = 14, .tilemapTop = 9, .width = 2, .height = 2, .paletteNum = 15, .baseBlock = 169 }
 };
-static SAVE_FAILED_DATA const u8 sClockFrames[8][3] =
+static const u8 sClockFrames[8][3] =
 {
     { 1, 0, 0 }, { 5, 0, 0 }, { 9, 0, 0 }, { 5, 0, 1 },
     { 1, 0, 1 }, { 5, 1, 1 }, { 9, 1, 0 }, { 5, 1, 0 },
 };
-static SAVE_FAILED_DATA const u8 sSaveFailedClockPal[] =
+static const u8 sSaveFailedClockPal[] =
 INCGFX_U8("graphics/misc/clock_small.png", ".gbapal");
-static SAVE_FAILED_DATA const u32 sSaveFailedClockGfx[] =
+static const u32 sSaveFailedClockGfx[] =
 INCGFX_U32("graphics/misc/clock_small.png", ".4bpp.lz");
 
 // sClockInfo enum

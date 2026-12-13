@@ -1,4 +1,4 @@
-ITEM_ICON_DATA(gItemIconTable) const u32 *const gItemIconTable[ITEMS_COUNT + 1][2] =
+const u32 *const gItemIconTable[ITEMS_COUNT + 1][2] =
 {
     [ITEM_NONE] = {gItemIcon_QuestionMark, gItemIconPalette_QuestionMark},
     // Pokeballs

@@ -72,15 +72,44 @@ enum {
 #define PALTAG_UI       5526
 
 #define MAX_RELEARNER_MOVES max(MAX_LEVEL_UP_MOVES, 25)
-#define MOVE_RELEARNER_UI_DATA __attribute__((section(".rodata.move_relearner_ui_data")))
-#define MOVE_RELEARNER_OAM_DATA __attribute__((section(".rodata.move_relearner_oam_data"), aligned(4), used))
-#define MOVE_RELEARNER_STATIC_DATA __attribute__((section(".rodata.move_relearner_static_data")))
 
 // The UI art is byte-identical to pokeemerald's graphics/interface asset.
-const u16 sUI_Pal[16] MOVE_RELEARNER_UI_DATA = INCGFX_U16("graphics/interface/ui_learn_move.png", ".gbapal");
-const u8 sUI_Tiles[0x180] MOVE_RELEARNER_UI_DATA = INCGFX_U8("graphics/interface/ui_learn_move.png", ".4bpp");
+const u16 sUI_Pal[16] = INCGFX_U16("graphics/interface/ui_learn_move.png", ".gbapal");
+const u8 sUI_Tiles[0x180] = INCGFX_U8("graphics/interface/ui_learn_move.png", ".4bpp");
 
-static const struct OamData sHeartSpriteOamData MOVE_RELEARNER_OAM_DATA =
+const u8 gText_TeachWhichMoveToPkmn[] __attribute__((aligned(1), used)) = _("{STR_VAR_1}に　どのわざを　おぼえさせる？");
+const u8 gText_MoveRelearnerTeachMoveConfirm[] __attribute__((aligned(1), used)) = _("{STR_VAR_2}を　おぼえさせますか？");
+const u8 gText_MoveRelearnerPkmnLearnedMove[] __attribute__((aligned(1), used)) = _(
+    "{STR_VAR_1}は　あたらしく\n"
+    "{STR_VAR_2}を　おぼえた！");
+const u8 gText_MoveRelearnerPkmnTryingToLearnMove[] __attribute__((aligned(1), used)) = _(
+    "{STR_VAR_1}は　あたらしく　\n"
+    "{STR_VAR_2}を　おぼえたい⋯！\p"
+    "しかし　{STR_VAR_1}は　わざを　4つ\n"
+    "おぼえているので　せいいっぱいだ！\p"
+    "{STR_VAR_2}の　かわりに　ほかの　わざを\n"
+    "わすれさせますか？");
+const u8 gText_MoveRelearnerStopTryingToTeachMove[] __attribute__((aligned(1), used)) = _(
+    "それでは⋯⋯　{STR_VAR_2}を\n"
+    "おぼえるのを　あきらめますか？");
+const u8 gText_MoveRelearnerAndPoof[] __attribute__((aligned(1), used)) = _(
+    "{PAUSE 32}1　{PAUSE 15}2の　{PAUSE 15}⋯{PAUSE 15}⋯{PAUSE 15}⋯　"
+    "{PAUSE 15}{PLAY_SE SE_BALL_BOUNCE_1}ポカン！\p");
+const u8 gText_MoveRelearnerPkmnForgotMoveAndLearnedNew[] __attribute__((aligned(1), used)) = _(
+    "{STR_VAR_1}は　{STR_VAR_3}の　つかいかたを\n"
+    "きれいに　わすれた！\p"
+    "そして⋯！\p"
+    "{STR_VAR_1}は　あたらしく\n"
+    "{STR_VAR_2}を　おぼえた！");
+const u8 gText_MoveRelearnedPkmnDidNotLearnMove[] __attribute__((aligned(1), used)) = _("{STR_VAR_1}は　{STR_VAR_2}を　おぼえずに　おわった！");
+const u8 gText_MoveRelearnerGiveUp[] __attribute__((aligned(1), used)) = _(
+    "{STR_VAR_1}に　わざを　おぼえさせるのを\n"
+    "あきらめますか？");
+const u8 gText_MoveRelearnerWhichMoveToForget[] __attribute__((aligned(1), used)) = _(
+    "どの　わざを\n"
+    "わすれさせたい？\p");
+
+static const struct OamData sHeartSpriteOamData __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -97,7 +126,7 @@ static const struct OamData sHeartSpriteOamData MOVE_RELEARNER_OAM_DATA =
     .affineParam = 0,
 };
 
-static const struct OamData sUnusedOam1 MOVE_RELEARNER_OAM_DATA =
+static const struct OamData sUnusedOam1 __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -114,7 +143,7 @@ static const struct OamData sUnusedOam1 MOVE_RELEARNER_OAM_DATA =
     .affineParam = 0,
 };
 
-static const struct OamData sUnusedOam2 MOVE_RELEARNER_OAM_DATA =
+static const struct OamData sUnusedOam2 __attribute__((aligned(4), used)) =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -155,20 +184,20 @@ extern struct {
     bool8 showContestInfo;
 } sMoveRelearnerMenuState;
 
-static const struct SpriteSheet sMoveRelearnerSpriteSheet MOVE_RELEARNER_STATIC_DATA =
+static const struct SpriteSheet sMoveRelearnerSpriteSheet =
 {
     .data = sUI_Tiles,
     .size = sizeof(sUI_Tiles),
     .tag = GFXTAG_UI,
 };
 
-static const struct SpritePalette sMoveRelearnerPalette MOVE_RELEARNER_STATIC_DATA =
+static const struct SpritePalette sMoveRelearnerPalette =
 {
     .data = sUI_Pal,
     .tag = PALTAG_UI,
 };
 
-static const struct ScrollArrowsTemplate sDisplayModeArrowsTemplate MOVE_RELEARNER_STATIC_DATA =
+static const struct ScrollArrowsTemplate sDisplayModeArrowsTemplate =
 {
     .firstArrowType = SCROLL_ARROW_LEFT,
     .firstX = 48,
@@ -183,7 +212,7 @@ static const struct ScrollArrowsTemplate sDisplayModeArrowsTemplate MOVE_RELEARN
     .palNum = 0,
 };
 
-static const struct ScrollArrowsTemplate sMoveListScrollArrowsTemplate MOVE_RELEARNER_STATIC_DATA =
+static const struct ScrollArrowsTemplate sMoveListScrollArrowsTemplate =
 {
     .firstArrowType = SCROLL_ARROW_UP,
     .firstX = 200,
@@ -198,31 +227,31 @@ static const struct ScrollArrowsTemplate sMoveListScrollArrowsTemplate MOVE_RELE
     .palNum = 0,
 };
 
-static const union AnimCmd sHeartSprite_AppealEmptyFrame[] MOVE_RELEARNER_STATIC_DATA =
+static const union AnimCmd sHeartSprite_AppealEmptyFrame[] =
 {
     ANIMCMD_FRAME(8, 5, FALSE, FALSE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sHeartSprite_AppealFullFrame[] MOVE_RELEARNER_STATIC_DATA =
+static const union AnimCmd sHeartSprite_AppealFullFrame[] =
 {
     ANIMCMD_FRAME(9, 5, FALSE, FALSE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sHeartSprite_JamEmptyFrame[] MOVE_RELEARNER_STATIC_DATA =
+static const union AnimCmd sHeartSprite_JamEmptyFrame[] =
 {
     ANIMCMD_FRAME(10, 5, FALSE, FALSE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sHeartSprite_JamFullFrame[] MOVE_RELEARNER_STATIC_DATA =
+static const union AnimCmd sHeartSprite_JamFullFrame[] =
 {
     ANIMCMD_FRAME(11, 5, FALSE, FALSE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sHeartSpriteAnimationCommands[] MOVE_RELEARNER_STATIC_DATA =
+static const union AnimCmd *const sHeartSpriteAnimationCommands[] =
 {
     [APPEAL_HEART_EMPTY] = sHeartSprite_AppealEmptyFrame,
     [APPEAL_HEART_FULL] = sHeartSprite_AppealFullFrame,
@@ -230,7 +259,7 @@ static const union AnimCmd *const sHeartSpriteAnimationCommands[] MOVE_RELEARNER
     [JAM_HEART_FULL] = sHeartSprite_JamFullFrame,
 };
 
-static const struct SpriteTemplate sConstestMoveHeartSprite MOVE_RELEARNER_STATIC_DATA =
+static const struct SpriteTemplate sConstestMoveHeartSprite =
 {
     .tileTag = GFXTAG_UI,
     .paletteTag = PALTAG_UI,
@@ -241,7 +270,7 @@ static const struct SpriteTemplate sConstestMoveHeartSprite MOVE_RELEARNER_STATI
     .callback = SpriteCallbackDummy,
 };
 
-static const struct BgTemplate sMoveRelearnerMenuBackgroundTemplates[] MOVE_RELEARNER_STATIC_DATA =
+static const struct BgTemplate sMoveRelearnerMenuBackgroundTemplates[] =
 {
     {
         .bg = 0,

@@ -311,15 +311,13 @@ void sub_08143A68(void);
 void sub_08144F2C(void);
 void sub_08145360(void);
 
-#define ROULETTE_DATA __attribute__((section(".rodata.roulette_data"), aligned(1)))
+ALIGNED(1) static const u16 sWheel_Pal[] = INCGFX_U16("graphics/roulette/wheel.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sWheel_Pal[] = INCGFX_U16("graphics/roulette/wheel.png", ".gbapal");
+ALIGNED(1) static const u32 sGrid_Tilemap[] = INCGFX_U32("graphics/roulette/grid.bin", ".lz");
 
-ROULETTE_DATA static const u32 sGrid_Tilemap[] = INCGFX_U32("graphics/roulette/grid.bin", ".lz");
+ALIGNED(1) static const u32 sWheel_Tilemap[] = INCGFX_U32("graphics/roulette/wheel.bin", ".lz");
 
-ROULETTE_DATA static const u32 sWheel_Tilemap[] = INCGFX_U32("graphics/roulette/wheel.bin", ".lz");
-
-ROULETTE_DATA static const struct BgTemplate sBgTemplates[] =
+ALIGNED(1) static const struct BgTemplate sBgTemplates[] =
 {
     // Text box
     {
@@ -354,7 +352,7 @@ ROULETTE_DATA static const struct BgTemplate sBgTemplates[] =
 };
 
 // JP keeps one window entry at native tile block 0xD6.
-ROULETTE_DATA static const struct WindowTemplate sWindowTemplates[] =
+ALIGNED(1) static const struct WindowTemplate sWindowTemplates[] =
 {
     {
         .bg = 0,
@@ -367,7 +365,7 @@ ROULETTE_DATA static const struct WindowTemplate sWindowTemplates[] =
     },
 };
 
-ROULETTE_DATA static const struct GridSelection sGridSelections[NUM_GRID_SELECTIONS + 1] =
+ALIGNED(1) static const struct GridSelection sGridSelections[NUM_GRID_SELECTIONS + 1] =
 {
     [SELECTION_NONE] = {
         .spriteIdOffset = 0xFF,
@@ -631,7 +629,7 @@ ROULETTE_DATA static const struct GridSelection sGridSelections[NUM_GRID_SELECTI
     },
 };
 
-ROULETTE_DATA static const struct RouletteSlot sRouletteSlots[] =
+ALIGNED(1) static const struct RouletteSlot sRouletteSlots[] =
 {
     {
         .id1 = 0,
@@ -707,9 +705,9 @@ ROULETTE_DATA static const struct RouletteSlot sRouletteSlots[] =
     },
 };
 
-ROULETTE_DATA static const u8 sTableMinBets[] = {1, 3, 1, 6};
+ALIGNED(1) static const u8 sTableMinBets[] = {1, 3, 1, 6};
 
-ROULETTE_DATA static const struct RouletteTable sRouletteTables[] =
+ALIGNED(1) static const struct RouletteTable sRouletteTables[] =
 {
     // Left table
     {
@@ -755,7 +753,7 @@ ROULETTE_DATA static const struct RouletteTable sRouletteTables[] =
     }
 };
 
-ROULETTE_DATA static const struct RouletteFlashSettings sFlashData_Colors[NUM_ROULETTE_SLOTS + 1] =
+ALIGNED(1) static const struct RouletteFlashSettings sFlashData_Colors[NUM_ROULETTE_SLOTS + 1] =
 {
     { // F_FLASH_COLOR_O_WYNAUT
         .color = FLASHUTIL_USE_EXISTING_COLOR,
@@ -889,7 +887,7 @@ ROULETTE_DATA static const struct RouletteFlashSettings sFlashData_Colors[NUM_RO
     },
 };
 
-ROULETTE_DATA static const struct RouletteFlashSettings sFlashData_PokeIcons[NUM_BOARD_COLORS] =
+ALIGNED(1) static const struct RouletteFlashSettings sFlashData_PokeIcons[NUM_BOARD_COLORS] =
 {
     [GET_ROW_IDX(ROW_ORANGE)] = {
         .color = RGB(31, 31, 20),
@@ -924,27 +922,27 @@ ROULETTE_DATA static const struct RouletteFlashSettings sFlashData_PokeIcons[NUM
 };
 
 // Unused JP text retains EOS and three native zero padding bytes.
-ROULETTE_DATA static const u8 sUnusedText_NumberOfCoins[8] = _("{STR_VAR_1}まい");
+ALIGNED(1) static const u8 sUnusedText_NumberOfCoins[8] = _("{STR_VAR_1}まい");
 
-ROULETTE_DATA static const struct YesNoFuncTable sYesNoTable_AcceptMinBet =
+ALIGNED(1) static const struct YesNoFuncTable sYesNoTable_AcceptMinBet =
 {
     (TaskFunc)sub_081429E0,
     (TaskFunc)sub_08142A44
 };
 
-ROULETTE_DATA static const struct YesNoFuncTable sYesNoTable_KeepPlaying =
+ALIGNED(1) static const struct YesNoFuncTable sYesNoTable_KeepPlaying =
 {
     (TaskFunc)sub_08140A30,
     (TaskFunc)sub_08140A5C
 };
 
-ROULETTE_DATA static const u16 sInitTableBgColors[3] = {RGB(24, 4, 10), RGB(10, 19, 6), RGB(24, 4, 10)};
+ALIGNED(1) static const u16 sInitTableBgColors[3] = {RGB(24, 4, 10), RGB(10, 19, 6), RGB(24, 4, 10)};
 
-ROULETTE_DATA static const s8 sGridMoveOffsets[4] = {-5, 5, -1, 1};
+ALIGNED(1) static const s8 sGridMoveOffsets[4] = {-5, 5, -1, 1};
 
-ROULETTE_DATA static const u16 sBallStartAngles[4] = {0, 180, 90, 270};
+ALIGNED(1) static const u16 sBallStartAngles[4] = {0, 180, 90, 270};
 
-ROULETTE_DATA static const u32 sBoardColumnFlags[NUM_BOARD_POKES] __attribute__((aligned(4))) =
+ALIGNED(1) static const u32 sBoardColumnFlags[NUM_BOARD_POKES] __attribute__((aligned(4))) =
 {
     F_WYNAUT_COL | F_ORANGE_WYNAUT | F_GREEN_WYNAUT | F_PURPLE_WYNAUT,
     F_AZURILL_COL | F_ORANGE_AZURILL | F_GREEN_AZURILL | F_PURPLE_AZURILL,
@@ -952,64 +950,64 @@ ROULETTE_DATA static const u32 sBoardColumnFlags[NUM_BOARD_POKES] __attribute__(
     F_MAKUHITA_COL | F_ORANGE_MAKUHITA | F_GREEN_MAKUHITA | F_PURPLE_MAKUHITA
 };
 
-ROULETTE_DATA static const u32 sBoardRowFlags[NUM_BOARD_COLORS] =
+ALIGNED(1) static const u32 sBoardRowFlags[NUM_BOARD_COLORS] =
 {
     F_ORANGE_ROW | F_ORANGE_WYNAUT | F_ORANGE_AZURILL | F_ORANGE_SKITTY | F_ORANGE_MAKUHITA,
     F_GREEN_ROW | F_GREEN_WYNAUT | F_GREEN_AZURILL | F_GREEN_SKITTY | F_GREEN_MAKUHITA,
     F_PURPLE_ROW | F_PURPLE_WYNAUT | F_PURPLE_AZURILL | F_PURPLE_SKITTY | F_PURPLE_MAKUHITA
 };
 
-ROULETTE_DATA static const u8 sSelectionMultipliers[5] = {0, 3, 4, 6, MAX_MULTIPLIER};
+ALIGNED(1) static const u8 sSelectionMultipliers[5] = {0, 3, 4, 6, MAX_MULTIPLIER};
 
-ROULETTE_DATA static const u8 sFiller[3] = {};
+ALIGNED(1) static const u8 sFiller[3] = {};
 
-ROULETTE_DATA static const u16 sShadow_Pal[] = INCGFX_U16("graphics/roulette/shadow.png", ".gbapal");
+ALIGNED(1) static const u16 sShadow_Pal[] = INCGFX_U16("graphics/roulette/shadow.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sBall_Pal[] = INCGFX_U16("graphics/roulette/ball.png", ".gbapal");
+ALIGNED(1) static const u16 sBall_Pal[] = INCGFX_U16("graphics/roulette/ball.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sBallCounter_Pal[] = INCGFX_U16("graphics/roulette/ball_counter.png", ".gbapal");
+ALIGNED(1) static const u16 sBallCounter_Pal[] = INCGFX_U16("graphics/roulette/ball_counter.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sCursor_Pal[] = INCGFX_U16("graphics/roulette/cursor.png", ".gbapal");
+ALIGNED(1) static const u16 sCursor_Pal[] = INCGFX_U16("graphics/roulette/cursor.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sCredit_Pal[] = INCGFX_U16("graphics/roulette/credit.png", ".gbapal");
+ALIGNED(1) static const u16 sCredit_Pal[] = INCGFX_U16("graphics/roulette/credit.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sShroomish_Pal[] = INCGFX_U16("graphics/roulette/shroomish.png", ".gbapal");
+ALIGNED(1) static const u16 sShroomish_Pal[] = INCGFX_U16("graphics/roulette/shroomish.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sTaillow_Pal[] = INCGFX_U16("graphics/roulette/tailow.png", ".gbapal");
+ALIGNED(1) static const u16 sTaillow_Pal[] = INCGFX_U16("graphics/roulette/tailow.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sGridIcons_Pal[] = INCGFX_U16("graphics/roulette/grid_icons.png", ".gbapal");
+ALIGNED(1) static const u16 sGridIcons_Pal[] = INCGFX_U16("graphics/roulette/grid_icons.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sWynaut_Pal[] = INCGFX_U16("graphics/roulette/wynaut.png", ".gbapal");
+ALIGNED(1) static const u16 sWynaut_Pal[] = INCGFX_U16("graphics/roulette/wynaut.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sAzurill_Pal[] = INCGFX_U16("graphics/roulette/azurill.png", ".gbapal");
+ALIGNED(1) static const u16 sAzurill_Pal[] = INCGFX_U16("graphics/roulette/azurill.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sSkitty_Pal[] = INCGFX_U16("graphics/roulette/skitty.png", ".gbapal");
+ALIGNED(1) static const u16 sSkitty_Pal[] = INCGFX_U16("graphics/roulette/skitty.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sMakuhita_Pal[] = INCGFX_U16("graphics/roulette/makuhita.png", ".gbapal");
+ALIGNED(1) static const u16 sMakuhita_Pal[] = INCGFX_U16("graphics/roulette/makuhita.png", ".gbapal");
 
-ROULETTE_DATA static const u16 sUnused1_Pal[] = INCGFX_U16("graphics/roulette/unused_1.pal", ".gbapal");
+ALIGNED(1) static const u16 sUnused1_Pal[] = INCGFX_U16("graphics/roulette/unused_1.pal", ".gbapal");
 
-ROULETTE_DATA static const u16 sUnused2_Pal[] = INCGFX_U16("graphics/roulette/unused_2.pal", ".gbapal");
+ALIGNED(1) static const u16 sUnused2_Pal[] = INCGFX_U16("graphics/roulette/unused_2.pal", ".gbapal");
 
-ROULETTE_DATA static const u16 sUnused3_Pal[] = INCGFX_U16("graphics/roulette/unused_3.pal", ".gbapal");
+ALIGNED(1) static const u16 sUnused3_Pal[] = INCGFX_U16("graphics/roulette/unused_3.pal", ".gbapal");
 
-ROULETTE_DATA static const u16 sUnused4_Pal[] = INCGFX_U16("graphics/roulette/unused_4.pal", ".gbapal");
+ALIGNED(1) static const u16 sUnused4_Pal[] = INCGFX_U16("graphics/roulette/unused_4.pal", ".gbapal");
 
-ROULETTE_DATA static const u32 sBall_Gfx[] = INCGFX_U32("graphics/roulette/ball.png", ".4bpp.lz");
+ALIGNED(1) static const u32 sBall_Gfx[] = INCGFX_U32("graphics/roulette/ball.png", ".4bpp.lz");
 
-ROULETTE_DATA static const u32 sBallCounter_Gfx[] = INCGFX_U32("graphics/roulette/ball_counter.png", ".4bpp.lz");
+ALIGNED(1) static const u32 sBallCounter_Gfx[] = INCGFX_U32("graphics/roulette/ball_counter.png", ".4bpp.lz");
 
-ROULETTE_DATA static const u32 sShroomishTaillow_Gfx[] = INCGFX_U32("graphics/roulette/roulette_tilt.4bpp", ".lz");
+ALIGNED(1) static const u32 sShroomishTaillow_Gfx[] = INCGFX_U32("graphics/roulette/roulette_tilt.4bpp", ".lz");
 
-ROULETTE_DATA static const u32 sGridIcons_Gfx[] = INCGFX_U32("graphics/roulette/grid_icons.png", ".4bpp.lz");
+ALIGNED(1) static const u32 sGridIcons_Gfx[] = INCGFX_U32("graphics/roulette/grid_icons.png", ".4bpp.lz");
 
-ROULETTE_DATA static const u32 sWheelIcons_Gfx[] = INCGFX_U32("graphics/roulette/wheel_icons.4bpp", ".lz");
+ALIGNED(1) static const u32 sWheelIcons_Gfx[] = INCGFX_U32("graphics/roulette/wheel_icons.4bpp", ".lz");
 
-ROULETTE_DATA static const u32 sShadow_Gfx[] = INCGFX_U32("graphics/roulette/shadow.png", ".4bpp.lz");
+ALIGNED(1) static const u32 sShadow_Gfx[] = INCGFX_U32("graphics/roulette/shadow.png", ".4bpp.lz");
 
-ROULETTE_DATA static const u32 sCursor_Gfx[] = INCGFX_U32("graphics/roulette/cursor.png", ".4bpp.lz");
+ALIGNED(1) static const u32 sCursor_Gfx[] = INCGFX_U32("graphics/roulette/cursor.png", ".4bpp.lz");
 
-ROULETTE_DATA static const struct SpritePalette sSpritePalettes[] =
+ALIGNED(1) static const struct SpritePalette sSpritePalettes[] =
 {
     { .data = sShadow_Pal,      .tag = PALTAG_SHADOW },
     { .data = sBall_Pal,        .tag = PALTAG_BALL },
@@ -1026,7 +1024,7 @@ ROULETTE_DATA static const struct SpritePalette sSpritePalettes[] =
     {}
 };
 
-ROULETTE_DATA static const struct OamData sOam_GridHeader =
+ALIGNED(1) static const struct OamData sOam_GridHeader =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1035,7 +1033,7 @@ ROULETTE_DATA static const struct OamData sOam_GridHeader =
     .priority = 1,
 };
 
-ROULETTE_DATA static const struct OamData sOam_GridIcon =
+ALIGNED(1) static const struct OamData sOam_GridIcon =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1044,7 +1042,7 @@ ROULETTE_DATA static const struct OamData sOam_GridIcon =
     .priority = 1,
 };
 
-ROULETTE_DATA static const struct OamData sOam_WheelIcon =
+ALIGNED(1) static const struct OamData sOam_WheelIcon =
 {
     .y = 60,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -1054,35 +1052,35 @@ ROULETTE_DATA static const struct OamData sOam_WheelIcon =
     .priority = 2,
 };
 
-ROULETTE_DATA static const union AnimCmd sAffineAnim_Unused1[] =
+ALIGNED(1) static const union AnimCmd sAffineAnim_Unused1[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAffineAnims_Unused1[] =
+ALIGNED(1) static const union AnimCmd *const sAffineAnims_Unused1[] =
 {
     sAffineAnim_Unused1
 };
 
-ROULETTE_DATA static const union AffineAnimCmd sAffineAnim_Unused2[] =
+ALIGNED(1) static const union AffineAnimCmd sAffineAnim_Unused2[] =
 {
     AFFINEANIMCMD_END
 };
 
-ROULETTE_DATA static const union AffineAnimCmd *const sAffineAnims_Unused2[] =
+ALIGNED(1) static const union AffineAnimCmd *const sAffineAnims_Unused2[] =
 {
     sAffineAnim_Unused2
 };
 
-ROULETTE_DATA static const struct CompressedSpriteSheet sSpriteSheet_WheelIcons =
+ALIGNED(1) static const struct CompressedSpriteSheet sSpriteSheet_WheelIcons =
 {
     .data = sWheelIcons_Gfx,
     .size = 0xC00,
     .tag = GFXTAG_WHEEL_ICONS
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_WheelIcons[] =
+ALIGNED(1) static const union AnimCmd sAnim_WheelIcons[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_FRAME(32, 0),
@@ -1099,81 +1097,81 @@ ROULETTE_DATA static const union AnimCmd sAnim_WheelIcons[] =
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_OrangeWynaut[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_OrangeWynaut[] =
 {
     &sAnim_WheelIcons[0]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_GreenAzurill[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_GreenAzurill[] =
 {
     &sAnim_WheelIcons[1]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_PurpleSkitty[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_PurpleSkitty[] =
 {
     &sAnim_WheelIcons[2]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_OrangeMakuhita[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_OrangeMakuhita[] =
 {
     &sAnim_WheelIcons[3]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_GreenWynaut[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_GreenWynaut[] =
 {
     &sAnim_WheelIcons[4]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_PurpleAzurill[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_PurpleAzurill[] =
 {
     &sAnim_WheelIcons[5]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_OrangeSkitty[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_OrangeSkitty[] =
 {
     &sAnim_WheelIcons[6]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_GreenMakuhita[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_GreenMakuhita[] =
 {
     &sAnim_WheelIcons[7]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_PurpleWynaut[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_PurpleWynaut[] =
 {
     &sAnim_WheelIcons[8]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_OrangeAzurill[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_OrangeAzurill[] =
 {
     &sAnim_WheelIcons[9]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_GreenSkitty[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_GreenSkitty[] =
 {
     &sAnim_WheelIcons[10]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WheelIcon_PurpleMakuhita[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WheelIcon_PurpleMakuhita[] =
 {
     &sAnim_WheelIcons[11]
 };
 
-ROULETTE_DATA static const struct CompressedSpriteSheet sSpriteSheet_Headers =
+ALIGNED(1) static const struct CompressedSpriteSheet sSpriteSheet_Headers =
 {
     .data = gRouletteHeaders_Gfx,
     .size = 0x1600,
     .tag = GFXTAG_HEADERS
 };
 
-ROULETTE_DATA static const struct CompressedSpriteSheet sSpriteSheet_GridIcons =
+ALIGNED(1) static const struct CompressedSpriteSheet sSpriteSheet_GridIcons =
 {
     .data = sGridIcons_Gfx,
     .size = 0x400,
     .tag = GFXTAG_GRID_ICONS
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Headers[] =
+ALIGNED(1) static const union AnimCmd sAnim_Headers[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_FRAME(16, 0),
@@ -1189,7 +1187,7 @@ ROULETTE_DATA static const union AnimCmd sAnim_Headers[] =
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_GridIcons[] =
+ALIGNED(1) static const union AnimCmd sAnim_GridIcons[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_FRAME(4, 0),
@@ -1198,62 +1196,62 @@ ROULETTE_DATA static const union AnimCmd sAnim_GridIcons[] =
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_WynautHeader[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_WynautHeader[] =
 {
     &sAnim_Headers[0]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_AzurillHeader[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_AzurillHeader[] =
 {
     &sAnim_Headers[2]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_SkittyHeader[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_SkittyHeader[] =
 {
     &sAnim_Headers[4]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_MakuhitaHeader[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_MakuhitaHeader[] =
 {
     &sAnim_Headers[6]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_OrangeHeader[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_OrangeHeader[] =
 {
     &sAnim_Headers[8]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_GreenHeader[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_GreenHeader[] =
 {
     &sAnim_Headers[9]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_PurpleHeader[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_PurpleHeader[] =
 {
     &sAnim_Headers[10]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_GridIcon_Wynaut[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_GridIcon_Wynaut[] =
 {
     &sAnim_GridIcons[0]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_GridIcon_Azurill[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_GridIcon_Azurill[] =
 {
     &sAnim_GridIcons[1]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_GridIcon_Skitty[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_GridIcon_Skitty[] =
 {
     &sAnim_GridIcons[2]
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnim_GridIcon_Makuhita[] =
+ALIGNED(1) static const union AnimCmd *const sAnim_GridIcon_Makuhita[] =
 {
     &sAnim_GridIcons[3]
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplates_PokeHeaders[NUM_BOARD_POKES] =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplates_PokeHeaders[NUM_BOARD_POKES] =
 {
     {
         .tileTag = GFXTAG_HEADERS,
@@ -1293,7 +1291,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplates_PokeHeaders[NU
     }
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplates_ColorHeaders[NUM_BOARD_COLORS] =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplates_ColorHeaders[NUM_BOARD_COLORS] =
 {
     {
         .tileTag = GFXTAG_HEADERS,
@@ -1324,7 +1322,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplates_ColorHeaders[N
     }
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplates_GridIcons[NUM_BOARD_POKES] =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplates_GridIcons[NUM_BOARD_POKES] =
 {
     {
         .tileTag = GFXTAG_GRID_ICONS,
@@ -1364,7 +1362,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplates_GridIcons[NUM_
     }
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplates_WheelIcons[NUM_ROULETTE_SLOTS] =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplates_WheelIcons[NUM_ROULETTE_SLOTS] =
 {
     {
         .tileTag = GFXTAG_WHEEL_ICONS,
@@ -1476,7 +1474,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplates_WheelIcons[NUM
     }
 };
 
-ROULETTE_DATA static const struct OamData sOam_Credit =
+ALIGNED(1) static const struct OamData sOam_Credit =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1485,7 +1483,7 @@ ROULETTE_DATA static const struct OamData sOam_Credit =
     .priority = 1,
 };
 
-ROULETTE_DATA static const struct OamData sOam_CreditDigit =
+ALIGNED(1) static const struct OamData sOam_CreditDigit =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1494,7 +1492,7 @@ ROULETTE_DATA static const struct OamData sOam_CreditDigit =
     .priority = 1,
 };
 
-ROULETTE_DATA static const struct OamData sOam_Multiplier =
+ALIGNED(1) static const struct OamData sOam_Multiplier =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1503,7 +1501,7 @@ ROULETTE_DATA static const struct OamData sOam_Multiplier =
     .priority = 1,
 };
 
-ROULETTE_DATA static const struct OamData sOam_BallCounter =
+ALIGNED(1) static const struct OamData sOam_BallCounter =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1512,7 +1510,7 @@ ROULETTE_DATA static const struct OamData sOam_BallCounter =
     .priority = 1,
 };
 
-ROULETTE_DATA static const struct CompressedSpriteSheet sSpriteSheets_Interface[] =
+ALIGNED(1) static const struct CompressedSpriteSheet sSpriteSheets_Interface[] =
 {
     {
         .data = gRouletteCredit_Gfx,
@@ -1542,7 +1540,7 @@ ROULETTE_DATA static const struct CompressedSpriteSheet sSpriteSheets_Interface[
     {}
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_CreditDigit[] =
+ALIGNED(1) static const union AnimCmd sAnim_CreditDigit[] =
 {
     ANIMCMD_FRAME(0, 0),  // 0
     ANIMCMD_FRAME(2, 0),  // 1
@@ -1561,12 +1559,12 @@ ROULETTE_DATA static const union AnimCmd sAnim_CreditDigit[] =
 #endif
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnims_CreditDigit[] =
+ALIGNED(1) static const union AnimCmd *const sAnims_CreditDigit[] =
 {
     sAnim_CreditDigit
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Multiplier[] =
+ALIGNED(1) static const union AnimCmd sAnim_Multiplier[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_FRAME(8, 0),
@@ -1576,12 +1574,12 @@ ROULETTE_DATA static const union AnimCmd sAnim_Multiplier[] =
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnims_Multiplier[] =
+ALIGNED(1) static const union AnimCmd *const sAnims_Multiplier[] =
 {
     sAnim_Multiplier
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_BallCounter[] =
+ALIGNED(1) static const union AnimCmd sAnim_BallCounter[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_FRAME(2, 0),
@@ -1591,12 +1589,12 @@ ROULETTE_DATA static const union AnimCmd sAnim_BallCounter[] =
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnims_BallCounter[] =
+ALIGNED(1) static const union AnimCmd *const sAnims_BallCounter[] =
 {
     sAnim_BallCounter
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Credit =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_Credit =
 {
     .tileTag = GFXTAG_CREDIT,
     .paletteTag = PALTAG_INTERFACE,
@@ -1607,7 +1605,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Credit =
     .callback = SpriteCallbackDummy
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_CreditDigit =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_CreditDigit =
 {
     .tileTag = GFXTAG_CREDIT_DIGIT,
     .paletteTag = PALTAG_INTERFACE,
@@ -1618,7 +1616,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_CreditDigit =
     .callback = SpriteCallbackDummy
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Multiplier =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_Multiplier =
 {
     .tileTag = GFXTAG_MULTIPLIER,
     .paletteTag = PALTAG_INTERFACE,
@@ -1629,7 +1627,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Multiplier =
     .callback = (SpriteCallback)sub_081439D8
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_BallCounter =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_BallCounter =
 {
     .tileTag = GFXTAG_BALL_COUNTER,
     .paletteTag = PALTAG_BALL_COUNTER,
@@ -1640,7 +1638,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_BallCounter =
     .callback = SpriteCallbackDummy
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Cursor =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_Cursor =
 {
     .tileTag = GFXTAG_CURSOR,
     .paletteTag = PALTAG_INTERFACE,
@@ -1651,7 +1649,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Cursor =
     .callback = SpriteCallbackDummy
 };
 
-ROULETTE_DATA static const struct OamData sOam_Ball =
+ALIGNED(1) static const struct OamData sOam_Ball =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1660,13 +1658,13 @@ ROULETTE_DATA static const struct OamData sOam_Ball =
     .priority = 2,
 };
 
-ROULETTE_DATA static const struct CompressedSpriteSheet sSpriteSheet_Ball = {
+ALIGNED(1) static const struct CompressedSpriteSheet sSpriteSheet_Ball = {
     .data = sBall_Gfx,
     .size = 0x200,
     .tag = GFXTAG_BALL
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Ball_RollFast[] =
+ALIGNED(1) static const union AnimCmd sAnim_Ball_RollFast[] =
 {
     ANIMCMD_FRAME(0, 5),
     ANIMCMD_FRAME(4, 5),
@@ -1675,7 +1673,7 @@ ROULETTE_DATA static const union AnimCmd sAnim_Ball_RollFast[] =
     ANIMCMD_JUMP(0)
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Ball_RollMedium[] =
+ALIGNED(1) static const union AnimCmd sAnim_Ball_RollMedium[] =
 {
     ANIMCMD_FRAME(0, 10),
     ANIMCMD_FRAME(4, 10),
@@ -1684,7 +1682,7 @@ ROULETTE_DATA static const union AnimCmd sAnim_Ball_RollMedium[] =
     ANIMCMD_JUMP(0)
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Ball_RollSlow[] =
+ALIGNED(1) static const union AnimCmd sAnim_Ball_RollSlow[] =
 {
     ANIMCMD_FRAME(0, 15),
     ANIMCMD_FRAME(4, 15),
@@ -1693,7 +1691,7 @@ ROULETTE_DATA static const union AnimCmd sAnim_Ball_RollSlow[] =
     ANIMCMD_JUMP(0)
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Ball_StopOnFrame1[] =
+ALIGNED(1) static const union AnimCmd sAnim_Ball_StopOnFrame1[] =
 {
     ANIMCMD_FRAME(4, 2),
     ANIMCMD_FRAME(8, 5),
@@ -1702,7 +1700,7 @@ ROULETTE_DATA static const union AnimCmd sAnim_Ball_StopOnFrame1[] =
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Ball_StopOnFrame3[] =
+ALIGNED(1) static const union AnimCmd sAnim_Ball_StopOnFrame3[] =
 {
     ANIMCMD_FRAME(4, 2),
     ANIMCMD_FRAME(0, 4),
@@ -1712,7 +1710,7 @@ ROULETTE_DATA static const union AnimCmd sAnim_Ball_StopOnFrame3[] =
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Ball_StopOnFrame4[] =
+ALIGNED(1) static const union AnimCmd sAnim_Ball_StopOnFrame4[] =
 {
     ANIMCMD_FRAME(0, 2),
     ANIMCMD_FRAME(4, 5),
@@ -1721,13 +1719,13 @@ ROULETTE_DATA static const union AnimCmd sAnim_Ball_StopOnFrame4[] =
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Ball_Still[] =
+ALIGNED(1) static const union AnimCmd sAnim_Ball_Still[] =
 {
     ANIMCMD_FRAME(12, 0),
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Ball_StopOnFrame2[] =
+ALIGNED(1) static const union AnimCmd sAnim_Ball_StopOnFrame2[] =
 {
     ANIMCMD_FRAME(8, 2),
     ANIMCMD_FRAME(4, 5),
@@ -1736,7 +1734,7 @@ ROULETTE_DATA static const union AnimCmd sAnim_Ball_StopOnFrame2[] =
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnims_Ball[] =
+ALIGNED(1) static const union AnimCmd *const sAnims_Ball[] =
 {
     sAnim_Ball_RollFast,
     sAnim_Ball_RollMedium,
@@ -1749,7 +1747,7 @@ ROULETTE_DATA static const union AnimCmd *const sAnims_Ball[] =
     sAnim_Ball_Still
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Ball =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_Ball =
 {
     .tileTag = GFXTAG_BALL,
     .paletteTag = PALTAG_BALL,
@@ -1760,7 +1758,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Ball =
     .callback = SpriteCallbackDummy
 };
 
-ROULETTE_DATA static const struct OamData sOam_WheelCenter =
+ALIGNED(1) static const struct OamData sOam_WheelCenter =
 {
     .y = 81,
     .affineMode = ST_OAM_AFFINE_DOUBLE,
@@ -1770,14 +1768,14 @@ ROULETTE_DATA static const struct OamData sOam_WheelCenter =
     .priority = 2,
 };
 
-ROULETTE_DATA static const struct CompressedSpriteSheet sSpriteSheet_WheelCenter =
+ALIGNED(1) static const struct CompressedSpriteSheet sSpriteSheet_WheelCenter =
 {
     .data = gRouletteCenter_Gfx,
     .size = 0x800,
     .tag = GFXTAG_WHEEL_CENTER
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_WheelCenter =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_WheelCenter =
 {
     .tileTag = GFXTAG_WHEEL_CENTER,
     .paletteTag = PALTAG_BALL,
@@ -1788,7 +1786,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_WheelCenter =
     .callback = (SpriteCallback)sub_08143A68
 };
 
-ROULETTE_DATA static const struct OamData sOam_Shroomish =
+ALIGNED(1) static const struct OamData sOam_Shroomish =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1797,7 +1795,7 @@ ROULETTE_DATA static const struct OamData sOam_Shroomish =
     .priority = 2,
 };
 
-ROULETTE_DATA static const struct OamData sOam_Taillow =
+ALIGNED(1) static const struct OamData sOam_Taillow =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1806,14 +1804,14 @@ ROULETTE_DATA static const struct OamData sOam_Taillow =
     .priority = 2,
 };
 
-ROULETTE_DATA static const struct CompressedSpriteSheet sSpriteSheet_ShroomishTaillow =
+ALIGNED(1) static const struct CompressedSpriteSheet sSpriteSheet_ShroomishTaillow =
 {
     .data = sShroomishTaillow_Gfx,
     .size = 0xE00,
     .tag = GFXTAG_SHROOMISH_TAILLOW
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Shroomish[] =
+ALIGNED(1) static const union AnimCmd sAnim_Shroomish[] =
 {
     ANIMCMD_FRAME(0, 6),
     ANIMCMD_FRAME(16, 6),
@@ -1824,52 +1822,52 @@ ROULETTE_DATA static const union AnimCmd sAnim_Shroomish[] =
     ANIMCMD_JUMP(2)
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Taillow_WingDown_Left[] =
+ALIGNED(1) static const union AnimCmd sAnim_Taillow_WingDown_Left[] =
 {
     ANIMCMD_FRAME(80, 10),
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Taillow_WingDown_Right[] =
+ALIGNED(1) static const union AnimCmd sAnim_Taillow_WingDown_Right[] =
 {
     ANIMCMD_FRAME(80, 10, .hFlip = TRUE),
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Taillow_FlapSlow_Left[] =
+ALIGNED(1) static const union AnimCmd sAnim_Taillow_FlapSlow_Left[] =
 {
     ANIMCMD_FRAME(80, 20),
     ANIMCMD_FRAME(96, 20),
     ANIMCMD_JUMP(0)
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Taillow_FlapSlow_Right[] =
+ALIGNED(1) static const union AnimCmd sAnim_Taillow_FlapSlow_Right[] =
 {
     ANIMCMD_FRAME(80, 20, .hFlip = TRUE),
     ANIMCMD_FRAME(96, 20, .hFlip = TRUE),
     ANIMCMD_JUMP(0)
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Taillow_FlapFast_Left[] =
+ALIGNED(1) static const union AnimCmd sAnim_Taillow_FlapFast_Left[] =
 {
     ANIMCMD_FRAME(80, 10),
     ANIMCMD_FRAME(96, 10),
     ANIMCMD_JUMP(0)
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_Taillow_FlapFast_Right[] =
+ALIGNED(1) static const union AnimCmd sAnim_Taillow_FlapFast_Right[] =
 {
     ANIMCMD_FRAME(80, 10, .hFlip = TRUE),
     ANIMCMD_FRAME(96, 10, .hFlip = TRUE),
     ANIMCMD_JUMP(0)
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnims_Shroomish[] =
+ALIGNED(1) static const union AnimCmd *const sAnims_Shroomish[] =
 {
     sAnim_Shroomish
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnims_Taillow[] =
+ALIGNED(1) static const union AnimCmd *const sAnims_Taillow[] =
 {
     sAnim_Taillow_WingDown_Left,   // While gliding in
     sAnim_Taillow_WingDown_Right,
@@ -1879,7 +1877,7 @@ ROULETTE_DATA static const union AnimCmd *const sAnims_Taillow[] =
     sAnim_Taillow_FlapFast_Right
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Shroomish =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_Shroomish =
 {
     .tileTag = GFXTAG_SHROOMISH_TAILLOW,
     .paletteTag = PALTAG_SHROOMISH,
@@ -1890,7 +1888,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Shroomish =
     .callback = SpriteCallbackDummy
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Taillow =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_Taillow =
 {
     .tileTag = GFXTAG_SHROOMISH_TAILLOW,
     .paletteTag = PALTAG_TAILLOW,
@@ -1901,7 +1899,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_Taillow =
     .callback = (SpriteCallback)sub_08145360
 };
 
-ROULETTE_DATA static const struct OamData sOam_ShroomishBallShadow =
+ALIGNED(1) static const struct OamData sOam_ShroomishBallShadow =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1910,7 +1908,7 @@ ROULETTE_DATA static const struct OamData sOam_ShroomishBallShadow =
     .priority = 2,
 };
 
-ROULETTE_DATA static const struct OamData sOam_ShroomishShadow =
+ALIGNED(1) static const struct OamData sOam_ShroomishShadow =
 {
     .affineMode = ST_OAM_AFFINE_OFF,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1919,7 +1917,7 @@ ROULETTE_DATA static const struct OamData sOam_ShroomishShadow =
     .priority = 2,
 };
 
-ROULETTE_DATA static const struct OamData sOam_TaillowShadow =
+ALIGNED(1) static const struct OamData sOam_TaillowShadow =
 {
     .affineMode = ST_OAM_AFFINE_NORMAL,
     .objMode = ST_OAM_OBJ_NORMAL,
@@ -1928,21 +1926,21 @@ ROULETTE_DATA static const struct OamData sOam_TaillowShadow =
     .priority = 2,
 };
 
-ROULETTE_DATA static const struct CompressedSpriteSheet sSpriteSheet_Shadow =
+ALIGNED(1) static const struct CompressedSpriteSheet sSpriteSheet_Shadow =
 {
     .data = sShadow_Gfx,
     .size = 0x180,
     .tag = GFXTAG_SHADOW
 };
 
-ROULETTE_DATA static const union AffineAnimCmd sAffineAnim_Unused3[] =
+ALIGNED(1) static const union AffineAnimCmd sAffineAnim_Unused3[] =
 {
     AFFINEANIMCMD_FRAME(0x80, 0x80, 0, 0),
     AFFINEANIMCMD_FRAME(2,    2,    0, 60),
     AFFINEANIMCMD_END
 };
 
-ROULETTE_DATA static const union AffineAnimCmd sAffineAnim_TaillowShadow[] =
+ALIGNED(1) static const union AffineAnimCmd sAffineAnim_TaillowShadow[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(-2,    0x0,   0, 15),
@@ -1951,50 +1949,50 @@ ROULETTE_DATA static const union AffineAnimCmd sAffineAnim_TaillowShadow[] =
     AFFINEANIMCMD_END
 };
 
-ROULETTE_DATA static const union AffineAnimCmd *const sAffineAnims_Unused3[] =
+ALIGNED(1) static const union AffineAnimCmd *const sAffineAnims_Unused3[] =
 {
     sAffineAnim_Unused3
 };
 
-ROULETTE_DATA static const union AffineAnimCmd *const sAffineAnims_TaillowShadow[] =
+ALIGNED(1) static const union AffineAnimCmd *const sAffineAnims_TaillowShadow[] =
 {
     sAffineAnim_TaillowShadow
 };
 
-ROULETTE_DATA static const union AffineAnimCmd sAffineAnim_Unused4[] =
+ALIGNED(1) static const union AffineAnimCmd sAffineAnim_Unused4[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_END
 };
 
-ROULETTE_DATA static const union AffineAnimCmd *const sAffineAnims_Unused4[] =
+ALIGNED(1) static const union AffineAnimCmd *const sAffineAnims_Unused4[] =
 {
     sAffineAnim_Unused4
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_ShroomishBallShadow[] =
+ALIGNED(1) static const union AnimCmd sAnim_ShroomishBallShadow[] =
 {
     ANIMCMD_FRAME(0, 0),
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd sAnim_UnstickMonShadow[] =
+ALIGNED(1) static const union AnimCmd sAnim_UnstickMonShadow[] =
 {
     ANIMCMD_FRAME(4, 0),
     ANIMCMD_END
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnims_ShroomishBallShadow[] =
+ALIGNED(1) static const union AnimCmd *const sAnims_ShroomishBallShadow[] =
 {
     sAnim_ShroomishBallShadow
 };
 
-ROULETTE_DATA static const union AnimCmd *const sAnims_UnstickMonShadow[] =
+ALIGNED(1) static const union AnimCmd *const sAnims_UnstickMonShadow[] =
 {
     sAnim_UnstickMonShadow
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_ShroomishShadow[] =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_ShroomishShadow[] =
 {
     // Ball's shadow as it flies up
     {
@@ -2018,7 +2016,7 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_ShroomishShadow
     }
 };
 
-ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_TaillowShadow =
+ALIGNED(1) static const struct SpriteTemplate sSpriteTemplate_TaillowShadow =
 {
     .tileTag = GFXTAG_SHADOW,
     .paletteTag = PALTAG_SHADOW,
@@ -2029,13 +2027,13 @@ ROULETTE_DATA static const struct SpriteTemplate sSpriteTemplate_TaillowShadow =
     .callback = (SpriteCallback)sub_08145360
 };
 
-ROULETTE_DATA static const u8 sMultiplierAnimIds[5] = {0, 1, 2, 3, 4};
+ALIGNED(1) static const u8 sMultiplierAnimIds[5] = {0, 1, 2, 3, 4};
 
-ROULETTE_DATA static const s16 sShroomishShadowCoords[2][2] __attribute__((aligned(2))) = {{116, 44}, {116, 112}};
+ALIGNED(1) static const s16 sShroomishShadowCoords[2][2] __attribute__((aligned(2))) = {{116, 44}, {116, 112}};
 
-ROULETTE_DATA static const s16 sTaillowStartCoords[2][2] = {{256, 84}, {-16, 84}};
+ALIGNED(1) static const s16 sTaillowStartCoords[2][2] = {{256, 84}, {-16, 84}};
 
-ROULETTE_DATA static const u16 sShroomishShadowAlphas[] = {
+ALIGNED(1) static const u16 sShroomishShadowAlphas[] = {
     0x907,
     0x808,
     0x709,
@@ -2048,13 +2046,11 @@ ROULETTE_DATA static const u16 sShroomishShadowAlphas[] = {
     0x010,
 };
 
-ROULETTE_DATA static const u16 sShroomishScreenShakeOffsets[3][4] = {{-1, 0, 1, 0}, {-2, 0, 2, 0}, {-3, 0, 3, 0}};
+ALIGNED(1) static const u16 sShroomishScreenShakeOffsets[3][4] = {{-1, 0, 1, 0}, {-2, 0, 2, 0}, {-3, 0, 3, 0}};
 
-ROULETTE_DATA static const s8 sTaillowXMoveOffsets[2] = {-1, 1};
+ALIGNED(1) static const s8 sTaillowXMoveOffsets[2] = {-1, 1};
 
-ROULETTE_DATA static const s8 sTaillowYMoveOffsets[8][2] = {{2, 0}, {2, 0}, {2, -1}, {2, -1}, {2, -1}, {2, -1}, {2, -2}, {2, -2}};
-
-#undef ROULETTE_DATA
+ALIGNED(1) static const s8 sTaillowYMoveOffsets[8][2] = {{2, 0}, {2, 0}, {2, -1}, {2, -1}, {2, -1}, {2, -1}, {2, -2}, {2, -2}};
 
 __attribute__((naked)) void sub_08140300(void)
 {

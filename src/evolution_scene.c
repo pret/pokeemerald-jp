@@ -57,23 +57,31 @@ extern void sub_0814023C(void);
 #define sEvoStructPtr gUnknown_203A84C
 #define sBgAnimPal gUnknown_203A850
 
-#define EVOLUTION_SCENE_GRAPHICS __attribute__((section(".rodata.evolution_scene_graphics"), aligned(1)))
+ALIGNED(1) static const u16 sUnusedPal1[] = INCGFX_U16("graphics/evolution_scene/unused_1.pal", ".gbapal");
+ALIGNED(1) static const u32 sBgAnim_Gfx[] = INCGFX_U32("graphics/evolution_scene/bg.png", ".4bpp.lz");
+ALIGNED(1) static const u32 sBgAnim_Inner_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_inner.bin", ".lz");
+ALIGNED(1) static const u32 sBgAnim_Outer_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_outer.bin", ".lz");
+ALIGNED(1) static const u16 sBgAnim_Intro_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim_intro.pal", ".gbapal");
+ALIGNED(1) static const u16 sUnusedPal2[] = INCGFX_U16("graphics/evolution_scene/unused_2.pal", ".gbapal");
+ALIGNED(1) static const u16 sUnusedPal3[] = INCGFX_U16("graphics/evolution_scene/unused_3.pal", ".gbapal");
+ALIGNED(1) static const u16 sUnusedPal4[] = INCGFX_U16("graphics/evolution_scene/unused_4.pal", ".gbapal");
+ALIGNED(1) static const u16 sBgAnim_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim.pal", ".gbapal");
 
-EVOLUTION_SCENE_GRAPHICS static const u16 sUnusedPal1[] = INCGFX_U16("graphics/evolution_scene/unused_1.pal", ".gbapal");
-EVOLUTION_SCENE_GRAPHICS static const u32 sBgAnim_Gfx[] = INCGFX_U32("graphics/evolution_scene/bg.png", ".4bpp.lz");
-EVOLUTION_SCENE_GRAPHICS static const u32 sBgAnim_Inner_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_inner.bin", ".lz");
-EVOLUTION_SCENE_GRAPHICS static const u32 sBgAnim_Outer_Tilemap[] = INCGFX_U32("graphics/evolution_scene/bg_outer.bin", ".lz");
-EVOLUTION_SCENE_GRAPHICS static const u16 sBgAnim_Intro_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim_intro.pal", ".gbapal");
-EVOLUTION_SCENE_GRAPHICS static const u16 sUnusedPal2[] = INCGFX_U16("graphics/evolution_scene/unused_2.pal", ".gbapal");
-EVOLUTION_SCENE_GRAPHICS static const u16 sUnusedPal3[]  = INCGFX_U16("graphics/evolution_scene/unused_3.pal", ".gbapal");
-EVOLUTION_SCENE_GRAPHICS static const u16 sUnusedPal4[] = INCGFX_U16("graphics/evolution_scene/unused_4.pal", ".gbapal");
-EVOLUTION_SCENE_GRAPHICS static const u16 sBgAnim_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim.pal", ".gbapal");
+ALIGNED(1) const u8 gText_CommunicationStandby5[] = _("つうしんたいきちゅうです");
+ALIGNED(1) const u8 gText_UnusedColoredYesNo[] = _(
+    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}はい\n"
+    "いいえ");
+ALIGNED(1) const u8 gText_UnusedTextColors[] = _("{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}");
 
-#undef EVOLUTION_SCENE_GRAPHICS
+// The JP slots retain leading space glyphs and their six zero padding bytes.
+ALIGNED(1) const u8 gText_UnusedArrowPatterns[3][10] =
+{
+    _("▶\n　"),
+    _("　\n▶"),
+    _("　\n　"),
+};
 
-#define EVOLUTION_PALETTE_TABLES __attribute__((section(".rodata.evolution_scene_palette_tables"), aligned(1)))
-
-EVOLUTION_PALETTE_TABLES static const u8 sBgAnim_PaletteControl[][4] =
+ALIGNED(1) static const u8 sBgAnim_PaletteControl[][4] =
 {
     {  0, 12, 1, 6 },
     { 13, 36, 5, 2 },
@@ -81,7 +89,7 @@ EVOLUTION_PALETTE_TABLES static const u8 sBgAnim_PaletteControl[][4] =
     { 37, 49, 1, 6 },
 };
 
-EVOLUTION_PALETTE_TABLES static const u8 sBgAnim_PalIndexes[][16] = {
+ALIGNED(1) static const u8 sBgAnim_PalIndexes[][16] = {
     {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0 },
     {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  2,  0,  0 },
     {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  2,  3,  0,  0 },
@@ -133,8 +141,6 @@ EVOLUTION_PALETTE_TABLES static const u8 sBgAnim_PalIndexes[][16] = {
     {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0 },
     {  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0 }
 };
-
-#undef EVOLUTION_PALETTE_TABLES
 
 void BeginEvolutionScene(struct Pokemon *mon, u16 postEvoSpecies, bool8 canStopEvo, u8 partyId)
 {

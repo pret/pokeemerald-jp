@@ -1,11 +1,8 @@
 #include "global.h"
 #include "graphics.h"
 
-// JP byte-exact berry glitch fix graphics loader.
+#include "data/graphics/berry_fix.h"
 
-#define BERRY_FIX_GRAPHICS_DATA __attribute__((section(".rodata.berry_fix_graphics_data")))
-
-BERRY_FIX_GRAPHICS_DATA
 static const struct
 {
     const u32 *gfx;

@@ -7425,7 +7425,7 @@ enum {
     COLORID_NONE = 0xFF
 };
 
-static const struct BgTemplate sBgTemplates_ItemMenu[] __attribute__((section(".rodata.item_menu_data.sBgTemplates_ItemMenu"))) =
+static const struct BgTemplate sBgTemplates_ItemMenu[] =
 {
     {
         .bg = 0,
@@ -7456,7 +7456,7 @@ static const struct BgTemplate sBgTemplates_ItemMenu[] __attribute__((section(".
     },
 };
 
-static const struct ListMenuTemplate sItemListMenu __attribute__((section(".rodata.item_menu_data.sItemListMenu"))) =
+static const struct ListMenuTemplate sItemListMenu =
 {
     .items = NULL,
     .moveCursorFunc = (void (*)(s32, bool8, struct ListMenu *))BagMenu_MoveCursorCallback,
@@ -7478,7 +7478,7 @@ static const struct ListMenuTemplate sItemListMenu __attribute__((section(".roda
     .cursorKind = CURSOR_BLACK_ARROW
 };
 
-static const struct MenuAction sItemMenuActions[] __attribute__((section(".rodata.item_menu_data.sItemMenuActions"))) = {
+static const struct MenuAction sItemMenuActions[] = {
     [ACTION_USE]               = {gMenuText_Use,      {(TaskFunc)ItemMenu_UseOutOfBattle}},
     [ACTION_TOSS]              = {gMenuText_Toss,     {(TaskFunc)ItemMenu_Toss}},
     [ACTION_REGISTER]          = {gMenuText_Register, {(TaskFunc)ItemMenu_Register}},
@@ -7496,62 +7496,62 @@ static const struct MenuAction sItemMenuActions[] __attribute__((section(".rodat
     [ACTION_DUMMY]             = {gText_EmptyString2, {NULL}}
 };
 
-static const u8 sContextMenuItems_ItemsPocket[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_ItemsPocket"))) = {
+static const u8 sContextMenuItems_ItemsPocket[] = {
     ACTION_USE,         ACTION_GIVE,
     ACTION_TOSS,        ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_KeyItemsPocket[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_KeyItemsPocket"))) = {
+static const u8 sContextMenuItems_KeyItemsPocket[] = {
     ACTION_USE,         ACTION_REGISTER,
     ACTION_DUMMY,       ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_BallsPocket[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_BallsPocket"))) = {
+static const u8 sContextMenuItems_BallsPocket[] = {
     ACTION_GIVE,        ACTION_DUMMY,
     ACTION_TOSS,        ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_TmHmPocket[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_TmHmPocket"))) = {
+static const u8 sContextMenuItems_TmHmPocket[] = {
     ACTION_USE,         ACTION_GIVE,
     ACTION_DUMMY,       ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_BerriesPocket[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_BerriesPocket"))) = {
+static const u8 sContextMenuItems_BerriesPocket[] = {
     ACTION_CHECK_TAG,   ACTION_DUMMY,
     ACTION_USE,         ACTION_GIVE,
     ACTION_TOSS,        ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_BattleUse[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_BattleUse"))) = {
+static const u8 sContextMenuItems_BattleUse[] = {
     ACTION_BATTLE_USE,  ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_Give[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_Give"))) = {
+static const u8 sContextMenuItems_Give[] = {
     ACTION_GIVE,        ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_Cancel[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_Cancel"))) = {
+static const u8 sContextMenuItems_Cancel[] = {
     ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_BerryBlenderCrush[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_BerryBlenderCrush"))) = {
+static const u8 sContextMenuItems_BerryBlenderCrush[] = {
     ACTION_CONFIRM,     ACTION_CHECK_TAG,
     ACTION_DUMMY,       ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_Apprentice[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_Apprentice"))) = {
+static const u8 sContextMenuItems_Apprentice[] = {
     ACTION_SHOW,        ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_FavorLady[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_FavorLady"))) = {
+static const u8 sContextMenuItems_FavorLady[] = {
     ACTION_GIVE_FAVOR_LADY, ACTION_CANCEL
 };
 
-static const u8 sContextMenuItems_QuizLady[] __attribute__((section(".rodata.item_menu_data.sContextMenuItems_QuizLady"))) = {
+static const u8 sContextMenuItems_QuizLady[] = {
     ACTION_CONFIRM_QUIZ_LADY, ACTION_CANCEL
 };
 
-static const TaskFunc sContextMenuFuncs[] __attribute__((section(".rodata.item_menu_data.sContextMenuFuncs"))) = {
+static const TaskFunc sContextMenuFuncs[] = {
     [ITEMMENULOCATION_FIELD] =                  (TaskFunc)unknown_item_menu_type,
     [ITEMMENULOCATION_BATTLE] =                 (TaskFunc)unknown_item_menu_type,
     [ITEMMENULOCATION_PARTY] =                  (TaskFunc)item_menu_type_2,
@@ -7566,11 +7566,11 @@ static const TaskFunc sContextMenuFuncs[] __attribute__((section(".rodata.item_m
     [ITEMMENULOCATION_PCBOX] =                  (TaskFunc)item_menu_type_b
 };
 
-static const struct YesNoFuncTable sYesNoTossFunctions __attribute__((section(".rodata.item_menu_data.sYesNoTossFunctions"))) = {(TaskFunc)BagMenu_ConfirmToss, (TaskFunc)BagMenu_CancelToss};
+static const struct YesNoFuncTable sYesNoTossFunctions = {(TaskFunc)BagMenu_ConfirmToss, (TaskFunc)BagMenu_CancelToss};
 
-static const struct YesNoFuncTable sYesNoSellItemFunctions __attribute__((section(".rodata.item_menu_data.sYesNoSellItemFunctions"))) = {(TaskFunc)BagMenu_ConfirmSell, (TaskFunc)BagMenu_CancelSell};
+static const struct YesNoFuncTable sYesNoSellItemFunctions = {(TaskFunc)BagMenu_ConfirmSell, (TaskFunc)BagMenu_CancelSell};
 
-static const struct ScrollArrowsTemplate sBagScrollArrowsTemplate __attribute__((section(".rodata.item_menu_data.sBagScrollArrowsTemplate"))) = {
+static const struct ScrollArrowsTemplate sBagScrollArrowsTemplate = {
     .firstArrowType = SCROLL_ARROW_LEFT,
     .firstX = 28,
     .firstY = 16,
@@ -7584,11 +7584,11 @@ static const struct ScrollArrowsTemplate sBagScrollArrowsTemplate __attribute__(
     .palNum = 0,
 };
 
-static const u8 sRegisteredSelect_Gfx[] __attribute__((section(".rodata.item_menu_data.sRegisteredSelect_Gfx"))) = INCGFX_U8("graphics/bag/select_button.png", ".4bpp");
+static const u8 sRegisteredSelect_Gfx[] = INCGFX_U8("graphics/bag/select_button.png", ".4bpp");
 
-static const u8 sHmIcon_Gfx[] __attribute__((section(".rodata.item_menu_data.sHmIcon_Gfx"))) = INCGFX_U8("graphics/bag/hm_icon.png", ".4bpp");
+static const u8 sHmIcon_Gfx[] = INCGFX_U8("graphics/bag/hm_icon.png", ".4bpp");
 
-static const u8 sFontColorTable[][3] __attribute__((section(".rodata.item_menu_data.sFontColorTable"))) = {
+static const u8 sFontColorTable[][3] = {
                             // bgColor, textColor, shadowColor
     [COLORID_NORMAL]      = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,      TEXT_COLOR_LIGHT_GRAY},
     [COLORID_POCKET_NAME] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,      TEXT_COLOR_RED},
@@ -7597,7 +7597,7 @@ static const u8 sFontColorTable[][3] __attribute__((section(".rodata.item_menu_d
     [COLORID_TMHM_INFO]   = {TEXT_COLOR_TRANSPARENT, TEXT_DYNAMIC_COLOR_5,  TEXT_DYNAMIC_COLOR_1}
 };
 
-static const struct WindowTemplate sDefaultBagWindows[] __attribute__((section(".rodata.item_menu_data.sDefaultBagWindows"))) =
+static const struct WindowTemplate sDefaultBagWindows[] =
 {
     [WIN_ITEM_LIST] = {
         .bg = 0,
@@ -7656,7 +7656,7 @@ static const struct WindowTemplate sDefaultBagWindows[] __attribute__((section("
     DUMMY_WIN_TEMPLATE,
 };
 
-static const struct WindowTemplate sContextMenuWindowTemplates[] __attribute__((section(".rodata.item_menu_data.sContextMenuWindowTemplates"))) =
+static const struct WindowTemplate sContextMenuWindowTemplates[] =
 {
     [ITEMWIN_1x1] = {
         .bg = 1,

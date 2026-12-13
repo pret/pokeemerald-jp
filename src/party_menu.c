@@ -117,12 +117,7 @@ extern void AddTextPrinterParameterized3(u8 windowId, u8 fontId, u8 left, u8 top
 #include "task.h"
 #include "trade.h"
 
-#define TUTOR_DATA(name) __attribute__((section(".rodata.party_menu_tutor." #name)))
 #include "data/pokemon/tutor_learnsets.h"
-#define PARTY_LAYOUT_DATA(name) __attribute__((section(".rodata.party_menu_layouts." #name)))
-#define PARTY_ACTION_DATA(name) __attribute__((section(".rodata.party_menu_actions." #name)))
-#define PARTY_TMHM_DATA __attribute__((section(".rodata.party_menu_tmhm")))
-
 
 struct PartyMenuBox;
 

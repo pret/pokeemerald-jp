@@ -33,28 +33,27 @@ void PreEvoInvisible_PostEvoVisible_KillTask(u8 taskId);
 void PreEvoVisible_PostEvoInvisible_KillTask(u8 taskId);
 
 #define TAG_SPARKLE 1001
-#define EVO_SPARKLE_DATA __attribute__((section(".rodata.evolution_sparkle_data"), aligned(1)))
 
 static void SpriteCB_Sparkle_Dummy(struct Sprite *sprite)
 {
 }
 
-static const u16 sEvoSparkle_Pal[] EVO_SPARKLE_DATA = INCGFX_U16("graphics/misc/evo_sparkle.png", ".gbapal");
-static const u32 sEvoSparkle_Gfx[] EVO_SPARKLE_DATA = INCGFX_U32("graphics/misc/evo_sparkle.png", ".4bpp.lz");
+static const u16 sEvoSparkle_Pal[] ALIGNED(1) = INCGFX_U16("graphics/misc/evo_sparkle.png", ".gbapal");
+static const u32 sEvoSparkle_Gfx[] ALIGNED(1) = INCGFX_U32("graphics/misc/evo_sparkle.png", ".4bpp.lz");
 
-static const struct CompressedSpriteSheet sEvoSparkleSpriteSheets[] EVO_SPARKLE_DATA =
+static const struct CompressedSpriteSheet sEvoSparkleSpriteSheets[] ALIGNED(1) =
 {
     {sEvoSparkle_Gfx, 0x20, TAG_SPARKLE},
     {NULL, 0, 0},
 };
 
-static const struct SpritePalette sEvoSparkleSpritePals[] EVO_SPARKLE_DATA =
+static const struct SpritePalette sEvoSparkleSpritePals[] ALIGNED(1) =
 {
     {sEvoSparkle_Pal, TAG_SPARKLE},
     {NULL, 0},
 };
 
-static const struct OamData sOamData_EvoSparkle EVO_SPARKLE_DATA =
+static const struct OamData sOamData_EvoSparkle ALIGNED(1) =
 {
     .y = DISPLAY_HEIGHT,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -71,18 +70,18 @@ static const struct OamData sOamData_EvoSparkle EVO_SPARKLE_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sSpriteAnim_EvoSparkle[] EVO_SPARKLE_DATA =
+static const union AnimCmd sSpriteAnim_EvoSparkle[] ALIGNED(1) =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_EvoSparkle[] EVO_SPARKLE_DATA =
+static const union AnimCmd *const sSpriteAnimTable_EvoSparkle[] ALIGNED(1) =
 {
     sSpriteAnim_EvoSparkle,
 };
 
-static const struct SpriteTemplate sEvoSparkleSpriteTemplate EVO_SPARKLE_DATA =
+static const struct SpriteTemplate sEvoSparkleSpriteTemplate ALIGNED(1) =
 {
     .tileTag = TAG_SPARKLE,
     .paletteTag = TAG_SPARKLE,
@@ -93,13 +92,13 @@ static const struct SpriteTemplate sEvoSparkleSpriteTemplate EVO_SPARKLE_DATA =
     .callback = SpriteCB_Sparkle_Dummy,
 };
 
-static const u16 sEvoSparkleMatrices[] EVO_SPARKLE_DATA =
+static const u16 sEvoSparkleMatrices[] ALIGNED(1) =
 {
     0x3C0, 0x380, 0x340, 0x300, 0x2C0, 0x280,
     0x240, 0x200, 0x1C0, 0x180, 0x140, 0x100,
 };
 
-static const s16 sUnused[] EVO_SPARKLE_DATA =
+static const s16 sUnused[] ALIGNED(1) =
 {
     -4, 0x10,
     -3, 0x30,

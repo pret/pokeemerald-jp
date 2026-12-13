@@ -17,19 +17,7 @@
 #include "constants/species.h"
 #include "constants/trainers.h"
 
-#define BATTLE_FRONTIER_HELD_ITEMS_DATA __attribute__((section(".rodata.battle_frontier_held_items_data")))
-#define BATTLE_FRONTIER_TRAINER_MONS_DATA __attribute__((section(".rodata.battle_frontier_trainer_mons_data")))
-#define BATTLE_FRONTIER_TRAINERS_DATA __attribute__((section(".rodata.battle_frontier_trainers_data")))
-#define BATTLE_FRONTIER_MONS_DATA __attribute__((section(".rodata.battle_frontier_mons_data")))
-#define BATTLE_FRONTIER_TRAINER_GFX_DATA __attribute__((section(".rodata.battle_frontier_trainer_gfx_data")))
-#define BATTLE_FRONTIER_RUBY_FACILITY_CLASS_DATA __attribute__((section(".rodata.battle_frontier_ruby_facility_class_data")))
-#define BATTLE_TOWER_PARTNER_TEXT_DATA __attribute__((section(".rodata.battle_tower_partner_text_data")))
-#define BATTLE_TOWER_STEVEN_MONS_DATA __attribute__((section(".rodata.battle_tower_steven_mons_data")))
-#define BATTLE_TOWER_BATTLE_TENT_DATA __attribute__((section(".rodata.battle_tower_battle_tent_data")))
-#define BATTLE_TOWER_FUNCS_DATA __attribute__((section(".rodata.battle_tower_funcs_data")))
-#define BATTLE_TOWER_SMALL_DATA __attribute__((section(".rodata.battle_tower_small_data")))
-
-const u16 gBattleFrontierHeldItems[] BATTLE_FRONTIER_HELD_ITEMS_DATA =
+const u16 gBattleFrontierHeldItems[] =
 {
     [BATTLE_FRONTIER_ITEM_NONE]           = ITEM_NONE,
     [BATTLE_FRONTIER_ITEM_KINGS_ROCK]     = ITEM_KINGS_ROCK,
@@ -99,13 +87,13 @@ const u16 gBattleFrontierHeldItems[] BATTLE_FRONTIER_HELD_ITEMS_DATA =
 #include "data/battle_frontier/battle_frontier_trainer_mons.h"
 
 // The original trainer-mon lists are followed by two explicit alignment bytes.
-static const u8 sBattleFrontierTrainerMonsPadding[2] BATTLE_FRONTIER_TRAINER_MONS_DATA = {0};
+static const u8 sBattleFrontierTrainerMonsPadding[2] = {0};
 
 #include "data/battle_frontier/battle_frontier_trainers.h"
 
 #include "data/battle_frontier/battle_frontier_mons.h"
 
-const u8 gTowerMaleFacilityClasses[30] BATTLE_FRONTIER_TRAINER_GFX_DATA =
+const u8 gTowerMaleFacilityClasses[30] =
 {
     FACILITY_CLASS_RUIN_MANIAC,
     FACILITY_CLASS_TUBER_M,
@@ -139,7 +127,7 @@ const u8 gTowerMaleFacilityClasses[30] BATTLE_FRONTIER_TRAINER_GFX_DATA =
     FACILITY_CLASS_HIKER
 };
 
-const u8 gTowerFemaleFacilityClasses[20] BATTLE_FRONTIER_TRAINER_GFX_DATA =
+const u8 gTowerFemaleFacilityClasses[20] =
 {
     FACILITY_CLASS_AROMA_LADY,
     FACILITY_CLASS_TUBER_F,
@@ -163,7 +151,7 @@ const u8 gTowerFemaleFacilityClasses[20] BATTLE_FRONTIER_TRAINER_GFX_DATA =
     FACILITY_CLASS_LASS
 };
 
-const u8 gTowerMaleTrainerGfxIds[30] BATTLE_FRONTIER_TRAINER_GFX_DATA =
+const u8 gTowerMaleTrainerGfxIds[30] =
 {
     OBJ_EVENT_GFX_HIKER,
     OBJ_EVENT_GFX_TUBER_M,
@@ -197,7 +185,7 @@ const u8 gTowerMaleTrainerGfxIds[30] BATTLE_FRONTIER_TRAINER_GFX_DATA =
     OBJ_EVENT_GFX_HIKER
 };
 
-const u8 gTowerFemaleTrainerGfxIds[20] BATTLE_FRONTIER_TRAINER_GFX_DATA =
+const u8 gTowerFemaleTrainerGfxIds[20] =
 {
     OBJ_EVENT_GFX_WOMAN_2,
     OBJ_EVENT_GFX_TUBER_F,
@@ -222,7 +210,7 @@ const u8 gTowerFemaleTrainerGfxIds[20] BATTLE_FRONTIER_TRAINER_GFX_DATA =
 };
 
 // Excludes the unused RS_FACILITY_CLASS_BOARDER_1 and _2.
-static const u8 sRubyFacilityClassToEmerald[RS_FACILITY_CLASSES_COUNT - 2][2] BATTLE_FRONTIER_RUBY_FACILITY_CLASS_DATA =
+static const u8 sRubyFacilityClassToEmerald[RS_FACILITY_CLASSES_COUNT - 2][2] =
 {
     {RS_FACILITY_CLASS_AQUA_LEADER_ARCHIE, FACILITY_CLASS_AQUA_LEADER_ARCHIE},
     {RS_FACILITY_CLASS_AQUA_GRUNT_M, FACILITY_CLASS_AQUA_GRUNT_M},
@@ -301,77 +289,6 @@ static const u8 sRubyFacilityClassToEmerald[RS_FACILITY_CLASSES_COUNT - 2][2] BA
     {RS_FACILITY_CLASS_SIS_AND_BRO, FACILITY_CLASS_SIS_AND_BRO},
 };
 
-static const u32 sWinStreakFlags[][2] BATTLE_TOWER_SMALL_DATA =
-{
-    {STREAK_TOWER_SINGLES_50,     STREAK_TOWER_SINGLES_OPEN},
-    {STREAK_TOWER_DOUBLES_50,     STREAK_TOWER_DOUBLES_OPEN},
-    {STREAK_TOWER_MULTIS_50,      STREAK_TOWER_MULTIS_OPEN},
-    {STREAK_TOWER_LINK_MULTIS_50, STREAK_TOWER_LINK_MULTIS_OPEN},
-};
-
-static const u32 sWinStreakMasks[][2] BATTLE_TOWER_SMALL_DATA =
-{
-    {~(STREAK_TOWER_SINGLES_50),     ~(STREAK_TOWER_SINGLES_OPEN)},
-    {~(STREAK_TOWER_DOUBLES_50),     ~(STREAK_TOWER_DOUBLES_OPEN)},
-    {~(STREAK_TOWER_MULTIS_50),      ~(STREAK_TOWER_MULTIS_OPEN)},
-    {~(STREAK_TOWER_LINK_MULTIS_50), ~(STREAK_TOWER_LINK_MULTIS_OPEN)},
-};
-
-// The challenge number at which an Apprentice can appear, by answered-question count.
-static const u8 sApprenticeChallengeThreshold[MAX_APPRENTICE_QUESTIONS] BATTLE_TOWER_SMALL_DATA =
-{
-    1, 2, 3, 4, 5, 8, 9, 10, 11, 12
-};
-
-// The JP build shares this physical table for the tower party-size lookup.
-static const u8 sBattleTowerPartySizes2[] BATTLE_TOWER_SMALL_DATA =
-{
-    [FRONTIER_MODE_SINGLES]     = FRONTIER_PARTY_SIZE,
-    [FRONTIER_MODE_DOUBLES]     = FRONTIER_DOUBLES_PARTY_SIZE,
-    [FRONTIER_MODE_MULTIS]      = FRONTIER_MULTI_PARTY_SIZE,
-    [FRONTIER_MODE_LINK_MULTIS] = FRONTIER_MULTI_PARTY_SIZE,
-};
-
-static const u16 sFrontierTrainerIdRanges[][2] BATTLE_TOWER_SMALL_DATA =
-{
-    {FRONTIER_TRAINER_BRADY,   FRONTIER_TRAINER_JILL},
-    {FRONTIER_TRAINER_TREVIN,  FRONTIER_TRAINER_CHLOE},
-    {FRONTIER_TRAINER_ERIK,    FRONTIER_TRAINER_SOFIA},
-    {FRONTIER_TRAINER_NORTON,  FRONTIER_TRAINER_JAZLYN},
-    {FRONTIER_TRAINER_BRADEN,  FRONTIER_TRAINER_ALISON},
-    {FRONTIER_TRAINER_ZACHERY, FRONTIER_TRAINER_LAMAR},
-    {FRONTIER_TRAINER_HANK,    FRONTIER_TRAINER_TESS},
-    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_GRETEL},
-};
-
-static const u16 sFrontierTrainerIdRangesHard[][2] BATTLE_TOWER_SMALL_DATA =
-{
-    {FRONTIER_TRAINER_ERIK,    FRONTIER_TRAINER_CHLOE},
-    {FRONTIER_TRAINER_NORTON,  FRONTIER_TRAINER_SOFIA},
-    {FRONTIER_TRAINER_BRADEN,  FRONTIER_TRAINER_JAZLYN},
-    {FRONTIER_TRAINER_ZACHERY, FRONTIER_TRAINER_ALISON},
-    {FRONTIER_TRAINER_HANK,    FRONTIER_TRAINER_LAMAR},
-    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_TESS},
-    {FRONTIER_TRAINER_LEON,    FRONTIER_TRAINER_RAUL},
-    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_GRETEL},
-};
-
-// Unused data retained in its original contiguous position.
-static const u16 sUnused[] BATTLE_TOWER_SMALL_DATA = {179, 141, 200, 183};
-
-// Easy Chat IDs are JP-specific; retain their exact encoded group/index pairs.
-static const u16 sRecordTrainerSpeechWon[] BATTLE_TOWER_SMALL_DATA =
-{
-    EC_WORD(9, 60), EC_WORD(6, 1), EC_EMPTY_WORD,
-    EC_WORD(3, 7), EC_WORD(3, 7), EC_WORD(6, 1)
-};
-
-static const u16 sRecordTrainerSpeechLost[] BATTLE_TOWER_SMALL_DATA =
-{
-    EC_WORD(9, 27), EC_WORD(6, 6), EC_EMPTY_WORD,
-    EC_WORD(3, 48), EC_WORD(9, 31), EC_WORD(6, 6)
-};
-
 #define PARTNER_TEXTS(name)                                             \
     BattleFrontier_BattleTowerMultiPartnerRoom_Text_##name##Intro,      \
     BattleFrontier_BattleTowerMultiPartnerRoom_Text_##name##Mon1,       \
@@ -379,332 +296,332 @@ static const u16 sRecordTrainerSpeechLost[] BATTLE_TOWER_SMALL_DATA =
     BattleFrontier_BattleTowerMultiPartnerRoom_Text_##name##Accept,     \
     BattleFrontier_BattleTowerMultiPartnerRoom_Text_##name##Reject
 
-static const u8 *const sPartnerApprenticeTexts1[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts1[] =
 {
     PARTNER_TEXTS(Apprentice1)
 };
 
-static const u8 *const sPartnerApprenticeTexts2[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts2[] =
 {
     PARTNER_TEXTS(Apprentice2)
 };
 
-static const u8 *const sPartnerApprenticeTexts3[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts3[] =
 {
     PARTNER_TEXTS(Apprentice3)
 };
 
-static const u8 *const sPartnerApprenticeTexts4[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts4[] =
 {
     PARTNER_TEXTS(Apprentice4)
 };
 
-static const u8 *const sPartnerApprenticeTexts5[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts5[] =
 {
     PARTNER_TEXTS(Apprentice5)
 };
 
-static const u8 *const sPartnerApprenticeTexts6[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts6[] =
 {
      PARTNER_TEXTS(Apprentice6)
 };
 
-static const u8 *const sPartnerApprenticeTexts7[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts7[] =
 {
      PARTNER_TEXTS(Apprentice7)
 };
 
-static const u8 *const sPartnerApprenticeTexts8[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts8[] =
 {
      PARTNER_TEXTS(Apprentice8)
 };
 
-static const u8 *const sPartnerApprenticeTexts9[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts9[] =
 {
      PARTNER_TEXTS(Apprentice9)
 };
 
-static const u8 *const sPartnerApprenticeTexts10[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts10[] =
 {
      PARTNER_TEXTS(Apprentice10)
 };
 
-static const u8 *const sPartnerApprenticeTexts11[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts11[] =
 {
      PARTNER_TEXTS(Apprentice11)
 };
 
-static const u8 *const sPartnerApprenticeTexts12[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts12[] =
 {
      PARTNER_TEXTS(Apprentice12)
 };
 
-static const u8 *const sPartnerApprenticeTexts13[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts13[] =
 {
      PARTNER_TEXTS(Apprentice13)
 };
 
-static const u8 *const sPartnerApprenticeTexts14[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts14[] =
 {
      PARTNER_TEXTS(Apprentice14)
 };
 
-static const u8 *const sPartnerApprenticeTexts15[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts15[] =
 {
      PARTNER_TEXTS(Apprentice15)
 };
 
-static const u8 *const sPartnerApprenticeTexts16[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerApprenticeTexts16[] =
 {
      PARTNER_TEXTS(Apprentice16)
 };
 
-static const u8 *const sPartnerTextsLass[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsLass[] =
 {
     PARTNER_TEXTS(Lass)
 };
 
-static const u8 *const sPartnerTextsYoungster[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsYoungster[] =
 {
     PARTNER_TEXTS(Youngster)
 };
 
-static const u8 *const sPartnerTextsHiker[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsHiker[] =
 {
     PARTNER_TEXTS(Hiker)
 };
 
-static const u8 *const sPartnerTextsBeauty[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsBeauty[] =
 {
     PARTNER_TEXTS(Beauty)
 };
 
-static const u8 *const sPartnerTextsFisherman[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsFisherman[] =
 {
     PARTNER_TEXTS(Fisherman)
 };
 
-static const u8 *const sPartnerTextsLady[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsLady[] =
 {
     PARTNER_TEXTS(Lady)
 };
 
-static const u8 *const sPartnerTextsCyclingTriathleteF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsCyclingTriathleteF[] =
 {
     PARTNER_TEXTS(CyclingTriathleteF)
 };
 
-static const u8 *const sPartnerTextsBugCatcher[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsBugCatcher[] =
 {
     PARTNER_TEXTS(BugCatcher)
 };
 
-static const u8 *const sPartnerTextsSchoolKidM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsSchoolKidM[] =
 {
     PARTNER_TEXTS(SchoolKidM)
 };
 
-static const u8 *const sPartnerTextsRichBoy[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsRichBoy[] =
 {
     PARTNER_TEXTS(RichBoy)
 };
 
-static const u8 *const sPartnerTextsBlackBelt[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsBlackBelt[] =
 {
     PARTNER_TEXTS(BlackBelt)
 };
 
-static const u8 *const sPartnerTextsTuberF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsTuberF[] =
 {
     PARTNER_TEXTS(TuberF)
 };
 
-static const u8 *const sPartnerTextsHexManiac[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsHexManiac[] =
 {
     PARTNER_TEXTS(HexManiac)
 };
 
-static const u8 *const sPartnerTextsPkmnBreederM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPkmnBreederM[] =
 {
     PARTNER_TEXTS(PkmnBreederM)
 };
 
-static const u8 *const sPartnerTextsRunningTriathleteF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsRunningTriathleteF[] =
 {
     PARTNER_TEXTS(RunningTriathleteF)
 };
 
-static const u8 *const sPartnerTextsRunningTriathleteM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsRunningTriathleteM[] =
 {
     PARTNER_TEXTS(RunningTriathleteM)
 };
 
-static const u8 *const sPartnerTextsBattleGirl[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsBattleGirl[] =
 {
     PARTNER_TEXTS(BattleGirl)
 };
 
-static const u8 *const sPartnerTextsCyclingTriathleteM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsCyclingTriathleteM[] =
 {
     PARTNER_TEXTS(CyclingTriathleteM)
 };
 
-static const u8 *const sPartnerTextsTuberM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsTuberM[] =
 {
     PARTNER_TEXTS(TuberM)
 };
 
-static const u8 *const sPartnerTextsGuitarist[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsGuitarist[] =
 {
     PARTNER_TEXTS(Guitarist)
 };
 
-static const u8 *const sPartnerTextsGentleman[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsGentleman[] =
 {
     PARTNER_TEXTS(Gentleman)
 };
 
-static const u8 *const sPartnerTextsPokefanM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPokefanM[] =
 {
     PARTNER_TEXTS(PokefanM)
 };
 
-static const u8 *const sPartnerTextsExpertM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsExpertM[] =
 {
     PARTNER_TEXTS(ExpertM)
 };
 
-static const u8 *const sPartnerTextsExpertF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsExpertF[] =
 {
     PARTNER_TEXTS(ExpertF)
 };
 
-static const u8 *const sPartnerTextsDragonTamer[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsDragonTamer[] =
 {
     PARTNER_TEXTS(DragonTamer)
 };
 
-static const u8 *const sPartnerTextsBirdKeeper[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsBirdKeeper[] =
 {
     PARTNER_TEXTS(BirdKeeper)
 };
 
-static const u8 *const sPartnerTextsNinjaBoy[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsNinjaBoy[] =
 {
     PARTNER_TEXTS(NinjaBoy)
 };
 
-static const u8 *const sPartnerTextsParasolLady[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsParasolLady[] =
 {
     PARTNER_TEXTS(ParasolLady)
 };
 
-static const u8 *const sPartnerTextsBugManiac[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsBugManiac[] =
 {
     PARTNER_TEXTS(BugManiac)
 };
 
-static const u8 *const sPartnerTextsSailor[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsSailor[] =
 {
     PARTNER_TEXTS(Sailor)
 };
 
-static const u8 *const sPartnerTextsCollector[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsCollector[] =
 {
     PARTNER_TEXTS(Collector)
 };
 
-static const u8 *const sPartnerTextsPkmnRangerM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPkmnRangerM[] =
 {
     PARTNER_TEXTS(PkmnRangerM)
 };
 
-static const u8 *const sPartnerTextsPkmnRangerF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPkmnRangerF[] =
 {
     PARTNER_TEXTS(PkmnRangerF)
 };
 
-static const u8 *const sPartnerTextsAromaLady[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsAromaLady[] =
 {
     PARTNER_TEXTS(AromaLady)
 };
 
-static const u8 *const sPartnerTextsRuinManiac[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsRuinManiac[] =
 {
     PARTNER_TEXTS(RuinManiac)
 };
 
-static const u8 *const sPartnerTextsCoolTrainerM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsCoolTrainerM[] =
 {
     PARTNER_TEXTS(CoolTrainerM)
 };
 
-static const u8 *const sPartnerTextsCoolTrainerF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsCoolTrainerF[] =
 {
     PARTNER_TEXTS(CoolTrainerF)
 };
 
-static const u8 *const sPartnerTextsPokemaniac[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPokemaniac[] =
 {
     PARTNER_TEXTS(Pokemaniac)
 };
 
-static const u8 *const sPartnerTextsKindler[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsKindler[] =
 {
     PARTNER_TEXTS(Kindler)
 };
 
-static const u8 *const sPartnerTextsCamper[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsCamper[] =
 {
     PARTNER_TEXTS(Camper)
 };
 
-static const u8 *const sPartnerTextsPicnicker[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPicnicker[] =
 {
     PARTNER_TEXTS(Picnicker)
 };
 
-static const u8 *const sPartnerTextsPsychicM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPsychicM[] =
 {
     PARTNER_TEXTS(PsychicM)
 };
 
-static const u8 *const sPartnerTextsPsychicF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPsychicF[] =
 {
     PARTNER_TEXTS(PsychicF)
 };
 
-static const u8 *const sPartnerTextsSchoolKidF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsSchoolKidF[] =
 {
     PARTNER_TEXTS(SchoolKidF)
 };
 
-static const u8 *const sPartnerTextsPkmnBreederF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPkmnBreederF[] =
 {
     PARTNER_TEXTS(PkmnBreederF)
 };
 
-static const u8 *const sPartnerTextsPokefanF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsPokefanF[] =
 {
     PARTNER_TEXTS(PokefanF)
 };
 
-static const u8 *const sPartnerTextsSwimmerF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsSwimmerF[] =
 {
     PARTNER_TEXTS(SwimmerF)
 };
 
-static const u8 *const sPartnerTextsSwimmingTriathleteM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsSwimmingTriathleteM[] =
 {
     PARTNER_TEXTS(SwimmingTriathleteM)
 };
 
-static const u8 *const sPartnerTextsSwimmingTriathleteF[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsSwimmingTriathleteF[] =
 {
     PARTNER_TEXTS(SwimmingTriathleteF)
 };
 
-static const u8 *const sPartnerTextsSwimmerM[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const sPartnerTextsSwimmerM[] =
 {
     PARTNER_TEXTS(SwimmerM)
 };
@@ -713,7 +630,7 @@ struct
 {
     u32 facilityClass;
     const u8 *const *strings;
-} static const sPartnerTrainerTextTables[] BATTLE_TOWER_PARTNER_TEXT_DATA =
+} static const sPartnerTrainerTextTables[] =
 {
     {FACILITY_CLASS_LASS,                  sPartnerTextsLass},
     {FACILITY_CLASS_YOUNGSTER,             sPartnerTextsYoungster},
@@ -767,7 +684,7 @@ struct
     {FACILITY_CLASS_SWIMMER_M,             sPartnerTextsSwimmerM}
 };
 
-static const u8 *const *const sPartnerApprenticeTextTables[NUM_APPRENTICES] BATTLE_TOWER_PARTNER_TEXT_DATA =
+static const u8 *const *const sPartnerApprenticeTextTables[NUM_APPRENTICES] =
 {
     sPartnerApprenticeTexts1,
     sPartnerApprenticeTexts2,
@@ -809,7 +726,7 @@ void sub_08164CE4(void);
 
 // Entries use the standard Battle Tower function IDs while retaining JP function
 // symbols until their corresponding naked functions are fully named.
-static void (*const sBattleTowerFuncs[])(void) BATTLE_TOWER_FUNCS_DATA =
+static void (*const sBattleTowerFuncs[])(void) =
 {
     [BATTLE_TOWER_FUNC_INIT]                = sub_08161EA8,
     [BATTLE_TOWER_FUNC_GET_DATA]            = sub_08161F68,
@@ -827,6 +744,77 @@ static void (*const sBattleTowerFuncs[])(void) BATTLE_TOWER_FUNCS_DATA =
     [BATTLE_TOWER_FUNC_TRY_CLOSE_LINK]      = sub_08164CAC,
     [BATTLE_TOWER_FUNC_SET_PARTNER_GFX]     = sub_08164CC4,
     [BATTLE_TOWER_FUNC_SET_INTERVIEW_DATA]  = sub_08164CE4,
+};
+
+static const u32 sWinStreakFlags[][2] =
+{
+    {STREAK_TOWER_SINGLES_50,     STREAK_TOWER_SINGLES_OPEN},
+    {STREAK_TOWER_DOUBLES_50,     STREAK_TOWER_DOUBLES_OPEN},
+    {STREAK_TOWER_MULTIS_50,      STREAK_TOWER_MULTIS_OPEN},
+    {STREAK_TOWER_LINK_MULTIS_50, STREAK_TOWER_LINK_MULTIS_OPEN},
+};
+
+static const u32 sWinStreakMasks[][2] =
+{
+    {~(STREAK_TOWER_SINGLES_50),     ~(STREAK_TOWER_SINGLES_OPEN)},
+    {~(STREAK_TOWER_DOUBLES_50),     ~(STREAK_TOWER_DOUBLES_OPEN)},
+    {~(STREAK_TOWER_MULTIS_50),      ~(STREAK_TOWER_MULTIS_OPEN)},
+    {~(STREAK_TOWER_LINK_MULTIS_50), ~(STREAK_TOWER_LINK_MULTIS_OPEN)},
+};
+
+// The challenge number at which an Apprentice can appear, by answered-question count.
+static const u8 sApprenticeChallengeThreshold[MAX_APPRENTICE_QUESTIONS] =
+{
+    1, 2, 3, 4, 5, 8, 9, 10, 11, 12
+};
+
+// The JP build shares this physical table for the tower party-size lookup.
+static const u8 sBattleTowerPartySizes2[] =
+{
+    [FRONTIER_MODE_SINGLES]     = FRONTIER_PARTY_SIZE,
+    [FRONTIER_MODE_DOUBLES]     = FRONTIER_DOUBLES_PARTY_SIZE,
+    [FRONTIER_MODE_MULTIS]      = FRONTIER_MULTI_PARTY_SIZE,
+    [FRONTIER_MODE_LINK_MULTIS] = FRONTIER_MULTI_PARTY_SIZE,
+};
+
+static const u16 sFrontierTrainerIdRanges[][2] =
+{
+    {FRONTIER_TRAINER_BRADY,   FRONTIER_TRAINER_JILL},
+    {FRONTIER_TRAINER_TREVIN,  FRONTIER_TRAINER_CHLOE},
+    {FRONTIER_TRAINER_ERIK,    FRONTIER_TRAINER_SOFIA},
+    {FRONTIER_TRAINER_NORTON,  FRONTIER_TRAINER_JAZLYN},
+    {FRONTIER_TRAINER_BRADEN,  FRONTIER_TRAINER_ALISON},
+    {FRONTIER_TRAINER_ZACHERY, FRONTIER_TRAINER_LAMAR},
+    {FRONTIER_TRAINER_HANK,    FRONTIER_TRAINER_TESS},
+    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_GRETEL},
+};
+
+static const u16 sFrontierTrainerIdRangesHard[][2] =
+{
+    {FRONTIER_TRAINER_ERIK,    FRONTIER_TRAINER_CHLOE},
+    {FRONTIER_TRAINER_NORTON,  FRONTIER_TRAINER_SOFIA},
+    {FRONTIER_TRAINER_BRADEN,  FRONTIER_TRAINER_JAZLYN},
+    {FRONTIER_TRAINER_ZACHERY, FRONTIER_TRAINER_ALISON},
+    {FRONTIER_TRAINER_HANK,    FRONTIER_TRAINER_LAMAR},
+    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_TESS},
+    {FRONTIER_TRAINER_LEON,    FRONTIER_TRAINER_RAUL},
+    {FRONTIER_TRAINER_JAXON,   FRONTIER_TRAINER_GRETEL},
+};
+
+// Unused data retained in its original contiguous position.
+static const u16 sUnused[] = {179, 141, 200, 183};
+
+// Easy Chat IDs are JP-specific; retain their exact encoded group/index pairs.
+static const u16 sRecordTrainerSpeechWon[] =
+{
+    EC_WORD(9, 60), EC_WORD(6, 1), EC_EMPTY_WORD,
+    EC_WORD(3, 7), EC_WORD(3, 7), EC_WORD(6, 1)
+};
+
+static const u16 sRecordTrainerSpeechLost[] =
+{
+    EC_WORD(9, 27), EC_WORD(6, 6), EC_EMPTY_WORD,
+    EC_WORD(3, 48), EC_WORD(9, 31), EC_WORD(6, 6)
 };
 
 __attribute__((naked)) void CallBattleTowerFunc(void)

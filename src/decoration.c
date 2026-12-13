@@ -13,7 +13,6 @@
 #include "constants/event_objects.h"
 #include "constants/metatile_labels.h"
 
-#define DECORATION_DATA __attribute__((section(".rodata.decoration_data")))
 #define PLACE_DECORATION_SELECTOR_TAG 0x0BE5
 #define PLACE_DECORATION_PLAYER_TAG 0x0008
 
@@ -65,7 +64,7 @@ void sub_0812A378(struct Sprite *sprite);
 #include "data/decoration/description.h"
 #include "data/decoration/header.h"
 
-DECORATION_DATA static const u8 *const sDecorationCategoryNames[] =
+static const u8 *const sDecorationCategoryNames[] =
 {
     gText_Desk,
     gText_Chair,
@@ -77,7 +76,7 @@ DECORATION_DATA static const u8 *const sDecorationCategoryNames[] =
     gText_Cushion
 };
 
-DECORATION_DATA static const struct MenuAction sDecorationMainMenuActions[] =
+static const struct MenuAction sDecorationMainMenuActions[] =
 {
     {
         .text = gText_Decorate,
@@ -97,7 +96,7 @@ DECORATION_DATA static const struct MenuAction sDecorationMainMenuActions[] =
     },
 };
 
-DECORATION_DATA static const u8 *const sSecretBasePCMenuItemDescriptions[] =
+static const u8 *const sSecretBasePCMenuItemDescriptions[] =
 {
     gText_PutOutSelectedDecorItem,
     gText_StoreChosenDecorInPC,
@@ -105,14 +104,14 @@ DECORATION_DATA static const u8 *const sSecretBasePCMenuItemDescriptions[] =
     gText_GoBackPrevMenu
 };
 
-DECORATION_DATA static const TaskFunc sSecretBasePC_SelectedDecorationActions[][2] =
+static const TaskFunc sSecretBasePC_SelectedDecorationActions[][2] =
 {
    { sub_08127F3C, sub_08127A3C },
    { sub_0812A3E0,  sub_08127A3C },
    { DecorationItemsMenuAction_Trade,        sub_08127A3C },
 };
 
-DECORATION_DATA static const struct WindowTemplate sDecorationWindowTemplates[WINDOW_COUNT] =
+static const struct WindowTemplate sDecorationWindowTemplates[WINDOW_COUNT] =
 {
     {
         .bg = 0,
@@ -152,9 +151,9 @@ DECORATION_DATA static const struct WindowTemplate sDecorationWindowTemplates[WI
     },
 };
 
-DECORATION_DATA static const u16 sDecorationMenuPalette[] = INCGFX_U16("graphics/decorations/decoration_menu.pal", ".gbapal");
+static const u16 sDecorationMenuPalette[] = INCGFX_U16("graphics/decorations/decoration_menu.pal", ".gbapal");
 
-DECORATION_DATA static const struct ListMenuTemplate sDecorationItemsListMenuTemplate =
+static const struct ListMenuTemplate sDecorationItemsListMenuTemplate =
 {
     .items = NULL,
     .moveCursorFunc = DecorationItemsMenu_OnCursorMove,
@@ -179,7 +178,7 @@ DECORATION_DATA static const struct ListMenuTemplate sDecorationItemsListMenuTem
 #include "data/decoration/icon.h"
 #include "data/decoration/tilemaps.h"
 
-DECORATION_DATA static const struct {
+static const struct {
     u8 shape;
     u8 size;
     u8 cameraX;
@@ -198,21 +197,21 @@ DECORATION_DATA static const struct {
     [DECORSHAPE_3x2] = {SPRITE_SHAPE(64x32), SPRITE_SIZE(64x32), 144, 70},
 };
 
-DECORATION_DATA static const union AnimCmd sDecorSelectorAnimCmd0[] =
+static const union AnimCmd sDecorSelectorAnimCmd0[] =
 {
     ANIMCMD_FRAME(0, 0, FALSE, FALSE),
     ANIMCMD_END
 };
 
-DECORATION_DATA static const union AnimCmd *const sDecorSelectorAnimCmds[] = { sDecorSelectorAnimCmd0 };
+static const union AnimCmd *const sDecorSelectorAnimCmds[] = { sDecorSelectorAnimCmd0 };
 
-DECORATION_DATA static const struct SpriteFrameImage sDecorSelectorSpriteFrameImages =
+static const struct SpriteFrameImage sDecorSelectorSpriteFrameImages =
 {
     .data = (const u8 *)&gUnknown_2039E5C.image,
     .size = 0x800,
 };
 
-DECORATION_DATA static const struct SpriteTemplate sDecorationSelectorSpriteTemplate =
+static const struct SpriteTemplate sDecorationSelectorSpriteTemplate =
 {
     TAG_NONE,
     PLACE_DECORATION_SELECTOR_TAG,
@@ -223,7 +222,7 @@ DECORATION_DATA static const struct SpriteTemplate sDecorationSelectorSpriteTemp
     SpriteCallbackDummy
 };
 
-DECORATION_DATA static const struct SpriteTemplate sDecorWhilePlacingSpriteTemplate =
+static const struct SpriteTemplate sDecorWhilePlacingSpriteTemplate =
 {
     0x0000,
     0x0000,
@@ -234,25 +233,25 @@ DECORATION_DATA static const struct SpriteTemplate sDecorWhilePlacingSpriteTempl
     SpriteCallbackDummy
 };
 
-DECORATION_DATA static const struct SpritePalette sSpritePal_PlaceDecoration =
+static const struct SpritePalette sSpritePal_PlaceDecoration =
 {
     .data = (const u16 *)&gUnknown_2039E5C.palette,
     .tag = PLACE_DECORATION_SELECTOR_TAG,
 };
 
-DECORATION_DATA static const struct YesNoFuncTable sPlaceDecorationYesNoFunctions =
+static const struct YesNoFuncTable sPlaceDecorationYesNoFunctions =
 {
     .yesFunc = sub_081289CC,
     .noFunc = sub_08128FB8,
 };
 
-DECORATION_DATA static const struct YesNoFuncTable sCancelDecoratingYesNoFunctions =
+static const struct YesNoFuncTable sCancelDecoratingYesNoFunctions =
 {
     .yesFunc = sub_08128B80,
     .noFunc = sub_08128FB8,
 };
 
-DECORATION_DATA static const struct YesNoFuncTable sPlacePutAwayYesNoFunctions[] =
+static const struct YesNoFuncTable sPlacePutAwayYesNoFunctions[] =
 {
     {
         .yesFunc = sub_08128394,
@@ -264,13 +263,13 @@ DECORATION_DATA static const struct YesNoFuncTable sPlacePutAwayYesNoFunctions[]
     }
 };
 
-DECORATION_DATA static const u8 sDecorationStandElevations[] =
+static const u8 sDecorationStandElevations[] =
 {
     4, 4, 4, 4,
     0, 3, 3, 0
 };
 
-DECORATION_DATA static const u8 sDecorationSlideElevation[] =
+static const u8 sDecorationSlideElevation[] =
 {
     4, 4,
     4, 4,
@@ -278,7 +277,7 @@ DECORATION_DATA static const u8 sDecorationSlideElevation[] =
     3, 0,
 };
 
-DECORATION_DATA static const u16 sDecorShapeSizes[] = {
+static const u16 sDecorShapeSizes[] = {
     [DECORSHAPE_1x1] = 4,
     [DECORSHAPE_2x1] = 8,
     [DECORSHAPE_3x1] = 16,
@@ -291,37 +290,37 @@ DECORATION_DATA static const u16 sDecorShapeSizes[] = {
     [DECORSHAPE_3x2] = 32,
 };
 
-DECORATION_DATA static const u16 sBrendanPalette[] = INCGFX_U16("graphics/decorations/brendan.pal", ".gbapal");
+static const u16 sBrendanPalette[] = INCGFX_U16("graphics/decorations/brendan.pal", ".gbapal");
 
-DECORATION_DATA static const u16 sMayPalette[] = INCGFX_U16("graphics/decorations/may.pal", ".gbapal");
+static const u16 sMayPalette[] = INCGFX_U16("graphics/decorations/may.pal", ".gbapal");
 
-DECORATION_DATA static const struct YesNoFuncTable sReturnDecorationYesNoFunctions =
+static const struct YesNoFuncTable sReturnDecorationYesNoFunctions =
 {
     .yesFunc = sub_0812A1CC,
     .noFunc = sub_08129B24,
 };
 
-DECORATION_DATA static const struct YesNoFuncTable sStopPuttingAwayDecorationsYesNoFunctions =
+static const struct YesNoFuncTable sStopPuttingAwayDecorationsYesNoFunctions =
 {
     .yesFunc = sub_0812A21C,
     .noFunc = sub_08129B24,
 };
 
-DECORATION_DATA static const u8 sDecorationPuttingAwayCursor[] = INCGFX_U8("graphics/decorations/put_away_cursor.png", ".4bpp");
+static const u8 sDecorationPuttingAwayCursor[] = INCGFX_U8("graphics/decorations/put_away_cursor.png", ".4bpp");
 
-DECORATION_DATA static const struct SpritePalette sSpritePal_PuttingAwayCursorBrendan =
+static const struct SpritePalette sSpritePal_PuttingAwayCursorBrendan =
 {
     .data = sBrendanPalette,
     .tag = PLACE_DECORATION_PLAYER_TAG,
 };
 
-DECORATION_DATA static const struct SpritePalette sSpritePal_PuttingAwayCursorMay =
+static const struct SpritePalette sSpritePal_PuttingAwayCursorMay =
 {
     .data = sMayPalette,
     .tag = PLACE_DECORATION_PLAYER_TAG,
 };
 
-DECORATION_DATA static const struct OamData sPuttingAwayCursorOamData =
+static const struct OamData sPuttingAwayCursorOamData =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -335,24 +334,24 @@ DECORATION_DATA static const struct OamData sPuttingAwayCursorOamData =
     .paletteNum = 0,
 };
 
-DECORATION_DATA static const union AnimCmd sPuttingAwayCursorAnimCmd0[] =
+static const union AnimCmd sPuttingAwayCursorAnimCmd0[] =
 {
     ANIMCMD_FRAME(0, 0, 0),
     ANIMCMD_END
 };
 
-DECORATION_DATA static const union AnimCmd *const sPuttingAwayCursorAnimCmds[] =
+static const union AnimCmd *const sPuttingAwayCursorAnimCmds[] =
 {
     sPuttingAwayCursorAnimCmd0,
 };
 
-DECORATION_DATA static const struct SpriteFrameImage sPuttingAwayCursorPicTable =
+static const struct SpriteFrameImage sPuttingAwayCursorPicTable =
 {
     .data = sDecorationPuttingAwayCursor,
     .size = sizeof(sDecorationPuttingAwayCursor),
 };
 
-DECORATION_DATA static const struct SpriteTemplate sPuttingAwayCursorSpriteTemplate =
+static const struct SpriteTemplate sPuttingAwayCursorSpriteTemplate =
 {
     TAG_NONE,
     PLACE_DECORATION_PLAYER_TAG,
@@ -363,7 +362,7 @@ DECORATION_DATA static const struct SpriteTemplate sPuttingAwayCursorSpriteTempl
     sub_0812A378
 };
 
-DECORATION_DATA static const struct YesNoFuncTable sTossDecorationYesNoFunctions =
+static const struct YesNoFuncTable sTossDecorationYesNoFunctions =
 {
     .yesFunc = sub_0812A488,
     .noFunc = sub_081279E0,

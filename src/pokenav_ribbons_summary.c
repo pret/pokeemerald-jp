@@ -13,25 +13,46 @@
 #include "trainer_pokemon_sprites.h"
 #include "window.h"
 #include "constants/songs.h"
+
+struct RibbonData { u8 numBits; u8 numRibbons; u8 ribbonId; bool8 isGiftRibbon; };
+static const struct RibbonData sRibbonData[] =
+{
+    {1, 1, CHAMPION_RIBBON,      FALSE},
+    {3, 4, COOL_RIBBON_NORMAL,   FALSE},
+    {3, 4, BEAUTY_RIBBON_NORMAL, FALSE},
+    {3, 4, CUTE_RIBBON_NORMAL,   FALSE},
+    {3, 4, SMART_RIBBON_NORMAL,  FALSE},
+    {3, 4, TOUGH_RIBBON_NORMAL,  FALSE},
+    {1, 1, WINNING_RIBBON,       FALSE},
+    {1, 1, VICTORY_RIBBON,       FALSE},
+    {1, 1, ARTIST_RIBBON,        FALSE},
+    {1, 1, EFFORT_RIBBON,        FALSE},
+    {1, 1, MARINE_RIBBON,        TRUE},
+    {1, 1, LAND_RIBBON,          TRUE},
+    {1, 1, SKY_RIBBON,           TRUE},
+    {1, 1, COUNTRY_RIBBON,       TRUE},
+    {1, 1, NATIONAL_RIBBON,      TRUE},
+    {1, 1, EARTH_RIBBON,         TRUE},
+    {1, 1, WORLD_RIBBON,         TRUE},
+};
+
 #include "data/text/ribbon_descriptions.h"
 #include "data/text/gift_ribbon_descriptions.h"
 
-#define POKENAV_INTERFACE_DATA(symbol) __attribute__((section(".rodata.pokenav_interface." #symbol)))
+const u16 gPokenavRibbonsSummaryBg_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/summary_bg.png", ".gbapal");
+const u32 gPokenavRibbonsSummaryBg_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/summary_bg.png", ".4bpp.lz");
+const u32 gPokenavRibbonsSummaryBg_Tilemap[] = INCGFX_U32("graphics/pokenav/ribbons/summary_bg.bin", ".lz");
 
-// Ribbons summary screen graphics (JP uses extracted bins).
-
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) static const u16 sRibbonIcons1_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons1.pal", ".gbapal");
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) static const u16 sRibbonIcons2_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons2.pal", ".gbapal");
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) static const u16 sRibbonIcons3_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons3.pal", ".gbapal");
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) static const u16 sRibbonIcons4_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons4.pal", ".gbapal");
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) static const u16 sRibbonIcons5_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons5.pal", ".gbapal");
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) static const u16 sMonInfo_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/mon_info.pal", ".gbapal");
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) static const u32 sRibbonIconsSmall_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons.png", ".4bpp.lz");
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) static const u32 sRibbonIconsBig_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons_big.png", ".4bpp.lz");
+static const u16 sRibbonIcons1_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons1.pal", ".gbapal");
+static const u16 sRibbonIcons2_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons2.pal", ".gbapal");
+static const u16 sRibbonIcons3_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons3.pal", ".gbapal");
+static const u16 sRibbonIcons4_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons4.pal", ".gbapal");
+static const u16 sRibbonIcons5_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/icons5.pal", ".gbapal");
+static const u16 sMonInfo_Pal[] = INCGFX_U16("graphics/pokenav/ribbons/mon_info.pal", ".gbapal");
+static const u32 sRibbonIconsSmall_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons.png", ".4bpp.lz");
+static const u32 sRibbonIconsBig_Gfx[] = INCGFX_U32("graphics/pokenav/ribbons/icons_big.png", ".4bpp.lz");
 
 struct RibbonGfxData { u16 tileNumOffset; u16 palNumOffset; };
-struct RibbonData { u8 numBits; u8 numRibbons; u8 ribbonId; bool8 isGiftRibbon; };
-extern const struct RibbonData sRibbonData[16]; // ROM 0x085F5E14, 17 entries (loop runs i<=16)
 static u32 sRibbonDraw_Total;
 static u32 sRibbonDraw_Current;
 extern const struct ScanlineEffectParams sConditionGraphScanline[];
@@ -67,7 +88,7 @@ enum
     RIBBONS_SUMMARY_FUNC_EXIT,
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct BgTemplate sRibbonsSummaryBgTemplates[] =
+const struct BgTemplate sRibbonsSummaryBgTemplates[] =
 {
     {
         .bg = 1,
@@ -95,7 +116,7 @@ static u32 LoopedTask_MoveRibbonsCursorExpanded(s32);
 static u32 LoopedTask_ShrinkExpandedRibbon(s32);
 static u32 LoopedTask_ExitRibbonsSummaryMenu(s32);
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const LoopedTask sRibbonsSummaryMenuLoopTaskFuncs[] =
+const LoopedTask sRibbonsSummaryMenuLoopTaskFuncs[] =
 {
     [RIBBONS_SUMMARY_FUNC_NONE]                 = NULL,
     [RIBBONS_SUMMARY_FUNC_SWITCH_MONS]          = LoopedTask_SwitchRibbonsSummaryMon,
@@ -105,7 +126,7 @@ POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const LoopedTask sRibbonsSummaryMenuLo
     [RIBBONS_SUMMARY_FUNC_EXIT]                 = LoopedTask_ExitRibbonsSummaryMenu
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct WindowTemplate sRibbonCountWindowTemplate =
+const struct WindowTemplate sRibbonCountWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 12,
@@ -116,10 +137,10 @@ POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct WindowTemplate sRibbonCou
     .baseBlock = 0x14,
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const u8 sPlayerNameTextColors[] = {4, 2, 3};
+const u8 sPlayerNameTextColors[] = {4, 2, 3};
 
 // JP window layout differs from pokeemerald (width 12, baseBlock 0x54).
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct WindowTemplate sRibbonSummaryMonNameWindowTemplate =
+const struct WindowTemplate sRibbonSummaryMonNameWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 14,
@@ -131,7 +152,7 @@ POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct WindowTemplate sRibbonSum
 };
 
 // JP has two actual list index windows (pokeemerald has one + sentinel).
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct WindowTemplate sRibbonMonListIndexWindowTemplate[] =
+const struct WindowTemplate sRibbonMonListIndexWindowTemplate[] =
 {
     {
         .bg = 2,
@@ -153,7 +174,7 @@ POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct WindowTemplate sRibbonMon
     },
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct RibbonGfxData sRibbonGfxData[] =
+const struct RibbonGfxData sRibbonGfxData[] =
 {
     {0, 0},
     {1, 0},
@@ -197,12 +218,12 @@ POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct RibbonGfxData sRibbonGfxD
 #define PALTAG_RIBBON_ICONS_4 18
 #define PALTAG_RIBBON_ICONS_5 19
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct CompressedSpriteSheet sSpriteSheet_RibbonIconsBig =
+const struct CompressedSpriteSheet sSpriteSheet_RibbonIconsBig =
 {
     sRibbonIconsBig_Gfx, 0x1800, GFXTAG_RIBBON_ICONS_BIG
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct SpritePalette sSpritePalettes_RibbonIcons[] =
+const struct SpritePalette sSpritePalettes_RibbonIcons[] =
 {
     {sRibbonIcons1_Pal, PALTAG_RIBBON_ICONS_1},
     {sRibbonIcons2_Pal, PALTAG_RIBBON_ICONS_2},
@@ -212,7 +233,7 @@ POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct SpritePalette sSpritePale
     {},
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct OamData sOamData_RibbonIconBig =
+const struct OamData sOamData_RibbonIconBig =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -229,34 +250,34 @@ POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct OamData sOamData_RibbonIc
     .affineParam = 0,
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const union AffineAnimCmd sAffineAnim_RibbonIconBig_Normal[] =
+const union AffineAnimCmd sAffineAnim_RibbonIconBig_Normal[] =
 {
     AFFINEANIMCMD_FRAME(128, 128, 0, 0),
     AFFINEANIMCMD_END
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const union AffineAnimCmd sAffineAnim_RibbonIconBig_ZoomIn[] =
+const union AffineAnimCmd sAffineAnim_RibbonIconBig_ZoomIn[] =
 {
     AFFINEANIMCMD_FRAME(128, 128, 0, 0),
     AFFINEANIMCMD_FRAME(32, 32, 0, 4),
     AFFINEANIMCMD_END
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const union AffineAnimCmd sAffineAnim_RibbonIconBig_ZoomOut[] =
+const union AffineAnimCmd sAffineAnim_RibbonIconBig_ZoomOut[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_FRAME(-32, -32, 0, 4),
     AFFINEANIMCMD_END
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const union AffineAnimCmd *const sAffineAnims_RibbonIconBig[] =
+const union AffineAnimCmd *const sAffineAnims_RibbonIconBig[] =
 {
     sAffineAnim_RibbonIconBig_Normal,
     sAffineAnim_RibbonIconBig_ZoomIn,
     sAffineAnim_RibbonIconBig_ZoomOut
 };
 
-POKENAV_INTERFACE_DATA(sRibbonIcons1_Pal) const struct SpriteTemplate sSpriteTemplate_RibbonIconBig =
+const struct SpriteTemplate sSpriteTemplate_RibbonIconBig =
 {
     .tileTag = GFXTAG_RIBBON_ICONS_BIG,
     .paletteTag = PALTAG_RIBBON_ICONS_1,
@@ -615,7 +636,7 @@ static void GetMonRibbons(struct Pokenav_RibbonsSummaryList *list)
 
     list->numNormalRibbons = 0;
     list->numGiftRibbons = 0;
-    for (i = 0; i <= ARRAY_COUNT(sRibbonData); i++)
+    for (i = 0; i < ARRAY_COUNT(sRibbonData); i++)
     {
         s32 numRibbons = ((1 << sRibbonData[i].numBits) - 1) & ribbonFlags;
         if (!sRibbonData[i].isGiftRibbon)
@@ -696,7 +717,6 @@ u32 sub_081D0090(void)
     struct Pokenav_RibbonsSummaryMenu *menu = GetSubstructPtr(POKENAV_SUBSTRUCT_RIBBONS_SUMMARY_MENU);
     return menu->callback();
 }
-
 
 // IsRibbonsSummaryLoopedTaskActive is defined in pokenav_conditions_tail.c
 // (JP 0x081CF544) as a naked function.
@@ -1294,5 +1314,3 @@ static void SpriteCB_WaitForRibbonAnimation(struct Sprite *sprite)
         sprite->callback = SpriteCallbackDummy;
     }
 }
-
-#undef POKENAV_INTERFACE_DATA

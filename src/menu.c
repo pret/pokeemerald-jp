@@ -1,11 +1,7 @@
 #include "global.h"
 #include "menu.h"
 
-#define MENU_STANDARD_PALETTE __attribute__((section(".rodata.menu_standard_palette")))
-
-MENU_STANDARD_PALETTE const u16 gStandardMenuPalette[] = INCGFX_U16("graphics/interface/std_menu.pal", ".gbapal");
-
-#undef MENU_STANDARD_PALETTE
+const u16 gStandardMenuPalette[] = INCGFX_U16("graphics/interface/std_menu.pal", ".gbapal");
 
 struct MenuInfoIcon
 {
@@ -14,16 +10,14 @@ struct MenuInfoIcon
     u16 offset;
 };
 
-#define MENU_CORE_DATA __attribute__((section(".rodata.menu_core_data")))
-
-MENU_CORE_DATA static const u8 sTextSpeedFrameDelays[] =
+static const u8 sTextSpeedFrameDelays[] =
 {
     [OPTIONS_TEXT_SPEED_SLOW] = 8,
     [OPTIONS_TEXT_SPEED_MID]  = 4,
     [OPTIONS_TEXT_SPEED_FAST] = 1,
 };
 
-MENU_CORE_DATA static const struct WindowTemplate sStandardTextBox_WindowTemplates[] =
+static const struct WindowTemplate sStandardTextBox_WindowTemplates[] =
 {
     {
         .bg = 0,
@@ -37,7 +31,7 @@ MENU_CORE_DATA static const struct WindowTemplate sStandardTextBox_WindowTemplat
     DUMMY_WIN_TEMPLATE,
 };
 
-MENU_CORE_DATA static const struct WindowTemplate sYesNo_WindowTemplates =
+static const struct WindowTemplate sYesNo_WindowTemplates =
 {
     .bg = 0,
     .tilemapLeft = 21,
@@ -48,27 +42,22 @@ MENU_CORE_DATA static const struct WindowTemplate sYesNo_WindowTemplates =
     .baseBlock = 0x146,
 };
 
-#undef MENU_CORE_DATA
+ALIGNED(1) const u8 gText_YesNo[] = _("はい\nいいえ");
 
-#define MENU_HOF_PC_TOPBAR_DATA __attribute__((section(".rodata.menu_hof_pc_topbar_pal")))
-
-MENU_HOF_PC_TOPBAR_DATA static const u16 sHofPC_TopBar_Pal[] =
+static const u16 sHofPC_TopBar_Pal[] =
 INCGFX_U16("graphics/interface/hof_pc_topbar.pal", ".gbapal");
 
-#undef MENU_HOF_PC_TOPBAR_DATA
-
-#define MENU_TEXT_COLORS_DATA __attribute__((section(".rodata.menu_text_colors"), aligned(1)))
-#define MENU_INFO_ICONS_DATA __attribute__((section(".rodata.menu_info_icons")))
-
-MENU_TEXT_COLORS_DATA static const u8 sTextColors[] =
+ALIGNED(1) static const u8 sTextColors[] =
 {
     TEXT_DYNAMIC_COLOR_6,
     TEXT_COLOR_WHITE,
     TEXT_COLOR_DARK_GRAY,
 };
 
+ALIGNED(4) const u8 gText_SelectorArrow3[] = _("▶");
+
 // Table of move info icon offsets in the JP menu-info graphic.
-MENU_INFO_ICONS_DATA static const struct MenuInfoIcon sMenuInfoIcons[] =
+static const struct MenuInfoIcon sMenuInfoIcons[] =
 {
     { 12, 12, 0x00 }, // Unused
     [TYPE_NORMAL + 1]   = { 30, 12, 0x20 },
@@ -98,8 +87,11 @@ MENU_INFO_ICONS_DATA static const struct MenuInfoIcon sMenuInfoIcons[] =
     [MENU_INFO_ICON_BALL_BLUE] = {  8,  8, 0xCD },
 };
 
-#undef MENU_TEXT_COLORS_DATA
-#undef MENU_INFO_ICONS_DATA
+// JP menu-info graphics retain their localized icon widths and palette data.
+ALIGNED(1) const u16 gMenuInfoElements1_Pal[] = INCGFX_U16("graphics/interface/menu_info1.pal", ".gbapal");
+ALIGNED(1) const u16 gMenuInfoElements2_Pal[] = INCGFX_U16("graphics/interface/menu_info2.pal", ".gbapal");
+ALIGNED(1) const u16 gMenuInfoElements3_Pal[] = INCGFX_U16("graphics/interface/menu_info3.pal", ".gbapal");
+ALIGNED(1) const u8 gMenuInfoElements_Gfx[] = INCGFX_U8("graphics/interface/menu_info.png", ".4bpp");
 
 __attribute__((naked)) void InitStandardTextBoxWindows()
 {
@@ -4504,7 +4496,6 @@ __attribute__((naked)) void sub_08198D44(void)
     );
 }
 
-
 s8 Menu_ProcessInputNoWrapClearOnChoose(void)
 {
     s8 result = Menu_ProcessInputNoWrap();
@@ -4512,7 +4503,6 @@ s8 Menu_ProcessInputNoWrapClearOnChoose(void)
         EraseYesNoWindow();
     return result;
 }
-
 
 __attribute__((naked)) void EraseYesNoWindow(void)
 {

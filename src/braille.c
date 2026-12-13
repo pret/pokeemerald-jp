@@ -7,10 +7,8 @@
 // This file handles the braille font (JP Font6).
 // For printing braille messages, see ScrCmd_braillemessage
 
-#define BRAILLE_DATA(name) __attribute__((section(".rodata.braille_data." #name)))
-
 ALIGNED(4)
-static const u8 sScrollDistances[] BRAILLE_DATA(scroll) =
+static const u8 sScrollDistances[] =
 {
     [OPTIONS_TEXT_SPEED_SLOW] = 1,
     [OPTIONS_TEXT_SPEED_MID] = 2,

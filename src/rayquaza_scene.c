@@ -35,7 +35,7 @@ void Task_EndAfterFadeScreen(void);
 void SpriteCB_TakesFlight_Smoke(struct Sprite *sprite);
 void SpriteCB_ChasesAway_Rayquaza(struct Sprite *sprite);
 
-static void (*const sTasksForAnimations[])(void) __attribute__((section(".rodata.rayquaza_scene_tasks"))) =
+static void (*const sTasksForAnimations[])(void) =
 {
     Task_DuoFightAnim,
     Task_DuoFightAnim,
@@ -47,7 +47,7 @@ static void (*const sTasksForAnimations[])(void) __attribute__((section(".rodata
 };
 
 #define RAYQUAZA_SCENE_OAM(name, dimensions) \
-const struct OamData name __attribute__((section(".rodata.rayquaza_scene_oam"))) = \
+const struct OamData name = \
 { \
     .shape = SPRITE_SHAPE(dimensions), \
     .size = SPRITE_SIZE(dimensions), \
@@ -65,9 +65,7 @@ RAYQUAZA_SCENE_OAM(sOam_32x8, 32x8);
 
 #undef RAYQUAZA_SCENE_OAM
 
-#define RAYQUAZA_SCENE_DUO_PRE_DATA __attribute__((section(".rodata.rayquaza_scene_duo_pre")))
-
-const union AnimCmd sAnim_DuoFightPre_Groudon_Head[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Groudon_Head[] =
 {
     ANIMCMD_FRAME(0, 30),
     ANIMCMD_FRAME(64, 30),
@@ -76,7 +74,7 @@ const union AnimCmd sAnim_DuoFightPre_Groudon_Head[] RAYQUAZA_SCENE_DUO_PRE_DATA
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFightPre_Groudon_Body[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Groudon_Body[] =
 {
     ANIMCMD_FRAME(192, 30),
     ANIMCMD_FRAME(256, 30),
@@ -85,13 +83,13 @@ const union AnimCmd sAnim_DuoFightPre_Groudon_Body[] RAYQUAZA_SCENE_DUO_PRE_DATA
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFightPre_Groudon[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd *const sAnims_DuoFightPre_Groudon[] =
 {
     sAnim_DuoFightPre_Groudon_Head,
     sAnim_DuoFightPre_Groudon_Body
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Groudon RAYQUAZA_SCENE_DUO_PRE_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Groudon =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -102,18 +100,18 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Groudon RAYQUAZA_SCENE_D
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFightPre_GroudonShoulderKyogreDorsalFin[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_GroudonShoulderKyogreDorsalFin[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_DuoFightPre_GroudonShoulderKyogreDorsalFin[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd *const sAnims_DuoFightPre_GroudonShoulderKyogreDorsalFin[] =
 {
     sAnim_DuoFightPre_GroudonShoulderKyogreDorsalFin
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonShoulder RAYQUAZA_SCENE_DUO_PRE_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonShoulder =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON_SHOULDER,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -124,18 +122,18 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonShoulder RAYQUAZA
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFightPre_GroudonClaw[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_GroudonClaw[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_DuoFightPre_GroudonClaw[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd *const sAnims_DuoFightPre_GroudonClaw[] =
 {
     sAnim_DuoFightPre_GroudonClaw
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonClaw RAYQUAZA_SCENE_DUO_PRE_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonClaw =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON_CLAW,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -146,43 +144,43 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_GroudonClaw RAYQUAZA_SCE
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_TopLeft[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Kyogre_TopLeft[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_TopRight[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Kyogre_TopRight[] =
 {
     ANIMCMD_FRAME(8, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_FaceLeft[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Kyogre_FaceLeft[] =
 {
     ANIMCMD_FRAME(16, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_FaceRight[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Kyogre_FaceRight[] =
 {
     ANIMCMD_FRAME(24, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_ChinLeft[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Kyogre_ChinLeft[] =
 {
     ANIMCMD_FRAME(32, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_ChinRight[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Kyogre_ChinRight[] =
 {
     ANIMCMD_FRAME(40, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftPectoralFin[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftPectoralFin[] =
 {
     ANIMCMD_FRAME(48, 36),
     ANIMCMD_FRAME(64, 36),
@@ -191,7 +189,7 @@ const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftPectoralFin[] RAYQUAZA_SCENE_DU
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftShoulder[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftShoulder[] =
 {
     ANIMCMD_FRAME(56, 36),
     ANIMCMD_FRAME(72, 36),
@@ -200,7 +198,7 @@ const union AnimCmd sAnim_DuoFightPre_Kyogre_LeftShoulder[] RAYQUAZA_SCENE_DUO_P
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFightPre_Kyogre_RightShoulder[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_Kyogre_RightShoulder[] =
 {
     ANIMCMD_FRAME(96, 36),
     ANIMCMD_FRAME(104, 36),
@@ -210,7 +208,7 @@ const union AnimCmd sAnim_DuoFightPre_Kyogre_RightShoulder[] RAYQUAZA_SCENE_DUO_
 };
 
 // Edge of the right pectoral fin is its own sprite (see KyogrePectoralFin)
-const union AnimCmd *const sAnims_DuoFightPre_Kyogre[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd *const sAnims_DuoFightPre_Kyogre[] =
 {
     sAnim_DuoFightPre_Kyogre_TopLeft,
     sAnim_DuoFightPre_Kyogre_TopRight,
@@ -223,7 +221,7 @@ const union AnimCmd *const sAnims_DuoFightPre_Kyogre[] RAYQUAZA_SCENE_DUO_PRE_DA
     sAnim_DuoFightPre_Kyogre_RightShoulder
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Kyogre RAYQUAZA_SCENE_DUO_PRE_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Kyogre =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -234,7 +232,7 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_Kyogre RAYQUAZA_SCENE_DU
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFightPre_KyogrePectoralFin[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd sAnim_DuoFightPre_KyogrePectoralFin[] =
 {
     ANIMCMD_FRAME(0, 36),
     ANIMCMD_FRAME(2, 36),
@@ -243,12 +241,12 @@ const union AnimCmd sAnim_DuoFightPre_KyogrePectoralFin[] RAYQUAZA_SCENE_DUO_PRE
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFightPre_KyogrePectoralFin[] RAYQUAZA_SCENE_DUO_PRE_DATA =
+const union AnimCmd *const sAnims_DuoFightPre_KyogrePectoralFin[] =
 {
     sAnim_DuoFightPre_KyogrePectoralFin
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogrePectoralFin RAYQUAZA_SCENE_DUO_PRE_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogrePectoralFin =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE_PECTORAL_FIN,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -259,7 +257,7 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogrePectoralFin RAYQUA
     .callback = SpriteCallbackDummy,
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogreDorsalFin RAYQUAZA_SCENE_DUO_PRE_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogreDorsalFin =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE_DORSAL_FIN,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -270,18 +268,14 @@ const struct SpriteTemplate sSpriteTemplate_DuoFightPre_KyogreDorsalFin RAYQUAZA
     .callback = SpriteCallbackDummy,
 };
 
-#undef RAYQUAZA_SCENE_DUO_PRE_DATA
-
-#define RAYQUAZA_SCENE_DUO_DATA __attribute__((section(".rodata.rayquaza_scene_duo")))
-
-const struct ScanlineEffectParams sScanlineParams_DuoFight_Clouds RAYQUAZA_SCENE_DUO_DATA =
+const struct ScanlineEffectParams sScanlineParams_DuoFight_Clouds =
 {
     .dmaDest = &REG_BG1HOFS,
     .dmaControl = SCANLINE_EFFECT_DMACNT_16BIT,
     .initState = 1
 };
 
-const struct BgTemplate sBgTemplates_DuoFight[] RAYQUAZA_SCENE_DUO_DATA =
+const struct BgTemplate sBgTemplates_DuoFight[] =
 {
     {
         .bg = 0,
@@ -312,7 +306,7 @@ const struct BgTemplate sBgTemplates_DuoFight[] RAYQUAZA_SCENE_DUO_DATA =
     },
 };
 
-const union AnimCmd sAnim_DuoFight_Groudon_Head[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Groudon_Head[] =
 {
     ANIMCMD_FRAME(0, 20),
     ANIMCMD_FRAME(64, 20),
@@ -321,7 +315,7 @@ const union AnimCmd sAnim_DuoFight_Groudon_Head[] RAYQUAZA_SCENE_DUO_DATA =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFight_Groudon_Body[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Groudon_Body[] =
 {
     ANIMCMD_FRAME(192, 20),
     ANIMCMD_FRAME(256, 20),
@@ -330,23 +324,23 @@ const union AnimCmd sAnim_DuoFight_Groudon_Body[] RAYQUAZA_SCENE_DUO_DATA =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFight_Groudon[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd *const sAnims_DuoFight_Groudon[] =
 {
     sAnim_DuoFight_Groudon_Head,
     sAnim_DuoFight_Groudon_Body
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_Groudon RAYQUAZA_SCENE_DUO_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_DuoFight_Groudon =
 {
     gRaySceneDuoFight_Groudon_Gfx, 0x3000, TAG_DUOFIGHT_GROUDON
 };
 
-const struct CompressedSpritePalette sSpritePal_DuoFight_Groudon RAYQUAZA_SCENE_DUO_DATA =
+const struct CompressedSpritePalette sSpritePal_DuoFight_Groudon =
 {
     gRaySceneDuoFight_Groudon_Pal, TAG_DUOFIGHT_GROUDON
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_Groudon RAYQUAZA_SCENE_DUO_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFight_Groudon =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -357,23 +351,23 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_Groudon RAYQUAZA_SCENE_DUO_
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFight_GroudonShoulderKyogreDorsalFin[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_GroudonShoulderKyogreDorsalFin[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_DuoFight_GroudonShoulderKyogreDorsalFin[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd *const sAnims_DuoFight_GroudonShoulderKyogreDorsalFin[] =
 {
     sAnim_DuoFight_GroudonShoulderKyogreDorsalFin
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_GroudonShoulder RAYQUAZA_SCENE_DUO_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_DuoFight_GroudonShoulder =
 {
     gRaySceneDuoFight_GroudonShoulder_Gfx, 0x200, TAG_DUOFIGHT_GROUDON_SHOULDER
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonShoulder RAYQUAZA_SCENE_DUO_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonShoulder =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON_SHOULDER,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -384,23 +378,23 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonShoulder RAYQUAZA_SC
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFight_GroudonClaw[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_GroudonClaw[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_DuoFight_GroudonClaw[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd *const sAnims_DuoFight_GroudonClaw[] =
 {
     sAnim_DuoFight_GroudonClaw
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_GroudonClaw RAYQUAZA_SCENE_DUO_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_DuoFight_GroudonClaw =
 {
     gRaySceneDuoFight_GroudonClaw_Gfx, 0x400, TAG_DUOFIGHT_GROUDON_CLAW
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonClaw RAYQUAZA_SCENE_DUO_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonClaw =
 {
     .tileTag = TAG_DUOFIGHT_GROUDON_CLAW,
     .paletteTag = TAG_DUOFIGHT_GROUDON,
@@ -411,43 +405,43 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_GroudonClaw RAYQUAZA_SCENE_
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_TopLeft[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Kyogre_TopLeft[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_TopRight[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Kyogre_TopRight[] =
 {
     ANIMCMD_FRAME(8, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_FaceLeft[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Kyogre_FaceLeft[] =
 {
     ANIMCMD_FRAME(16, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_FaceRight[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Kyogre_FaceRight[] =
 {
     ANIMCMD_FRAME(24, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_ChinLeft[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Kyogre_ChinLeft[] =
 {
     ANIMCMD_FRAME(32, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_ChinRight[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Kyogre_ChinRight[] =
 {
     ANIMCMD_FRAME(40, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_LeftPectoralFin[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Kyogre_LeftPectoralFin[] =
 {
     ANIMCMD_FRAME(48, 24),
     ANIMCMD_FRAME(64, 24),
@@ -456,7 +450,7 @@ const union AnimCmd sAnim_DuoFight_Kyogre_LeftPectoralFin[] RAYQUAZA_SCENE_DUO_D
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_LeftShoulder[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Kyogre_LeftShoulder[] =
 {
     ANIMCMD_FRAME(56, 24),
     ANIMCMD_FRAME(72, 24),
@@ -465,7 +459,7 @@ const union AnimCmd sAnim_DuoFight_Kyogre_LeftShoulder[] RAYQUAZA_SCENE_DUO_DATA
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd sAnim_DuoFight_Kyogre_RightShoulder[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_Kyogre_RightShoulder[] =
 {
     ANIMCMD_FRAME(96, 24),
     ANIMCMD_FRAME(104, 24),
@@ -474,7 +468,7 @@ const union AnimCmd sAnim_DuoFight_Kyogre_RightShoulder[] RAYQUAZA_SCENE_DUO_DAT
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFight_Kyogre[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd *const sAnims_DuoFight_Kyogre[] =
 {
     sAnim_DuoFight_Kyogre_TopLeft,
     sAnim_DuoFight_Kyogre_TopRight,
@@ -487,17 +481,17 @@ const union AnimCmd *const sAnims_DuoFight_Kyogre[] RAYQUAZA_SCENE_DUO_DATA =
     sAnim_DuoFight_Kyogre_RightShoulder
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_Kyogre RAYQUAZA_SCENE_DUO_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_DuoFight_Kyogre =
 {
     gRaySceneDuoFight_Kyogre_Gfx, 0xF00, TAG_DUOFIGHT_KYOGRE
 };
 
-const struct CompressedSpritePalette sSpritePal_DuoFight_Kyogre RAYQUAZA_SCENE_DUO_DATA =
+const struct CompressedSpritePalette sSpritePal_DuoFight_Kyogre =
 {
     gRaySceneDuoFight_Kyogre_Pal, TAG_DUOFIGHT_KYOGRE
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_Kyogre RAYQUAZA_SCENE_DUO_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFight_Kyogre =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -508,7 +502,7 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_Kyogre RAYQUAZA_SCENE_DUO_D
     .callback = SpriteCallbackDummy,
 };
 
-const union AnimCmd sAnim_DuoFight_KyogrePectoralFin[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd sAnim_DuoFight_KyogrePectoralFin[] =
 {
     ANIMCMD_FRAME(0, 24),
     ANIMCMD_FRAME(2, 24),
@@ -517,17 +511,17 @@ const union AnimCmd sAnim_DuoFight_KyogrePectoralFin[] RAYQUAZA_SCENE_DUO_DATA =
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_DuoFight_KyogrePectoralFin[] RAYQUAZA_SCENE_DUO_DATA =
+const union AnimCmd *const sAnims_DuoFight_KyogrePectoralFin[] =
 {
     sAnim_DuoFight_KyogrePectoralFin
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_KyogrePectoralFin RAYQUAZA_SCENE_DUO_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_DuoFight_KyogrePectoralFin =
 {
     gRaySceneDuoFight_KyogrePectoralFin_Gfx, 0xC0, TAG_DUOFIGHT_KYOGRE_PECTORAL_FIN
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogrePectoralFin RAYQUAZA_SCENE_DUO_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogrePectoralFin =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE_PECTORAL_FIN,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -538,12 +532,12 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogrePectoralFin RAYQUAZA_
     .callback = SpriteCallbackDummy,
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_DuoFight_KyogreDorsalFin RAYQUAZA_SCENE_DUO_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_DuoFight_KyogreDorsalFin =
 {
     gRaySceneDuoFight_KyogreDorsalFin_Gfx, 0x200, TAG_DUOFIGHT_KYOGRE_DORSAL_FIN
 };
 
-const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogreDorsalFin RAYQUAZA_SCENE_DUO_DATA =
+const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogreDorsalFin =
 {
     .tileTag = TAG_DUOFIGHT_KYOGRE_DORSAL_FIN,
     .paletteTag = TAG_DUOFIGHT_KYOGRE,
@@ -554,11 +548,7 @@ const struct SpriteTemplate sSpriteTemplate_DuoFight_KyogreDorsalFin RAYQUAZA_SC
     .callback = SpriteCallbackDummy,
 };
 
-#undef RAYQUAZA_SCENE_DUO_DATA
-
-#define RAYQUAZA_SCENE_TAKES_FLIGHT_DATA __attribute__((section(".rodata.rayquaza_scene_takes_flight")))
-
-const struct BgTemplate sBgTemplates_TakesFlight[] RAYQUAZA_SCENE_TAKES_FLIGHT_DATA =
+const struct BgTemplate sBgTemplates_TakesFlight[] =
 {
     {
         .bg = 0,
@@ -589,18 +579,18 @@ const struct BgTemplate sBgTemplates_TakesFlight[] RAYQUAZA_SCENE_TAKES_FLIGHT_D
     }
 };
 
-const union AnimCmd sAnim_TakesFlight_Smoke[] RAYQUAZA_SCENE_TAKES_FLIGHT_DATA =
+const union AnimCmd sAnim_TakesFlight_Smoke[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_TakesFlight_Smoke[] RAYQUAZA_SCENE_TAKES_FLIGHT_DATA =
+const union AnimCmd *const sAnims_TakesFlight_Smoke[] =
 {
     sAnim_TakesFlight_Smoke
 };
 
-const union AffineAnimCmd sAffineAnim_TakesFlight_Smoke[] RAYQUAZA_SCENE_TAKES_FLIGHT_DATA =
+const union AffineAnimCmd sAffineAnim_TakesFlight_Smoke[] =
 {
     AFFINEANIMCMD_FRAME(-64, -64, 0, 1),
     AFFINEANIMCMD_FRAME(32, 32, 0, 14),
@@ -608,22 +598,22 @@ const union AffineAnimCmd sAffineAnim_TakesFlight_Smoke[] RAYQUAZA_SCENE_TAKES_F
     AFFINEANIMCMD_JUMP(0)
 };
 
-const union AffineAnimCmd *const sAffineAnims_TakesFlight_Smoke[] RAYQUAZA_SCENE_TAKES_FLIGHT_DATA =
+const union AffineAnimCmd *const sAffineAnims_TakesFlight_Smoke[] =
 {
     sAffineAnim_TakesFlight_Smoke
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_TakesFlight_Smoke RAYQUAZA_SCENE_TAKES_FLIGHT_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_TakesFlight_Smoke =
 {
     gRaySceneTakesFlight_Smoke_Gfx, 0x100, TAG_FLIGHT_SMOKE
 };
 
-const struct CompressedSpritePalette sSpritePal_TakesFlight_Smoke RAYQUAZA_SCENE_TAKES_FLIGHT_DATA =
+const struct CompressedSpritePalette sSpritePal_TakesFlight_Smoke =
 {
     gRaySceneTakesFlight_Smoke_Pal, TAG_FLIGHT_SMOKE
 };
 
-const struct SpriteTemplate sSpriteTemplate_TakesFlight_Smoke RAYQUAZA_SCENE_TAKES_FLIGHT_DATA =
+const struct SpriteTemplate sSpriteTemplate_TakesFlight_Smoke =
 {
     .tileTag = TAG_FLIGHT_SMOKE,
     .paletteTag = TAG_FLIGHT_SMOKE,
@@ -634,7 +624,7 @@ const struct SpriteTemplate sSpriteTemplate_TakesFlight_Smoke RAYQUAZA_SCENE_TAK
     .callback = SpriteCB_TakesFlight_Smoke,
 };
 
-const s8 sTakesFlight_SmokeCoords[MAX_SMOKE][2] RAYQUAZA_SCENE_TAKES_FLIGHT_DATA =
+const s8 sTakesFlight_SmokeCoords[MAX_SMOKE][2] =
 {
     {-1,  5},
     {-3, -4},
@@ -648,11 +638,7 @@ const s8 sTakesFlight_SmokeCoords[MAX_SMOKE][2] RAYQUAZA_SCENE_TAKES_FLIGHT_DATA
     { 9,  1}
 };
 
-#undef RAYQUAZA_SCENE_TAKES_FLIGHT_DATA
-
-#define RAYQUAZA_SCENE_DESCENDS_DATA __attribute__((section(".rodata.rayquaza_scene_descends")))
-
-const struct BgTemplate sBgTemplates_Descends[] RAYQUAZA_SCENE_DESCENDS_DATA =
+const struct BgTemplate sBgTemplates_Descends[] =
 {
     {
         .bg = 0,
@@ -692,46 +678,46 @@ const struct BgTemplate sBgTemplates_Descends[] RAYQUAZA_SCENE_DESCENDS_DATA =
     }
 };
 
-const union AnimCmd sAnim_Descends_Rayquaza[] RAYQUAZA_SCENE_DESCENDS_DATA =
+const union AnimCmd sAnim_Descends_Rayquaza[] =
 {
     ANIMCMD_FRAME(0, 32),
     ANIMCMD_FRAME(64, 32),
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_Descends_Rayquaza[] RAYQUAZA_SCENE_DESCENDS_DATA =
+const union AnimCmd *const sAnims_Descends_Rayquaza[] =
 {
     sAnim_Descends_Rayquaza
 };
 
-const union AnimCmd sAnim_Descends_RayquazaTail[] RAYQUAZA_SCENE_DESCENDS_DATA =
+const union AnimCmd sAnim_Descends_RayquazaTail[] =
 {
     ANIMCMD_FRAME(0, 32),
     ANIMCMD_FRAME(8, 32),
     ANIMCMD_JUMP(0),
 };
 
-const union AnimCmd *const sAnims_Descends_RayquazaTail[] RAYQUAZA_SCENE_DESCENDS_DATA =
+const union AnimCmd *const sAnims_Descends_RayquazaTail[] =
 {
     sAnim_Descends_RayquazaTail
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_Descends_Rayquaza RAYQUAZA_SCENE_DESCENDS_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_Descends_Rayquaza =
 {
     gRaySceneDescends_Rayquaza_Gfx, 0x1000, TAG_DESCENDS_RAYQUAZA
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_Descends_RayquazaTail RAYQUAZA_SCENE_DESCENDS_DATA =
+const struct CompressedSpriteSheet sSpriteSheet_Descends_RayquazaTail =
 {
     gRaySceneDescends_RayquazaTail_Gfx, 0x200, TAG_DESCENDS_RAYQUAZA_TAIL
 };
 
-const struct CompressedSpritePalette sSpritePal_Descends_Rayquaza RAYQUAZA_SCENE_DESCENDS_DATA =
+const struct CompressedSpritePalette sSpritePal_Descends_Rayquaza =
 {
     gRaySceneTakesFlight_Rayquaza_Pal, TAG_DESCENDS_RAYQUAZA // "Takes flight" palette re-used here
 };
 
-const struct SpriteTemplate sSpriteTemplate_Descends_Rayquaza RAYQUAZA_SCENE_DESCENDS_DATA =
+const struct SpriteTemplate sSpriteTemplate_Descends_Rayquaza =
 {
     .tileTag = TAG_DESCENDS_RAYQUAZA,
     .paletteTag = TAG_DESCENDS_RAYQUAZA,
@@ -742,7 +728,7 @@ const struct SpriteTemplate sSpriteTemplate_Descends_Rayquaza RAYQUAZA_SCENE_DES
     .callback = SpriteCallbackDummy,
 };
 
-const struct SpriteTemplate sSpriteTemplate_Descends_RayquazaTail RAYQUAZA_SCENE_DESCENDS_DATA =
+const struct SpriteTemplate sSpriteTemplate_Descends_RayquazaTail =
 {
     .tileTag = TAG_DESCENDS_RAYQUAZA_TAIL,
     .paletteTag = TAG_DESCENDS_RAYQUAZA,
@@ -753,11 +739,7 @@ const struct SpriteTemplate sSpriteTemplate_Descends_RayquazaTail RAYQUAZA_SCENE
     .callback = SpriteCallbackDummy,
 };
 
-#undef RAYQUAZA_SCENE_DESCENDS_DATA
-
-#define RAYQUAZA_SCENE_CHARGES_DATA __attribute__((section(".rodata.rayquaza_scene_charges")))
-
-const struct BgTemplate sBgTemplates_Charges[] RAYQUAZA_SCENE_CHARGES_DATA =
+const struct BgTemplate sBgTemplates_Charges[] =
 {
     { .bg = 0, .charBaseIndex = 2, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
     { .bg = 1, .charBaseIndex = 1, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 0 },
@@ -765,80 +747,76 @@ const struct BgTemplate sBgTemplates_Charges[] RAYQUAZA_SCENE_CHARGES_DATA =
     { .bg = 3, .charBaseIndex = 3, .mapBaseIndex = 28, .screenSize = 0, .paletteMode = 0, .priority = 3, .baseTile = 0 }
 };
 
-#undef RAYQUAZA_SCENE_CHARGES_DATA
-
-#define RAYQUAZA_SCENE_CHASES_AWAY_DATA __attribute__((section(".rodata.rayquaza_scene_chases_away")))
-
-const union AnimCmd sAnim_ChasesAway_Groudon_Still[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd sAnim_ChasesAway_Groudon_Still[] =
 {
     ANIMCMD_FRAME(0, 1), ANIMCMD_END
 };
 
-const union AnimCmd sAnim_ChasesAway_Groudon_Moving[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd sAnim_ChasesAway_Groudon_Moving[] =
 {
     ANIMCMD_FRAME(0, 48), ANIMCMD_FRAME(64, 32), ANIMCMD_FRAME(0, 48),
     ANIMCMD_FRAME(128, 32), ANIMCMD_JUMP(0)
 };
 
-const union AnimCmd *const sAnims_ChasesAway_Groudon[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd *const sAnims_ChasesAway_Groudon[] =
 {
     sAnim_ChasesAway_Groudon_Still, sAnim_ChasesAway_Groudon_Moving
 };
 
-const union AnimCmd sAnim_ChasesAway_GroudonTail[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd sAnim_ChasesAway_GroudonTail[] =
 {
     ANIMCMD_FRAME(0, 1), ANIMCMD_END
 };
 
-const union AnimCmd *const sAnims_ChasesAway_GroudonTail[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd *const sAnims_ChasesAway_GroudonTail[] =
 {
     sAnim_ChasesAway_GroudonTail
 };
 
-const union AnimCmd sAnim_ChasesAway_Kyogre_Front[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Kyogre_Back[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Kyogre_Tail[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_Kyogre_Front[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_Kyogre_Back[] = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_Kyogre_Tail[] = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
 
-const union AnimCmd *const sAnims_ChasesAway_Kyogre[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd *const sAnims_ChasesAway_Kyogre[] =
 {
     sAnim_ChasesAway_Kyogre_Front, sAnim_ChasesAway_Kyogre_Back, sAnim_ChasesAway_Kyogre_Tail
 };
 
-const union AnimCmd sAnim_ChasesAway_Rayquaza_FlyingDown[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Rayquaza_Arriving[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Rayquaza_Floating[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_Rayquaza_Shouting[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(192, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_Rayquaza_FlyingDown[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_Rayquaza_Arriving[] = { ANIMCMD_FRAME(64, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_Rayquaza_Floating[] = { ANIMCMD_FRAME(128, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_Rayquaza_Shouting[] = { ANIMCMD_FRAME(192, 1), ANIMCMD_END };
 
-const union AnimCmd *const sAnims_ChasesAway_Rayquaza[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd *const sAnims_ChasesAway_Rayquaza[] =
 {
     sAnim_ChasesAway_Rayquaza_FlyingDown, sAnim_ChasesAway_Rayquaza_Arriving,
     sAnim_ChasesAway_Rayquaza_Floating, sAnim_ChasesAway_Rayquaza_Shouting
 };
 
-const union AnimCmd sAnim_ChasesAway_RayquazaTail_FlyingDown[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_RayquazaTail_Arriving[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_RayquazaTail_Floating[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
-const union AnimCmd sAnim_ChasesAway_RayquazaTail_Shouting[] RAYQUAZA_SCENE_CHASES_AWAY_DATA = { ANIMCMD_FRAME(48, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_RayquazaTail_FlyingDown[] = { ANIMCMD_FRAME(0, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_RayquazaTail_Arriving[] = { ANIMCMD_FRAME(16, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_RayquazaTail_Floating[] = { ANIMCMD_FRAME(32, 1), ANIMCMD_END };
+const union AnimCmd sAnim_ChasesAway_RayquazaTail_Shouting[] = { ANIMCMD_FRAME(48, 1), ANIMCMD_END };
 
-const union AnimCmd *const sAnims_ChasesAway_RayquazaTail[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd *const sAnims_ChasesAway_RayquazaTail[] =
 {
     sAnim_ChasesAway_RayquazaTail_FlyingDown, sAnim_ChasesAway_RayquazaTail_Arriving,
     sAnim_ChasesAway_RayquazaTail_Floating, sAnim_ChasesAway_RayquazaTail_Shouting
 };
 
-const union AnimCmd sAnim_ChasesAway_KyogreSplash[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd sAnim_ChasesAway_KyogreSplash[] =
 {
     ANIMCMD_FRAME(0, 8), ANIMCMD_FRAME(4, 8), ANIMCMD_FRAME(8, 8),
     ANIMCMD_FRAME(12, 8), ANIMCMD_FRAME(16, 8), ANIMCMD_FRAME(20, 8), ANIMCMD_JUMP(0)
 };
 
-const union AnimCmd *const sAnims_ChasesAway_KyogreSplash[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const union AnimCmd *const sAnims_ChasesAway_KyogreSplash[] =
 {
     sAnim_ChasesAway_KyogreSplash
 };
 
 #define CHASE_SHEET(name, gfx, size, tag) \
-const struct CompressedSpriteSheet name RAYQUAZA_SCENE_CHASES_AWAY_DATA = { gfx, size, tag }
+const struct CompressedSpriteSheet name = { gfx, size, tag }
 
 CHASE_SHEET(sSpriteSheet_ChasesAway_Groudon, gRaySceneChasesAway_Groudon_Gfx, 0x1800, TAG_CHASE_GROUDON);
 CHASE_SHEET(sSpriteSheet_ChasesAway_GroudonTail, gRaySceneChasesAway_GroudonTail_Gfx, 0x80, TAG_CHASE_GROUDON_TAIL);
@@ -850,7 +828,7 @@ CHASE_SHEET(sSpriteSheet_ChasesAway_KyogreSplash, gRaySceneChasesAway_KyogreSpla
 #undef CHASE_SHEET
 
 #define CHASE_PAL(name, pal, tag) \
-const struct CompressedSpritePalette name RAYQUAZA_SCENE_CHASES_AWAY_DATA = { pal, tag }
+const struct CompressedSpritePalette name = { pal, tag }
 
 CHASE_PAL(sSpritePal_ChasesAway_Groudon, gRaySceneChasesAway_Groudon_Pal, TAG_CHASE_GROUDON);
 CHASE_PAL(sSpritePal_ChasesAway_Kyogre, gRaySceneChasesAway_Kyogre_Pal, TAG_CHASE_KYOGRE);
@@ -860,7 +838,7 @@ CHASE_PAL(sSpritePal_ChasesAway_KyogreSplash, gRaySceneChasesAway_KyogreSplash_P
 #undef CHASE_PAL
 
 #define CHASE_TEMPLATE(name, tileTag_, palTag_, oam_, anims_, callback_) \
-const struct SpriteTemplate name RAYQUAZA_SCENE_CHASES_AWAY_DATA = \
+const struct SpriteTemplate name = \
 { \
     .tileTag = tileTag_, .paletteTag = palTag_, .oam = &oam_, .anims = anims_, .images = NULL, \
     .affineAnims = gDummySpriteAffineAnimTable, .callback = callback_ \
@@ -875,14 +853,12 @@ CHASE_TEMPLATE(sSpriteTemplate_ChasesAway_KyogreSplash, TAG_CHASE_SPLASH, TAG_CH
 
 #undef CHASE_TEMPLATE
 
-const struct BgTemplate sBgTemplates_ChasesAway[] RAYQUAZA_SCENE_CHASES_AWAY_DATA =
+const struct BgTemplate sBgTemplates_ChasesAway[] =
 {
     { .bg = 0, .charBaseIndex = 1, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 0 },
     { .bg = 1, .charBaseIndex = 1, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 2, .baseTile = 0 },
     { .bg = 2, .charBaseIndex = 0, .mapBaseIndex = 29, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 }
 };
-
-#undef RAYQUAZA_SCENE_CHASES_AWAY_DATA
 
 __attribute__((naked)) void DoRayquazaScene(u8 animId, bool8 endEarly, MainCallback exitCallback)
 {

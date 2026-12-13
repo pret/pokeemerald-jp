@@ -64,9 +64,9 @@ static bool8 WaitRevealBuriedTrainer(u8 taskId, struct Task *task, struct Object
 
 static void SpriteCB_TrainerIcons(struct Sprite *sprite);
 
-static const u32 sEmotion_ExclamationMarkGfx[] = INCGFX_U32("graphics/field_effects/pics/emotion_exclamation.png", ".4bpp");
-static const u32 sEmotion_QuestionMarkGfx[] = INCGFX_U32("graphics/field_effects/pics/emotion_question.png", ".4bpp");
-static const u32 sEmotion_HeartGfx[] = INCGFX_U32("graphics/field_effects/pics/emotion_heart.png", ".4bpp");
+static const u8 sEmotion_ExclamationMarkGfx[] = INCGFX_U8("graphics/field_effects/pics/emotion_exclamation.png", ".4bpp");
+static const u8 sEmotion_QuestionMarkGfx[] = INCGFX_U8("graphics/field_effects/pics/emotion_question.png", ".4bpp");
+static const u8 sEmotion_HeartGfx[] = INCGFX_U8("graphics/field_effects/pics/emotion_heart.png", ".4bpp");
 
 static u8 (*const sDirectionalApproachDistanceFuncs[])(struct ObjectEvent *trainerObj, s16 range, s16 x, s16 y) =
 {
@@ -135,11 +135,11 @@ static const struct OamData sOamData_Icons =
 static const struct SpriteFrameImage sSpriteImageTable_ExclamationQuestionMark[] =
 {
     {
-        .data = (const u8 *)sEmotion_ExclamationMarkGfx,
+        .data = sEmotion_ExclamationMarkGfx,
         .size = sizeof(sEmotion_ExclamationMarkGfx)
     },
     {
-        .data = (const u8 *)sEmotion_QuestionMarkGfx,
+        .data = sEmotion_QuestionMarkGfx,
         .size = sizeof(sEmotion_QuestionMarkGfx)
     }
 };
@@ -147,7 +147,7 @@ static const struct SpriteFrameImage sSpriteImageTable_ExclamationQuestionMark[]
 static const struct SpriteFrameImage sSpriteImageTable_HeartIcon[] =
 {
     {
-        .data = (const u8 *)sEmotion_HeartGfx,
+        .data = sEmotion_HeartGfx,
         .size = sizeof(sEmotion_HeartGfx)
     }
 };

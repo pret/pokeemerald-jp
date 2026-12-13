@@ -1,7 +1,7 @@
 // Battle Frontier trainer records, generated from verified JP ROM fields.
 // Easy Chat uses raw JP group/index values; do not replace with US wording.
 
-const struct BattleFrontierTrainer gBattleFrontierTrainers[FRONTIER_TRAINERS_COUNT] BATTLE_FRONTIER_TRAINERS_DATA =
+const struct BattleFrontierTrainer gBattleFrontierTrainers[FRONTIER_TRAINERS_COUNT] =
 {
     [FRONTIER_TRAINER_BRADY] = {
         .facilityClass = FACILITY_CLASS_YOUNGSTER,

@@ -9,7 +9,7 @@ struct
     u8 nature;
     u8 evs[NUM_STATS];
     u16 moves[MAX_MON_MOVES];
-} static const sStevenMons[MULTI_PARTY_SIZE] BATTLE_TOWER_STEVEN_MONS_DATA =
+} static const sStevenMons[MULTI_PARTY_SIZE] =
 {
     {
         .species = SPECIES_METANG,
@@ -38,7 +38,7 @@ struct
 };
 
 // Slateport Battle Tent.
-const u16 gSlateportBattleTentTrainerMons_Jolie[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Jolie[] =
 {
     SLATEPORT_TENT_MON_CACNEA_1,
     SLATEPORT_TENT_MON_LOMBRE_1,
@@ -54,7 +54,7 @@ const u16 gSlateportBattleTentTrainerMons_Jolie[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Malachi[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Malachi[] =
 {
     SLATEPORT_TENT_MON_CACNEA_1,
     SLATEPORT_TENT_MON_GRAVELER,
@@ -70,7 +70,7 @@ const u16 gSlateportBattleTentTrainerMons_Malachi[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Kelsie[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Kelsie[] =
 {
     SLATEPORT_TENT_MON_WAILMER_1,
     SLATEPORT_TENT_MON_WAILMER_2,
@@ -86,7 +86,7 @@ const u16 gSlateportBattleTentTrainerMons_Kelsie[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Davon[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Davon[] =
 {
     SLATEPORT_TENT_MON_WAILMER_1,
     SLATEPORT_TENT_MON_WAILMER_2,
@@ -103,7 +103,7 @@ const u16 gSlateportBattleTentTrainerMons_Davon[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Glenda[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Glenda[] =
 {
     SLATEPORT_TENT_MON_ZIGZAGOON_1,
     SLATEPORT_TENT_MON_ZIGZAGOON_2,
@@ -121,7 +121,7 @@ const u16 gSlateportBattleTentTrainerMons_Glenda[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Helena[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Helena[] =
 {
     SLATEPORT_TENT_MON_MIGHTYENA_1,
     SLATEPORT_TENT_MON_MIGHTYENA_2,
@@ -137,7 +137,7 @@ const u16 gSlateportBattleTentTrainerMons_Helena[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Rodolfo[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Rodolfo[] =
 {
     SLATEPORT_TENT_MON_ZIGZAGOON_1,
     SLATEPORT_TENT_MON_ZIGZAGOON_2,
@@ -155,7 +155,7 @@ const u16 gSlateportBattleTentTrainerMons_Rodolfo[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Davion[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Davion[] =
 {
     SLATEPORT_TENT_MON_BALTOY,
     SLATEPORT_TENT_MON_VOLTORB,
@@ -174,7 +174,7 @@ const u16 gSlateportBattleTentTrainerMons_Davion[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Kendall[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Kendall[] =
 {
     SLATEPORT_TENT_MON_WAILMER_1,
     SLATEPORT_TENT_MON_WINGULL_1,
@@ -193,7 +193,7 @@ const u16 gSlateportBattleTentTrainerMons_Kendall[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Colten[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Colten[] =
 {
     SLATEPORT_TENT_MON_ZIGZAGOON_1,
     SLATEPORT_TENT_MON_BEAUTIFLY,
@@ -210,7 +210,7 @@ const u16 gSlateportBattleTentTrainerMons_Colten[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Irvin[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Irvin[] =
 {
     SLATEPORT_TENT_MON_ZIGZAGOON_1,
     SLATEPORT_TENT_MON_ZIGZAGOON_2,
@@ -228,7 +228,7 @@ const u16 gSlateportBattleTentTrainerMons_Irvin[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Shaun[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Shaun[] =
 {
     SLATEPORT_TENT_MON_BALTOY,
     SLATEPORT_TENT_MON_MIGHTYENA_1,
@@ -246,7 +246,7 @@ const u16 gSlateportBattleTentTrainerMons_Shaun[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Kyler[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Kyler[] =
 {
     SLATEPORT_TENT_MON_ELECTRIKE_1,
     SLATEPORT_TENT_MON_VOLTORB,
@@ -263,7 +263,7 @@ const u16 gSlateportBattleTentTrainerMons_Kyler[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Maggie[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Maggie[] =
 {
     SLATEPORT_TENT_MON_LOMBRE_1,
     SLATEPORT_TENT_MON_NUZLEAF,
@@ -279,7 +279,7 @@ const u16 gSlateportBattleTentTrainerMons_Maggie[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Stephon[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Stephon[] =
 {
     SLATEPORT_TENT_MON_PELIPPER_1,
     SLATEPORT_TENT_MON_LOMBRE_1,
@@ -295,7 +295,7 @@ const u16 gSlateportBattleTentTrainerMons_Stephon[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Rebecca[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Rebecca[] =
 {
     SLATEPORT_TENT_MON_PELIPPER_1,
     SLATEPORT_TENT_MON_NUZLEAF,
@@ -311,7 +311,7 @@ const u16 gSlateportBattleTentTrainerMons_Rebecca[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Reggie[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Reggie[] =
 {
     SLATEPORT_TENT_MON_MARILL_1,
     SLATEPORT_TENT_MON_WINGULL_1,
@@ -328,7 +328,7 @@ const u16 gSlateportBattleTentTrainerMons_Reggie[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Janae[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Janae[] =
 {
     SLATEPORT_TENT_MON_ZIGZAGOON_1,
     SLATEPORT_TENT_MON_ZIGZAGOON_2,
@@ -345,7 +345,7 @@ const u16 gSlateportBattleTentTrainerMons_Janae[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Caiden[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Caiden[] =
 {
     SLATEPORT_TENT_MON_LOMBRE_1,
     SLATEPORT_TENT_MON_NINJASK_1,
@@ -363,7 +363,7 @@ const u16 gSlateportBattleTentTrainerMons_Caiden[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Kirsten[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Kirsten[] =
 {
     SLATEPORT_TENT_MON_LOMBRE_1,
     SLATEPORT_TENT_MON_GRAVELER,
@@ -381,7 +381,7 @@ const u16 gSlateportBattleTentTrainerMons_Kirsten[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Kurtis[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Kurtis[] =
 {
     SLATEPORT_TENT_MON_ZIGZAGOON_1,
     SLATEPORT_TENT_MON_ZIGZAGOON_2,
@@ -397,7 +397,7 @@ const u16 gSlateportBattleTentTrainerMons_Kurtis[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Stefan[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Stefan[] =
 {
     SLATEPORT_TENT_MON_WAILMER_1,
     SLATEPORT_TENT_MON_WAILMER_2,
@@ -413,7 +413,7 @@ const u16 gSlateportBattleTentTrainerMons_Stefan[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Avery[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Avery[] =
 {
     SLATEPORT_TENT_MON_BEAUTIFLY,
     SLATEPORT_TENT_MON_DUSTOX,
@@ -429,7 +429,7 @@ const u16 gSlateportBattleTentTrainerMons_Avery[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Dwane[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Dwane[] =
 {
     SLATEPORT_TENT_MON_NINJASK_1,
     SLATEPORT_TENT_MON_NINJASK_2,
@@ -445,7 +445,7 @@ const u16 gSlateportBattleTentTrainerMons_Dwane[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Mckenna[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Mckenna[] =
 {
     SLATEPORT_TENT_MON_CACNEA_2,
     SLATEPORT_TENT_MON_SWELLOW,
@@ -461,7 +461,7 @@ const u16 gSlateportBattleTentTrainerMons_Mckenna[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Camryn[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Camryn[] =
 {
     SLATEPORT_TENT_MON_WAILMER_2,
     SLATEPORT_TENT_MON_MARILL_1,
@@ -478,7 +478,7 @@ const u16 gSlateportBattleTentTrainerMons_Camryn[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Natasha[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Natasha[] =
 {
     SLATEPORT_TENT_MON_ZIGZAGOON_2,
     SLATEPORT_TENT_MON_DUSTOX,
@@ -494,7 +494,7 @@ const u16 gSlateportBattleTentTrainerMons_Natasha[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Austyn[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Austyn[] =
 {
     SLATEPORT_TENT_MON_ARON_2,
     SLATEPORT_TENT_MON_LOUDRED,
@@ -511,7 +511,7 @@ const u16 gSlateportBattleTentTrainerMons_Austyn[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Donovan[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Donovan[] =
 {
     SLATEPORT_TENT_MON_LOMBRE_1,
     SLATEPORT_TENT_MON_GRAVELER,
@@ -530,7 +530,7 @@ const u16 gSlateportBattleTentTrainerMons_Donovan[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gSlateportBattleTentTrainerMons_Tamia[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gSlateportBattleTentTrainerMons_Tamia[] =
 {
     SLATEPORT_TENT_MON_BEAUTIFLY,
     SLATEPORT_TENT_MON_MARILL_1,
@@ -546,7 +546,7 @@ const u16 gSlateportBattleTentTrainerMons_Tamia[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_TRAINERS] BATTLE_TOWER_BATTLE_TENT_DATA =
+const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_TRAINERS] =
 {
     [SLATEPORT_TENT_TRAINER_JOLIE] = {
         .facilityClass = FACILITY_CLASS_AROMA_LADY,
@@ -790,7 +790,7 @@ const struct BattleFrontierTrainer gSlateportBattleTentTrainers[NUM_BATTLE_TENT_
     },
 };
 
-const struct FacilityMon gSlateportBattleTentMons[NUM_SLATEPORT_TENT_MONS] BATTLE_TOWER_BATTLE_TENT_DATA =
+const struct FacilityMon gSlateportBattleTentMons[NUM_SLATEPORT_TENT_MONS] =
 {
     [SLATEPORT_TENT_MON_ZIGZAGOON_1] = {
         .species = SPECIES_ZIGZAGOON,
@@ -1285,7 +1285,7 @@ const struct FacilityMon gSlateportBattleTentMons[NUM_SLATEPORT_TENT_MONS] BATTL
 };
 
 // Verdanturf Battle Tent.
-const u16 gVerdanturfBattleTentTrainerMons_Brenna[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Brenna[] =
 {
     VERDANTURF_TENT_MON_SHROOMISH,
     VERDANTURF_TENT_MON_SWALOT,
@@ -1295,7 +1295,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Brenna[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Dilan[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Dilan[] =
 {
     VERDANTURF_TENT_MON_GRAVELER,
     VERDANTURF_TENT_MON_TRAPINCH,
@@ -1305,7 +1305,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Dilan[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Eliana[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Eliana[] =
 {
     VERDANTURF_TENT_MON_MAGIKARP,
     VERDANTURF_TENT_MON_BARBOACH,
@@ -1315,7 +1315,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Eliana[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Markus[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Markus[] =
 {
     VERDANTURF_TENT_MON_MAGIKARP,
     VERDANTURF_TENT_MON_BARBOACH,
@@ -1325,7 +1325,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Markus[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Caitlyn[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Caitlyn[] =
 {
     VERDANTURF_TENT_MON_POOCHYENA,
     VERDANTURF_TENT_MON_KECLEON,
@@ -1336,7 +1336,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Caitlyn[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Desiree[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Desiree[] =
 {
     VERDANTURF_TENT_MON_WINGULL,
     VERDANTURF_TENT_MON_KECLEON,
@@ -1346,7 +1346,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Desiree[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Ronald[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Ronald[] =
 {
     VERDANTURF_TENT_MON_ZIGZAGOON,
     VERDANTURF_TENT_MON_LINOONE,
@@ -1356,7 +1356,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Ronald[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Ashten[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Ashten[] =
 {
     VERDANTURF_TENT_MON_ARON_1,
     VERDANTURF_TENT_MON_KECLEON,
@@ -1366,7 +1366,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Ashten[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Gerard[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Gerard[] =
 {
     VERDANTURF_TENT_MON_MARILL,
     VERDANTURF_TENT_MON_BARBOACH,
@@ -1376,7 +1376,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Gerard[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Bradly[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Bradly[] =
 {
     VERDANTURF_TENT_MON_NUZLEAF,
     VERDANTURF_TENT_MON_TAILLOW,
@@ -1386,7 +1386,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Bradly[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Dennis[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Dennis[] =
 {
     VERDANTURF_TENT_MON_NINJASK,
     VERDANTURF_TENT_MON_TRAPINCH,
@@ -1396,7 +1396,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Dennis[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Prestin[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Prestin[] =
 {
     VERDANTURF_TENT_MON_KADABRA,
     VERDANTURF_TENT_MON_MIGHTYENA,
@@ -1408,7 +1408,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Prestin[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Ernesto[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Ernesto[] =
 {
     VERDANTURF_TENT_MON_MAGNEMITE,
     VERDANTURF_TENT_MON_VOLTORB,
@@ -1418,7 +1418,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Ernesto[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Nala[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Nala[] =
 {
     VERDANTURF_TENT_MON_ZIGZAGOON,
     VERDANTURF_TENT_MON_SHROOMISH,
@@ -1430,7 +1430,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Nala[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Darnell[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Darnell[] =
 {
     VERDANTURF_TENT_MON_POOCHYENA,
     VERDANTURF_TENT_MON_SOLROCK,
@@ -1441,7 +1441,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Darnell[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Ashlyn[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Ashlyn[] =
 {
     VERDANTURF_TENT_MON_SOLROCK,
     VERDANTURF_TENT_MON_MARILL,
@@ -1453,7 +1453,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Ashlyn[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Addison[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Addison[] =
 {
     VERDANTURF_TENT_MON_POOCHYENA,
     VERDANTURF_TENT_MON_ZIGZAGOON,
@@ -1463,7 +1463,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Addison[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Justine[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Justine[] =
 {
     VERDANTURF_TENT_MON_POOCHYENA,
     VERDANTURF_TENT_MON_ZIGZAGOON,
@@ -1473,7 +1473,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Justine[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Tyson[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Tyson[] =
 {
     VERDANTURF_TENT_MON_MACHOP,
     VERDANTURF_TENT_MON_MAKUHITA,
@@ -1485,7 +1485,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Tyson[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Laila[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Laila[] =
 {
     VERDANTURF_TENT_MON_MACHOP,
     VERDANTURF_TENT_MON_MAKUHITA,
@@ -1496,7 +1496,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Laila[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Waren[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Waren[] =
 {
     VERDANTURF_TENT_MON_POOCHYENA,
     VERDANTURF_TENT_MON_ARON_1,
@@ -1506,7 +1506,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Waren[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Tobias[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Tobias[] =
 {
     VERDANTURF_TENT_MON_MAGIKARP,
     VERDANTURF_TENT_MON_BARBOACH,
@@ -1516,7 +1516,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Tobias[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Josiah[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Josiah[] =
 {
     VERDANTURF_TENT_MON_WINGULL,
     VERDANTURF_TENT_MON_SWABLU,
@@ -1526,7 +1526,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Josiah[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Dion[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Dion[] =
 {
     VERDANTURF_TENT_MON_NINJASK,
     VERDANTURF_TENT_MON_DUSTOX,
@@ -1537,7 +1537,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Dion[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Kenzie[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Kenzie[] =
 {
     VERDANTURF_TENT_MON_LOTAD,
     VERDANTURF_TENT_MON_NUMEL_1,
@@ -1548,7 +1548,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Kenzie[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Lillian[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Lillian[] =
 {
     VERDANTURF_TENT_MON_GOLDEEN_2,
     VERDANTURF_TENT_MON_PELIPPER,
@@ -1558,7 +1558,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Lillian[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Lesley[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Lesley[] =
 {
     VERDANTURF_TENT_MON_NUZLEAF,
     VERDANTURF_TENT_MON_POOCHYENA,
@@ -1568,7 +1568,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Lesley[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Marquis[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Marquis[] =
 {
     VERDANTURF_TENT_MON_GOLDEEN_2,
     VERDANTURF_TENT_MON_PELIPPER,
@@ -1579,7 +1579,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Marquis[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Freddy[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Freddy[] =
 {
     VERDANTURF_TENT_MON_LOTAD,
     VERDANTURF_TENT_MON_SEVIPER,
@@ -1589,7 +1589,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Freddy[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gVerdanturfBattleTentTrainerMons_Cecilia[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gVerdanturfBattleTentTrainerMons_Cecilia[] =
 {
     VERDANTURF_TENT_MON_SWELLOW,
     VERDANTURF_TENT_MON_NUZLEAF,
@@ -1599,7 +1599,7 @@ const u16 gVerdanturfBattleTentTrainerMons_Cecilia[] BATTLE_TOWER_BATTLE_TENT_DA
     -1
 };
 
-const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT_TRAINERS] BATTLE_TOWER_BATTLE_TENT_DATA =
+const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT_TRAINERS] =
 {
     [VERDANTURF_TENT_TRAINER_BRENNA] = {
         .facilityClass = FACILITY_CLASS_AROMA_LADY,
@@ -1843,7 +1843,7 @@ const struct BattleFrontierTrainer gVerdanturfBattleTentTrainers[NUM_BATTLE_TENT
     },
 };
 
-const struct FacilityMon gVerdanturfBattleTentMons[NUM_VERDANTURF_TENT_MONS] BATTLE_TOWER_BATTLE_TENT_DATA =
+const struct FacilityMon gVerdanturfBattleTentMons[NUM_VERDANTURF_TENT_MONS] =
 {
     [VERDANTURF_TENT_MON_POOCHYENA] = {
         .species = SPECIES_POOCHYENA,
@@ -2163,7 +2163,7 @@ const struct FacilityMon gVerdanturfBattleTentMons[NUM_VERDANTURF_TENT_MONS] BAT
 };
 
 // Fallarbor Battle Tent.
-const u16 gFallarborBattleTentTrainerMons_Amber[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Amber[] =
 {
     FALLARBOR_TENT_MON_SWALOT,
     FALLARBOR_TENT_MON_SHROOMISH,
@@ -2174,7 +2174,7 @@ const u16 gFallarborBattleTentTrainerMons_Amber[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Javier[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Javier[] =
 {
     FALLARBOR_TENT_MON_SOLROCK,
     FALLARBOR_TENT_MON_TRAPINCH,
@@ -2185,7 +2185,7 @@ const u16 gFallarborBattleTentTrainerMons_Javier[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Natalie[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Natalie[] =
 {
     FALLARBOR_TENT_MON_MAGIKARP,
     FALLARBOR_TENT_MON_PELIPPER,
@@ -2195,7 +2195,7 @@ const u16 gFallarborBattleTentTrainerMons_Natalie[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Treve[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Treve[] =
 {
     FALLARBOR_TENT_MON_WINGULL,
     FALLARBOR_TENT_MON_PELIPPER,
@@ -2205,7 +2205,7 @@ const u16 gFallarborBattleTentTrainerMons_Treve[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Arianna[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Arianna[] =
 {
     FALLARBOR_TENT_MON_ELECTRIKE,
     FALLARBOR_TENT_MON_LINOONE_2,
@@ -2215,7 +2215,7 @@ const u16 gFallarborBattleTentTrainerMons_Arianna[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Jadyn[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Jadyn[] =
 {
     FALLARBOR_TENT_MON_NUMEL,
     FALLARBOR_TENT_MON_LOUDRED,
@@ -2226,7 +2226,7 @@ const u16 gFallarborBattleTentTrainerMons_Jadyn[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Gerardo[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Gerardo[] =
 {
     FALLARBOR_TENT_MON_SOLROCK,
     FALLARBOR_TENT_MON_ELECTRIKE,
@@ -2236,7 +2236,7 @@ const u16 gFallarborBattleTentTrainerMons_Gerardo[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Jonn[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Jonn[] =
 {
     FALLARBOR_TENT_MON_ARON_1,
     FALLARBOR_TENT_MON_ARON_2,
@@ -2246,7 +2246,7 @@ const u16 gFallarborBattleTentTrainerMons_Jonn[] BATTLE_TOWER_BATTLE_TENT_DATA =
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Esteban[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Esteban[] =
 {
     FALLARBOR_TENT_MON_MAGIKARP,
     FALLARBOR_TENT_MON_WINGULL,
@@ -2256,7 +2256,7 @@ const u16 gFallarborBattleTentTrainerMons_Esteban[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Jameson[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Jameson[] =
 {
     FALLARBOR_TENT_MON_LINOONE_1,
     FALLARBOR_TENT_MON_PLUSLE,
@@ -2266,7 +2266,7 @@ const u16 gFallarborBattleTentTrainerMons_Jameson[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Alanzo[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Alanzo[] =
 {
     FALLARBOR_TENT_MON_NINCADA,
     FALLARBOR_TENT_MON_BEAUTIFLY,
@@ -2278,7 +2278,7 @@ const u16 gFallarborBattleTentTrainerMons_Alanzo[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Howard[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Howard[] =
 {
     FALLARBOR_TENT_MON_ELECTRIKE,
     FALLARBOR_TENT_MON_LINOONE_2,
@@ -2288,7 +2288,7 @@ const u16 gFallarborBattleTentTrainerMons_Howard[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Conrad[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Conrad[] =
 {
     FALLARBOR_TENT_MON_ELECTRIKE,
     FALLARBOR_TENT_MON_MAGNEMITE,
@@ -2298,7 +2298,7 @@ const u16 gFallarborBattleTentTrainerMons_Conrad[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Makenna[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Makenna[] =
 {
     FALLARBOR_TENT_MON_KECLEON,
     FALLARBOR_TENT_MON_WHISMUR,
@@ -2308,7 +2308,7 @@ const u16 gFallarborBattleTentTrainerMons_Makenna[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Brayan[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Brayan[] =
 {
     FALLARBOR_TENT_MON_NUMEL,
     FALLARBOR_TENT_MON_KECLEON,
@@ -2320,7 +2320,7 @@ const u16 gFallarborBattleTentTrainerMons_Brayan[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Mariana[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Mariana[] =
 {
     FALLARBOR_TENT_MON_NUMEL,
     FALLARBOR_TENT_MON_KECLEON,
@@ -2332,7 +2332,7 @@ const u16 gFallarborBattleTentTrainerMons_Mariana[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Sheldon[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Sheldon[] =
 {
     FALLARBOR_TENT_MON_PLUSLE,
     FALLARBOR_TENT_MON_POOCHYENA,
@@ -2342,7 +2342,7 @@ const u16 gFallarborBattleTentTrainerMons_Sheldon[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Gianna[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Gianna[] =
 {
     FALLARBOR_TENT_MON_LINOONE_1,
     FALLARBOR_TENT_MON_PLUSLE,
@@ -2352,7 +2352,7 @@ const u16 gFallarborBattleTentTrainerMons_Gianna[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Yahir[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Yahir[] =
 {
     FALLARBOR_TENT_MON_KECLEON,
     FALLARBOR_TENT_MON_MACHOKE,
@@ -2363,7 +2363,7 @@ const u16 gFallarborBattleTentTrainerMons_Yahir[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Britney[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Britney[] =
 {
     FALLARBOR_TENT_MON_KECLEON,
     FALLARBOR_TENT_MON_MAKUHITA,
@@ -2374,7 +2374,7 @@ const u16 gFallarborBattleTentTrainerMons_Britney[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Hecter[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Hecter[] =
 {
     FALLARBOR_TENT_MON_NUMEL,
     FALLARBOR_TENT_MON_LINOONE_1,
@@ -2385,7 +2385,7 @@ const u16 gFallarborBattleTentTrainerMons_Hecter[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Tannor[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Tannor[] =
 {
     FALLARBOR_TENT_MON_MAGIKARP,
     FALLARBOR_TENT_MON_BARBOACH,
@@ -2395,7 +2395,7 @@ const u16 gFallarborBattleTentTrainerMons_Tannor[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Benji[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Benji[] =
 {
     FALLARBOR_TENT_MON_SWABLU,
     FALLARBOR_TENT_MON_SKARMORY,
@@ -2405,7 +2405,7 @@ const u16 gFallarborBattleTentTrainerMons_Benji[] BATTLE_TOWER_BATTLE_TENT_DATA 
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Rory[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Rory[] =
 {
     FALLARBOR_TENT_MON_NINCADA,
     FALLARBOR_TENT_MON_DUSTOX,
@@ -2416,7 +2416,7 @@ const u16 gFallarborBattleTentTrainerMons_Rory[] BATTLE_TOWER_BATTLE_TENT_DATA =
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Eleanor[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Eleanor[] =
 {
     FALLARBOR_TENT_MON_LINOONE_2,
     FALLARBOR_TENT_MON_WINGULL,
@@ -2428,7 +2428,7 @@ const u16 gFallarborBattleTentTrainerMons_Eleanor[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Evelyn[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Evelyn[] =
 {
     FALLARBOR_TENT_MON_PELIPPER,
     FALLARBOR_TENT_MON_WAILMER,
@@ -2438,7 +2438,7 @@ const u16 gFallarborBattleTentTrainerMons_Evelyn[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Arielle[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Arielle[] =
 {
     FALLARBOR_TENT_MON_LINOONE_1,
     FALLARBOR_TENT_MON_POOCHYENA,
@@ -2448,7 +2448,7 @@ const u16 gFallarborBattleTentTrainerMons_Arielle[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Connar[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Connar[] =
 {
     FALLARBOR_TENT_MON_MAKUHITA,
     FALLARBOR_TENT_MON_MACHOKE,
@@ -2459,7 +2459,7 @@ const u16 gFallarborBattleTentTrainerMons_Connar[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Maurice[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Maurice[] =
 {
     FALLARBOR_TENT_MON_KECLEON,
     FALLARBOR_TENT_MON_MAGIKARP,
@@ -2469,7 +2469,7 @@ const u16 gFallarborBattleTentTrainerMons_Maurice[] BATTLE_TOWER_BATTLE_TENT_DAT
     -1
 };
 
-const u16 gFallarborBattleTentTrainerMons_Kianna[] BATTLE_TOWER_BATTLE_TENT_DATA =
+const u16 gFallarborBattleTentTrainerMons_Kianna[] =
 {
     FALLARBOR_TENT_MON_LOUDRED,
     FALLARBOR_TENT_MON_MIGHTYENA,
@@ -2480,7 +2480,7 @@ const u16 gFallarborBattleTentTrainerMons_Kianna[] BATTLE_TOWER_BATTLE_TENT_DATA
     -1
 };
 
-const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_TRAINERS] BATTLE_TOWER_BATTLE_TENT_DATA =
+const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_TRAINERS] =
 {
     [FALLARBOR_TENT_TRAINER_AMBER] = {
         .facilityClass = FACILITY_CLASS_AROMA_LADY,
@@ -2724,7 +2724,7 @@ const struct BattleFrontierTrainer gFallarborBattleTentTrainers[NUM_BATTLE_TENT_
     },
 };
 
-const struct FacilityMon gFallarborBattleTentMons[NUM_FALLARBOR_TENT_MONS] BATTLE_TOWER_BATTLE_TENT_DATA =
+const struct FacilityMon gFallarborBattleTentMons[NUM_FALLARBOR_TENT_MONS] =
 {
     [FALLARBOR_TENT_MON_NUMEL] = {
         .species = SPECIES_NUMEL,

@@ -12,7 +12,7 @@
 #include "field_screen_effect.h"
 
 // Default phrase used when the player confirms an empty naming screen.
-
+ALIGNED(1) const u8 gText_Peekaboo[] = _("いないいないばあー");
 
 static void CB2_HandleGivenWaldaPhrase(void);
 static u32 GetWaldaPhraseInputCase(u8 *);
