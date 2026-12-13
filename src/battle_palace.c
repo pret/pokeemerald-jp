@@ -13,8 +13,6 @@
 #include "constants/frontier_util.h"
 #include "constants/trainers.h"
 
-#define BATTLE_PALACE_DATA __attribute__((section(".rodata.battle_palace_data")))
-
 // This file's functions.
 static void InitPalaceChallenge(void);
 static void GetPalaceData(void);
@@ -27,7 +25,7 @@ static void SavePalaceChallenge(void);
 static void SetRandomPalacePrize(void);
 static void GivePalacePrize(void);
 
-static void (*const sBattlePalaceFunctions[])(void) BATTLE_PALACE_DATA =
+static void (*const sBattlePalaceFunctions[])(void) =
 {
     [BATTLE_PALACE_FUNC_INIT]               = InitPalaceChallenge,
     [BATTLE_PALACE_FUNC_GET_DATA]           = GetPalaceData,
@@ -41,7 +39,7 @@ static void (*const sBattlePalaceFunctions[])(void) BATTLE_PALACE_DATA =
     [BATTLE_PALACE_FUNC_GIVE_PRIZE]         = GivePalacePrize,
 };
 
-static const u16 sBattlePalaceEarlyPrizes[] BATTLE_PALACE_DATA =
+static const u16 sBattlePalaceEarlyPrizes[] =
 {
     ITEM_HP_UP,
     ITEM_PROTEIN,
@@ -51,7 +49,7 @@ static const u16 sBattlePalaceEarlyPrizes[] BATTLE_PALACE_DATA =
     ITEM_ZINC,
 };
 
-static const u16 sBattlePalaceLatePrizes[] BATTLE_PALACE_DATA =
+static const u16 sBattlePalaceLatePrizes[] =
 {
     ITEM_BRIGHT_POWDER,
     ITEM_WHITE_HERB,
@@ -64,13 +62,13 @@ static const u16 sBattlePalaceLatePrizes[] BATTLE_PALACE_DATA =
     ITEM_CHOICE_BAND,
 };
 
-static const u32 sWinStreakFlags[][2] BATTLE_PALACE_DATA =
+static const u32 sWinStreakFlags[][2] =
 {
     {STREAK_PALACE_SINGLES_50, STREAK_PALACE_SINGLES_OPEN},
     {STREAK_PALACE_DOUBLES_50, STREAK_PALACE_DOUBLES_OPEN},
 };
 
-static const u32 sWinStreakMasks[][2] BATTLE_PALACE_DATA =
+static const u32 sWinStreakMasks[][2] =
 {
     {~STREAK_PALACE_SINGLES_50, ~STREAK_PALACE_SINGLES_OPEN},
     {~STREAK_PALACE_DOUBLES_50, ~STREAK_PALACE_DOUBLES_OPEN},

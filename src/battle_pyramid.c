@@ -4046,7 +4046,7 @@ __attribute__((naked)) u16 GetBattlePyramidPickupItemId()
 #include "data/battle_frontier/battle_pyramid_level_50_wild_mons.h"
 #include "data/battle_frontier/battle_pyramid_open_level_wild_mons.h"
 
-static const struct PyramidFloorTemplate sPyramidFloorTemplates[] __attribute__((section(".rodata.pyramid_typed_data.sPyramidFloorTemplates"), aligned(4), used)) =
+static const struct PyramidFloorTemplate sPyramidFloorTemplates[] __attribute__((aligned(4), used)) =
 {
     {
         .numItems = 7,
@@ -4178,7 +4178,7 @@ static const struct PyramidFloorTemplate sPyramidFloorTemplates[] __attribute__(
     }
 };
 
-static const u8 sPyramidFloorTemplateOptions[][2] __attribute__((section(".rodata.pyramid_typed_data.sPyramidFloorTemplateOptions"), aligned(1), used)) =
+static const u8 sPyramidFloorTemplateOptions[][2] __attribute__((aligned(1), used)) =
 {
     // Floor 0
     {40,  0},
@@ -4223,12 +4223,12 @@ static const u8 sPyramidFloorTemplateOptions[][2] __attribute__((section(".rodat
     {100, 15}
 };
 
-static const u8 sFloorTemplateOffsets[FRONTIER_STAGES_PER_CHALLENGE] __attribute__((section(".rodata.pyramid_typed_data.sFloorTemplateOffsets"), aligned(1), used)) =
+static const u8 sFloorTemplateOffsets[FRONTIER_STAGES_PER_CHALLENGE] __attribute__((aligned(1), used)) =
 {
     0, 4, 9, 14, 19, 24, 29
 };
 
-static const u16 sPickupItemsLvl50[TOTAL_PYRAMID_ROUNDS][PICKUP_ITEMS_PER_ROUND] __attribute__((section(".rodata.pyramid_typed_data.sPickupItemsLvl50"), aligned(2), used)) =
+static const u16 sPickupItemsLvl50[TOTAL_PYRAMID_ROUNDS][PICKUP_ITEMS_PER_ROUND] __attribute__((aligned(2), used)) =
 {
     {ITEM_HYPER_POTION, ITEM_FLUFFY_TAIL, ITEM_CHERI_BERRY, ITEM_ETHER, ITEM_LUM_BERRY, ITEM_REVIVE, ITEM_BRIGHT_POWDER, ITEM_SHELL_BELL, ITEM_MAX_REVIVE, ITEM_SACRED_ASH},
     {ITEM_HYPER_POTION, ITEM_DIRE_HIT, ITEM_PECHA_BERRY, ITEM_ETHER, ITEM_LEPPA_BERRY, ITEM_REVIVE, ITEM_LEFTOVERS, ITEM_CHOICE_BAND, ITEM_FULL_RESTORE, ITEM_MAX_ELIXIR},
@@ -4252,7 +4252,7 @@ static const u16 sPickupItemsLvl50[TOTAL_PYRAMID_ROUNDS][PICKUP_ITEMS_PER_ROUND]
     {ITEM_HYPER_POTION, ITEM_X_DEFEND, ITEM_LUM_BERRY, ITEM_ETHER, ITEM_LEPPA_BERRY, ITEM_REVIVE, ITEM_QUICK_CLAW, ITEM_KINGS_ROCK, ITEM_FULL_RESTORE, ITEM_MAX_ELIXIR},
 };
 
-static const u16 sPickupItemsLvlOpen[TOTAL_PYRAMID_ROUNDS][PICKUP_ITEMS_PER_ROUND] __attribute__((section(".rodata.pyramid_typed_data.sPickupItemsLvlOpen"), aligned(2), used)) =
+static const u16 sPickupItemsLvlOpen[TOTAL_PYRAMID_ROUNDS][PICKUP_ITEMS_PER_ROUND] __attribute__((aligned(2), used)) =
 {
     {ITEM_HYPER_POTION, ITEM_FLUFFY_TAIL, ITEM_CHERI_BERRY, ITEM_ETHER, ITEM_LUM_BERRY, ITEM_REVIVE, ITEM_BRIGHT_POWDER, ITEM_SHELL_BELL, ITEM_MAX_REVIVE, ITEM_SACRED_ASH},
     {ITEM_HYPER_POTION, ITEM_DIRE_HIT, ITEM_PECHA_BERRY, ITEM_ETHER, ITEM_LEPPA_BERRY, ITEM_REVIVE, ITEM_LEFTOVERS, ITEM_CHOICE_BAND, ITEM_FULL_RESTORE, ITEM_MAX_ELIXIR},
@@ -4276,7 +4276,7 @@ static const u16 sPickupItemsLvlOpen[TOTAL_PYRAMID_ROUNDS][PICKUP_ITEMS_PER_ROUN
     {ITEM_HYPER_POTION, ITEM_X_DEFEND, ITEM_LUM_BERRY, ITEM_ETHER, ITEM_LEPPA_BERRY, ITEM_REVIVE, ITEM_QUICK_CLAW, ITEM_KINGS_ROCK, ITEM_FULL_RESTORE, ITEM_MAX_ELIXIR},
 };
 
-static const u8 sPickupItemSlots[][2] __attribute__((section(".rodata.pyramid_typed_data.sPickupItemSlots"), aligned(1), used)) =
+static const u8 sPickupItemSlots[][2] __attribute__((aligned(1), used)) =
 {
     // Floor 0
     { 31, 0},
@@ -4350,9 +4350,9 @@ static const u8 sPickupItemSlots[][2] __attribute__((section(".rodata.pyramid_ty
     {100, 9},
 };
 
-static const u8 sPickupItemOffsets[FRONTIER_STAGES_PER_CHALLENGE] __attribute__((section(".rodata.pyramid_typed_data.sPickupItemOffsets"), aligned(1), used)) = {0, 9, 18, 27, 36, 45, 54};
+static const u8 sPickupItemOffsets[FRONTIER_STAGES_PER_CHALLENGE] __attribute__((aligned(1), used)) = {0, 9, 18, 27, 36, 45, 54};
 
-static const struct PyramidTrainerEncounterMusic sTrainerClassEncounterMusic[54] __attribute__((section(".rodata.pyramid_typed_data.sTrainerClassEncounterMusic"), aligned(4), used)) =
+static const struct PyramidTrainerEncounterMusic sTrainerClassEncounterMusic[54] __attribute__((aligned(4), used)) =
 {
     {TRAINER_CLASS_TEAM_AQUA, TRAINER_ENCOUNTER_MUSIC_AQUA},
     {TRAINER_CLASS_AQUA_ADMIN, TRAINER_ENCOUNTER_MUSIC_AQUA},
@@ -4410,7 +4410,7 @@ static const struct PyramidTrainerEncounterMusic sTrainerClassEncounterMusic[54]
     {TRAINER_CLASS_SCHOOL_KID, TRAINER_ENCOUNTER_MUSIC_MALE},
 };
 
-static const u8 sTrainerTextGroups[50][2] __attribute__((section(".rodata.pyramid_typed_data.sTrainerTextGroups"), aligned(1), used)) =
+static const u8 sTrainerTextGroups[50][2] __attribute__((aligned(1), used)) =
 {
     {FACILITY_CLASS_AROMA_LADY, 3},
     {FACILITY_CLASS_RUIN_MANIAC, 4},
@@ -4464,7 +4464,7 @@ static const u8 sTrainerTextGroups[50][2] __attribute__((section(".rodata.pyrami
     {FACILITY_CLASS_HIKER, 4},
 };
 
-static const u8 *const sExitDirectionHintTexts1[] __attribute__((section(".rodata.pyramid_typed_data.sExitDirectionHintTexts1"), aligned(4), used)) =
+static const u8 *const sExitDirectionHintTexts1[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ExitHintUp1,
     BattlePyramid_Text_ExitHintLeft1,
@@ -4472,7 +4472,7 @@ static const u8 *const sExitDirectionHintTexts1[] __attribute__((section(".rodat
     BattlePyramid_Text_ExitHintDown1,
 };
 
-static const u8 *const sRemainingItemsHintTexts1[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingItemsHintTexts1"), aligned(4), used)) =
+static const u8 *const sRemainingItemsHintTexts1[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroItemsRemaining1,
     BattlePyramid_Text_OneItemRemaining1,
@@ -4485,7 +4485,7 @@ static const u8 *const sRemainingItemsHintTexts1[] __attribute__((section(".roda
     BattlePyramid_Text_EightItemsRemaining1,
 };
 
-static const u8 *const sRemainingTrainersHintTexts1[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingTrainersHintTexts1"), aligned(4), used)) =
+static const u8 *const sRemainingTrainersHintTexts1[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroTrainersRemaining1,
     BattlePyramid_Text_OneTrainersRemaining1,
@@ -4497,7 +4497,7 @@ static const u8 *const sRemainingTrainersHintTexts1[] __attribute__((section(".r
     BattlePyramid_Text_SevenTrainersRemaining1,
 };
 
-static const u8 *const sExitDirectionHintTexts2[] __attribute__((section(".rodata.pyramid_typed_data.sExitDirectionHintTexts2"), aligned(4), used)) =
+static const u8 *const sExitDirectionHintTexts2[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ExitHintUp2,
     BattlePyramid_Text_ExitHintLeft2,
@@ -4505,7 +4505,7 @@ static const u8 *const sExitDirectionHintTexts2[] __attribute__((section(".rodat
     BattlePyramid_Text_ExitHintDown2,
 };
 
-static const u8 *const sRemainingItemsHintTexts2[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingItemsHintTexts2"), aligned(4), used)) =
+static const u8 *const sRemainingItemsHintTexts2[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroItemsRemaining2,
     BattlePyramid_Text_OneItemRemaining2,
@@ -4518,7 +4518,7 @@ static const u8 *const sRemainingItemsHintTexts2[] __attribute__((section(".roda
     BattlePyramid_Text_EightItemsRemaining2,
 };
 
-static const u8 *const sRemainingTrainersHintTexts2[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingTrainersHintTexts2"), aligned(4), used)) =
+static const u8 *const sRemainingTrainersHintTexts2[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroTrainersRemaining2,
     BattlePyramid_Text_OneTrainersRemaining2,
@@ -4530,7 +4530,7 @@ static const u8 *const sRemainingTrainersHintTexts2[] __attribute__((section(".r
     BattlePyramid_Text_SevenTrainersRemaining2,
 };
 
-static const u8 *const sExitDirectionHintTexts3[] __attribute__((section(".rodata.pyramid_typed_data.sExitDirectionHintTexts3"), aligned(4), used)) =
+static const u8 *const sExitDirectionHintTexts3[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ExitHintUp3,
     BattlePyramid_Text_ExitHintLeft3,
@@ -4538,7 +4538,7 @@ static const u8 *const sExitDirectionHintTexts3[] __attribute__((section(".rodat
     BattlePyramid_Text_ExitHintDown3,
 };
 
-static const u8 *const sRemainingItemsHintTexts3[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingItemsHintTexts3"), aligned(4), used)) =
+static const u8 *const sRemainingItemsHintTexts3[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroItemsRemaining3,
     BattlePyramid_Text_OneItemRemaining3,
@@ -4551,7 +4551,7 @@ static const u8 *const sRemainingItemsHintTexts3[] __attribute__((section(".roda
     BattlePyramid_Text_EightItemsRemaining3,
 };
 
-static const u8 *const sRemainingTrainersHintTexts3[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingTrainersHintTexts3"), aligned(4), used)) =
+static const u8 *const sRemainingTrainersHintTexts3[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroTrainersRemaining3,
     BattlePyramid_Text_OneTrainersRemaining3,
@@ -4563,7 +4563,7 @@ static const u8 *const sRemainingTrainersHintTexts3[] __attribute__((section(".r
     BattlePyramid_Text_SevenTrainersRemaining3,
 };
 
-static const u8 *const sExitDirectionHintTexts4[] __attribute__((section(".rodata.pyramid_typed_data.sExitDirectionHintTexts4"), aligned(4), used)) =
+static const u8 *const sExitDirectionHintTexts4[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ExitHintUp4,
     BattlePyramid_Text_ExitHintLeft4,
@@ -4571,7 +4571,7 @@ static const u8 *const sExitDirectionHintTexts4[] __attribute__((section(".rodat
     BattlePyramid_Text_ExitHintDown4,
 };
 
-static const u8 *const sRemainingItemsHintTexts4[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingItemsHintTexts4"), aligned(4), used)) =
+static const u8 *const sRemainingItemsHintTexts4[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroItemsRemaining4,
     BattlePyramid_Text_OneItemRemaining4,
@@ -4584,7 +4584,7 @@ static const u8 *const sRemainingItemsHintTexts4[] __attribute__((section(".roda
     BattlePyramid_Text_EightItemsRemaining4,
 };
 
-static const u8 *const sRemainingTrainersHintTexts4[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingTrainersHintTexts4"), aligned(4), used)) =
+static const u8 *const sRemainingTrainersHintTexts4[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroTrainersRemaining4,
     BattlePyramid_Text_OneTrainersRemaining4,
@@ -4596,7 +4596,7 @@ static const u8 *const sRemainingTrainersHintTexts4[] __attribute__((section(".r
     BattlePyramid_Text_SevenTrainersRemaining4,
 };
 
-static const u8 *const sExitDirectionHintTexts5[] __attribute__((section(".rodata.pyramid_typed_data.sExitDirectionHintTexts5"), aligned(4), used)) =
+static const u8 *const sExitDirectionHintTexts5[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ExitHintUp5,
     BattlePyramid_Text_ExitHintLeft5,
@@ -4604,7 +4604,7 @@ static const u8 *const sExitDirectionHintTexts5[] __attribute__((section(".rodat
     BattlePyramid_Text_ExitHintDown5,
 };
 
-static const u8 *const sRemainingItemsHintTexts5[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingItemsHintTexts5"), aligned(4), used)) =
+static const u8 *const sRemainingItemsHintTexts5[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroItemsRemaining5,
     BattlePyramid_Text_OneItemRemaining5,
@@ -4617,7 +4617,7 @@ static const u8 *const sRemainingItemsHintTexts5[] __attribute__((section(".roda
     BattlePyramid_Text_EightItemsRemaining5,
 };
 
-static const u8 *const sRemainingTrainersHintTexts5[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingTrainersHintTexts5"), aligned(4), used)) =
+static const u8 *const sRemainingTrainersHintTexts5[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroTrainersRemaining5,
     BattlePyramid_Text_OneTrainersRemaining5,
@@ -4629,7 +4629,7 @@ static const u8 *const sRemainingTrainersHintTexts5[] __attribute__((section(".r
     BattlePyramid_Text_SevenTrainersRemaining5,
 };
 
-static const u8 *const sExitDirectionHintTexts6[] __attribute__((section(".rodata.pyramid_typed_data.sExitDirectionHintTexts6"), aligned(4), used)) =
+static const u8 *const sExitDirectionHintTexts6[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ExitHintUp6,
     BattlePyramid_Text_ExitHintLeft6,
@@ -4637,7 +4637,7 @@ static const u8 *const sExitDirectionHintTexts6[] __attribute__((section(".rodat
     BattlePyramid_Text_ExitHintDown6,
 };
 
-static const u8 *const sRemainingItemsHintTexts6[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingItemsHintTexts6"), aligned(4), used)) =
+static const u8 *const sRemainingItemsHintTexts6[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroItemsRemaining6,
     BattlePyramid_Text_OneItemRemaining6,
@@ -4650,7 +4650,7 @@ static const u8 *const sRemainingItemsHintTexts6[] __attribute__((section(".roda
     BattlePyramid_Text_EightItemsRemaining6,
 };
 
-static const u8 *const sRemainingTrainersHintTexts6[] __attribute__((section(".rodata.pyramid_typed_data.sRemainingTrainersHintTexts6"), aligned(4), used)) =
+static const u8 *const sRemainingTrainersHintTexts6[] __attribute__((aligned(4), used)) =
 {
     BattlePyramid_Text_ZeroTrainersRemaining6,
     BattlePyramid_Text_OneTrainersRemaining6,
@@ -4662,49 +4662,49 @@ static const u8 *const sRemainingTrainersHintTexts6[] __attribute__((section(".r
     BattlePyramid_Text_SevenTrainersRemaining6,
 };
 
-static const u8 *const *const sPostBattleHintTexts1[] __attribute__((section(".rodata.pyramid_typed_data.sPostBattleHintTexts1"), aligned(4), used)) =
+static const u8 *const *const sPostBattleHintTexts1[] __attribute__((aligned(4), used)) =
 {
     sExitDirectionHintTexts1,
     sRemainingItemsHintTexts1,
     sRemainingTrainersHintTexts1,
 };
 
-static const u8 *const *const sPostBattleHintTexts2[] __attribute__((section(".rodata.pyramid_typed_data.sPostBattleHintTexts2"), aligned(4), used)) =
+static const u8 *const *const sPostBattleHintTexts2[] __attribute__((aligned(4), used)) =
 {
     sExitDirectionHintTexts2,
     sRemainingItemsHintTexts2,
     sRemainingTrainersHintTexts2,
 };
 
-static const u8 *const *const sPostBattleHintTexts3[] __attribute__((section(".rodata.pyramid_typed_data.sPostBattleHintTexts3"), aligned(4), used)) =
+static const u8 *const *const sPostBattleHintTexts3[] __attribute__((aligned(4), used)) =
 {
     sExitDirectionHintTexts3,
     sRemainingItemsHintTexts3,
     sRemainingTrainersHintTexts3,
 };
 
-static const u8 *const *const sPostBattleHintTexts4[] __attribute__((section(".rodata.pyramid_typed_data.sPostBattleHintTexts4"), aligned(4), used)) =
+static const u8 *const *const sPostBattleHintTexts4[] __attribute__((aligned(4), used)) =
 {
     sExitDirectionHintTexts4,
     sRemainingItemsHintTexts4,
     sRemainingTrainersHintTexts4,
 };
 
-static const u8 *const *const sPostBattleHintTexts5[] __attribute__((section(".rodata.pyramid_typed_data.sPostBattleHintTexts5"), aligned(4), used)) =
+static const u8 *const *const sPostBattleHintTexts5[] __attribute__((aligned(4), used)) =
 {
     sExitDirectionHintTexts5,
     sRemainingItemsHintTexts5,
     sRemainingTrainersHintTexts5,
 };
 
-static const u8 *const *const sPostBattleHintTexts6[] __attribute__((section(".rodata.pyramid_typed_data.sPostBattleHintTexts6"), aligned(4), used)) =
+static const u8 *const *const sPostBattleHintTexts6[] __attribute__((aligned(4), used)) =
 {
     sExitDirectionHintTexts6,
     sRemainingItemsHintTexts6,
     sRemainingTrainersHintTexts6,
 };
 
-static const u8 *const *const *const sPostBattleTexts[] __attribute__((section(".rodata.pyramid_typed_data.sPostBattleTexts"), aligned(4), used)) =
+static const u8 *const *const *const sPostBattleTexts[] __attribute__((aligned(4), used)) =
 {
     sPostBattleHintTexts1,
     sPostBattleHintTexts2,
@@ -4714,7 +4714,7 @@ static const u8 *const *const *const sPostBattleTexts[] __attribute__((section("
     sPostBattleHintTexts6,
 };
 
-static const u8 sHintTextTypes[] __attribute__((section(".rodata.pyramid_typed_data.sHintTextTypes"), aligned(1), used)) =
+static const u8 sHintTextTypes[] __attribute__((aligned(1), used)) =
 {
     HINT_EXIT_SHORT_REMAINING_TRAINERS,
     HINT_EXIT_SHORT_REMAINING_ITEMS,
@@ -4726,7 +4726,7 @@ static const u8 sHintTextTypes[] __attribute__((section(".rodata.pyramid_typed_d
     HINT_EXIT_SHORT_REMAINING_ITEMS,
 };
 
-static void (*const sBattlePyramidFunctions[])(void) __attribute__((section(".rodata.pyramid_typed_data.sBattlePyramidFunctions"), aligned(4), used)) =
+static void (*const sBattlePyramidFunctions[])(void) __attribute__((aligned(4), used)) =
 {
     [BATTLE_PYRAMID_FUNC_INIT] = InitPyramidChallenge,
     [BATTLE_PYRAMID_FUNC_GET_DATA] = GetBattlePyramidData,
@@ -4748,11 +4748,11 @@ static void (*const sBattlePyramidFunctions[])(void) __attribute__((section(".ro
     [BATTLE_PYRAMID_FUNC_RESTORE_PARTY] = RestorePyramidPlayerParty,
 };
 
-static const u16 sShortStreakRewardItems[] __attribute__((section(".rodata.pyramid_typed_data.sShortStreakRewardItems"), aligned(2), used)) = {ITEM_HP_UP, ITEM_PROTEIN, ITEM_IRON, ITEM_CALCIUM, ITEM_CARBOS, ITEM_ZINC};
+static const u16 sShortStreakRewardItems[] __attribute__((aligned(2), used)) = {ITEM_HP_UP, ITEM_PROTEIN, ITEM_IRON, ITEM_CALCIUM, ITEM_CARBOS, ITEM_ZINC};
 
-static const u16 sLongStreakRewardItems[] __attribute__((section(".rodata.pyramid_typed_data.sLongStreakRewardItems"), aligned(2), used)) = {ITEM_BRIGHT_POWDER, ITEM_WHITE_HERB, ITEM_QUICK_CLAW, ITEM_LEFTOVERS, ITEM_MENTAL_HERB, ITEM_KINGS_ROCK, ITEM_FOCUS_BAND, ITEM_SCOPE_LENS, ITEM_CHOICE_BAND};
+static const u16 sLongStreakRewardItems[] __attribute__((aligned(2), used)) = {ITEM_BRIGHT_POWDER, ITEM_WHITE_HERB, ITEM_QUICK_CLAW, ITEM_LEFTOVERS, ITEM_MENTAL_HERB, ITEM_KINGS_ROCK, ITEM_FOCUS_BAND, ITEM_SCOPE_LENS, ITEM_CHOICE_BAND};
 
-static const u8 sBorderedSquareIds[][4] __attribute__((section(".rodata.pyramid_typed_data.sBorderedSquareIds"), aligned(1), used)) =
+static const u8 sBorderedSquareIds[][4] __attribute__((aligned(1), used)) =
 {
     {1,   4, -1, -1},
     {0,   2,  5, -1},
@@ -4772,4 +4772,4 @@ static const u8 sBorderedSquareIds[][4] __attribute__((section(".rodata.pyramid_
     {11, 14, -1, -1},
 };
 
-static const u8 sPickupPercentages[PICKUP_ITEMS_PER_ROUND] __attribute__((section(".rodata.pyramid_typed_data.sPickupPercentages"), aligned(1), used)) = {30, 40, 50, 60, 70, 80, 85, 90, 95, 100};
+static const u8 sPickupPercentages[PICKUP_ITEMS_PER_ROUND] __attribute__((aligned(1), used)) = {30, 40, 50, 60, 70, 80, 85, 90, 95, 100};

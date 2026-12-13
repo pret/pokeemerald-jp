@@ -3522,7 +3522,7 @@ __attribute__((naked)) void SpeciesToPikeMonId(void)
 }
 
 
-static const struct PikeWildMon sLvl50_Mons1[] __attribute__((section(".rodata.pike_typed_data.sLvl50_Mons1"), aligned(4), used)) =
+static const struct PikeWildMon sLvl50_Mons1[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_SEVIPER,
@@ -3541,7 +3541,7 @@ static const struct PikeWildMon sLvl50_Mons1[] __attribute__((section(".rodata.p
     }
 };
 
-static const struct PikeWildMon sLvl50_Mons2[] __attribute__((section(".rodata.pike_typed_data.sLvl50_Mons2"), aligned(4), used)) =
+static const struct PikeWildMon sLvl50_Mons2[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_SEVIPER,
@@ -3560,7 +3560,7 @@ static const struct PikeWildMon sLvl50_Mons2[] __attribute__((section(".rodata.p
     }
 };
 
-static const struct PikeWildMon sLvl50_Mons3[] __attribute__((section(".rodata.pike_typed_data.sLvl50_Mons3"), aligned(4), used)) =
+static const struct PikeWildMon sLvl50_Mons3[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_SEVIPER,
@@ -3579,7 +3579,7 @@ static const struct PikeWildMon sLvl50_Mons3[] __attribute__((section(".rodata.p
     }
 };
 
-static const struct PikeWildMon sLvl50_Mons4[] __attribute__((section(".rodata.pike_typed_data.sLvl50_Mons4"), aligned(4), used)) =
+static const struct PikeWildMon sLvl50_Mons4[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_SEVIPER,
@@ -3598,7 +3598,7 @@ static const struct PikeWildMon sLvl50_Mons4[] __attribute__((section(".rodata.p
     }
 };
 
-static const struct PikeWildMon *const sLvl50Mons[] __attribute__((section(".rodata.pike_typed_data.sLvl50Mons"), aligned(4), used)) =
+static const struct PikeWildMon *const sLvl50Mons[] __attribute__((aligned(4), used)) =
 {
     sLvl50_Mons1,
     sLvl50_Mons2,
@@ -3606,7 +3606,7 @@ static const struct PikeWildMon *const sLvl50Mons[] __attribute__((section(".rod
     sLvl50_Mons4
 };
 
-static const struct PikeWildMon sLvlOpen_Mons1[] __attribute__((section(".rodata.pike_typed_data.sLvlOpen_Mons1"), aligned(4), used)) =
+static const struct PikeWildMon sLvlOpen_Mons1[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_SEVIPER,
@@ -3625,7 +3625,7 @@ static const struct PikeWildMon sLvlOpen_Mons1[] __attribute__((section(".rodata
     }
 };
 
-static const struct PikeWildMon sLvlOpen_Mons2[] __attribute__((section(".rodata.pike_typed_data.sLvlOpen_Mons2"), aligned(4), used)) =
+static const struct PikeWildMon sLvlOpen_Mons2[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_SEVIPER,
@@ -3644,7 +3644,7 @@ static const struct PikeWildMon sLvlOpen_Mons2[] __attribute__((section(".rodata
     }
 };
 
-static const struct PikeWildMon sLvlOpen_Mons3[] __attribute__((section(".rodata.pike_typed_data.sLvlOpen_Mons3"), aligned(4), used)) =
+static const struct PikeWildMon sLvlOpen_Mons3[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_SEVIPER,
@@ -3663,7 +3663,7 @@ static const struct PikeWildMon sLvlOpen_Mons3[] __attribute__((section(".rodata
     }
 };
 
-static const struct PikeWildMon sLvlOpen_Mons4[] __attribute__((section(".rodata.pike_typed_data.sLvlOpen_Mons4"), aligned(4), used)) =
+static const struct PikeWildMon sLvlOpen_Mons4[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_SEVIPER,
@@ -3682,7 +3682,7 @@ static const struct PikeWildMon sLvlOpen_Mons4[] __attribute__((section(".rodata
     }
 };
 
-static const struct PikeWildMon *const sLvlOpenMons[] __attribute__((section(".rodata.pike_typed_data.sLvlOpenMons"), aligned(4), used)) =
+static const struct PikeWildMon *const sLvlOpenMons[] __attribute__((aligned(4), used)) =
 {
     sLvlOpen_Mons1,
     sLvlOpen_Mons2,
@@ -3690,13 +3690,13 @@ static const struct PikeWildMon *const sLvlOpenMons[] __attribute__((section(".r
     sLvlOpen_Mons4
 };
 
-static const struct PikeWildMon *const *const sWildMons[2] __attribute__((section(".rodata.pike_typed_data.sWildMons"), aligned(4), used)) =
+static const struct PikeWildMon *const *const sWildMons[2] __attribute__((aligned(4), used)) =
 {
     [FRONTIER_LVL_50]   = sLvl50Mons,
     [FRONTIER_LVL_OPEN] = sLvlOpenMons
 };
 
-static const struct PikeRoomNPC sNPCTable[] __attribute__((section(".rodata.pike_typed_data.sNPCTable"), aligned(4), used)) =
+static const struct PikeRoomNPC sNPCTable[] __attribute__((aligned(4), used)) =
 {
     {
         .graphicsId = OBJ_EVENT_GFX_POKEFAN_F,
@@ -3850,7 +3850,7 @@ static const struct PikeRoomNPC sNPCTable[] __attribute__((section(".rodata.pike
     }
 };
 
-static const u16 sNPCSpeeches[][EASY_CHAT_BATTLE_WORDS_COUNT] __attribute__((section(".rodata.pike_typed_data.sNPCSpeeches"), aligned(2), used)) =
+static const u16 sNPCSpeeches[][EASY_CHAT_BATTLE_WORDS_COUNT] __attribute__((aligned(2), used)) =
 {
     {EC_WORD_GRANDMOTHER, EC_WORD_DASH, EC_WORD_QUES_EXCL, EC_WORD_ABSENT, EC_WORD_TIMES, EC_WORD_QUES},
     {EC_WORD_GRANDFATHER, EC_WORD_DASH, EC_WORD_QUES_EXCL, EC_WORD_ABSENT, EC_WORD_TIMES, EC_WORD_QUES},
@@ -3896,7 +3896,7 @@ static const u16 sNPCSpeeches[][EASY_CHAT_BATTLE_WORDS_COUNT] __attribute__((sec
     {EC_WORD_HUH_QUES, EC_WORD_HUH_QUES, EC_WORD_EXCL, EC_MOVE2(TOXIC), EC_WORD_BEING, EC_WORD_DON_T},
 };
 
-static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __attribute__((section(".rodata.pike_typed_data.sFrontierBrainStreakAppearances"), aligned(1), used)) =
+static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __attribute__((aligned(1), used)) =
 {
     [FRONTIER_FACILITY_TOWER] = {35, 70, 35, 1},
     [FRONTIER_FACILITY_DOME] = {4, 9, 5, 0},
@@ -3907,7 +3907,7 @@ static const u8 sFrontierBrainStreakAppearances[NUM_FRONTIER_FACILITIES][4] __at
     [FRONTIER_FACILITY_PYRAMID] = {21, 70, 35, 0},
 };
 
-static void (*const sBattlePikeFunctions[])(void) __attribute__((section(".rodata.pike_typed_data.sBattlePikeFunctions"), aligned(4), used)) =
+static void (*const sBattlePikeFunctions[])(void) __attribute__((aligned(4), used)) =
 {
     [BATTLE_PIKE_FUNC_SET_ROOM_TYPE] = SetRoomType,
     [BATTLE_PIKE_FUNC_GET_DATA] = GetBattlePikeData,
@@ -3940,7 +3940,7 @@ static void (*const sBattlePikeFunctions[])(void) __attribute__((section(".rodat
     [BATTLE_PIKE_FUNC_INIT] = InitPikeChallenge,
 };
 
-static const u8 sRoomTypeHints[] __attribute__((section(".rodata.pike_typed_data.sRoomTypeHints"), aligned(1), used)) = {
+static const u8 sRoomTypeHints[] __attribute__((aligned(1), used)) = {
     PIKE_HINT_PEOPLE,     // PIKE_ROOM_SINGLE_BATTLE
     PIKE_HINT_PEOPLE,     // PIKE_ROOM_HEAL_FULL
     PIKE_HINT_WHISPERING, // PIKE_ROOM_NPC
@@ -3952,7 +3952,7 @@ static const u8 sRoomTypeHints[] __attribute__((section(".rodata.pike_typed_data
     PIKE_HINT_BRAIN,      // PIKE_ROOM_BRAIN
 };
 
-static const u8 sNumMonsToHealBeforePikeQueen[][3] __attribute__((section(".rodata.pike_typed_data.sNumMonsToHealBeforePikeQueen"), aligned(1), used)) =
+static const u8 sNumMonsToHealBeforePikeQueen[][3] __attribute__((aligned(1), used)) =
 {
     {2, 1, 0},
     {2, 0, 1},
@@ -3962,10 +3962,10 @@ static const u8 sNumMonsToHealBeforePikeQueen[][3] __attribute__((section(".roda
     {0, 1, 2},
 };
 
-static bool8 (*const sStatusInflictionScreenFlashFuncs[])(struct Task *) __attribute__((section(".rodata.pike_typed_data.sStatusInflictionScreenFlashFuncs"), aligned(4), used)) =
+static bool8 (*const sStatusInflictionScreenFlashFuncs[])(struct Task *) __attribute__((aligned(4), used)) =
 {
     (bool8 (*)(struct Task *))StatusInflictionFadeOut,
     (bool8 (*)(struct Task *))StatusInflictionFadeIn,
 };
 
-static const u32 sWinStreakFlags[] __attribute__((section(".rodata.pike_typed_data.sWinStreakFlags"), aligned(4), used)) = {STREAK_PIKE_50, STREAK_PIKE_OPEN};
+static const u32 sWinStreakFlags[] __attribute__((aligned(4), used)) = {STREAK_PIKE_50, STREAK_PIKE_OPEN};

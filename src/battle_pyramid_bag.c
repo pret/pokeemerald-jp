@@ -23,9 +23,8 @@ void BagAction_Cancel(void);
 void BagAction_UseInBattle(void);
 void TossItem(void);
 void DontTossItem(void);
-#define PYRAMID_BAG_DATA __attribute__((section(".rodata.battle_pyramid_bag_data")))
 
-PYRAMID_BAG_DATA static const struct BgTemplate sBgTemplates[] =
+static const struct BgTemplate sBgTemplates[] =
 {
     {
         .bg = 0,
@@ -56,7 +55,7 @@ PYRAMID_BAG_DATA static const struct BgTemplate sBgTemplates[] =
     },
 };
 
-PYRAMID_BAG_DATA static const struct ListMenuTemplate sListMenuTemplate =
+static const struct ListMenuTemplate sListMenuTemplate =
 {
     .items = NULL,
     .moveCursorFunc = PyramidBagMoveCursorFunc,
@@ -87,7 +86,7 @@ enum {
     ACTION_DUMMY,
 };
 
-PYRAMID_BAG_DATA static const struct MenuAction sMenuActions[] =
+static const struct MenuAction sMenuActions[] =
 {
     [ACTION_USE_FIELD] =    { gMenuText_Use, {BagAction_UseOnField} },
     [ACTION_TOSS] =         { gMenuText_Toss, {BagAction_Toss} },
@@ -97,12 +96,12 @@ PYRAMID_BAG_DATA static const struct MenuAction sMenuActions[] =
     [ACTION_DUMMY] =        { gText_EmptyString2, {NULL} },
 };
 
-PYRAMID_BAG_DATA static const u8 sMenuActionIds_Field[] = {ACTION_USE_FIELD, ACTION_GIVE, ACTION_TOSS, ACTION_CANCEL};
-PYRAMID_BAG_DATA static const u8 sMenuActionIds_ChooseToss[] = {ACTION_TOSS, ACTION_CANCEL};
-PYRAMID_BAG_DATA static const u8 sMenuActionIds_Battle[] = {ACTION_USE_BATTLE, ACTION_CANCEL};
-PYRAMID_BAG_DATA static const u8 sMenuActionIds_BattleCannotUse[] = {ACTION_CANCEL};
+static const u8 sMenuActionIds_Field[] = {ACTION_USE_FIELD, ACTION_GIVE, ACTION_TOSS, ACTION_CANCEL};
+static const u8 sMenuActionIds_ChooseToss[] = {ACTION_TOSS, ACTION_CANCEL};
+static const u8 sMenuActionIds_Battle[] = {ACTION_USE_BATTLE, ACTION_CANCEL};
+static const u8 sMenuActionIds_BattleCannotUse[] = {ACTION_CANCEL};
 
-PYRAMID_BAG_DATA static const struct YesNoFuncTable sYesNoTossFuncions =
+static const struct YesNoFuncTable sYesNoTossFuncions =
 {
     TossItem, DontTossItem
 };
@@ -114,14 +113,14 @@ enum {
     COLORID_NONE = 0xFF
 };
 
-PYRAMID_BAG_DATA static const u8 sTextColors[][3] =
+static const u8 sTextColors[][3] =
 {
     [COLORID_DARK_GRAY]  = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY,  TEXT_COLOR_LIGHT_GRAY},
     [COLORID_LIGHT_GRAY] = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_GRAY, TEXT_COLOR_WHITE},
     [COLORID_WHITE_BG]   = {TEXT_COLOR_WHITE,       TEXT_COLOR_DARK_GRAY,  TEXT_COLOR_LIGHT_GRAY}, // Unused
 };
 
-PYRAMID_BAG_DATA static const struct WindowTemplate sWindowTemplates[] =
+static const struct WindowTemplate sWindowTemplates[] =
 {
     [WIN_LIST] = {
         .bg = 0,
@@ -170,7 +169,7 @@ enum {
     MENU_WIN_YESNO,
 };
 
-PYRAMID_BAG_DATA static const struct WindowTemplate sWindowTemplates_MenuActions[] =
+static const struct WindowTemplate sWindowTemplates_MenuActions[] =
 {
     [MENU_WIN_1x1] = {
         .bg = 1,
@@ -219,7 +218,7 @@ PYRAMID_BAG_DATA static const struct WindowTemplate sWindowTemplates_MenuActions
     },
 };
 
-PYRAMID_BAG_DATA static const struct OamData sOamData_PyramidBag =
+static const struct OamData sOamData_PyramidBag =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_NORMAL,
@@ -236,24 +235,24 @@ PYRAMID_BAG_DATA static const struct OamData sOamData_PyramidBag =
     .affineParam = 0,
 };
 
-PYRAMID_BAG_DATA static const union AnimCmd sAnim_PyramidBag[] =
+static const union AnimCmd sAnim_PyramidBag[] =
 {
     ANIMCMD_FRAME(0, 4),
     ANIMCMD_END,
 };
 
-PYRAMID_BAG_DATA static const union AnimCmd *const sAnims_PyramidBag[] =
+static const union AnimCmd *const sAnims_PyramidBag[] =
 {
     sAnim_PyramidBag,
 };
 
-PYRAMID_BAG_DATA static const union AffineAnimCmd sAffineAnim_PyramidBag_Still[] =
+static const union AffineAnimCmd sAffineAnim_PyramidBag_Still[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_END,
 };
 
-PYRAMID_BAG_DATA static const union AffineAnimCmd sAffineAnim_PyramidBag_Shake[] =
+static const union AffineAnimCmd sAffineAnim_PyramidBag_Shake[] =
 {
     AFFINEANIMCMD_FRAME(0, 0, 254, 2),
     AFFINEANIMCMD_FRAME(0, 0, 2, 4),
@@ -267,15 +266,15 @@ enum {
     ANIM_BAG_SHAKE,
 };
 
-PYRAMID_BAG_DATA static const union AffineAnimCmd *const sAffineAnims_PyramidBag[] =
+static const union AffineAnimCmd *const sAffineAnims_PyramidBag[] =
 {
     [ANIM_BAG_STILL] = sAffineAnim_PyramidBag_Still,
     [ANIM_BAG_SHAKE] = sAffineAnim_PyramidBag_Shake,
 };
 
-PYRAMID_BAG_DATA static const struct CompressedSpriteSheet sSpriteSheet_PyramidBag = {gBattlePyramidBag_Gfx, 0x0800, TAG_PYRAMID_BAG};
+static const struct CompressedSpriteSheet sSpriteSheet_PyramidBag = {gBattlePyramidBag_Gfx, 0x0800, TAG_PYRAMID_BAG};
 
-PYRAMID_BAG_DATA static const struct SpriteTemplate sSpriteTemplate_PyramidBag =
+static const struct SpriteTemplate sSpriteTemplate_PyramidBag =
 {
     .tileTag = TAG_PYRAMID_BAG,
     .paletteTag = TAG_PYRAMID_BAG,

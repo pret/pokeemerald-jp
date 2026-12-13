@@ -11,8 +11,6 @@
 #include "strings.h"
 #include "constants/frontier_util.h"
 
-#define BATTLE_DOME_DATA __attribute__((section(".rodata.battle_dome_data")))
-
 // Window IDs for the tourney tree.
 enum {
     TOURNEYWIN_NAMES_LEFT,
@@ -43,7 +41,7 @@ void CallBattleDomeFunction(void)
 }
 
 
-static const u8 sBattleStyleMovePoints[MOVES_COUNT][NUM_MOVE_POINT_TYPES] BATTLE_DOME_DATA =
+static const u8 sBattleStyleMovePoints[MOVES_COUNT][NUM_MOVE_POINT_TYPES] =
 {
     [MOVE_NONE]          = {0},
     [MOVE_POUND]         = {[MOVE_POINTS_DMG] = 1, [MOVE_POINTS_ACCURATE] = 1},
@@ -405,7 +403,7 @@ static const u8 sBattleStyleMovePoints[MOVES_COUNT][NUM_MOVE_POINT_TYPES] BATTLE
 
 // This array is searched in-order to determine what battle style a tourney trainer uses.
 // If the sum of the points for the party's moves meets/exceeds all the point totals of an element, then they use that battle style
-static const u8 sBattleStyleThresholds[NUM_BATTLE_STYLES - 1][NUM_MOVE_POINT_TYPES] BATTLE_DOME_DATA =
+static const u8 sBattleStyleThresholds[NUM_BATTLE_STYLES - 1][NUM_MOVE_POINT_TYPES] =
 {
     [DOME_BATTLE_STYLE_RISKY]           = {[MOVE_POINTS_RISKY] = 1},
     [DOME_BATTLE_STYLE_STALL]           = {[MOVE_POINTS_HEAL] = 2, [MOVE_POINTS_STATUS] = 1, [MOVE_POINTS_DEF] = 2},
@@ -440,7 +438,7 @@ static const u8 sBattleStyleThresholds[NUM_BATTLE_STYLES - 1][NUM_MOVE_POINT_TYP
     [DOME_BATTLE_STYLE_UNUSED3]         = {0},
   //[DOME_BATTLE_STYLE_UNUSED4]         = {0}, // Excluded here, presumably was meant to be a style just for Dome Ace Tucker
 };
-static const u8 sUnusedArray[] BATTLE_DOME_DATA =
+static const u8 sUnusedArray[] =
 {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     3, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 3, 0, 0, 0,
@@ -456,7 +454,7 @@ static const u8 sUnusedArray[] BATTLE_DOME_DATA =
 // 2nd array is for round count. For some reason this array contains an inaccessible Round 5 which is identical to Round 4
 // 3rd array is movement direction (see the MOVE_DIR_* constants in UpdateTourneyTreeCursor)
 // The values are sprite IDs for the cursor position to move to, with 0xFF being an invalid move
-static const u8 sTourneyTreeCursorMovementMap[DOME_TOURNAMENT_TRAINERS_COUNT + DOME_TOURNAMENT_MATCHES_COUNT + 1][DOME_ROUNDS_COUNT + 1][4] BATTLE_DOME_DATA =
+static const u8 sTourneyTreeCursorMovementMap[DOME_TOURNAMENT_TRAINERS_COUNT + DOME_TOURNAMENT_MATCHES_COUNT + 1][DOME_ROUNDS_COUNT + 1][4] =
 {
     [0]  = {{   7,    1,    8,   16}, {   7,    1,    8,   16}, {   7,    1,    8,   16}, {   7,    1,    8,   16}, {   7,    1,    8,   16}},
     [1]  = {{   0,    2,    9,   16}, {   0,    2,    9,   16}, {   0,    2,    9,   16}, {   0,    2,    9,   16}, {   0,    2,    9,   16}},
@@ -492,7 +490,7 @@ static const u8 sTourneyTreeCursorMovementMap[DOME_TOURNAMENT_TRAINERS_COUNT + D
     [31] = {{  15,    8,    8,    0}, {  15,    8,    8,    0}, {  15,    8,    8,    0}, {  15,    8,    8,    0}, {  15,    8,    8,    0}}, // TOURNEY_TREE_CLOSE_BUTTON
 };
 
-static const struct BgTemplate sTourneyTreeBgTemplates[4] BATTLE_DOME_DATA =
+static const struct BgTemplate sTourneyTreeBgTemplates[4] =
 {
     {
         .bg = 0,
@@ -532,7 +530,7 @@ static const struct BgTemplate sTourneyTreeBgTemplates[4] BATTLE_DOME_DATA =
     },
 };
 
-static const struct BgTemplate sInfoCardBgTemplates[4] BATTLE_DOME_DATA =
+static const struct BgTemplate sInfoCardBgTemplates[4] =
 {
     {
         .bg = 0,
@@ -572,7 +570,7 @@ static const struct BgTemplate sInfoCardBgTemplates[4] BATTLE_DOME_DATA =
     },
 };
 
-static const struct WindowTemplate sTourneyTreeWindowTemplates[] BATTLE_DOME_DATA =
+static const struct WindowTemplate sTourneyTreeWindowTemplates[] =
 {
     [TOURNEYWIN_NAMES_LEFT] = {
         .bg = 0,
@@ -607,7 +605,7 @@ static const struct WindowTemplate sTourneyTreeWindowTemplates[] BATTLE_DOME_DAT
 
 
 // JP text metrics require a distinct information-card window layout.
-static const struct WindowTemplate sInfoCardWindowTemplates[] BATTLE_DOME_DATA =
+static const struct WindowTemplate sInfoCardWindowTemplates[] =
 {
     [WIN_TRAINER_NAME] = {
         .bg = 0,
@@ -15154,26 +15152,26 @@ struct TourneyTreeLineSection
 
 
 
-static const struct ScanlineEffectParams sTourneyTreeScanlineEffectParams BATTLE_DOME_DATA =
+static const struct ScanlineEffectParams sTourneyTreeScanlineEffectParams =
 {
     .dmaDest = &REG_BG3CNT,
     .dmaControl = SCANLINE_EFFECT_DMACNT_16BIT,
     .initState = 1,
 };
 
-static const struct CompressedSpriteSheet sTourneyTreeButtonsSpriteSheet[] BATTLE_DOME_DATA =
+static const struct CompressedSpriteSheet sTourneyTreeButtonsSpriteSheet[] =
 {
     {.data = gDomeTourneyTreeButtons_Gfx, .size = 0x0400, .tag = TAG_BUTTONS},
     {},
 };
 
-static const struct CompressedSpritePalette sTourneyTreeButtonsSpritePal[] BATTLE_DOME_DATA =
+static const struct CompressedSpritePalette sTourneyTreeButtonsSpritePal[] =
 {
     {.data = gDomeTourneyTreeButtons_Pal, .tag = TAG_BUTTONS},
     {},
 };
 
-static const struct OamData sOamData_TourneyTreePokeball BATTLE_DOME_DATA =
+static const struct OamData sOamData_TourneyTreePokeball =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -15190,7 +15188,7 @@ static const struct OamData sOamData_TourneyTreePokeball BATTLE_DOME_DATA =
     .affineParam = 0,
 };
 
-static const struct OamData sOamData_TourneyTreeCloseButton BATTLE_DOME_DATA =
+static const struct OamData sOamData_TourneyTreeCloseButton =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -15207,7 +15205,7 @@ static const struct OamData sOamData_TourneyTreeCloseButton BATTLE_DOME_DATA =
     .affineParam = 0,
 };
 
-static const struct OamData sOamData_VerticalScrollArrow BATTLE_DOME_DATA =
+static const struct OamData sOamData_VerticalScrollArrow =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -15224,7 +15222,7 @@ static const struct OamData sOamData_VerticalScrollArrow BATTLE_DOME_DATA =
     .affineParam = 0,
 };
 
-static const struct OamData sOamData_HorizontalScrollArrow BATTLE_DOME_DATA =
+static const struct OamData sOamData_HorizontalScrollArrow =
 {
     .y = 0,
     .affineMode = ST_OAM_AFFINE_OFF,
@@ -15241,25 +15239,25 @@ static const struct OamData sOamData_HorizontalScrollArrow BATTLE_DOME_DATA =
     .affineParam = 0,
 };
 
-static const union AnimCmd sSpriteAnim_TourneyTreePokeballNormal[] BATTLE_DOME_DATA =
+static const union AnimCmd sSpriteAnim_TourneyTreePokeballNormal[] =
 {
     ANIMCMD_FRAME(20, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sSpriteAnim_TourneyTreePokeballSelected[] BATTLE_DOME_DATA =
+static const union AnimCmd sSpriteAnim_TourneyTreePokeballSelected[] =
 {
     ANIMCMD_FRAME(24, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_TourneyTreePokeball[] BATTLE_DOME_DATA =
+static const union AnimCmd *const sSpriteAnimTable_TourneyTreePokeball[] =
 {
     sSpriteAnim_TourneyTreePokeballNormal,
     sSpriteAnim_TourneyTreePokeballSelected,
 };
 
-static const struct SpriteTemplate sTourneyTreePokeballSpriteTemplate BATTLE_DOME_DATA =
+static const struct SpriteTemplate sTourneyTreePokeballSpriteTemplate =
 {
     .tileTag = TAG_BUTTONS,
     .paletteTag = TAG_NONE,
@@ -15270,25 +15268,25 @@ static const struct SpriteTemplate sTourneyTreePokeballSpriteTemplate BATTLE_DOM
     .callback = SpriteCallbackDummy
 };
 
-static const union AnimCmd sSpriteAnim_TourneyTreeCancelButtonNormal[] BATTLE_DOME_DATA =
+static const union AnimCmd sSpriteAnim_TourneyTreeCancelButtonNormal[] =
 {
     ANIMCMD_FRAME(8, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sSpriteAnim_TourneyTreeCancelButtonSelected[] BATTLE_DOME_DATA =
+static const union AnimCmd sSpriteAnim_TourneyTreeCancelButtonSelected[] =
 {
     ANIMCMD_FRAME(0, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_TourneyTreeCancelButton[] BATTLE_DOME_DATA =
+static const union AnimCmd *const sSpriteAnimTable_TourneyTreeCancelButton[] =
 {
     sSpriteAnim_TourneyTreeCancelButtonNormal,
     sSpriteAnim_TourneyTreeCancelButtonSelected,
 };
 
-static const struct SpriteTemplate sCancelButtonSpriteTemplate BATTLE_DOME_DATA =
+static const struct SpriteTemplate sCancelButtonSpriteTemplate =
 {
     .tileTag = TAG_BUTTONS,
     .paletteTag = TAG_NONE,
@@ -15299,43 +15297,43 @@ static const struct SpriteTemplate sCancelButtonSpriteTemplate BATTLE_DOME_DATA 
     .callback = SpriteCallbackDummy
 };
 
-static const union AnimCmd sSpriteAnim_UpArrow[] BATTLE_DOME_DATA =
+static const union AnimCmd sSpriteAnim_UpArrow[] =
 {
     ANIMCMD_FRAME(18, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sSpriteAnim_DownArrow[] BATTLE_DOME_DATA =
+static const union AnimCmd sSpriteAnim_DownArrow[] =
 {
     ANIMCMD_FRAME(18, 1, .vFlip = TRUE),
     ANIMCMD_END,
  };
 
-static const union AnimCmd sSpriteAnim_LeftArrow[] BATTLE_DOME_DATA =
+static const union AnimCmd sSpriteAnim_LeftArrow[] =
 {
     ANIMCMD_FRAME(16, 1, .hFlip = TRUE),
     ANIMCMD_END,
 };
 
-static const union AnimCmd sSpriteAnim_RightArrow[] BATTLE_DOME_DATA =
+static const union AnimCmd sSpriteAnim_RightArrow[] =
 {
     ANIMCMD_FRAME(16, 1),
     ANIMCMD_END,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_VerticalScrollArrow[] BATTLE_DOME_DATA =
+static const union AnimCmd *const sSpriteAnimTable_VerticalScrollArrow[] =
 {
     sSpriteAnim_UpArrow,
     sSpriteAnim_DownArrow,
 };
 
-static const union AnimCmd *const sSpriteAnimTable_HorizontalScrollArrow[] BATTLE_DOME_DATA =
+static const union AnimCmd *const sSpriteAnimTable_HorizontalScrollArrow[] =
 {
     sSpriteAnim_LeftArrow,
     sSpriteAnim_RightArrow,
 };
 
-static const struct SpriteTemplate sHorizontalScrollArrowSpriteTemplate BATTLE_DOME_DATA =
+static const struct SpriteTemplate sHorizontalScrollArrowSpriteTemplate =
 {
     .tileTag = TAG_BUTTONS,
     .paletteTag = TAG_NONE,
@@ -15346,7 +15344,7 @@ static const struct SpriteTemplate sHorizontalScrollArrowSpriteTemplate BATTLE_D
     .callback = (SpriteCallback)sub_0819079C
 };
 
-static const struct SpriteTemplate sVerticalScrollArrowSpriteTemplate BATTLE_DOME_DATA =
+static const struct SpriteTemplate sVerticalScrollArrowSpriteTemplate =
 {
     .tileTag = TAG_BUTTONS,
     .paletteTag = TAG_NONE,
@@ -15357,10 +15355,10 @@ static const struct SpriteTemplate sVerticalScrollArrowSpriteTemplate BATTLE_DOM
     .callback = (SpriteCallback)sub_081908C8
 };
 
-static const u8 sTourneyTreeTrainerIds[DOME_TOURNAMENT_TRAINERS_COUNT] BATTLE_DOME_DATA =
+static const u8 sTourneyTreeTrainerIds[DOME_TOURNAMENT_TRAINERS_COUNT] =
 {0, 8, 12, 4, 7, 15, 11, 3, 2, 10, 14, 6, 5, 13, 9, 1};
 
-static void (*const sBattleDomeFunctions[])(void) BATTLE_DOME_DATA =
+static void (*const sBattleDomeFunctions[])(void) =
 {
     [BATTLE_DOME_FUNC_INIT]                     = InitDomeChallenge,
     [BATTLE_DOME_FUNC_GET_DATA]                 = GetDomeData,
@@ -15387,19 +15385,19 @@ static void (*const sBattleDomeFunctions[])(void) BATTLE_DOME_DATA =
     [BATTLE_DOME_FUNC_INIT_TRAINERS]            = InitDomeTrainers,
 };
 
-static const u32 sWinStreakFlags[][2] BATTLE_DOME_DATA =
+static const u32 sWinStreakFlags[][2] =
 {
     {STREAK_DOME_SINGLES_50, STREAK_DOME_SINGLES_OPEN},
     {STREAK_DOME_DOUBLES_50, STREAK_DOME_DOUBLES_OPEN},
 };
 
-static const u32 sWinStreakMasks[][2] BATTLE_DOME_DATA =
+static const u32 sWinStreakMasks[][2] =
 {
     {~(STREAK_DOME_SINGLES_50), ~(STREAK_DOME_SINGLES_OPEN)},
     {~(STREAK_DOME_DOUBLES_50), ~(STREAK_DOME_DOUBLES_OPEN)},
 };
 
-static const u8 sIdToOpponentId[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] BATTLE_DOME_DATA =
+static const u8 sIdToOpponentId[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] =
 {
     [0]  = { 8,  0,  4,  8},
     [1]  = { 9, 12,  8,  0},
@@ -15419,10 +15417,10 @@ static const u8 sIdToOpponentId[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUN
     [15] = { 7,  4,  0,  8},
 };
 
-static const u8 sTourneyTreeTrainerOpponentIds[DOME_TOURNAMENT_TRAINERS_COUNT] BATTLE_DOME_DATA =
+static const u8 sTourneyTreeTrainerOpponentIds[DOME_TOURNAMENT_TRAINERS_COUNT] =
 { 0, 8, 4, 12, 7, 15, 3, 11, 2, 10, 6, 14, 5, 13, 1, 9 };
 
-static const u8 sIdToMatchNumber[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] BATTLE_DOME_DATA =
+static const u8 sIdToMatchNumber[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] =
 {
     { 0,  8, 12, 14},
     { 0,  8, 12, 14},
@@ -15442,7 +15440,7 @@ static const u8 sIdToMatchNumber[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COU
     { 7, 11, 13, 14},
 };
 
-static const u8 sLastMatchCardNum[DOME_ROUNDS_COUNT] BATTLE_DOME_DATA =
+static const u8 sLastMatchCardNum[DOME_ROUNDS_COUNT] =
 {
     [DOME_ROUND1]    = 23,
     [DOME_ROUND2]    = 27,
@@ -15450,7 +15448,7 @@ static const u8 sLastMatchCardNum[DOME_ROUNDS_COUNT] BATTLE_DOME_DATA =
     [DOME_FINAL]     = 30
 };
 
-static const u8 sTrainerAndRoundToLastMatchCardNum[DOME_TOURNAMENT_TRAINERS_COUNT / 2][DOME_ROUNDS_COUNT] BATTLE_DOME_DATA =
+static const u8 sTrainerAndRoundToLastMatchCardNum[DOME_TOURNAMENT_TRAINERS_COUNT / 2][DOME_ROUNDS_COUNT] =
 {
     {16, 24, 28, 30},
     {17, 24, 28, 30},
@@ -15462,10 +15460,10 @@ static const u8 sTrainerAndRoundToLastMatchCardNum[DOME_TOURNAMENT_TRAINERS_COUN
     {23, 27, 29, 30},
 };
 
-static const u8 sTournamentIdToPairedTrainerIds[DOME_TOURNAMENT_TRAINERS_COUNT] BATTLE_DOME_DATA =
+static const u8 sTournamentIdToPairedTrainerIds[DOME_TOURNAMENT_TRAINERS_COUNT] =
 {0, 15, 8, 7, 3, 12, 11, 4, 1, 14, 9, 6, 2, 13, 10, 5};
 
-static const u8 *const sBattleDomePotentialTexts[DOME_TOURNAMENT_TRAINERS_COUNT + 1] BATTLE_DOME_DATA =
+static const u8 *const sBattleDomePotentialTexts[DOME_TOURNAMENT_TRAINERS_COUNT + 1] =
 {
     BattleDome_Text_Potential1,
     BattleDome_Text_Potential2,
@@ -15486,7 +15484,7 @@ static const u8 *const sBattleDomePotentialTexts[DOME_TOURNAMENT_TRAINERS_COUNT 
     BattleDome_Text_PotentialDomeAceTucker,
 };
 
-static const u8 *const sBattleDomeOpponentStyleTexts[NUM_BATTLE_STYLES] BATTLE_DOME_DATA =
+static const u8 *const sBattleDomeOpponentStyleTexts[NUM_BATTLE_STYLES] =
 {
     [DOME_BATTLE_STYLE_RISKY]           = BattleDome_Text_StyleRiskDisaster,
     [DOME_BATTLE_STYLE_STALL]           = BattleDome_Text_StyleEndureLongBattles,
@@ -15522,7 +15520,7 @@ static const u8 *const sBattleDomeOpponentStyleTexts[NUM_BATTLE_STYLES] BATTLE_D
     [DOME_BATTLE_STYLE_UNUSED4]         = BattleDome_Text_StyleSampleMessage4,
 };
 
-static const u8 *const sBattleDomeOpponentStatsTexts[] BATTLE_DOME_DATA =
+static const u8 *const sBattleDomeOpponentStatsTexts[] =
 {
     BattleDome_Text_EmphasizesHPAndAtk,
     BattleDome_Text_EmphasizesHPAndDef,
@@ -15569,16 +15567,16 @@ static const u8 *const sBattleDomeOpponentStatsTexts[] BATTLE_DOME_DATA =
     [DOME_TEXT_WELL_BALANCED] = BattleDome_Text_RaisesMonsWellBalanced,
 };
 
-static const u8 sInfoTrainerMonX[FRONTIER_PARTY_SIZE] BATTLE_DOME_DATA =
+static const u8 sInfoTrainerMonX[FRONTIER_PARTY_SIZE] =
 {104, 136, 104};
 
-static const u8 sInfoTrainerMonY[FRONTIER_PARTY_SIZE] BATTLE_DOME_DATA =
+static const u8 sInfoTrainerMonY[FRONTIER_PARTY_SIZE] =
 { 38,  62,  78};
 
-static const u8 sSpeciesNameTextYCoords[] BATTLE_DOME_DATA =
+static const u8 sSpeciesNameTextYCoords[] =
 {1, 5, 1};
 
-static const u8 sStatTextOffsets[NUM_STATS - 1] BATTLE_DOME_DATA =
+static const u8 sStatTextOffsets[NUM_STATS - 1] =
 {
     DOME_TEXT_HP,
     DOME_TEXT_ATK,
@@ -15587,7 +15585,7 @@ static const u8 sStatTextOffsets[NUM_STATS - 1] BATTLE_DOME_DATA =
     DOME_TEXT_SPATK
 };
 
-static const u8 *const sBattleDomeMatchNumberTexts[DOME_TOURNAMENT_MATCHES_COUNT] BATTLE_DOME_DATA =
+static const u8 *const sBattleDomeMatchNumberTexts[DOME_TOURNAMENT_MATCHES_COUNT] =
 {
     BattleDome_Text_Round1Match1,
     BattleDome_Text_Round1Match2,
@@ -15606,7 +15604,7 @@ static const u8 *const sBattleDomeMatchNumberTexts[DOME_TOURNAMENT_MATCHES_COUNT
     BattleDome_Text_FinalMatch,
 };
 
-static const u8 *const sBattleDomeWinTexts[] BATTLE_DOME_DATA =
+static const u8 *const sBattleDomeWinTexts[] =
 {
     [DOME_TEXT_NO_WINNER_YET]    = BattleDome_Text_LetTheBattleBegin,
     [DOME_TEXT_WON_USING_MOVE]   = BattleDome_Text_TrainerWonUsingMove,
@@ -15617,22 +15615,22 @@ static const u8 *const sBattleDomeWinTexts[] BATTLE_DOME_DATA =
     [DOME_TEXT_CHAMP_NO_MOVES]   = BattleDome_Text_TrainerWonOutrightNoMoves,
 };
 
-static const u8 sLeftTrainerMonX[FRONTIER_PARTY_SIZE] BATTLE_DOME_DATA =
+static const u8 sLeftTrainerMonX[FRONTIER_PARTY_SIZE] =
 { 96,  96,  96};
 
-static const u8 sLeftTrainerMonY[FRONTIER_PARTY_SIZE] BATTLE_DOME_DATA =
+static const u8 sLeftTrainerMonY[FRONTIER_PARTY_SIZE] =
 { 56,  80, 104};
 
-static const u8 sRightTrainerMonX[FRONTIER_PARTY_SIZE] BATTLE_DOME_DATA =
+static const u8 sRightTrainerMonX[FRONTIER_PARTY_SIZE] =
 {144, 144, 144};
 
-static const u8 sRightTrainerMonY[FRONTIER_PARTY_SIZE] BATTLE_DOME_DATA =
+static const u8 sRightTrainerMonY[FRONTIER_PARTY_SIZE] =
 { 56,  80, 104};
 
-static const u8 sTourneyTreeTrainerIds2[DOME_TOURNAMENT_TRAINERS_COUNT] BATTLE_DOME_DATA =
+static const u8 sTourneyTreeTrainerIds2[DOME_TOURNAMENT_TRAINERS_COUNT] =
 {0, 8, 12, 4, 7, 15, 11, 3, 2, 10, 14, 6, 5, 13, 9, 1};
 
-static const u8 sCompetitorRangeByMatch[DOME_TOURNAMENT_MATCHES_COUNT][3] BATTLE_DOME_DATA =
+static const u8 sCompetitorRangeByMatch[DOME_TOURNAMENT_MATCHES_COUNT][3] =
 {
     { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 0,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
     { NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1) * 1,    NUM_POSSIBLE_MATCH_TRAINERS(DOME_ROUND1),    DOME_ROUND1},
@@ -15651,7 +15649,7 @@ static const u8 sCompetitorRangeByMatch[DOME_TOURNAMENT_MATCHES_COUNT][3] BATTLE
     { NUM_POSSIBLE_MATCH_TRAINERS(DOME_FINAL) * 0,     NUM_POSSIBLE_MATCH_TRAINERS(DOME_FINAL),     DOME_FINAL},
 };
 
-static const u8 sTrainerNamePositions[DOME_TOURNAMENT_TRAINERS_COUNT][2] BATTLE_DOME_DATA =
+static const u8 sTrainerNamePositions[DOME_TOURNAMENT_TRAINERS_COUNT][2] =
 {
     { TOURNEYWIN_NAMES_LEFT,  0 * NAME_ROW_HEIGHT + 1},
     { TOURNEYWIN_NAMES_RIGHT, 7 * NAME_ROW_HEIGHT + 1},
@@ -15671,7 +15669,7 @@ static const u8 sTrainerNamePositions[DOME_TOURNAMENT_TRAINERS_COUNT][2] BATTLE_
     { TOURNEYWIN_NAMES_LEFT,  5 * NAME_ROW_HEIGHT + 1},
 };
 
-static const u8 sTourneyTreePokeballCoords[DOME_TOURNAMENT_TRAINERS_COUNT + DOME_TOURNAMENT_MATCHES_COUNT][2] BATTLE_DOME_DATA =
+static const u8 sTourneyTreePokeballCoords[DOME_TOURNAMENT_TRAINERS_COUNT + DOME_TOURNAMENT_MATCHES_COUNT][2] =
 {
     { 68,  33},
     { 68,  49},
@@ -15706,25 +15704,25 @@ static const u8 sTourneyTreePokeballCoords[DOME_TOURNAMENT_TRAINERS_COUNT + DOME
     {120,  89},
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer1Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer1Round1[] =
 {
     LINESECTION_ROUND1_TRAINER1(LINE_CORNER_R_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer1Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer1Round2[] =
 {
     LINESECTION_ROUND1_TRAINER1(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH1(LINE_CORNER_R_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer1Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer1Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER1(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH1(LINE_CORNER_R)
     LINESECTION_SEMIFINAL_TOP_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer1Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer1Final[] =
 {
     LINESECTION_ROUND1_TRAINER1(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH1(LINE_CORNER_R)
@@ -15732,25 +15730,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer1Final[] BATTLE_DO
     LINESECTION_FINAL_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer9Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer9Round1[] =
 {
     LINESECTION_ROUND1_TRAINER9(LINE_CORNER_R_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer9Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer9Round2[] =
 {
     LINESECTION_ROUND1_TRAINER9(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH1(LINE_CORNER_R_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer9Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer9Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER9(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH1(LINE_CORNER_R)
     LINESECTION_SEMIFINAL_TOP_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer9Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer9Final[] =
 {
     LINESECTION_ROUND1_TRAINER9(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH1(LINE_CORNER_R)
@@ -15758,25 +15756,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer9Final[] BATTLE_DO
     LINESECTION_FINAL_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer13Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer13Round1[] =
 {
     LINESECTION_ROUND1_TRAINER13(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer13Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer13Round2[] =
 {
     LINESECTION_ROUND1_TRAINER13(LINE_H)
     LINESECTION_ROUND2_MATCH2(LINE_CORNER_R_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer13Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer13Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER13(LINE_H)
     LINESECTION_ROUND2_MATCH2(LINE_CORNER_R)
     LINESECTION_SEMIFINAL_TOP_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer13Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer13Final[] =
 {
     LINESECTION_ROUND1_TRAINER13(LINE_H)
     LINESECTION_ROUND2_MATCH2(LINE_CORNER_R)
@@ -15784,25 +15782,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer13Final[] BATTLE_D
     LINESECTION_FINAL_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer5Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer5Round1[] =
 {
     LINESECTION_ROUND1_TRAINER5(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer5Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer5Round2[] =
 {
     LINESECTION_ROUND1_TRAINER5(LINE_H)
     LINESECTION_ROUND2_MATCH2(LINE_CORNER_R_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer5Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer5Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER5(LINE_H)
     LINESECTION_ROUND2_MATCH2(LINE_CORNER_R)
     LINESECTION_SEMIFINAL_TOP_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer5Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer5Final[] =
 {
     LINESECTION_ROUND1_TRAINER5(LINE_H)
     LINESECTION_ROUND2_MATCH2(LINE_CORNER_R)
@@ -15810,25 +15808,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer5Final[] BATTLE_DO
     LINESECTION_FINAL_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer8Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer8Round1[] =
 {
     LINESECTION_ROUND1_TRAINER8(LINE_CORNER_R_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer8Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer8Round2[] =
 {
     LINESECTION_ROUND1_TRAINER8(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH3(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer8Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer8Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER8(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH3(LINE_H)
     LINESECTION_SEMIFINAL_BOTTOM_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer8Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer8Final[] =
 {
     LINESECTION_ROUND1_TRAINER8(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH3(LINE_H)
@@ -15836,25 +15834,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer8Final[] BATTLE_DO
     LINESECTION_FINAL_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer16Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer16Round1[] =
 {
     LINESECTION_ROUND1_TRAINER16(LINE_CORNER_R_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer16Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer16Round2[] =
 {
     LINESECTION_ROUND1_TRAINER16(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH3(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer16Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer16Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER16(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH3(LINE_H)
     LINESECTION_SEMIFINAL_BOTTOM_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer16Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer16Final[] =
 {
     LINESECTION_ROUND1_TRAINER16(LINE_CORNER_R)
     LINESECTION_ROUND2_MATCH3(LINE_H)
@@ -15862,77 +15860,77 @@ static const struct TourneyTreeLineSection sLineSectionTrainer16Final[] BATTLE_D
     LINESECTION_FINAL_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer12Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer12Round1[] =
 {
     LINESECTION_ROUND1_TRAINER12(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer12Round2[] BATTLE_DOME_DATA =
-{
-    LINESECTION_ROUND1_TRAINER12(LINE_H)
-    LINESECTION_ROUND2_MATCH4(LINE_H)
-};
-
-static const struct TourneyTreeLineSection sLineSectionTrainer12Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer12Round2[] =
 {
     LINESECTION_ROUND1_TRAINER12(LINE_H)
     LINESECTION_ROUND2_MATCH4(LINE_H)
-    LINESECTION_SEMIFINAL_BOTTOM_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer12Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer12Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER12(LINE_H)
     LINESECTION_ROUND2_MATCH4(LINE_H)
     LINESECTION_SEMIFINAL_BOTTOM_LEFT
-    LINESECTION_FINAL_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer4Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer12Final[] =
 {
-    LINESECTION_ROUND1_TRAINER4(LINE_H)
-};
-
-static const struct TourneyTreeLineSection sLineSectionTrainer4Round2[] BATTLE_DOME_DATA =
-{
-    LINESECTION_ROUND1_TRAINER4(LINE_H)
-    LINESECTION_ROUND2_MATCH4(LINE_H)
-};
-
-static const struct TourneyTreeLineSection sLineSectionTrainer4Semifinal[] BATTLE_DOME_DATA =
-{
-    LINESECTION_ROUND1_TRAINER4(LINE_H)
-    LINESECTION_ROUND2_MATCH4(LINE_H)
-    LINESECTION_SEMIFINAL_BOTTOM_LEFT
-};
-
-static const struct TourneyTreeLineSection sLineSectionTrainer4Final[] BATTLE_DOME_DATA =
-{
-    LINESECTION_ROUND1_TRAINER4(LINE_H)
+    LINESECTION_ROUND1_TRAINER12(LINE_H)
     LINESECTION_ROUND2_MATCH4(LINE_H)
     LINESECTION_SEMIFINAL_BOTTOM_LEFT
     LINESECTION_FINAL_LEFT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer3Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer4Round1[] =
+{
+    LINESECTION_ROUND1_TRAINER4(LINE_H)
+};
+
+static const struct TourneyTreeLineSection sLineSectionTrainer4Round2[] =
+{
+    LINESECTION_ROUND1_TRAINER4(LINE_H)
+    LINESECTION_ROUND2_MATCH4(LINE_H)
+};
+
+static const struct TourneyTreeLineSection sLineSectionTrainer4Semifinal[] =
+{
+    LINESECTION_ROUND1_TRAINER4(LINE_H)
+    LINESECTION_ROUND2_MATCH4(LINE_H)
+    LINESECTION_SEMIFINAL_BOTTOM_LEFT
+};
+
+static const struct TourneyTreeLineSection sLineSectionTrainer4Final[] =
+{
+    LINESECTION_ROUND1_TRAINER4(LINE_H)
+    LINESECTION_ROUND2_MATCH4(LINE_H)
+    LINESECTION_SEMIFINAL_BOTTOM_LEFT
+    LINESECTION_FINAL_LEFT
+};
+
+static const struct TourneyTreeLineSection sLineSectionTrainer3Round1[] =
 {
     LINESECTION_ROUND1_TRAINER3(LINE_CORNER_L_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer3Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer3Round2[] =
 {
     LINESECTION_ROUND1_TRAINER3(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH5(LINE_CORNER_L_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer3Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer3Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER3(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH5(LINE_CORNER_L)
     LINESECTION_SEMIFINAL_TOP_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer3Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer3Final[] =
 {
     LINESECTION_ROUND1_TRAINER3(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH5(LINE_CORNER_L)
@@ -15940,25 +15938,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer3Final[] BATTLE_DO
     LINESECTION_FINAL_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer11Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer11Round1[] =
 {
     LINESECTION_ROUND1_TRAINER11(LINE_CORNER_L_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer11Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer11Round2[] =
 {
     LINESECTION_ROUND1_TRAINER11(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH5(LINE_CORNER_L_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer11Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer11Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER11(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH5(LINE_CORNER_L)
     LINESECTION_SEMIFINAL_TOP_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer11Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer11Final[] =
 {
     LINESECTION_ROUND1_TRAINER11(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH5(LINE_CORNER_L)
@@ -15966,25 +15964,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer11Final[] BATTLE_D
     LINESECTION_FINAL_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer15Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer15Round1[] =
 {
     LINESECTION_ROUND1_TRAINER15(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer15Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer15Round2[] =
 {
     LINESECTION_ROUND1_TRAINER15(LINE_H)
     LINESECTION_ROUND2_MATCH6(LINE_CORNER_L_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer15Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer15Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER15(LINE_H)
     LINESECTION_ROUND2_MATCH6(LINE_CORNER_L)
     LINESECTION_SEMIFINAL_TOP_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer15Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer15Final[] =
 {
     LINESECTION_ROUND1_TRAINER15(LINE_H)
     LINESECTION_ROUND2_MATCH6(LINE_CORNER_L)
@@ -15992,25 +15990,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer15Final[] BATTLE_D
     LINESECTION_FINAL_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer7Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer7Round1[] =
 {
     LINESECTION_ROUND1_TRAINER7(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer7Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer7Round2[] =
 {
     LINESECTION_ROUND1_TRAINER7(LINE_H)
     LINESECTION_ROUND2_MATCH6(LINE_CORNER_L_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer7Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer7Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER7(LINE_H)
     LINESECTION_ROUND2_MATCH6(LINE_CORNER_L)
     LINESECTION_SEMIFINAL_TOP_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer7Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer7Final[] =
 {
     LINESECTION_ROUND1_TRAINER7(LINE_H)
     LINESECTION_ROUND2_MATCH6(LINE_CORNER_L)
@@ -16018,25 +16016,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer7Final[] BATTLE_DO
     LINESECTION_FINAL_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer6Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer6Round1[] =
 {
     LINESECTION_ROUND1_TRAINER6(LINE_CORNER_L_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer6Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer6Round2[] =
 {
     LINESECTION_ROUND1_TRAINER6(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH7(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer6Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer6Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER6(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH7(LINE_H)
     LINESECTION_SEMIFINAL_BOTTOM_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer6Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer6Final[] =
 {
     LINESECTION_ROUND1_TRAINER6(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH7(LINE_H)
@@ -16044,25 +16042,25 @@ static const struct TourneyTreeLineSection sLineSectionTrainer6Final[] BATTLE_DO
     LINESECTION_FINAL_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer14Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer14Round1[] =
 {
     LINESECTION_ROUND1_TRAINER14(LINE_CORNER_L_HALF)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer14Round2[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer14Round2[] =
 {
     LINESECTION_ROUND1_TRAINER14(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH7(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer14Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer14Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER14(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH7(LINE_H)
     LINESECTION_SEMIFINAL_BOTTOM_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer14Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer14Final[] =
 {
     LINESECTION_ROUND1_TRAINER14(LINE_CORNER_L)
     LINESECTION_ROUND2_MATCH7(LINE_H)
@@ -16070,59 +16068,59 @@ static const struct TourneyTreeLineSection sLineSectionTrainer14Final[] BATTLE_D
     LINESECTION_FINAL_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer10Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer10Round1[] =
 {
     LINESECTION_ROUND1_TRAINER10(LINE_H)
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer10Round2[] BATTLE_DOME_DATA =
-{
-    LINESECTION_ROUND1_TRAINER10(LINE_H)
-    LINESECTION_ROUND2_MATCH8(LINE_H)
-};
-
-static const struct TourneyTreeLineSection sLineSectionTrainer10Semifinal[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer10Round2[] =
 {
     LINESECTION_ROUND1_TRAINER10(LINE_H)
     LINESECTION_ROUND2_MATCH8(LINE_H)
-    LINESECTION_SEMIFINAL_BOTTOM_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer10Final[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer10Semifinal[] =
 {
     LINESECTION_ROUND1_TRAINER10(LINE_H)
     LINESECTION_ROUND2_MATCH8(LINE_H)
     LINESECTION_SEMIFINAL_BOTTOM_RIGHT
-    LINESECTION_FINAL_RIGHT
 };
 
-static const struct TourneyTreeLineSection sLineSectionTrainer2Round1[] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer10Final[] =
 {
-    LINESECTION_ROUND1_TRAINER2(LINE_H)
-};
-
-static const struct TourneyTreeLineSection sLineSectionTrainer2Round2[] BATTLE_DOME_DATA =
-{
-    LINESECTION_ROUND1_TRAINER2(LINE_H)
-    LINESECTION_ROUND2_MATCH8(LINE_H)
-};
-
-static const struct TourneyTreeLineSection sLineSectionTrainer2Semifinal[] BATTLE_DOME_DATA =
-{
-    LINESECTION_ROUND1_TRAINER2(LINE_H)
-    LINESECTION_ROUND2_MATCH8(LINE_H)
-    LINESECTION_SEMIFINAL_BOTTOM_RIGHT
-};
-
-static const struct TourneyTreeLineSection sLineSectionTrainer2Final[] BATTLE_DOME_DATA =
-{
-    LINESECTION_ROUND1_TRAINER2(LINE_H)
+    LINESECTION_ROUND1_TRAINER10(LINE_H)
     LINESECTION_ROUND2_MATCH8(LINE_H)
     LINESECTION_SEMIFINAL_BOTTOM_RIGHT
     LINESECTION_FINAL_RIGHT
 };
 
-static const struct TourneyTreeLineSection *const sTourneyTreeLineSections[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] BATTLE_DOME_DATA =
+static const struct TourneyTreeLineSection sLineSectionTrainer2Round1[] =
+{
+    LINESECTION_ROUND1_TRAINER2(LINE_H)
+};
+
+static const struct TourneyTreeLineSection sLineSectionTrainer2Round2[] =
+{
+    LINESECTION_ROUND1_TRAINER2(LINE_H)
+    LINESECTION_ROUND2_MATCH8(LINE_H)
+};
+
+static const struct TourneyTreeLineSection sLineSectionTrainer2Semifinal[] =
+{
+    LINESECTION_ROUND1_TRAINER2(LINE_H)
+    LINESECTION_ROUND2_MATCH8(LINE_H)
+    LINESECTION_SEMIFINAL_BOTTOM_RIGHT
+};
+
+static const struct TourneyTreeLineSection sLineSectionTrainer2Final[] =
+{
+    LINESECTION_ROUND1_TRAINER2(LINE_H)
+    LINESECTION_ROUND2_MATCH8(LINE_H)
+    LINESECTION_SEMIFINAL_BOTTOM_RIGHT
+    LINESECTION_FINAL_RIGHT
+};
+
+static const struct TourneyTreeLineSection *const sTourneyTreeLineSections[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] =
 {
     {sLineSectionTrainer1Round1,  sLineSectionTrainer1Round2,  sLineSectionTrainer1Semifinal,  sLineSectionTrainer1Final},
     {sLineSectionTrainer2Round1,  sLineSectionTrainer2Round2,  sLineSectionTrainer2Semifinal,  sLineSectionTrainer2Final},
@@ -16142,7 +16140,7 @@ static const struct TourneyTreeLineSection *const sTourneyTreeLineSections[DOME_
     {sLineSectionTrainer16Round1, sLineSectionTrainer16Round2, sLineSectionTrainer16Semifinal, sLineSectionTrainer16Final},
 };
 
-static const u8 sTourneyTreeLineSectionArrayCounts[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] BATTLE_DOME_DATA =
+static const u8 sTourneyTreeLineSectionArrayCounts[DOME_TOURNAMENT_TRAINERS_COUNT][DOME_ROUNDS_COUNT] =
 {
     {ARRAY_COUNT(sLineSectionTrainer1Round1),  ARRAY_COUNT(sLineSectionTrainer1Round2),  ARRAY_COUNT(sLineSectionTrainer1Semifinal),  ARRAY_COUNT(sLineSectionTrainer1Final)},
     {ARRAY_COUNT(sLineSectionTrainer2Round1),  ARRAY_COUNT(sLineSectionTrainer2Round2),  ARRAY_COUNT(sLineSectionTrainer2Semifinal),  ARRAY_COUNT(sLineSectionTrainer2Final)},

@@ -7,8 +7,6 @@
 #include "constants/species.h"
 #include "constants/trainers.h"
 
-#define APPRENTICE_DATA __attribute__((section(".rodata.apprentice_data")))
-
 #include "data/battle_frontier/apprentice.h"
 
 __attribute__((naked)) void CopyFriendsApprenticeChallengeText(void)

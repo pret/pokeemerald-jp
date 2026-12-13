@@ -297,7 +297,7 @@ extern const u8 gText_ApprenticeChallenge15[];
 
 // Japanese-language ApprenticeTrainer records. Their ROM layout is 0x30 bytes.
 
-APPRENTICE_DATA const struct ApprenticeTrainer gApprentices[NUM_APPRENTICES] =
+const struct ApprenticeTrainer gApprentices[NUM_APPRENTICES] =
 {
     {
         .name = _("サダヒロ"),
@@ -430,7 +430,7 @@ APPRENTICE_DATA const struct ApprenticeTrainer gApprentices[NUM_APPRENTICES] =
 };
 
 // Sequence of four messages for the first meeting with the apprentice.
-static APPRENTICE_DATA const u8 *const sApprenticeFirstMeetingTexts[NUM_APPRENTICES][4] =
+static const u8 *const sApprenticeFirstMeetingTexts[NUM_APPRENTICES][4] =
 {
     {gText_ApprenticePleaseTeach0,  gText_ApprenticeRejectTeaching0,  gText_ApprenticeWhichLevelMode0,  gText_ApprenticeLevelModeThanks0},
     {gText_ApprenticePleaseTeach1,  gText_ApprenticeRejectTeaching1,  gText_ApprenticeWhichLevelMode1,  gText_ApprenticeLevelModeThanks1},
@@ -450,7 +450,7 @@ static APPRENTICE_DATA const u8 *const sApprenticeFirstMeetingTexts[NUM_APPRENTI
     {gText_ApprenticePleaseTeach15, gText_ApprenticeRejectTeaching15, gText_ApprenticeWhichLevelMode15, gText_ApprenticeLevelModeThanks15},
 };
 
-static APPRENTICE_DATA const u8 *const sApprenticeWhichMonTexts[NUM_APPRENTICES][2] =
+static const u8 *const sApprenticeWhichMonTexts[NUM_APPRENTICES][2] =
 {
     {gText_ApprenticeWhichMon0,  gText_ApprenticeMonThanks0},
     {gText_ApprenticeWhichMon1,  gText_ApprenticeMonThanks1},
@@ -471,7 +471,7 @@ static APPRENTICE_DATA const u8 *const sApprenticeWhichMonTexts[NUM_APPRENTICES]
 };
 
 // Sequence of 5 messages for suggesting a held item to the apprentice
-static APPRENTICE_DATA const u8 *const sApprenticeHeldItemTexts[NUM_APPRENTICES][5] =
+static const u8 *const sApprenticeHeldItemTexts[NUM_APPRENTICES][5] =
 {
     {gText_ApprenticeWhatHeldItem0,  gText_ApprenticeHoldNothing0,  gText_ApprenticeThanksNoHeldItem0,  gText_ApprenticeThanksHeldItem0,  gText_ApprenticeItemAlreadyRecommended0},
     {gText_ApprenticeWhatHeldItem1,  gText_ApprenticeHoldNothing1,  gText_ApprenticeThanksNoHeldItem1,  gText_ApprenticeThanksHeldItem1,  gText_ApprenticeItemAlreadyRecommended1},
@@ -491,7 +491,7 @@ static APPRENTICE_DATA const u8 *const sApprenticeHeldItemTexts[NUM_APPRENTICES]
     {gText_ApprenticeWhatHeldItem15, gText_ApprenticeHoldNothing15, gText_ApprenticeThanksNoHeldItem15, gText_ApprenticeThanksHeldItem15, gText_ApprenticeItemAlreadyRecommended15},
 };
 
-static APPRENTICE_DATA const u8 *const sApprenticeWhichMoveTexts[NUM_APPRENTICES][2] =
+static const u8 *const sApprenticeWhichMoveTexts[NUM_APPRENTICES][2] =
 {
     {gText_ApprenticeWhichMove0,  gText_ApprenticeMoveThanks0},
     {gText_ApprenticeWhichMove1,  gText_ApprenticeMoveThanks1},
@@ -511,7 +511,7 @@ static APPRENTICE_DATA const u8 *const sApprenticeWhichMoveTexts[NUM_APPRENTICES
     {gText_ApprenticeWhichMove15, gText_ApprenticeMoveThanks15},
 };
 
-static APPRENTICE_DATA const u8 *const sApprenticeWhichMonFirstTexts[NUM_APPRENTICES][2] =
+static const u8 *const sApprenticeWhichMonFirstTexts[NUM_APPRENTICES][2] =
 {
     {gText_ApprenticeWhichMonFirst0,  gText_ApprenticeMonFirstThanks0},
     {gText_ApprenticeWhichMonFirst1,  gText_ApprenticeMonFirstThanks1},
@@ -531,7 +531,7 @@ static APPRENTICE_DATA const u8 *const sApprenticeWhichMonFirstTexts[NUM_APPRENT
     {gText_ApprenticeWhichMonFirst15, gText_ApprenticeMonFirstThanks15},
 };
 
-static APPRENTICE_DATA const u8 *const sApprenticePickWinSpeechTexts[NUM_APPRENTICES][2] =
+static const u8 *const sApprenticePickWinSpeechTexts[NUM_APPRENTICES][2] =
 {
     {gText_ApprenticePickWinSpeech0,  gText_ApprenticeWinSpeechThanks0},
     {gText_ApprenticePickWinSpeech1,  gText_ApprenticeWinSpeechThanks1},
@@ -551,7 +551,7 @@ static APPRENTICE_DATA const u8 *const sApprenticePickWinSpeechTexts[NUM_APPRENT
     {gText_ApprenticePickWinSpeech15, gText_ApprenticeWinSpeechThanks15},
 };
 
-static APPRENTICE_DATA const u8 *const sApprenticeChallengeTexts[NUM_APPRENTICES] =
+static const u8 *const sApprenticeChallengeTexts[NUM_APPRENTICES] =
 {
     gText_ApprenticeChallenge0,
     gText_ApprenticeChallenge1,
@@ -573,7 +573,7 @@ static APPRENTICE_DATA const u8 *const sApprenticeChallengeTexts[NUM_APPRENTICES
 
 // Unclear what the criteria are for valid moves
 // Notably, a large percentage of multi-strike moves are not valid
-static APPRENTICE_DATA const bool8 sValidApprenticeMoves[MOVES_COUNT] =
+static const bool8 sValidApprenticeMoves[MOVES_COUNT] =
 {
     [MOVE_NONE] = FALSE,
     [MOVE_POUND] = FALSE,
@@ -938,7 +938,7 @@ static APPRENTICE_DATA const bool8 sValidApprenticeMoves[MOVES_COUNT] =
 // WHICH_FIRST has max 1 occurrence, lead mon should only be chosen once
 // WHICH_SPEECH has max 1 occurrence, as the apprentice leaves after its asked
 // The compiler emits the three JP alignment bytes after this 10-byte table.
-static APPRENTICE_DATA const u8 sQuestionPossibilities[MAX_APPRENTICE_QUESTIONS] =
+static const u8 sQuestionPossibilities[MAX_APPRENTICE_QUESTIONS] =
 {
     QUESTION_ID_WHAT_ITEM,
     QUESTION_ID_WHAT_ITEM,
@@ -953,7 +953,7 @@ static APPRENTICE_DATA const u8 sQuestionPossibilities[MAX_APPRENTICE_QUESTIONS]
 };
 
 // Exact JP Thumb entries. Individual handlers retain their current decomp labels.
-static APPRENTICE_DATA const u32 sApprenticeFunctions[] =
+static const u32 sApprenticeFunctions[] =
 {
     [APPRENTICE_FUNC_GAVE_LVLMODE]        = 0x081A0805,
     [APPRENTICE_FUNC_SET_LVLMODE]         = 0x081A082D,
@@ -984,4 +984,4 @@ static APPRENTICE_DATA const u32 sApprenticeFunctions[] =
 };
 
 // The first Apprentice can only be one of these.
-static APPRENTICE_DATA const u8 sInitialApprenticeIds[8] = {0, 1, 2, 3, 6, 7, 8, 9};
+static const u8 sInitialApprenticeIds[8] = {0, 1, 2, 3, 6, 7, 8, 9};

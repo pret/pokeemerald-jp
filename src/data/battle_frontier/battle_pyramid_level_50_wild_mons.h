@@ -1,4 +1,4 @@
-static const struct PyramidWildMon sLevel50WildMons_Round1[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round1"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round1[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_PLUSLE,
@@ -50,7 +50,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round1[] __attribute__((sect
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round2[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round2"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round2[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_GULPIN,
@@ -102,7 +102,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round2[] __attribute__((sect
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round3[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round3"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round3[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_GROWLITHE,
@@ -154,7 +154,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round3[] __attribute__((sect
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round4[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round4"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round4[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_DUNSPARCE,
@@ -206,7 +206,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round4[] __attribute__((sect
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round5[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round5"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round5[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_HAUNTER,
@@ -258,7 +258,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round5[] __attribute__((sect
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round6[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round6"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round6[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_DIGLETT,
@@ -310,7 +310,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round6[] __attribute__((sect
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round7[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round7"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round7[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_GLALIE,
@@ -362,7 +362,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round7[] __attribute__((sect
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round8[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round8"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round8[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_WEEZING,
@@ -414,7 +414,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round8[] __attribute__((sect
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round9[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round9"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round9[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_WOBBUFFET,
@@ -466,7 +466,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round9[] __attribute__((sect
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round10[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round10"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round10[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_GOLEM,
@@ -518,7 +518,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round10[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round11[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round11"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round11[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_POLIWRATH,
@@ -570,7 +570,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round11[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round12[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round12"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round12[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_QUAGSIRE,
@@ -622,7 +622,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round12[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round13[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round13"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round13[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_PINECO,
@@ -674,7 +674,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round13[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round14[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round14"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round14[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_SABLEYE,
@@ -726,7 +726,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round14[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round15[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round15"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round15[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_OCTILLERY,
@@ -778,7 +778,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round15[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round16[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round16"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round16[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_DUSKULL,
@@ -830,7 +830,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round16[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round17[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round17"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round17[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_MAWILE,
@@ -882,7 +882,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round17[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round18[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round18"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round18[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_DRAGONAIR,
@@ -934,7 +934,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round18[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round19[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round19"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round19[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_ARCANINE,
@@ -986,7 +986,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round19[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon sLevel50WildMons_Round20[] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMons_Round20"), aligned(4), used)) =
+static const struct PyramidWildMon sLevel50WildMons_Round20[] __attribute__((aligned(4), used)) =
 {
     {
         .species = SPECIES_KANGASKHAN,
@@ -1038,7 +1038,7 @@ static const struct PyramidWildMon sLevel50WildMons_Round20[] __attribute__((sec
     },
 };
 
-static const struct PyramidWildMon *const sLevel50WildMonPointers[TOTAL_PYRAMID_ROUNDS] __attribute__((section(".rodata.pyramid_typed_data.sLevel50WildMonPointers"), aligned(4), used)) =
+static const struct PyramidWildMon *const sLevel50WildMonPointers[TOTAL_PYRAMID_ROUNDS] __attribute__((aligned(4), used)) =
 {
     sLevel50WildMons_Round1,
     sLevel50WildMons_Round2,

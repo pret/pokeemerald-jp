@@ -1083,7 +1083,7 @@ void SetMonMoveAvoidReturn(struct Pokemon *mon, u16 moveArg, u8 moveSlot)
 
 
 
-static const u8 sRequiredMoveCounts[FACTORY_NUM_STYLES - 1] __attribute__((section(".rodata.factory_typed_data.sRequiredMoveCounts"), aligned(1), used)) = {
+static const u8 sRequiredMoveCounts[FACTORY_NUM_STYLES - 1] __attribute__((aligned(1), used)) = {
     [FACTORY_STYLE_PREPARATION - 1]   = 3,
     [FACTORY_STYLE_SLOW_STEADY - 1]   = 3,
     [FACTORY_STYLE_ENDURANCE - 1]     = 3,
@@ -1093,7 +1093,7 @@ static const u8 sRequiredMoveCounts[FACTORY_NUM_STYLES - 1] __attribute__((secti
     [FACTORY_STYLE_WEATHER - 1]       = 2
 };
 
-static const u16 sMoves_TotalPreparation[] __attribute__((section(".rodata.factory_typed_data.sMoves_TotalPreparation"), aligned(2), used)) =
+static const u16 sMoves_TotalPreparation[] __attribute__((aligned(2), used)) =
 {
     MOVE_SWORDS_DANCE, MOVE_GROWTH, MOVE_MEDITATE, MOVE_AGILITY, MOVE_DOUBLE_TEAM, MOVE_HARDEN,
     MOVE_MINIMIZE, MOVE_WITHDRAW, MOVE_DEFENSE_CURL, MOVE_BARRIER, MOVE_FOCUS_ENERGY, MOVE_AMNESIA,
@@ -1102,14 +1102,14 @@ static const u16 sMoves_TotalPreparation[] __attribute__((section(".rodata.facto
     MOVE_NONE
 };
 
-static const u16 sMoves_ImpossibleToPredict[] __attribute__((section(".rodata.factory_typed_data.sMoves_ImpossibleToPredict"), aligned(2), used)) =
+static const u16 sMoves_ImpossibleToPredict[] __attribute__((aligned(2), used)) =
 {
     MOVE_MIMIC, MOVE_METRONOME, MOVE_MIRROR_MOVE, MOVE_TRANSFORM, MOVE_SUBSTITUTE, MOVE_SKETCH, MOVE_CURSE,
     MOVE_PRESENT, MOVE_FOLLOW_ME, MOVE_TRICK, MOVE_ROLE_PLAY, MOVE_ASSIST, MOVE_SKILL_SWAP, MOVE_CAMOUFLAGE,
     MOVE_NONE
 };
 
-static const u16 sMoves_WeakeningTheFoe[] __attribute__((section(".rodata.factory_typed_data.sMoves_WeakeningTheFoe"), aligned(2), used)) =
+static const u16 sMoves_WeakeningTheFoe[] __attribute__((aligned(2), used)) =
 {
     MOVE_SAND_ATTACK, MOVE_TAIL_WHIP, MOVE_LEER, MOVE_GROWL, MOVE_STRING_SHOT, MOVE_SCREECH, MOVE_SMOKESCREEN, MOVE_KINESIS,
     MOVE_FLASH, MOVE_COTTON_SPORE, MOVE_SPITE, MOVE_SCARY_FACE, MOVE_CHARM, MOVE_KNOCK_OFF, MOVE_SWEET_SCENT, MOVE_FEATHER_DANCE,
@@ -1117,7 +1117,7 @@ static const u16 sMoves_WeakeningTheFoe[] __attribute__((section(".rodata.factor
     MOVE_NONE
 };
 
-static const u16 sMoves_HighRiskHighReturn[] __attribute__((section(".rodata.factory_typed_data.sMoves_HighRiskHighReturn"), aligned(2), used)) =
+static const u16 sMoves_HighRiskHighReturn[] __attribute__((aligned(2), used)) =
 {
     MOVE_GUILLOTINE, MOVE_HORN_DRILL, MOVE_DOUBLE_EDGE, MOVE_HYPER_BEAM, MOVE_COUNTER, MOVE_FISSURE,
     MOVE_BIDE, MOVE_SELF_DESTRUCT, MOVE_SKY_ATTACK, MOVE_EXPLOSION, MOVE_FLAIL, MOVE_REVERSAL, MOVE_DESTINY_BOND,
@@ -1126,7 +1126,7 @@ static const u16 sMoves_HighRiskHighReturn[] __attribute__((section(".rodata.fac
     MOVE_NONE
 };
 
-static const u16 sMoves_Endurance[] __attribute__((section(".rodata.factory_typed_data.sMoves_Endurance"), aligned(2), used)) =
+static const u16 sMoves_Endurance[] __attribute__((aligned(2), used)) =
 {
     MOVE_MIST, MOVE_RECOVER, MOVE_LIGHT_SCREEN, MOVE_HAZE, MOVE_REFLECT, MOVE_SOFT_BOILED, MOVE_REST, MOVE_PROTECT,
     MOVE_DETECT, MOVE_ENDURE, MOVE_MILK_DRINK, MOVE_HEAL_BELL, MOVE_SAFEGUARD, MOVE_BATON_PASS, MOVE_MORNING_SUN,
@@ -1135,7 +1135,7 @@ static const u16 sMoves_Endurance[] __attribute__((section(".rodata.factory_type
     MOVE_NONE
 };
 
-static const u16 sMoves_SlowAndSteady[] __attribute__((section(".rodata.factory_typed_data.sMoves_SlowAndSteady"), aligned(2), used)) =
+static const u16 sMoves_SlowAndSteady[] __attribute__((aligned(2), used)) =
 {
     MOVE_SING, MOVE_SUPERSONIC, MOVE_DISABLE, MOVE_LEECH_SEED, MOVE_POISON_POWDER, MOVE_STUN_SPORE, MOVE_SLEEP_POWDER,
     MOVE_THUNDER_WAVE, MOVE_TOXIC, MOVE_HYPNOSIS, MOVE_CONFUSE_RAY, MOVE_GLARE, MOVE_POISON_GAS, MOVE_LOVELY_KISS, MOVE_SPORE,
@@ -1144,13 +1144,13 @@ static const u16 sMoves_SlowAndSteady[] __attribute__((section(".rodata.factory_
     MOVE_NONE
 };
 
-static const u16 sMoves_DependsOnTheBattlesFlow[] __attribute__((section(".rodata.factory_typed_data.sMoves_DependsOnTheBattlesFlow"), aligned(2), used)) =
+static const u16 sMoves_DependsOnTheBattlesFlow[] __attribute__((aligned(2), used)) =
 {
     MOVE_SANDSTORM, MOVE_RAIN_DANCE, MOVE_SUNNY_DAY, MOVE_HAIL, MOVE_WEATHER_BALL,
     MOVE_NONE
 };
 
-static const u16 *const sMoveStyles[FACTORY_NUM_STYLES - 1] __attribute__((section(".rodata.factory_typed_data.sMoveStyles"), aligned(4), used)) =
+static const u16 *const sMoveStyles[FACTORY_NUM_STYLES - 1] __attribute__((aligned(4), used)) =
 {
     [FACTORY_STYLE_PREPARATION - 1]   = sMoves_TotalPreparation,
     [FACTORY_STYLE_SLOW_STEADY - 1]   = sMoves_SlowAndSteady,
@@ -1161,7 +1161,7 @@ static const u16 *const sMoveStyles[FACTORY_NUM_STYLES - 1] __attribute__((secti
     [FACTORY_STYLE_WEATHER - 1]       = sMoves_DependsOnTheBattlesFlow,
 };
 
-static void (*const sBattleFactoryFunctions[])(void) __attribute__((section(".rodata.factory_typed_data.sBattleFactoryFunctions"), aligned(4), used)) =
+static void (*const sBattleFactoryFunctions[])(void) __attribute__((aligned(4), used)) =
 {
     [BATTLE_FACTORY_FUNC_INIT] = InitFactoryChallenge,
     [BATTLE_FACTORY_FUNC_GET_DATA] = GetBattleFactoryData,
@@ -1182,19 +1182,19 @@ static void (*const sBattleFactoryFunctions[])(void) __attribute__((section(".ro
     [BATTLE_FACTORY_FUNC_RESET_HELD_ITEMS] = RestorePlayerPartyHeldItems,
 };
 
-static const u32 sWinStreakFlags[][2] __attribute__((section(".rodata.factory_typed_data.sWinStreakFlags"), aligned(4), used)) =
+static const u32 sWinStreakFlags[][2] __attribute__((aligned(4), used)) =
 {
     {STREAK_FACTORY_SINGLES_50, STREAK_FACTORY_SINGLES_OPEN},
     {STREAK_FACTORY_DOUBLES_50, STREAK_FACTORY_DOUBLES_OPEN},
 };
 
-static const u32 sWinStreakMasks[][2] __attribute__((section(".rodata.factory_typed_data.sWinStreakMasks"), aligned(4), used)) =
+static const u32 sWinStreakMasks[][2] __attribute__((aligned(4), used)) =
 {
     {~(STREAK_FACTORY_SINGLES_50), ~(STREAK_FACTORY_SINGLES_OPEN)},
     {~(STREAK_FACTORY_DOUBLES_50), ~(STREAK_FACTORY_DOUBLES_OPEN)},
 };
 
-static const u8 sFixedIVTable[][2] __attribute__((section(".rodata.factory_typed_data.sFixedIVTable"), aligned(1), used)) =
+static const u8 sFixedIVTable[][2] __attribute__((aligned(1), used)) =
 {
     {3, 6},
     {6, 9},
@@ -1206,7 +1206,7 @@ static const u8 sFixedIVTable[][2] __attribute__((section(".rodata.factory_typed
     {31, 31},
 };
 
-static const u16 sInitialRentalMonRanges[][2] __attribute__((section(".rodata.factory_typed_data.sInitialRentalMonRanges"), aligned(2), used)) =
+static const u16 sInitialRentalMonRanges[][2] __attribute__((aligned(2), used)) =
 {
     // Level 50
     {FRONTIER_MON_GRIMER,     FRONTIER_MON_FURRET_1},   // 110 - 199
