@@ -200,7 +200,6 @@ SECTIONS {
         src/slot_machine.o(.text);
         src/contest_painting.o(.text);
         src/battle_ai_script_commands.o(.text);
-        src/trader_jp_only.o(.text);
         src/trader.o(.text);
         src/starter_choose.o(.text);
         src/wallclock.o(.text);

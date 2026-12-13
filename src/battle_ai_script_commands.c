@@ -22,12 +22,12 @@
 EWRAM_DATA const u8 *gAIScriptPtr = NULL;
 EWRAM_DATA static u8 sBattler_AI = 0;
 
-extern bool8 BattleAIStackPop(void);
 extern const u8 *const gBattleAI_ScriptsTable[];
 
 void BattleAI_DoAIProcessing(void);
 void RecordLastUsedMoveByTarget(void);
-void sub_081339A0(const u8 *var);
+static void AIStackPushVar(const u8 *);
+static bool8 AIStackPop(void);
 u8 ChooseMoveOrAction_Singles(void);
 u8 ChooseMoveOrAction_Doubles(void);
 
@@ -2123,7 +2123,7 @@ void BattleAICmd_nullsub_2A(void) {}
 
 void BattleAICmd_call(void)
 {
-    sub_081339A0(gAIScriptPtr + 5);
+    AIStackPushVar(gAIScriptPtr + 5);
     gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
 }
 
@@ -2134,7 +2134,7 @@ void BattleAICmd_goto(void)
 
 void BattleAICmd_end(void)
 {
-    if (BattleAIStackPop() == 0)
+    if (AIStackPop() == 0)
         gBattleResources->ai->aiAction |= AI_ACTION_DONE;
 }
 
@@ -2197,12 +2197,26 @@ void BattleAICmd_if_flash_fired(void)
         gAIScriptPtr += 6;
 }
 
-void sub_081339A0(const u8 *var)
+static void AIStackPushVar(const u8 *var)
 {
     gBattleResources->AI_ScriptsStack->ptr[gBattleResources->AI_ScriptsStack->size++] = var;
 }
 
-void AIStackPushVar_cursor(void)
+static void UNUSED AIStackPushVar_cursor(void)
 {
     gBattleResources->AI_ScriptsStack->ptr[gBattleResources->AI_ScriptsStack->size++] = gAIScriptPtr;
+}
+
+static bool8 AIStackPop(void)
+{
+    if (gBattleResources->AI_ScriptsStack->size != 0)
+    {
+        --gBattleResources->AI_ScriptsStack->size;
+        gAIScriptPtr = gBattleResources->AI_ScriptsStack->ptr[gBattleResources->AI_ScriptsStack->size];
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
 }

@@ -10255,7 +10255,7 @@ contest_painting.s
 08130790 AllocPaintingResources AllocPaintingResources
 081307b8 DoContestPaintingImageProcessing DoContestPaintingImageProcessing
 081308dc CreateContestPaintingPicture CreateContestPaintingPicture
-battle_ai_script_commands.s
+src/battle_ai_script_commands.c
 08130920 battle_ai_script_commands.s BattleAI_HandleItemUseBeforeAISetup
 081309a4 battle_ai_script_commands.s BattleAI_SetupAIData
 08130bec battle_ai_script_commands.s BattleAI_ChooseMoveOrAction
@@ -10368,10 +10368,9 @@ battle_ai_script_commands.s
 081338b0 Cmd_if_target_not_taunted Cmd_if_target_not_taunted
 08133900 Cmd_if_target_is_ally Cmd_if_target_is_ally
 08133950 Cmd_if_flash_fired Cmd_if_flash_fired
-081339a0 sub_081339A0 AIStackPushVar
+081339a0 AIStackPushVar AIStackPushVar
 081339c4 AIStackPushVar_cursor AIStackPushVar_cursor
-trader.s
-081339ec BattleAIStackPop AIStackPop
+081339ec AIStackPop AIStackPop
 08133a2c trader.s TraderSetup
 08133a94 Trader_ResetFlag Trader_ResetFlag
 08133aac trader.s CreateAvailableDecorationsMenu
