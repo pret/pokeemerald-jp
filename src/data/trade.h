@@ -71,10 +71,15 @@ static const union AnimCmd sAnim_Cursor_OnCancel[] =
     ANIMCMD_END,
 };
 
+enum {
+    CURSOR_ANIM_NORMAL,
+    CURSOR_ANIM_ON_CANCEL,
+};
+
 static const union AnimCmd *const sAnims_Cursor[] =
 {
-    sAnim_Cursor_Normal,
-    sAnim_Cursor_OnCancel,
+    [CURSOR_ANIM_NORMAL]    = sAnim_Cursor_Normal,
+    [CURSOR_ANIM_ON_CANCEL] = sAnim_Cursor_OnCancel
 };
 
 static const struct SpriteSheet sCursor_SpriteSheet =
@@ -755,6 +760,11 @@ static const union AnimCmd sAnim_LinkMonShadow_Small[] =
 {
     ANIMCMD_FRAME(8, 5, .vFlip = TRUE, .hFlip = TRUE),
     ANIMCMD_END
+};
+
+enum {
+    ANIM_LINKMON_BIG,
+    ANIM_LINKMON_SMALL,
 };
 
 static const union AnimCmd *const sAnims_LinkMonShadow[] =

@@ -1,14 +1,22 @@
 #include "global.h"
-#include "global.fieldmap.h"
-#include "agb_flash.h"
+#include "malloc.h"
+#include "berry_powder.h"
+#include "item.h"
 #include "load_save.h"
 #include "main.h"
-#include "malloc.h"
 #include "overworld.h"
 #include "pokemon.h"
+#include "pokemon_storage_system.h"
 #include "random.h"
 #include "save_location.h"
 #include "trainer_hill.h"
+#include "gba/flash_internal.h"
+#include "decoration_inventory.h"
+#include "agb_flash.h"
+
+static void ApplyNewEncryptionKeyToAllEncryptedData(u32 encryptionKey);
+
+#define SAVEBLOCK_MOVE_RANGE    128
 
 struct LoadedSaveData
 {
@@ -20,20 +28,21 @@ struct LoadedSaveData
  /*0x02E8*/ struct Mail mail[MAIL_COUNT];
 };
 
+// EWRAM DATA
 EWRAM_DATA struct SaveBlock2ASLR gSaveblock2 = {0};
 EWRAM_DATA struct SaveBlock1ASLR gSaveblock1 = {0};
 EWRAM_DATA struct PokemonStorageASLR gPokemonStorage = {0};
+
 EWRAM_DATA struct LoadedSaveData gLoadedSaveData = {0};
 EWRAM_DATA u32 gLastEncryptionKey = 0;
+
+// IWRAM common
 COMMON_DATA bool32 gFlashMemoryPresent = 0;
 COMMON_DATA struct SaveBlock1 *gSaveBlock1Ptr = NULL;
 COMMON_DATA struct SaveBlock2 *gSaveBlock2Ptr = NULL;
 COMMON_DATA struct PokemonStorage *gPokemonStoragePtr = NULL;
-extern void ApplyNewEncryptionKeyToBagItems(u32 encryptionKey);
-extern void ApplyNewEncryptionKeyToGameStats(u32 encryptionKey);
-extern void ApplyNewEncryptionKeyToBagItems_(u32 encryptionKey);
-extern void ApplyNewEncryptionKeyToBerryPowder(u32 encryptionKey);
 
+// code
 void CheckForFlashMemory(void)
 {
     if (!IdentifyFlash())
@@ -80,6 +89,7 @@ void MoveSaveBlocks_ResetHeap(void)
     struct SaveBlock1 *saveBlock1Copy;
     struct PokemonStorage *pokemonStorageCopy;
 
+    // save interrupt functions and turn them off
     vblankCB = gMain.vblankCallback;
     hblankCB = gMain.hblankCallback;
     gMain.vblankCallback = NULL;
@@ -90,25 +100,32 @@ void MoveSaveBlocks_ResetHeap(void)
     saveBlock1Copy = (struct SaveBlock1 *)(gHeap + sizeof(struct SaveBlock2));
     pokemonStorageCopy = (struct PokemonStorage *)(gHeap + sizeof(struct SaveBlock2) + sizeof(struct SaveBlock1));
 
+    // backup the saves.
     *saveBlock2Copy = *gSaveBlock2Ptr;
     *saveBlock1Copy = *gSaveBlock1Ptr;
     *pokemonStorageCopy = *gPokemonStoragePtr;
 
+    // change saveblocks' pointers
+    // argument is a sum of the individual trainerId bytes
     SetSaveBlocksPointers(
       saveBlock2Copy->playerTrainerId[0] +
       saveBlock2Copy->playerTrainerId[1] +
       saveBlock2Copy->playerTrainerId[2] +
       saveBlock2Copy->playerTrainerId[3]);
 
+    // restore saveblock data since the pointers changed
     *gSaveBlock2Ptr = *saveBlock2Copy;
     *gSaveBlock1Ptr = *saveBlock1Copy;
     *gPokemonStoragePtr = *pokemonStorageCopy;
 
+    // heap was destroyed in the copying process, so reset it
     InitHeap(gHeap, HEAP_SIZE);
 
+    // restore interrupt functions
     gMain.hblankCallback = hblankCB;
     gMain.vblankCallback = vblankCB;
 
+    // create a new encryption key
     encryptionKey = (Random() << 16) + (Random());
     ApplyNewEncryptionKeyToAllEncryptedData(encryptionKey);
     gSaveBlock2Ptr->encryptionKey = encryptionKey;
@@ -119,9 +136,7 @@ u32 UseContinueGameWarp(void)
     return gSaveBlock2Ptr->specialSaveWarpFlags & CONTINUE_GAME_WARP;
 }
 
-// Function order matches the JP ROM layout (load_save.s), which differs
-// from pokeemerald's src/load_save.c order.
-void ClearContinueGameWarpStatus2(void)
+void ClearContinueGameWarpStatus(void)
 {
     gSaveBlock2Ptr->specialSaveWarpFlags &= ~CONTINUE_GAME_WARP;
 }
@@ -137,7 +152,7 @@ void SetContinueGameWarpStatusToDynamicWarp(void)
     gSaveBlock2Ptr->specialSaveWarpFlags |= CONTINUE_GAME_WARP;
 }
 
-void ClearContinueGameWarpStatus(void)
+void ClearContinueGameWarpStatus2(void)
 {
     gSaveBlock2Ptr->specialSaveWarpFlags &= ~CONTINUE_GAME_WARP;
 }
@@ -194,18 +209,30 @@ void LoadPlayerBag(void)
 {
     int i;
 
+    // load player items.
     for (i = 0; i < BAG_ITEMS_COUNT; i++)
         gLoadedSaveData.items[i] = gSaveBlock1Ptr->bagPocket_Items[i];
+
+    // load player key items.
     for (i = 0; i < BAG_KEYITEMS_COUNT; i++)
         gLoadedSaveData.keyItems[i] = gSaveBlock1Ptr->bagPocket_KeyItems[i];
+
+    // load player pokeballs.
     for (i = 0; i < BAG_POKEBALLS_COUNT; i++)
         gLoadedSaveData.pokeBalls[i] = gSaveBlock1Ptr->bagPocket_PokeBalls[i];
+
+    // load player TMs and HMs.
     for (i = 0; i < BAG_TMHM_COUNT; i++)
         gLoadedSaveData.TMsHMs[i] = gSaveBlock1Ptr->bagPocket_TMHM[i];
+
+    // load player berries.
     for (i = 0; i < BAG_BERRIES_COUNT; i++)
         gLoadedSaveData.berries[i] = gSaveBlock1Ptr->bagPocket_Berries[i];
+
+    // load mail.
     for (i = 0; i < MAIL_COUNT; i++)
         gLoadedSaveData.mail[i] = gSaveBlock1Ptr->mail[i];
+
     gLastEncryptionKey = gSaveBlock2Ptr->encryptionKey;
 }
 
@@ -214,23 +241,34 @@ void SavePlayerBag(void)
     int i;
     u32 encryptionKeyBackup;
 
+    // save player items.
     for (i = 0; i < BAG_ITEMS_COUNT; i++)
         gSaveBlock1Ptr->bagPocket_Items[i] = gLoadedSaveData.items[i];
+
+    // save player key items.
     for (i = 0; i < BAG_KEYITEMS_COUNT; i++)
         gSaveBlock1Ptr->bagPocket_KeyItems[i] = gLoadedSaveData.keyItems[i];
+
+    // save player pokeballs.
     for (i = 0; i < BAG_POKEBALLS_COUNT; i++)
         gSaveBlock1Ptr->bagPocket_PokeBalls[i] = gLoadedSaveData.pokeBalls[i];
+
+    // save player TMs and HMs.
     for (i = 0; i < BAG_TMHM_COUNT; i++)
         gSaveBlock1Ptr->bagPocket_TMHM[i] = gLoadedSaveData.TMsHMs[i];
+
+    // save player berries.
     for (i = 0; i < BAG_BERRIES_COUNT; i++)
         gSaveBlock1Ptr->bagPocket_Berries[i] = gLoadedSaveData.berries[i];
+
+    // save mail.
     for (i = 0; i < MAIL_COUNT; i++)
         gSaveBlock1Ptr->mail[i] = gLoadedSaveData.mail[i];
 
     encryptionKeyBackup = gSaveBlock2Ptr->encryptionKey;
     gSaveBlock2Ptr->encryptionKey = gLastEncryptionKey;
     ApplyNewEncryptionKeyToBagItems(encryptionKeyBackup);
-    gSaveBlock2Ptr->encryptionKey = encryptionKeyBackup;
+    gSaveBlock2Ptr->encryptionKey = encryptionKeyBackup; // updated twice?
 }
 
 void ApplyNewEncryptionKeyToHword(u16 *hWord, u32 newKey)
@@ -245,8 +283,7 @@ void ApplyNewEncryptionKeyToWord(u32 *word, u32 newKey)
     *word ^= newKey;
 }
 
-// Re-encrypt all fields that share the save block encryption key.
-void ApplyNewEncryptionKeyToAllEncryptedData(u32 encryptionKey)
+static void ApplyNewEncryptionKeyToAllEncryptedData(u32 encryptionKey)
 {
     ApplyNewEncryptionKeyToGameStats(encryptionKey);
     ApplyNewEncryptionKeyToBagItems_(encryptionKey);

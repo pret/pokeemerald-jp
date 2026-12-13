@@ -1489,7 +1489,7 @@ static void Chat_SaveAndExit(void)
         if (!IsDisplaySubtaskActive(0))
         {
             PlaySE(SE_SAVE);
-            ClearContinueGameWarpStatus();
+            ClearContinueGameWarpStatus2();
             sChat->funcState = 10;
         }
         break;

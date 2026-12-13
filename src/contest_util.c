@@ -1071,7 +1071,7 @@ static __attribute__((naked)) void Task_ShowContestResults(u8 taskId)
         "	bl SetContinueGameWarpStatusToDynamicWarp\n\t"
         "	movs r0, #1\n\t"
         "	bl TrySavingData\n\t"
-        "	bl ClearContinueGameWarpStatus\n\t"
+        "	bl ClearContinueGameWarpStatus2\n\t"
         "	adds r0, r5, #0\n\t"
         "	adds r1, r4, #0\n\t"
         "	bl VarSet\n\t"

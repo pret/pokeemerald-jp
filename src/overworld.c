@@ -3637,7 +3637,7 @@ __attribute__((naked)) void CB2_ContinueSavedGame(void)
         "	bl UseContinueGameWarp\n\t"
         "	cmp r0, #1\n\t"
         "	bne _08085C58\n\t"
-        "	bl ClearContinueGameWarpStatus2\n\t"
+        "	bl ClearContinueGameWarpStatus\n\t"
         "	bl SetWarpDestinationToContinueGameWarp\n\t"
         "	bl WarpIntoMap\n\t"
         "	bl sub_080EE664\n\t"

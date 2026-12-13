@@ -972,7 +972,7 @@ void Task_LinkFullSave(u8 taskId)
         break;
     case 7:
         if (!tInBattleTower)
-            ClearContinueGameWarpStatus();
+            ClearContinueGameWarpStatus2();
         SetLinkStandbyCallback();
         tState = 8;
         break;

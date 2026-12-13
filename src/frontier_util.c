@@ -6554,7 +6554,7 @@ __attribute__((naked)) void sub_081A482C(void)
         "	bl SetContinueGameWarpStatusToDynamicWarp\n\t"
         "	movs r0, #1\n\t"
         "	bl TrySavingData\n\t"
-        "	bl ClearContinueGameWarpStatus\n\t"
+        "	bl ClearContinueGameWarpStatus2\n\t"
         "	strb r5, [r4]\n\t"
         "	adds r4, r7, #0\n\t"
         "	ldr r5, _081A48A4\n\t"

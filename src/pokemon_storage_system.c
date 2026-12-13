@@ -200,7 +200,6 @@ void sub_080C7528(u8 *str, u16 x, u16 y);
 void sub_080C7590(struct Sprite *sprite);
 void FieldCb_ReturnToPcMenu(void);
 void sub_080C6E88(u8 whichMenu, s16 *windowIdPtr);
-extern void sub_080C6738(u8 *str, void *dest, u16 width, u8 fillValue, u8 textColor, u8 shadowColor, void *unused);
 struct Sprite *sub_080CCB64(u16 x, u16 y, u8 animId, u8 priority, u8 subpriority);
 void InitCanRelaseMonVars(void);
 void sub_080CDACC(void);
@@ -841,7 +840,6 @@ static const u16 sBoxTitleColors[][2];
 static const struct SpriteTemplate sSpriteTemplate_BoxTitle;
 static const struct SpriteSheet sSpriteSheet_Arrow;
 static const struct SpriteTemplate sSpriteTemplate_Arrow;
-extern void sub_080C66A4(const u8 *str, u8 *buffer, u8 x, u8 y, void *decompBuffer);
 extern bool8 sub_080D0AB8(void);
 extern bool8 IsActiveItemMoving(void);
 extern void sub_080CD2E4(void);
@@ -1560,6 +1558,71 @@ INCGFX_U8("graphics/pokemon_storage/hand_cursor.png", ".4bpp");
 static const u8 sHandCursorShadow_Gfx[] =
 INCGFX_U8("graphics/pokemon_storage/hand_cursor_shadow.png", ".4bpp");
 
+static void DrawTextWindowWithColors(const u8 *string, void *dst, u16 offset, u8 bgColor, u8 fgColor, u8 shadowColor, void *buffer);
+
+static void DrawTextWindowWithDefaultColors(const u8 *string, void *dst, u8 zero1, u16 offset, u8 bgColor, void *buffer)
+{
+    u8 fgColor, shadowColor;
+    if (!zero1)
+        bgColor = TEXT_COLOR_TRANSPARENT;
+    fgColor = TEXT_DYNAMIC_COLOR_6;
+    shadowColor = TEXT_DYNAMIC_COLOR_5;
+    DrawTextWindowWithColors(string, dst, offset, bgColor, fgColor, shadowColor, buffer);
+}
+
+void DrawTextWindowAndBufferTiles(const u8 *string, void *dst, u8 zero1, u8 zero2, void *buffer)
+{
+    u8 text[8];
+    u16 i;
+    bool8 done = FALSE;
+
+    do
+    {
+        for (i = 0; i < 4; i++)
+        {
+            if (*string == EOS)
+            {
+                if (!i)
+                    return;
+                done = TRUE;
+                break;
+            }
+            text[i] = *string;
+            string++;
+        }
+
+        while (i < 4)
+            text[i++] = CHAR_SPACE;
+        text[i] = EOS;
+        DrawTextWindowWithDefaultColors(text, dst, zero1, 0x80, zero2, buffer);
+        dst += 0x100;
+    } while (!done);
+}
+
+static void DrawTextWindowWithColors(const u8 *string, void *dst, u16 offset, u8 bgColor, u8 fgColor, u8 shadowColor, void *buffer)
+{
+    u32 tilesSize;
+    u8 windowId;
+    u8 txtColor[3];
+    u8 *tileData1, *tileData2;
+    struct WindowTemplate winTemplate = {0};
+
+    winTemplate.width = StringLength_Multibyte(string);
+    winTemplate.height = 2;
+    tilesSize = winTemplate.width * TILE_SIZE_4BPP;
+    windowId = AddWindow(&winTemplate);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(bgColor));
+    tileData1 = (u8 *) GetWindowAttribute(windowId, WINDOW_TILE_DATA);
+    tileData2 = (winTemplate.width * TILE_SIZE_4BPP) + tileData1;
+    txtColor[0] = bgColor;
+    txtColor[1] = fgColor;
+    txtColor[2] = shadowColor;
+    AddTextPrinterParameterized4(windowId, FONT_NORMAL, 0, 2, 0, 0, txtColor, TEXT_SKIP_DRAW, string);
+    CpuCopy16(tileData1, dst, tilesSize);
+    CpuCopy16(tileData2, dst + offset, tilesSize);
+    RemoveWindow(windowId);
+}
+
 u8 CountMonsInBox(u8 boxId)
 {
     u16 i, count;
@@ -2092,7 +2155,7 @@ void sub_080C74A0(void)
 
 void sub_080C7528(u8 *str, u16 x, u16 y)
 {
-    sub_080C6738(str,
+    DrawTextWindowWithColors(str,
                  (void *)(0x06010000 + (GetSpriteTileStartByTag(sChooseBoxMenu->tileTag) << 5) + (y << 8) + (x << 5)),
                  0x100, 4, 0xF, 0xE, sChooseBoxMenu->unused2);
 }
@@ -5510,7 +5573,7 @@ void sub_080CC3C4(u8 boxId)
     sStorage->wallpaperPalBits |= (1 << 16) << tagIndex;
 
     StringCopyPadded(sStorage->boxTitleText, GetBoxNamePtr(boxId), 0, BOX_NAME_LENGTH);
-    sub_080C66A4(sStorage->boxTitleText, sStorage->boxTitleTiles, 0, 0, sStorage->boxTitleTiles + 0x200);
+    DrawTextWindowAndBufferTiles(sStorage->boxTitleText, sStorage->boxTitleTiles, 0, 0, sStorage->boxTitleTiles + 0x200);
     LoadSpriteSheet(&spriteSheet);
     x = GetBoxTitleBaseX(StringLength(GetBoxNamePtr(boxId)));
 
@@ -5546,7 +5609,7 @@ void sub_080CC57C(u8 boxId, s8 direction)
     }
 
     StringCopyPadded(sStorage->boxTitleText, GetBoxNamePtr(boxId), 0, BOX_NAME_LENGTH);
-    sub_080C66A4(sStorage->boxTitleText, sStorage->boxTitleTiles, 0, 0, sStorage->boxTitleTiles + 0x200);
+    DrawTextWindowAndBufferTiles(sStorage->boxTitleText, sStorage->boxTitleTiles, 0, 0, sStorage->boxTitleTiles + 0x200);
     LoadSpriteSheet(&spriteSheet);
     LoadPalette(sBoxTitleColors[GetBoxWallpaper(boxId)], palOffset, sizeof(sBoxTitleColors[0]));
     x = GetBoxTitleBaseX(StringLength(GetBoxNamePtr(boxId)));

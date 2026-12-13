@@ -1,44 +1,58 @@
 #include "global.h"
+#include "malloc.h"
 #include "battle.h"
 #include "battle_anim.h"
+#include "battle_interface.h"
+#include "bg.h"
 #include "cable_club.h"
-#include "trade.h"
-#include "strings.h"
-#include "evolution_scene.h"
 #include "data.h"
 #include "daycare.h"
-
-#include "AgbRfu_LinkManager.h"
-#include "bg.h"
-#include "constants/union_room.h"
-#include "constants/rgb.h"
-#include "constants/songs.h"
-#include "constants/moves.h"
-#include "constants/items.h"
-#include "constants/region_map_sections.h"
-#include "constants/mystery_gift.h"
-#include "constants/characters.h"
 #include "decompress.h"
-#include "graphics.h"
+#include "event_data.h"
+#include "evolution_scene.h"
+#include "field_screen_effect.h"
 #include "gpu_regs.h"
+#include "graphics.h"
+#include "international_string_util.h"
 #include "librfu.h"
 #include "link.h"
 #include "link_rfu.h"
-#include "malloc.h"
-#include "menu.h"
+#include "load_save.h"
+#include "mail.h"
+#include "main.h"
+#include "mystery_gift.h"
+#include "mystery_gift_menu.h"
 #include "overworld.h"
 #include "palette.h"
-#include "pokedex.h"
+#include "party_menu.h"
 #include "pokeball.h"
+#include "pokedex.h"
 #include "pokemon_icon.h"
 #include "pokemon_summary_screen.h"
-#include "sprite.h"
+#include "pokemon_storage_system.h"
+#include "random.h"
+#include "save.h"
+#include "script.h"
 #include "sound.h"
+#include "string_util.h"
+#include "strings.h"
+#include "task.h"
 #include "text.h"
 #include "text_window.h"
+#include "trainer_card.h"
+#include "trade.h"
 #include "union_room.h"
 #include "util.h"
 #include "window.h"
+#include "constants/characters.h"
+#include "constants/contest.h"
+#include "constants/mystery_gift.h"
+#include "constants/items.h"
+#include "constants/moves.h"
+#include "constants/region_map_sections.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
+#include "constants/union_room.h"
 
 // IDs for RunTradeMenuCallback
 enum {
@@ -63,81 +77,7 @@ enum {
     CB_IDLE = 100,
 };
 
-enum {
-    STATUS_NONE,
-    STATUS_READY,
-    STATUS_CANCEL,
-};
-
-struct TradeMenu
-{
-    u8 bg2hofs;
-    u8 bg3hofs;
-    u8 filler_2[38];
-    u8 partySpriteIds[2][PARTY_SIZE];
-    u8 cursorSpriteId;
-    u8 cursorPosition;
-    u8 partyCounts[2];
-    bool8 optionsActive[PARTY_SIZE * 2 + 1];
-    bool8 isLiveMon[2][PARTY_SIZE];
-    bool8 isEgg[2][PARTY_SIZE];
-    u8 hpBarLevels[2][PARTY_SIZE];
-    u8 bufferPartyState;
-    u8 filler_6A[5];
-    u8 callbackId;
-    u8 neverRead_70;
-    u16 bottomTextTileStart;
-    u8 drawSelectedMonState[2];
-    u8 selectedMonIdx[2];
-    u8 playerSelectStatus;
-    u8 partnerSelectStatus;
-    u8 playerConfirmStatus;
-    u8 partnerConfirmStatus;
-    u8 filler_7C[2];
-    u8 partnerCursorPosition;
-    u16 linkData[20];
-    u8 timer;
-    u8 giftRibbons[GIFT_RIBBONS_COUNT];
-    u8 filler_B4[0x81C];
-    struct {
-        bool8 active;
-        u16 delay;
-        u8 actionId;
-    } queuedActions[4];
-    u16 tilemapBuffer[BG_SCREEN_SIZE / 2];
-};
-
-static void RedrawPartyWindow(u8 whichParty);
-extern void VBlankCB_TradeMenu(void);
-
-static bool32 IsWirelessTrade(void);
-static void CB2_CreateTradeMenu(void);
-static void CB2_TradeMenu(void);
-
-// Sprite tags for the menu text (JP layout: no CANCEL_R, 6 Choose-Pokémon sprites)
-enum {
-    GFXTAG_PLAYER_NAME_L,
-    GFXTAG_PLAYER_NAME_M,
-    GFXTAG_PLAYER_NAME_R,
-    GFXTAG_PARTNER_NAME_L,
-    GFXTAG_PARTNER_NAME_M,
-    GFXTAG_PARTNER_NAME_R,
-    GFXTAG_CANCEL_L,
-    GFXTAG_CHOOSE_PKMN_L,
-    GFXTAG_CHOOSE_PKMN_M,
-    GFXTAG_CHOOSE_PKMN_R,
-    GFXTAG_CHOOSE_PKMN_EMPTY_1, // 6 sprites to cover the full bottom bar, but only first 3 are needed
-    GFXTAG_CHOOSE_PKMN_EMPTY_2,
-    GFXTAG_CHOOSE_PKMN_EMPTY_3,
-    NUM_MENU_TEXT_SPRITES
-};
-
-static EWRAM_DATA u8 *sMenuTextTileBuffer = NULL;
-static EWRAM_DATA u8 *sMenuTextTileBuffers[NUM_MENU_TEXT_SPRITES] = {NULL};
-EWRAM_DATA struct Mail gTradeMail[PARTY_SIZE] = {0};
-EWRAM_DATA u8 gSelectedTradeMonPositions[2] = {0};
-static EWRAM_DATA struct TradeMenu *sTradeMenu = NULL;
-
+// Indexes for sActionTexts
 enum {
     TEXT_CANCEL,
     TEXT_CHOOSE_MON,
@@ -176,319 +116,211 @@ enum {
 #define QUEUE_DELAY_MSG   3
 #define QUEUE_DELAY_DATA  5
 
+// The following tags are offsets from GFXTAG_MENU_TEXT
+// They're looped over in CB2_CreateTradeMenu and CB2_ReturnToTradeMenu
+// and used as indexes into sMenuTextTileBuffers
+enum {
+    GFXTAG_PLAYER_NAME_L,
+    GFXTAG_PLAYER_NAME_M,
+    GFXTAG_PLAYER_NAME_R,
+    GFXTAG_PARTNER_NAME_L,
+    GFXTAG_PARTNER_NAME_M,
+    GFXTAG_PARTNER_NAME_R,
+    GFXTAG_CANCEL_L,
+    GFXTAG_CHOOSE_PKMN_L,
+    GFXTAG_CHOOSE_PKMN_M,
+    GFXTAG_CHOOSE_PKMN_R,
+    GFXTAG_CHOOSE_PKMN_EMPTY_1, // 6 sprites to cover the full bottom bar, but only first 3 are needed
+    GFXTAG_CHOOSE_PKMN_EMPTY_2,
+    GFXTAG_CHOOSE_PKMN_EMPTY_3,
+    NUM_MENU_TEXT_SPRITES
+};
+#define NUM_PLAYER_NAME_SPRITES (1 + GFXTAG_PLAYER_NAME_R - GFXTAG_PLAYER_NAME_L)
+#define NUM_PARTNER_NAME_SPRITES (1 + GFXTAG_PARTNER_NAME_R - GFXTAG_PARTNER_NAME_L)
+#define NUM_CHOOSE_PKMN_SPRITES (1 + GFXTAG_CHOOSE_PKMN_EMPTY_3 - GFXTAG_CHOOSE_PKMN_L)
+
+// Values for signaling to/from the link partner
+enum {
+    STATUS_NONE,
+    STATUS_READY,
+    STATUS_CANCEL,
+};
+
 // Checked to confirm DrawSelectedMonScreen has reached final state
 #define DRAW_SELECTED_FINISH 5
 
-enum {
-    CURSOR_ANIM_NORMAL,
-    CURSOR_ANIM_ON_CANCEL,
+struct InGameTrade {
+    u8 nickname[POKEMON_NAME_STORAGE_LENGTH + 1];
+    u16 species;
+    u8 ivs[NUM_STATS];
+    u8 abilityNum;
+    u32 otId;
+    u8 conditions[CONTEST_CATEGORIES_COUNT];
+    u32 personality;
+    u16 heldItem;
+    u8 mailNum;
+    u8 otName[TRAINER_NAME_LENGTH + 1];
+    u8 otGender;
+    u8 sheen;
+    u16 requestedSpecies;
 };
 
-#define NUM_PLAYER_NAME_SPRITES 3
-#define NUM_PARTNER_NAME_SPRITES 3
-#define NUM_CHOOSE_PKMN_SPRITES 6 // JP creates all 6 Choose-Pokémon sprites
-#define GFXTAG_MENU_TEXT 200 // Used as a base tag in CB2_CreateTradeMenu and CB2_ReturnToTradeMenu
+static EWRAM_DATA u8 *sMenuTextTileBuffer = NULL;
 
+// Bytes 0-2 are used for the player's name text
+// Bytes 3-5 are used for the partner's name text
+// Byte 6 is used for the Cancel text
+// Bytes 7-12 are used for the Choose a Pokémon text
+// See the corresponding GFXTAGs in src/data/trade.h
+static EWRAM_DATA u8 *sMenuTextTileBuffers[NUM_MENU_TEXT_SPRITES] = {NULL};
+
+EWRAM_DATA struct Mail gTradeMail[PARTY_SIZE] = {0};
+EWRAM_DATA u8 gSelectedTradeMonPositions[2] = {0};
+static EWRAM_DATA struct TradeMenu {
+    u8 bg2hofs;
+    u8 bg3hofs;
+    u8 filler_2[38];
+    u8 partySpriteIds[2][PARTY_SIZE];
+    u8 cursorSpriteId;
+    u8 cursorPosition;
+    u8 partyCounts[2];
+    bool8 optionsActive[PARTY_SIZE * 2 + 1];
+    bool8 isLiveMon[2][PARTY_SIZE];
+    bool8 isEgg[2][PARTY_SIZE];
+    u8 hpBarLevels[2][PARTY_SIZE];
+    u8 bufferPartyState;
+    u8 filler_6A[5];
+    u8 callbackId;
+    u8 neverRead_70;
+    u16 bottomTextTileStart;
+    u8 drawSelectedMonState[2];
+    u8 selectedMonIdx[2];
+    u8 playerSelectStatus;
+    u8 partnerSelectStatus;
+    u8 playerConfirmStatus;
+    u8 partnerConfirmStatus;
+    u8 filler_7C[2];
+    u8 partnerCursorPosition;
+    u16 linkData[20];
+    u8 timer;
+    u8 giftRibbons[GIFT_RIBBONS_COUNT];
+    u8 filler_B4[0x81C];
+    struct {
+        bool8 active;
+        u16 delay;
+        u8 actionId;
+    } queuedActions[4];
+    u16 tilemapBuffer[BG_SCREEN_SIZE / 2];
+} *sTradeMenu = NULL;
+
+static EWRAM_DATA struct {
+    struct Pokemon tempMon; // Used as a temp variable when swapping Pokémon
+    u32 timer;
+    u32 monPersonalities[2];
+    u8 filler_70[2];
+    u8 playerFinishStatus;
+    u8 partnerFinishStatus;
+    u16 linkData[10];
+    u8 linkTimeoutZero1;
+    u8 linkTimeoutZero2;
+    u16 linkTimeoutTimer;
+    u16 neverRead_8C;
+    u8 monSpriteIds[2];
+    u8 connectionSpriteId1; // Multi-purpose sprite ids used during the transfer sequence
+    u8 connectionSpriteId2;
+    u8 cableEndSpriteId;
+    u8 scheduleLinkTransfer;
+    u16 state;
+    u8 filler_96[0x3C];
+    u8 releasePokeballSpriteId;
+    u8 bouncingPokeballSpriteId;
+    u16 texX;
+    u16 texY;
+    u16 neverRead_D8;
+    u16 neverRead_DA;
+    u16 scrX;
+    u16 scrY;
+    s16 bg1vofs;
+    s16 bg1hofs;
+    s16 bg2vofs;
+    s16 bg2hofs;
+    u16 sXY;
+    u16 gbaScale;
+    u16 alpha;
+    bool8 isLinkTrade;
+    u16 monSpecies[2];
+    u16 cachedMapMusic;
+    u8 textColors[3];
+    u8 filler_F9;
+    bool8 isCableTrade;
+    u8 wirelessWinLeft;
+    u8 wirelessWinTop;
+    u8 wirelessWinRight;
+    u8 wirelessWinBottom;
+} *sTradeAnim = NULL;
+
+static bool32 IsWirelessTrade(void);
+static void CB2_CreateTradeMenu(void);
+static void VBlankCB_TradeMenu(void);
+static void CB2_TradeMenu(void);
+static void LoadTradeBgGfx(u8);
+static void SetActiveMenuOptions(void);
+static bool8 BufferTradeParties(void);
+static void CB1_UpdateLink(void);
+static void RunTradeMenuCallback(void);
+static void SetSelectedMon(u8);
+static void DrawSelectedMonScreen(u8);
+static u8 GetMonNicknameWidth(u8 *, u8, u8);
+static void BufferMovesString(u8 *, u8, u8);
+static void PrintPartyNicknames(u8);
+static void PrintLevelAndGender(u8, u8, u8, u8, u8, u8);
+static void PrintPartyLevelsAndGenders(u8);
+static void PrintTradePartnerPartyNicknames(void);
+static void RedrawPartyWindow(u8);
+static void Task_DrawSelectionSummary(u8);
+static void Task_DrawSelectionTrade(u8);
+static void QueueAction(u16, u8);
 static u32 GetNumQueuedActions(void);
-extern void CB2_ReturnToFieldFromMultiplayer(void);
-void sub_080790C8(u8 side);
-static u8 GetMonNicknameWidth(u8 *str, u8 whichParty, u8 partyIdx);
-static void BufferMovesString(u8 *str, u8 whichParty, u8 partyIdx);
-static void PrintLevelAndGender(u8 whichParty, u8 monIdx, u8 x, u8 y, u8 width, u8 height);
-static void PrintPartyLevelsAndGenders(u8 whichParty);
 static void DoQueuedActions(void);
-static void PrintPartyNicknames(u8 whichParty);
+static void PrintTradeMessage(u8);
 static bool8 LoadUISpriteGfx(void);
-extern u8 gStringVar1[0x14];
-extern u8 gStringVar2[0x14];
-extern u8 gStringVar3[0x14];
-extern u8 gStringVar4[0x3E8];
-extern const u8 gText_CommunicationStandby5[];
-extern const u8 gText_SavingDontTurnOffPower[];
-extern u8 *StringExpandPlaceholders(u8 *dest, const u8 *src);
-extern void IncrementGameStat(u8 index);
-extern u16 Random(void);
-extern void FadeOutBGM(u8 speed);
-extern bool8 IsBGMStopped(void);
-extern void MysteryGift_TryIncrementStat(u32 stat, u32 trainerId);
-extern void SetContinueGameWarpStatusToDynamicWarp(void);
-extern void ClearContinueGameWarpStatus(void);
-extern bool8 LinkFullSave_Init(void);
-extern bool8 LinkFullSave_WriteSector(void);
-extern bool8 LinkFullSave_ReplaceLastSector(void);
-extern bool8 LinkFullSave_SetLastSectorSignature(void);
-extern void FreeMonSpritesGfx(void);
-extern void FieldCB_ContinueScriptHandleMusic(void);
-extern void LockPlayerFieldControls(void);
-extern void (*gFieldCallback)(void);
-extern u8 FlagSet(u16 id);
-extern void LZ77UnCompVram(const u32 *src, void *dest);
-void DrawTextOnTradeWindow(u8 windowId, const u8 *str, u8 speed);
-static void CB2_FreeTradeAnim(void);
-static void Task_InGameTrade(u8 taskId);
-extern u16 gSpecialVar_0x8004;
-extern u16 gSpecialVar_0x8005;
-void CB2_InGameTradeAnim(void);
-
-// JP trade-animation state (fields used by the affine setup below; the
-// layout of the leading region differs from the US TradeAnim struct).
-struct TradeAnim
-{
-    struct Pokemon tempMon;    // 0x00
-    u32 timer;               // 0x64
-    u32 monPersonalities[2]; // 0x68
-    u8 filler_70[2];         // 0x70
-    u8 playerFinishStatus;   // 0x72
-    u8 partnerFinishStatus;  // 0x73
-    u16 linkData[10];        // 0x74
-    u8 linkTimeoutZero1;   // 0x88
-    u8 linkTimeoutZero2;   // 0x89
-    u16 linkTimeoutTimer;  // 0x8A
-    u16 neverRead_8C;      // 0x8C
-    u8 monSpriteIds[2];    // 0x8E
-    u8 connectionSpriteId1; // 0x90
-    u8 connectionSpriteId2; // 0x91
-    u8 cableEndSpriteId;    // 0x92
-    u8 scheduleLinkTransfer; // 0x93
-    u16 state;             // 0x94
-    u8 filler_96[0x3C];    // 0x96
-    u8 releasePokeballSpriteId; // 0xD2
-    u8 bouncingPokeballSpriteId; // 0xD3
-    u16 texX;       // 0xD4
-    u16 texY;       // 0xD6
-    u16 neverRead_D8;   // 0xD8
-    u16 neverRead_DA;   // 0xDA
-    u16 scrX;               // 0xDC
-    u16 scrY;               // 0xDE
-    s16 bg1vofs;            // 0xE0
-    s16 bg1hofs;            // 0xE2
-    s16 bg2vofs;            // 0xE4
-    s16 bg2hofs;            // 0xE6
-    u16 sXY;                // 0xE8
-    u16 gbaScale;           // 0xEA
-    u16 alpha;              // 0xEC
-    u8 isLinkTrade;         // 0xEE
-    u8 filler_EF[1];
-    u16 monSpecies[2];  // 0xF0
-    u16 cachedMapMusic;     // 0xF4
-    u8 textColors[3];       // 0xF6
-    u8 filler_F9[1];        // 0xF9
-    u8 isCableTrade;        // 0xFA
-    u8 wirelessWinLeft;     // 0xFB
-    u8 wirelessWinTop;      // 0xFC
-    u8 wirelessWinRight;    // 0xFD
-    u8 wirelessWinBottom;   // 0xFE
-    u8 filler_FF;           // 0xFF
-};
-
-static EWRAM_DATA struct TradeAnim *sTradeAnim = NULL;
-
-// JP in-game trade data. Each entry is 0x3C bytes; the leading fields differ
-// from the US struct (nickname is at 0x00 and otName at 0x2B, with no mail
-// struct embedded). Species IDs follow the JP ROM's internal ordering.
-struct InGameTrade
-{
-    u8 nickname[12];            // 0x00
-    u16 species;                // 0x0C
-    u8 ivs[NUM_STATS];          // 0x0E
-    u8 abilityNum;              // 0x14
-    u8 filler_15[3];            // 0x15
-    u32 otId;                   // 0x18
-    u8 conditions[CONTEST_CATEGORIES_COUNT]; // 0x1C
-    u8 filler_21;               // 0x21
-    u8 filler_22[2];            // 0x22
-    u32 personality;            // 0x24
-    u16 heldItem;               // 0x28
-    u8 mailNum;                 // 0x2A
-    u8 otName[11];              // 0x2B
-    u8 otGender;                // 0x36
-    u8 sheen;                   // 0x37
-    u16 requestedSpecies;       // 0x38
-    u8 filler_3A[2];            // 0x3A
-};                              // size: 0x3C
-
-static void CB2_UpdateLinkTrade(void);
-static void CB2_WaitTradeComplete(void);
-static void CB2_TryLinkTradeEvolution(void);
-static void CB2_SaveAndEndTrade(void);
-static void CB2_SaveAndEndWirelessTrade(void);
+static void DrawBottomRowText(const u8 *, u8 *, u8);
+static void ComputePartyTradeableFlags(u8);
+static void ComputePartyHPBarLevels(u8);
+static void SetTradePartyHPBarSprites(void);
+static void SaveTradeGiftRibbons(void);
+static u32 CanTradeSelectedMon(struct Pokemon *, int, int);
+static void SpriteCB_LinkMonGlow(struct Sprite *);
+static void SpriteCB_LinkMonShadow(struct Sprite *);
+static void SpriteCB_CableEndSending(struct Sprite *);
+static void SpriteCB_CableEndReceiving(struct Sprite *);
+static void SpriteCB_GbaScreen(struct Sprite *);
+static void TradeAnimInit_LoadGfx(void);
+static void CB2_InGameTrade(void);
+static void SetTradeSequenceBgGpuRegs(u8);
+static void LoadTradeSequenceSpriteSheetsAndPalettes(void);
+static void BufferTradeSceneStrings(void);
+static bool8 DoTradeAnim(void);
 static bool8 DoTradeAnim_Cable(void);
 static bool8 DoTradeAnim_Wireless(void);
-static void SpriteCB_BouncingPokeballDepart(struct Sprite *sprite);
-static void SpriteCB_BouncingPokeballDepartEnd(struct Sprite *sprite);
-static void SpriteCB_BouncingPokeballArrive(struct Sprite *sprite);
-static void Task_AnimateWirelessSignal(u8 taskId);
-static void Task_OpenCenterWhiteColumn(u8 taskId);
-static void Task_CloseCenterWhiteColumn(u8 taskId);
-static void CheckPartnersMonForRibbons(void);
+static void SpriteCB_BouncingPokeball(struct Sprite *);
+static void SpriteCB_BouncingPokeballDepart(struct Sprite *);
+static void SpriteCB_BouncingPokeballDepartEnd(struct Sprite *);
+static void SpriteCB_BouncingPokeballArrive(struct Sprite *);
 static void BufferInGameTradeMonName(void);
-static void CreateInGameTradePokemonInternal(u8 whichPlayerMon, u8 whichInGameTrade);
-static void GetInGameTradeMail(struct Mail *mail, const struct InGameTrade *trade);
-extern struct MonSpritesGfx *gMonSpritesGfxPtr;
-extern const struct CompressedSpriteSheet gMonFrontPicTable[];
-void DrawBottomRowText(const u8 *str, u8 *dest, u8 unused);
-static void SetTradePartyHPBarSprites(void);
-void sub_080C66A4(const u8 *str, u8 *buffer, u8 x, u8 y, void *decompBuffer);
-static void PrintTradeMessage(u8 messageId);
-static bool8 BufferTradeParties(void);
-static void SaveTradeGiftRibbons(void);
-static void ComputePartyTradeableFlags(u8 whichParty);
-static void ComputePartyHPBarLevels(u8 whichParty);
-void CB1_UpdateLink(void);
-static void SetSelectedMon(u8 cursorPosition);
-static void QueueAction(u16 delay, u8 actionId);
-static void PrintTradePartnerPartyNicknames(void);
-static u32 CanTradeSelectedMon(struct Pokemon *playerParty, int partyCount, int monIdx);
-u8 CheckValidityOfTradeMons(u8 *aliveMons, u8 playerPartyCount, u8 playerMonIdx, u8 partnerMonIdx);
-extern void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
-extern u8 *StringCopy_Nickname(u8 *dest, const u8 *src);
-extern u8 *StringCopy(u8 *dest, const u8 *src);
-extern u8 *StringAppend(u8 *dest, const u8 *src);
-extern const u8 gMoveNames[][MOVE_NAME_LENGTH + 1];
-extern const u8 gText_TakeGoodCareOfX[];
-static void LoadTradeBgGfx(u8 state);
-static void SetActiveMenuOptions(void);
+static void GetInGameTradeMail(struct Mail *, const struct InGameTrade *);
+static void CB2_UpdateLinkTrade(void);
+static void CB2_WaitTradeComplete(void);
+static void CB2_SaveAndEndTrade(void);
+static void CB2_FreeTradeAnim(void);
+static void Task_InGameTrade(u8);
+static void CheckPartnersMonForRibbons(void);
+static void Task_AnimateWirelessSignal(u8);
+static void Task_OpenCenterWhiteColumn(u8);
+static void Task_CloseCenterWhiteColumn(u8);
+static void CB2_SaveAndEndWirelessTrade(void);
 
-
-static const u32 sUnusedStructSizes[];
-static const u16 sTradeMovesBoxTilemap[];
-static const u16 sTradePartyBoxTilemap[];
-static const u8 sTradeStripesBG2Tilemap[];
-static const u8 sTradeStripesBG3Tilemap[];
-static const struct OamData sOamData_MenuText;
-static const struct OamData sOamData_Cursor;
-static const union AnimCmd sAnim_Cursor_Normal[];
-static const union AnimCmd sAnim_Cursor_OnCancel[];
-static const union AnimCmd *const sAnims_Cursor[];
-static const struct SpriteSheet sCursor_SpriteSheet;
-static const struct SpritePalette sCursor_SpritePalette;
-static const union AnimCmd sAnim_MenuText_0[];
-static const union AnimCmd sAnim_MenuText_1[];
-static const union AnimCmd sAnim_MenuText_2[];
-static const union AnimCmd sAnim_MenuText_3[];
-static const union AnimCmd sAnim_MenuText_4[];
-static const union AnimCmd sAnim_MenuText_5[];
-static const union AnimCmd *const sAnims_MenuText[];
-static const struct SpriteTemplate sSpriteTemplate_Cursor;
-static const struct SpriteTemplate sSpriteTemplate_MenuText;
-static const u16 sMenuText_Pal[];
-static const struct SpritePalette sSpritePalette_MenuText;
-static const u8 sCursorMoveDestinations[(PARTY_SIZE * 2) + 1][4][PARTY_SIZE];
-static const u8 sTradeMonSpriteCoords[(PARTY_SIZE * 2) + 1][2];
-static const u8 sTradeMonLevelCoords[PARTY_SIZE * 2][2];
-static const u8 sTradeMonBoxCoords[PARTY_SIZE * 2][2];
-static const u8 sUnusedCoords[][2];
-static const u8 sText_EmptyString[];
-static const u8 sText_UnusedTextFormat[];
-const u8 gText_MaleSymbol4[];
-const u8 gText_FemaleSymbol4[];
-const u8 gText_GenderlessSymbol[];
-static const u8 sText_UnusedEmpty[];
-static const u8 sText_SpaceMove[];
-static const u8 sText_NewLine[];
-static const u8 sText_Slash[];
-static const u8 sText_Lv[];
-static const u8 sText_ThreeDashes[];
-static const u8 sText_FourQuestionMarks[];
-static const u8 sText_TradeAnd[];
-static const u8 sText_IsThisTradeOkay[];
-static const u8 sText_Cancel[];
-static const u8 sText_ChooseAPkmn[];
-static const u8 sText_Summary[];
-static const u8 sText_Trade[];
-static const u8 sText_CancelTrade[];
-static const u8 sText_PressBButtonToQuit[];
-static const u8 *const sActionTexts[];
-static const u8 sText_Summary2[];
-static const u8 sText_Trade2[];
-static const struct MenuAction sSelectTradeMonActions[];
-static const u8 sText_CommunicationStandby[];
-static const u8 sText_TheTradeHasBeenCanceled[];
-static const u8 sText_OnlyPkmnForBattle[];
-static const u8 sText_WaitingForYourFriend[];
-static const u8 sText_YourFriendWantsToTrade[];
-static const u8 *const sMessages[];
-static const u8 sTradeTextColors[];
-static const struct BgTemplate sBgTemplates[];
-static const struct WindowTemplate sWindowTemplates[];
-static const struct WindowTemplate sTradeYesNoWindowTemplate;
-static const u8 sSelectedMonLevelGenderCoords[2][2];
-static const u16 sPokeball_Pal[];
-static const u8 sPokeball_Gfx[];
-static const u8 sPokeballSymbol_Gfx[];
-static const u16 sCableCloseup_Map[];
-static const u16 sPokeballSymbol_Map[];
-static const u16 sUnusedPal1[];
-static const u16 sGba_Pal[];
-static const u16 sUnusedPal2[];
-static const u16 sWirelessSignalNone_Pal_Unused[];
-static const u16 sLinkMon_Pal[];
-static const u8 sLinkMonGlow_Gfx[];
-static const u8 sLinkMonShadow_Gfx[];
-static const u8 sCableEnd_Gfx[];
-static const u8 sGbaScreen_Gfx[];
-const u16 gTradePlatform_Tilemap[];
-static const u8 sGbaAffine_Gfx[];
-static const u8 sEmptyGfx[64];
-static const u8 sGbaAffineMapCable[];
-static const u8 sGbaAffineMapWireless[];
-static const u16 sGbaMapWireless[];
-static const u16 sGbaMapCable[];
-static const u32 sWirelessCloseup_Map[];
-static const u16 sWirelessSignalSend_Pal[];
-static const u16 sWirelessSignalRecv_Pal[];
-static const u16 sWirelessSignalNone_Pal[];
-static const u32 sWirelessSignal_Gfx[];
-static const u32 sWirelessSignal_Tilemap[];
-static const struct OamData sOamData_Pokeball;
-static const union AnimCmd sAnim_Pokeball_SpinOnce[];
-static const union AnimCmd sAnim_Pokeball_SpinTwice[];
-static const union AnimCmd *const sAnims_Pokeball[];
-static const union AffineAnimCmd sAffineAnim_Pokeball_Normal[];
-static const union AffineAnimCmd sAffineAnim_Pokeball_Squish[];
-static const union AffineAnimCmd sAffineAnim_Pokeball_Unsquish[];
-static const union AffineAnimCmd *const sAffineAnims_Pokeball[];
-static const struct SpriteSheet sPokeBallSpriteSheet;
-static const struct SpritePalette sPokeBallSpritePalette;
-static const struct SpriteTemplate sSpriteTemplate_Pokeball;
-static const struct OamData sOamData_LinkMonGlow;
-static const union AnimCmd sAnim_LinkMonGlow[];
-static const union AnimCmd *const sAnims_LinkMonGlow[];
-static const union AffineAnimCmd sAffineAnim_LinkMonGlow[];
-static const union AffineAnimCmd *const sAffineAnims_LinkMonGlow[];
-static const struct SpriteSheet sSpriteSheet_LinkMonGlow;
-static const struct SpritePalette sSpritePalette_LinkMon;
-static const struct SpritePalette sSpritePalette_Gba;
-static const struct SpriteTemplate sSpriteTemplate_LinkMonGlow;
-static const struct OamData sOamData_LinkMonShadow;
-static const union AnimCmd sAnim_LinkMonShadow_Big[];
-static const union AnimCmd sAnim_LinkMonShadow_Small[];
-static const union AnimCmd *const sAnims_LinkMonShadow[];
-static const struct SpriteSheet sSpriteSheet_LinkMonShadow;
-static const struct SpriteTemplate sSpriteTemplate_LinkMonShadow;
-static const struct OamData sOamData_CableEnd;
-static const union AnimCmd sAnim_CableEnd[];
-static const union AnimCmd *const sAnims_CableEnd[];
-static const struct SpriteSheet sSpriteSheet_CableEnd;
-static const struct SpriteTemplate sSpriteTemplate_CableEnd;
-static const struct OamData sOamData_GbaScreen;
-static const union AnimCmd sAnim_GbaScreen_Long[];
-static const union AnimCmd sAnim_GbaScreen_Short[];
-static const union AnimCmd *const sAnims_GbaScreen_Long[];
-static const union AnimCmd *const sAnims_GbaScreen_Short[];
-static const struct SpriteSheet sSpriteSheet_GbaScreen;
-static const struct SpriteTemplate sSpriteTemplate_GbaScreenFlash_Long;
-static const struct SpriteTemplate sSpriteTemplate_GbaScreenFlash_Short;
-static const u16 sLinkMonShadow_Pal[];
-static const union AffineAnimCmd sAffineAnim_CrossingMonPic[];
-static const union AffineAnimCmd *const sAffineAnims_CrossingMonPics[];
-static const struct InGameTrade sIngameTrades[];
-static const u16 sIngameTradeMail[][MAIL_WORDS_COUNT + 1];
-static const struct WindowTemplate sTradeSequenceWindowTemplates[];
-const struct WindowTemplate gTradeEvolutionSceneYesNoWindowTemplate;
-static const struct BgTemplate sTradeSequenceBgTemplates[];
-static const s8 sTradeBallVerticalVelocityTable[];
-static const u8 sWirelessSignalAnimParams[][2];
+#include "data/trade.h"
 
 static bool8 SendLinkData(const void *linkData, u32 size)
 {
@@ -575,7 +407,7 @@ static void InitTradeMenu(void)
     LoadPalette(gStandardMenuPalette, BG_PLTT_ID(15), PLTT_SIZEOF(10));
     LoadPalette(gStandardMenuPalette, BG_PLTT_ID(13), PLTT_SIZEOF(10));
     ResetBgsAndClearDma3BusyFlags(0);
-    InitBgsFromTemplates(0, sBgTemplates, 4);
+    InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
     SetBgTilemapBuffer(1, sTradeMenu->tilemapBuffer);
 
     if (InitWindows(sWindowTemplates))
@@ -584,7 +416,7 @@ static void InitTradeMenu(void)
 
         DeactivateAllTextPrinters();
 
-        for (i = 0; i < 18; i++)
+        for (i = 0; i < ARRAY_COUNT(sWindowTemplates) - 1; i++)
         {
             ClearWindowTilemap(i);
             FillWindowPixelBuffer(i, PIXEL_FILL(0));
@@ -767,10 +599,10 @@ static void CB2_CreateTradeMenu(void)
         gMain.state++;
         break;
     case 10:
-        sub_080C66A4(gSaveBlock2Ptr->playerName, sMenuTextTileBuffers[GFXTAG_PLAYER_NAME_L], 0, 0, gDecompressionBuffer);
+        DrawTextWindowAndBufferTiles(gSaveBlock2Ptr->playerName, sMenuTextTileBuffers[GFXTAG_PLAYER_NAME_L], 0, 0, gDecompressionBuffer);
         id = GetMultiplayerId();
-        sub_080C66A4(gLinkPlayers[id ^ 1].name, sMenuTextTileBuffers[GFXTAG_PARTNER_NAME_L], 0, 0, gDecompressionBuffer);
-        sub_080C66A4(sActionTexts[TEXT_CANCEL], sMenuTextTileBuffers[GFXTAG_CANCEL_L], 0, 0, gDecompressionBuffer);
+        DrawTextWindowAndBufferTiles(gLinkPlayers[id ^ 1].name, sMenuTextTileBuffers[GFXTAG_PARTNER_NAME_L], 0, 0, gDecompressionBuffer);
+        DrawTextWindowAndBufferTiles(sActionTexts[TEXT_CANCEL], sMenuTextTileBuffers[GFXTAG_CANCEL_L], 0, 0, gDecompressionBuffer);
         DrawBottomRowText(sActionTexts[TEXT_CHOOSE_MON], sMenuTextTileBuffers[GFXTAG_CHOOSE_PKMN_L], 24);
         gMain.state++;
         sTradeMenu->timer = 0;
@@ -960,10 +792,10 @@ static void CB2_ReturnToTradeMenu(void)
         gMain.state++;
         break;
     case 10:
-        sub_080C66A4(gSaveBlock2Ptr->playerName, sMenuTextTileBuffers[GFXTAG_PLAYER_NAME_L], 0, 0, gDecompressionBuffer);
+        DrawTextWindowAndBufferTiles(gSaveBlock2Ptr->playerName, sMenuTextTileBuffers[GFXTAG_PLAYER_NAME_L], 0, 0, gDecompressionBuffer);
         id = GetMultiplayerId();
-        sub_080C66A4(gLinkPlayers[id ^ 1].name, sMenuTextTileBuffers[GFXTAG_PARTNER_NAME_L], 0, 0, gDecompressionBuffer);
-        sub_080C66A4(sActionTexts[TEXT_CANCEL], sMenuTextTileBuffers[GFXTAG_CANCEL_L], 0, 0, gDecompressionBuffer);
+        DrawTextWindowAndBufferTiles(gLinkPlayers[id ^ 1].name, sMenuTextTileBuffers[GFXTAG_PARTNER_NAME_L], 0, 0, gDecompressionBuffer);
+        DrawTextWindowAndBufferTiles(sActionTexts[TEXT_CANCEL], sMenuTextTileBuffers[GFXTAG_CANCEL_L], 0, 0, gDecompressionBuffer);
         DrawBottomRowText(sActionTexts[TEXT_CHOOSE_MON], sMenuTextTileBuffers[GFXTAG_CHOOSE_PKMN_L], 24);
         gMain.state++;
         sTradeMenu->timer = 0;
@@ -1131,8 +963,8 @@ static void CB2_TradeMenu(void)
     DoQueuedActions();
 
     // As long as drawSelectedMonState is 0, these do nothing
-    sub_080790C8(TRADE_PLAYER);
-    sub_080790C8(TRADE_PARTNER);
+    DrawSelectedMonScreen(TRADE_PLAYER);
+    DrawSelectedMonScreen(TRADE_PARTNER);
 
     SetGpuReg(REG_OFFSET_BG2HOFS, sTradeMenu->bg2hofs++);
     SetGpuReg(REG_OFFSET_BG3HOFS, sTradeMenu->bg3hofs--);
@@ -1151,7 +983,7 @@ static void LoadTradeBgGfx(u8 state)
     switch (state)
     {
     case 0:
-        LoadPalette(gTradeMenu_Pal, 0, 3 * PLTT_SIZE_4BPP);
+        LoadPalette(gTradeMenu_Pal, BG_PLTT_ID(0), 3 * PLTT_SIZE_4BPP);
         LoadBgTiles(1, gTradeMenu_Gfx, 0x1280, 0);
         CopyToBgTilemapBufferRect_ChangePalette(1, gTradeMenu_Tilemap, 0, 0, 32, 20, 0);
         LoadBgTilemap(2, sTradeStripesBG2Tilemap, 0x800, 0);
@@ -1164,7 +996,7 @@ static void LoadTradeBgGfx(u8 state)
         break;
     case 2:
         for (i = 0; i < 4; i++)
-            SetGpuReg((u8)(REG_OFFSET_BG0HOFS + (i * 2)), 0);
+            SetGpuReg(REG_OFFSET_BG0HOFS + (i * 2), 0);
         ShowBg(0);
         ShowBg(1);
         ShowBg(2);
@@ -1209,12 +1041,11 @@ static void SetActiveMenuOptions(void)
 }
 
 
-void Trade_Memcpy(void *dest, const void *src, u32 size)
+static void Trade_Memcpy(void *dest, const void *src, u32 size)
 {
     u8 *_dest = dest;
     const u8 *_src = src;
     u32 i;
-
     for (i = 0; i < size; i++)
         _dest[i] = _src[i];
 }
@@ -1347,7 +1178,7 @@ static bool8 BufferTradeParties(void)
 }
 
 // JP-specific: draws "player nickname と　 partner nickname ..." in the bottom bar
-static void DrawTradeMonNicknames(void)
+static void PrintIsThisTradeOkay(void)
 {
     u8 nickname[0x1C];
     u8 str1[0xC];
@@ -1437,7 +1268,6 @@ static void Follower_ReadLinkBuffer(u8 mpId, u8 status)
         case LINKCMD_PLAYER_CANCEL_TRADE:
             PrintTradeMessage(MSG_CANCELED);
             sTradeMenu->callbackId = CB_HANDLE_TRADE_CANCELED;
-            break;
         }
         TradeResetReceivedFlag(0);
     }
@@ -1664,7 +1494,7 @@ static void RedrawChooseAPokemonWindow(void)
     PrintTradePartnerPartyNicknames();
     sTradeMenu->callbackId = CB_MAIN_MENU;
     gSprites[sTradeMenu->cursorSpriteId].invisible = FALSE;
-    DrawBottomRowText(sActionTexts[TEXT_CHOOSE_MON], (void *)(OBJ_VRAM0 + (sTradeMenu->bottomTextTileStart * 32)), 24);
+    DrawBottomRowText(sActionTexts[TEXT_CHOOSE_MON], (void *)(OBJ_VRAM0 + sTradeMenu->bottomTextTileStart * 32), 24);
 }
 
 static void CB_ProcessSelectedMonInput(void)
@@ -1728,12 +1558,13 @@ static void CB_ShowTradeMonSummaryScreen(void)
     }
 }
 
-u8 CheckValidityOfTradeMons(u8 *aliveMons, u8 playerPartyCount, u8 playerMonIdx, u8 partnerMonIdx)
+static u8 CheckValidityOfTradeMons(u8 *aliveMons, u8 playerPartyCount, u8 playerMonIdx, u8 partnerMonIdx)
 {
     int i;
     u16 partnerSpecies;
     u8 hasLiveMon = 0;
 
+    // Make sure mon to be traded isn't player's last alive mon
     for (i = 0; i < playerPartyCount; i++)
     {
         if (playerMonIdx != i)
@@ -1742,12 +1573,14 @@ u8 CheckValidityOfTradeMons(u8 *aliveMons, u8 playerPartyCount, u8 playerMonIdx,
     partnerMonIdx %= PARTY_SIZE;
     partnerSpecies = GetMonData(&gEnemyParty[partnerMonIdx], MON_DATA_SPECIES);
 
+    // Partner cant trade illegitimate Deoxys or Mew
     if (partnerSpecies == SPECIES_DEOXYS || partnerSpecies == SPECIES_MEW)
     {
         if (!GetMonData(&gEnemyParty[partnerMonIdx], MON_DATA_MODERN_FATEFUL_ENCOUNTER))
             return PARTNER_MON_INVALID;
     }
 
+    // Partner cant trade Egg or non-Hoenn mon if player doesn't have National Dex
     if (!IsNationalPokedexEnabled())
     {
         if (sTradeMenu->isEgg[TRADE_PARTNER][partnerMonIdx] || !IsSpeciesInHoennDex(partnerSpecies))
@@ -1757,7 +1590,7 @@ u8 CheckValidityOfTradeMons(u8 *aliveMons, u8 playerPartyCount, u8 playerMonIdx,
     if (hasLiveMon)
         hasLiveMon = BOTH_MONS_VALID;
 
-    return hasLiveMon;
+    return hasLiveMon; //PLAYER_MON_INVALID or BOTH_MONS_VALID
 }
 
 static bool32 CheckMonsBeforeTrade(void)
@@ -1784,6 +1617,7 @@ static bool32 CheckMonsBeforeTrade(void)
         QueueAction(QUEUE_DELAY_MSG, QUEUE_FRIENDS_MON_CANT_BE_TRADED);
         return TRUE;
     }
+
     return FALSE;
 }
 
@@ -1858,7 +1692,7 @@ static void CB_PrintIsThisTradeOkay(void)
     if (sTradeMenu->drawSelectedMonState[TRADE_PLAYER] == DRAW_SELECTED_FINISH
      && sTradeMenu->drawSelectedMonState[TRADE_PARTNER] == DRAW_SELECTED_FINISH)
     {
-        DrawTradeMonNicknames(); // JP shows the nickname matchup instead of the fixed US text
+        PrintIsThisTradeOkay();
         sTradeMenu->callbackId = CB_INIT_CONFIRM_TRADE_PROMPT;
     }
 }
@@ -2027,7 +1861,7 @@ static void SetSelectedMon(u8 cursorPosition)
 }
 
 // Byte-exact exception: agbcc cannot reproduce this JP routine's cross-case r8/r9/sl lifetimes.
-__attribute__((naked)) void sub_080790C8(u8 side)
+static __attribute__((naked)) void DrawSelectedMonScreen(u8 side)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2544,10 +2378,12 @@ static void BufferMovesString(u8 *str, u8 whichParty, u8 partyIdx)
         }
 
         StringCopy(str, sText_EmptyString);
+
         for (i = 0; i < MAX_MON_MOVES; i++)
         {
             if (moves[i] != MOVE_NONE)
                 StringAppend(str, gMoveNames[moves[i]]);
+
             StringAppend(str, sText_NewLine);
         }
     }
@@ -2617,15 +2453,17 @@ static void PrintLevelAndGender(u8 whichParty, u8 monIdx, u8 x, u8 y, u8 width, 
 static void PrintPartyLevelsAndGenders(u8 whichParty)
 {
     s32 i;
-
     for (i = 0; i < sTradeMenu->partyCounts[whichParty]; i++)
     {
         s32 j = i + PARTY_SIZE * whichParty;
-        PrintLevelAndGender(whichParty, i,
+        PrintLevelAndGender(
+            whichParty,
+            i,
             sTradeMonLevelCoords[j][0],
             sTradeMonLevelCoords[j][1],
             sTradeMonBoxCoords[j][0],
-            sTradeMonBoxCoords[j][1]);
+            sTradeMonBoxCoords[j][1]
+        );
     }
 }
 
@@ -2647,6 +2485,7 @@ static void ShowTradePartyMonIcons(u8 whichParty)
 static void PrintTradePartnerPartyNicknames(void)
 {
     rbox_fill_rectangle(1);
+  //PrintPartyNicknames(TRADE_PLAYER); ?
     PrintPartyNicknames(TRADE_PARTNER);
 }
 
@@ -2661,13 +2500,13 @@ static void RedrawPartyWindow(u8 whichParty)
     sTradeMenu->drawSelectedMonState[whichParty] = 0;
 }
 
-void Task_DrawSelectionSummary(u8 taskId)
+static void Task_DrawSelectionSummary(u8 taskId)
 {
     FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
     CopyBgTilemapBufferToVram(0);
 }
 
-void Task_DrawSelectionTrade(u8 taskId)
+static void Task_DrawSelectionTrade(u8 taskId)
 {
     FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
     CopyBgTilemapBufferToVram(0);
@@ -2813,7 +2652,7 @@ static bool8 LoadUISpriteGfx(void)
     return FALSE;
 }
 
-void DrawBottomRowText(const u8 *str, u8 *dest, u8 width)
+static void DrawBottomRowText(const u8 *str, u8 *dest, u8 width)
 {
     u8 buffer[32];
     register s32 i asm("r2");
@@ -2842,7 +2681,7 @@ copy:
         goto copy;
     }
 draw:
-    sub_080C66A4(buffer, dest, 0, 0, gDecompressionBuffer);
+    DrawTextWindowAndBufferTiles(buffer, dest, 0, 0, gDecompressionBuffer);
 }
 
 static void ComputePartyTradeableFlags(u8 whichParty)
@@ -2896,8 +2735,7 @@ static void ComputePartyTradeableFlags(u8 whichParty)
 
 static void ComputePartyHPBarLevels(u8 whichParty)
 {
-    u16 i;
-    s16 curHp, maxHp;
+    u16 i, curHp, maxHp;
 
     switch (whichParty)
     {
@@ -3275,14 +3113,14 @@ static void SetTradeGpuRegs(void)
 {
     u16 dispcnt;
 
-    SetGpuReg(REG_OFFSET_BG1VOFS, (u16)sTradeAnim->bg1vofs);
-    SetGpuReg(REG_OFFSET_BG1HOFS, (u16)sTradeAnim->bg1hofs);
+    SetGpuReg(REG_OFFSET_BG1VOFS, sTradeAnim->bg1vofs);
+    SetGpuReg(REG_OFFSET_BG1HOFS, sTradeAnim->bg1hofs);
 
     dispcnt = GetGpuReg(REG_OFFSET_DISPCNT);
     if ((dispcnt & 7) == DISPCNT_MODE_0)
     {
-        SetGpuReg(REG_OFFSET_BG2VOFS, (u16)sTradeAnim->bg2vofs);
-        SetGpuReg(REG_OFFSET_BG2HOFS, (u16)sTradeAnim->bg2hofs);
+        SetGpuReg(REG_OFFSET_BG2VOFS, sTradeAnim->bg2vofs);
+        SetGpuReg(REG_OFFSET_BG2HOFS, sTradeAnim->bg2hofs);
     }
     else
     {
@@ -3484,7 +3322,7 @@ void CB2_LinkTrade(void)
         break;
     case 11:
         InitTradeSequenceBgGpuRegs();
-        SetTradeSceneStrings();
+        BufferTradeSceneStrings();
         gMain.state++;
         break;
     case 12:
@@ -3543,7 +3381,7 @@ static void TradeAnimInit_LoadGfx(void)
     LoadCompressedPalette(gBattleTextboxPalette, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
 }
 
-void CB2_InGameTrade(void)
+static void CB2_InitInGameTrade(void)
 {
     u8 otName[12];
 
@@ -3614,11 +3452,11 @@ void CB2_InGameTrade(void)
     case 11:
         SetTradeSequenceBgGpuRegs(5);
         SetTradeSequenceBgGpuRegs(0);
-        SetTradeSceneStrings();
+        BufferTradeSceneStrings();
         gMain.state++;
         break;
     case 12:
-        SetMainCallback2(CB2_InGameTradeAnim);
+        SetMainCallback2(CB2_InGameTrade);
         break;
     }
     RunTasks();
@@ -3695,7 +3533,7 @@ static void HandleLinkDataSend(void)
     }
 }
 
-static void CB2_InGameTradeAnim(void)
+static void CB2_InGameTrade(void)
 {
     DoTradeAnim();
     RunTasks();
@@ -3712,8 +3550,16 @@ static void SetTradeSequenceBgGpuRegs(u8 state)
     case 0:
         sTradeAnim->bg2vofs = 0;
         sTradeAnim->bg2hofs = 180;
-        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG0_ON | DISPCNT_BG2_ON | DISPCNT_OBJ_ON);
-        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(1) | BGCNT_16COLOR | BGCNT_SCREENBASE(18) | BGCNT_TXT512x256);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 |
+                                      DISPCNT_OBJ_1D_MAP |
+                                      DISPCNT_BG0_ON |
+                                      DISPCNT_BG2_ON |
+                                      DISPCNT_OBJ_ON);
+        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(2) |
+                                     BGCNT_CHARBASE(1) |
+                                     BGCNT_16COLOR |
+                                     BGCNT_SCREENBASE(18) |
+                                     BGCNT_TXT512x256);
         LoadPalette(gTradeGba2_Pal, BG_PLTT_ID(1), 3 * PLTT_SIZE_4BPP);
         DmaCopyLarge16(3, gTradeGba_Gfx, (void *) BG_CHAR_ADDR(1), 0x1420, 0x1000);
         DmaCopy16Defvars(3, gTradePlatform_Tilemap, (void *) BG_SCREEN_ADDR(18), 0x1000);
@@ -3722,8 +3568,16 @@ static void SetTradeSequenceBgGpuRegs(u8 state)
         sTradeAnim->bg1hofs = 0;
         sTradeAnim->bg1vofs = 348;
         SetGpuReg(REG_OFFSET_BG1VOFS, 348);
-        SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(0) | BGCNT_16COLOR | BGCNT_SCREENBASE(5) | BGCNT_TXT256x512);
-        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(1) | BGCNT_16COLOR | BGCNT_SCREENBASE(18) | BGCNT_TXT256x512);
+        SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(2) |
+                                     BGCNT_CHARBASE(0) |
+                                     BGCNT_16COLOR |
+                                     BGCNT_SCREENBASE(5) |
+                                     BGCNT_TXT256x512);
+        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(2) |
+                                     BGCNT_CHARBASE(1) |
+                                     BGCNT_16COLOR |
+                                     BGCNT_SCREENBASE(18) |
+                                     BGCNT_TXT256x512);
 
         if (sTradeAnim->isCableTrade)
         {
@@ -3735,20 +3589,29 @@ static void SetTradeSequenceBgGpuRegs(u8 state)
         }
 
         DmaCopyLarge16(3, gTradeGba_Gfx, (void *) BG_CHAR_ADDR(0), 0x1420, 0x1000);
-        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG1_ON | DISPCNT_OBJ_ON);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 |
+                                      DISPCNT_OBJ_1D_MAP |
+                                      DISPCNT_BG1_ON |
+                                      DISPCNT_OBJ_ON);
         break;
     case 2:
         sTradeAnim->bg1vofs = 0;
         sTradeAnim->bg1hofs = 0;
         if (!sTradeAnim->isCableTrade)
         {
-            SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG1_ON | DISPCNT_OBJ_ON);
+            SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1 |
+                                          DISPCNT_OBJ_1D_MAP |
+                                          DISPCNT_BG1_ON |
+                                          DISPCNT_OBJ_ON);
             LZ77UnCompVram(sWirelessCloseup_Map, (void *) BG_SCREEN_ADDR(5));
             BlendPalettes(0x8, 16, RGB_BLACK);
         }
         else
         {
-            SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG1_ON | DISPCNT_OBJ_ON);
+            SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1 |
+                                          DISPCNT_OBJ_1D_MAP |
+                                          DISPCNT_BG1_ON |
+                                          DISPCNT_OBJ_ON);
             DmaCopy16Defvars(3, sCableCloseup_Map, (void *) BG_SCREEN_ADDR(5), 0x800);
             BlendPalettes(0x1, 16, RGB_BLACK);
         }
@@ -3758,11 +3621,22 @@ static void SetTradeSequenceBgGpuRegs(u8 state)
         LZ77UnCompVram(sWirelessSignal_Gfx, (void *) BG_CHAR_ADDR(1));
         LZ77UnCompVram(sWirelessSignal_Tilemap, (void *) BG_SCREEN_ADDR(18));
         sTradeAnim->bg2vofs = 80;
-        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG1_ON | DISPCNT_BG2_ON | DISPCNT_OBJ_ON);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 |
+                                      DISPCNT_OBJ_1D_MAP |
+                                      DISPCNT_BG1_ON |
+                                      DISPCNT_BG2_ON |
+                                      DISPCNT_OBJ_ON);
         break;
     case 4:
-        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG2_ON | DISPCNT_OBJ_ON);
-        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(3) | BGCNT_CHARBASE(1) | BGCNT_256COLOR | BGCNT_SCREENBASE(18) | BGCNT_AFF128x128);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1 |
+                                      DISPCNT_OBJ_1D_MAP |
+                                      DISPCNT_BG2_ON |
+                                      DISPCNT_OBJ_ON);
+        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(3) |
+                                     BGCNT_CHARBASE(1) |
+                                     BGCNT_256COLOR |
+                                     BGCNT_SCREENBASE(18) |
+                                     BGCNT_AFF128x128);
         sTradeAnim->texX = 64;
         sTradeAnim->texY = 92;
         sTradeAnim->sXY = 32;
@@ -3785,8 +3659,15 @@ static void SetTradeSequenceBgGpuRegs(u8 state)
         sTradeAnim->bg1hofs = 0;
         break;
     case 6:
-        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG2_ON | DISPCNT_OBJ_ON);
-        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(3) | BGCNT_CHARBASE(1) | BGCNT_256COLOR | BGCNT_SCREENBASE(18) | BGCNT_AFF128x128);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1 |
+                                      DISPCNT_OBJ_1D_MAP |
+                                      DISPCNT_BG2_ON |
+                                      DISPCNT_OBJ_ON);
+        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(3) |
+                                     BGCNT_CHARBASE(1) |
+                                     BGCNT_256COLOR |
+                                     BGCNT_SCREENBASE(18) |
+                                     BGCNT_AFF128x128);
         sTradeAnim->texX = 64;
         sTradeAnim->texY = 92;
         sTradeAnim->sXY = 256;
@@ -3810,7 +3691,11 @@ static void SetTradeSequenceBgGpuRegs(u8 state)
         sTradeAnim->bg2vofs = 0;
         sTradeAnim->bg2hofs = 0;
         SetGpuReg(REG_OFFSET_BLDCNT, 0);
-        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(1) | BGCNT_16COLOR | BGCNT_SCREENBASE(18) | BGCNT_TXT512x256);
+        SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(2) |
+                                     BGCNT_CHARBASE(1) |
+                                     BGCNT_16COLOR |
+                                     BGCNT_SCREENBASE(18) |
+                                     BGCNT_TXT512x256);
         LoadPalette(gTradeGba2_Pal, BG_PLTT_ID(1), 3 * PLTT_SIZE_4BPP);
         DmaCopyLarge16(3, gTradeGba_Gfx, (void *) BG_CHAR_ADDR(1), 0x1420, 0x1000);
         DmaCopy16Defvars(3, gTradePlatform_Tilemap, (void *) BG_SCREEN_ADDR(18), 0x1000);
@@ -3828,14 +3713,15 @@ static void LoadTradeSequenceSpriteSheetsAndPalettes(void)
     LoadSpritePalette(&sSpritePalette_Gba);
 }
 
-static void SetTradeSceneStrings(void)
+static void BufferTradeSceneStrings(void)
 {
+    u8 mpId;
     u8 name[POKEMON_NAME_BUFFER_SIZE];
     const struct InGameTrade *ingameTrade;
 
     if (sTradeAnim->isLinkTrade)
     {
-        u8 mpId = GetMultiplayerId();
+        mpId = GetMultiplayerId();
         StringCopy(gStringVar1, gLinkPlayers[mpId ^ 1].name);
         GetMonData(&gEnemyParty[gSelectedTradeMonPositions[TRADE_PARTNER] % PARTY_SIZE], MON_DATA_NICKNAME, name);
         StringCopy_Nickname(gStringVar3, name);
@@ -3864,10 +3750,6 @@ static bool8 DoTradeAnim(void)
 // When DoTradeAnim_Wireless has a unique version of a state used by DoTradeAnim_Cable, it adds the below modifier
 #define STATE_WIRELESS 100
 
-enum {
-    ANIM_LINKMON_BIG,
-    ANIM_LINKMON_SMALL,
-};
 enum {
     STATE_START,
     STATE_MON_SLIDE_IN,
@@ -4376,7 +4258,7 @@ static bool8 DoTradeAnim_Cable(void)
         break;
     case STATE_TRY_EVOLUTION: // Only if in-game trade, link trades use CB2_TryLinkTradeEvolution
         TradeMons(gSpecialVar_0x8005, 0);
-        gCB2_AfterEvolution = CB2_InGameTradeAnim;
+        gCB2_AfterEvolution = CB2_InGameTrade;
         evoTarget = GetEvolutionTargetSpecies(&gPlayerParty[gSelectedTradeMonPositions[TRADE_PLAYER]], EVO_MODE_TRADE, ITEM_NONE);
         if (evoTarget != SPECIES_NONE)
             TradeEvolutionScene(&gPlayerParty[gSelectedTradeMonPositions[TRADE_PLAYER]], evoTarget, sTradeAnim->monSpriteIds[TRADE_PARTNER], gSelectedTradeMonPositions[TRADE_PLAYER]);
@@ -4873,7 +4755,7 @@ static bool8 DoTradeAnim_Wireless(void)
         break;
     case STATE_TRY_EVOLUTION: // Only if in-game trade, link trades use CB2_TryLinkTradeEvolution
         TradeMons(gSpecialVar_0x8005, 0);
-        gCB2_AfterEvolution = CB2_InGameTradeAnim;
+        gCB2_AfterEvolution = CB2_InGameTrade;
         evoTarget = GetEvolutionTargetSpecies(&gPlayerParty[gSelectedTradeMonPositions[TRADE_PLAYER]], EVO_MODE_TRADE, ITEM_NONE);
         if (evoTarget != SPECIES_NONE)
             TradeEvolutionScene(&gPlayerParty[gSelectedTradeMonPositions[TRADE_PLAYER]], evoTarget, sTradeAnim->monSpriteIds[TRADE_PARTNER], gSelectedTradeMonPositions[TRADE_PLAYER]);
@@ -4982,7 +4864,7 @@ static void SpriteCB_BouncingPokeballDepart(struct Sprite *sprite)
     sprite->y2 += sTradeBallVerticalVelocityTable[sprite->data[0]];
     if (sprite->data[0] == 22)
         PlaySE(SE_BALL_BOUNCE_1);
-    if (++sprite->data[0] == 44)
+    if (++ sprite->data[0] == 44)
     {
         PlaySE(SE_M_MEGA_KICK);
         sprite->callback = SpriteCB_BouncingPokeballDepartEnd;
@@ -4995,14 +4877,13 @@ static void SpriteCB_BouncingPokeballDepartEnd(struct Sprite *sprite)
 {
     if (sprite->data[1] == 20)
         StartSpriteAffineAnim(sprite, 1);
-    if (++sprite->data[1] > 20)
+    if (++ sprite->data[1] > 20)
     {
         sprite->y2 -= sTradeBallVerticalVelocityTable[sprite->data[0]];
-        sprite->data[0]++;
-        if (sprite->data[0] == 23)
+        if (++ sprite->data[0] == 23)
         {
             DestroySprite(sprite);
-            sTradeAnim->state = 14; // STATE_FADE_OUT_TO_GBA_SEND
+            sTradeAnim->state = STATE_FADE_OUT_TO_GBA_SEND; // Resume the master trade animation
         }
     }
 }
@@ -5042,10 +4923,10 @@ u16 GetInGameTradeSpeciesInfo(void)
 
 static void BufferInGameTradeMonName(void)
 {
-    u8 name[32];
+    u8 nickname[max(32, POKEMON_NAME_BUFFER_SIZE)];
     const struct InGameTrade *inGameTrade = &sIngameTrades[gSpecialVar_0x8004];
-    GetMonData(&gPlayerParty[gSpecialVar_0x8005], MON_DATA_NICKNAME, name);
-    StringCopy_Nickname(gStringVar1, name);
+    GetMonData(&gPlayerParty[gSpecialVar_0x8005], MON_DATA_NICKNAME, nickname);
+    StringCopy_Nickname(gStringVar1, nickname);
     StringCopy(gStringVar2, gSpeciesNames[inGameTrade->species]);
 }
 
@@ -5082,8 +4963,7 @@ static void CreateInGameTradePokemonInternal(u8 whichPlayerMon, u8 whichInGameTr
     mailNum = 0;
     if (inGameTrade->heldItem != ITEM_NONE)
     {
-        u8 isMail = ItemIsMail(inGameTrade->heldItem);
-        if (isMail)
+        if (ItemIsMail(inGameTrade->heldItem))
         {
             GetInGameTradeMail(&mail, inGameTrade);
             gTradeMail[0] = mail;
@@ -5160,8 +5040,9 @@ static void CB2_WaitTradeComplete(void)
     else
     {
         HandleLinkDataReceive();
-        // JP reads both finish-status bytes as one u16; 0x0101 = both STATUS_READY.
-        if (mpId == 0 && *(u16 *)&sTradeAnim->playerFinishStatus == 0x0101)
+        if (mpId == 0
+            && sTradeAnim->playerFinishStatus == STATUS_READY
+            && sTradeAnim->partnerFinishStatus == STATUS_READY)
         {
             sTradeAnim->linkData[0] = LINKCMD_CONFIRM_FINISH_TRADE;
             SendBlock(BitmaskAllOtherLinkPlayers(), sTradeAnim->linkData, sizeof(sTradeAnim->linkData));
@@ -5225,11 +5106,12 @@ static void CB2_SaveAndEndTrade(void)
     case 52:
         if (LinkFullSave_WriteSector())
         {
-            ClearContinueGameWarpStatus();
+            ClearContinueGameWarpStatus2();
             gMain.state = 4;
         }
         else
         {
+            // Save isn't finished, delay again
             sTradeAnim->timer = 0;
             gMain.state = 51;
         }
@@ -5278,7 +5160,7 @@ static void CB2_SaveAndEndTrade(void)
         if (_IsLinkTaskFinished())
         {
             BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
-            gMain.state++;
+            gMain.state ++;
         }
         break;
     case 7:
@@ -5315,7 +5197,9 @@ static void CB2_SaveAndEndTrade(void)
         break;
     }
     if (!HasLinkErrorOccurred())
+    {
         RunTasks();
+    }
     AnimateSprites();
     BuildOamBuffer();
     UpdatePaletteFade();
@@ -5352,7 +5236,7 @@ static void Task_InGameTrade(u8 taskId)
 {
     if (!gPaletteFade.active)
     {
-        SetMainCallback2(CB2_InGameTrade);
+        SetMainCallback2(CB2_InitInGameTrade);
         gFieldCallback = FieldCB_ContinueScriptHandleMusic;
         DestroyTask(taskId);
     }
@@ -5388,35 +5272,38 @@ static void Task_AnimateWirelessSignal(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
 
-    u16 paletteIdx = sWirelessSignalAnimParams[data[0]][0] * 16;
-    if (!data[2])
+    u16 paletteIdx = sWirelessSignalAnimParams[tIdx][0] * 16;
+
+    if (!tSignalComingBack)
     {
         if (paletteIdx == 256)
-            LoadPalette(sWirelessSignalNone_Pal, 0x30, 0x20);
+            LoadPalette(sWirelessSignalNone_Pal, BG_PLTT_ID(3), PLTT_SIZE_4BPP);
         else
-            LoadPalette(&sWirelessSignalSend_Pal[paletteIdx], 0x30, 0x20);
+            LoadPalette(&sWirelessSignalSend_Pal[paletteIdx], BG_PLTT_ID(3), PLTT_SIZE_4BPP);
     }
     else
     {
         if (paletteIdx == 256)
-            LoadPalette(sWirelessSignalNone_Pal, 0x30, 0x20);
+            LoadPalette(sWirelessSignalNone_Pal, BG_PLTT_ID(3), PLTT_SIZE_4BPP);
         else
-            LoadPalette(&sWirelessSignalRecv_Pal[paletteIdx], 0x30, 0x20);
+            LoadPalette(&sWirelessSignalRecv_Pal[paletteIdx], BG_PLTT_ID(3), PLTT_SIZE_4BPP);
     }
 
-    if (sWirelessSignalAnimParams[data[0]][0] == 0 && data[1] == 0)
+    if (sWirelessSignalAnimParams[tIdx][0] == 0 && tCounter == 0)
         PlaySE(SE_M_HEAL_BELL);
 
-    if (data[1] == sWirelessSignalAnimParams[data[0]][1])
+    if (tCounter == sWirelessSignalAnimParams[tIdx][1])
     {
-        data[0]++;
-        data[1] = 0;
-        if (sWirelessSignalAnimParams[data[0]][1] == 0xFF)
+        tIdx++;
+        tCounter = 0;
+        if (sWirelessSignalAnimParams[tIdx][1] == 0xFF)
+        {
             DestroyTask(taskId);
+        }
     }
     else
     {
-        data[1]++;
+        tCounter++;
     }
 }
 
@@ -5426,19 +5313,24 @@ static void Task_OpenCenterWhiteColumn(u8 taskId)
 
     if (data[0] == 0)
     {
-        sTradeAnim->wirelessWinLeft = sTradeAnim->wirelessWinRight = 0x78;
+        sTradeAnim->wirelessWinLeft = sTradeAnim->wirelessWinRight = DISPLAY_WIDTH / 2;
         sTradeAnim->wirelessWinTop = 0;
-        sTradeAnim->wirelessWinBottom = 0xA0;
+        sTradeAnim->wirelessWinBottom = DISPLAY_HEIGHT;
         SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
-        SetGpuReg(REG_OFFSET_WINOUT, 0x10);
-        SetGpuReg(REG_OFFSET_WININ, 0x13);
+        SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_OBJ);
+        SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG0 |
+                                    WININ_WIN0_BG1 |
+                                    WININ_WIN0_OBJ);
     }
-    SetGpuReg(REG_OFFSET_WIN0H, sTradeAnim->wirelessWinRight | (sTradeAnim->wirelessWinLeft << 8));
-    SetGpuReg(REG_OFFSET_WIN0V, sTradeAnim->wirelessWinBottom | (sTradeAnim->wirelessWinTop << 8));
+
+    SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE2(sTradeAnim->wirelessWinLeft, sTradeAnim->wirelessWinRight));
+    SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE2(sTradeAnim->wirelessWinTop, sTradeAnim->wirelessWinBottom));
+
     data[0]++;
     sTradeAnim->wirelessWinLeft -= 5;
     sTradeAnim->wirelessWinRight += 5;
-    if (sTradeAnim->wirelessWinLeft <= 0x4F)
+
+    if (sTradeAnim->wirelessWinLeft < 80)
         DestroyTask(taskId);
 }
 
@@ -5448,22 +5340,24 @@ static void Task_CloseCenterWhiteColumn(u8 taskId)
 
     if (data[0] == 0)
     {
-        sTradeAnim->wirelessWinLeft = 0x50;
-        sTradeAnim->wirelessWinRight = 0xA0;
-        SetGpuReg(REG_OFFSET_WINOUT, 0x10);
-        SetGpuReg(REG_OFFSET_WININ, 0x13);
+        sTradeAnim->wirelessWinLeft = 80;
+        sTradeAnim->wirelessWinRight = DISPLAY_WIDTH - 80;
+        SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_OBJ);
+        SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG0 |
+                                    WININ_WIN0_BG1 |
+                                    WININ_WIN0_OBJ);
     }
 
-    SetGpuReg(REG_OFFSET_WIN0H, sTradeAnim->wirelessWinRight | (sTradeAnim->wirelessWinLeft << 8));
-    SetGpuReg(REG_OFFSET_WIN0V, sTradeAnim->wirelessWinBottom | (sTradeAnim->wirelessWinTop << 8));
+    SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE2(sTradeAnim->wirelessWinLeft, sTradeAnim->wirelessWinRight));
+    SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE2(sTradeAnim->wirelessWinTop, sTradeAnim->wirelessWinBottom));
 
-    if (sTradeAnim->wirelessWinLeft != 0x78)
+    if (sTradeAnim->wirelessWinLeft != DISPLAY_WIDTH / 2)
     {
         data[0]++;
         sTradeAnim->wirelessWinLeft += 5;
         sTradeAnim->wirelessWinRight -= 5;
 
-        if (sTradeAnim->wirelessWinLeft > 0x73)
+        if (sTradeAnim->wirelessWinLeft > DISPLAY_WIDTH / 2 - 5)
             BlendPalettes(0x8, 0, RGB_WHITEALPHA);
     }
     else
@@ -5576,6 +5470,7 @@ static void CB2_SaveAndEndWirelessTrade(void)
         }
         break;
     }
+
     if (!HasLinkErrorOccurred())
         RunTasks();
     AnimateSprites();
@@ -5584,4 +5479,3 @@ static void CB2_SaveAndEndWirelessTrade(void)
 }
 
 // Keep JP constants after function emission to preserve agbcc code generation.
-#include "data/trade.h"

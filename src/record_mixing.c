@@ -2696,7 +2696,7 @@ __attribute__((naked)) void Task_DoRecordMixing(void)
         "	lsls r0, r0, #0x18\n\t"
         "	cmp r0, #0\n\t"
         "	beq _080E78F2\n\t"
-        "	bl ClearContinueGameWarpStatus\n\t"
+        "	bl ClearContinueGameWarpStatus2\n\t"
         "	movs r1, #0\n\t"
         "	movs r0, #4\n\t"
         "	strh r0, [r4, #8]\n\t"

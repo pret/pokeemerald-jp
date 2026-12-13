@@ -2841,7 +2841,7 @@ __attribute__((naked)) void Task_SaveAfterLinkBattle(void)
         "	lsls r0, r0, #0x18\n\t"
         "	cmp r0, #0\n\t"
         "	beq _0809FF80\n\t"
-        "	bl ClearContinueGameWarpStatus\n\t"
+        "	bl ClearContinueGameWarpStatus2\n\t"
         "	movs r0, #3\n\t"
         "	strh r0, [r5]\n\t"
         "	ldr r1, _0809FF30\n\t"
