@@ -1,5 +1,5 @@
 #include "global.h"
-#include "librfu.h"
+#include "librfu_stwi_private.h"
 
 static void sio32intr_clock_master(void);
 static void sio32intr_clock_slave(void);

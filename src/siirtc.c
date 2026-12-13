@@ -1,4 +1,8 @@
-#include "global.h"
+// Ruby/Sapphire/Emerald cartridges contain a Seiko Instruments Inc. (SII)
+// S-3511A real-time clock (RTC). This library ("SIIRTC_V001") is for
+// communicating with the RTC.
+
+#include "gba/gba.h"
 #include "siirtc.h"
 
 #define STATUS_INTFE  0x02 // frequency interrupt enable
@@ -59,7 +63,10 @@
 #define GPIO_PORT_DIRECTION   (*(vu16 *)0x80000C6)
 #define GPIO_PORT_READ_ENABLE (*(vu16 *)0x80000C8)
 
-extern bool8 sLocked;
+extern vu16 GPIOPortDirection;
+
+static u16 sDummy; // unused variable
+static bool8 sLocked;
 
 static int WriteCommand(u8 value);
 static int WriteData(u8 value);
@@ -68,23 +75,7 @@ static u8 ReadData();
 static void EnableGpioPortRead();
 static void DisableGpioPortRead();
 
-static const char AgbLibRtcVersion[] __attribute__((section(".rodata.siirtc_version"))) = "SIIRTC_V001";
-
-// Retained JP copies of library state pointers; no runtime references.
-static const void *const sUnusedRtcPointers[] __attribute__((section(".rodata.siirtc_pointer_copies"))) =
-{
-    (const void *)&sLocked,
-    (const void *)&sLocked,
-    (const void *)&sLocked,
-    (const void *)&sLocked,
-    (const void *)&sLocked,
-    (const void *)&sLocked,
-    (const void *)&sLocked,
-    (const void *)&sLocked,
-    (const void *)&sLocked,
-    (const void *)&sLocked,
-    (const void *)&GPIO_PORT_DIRECTION,
-};
+static const char AgbLibRtcVersion[] = "SIIRTC_V001";
 
 void SiiRtcUnprotect(void)
 {
@@ -377,7 +368,7 @@ static bool8 UNUSED SiiRtcSetAlarm(struct SiiRtcInfo *rtc)
     GPIO_PORT_DATA = SCK_HI;
     GPIO_PORT_DATA = SCK_HI | CS_HI;
 
-    GPIO_PORT_DIRECTION = DIR_ALL_OUT;
+    GPIOPortDirection = DIR_ALL_OUT; // Why is this the only instance that uses a symbol?
 
     WriteCommand(CMD_ALARM | WR);
 
@@ -427,6 +418,7 @@ static u8 ReadData()
     u8 i;
     u8 temp;
     u8 value;
+
 
     for (i = 0; i < 8; i++)
     {

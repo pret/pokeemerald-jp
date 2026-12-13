@@ -1,4 +1,4 @@
-#include "librfu.h"
+#include "librfu_stwi_private.h"
 
 static void Sio32IDIntr(void);
 static void Sio32IDInit(void);
@@ -15,13 +15,10 @@ struct RfuSIO32Id
     u16 lastId;
 };
 
-// JP retains the fixed RAM allocation used by the existing library code.
-extern COMMON_DATA struct RfuSIO32Id gRfuSIO32Id;
+COMMON_DATA struct RfuSIO32Id gRfuSIO32Id = {0};
 
-#define LIBRFU_SIO32ID_DATA __attribute__((section(".rodata.librfu_sio32id_data"), aligned(1)))
-static const u16 Sio32ConnectionData[] LIBRFU_SIO32ID_DATA = { 0x494e, 0x544e, 0x4e45, 0x4f44 };
-static const char Sio32IDLib_Var[16] LIBRFU_SIO32ID_DATA = "Sio32ID_030820";
-#undef LIBRFU_SIO32ID_DATA
+static const u16 Sio32ConnectionData[] = { 0x494e, 0x544e, 0x4e45, 0x4f44 };
+static const char Sio32IDLib_Var[16] = "Sio32ID_030820";
 
 s32 AgbRFU_checkID(u8 maxTries)
 {

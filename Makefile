@@ -81,32 +81,51 @@ BUILD_DIR := build
 OBJ_DIR := $(BUILD_DIR)/$(BUILD_NAME)
 ASSETS_DIR_NAME := $(BUILD_DIR)/assets
 
+# Commonly used directories
 C_SUBDIR := src
-DATA_SRC_SUBDIR = src/data
-
 ASM_SUBDIR := asm
-ASFILE := $(wildcard $(ASM_SUBDIR)/*.s)
-AS_OBJS := $(patsubst $(ASM_SUBDIR)/%.s,$(OBJ_DIR)/asm/%.o,$(ASFILE))
-# Assembly files that live under src/ like US pokeemerald
-# (rom_header.s, crt0.s, libgcnmultiboot.s, m4a_1.s).
-C_ASM_SRCS := $(wildcard $(C_SUBDIR)/*.s $(C_SUBDIR)/*/*.s $(C_SUBDIR)/*/*/*.s)
-C_ASM_OBJS := $(patsubst $(C_SUBDIR)/%.s,$(OBJ_DIR)/src/%.o,$(C_ASM_SRCS))
-C_ASM_PREPROC_OBJS := $(OBJ_DIR)/src/rom_header.o $(OBJ_DIR)/src/crt0.o
-# Discover source files; the linker script controls their native ROM order.
+DATA_SRC_SUBDIR = src/data
+DATA_ASM_SUBDIR := data
+SONG_SUBDIR := sound/songs
+MID_SUBDIR := $(SONG_SUBDIR)/midi
+
+C_BUILDDIR = $(OBJ_DIR)/$(C_SUBDIR)
+ASM_BUILDDIR = $(OBJ_DIR)/$(ASM_SUBDIR)
+DATA_ASM_BUILDDIR = $(OBJ_DIR)/$(DATA_ASM_SUBDIR)
+SONG_BUILDDIR = $(OBJ_DIR)/$(SONG_SUBDIR)
+MID_BUILDDIR = $(OBJ_DIR)/$(MID_SUBDIR)
+
+# Collect sources
 C_SRCS_IN := $(wildcard $(C_SUBDIR)/*.c $(C_SUBDIR)/*/*.c $(C_SUBDIR)/*/*/*.c)
-C_SRCS := $(filter-out %.inc.c,$(C_SRCS_IN))
-C_BUILDDIR := $(OBJ_DIR)/src
-C_OBJECTS := $(patsubst $(C_SUBDIR)/%.c,$(C_BUILDDIR)/%.o,$(C_SRCS))
-C_OBJECTS := $(filter-out $(C_BUILDDIR)/libisagbprn.o,$(C_OBJECTS))
-C_OBJECTS += $(C_BUILDDIR)/libisagbprn_a.o $(C_BUILDDIR)/libisagbprn_putc.o $(C_BUILDDIR)/libisagbprn_b.o
-C_OBJECTS += $(C_BUILDDIR)/pokenav_conditions_gfx_tail.o
+C_SRCS := $(foreach src,$(C_SRCS_IN),$(if $(findstring .inc.c,$(src)),,$(src)))
+C_OBJS := $(patsubst $(C_SUBDIR)/%.c,$(C_BUILDDIR)/%.o,$(C_SRCS))
 
-C_DEPFILES := $(C_OBJECTS:.o=.d)
+C_OBJS += $(C_BUILDDIR)/pokenav_conditions_gfx_tail.o
+
+C_ASM_SRCS := $(wildcard $(C_SUBDIR)/*.s $(C_SUBDIR)/*/*.s $(C_SUBDIR)/*/*/*.s)
+C_ASM_OBJS := $(patsubst $(C_SUBDIR)/%.s,$(C_BUILDDIR)/%.o,$(C_ASM_SRCS))
+
+ASM_SRCS := $(wildcard $(ASM_SUBDIR)/*.s)
+ASM_OBJS := $(patsubst $(ASM_SUBDIR)/%.s,$(ASM_BUILDDIR)/%.o,$(ASM_SRCS))
+
+DATA_ASM_SRCS := $(wildcard $(DATA_ASM_SUBDIR)/*.s)
+DATA_ASM_OBJS := $(patsubst $(DATA_ASM_SUBDIR)/%.s,$(DATA_ASM_BUILDDIR)/%.o,$(DATA_ASM_SRCS))
+
+SONG_SRCS := $(wildcard $(SONG_SUBDIR)/*.s)
+SONG_OBJS := $(patsubst $(SONG_SUBDIR)/%.s,$(SONG_BUILDDIR)/%.o,$(SONG_SRCS))
+
+MID_SRCS := $(wildcard $(MID_SUBDIR)/*.mid)
+MID_OBJS := $(patsubst $(MID_SUBDIR)/%.mid,$(MID_BUILDDIR)/%.o,$(MID_SRCS))
+
+OBJS     := $(C_OBJS) $(C_ASM_OBJS) $(ASM_OBJS) $(DATA_ASM_OBJS) $(SONG_OBJS) $(MID_OBJS)
+OBJS_REL := $(patsubst $(OBJ_DIR)/%,%,$(OBJS))
+
+C_DEPFILES := $(C_OBJS:.o=.d)
 C_SDK_HEADERS := $(wildcard tools/agbcc/include/*.h tools/agbcc/include/*/*.h)
-C_LIBC_OBJS := $(filter $(C_BUILDDIR)/libc/%,$(C_OBJECTS))
-C_DEFAULT_CPP_OBJECTS := $(filter-out $(C_LIBC_OBJS),$(C_OBJECTS))
+C_LIBC_OBJS := $(filter $(C_BUILDDIR)/libc/%,$(C_OBJS))
+C_DEFAULT_CPP_OBJECTS := $(filter-out $(C_LIBC_OBJS),$(C_OBJS))
 
-$(C_OBJECTS): Makefile
+$(C_OBJS): Makefile
 $(filter-out $(C_BUILDDIR)/librfu_intr.o,$(C_DEFAULT_CPP_OBJECTS)): $(AGBCC)
 $(C_BUILDDIR)/librfu_intr.o: $(AGBCC_ARM)
 $(C_LIBC_OBJS): $(OLD_AGBCC)
@@ -129,50 +148,17 @@ $(C_BUILDDIR)/battle_tent.o: CFLAGS := -mthumb-interwork -O2 -fhex-asm -g
 $(C_BUILDDIR)/librfu_intr.o: CC1 := $(AGBCC_ARM)
 $(C_BUILDDIR)/librfu_intr.o: CFLAGS := -O2 -mthumb-interwork -quiet
 
-# Keep the split newlib data objects sensitive to their shared header and flags.
-$(C_BUILDDIR)/libc/stdio/vfprintf.o \
-$(C_BUILDDIR)/libc/stdlib/dtoa.o \
-$(C_BUILDDIR)/libc/arm/syscalls.o: Makefile src/libc/rom_init.h
+# JP uses the unoptimized AGBPrint library.
+$(C_BUILDDIR)/libisagbprn.o: CFLAGS := -O0 -mthumb-interwork -fhex-asm
 
-# The split compiler lookup tables also depend on their build configuration.
-
-# Match the official agbcc newlib build: each libc function is compiled
-# from its own newlib source with old_agbcc -O2 -fno-builtin.
-
-# Use the same SDK include context for generated libc dependencies.
-
-# The JP AGBPrint library was built unoptimised (-O0); AGBPutc lives in its
-# own object compiled from the unified source with -O2 because agbcc's -O0 naked-asm handling would
-# emit a spurious parameter spill before the function body.
-$(C_BUILDDIR)/libisagbprn_a.o: CFLAGS := -O0 -mthumb-interwork -fhex-asm
-$(C_BUILDDIR)/libisagbprn_putc.o: CFLAGS := -O2 -mthumb-interwork -fhex-asm
-$(C_BUILDDIR)/libisagbprn_b.o: CFLAGS := -O0 -mthumb-interwork -fhex-asm
-$(C_BUILDDIR)/libisagbprn_a.o: CPPFLAGS += -DLIBISAGBPRN_PART_A
-$(C_BUILDDIR)/libisagbprn_putc.o: CPPFLAGS += -DLIBISAGBPRN_PART_PUTC
-$(C_BUILDDIR)/libisagbprn_b.o: CPPFLAGS += -DLIBISAGBPRN_PART_B
-
-SONG_SUBDIR := sound/songs
-MID_SUBDIR := $(SONG_SUBDIR)/midi
-SONG_BUILDDIR = $(OBJ_DIR)/$(SONG_SUBDIR)
-MID_BUILDDIR = $(OBJ_DIR)/$(MID_SUBDIR)
-SONG_SRCS := $(wildcard $(SONG_SUBDIR)/*.s)
-SONG_OBJS := $(patsubst $(SONG_SUBDIR)/%.s,$(SONG_BUILDDIR)/%.o,$(SONG_SRCS))
-
-MID_SRCS := $(wildcard $(MID_SUBDIR)/*.mid)
-MID_OBJS := $(patsubst $(MID_SUBDIR)/%.mid,$(MID_BUILDDIR)/%.o,$(MID_SRCS))
-
-DATA_ASM_SUBDIR := data
-DATA_ASM_BUILDDIR = $(OBJ_DIR)/$(DATA_ASM_SUBDIR)
-DATA_ASM_SRCS := $(wildcard $(DATA_ASM_SUBDIR)/*.s)
-DATA_ASM_OBJS := $(patsubst $(DATA_ASM_SUBDIR)/%.s,$(DATA_ASM_BUILDDIR)/%.o,$(DATA_ASM_SRCS))
-
-OBJFILE := $(AS_OBJS) $(C_ASM_OBJS) $(C_OBJECTS) $(SONG_OBJS) $(MID_OBJS) $(DATA_ASM_OBJS)
-OBJFILE_REL := $(patsubst $(OBJ_DIR)/%,%,$(OBJFILE))
 NAME := pokeemerald_jp
 ROM := $(NAME).gba
 ELF := $(NAME).elf
+MAP := $(ROM:.gba=.map)
 TITLE := POKEMON EMER
-GAMECODE := BPEJ
+GAME_CODE := BPEJ
+MAKER_CODE := 01
+REVISION := 0
 
 .PHONY: all compare
 
@@ -183,7 +169,7 @@ compare: $(ROM)
 
 clean: clean-tools clean-generated
 	@$(MAKE) clean -C libagbsyscall
-	rm -rf build $(ROM) $(ELF)
+	rm -rf build $(ROM) $(ELF) $(MAP)
 	rm -f $(JP_DIRECT_SOUND_ASSETS)
 	rm -f $(foreach dir,$(patsubst %/,%,$(GFX_DIRS)),$(dir)/*.4bpp $(dir)/*.gbapal)
 	rm -f data/tilesets/secondary/sootopolis/anim/stormy_water/*.4bpp
@@ -191,19 +177,23 @@ clean: clean-tools clean-generated
 
 # All build artifacts wait for the host-tool chain, so a fresh checkout can
 # safely use `make -j` without racing the C/asset rules against tool builds.
-$(OBJFILE) $(ELF) $(ROM): | tools
-$(OBJFILE): $(AS)
+$(OBJS) $(ELF) $(ROM): | tools
+$(OBJS): $(AS)
 
 $(ROM): $(ELF) $(OBJCOPY)
-	$(OBJCOPY) -O binary $< $@
+	$(OBJCOPY) --gap-fill 0xFF -O binary $< $@
+	$(GBAFIX) $@ -p --silent
 
 $(OBJ_DIR)/sym_bss.ld: sym_bss.txt $(RAMSCRGEN) | tools
+	@mkdir -p $(dir $@)
 	$(RAMSCRGEN) .bss $< JAPANESE > $@
 
-$(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJECTS) $(wildcard common_syms/*.txt) $(RAMSCRGEN) | tools
+$(OBJ_DIR)/sym_common.ld: sym_common.txt $(C_OBJS) $(wildcard common_syms/*.txt) $(RAMSCRGEN) | tools
+	@mkdir -p $(dir $@)
 	$(RAMSCRGEN) COMMON $< JAPANESE -c $(C_BUILDDIR),common_syms > $@
 
 $(OBJ_DIR)/sym_ewram.ld: sym_ewram.txt $(RAMSCRGEN) | tools
+	@mkdir -p $(dir $@)
 	$(RAMSCRGEN) ewram_data $< JAPANESE > $@
 
 # Either missing output must refresh both the script and its header dependencies.
@@ -221,39 +211,47 @@ ifneq ($(NODEP),1)
 -include $(OBJ_DIR)/memory.d
 endif
 
-LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld $(OBJ_DIR)/memory.ld
-
 SYSCALL_LIB := libagbsyscall/libagbsyscall.a
+LIBPATH := -L ../../tools/agbcc/lib
+LIB := $(LIBPATH) -lgcc -lc -L../../libagbsyscall -lagbsyscall
 
 libagbsyscall:
 	@$(MAKE) -C libagbsyscall TOOLCHAIN=$(TOOLCHAIN) MODERN=$(MODERN)
 
-# The submake checks member inputs while the ELF depends on the archive timestamp.
+# The submake can check its inputs without invalidating the ELF on a no-op build.
 $(SYSCALL_LIB): libagbsyscall
 	@test -s $@
 
-$(ELF): %.elf: $(OBJFILE) ld_script_jp.txt $(LD_SCRIPT_DEPS) tools/agbcc/lib/libgcc.a $(SYSCALL_LIB) $(GBAFIX) $(LD)
-	cd $(OBJ_DIR) && ../../$(LD) -T ../../ld_script_jp.txt -Map ../../$*.map -o ../../$@ $(OBJFILE_REL) -L ../../tools/agbcc/lib -lgcc -L../../libagbsyscall -lagbsyscall
-	$(GBAFIX) -t"$(TITLE)" -c$(GAMECODE) -m01 --silent $@
+LD_SCRIPT := ld_script.ld
+LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_ewram.ld $(OBJ_DIR)/memory.ld
 
-$(OBJ_DIR)/asm/%.o: $(ASM_SUBDIR)/%.s Makefile
+# Elf from object files
+LDFLAGS = -Map ../../$(MAP)
+$(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) tools/agbcc/lib/libgcc.a tools/agbcc/lib/libc.a $(SYSCALL_LIB) $(GBAFIX) $(LD)
+	cd $(OBJ_DIR) && ../../$(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ $(OBJS_REL) $(LIB)
+	$(GBAFIX) $@ -t"$(TITLE)" -c$(GAME_CODE) -m$(MAKER_CODE) -r$(REVISION) --silent
+
+$(ASM_BUILDDIR)/%.o: $(ASM_SUBDIR)/%.s Makefile
 	@mkdir -p $(dir $@)
-	$(AS) $(ASFLAGS) --MD $(@:.o=.d) -o $@ $<
+	$(AS) $(ASFLAGS) -o $@ $<
 
-$(OBJ_DIR)/src/%.o: $(C_SUBDIR)/%.s Makefile
+$(ASM_BUILDDIR)/%.d: $(ASM_SUBDIR)/%.s Makefile $(SCANINC) | tools
 	@mkdir -p $(dir $@)
-	$(AS) $(ASFLAGS) --MD $(@:.o=.d) -o $@ $<
+	$(SCANINC) -M $@ -g $(ASSETS_DIR_NAME) -I include -I "" $<
 
-$(C_ASM_PREPROC_OBJS): $(OBJ_DIR)/src/%.o: $(C_SUBDIR)/%.s Makefile $(PREPROC) charmap.txt constants/gba_constants.inc
+$(C_BUILDDIR)/%.o: $(C_SUBDIR)/%.s Makefile charmap.txt $(PREPROC)
 	@mkdir -p $(dir $@)
-	@set -o pipefail; $(PREPROC) -i $< charmap.txt < $< | $(AS) $(ASFLAGS) --MD $(@:.o=.d) -o $@ -
+	@set -o pipefail; $(PREPROC) $< charmap.txt | $(CPP) $(CPPFLAGS) - | $(PREPROC) -ie $< charmap.txt | $(AS) $(ASFLAGS) -o $@ -
 
-ASM_DEPFILES := $(AS_OBJS:.o=.d) $(C_ASM_OBJS:.o=.d) $(SONG_OBJS:.o=.d) $(MID_OBJS:.o=.d)
+$(C_BUILDDIR)/%.d: $(C_SUBDIR)/%.s Makefile $(SCANINC) | tools
+	@mkdir -p $(dir $@)
+	$(SCANINC) -M $@ -g $(ASSETS_DIR_NAME) -I include -I "" $<
+
+ASM_DEPFILES := $(ASM_OBJS:.o=.d) $(C_ASM_OBJS:.o=.d)
 ifneq ($(NODEP),1)
--include $(wildcard $(ASM_DEPFILES))
+-include $(filter-out $(MAKEFILE_LIST),$(ASM_DEPFILES))
+-include $(wildcard $(SONG_OBJS:.o=.d) $(MID_OBJS:.o=.d))
 endif
-
-$(C_BUILDDIR)/pokenav_conditions_gfx_tail.o: CPPFLAGS += -DPOKENAV_CONDITIONS_GFX_TAIL
 
 # Ordinary data assembly follows the same preprocessing and dependency
 # pipeline as pokeemerald. Source discovery supplies the object inventory.
@@ -306,12 +304,6 @@ GFX_DIRS := $(CASTFORMGFXDIR) $(wildcard $(CASTFORMGFXDIR)/*/) \
 %.lz:     %     $(GFX) | tools ; $(GFX) $< $@
 %.rl:     %     $(GFX) | tools ; $(GFX) $< $@
 
-$(C_BUILDDIR)/libc/reent/impure.o: src/libc/reent/impure.c Makefile src/libc/rom_init.h tools/agbcc-src/libc/include/reent.h tools/agbcc-src/libc/include/sys/reent.h tools/agbcc-src/libc/include/malloc.h tools/agbcc-src/libc/include/_ansi.h
-
-$(C_BUILDDIR)/libc/locale/locale.o: src/libc/locale/locale.c Makefile src/libc/rom_init.h tools/agbcc-src/libc/include/reent.h tools/agbcc-src/libc/include/sys/reent.h tools/agbcc-src/libc/include/malloc.h tools/agbcc-src/libc/include/_ansi.h
-
-$(C_BUILDDIR)/libc/stdlib/mallocr.o: src/libc/stdlib/mallocr.c Makefile src/libc/rom_init.h tools/agbcc-src/libc/include/reent.h tools/agbcc-src/libc/include/sys/reent.h tools/agbcc-src/libc/include/malloc.h tools/agbcc-src/libc/include/_ansi.h
-
 define compile_c
 @mkdir -p $(dir $@)
 @set -o pipefail; $(CPP) $(CPPFLAGS) -P -x c $< | $(PREPROC) -i -g $(ASSETS_DIR_NAME) $< charmap.txt | $(CC1) $(CFLAGS) -o - - | cat - <(printf '.text\n\t.align\t2, 0\n') | $(AS) $(ASFLAGS) -o $@ -
@@ -338,19 +330,13 @@ $(C_BUILDDIR)/libc/%.d: $(C_SUBDIR)/libc/%.c Makefile | tools
 	@mkdir -p $(dir $@)
 	$(CPP) -M -MT $(patsubst %.d,%.o,$@) -MT $@ $(CPPFLAGS) -x c $< > $@
 
-# These are existing independently compiled source variants, not native-unit whitelists.
-$(C_BUILDDIR)/libisagbprn_%.o: $(C_SUBDIR)/libisagbprn.c Makefile charmap.txt $(PREPROC)
-	$(compile_c)
+ifneq ($(NODEP),1)
+-include $(filter-out $(MAKEFILE_LIST),$(C_DEPFILES))
+endif
 
-$(C_BUILDDIR)/libisagbprn_%.d: $(C_SUBDIR)/libisagbprn.c Makefile $(SCANINC) | tools
-	$(scan_c)
-
+$(C_BUILDDIR)/pokenav_conditions_gfx_tail.o: CPPFLAGS += -DPOKENAV_CONDITIONS_GFX_TAIL
 $(C_BUILDDIR)/pokenav_conditions_gfx_tail.o: $(C_SUBDIR)/pokenav_conditions_gfx.c Makefile charmap.txt $(PREPROC)
 	$(compile_c)
 
 $(C_BUILDDIR)/pokenav_conditions_gfx_tail.d: $(C_SUBDIR)/pokenav_conditions_gfx.c Makefile $(SCANINC) | tools
 	$(scan_c)
-
-ifneq ($(NODEP),1)
--include $(filter-out $(MAKEFILE_LIST),$(C_DEPFILES))
-endif

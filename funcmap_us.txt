@@ -15390,8 +15390,8 @@
 082df04c umul3232H32 umul3232H32
 082df05c SoundMain SoundMain
 082df0e0 SoundMainRAM SoundMainRAM
-082df49b sub_82DF49C sub_82DF49C
-082df757 sub_82DF758 sub_82DF758
+082df49c SoundMainRAM_Unk1 SoundMainRAM_Unk1
+082df758 SoundMainRAM_Unk2 SoundMainRAM_Unk2
 082df7e4 SoundMainBTM SoundMainBTM
 082df7fc RealClearChain RealClearChain
 082df81c ply_fine ply_fine

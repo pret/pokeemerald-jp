@@ -2,24 +2,31 @@ ENTRY(Start)
 
 INCLUDE "memory.ld"
 
+__anim_mon_load_address = 0x8b00000;
+__gfx_load_address = 0x8c00000;
+
 SECTIONS {
-    ewram ORIGIN(EWRAM) (NOLOAD) :
+    ewram 0x2000000 (NOLOAD) :
     ALIGN(4)
     {
         INCLUDE "sym_ewram.ld"
-        src/libc/reent/impure.o(.data);
-        src/libc/locale/locale.o(.data);
-        src/libc/stdlib/mallocr.o(.data);
-        . += 0x2c88;
+        src/*.o(ewram_data);
     } > EWRAM
-    iwram ORIGIN(IWRAM) (NOLOAD) :
+
+    iwram 0x3000000 (NOLOAD) :
     ALIGN(4)
     {
         INCLUDE "sym_bss.ld"
+        src/*.o(.bss);
+        data/*.o(.bss);
         src/m4a.o(.bss.code);
         INCLUDE "sym_common.ld"
+        src/*.o(COMMON);
     } > IWRAM
-    .text ORIGIN(ROM) :
+
+    . = 0x8000000;
+
+    .text :
     ALIGN(4)
     {
         src/rom_header.o(.text);
@@ -327,44 +334,57 @@ SECTIONS {
         data/contest_ai_scripts.o(script_data);
         data/mystery_event_script_cmd_table.o(script_data);
     } > ROM =0
-    libtext :
+
+    lib_text :
     ALIGN(4)
     {
-  src/libgcnmultiboot.o(.text);
-  src/m4a_1.o(.text);
-		src/m4a.o(.text);
+        src/libgcnmultiboot.o(.text);
+        src/m4a_1.o(.text);
+        src/m4a.o(.text);
         src/agb_flash.o(.text);
         src/agb_flash_1m.o(.text);
         src/agb_flash_mx.o(.text);
-		src/siirtc.o(.text);
-		src/librfu_stwi.o(.text);
-		src/librfu_intr.o(.text);
-		src/librfu_rfu.o(.text);
-		src/librfu_sio32id.o(.text);
-		src/libisagbprn_a.o(.text);
-		src/libisagbprn_putc.o(.text);
-		src/libisagbprn_b.o(.text);
-		src/libagbsyscall.o(.text);
-		*libagbsyscall.a:ArcTan2.o(.text);
-		*libagbsyscall.a:BgAffineSet.o(.text);
-		*libagbsyscall.a:CpuFastSet.o(.text);
-		*libagbsyscall.a:CpuSet.o(.text);
-		*libagbsyscall.a:Div.o(.text);
-		*libagbsyscall.a:LZ77UnCompVram.o(.text);
-		*libagbsyscall.a:LZ77UnCompWram.o(.text);
-		*libagbsyscall.a:MultiBoot.o(.text);
-		*libagbsyscall.a:ObjAffineSet.o(.text);
-		*libagbsyscall.a:RLUnCompVram.o(.text);
-		*libagbsyscall.a:RLUnCompWram.o(.text);
-		*libagbsyscall.a:RegisterRamReset.o(.text);
-		*libagbsyscall.a:SoftReset.o(.text);
-		*libagbsyscall.a:Sqrt.o(.text);
-		*libagbsyscall.a:VBlankIntrWait.o(.text);
-		asm/libgcc.o(.text);
-        src/libc/memcpy.o(.text);
-        src/libc/memset.o(.text);
-        src/libc/strcmp.o(.text);
-        src/libc/strcpy.o(.text);
+        src/siirtc.o(.text);
+        src/librfu_stwi.o(.text);
+        src/librfu_intr.o(.text);
+        src/librfu_rfu.o(.text);
+        src/librfu_sio32id.o(.text);
+        src/libisagbprn.o(.text);
+        src/libagbsyscall.o(.text);
+        *libagbsyscall.a:ArcTan2.o(.text);
+        *libagbsyscall.a:BgAffineSet.o(.text);
+        *libagbsyscall.a:CpuFastSet.o(.text);
+        *libagbsyscall.a:CpuSet.o(.text);
+        *libagbsyscall.a:Div.o(.text);
+        *libagbsyscall.a:LZ77UnCompVram.o(.text);
+        *libagbsyscall.a:LZ77UnCompWram.o(.text);
+        *libagbsyscall.a:MultiBoot.o(.text);
+        *libagbsyscall.a:ObjAffineSet.o(.text);
+        *libagbsyscall.a:RLUnCompVram.o(.text);
+        *libagbsyscall.a:RLUnCompWram.o(.text);
+        *libagbsyscall.a:RegisterRamReset.o(.text);
+        *libagbsyscall.a:SoftReset.o(.text);
+        *libagbsyscall.a:Sqrt.o(.text);
+        *libagbsyscall.a:VBlankIntrWait.o(.text);
+        *libgcc.a:_call_via_rX.o(.text);
+        *libgcc.a:_divdi3.o(.text);
+        *libgcc.a:_divsi3.o(.text);
+        *libgcc.a:_dvmd_tls.o(.text);
+        *libgcc.a:_fixunsdfsi.o(.text);
+        *libgcc.a:_fixunssfsi.o(.text);
+        *libgcc.a:_modsi3.o(.text);
+        *libgcc.a:_muldi3.o(.text);
+        *libgcc.a:_udivdi3.o(.text);
+        *libgcc.a:_udivsi3.o(.text);
+        *libgcc.a:_umodsi3.o(.text);
+        *libgcc.a:dp-bit.o(.text);
+        *libgcc.a:fp-bit.o(.text);
+        *libgcc.a:_lshrdi3.o(.text);
+        *libgcc.a:_negdi2.o(.text);
+        *libc.a:memcpy.o(.text);
+        *libc.a:memset.o(.text);
+        *libc.a:strcmp.o(.text);
+        *libc.a:strcpy.o(.text);
         src/libc/stdio/vsprintf.o(.text);
         src/libc/stdio/vfprintf.o(.text);
         src/libc/stdio/wsetup.o(.text);
@@ -378,15 +398,15 @@ SECTIONS {
         src/libc/stdio/makebuf.o(.text);
         src/libc/stdlib/mallocr.o(.text);
         src/libc/stdlib/mbtowc_r.o(.text);
-        src/libc/memchr.o(.text);
-        src/libc/memmove.o(.text);
-        src/libc/mlock.o(.text);
+        *libc.a:memchr.o(.text);
+        *libc.a:memmove.o(.text);
+        *libc.a:mlock.o(.text);
         src/libc/mprec.o(.text);
         src/libc/math/s_isinf.o(.text);
         src/libc/math/s_isnan.o(.text);
         src/libc/reent/sbrkr.o(.text);
         src/libc/stdio/stdio.o(.text);
-        src/libc/strlen.o(.text);
+        *libc.a:strlen.o(.text);
         src/libc/arm/syscalls.o(.text);
         src/libc/reent/writer.o(.text);
         src/libc/stdlib/callocr.o(.text);
@@ -396,61 +416,8 @@ SECTIONS {
         src/libc/arm/libcfunc.o(.text);
         src/libc/reent/lseekr.o(.text);
         src/libc/reent/readr.o(.text);
-		/*
-		*libgcc.a:_call_via_rX.o(.text);
-		*libgcc.a:_divdi3.o(.text);
-		*libgcc.a:_divsi3.o(.text);
-		*libgcc.a:_dvmd_tls.o(.text);
-		*libgcc.a:_fixunsdfsi.o(.text);
-		*libgcc.a:_fixunssfsi.o(.text);
-		*libgcc.a:_modsi3.o(.text);
-		*libgcc.a:_muldi3.o(.text);
-		*libgcc.a:_udivdi3.o(.text);
-		*libgcc.a:_udivsi3.o(.text);
-		*libgcc.a:_umodsi3.o(.text);
-		*libgcc.a:dp-bit.o(.text);
-		*libgcc.a:fp-bit.o(.text);
-		*libgcc.a:_lshrdi3.o(.text);
-		*libgcc.a:_negdi2.o(.text);
-		*libc.a:memcpy.o(.text);
-		*libc.a:memset.o(.text);
-		*libc.a:strcmp.o(.text);
-		*libc.a:strcpy.o(.text);
-        *libc.a:impure.o(.text);
-        *libc.a:vsprintf.o(.text);
-        *libc.a:vfprintf.o(.text);
-        *libc.a:wsetup.o(.text);
-        *libc.a:dtoa.o(.text);
-        *libc.a:fflush.o(.text);
-        *libc.a:findfp.o(.text);
-        *libc.a:freer.o(.text);
-        *libc.a:mtrim.o(.text);
-        *libc.a:fvwrite.o(.text);
-        *libc.a:fwalk.o(.text);
-        *libc.a:locale.o(.text);
-        *libc.a:makebuf.o(.text);
-        *libc.a:mallocr.o(.text);
-        *libc.a:mbtowc_r.o(.text);
-        *libc.a:memchr.o(.text);
-        *libc.a:memmove.o(.text);
-        *libc.a:mlock.o(.text);
-        *libc.a:mprec.o(.text);
-        *libc.a:s_isinf.o(.text);
-        *libc.a:s_isnan.o(.text);
-        *libc.a:sbrkr.o(.text);
-        *libc.a:stdio.o(.text);
-        *libc.a:strlen.o(.text);
-        *libc.a:syscalls.o(.text);
-        *libc.a:writer.o(.text);
-        *libc.a:callocr.o(.text);
-        *libc.a:closer.o(.text);
-        *libc.a:errno.o(.text);
-        *libc.a:fstatr.o(.text);
-        *libc.a:libcfunc.o(.text);
-        *libc.a:lseekr.o(.text);
-        *libc.a:readr.o(.text);
-		*/
     } > ROM =0
+
     .rodata :
     ALIGN(4)
     {
@@ -1695,6 +1662,11 @@ SECTIONS {
         data/mystery_gift.o(.rodata);
         src/m4a_tables.o(.rodata);
         data/sound_data.o(.rodata);
+    } > ROM =0
+
+    song_data :
+    ALIGN(4)
+    {
         sound/songs/midi/mus_dummy.o(.rodata);
         sound/songs/midi/se_use_item.o(.rodata);
         sound/songs/midi/se_pc_login.o(.rodata);
@@ -2174,35 +2146,45 @@ SECTIONS {
         sound/songs/midi/mus_rg_trainer_tower.o(.rodata);
         sound/songs/midi/mus_rg_slow_pallet.o(.rodata);
         sound/songs/midi/mus_rg_teachy_tv_menu.o(.rodata);
+    } > ROM =0
+
+    lib_rodata :
+    SUBALIGN(4)
+    {
         src/agb_flash.o(.rodata);
-        src/agb_flash_1m.o(.rodata.agb_flash_version);
-        src/agb_flash_1m.o(.rodata.agb_flash_setup_infos);
-        src/agb_flash_1m.o(.rodata.agb_flash_setup_pointer_copies);
-        src/agb_flash_mx.o(.rodata.agb_flash_mx_data);
-        src/agb_flash_mx.o(.rodata.agb_flash_mx_pointer_copies);
-        src/agb_flash_le.o(.rodata.agb_flash_le_data);
-        src/siirtc.o(.rodata.siirtc_version);
-        src/siirtc.o(.rodata.siirtc_pointer_copies);
-        src/librfu_rfu.o(.rodata.librfu_rfu_data);
-        src/librfu_sio32id.o(.rodata.librfu_sio32id_data);
-        src/libisagbprn_b.o(.rodata.libisagbprn_assert_data);
-        src/libisagbprn_b.o(.rodata);
-        src/libgcc/libgcc2.o(.rodata.__clz_tab_divdi3);
-        src/libgcc/libgcc2.o(.rodata.__clz_tab_udivdi3);
+        src/agb_flash_1m.o(.rodata);
+        src/agb_flash_mx.o(.rodata);
+        src/agb_flash_le.o(.rodata);
+        src/siirtc.o(.rodata);
+        src/librfu_rfu.o(.rodata);
+        src/librfu_sio32id.o(.rodata);
+        src/libisagbprn.o(.rodata);
+        *libgcc.a:_divdi3.o(.rodata);
+        *libgcc.a:_udivdi3.o(.rodata);
         src/libc/reent/impure.o(.rodata);
-        . = ALIGN(4);
         src/libc/stdio/vfprintf.o(.rodata);
         src/libc/stdlib/dtoa.o(.rodata);
-        src/libc/locale/locale.o(.rodata.libc_locale_data);
+        src/libc/locale/locale.o(.rodata);
         src/libc/mprec.o(.rodata);
         src/libc/arm/syscalls.o(.rodata);
+    } > ROM =0
+
+    multiboot_data :
+    ALIGN(4)
+    {
         data/multiboot_ereader.o(.rodata);
         data/multiboot_berry_glitch_fix.o(.rodata);
-        data/rom_padding.o(.rodata);
+    } > ROM =0
+
+    anim_mon_front_pic_data __anim_mon_load_address :
+    ALIGN(4)
+    {
         src/anim_mon_front_pics.o(.rodata);
-        FILL(0xFFFFFFFF);
-        . = ALIGN(0x100000);
-        FILL(0x00000000);
+    } > ROM =0
+
+    gfx_data __gfx_load_address :
+    ALIGN(4)
+    {
         src/graphics.o(.rodata.battle_textbox);
         src/graphics.o(.rodata.pokemon_circled_question_mark_graphics);
         src/graphics.o(.rodata.old_charmap_graphics);
@@ -2272,20 +2254,28 @@ SECTIONS {
         src/graphics.o(.rodata.cable_car_cable_gfx);
         src/graphics.o(.rodata.roulette_graphics);
         src/graphics.o(.rodata.mail_graphics);
-        FILL(0xFFFFFFFF);
-        . += 0x3f644;
-        FILL(0x00000000);
-        src/graphics.o(.rodata.rom_tail_unused);
-        src/libc/reent/impure.o(.rodata.libc_reent_init);
-        src/libc/locale/locale.o(.rodata.libc_locale_init);
-        src/libc/stdlib/mallocr.o(.rodata.libc_malloc_init);
-        FILL(0xFFFFFFFF);
-        . += 0xc2c88;
-        FILL(0x00000000);
-        data/rom_tail.o(.rodata.rom_tail_second);
-        FILL(0xFFFFFFFF);
-        . += 0xc0838;
     } > ROM =0
+
+    /* JP retains an unused image before the newlib initializers. */
+    unused_data 0x8e00000 :
+    ALIGN(4)
+    {
+        src/graphics.o(.rodata.rom_tail_unused);
+    } > ROM =0
+
+    /* Store the initialized newlib data once, with its original EWRAM addresses. */
+    .data ADDR(ewram) + SIZEOF(ewram) : AT(LOADADDR(unused_data) + SIZEOF(unused_data))
+    {
+        src/libc/reent/impure.o(.data);
+        src/libc/locale/locale.o(.data);
+        src/libc/stdlib/mallocr.o(.data);
+    } > EWRAM
+
+    rom_tail 0x8f00000 :
+    {
+        data/rom_tail.o(.rodata);
+    } > ROM =0
+
     /* DWARF debug sections.
     Symbols in the DWARF debugging sections are relative to the beginning
     of the section so we begin them at 0.  */

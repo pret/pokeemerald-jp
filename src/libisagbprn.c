@@ -1,4 +1,3 @@
-#if defined(LIBISAGBPRN_PART_A)
 #include <stdarg.h>
 #include "gba/gba.h"
 #include "malloc.h"
@@ -7,10 +6,11 @@
 // REG_ADDR_WAITCNT cannot be expanded in asm text, so define the same value
 // as an assembler symbol here.
 __asm__(".equ REG_ADDR_WAITCNT, 0x04000204");
-// AGBPrint memory addresses (same values as the C macros above).
+// AGBPrint memory addresses for inline assembly.
 __asm__(".equ AGB_PRINT_STRUCT_ADDR, 0x09FE20F8");
 __asm__(".equ AGB_PRINT_PROTECT_ADDR, 0x09FE2FFE");
 
+#define AGB_PRINT_FLUSH_ADDR 0x9FE209D
 #define AGB_PRINT_STRUCT_ADDR 0x9FE20F8
 #define AGB_PRINT_PROTECT_ADDR 0x9FE2FFE
 #define WSCNT_DATA (WAITCNT_PHI_OUT_16MHZ | WAITCNT_WS0_S_2 | WAITCNT_WS0_N_4)
@@ -117,8 +117,7 @@ void AGBPrintInit(void)
 }
 #endif
 
-
-void AGBPutcInternal(const char cChr)
+static void AGBPutcInternal(const char cChr)
 {
     volatile struct AGBPrintStruct *pPrint = (struct AGBPrintStruct *)AGB_PRINT_STRUCT_ADDR;
     u16 *pPrintBuf = (u16 *)(0x8000000 + (pPrint->m_nBank << 16));
@@ -130,97 +129,75 @@ void AGBPutcInternal(const char cChr)
     pPrint->m_nPut++;
     *pProtect = 0;
 }
-#elif defined(LIBISAGBPRN_PART_PUTC)
-#include "gba/gba.h"
 
-// I/O register alias for use inside inline asm strings (see libisagbprn_a.c).
-__asm__(".equ REG_ADDR_WAITCNT, 0x04000204");
-// AGBPrint memory address (same value as the C macro in libisagbprn_a.c).
-__asm__(".equ AGB_PRINT_STRUCT_ADDR, 0x09FE20F8");
+// JP AGBPutc needs its original stack frame. At -O0 agbcc spills the
+// argument before a naked function's assembly, so define the entry here.
+void AGBPutc(const char cChr);
 
-void AGBPutcInternal(const char cChr);
-
-// JP 0x08295774: kept as asm (the official -O0 build spills the parameter
-// and evaluates m_nPut/m_nGet in an order agbcc -O0/-O2 cannot reproduce).
-__attribute__((naked)) void AGBPutc(const char cChr)
-{
-    __asm__(".syntax unified\n\t"
-            ".code 16\n\t"
-            "push {r7, lr}\n\t"
-            "sub sp, #0x10\n\t"
-            "mov r7, sp\n\t"
-            "adds r1, r7, #0\n\t"
-            "strb r0, [r1]\n\t"
-            "ldr r0, _082957CC\n\t"
-            "str r0, [r7, #4]\n\t"
-            "adds r0, r7, #0\n\t"
-            "adds r0, #8\n\t"
-            "ldr r1, [r7, #4]\n\t"
-            "ldrh r2, [r1]\n\t"
-            "strh r2, [r0]\n\t"
-            "ldr r0, [r7, #4]\n\t"
-            "movs r2, #0xc0\n\t"
-            "lsls r2, r2, #5\n\t"
-            "adds r1, r2, #0\n\t"
-            "strh r1, [r0]\n\t"
-            "adds r0, r7, #0\n\t"
-            "ldrb r1, [r0]\n\t"
-            "adds r0, r1, #0\n\t"
-            "bl AGBPutcInternal\n\t"
-            "ldr r0, [r7, #4]\n\t"
-            "adds r1, r7, #0\n\t"
-            "adds r1, #8\n\t"
-            "ldrh r2, [r1]\n\t"
-            "strh r2, [r0]\n\t"
-            "ldr r0, _082957D0\n\t"
-            "str r0, [r7, #0xc]\n\t"
-            "ldr r1, [r7, #0xc]\n\t"
-            "ldrh r0, [r1, #6]\n\t"
-            "ldr r1, [r7, #0xc]\n\t"
-            "ldrh r2, [r1, #4]\n\t"
-            "subs r1, r2, #1\n\t"
-            "lsls r2, r1, #0x10\n\t"
-            "lsrs r1, r2, #0x10\n\t"
-            "cmp r0, r1\n\t"
-            "bne _082957C4\n\t"
-            "bl AGBPrintFlush1Block\n\t"
-            "_082957C4:\n\t"
-            "add sp, #0x10\n\t"
-            "pop {r7}\n\t"
-            "pop {r0}\n\t"
-            "bx r0\n\t"
-            ".align 2, 0\n\t"
-            "_082957CC: .4byte REG_ADDR_WAITCNT\n\t"
-            "_082957D0: .4byte AGB_PRINT_STRUCT_ADDR\n\t"
-            ".syntax divided\n");
-}
-#elif defined(LIBISAGBPRN_PART_B)
-#include <stdarg.h>
-#include "gba/gba.h"
-#include "malloc.h"
-
-#define AGB_PRINT_FLUSH_ADDR 0x9FE209D
-#define AGB_PRINT_STRUCT_ADDR 0x9FE20F8
-#define AGB_PRINT_PROTECT_ADDR 0x9FE2FFE
-#define WSCNT_DATA (WAITCNT_PHI_OUT_16MHZ | WAITCNT_WS0_S_2 | WAITCNT_WS0_N_4)
-
-struct AGBPrintStruct
-{
-    u16 m_nRequest;
-    u16 m_nBank;
-    u16 m_nGet;
-    u16 m_nPut;
-};
+__asm__(".text\n\t"
+        ".syntax unified\n\t"
+        ".code 16\n\t"
+        ".align 2, 0\n\t"
+        ".global AGBPutc\n\t"
+        ".type AGBPutc, %function\n\t"
+        ".thumb_func\n"
+        "AGBPutc:\n\t"
+        "push {r7, lr}\n\t"
+        "sub sp, #0x10\n\t"
+        "mov r7, sp\n\t"
+        "adds r1, r7, #0\n\t"
+        "strb r0, [r1]\n\t"
+        "ldr r0, _082957CC\n\t"
+        "str r0, [r7, #4]\n\t"
+        "adds r0, r7, #0\n\t"
+        "adds r0, #8\n\t"
+        "ldr r1, [r7, #4]\n\t"
+        "ldrh r2, [r1]\n\t"
+        "strh r2, [r0]\n\t"
+        "ldr r0, [r7, #4]\n\t"
+        "movs r2, #0xc0\n\t"
+        "lsls r2, r2, #5\n\t"
+        "adds r1, r2, #0\n\t"
+        "strh r1, [r0]\n\t"
+        "adds r0, r7, #0\n\t"
+        "ldrb r1, [r0]\n\t"
+        "adds r0, r1, #0\n\t"
+        "bl AGBPutcInternal\n\t"
+        "ldr r0, [r7, #4]\n\t"
+        "adds r1, r7, #0\n\t"
+        "adds r1, #8\n\t"
+        "ldrh r2, [r1]\n\t"
+        "strh r2, [r0]\n\t"
+        "ldr r0, _082957D0\n\t"
+        "str r0, [r7, #0xc]\n\t"
+        "ldr r1, [r7, #0xc]\n\t"
+        "ldrh r0, [r1, #6]\n\t"
+        "ldr r1, [r7, #0xc]\n\t"
+        "ldrh r2, [r1, #4]\n\t"
+        "subs r1, r2, #1\n\t"
+        "lsls r2, r1, #0x10\n\t"
+        "lsrs r1, r2, #0x10\n\t"
+        "cmp r0, r1\n\t"
+        "bne _082957C4\n\t"
+        "bl AGBPrintFlush1Block\n\t"
+        "_082957C4:\n\t"
+        "add sp, #0x10\n\t"
+        "pop {r7}\n\t"
+        "pop {r0}\n\t"
+        "bx r0\n\t"
+        ".align 2, 0\n\t"
+        "_082957CC: .4byte REG_ADDR_WAITCNT\n\t"
+        "_082957D0: .4byte AGB_PRINT_STRUCT_ADDR\n\t"
+        ".size AGBPutc, .-AGBPutc\n\t"
+        ".syntax divided\n");
 
 typedef void (*LPFN_PRINT_FLUSH)(void);
 
 int vsprintf(char *buf, const char *format, va_list arg);
-#define LIBISAGBPRN_ASSERT_DATA __attribute__((section(".rodata.libisagbprn_assert_data"), aligned(1)))
 
 // Keep the padded SDK strings in their original JP ROM slots.
-static const char sAgbAssertFailureFormat[52] LIBISAGBPRN_ASSERT_DATA = "ASSERTION FAILED  FILE=[%s] LINE=[%d]  EXP=[%s] \n";
-static const char sAgbAssertWarningFormat[40] LIBISAGBPRN_ASSERT_DATA = "WARING FILE=[%s] LINE=[%d]  EXP=[%s] \n";
-#undef LIBISAGBPRN_ASSERT_DATA
+static const char sAgbAssertFailureFormat[52] = "ASSERTION FAILED  FILE=[%s] LINE=[%d]  EXP=[%s] \n";
+static const char sAgbAssertWarningFormat[40] = "WARING FILE=[%s] LINE=[%d]  EXP=[%s] \n";
 
 void AGBPrint(const char *pBuf)
 {
@@ -235,8 +212,6 @@ void AGBPrint(const char *pBuf)
     }
     *pWSCNT = nOldWSCNT;
 }
-
-void AGBPutc(const char cChr);
 
 void AGBPrintf(const char *pBuf, ...)
 {
@@ -311,6 +286,3 @@ void AGBAssert(const char *pFile, int nLine, const char *pExpression, int nStopP
         AGBPrintf(sAgbAssertWarningFormat, pFile, nLine, pExpression);
     }
 }
-#else
-#error "Select a libisagbprn source part"
-#endif

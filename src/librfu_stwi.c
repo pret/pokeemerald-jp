@@ -1,5 +1,6 @@
-#include "global.h"
-#include "librfu.h"
+#include "librfu_stwi_private.h"
+
+COMMON_DATA struct STWIStatus *gSTWIStatus = NULL;
 
 __attribute__((naked)) void STWI_init_all(struct RfuIntrStruct *interruptStruct, IntrFunc *interrupt, bool8 copyInterruptToRam)
 {

@@ -15747,7 +15747,7 @@ unk_transition.s
 081daaa8 Task_FrontierCirclesSymmetricSpiralInSeq Task_FrontierCirclesSymmetricSpiralInSeq
 081daae0 sub_081daae0 CirclesSymmetricSpiralInSeq_CreateSprites
 081dab78 unk_transition.s sub_081dab78 
-libgcnmultiboot.s
+src/libgcnmultiboot.s
 0828d2f8 GameCubeMultiBoot_Hash lib_text
 0828d30c sGameCubeMultiBoot_Main GameCubeMultiBoot_Main
 0828d40c GameCubeMultiBoot_ExecuteProgram GameCubeMultiBoot_ExecuteProgram
@@ -15764,47 +15764,50 @@ libgcnmultiboot.s
 0828d584 libgcnmultiboot.s GcMbIntrHandler_CheckBootKeyResponse
 0828d598 libgcnmultiboot.s GcMbIntrHandler_StopUnconditionally
 0828d59a libgcnmultiboot.s GameCubeMultiBoot_Quit
-m4a.s
-0828d5d4 m4a.s umul3232H32
-0828d5d8 m4a.s __umul3232H32
+src/m4a_1.s
+0828d5d4 umul3232H32 umul3232H32
+0828d5d8 __umul3232H32 __umul3232H32
 0828d5e4 SoundMain SoundMain
-0828d668 m4a.s SoundMainRAM
-0828D674 m4a.s SoundMainRAM_Reverb
-0828d804 m4a.s sub_0828d804
-0828da24 sub_0828da24 SoundMainRAM_Unk1
-0828dce0 sub_0828dce0 SoundMainRAM_Unk2
-0828dd6c m4a.s SoundMainBTM
+0828d668 SoundMainRAM SoundMainRAM
+0828d674 SoundMainRAM_Reverb SoundMainRAM_Reverb
+0828d804 _081DD044 _081DD044
+0828da24 SoundMainRAM_Unk1 SoundMainRAM_Unk1
+0828dce0 SoundMainRAM_Unk2 SoundMainRAM_Unk2
+0828dd6c SoundMainBTM SoundMainBTM
 0828dd84 RealClearChain RealClearChain
 0828dda4 ply_fine ply_fine
-0828ddd4 m4a.s MPlayJumpTableCopy
-0828de08 m4a.s ld_r3_tp_adr_i
+0828ddd4 MPlayJumpTableCopy MPlayJumpTableCopy
+0828ddec ldrb_r3_r2 ldrb_r3_r2
+0828ddee chk_adr_r2 chk_adr_r2
+0828de08 ld_r3_tp_adr_i ld_r3_tp_adr_i
 0828de14 ply_goto ply_goto
-0828de34 m4a.s ply_patt
+0828de34 ply_patt ply_patt
 0828de50 ply_pend ply_pend
-0828de64 m4a.s ply_rept
-0828de94 m4a.s ply_prio
+0828de64 ply_rept ply_rept
+0828de94 ply_prio ply_prio
 0828dea0 ply_tempo ply_tempo
-0828deb4 m4a.s ply_keysh
-0828dec8 m4a.s ply_voice
-0828def8 m4a.s ply_vol
+0828deb4 ply_keysh ply_keysh
+0828dec8 ply_voice ply_voice
+0828def8 ply_vol ply_vol
 0828df0c ply_pan ply_pan
 0828df20 ply_bend ply_bend
-0828df34 m4a.s ply_bendr
-0828df48 m4a.s ply_lfodl
+0828df34 ply_bendr ply_bendr
+0828df48 ply_lfodl ply_lfodl
 0828df54 ply_modt ply_modt
 0828df6c ply_tune ply_tune
 0828df80 ply_port ply_port
 0828df98 m4aSoundVSync m4aSoundVSync
 0828dfe4 MPlayMain MPlayMain
-0828e23c sub_0828E23C
+0828e23c call_r3 call_r3
 0828e24c TrackStop TrackStop
 0828e290 ChnVolSetAsm ChnVolSetAsm
 0828e2c0 ply_note ply_note
 0828e4c4 ply_endtie ply_endtie
-0828e504 m4a.s clear_modM
-0828e520 sub_0828E520
-0828e52c m4a.s ply_lfos
-0828e540 m4a.s ply_mod
+0828e504 clear_modM clear_modM
+0828e520 ld_r3_tp_adr_i_unchecked ld_r3_tp_adr_i_unchecked
+0828e52c ply_lfos ply_lfos
+0828e540 ply_mod ply_mod
+src/m4a.c
 0828e554 MidiKeyToFreq MidiKeyToFreq
 0828e5b8 m4a.s UnusedDummyFunc
 0828e5bc MPlayContinue MPlayContinue
@@ -15876,7 +15879,7 @@ m4a.s
 0828fd6c SetPokemonCryChorus SetPokemonCryChorus
 0828fd98 SetPokemonCryStereo SetPokemonCryStereo
 0828fdd8 SetPokemonCryPriority SetPokemonCryPriority
-agb_flash.s
+src/agb_flash.c
 0828fde4 SwitchFlashBank SwitchFlashBank
 0828fe08 ReadFlashId ReadFlashId
 0828fea4 FlashTimerIntr FlashTimerIntr
@@ -15892,14 +15895,16 @@ agb_flash.s
 082901c0 VerifyFlashSectorNBytes VerifyFlashSectorNBytes
 08290258 ProgramFlashSectorAndVerify ProgramFlashSectorAndVerify
 0829029c ProgramFlashSectorAndVerifyNBytes ProgramFlashSectorAndVerifyNBytes
+src/agb_flash_1m.c
 082902e4 IdentifyFlash IdentifyFlash
 08290384 WaitForFlashWrite_Common WaitForFlashWrite_Common
+src/agb_flash_mx.c
 08290424 EraseFlashChip_MX EraseFlashChip_MX
 08290498 EraseFlashSector_MX EraseFlashSector_MX
 08290568 agb_flash.s ProgramFlashByte_MX
 082905fc ProgramByte
 08290634 ProgramFlashSector_MX ProgramFlashSector_MX
-siirtc.s
+src/siirtc.c
 082906d8 SiiRtcUnprotect SiiRtcUnprotect
 082906f0 SiiRtcProtect SiiRtcProtect
 08290708 SiiRtcProbe SiiRtcProbe
@@ -15916,7 +15921,7 @@ siirtc.s
 08290eec ReadData ReadData
 08290f78 EnableGpioPortRead EnableGpioPortRead
 08290f8c DisableGpioPortRead DisableGpioPortRead
-librfu_stwi.s
+src/librfu_stwi.c
 08290fa0 STWI_init_all STWI_init_all
 08291078 STWI_init_timer STWI_init_timer
 082910b4 AgbRFU_SoftReset AgbRFU_SoftReset
@@ -15965,7 +15970,7 @@ librfu_stwi.s
 082919b0 STWI_start_Command STWI_start_Command
 08291a24 STWI_restart_Command STWI_restart_Command
 08291aa4 STWI_reset_ClockCounter STWI_reset_ClockCounter
-librfu_intr.s
+src/librfu_intr.c
 08291adc librfu_intr.s IntrSIO32
 08291b0c librfu_intr.s sub_08291b0c
 0829209c librfu_intr.s sub_0829209c
@@ -15978,7 +15983,7 @@ librfu_intr.s
 08292430 sub_08292430 Callback_Dummy_M
 08292434 sub_08292434 Callback_Dummy_S
 08292438 sub_08292438 Callback_Dummy_ID
-librfu_rfu.s
+src/librfu_rfu.c
 0829243c rfu_initializeAPI rfu_initializeAPI
 08292564 rfu_STC_clearAPIVariables rfu_STC_clearAPIVariables
 082925ec rfu_REQ_PARENT_resumeRetransmitAndChange rfu_REQ_PARENT_resumeRetransmitAndChange
@@ -16067,13 +16072,13 @@ librfu_rfu.s
 08295188 rfu_STC_NI_initSlot_asRecvDataEntity rfu_STC_NI_initSlot_asRecvDataEntity
 08295240 rfu_NI_checkCommFailCounter rfu_NI_checkCommFailCounter
 082952dc rfu_REQ_noise rfu_REQ_noise
-librfu.s
+src/librfu_sio32id.c
 082952f4 AgbRFU_checkID AgbRFU_checkID
 082953a8 Sio32IDInit Sio32IDInit
 0829541c Sio32IDMain Sio32IDMain
 08295510 librfu.s sub_08295510
 0829552a librfu.s sub_0829552a
-libisagbprn.s
+src/libisagbprn.c
 08295600 libisagbprn.s AGBPrintInit
 08295688 libisagbprn.s AGBPutcInternal
 08295774 libisagbprn.s AGBPutc
@@ -16083,23 +16088,37 @@ libisagbprn.s
 0829594c libisagbprn.s AGBPrintFlush1Block
 0829595c libisagbprn.s AGBPrintFlush
 0829596c libisagbprn.s AGBAssert
-libagbsyscall.s
+libagbsyscall.a:ArcTan2.o
 082959b0 ArcTan2 ArcTan2
+libagbsyscall.a:BgAffineSet.o
 082959b4 BgAffineSet BgAffineSet
+libagbsyscall.a:CpuFastSet.o
 082959b8 CpuFastSet CpuFastSet
+libagbsyscall.a:CpuSet.o
 082959bc CpuSet CpuSet
+libagbsyscall.a:Div.o
 082959c0 Div Div
+libagbsyscall.a:LZ77UnCompVram.o
 082959c4 LZ77UnCompVram LZ77UnCompVram
+libagbsyscall.a:LZ77UnCompWram.o
 082959c8 LZ77UnCompWram LZ77UnCompWram
+libagbsyscall.a:MultiBoot.o
 082959cc libagbsyscall.s MultiBoot
+libagbsyscall.a:ObjAffineSet.o
 082959d4 ObjAffineSet ObjAffineSet
+libagbsyscall.a:RLUnCompVram.o
 082959d8 RLUnCompVram RLUnCompVram
+libagbsyscall.a:RLUnCompWram.o
 082959dc RLUnCompWram RLUnCompWram
+libagbsyscall.a:RegisterRamReset.o
 082959e0 RegisterRamReset RegisterRamReset
+libagbsyscall.a:SoftReset.o
 082959e4 SoftReset SoftReset
+libagbsyscall.a:Sqrt.o
 082959fc Sqrt Sqrt
+libagbsyscall.a:VBlankIntrWait.o
 08295a00 libagbsyscall.s VBlankIntrWait
-libgcc.s
+libgcc.a:_call_via_rX.o
 08295a08 _call_via_r0 _call_via_r0
 08295a0c _call_via_r1 _call_via_r1
 08295a10 _call_via_r2 _call_via_r2
@@ -16115,16 +16134,27 @@ libgcc.s
 08295a38 _call_via_ip _call_via_ip
 08295a3c _call_via_sp _call_via_sp
 08295a40 _call_via_lr _call_via_lr
+libgcc.a:_divdi3.o
 08295a44 __divdi3 __divdi3
+libgcc.a:_divsi3.o
 08295e78 libgcc.s __divsi3
+libgcc.a:_dvmd_tls.o
 08295f0c libgcc.s __div0
+libgcc.a:_fixunsdfsi.o
 08295f10 __fixunsdfsi __fixunsdfsi
+libgcc.a:_fixunssfsi.o
 08295f54 __fixunssfsi __fixunssfsi
+libgcc.a:_modsi3.o
 08295f88 libgcc.s __modsi3
+libgcc.a:_muldi3.o
 08296058 __muldi3 __muldi3
+libgcc.a:_udivdi3.o
 082960c8 __udivdi3 __udivdi3
+libgcc.a:_udivsi3.o
 082964a0 __udivsi3 __udivsi3
+libgcc.a:_umodsi3.o
 08296518 __umodsi3 __umodsi3
+libgcc.a:dp-bit.o
 082965d8 __pack_d __pack_d
 08296720 libgcc.s __unpack_d
 08296a64 __adddf3 __adddf3
@@ -16144,6 +16174,7 @@ libgcc.s
 082972e0 __negdf2 __negdf2
 08297308 __make_dp __make_dp
 08297330 __truncdfsf2 __truncdfsf2
+libgcc.a:fp-bit.o
 08297374 __pack_f __pack_f
 0829742c libgcc.s __unpack_f
 08297624 __addsf3 __addsf3
@@ -16163,48 +16194,72 @@ libgcc.s
 08297c58 __negsf2 __negsf2
 08297c7c __make_fp __make_fp
 08297c94 __extendsfdf2 __extendsfdf2
+libgcc.a:_lshrdi3.o
 08297cc0 libgcc.s __lshrdi3
+libgcc.a:_negdi2.o
 08297cf4 libgcc.s __negdi2
+libc.a:memcpy.o
 08297d0c libgcc.s memcpy
+libc.a:memset.o
 08297d6c libgcc.s memset
-libc.s
+libc.a:memcpy.o
 08297D0C libc.s memcpy
+libc.a:memset.o
 08297D6C libc.s memset
+libc.a:strcmp.o
 08297dc0 libc.s strcmp
+libc.a:strcpy.o
 08297e1c libc.s strcpy
+src/libc/stdio/vsprintf.c
 08297e68 libc.s vsprintf
+src/libc/stdio/vfprintf.c
 08297e9c __sprint
 08297ebc __sbprintf
 08297f30 libc.s vfprintf
 08297f44 libc.s _vfprintf_r
 08298ea4 cvt
 08298f98 exponent
+src/libc/stdio/wsetup.c
 08299008 libc.s __swsetup
+src/libc/stdlib/dtoa.c
 082990b4 quorem
 08299210 libc.s _dtoa_r
+src/libc/stdio/fflush.c
 08299f08 libc.s fflush
+src/libc/stdio/findfp.c
 08299f9c std
 08299fd4 libc.s __sfmoreglue
 0829a004 libc.s __sfp
 0829a078 libc.s _cleanup_r
 0829a088 libc.s _cleanup
 0829a098 libc.s __sinit
+src/libc/stdlib/freer.c
 0829a0f8 libc.s _free_r
 0829a2b8 libc.s _malloc_trim_r
+src/libc/stdio/fvwrite.c
 0829a378 libc.s __sfvwrite
+src/libc/stdio/fwalk.c
 0829a5a4 libc.s _fwalk
+src/libc/locale/locale.c
 0829a5e4 libc.s _setlocale_r
 0829a620 libc.s _localeconv_r
 0829a628 libc.s setlocale
 0829a640 libc.s localeconv
+src/libc/stdio/makebuf.c
 0829a650 libc.s __smakebuf
+src/libc/stdlib/mallocr.c
 0829a72c malloc_extend_top
 0829a888 libc.s _malloc_r
+src/libc/stdlib/mbtowc_r.c
 0829ac48 libc.s _mbtowc_r
+libc.a:memchr.o
 0829ac74 libc.s memchr
+libc.a:memmove.o
 0829acf4 libc.s memmove
+libc.a:mlock.o
 0829ad7c libc.s __malloc_lock
 0829ad80 libc.s __malloc_unlock
+src/libc/mprec.c
 0829ad84 libc.s _Balloc
 0829addc libc.s _Bfree
 0829adf4 libc.s _multadd
@@ -16222,14 +16277,20 @@ libc.s
 0829b4dc libc.s _d2b
 0829b5c4 libc.s _ratio
 0829b614 libc.s _mprec_log10
+src/libc/math/s_isinf.c
 0829b654 libc.s isinf
+src/libc/math/s_isnan.c
 0829b678 libc.s isnan
+src/libc/reent/sbrkr.c
 0829b698 libc.s _sbrk_r
+src/libc/stdio/stdio.c
 0829b6c4 libc.s __sread
 0829b6f8 libc.s __swrite
 0829b738 libc.s __sseek
 0829b778 libc.s __sclose
+libc.a:strlen.o
 0829b788 libc.s strlen
+src/libc/arm/syscalls.c
 0829b7cc findslot
 0829b7ec remap_handle
 0829b838 libc.s initialise_monitor_handles
@@ -16255,13 +16316,21 @@ libc.s
 0829bbdc libc.s _raise
 0829bbe0 libc.s _gettimeofday
 0829bc0c libc.s _times
+src/libc/reent/writer.c
 0829bc30 libc.s _write_r
+src/libc/stdlib/callocr.c
 0829bc60 libc.s _calloc_r
+src/libc/reent/closer.c
 0829bcb8 libc.s _close_r
+src/libc/errno/errno.c
 0829bce4 libc.s __errno
+src/libc/reent/fstatr.c
 0829bcf0 libc.s _fstat_r
+src/libc/arm/libcfunc.c
 0829bd1c libc.s abort
 0829bd3c libc.s isatty
 0829bd40 libc.s alarm
+src/libc/reent/lseekr.c
 0829bd44 libc.s _lseek_r
+src/libc/reent/readr.c
 0829bd74 libc.s _read_r

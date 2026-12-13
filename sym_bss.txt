@@ -122,15 +122,10 @@ sPlayerToMewDeltaY:
 	.space 0x2
 sMewDirectionCandidates:
 	.space 0x4
-gUnknown_30012F8:
-	.space 0x40
+	.include "src/m4a_1.o"
 	.include "data/sound_data.o"
 	.include "src/agb_flash.o"
-	.space 0x4
-sLocked:
-	.space 0x2
-gUnknown_3001A78:
-	.space 0x18
-gUnknown_3001A90:
-	.space 0x10
+	.include "src/siirtc.o"
+	.include "*libgcc.a:dp-bit.o"
+	.include "*libgcc.a:fp-bit.o"
 	.include "src/libc/arm/syscalls.o"

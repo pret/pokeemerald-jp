@@ -75,31 +75,7 @@ gEReaderData:
 	.space 0x10
 	.include "m4a.o"
 	.include "agb_flash.o"
-gSTWIStatus:
-	.space 0x8
-gRfuSlotStatusUNI:
-	.space 0x10
-gRfuSlotStatusNI:
-	.space 0x10
-gRfuLinkStatus:
-	.space 0x4
-gUnknown_3007634:
-	.space 0x4
-gUnknown_3007638:
-	.space 0x8
-gRfuSIO32Id:
-	.space 0xc
+	.include "librfu_stwi.o"
+	.include "librfu_rfu.o"
+	.include "librfu_sio32id.o"
 	.include "libc/reent/sbrkr.o"
-	.space 0x7f0
-gUnknown_3007E40:
-	.space 0xc0
-gUnknown_3007F00:
-	.space 0xa0
-gUnknown_3007FA0:
-	.space 0x50
-gUnknown_3007FF0:
-	.space 0x8
-gUnknown_3007FF8:
-	.space 0x4
-gUnknown_3007FFC:
-	.space 0x4

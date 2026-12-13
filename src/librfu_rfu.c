@@ -1,7 +1,11 @@
-#include "global.h"
-#include "librfu.h"
+#include "librfu_ll_private.h"
+#include "librfu_stwi_private.h"
 
-#define LIBRFU_RFU_DATA __attribute__((section(".rodata.librfu_rfu_data"), aligned(1)))
+COMMON_DATA struct RfuSlotStatusUNI *gRfuSlotStatusUNI[RFU_CHILD_MAX] = {0};
+COMMON_DATA struct RfuSlotStatusNI *gRfuSlotStatusNI[RFU_CHILD_MAX] = {0};
+COMMON_DATA struct RfuLinkStatus *gRfuLinkStatus = NULL;
+COMMON_DATA struct RfuStatic *gRfuStatic = NULL;
+COMMON_DATA struct RfuFixed *gRfuFixed = NULL;
 
 struct LLSFStruct
 {
@@ -21,7 +25,7 @@ struct LLSFStruct
     u16 framesMask;
 };
 
-static const struct LLSFStruct llsf_struct[2] LIBRFU_RFU_DATA = {
+static const struct LLSFStruct llsf_struct[2] = {
     [MODE_CHILD] = {
         .frameSize = 2,
         .recvFirstShift = 14,
@@ -59,11 +63,10 @@ static const struct LLSFStruct llsf_struct[2] LIBRFU_RFU_DATA = {
 // JP stores the two SDK signatures in twelve-byte ROM slots.
 #define xstr(s) str(s)
 #define str(s) #s
-static const char version_string[12] LIBRFU_RFU_DATA = "RFU_V" xstr(LIBRFU_VERSION);
-static const char str_checkMbootLL[12] LIBRFU_RFU_DATA = "RFU-MBOOT";
+static const char version_string[12] = "RFU_V" xstr(LIBRFU_VERSION);
+static const char str_checkMbootLL[12] = "RFU-MBOOT";
 #undef xstr
 #undef str
-#undef LIBRFU_RFU_DATA
 
 __attribute__((naked)) u16 rfu_initializeAPI(u32 *APIBuffer, u16 buffByteSize, IntrFunc *sioIntrTable_p, bool8 copyInterruptToRam)
 {
@@ -211,8 +214,8 @@ __attribute__((naked)) u16 rfu_initializeAPI(u32 *APIBuffer, u16 buffByteSize, I
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
         "_08292548: .4byte gRfuLinkStatus\n\t"
-        "_0829254C: .4byte gUnknown_3007634\n\t"
-        "_08292550: .4byte gUnknown_3007638\n\t"
+        "_0829254C: .4byte gRfuStatic\n\t"
+        "_08292550: .4byte gRfuFixed\n\t"
         "_08292554: .4byte gRfuSlotStatusNI\n\t"
         "_08292558: .4byte gRfuSlotStatusUNI\n\t"
         "_0829255C: .4byte sub_0829397C + 1\n\t"
@@ -283,7 +286,7 @@ __attribute__((naked)) void rfu_STC_clearAPIVariables(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_082925D8: .4byte 0x04000208\n\t"
-        "_082925DC: .4byte gUnknown_3007634\n\t"
+        "_082925DC: .4byte gRfuStatic\n\t"
         "_082925E0: .4byte 0x01000014\n\t"
         "_082925E4: .4byte gRfuLinkStatus\n\t"
         "_082925E8: .4byte 0x0100005A\n\t"
@@ -383,7 +386,7 @@ __attribute__((naked)) u8 *rfu_getSTWIRecvBuffer(void)
         "	ldr r0, [r0]\n\t"
         "	bx lr\n\t"
         "	.align 2, 0\n\t"
-        "_08292668: .4byte gUnknown_3007638\n\t"
+        "_08292668: .4byte gRfuFixed\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -417,7 +420,7 @@ __attribute__((naked)) void rfu_setREQCallback(void (*callback)(u16 reqCommandId
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08292690: .4byte gUnknown_3007638\n\t"
+        "_08292690: .4byte gRfuFixed\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -437,7 +440,7 @@ __attribute__((naked)) void rfu_enableREQCallback(void)
         "	orrs r0, r1\n\t"
         "	b _082926B6\n\t"
         "	.align 2, 0\n\t"
-        "_082926A8: .4byte gUnknown_3007634\n\t"
+        "_082926A8: .4byte gRfuStatic\n\t"
         "_082926AC:\n\t"
         "	ldr r0, _082926BC\n\t"
         "	ldr r2, [r0]\n\t"
@@ -449,7 +452,7 @@ __attribute__((naked)) void rfu_enableREQCallback(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_082926BC: .4byte gUnknown_3007634\n\t"
+        "_082926BC: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -485,8 +488,8 @@ __attribute__((naked)) void rfu_STC_REQ_callback(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_082926F4: .4byte rfu_CB_defaultCallback + 1\n\t"
-        "_082926F8: .4byte gUnknown_3007634\n\t"
-        "_082926FC: .4byte gUnknown_3007638\n\t"
+        "_082926F8: .4byte gRfuStatic\n\t"
+        "_082926FC: .4byte gRfuFixed\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -547,8 +550,8 @@ __attribute__((naked)) void rfu_CB_defaultCallback(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08292764: .4byte gUnknown_3007634\n\t"
-        "_08292768: .4byte gUnknown_3007638\n\t"
+        "_08292764: .4byte gRfuStatic\n\t"
+        "_08292768: .4byte gRfuFixed\n\t"
         "_0829276C: .4byte gRfuLinkStatus\n\t"
         ".syntax divided\n\t"
     );
@@ -566,7 +569,7 @@ __attribute__((naked)) u16 rfu_waitREQComplete()
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_08292780: .4byte gUnknown_3007634\n\t"
+        "_08292780: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -603,7 +606,7 @@ __attribute__((naked)) u16 rfu_getRFUStatus(u8 *rfuState)
         "	movs r0, #0x10\n\t"
         "	b _082927CE\n\t"
         "	.align 2, 0\n\t"
-        "_082927B0: .4byte gUnknown_3007638\n\t"
+        "_082927B0: .4byte gRfuFixed\n\t"
         "_082927B4:\n\t"
         "	bl STWI_poll_CommandEnd\n\t"
         "	lsls r0, r0, #0x10\n\t"
@@ -685,7 +688,7 @@ __attribute__((naked)) void sub_082927D4(void)
         "	.align 2, 0\n\t"
         "_08292838: .4byte 0x03000000 + 0xFA\n\t"
         "_0829283C: .4byte gRfuLinkStatus\n\t"
-        "_08292840: .4byte gUnknown_3007634\n\t"
+        "_08292840: .4byte gRfuStatic\n\t"
         "_08292844:\n\t"
         "	movs r0, #1\n\t"
         "_08292846:\n\t"
@@ -919,7 +922,7 @@ __attribute__((naked)) void rfu_REQ_configSystem(u16 availSlotFlag, u8 maxMFrame
         "	b _082929EE\n\t"
         "	.align 2, 0\n\t"
         "_082929CC: .4byte rfu_STC_REQ_callback + 1\n\t"
-        "_082929D0: .4byte gUnknown_3007634\n\t"
+        "_082929D0: .4byte gRfuStatic\n\t"
         "_082929D4:\n\t"
         "	ldr r5, _082929F4\n\t"
         "	ldrh r4, [r5]\n\t"
@@ -939,7 +942,7 @@ __attribute__((naked)) void rfu_REQ_configSystem(u16 availSlotFlag, u8 maxMFrame
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_082929F4: .4byte 0x04000208\n\t"
-        "_082929F8: .4byte gUnknown_3007634\n\t"
+        "_082929F8: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1152,8 +1155,8 @@ __attribute__((naked)) void rfu_REQ_startSearchChild()
         "	b _08292B7E\n\t"
         "	.align 2, 0\n\t"
         "_08292B6C: .4byte rfu_CB_defaultCallback + 1\n\t"
-        "_08292B70: .4byte gUnknown_3007634\n\t"
-        "_08292B74: .4byte gUnknown_3007638\n\t"
+        "_08292B70: .4byte gRfuStatic\n\t"
+        "_08292B74: .4byte gRfuFixed\n\t"
         "_08292B78:\n\t"
         "	movs r0, #0x19\n\t"
         "	bl rfu_STC_REQ_callback\n\t"
@@ -1193,7 +1196,7 @@ __attribute__((naked)) void rfu_CB_startSearchChild(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08292BB8: .4byte gUnknown_3007634\n\t"
+        "_08292BB8: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1327,7 +1330,7 @@ __attribute__((naked)) void rfu_CB_pollAndEndSearchChild(void)
         "	.align 2, 0\n\t"
         "_08292C90: .4byte gRfuLinkStatus\n\t"
         "_08292C94: .4byte rfu_CB_defaultCallback + 1\n\t"
-        "_08292C98: .4byte gUnknown_3007638\n\t"
+        "_08292C98: .4byte gRfuFixed\n\t"
         "_08292C9C:\n\t"
         "	cmp r4, #0x1b\n\t"
         "	bne _08292CB8\n\t"
@@ -1353,7 +1356,7 @@ __attribute__((naked)) void rfu_CB_pollAndEndSearchChild(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08292CC8: .4byte gRfuLinkStatus\n\t"
-        "_08292CCC: .4byte gUnknown_3007634\n\t"
+        "_08292CCC: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -1454,8 +1457,8 @@ __attribute__((naked)) void rfu_STC_readChildList(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08292D80: .4byte gUnknown_3007638\n\t"
-        "_08292D84: .4byte gUnknown_3007634\n\t"
+        "_08292D80: .4byte gRfuFixed\n\t"
+        "_08292D84: .4byte gRfuStatic\n\t"
         "_08292D88: .4byte gRfuLinkStatus\n\t"
         ".syntax divided\n\t"
     );
@@ -1651,7 +1654,7 @@ __attribute__((naked)) void rfu_STC_readParentCandidateList(void)
         "	.align 2, 0\n\t"
         "_08292EB8: .4byte gRfuLinkStatus\n\t"
         "_08292EBC: .4byte 0x01000040\n\t"
-        "_08292EC0: .4byte gUnknown_3007638\n\t"
+        "_08292EC0: .4byte gRfuFixed\n\t"
         "_08292EC4: .4byte 0x00007FFF\n\t"
         "_08292EC8:\n\t"
         "	strb r3, [r4, #3]\n\t"
@@ -1752,7 +1755,7 @@ __attribute__((naked)) void rfu_REQ_startConnectParent(u16 pid)
         "	b _08292F80\n\t"
         "	.align 2, 0\n\t"
         "_08292F6C: .4byte gRfuLinkStatus\n\t"
-        "_08292F70: .4byte gUnknown_3007634\n\t"
+        "_08292F70: .4byte gRfuStatic\n\t"
         "_08292F74: .4byte rfu_STC_REQ_callback + 1\n\t"
         "_08292F78:\n\t"
         "	movs r0, #0x1f\n\t"
@@ -1881,9 +1884,9 @@ __attribute__((naked)) void rfu_CB_pollConnectParent(void)
         "	strb r1, [r0, #8]\n\t"
         "	b _0829307C\n\t"
         "	.align 2, 0\n\t"
-        "_08293058: .4byte gUnknown_3007638\n\t"
+        "_08293058: .4byte gRfuFixed\n\t"
         "_0829305C: .4byte gRfuLinkStatus\n\t"
-        "_08293060: .4byte gUnknown_3007634\n\t"
+        "_08293060: .4byte gRfuStatic\n\t"
         "_08293064: .4byte 0x01000040\n\t"
         "_08293068:\n\t"
         "	adds r0, r4, #0\n\t"
@@ -1953,7 +1956,7 @@ __attribute__((naked)) u16 rfu_getConnectParentStatus(u8 *status, u8 *connectSlo
         "	movs r0, #0x10\n\t"
         "	b _082930EC\n\t"
         "	.align 2, 0\n\t"
-        "_082930DC: .4byte gUnknown_3007638\n\t"
+        "_082930DC: .4byte gRfuFixed\n\t"
         "_082930E0:\n\t"
         "	adds r2, #6\n\t"
         "	ldrb r0, [r2]\n\t"
@@ -1995,8 +1998,8 @@ __attribute__((naked)) void rfu_REQ_endConnectParent()
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_0829311C: .4byte rfu_CB_pollConnectParent + 1\n\t"
-        "_08293120: .4byte gUnknown_3007638\n\t"
-        "_08293124: .4byte gUnknown_3007634\n\t"
+        "_08293120: .4byte gRfuFixed\n\t"
+        "_08293124: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2041,7 +2044,7 @@ __attribute__((naked)) u16 rfu_syncVBlank()
         "	b _08293182\n\t"
         "	.align 2, 0\n\t"
         "_08293170: .4byte gRfuLinkStatus\n\t"
-        "_08293174: .4byte gUnknown_3007634\n\t"
+        "_08293174: .4byte gRfuStatic\n\t"
         "_08293178:\n\t"
         "	cmp r3, #0\n\t"
         "	beq _08293198\n\t"
@@ -2059,7 +2062,7 @@ __attribute__((naked)) u16 rfu_syncVBlank()
         "	ands r0, r1\n\t"
         "	b _082931A2\n\t"
         "	.align 2, 0\n\t"
-        "_08293194: .4byte gUnknown_3007634\n\t"
+        "_08293194: .4byte gRfuStatic\n\t"
         "_08293198:\n\t"
         "	ldr r3, _082931F4\n\t"
         "	ldr r2, [r3]\n\t"
@@ -2109,7 +2112,7 @@ __attribute__((naked)) u16 rfu_syncVBlank()
         "	movs r0, #1\n\t"
         "	b _08293202\n\t"
         "	.align 2, 0\n\t"
-        "_082931F4: .4byte gUnknown_3007634\n\t"
+        "_082931F4: .4byte gRfuStatic\n\t"
         "_082931F8: .4byte gRfuLinkStatus\n\t"
         "_082931FC:\n\t"
         "	subs r0, #1\n\t"
@@ -2215,8 +2218,8 @@ __attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossS
         "	.align 2, 0\n\t"
         "_082932A8: .4byte gRfuLinkStatus\n\t"
         "_082932AC: .4byte gSTWIStatus\n\t"
-        "_082932B0: .4byte gUnknown_3007634\n\t"
-        "_082932B4: .4byte gUnknown_3007638\n\t"
+        "_082932B0: .4byte gRfuStatic\n\t"
+        "_082932B4: .4byte gRfuFixed\n\t"
         "_082932B8:\n\t"
         "	movs r0, #0x9b\n\t"
         "	lsls r0, r0, #1\n\t"
@@ -2305,7 +2308,7 @@ __attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossS
         "	movs r5, #0\n\t"
         "	b _0829337C\n\t"
         "	.align 2, 0\n\t"
-        "_08293364: .4byte gUnknown_3007638\n\t"
+        "_08293364: .4byte gRfuFixed\n\t"
         "_08293368: .4byte gRfuLinkStatus\n\t"
         "_0829336C: .4byte rfu_CB_defaultCallback + 1\n\t"
         "_08293370:\n\t"
@@ -2386,7 +2389,7 @@ __attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossS
         "	strb r2, [r0]\n\t"
         "	b _08293498\n\t"
         "	.align 2, 0\n\t"
-        "_08293404: .4byte gUnknown_3007634\n\t"
+        "_08293404: .4byte gRfuStatic\n\t"
         "_08293408: .4byte gRfuLinkStatus\n\t"
         "_0829340C:\n\t"
         "	bl STWI_send_SystemStatusREQ\n\t"
@@ -2411,7 +2414,7 @@ __attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossS
         "	ldr r0, [sp]\n\t"
         "	b _08293496\n\t"
         "	.align 2, 0\n\t"
-        "_0829343C: .4byte gUnknown_3007638\n\t"
+        "_0829343C: .4byte gRfuFixed\n\t"
         "_08293440:\n\t"
         "	ldr r2, _08293488\n\t"
         "	ldr r1, [r2]\n\t"
@@ -2448,7 +2451,7 @@ __attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossS
         "	strb r0, [r2]\n\t"
         "	b _08293498\n\t"
         "	.align 2, 0\n\t"
-        "_08293488: .4byte gUnknown_3007634\n\t"
+        "_08293488: .4byte gRfuStatic\n\t"
         "_0829348C:\n\t"
         "	ldr r0, [r3]\n\t"
         "	adds r0, #0xa\n\t"
@@ -2508,7 +2511,7 @@ __attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossS
         "	b _0829358A\n\t"
         "	.align 2, 0\n\t"
         "_082934F8: .4byte gRfuLinkStatus\n\t"
-        "_082934FC: .4byte gUnknown_3007634\n\t"
+        "_082934FC: .4byte gRfuStatic\n\t"
         "_08293500:\n\t"
         "	movs r0, #0\n\t"
         "	strb r0, [r4]\n\t"
@@ -2550,8 +2553,8 @@ __attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossS
         "	lsls r0, r0, #0x18\n\t"
         "	b _08293586\n\t"
         "	.align 2, 0\n\t"
-        "_08293550: .4byte gUnknown_3007638\n\t"
-        "_08293554: .4byte gUnknown_3007634\n\t"
+        "_08293550: .4byte gRfuFixed\n\t"
+        "_08293554: .4byte gRfuStatic\n\t"
         "_08293558:\n\t"
         "	adds r2, #4\n\t"
         "	subs r0, r3, #1\n\t"
@@ -2630,9 +2633,9 @@ __attribute__((naked)) u16 rfu_REQBN_watchLink(u16 reqCommandId, u8 *bmLinkLossS
         "	pop {r1}\n\t"
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
-        "_082935E8: .4byte gUnknown_3007634\n\t"
+        "_082935E8: .4byte gRfuStatic\n\t"
         "_082935EC: .4byte gRfuLinkStatus\n\t"
-        "_082935F0: .4byte gUnknown_3007638\n\t"
+        "_082935F0: .4byte gRfuFixed\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2732,7 +2735,7 @@ __attribute__((naked)) void rfu_STC_removeLinkData(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_082936A4: .4byte gUnknown_3007634\n\t"
+        "_082936A4: .4byte gRfuStatic\n\t"
         "_082936A8: .4byte gRfuLinkStatus\n\t"
         "_082936AC: .4byte 0x00FF00FF\n\t"
         "_082936B0: .4byte 0x01000010\n\t"
@@ -2779,7 +2782,7 @@ __attribute__((naked)) void rfu_REQ_disconnect(u8 bmDisconnectSlot)
         "	b _08293738\n\t"
         "	.align 2, 0\n\t"
         "_082936F8: .4byte gRfuLinkStatus\n\t"
-        "_082936FC: .4byte gUnknown_3007634\n\t"
+        "_082936FC: .4byte gRfuStatic\n\t"
         "_08293700:\n\t"
         "	ldr r0, [r3]\n\t"
         "	ldrb r0, [r0, #9]\n\t"
@@ -2921,8 +2924,8 @@ __attribute__((naked)) void rfu_CB_disconnect(void)
         "	.align 2, 0\n\t"
         "_08293814: .4byte gRfuLinkStatus\n\t"
         "_08293818: .4byte rfu_CB_defaultCallback\n\t"
-        "_0829381C: .4byte gUnknown_3007638\n\t"
-        "_08293820: .4byte gUnknown_3007634\n\t"
+        "_0829381C: .4byte gRfuFixed\n\t"
+        "_08293820: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2971,7 +2974,7 @@ __attribute__((naked)) void rfu_REQ_CHILD_startConnectRecovery(u8 bmRecoverySlot
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08293874: .4byte gUnknown_3007634\n\t"
+        "_08293874: .4byte gRfuStatic\n\t"
         "_08293878: .4byte rfu_STC_REQ_callback\n\t"
         "_0829387C: .4byte gRfuLinkStatus\n\t"
         ".syntax divided\n\t"
@@ -3076,8 +3079,8 @@ __attribute__((naked)) void rfu_CB_CHILD_pollConnectRecovery(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0829392C: .4byte gUnknown_3007638\n\t"
-        "_08293930: .4byte gUnknown_3007634\n\t"
+        "_0829392C: .4byte gRfuFixed\n\t"
+        "_08293930: .4byte gRfuStatic\n\t"
         "_08293934: .4byte gRfuLinkStatus\n\t"
         ".syntax divided\n\t"
     );
@@ -3104,7 +3107,7 @@ __attribute__((naked)) u16 rfu_CHILD_getConnectRecoveryStatus(u8 *status)
         "	movs r0, #0x10\n\t"
         "	b _08293962\n\t"
         "	.align 2, 0\n\t"
-        "_08293958: .4byte gUnknown_3007638\n\t"
+        "_08293958: .4byte gRfuFixed\n\t"
         "_0829395C:\n\t"
         "	ldrb r0, [r1, #4]\n\t"
         "	strb r0, [r2]\n\t"
@@ -3307,7 +3310,7 @@ __attribute__((naked)) void rfu_clearAllSlot()
         "_08293AA0: .4byte gRfuSlotStatusUNI\n\t"
         "_08293AA4: .4byte 0x0100000A\n\t"
         "_08293AA8: .4byte gRfuLinkStatus\n\t"
-        "_08293AAC: .4byte gUnknown_3007634\n\t"
+        "_08293AAC: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3345,7 +3348,7 @@ __attribute__((naked)) void rfu_STC_releaseFrame(void)
         "	strb r0, [r1, #0xf]\n\t"
         "	b _08293B10\n\t"
         "	.align 2, 0\n\t"
-        "_08293AE8: .4byte gUnknown_3007634\n\t"
+        "_08293AE8: .4byte gRfuStatic\n\t"
         "_08293AEC: .4byte gRfuLinkStatus\n\t"
         "_08293AF0:\n\t"
         "	ldr r6, _08293B18\n\t"
@@ -3543,7 +3546,7 @@ __attribute__((naked)) u16 rfu_clearSlot(u8 connTypeFlag, u8 slotStatusIndex)
         "_08293C50: .4byte gRfuLinkStatus\n\t"
         "_08293C54: .4byte 0x0100001A\n\t"
         "_08293C58: .4byte gRfuSlotStatusUNI\n\t"
-        "_08293C5C: .4byte gUnknown_3007634\n\t"
+        "_08293C5C: .4byte gRfuStatic\n\t"
         "_08293C60:\n\t"
         "	ldr r2, _08293CC4\n\t"
         "	ldr r1, [r2]\n\t"
@@ -4495,7 +4498,7 @@ __attribute__((naked)) void rfu_REQ_sendData(bool8 clockChangeFlag)
         "	b _082942F6\n\t"
         "	.align 2, 0\n\t"
         "_082942E8: .4byte gRfuLinkStatus\n\t"
-        "_082942EC: .4byte gUnknown_3007634\n\t"
+        "_082942EC: .4byte gRfuStatic\n\t"
         "_082942F0:\n\t"
         "	ldrb r0, [r1, #7]\n\t"
         "	adds r0, #1\n\t"
@@ -4527,7 +4530,7 @@ __attribute__((naked)) void rfu_REQ_sendData(bool8 clockChangeFlag)
         "	bl STWI_send_DataTxREQ\n\t"
         "	b _082943D6\n\t"
         "	.align 2, 0\n\t"
-        "_0829432C: .4byte gUnknown_3007638\n\t"
+        "_0829432C: .4byte gRfuFixed\n\t"
         "_08294330: .4byte sub_08294488\n\t"
         "_08294334:\n\t"
         "	ldr r0, [r4]\n\t"
@@ -4563,8 +4566,8 @@ __attribute__((naked)) void rfu_REQ_sendData(bool8 clockChangeFlag)
         "	b _082943D6\n\t"
         "	.align 2, 0\n\t"
         "_08294378: .4byte rfu_CB_sendData\n\t"
-        "_0829437C: .4byte gUnknown_3007638\n\t"
-        "_08294380: .4byte gUnknown_3007634\n\t"
+        "_0829437C: .4byte gRfuFixed\n\t"
+        "_08294380: .4byte gRfuStatic\n\t"
         "_08294384:\n\t"
         "	ldr r0, _082943BC\n\t"
         "	ldr r0, [r0]\n\t"
@@ -4593,8 +4596,8 @@ __attribute__((naked)) void rfu_REQ_sendData(bool8 clockChangeFlag)
         "	bl _call_via_r1\n\t"
         "	b _082943D6\n\t"
         "	.align 2, 0\n\t"
-        "_082943BC: .4byte gUnknown_3007638\n\t"
-        "_082943C0: .4byte gUnknown_3007634\n\t"
+        "_082943BC: .4byte gRfuFixed\n\t"
+        "_082943C0: .4byte gRfuStatic\n\t"
         "_082943C4: .4byte gRfuLinkStatus\n\t"
         "_082943C8: .4byte gSTWIStatus\n\t"
         "_082943CC:\n\t"
@@ -4830,7 +4833,7 @@ __attribute__((naked)) void rfu_constructSendLLFrame(void)
         "	b _0829457C\n\t"
         "	.align 2, 0\n\t"
         "_0829455C: .4byte gRfuLinkStatus\n\t"
-        "_08294560: .4byte gUnknown_3007638\n\t"
+        "_08294560: .4byte gRfuFixed\n\t"
         "_08294564: .4byte 0x00008024\n\t"
         "_08294568: .4byte gRfuSlotStatusNI\n\t"
         "_0829456C: .4byte gRfuSlotStatusUNI\n\t"
@@ -4895,9 +4898,9 @@ __attribute__((naked)) void rfu_constructSendLLFrame(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_082945DC: .4byte gUnknown_3007634\n\t"
+        "_082945DC: .4byte gRfuStatic\n\t"
         "_082945E0: .4byte gRfuLinkStatus\n\t"
-        "_082945E4: .4byte gUnknown_3007638\n\t"
+        "_082945E4: .4byte gRfuFixed\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5116,7 +5119,7 @@ __attribute__((naked)) void rfu_STC_NI_constructLLSF(void)
         "	b _0829478E\n\t"
         "	.align 2, 0\n\t"
         "_08294774: .4byte gRfuLinkStatus\n\t"
-        "_08294778: .4byte gUnknown_3007638\n\t"
+        "_08294778: .4byte gRfuFixed\n\t"
         "_0829477C: .4byte 0x00008022\n\t"
         "_08294780:\n\t"
         "	movs r0, #1\n\t"
@@ -5236,7 +5239,7 @@ __attribute__((naked)) void rfu_STC_UNI_constructLLSF(void)
         "	.align 2, 0\n\t"
         "_0829484C: .4byte gRfuLinkStatus\n\t"
         "_08294850: .4byte llsf_struct\n\t"
-        "_08294854: .4byte gUnknown_3007638\n\t"
+        "_08294854: .4byte gRfuFixed\n\t"
         "_08294858:\n\t"
         "	movs r0, #0x10\n\t"
         "	mov r1, r8\n\t"
@@ -5292,7 +5295,7 @@ __attribute__((naked)) void rfu_REQ_recvData()
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_082948B0: .4byte gRfuLinkStatus\n\t"
-        "_082948B4: .4byte gUnknown_3007634\n\t"
+        "_082948B4: .4byte gRfuStatic\n\t"
         "_082948B8: .4byte rfu_CB_recvData\n\t"
         ".syntax divided\n\t"
     );
@@ -5332,8 +5335,8 @@ __attribute__((naked)) void rfu_CB_recvData(void)
         "	bl rfu_STC_PARENT_analyzeRecvPacket\n\t"
         "	b _08294908\n\t"
         "	.align 2, 0\n\t"
-        "_082948F8: .4byte gUnknown_3007638\n\t"
-        "_082948FC: .4byte gUnknown_3007634\n\t"
+        "_082948F8: .4byte gRfuFixed\n\t"
+        "_082948FC: .4byte gRfuStatic\n\t"
         "_08294900: .4byte gRfuLinkStatus\n\t"
         "_08294904:\n\t"
         "	bl rfu_STC_CHILD_analyzeRecvPacket\n\t"
@@ -5415,7 +5418,7 @@ __attribute__((naked)) void rfu_CB_recvData(void)
         "_08294998: .4byte 0x00008043\n\t"
         "_0829499C: .4byte gRfuLinkStatus\n\t"
         "_082949A0: .4byte gRfuSlotStatusNI\n\t"
-        "_082949A4: .4byte gUnknown_3007634\n\t"
+        "_082949A4: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5501,8 +5504,8 @@ __attribute__((naked)) void rfu_STC_PARENT_analyzeRecvPacket(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08294A38: .4byte gUnknown_3007638\n\t"
-        "_08294A3C: .4byte gUnknown_3007634\n\t"
+        "_08294A38: .4byte gRfuFixed\n\t"
+        "_08294A3C: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5553,8 +5556,8 @@ __attribute__((naked)) void rfu_STC_CHILD_analyzeRecvPacket(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_08294A90: .4byte gUnknown_3007638\n\t"
-        "_08294A94: .4byte gUnknown_3007634\n\t"
+        "_08294A90: .4byte gRfuFixed\n\t"
+        "_08294A94: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -5949,8 +5952,8 @@ __attribute__((naked)) void rfu_STC_UNI_receive(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_08294D84: .4byte 0x00008042\n\t"
-        "_08294D88: .4byte gUnknown_3007638\n\t"
-        "_08294D8C: .4byte gUnknown_3007634\n\t"
+        "_08294D88: .4byte gRfuFixed\n\t"
+        "_08294D8C: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -6205,7 +6208,7 @@ __attribute__((naked)) void rfu_STC_NI_receive_Sender(void)
         "_08294F68: .4byte 0x80230000\n\t"
         "_08294F6C: .4byte 0x00008020\n\t"
         "_08294F70: .4byte 0x04000208\n\t"
-        "_08294F74: .4byte gUnknown_3007634\n\t"
+        "_08294F74: .4byte gRfuStatic\n\t"
         "_08294F78: .4byte gRfuSlotStatusNI\n\t"
         ".syntax divided\n\t"
     );
@@ -6265,7 +6268,7 @@ __attribute__((naked)) void rfu_STC_NI_receive_Receiver(void)
         "	b _08295032\n\t"
         "	.align 2, 0\n\t"
         "_08294FDC: .4byte gRfuSlotStatusNI\n\t"
-        "_08294FE0: .4byte gUnknown_3007634\n\t"
+        "_08294FE0: .4byte gRfuStatic\n\t"
         "_08294FE4: .4byte 0x00008042\n\t"
         "_08294FE8: .4byte 0x00008043\n\t"
         "_08294FEC:\n\t"
@@ -6397,10 +6400,10 @@ __attribute__((naked)) void rfu_STC_NI_receive_Receiver(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_082950E4: .4byte 0x00008041\n\t"
-        "_082950E8: .4byte gUnknown_3007638\n\t"
+        "_082950E8: .4byte gRfuFixed\n\t"
         "_082950EC: .4byte 0x00008042\n\t"
         "_082950F0: .4byte 0x04000208\n\t"
-        "_082950F4: .4byte gUnknown_3007634\n\t"
+        "_082950F4: .4byte gRfuStatic\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -6456,7 +6459,7 @@ __attribute__((naked)) void rfu_STC_NI_initSlot_asRecvControllData(void)
         "	b _0829517E\n\t"
         "	.align 2, 0\n\t"
         "_08295150: .4byte 0x00000702\n\t"
-        "_08295154: .4byte gUnknown_3007634\n\t"
+        "_08295154: .4byte gRfuStatic\n\t"
         "_08295158:\n\t"
         "	strh r3, [r2, #0x18]\n\t"
         "	ldrb r0, [r1]\n\t"
@@ -6544,7 +6547,7 @@ __attribute__((naked)) void rfu_STC_NI_initSlot_asRecvDataEntity(void)
         "	b _08295234\n\t"
         "	.align 2, 0\n\t"
         "_082951F0: .4byte gRfuSlotStatusNI\n\t"
-        "_082951F4: .4byte gUnknown_3007634\n\t"
+        "_082951F4: .4byte gRfuStatic\n\t"
         "_082951F8: .4byte gRfuLinkStatus\n\t"
         "_082951FC: .4byte 0x00000701\n\t"
         "_08295200:\n\t"
@@ -6667,7 +6670,7 @@ __attribute__((naked)) void rfu_NI_checkCommFailCounter(void)
         "	.align 2, 0\n\t"
         "_082952CC: .4byte gRfuLinkStatus\n\t"
         "_082952D0: .4byte 0x04000208\n\t"
-        "_082952D4: .4byte gUnknown_3007634\n\t"
+        "_082952D4: .4byte gRfuStatic\n\t"
         "_082952D8: .4byte gRfuSlotStatusNI\n\t"
         ".syntax divided\n\t"
     );
