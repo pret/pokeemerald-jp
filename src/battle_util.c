@@ -2707,11 +2707,11 @@ u8 AbilityBattleEffects(u8 caseID, u8 battler, u8 ability, u8 special, u16 moveA
     else
         pokeDef = &gEnemyParty[gBattlerPartyIndexes[gBattlerTarget]];
 
-    speciesAtk = GetMonData2(pokeAtk, MON_DATA_SPECIES);
-    pidAtk = GetMonData2(pokeAtk, MON_DATA_PERSONALITY);
+    speciesAtk = GetMonData(pokeAtk, MON_DATA_SPECIES);
+    pidAtk = GetMonData(pokeAtk, MON_DATA_PERSONALITY);
 
-    speciesDef = GetMonData2(pokeDef, MON_DATA_SPECIES);
-    pidDef = GetMonData2(pokeDef, MON_DATA_PERSONALITY);
+    speciesDef = GetMonData(pokeDef, MON_DATA_SPECIES);
+    pidDef = GetMonData(pokeDef, MON_DATA_PERSONALITY);
 
     if (!(gBattleTypeFlags & BATTLE_TYPE_SAFARI)) // Why isn't that check done at the beginning?
     {
@@ -3600,9 +3600,9 @@ u8 ItemBattleEffects(u8 caseID, u8 battler, bool8 moveTurn)
                         mon = &gEnemyParty[gBattlerPartyIndexes[battler]];
                     for (i = 0; i < MAX_MON_MOVES; i++)
                     {
-                        move = GetMonData2(mon, MON_DATA_MOVE1 + i);
-                        changedPP = GetMonData2(mon, MON_DATA_PP1 + i);
-                        ppBonuses = GetMonData2(mon, MON_DATA_PP_BONUSES);
+                        move = GetMonData(mon, MON_DATA_MOVE1 + i);
+                        changedPP = GetMonData(mon, MON_DATA_PP1 + i);
+                        ppBonuses = GetMonData(mon, MON_DATA_PP_BONUSES);
                         if (move && changedPP == 0)
                             break;
                     }

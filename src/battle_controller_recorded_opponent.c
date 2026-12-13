@@ -29,8 +29,6 @@
 #include "constants/songs.h"
 #include "constants/trainers.h"
 
-#undef GetMonData
-#define GetMonData GetMonData3
 #define RecordedOpponentDummy sub_08186214
 #define CompleteOnBattlerSpriteCallbackDummy sub_08186284
 #define FreeTrainerSpriteAfterSlide sub_081862F4

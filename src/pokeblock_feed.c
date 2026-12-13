@@ -733,15 +733,15 @@ bool8 LoadMonAndSceneGfx(struct Pokemon *mon)
     switch (sPokeblockFeed->loadGfxState)
     {
     case 0:
-        species = GetMonData3(mon, 0x41);
-        personality = GetMonData3(mon, 0);
+        species = GetMonData(mon, 0x41);
+        personality = GetMonData(mon, 0);
         HandleLoadSpecialPokePic_2(&gMonFrontPicTable[species], gMonSpritesGfxPtr->sprites.ptr[1], species, personality);
         sPokeblockFeed->loadGfxState++;
         break;
     case 1:
-        species = GetMonData3(mon, 0x41);
-        personality = GetMonData3(mon, 0);
-        trainerId = GetMonData3(mon, 1);
+        species = GetMonData(mon, 0x41);
+        personality = GetMonData(mon, 0);
+        trainerId = GetMonData(mon, 1);
         palette = GetMonSpritePalStructFromOtIdPersonality(species, trainerId, personality);
         LoadCompressedSpritePalette(palette);
         SetMultiuseSpriteTemplateToPokemon(palette->tag, 1);
@@ -905,7 +905,7 @@ void Task_PaletteFadeToReturn(u8 taskId)
 
 u8 CreateMonSprite(struct Pokemon *mon)
 {
-    u16 species = GetMonData3(mon, 0x41);
+    u16 species = GetMonData(mon, 0x41);
     u8 spriteId = CreateSprite(&gMultiuseSpriteTemplate, 48, 80, 2);
 
     sPokeblockFeed->species = species;

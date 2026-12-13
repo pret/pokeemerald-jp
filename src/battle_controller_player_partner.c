@@ -27,8 +27,6 @@
 #include "constants/songs.h"
 #include "constants/trainers.h"
 
-#undef GetMonData
-#define GetMonData GetMonData3
 #define InitAndRunAnimFastLinearTranslation StartAnimLinearTranslation
 
 extern void StartHealthboxSlideIn(u8 battler);

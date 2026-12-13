@@ -628,7 +628,7 @@ __attribute__((naked)) void ShowPokemonSummaryScreen(u8 mode, void *mons, u8 mon
         "	adds r0, r0, r2\n\t"
         "	strb r1, [r0]\n\t"
         "	movs r0, #0xff\n\t"
-        "	bl SummaryScreen_SetUnknownTaskId\n\t"
+        "	bl SummaryScreen_SetAnimDelayTaskId\n\t"
         "	ldr r0, _081BF3C4\n\t"
         "	ldr r0, [r0]\n\t"
         "	cmp r0, #0\n\t"
@@ -10575,7 +10575,7 @@ __attribute__((naked)) void SpriteCB_Pokemon(void)
     );
 }
 
-__attribute__((naked)) void SummaryScreen_SetUnknownTaskId(void)
+__attribute__((naked)) void SummaryScreen_SetAnimDelayTaskId(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

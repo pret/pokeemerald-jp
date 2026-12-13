@@ -393,7 +393,7 @@ u8 *CopyConditionMonNameGender(u8 *str, u16 listId, bool8 skipPadding)
     species = GetBoxOrPartyMonData(boxId, monId, MON_DATA_SPECIES, NULL);
     if (boxId == TOTAL_BOXES_COUNT)
     {
-        level = GetMonData3(&gPlayerParty[monId], MON_DATA_LEVEL);
+        level = GetMonData(&gPlayerParty[monId], MON_DATA_LEVEL);
         gender = GetMonGender(&gPlayerParty[monId]);
     }
     else

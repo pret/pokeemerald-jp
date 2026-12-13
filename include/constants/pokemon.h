@@ -93,6 +93,9 @@
 // Shiny odds
 #define SHINY_ODDS 8 // Actual probability is SHINY_ODDS/65536
 
+// Number of bits used to store each contest ribbon (the highest rank achieved)
+#define CONTEST_RIBBON_BITS 3
+
 // Ribbon IDs used by TV and Pokénav
 #define CHAMPION_RIBBON       0
 #define COOL_RIBBON_NORMAL    1
@@ -166,8 +169,6 @@
 
 #define MAX_LEVEL_UP_MOVES       20
 
-#define MON_MALE       0x00
-#define MON_FEMALE     0xFE
 #define MON_MALE       0x00
 #define MON_FEMALE     0xFE
 #define MON_GENDERLESS 0xFF

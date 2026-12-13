@@ -1635,17 +1635,17 @@ u16 GetWeekCount(void)
 u8 GetLeadMonFriendshipScore(void)
 {
     struct Pokemon *pokemon = &gPlayerParty[GetLeadMonIndex()];
-    if (GetMonData3(pokemon, MON_DATA_FRIENDSHIP) == MAX_FRIENDSHIP)
+    if (GetMonData(pokemon, MON_DATA_FRIENDSHIP) == MAX_FRIENDSHIP)
         return FRIENDSHIP_MAX;
-    if (GetMonData3(pokemon, MON_DATA_FRIENDSHIP) >= 200)
+    if (GetMonData(pokemon, MON_DATA_FRIENDSHIP) >= 200)
         return FRIENDSHIP_200_TO_254;
-    if (GetMonData3(pokemon, MON_DATA_FRIENDSHIP) >= 150)
+    if (GetMonData(pokemon, MON_DATA_FRIENDSHIP) >= 150)
         return FRIENDSHIP_150_TO_199;
-    if (GetMonData3(pokemon, MON_DATA_FRIENDSHIP) >= 100)
+    if (GetMonData(pokemon, MON_DATA_FRIENDSHIP) >= 100)
         return FRIENDSHIP_100_TO_149;
-    if (GetMonData3(pokemon, MON_DATA_FRIENDSHIP) >= 50)
+    if (GetMonData(pokemon, MON_DATA_FRIENDSHIP) >= 50)
         return FRIENDSHIP_50_TO_99;
-    if (GetMonData3(pokemon, MON_DATA_FRIENDSHIP) >= 1)
+    if (GetMonData(pokemon, MON_DATA_FRIENDSHIP) >= 1)
         return FRIENDSHIP_1_TO_49;
 
     return FRIENDSHIP_NONE;
@@ -1861,7 +1861,7 @@ void ResetTrickHouseNuggetFlag(void)
 
 bool8 CheckLeadMonCool(void)
 {
-    if (GetMonData3(&gPlayerParty[GetLeadMonIndex()], MON_DATA_COOL) < 200)
+    if (GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_COOL) < 200)
         return FALSE;
 
     return TRUE;
@@ -1869,7 +1869,7 @@ bool8 CheckLeadMonCool(void)
 
 bool8 CheckLeadMonBeauty(void)
 {
-    if (GetMonData3(&gPlayerParty[GetLeadMonIndex()], MON_DATA_BEAUTY) < 200)
+    if (GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_BEAUTY) < 200)
         return FALSE;
 
     return TRUE;
@@ -1877,7 +1877,7 @@ bool8 CheckLeadMonBeauty(void)
 
 bool8 CheckLeadMonCute(void)
 {
-    if (GetMonData3(&gPlayerParty[GetLeadMonIndex()], MON_DATA_CUTE) < 200)
+    if (GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_CUTE) < 200)
         return FALSE;
 
     return TRUE;
@@ -1885,7 +1885,7 @@ bool8 CheckLeadMonCute(void)
 
 bool8 CheckLeadMonSmart(void)
 {
-    if (GetMonData3(&gPlayerParty[GetLeadMonIndex()], MON_DATA_SMART) < 200)
+    if (GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_SMART) < 200)
         return FALSE;
 
     return TRUE;
@@ -1893,7 +1893,7 @@ bool8 CheckLeadMonSmart(void)
 
 bool8 CheckLeadMonTough(void)
 {
-    if (GetMonData3(&gPlayerParty[GetLeadMonIndex()], MON_DATA_TOUGH) < 200)
+    if (GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_TOUGH) < 200)
         return FALSE;
 
     return TRUE;
@@ -1907,9 +1907,9 @@ void IsGrassTypeInParty(void)
     for (i = 0; i < PARTY_SIZE; i++)
     {
         pokemon = &gPlayerParty[i];
-        if (GetMonData3(pokemon, MON_DATA_SANITY_HAS_SPECIES) && !GetMonData3(pokemon, MON_DATA_IS_EGG))
+        if (GetMonData(pokemon, MON_DATA_SANITY_HAS_SPECIES) && !GetMonData(pokemon, MON_DATA_IS_EGG))
         {
-            species = GetMonData3(pokemon, MON_DATA_SPECIES);
+            species = GetMonData(pokemon, MON_DATA_SPECIES);
             if (gSpeciesInfo[species].types[0] == TYPE_GRASS || gSpeciesInfo[species].types[1] == TYPE_GRASS)
             {
                 gSpecialVar_Result = TRUE;
@@ -2107,7 +2107,7 @@ bool8 FoundAbandonedShipRoom6Key(void)
 
 bool8 LeadMonHasEffortRibbon(void)
 {
-    return GetMonData3(&gPlayerParty[GetLeadMonIndex()], MON_DATA_EFFORT_RIBBON, NULL);
+    return GetMonData(&gPlayerParty[GetLeadMonIndex()], MON_DATA_EFFORT_RIBBON, NULL);
 }
 
 void GiveLeadMonEffortRibbon(void)
@@ -2219,7 +2219,7 @@ bool8 IsStarterInParty(void)
     u8 partyCount = CalculatePlayerPartyCount();
     for (i = 0; i < partyCount; i++)
     {
-        if (GetMonData3(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) == starter)
+        if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) == starter)
             return TRUE;
     }
     return FALSE;
@@ -2377,8 +2377,8 @@ u8 GetLeadMonIndex(void)
     u8 partyCount = CalculatePlayerPartyCount();
     for (i = 0; i < partyCount; i++)
     {
-        if (GetMonData3(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) != SPECIES_EGG
-         && GetMonData3(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) != 0)
+        if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) != SPECIES_EGG
+         && GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) != 0)
             return i;
     }
     return 0; // Shouldn't happen
@@ -2386,7 +2386,7 @@ u8 GetLeadMonIndex(void)
 
 u16 ScriptGetPartyMonSpecies(void)
 {
-    return GetMonData3(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_SPECIES_OR_EGG, NULL);
+    return GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_SPECIES_OR_EGG, NULL);
 }
 
 // Removed for Emerald
@@ -2410,7 +2410,7 @@ u16 SetPacifidlogTMReceivedDay(void)
 
 bool8 MonOTNameNotPlayer(void)
 {
-    GetMonData3(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_OT_NAME, gStringVar1);
+    GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_OT_NAME, gStringVar1);
 
     if (!StringCompare(gSaveBlock2Ptr->playerName, gStringVar1))
         return FALSE;
@@ -2534,7 +2534,7 @@ bool8 IsBadEggInParty(void)
 
     for (i = 0; i < partyCount; i++)
     {
-        if (GetMonData3(&gPlayerParty[i], MON_DATA_SANITY_IS_BAD_EGG) == TRUE)
+        if (GetMonData(&gPlayerParty[i], MON_DATA_SANITY_IS_BAD_EGG) == TRUE)
             return TRUE;
     }
 
@@ -5633,7 +5633,7 @@ __attribute__((naked)) void SetDeoxysRockPalette(void)
     );
 }
 
-__attribute__((naked)) void set_unknown_box_id(void)
+__attribute__((naked)) void SetPCBoxToSendMon(u8 boxId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5706,7 +5706,7 @@ __attribute__((naked)) void sub_0813B298(void)
         "	bl VarGet\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
-        "	bl set_unknown_box_id\n\t"
+        "	bl SetPCBoxToSendMon\n\t"
         "	bl StorageGetCurrentBox\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r4, r0, #0x18\n\t"
@@ -5721,7 +5721,7 @@ __attribute__((naked)) void sub_0813B298(void)
         "	bl GetBoxedMonPtr\n\t"
         "	movs r1, #0xb\n\t"
         "	movs r2, #0\n\t"
-        "	bl GetBoxMonData\n\t"
+        "	bl GetBoxMonData3\n\t"
         "	cmp r0, #0\n\t"
         "	bne _0813B2F8\n\t"
         "	bl GetPCBoxToSendMon\n\t"

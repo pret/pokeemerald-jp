@@ -321,21 +321,21 @@ static void CreatedHatchedMon(struct Pokemon *egg, struct Pokemon *temp)
     u16 moves[MAX_MON_MOVES];
     u32 ivs[NUM_STATS];
 
-    species = GetMonData3(egg, MON_DATA_SPECIES);
+    species = GetMonData(egg, MON_DATA_SPECIES);
 
     for (i = 0; i < MAX_MON_MOVES; i++)
-        moves[i] = GetMonData3(egg, MON_DATA_MOVE1 + i);
+        moves[i] = GetMonData(egg, MON_DATA_MOVE1 + i);
 
-    personality = GetMonData3(egg, MON_DATA_PERSONALITY);
+    personality = GetMonData(egg, MON_DATA_PERSONALITY);
 
     for (i = 0; i < NUM_STATS; i++)
-        ivs[i] = GetMonData3(egg, MON_DATA_HP_IV + i);
+        ivs[i] = GetMonData(egg, MON_DATA_HP_IV + i);
 
-    language = GetMonData3(egg, MON_DATA_LANGUAGE);
-    gameMet = GetMonData3(egg, MON_DATA_MET_GAME);
-    markings = GetMonData3(egg, MON_DATA_MARKINGS);
-    pokerus = GetMonData3(egg, MON_DATA_POKERUS);
-    isModernFatefulEncounter = GetMonData3(egg, MON_DATA_MODERN_FATEFUL_ENCOUNTER);
+    language = GetMonData(egg, MON_DATA_LANGUAGE);
+    gameMet = GetMonData(egg, MON_DATA_MET_GAME);
+    markings = GetMonData(egg, MON_DATA_MARKINGS);
+    pokerus = GetMonData(egg, MON_DATA_POKERUS);
+    isModernFatefulEncounter = GetMonData(egg, MON_DATA_MODERN_FATEFUL_ENCOUNTER);
 
     CreateMon(temp, species, EGG_HATCH_LEVEL, USE_RANDOM_IVS, TRUE, personality, OT_ID_PLAYER_ID, 0);
 
@@ -372,7 +372,7 @@ static void AddHatchedMonToParty(u8 id)
     CreatedHatchedMon(mon, &gEnemyParty[0]);
     SetMonData(mon, MON_DATA_IS_EGG, &isEgg);
 
-    species = GetMonData3(mon, MON_DATA_SPECIES);
+    species = GetMonData(mon, MON_DATA_SPECIES);
     GetSpeciesName(name, species);
     SetMonData(mon, MON_DATA_NICKNAME, name);
 
@@ -443,8 +443,8 @@ static u8 EggHatchCreateMonSprite(u8 useAlt, u8 state, u8 partyId, u16 *speciesL
     {
     case 0:
         {
-            u16 species = GetMonData3(mon, MON_DATA_SPECIES);
-            u32 pid = GetMonData3(mon, MON_DATA_PERSONALITY);
+            u16 species = GetMonData(mon, MON_DATA_SPECIES);
+            u32 pid = GetMonData(mon, MON_DATA_PERSONALITY);
             HandleLoadSpecialPokePic_DontHandleDeoxys(&gMonFrontPicTable[species],
                                                       gMonSpritesGfxPtr->sprites.ptr[(useAlt * 2) + B_POSITION_OPPONENT_LEFT],
                                                       species, pid);
@@ -639,7 +639,7 @@ static void CB2_EggHatch_1(void)
     case 3:
         if (gSprites[sEggHatchData->eggSpriteId].callback == SpriteCallbackDummy)
         {
-            species = GetMonData3(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_SPECIES);
+            species = GetMonData(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_SPECIES);
             DoMonFrontSpriteAnimation(&gSprites[sEggHatchData->monSpriteId], species, FALSE, 1);
             sEggHatchData->state++;
         }
@@ -684,9 +684,9 @@ static void CB2_EggHatch_1(void)
         {
         case 0:
             GetMonNickname2(&gPlayerParty[sEggHatchData->eggPartyId], gStringVar3);
-            species = GetMonData3(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_SPECIES);
+            species = GetMonData(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_SPECIES);
             gender = GetMonGender(&gPlayerParty[sEggHatchData->eggPartyId]);
-            personality = GetMonData3(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_PERSONALITY, NULL);
+            personality = GetMonData(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_PERSONALITY, NULL);
             DoNamingScreen(NAMING_SCREEN_NICKNAME, gStringVar3, species, gender, personality, EggHatchSetMonNickname);
             break;
         case 1:
@@ -775,7 +775,7 @@ static void SpriteCB_Egg_2(struct Sprite *sprite)
             u16 UNUSED species;
             sprite->callback = SpriteCB_Egg_3;
             sprite->sTimer = 0;
-            species = GetMonData3(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_SPECIES);
+            species = GetMonData(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_SPECIES);
             gSprites[sEggHatchData->monSpriteId].x2 = 0;
             gSprites[sEggHatchData->monSpriteId].y2 = 0;
         }
@@ -910,7 +910,7 @@ u8 GetEggStepsToSubtract(void)
 
     for (count = CalculatePlayerPartyCount(), i = 0; i < count; i++)
     {
-        if (!GetMonData3(&gPlayerParty[i], MON_DATA_SANITY_IS_EGG))
+        if (!GetMonData(&gPlayerParty[i], MON_DATA_SANITY_IS_EGG))
         {
             u8 ability = GetMonAbility(&gPlayerParty[i]);
 

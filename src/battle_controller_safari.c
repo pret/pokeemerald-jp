@@ -525,7 +525,7 @@ void SafariHandlePlayFanfareOrBGM(void)
 
 void SafariHandleFaintingCry(void)
 {
-    u16 species = GetMonData3(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_SPECIES);
+    u16 species = GetMonData(&gPlayerParty[gBattlerPartyIndexes[gActiveBattler]], MON_DATA_SPECIES);
 
     PlayCry_Normal(species, 25);
     SafariBufferExecCompleted();

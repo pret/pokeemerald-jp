@@ -1,16 +1,43 @@
 #include "global.h"
-#include "constants/rgb.h"
-#include "palette.h"
-#include "sprite.h"
 #include "util.h"
-
+#include "sprite.h"
+#include "palette.h"
+#include "constants/rgb.h"
 
 const u32 gBitTable[] =
 {
-    0x00000001, 0x00000002, 0x00000004, 0x00000008, 0x00000010, 0x00000020, 0x00000040, 0x00000080,
-    0x00000100, 0x00000200, 0x00000400, 0x00000800, 0x00001000, 0x00002000, 0x00004000, 0x00008000,
-    0x00010000, 0x00020000, 0x00040000, 0x00080000, 0x00100000, 0x00200000, 0x00400000, 0x00800000,
-    0x01000000, 0x02000000, 0x04000000, 0x08000000, 0x10000000, 0x20000000, 0x40000000, 0x80000000
+    1 << 0,
+    1 << 1,
+    1 << 2,
+    1 << 3,
+    1 << 4,
+    1 << 5,
+    1 << 6,
+    1 << 7,
+    1 << 8,
+    1 << 9,
+    1 << 10,
+    1 << 11,
+    1 << 12,
+    1 << 13,
+    1 << 14,
+    1 << 15,
+    1 << 16,
+    1 << 17,
+    1 << 18,
+    1 << 19,
+    1 << 20,
+    1 << 21,
+    1 << 22,
+    1 << 23,
+    1 << 24,
+    1 << 25,
+    1 << 26,
+    1 << 27,
+    1 << 28,
+    1 << 29,
+    1 << 30,
+    1 << 31,
 };
 
 static const struct SpriteTemplate sInvisibleSpriteTemplate =
@@ -26,18 +53,23 @@ static const struct SpriteTemplate sInvisibleSpriteTemplate =
 
 static const u8 sSpriteDimensions[3][4][2] =
 {
+    // square
     {
         {1, 1},
         {2, 2},
         {4, 4},
         {8, 8},
     },
+
+    // horizontal rectangle
     {
         {2, 1},
         {4, 1},
         {4, 2},
         {8, 4},
     },
+
+    // vertical rectangle
     {
         {1, 2},
         {1, 4},
@@ -79,13 +111,10 @@ static const u16 sCrc16Table[] =
     0xE70E, 0xF687, 0xC41C, 0xD595, 0xA12A, 0xB0A3, 0x8238, 0x93B1,
     0x6B46, 0x7ACF, 0x4854, 0x59DD, 0x2D62, 0x3CEB, 0x0E70, 0x1FF9,
     0xF78F, 0xE606, 0xD49D, 0xC514, 0xB1AB, 0xA022, 0x92B9, 0x8330,
-    0x7BC7, 0x6A4E, 0x58D5, 0x495C, 0x3DE3, 0x2C6A, 0x1EF1, 0x0F78
+    0x7BC7, 0x6A4E, 0x58D5, 0x495C, 0x3DE3, 0x2C6A, 0x1EF1, 0x0F78,
 };
 
-
-
-const u8 gMiscBlank_Gfx[0x800] = INCGFX_U8("graphics/interface/blank.png", ".4bpp");
-
+const u8 gMiscBlank_Gfx[] = INCGFX_U8("graphics/interface/blank.png", ".4bpp");
 
 u8 CreateInvisibleSpriteWithCallback(void (*callback)(struct Sprite *))
 {
@@ -143,23 +172,23 @@ void CopySpriteTiles(u8 shape, u8 size, u8 *tiles, u16 *tilemap, u8 *output)
             {
                 CpuCopy32(tiles + tile, output, 32);
             }
-            else if ((*tilemap & 0xc00) == 0x800)
+            else if ((*tilemap & 0xc00) == 0x800)  // yflip
             {
                 for (i = 0; i < 8; i++)
                     CpuCopy32(tiles + (tile + (7 - i) * 4), output + i * 4, 4);
             }
-            else
+            else  // xflip
             {
                 for (i = 0; i < 8; i++)
                 {
                     for (j = 0; j < 4; j++)
                     {
                         u8 i2 = i * 4;
-                        xflip[i2 + (3 - j)] = (tiles[tile + i2 + j] & 0xf) << 4;
-                        xflip[i2 + (3 - j)] |= tiles[tile + i2 + j] >> 4;
+                        xflip[i2 + (3-j)] = (tiles[tile + i2 + j] & 0xf) << 4;
+                        xflip[i2 + (3-j)] |= tiles[tile + i2 + j] >> 4;
                     }
                 }
-                if (*tilemap & 0x800)
+                if (*tilemap & 0x800)  // yflip
                 {
                     for (i = 0; i < 8; i++)
                         CpuCopy32(xflip + (7 - i) * 4, output + i * 4, 4);

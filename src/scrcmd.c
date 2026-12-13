@@ -1568,7 +1568,7 @@ bool8 ScrCmd_bufferleadmonspeciesname(struct ScriptContext *ctx)
     u8 stringVarIndex = *ctx->scriptPtr++;
     u8 *dest = sScriptStringVars[stringVarIndex];
     u8 partyIndex = GetLeadMonIndex();
-    u32 species = GetMonData3(&gPlayerParty[partyIndex], MON_DATA_SPECIES, NULL);
+    u32 species = GetMonData(&gPlayerParty[partyIndex], MON_DATA_SPECIES, NULL);
 
     StringCopy(dest, (const u8 *)(0x082EA31C + species * 6));
     return FALSE;
@@ -2202,7 +2202,7 @@ bool8 ScrCmd_checkmonobedience(struct ScriptContext *ctx)
 {
     u16 slot = VarGet(ScriptReadHalfword(ctx));
 
-    gSpecialVar_Result = GetMonData3(&gPlayerParty[slot], 0x50, 0);
+    gSpecialVar_Result = GetMonData(&gPlayerParty[slot], 0x50, 0);
     return FALSE;
 }
 

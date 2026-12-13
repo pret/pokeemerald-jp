@@ -2469,7 +2469,7 @@ __attribute__((naked)) void sub_08166F88(void)
         "	adds r0, r6, r0\n\t"
         "	ldrb r1, [r0]\n\t"
         "	mov r0, sl\n\t"
-        "	bl sub_0806E2E4\n\t"
+        "	bl GetMonFlavorRelation\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	asrs r2, r0, #0x18\n\t"
         "	cmp r0, sb\n\t"

@@ -1069,7 +1069,7 @@ static u8 *GetConditionMenuMonString(u8 *dst, u16 boxId, u16 monId)
     species = GetBoxOrPartyMonData(box, mon, MON_DATA_SPECIES, NULL);
     if (box == TOTAL_BOXES_COUNT) // Party mon.
     {
-        level = GetMonData3(&gPlayerParty[mon], MON_DATA_LEVEL);
+        level = GetMonData(&gPlayerParty[mon], MON_DATA_LEVEL);
         gender = GetMonGender(&gPlayerParty[mon]);
     }
     else

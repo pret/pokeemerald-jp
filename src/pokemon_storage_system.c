@@ -4280,7 +4280,7 @@ void sub_080CA2D8(void)
 
     for (i = 1; i < PARTY_SIZE; i++)
     {
-        s32 species = GetMonData3(&gPlayerParty[i], MON_DATA_SPECIES);
+        s32 species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES);
         sub_080CA30C(i, species != SPECIES_NONE);
     }
 }
@@ -4516,8 +4516,8 @@ u8 GetMonIconPriorityByCursorPos(void)
 
 void CreateMovingMonIcon(void)
 {
-    u32 personality = GetMonData3(&sStorage->movingMon, MON_DATA_PERSONALITY);
-    u16 species = GetMonData3(&sStorage->movingMon, MON_DATA_SPECIES_OR_EGG);
+    u32 personality = GetMonData(&sStorage->movingMon, MON_DATA_PERSONALITY);
+    u16 species = GetMonData(&sStorage->movingMon, MON_DATA_SPECIES_OR_EGG);
     u8 priority = GetMonIconPriorityByCursorPos();
 
     sStorage->movingMonSprite = sub_080CBAA4(species, personality, 0, 0, priority, 7);
@@ -5836,7 +5836,7 @@ u16 sub_080CCD80(void)
     switch (sCursorArea)
     {
     case CURSOR_AREA_IN_PARTY:
-        return GetMonData3(&gPlayerParty[sCursorPosition], MON_DATA_SPECIES);
+        return GetMonData(&gPlayerParty[sCursorPosition], MON_DATA_SPECIES);
     case CURSOR_AREA_IN_BOX:
         return GetCurrentBoxMonData(sCursorPosition, MON_DATA_SPECIES);
     default:
@@ -6497,7 +6497,7 @@ void InitCanRelaseMonVars(void)
     }
 
     sub_080CDBCC(sStorage->restrictedMoveList);
-    sStorage->restrictedReleaseMonMoves = GetMonData3(&sStorage->tempMon, MON_DATA_KNOWN_MOVES, (u8 *)sStorage->restrictedMoveList);
+    sStorage->restrictedReleaseMonMoves = GetMonData(&sStorage->tempMon, MON_DATA_KNOWN_MOVES, (u8 *)sStorage->restrictedMoveList);
     if (sStorage->restrictedReleaseMonMoves != 0)
     {
         sStorage->releaseStatusResolved = FALSE;
@@ -6518,7 +6518,7 @@ bool32 AtLeastThreeUsableMons(void)
 
     for (j = 0; j < PARTY_SIZE; j++)
     {
-        if (GetMonData3(&gPlayerParty[j], MON_DATA_SANITY_HAS_SPECIES))
+        if (GetMonData(&gPlayerParty[j], MON_DATA_SANITY_HAS_SPECIES))
             count++;
     }
 
@@ -6555,7 +6555,7 @@ s8 RunCanReleaseMon(void)
         {
             if (sStorage->releaseBoxId != TOTAL_BOXES_COUNT || sStorage->releaseBoxPos != i)
             {
-                knownMoves = GetMonData3(&gPlayerParty[i], MON_DATA_KNOWN_MOVES, (u8 *)sStorage->restrictedMoveList);
+                knownMoves = GetMonData(&gPlayerParty[i], MON_DATA_KNOWN_MOVES, (u8 *)sStorage->restrictedMoveList);
                 sStorage->restrictedReleaseMonMoves &= ~(knownMoves);
             }
         }
@@ -6661,7 +6661,7 @@ s16 CompactPartySlots(void)
 
     for (i = 0, last = 0; i < PARTY_SIZE; i++)
     {
-        u16 species = GetMonData3(&gPlayerParty[i], MON_DATA_SPECIES);
+        u16 species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES);
 
         if (species != SPECIES_NONE)
         {
@@ -6715,7 +6715,7 @@ bool8 CanShiftMon(void)
          && CountPartyAliveNonEggMonsExcept(sCursorPosition) == 0)
         {
             if (sStorage->displayMonIsEgg
-             || GetMonData3(&sStorage->movingMon, MON_DATA_HP) == 0)
+             || GetMonData(&sStorage->movingMon, MON_DATA_HP) == 0)
                 return FALSE;
         }
         return TRUE;
@@ -6794,30 +6794,30 @@ void SetCursorMonData(const void *data, u8 mode)
     {
         struct Pokemon *mon = (struct Pokemon *)data;
 
-        sStorage->displayMonSpecies = GetMonData3(mon, MON_DATA_SPECIES_OR_EGG);
+        sStorage->displayMonSpecies = GetMonData(mon, MON_DATA_SPECIES_OR_EGG);
         if (sStorage->displayMonSpecies != SPECIES_NONE)
         {
-            sanityIsBadEgg = GetMonData3(mon, MON_DATA_SANITY_IS_BAD_EGG);
+            sanityIsBadEgg = GetMonData(mon, MON_DATA_SANITY_IS_BAD_EGG);
             if (sanityIsBadEgg)
                 sStorage->displayMonIsEgg = TRUE;
             else
-                sStorage->displayMonIsEgg = GetMonData3(mon, MON_DATA_IS_EGG);
+                sStorage->displayMonIsEgg = GetMonData(mon, MON_DATA_IS_EGG);
 
-            GetMonData3(mon, MON_DATA_NICKNAME, sStorage->displayMonName);
+            GetMonData(mon, MON_DATA_NICKNAME, sStorage->displayMonName);
             StringGet_Nickname(sStorage->displayMonName);
-            sStorage->displayMonLevel = GetMonData3(mon, MON_DATA_LEVEL);
-            sStorage->displayMonMarkings = GetMonData3(mon, MON_DATA_MARKINGS);
-            sStorage->displayMonPersonality = GetMonData3(mon, MON_DATA_PERSONALITY);
+            sStorage->displayMonLevel = GetMonData(mon, MON_DATA_LEVEL);
+            sStorage->displayMonMarkings = GetMonData(mon, MON_DATA_MARKINGS);
+            sStorage->displayMonPersonality = GetMonData(mon, MON_DATA_PERSONALITY);
             sStorage->displayMonPalette = GetMonFrontSpritePal(mon);
             gender = GetMonGender(mon);
-            sStorage->displayMonItemId = GetMonData3(mon, MON_DATA_HELD_ITEM);
+            sStorage->displayMonItemId = GetMonData(mon, MON_DATA_HELD_ITEM);
         }
     }
     else if (mode == MODE_BOX)
     {
         struct BoxPokemon *boxMon = (struct BoxPokemon *)data;
 
-        sStorage->displayMonSpecies = GetBoxMonData(data, MON_DATA_SPECIES_OR_EGG);
+        sStorage->displayMonSpecies = GetBoxMonData(boxMon, MON_DATA_SPECIES_OR_EGG);
         if (sStorage->displayMonSpecies != SPECIES_NONE)
         {
             u32 otId = GetBoxMonData(boxMon, MON_DATA_OT_ID);
@@ -8648,9 +8648,9 @@ void sub_080D062C(u8 cursorArea, u8 cursorPos)
         heldItem = GetCurrentBoxMonData(cursorPos, MON_DATA_HELD_ITEM);
         break;
     case CURSOR_AREA_IN_PARTY:
-        if (cursorPos >= PARTY_SIZE || !GetMonData3(&gPlayerParty[cursorPos], MON_DATA_SANITY_HAS_SPECIES))
+        if (cursorPos >= PARTY_SIZE || !GetMonData(&gPlayerParty[cursorPos], MON_DATA_SANITY_HAS_SPECIES))
             return;
-        heldItem = GetMonData3(&gPlayerParty[cursorPos], MON_DATA_HELD_ITEM);
+        heldItem = GetMonData(&gPlayerParty[cursorPos], MON_DATA_HELD_ITEM);
         break;
     default:
         return;
@@ -8741,7 +8741,7 @@ void Item_SwitchMonsWithMoving(u8 cursorArea, u8 cursorPos)
     }
     else
     {
-        itemId = GetMonData3(&gPlayerParty[cursorPos], MON_DATA_HELD_ITEM);
+        itemId = GetMonData(&gPlayerParty[cursorPos], MON_DATA_HELD_ITEM);
         SetMonData(&gPlayerParty[cursorPos], MON_DATA_HELD_ITEM, &sStorage->movingItemId);
         sStorage->movingItemId = itemId;
     }

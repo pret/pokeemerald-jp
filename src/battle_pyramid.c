@@ -2338,7 +2338,7 @@ __attribute__((naked)) void CopyPyramidTrainerLoseSpeech(u16 trainerId)
     );
 }
 
-__attribute__((naked)) void GetBattlePyramindTrainerEncounterMusicId(void)
+__attribute__((naked)) u8 GetTrainerEncounterMusicIdInBattlePyramid(u16 trainerId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
