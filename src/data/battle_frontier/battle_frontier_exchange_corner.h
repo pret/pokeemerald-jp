@@ -1,4 +1,4 @@
-static const u16 sFrontierExchangeCorner_Decor1[] FIELD_SPECIALS_DATA_EXCHANGE_CORNER __attribute__((aligned(2))) =
+static const u16 sFrontierExchangeCorner_Decor1[] __attribute__((aligned(2))) =
 {
     DECOR_KISS_POSTER,
     DECOR_KISS_CUSHION,
@@ -13,7 +13,7 @@ static const u16 sFrontierExchangeCorner_Decor1[] FIELD_SPECIALS_DATA_EXCHANGE_C
     ITEM_LIST_END,
 };
 
-static const u16 sFrontierExchangeCorner_Decor2[] FIELD_SPECIALS_DATA_EXCHANGE_CORNER __attribute__((aligned(2))) =
+static const u16 sFrontierExchangeCorner_Decor2[] __attribute__((aligned(2))) =
 {
     DECOR_LAPRAS_DOLL,
     DECOR_SNORLAX_DOLL,
@@ -23,7 +23,7 @@ static const u16 sFrontierExchangeCorner_Decor2[] FIELD_SPECIALS_DATA_EXCHANGE_C
     ITEM_LIST_END,
 };
 
-static const u16 sFrontierExchangeCorner_Vitamins[] FIELD_SPECIALS_DATA_EXCHANGE_CORNER __attribute__((aligned(2))) =
+static const u16 sFrontierExchangeCorner_Vitamins[] __attribute__((aligned(2))) =
 {
     ITEM_PROTEIN,
     ITEM_CALCIUM,
@@ -34,7 +34,7 @@ static const u16 sFrontierExchangeCorner_Vitamins[] FIELD_SPECIALS_DATA_EXCHANGE
     ITEM_LIST_END,
 };
 
-static const u16 sFrontierExchangeCorner_HoldItems[] FIELD_SPECIALS_DATA_EXCHANGE_CORNER __attribute__((aligned(2))) =
+static const u16 sFrontierExchangeCorner_HoldItems[] __attribute__((aligned(2))) =
 {
     ITEM_LEFTOVERS,
     ITEM_WHITE_HERB,
@@ -48,7 +48,7 @@ static const u16 sFrontierExchangeCorner_HoldItems[] FIELD_SPECIALS_DATA_EXCHANG
     ITEM_LIST_END,
 };
 
-static const u8 *const sFrontierExchangeCorner_Decor1Descriptions[] FIELD_SPECIALS_DATA_EXCHANGE_CORNER __attribute__((aligned(4))) =
+static const u8 *const sFrontierExchangeCorner_Decor1Descriptions[] __attribute__((aligned(4))) =
 {
     BattleFrontier_ExchangeServiceCorner_Text_KissPosterDesc,
     BattleFrontier_ExchangeServiceCorner_Text_KissCushionDesc,
@@ -63,7 +63,7 @@ static const u8 *const sFrontierExchangeCorner_Decor1Descriptions[] FIELD_SPECIA
     gText_Cancel2,
 };
 
-static const u8 *const sFrontierExchangeCorner_Decor2Descriptions[] FIELD_SPECIALS_DATA_EXCHANGE_CORNER __attribute__((aligned(4))) =
+static const u8 *const sFrontierExchangeCorner_Decor2Descriptions[] __attribute__((aligned(4))) =
 {
     BattleFrontier_ExchangeServiceCorner_Text_LargeDollDesc,
     BattleFrontier_ExchangeServiceCorner_Text_LargeDollDesc,
@@ -73,7 +73,7 @@ static const u8 *const sFrontierExchangeCorner_Decor2Descriptions[] FIELD_SPECIA
     gText_Cancel2,
 };
 
-static const u8 *const sFrontierExchangeCorner_VitaminsDescriptions[] FIELD_SPECIALS_DATA_EXCHANGE_CORNER __attribute__((aligned(4))) =
+static const u8 *const sFrontierExchangeCorner_VitaminsDescriptions[] __attribute__((aligned(4))) =
 {
     BattleFrontier_ExchangeServiceCorner_Text_ProteinDesc,
     BattleFrontier_ExchangeServiceCorner_Text_CalciumDesc,
@@ -84,7 +84,7 @@ static const u8 *const sFrontierExchangeCorner_VitaminsDescriptions[] FIELD_SPEC
     gText_Cancel2,
 };
 
-static const u8 *const sFrontierExchangeCorner_HoldItemsDescriptions[] FIELD_SPECIALS_DATA_EXCHANGE_CORNER __attribute__((aligned(4))) =
+static const u8 *const sFrontierExchangeCorner_HoldItemsDescriptions[] __attribute__((aligned(4))) =
 {
     BattleFrontier_ExchangeServiceCorner_Text_LeftoversDesc,
     BattleFrontier_ExchangeServiceCorner_Text_WhiteHerbDesc,

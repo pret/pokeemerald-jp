@@ -8,12 +8,9 @@
 #include "text.h"
 #include "pokemon_storage_system.h"
 
-#define LOTTERY_STATIC_DATA __attribute__((section(".rodata.lottery_static_data")))
-
 extern u16 sWinNumberDigit;
 extern u16 sOtIdDigit;
 
-LOTTERY_STATIC_DATA
 static const u16 sLotteryPrizes[] =
 {
     ITEM_PP_UP,

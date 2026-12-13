@@ -14,7 +14,7 @@
 
 extern bool8 sIsRegisteelPuzzle;
 
-static const u8 sRegicePathCoords[][2] __attribute__((section(".rodata.braille_puzzle_path"))) =
+static const u8 sRegicePathCoords[][2] =
 {
     {4,  21},
     {5,  21},

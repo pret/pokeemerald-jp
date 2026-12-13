@@ -15,9 +15,7 @@
 #include "task.h"
 #include "script_menu.h"
 
-#define TRADER_DATA __attribute__((section(".rodata.trader_defaults")))
-
-static const u8 *const sDefaultTraderNames[NUM_TRADER_ITEMS] TRADER_DATA =
+static const u8 *const sDefaultTraderNames[NUM_TRADER_ITEMS] =
 {
     gText_Tristan,
     gText_Philip,
@@ -25,7 +23,7 @@ static const u8 *const sDefaultTraderNames[NUM_TRADER_ITEMS] TRADER_DATA =
     gText_Roberto,
 };
 
-static const u8 sDefaultTraderDecorations[NUM_TRADER_ITEMS] TRADER_DATA =
+static const u8 sDefaultTraderDecorations[NUM_TRADER_ITEMS] =
 {
     DECOR_DUSKULL_DOLL,
     DECOR_BALL_CUSHION,
@@ -33,7 +31,7 @@ static const u8 sDefaultTraderDecorations[NUM_TRADER_ITEMS] TRADER_DATA =
     DECOR_PRETTY_FLOWERS,
 };
 
-static const struct WindowTemplate sTraderWindowTemplate TRADER_DATA =
+static const struct WindowTemplate sTraderWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 1,

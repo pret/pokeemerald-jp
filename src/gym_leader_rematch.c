@@ -8,7 +8,7 @@
 static void UpdateGymLeaderRematchFromArray(const u16 *data, size_t size, u32 maxRematch);
 static s32 GetRematchIndex(u32 trainerIdx);
 
-static const u16 GymLeaderRematches_AfterNewMauville[] __attribute__((section(".rodata.gym_leader_rematch_tables"))) =
+static const u16 GymLeaderRematches_AfterNewMauville[] =
 {
     REMATCH_ROXANNE,
     REMATCH_BRAWLY,
@@ -20,7 +20,7 @@ static const u16 GymLeaderRematches_AfterNewMauville[] __attribute__((section(".
     REMATCH_JUAN
 };
 
-static const u16 GymLeaderRematches_BeforeNewMauville[] __attribute__((section(".rodata.gym_leader_rematch_tables"))) =
+static const u16 GymLeaderRematches_BeforeNewMauville[] =
 {
     REMATCH_ROXANNE,
     REMATCH_BRAWLY,

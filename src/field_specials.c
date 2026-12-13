@@ -39,41 +39,10 @@ extern void Task_PCTurnOnEffect(u8 taskId);
 #include "strings.h"
 // JP Trainer Fan Club tables kept in their original ROM order.
 
-#define FIELD_SPECIALS_FAN_CLUB_DATA __attribute__((section(".rodata.field_specials_fan_club_data"), aligned(1)))
+extern const u8 sFanClubCounterIncrements[4];
+extern const u8 sFanClubGainOrder[NUM_TRAINER_FAN_CLUB_MEMBERS];
+extern const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS];
 
-const u8 sFanClubCounterIncrements[4] FIELD_SPECIALS_FAN_CLUB_DATA =
-{
-    [FANCOUNTER_DEFEATED_DRAKE]    = 2,
-    [FANCOUNTER_BATTLED_AT_BASE]   = 1,
-    [FANCOUNTER_FINISHED_CONTEST]  = 2,
-    [FANCOUNTER_USED_BATTLE_TOWER] = 1,
-};
-
-const u8 sFanClubGainOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] FIELD_SPECIALS_FAN_CLUB_DATA =
-{
-    FANCLUB_MEMBER1,
-    FANCLUB_MEMBER2,
-    FANCLUB_MEMBER3,
-    FANCLUB_MEMBER4,
-    FANCLUB_MEMBER5,
-    FANCLUB_MEMBER6,
-    FANCLUB_MEMBER7,
-    FANCLUB_MEMBER8,
-};
-
-const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] FIELD_SPECIALS_FAN_CLUB_DATA =
-{
-    FANCLUB_MEMBER1,
-    FANCLUB_MEMBER6,
-    FANCLUB_MEMBER7,
-    FANCLUB_MEMBER4,
-    FANCLUB_MEMBER3,
-    FANCLUB_MEMBER5,
-    FANCLUB_MEMBER8,
-    FANCLUB_MEMBER2,
-};
-
-#undef FIELD_SPECIALS_FAN_CLUB_DATA
 #include "window.h"
 #include "list_menu.h"
 #include "constants/moves.h"
@@ -116,14 +85,6 @@ extern void GetEreaderTrainerName(u8 *dest);
 #include "constants/characters.h"
 #include "constants/map_types.h"
 #include "constants/battle_frontier.h"
-
-#define FIELD_SPECIALS_DATA_EXCHANGE_CORNER __attribute__((section(".rodata.field_specials_exchange_corner_data")))
-#define FIELD_SPECIALS_DATA_SLOT_MACHINE_SELECTORS __attribute__((section(".rodata.field_specials_slot_machine_selectors")))
-#define FIELD_SPECIALS_DATA_ELEVATOR __attribute__((section(".rodata.field_specials_elevator_data")))
-#define FIELD_SPECIALS_DATA_LINK_PARTNER __attribute__((section(".rodata.field_specials_link_partner_data")))
-#define FIELD_SPECIALS_DATA_MAUVILLE_GYM __attribute__((section(".rodata.field_specials_mauville_gym_data")))
-#define FIELD_SPECIALS_DATA_PETALBURG_GYM __attribute__((section(".rodata.field_specials_petalburg_gym_data")))
-#define FIELD_SPECIALS_DATA_MYSTERY_GIFT_ASSERT __attribute__((section(".rodata.field_specials_mystery_gift_assert_data")))
 
 #define GFXTAG_MULTICHOICE_SCROLL_ARROWS 2000
 #define PALTAG_MULTICHOICE_SCROLL_ARROWS 100
@@ -525,7 +486,7 @@ __attribute__((naked)) void GetLinkPartnerNames(void)
 }
 
 // Kept externally visible while SpawnLinkPartnerEventObject remains naked assembly.
-FIELD_SPECIALS_DATA_LINK_PARTNER const u8 sLinkPartnerMovementTypes[] =
+const u8 sLinkPartnerMovementTypes[] =
 {
     MOVEMENT_TYPE_FACE_UP,
     MOVEMENT_TYPE_FACE_LEFT,
@@ -533,7 +494,7 @@ FIELD_SPECIALS_DATA_LINK_PARTNER const u8 sLinkPartnerMovementTypes[] =
     MOVEMENT_TYPE_FACE_RIGHT,
 };
 
-FIELD_SPECIALS_DATA_LINK_PARTNER const s8 sLinkPartnerCoordOffsets[][2] =
+const s8 sLinkPartnerCoordOffsets[][2] =
 {
     { 0,  1},
     { 1,  0},
@@ -863,7 +824,7 @@ __attribute__((naked)) void LoadLinkPartnerEventObjectSpritePalette(void)
 }
 
 // Kept externally visible while the two Mauville Gym routines remain naked assembly.
-FIELD_SPECIALS_DATA_MAUVILLE_GYM const struct UCoords8 sMauvilleGymSwitchCoords[] =
+const struct UCoords8 sMauvilleGymSwitchCoords[] =
 {
     { 0 + MAP_OFFSET, 15 + MAP_OFFSET},
     { 4 + MAP_OFFSET, 12 + MAP_OFFSET},
@@ -1354,9 +1315,9 @@ __attribute__((naked)) void PetalburgGymSlideOpenRoomDoors(void)
 }
 
 // Kept externally visible while the Petalburg Gym door routines remain naked assembly.
-FIELD_SPECIALS_DATA_PETALBURG_GYM const bool8 sSlidingDoorNextFrameDelay[] = {0, 1, 1, 1, 1};
+const bool8 sSlidingDoorNextFrameDelay[] = {0, 1, 1, 1, 1};
 
-FIELD_SPECIALS_DATA_PETALBURG_GYM const u16 sPetalburgGymSlidingDoorMetatiles[] =
+const u16 sPetalburgGymSlidingDoorMetatiles[] =
 {
     METATILE_PetalburgGym_SlidingDoor_Frame0,
     METATILE_PetalburgGym_SlidingDoor_Frame1,
@@ -2019,17 +1980,17 @@ void BufferEReaderTrainerName(void)
 }
 
 // Kept externally visible while GetSlotMachineId remains naked assembly.
-FIELD_SPECIALS_DATA_SLOT_MACHINE_SELECTORS const u8 sSlotMachineRandomSeeds[] =
+const u8 sSlotMachineRandomSeeds[] =
 {
     12, 2, 4, 5, 1, 8, 7, 11, 3, 10, 9, 6,
 };
 
-FIELD_SPECIALS_DATA_SLOT_MACHINE_SELECTORS const u8 sSlotMachineIds[] =
+const u8 sSlotMachineIds[] =
 {
     0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5,
 };
 
-FIELD_SPECIALS_DATA_SLOT_MACHINE_SELECTORS const u8 sSlotMachineServiceDayIds[] =
+const u8 sSlotMachineServiceDayIds[] =
 {
     3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5,
 };
@@ -2479,8 +2440,8 @@ void BufferLottoTicketNumber(void)
 }
 
 // JP-specific source-location diagnostics retained by GetMysteryGiftCardStat.
-FIELD_SPECIALS_DATA_MYSTERY_GIFT_ASSERT const char sGetMysteryGiftCardStatAssertFile[12] = "scr_tool.c";
-FIELD_SPECIALS_DATA_MYSTERY_GIFT_ASSERT const char sGetMysteryGiftCardStatAssertExpression[4] = "0";
+const char sGetMysteryGiftCardStatAssertFile[12] = "scr_tool.c";
+const char sGetMysteryGiftCardStatAssertExpression[4] = "0";
 
 __attribute__((naked)) u16 GetMysteryGiftCardStat(void)
 {
@@ -2673,7 +2634,7 @@ u16 GetDeptStoreDefaultFloorChoice(void)
 
 // Kept externally visible while the Department Store elevator routines remain
 // byte-exact naked assembly.
-FIELD_SPECIALS_DATA_ELEVATOR const struct WindowTemplate sWindowTemplate_ElevatorFloor =
+const struct WindowTemplate sWindowTemplate_ElevatorFloor =
 {
     .bg = 0,
     .tilemapLeft = 21,
@@ -2684,7 +2645,7 @@ FIELD_SPECIALS_DATA_ELEVATOR const struct WindowTemplate sWindowTemplate_Elevato
     .baseBlock = 8,
 };
 
-FIELD_SPECIALS_DATA_ELEVATOR const u8 *const sDeptStoreFloorNames[] =
+const u8 *const sDeptStoreFloorNames[] =
 {
     [DEPT_STORE_FLOORNUM_B4F] = gText_B4F,
     [DEPT_STORE_FLOORNUM_B3F] = gText_B3F,
@@ -2704,7 +2665,7 @@ FIELD_SPECIALS_DATA_ELEVATOR const u8 *const sDeptStoreFloorNames[] =
     [DEPT_STORE_FLOORNUM_ROOFTOP] = gText_Rooftop,
 };
 
-FIELD_SPECIALS_DATA_ELEVATOR const u16 sElevatorWindowTiles_Ascending[ELEVATOR_WINDOW_HEIGHT][ELEVATOR_LIGHT_STAGES] =
+const u16 sElevatorWindowTiles_Ascending[ELEVATOR_WINDOW_HEIGHT][ELEVATOR_LIGHT_STAGES] =
 {
     {
         METATILE_BattleFrontier_Elevator_Top0,
@@ -2723,7 +2684,7 @@ FIELD_SPECIALS_DATA_ELEVATOR const u16 sElevatorWindowTiles_Ascending[ELEVATOR_W
     },
 };
 
-FIELD_SPECIALS_DATA_ELEVATOR const u16 sElevatorWindowTiles_Descending[ELEVATOR_WINDOW_HEIGHT][ELEVATOR_LIGHT_STAGES] =
+const u16 sElevatorWindowTiles_Descending[ELEVATOR_WINDOW_HEIGHT][ELEVATOR_LIGHT_STAGES] =
 {
     {
         METATILE_BattleFrontier_Elevator_Top0,
@@ -2742,8 +2703,8 @@ FIELD_SPECIALS_DATA_ELEVATOR const u16 sElevatorWindowTiles_Descending[ELEVATOR_
     },
 };
 
-FIELD_SPECIALS_DATA_ELEVATOR const u8 sElevatorTripLength[] = { 8, 16, 24, 32, 38, 46, 52, 56, 57 };
-FIELD_SPECIALS_DATA_ELEVATOR const u8 sElevatorLightCycles[] = { 3, 6, 9, 12, 15, 18, 21, 24, 27 };
+const u8 sElevatorTripLength[] = { 8, 16, 24, 32, 38, 46, 52, 56, 57 };
+const u8 sElevatorLightCycles[] = { 3, 6, 9, 12, 15, 18, 21, 24, 27 };
 
 __attribute__((naked)) void MoveElevator(void)
 {
@@ -6926,154 +6887,30 @@ u8 Script_TryGainNewFanFromCounter(void)
     return sub_0813BB14(gSpecialVar_0x8004);
 }
 
+static const u16 sPokemonCenters_UsedWarp[] ALIGNED(2) =
+{
+    MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
+    MAP_DEWFORD_TOWN_POKEMON_CENTER_1F,
+    MAP_LAVARIDGE_TOWN_POKEMON_CENTER_1F,
+    MAP_FALLARBOR_TOWN_POKEMON_CENTER_1F,
+    MAP_VERDANTURF_TOWN_POKEMON_CENTER_1F,
+    MAP_PACIFIDLOG_TOWN_POKEMON_CENTER_1F,
+    MAP_PETALBURG_CITY_POKEMON_CENTER_1F,
+    MAP_SLATEPORT_CITY_POKEMON_CENTER_1F,
+    MAP_MAUVILLE_CITY_POKEMON_CENTER_1F,
+    MAP_RUSTBORO_CITY_POKEMON_CENTER_1F,
+    MAP_FORTREE_CITY_POKEMON_CENTER_1F,
+    MAP_LILYCOVE_CITY_POKEMON_CENTER_1F,
+    MAP_MOSSDEEP_CITY_POKEMON_CENTER_1F,
+    MAP_SOOTOPOLIS_CITY_POKEMON_CENTER_1F,
+    MAP_EVER_GRANDE_CITY_POKEMON_CENTER_1F,
+    MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F,
+    MAP_BATTLE_FRONTIER_POKEMON_CENTER_1F,
+    MAP_UNION_ROOM,
+    MAP_UNDEFINED,
+};
 
-__attribute__((section(".rodata.sBattleFrontier_TutorMoves1"))) static const u16 sBattleFrontier_TutorMoves1[] =
-{
-    MOVE_SOFT_BOILED,
-    MOVE_SEISMIC_TOSS,
-    MOVE_DREAM_EATER,
-    MOVE_MEGA_PUNCH,
-    MOVE_MEGA_KICK,
-    MOVE_BODY_SLAM,
-    MOVE_ROCK_SLIDE,
-    MOVE_COUNTER,
-    MOVE_THUNDER_WAVE,
-    MOVE_SWORDS_DANCE
-};
-__attribute__((section(".rodata.sBattleFrontier_TutorMoves2"))) static const u16 sBattleFrontier_TutorMoves2[] =
-{
-    MOVE_DEFENSE_CURL,
-    MOVE_SNORE,
-    MOVE_MUD_SLAP,
-    MOVE_SWIFT,
-    MOVE_ICY_WIND,
-    MOVE_ENDURE,
-    MOVE_PSYCH_UP,
-    MOVE_ICE_PUNCH,
-    MOVE_THUNDER_PUNCH,
-    MOVE_FIRE_PUNCH
-};
-__attribute__((section(".rodata.sBattleFrontierTutor_WindowTemplate"))) static const struct WindowTemplate sBattleFrontierTutor_WindowTemplate =
-{
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 7,
-    .width = 10,
-    .height = 6,
-    .paletteNum = 15,
-    .baseBlock = 32,
-};
-__attribute__((section(".rodata.sBattleFrontier_TutorMoveDescriptions1"))) static const u8 *const sBattleFrontier_TutorMoveDescriptions1[] =
-{
-    BattleFrontier_Lounge7_Text_SoftboiledDesc,
-    BattleFrontier_Lounge7_Text_SeismicTossDesc,
-    BattleFrontier_Lounge7_Text_DreamEaterDesc,
-    BattleFrontier_Lounge7_Text_MegaPunchDesc,
-    BattleFrontier_Lounge7_Text_MegaKickDesc,
-    BattleFrontier_Lounge7_Text_BodySlamDesc,
-    BattleFrontier_Lounge7_Text_RockSlideDesc,
-    BattleFrontier_Lounge7_Text_CounterDesc,
-    BattleFrontier_Lounge7_Text_ThunderWaveDesc,
-    BattleFrontier_Lounge7_Text_SwordsDanceDesc,
-    gText_Cancel2,
-};
-__attribute__((section(".rodata.sBattleFrontier_TutorMoveDescriptions2"))) static const u8 *const sBattleFrontier_TutorMoveDescriptions2[] =
-{
-    BattleFrontier_Lounge7_Text_DefenseCurlDesc,
-    BattleFrontier_Lounge7_Text_SnoreDesc,
-    BattleFrontier_Lounge7_Text_MudSlapDesc,
-    BattleFrontier_Lounge7_Text_SwiftDesc,
-    BattleFrontier_Lounge7_Text_IcyWindDesc,
-    BattleFrontier_Lounge7_Text_EndureDesc,
-    BattleFrontier_Lounge7_Text_PsychUpDesc,
-    BattleFrontier_Lounge7_Text_IcePunchDesc,
-    BattleFrontier_Lounge7_Text_ThunderPunchDesc,
-    BattleFrontier_Lounge7_Text_FirePunchDesc,
-    gText_Cancel2,
-};
-#define DEOXYS_ROCK_LEVELS 11
-
-__attribute__((section(".rodata.sDeoxysRockPalettes"))) static const u16 sDeoxysRockPalettes[DEOXYS_ROCK_LEVELS][16] = {
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_1.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_2.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_3.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_4.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_5.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_6.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_7.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_8.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_9.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_10.pal", ".gbapal"),
-    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_11.pal", ".gbapal"),
-};
-__attribute__((section(".rodata.sDeoxysRockCoords"))) static const u8 sDeoxysRockCoords[DEOXYS_ROCK_LEVELS][2] = {
-    { 15, 12 },
-    { 11, 14 },
-    { 15,  8 },
-    { 19, 14 },
-    { 12, 11 },
-    { 18, 11 },
-    { 15, 14 },
-    { 11, 14 },
-    { 19, 14 },
-    { 15, 15 },
-    { 15, 10 },
-};
-__attribute__((section(".rodata.sStoneMaxStepCounts"))) static const u8 sStoneMaxStepCounts[DEOXYS_ROCK_LEVELS - 1] = { 4, 8, 8, 8, 4, 4, 4, 6, 3, 3 };
-__attribute__((section(".rodata.sAbnormalWeatherMapNumbers"))) static const u8 sAbnormalWeatherMapNumbers[] = {
-        MAP_NUM(MAP_ROUTE114),
-        MAP_NUM(MAP_ROUTE114),
-        MAP_NUM(MAP_ROUTE115),
-        MAP_NUM(MAP_ROUTE115),
-        MAP_NUM(MAP_ROUTE116),
-        MAP_NUM(MAP_ROUTE116),
-        MAP_NUM(MAP_ROUTE118),
-        MAP_NUM(MAP_ROUTE118),
-        MAP_NUM(MAP_ROUTE105),
-        MAP_NUM(MAP_ROUTE105),
-        MAP_NUM(MAP_ROUTE125),
-        MAP_NUM(MAP_ROUTE125),
-        MAP_NUM(MAP_ROUTE127),
-        MAP_NUM(MAP_ROUTE127),
-        MAP_NUM(MAP_ROUTE129),
-        MAP_NUM(MAP_ROUTE129)
-    };
-__attribute__((section(".rodata.sAbnormalWeatherMapNumbers_Expired"))) static const u8 sAbnormalWeatherMapNumbers_Expired[] =
-    {
-        MAP_NUM(MAP_ROUTE114),
-        MAP_NUM(MAP_ROUTE114),
-        MAP_NUM(MAP_ROUTE115),
-        MAP_NUM(MAP_ROUTE115),
-        MAP_NUM(MAP_ROUTE116),
-        MAP_NUM(MAP_ROUTE116),
-        MAP_NUM(MAP_ROUTE118),
-        MAP_NUM(MAP_ROUTE118),
-        MAP_NUM(MAP_ROUTE105),
-        MAP_NUM(MAP_ROUTE105),
-        MAP_NUM(MAP_ROUTE125),
-        MAP_NUM(MAP_ROUTE125),
-        MAP_NUM(MAP_ROUTE127),
-        MAP_NUM(MAP_ROUTE127),
-        MAP_NUM(MAP_ROUTE129),
-        MAP_NUM(MAP_ROUTE129)
-    };
-__attribute__((section(".rodata.sPokeMarts"))) static const u8 sPokeMarts[][3] =
-    {
-        { MAP_GROUP(MAP_OLDALE_TOWN_MART),     MAP_NUM(MAP_OLDALE_TOWN_MART),     LOCALID_OLDALE_MART_CLERK },
-        { MAP_GROUP(MAP_LAVARIDGE_TOWN_MART),  MAP_NUM(MAP_LAVARIDGE_TOWN_MART),  LOCALID_LAVARIDGE_MART_CLERK },
-        { MAP_GROUP(MAP_FALLARBOR_TOWN_MART),  MAP_NUM(MAP_FALLARBOR_TOWN_MART),  LOCALID_FALLARBOR_MART_CLERK },
-        { MAP_GROUP(MAP_VERDANTURF_TOWN_MART), MAP_NUM(MAP_VERDANTURF_TOWN_MART), LOCALID_VERDANTURF_MART_CLERK },
-        { MAP_GROUP(MAP_PETALBURG_CITY_MART),  MAP_NUM(MAP_PETALBURG_CITY_MART),  LOCALID_PETALBURG_MART_CLERK },
-        { MAP_GROUP(MAP_SLATEPORT_CITY_MART),  MAP_NUM(MAP_SLATEPORT_CITY_MART),  LOCALID_SLATEPORT_MART_CLERK },
-        { MAP_GROUP(MAP_MAUVILLE_CITY_MART),   MAP_NUM(MAP_MAUVILLE_CITY_MART),   LOCALID_MAUVILLE_MART_CLERK },
-        { MAP_GROUP(MAP_RUSTBORO_CITY_MART),   MAP_NUM(MAP_RUSTBORO_CITY_MART),   LOCALID_RUSTBORO_MART_CLERK },
-        { MAP_GROUP(MAP_FORTREE_CITY_MART),    MAP_NUM(MAP_FORTREE_CITY_MART),    LOCALID_FORTREE_MART_CLERK },
-        { MAP_GROUP(MAP_MOSSDEEP_CITY_MART),   MAP_NUM(MAP_MOSSDEEP_CITY_MART),   LOCALID_MOSSDEEP_MART_CLERK },
-        { MAP_GROUP(MAP_SOOTOPOLIS_CITY_MART), MAP_NUM(MAP_SOOTOPOLIS_CITY_MART), LOCALID_SOOTOPOLIS_MART_CLERK },
-        { MAP_GROUP(MAP_BATTLE_FRONTIER_MART), MAP_NUM(MAP_BATTLE_FRONTIER_MART), LOCALID_FRONTIER_MART_CLERK },
-    };
-
-__attribute__((section(".rodata.sFrontierManiacMessages"))) static const u8 *const sFrontierManiacMessages[][FRONTIER_MANIAC_MESSAGE_COUNT] =
+static const u8 *const sFrontierManiacMessages[][FRONTIER_MANIAC_MESSAGE_COUNT] =
 {
     [FRONTIER_MANIAC_TOWER_SINGLES] =
     {
@@ -7136,7 +6973,7 @@ __attribute__((section(".rodata.sFrontierManiacMessages"))) static const u8 *con
         BattleFrontier_Lounge2_Text_PyramidKingGoldMons
     },
 };
-__attribute__((section(".rodata.sFrontierManiacStreakThresholds"))) static const u8 sFrontierManiacStreakThresholds[][FRONTIER_MANIAC_MESSAGE_COUNT - 1] =
+static const u8 sFrontierManiacStreakThresholds[][FRONTIER_MANIAC_MESSAGE_COUNT - 1] =
 {
     [FRONTIER_MANIAC_TOWER_SINGLES] = { 21, 56 },
     [FRONTIER_MANIAC_TOWER_DOUBLES] = { 21, 35 },
@@ -7149,10 +6986,10 @@ __attribute__((section(".rodata.sFrontierManiacStreakThresholds"))) static const
     [FRONTIER_MANIAC_PIKE]          = { 13, 112 }, //BUG: 112 (0x70) is probably a mistake; the Pike Queen is battled twice well before that
     [FRONTIER_MANIAC_PYRAMID]       = { 7, 56 }
 };
-__attribute__((section(".rodata.sBattleTowerStreakThresholds"))) static const u16 sBattleTowerStreakThresholds[] = {
+static const u16 sBattleTowerStreakThresholds[] = {
     7, 14, 21, 28, 35, 49, 63, 77, 91, 0
 };
-__attribute__((section(".rodata.sScrollableMultichoiceOptions"))) static const u8 *const sScrollableMultichoiceOptions[][MAX_SCROLL_MULTI_LENGTH] =
+static const u8 *const sScrollableMultichoiceOptions[][MAX_SCROLL_MULTI_LENGTH] =
 {
     [SCROLL_MULTI_NONE] =
     {
@@ -7307,7 +7144,7 @@ __attribute__((section(".rodata.sScrollableMultichoiceOptions"))) static const u
         gText_Cancel2
     }
 };
-__attribute__((section(".rodata.sScrollableMultichoice_ScrollArrowsTemplate"))) static const struct ScrollArrowsTemplate sScrollableMultichoice_ScrollArrowsTemplate = {
+static const struct ScrollArrowsTemplate sScrollableMultichoice_ScrollArrowsTemplate = {
     .firstArrowType = SCROLL_ARROW_UP,
     .firstX = 0,
     .firstY = 0,
@@ -7320,7 +7157,7 @@ __attribute__((section(".rodata.sScrollableMultichoice_ScrollArrowsTemplate"))) 
     .palTag = PALTAG_MULTICHOICE_SCROLL_ARROWS,
     .palNum = 0
 };
-__attribute__((section(".rodata.sNatureGirlMessages"))) static const u8 *const sNatureGirlMessages[NUM_NATURES] = {
+static const u8 *const sNatureGirlMessages[NUM_NATURES] = {
     [NATURE_HARDY]   = BattleFrontier_Lounge5_Text_NatureGirlHardy,
     [NATURE_LONELY]  = BattleFrontier_Lounge5_Text_NatureGirlLonely,
     [NATURE_BRAVE]   = BattleFrontier_Lounge5_Text_NatureGirlBrave,
@@ -7347,7 +7184,7 @@ __attribute__((section(".rodata.sNatureGirlMessages"))) static const u8 *const s
     [NATURE_CAREFUL] = BattleFrontier_Lounge5_Text_NatureGirlCareful,
     [NATURE_QUIRKY]  = BattleFrontier_Lounge5_Text_NatureGirlDocileNaiveQuietQuirky,
 };
-__attribute__((section(".rodata.sFrontierGamblerLookingMessages"))) static const u8 *const sFrontierGamblerLookingMessages[] =
+static const u8 *const sFrontierGamblerLookingMessages[] =
 {
     BattleFrontier_Lounge3_Text_ChallengeBattleTowerSingle,
     BattleFrontier_Lounge3_Text_ChallengeBattleTowerDouble,
@@ -7362,7 +7199,7 @@ __attribute__((section(".rodata.sFrontierGamblerLookingMessages"))) static const
     BattleFrontier_Lounge3_Text_ChallengeBattlePike,
     BattleFrontier_Lounge3_Text_ChallengeBattlePyramid,
 };
-__attribute__((section(".rodata.sFrontierGamblerGoMessages"))) static const u8 *const sFrontierGamblerGoMessages[] =
+static const u8 *const sFrontierGamblerGoMessages[] =
 {
     BattleFrontier_Lounge3_Text_GetToBattleTowerSingle,
     BattleFrontier_Lounge3_Text_GetToBattleTowerDouble,
@@ -7377,7 +7214,7 @@ __attribute__((section(".rodata.sFrontierGamblerGoMessages"))) static const u8 *
     BattleFrontier_Lounge3_Text_GetToBattlePike,
     BattleFrontier_Lounge3_Text_GetToBattlePyramid,
 };
-__attribute__((section(".rodata.sFrontierChallenges"))) static const u16 sFrontierChallenges[] =
+static const u16 sFrontierChallenges[] =
 {
     FRONTIER_CHALLENGE(FRONTIER_FACILITY_TOWER,   FRONTIER_MODE_SINGLES),
     FRONTIER_CHALLENGE(FRONTIER_FACILITY_TOWER,   FRONTIER_MODE_DOUBLES),
@@ -7392,7 +7229,7 @@ __attribute__((section(".rodata.sFrontierChallenges"))) static const u16 sFronti
     FRONTIER_CHALLENGE(FRONTIER_FACILITY_PIKE,    FRONTIER_MODE_SINGLES),
     FRONTIER_CHALLENGE(FRONTIER_FACILITY_PYRAMID, FRONTIER_MODE_SINGLES)
 };
-__attribute__((section(".rodata.sBattlePoints_WindowTemplate"))) static const struct WindowTemplate sBattlePoints_WindowTemplate =
+static const struct WindowTemplate sBattlePoints_WindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 1,
@@ -7403,7 +7240,7 @@ __attribute__((section(".rodata.sBattlePoints_WindowTemplate"))) static const st
     .baseBlock = 8,
 };
 
-static const struct WindowTemplate sFrontierExchangeCorner_ItemIconWindowTemplate FIELD_SPECIALS_DATA_EXCHANGE_CORNER =
+static const struct WindowTemplate sFrontierExchangeCorner_ItemIconWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 2,
@@ -7416,30 +7253,153 @@ static const struct WindowTemplate sFrontierExchangeCorner_ItemIconWindowTemplat
 
 #include "data/battle_frontier/battle_frontier_exchange_corner.h"
 
-static const u16 sPokemonCenters_UsedWarp[] __attribute__((section(".rodata.field_specials_pokemon_centers_used_warp"), aligned(2))) =
+static const u16 sBattleFrontier_TutorMoves1[] =
 {
-    MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
-    MAP_DEWFORD_TOWN_POKEMON_CENTER_1F,
-    MAP_LAVARIDGE_TOWN_POKEMON_CENTER_1F,
-    MAP_FALLARBOR_TOWN_POKEMON_CENTER_1F,
-    MAP_VERDANTURF_TOWN_POKEMON_CENTER_1F,
-    MAP_PACIFIDLOG_TOWN_POKEMON_CENTER_1F,
-    MAP_PETALBURG_CITY_POKEMON_CENTER_1F,
-    MAP_SLATEPORT_CITY_POKEMON_CENTER_1F,
-    MAP_MAUVILLE_CITY_POKEMON_CENTER_1F,
-    MAP_RUSTBORO_CITY_POKEMON_CENTER_1F,
-    MAP_FORTREE_CITY_POKEMON_CENTER_1F,
-    MAP_LILYCOVE_CITY_POKEMON_CENTER_1F,
-    MAP_MOSSDEEP_CITY_POKEMON_CENTER_1F,
-    MAP_SOOTOPOLIS_CITY_POKEMON_CENTER_1F,
-    MAP_EVER_GRANDE_CITY_POKEMON_CENTER_1F,
-    MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F,
-    MAP_BATTLE_FRONTIER_POKEMON_CENTER_1F,
-    MAP_UNION_ROOM,
-    MAP_UNDEFINED,
+    MOVE_SOFT_BOILED,
+    MOVE_SEISMIC_TOSS,
+    MOVE_DREAM_EATER,
+    MOVE_MEGA_PUNCH,
+    MOVE_MEGA_KICK,
+    MOVE_BODY_SLAM,
+    MOVE_ROCK_SLIDE,
+    MOVE_COUNTER,
+    MOVE_THUNDER_WAVE,
+    MOVE_SWORDS_DANCE
 };
+static const u16 sBattleFrontier_TutorMoves2[] =
+{
+    MOVE_DEFENSE_CURL,
+    MOVE_SNORE,
+    MOVE_MUD_SLAP,
+    MOVE_SWIFT,
+    MOVE_ICY_WIND,
+    MOVE_ENDURE,
+    MOVE_PSYCH_UP,
+    MOVE_ICE_PUNCH,
+    MOVE_THUNDER_PUNCH,
+    MOVE_FIRE_PUNCH
+};
+static const struct WindowTemplate sBattleFrontierTutor_WindowTemplate =
+{
+    .bg = 0,
+    .tilemapLeft = 1,
+    .tilemapTop = 7,
+    .width = 10,
+    .height = 6,
+    .paletteNum = 15,
+    .baseBlock = 32,
+};
+static const u8 *const sBattleFrontier_TutorMoveDescriptions1[] =
+{
+    BattleFrontier_Lounge7_Text_SoftboiledDesc,
+    BattleFrontier_Lounge7_Text_SeismicTossDesc,
+    BattleFrontier_Lounge7_Text_DreamEaterDesc,
+    BattleFrontier_Lounge7_Text_MegaPunchDesc,
+    BattleFrontier_Lounge7_Text_MegaKickDesc,
+    BattleFrontier_Lounge7_Text_BodySlamDesc,
+    BattleFrontier_Lounge7_Text_RockSlideDesc,
+    BattleFrontier_Lounge7_Text_CounterDesc,
+    BattleFrontier_Lounge7_Text_ThunderWaveDesc,
+    BattleFrontier_Lounge7_Text_SwordsDanceDesc,
+    gText_Cancel2,
+};
+static const u8 *const sBattleFrontier_TutorMoveDescriptions2[] =
+{
+    BattleFrontier_Lounge7_Text_DefenseCurlDesc,
+    BattleFrontier_Lounge7_Text_SnoreDesc,
+    BattleFrontier_Lounge7_Text_MudSlapDesc,
+    BattleFrontier_Lounge7_Text_SwiftDesc,
+    BattleFrontier_Lounge7_Text_IcyWindDesc,
+    BattleFrontier_Lounge7_Text_EndureDesc,
+    BattleFrontier_Lounge7_Text_PsychUpDesc,
+    BattleFrontier_Lounge7_Text_IcePunchDesc,
+    BattleFrontier_Lounge7_Text_ThunderPunchDesc,
+    BattleFrontier_Lounge7_Text_FirePunchDesc,
+    gText_Cancel2,
+};
+#define DEOXYS_ROCK_LEVELS 11
 
-static const u16 sPokemonCenters_CurrentMap[] __attribute__((section(".rodata.field_specials_pokemon_centers_current_map"), aligned(2))) =
+static const u16 sDeoxysRockPalettes[DEOXYS_ROCK_LEVELS][16] = {
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_1.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_2.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_3.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_4.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_5.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_6.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_7.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_8.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_9.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_10.pal", ".gbapal"),
+    INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_11.pal", ".gbapal"),
+};
+static const u8 sDeoxysRockCoords[DEOXYS_ROCK_LEVELS][2] = {
+    { 15, 12 },
+    { 11, 14 },
+    { 15,  8 },
+    { 19, 14 },
+    { 12, 11 },
+    { 18, 11 },
+    { 15, 14 },
+    { 11, 14 },
+    { 19, 14 },
+    { 15, 15 },
+    { 15, 10 },
+};
+static const u8 sStoneMaxStepCounts[DEOXYS_ROCK_LEVELS - 1] = { 4, 8, 8, 8, 4, 4, 4, 6, 3, 3 };
+static const u8 sAbnormalWeatherMapNumbers[] = {
+        MAP_NUM(MAP_ROUTE114),
+        MAP_NUM(MAP_ROUTE114),
+        MAP_NUM(MAP_ROUTE115),
+        MAP_NUM(MAP_ROUTE115),
+        MAP_NUM(MAP_ROUTE116),
+        MAP_NUM(MAP_ROUTE116),
+        MAP_NUM(MAP_ROUTE118),
+        MAP_NUM(MAP_ROUTE118),
+        MAP_NUM(MAP_ROUTE105),
+        MAP_NUM(MAP_ROUTE105),
+        MAP_NUM(MAP_ROUTE125),
+        MAP_NUM(MAP_ROUTE125),
+        MAP_NUM(MAP_ROUTE127),
+        MAP_NUM(MAP_ROUTE127),
+        MAP_NUM(MAP_ROUTE129),
+        MAP_NUM(MAP_ROUTE129)
+    };
+static const u8 sAbnormalWeatherMapNumbers_Expired[] =
+    {
+        MAP_NUM(MAP_ROUTE114),
+        MAP_NUM(MAP_ROUTE114),
+        MAP_NUM(MAP_ROUTE115),
+        MAP_NUM(MAP_ROUTE115),
+        MAP_NUM(MAP_ROUTE116),
+        MAP_NUM(MAP_ROUTE116),
+        MAP_NUM(MAP_ROUTE118),
+        MAP_NUM(MAP_ROUTE118),
+        MAP_NUM(MAP_ROUTE105),
+        MAP_NUM(MAP_ROUTE105),
+        MAP_NUM(MAP_ROUTE125),
+        MAP_NUM(MAP_ROUTE125),
+        MAP_NUM(MAP_ROUTE127),
+        MAP_NUM(MAP_ROUTE127),
+        MAP_NUM(MAP_ROUTE129),
+        MAP_NUM(MAP_ROUTE129)
+    };
+static const u8 sPokeMarts[][3] =
+    {
+        { MAP_GROUP(MAP_OLDALE_TOWN_MART),     MAP_NUM(MAP_OLDALE_TOWN_MART),     LOCALID_OLDALE_MART_CLERK },
+        { MAP_GROUP(MAP_LAVARIDGE_TOWN_MART),  MAP_NUM(MAP_LAVARIDGE_TOWN_MART),  LOCALID_LAVARIDGE_MART_CLERK },
+        { MAP_GROUP(MAP_FALLARBOR_TOWN_MART),  MAP_NUM(MAP_FALLARBOR_TOWN_MART),  LOCALID_FALLARBOR_MART_CLERK },
+        { MAP_GROUP(MAP_VERDANTURF_TOWN_MART), MAP_NUM(MAP_VERDANTURF_TOWN_MART), LOCALID_VERDANTURF_MART_CLERK },
+        { MAP_GROUP(MAP_PETALBURG_CITY_MART),  MAP_NUM(MAP_PETALBURG_CITY_MART),  LOCALID_PETALBURG_MART_CLERK },
+        { MAP_GROUP(MAP_SLATEPORT_CITY_MART),  MAP_NUM(MAP_SLATEPORT_CITY_MART),  LOCALID_SLATEPORT_MART_CLERK },
+        { MAP_GROUP(MAP_MAUVILLE_CITY_MART),   MAP_NUM(MAP_MAUVILLE_CITY_MART),   LOCALID_MAUVILLE_MART_CLERK },
+        { MAP_GROUP(MAP_RUSTBORO_CITY_MART),   MAP_NUM(MAP_RUSTBORO_CITY_MART),   LOCALID_RUSTBORO_MART_CLERK },
+        { MAP_GROUP(MAP_FORTREE_CITY_MART),    MAP_NUM(MAP_FORTREE_CITY_MART),    LOCALID_FORTREE_MART_CLERK },
+        { MAP_GROUP(MAP_MOSSDEEP_CITY_MART),   MAP_NUM(MAP_MOSSDEEP_CITY_MART),   LOCALID_MOSSDEEP_MART_CLERK },
+        { MAP_GROUP(MAP_SOOTOPOLIS_CITY_MART), MAP_NUM(MAP_SOOTOPOLIS_CITY_MART), LOCALID_SOOTOPOLIS_MART_CLERK },
+        { MAP_GROUP(MAP_BATTLE_FRONTIER_MART), MAP_NUM(MAP_BATTLE_FRONTIER_MART), LOCALID_FRONTIER_MART_CLERK },
+    };
+
+static const u16 sPokemonCenters_CurrentMap[] ALIGNED(2) =
 {
     MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
     MAP_DEWFORD_TOWN_POKEMON_CENTER_1F,
@@ -7463,4 +7423,36 @@ static const u16 sPokemonCenters_CurrentMap[] __attribute__((section(".rodata.fi
     MAP_RECORD_CORNER,
     MAP_BATTLE_COLOSSEUM_4P,
     MAP_UNDEFINED,
+};
+
+const u8 sFanClubCounterIncrements[4] ALIGNED(1) =
+{
+    [FANCOUNTER_DEFEATED_DRAKE]    = 2,
+    [FANCOUNTER_BATTLED_AT_BASE]   = 1,
+    [FANCOUNTER_FINISHED_CONTEST]  = 2,
+    [FANCOUNTER_USED_BATTLE_TOWER] = 1,
+};
+
+const u8 sFanClubGainOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] ALIGNED(1) =
+{
+    FANCLUB_MEMBER1,
+    FANCLUB_MEMBER2,
+    FANCLUB_MEMBER3,
+    FANCLUB_MEMBER4,
+    FANCLUB_MEMBER5,
+    FANCLUB_MEMBER6,
+    FANCLUB_MEMBER7,
+    FANCLUB_MEMBER8,
+};
+
+const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] ALIGNED(1) =
+{
+    FANCLUB_MEMBER1,
+    FANCLUB_MEMBER6,
+    FANCLUB_MEMBER7,
+    FANCLUB_MEMBER4,
+    FANCLUB_MEMBER3,
+    FANCLUB_MEMBER5,
+    FANCLUB_MEMBER8,
+    FANCLUB_MEMBER2,
 };

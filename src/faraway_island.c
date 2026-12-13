@@ -26,9 +26,7 @@ extern const struct SpritePalette gSpritePalette_GeneralFieldEffect1;
 extern const struct SpriteTemplate *const gFieldEffectObjectTemplatePointers[];
 
 
-#define FARAWAY_ISLAND_ROCK_COORDS __attribute__((section(".rodata.faraway_island_rock_coords")))
-
-static const s16 sFarawayIslandRockCoords[4][2] FARAWAY_ISLAND_ROCK_COORDS =
+static const s16 sFarawayIslandRockCoords[4][2] =
 {
     {21, 16},
     {25, 16},

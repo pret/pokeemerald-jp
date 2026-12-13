@@ -9,8 +9,6 @@
 #include "script.h"
 #include "task.h"
 
-#define TIME_EVENTS_SHOAL_TIDE_DATA __attribute__((section(".rodata.time_events_shoal_tide_data"), aligned(1)))
-
 static u32 GetMirageRnd(void)
 {
     u32 hi = VarGet(VAR_MIRAGE_RND_H);
@@ -55,7 +53,7 @@ bool8 IsMirageIslandPresent(void)
 
 void UpdateShoalTideFlag(void)
 {
-    static const u8 tide[] TIME_EVENTS_SHOAL_TIDE_DATA =
+    static const u8 tide[] ALIGNED(1) =
     {
         1, // 00
         1, // 01
@@ -92,8 +90,6 @@ void UpdateShoalTideFlag(void)
             FlagClear(FLAG_SYS_SHOAL_TIDE);
     }
 }
-
-#undef TIME_EVENTS_SHOAL_TIDE_DATA
 
 static void Task_WaitWeather(u8 taskId)
 {

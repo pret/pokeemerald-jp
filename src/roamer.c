@@ -18,9 +18,7 @@ extern u8 sRoamerLocation[2];
 
 #define ___ MAP_NUM(MAP_UNDEFINED)
 
-#define ROAMER_LOCATIONS_DATA __attribute__((section(".rodata.roamer_locations_data")))
-
-static const u8 sRoamerLocations[][6] ROAMER_LOCATIONS_DATA =
+static const u8 sRoamerLocations[][6] =
 {
     { MAP_NUM(MAP_ROUTE110), MAP_NUM(MAP_ROUTE111), MAP_NUM(MAP_ROUTE117), MAP_NUM(MAP_ROUTE118), MAP_NUM(MAP_ROUTE134), ___ },
     { MAP_NUM(MAP_ROUTE111), MAP_NUM(MAP_ROUTE110), MAP_NUM(MAP_ROUTE117), MAP_NUM(MAP_ROUTE118), ___, ___ },
@@ -46,7 +44,7 @@ static const u8 sRoamerLocations[][6] ROAMER_LOCATIONS_DATA =
 };
 
 // The original table is followed by two explicit bytes before the Frontier data.
-static const u8 sRoamerLocationsPadding[2] ROAMER_LOCATIONS_DATA = {0};
+static const u8 sRoamerLocationsPadding[2] = {0};
 
 #define NUM_LOCATION_SETS (20)
 #define NUM_LOCATIONS_PER_SET (6)

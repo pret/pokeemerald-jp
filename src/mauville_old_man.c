@@ -16,10 +16,9 @@ struct Story
 };
 
 // JP keeps these tables in their original order next to the mail-reader data.
-#define MAUVILLE_OLD_MAN_DATA __attribute__((section(".rodata.mauville_old_man_data")))
 
 // The Japanese default song uses a different set of Easy Chat words.
-static const u16 sDefaultBardSongLyrics[NUM_BARD_SONG_WORDS] MAUVILLE_OLD_MAN_DATA =
+static const u16 sDefaultBardSongLyrics[NUM_BARD_SONG_WORDS] =
 {
     EC_WORD_YET,
     EC_WORD_DIET,
@@ -29,7 +28,7 @@ static const u16 sDefaultBardSongLyrics[NUM_BARD_SONG_WORDS] MAUVILLE_OLD_MAN_DA
     EC_MOVE2(STRUGGLE)
 };
 
-static const u8 *const sGiddyAdjectives[8] MAUVILLE_OLD_MAN_DATA = {
+static const u8 *const sGiddyAdjectives[8] = {
     GiddyText_SoPretty,
     GiddyText_SoDarling,
     GiddyText_SoRelaxed,
@@ -40,7 +39,7 @@ static const u8 *const sGiddyAdjectives[8] MAUVILLE_OLD_MAN_DATA = {
     GiddyText_SoMagical
 };
 
-static const u8 *const sGiddyQuestions[8] MAUVILLE_OLD_MAN_DATA = {
+static const u8 *const sGiddyQuestions[8] = {
     GiddyText_ISoWantToGoOnAVacation,
     GiddyText_IBoughtCrayonsWith120Colors,
     GiddyText_WouldntItBeNiceIfWeCouldFloat,
@@ -52,7 +51,7 @@ static const u8 *const sGiddyQuestions[8] MAUVILLE_OLD_MAN_DATA = {
 };
 
 // JP copies these Easy Chat groups from ROM rather than initializing them on the stack.
-static const u32 sGiddyEasyChatGroups[6] MAUVILLE_OLD_MAN_DATA =
+static const u32 sGiddyEasyChatGroups[6] =
 {
     EC_GROUP_POKEMON,
     EC_GROUP_LIFESTYLE,
@@ -62,7 +61,7 @@ static const u32 sGiddyEasyChatGroups[6] MAUVILLE_OLD_MAN_DATA =
     EC_GROUP_POKEMON_NATIONAL
 };
 
-static const struct Story sStorytellerStories[] MAUVILLE_OLD_MAN_DATA = {
+static const struct Story sStorytellerStories[] = {
     // The 50 below is replaced with GAME_STAT_SAVED_GAME
     {
         50, 1,
@@ -282,8 +281,8 @@ static const struct Story sStorytellerStories[] MAUVILLE_OLD_MAN_DATA = {
     }
 };
 
-static const s32 sNumStories MAUVILLE_OLD_MAN_DATA = ARRAY_COUNT(sStorytellerStories);
-static const u32 sUnused MAUVILLE_OLD_MAN_DATA = 8;
+static const s32 sNumStories = ARRAY_COUNT(sStorytellerStories);
+static const u32 sUnused = 8;
 
 __attribute__((naked)) void SetupBard(void)
 {

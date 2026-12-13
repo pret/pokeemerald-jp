@@ -27,14 +27,12 @@ static void UpdateAshFieldEffect_Wait(struct Sprite *);
 static void UpdateAshFieldEffect_Show(struct Sprite *);
 static void UpdateAshFieldEffect_End(struct Sprite *);
 
-#define FIELD_EFFECT_HELPERS_DATA __attribute__((section(".rodata.field_effect_helpers_data")))
-
-FIELD_EFFECT_HELPERS_DATA const u16 sBridgeReflectionVerticalOffsets[] =
+const u16 sBridgeReflectionVerticalOffsets[] =
 {
     12, 28, 44,
 };
 
-FIELD_EFFECT_HELPERS_DATA const u8 sShadowEffectTemplateIds[] =
+const u8 sShadowEffectTemplateIds[] =
 {
     FLDEFFOBJ_SHADOW_S,
     FLDEFFOBJ_SHADOW_M,
@@ -42,46 +40,42 @@ FIELD_EFFECT_HELPERS_DATA const u8 sShadowEffectTemplateIds[] =
     FLDEFFOBJ_SHADOW_XL,
 };
 
-FIELD_EFFECT_HELPERS_DATA const u16 gShadowVerticalOffsets[] =
+const u16 gShadowVerticalOffsets[] =
 {
     4, 4, 4, 16,
 };
 
 // JP ROM aligns the following callback table to four bytes.
-FIELD_EFFECT_HELPERS_DATA const u16 sShadowVerticalOffsetsPadding = 0;
+const u16 sShadowVerticalOffsetsPadding = 0;
 
-FIELD_EFFECT_HELPERS_DATA void (*const gFadeFootprintsTireTracksFuncs[])(struct Sprite *) =
+void (*const gFadeFootprintsTireTracksFuncs[])(struct Sprite *) =
 {
     FadeFootprintsTireTracks_Step0,
     FadeFootprintsTireTracks_Step1,
 };
 
-FIELD_EFFECT_HELPERS_DATA void (*const gAshFieldEffectFuncs[])(struct Sprite *) =
+void (*const gAshFieldEffectFuncs[])(struct Sprite *) =
 {
     UpdateAshFieldEffect_Wait,
     UpdateAshFieldEffect_Show,
     UpdateAshFieldEffect_End,
 };
 
-FIELD_EFFECT_HELPERS_DATA const u8 sSurfBlobDirectionAnims[] =
+const u8 sSurfBlobDirectionAnims[] =
 {
     0, 0, 1, 2, 3, 0, 0, 1, 1,
 };
 
 // JP ROM aligns the following u16 table to two bytes.
-FIELD_EFFECT_HELPERS_DATA const u8 sSurfBlobDirectionAnimsPadding = 0;
+const u8 sSurfBlobDirectionAnimsPadding = 0;
 
-FIELD_EFFECT_HELPERS_DATA const u16 sBobbingIntervals[] =
+const u16 sBobbingIntervals[] =
 {
     3, 7,
 };
 
-#undef FIELD_EFFECT_HELPERS_DATA
-
-#define FIELD_EFFECT_HELPERS_FIGURE8_DATA __attribute__((section(".rodata.field_effect_helpers_figure8_data"), aligned(1), used))
-
 // The JP ROM retains this unused duplicate of event_object_movement's tables.
-static const s8 sFigure8XOffsets[FIGURE_8_LENGTH] FIELD_EFFECT_HELPERS_FIGURE8_DATA =
+static const s8 sFigure8XOffsets[FIGURE_8_LENGTH] __attribute__((aligned(1), used)) =
 {
     1, 2, 2, 2, 2, 2, 2, 2,
     2, 2, 2, 1, 2, 2, 1, 2,
@@ -94,7 +88,7 @@ static const s8 sFigure8XOffsets[FIGURE_8_LENGTH] FIELD_EFFECT_HELPERS_FIGURE8_D
     0, 1, 0, 0, 0, 0, 0, 0,
 };
 
-static const s8 sFigure8YOffsets[FIGURE_8_LENGTH] FIELD_EFFECT_HELPERS_FIGURE8_DATA =
+static const s8 sFigure8YOffsets[FIGURE_8_LENGTH] __attribute__((aligned(1), used)) =
 {
      0,  0,  1,  0,  0,  1,  0,  0,
      1,  0,  1,  1,  0,  1,  1,  0,
@@ -106,8 +100,6 @@ static const s8 sFigure8YOffsets[FIGURE_8_LENGTH] FIELD_EFFECT_HELPERS_FIGURE8_D
     -1,  0, -1, -1,  0, -1, -1,  0,
     -1, -1, -1, -1, -1, -1, -1, -2,
 };
-
-#undef FIELD_EFFECT_HELPERS_FIGURE8_DATA
 
 // Data used by all the field effects that share UpdateJumpImpactEffect
 #define sJumpElevation  data[0]
@@ -286,7 +278,6 @@ void ShowWarpArrowSprite(u8 spriteId, u8 direction, s16 x, s16 y)
 #undef sPrevX
 #undef sPrevY
 
-// JP ROM data (see ld_script_jp.txt)
 extern const u8 sShadowEffectTemplateIds[4];
 extern const u16 gShadowVerticalOffsets[4];
 
