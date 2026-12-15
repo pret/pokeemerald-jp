@@ -1766,16 +1766,6 @@
 	formatwarp \map, \a, \b, \c
 	.endm
 
-	@ US 0xE1 is outside the JP command table.
-	.macro buffercontestname stringVarId:req, category:req
-	.error "buffercontestname is not supported by the JP script engine"
-	.endm
-
-	@ US 0xE2 is outside the JP command table.
-	.macro bufferitemnameplural stringVarId:req, item:req, quantity:req
-	.error "bufferitemnameplural is not supported by the JP script engine"
-	.endm
-
 
 @ Supplementary
 
