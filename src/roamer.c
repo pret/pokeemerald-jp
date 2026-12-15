@@ -4,6 +4,8 @@
 #include "random.h"
 #include "roamer.h"
 
+// Despite having a variable to track it, the roamer is
+// hard-coded to only ever be in map group 0
 #define ROAMER_MAP_GROUP 0
 
 enum
@@ -16,8 +18,20 @@ enum
 EWRAM_DATA static u8 sLocationHistory[3][2] = {0};
 EWRAM_DATA static u8 sRoamerLocation[2] = {0};
 
-#define ___ MAP_NUM(MAP_UNDEFINED)
+#define ___ MAP_NUM(MAP_UNDEFINED) // For empty spots in the location table
 
+// Note: There are two potential softlocks that can occur with this table if its maps are
+//       changed in particular ways. They can be avoided by ensuring the following:
+//       - There must be at least 2 location sets that start with a different map,
+//         i.e. every location set cannot start with the same map. This is because of
+//         the while loop in RoamerMoveToOtherLocationSet.
+//       - Each location set must have at least 3 unique maps. This is because of
+//         the while loop in RoamerMove. In this loop the first map in the set is
+//         ignored, and an additional map is ignored if the roamer was there recently.
+//       - Additionally, while not a softlock, it's worth noting that if for any
+//         map in the location table there is not a location set that starts with
+//         that map then the roamer will be significantly less likely to move away
+//         from that map when it lands there.
 static const u8 sRoamerLocations[][6] =
 {
     { MAP_NUM(MAP_ROUTE110), MAP_NUM(MAP_ROUTE111), MAP_NUM(MAP_ROUTE117), MAP_NUM(MAP_ROUTE118), MAP_NUM(MAP_ROUTE134), ___ },
@@ -43,11 +57,9 @@ static const u8 sRoamerLocations[][6] =
     { ___, ___, ___, ___, ___, ___ },
 };
 
-// The original table is followed by two explicit bytes before the Frontier data.
-static const u8 sRoamerLocationsPadding[2] = {0};
-
-#define NUM_LOCATION_SETS (20)
-#define NUM_LOCATIONS_PER_SET (6)
+#undef ___
+#define NUM_LOCATION_SETS (ARRAY_COUNT(sRoamerLocations) - 1)
+#define NUM_LOCATIONS_PER_SET (ARRAY_COUNT(sRoamerLocations[0]))
 
 void ClearRoamerData(void)
 {
@@ -92,6 +104,7 @@ static void CreateInitialRoamerMon(bool16 createLatios)
     sRoamerLocation[MAP_NUM] = sRoamerLocations[Random() % NUM_LOCATION_SETS][0];
 }
 
+// gSpecialVar_0x8004 here corresponds to the options in the multichoice MULTI_TV_LATI (0 for 'Red', 1 for 'Blue')
 void InitRoamer(void)
 {
     ClearRoamerData();
@@ -120,6 +133,8 @@ void RoamerMoveToOtherLocationSet(void)
 
     sRoamerLocation[MAP_GRP] = ROAMER_MAP_GROUP;
 
+    // Choose a location set that starts with a map
+    // different from the roamer's current map
     while (1)
     {
         mapNum = sRoamerLocations[Random() % NUM_LOCATION_SETS][0];
@@ -146,11 +161,14 @@ void RoamerMove(void)
 
         while (locSet < NUM_LOCATION_SETS)
         {
+            // Find the location set that starts with the roamer's current map
             if (sRoamerLocation[MAP_NUM] == sRoamerLocations[locSet][0])
             {
                 u8 mapNum;
                 while (1)
                 {
+                    // Choose a new map (excluding the first) within this set
+                    // Also exclude a map if the roamer was there 2 moves ago
                     mapNum = sRoamerLocations[locSet][(Random() % (NUM_LOCATIONS_PER_SET - 1)) + 1];
                     if (!(sLocationHistory[2][MAP_GRP] == ROAMER_MAP_GROUP
                        && sLocationHistory[2][MAP_NUM] == mapNum)
@@ -179,6 +197,8 @@ void CreateRoamerMonInstance(void)
     struct Pokemon *mon = &gEnemyParty[0];
     ZeroEnemyPartyMons();
     CreateMonWithIVsPersonality(mon, ROAMER->species, ROAMER->level, ROAMER->ivs, ROAMER->personality);
+// The roamer's status field is u8, but SetMonData expects status to be u32, so will set the roamer's status
+// using the status field and the following 3 bytes (cool, beauty, and cute).
 #ifdef BUGFIX
     status = ROAMER->status;
     SetMonData(mon, MON_DATA_STATUS, &status);

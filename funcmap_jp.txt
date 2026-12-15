@@ -11857,7 +11857,7 @@ src/roamer.c
 08161bec UpdateLocationHistoryForRoamer UpdateLocationHistoryForRoamer
 08161c14 RoamerMoveToOtherLocationSet RoamerMoveToOtherLocationSet
 08161c68 RoamerMove RoamerMove
-08161cfc roamer.s IsRoamerAt
+08161cfc IsRoamerAt IsRoamerAt
 08161d3c CreateRoamerMonInstance CreateRoamerMonInstance
 08161df0 TryStartRoamerEncounter TryStartRoamerEncounter
 08161e2c UpdateRoamerHPStatus UpdateRoamerHPStatus
