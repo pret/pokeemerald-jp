@@ -20,16 +20,14 @@
 #include "graphics.h"
 #include "constants/rgb.h"
 
-// Bead and Dream mail feature an icon of the PokÃ©mon holding it.
+// Bead and Dream mail feature an icon of the Pokémon holding it.
 enum {
     ICON_TYPE_NONE,
     ICON_TYPE_BEAD,
     ICON_TYPE_DREAM,
 };
 
-// JP note: the JP struct MailRead differs from US pokeemerald. The JP
-// message lines are 24 bytes each (8 lines), the EWRAM layout puts the
-// bg tilemap buffers at 0xEC/0x10EC and the whole struct is 0x20EC bytes.
+// JP uses eight 24-byte message lines and two tilemap buffers.
 struct MailRead
 {
     /*0x000*/ u8 message[8][24];
@@ -52,9 +50,7 @@ struct MailRead
     /*0x10EC*/ u8 bg2TilemapBuffer[0x1000];
 };
 
-// JP note: struct MailLayout is 8 bytes and packs signatureYPos into the
-// low nibble of byte 1 and signatureWidth into the high nibble. Each
-// MailLineLayout entry is 4 bytes (the JP ROM pads it).
+// JP packs the signature position and width into one byte and pads each line to four bytes.
 struct MailLineLayout
 {
     u8 numEasyChatWords:2;
@@ -85,40 +81,26 @@ struct MailGraphics
 
 static EWRAM_DATA struct MailRead *sMailRead = NULL;
 
-// JP mail-reader data keeps its native 0x0857AEB4-0x0857B0B8 order.
-
-const struct BgTemplate sMailBgTemplates[] =
-{
+static const struct BgTemplate sBgTemplates[] = {
     {
         .bg = 0,
         .charBaseIndex = 2,
         .mapBaseIndex = 31,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 0,
-        .baseTile = 0,
-    },
-    {
+        .priority = 0
+    }, {
         .bg = 1,
         .charBaseIndex = 0,
         .mapBaseIndex = 30,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 1,
-        .baseTile = 0,
-    },
-    {
+        .priority = 1
+    }, {
         .bg = 2,
         .charBaseIndex = 0,
         .mapBaseIndex = 29,
-        .screenSize = 0,
-        .paletteMode = 0,
-        .priority = 2,
-        .baseTile = 0,
-    },
+        .priority = 2
+    }
 };
 
-const struct WindowTemplate sMailWindowTemplates[] =
+static const struct WindowTemplate sWindowTemplates[] =
 {
     {
         .bg = 0,
@@ -141,164 +123,331 @@ const struct WindowTemplate sMailWindowTemplates[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-// The fourth byte is the original alignment byte before the u16 table.
-const u8 sMailTextColors[4] = { 0, 10, 11, 0 };
-
-const u16 sMailBgColors[][2] =
-{
-    { 0x6ACD, 0x51A5 },
-    { 0x45FC, 0x38D4 },
+static const u8 sTextColors[] = {
+    TEXT_COLOR_TRANSPARENT,
+    TEXT_DYNAMIC_COLOR_1,
+    TEXT_DYNAMIC_COLOR_2
 };
 
-static const struct MailGraphics sMailGraphics[] =
-{
-    {
+// Background is alternating bars of a dark/light color.
+// Either blue or red depending on player's gender
+static const u16 sBgColors[GENDER_COUNT][2] = {
+    [MALE]   = { RGB(13, 22, 26), RGB(5, 13, 20) },
+    [FEMALE] = { RGB(28, 15, 17), RGB(20, 6, 14) }
+};
+
+static const struct MailGraphics sMailGraphics[] = {
+    [ITEM_TO_MAIL(ITEM_ORANGE_MAIL)] = {
         .palette = gMailPalette_Orange,
         .tiles = gMailTiles_Orange,
         .tileMap = gMailTilemap_Orange,
         .unused = 0x2C0,
-        .textColor = 0x294A,
-        .textShadow = 0x6739,
+        .textColor = RGB(10, 10, 10),
+        .textShadow = RGB(25, 25, 25),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_HARBOR_MAIL)] = {
         .palette = gMailPalette_Harbor,
         .tiles = gMailTiles_Harbor,
         .tileMap = gMailTilemap_Harbor,
         .unused = 0x2E0,
-        .textColor = 0x7FFF,
-        .textShadow = 0x4631,
+        .textColor = RGB_WHITE,
+        .textShadow = RGB(17, 17, 17),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_GLITTER_MAIL)] = {
         .palette = gMailPalette_Glitter,
         .tiles = gMailTiles_Glitter,
         .tileMap = gMailTilemap_Glitter,
         .unused = 0x400,
-        .textColor = 0x294A,
-        .textShadow = 0x6739,
+        .textColor = RGB(10, 10, 10),
+        .textShadow = RGB(25, 25, 25),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_MECH_MAIL)] = {
         .palette = gMailPalette_Mech,
         .tiles = gMailTiles_Mech,
         .tileMap = gMailTilemap_Mech,
         .unused = 0x1E0,
-        .textColor = 0x7FFF,
-        .textShadow = 0x4631,
+        .textColor = RGB_WHITE,
+        .textShadow = RGB(17, 17, 17),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_WOOD_MAIL)] = {
         .palette = gMailPalette_Wood,
         .tiles = gMailTiles_Wood,
         .tileMap = gMailTilemap_Wood,
         .unused = 0x2E0,
-        .textColor = 0x7FFF,
-        .textShadow = 0x4631,
+        .textColor = RGB_WHITE,
+        .textShadow = RGB(17, 17, 17),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_WAVE_MAIL)] = {
         .palette = gMailPalette_Wave,
         .tiles = gMailTiles_Wave,
         .tileMap = gMailTilemap_Wave,
         .unused = 0x300,
-        .textColor = 0x294A,
-        .textShadow = 0x6739,
+        .textColor = RGB(10, 10, 10),
+        .textShadow = RGB(25, 25, 25),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_BEAD_MAIL)] = {
         .palette = gMailPalette_Bead,
         .tiles = gMailTiles_Bead,
         .tileMap = gMailTilemap_Bead,
         .unused = 0x140,
-        .textColor = 0x7FFF,
-        .textShadow = 0x4631,
+        .textColor = RGB_WHITE,
+        .textShadow = RGB(17, 17, 17),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_SHADOW_MAIL)] = {
         .palette = gMailPalette_Shadow,
         .tiles = gMailTiles_Shadow,
         .tileMap = gMailTilemap_Shadow,
         .unused = 0x300,
-        .textColor = 0x7FFF,
-        .textShadow = 0x4631,
+        .textColor = RGB_WHITE,
+        .textShadow = RGB(17, 17, 17),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_TROPIC_MAIL)] = {
         .palette = gMailPalette_Tropic,
         .tiles = gMailTiles_Tropic,
         .tileMap = gMailTilemap_Tropic,
         .unused = 0x220,
-        .textColor = 0x294A,
-        .textShadow = 0x6739,
+        .textColor = RGB(10, 10, 10),
+        .textShadow = RGB(25, 25, 25),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_DREAM_MAIL)] = {
         .palette = gMailPalette_Dream,
         .tiles = gMailTiles_Dream,
         .tileMap = gMailTilemap_Dream,
         .unused = 0x340,
-        .textColor = 0x294A,
-        .textShadow = 0x6739,
+        .textColor = RGB(10, 10, 10),
+        .textShadow = RGB(25, 25, 25),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_FAB_MAIL)] = {
         .palette = gMailPalette_Fab,
         .tiles = gMailTiles_Fab,
         .tileMap = gMailTilemap_Fab,
-        .unused = 0x2A0,
-        .textColor = 0x294A,
-        .textShadow = 0x6739,
+        .unused = 0x2a0,
+        .textColor = RGB(10, 10, 10),
+        .textShadow = RGB(25, 25, 25),
     },
-    {
+    [ITEM_TO_MAIL(ITEM_RETRO_MAIL)] = {
         .palette = gMailPalette_Retro,
         .tiles = gMailTiles_Retro,
         .tileMap = gMailTilemap_Retro,
         .unused = 0x520,
-        .textColor = 0x294A,
-        .textShadow = 0x6739,
+        .textColor = RGB(10, 10, 10),
+        .textShadow = RGB(25, 25, 25),
+    }
+};
+
+static const struct MailLineLayout sLineLayouts_Wide[] = {
+    { .numEasyChatWords = 3, .xOffset = 0, .height = 16 },
+    { .numEasyChatWords = 3, .xOffset = 0, .height = 16 },
+    { .numEasyChatWords = 3, .xOffset = 0, .height = 16 }
+};
+
+static const struct MailLayout sMailLayouts_Wide[] = {
+    [ITEM_TO_MAIL(ITEM_ORANGE_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_HARBOR_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_GLITTER_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_MECH_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_WOOD_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_WAVE_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_BEAD_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_SHADOW_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_TROPIC_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_DREAM_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_FAB_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 8,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 4,
+        .lines = sLineLayouts_Wide,
+    },
+    [ITEM_TO_MAIL(ITEM_RETRO_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Wide),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Wide,
     },
 };
 
-static const struct MailLineLayout sLineLayouts_Wide[] =
-{
-    { .numEasyChatWords = 3, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
-    { .numEasyChatWords = 3, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
-    { .numEasyChatWords = 3, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
+static const struct MailLineLayout sLineLayouts_Tall[] = {
+    { .numEasyChatWords = 2, .xOffset = 0, .height = 16 },
+    { .numEasyChatWords = 2, .xOffset = 0, .height = 16 },
+    { .numEasyChatWords = 2, .xOffset = 0, .height = 16 },
+    { .numEasyChatWords = 2, .xOffset = 0, .height = 16 },
+    { .numEasyChatWords = 1, .xOffset = 0, .height = 16 }
 };
 
-static const struct MailLayout sMailLayouts_Wide[] =
-{
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 8, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 4, .lines = sLineLayouts_Wide },
-    { .numLines = 3, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Wide },
+static const struct MailLayout sMailLayouts_Tall[] = {
+    [ITEM_TO_MAIL(ITEM_ORANGE_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_HARBOR_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_GLITTER_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 8,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_MECH_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_WOOD_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_WAVE_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 8,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_BEAD_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 8,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_SHADOW_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_TROPIC_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_DREAM_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_FAB_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 8,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
+    [ITEM_TO_MAIL(ITEM_RETRO_MAIL)] = {
+        .numLines = ARRAY_COUNT(sLineLayouts_Tall),
+        .signatureYPos = 0,
+        .signatureWidth = 0,
+        .wordsYPos = 2,
+        .wordsXPos = 0,
+        .lines = sLineLayouts_Tall,
+    },
 };
 
-static const struct MailLineLayout sLineLayouts_Tall[] =
-{
-    { .numEasyChatWords = 2, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
-    { .numEasyChatWords = 2, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
-    { .numEasyChatWords = 2, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
-    { .numEasyChatWords = 2, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
-    { .numEasyChatWords = 1, .xOffset = 0, .height = 16, .unused = { 0, 0 } },
-};
-
-static const struct MailLayout sMailLayouts_Tall[] =
-{
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 8, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 8, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 8, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 8, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-    { .numLines = 5, .signatureYPos = 0, .signatureWidth = 0, .wordsYPos = 2, .wordsXPos = 0, .lines = sLineLayouts_Tall },
-};
-
-const u8 sMailFromText[] = _("　より");
+static const u8 sMailFromText[] = _("　より");
 
 static void CB2_InitMailRead(void);
 static void BufferMailText(void);
@@ -403,12 +552,12 @@ static bool8 MailReadBuildGraphics(void)
             break;
         case 6:
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sMailBgTemplates, 3);
+            InitBgsFromTemplates(0, sBgTemplates, 3);
             SetBgTilemapBuffer(1, sMailRead->bg1TilemapBuffer);
             SetBgTilemapBuffer(2, sMailRead->bg2TilemapBuffer);
             break;
         case 7:
-            InitWindows(sMailWindowTemplates);
+            InitWindows(sWindowTemplates);
             DeactivateAllTextPrinters();
             break;
         case 8:
@@ -436,10 +585,10 @@ static bool8 MailReadBuildGraphics(void)
             gPlttBufferFaded[BG_PLTT_ID(15) + 11] = sMailGraphics[sMailRead->mailType].textShadow;
 
             LoadPalette(sMailGraphics[sMailRead->mailType].palette, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
-            gPlttBufferUnfaded[BG_PLTT_ID(0) + 10] = sMailBgColors[gSaveBlock2Ptr->playerGender][0];
-            gPlttBufferFaded[BG_PLTT_ID(0) + 10] = sMailBgColors[gSaveBlock2Ptr->playerGender][0];
-            gPlttBufferUnfaded[BG_PLTT_ID(0) + 11] = sMailBgColors[gSaveBlock2Ptr->playerGender][1];
-            gPlttBufferFaded[BG_PLTT_ID(0) + 11] = sMailBgColors[gSaveBlock2Ptr->playerGender][1];
+            gPlttBufferUnfaded[BG_PLTT_ID(0) + 10] = sBgColors[gSaveBlock2Ptr->playerGender][0];
+            gPlttBufferFaded[BG_PLTT_ID(0) + 10] = sBgColors[gSaveBlock2Ptr->playerGender][0];
+            gPlttBufferUnfaded[BG_PLTT_ID(0) + 11] = sBgColors[gSaveBlock2Ptr->playerGender][1];
+            gPlttBufferFaded[BG_PLTT_ID(0) + 11] = sBgColors[gSaveBlock2Ptr->playerGender][1];
             break;
         case 13:
             if (sMailRead->hasText)
@@ -510,7 +659,7 @@ static void BufferMailText(void)
     u8 fromText[4];
 
     // JP "From" text stored as raw 4 bytes in the ROM data region.
-    memcpy(fromText, sMailFromText, 4);
+    memcpy(fromText, sMailFromText, sizeof(fromText));
 
     // Convert the easy chat words to strings line by line and buffer them to message
     numWords = 0;
@@ -548,12 +697,12 @@ static void PrintMailText(void)
         if (sMailRead->message[i][0] == EOS || sMailRead->message[i][0] == CHAR_SPACE)
             continue;
 
-        AddTextPrinterParameterized3(0, FONT_NORMAL, sMailRead->layout->lines[i].xOffset + sMailRead->layout->wordsXPos, y + sMailRead->layout->wordsYPos, sMailTextColors, 0, sMailRead->message[i]);
+        AddTextPrinterParameterized3(0, FONT_NORMAL, sMailRead->layout->lines[i].xOffset + sMailRead->layout->wordsXPos, y + sMailRead->layout->wordsYPos, sTextColors, 0, sMailRead->message[i]);
         y += sMailRead->layout->lines[i].height;
     }
     // JP prints the signature in window 1 directly from playerName (the
     // "From" text was already appended by BufferMailText).
-    AddTextPrinterParameterized3(1, FONT_NORMAL, sMailRead->signatureWidth, sMailRead->layout->signatureYPos, sMailTextColors, 0, sMailRead->playerName);
+    AddTextPrinterParameterized3(1, FONT_NORMAL, sMailRead->signatureWidth, sMailRead->layout->signatureYPos, sTextColors, 0, sMailRead->playerName);
     CopyWindowToVram(0, COPYWIN_FULL);
     CopyWindowToVram(1, COPYWIN_FULL);
 }

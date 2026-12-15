@@ -9654,7 +9654,6 @@ src/mail.c
 08121b64 PrintMailText PrintMailText
 08121c60 VBlankCB_MailRead VBlankCB_MailRead
 08121c74 CB2_MailRead CB2_MailRead
-08121c94 mail.s sub_08121C94
 08121ca0 CB2_WaitForPaletteExitOnKeyPress CB2_WaitForPaletteExitOnKeyPress
 08121cc4 CB2_ExitOnKeyPress CB2_ExitOnKeyPress
 08121d00 CB2_ExitMailReadFreeVars CB2_ExitMailReadFreeVars
