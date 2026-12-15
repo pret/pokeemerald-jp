@@ -111,10 +111,6 @@ DATA_ASM_OBJS := $(patsubst $(DATA_ASM_SUBDIR)/%.s,$(DATA_ASM_BUILDDIR)/%.o,$(DA
 MID_SRCS := $(wildcard $(MID_SUBDIR)/*.mid)
 MID_OBJS := $(patsubst $(MID_SUBDIR)/%.mid,$(MID_BUILDDIR)/%.o,$(MID_SRCS))
 
-# The Japanese ROM ends before the English Bard songs.
-PHONEME_OBJS := $(filter $(MID_BUILDDIR)/ph_%.o,$(MID_OBJS))
-MID_OBJS := $(filter-out $(PHONEME_OBJS),$(MID_OBJS))
-
 C_LIBC_OBJS := $(filter $(C_BUILDDIR)/libc/%,$(C_OBJS))
 C_DEFAULT_CPP_OBJECTS := $(filter-out $(C_LIBC_OBJS),$(C_OBJS))
 
@@ -173,7 +169,7 @@ clean: clean-tools clean-generated
 	@$(MAKE) clean -C libagbsyscall
 	rm -rf build $(ROM) $(ELF) $(MAP)
 	rm -f $(MID_SRCS:.mid=.s)
-	rm -f $(JP_DIRECT_SOUND_ASSETS) $(PHONEME_SAMPLES)
+	rm -f $(JP_DIRECT_SOUND_ASSETS)
 	rm -f $(foreach dir,$(patsubst %/,%,$(GFX_DIRS)),$(dir)/*.4bpp $(dir)/*.gbapal)
 	rm -f data/tilesets/secondary/sootopolis/anim/stormy_water/*.4bpp
 	rm -f graphics/dodrio_berry_picking/*.lz $(UNUSEDGFXDIR)/redyellowgreen_frame.bin
@@ -319,22 +315,8 @@ JP_PROGRAMMABLE_WAVES := $(wildcard sound/programmable_wave_samples/*.pcm)
 $(OBJ_DIR)/data/sound_data.o: asm/macros/m4a.inc asm/macros/music_voice.inc sound/voice_groups.inc sound/cry_tables.inc sound/keysplit_tables.inc sound/programmable_wave_data.inc sound/music_player_table.inc sound/song_table.inc $(JP_VOICEGROUP_INCLUDES) $(JP_PROGRAMMABLE_WAVES)
 
 $(MID_SRCS:.mid=.s): audio_rules.mk $(MID) | tools
-$(MID_OBJS) $(PHONEME_OBJS): sound/MPlayDef.s audio_rules.mk Makefile $(AS) | tools
-
-# Build the English Bard bank separately in US song order.
-PHONEME_SAMPLES := $(patsubst %.wav,%.bin,$(wildcard sound/direct_sound_samples/phonemes/*.wav))
-
-$(JP_DIRECT_SOUND_ASSETS) $(PHONEME_SAMPLES): audio_rules.mk $(WAV2AGB) | tools
-
-.PHONY: phonemes
-phonemes: $(BUILD_DIR)/phonemes.o
-
-$(BUILD_DIR)/phonemes.o: $(BUILD_DIR)/phoneme_data.o $(PHONEME_OBJS) $(LD)
-	$(LD) -r -o $@ $< $$(awk '/^[[:space:]]*song ph_/ { sub(/,/, "", $$2); print "$(MID_BUILDDIR)/" $$2 ".o" }' sound/phonemes.s)
-
-$(BUILD_DIR)/phoneme_data.o: sound/phonemes.s sound/voicegroups/bard.inc asm/macros/m4a.inc asm/macros/music_voice.inc $(PHONEME_SAMPLES) audio_rules.mk charmap.txt $(AS) $(PREPROC) | tools
-	@mkdir -p $(dir $@)
-	@set -o pipefail; $(PREPROC) $< charmap.txt | $(CPP) $(CPPFLAGS) - | $(PREPROC) -ie $< charmap.txt | $(AS) $(ASFLAGS) -o $@ -
+$(MID_OBJS): sound/MPlayDef.s audio_rules.mk Makefile $(AS) | tools
+$(JP_DIRECT_SOUND_ASSETS): audio_rules.mk $(WAV2AGB) | tools
 
 # Allow a direct 'make generated' before any host executables exist.
 $(AUTO_GEN_TARGETS): | tools
