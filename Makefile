@@ -115,13 +115,14 @@ SONG_OBJS := $(patsubst $(SONG_SUBDIR)/%.s,$(SONG_BUILDDIR)/%.o,$(SONG_SRCS))
 MID_SRCS := $(wildcard $(MID_SUBDIR)/*.mid)
 MID_OBJS := $(patsubst $(MID_SUBDIR)/%.mid,$(MID_BUILDDIR)/%.o,$(MID_SRCS))
 
-OBJS     := $(C_OBJS) $(C_ASM_OBJS) $(ASM_OBJS) $(DATA_ASM_OBJS) $(SONG_OBJS) $(MID_OBJS)
+C_LIBC_OBJS := $(filter $(C_BUILDDIR)/libc/%,$(C_OBJS))
+C_DEFAULT_CPP_OBJECTS := $(filter-out $(C_LIBC_OBJS),$(C_OBJS))
+
+OBJS     := $(C_DEFAULT_CPP_OBJECTS) $(C_ASM_OBJS) $(ASM_OBJS) $(DATA_ASM_OBJS) $(SONG_OBJS) $(MID_OBJS)
 OBJS_REL := $(patsubst $(OBJ_DIR)/%,%,$(OBJS))
 
 C_DEPFILES := $(C_OBJS:.o=.d)
 C_SDK_HEADERS := $(wildcard tools/agbcc/include/*.h tools/agbcc/include/*/*.h)
-C_LIBC_OBJS := $(filter $(C_BUILDDIR)/libc/%,$(C_OBJS))
-C_DEFAULT_CPP_OBJECTS := $(filter-out $(C_LIBC_OBJS),$(C_OBJS))
 
 $(C_OBJS): Makefile
 $(filter-out $(C_BUILDDIR)/librfu_intr.o,$(C_DEFAULT_CPP_OBJECTS)): $(AGBCC)
@@ -211,7 +212,13 @@ ifneq ($(NODEP),1)
 endif
 
 SYSCALL_LIB := libagbsyscall/libagbsyscall.a
-LIBPATH := -L ../../tools/agbcc/lib
+# JP newlib uses the song header mus_end for _sbrk's end marker.
+# Replace only the ARM monitor member in a build-local copy of libc.
+$(OBJ_DIR)/libc.a: tools/agbcc/lib/libc.a $(C_LIBC_OBJS)
+	cp $< $@
+	$(AR) rcs $@ $(C_LIBC_OBJS)
+
+LIBPATH := -L . -L ../../tools/agbcc/lib
 LIB := $(LIBPATH) -lgcc -lc -L../../libagbsyscall -lagbsyscall
 
 # Build optional BIOS substitutes separately so the SDK archive stays intact.
@@ -242,7 +249,7 @@ LD_SCRIPT_DEPS := $(OBJ_DIR)/sym_bss.ld $(OBJ_DIR)/sym_common.ld $(OBJ_DIR)/sym_
 
 # Elf from object files
 LDFLAGS = -Map ../../$(MAP)
-$(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) tools/agbcc/lib/libgcc.a tools/agbcc/lib/libc.a $(SYSCALL_LIB) $(C_SYSCALL_LIB) $(GBAFIX) $(LD)
+$(ELF): $(LD_SCRIPT) $(LD_SCRIPT_DEPS) $(OBJS) tools/agbcc/lib/libgcc.a $(OBJ_DIR)/libc.a $(SYSCALL_LIB) $(C_SYSCALL_LIB) $(GBAFIX) $(LD)
 	cd $(OBJ_DIR) && ../../$(LD) $(LDFLAGS) -T ../../$< --print-memory-usage -o ../../$@ $(OBJS_REL) $(LIB)
 	$(GBAFIX) $@ -t"$(TITLE)" -c$(GAME_CODE) -m$(MAKER_CODE) -r$(REVISION) --silent
 

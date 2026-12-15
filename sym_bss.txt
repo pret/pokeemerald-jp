@@ -55,4 +55,4 @@
 	.include "src/siirtc.o"
 	.include "*libgcc.a:dp-bit.o"
 	.include "*libgcc.a:fp-bit.o"
-	.include "src/libc/arm/syscalls.o"
+	.include "*libc.a:syscalls.o"

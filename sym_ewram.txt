@@ -47,8 +47,8 @@
 	.include "src/sound.o"
 	.include "src/battle_anim.o"
 	.include "src/battle_anim_mons.o"
-@ Unidentified JP RAM [0x020380E8, 0x020380F4).
-	.space 0xc
+
+	.space 0xC
 	.include "src/field_weather.o"
 	.include "src/field_weather_effect.o"
 	.include "src/battle_setup.o"

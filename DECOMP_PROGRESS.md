@@ -4,6 +4,9 @@
 
 ## 当前工作树与链接顺序
 
+- LD 与 RAM 表复核（2026-12-15）。JP 的 ARM 监控接口从构建目录内的 `libc.a` 链接，三段均使用 US 的 `*libc.a:syscalls.o` 选择器。保留 JP 的 `_sbrk` 对 `mus_end` 的引用。IWRAM 的 BSS、声音驱动代码缓冲和 COMMON 分别从 `0x03000000`、`0x03001B50`、`0x03002350` 开始。
+- `sym_ewram.txt`、`sym_bss.txt`、`sym_common.txt` 按非空行顺序与 US 分别匹配 147/149、58/58、47/51 行（分母为 JP 行数）。JP 保留声音测试的 EWRAM 和 COMMON、树果修复程序的 COMMON、两处 COMMON 对齐和存档缓冲区后的 4 字节间隔。US 额外列出的对象在 JP 相应段中无有效输入。三表差异仍需跟随所属模块复核。
+
 - JP 有 312 个受跟踪的 src 目录 C 文件，其中 308 个与 US 同路径，4 个为 JP 独有路径。源码扫描识别出 15097 个非 naked 函数定义、470 个 naked 函数定义。5 个内联定义没有独立入口。
 - 当前链接器输入已移除全部具名 `.rodata.*` 选择器。保留 US 同形的 ROM 头 `.text.*` 与声音驱动 `.bss.code`。已复核 `memory.ld`、EWRAM 和 IWRAM。独立构建副本与主工作区生成的 `memory.ld` 字节一致。
 - 已移除最后一处直接引用原 ROM 的 .incbin。按受跟踪源码中的调用位置统计，汇编 .incbin 520 处，C 的 INCBIN 宏 222 处，INCGFX 宏 7636 处。仍有未确认用途的字节和未拆分的资源。

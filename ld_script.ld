@@ -1,11 +1,18 @@
 ENTRY(Start)
 
+gNumMusicPlayers = 4;
+gMaxLines = 0;
+
 INCLUDE "memory.ld"
+
+/* Modify the following load addresses as needed to make more room. Alternately, delete both the
+   declarations below and their references further down to get rid of the gaps.                  */
 
 __anim_mon_load_address = 0x8b00000;
 __gfx_load_address = 0x8c00000;
 
 SECTIONS {
+
     /* JP retains the EWRAM initializers in ROM even though startup clears RAM. */
     ewram 0x2000000 : AT(0x8e00000)
     ALIGN(4)
@@ -21,15 +28,21 @@ SECTIONS {
     iwram 0x3000000 (NOLOAD) :
     ALIGN(4)
     {
+        /* .bss starts at 0x3000000 */
         INCLUDE "sym_bss.ld"
         src/*.o(.bss);
         data/*.o(.bss);
+
+        /* .bss.code starts at 0x3001B50 */
         src/m4a.o(.bss.code);
+
+        /* COMMON starts at 0x3002350 */
         INCLUDE "sym_common.ld"
         src/*.o(COMMON);
         *libc.a:sbrkr.o(COMMON);
     } > IWRAM
 
+    /* BEGIN ROM DATA */
     . = 0x8000000;
 
     .text :
@@ -132,7 +145,6 @@ SECTIONS {
         src/field_screen_effect.o(.text);
         src/battle_setup.o(.text);
         src/cable_club.o(.text);
-
         src/trainer_see.o(.text);
         src/wild_encounter.o(.text);
         src/field_effect.o(.text);
@@ -413,7 +425,7 @@ SECTIONS {
         *libc.a:sbrkr.o(.text);
         *libc.a:stdio.o(.text);
         *libc.a:strlen.o(.text);
-        src/libc/arm/syscalls.o(.text);
+        *libc.a:syscalls.o(.text);
         *libc.a:writer.o(.text);
         *libc.a:callocr.o(.text);
         *libc.a:closer.o(.text);
@@ -1215,7 +1227,7 @@ SECTIONS {
         *libc.a:sbrkr.o(.rodata);
         *libc.a:stdio.o(.rodata);
         *libc.a:strlen.o(.rodata);
-        src/libc/arm/syscalls.o(.rodata);
+        *libc.a:syscalls.o(.rodata);
         *libc.a:writer.o(.rodata);
         *libc.a:callocr.o(.rodata);
         *libc.a:closer.o(.rodata);
@@ -1261,8 +1273,8 @@ SECTIONS {
     } > ROM = 0
 
     /* DWARF debug sections.
-    Symbols in the DWARF debugging sections are relative to the beginning
-    of the section so we begin them at 0.  */
+       Symbols in the DWARF debugging sections are relative to the beginning
+       of the section so we begin them at 0.  */
 
     /* DWARF 1 */
     .debug          0 : { *(.debug) }
