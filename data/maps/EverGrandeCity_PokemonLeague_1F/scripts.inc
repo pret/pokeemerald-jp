@@ -1,22 +1,20 @@
-@ EverGrandeCity_PokemonLeague_1F scripts (JP map g16 m10 @ 0x082110D4)
-
 EverGrandeCity_PokemonLeague_1F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, EverGrandeCity_PokemonLeague_1F_OnTransition
 	map_script MAP_SCRIPT_ON_RESUME, CableClub_OnResume
 	.byte 0
 
-EverGrandeCity_PokemonLeague_1F_OnTransition:: @ 0x082110DF
+EverGrandeCity_PokemonLeague_1F_OnTransition:
 	setrespawn HEAL_LOCATION_EVER_GRANDE_CITY_POKEMON_LEAGUE
 	setflag FLAG_LANDMARK_POKEMON_LEAGUE
 	call_if_unset FLAG_ENTERED_ELITE_FOUR, EverGrandeCity_PokemonLeague_1F_EventScript_GuardsBlockDoor
 	end
 
-EverGrandeCity_PokemonLeague_1F_EventScript_GuardsBlockDoor:: @ 0x082110EF
+EverGrandeCity_PokemonLeague_1F_EventScript_GuardsBlockDoor::
 	setobjectxyperm LOCALID_LEAGUE_GUARD_1, 9, 2
 	setobjectxyperm LOCALID_LEAGUE_GUARD_2, 10, 2
 	return
 
-EverGrandeCity_PokemonLeague_1F_EventScript_Nurse:: @ 0x082110FE
+EverGrandeCity_PokemonLeague_1F_EventScript_Nurse::
 	setvar VAR_0x800B, LOCALID_LEAGUE_NURSE
 	call Common_EventScript_PkmnCenterNurse
 	waitmessage
@@ -24,7 +22,7 @@ EverGrandeCity_PokemonLeague_1F_EventScript_Nurse:: @ 0x082110FE
 	release
 	end
 
-EverGrandeCity_PokemonLeague_1F_EventScript_Clerk:: @ 0x0821110C
+EverGrandeCity_PokemonLeague_1F_EventScript_Clerk::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -45,7 +43,7 @@ EverGrandeCity_PokemonLeague_1F_Pokemart:
 	.2byte ITEM_MAX_REPEL
 	pokemartlistend
 
-EverGrandeCity_PokemonLeague_1F_EventScript_DoorGuard:: @ 0x08211136
+EverGrandeCity_PokemonLeague_1F_EventScript_DoorGuard::
 	lockall
 	goto_if_set FLAG_ENTERED_ELITE_FOUR, EverGrandeCity_PokemonLeague_1F_EventScript_GoForth
 	getplayerxy VAR_TEMP_0, VAR_TEMP_1
@@ -53,7 +51,7 @@ EverGrandeCity_PokemonLeague_1F_EventScript_DoorGuard:: @ 0x08211136
 	call_if_le VAR_TEMP_0, 8, EverGrandeCity_PokemonLeague_1F_EventScript_PlayerMoveToFrontFromLeft
 	message EverGrandeCity_PokemonLeague_1F_Text_MustHaveAllGymBadges
 	waitmessage
-	delay 0x4B
+	delay 75
 	goto_if_unset FLAG_BADGE06_GET, EverGrandeCity_PokemonLeague_1F_EventScript_NotAllBadges
 	closemessage
 	applymovement LOCALID_LEAGUE_GUARD_1, EverGrandeCity_PokemonLeague_1F_Movement_LeftGuardOutOfWay
@@ -71,21 +69,21 @@ EverGrandeCity_PokemonLeague_1F_EventScript_DoorGuard:: @ 0x08211136
 	releaseall
 	end
 
-EverGrandeCity_PokemonLeague_1F_EventScript_PlayerMoveToFrontFromRight:: @ 0x08211198
+EverGrandeCity_PokemonLeague_1F_EventScript_PlayerMoveToFrontFromRight::
 	applywaitmovement LOCALID_PLAYER, EverGrandeCity_PokemonLeague_1F_Movement_MoveToFrontFromRight
 	return
 
-EverGrandeCity_PokemonLeague_1F_EventScript_PlayerMoveToFrontFromLeft:: @ 0x082111A3
+EverGrandeCity_PokemonLeague_1F_EventScript_PlayerMoveToFrontFromLeft::
 	applywaitmovement LOCALID_PLAYER, EverGrandeCity_PokemonLeague_1F_Movement_MoveToFrontFromLeft
 	return
 
-EverGrandeCity_PokemonLeague_1F_EventScript_NotAllBadges:: @ 0x082111AE
+EverGrandeCity_PokemonLeague_1F_EventScript_NotAllBadges::
 	playse SE_FAILURE
 	msgbox EverGrandeCity_PokemonLeague_1F_Text_HaventObtainedAllBadges, MSGBOX_DEFAULT
 	releaseall
 	end
 
-EverGrandeCity_PokemonLeague_1F_EventScript_GoForth:: @ 0x082111BB
+EverGrandeCity_PokemonLeague_1F_EventScript_GoForth::
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_FacePlayer
 	msgbox EverGrandeCity_PokemonLeague_1F_Text_GoForth, MSGBOX_DEFAULT
 	closemessage
@@ -115,19 +113,19 @@ EverGrandeCity_PokemonLeague_1F_Movement_RightGuardOutOfWay:
 	walk_in_place_faster_down
 	step_end
 
-EverGrandeCity_PokemonLeague_1F_Text_MustHaveAllGymBadges: @ 0x082111E8
+EverGrandeCity_PokemonLeague_1F_Text_MustHaveAllGymBadges:
 	.string "これより　さきは\n"
 	.string "すべての　ジムバッジを　あつめた\l"
 	.string "トレーナーだけが　すすめます！\p"
 	.string "トレーナーよ！　きみの　ジムバッジ\n"
 	.string "かくにん　させてください$"
 
-EverGrandeCity_PokemonLeague_1F_Text_HaventObtainedAllBadges: @ 0x08211231
+EverGrandeCity_PokemonLeague_1F_Text_HaventObtainedAllBadges:
 	.string "きみは　まだ\n"
 	.string "すべての　ジムバッジを　もっていない！\p"
 	.string "ポケモン　リーグを　めざすなら\n"
 	.string "でなおして　きなさい$"
 
-EverGrandeCity_PokemonLeague_1F_Text_GoForth: @ 0x08211267
+EverGrandeCity_PokemonLeague_1F_Text_GoForth:
 	.string "トレーナーよ！　おのれと\n"
 	.string "ポケモンを　しんじて　すすみたまえ！$"

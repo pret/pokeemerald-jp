@@ -1,44 +1,42 @@
-@ EverGrandeCity_GlaciasRoom scripts (JP map g16 m2 @ 0x08210523)
-
 EverGrandeCity_GlaciasRoom_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, EverGrandeCity_GlaciasRoom_OnFrame
 	map_script MAP_SCRIPT_ON_LOAD, EverGrandeCity_GlaciasRoom_OnLoad
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, EverGrandeCity_GlaciasRoom_OnWarp
 	.byte 0
 
-EverGrandeCity_GlaciasRoom_OnWarp:: @ 0x08210533
+EverGrandeCity_GlaciasRoom_OnWarp:
 	map_script_2 VAR_TEMP_1, 0, EverGrandeCity_GlaciasRoom_EventScript_PlayerTurnNorth
 	.2byte 0
 
-EverGrandeCity_GlaciasRoom_EventScript_PlayerTurnNorth:: @ 0x0821053D
+EverGrandeCity_GlaciasRoom_EventScript_PlayerTurnNorth::
 	turnobject LOCALID_PLAYER, DIR_NORTH
 	end
 
-EverGrandeCity_GlaciasRoom_OnFrame:: @ 0x08210542
+EverGrandeCity_GlaciasRoom_OnFrame:
 	map_script_2 VAR_ELITE_4_STATE, 2, EverGrandeCity_GlaciasRoom_EventScript_WalkInCloseDoor
 	.2byte 0
 
-EverGrandeCity_GlaciasRoom_EventScript_WalkInCloseDoor:: @ 0x0821054C
+EverGrandeCity_GlaciasRoom_EventScript_WalkInCloseDoor::
 	lockall
 	call PokemonLeague_EliteFour_EventScript_WalkInCloseDoor
 	setvar VAR_ELITE_4_STATE, 3
 	releaseall
 	end
 
-EverGrandeCity_GlaciasRoom_OnLoad:: @ 0x08210559
+EverGrandeCity_GlaciasRoom_OnLoad:
 	call_if_set FLAG_DEFEATED_ELITE_4_GLACIA, EverGrandeCity_GlaciasRoom_EventScript_ResetAdvanceToNextRoom
 	call_if_eq VAR_ELITE_4_STATE, 3, EverGrandeCity_GlaciasRoom_EventScript_CloseDoor
 	end
 
-EverGrandeCity_GlaciasRoom_EventScript_ResetAdvanceToNextRoom:: @ 0x0821056E
+EverGrandeCity_GlaciasRoom_EventScript_ResetAdvanceToNextRoom::
 	call PokemonLeague_EliteFour_EventScript_ResetAdvanceToNextRoom
 	return
 
-EverGrandeCity_GlaciasRoom_EventScript_CloseDoor:: @ 0x08210574
+EverGrandeCity_GlaciasRoom_EventScript_CloseDoor::
 	call PokemonLeague_EliteFour_EventScript_CloseDoor
 	return
 
-EverGrandeCity_GlaciasRoom_EventScript_Glacia:: @ 0x0821057A
+EverGrandeCity_GlaciasRoom_EventScript_Glacia::
 	lock
 	faceplayer
 	goto_if_set FLAG_DEFEATED_ELITE_4_GLACIA, EverGrandeCity_GlaciasRoom_EventScript_PostBattleSpeech
@@ -48,19 +46,19 @@ EverGrandeCity_GlaciasRoom_EventScript_Glacia:: @ 0x0821057A
 	goto EverGrandeCity_GlaciasRoom_EventScript_Defeated
 	end
 
-EverGrandeCity_GlaciasRoom_EventScript_PostBattleSpeech:: @ 0x082105A1
+EverGrandeCity_GlaciasRoom_EventScript_PostBattleSpeech::
 	msgbox EverGrandeCity_GlaciasRoom_Text_PostBattleSpeech, MSGBOX_DEFAULT
 	release
 	end
 
-EverGrandeCity_GlaciasRoom_EventScript_Defeated:: @ 0x082105AB
+EverGrandeCity_GlaciasRoom_EventScript_Defeated::
 	setflag FLAG_DEFEATED_ELITE_4_GLACIA
 	call PokemonLeague_EliteFour_SetAdvanceToNextRoomMetatiles
 	msgbox EverGrandeCity_GlaciasRoom_Text_PostBattleSpeech, MSGBOX_DEFAULT
 	release
 	end
 
-EverGrandeCity_GlaciasRoom_Text_IntroSpeech: @ 0x082105BD
+EverGrandeCity_GlaciasRoom_Text_IntroSpeech:
 	.string "ようこそ\n"
 	.string "してんのうの　プリムと　いいます\p"
 	.string "こおりの　わざを　きわめたくて\n"
@@ -71,14 +69,14 @@ EverGrandeCity_GlaciasRoom_Text_IntroSpeech: @ 0x082105BD
 	.string "ほんきを　だしても　だいじょうぶ　だと\n"
 	.string "うれしいの　ですが⋯⋯！！$"
 
-EverGrandeCity_GlaciasRoom_Text_Defeat: @ 0x0821064B
+EverGrandeCity_GlaciasRoom_Text_Defeat:
 	.string "あなたと　ポケモンの\n"
 	.string "たましいの　あつさ！\p"
 	.string "それは　なによりも　あつく\n"
 	.string "わたくしの　こおりの　わざが\l"
 	.string "つうじる　ものでは　なかったのですね$"
 
-EverGrandeCity_GlaciasRoom_Text_PostBattleSpeech: @ 0x08210691
+EverGrandeCity_GlaciasRoom_Text_PostBattleSpeech:
 	.string "つぎに　すすみなさい\p"
 	.string "そこで　ポケモン　リーグの\n"
 	.string "ほんとうの　おそろしさ　たしかめなさい$"

@@ -1,5 +1,3 @@
-@ EverGrandeCity_Hall4 scripts (JP map g16 m8 @ 0x082110AA)
-
 EverGrandeCity_Hall4_MapScripts::
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, EverGrandeCity_Hall4_OnWarp
 	.byte 0
