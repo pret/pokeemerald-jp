@@ -12,9 +12,6 @@
 #include "graphics.h"
 #include "link.h"
 #include "main.h"
-#include "main_menu.h"
-#include "constants/species.h"
-#include "constants/characters.h"
 #include "menu.h"
 #include "list_menu.h"
 #include "mystery_event_menu.h"
@@ -376,6 +373,7 @@ static const struct WindowTemplate sWindowTemplates_MainMenu[] =
     },
     DUMMY_WIN_TEMPLATE
 };
+
 static const struct WindowTemplate sNewGameBirchSpeechTextWindows[] =
 {
     {
@@ -409,11 +407,9 @@ static const struct WindowTemplate sNewGameBirchSpeechTextWindows[] =
 };
 
 static const u16 sMainMenuBgPal[] = INCGFX_U16("graphics/interface/main_menu_bg.pal", ".gbapal");
-
 static const u16 sMainMenuTextPal[] = INCGFX_U16("graphics/interface/main_menu_text.pal", ".gbapal");
 
 static const u8 sTextColor_Headers[] = {TEXT_DYNAMIC_COLOR_1, TEXT_DYNAMIC_COLOR_2, TEXT_DYNAMIC_COLOR_3};
-
 static const u8 sTextColor_MenuInfo[] = {TEXT_DYNAMIC_COLOR_1, TEXT_COLOR_WHITE, TEXT_DYNAMIC_COLOR_3};
 
 static const struct BgTemplate sMainMenuBgTemplates[] = {
@@ -484,7 +480,7 @@ static const u8 *const sMalePresetNames[] = {
     gText_DefaultNameRikuya,
     gText_DefaultNameRichard,
     gText_DefaultNameRyuu,
-    gText_DefaultNameRyouta,
+    gText_DefaultNameRyouta
 };
 
 static const u8 *const sFemalePresetNames[] = {
@@ -507,7 +503,7 @@ static const u8 *const sFemalePresetNames[] = {
     gText_DefaultNameMisako,
     gText_DefaultNameMutsumi,
     gText_DefaultNameMonica,
-    gText_DefaultNameYuume,
+    gText_DefaultNameYuume
 };
 
 // The number of male vs. female names is assumed to be the same.
@@ -672,7 +668,6 @@ static void Task_MainMenuCheckSaveFile(u8 taskId)
 
         if (IsWirelessAdapterConnected())
             tWirelessAdapterConnected = TRUE;
-
         switch (gSaveFileStatus)
         {
         case SAVE_STATUS_OK:
