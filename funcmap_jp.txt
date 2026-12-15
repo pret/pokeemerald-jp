@@ -12601,8 +12601,7 @@ src/fldeff_teleport.c
 0817c7c8 FldEff_UseTeleport FldEff_UseTeleport
 0817c7f8 StartTeleportFieldEffect StartTeleportFieldEffect
 src/battle_tv.c
-0817c808 battle_tv.s BattleTv_SetDataBasedOnString
-0817d9bc battle_tv.s sub_0817D9BC_jp
+0817c808 BattleTv_SetDataBasedOnString BattleTv_SetDataBasedOnString
 0817df64 IsNotSpecialBattleString IsNotSpecialBattleString
 0817dfa8 BattleTv_SetDataBasedOnMove BattleTv_SetDataBasedOnMove
 0817e1d8 BattleTv_SetDataBasedOnAnimation BattleTv_SetDataBasedOnAnimation
@@ -12610,7 +12609,7 @@ src/battle_tv.c
 0817e530 AddMovePoints AddMovePoints
 0817e92c AddPointsOnFainting AddPointsOnFainting
 0817ed78 TrySetBattleSeminarShow TrySetBattleSeminarShow
-0817f0c8 battle_tv.s ShouldCalculateDamage
+0817f0c8 ShouldCalculateDamage ShouldCalculateDamage
 0817f154 BattleTv_ClearExplosionFaintCause BattleTv_ClearExplosionFaintCause
 0817f1e8 GetBattlerMoveSlotId GetBattlerMoveSlotId
 0817f240 AddPointsBasedOnWeather AddPointsBasedOnWeather
