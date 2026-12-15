@@ -137,8 +137,6 @@ extern TextFlags gTextFlags;
 extern bool8 gDisableTextPrinters;
 extern struct TextGlyph gCurGlyph;
 
-struct Window;
-
 void DeactivateAllTextPrinters(void);
 bool16 AddTextPrinterParameterized(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 y, u8 speed, TextPrinterCallback callback);
 bool16 AddTextPrinter(struct TextPrinterTemplate *printerTemplate, u8 speed, TextPrinterCallback callback);
@@ -149,7 +147,7 @@ void SaveTextColors(u8 *fgColor, u8 *bgColor, u8 *shadowColor);
 void RestoreTextColors(u8 *fgColor, u8 *bgColor, u8 *shadowColor);
 void DecompressGlyphTile(const void *src_, void *dest_);
 void CopyGlyphToWindow(struct TextPrinter *textPrinter);
-void ClearTextSpan(struct Window *window, u16 x, u16 y, u16 width, u16 height);
+void CopyGlyphToTileBuffer(u8 *tileBuffer, u16 x, u16 y, u16 width, u16 height);
 
 void TextPrinterInitDownArrowCounters(struct TextPrinter *textPrinter);
 void TextPrinterDrawDownArrow(struct TextPrinter *textPrinter);

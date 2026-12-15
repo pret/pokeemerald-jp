@@ -1363,7 +1363,8 @@ __attribute__((naked)) void CopyGlyphToWindow(struct TextPrinter *textPrinter)
             ".syntax divided");
 }
 
-__attribute__((naked)) void ClearTextSpan(struct Window *window, u16 x, u16 y, u16 width, u16 height)
+// JP passes a raw 4bpp tile buffer and pixel bounds directly.
+__attribute__((naked)) void CopyGlyphToTileBuffer(u8 *tileBuffer, u16 x, u16 y, u16 width, u16 height)
 {
     __asm__(".syntax unified\n\t"
             ".code 16\n\t"
@@ -2118,12 +2119,11 @@ void CopyGlyphToWindow(struct TextPrinter *textPrinter)
     }
 }
 
-void ClearTextSpan(struct Window *window, u16 x, u16 y, u16 width, u16 height)
+void CopyGlyphToTileBuffer(u8 *tileBuffer, u16 x, u16 y, u16 width, u16 height)
 {
     u32 *glyphPixels;
     u32 currX, currY, widthOffset;
     s32 glyphWidth, glyphHeight;
-    u8 *windowTiles;
 
     currX = x;
     currY = y;
@@ -2136,34 +2136,33 @@ void ClearTextSpan(struct Window *window, u16 x, u16 y, u16 width, u16 height)
         glyphHeight = gCurGlyph.height;
 
     glyphPixels = gCurGlyph.gfxBufferTop;
-    windowTiles = window->tileData;
     widthOffset = ((width + (width & 7)) >> 3) * 32;
 
     if (glyphWidth < 9)
     {
         if (glyphHeight < 9)
         {
-            GLYPH_COPY(windowTiles, widthOffset, currX, currY, glyphPixels, glyphWidth, glyphHeight);
+            GLYPH_COPY(tileBuffer, widthOffset, currX, currY, glyphPixels, glyphWidth, glyphHeight);
         }
         else
         {
-            GLYPH_COPY(windowTiles, widthOffset, currX, currY, glyphPixels, glyphWidth, 8);
-            GLYPH_COPY(windowTiles, widthOffset, currX, currY + 8, glyphPixels + 16, glyphWidth, glyphHeight - 8);
+            GLYPH_COPY(tileBuffer, widthOffset, currX, currY, glyphPixels, glyphWidth, 8);
+            GLYPH_COPY(tileBuffer, widthOffset, currX, currY + 8, glyphPixels + 16, glyphWidth, glyphHeight - 8);
         }
     }
     else
     {
         if (glyphHeight < 9)
         {
-            GLYPH_COPY(windowTiles, widthOffset, currX, currY, glyphPixels, 8, glyphHeight);
-            GLYPH_COPY(windowTiles, widthOffset, currX + 8, currY, glyphPixels + 8, glyphWidth - 8, glyphHeight);
+            GLYPH_COPY(tileBuffer, widthOffset, currX, currY, glyphPixels, 8, glyphHeight);
+            GLYPH_COPY(tileBuffer, widthOffset, currX + 8, currY, glyphPixels + 8, glyphWidth - 8, glyphHeight);
         }
         else
         {
-            GLYPH_COPY(windowTiles, widthOffset, currX, currY, glyphPixels, 8, 8);
-            GLYPH_COPY(windowTiles, widthOffset, currX + 8, currY, glyphPixels + 8, glyphWidth - 8, 8);
-            GLYPH_COPY(windowTiles, widthOffset, currX, currY + 8, glyphPixels + 16, 8, glyphHeight - 8);
-            GLYPH_COPY(windowTiles, widthOffset, currX + 8, currY + 8, glyphPixels + 24, glyphWidth - 8, glyphHeight - 8);
+            GLYPH_COPY(tileBuffer, widthOffset, currX, currY, glyphPixels, 8, 8);
+            GLYPH_COPY(tileBuffer, widthOffset, currX + 8, currY, glyphPixels + 8, glyphWidth - 8, 8);
+            GLYPH_COPY(tileBuffer, widthOffset, currX, currY + 8, glyphPixels + 16, 8, glyphHeight - 8);
+            GLYPH_COPY(tileBuffer, widthOffset, currX + 8, currY + 8, glyphPixels + 24, glyphWidth - 8, glyphHeight - 8);
         }
     }
 }

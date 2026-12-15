@@ -161,7 +161,7 @@ src/text.c
 080047c8 DecompressGlyphTile DecompressGlyphTile
 08004808 GetLastTextColor GetLastTextColor
 08004850 CopyGlyphToWindow CopyGlyphToWindow
-08004e50 ClearTextSpan ClearTextSpan
+08004e50 CopyGlyphToTileBuffer CopyGlyphToTileBuffer
 08005358 FontFunc_Small FontFunc_Small
 0800538c FontFunc_Normal FontFunc_Normal
 080053c4 FontFunc_Short FontFunc_Short
