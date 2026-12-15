@@ -118,9 +118,9 @@ struct ContestResults
 {
     struct ContestResultsInternal *data;
     struct ContestMonResults (*monResults)[CONTESTANT_COUNT];
-    u8 *unusedBg; // Allocated/freed, never used
+    u8 *textPixels; // 0x08, glyphs rendered by RenderTextHandleBold
     u8 *tilemapBuffers[4];
-    u8 *unused; // Allocated/freed, never used
+    u8 *textWindowTiles; // 0x1C, four sprites copied to OBJ VRAM
 };
 
 static EWRAM_DATA struct ContestResults *sContestResults = NULL;
@@ -2219,12 +2219,12 @@ static void AllocContestResults(void)
     sContestResults = AllocZeroed(sizeof(*sContestResults));
     sContestResults->data = AllocZeroed(sizeof(*sContestResults->data));
     sContestResults->monResults = AllocZeroed(sizeof(*sContestResults->monResults));
-    sContestResults->unusedBg = AllocZeroed(BG_SCREEN_SIZE);
+    sContestResults->textPixels = AllocZeroed(BG_SCREEN_SIZE);
     sContestResults->tilemapBuffers[0] = AllocZeroed(BG_SCREEN_SIZE);
     sContestResults->tilemapBuffers[1] = AllocZeroed(BG_SCREEN_SIZE);
     sContestResults->tilemapBuffers[2] = AllocZeroed(BG_SCREEN_SIZE);
     sContestResults->tilemapBuffers[3] = AllocZeroed(BG_SCREEN_SIZE);
-    sContestResults->unused = AllocZeroed(0x1000);
+    sContestResults->textWindowTiles = AllocZeroed(0x1000);
     AllocateMonSpritesGfx();
 }
 
@@ -2232,12 +2232,12 @@ static void FreeContestResults(void)
 {
     FREE_AND_SET_NULL(sContestResults->data);
     FREE_AND_SET_NULL(sContestResults->monResults);
-    FREE_AND_SET_NULL(sContestResults->unusedBg);
+    FREE_AND_SET_NULL(sContestResults->textPixels);
     FREE_AND_SET_NULL(sContestResults->tilemapBuffers[0]);
     FREE_AND_SET_NULL(sContestResults->tilemapBuffers[1]);
     FREE_AND_SET_NULL(sContestResults->tilemapBuffers[2]);
     FREE_AND_SET_NULL(sContestResults->tilemapBuffers[3]);
-    FREE_AND_SET_NULL(sContestResults->unused);
+    FREE_AND_SET_NULL(sContestResults->textWindowTiles);
     FREE_AND_SET_NULL(sContestResults);
     FreeMonSpritesGfx();
 }
