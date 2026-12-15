@@ -42,10 +42,6 @@ static const struct WindowTemplate sTraderWindowTemplate =
     .baseBlock = 1,
 };
 
-// JP asm name of the 7-arg menu initializer in asm/menu.s (US:
-// InitMenuInUpperLeftCornerNormal takes 3 args and delegates; JP passes
-// windowId, fontId, x, y, extra, itemCount, initialCursorPos).
-
 void TraderSetup(void)
 {
     u8 i;
@@ -58,7 +54,7 @@ void TraderSetup(void)
     {
         StringCopy(trader->playerNames[i], sDefaultTraderNames[i]);
         trader->decorations[i] = sDefaultTraderDecorations[i];
-        trader->language[i] = LANGUAGE_JAPANESE;
+        trader->language[i] = GAME_LANGUAGE;
     }
 }
 
@@ -86,7 +82,7 @@ void CreateAvailableDecorationsMenu(u8 taskId)
             AddTextPrinterParameterized(tWindowId, FONT_NORMAL, gDecorations[trader->decorations[i]].name, 8, 16 * i + 2, TEXT_SKIP_DRAW, NULL);
     }
     AddTextPrinterParameterized(tWindowId, FONT_NORMAL, gText_Cancel2, 8, 16 * i + 2, TEXT_SKIP_DRAW, NULL);
-    InitMenuNormal(tWindowId, 1, 0, 2, 16, NUM_TRADER_ITEMS + 1, 0);
+    InitMenuNormal(tWindowId, FONT_NORMAL, 0, 2, 16, NUM_TRADER_ITEMS + 1, 0);
     ScheduleBgCopyTilemapToVram(0);
 }
 
@@ -197,7 +193,7 @@ void TraderDoDecorationTrade(void)
     DecorationAdd(gSpecialVar_0x8004);
     StringCopy(trader->playerNames[gSpecialVar_0x8005], gSaveBlock2Ptr->playerName);
     trader->decorations[gSpecialVar_0x8005] = gSpecialVar_0x8006;
-    trader->language[gSpecialVar_0x8005] = LANGUAGE_JAPANESE;
+    trader->language[gSpecialVar_0x8005] = GAME_LANGUAGE;
     trader->alreadyTraded = TRUE;
 }
 
