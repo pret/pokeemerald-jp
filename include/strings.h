@@ -1343,11 +1343,9 @@ extern const u8 gText_3rd[];
 extern const u8 gText_2nd[];
 extern const u8 gText_1st[];
 extern const u8 gText_SpaceAndSpace[];
-extern const u8 gText_CommaSpace[];
 extern const u8 gText_NewLine[];
 extern const u8 gText_LineBreak[];
 extern const u8 gText_Space[];
-extern const u8 gText_Space2[];
 extern const u8 gText_Are[];
 extern const u8 gText_Are2[];
 // JP ranking labels contain one digit and EOS.
