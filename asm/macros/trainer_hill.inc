@@ -99,10 +99,3 @@
 	setvar VAR_0x8004, TRAINER_HILL_FUNC_GET_WON
 	special CallTrainerHillFunction
 	.endm
-
-	@ Set the challenge mode to HILL_MODE_* (Normal, Variety, Unique, or Expert)
-	.macro trainerhill_setmode mode:req
-	setvar VAR_0x8004, TRAINER_HILL_FUNC_SET_MODE
-	copyvar VAR_0x8005, \mode
-	special CallTrainerHillFunction
-	.endm

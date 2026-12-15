@@ -8,7 +8,6 @@
 //          of coming after its corresponding challenge (see SetUpDataStruct in trainer_hill.c).
 //          Do not insert data between a pair of 'sChallenge_Mode' and 'sFloors_Mode'.
 
-// Unused
 static const struct TrainerHillChallenge sChallenge_JPDefault = {
     .numTrainers = NUM_TRAINER_HILL_TRAINERS_JP,
     .unused1 = 1,
@@ -16,7 +15,6 @@ static const struct TrainerHillChallenge sChallenge_JPDefault = {
     .checksum = 0x0
 };
 
-// Unused
 static const struct TrainerHillFloor sFloors_JPDefault[] = {
     [0] = {
         .trainerNum1 = 0,
