@@ -5697,7 +5697,7 @@ __attribute__((naked)) bool8 ShouldShowBoxWasFullMessage(void)
     );
 }
 
-__attribute__((naked)) void sub_0813B298(void)
+__attribute__((naked)) bool8 IsDestinationBoxFull(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

@@ -139,7 +139,7 @@
  * Task_NewGameBirchSpeech_WaitForWhatsYourNameToPrint
  * Task_NewGameBirchSpeech_WaitPressBeforeNameChoice
  * Task_NewGameBirchSpeech_StartNamingScreen
- * C2_NamingScreen
+ * CB2_LoadNamingScreen
  *  - Returns to CB2_NewGameBirchSpeech_ReturnFromNamingScreen when done
  * CB2_NewGameBirchSpeech_ReturnFromNamingScreen
  * Task_NewGameBirchSpeech_ReturnFromNamingScreenShowTextbox
