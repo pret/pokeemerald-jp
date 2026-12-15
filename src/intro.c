@@ -1,10 +1,175 @@
 #include "global.h"
+#include "main.h"
 #include "palette.h"
-#include "sprite.h"
+#include "scanline_effect.h"
 #include "task.h"
-#include "intro.h"
+#include "title_screen.h"
 #include "libgcnmultiboot.h"
+#include "malloc.h"
+#include "gpu_regs.h"
+#include "link.h"
+#include "load_save.h"
+#include "save.h"
+#include "new_game.h"
+#include "m4a.h"
+#include "random.h"
+#include "decompress.h"
+#include "constants/songs.h"
 #include "intro_credits_graphics.h"
+#include "trig.h"
+#include "intro.h"
+#include "graphics.h"
+#include "sound.h"
+#include "util.h"
+#include "title_screen.h"
+#include "constants/rgb.h"
+#include "constants/battle_anim.h"
+
+/*
+    The intro is grouped into the following scenes
+    Scene 0. Copyright screen
+    Scene 1. GF Logo, pan up over plants, Flygon silhouette goes by
+    Scene 2. Player biking on path, joined by Pokémon
+    Scene 3. A fight between Groudon/Kyogre ends with Rayquaza
+
+    After this it progresses to the title screen
+*/
+
+// Scene 1 main tasks
+static void Task_Scene1_Load(u8);
+static void Task_Scene1_FadeIn(u8);
+static void Task_Scene1_WaterDrops(u8);
+static void Task_Scene1_PanUp(u8);
+static void Task_Scene1_End(u8);
+
+// Scene 1 supplemental functions
+static void IntroResetGpuRegs(void);
+static u8 CreateGameFreakLogoSprites(s16, s16, s16);
+static void Task_BlendLogoIn(u8);
+static void Task_BlendLogoOut(u8);
+static void Task_CreateSparkles(u8);
+static u8 CreateWaterDrop(s16, s16, u16, u16, u16, u8);
+static void SpriteCB_WaterDrop(struct Sprite *sprite);
+static void SpriteCB_WaterDrop_Slide(struct Sprite *);
+static void SpriteCB_WaterDrop_ReachLeafEnd(struct Sprite *);
+static void SpriteCB_WaterDrop_DangleFromLeaf(struct Sprite *);
+static void SpriteCB_WaterDrop_Fall(struct Sprite *);
+static void SpriteCB_WaterDrop_Ripple(struct Sprite *);
+static void SpriteCB_Sparkle(struct Sprite *sprite);
+static void SpriteCB_LogoLetter(struct Sprite *sprite);
+static void SpriteCB_GameFreakLogo(struct Sprite *sprite);
+static void SpriteCB_FlygonSilhouette(struct Sprite *sprite);
+
+// Scene 2 main tasks
+static void Task_Scene2_Load(u8);
+static void Task_Scene2_CreateSprites(u8);
+static void Task_Scene2_BikeRide(u8);
+static void Task_Scene2_End(u8);
+
+// Scene 2 supplemental functions
+static void SpriteCB_Torchic(struct Sprite *sprite);
+static void SpriteCB_Manectric(struct Sprite *sprite);
+static void SpriteCB_Volbeat(struct Sprite *sprite);
+static void SpriteCB_Flygon(struct Sprite *);
+static void SpriteCB_PlayerOnBicycle(struct Sprite *);
+
+// Scene 3 main tasks
+static void Task_Scene3_Load(u8);
+static void Task_Scene3_SpinPokeball(u8);
+static void Task_Scene3_WaitGroudon(u8);
+static void Task_Scene3_LoadGroudon(u8);
+static void Task_Scene3_InitGroudonBg(u8);
+static void Task_Scene3_NarrowWindow(u8);
+static void Task_Scene3_EndNarrowWindow(u8);
+static void Task_Scene3_StartGroudon(u8);
+static void Task_Scene3_Groudon(u8);
+static void Task_Scene3_LoadKyogre(u8);
+static void Task_Scene3_Kyogre(u8);
+static void Task_Scene3_LoadClouds1(u8);
+static void Task_Scene3_LoadClouds2(u8);
+static void Task_Scene3_InitClouds(u8);
+static void Task_Scene3_Clouds(u8);
+static void Task_Scene3_LoadLightning(u8);
+static void Task_Scene3_Lightning(u8);
+static void Task_Scene3_LoadRayquazaAttack(u8);
+static void Task_Scene3_Rayquaza(u8);
+static void Task_EndIntroMovie(u8);
+
+// Scene 3 supplemental functions
+static void CreateGroudonRockSprites(u8);
+static void CreateKyogreBubbleSprites_Body(u8);
+static void CreateKyogreBubbleSprites_Fins(void);
+static void Task_RayquazaAttack(u8);
+static void SpriteCB_GroudonRocks(struct Sprite *);
+static void SpriteCB_KyogreBubbles(struct Sprite *sprite);
+static void SpriteCB_Lightning(struct Sprite *sprite);
+static void SpriteCB_RayquazaOrb(struct Sprite *sprite);
+
+static void MainCB2_EndIntro(void);
+
+extern const struct CompressedSpriteSheet gBattleAnimPicTable[];
+extern const struct CompressedSpritePalette gBattleAnimPaletteTable[];
+extern const struct SpriteTemplate gAncientPowerRockSpriteTemplate;
+
+enum {
+    COPYRIGHT_INITIALIZE,
+    COPYRIGHT_START_FADE = 140,
+    COPYRIGHT_START_INTRO,
+};
+
+#define TAG_VOLBEAT   1500
+#define TAG_TORCHIC   1501
+#define TAG_MANECTRIC 1502
+#define TAG_LIGHTNING 1503
+#define TAG_BUBBLES   1504
+#define TAG_SPARKLE   1505
+
+#define GFXTAG_DROPS_LOGO 2000
+#define PALTAG_DROPS      2000
+#define PALTAG_LOGO       2001
+
+#define TAG_FLYGON_SILHOUETTE 2002
+#define TAG_RAYQUAZA_ORB      2003
+
+// Used by various tasks and sprites
+#define tState data[0]
+#define sState data[0]
+
+/*
+    gIntroFrameCounter is used as a persistent timer throughout the
+    intro cinematic. At various points it's used to determine when
+    to trigger actions or progress through the cutscene.
+    The values for these are defined contiguously below.
+*/
+#define TIMER_BIG_DROP_START             76
+#define TIMER_LOGO_APPEAR               128
+#define TIMER_LOGO_LETTERS_COLOR        144
+#define TIMER_BIG_DROP_FALLS            251
+#define TIMER_LOGO_BLEND_OUT            256
+#define TIMER_LOGO_DISAPPEAR            272
+#define TIMER_SMALL_DROP_1              368
+#define TIMER_SMALL_DROP_2              384
+#define TIMER_SPARKLES                  560
+#define TIMER_FLYGON_SILHOUETTE_APPEAR  832
+#define TIMER_END_PAN_UP                904
+#define TIMER_END_SCENE_1              1007
+#define TIMER_START_SCENE_2            1026
+#define TIMER_MANECTRIC_ENTER          1088
+#define TIMER_PLAYER_DRIFT_BACK        1109
+#define TIMER_MANECTRIC_RUN_CIRCULAR   1168
+#define TIMER_PLAYER_MOVE_FORWARD      1214
+#define TIMER_TORCHIC_ENTER            1224
+#define TIMER_FLYGON_ENTER             1394
+#define TIMER_PLAYER_MOVE_BACKWARD     1398
+#define TIMER_PLAYER_HOLD_POSITION     1576
+#define TIMER_PLAYER_EXIT              1727
+#define TIMER_TORCHIC_SPEED_UP         1735
+#define TIMER_TORCHIC_EXIT             1856
+#define TIMER_END_SCENE_2              1946
+#define TIMER_START_SCENE_3            2068
+// timer is reset for scene 3
+#define TIMER_POKEBALL_FADE              28
+#define TIMER_START_LEGENDARIES          43
 
 static EWRAM_DATA u16 sIntroCharacterGender = 0;
 static EWRAM_DATA u16 UNUSED sUnusedVar = 0;
@@ -13,689 +178,46 @@ static EWRAM_DATA u16 sFlygonYOffset = 0;
 COMMON_DATA u32 gIntroFrameCounter = 0;
 COMMON_DATA struct GcmbStruct gMultibootProgramStruct = {0};
 
-static void SpriteCB_Sparkle(struct Sprite *sprite);
-static void SpriteCB_Volbeat(struct Sprite *sprite);
-static void SpriteCB_Torchic(struct Sprite *sprite);
-static void SpriteCB_Manectric(struct Sprite *sprite);
-static void SpriteCB_Lightning(struct Sprite *sprite);
-static void SpriteCB_KyogreBubbles(struct Sprite *sprite);
-static void SpriteCB_WaterDrop(struct Sprite *sprite);
-static void SpriteCB_PlayerOnBicycle(struct Sprite *sprite);
-static void SpriteCB_LogoLetter(struct Sprite *sprite);
-static void SpriteCB_GameFreakLogo(struct Sprite *sprite);
-static void SpriteCB_FlygonSilhouette(struct Sprite *sprite);
-static void SpriteCB_RayquazaOrb(struct Sprite *sprite);
-
-__attribute__((naked)) void VBlankCB_Intro(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	bl ScanlineEffect_InitHBlankDmaTransfer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void MainCB2_Intro(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	ldr r0, _0816CA40\n\t"
-        "	ldrh r0, [r0, #0x2e]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816CA4C\n\t"
-        "	ldr r0, _0816CA44\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816CA4C\n\t"
-        "	ldr r0, _0816CA48\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _0816CA5C\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CA40: .4byte gMain\n\t"
-        "_0816CA44: .4byte gPaletteFade\n\t"
-        "_0816CA48: .4byte MainCB2_EndIntro + 1\n\t"
-        "_0816CA4C:\n\t"
-        "	ldr r2, _0816CA60\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0816CA5C\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	str r0, [r2]\n\t"
-        "_0816CA5C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CA60: .4byte gIntroFrameCounter\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void MainCB2_EndIntro(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816CA76\n\t"
-        "	ldr r0, _0816CA7C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_0816CA76:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CA7C: .4byte CB2_InitTitleScreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void LoadCopyrightGraphics(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	ldr r0, _0816CABC\n\t"
-        "	movs r6, #0xc0\n\t"
-        "	lsls r6, r6, #0x13\n\t"
-        "	adds r3, r3, r6\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r0, _0816CAC0\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r0, _0816CAC4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CABC: .4byte gIntroCopyright_Gfx\n\t"
-        "_0816CAC0: .4byte gIntroCopyright_Tilemap\n\t"
-        "_0816CAC4: .4byte gIntroCopyright_Pal\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SerialCB_CopyrightScreen(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0816CAD4\n\t"
-        "	bl GameCubeMultiBoot_HandleSerialInterrupt\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CAD4: .4byte gMultibootProgramStruct\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetUpCopyrightScreen(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r0, _0816CAF8\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r4, [r5]\n\t"
-        "	cmp r4, #0x8c\n\t"
-        "	bne _0816CAEC\n\t"
-        "	b _0816CC10\n\t"
-        "_0816CAEC:\n\t"
-        "	cmp r4, #0x8c\n\t"
-        "	bgt _0816CAFC\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0816CB04\n\t"
-        "	b _0816CBCC\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CAF8: .4byte gMain\n\t"
-        "_0816CAFC:\n\t"
-        "	cmp r4, #0x8d\n\t"
-        "	bne _0816CB02\n\t"
-        "	b _0816CC3C\n\t"
-        "_0816CB02:\n\t"
-        "	b _0816CBCC\n\t"
-        "_0816CB04:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _0816CBE8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _0816CBEC\n\t"
-        "	add r0, sp, #4\n\t"
-        "	bl CpuSet\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	add r0, sp, #8\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _0816CBF0\n\t"
-        "	bl CpuSet\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r1, _0816CBF4\n\t"
-        "	ldr r2, _0816CBF8\n\t"
-        "	bl CpuSet\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl LoadCopyrightGraphics\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816CBFC\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	movs r0, #8\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl EnableInterrupts\n\t"
-        "	ldr r0, _0816CC00\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _0816CC04\n\t"
-        "	bl SetSerialCallback\n\t"
-        "	ldr r0, _0816CC08\n\t"
-        "	bl GameCubeMultiBoot_Init\n\t"
-        "_0816CBCC:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	ldr r0, _0816CC0C\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _0816CC08\n\t"
-        "	bl sGameCubeMultiBoot_Main\n\t"
-        "	b _0816CC84\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CBE8: .4byte 0x00007FFF\n\t"
-        "_0816CBEC: .4byte 0x05006000\n\t"
-        "_0816CBF0: .4byte 0x05000100\n\t"
-        "_0816CBF4: .4byte 0x05000002\n\t"
-        "_0816CBF8: .4byte 0x010001FF\n\t"
-        "_0816CBFC: .4byte 0x0000FFFF\n\t"
-        "_0816CC00: .4byte 0x0816C9F9\n\t"
-        "_0816CC04: .4byte SerialCB_CopyrightScreen + 1\n\t"
-        "_0816CC08: .4byte gMultibootProgramStruct\n\t"
-        "_0816CC0C: .4byte gMain\n\t"
-        "_0816CC10:\n\t"
-        "	ldr r4, _0816CC38\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sGameCubeMultiBoot_Main\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816CC84\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r5]\n\t"
-        "	b _0816CC84\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CC38: .4byte gMultibootProgramStruct\n\t"
-        "_0816CC3C:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816CC84\n\t"
-        "	ldr r0, _0816CC64\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r0, _0816CC68\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r1, _0816CC6C\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816CC70\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl GameCubeMultiBoot_ExecuteProgram\n\t"
-        "	b _0816CC7A\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CC64: .4byte Task_IntroLoadPart1Graphics + 1\n\t"
-        "_0816CC68: .4byte MainCB2_Intro + 1\n\t"
-        "_0816CC6C: .4byte gMultibootProgramStruct\n\t"
-        "_0816CC70:\n\t"
-        "	bl GameCubeMultiBoot_Quit\n\t"
-        "	ldr r0, _0816CC80\n\t"
-        "	bl SetSerialCallback\n\t"
-        "_0816CC7A:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0816CC86\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CC80: .4byte SerialCB + 1\n\t"
-        "_0816CC84:\n\t"
-        "	movs r0, #1\n\t"
-        "_0816CC86:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_InitCopyrightScreenAfterBootup()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SetUpCopyrightScreen\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816CCDE\n\t"
-        "	bl GetSaveBlocksPointersBaseOffset\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl SetSaveBlocksPointers\n\t"
-        "	bl ResetMenuAndMonGlobals\n\t"
-        "	bl Save_ResetSaveCounters\n\t"
-        "	movs r0, #0\n\t"
-        "	bl LoadGameSave\n\t"
-        "	ldr r0, _0816CCE4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816CCC2\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0816CCC6\n\t"
-        "_0816CCC2:\n\t"
-        "	bl Sav2_ClearSetDefault\n\t"
-        "_0816CCC6:\n\t"
-        "	ldr r0, _0816CCE8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x15]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	bl SetPokemonCryStereo\n\t"
-        "	ldr r0, _0816CCEC\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	bl InitHeap\n\t"
-        "_0816CCDE:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CCE4: .4byte gSaveFileStatus\n\t"
-        "_0816CCE8: .4byte gSaveBlock2Ptr\n\t"
-        "_0816CCEC: .4byte 0x02000000\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CB2_InitCopyrightScreenAfterTitleScreen()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SetUpCopyrightScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_IntroLoadPart1Graphics(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r4, _0816CEA0\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	strh r1, [r4]\n\t"
-        "	bl intro_reset_and_hide_bgs\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x16\n\t"
-        "	movs r1, #0x18\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r1, #0x28\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _0816CEA4\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r0, _0816CEA8\n\t"
-        "	ldr r1, _0816CEAC\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r1, _0816CEB0\n\t"
-        "	add r0, sp, #8\n\t"
-        "	movs r6, #0\n\t"
-        "	strh r6, [r0]\n\t"
-        "	ldr r4, _0816CEB4\n\t"
-        "	str r0, [r4]\n\t"
-        "	str r1, [r4, #4]\n\t"
-        "	ldr r5, _0816CEB8\n\t"
-        "	str r5, [r4, #8]\n\t"
-        "	ldr r0, [r4, #8]\n\t"
-        "	ldr r0, _0816CEBC\n\t"
-        "	ldr r1, _0816CEC0\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r1, _0816CEC4\n\t"
-        "	add r0, sp, #8\n\t"
-        "	strh r6, [r0]\n\t"
-        "	str r0, [r4]\n\t"
-        "	str r1, [r4, #4]\n\t"
-        "	str r5, [r4, #8]\n\t"
-        "	ldr r0, [r4, #8]\n\t"
-        "	ldr r0, _0816CEC8\n\t"
-        "	ldr r1, _0816CECC\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r1, _0816CED0\n\t"
-        "	add r0, sp, #8\n\t"
-        "	strh r6, [r0]\n\t"
-        "	str r0, [r4]\n\t"
-        "	str r1, [r4, #4]\n\t"
-        "	str r5, [r4, #8]\n\t"
-        "	ldr r0, [r4, #8]\n\t"
-        "	ldr r0, _0816CED4\n\t"
-        "	ldr r1, _0816CED8\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r1, _0816CEDC\n\t"
-        "	add r0, sp, #8\n\t"
-        "	strh r6, [r0]\n\t"
-        "	str r0, [r4]\n\t"
-        "	str r1, [r4, #4]\n\t"
-        "	str r5, [r4, #8]\n\t"
-        "	ldr r0, [r4, #8]\n\t"
-        "	ldr r0, _0816CEE0\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r1, _0816CEE4\n\t"
-        "	movs r0, #0xe\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816CEE8\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816CEEC\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x90\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	movs r0, #8\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _0816CEF0\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _0816CEF4\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _0816CEF8\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	ldr r0, _0816CEFC\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _0816CF00\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	ldr r4, _0816CF04\n\t"
-        "	movs r3, #0xf0\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0xe1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0xf\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r3, #0xd2\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0xc3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0xd\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r3, #0xb4\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0xc\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0xa5\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0xb\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r3, #0x96\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0x78\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0\n\t"
-        "	bl CreatePart1Animations\n\t"
-        "	movs r1, #0xe\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	movs r0, #0x78\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xec\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateWaterDrop\n\t"
-        "	ldr r2, _0816CF08\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	add r1, r8\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldr r0, _0816CF0C\n\t"
-        "	str r0, [r1]\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CEA0: .4byte sIntroCharacterGender\n\t"
-        "_0816CEA4: .4byte sIntro1Bg_Gfx\n\t"
-        "_0816CEA8: .4byte sIntro1Bg0_Tilemap\n\t"
-        "_0816CEAC: .4byte 0x06008000\n\t"
-        "_0816CEB0: .4byte 0x06008800\n\t"
-        "_0816CEB4: .4byte 0x040000D4\n\t"
-        "_0816CEB8: .4byte 0x81000400\n\t"
-        "_0816CEBC: .4byte sIntro1Bg1_Tilemap\n\t"
-        "_0816CEC0: .4byte 0x06009000\n\t"
-        "_0816CEC4: .4byte 0x06009800\n\t"
-        "_0816CEC8: .4byte sIntro1Bg2_Tilemap\n\t"
-        "_0816CECC: .4byte 0x0600A000\n\t"
-        "_0816CED0: .4byte 0x0600A800\n\t"
-        "_0816CED4: .4byte sIntro1Bg3_Tilemap\n\t"
-        "_0816CED8: .4byte 0x0600B000\n\t"
-        "_0816CEDC: .4byte 0x0600B800\n\t"
-        "_0816CEE0: .4byte sIntro1Bg_Pal\n\t"
-        "_0816CEE4: .4byte 0x00009603\n\t"
-        "_0816CEE8: .4byte 0x00009402\n\t"
-        "_0816CEEC: .4byte 0x00009201\n\t"
-        "_0816CEF0: .4byte sSpriteSheet_WaterDropsAndLogo\n\t"
-        "_0816CEF4: .4byte sSpriteSheet_FlygonSilhouette\n\t"
-        "_0816CEF8: .4byte sSpritePalettes_Intro1\n\t"
-        "_0816CEFC: .4byte sSpriteSheet_Sparkle\n\t"
-        "_0816CF00: .4byte sSpritePalette_Sparkle\n\t"
-        "_0816CF04: .4byte gPlttBufferUnfaded + 0x200\n\t"
-        "_0816CF08: .4byte gTasks\n\t"
-        "_0816CF0C: .4byte Task_IntroFadeIn + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
 const u16 gIntroCopyright_Pal[16] = INCGFX_U16("graphics/intro/copyright.png", ".gbapal");
 const u32 gIntroCopyright_Gfx[] = INCGFX_U32("graphics/intro/copyright.png", ".4bpp.lz");
 const u32 gIntroCopyright_Tilemap[] = INCGFX_U32("graphics/intro/copyright.bin", ".lz");
 
-static const u16 sIntroDrops_Pal[] = INCGFX_U16("graphics/intro/scene_1/drops.pal", ".gbapal");
-static const u16 sIntroLogo_Pal[] = INCGFX_U16("graphics/intro/scene_1/logo.pal", ".gbapal");
-static const u32 sIntroDropsLogo_Gfx[] = INCGFX_U32("graphics/intro/scene_1/drops_logo.png", ".4bpp.lz");
-
-static const u16 sIntro1Bg_Pal[] = INCGFX_U16("graphics/intro/scene_1/bg.png", ".gbapal");
-static const u32 sIntro1Bg0_Tilemap[] = INCGFX_U32("graphics/intro/scene_1/bg0_map.bin", ".lz");
-static const u32 sIntro1Bg1_Tilemap[] = INCGFX_U32("graphics/intro/scene_1/bg1_map.bin", ".lz");
-static const u32 sIntro1Bg2_Tilemap[] = INCGFX_U32("graphics/intro/scene_1/bg2_map.bin", ".lz");
-static const u32 sIntro1Bg3_Tilemap[] = INCGFX_U32("graphics/intro/scene_1/bg3_map.bin", ".lz");
-static const u32 sIntro1Bg_Gfx[] = INCGFX_U32("graphics/intro/scene_1/bg.png", ".4bpp.lz");
-
-static const u16 sIntroPokeball_Pal[] = INCGFX_U16("graphics/intro/scene_3/pokeball.png", ".gbapal");
-static const u32 sIntroPokeball_Tilemap[] = INCGFX_U32("graphics/intro/scene_3/pokeball_map.bin", ".lz");
-static const u32 sIntroPokeball_Gfx[] = INCGFX_U32("graphics/intro/scene_3/pokeball.png", ".8bpp.lz");
-
-static const u16 sIntroStreaks_Pal[] = INCGFX_U16("graphics/intro/scene_3/streaks.png", ".gbapal");
-static const u32 sIntroStreaks_Gfx[] = INCGFX_U32("graphics/intro/scene_3/streaks.png", ".4bpp.lz");
-static const u32 sIntroStreaks_Tilemap[] = INCGFX_U32("graphics/intro/scene_3/streaks_map.bin", ".lz");
-static const u16 sIntroRayquzaOrb_Pal[] = INCGFX_U16("graphics/intro/scene_3/rayquaza_orb.pal", ".gbapal");
-static const u16 sIntroMisc_Pal[] = INCGFX_U16("graphics/intro/scene_3/misc.pal", ".gbapal");
-static const u32 sIntroMisc_Gfx[] = INCGFX_U32("graphics/intro/scene_3/misc.png", ".4bpp.lz");
+static const u16 sIntroDrops_Pal[]            = INCGFX_U16("graphics/intro/scene_1/drops.pal", ".gbapal");
+static const u16 sIntroLogo_Pal[]             = INCGFX_U16("graphics/intro/scene_1/logo.pal", ".gbapal");
+static const u32 sIntroDropsLogo_Gfx[]        = INCGFX_U32("graphics/intro/scene_1/drops_logo.png", ".4bpp.lz");
+static const u16 sIntro1Bg_Pal[]              = INCGFX_U16("graphics/intro/scene_1/bg.png", ".gbapal"); // 16 x 16
+static const u32 sIntro1Bg0_Tilemap[]         = INCGFX_U32("graphics/intro/scene_1/bg0_map.bin", ".lz");
+static const u32 sIntro1Bg1_Tilemap[]         = INCGFX_U32("graphics/intro/scene_1/bg1_map.bin", ".lz");
+static const u32 sIntro1Bg2_Tilemap[]         = INCGFX_U32("graphics/intro/scene_1/bg2_map.bin", ".lz");
+static const u32 sIntro1Bg3_Tilemap[]         = INCGFX_U32("graphics/intro/scene_1/bg3_map.bin", ".lz");
+static const u32 sIntro1Bg_Gfx[]              = INCGFX_U32("graphics/intro/scene_1/bg.png", ".4bpp.lz");
+static const u16 sIntroPokeball_Pal[]         = INCGFX_U16("graphics/intro/scene_3/pokeball.png", ".gbapal");
+static const u32 sIntroPokeball_Tilemap[]     = INCGFX_U32("graphics/intro/scene_3/pokeball_map.bin", ".lz");
+static const u32 sIntroPokeball_Gfx[]         = INCGFX_U32("graphics/intro/scene_3/pokeball.png", ".8bpp.lz");
+static const u16 sIntroStreaks_Pal[]          = INCGFX_U16("graphics/intro/scene_3/streaks.png", ".gbapal"); // Unused
+static const u32 sIntroStreaks_Gfx[]          = INCGFX_U32("graphics/intro/scene_3/streaks.png", ".4bpp.lz"); // Unused
+static const u32 sIntroStreaks_Tilemap[]      = INCGFX_U32("graphics/intro/scene_3/streaks_map.bin", ".lz"); // Unused
+static const u16 sIntroRayquzaOrb_Pal[]       = INCGFX_U16("graphics/intro/scene_3/rayquaza_orb.pal", ".gbapal");
+static const u16 sIntroMisc_Pal[]             = INCGFX_U16("graphics/intro/scene_3/misc.pal", ".gbapal"); // Unused
+static const u32 sIntroMisc_Gfx[]             = INCGFX_U32("graphics/intro/scene_3/misc.png", ".4bpp.lz"); // Rayquza orb, and misc unused gfx
 static const u16 sIntroFlygonSilhouette_Pal[] = INCGFX_U16("graphics/intro/scene_1/flygon.png", ".gbapal");
-static const u32 sIntroLati_Gfx[] = INCGFX_U32("graphics/intro/scene_1/lati.png", ".4bpp.lz");
-static const u8 sUnusedData[] =
-{
+static const u32 sIntroLati_Gfx[]             = INCGFX_U32("graphics/intro/scene_1/lati.png", ".4bpp.lz"); // Unused
+static const u8 sUnusedData[] = {
     0x02, 0x03, 0x04, 0x05, 0x01, 0x01, 0x01, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x02, 0x0D,
     0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x02, 0x0D, 0x0E, 0x0F,
     0x10, 0x11, 0x12, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x02, 0x0D, 0x0E, 0x0F, 0x10,
-    0x11, 0x12, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x00,
+    0x11, 0x12, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x00
 };
-
-#define TAG_VOLBEAT 0x5DC
-#define TAG_TORCHIC 0x5DD
-#define TAG_MANECTRIC 0x5DE
-#define TAG_LIGHTNING 0x5DF
-#define TAG_BUBBLES 0x5E0
-#define TAG_SPARKLE 0x5E1
-#define TAG_FLYGON_SILHOUETTE 0x7D2
-#define TAG_RAYQUAZA_ORB 0x7D3
-
-extern const u32 gIntroSparkle_Gfx[];
-extern const u32 gIntroLightning_Gfx[];
-extern const u16 gIntroLightning_Pal[];
-extern const u32 gIntroBubbles_Gfx[];
-extern const u16 gIntroBubbles_Pal[];
-extern const u32 gIntroVolbeat_Gfx[];
-extern const u32 gIntroTorchic_Gfx[];
-extern const u32 gIntroManectric_Gfx[];
-extern const u16 gIntroVolbeat_Pal[];
-extern const u16 gIntroTorchic_Pal[];
-extern const u16 gIntroManectric_Pal[];
-extern const u32 gIntroFlygonSilhouette_Gfx[];
-
 static const struct CompressedSpriteSheet sSpriteSheet_Sparkle[] =
 {
     {gIntroSparkle_Gfx, 0x400, TAG_SPARKLE},
     {},
 };
-
 static const struct SpritePalette sSpritePalette_Sparkle[] =
 {
-    {gIntroLightning_Pal, TAG_SPARKLE},
+    {gIntroLightning_Pal, TAG_SPARKLE}, // Lightning palette re-used
     {},
 };
-
 static const struct OamData sOamData_Sparkle =
 {
     .y = DISPLAY_HEIGHT,
@@ -712,7 +234,6 @@ static const struct OamData sOamData_Sparkle =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const union AnimCmd sAnim_Sparkle[] =
 {
     ANIMCMD_FRAME(0, 2),
@@ -722,12 +243,10 @@ static const union AnimCmd sAnim_Sparkle[] =
     ANIMCMD_FRAME(16, 2),
     ANIMCMD_JUMP(0),
 };
-
 static const union AnimCmd *const sAnims_Sparkle[] =
 {
     sAnim_Sparkle,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_Sparkle =
 {
     .tileTag = TAG_SPARKLE,
@@ -738,7 +257,6 @@ static const struct SpriteTemplate sSpriteTemplate_Sparkle =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_Sparkle,
 };
-
 static const u8 sSparkleCoords[][2] =
 {
     {124, 40},
@@ -754,7 +272,6 @@ static const u8 sSparkleCoords[][2] =
     {208, 38},
     {},
 };
-
 static const struct CompressedSpriteSheet sSpriteSheet_RunningPokemon[] =
 {
     {gIntroVolbeat_Gfx, 0x400, TAG_VOLBEAT},
@@ -762,7 +279,6 @@ static const struct CompressedSpriteSheet sSpriteSheet_RunningPokemon[] =
     {gIntroManectric_Gfx, 0x2000, TAG_MANECTRIC},
     {},
 };
-
 static const struct SpritePalette sSpritePalettes_RunningPokemon[] =
 {
     {gIntroVolbeat_Pal, TAG_VOLBEAT},
@@ -770,7 +286,6 @@ static const struct SpritePalette sSpritePalettes_RunningPokemon[] =
     {gIntroManectric_Pal, TAG_MANECTRIC},
     {},
 };
-
 static const struct OamData sOamData_Volbeat =
 {
     .y = DISPLAY_HEIGHT,
@@ -787,19 +302,16 @@ static const struct OamData sOamData_Volbeat =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const union AnimCmd sAnim_Volbeat[] =
 {
     ANIMCMD_FRAME(0, 2),
     ANIMCMD_FRAME(16, 2),
     ANIMCMD_JUMP(0),
 };
-
 static const union AnimCmd *const sAnims_Volbeat[] =
 {
     sAnim_Volbeat,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_Volbeat =
 {
     .tileTag = TAG_VOLBEAT,
@@ -810,7 +322,6 @@ static const struct SpriteTemplate sSpriteTemplate_Volbeat =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_Volbeat,
 };
-
 static const struct OamData sOamData_Torchic =
 {
     .y = DISPLAY_HEIGHT,
@@ -827,7 +338,6 @@ static const struct OamData sOamData_Torchic =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const union AnimCmd sAnim_Torchic_Walk[] =
 {
     ANIMCMD_FRAME(0, 5),
@@ -836,7 +346,6 @@ static const union AnimCmd sAnim_Torchic_Walk[] =
     ANIMCMD_FRAME(16, 5),
     ANIMCMD_JUMP(0),
 };
-
 static const union AnimCmd sAnim_Torchic_Run[] =
 {
     ANIMCMD_FRAME(0, 3),
@@ -845,7 +354,6 @@ static const union AnimCmd sAnim_Torchic_Run[] =
     ANIMCMD_FRAME(16, 3),
     ANIMCMD_JUMP(0),
 };
-
 static const union AnimCmd sAnim_Torchic_Trip[] =
 {
     ANIMCMD_FRAME(48, 4),
@@ -853,21 +361,17 @@ static const union AnimCmd sAnim_Torchic_Trip[] =
     ANIMCMD_FRAME(80, 0),
     ANIMCMD_END,
 };
-
-enum
-{
+enum {
     TORCHIC_ANIM_WALK,
     TORCHIC_ANIM_RUN,
     TORCHIC_ANIM_TRIP,
 };
-
 static const union AnimCmd *const sAnims_Torchic[] =
 {
     [TORCHIC_ANIM_WALK] = sAnim_Torchic_Walk,
-    [TORCHIC_ANIM_RUN] = sAnim_Torchic_Run,
+    [TORCHIC_ANIM_RUN]  = sAnim_Torchic_Run,
     [TORCHIC_ANIM_TRIP] = sAnim_Torchic_Trip,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_Torchic =
 {
     .tileTag = TAG_TORCHIC,
@@ -878,7 +382,6 @@ static const struct SpriteTemplate sSpriteTemplate_Torchic =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_Torchic,
 };
-
 static const struct OamData sOamData_Manectric =
 {
     .y = DISPLAY_HEIGHT,
@@ -895,7 +398,6 @@ static const struct OamData sOamData_Manectric =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const union AnimCmd sAnim_Manectric[] =
 {
     ANIMCMD_FRAME(0, 4),
@@ -904,12 +406,10 @@ static const union AnimCmd sAnim_Manectric[] =
     ANIMCMD_FRAME(192, 4),
     ANIMCMD_JUMP(0),
 };
-
 static const union AnimCmd *const sAnims_Manectric[] =
 {
     sAnim_Manectric,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_Manectric =
 {
     .tileTag = TAG_MANECTRIC,
@@ -920,19 +420,16 @@ static const struct SpriteTemplate sSpriteTemplate_Manectric =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_Manectric,
 };
-
 static const struct CompressedSpriteSheet sSpriteSheet_Lightning[] =
 {
     {gIntroLightning_Gfx, 0xC00, TAG_LIGHTNING},
     {},
 };
-
 static const struct SpritePalette sSpritePalette_Lightning[] =
 {
     {gIntroLightning_Pal, TAG_LIGHTNING},
     {},
 };
-
 static const struct OamData sOamData_Lightning =
 {
     .y = DISPLAY_HEIGHT,
@@ -949,35 +446,30 @@ static const struct OamData sOamData_Lightning =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const union AnimCmd sAnim_Lightning_Top[] =
 {
     ANIMCMD_FRAME(0, 2),
     ANIMCMD_FRAME(48, 2),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_Lightning_Middle[] =
 {
     ANIMCMD_FRAME(16, 2),
     ANIMCMD_FRAME(64, 2),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_Lightning_Bottom[] =
 {
     ANIMCMD_FRAME(32, 2),
     ANIMCMD_FRAME(80, 2),
     ANIMCMD_END,
 };
-
 static const union AnimCmd *const sAnims_Lightning[] =
 {
     sAnim_Lightning_Top,
     sAnim_Lightning_Middle,
     sAnim_Lightning_Bottom,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_Lightning =
 {
     .tileTag = TAG_LIGHTNING,
@@ -988,7 +480,8 @@ static const struct SpriteTemplate sSpriteTemplate_Lightning =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_Lightning,
 };
-
+// x coord, anim number, speed
+// Smaller anim numbers are larger rocks, and are given slower speeds
 static const s16 sGroudonRockData[][3] =
 {
     {104, 0, 0x0C0},
@@ -998,39 +491,36 @@ static const s16 sGroudonRockData[][3] =
     { 56, 2, 0x200},
     {174, 1, 0x100},
 };
-
 static const struct CompressedSpriteSheet sSpriteSheet_Bubbles[] =
 {
     {gIntroBubbles_Gfx, 0x600, TAG_BUBBLES},
     {},
 };
-
 static const struct SpritePalette sSpritePalette_Bubbles[] =
 {
     {gIntroBubbles_Pal, TAG_BUBBLES},
     {},
 };
-
 #define NUM_BUBBLES_IN_SET 6
-
+// x coord, y coord, delay before animation
+// Can be produced in two different sets depending on the function called to create the sprites
 static const s16 sKyogreBubbleData[NUM_BUBBLES_IN_SET * 2][3] =
 {
-    { 66,  64, 1},
-    { 96,  96, 8},
-    {128,  64, 1},
-    {144,  48, 8},
-    {160,  72, 1},
-    {176,  96, 8},
-    { 96,  96, 4},
-    {112, 104, 8},
-    {128,  96, 4},
-    { 88,  32, 4},
-    {104,  24, 8},
-    {120,  32, 4},
+    // Set 1, for Kyogre's body
+    { 66,  64,  1},
+    { 96,  96,  8},
+    {128,  64,  1},
+    {144,  48,  8},
+    {160,  72,  1},
+    {176,  96,  8},
+    // Set 2, for Kyogre's fins
+    { 96,  96,  4},
+    {112, 104,  8},
+    {128,  96,  4},
+    { 88,  32,  4},
+    {104,  24,  8},
+    {120,  32,  4},
 };
-
-#undef NUM_BUBBLES_IN_SET
-
 static const struct OamData sOamData_Bubbles =
 {
     .y = DISPLAY_HEIGHT,
@@ -1047,7 +537,6 @@ static const struct OamData sOamData_Bubbles =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const union AnimCmd sAnim_Bubbles[] =
 {
     ANIMCMD_FRAME(0, 4),
@@ -1057,12 +546,10 @@ static const union AnimCmd sAnim_Bubbles[] =
     ANIMCMD_FRAME(32, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd *const sAnims_Bubbles[] =
 {
     sAnim_Bubbles,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_Bubbles =
 {
     .tileTag = TAG_BUBBLES,
@@ -1073,11 +560,6 @@ static const struct SpriteTemplate sSpriteTemplate_Bubbles =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_KyogreBubbles,
 };
-
-#define GFXTAG_DROPS_LOGO 0x7D0
-#define PALTAG_DROPS 0x7D0
-#define PALTAG_LOGO 0x7D1
-
 static const struct OamData sOamData_WaterDrop =
 {
     .y = DISPLAY_HEIGHT,
@@ -1094,47 +576,39 @@ static const struct OamData sOamData_WaterDrop =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
-enum
-{
+enum {
     DROP_ANIM_UPPER_HALF,
     DROP_ANIM_LOWER_HALF,
     DROP_ANIM_REFLECTION,
     DROP_ANIM_RIPPLE,
 };
-
 static const union AnimCmd sAnim_WaterDrop_UpperHalf[] =
 {
     ANIMCMD_FRAME(16, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_WaterDrop_LowerHalf[] =
 {
     ANIMCMD_FRAME(24, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_WaterDrop_Reflection[] =
 {
     ANIMCMD_FRAME(0, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_WaterDrop_Ripple[] =
 {
     ANIMCMD_FRAME(48, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd *const sAnims_WaterDrop[] =
 {
     [DROP_ANIM_UPPER_HALF] = sAnim_WaterDrop_UpperHalf,
     [DROP_ANIM_LOWER_HALF] = sAnim_WaterDrop_LowerHalf,
     [DROP_ANIM_REFLECTION] = sAnim_WaterDrop_Reflection,
-    [DROP_ANIM_RIPPLE] = sAnim_WaterDrop_Ripple,
+    [DROP_ANIM_RIPPLE]     = sAnim_WaterDrop_Ripple,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_WaterDrop =
 {
     .tileTag = GFXTAG_DROPS_LOGO,
@@ -1145,7 +619,6 @@ static const struct SpriteTemplate sSpriteTemplate_WaterDrop =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_WaterDrop,
 };
-
 static const union AnimCmd sAnim_PlayerBicycle_Fast[] =
 {
     ANIMCMD_FRAME(0, 4),
@@ -1154,7 +627,6 @@ static const union AnimCmd sAnim_PlayerBicycle_Fast[] =
     ANIMCMD_FRAME(192, 4),
     ANIMCMD_JUMP(0),
 };
-
 static const union AnimCmd sAnim_PlayerBicycle_Slow[] =
 {
     ANIMCMD_FRAME(0, 8),
@@ -1163,7 +635,12 @@ static const union AnimCmd sAnim_PlayerBicycle_Slow[] =
     ANIMCMD_FRAME(192, 8),
     ANIMCMD_JUMP(0),
 };
-
+// The below two animations appear to be copied from the Credits version
+// of the player graphic, where additional frames are present to show
+// the player turning around to look at their rival.
+// They go unused here, and if they were used they'd overflow beyond
+// the player graphics data.
+// The above sAnim_PlayerBicycle_Slow, while valid, is likewise unused
 static const union AnimCmd sAnim_PlayerBicycle_LookBack[] =
 {
     ANIMCMD_FRAME(256, 4),
@@ -1171,7 +648,6 @@ static const union AnimCmd sAnim_PlayerBicycle_LookBack[] =
     ANIMCMD_FRAME(384, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PlayerBicycle_LookForward[] =
 {
     ANIMCMD_FRAME(384, 16),
@@ -1179,7 +655,6 @@ static const union AnimCmd sAnim_PlayerBicycle_LookForward[] =
     ANIMCMD_FRAME(256, 16),
     ANIMCMD_END,
 };
-
 static const union AnimCmd *const sAnims_PlayerBicycle[] =
 {
     sAnim_PlayerBicycle_Fast,
@@ -1187,7 +662,6 @@ static const union AnimCmd *const sAnims_PlayerBicycle[] =
     sAnim_PlayerBicycle_LookBack,
     sAnim_PlayerBicycle_LookForward,
 };
-
 static const struct OamData sOamData_GameFreakLetter =
 {
     .y = DISPLAY_HEIGHT,
@@ -1204,7 +678,6 @@ static const struct OamData sOamData_GameFreakLetter =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const struct OamData sOamData_PresentsLetter =
 {
     .y = DISPLAY_HEIGHT,
@@ -1221,7 +694,6 @@ static const struct OamData sOamData_PresentsLetter =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const struct OamData sOamData_GameFreakLogo =
 {
     .y = DISPLAY_HEIGHT,
@@ -1238,93 +710,78 @@ static const struct OamData sOamData_GameFreakLogo =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const union AnimCmd sAnim_GameFreakLetter_G[] =
 {
     ANIMCMD_FRAME(80, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_GameFreakLetter_A[] =
 {
     ANIMCMD_FRAME(84, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_GameFreakLetter_M[] =
 {
     ANIMCMD_FRAME(88, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_GameFreakLetter_E[] =
 {
     ANIMCMD_FRAME(92, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_GameFreakLetter_F[] =
 {
     ANIMCMD_FRAME(96, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_GameFreakLetter_R[] =
 {
     ANIMCMD_FRAME(100, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_GameFreakLetter_K[] =
 {
     ANIMCMD_FRAME(104, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PresentsLetter_P[] =
 {
     ANIMCMD_FRAME(112, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PresentsLetter_R[] =
 {
     ANIMCMD_FRAME(113, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PresentsLetter_E[] =
 {
     ANIMCMD_FRAME(114, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PresentsLetter_S[] =
 {
     ANIMCMD_FRAME(115, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PresentsLetter_N[] =
 {
     ANIMCMD_FRAME(116, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PresentsLetter_T[] =
 {
     ANIMCMD_FRAME(117, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_GameFreakLogo[] =
 {
     ANIMCMD_FRAME(128, 8),
     ANIMCMD_END,
 };
 
-enum
-{
+enum {
     GAMEFREAK_G,
     GAMEFREAK_A,
     GAMEFREAK_M,
@@ -1333,9 +790,7 @@ enum
     GAMEFREAK_R,
     GAMEFREAK_K,
 };
-
-enum
-{
+enum {
     PRESENTS_P,
     PRESENTS_R,
     PRESENTS_E,
@@ -1343,7 +798,6 @@ enum
     PRESENTS_N,
     PRESENTS_T,
 };
-
 static const union AnimCmd *const sAnims_GameFreakLetter[] =
 {
     [GAMEFREAK_G] = sAnim_GameFreakLetter_G,
@@ -1354,7 +808,6 @@ static const union AnimCmd *const sAnims_GameFreakLetter[] =
     [GAMEFREAK_R] = sAnim_GameFreakLetter_R,
     [GAMEFREAK_K] = sAnim_GameFreakLetter_K,
 };
-
 static const union AnimCmd *const sAnims_PresentsLetter[] =
 {
     [PRESENTS_P] = sAnim_PresentsLetter_P,
@@ -1364,16 +817,14 @@ static const union AnimCmd *const sAnims_PresentsLetter[] =
     [PRESENTS_N] = sAnim_PresentsLetter_N,
     [PRESENTS_T] = sAnim_PresentsLetter_T,
 };
-
 static const union AnimCmd *const sAnims_GameFreakLogo[] =
 {
     sAnim_GameFreakLogo,
 };
-
-#define NUM_GF_LETTERS 9
-
+#define NUM_GF_LETTERS 9 // Letters in "Game Freak"
 static const s16 sGameFreakLetterData[NUM_GF_LETTERS][2] =
 {
+    // Letter,   x offset
     {GAMEFREAK_G, -72},
     {GAMEFREAK_A, -56},
     {GAMEFREAK_M, -40},
@@ -1384,9 +835,9 @@ static const s16 sGameFreakLetterData[NUM_GF_LETTERS][2] =
     {GAMEFREAK_A,  56},
     {GAMEFREAK_K,  72},
 };
-
 static const s16 sPresentsLetterData[][2] =
 {
+    // Letter,   x offset
     {PRESENTS_P, -28},
     {PRESENTS_R, -20},
     {PRESENTS_E, -12},
@@ -1396,13 +847,11 @@ static const s16 sPresentsLetterData[][2] =
     {PRESENTS_T,  20},
     {PRESENTS_S,  28},
 };
-
 static const union AffineAnimCmd sAffineAnim_GameFreak_Small[] =
 {
     AFFINEANIMCMD_FRAME(128, 128, 0, 0),
     AFFINEANIMCMD_END,
 };
-
 static const union AffineAnimCmd sAffineAnim_GameFreak_GrowAndShrink[] =
 {
     AFFINEANIMCMD_FRAME(128, 128, 0, 0),
@@ -1410,44 +859,37 @@ static const union AffineAnimCmd sAffineAnim_GameFreak_GrowAndShrink[] =
     AFFINEANIMCMD_FRAME(-16, -16, 0, 8),
     AFFINEANIMCMD_END,
 };
-
 static const union AffineAnimCmd sAffineAnim_GameFreak_GrowBig[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_FRAME(8, 8, 0, 48),
     AFFINEANIMCMD_END,
 };
-
 static const union AffineAnimCmd sAffineAnim_GameFreak_GrowMedium[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
     AFFINEANIMCMD_FRAME(2, 2, 0, 48),
     AFFINEANIMCMD_END,
 };
-
 static const union AffineAnimCmd *const sAffineAnims_GameFreak[] =
 {
-    sAffineAnim_GameFreak_Small,
-    sAffineAnim_GameFreak_GrowAndShrink,
-    sAffineAnim_GameFreak_GrowBig,
-    sAffineAnim_GameFreak_GrowMedium,
+    sAffineAnim_GameFreak_Small,         // Initialize letters while still invisible
+    sAffineAnim_GameFreak_GrowAndShrink, // For letters appearing. Logo does this too, but while it's invisible
+    sAffineAnim_GameFreak_GrowBig,       // For letters disappearing
+    sAffineAnim_GameFreak_GrowMedium,    // For logo disappearing
 };
-
 static const u16 sGameFreakLettersMoveSpeed[NUM_GF_LETTERS] =
 {
-    256,
-    192,
-    128,
-     64,
-      0,
-     64,
-    128,
-    192,
-    256,
+    256, // G
+    192, // A
+    128, // M
+     64, // E
+      0, // F
+     64, // R
+    128, // E
+    192, // A
+    256  // K
 };
-
-static const u8 sGameFreakLettersMoveSpeedPadding[2] = {};
-
 static const struct SpriteTemplate sSpriteTemplate_GameFreakLetter =
 {
     .tileTag = GFXTAG_DROPS_LOGO,
@@ -1458,7 +900,7 @@ static const struct SpriteTemplate sSpriteTemplate_GameFreakLetter =
     .affineAnims = sAffineAnims_GameFreak,
     .callback = SpriteCB_LogoLetter,
 };
-
+// Unused
 static const struct SpriteTemplate sSpriteTemplate_PresentsLetter =
 {
     .tileTag = GFXTAG_DROPS_LOGO,
@@ -1469,7 +911,6 @@ static const struct SpriteTemplate sSpriteTemplate_PresentsLetter =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_LogoLetter,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_GameFreakLogo =
 {
     .tileTag = GFXTAG_DROPS_LOGO,
@@ -1480,22 +921,18 @@ static const struct SpriteTemplate sSpriteTemplate_GameFreakLogo =
     .affineAnims = sAffineAnims_GameFreak,
     .callback = SpriteCB_GameFreakLogo,
 };
-
 static const u8 sGameFreakLetterStartDelays[NUM_GF_LETTERS] =
 {
-    0,
-    23,
-    23,
-    49,
-    62,
-    36,
-    36,
-    10,
-    10,
+    0,  // G
+    23, // A
+    23, // M
+    49, // E
+    62, // F
+    36, // R
+    36, // E
+    10, // A
+    10  // K
 };
-
-static const u8 sGameFreakLetterStartDelaysPadding[3] = {};
-
 static const struct OamData sOamData_FlygonSilhouette =
 {
     .y = DISPLAY_HEIGHT,
@@ -1512,18 +949,15 @@ static const struct OamData sOamData_FlygonSilhouette =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const union AnimCmd sAnim_FlygonSilhouette[] =
 {
     ANIMCMD_FRAME(0, 10),
     ANIMCMD_JUMP(0),
 };
-
 static const union AnimCmd *const sAnims_FlygonSilhouette[] =
 {
     sAnim_FlygonSilhouette,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_FlygonSilhouette =
 {
     .tileTag = TAG_FLYGON_SILHOUETTE,
@@ -1534,19 +968,16 @@ static const struct SpriteTemplate sSpriteTemplate_FlygonSilhouette =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_FlygonSilhouette,
 };
-
 static const struct CompressedSpriteSheet sSpriteSheet_WaterDropsAndLogo[] =
 {
     {sIntroDropsLogo_Gfx, 0x1400, GFXTAG_DROPS_LOGO},
     {},
 };
-
 static const struct CompressedSpriteSheet sSpriteSheet_FlygonSilhouette[] =
 {
     {gIntroFlygonSilhouette_Gfx, 0x400, TAG_FLYGON_SILHOUETTE},
     {},
 };
-
 static const struct SpritePalette sSpritePalettes_Intro1[] =
 {
     {sIntroDrops_Pal, PALTAG_DROPS},
@@ -1554,7 +985,6 @@ static const struct SpritePalette sSpritePalettes_Intro1[] =
     {sIntroFlygonSilhouette_Pal, TAG_FLYGON_SILHOUETTE},
     {},
 };
-
 static const struct OamData sOamData_RayquazaOrb =
 {
     .y = DISPLAY_HEIGHT,
@@ -1571,18 +1001,15 @@ static const struct OamData sOamData_RayquazaOrb =
     .paletteNum = 0,
     .affineParam = 0,
 };
-
 static const union AnimCmd sAnim_RayquazaOrb[] =
 {
     ANIMCMD_FRAME(16, 8),
     ANIMCMD_END,
 };
-
 static const union AnimCmd *const sAnims_RayquazaOrb[] =
 {
     sAnim_RayquazaOrb,
 };
-
 static const struct SpriteTemplate sSpriteTemplate_RayquazaOrb =
 {
     .tileTag = TAG_RAYQUAZA_ORB,
@@ -1593,1834 +1020,848 @@ static const struct SpriteTemplate sSpriteTemplate_RayquazaOrb =
     .affineAnims = gDummySpriteAffineAnimTable,
     .callback = SpriteCB_RayquazaOrb,
 };
-
 static const struct CompressedSpriteSheet sSpriteSheet_RayquazaOrb[] =
 {
     {sIntroMisc_Gfx, 0xA00, TAG_RAYQUAZA_ORB},
     {},
 };
-
 static const struct SpritePalette sSpritePalette_RayquazaOrb[] =
 {
     {sIntroRayquzaOrb_Pal, TAG_RAYQUAZA_ORB},
     {},
 };
 
-__attribute__((naked)) void Task_IntroFadeIn(void)
+
+static void VBlankCB_Intro(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _0816CF64\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r1, #0xfa\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816CF68\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816CF6C\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0816CF70\n\t"
-        "	str r5, [r0]\n\t"
-        "	movs r0, #0xcf\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	bl m4aSongNumStart\n\t"
-        "	bl ResetSerial\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816CF64: .4byte 0x0816C9F9\n\t"
-        "_0816CF68: .4byte gTasks\n\t"
-        "_0816CF6C: .4byte Task_IntroWaterDrops + 1\n\t"
-        "_0816CF70: .4byte gIntroFrameCounter\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+    ScanlineEffect_InitHBlankDmaTransfer();
 }
 
-__attribute__((naked)) void Task_IntroWaterDrops(void)
+static void MainCB2_Intro(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	ldr r5, _0816D068\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	cmp r0, #0x4c\n\t"
-        "	bne _0816CFA2\n\t"
-        "	ldr r2, _0816D06C\n\t"
-        "	ldr r1, _0816D070\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r3, #8\n\t"
-        "	ldrsh r1, [r0, r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "_0816CFA2:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	bne _0816CFB0\n\t"
-        "	ldr r0, _0816D074\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "_0816CFB0:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	cmp r0, #0xfb\n\t"
-        "	bne _0816CFD2\n\t"
-        "	ldr r2, _0816D06C\n\t"
-        "	ldr r1, _0816D070\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r3, #8\n\t"
-        "	ldrsh r1, [r0, r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "_0816CFD2:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816CFE4\n\t"
-        "	ldr r0, _0816D078\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "_0816CFE4:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0xb8\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D004\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r0, #0x70\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x30\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r3, #5\n\t"
-        "	bl CreateWaterDrop\n\t"
-        "_0816D004:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D024\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r0, #0x80\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xc8\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	movs r3, #9\n\t"
-        "	bl CreateWaterDrop\n\t"
-        "_0816D024:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0x8c\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0816D036\n\t"
-        "	ldr r0, _0816D07C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "_0816D036:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bls _0816D05E\n\t"
-        "	ldr r1, _0816D070\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #0x50\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	strh r2, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	strh r1, [r0, #0xe]\n\t"
-        "	strh r2, [r0, #0x10]\n\t"
-        "	movs r1, #0x28\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	strh r2, [r0, #0x14]\n\t"
-        "	ldr r1, _0816D080\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816D05E:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D068: .4byte gIntroFrameCounter\n\t"
-        "_0816D06C: .4byte gSprites\n\t"
-        "_0816D070: .4byte gTasks\n\t"
-        "_0816D074: .4byte Task_IntroWaterDrops_1 + 1\n\t"
-        "_0816D078: .4byte Task_IntroWaterDrops_2 + 1\n\t"
-        "_0816D07C: .4byte Task_IntroWaterDrops_3 + 1\n\t"
-        "_0816D080: .4byte Task_IntroScrollDownAndShowFlygon + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    UpdatePaletteFade();
+    if (gMain.newKeys != 0 && !gPaletteFade.active)
+        SetMainCallback2(MainCB2_EndIntro);
+    else if (gIntroFrameCounter != -1)
+        gIntroFrameCounter++;
 }
 
-__attribute__((naked)) void Task_IntroWaterDrops_3(void)
+static void MainCB2_EndIntro(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816D0B8\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816D0A8\n\t"
-        "	ldrh r0, [r4, #6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #6]\n\t"
-        "_0816D0A8:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816D0BC\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816D0F8\n\t"
-        "	b _0816D108\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D0B8: .4byte gTasks + 0x8\n\t"
-        "_0816D0BC:\n\t"
-        "	ldr r0, _0816D0F0\n\t"
-        "	ldr r2, _0816D0F4\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r3, [r4, r1]\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ldrh r2, [r4, #6]\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0816D108\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D0F0: .4byte sSpriteTemplate_Sparkle\n\t"
-        "_0816D0F4: .4byte sSparkleCoords\n\t"
-        "_0816D0F8:\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816D108\n\t"
-        "	strh r0, [r4]\n\t"
-        "_0816D108:\n\t"
-        "	movs r1, #6\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x3c\n\t"
-        "	ble _0816D116\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0816D116:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!UpdatePaletteFade())
+        SetMainCallback2(CB2_InitTitleScreen);
 }
 
-__attribute__((naked)) static void SpriteCB_Sparkle(struct Sprite *sprite)
+static void LoadCopyrightGraphics(u16 tilesetAddress, u16 tilemapAddress, u16 paletteOffset)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldrh r0, [r1, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xc\n\t"
-        "	bne _0816D134\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "_0816D134:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    LZ77UnCompVram(gIntroCopyright_Gfx, (void *)(VRAM + tilesetAddress));
+    LZ77UnCompVram(gIntroCopyright_Tilemap, (void *)(VRAM + tilemapAddress));
+    LoadPalette(gIntroCopyright_Pal, paletteOffset, PLTT_SIZE_4BPP);
 }
 
-__attribute__((naked)) void Task_IntroScrollDownAndShowFlygon(void)
+static void SerialCB_CopyrightScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	ldr r5, _0816D1DC\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r0, _0816D1E0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhi _0816D1FC\n\t"
-        "	ldr r0, _0816D1E4\n\t"
-        "	lsls r4, r1, #2\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldrh r1, [r4, #0xc]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r0, _0816D1E8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	strh r1, [r4, #0xc]\n\t"
-        "	ldrh r1, [r4, #0xa]\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0xe\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldrh r1, [r4, #0x10]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r0, _0816D1EC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	strh r1, [r4, #0x10]\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	movs r0, #0x16\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x12\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldrh r1, [r4, #0x14]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r0, _0816D1F0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	strh r0, [r4, #0x12]\n\t"
-        "	strh r1, [r4, #0x14]\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0xd0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D222\n\t"
-        "	ldr r0, _0816D1F4\n\t"
-        "	movs r1, #0x78\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0816D1F8\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0816D222\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D1DC: .4byte gIntroFrameCounter\n\t"
-        "_0816D1E0: .4byte 0x00000387\n\t"
-        "_0816D1E4: .4byte gTasks\n\t"
-        "_0816D1E8: .4byte 0xFFFFA000\n\t"
-        "_0816D1EC: .4byte 0xFFFF8000\n\t"
-        "_0816D1F0: .4byte 0xFFFF4000\n\t"
-        "_0816D1F4: .4byte sSpriteTemplate_FlygonSilhouette\n\t"
-        "_0816D1F8: .4byte gSprites\n\t"
-        "_0816D1FC:\n\t"
-        "	ldr r0, _0816D22C\n\t"
-        "	cmp r2, r0\n\t"
-        "	bls _0816D222\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816D230\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _0816D234\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816D238\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816D222:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D22C: .4byte 0x000003EF\n\t"
-        "_0816D230: .4byte 0x0000FFFF\n\t"
-        "_0816D234: .4byte gTasks\n\t"
-        "_0816D238: .4byte Task_IntroWaitToSetupPart3 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    GameCubeMultiBoot_HandleSerialInterrupt(&gMultibootProgramStruct);
 }
 
-__attribute__((naked)) void Task_IntroWaitToSetupPart3(void)
+static u8 SetUpCopyrightScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _0816D260\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0816D264\n\t"
-        "	cmp r1, r0\n\t"
-        "	bls _0816D25A\n\t"
-        "	ldr r0, _0816D268\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0816D26C\n\t"
-        "	str r0, [r1]\n\t"
-        "_0816D25A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D260: .4byte gIntroFrameCounter\n\t"
-        "_0816D264: .4byte 0x00000402\n\t"
-        "_0816D268: .4byte gTasks\n\t"
-        "_0816D26C: .4byte Task_IntroLoadPart2Graphics + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gMain.state)
+    {
+    case COPYRIGHT_INITIALIZE:
+        SetVBlankCallback(NULL);
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        *(u16 *)PLTT = RGB_WHITE;
+        SetGpuReg(REG_OFFSET_DISPCNT, 0);
+        SetGpuReg(REG_OFFSET_BG0HOFS, 0);
+        SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+        CpuFill32(0, (void *)VRAM, VRAM_SIZE);
+        CpuFill32(0, (void *)OAM, OAM_SIZE);
+        CpuFill16(0, (void *)(PLTT + 2), PLTT_SIZE - 2);
+        ResetPaletteFade();
+        LoadCopyrightGraphics(0, 0x3800, BG_PLTT_ID(0));
+        ScanlineEffect_Stop();
+        ResetTasks();
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_WHITEALPHA);
+        SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(0)
+                                   | BGCNT_CHARBASE(0)
+                                   | BGCNT_SCREENBASE(7)
+                                   | BGCNT_16COLOR
+                                   | BGCNT_TXT256x256);
+        EnableInterrupts(INTR_FLAG_VBLANK);
+        SetVBlankCallback(VBlankCB_Intro);
+        REG_DISPCNT = DISPCNT_MODE_0 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG0_ON;
+        SetSerialCallback(SerialCB_CopyrightScreen);
+        GameCubeMultiBoot_Init(&gMultibootProgramStruct);
+    default:
+        UpdatePaletteFade();
+        gMain.state++;
+        GameCubeMultiBoot_Main(&gMultibootProgramStruct);
+        break;
+    case COPYRIGHT_START_FADE:
+        GameCubeMultiBoot_Main(&gMultibootProgramStruct);
+        if (gMultibootProgramStruct.gcmb_field_2 != 1)
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+            gMain.state++;
+        }
+        break;
+    case COPYRIGHT_START_INTRO:
+        if (UpdatePaletteFade())
+            break;
+        CreateTask(Task_Scene1_Load, 0);
+        SetMainCallback2(MainCB2_Intro);
+        if (gMultibootProgramStruct.gcmb_field_2 != 0)
+        {
+            GameCubeMultiBoot_ExecuteProgram(&gMultibootProgramStruct);
+        }
+        else
+        {
+            GameCubeMultiBoot_Quit();
+            SetSerialCallback(SerialCB);
+        }
+        return 0;
+    }
+
+    return 1;
 }
 
-__attribute__((naked)) void Task_IntroLoadPart2Graphics(void)
+void CB2_InitCopyrightScreenAfterBootup(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl intro_reset_and_hide_bgs\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r0, _0816D2B4\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _0816D2B8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _0816D2BC\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl LoadIntroPart2Graphics\n\t"
-        "	ldr r1, _0816D2C0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816D2C4\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D2B4: .4byte gIntroCredits_MovingSceneryVBase\n\t"
-        "_0816D2B8: .4byte gIntroCredits_MovingSceneryVOffset\n\t"
-        "_0816D2BC: .4byte sFlygonYOffset\n\t"
-        "_0816D2C0: .4byte gTasks\n\t"
-        "_0816D2C4: .4byte Task_IntroStartBikeRide + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!SetUpCopyrightScreen())
+    {
+        SetSaveBlocksPointers(GetSaveBlocksPointersBaseOffset());
+        ResetMenuAndMonGlobals();
+        Save_ResetSaveCounters();
+        LoadGameSave(SAVE_NORMAL);
+        if (gSaveFileStatus == SAVE_STATUS_EMPTY || gSaveFileStatus == SAVE_STATUS_CORRUPT)
+            Sav2_ClearSetDefault();
+        SetPokemonCryStereo(gSaveBlock2Ptr->optionsSound);
+        InitHeap(gHeap, HEAP_SIZE);
+    }
 }
 
-__attribute__((naked)) void Task_IntroStartBikeRide(void)
+void CB2_InitCopyrightScreenAfterTitleScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0816D2E0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816D2E8\n\t"
-        "	ldr r0, _0816D2E4\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	b _0816D2EE\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D2E0: .4byte sIntroCharacterGender\n\t"
-        "_0816D2E4: .4byte gSpriteSheet_IntroBrendan\n\t"
-        "_0816D2E8:\n\t"
-        "	ldr r0, _0816D350\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "_0816D2EE:\n\t"
-        "	ldr r0, _0816D354\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _0816D358\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	movs r6, #0\n\t"
-        "	lsls r7, r4, #2\n\t"
-        "	ldr r5, _0816D35C\n\t"
-        "_0816D300:\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #2\n\t"
-        "	bls _0816D300\n\t"
-        "	ldr r0, _0816D360\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	ldr r0, _0816D364\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	ldr r0, _0816D368\n\t"
-        "	movs r5, #0x88\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r0, _0816D36C\n\t"
-        "	movs r1, #0x90\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	movs r2, #0x6e\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r0, _0816D370\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816D374\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl CreateIntroBrendanSprite\n\t"
-        "	b _0816D37C\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D350: .4byte gSpriteSheet_IntroMay\n\t"
-        "_0816D354: .4byte gSpriteSheet_IntroBicycle\n\t"
-        "_0816D358: .4byte gSpriteSheet_IntroFlygon\n\t"
-        "_0816D35C: .4byte sSpriteSheet_RunningPokemon\n\t"
-        "_0816D360: .4byte gSpritePalettes_IntroPlayerFlygon\n\t"
-        "_0816D364: .4byte sSpritePalettes_RunningPokemon\n\t"
-        "_0816D368: .4byte sSpriteTemplate_Manectric\n\t"
-        "_0816D36C: .4byte sSpriteTemplate_Torchic\n\t"
-        "_0816D370: .4byte sIntroCharacterGender\n\t"
-        "_0816D374:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl CreateIntroMaySprite\n\t"
-        "_0816D37C:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r2, _0816D410\n\t"
-        "	lsls r0, r6, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	adds r5, #0x1c\n\t"
-        "	adds r3, r0, r5\n\t"
-        "	ldr r1, _0816D414\n\t"
-        "	str r1, [r3]\n\t"
-        "	adds r2, #8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _0816D418\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0816D41C\n\t"
-        "	adds r4, r7, r4\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	strh r6, [r4, #0xa]\n\t"
-        "	ldr r0, _0816D420\n\t"
-        "	movs r1, #0x88\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #4\n\t"
-        "	bl CreateSprite\n\t"
-        "	movs r0, #0x40\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	bl CreateIntroFlygonSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _0816D424\n\t"
-        "	str r1, [r0]\n\t"
-        "	strh r6, [r4, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816D428\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _0816D42C\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl CreateBicycleBgAnimationTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetIntroPart2BgCnt\n\t"
-        "	ldr r0, _0816D430\n\t"
-        "	str r0, [r4]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D410: .4byte gSprites\n\t"
-        "_0816D414: .4byte SpriteCB_PlayerOnBicycle + 1\n\t"
-        "_0816D418: .4byte sAnims_PlayerBicycle\n\t"
-        "_0816D41C: .4byte gTasks\n\t"
-        "_0816D420: .4byte sSpriteTemplate_Volbeat\n\t"
-        "_0816D424: .4byte SpriteCB_IntroGraphicsFlygon + 1\n\t"
-        "_0816D428: .4byte 0x0000FFFF\n\t"
-        "_0816D42C: .4byte 0x0816C9F9\n\t"
-        "_0816D430: .4byte Task_IntroHandleBikeAndFlygonMovement + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetUpCopyrightScreen();
 }
 
-__attribute__((naked)) void Task_IntroHandleBikeAndFlygonMovement(void)
+#define sBigDropSpriteId data[0]
+
+static void Task_Scene1_Load(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	ldr r5, _0816D594\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0xe8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D460\n\t"
-        "	ldr r1, _0816D598\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _0816D59C\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	bl DestroyTask\n\t"
-        "_0816D460:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0816D5A0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bls _0816D488\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816D5A4\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #8\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _0816D59C\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816D5A8\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816D488:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0816D5AC\n\t"
-        "	ldr r3, _0816D59C\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D4AC\n\t"
-        "	ldr r2, _0816D5B0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r7, #0xa\n\t"
-        "	ldrsh r1, [r0, r7]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "_0816D4AC:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0816D5B4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D4CE\n\t"
-        "	ldr r2, _0816D5B0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r7, #0xa\n\t"
-        "	ldrsh r1, [r0, r7]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "_0816D4CE:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0816D5B8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D4F0\n\t"
-        "	ldr r2, _0816D5B0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r7, #0xc\n\t"
-        "	ldrsh r1, [r0, r7]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "_0816D4F0:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0816D5BC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D512\n\t"
-        "	ldr r2, _0816D5B0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r7, #0xa\n\t"
-        "	ldrsh r1, [r0, r7]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "_0816D512:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #0xc5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D536\n\t"
-        "	ldr r2, _0816D5B0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r7, #0xa\n\t"
-        "	ldrsh r1, [r0, r7]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #3\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "_0816D536:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0816D5C0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D558\n\t"
-        "	ldr r2, _0816D5B0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r4, #0xa\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #4\n\t"
-        "	strh r1, [r0, #0x2e]\n\t"
-        "_0816D558:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r3\n\t"
-        "	ldrh r0, [r4, #0xe]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x12\n\t"
-        "	movs r1, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x30\n\t"
-        "	bl Sin\n\t"
-        "	ldr r1, _0816D5C4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r2, [r4, #0xe]\n\t"
-        "	movs r7, #0xe\n\t"
-        "	ldrsh r1, [r4, r7]\n\t"
-        "	ldr r0, _0816D5C8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _0816D584\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "_0816D584:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CycleSceneryPalette\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D594: .4byte gIntroFrameCounter\n\t"
-        "_0816D598: .4byte gIntroCredits_MovingSceneryState\n\t"
-        "_0816D59C: .4byte gTasks\n\t"
-        "_0816D5A0: .4byte 0x0000079A\n\t"
-        "_0816D5A4: .4byte 0x0000FFFF\n\t"
-        "_0816D5A8: .4byte Task_IntroWaitToSetupPart2 + 1\n\t"
-        "_0816D5AC: .4byte 0x00000455\n\t"
-        "_0816D5B0: .4byte gSprites\n\t"
-        "_0816D5B4: .4byte 0x000004BE\n\t"
-        "_0816D5B8: .4byte 0x00000572\n\t"
-        "_0816D5BC: .4byte 0x00000576\n\t"
-        "_0816D5C0: .4byte 0x000006BF\n\t"
-        "_0816D5C4: .4byte sFlygonYOffset\n\t"
-        "_0816D5C8: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        ".syntax divided\n\t"
-    );
+    SetVBlankCallback(NULL);
+    sIntroCharacterGender = MOD(Random(), GENDER_COUNT);
+    IntroResetGpuRegs();
+    SetGpuReg(REG_OFFSET_BG3VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2VOFS, 80);
+    SetGpuReg(REG_OFFSET_BG1VOFS, 24);
+    SetGpuReg(REG_OFFSET_BG0VOFS, 40);
+    LZ77UnCompVram(sIntro1Bg_Gfx, (void *)VRAM);
+    LZ77UnCompVram(sIntro1Bg0_Tilemap, (void *)(BG_CHAR_ADDR(2)));
+    DmaClear16(3, BG_SCREEN_ADDR(17), BG_SCREEN_SIZE);
+    LZ77UnCompVram(sIntro1Bg1_Tilemap, (void *)(BG_SCREEN_ADDR(18)));
+    DmaClear16(3, BG_SCREEN_ADDR(19), BG_SCREEN_SIZE);
+    LZ77UnCompVram(sIntro1Bg2_Tilemap, (void *)(BG_SCREEN_ADDR(20)));
+    DmaClear16(3, BG_SCREEN_ADDR(21), BG_SCREEN_SIZE);
+    LZ77UnCompVram(sIntro1Bg3_Tilemap, (void *)(BG_SCREEN_ADDR(22)));
+    DmaClear16(3, BG_SCREEN_ADDR(23), BG_SCREEN_SIZE);
+    LoadPalette(sIntro1Bg_Pal, BG_PLTT_ID(0), sizeof(sIntro1Bg_Pal));
+    SetGpuReg(REG_OFFSET_BG3CNT, BGCNT_PRIORITY(3) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(22) | BGCNT_16COLOR | BGCNT_TXT256x512);
+    SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(20) | BGCNT_16COLOR | BGCNT_TXT256x512);
+    SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(1) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(18) | BGCNT_16COLOR | BGCNT_TXT256x512);
+    SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(0) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(16) | BGCNT_16COLOR | BGCNT_TXT256x512);
+    LoadCompressedSpriteSheet(sSpriteSheet_WaterDropsAndLogo);
+    LoadCompressedSpriteSheet(sSpriteSheet_FlygonSilhouette);
+    LoadSpritePalettes(sSpritePalettes_Intro1);
+    LoadCompressedSpriteSheet(sSpriteSheet_Sparkle);
+    LoadSpritePalettes(sSpritePalette_Sparkle);
+    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(0)], &gPlttBufferUnfaded[OBJ_PLTT_ID(15) + 0], PLTT_SIZEOF(16 - 0));
+    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(0)], &gPlttBufferUnfaded[OBJ_PLTT_ID(14) + 1], PLTT_SIZEOF(16 - 1) + 1); // Copying an extra half color?
+    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(0)], &gPlttBufferUnfaded[OBJ_PLTT_ID(13) + 2], PLTT_SIZEOF(16 - 2));
+    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(0)], &gPlttBufferUnfaded[OBJ_PLTT_ID(12) + 3], PLTT_SIZEOF(16 - 3));
+    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(0)], &gPlttBufferUnfaded[OBJ_PLTT_ID(11) + 4], PLTT_SIZEOF(16 - 4));
+    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(0)], &gPlttBufferUnfaded[OBJ_PLTT_ID(10) + 5], PLTT_SIZEOF(16 - 5));
+    CpuCopy16(&gPlttBufferUnfaded[OBJ_PLTT_ID(0)], &gPlttBufferUnfaded[OBJ_PLTT_ID( 9) + 6], PLTT_SIZEOF(16 - 6));
+    CreateGameFreakLogoSprites(DISPLAY_WIDTH / 2, DISPLAY_HEIGHT / 2, 0);
+    gTasks[taskId].sBigDropSpriteId = CreateWaterDrop(236, -14, 0x200, 1, 0x78, FALSE);
+    gTasks[taskId].func = Task_Scene1_FadeIn;
 }
 
-__attribute__((naked)) void Task_IntroWaitToSetupPart2(void)
+static void Task_Scene1_FadeIn(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _0816D5F0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0816D5F4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bls _0816D5EA\n\t"
-        "	ldr r0, _0816D5F8\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0816D5FC\n\t"
-        "	str r0, [r1]\n\t"
-        "_0816D5EA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D5F0: .4byte gIntroFrameCounter\n\t"
-        "_0816D5F4: .4byte 0x00000814\n\t"
-        "_0816D5F8: .4byte gTasks\n\t"
-        "_0816D5FC: .4byte Task_IntroLoadPart3Graphics + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+    SetVBlankCallback(VBlankCB_Intro);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG_ALL_ON | DISPCNT_OBJ_ON);
+    gTasks[taskId].func = Task_Scene1_WaterDrops;
+    gIntroFrameCounter = 0;
+    m4aSongNumStart(MUS_INTRO);
+    ResetSerial();
 }
 
-__attribute__((naked)) static void SpriteCB_Volbeat(struct Sprite *sprite)
+// Task data for Task_Scene1_PanUp
+#define tBg2PosHi data[1]
+#define tBg2PosLo data[2]
+#define tBg1PosHi data[3]
+#define tBg1PosLo data[4]
+#define tBg3PosHi data[5]
+#define tBg3PosLo data[6]
+
+static void Task_Scene1_WaterDrops(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r4, #0x34]\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #8\n\t"
-        "	bls _0816D614\n\t"
-        "	b _0816D79E\n\t"
-        "_0816D614:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0816D620\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D620: .4byte _0816D624\n\t"
-        "_0816D624:\n\t"
-        "	.4byte _0816D648\n\t"
-        "	.4byte _0816D65E\n\t"
-        "	.4byte _0816D67C\n\t"
-        "	.4byte _0816D6A0\n\t"
-        "	.4byte _0816D6BC\n\t"
-        "	.4byte _0816D6DE\n\t"
-        "	.4byte _0816D6F6\n\t"
-        "	.4byte _0816D752\n\t"
-        "	.4byte _0816D780\n\t"
-        "_0816D648:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xb3\n\t"
-        "	bgt _0816D658\n\t"
-        "	b _0816D79E\n\t"
-        "_0816D658:\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "_0816D65E:\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x3c\n\t"
-        "	beq _0816D66E\n\t"
-        "	b _0816D79E\n\t"
-        "_0816D66E:\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	b _0816D79E\n\t"
-        "_0816D67C:\n\t"
-        "	ldrh r1, [r4, #0x20]\n\t"
-        "	adds r1, #8\n\t"
-        "	strh r1, [r4, #0x20]\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r1, #0x7c\n\t"
-        "	beq _0816D692\n\t"
-        "	b _0816D79E\n\t"
-        "_0816D692:\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	b _0816D79E\n\t"
-        "_0816D6A0:\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x50\n\t"
-        "	bne _0816D79E\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	b _0816D79E\n\t"
-        "_0816D6BC:\n\t"
-        "	ldrh r1, [r4, #0x20]\n\t"
-        "	subs r1, #8\n\t"
-        "	strh r1, [r4, #0x20]\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r1, #0x3c\n\t"
-        "	bne _0816D79E\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	b _0816D79E\n\t"
-        "_0816D6DE:\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	adds r0, #0x3c\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	strh r0, [r4, #0x36]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	strh r0, [r4, #0x38]\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r4, #0x3a]\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "_0816D6F6:\n\t"
-        "	ldrh r0, [r4, #0x36]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	bl Sin\n\t"
-        "	strh r0, [r4, #0x24]\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl Sin\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	ldrh r1, [r4, #0x36]\n\t"
-        "	adds r1, #2\n\t"
-        "	strh r1, [r4, #0x36]\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r4, #0x38]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	bne _0816D79E\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3f\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r2]\n\t"
-        "	ldrh r0, [r4, #0x3a]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #0x3a]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0816D79E\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	ldrh r2, [r4, #0x20]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	strh r1, [r4, #0x24]\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _0816D79C\n\t"
-        "_0816D752:\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl Sin\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r4, #0x38]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _0816D79E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	b _0816D79E\n\t"
-        "_0816D780:\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #2\n\t"
-        "	bl Cos\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816D79E\n\t"
-        "	ldrh r0, [r4, #0x32]\n\t"
-        "_0816D79C:\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "_0816D79E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gIntroFrameCounter == TIMER_BIG_DROP_START)
+        gSprites[gTasks[taskId].sBigDropSpriteId].sState = 1;
+
+    if (gIntroFrameCounter == TIMER_LOGO_APPEAR)
+        CreateTask(Task_BlendLogoIn, 0);
+
+    if (gIntroFrameCounter == TIMER_BIG_DROP_FALLS)
+        gSprites[gTasks[taskId].sBigDropSpriteId].sState = 2;
+
+    if (gIntroFrameCounter == TIMER_LOGO_BLEND_OUT)
+        CreateTask(Task_BlendLogoOut, 0);
+
+    if (gIntroFrameCounter == TIMER_SMALL_DROP_1)
+        CreateWaterDrop(48, 0, 0x400, 5, 0x70, TRUE);
+
+    if (gIntroFrameCounter == TIMER_SMALL_DROP_2)
+        CreateWaterDrop(200, 60, 0x400, 9, 0x80, TRUE);
+
+    if (gIntroFrameCounter == TIMER_SPARKLES)
+        CreateTask(Task_CreateSparkles, 0);
+
+    if (gIntroFrameCounter > TIMER_SPARKLES)
+    {
+        gTasks[taskId].tBg2PosHi = 80;
+        gTasks[taskId].tBg2PosLo = 0;
+        gTasks[taskId].tBg1PosHi = 24;
+        gTasks[taskId].tBg1PosLo = 0;
+        gTasks[taskId].tBg3PosHi = 40;
+        gTasks[taskId].tBg3PosLo = 0;
+        gTasks[taskId].func = Task_Scene1_PanUp;
+    }
 }
 
-__attribute__((naked)) static void SpriteCB_Torchic(struct Sprite *sprite)
+#define tDelay       data[1]
+#define tTimer       data[2]
+#define tTimerSteps  data[3]
+#define tNumSparkles data[4]
+
+static void Task_CreateSparkles(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0816D7B2\n\t"
-        "	b _0816D8BE\n\t"
-        "_0816D7B2:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0816D7BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D7BC: .4byte _0816D7C0\n\t"
-        "_0816D7C0:\n\t"
-        "	.4byte _0816D7D8\n\t"
-        "	.4byte _0816D7EC\n\t"
-        "	.4byte _0816D804\n\t"
-        "	.4byte _0816D848\n\t"
-        "	.4byte _0816D87E\n\t"
-        "	.4byte _0816D8AE\n\t"
-        "_0816D7D8:\n\t"
-        "	ldr r0, _0816D7E8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x99\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D8BE\n\t"
-        "	b _0816D89E\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D7E8: .4byte gIntroFrameCounter\n\t"
-        "_0816D7EC:\n\t"
-        "	ldr r0, _0816D800\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xc5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D854\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	b _0816D8A2\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D800: .4byte gIntroFrameCounter\n\t"
-        "_0816D804:\n\t"
-        "	ldr r0, _0816D82C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0816D830\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0816D834\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x20\n\t"
-        "	strh r2, [r4, #0x30]\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816D8BE\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _0816D86E\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D82C: .4byte gIntroFrameCounter\n\t"
-        "_0816D830: .4byte 0x000006C7\n\t"
-        "_0816D834:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	movs r0, #0x50\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	b _0816D8BE\n\t"
-        "_0816D848:\n\t"
-        "	ldrh r0, [r4, #0x32]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816D878\n\t"
-        "_0816D854:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x40\n\t"
-        "	strh r2, [r4, #0x30]\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816D8BE\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	subs r0, #1\n\t"
-        "_0816D86E:\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r2, r0\n\t"
-        "	strh r2, [r4, #0x30]\n\t"
-        "	b _0816D8BE\n\t"
-        "_0816D878:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	b _0816D8A2\n\t"
-        "_0816D87E:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816D892\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "_0816D892:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r0, #0xa8\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _0816D8BE\n\t"
-        "_0816D89E:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "_0816D8A2:\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	b _0816D8BE\n\t"
-        "_0816D8AE:\n\t"
-        "	ldr r0, _0816D8C4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0816D8C8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bls _0816D8BE\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "_0816D8BE:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D8C4: .4byte gIntroFrameCounter\n\t"
-        "_0816D8C8: .4byte 0x0000073F\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    if (++tTimer & 1)
+        tTimerSteps++;
+
+    switch (tState)
+    {
+    case 0:
+        CreateSprite(&sSpriteTemplate_Sparkle, sSparkleCoords[tNumSparkles][0], sSparkleCoords[tNumSparkles][1] + tTimerSteps, 0);
+        tState++;
+        tDelay = 12;
+        tNumSparkles++;
+        break;
+    case 1:
+        if (--tDelay == 0)
+            tState = 0;
+        break;
+    }
+
+    if (tTimerSteps > 60)
+        DestroyTask(taskId);
 }
 
-__attribute__((naked)) static void SpriteCB_Manectric(struct Sprite *sprite)
+#undef tDelay
+#undef tTimer
+#undef tTimerSteps
+#undef tNumSparkles
+
+#define sTimer data[0]
+static void SpriteCB_Sparkle(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816D900\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0816D8E2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816D8E8\n\t"
-        "	b _0816D988\n\t"
-        "_0816D8E2:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0816D926\n\t"
-        "	b _0816D988\n\t"
-        "_0816D8E8:\n\t"
-        "	ldr r0, _0816D8FC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x88\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D988\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	b _0816D988\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D8FC: .4byte gIntroFrameCounter\n\t"
-        "_0816D900:\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	ldr r0, _0816D940\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x92\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816D988\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	subs r0, #0xc\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "_0816D926:\n\t"
-        "	movs r2, #0x20\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	movs r2, #0x24\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x20\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _0816D944\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	b _0816D988\n\t"
-        "	.align 2, 0\n\t"
-        "_0816D940: .4byte gIntroFrameCounter\n\t"
-        "_0816D944:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0x3f\n\t"
-        "	bgt _0816D956\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x10\n\t"
-        "	b _0816D968\n\t"
-        "_0816D956:\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	bne _0816D960\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	subs r0, #0x30\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "_0816D960:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x40\n\t"
-        "_0816D968:\n\t"
-        "	bl Sin\n\t"
-        "	strh r0, [r4, #0x24]\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	ldrh r0, [r4, #0x32]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl Cos\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	ldrh r0, [r4, #0x32]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "_0816D988:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (++sprite->sTimer == 12)
+        DestroySprite(sprite);
+}
+#undef sTimer
+
+static void Task_Scene1_PanUp(u8 taskId)
+{
+    if (gIntroFrameCounter < TIMER_END_PAN_UP)
+    {
+        s32 offset;
+
+        // Slide bg 2 downward
+        offset = (gTasks[taskId].tBg2PosHi << 16) + (u16)gTasks[taskId].tBg2PosLo;
+        offset -= 0x6000;
+        gTasks[taskId].tBg2PosHi = offset >> 16;
+        gTasks[taskId].tBg2PosLo = offset;
+        SetGpuReg(REG_OFFSET_BG2VOFS, gTasks[taskId].tBg2PosHi);
+
+        // Slide bg 1 downward
+        offset = (gTasks[taskId].tBg1PosHi << 16) + (u16)gTasks[taskId].tBg1PosLo;
+        offset -= 0x8000;
+        gTasks[taskId].tBg1PosHi = offset >> 16;
+        gTasks[taskId].tBg1PosLo = offset;
+        SetGpuReg(REG_OFFSET_BG1VOFS, gTasks[taskId].tBg1PosHi);
+
+        // Slide bg 3 downward
+        offset = (gTasks[taskId].tBg3PosHi << 16) + (u16)gTasks[taskId].tBg3PosLo;
+        offset -= 0xC000;
+        gTasks[taskId].tBg3PosHi = offset >> 16;
+        gTasks[taskId].tBg3PosLo = offset;
+        SetGpuReg(REG_OFFSET_BG0VOFS, gTasks[taskId].tBg3PosHi);
+
+        if (gIntroFrameCounter == TIMER_FLYGON_SILHOUETTE_APPEAR)
+        {
+            // Show Flygon silhouette
+            u8 spriteId = CreateSprite(&sSpriteTemplate_FlygonSilhouette, 120, DISPLAY_HEIGHT, 10);
+            gSprites[spriteId].invisible = TRUE;
+        }
+    }
+    else
+    {
+        if (gIntroFrameCounter > TIMER_END_SCENE_1)
+        {
+            // Fade to white
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);
+            gTasks[taskId].func = Task_Scene1_End;
+        }
+    }
 }
 
-__attribute__((naked)) void Task_IntroLoadPart3Graphics(void)
+static void Task_Scene1_End(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	bl intro_reset_and_hide_bgs\n\t"
-        "	ldr r0, _0816DA20\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r0, _0816DA24\n\t"
-        "	ldr r1, _0816DA28\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r0, _0816DA2C\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _0816DA30\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	strh r5, [r4, #8]\n\t"
-        "	strh r5, [r4, #0xa]\n\t"
-        "	strh r5, [r4, #0xc]\n\t"
-        "	strh r5, [r4, #0xe]\n\t"
-        "	movs r0, #0x78\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl PanFadeAndZoomScreen\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816DA34\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _0816DA38\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816DA3C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _0816DA40\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r0, _0816DA44\n\t"
-        "	str r5, [r0]\n\t"
-        "	movs r0, #0xdd\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	bl m4aSongNumStart\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DA20: .4byte sIntroPokeball_Gfx\n\t"
-        "_0816DA24: .4byte sIntroPokeball_Tilemap\n\t"
-        "_0816DA28: .4byte 0x06004000\n\t"
-        "_0816DA2C: .4byte sIntroPokeball_Pal\n\t"
-        "_0816DA30: .4byte gTasks\n\t"
-        "_0816DA34: .4byte 0x0000FFFF\n\t"
-        "_0816DA38: .4byte 0x00004883\n\t"
-        "_0816DA3C: .4byte 0x00001441\n\t"
-        "_0816DA40: .4byte Task_IntroSpinAndZoomPokeball + 1\n\t"
-        "_0816DA44: .4byte gIntroFrameCounter\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gIntroFrameCounter > TIMER_START_SCENE_2)
+        gTasks[taskId].func = Task_Scene2_Load;
 }
 
-__attribute__((naked)) void Task_IntroSpinAndZoomPokeball(void)
+static void Task_Scene2_Load(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r2, _0816DA80\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldrh r1, [r3, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	ldrh r4, [r3, #0xa]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsh r1, [r3, r0]\n\t"
-        "	ldr r0, _0816DA84\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _0816DA88\n\t"
-        "	ldrh r0, [r3, #0xc]\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	strh r1, [r3, #0xa]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	b _0816DA8C\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DA80: .4byte gTasks\n\t"
-        "_0816DA84: .4byte 0x000006BF\n\t"
-        "_0816DA88:\n\t"
-        "	ldr r0, _0816DAD4\n\t"
-        "	str r0, [r3]\n\t"
-        "_0816DA8C:\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	ldrh r3, [r4, #8]\n\t"
-        "	movs r0, #0x78\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl PanFadeAndZoomScreen\n\t"
-        "	ldr r0, _0816DAD8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0x1c\n\t"
-        "	bne _0816DACA\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816DADC\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "_0816DACA:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DAD4: .4byte Task_IntroWaitToSetupPart3LegendsFight + 1\n\t"
-        "_0816DAD8: .4byte gIntroFrameCounter\n\t"
-        "_0816DADC: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    IntroResetGpuRegs();
+    SetVBlankCallback(NULL);
+    ResetSpriteData();
+    FreeAllSpritePalettes();
+    gIntroCredits_MovingSceneryVBase = 0;
+    gIntroCredits_MovingSceneryVOffset = 0;
+    sFlygonYOffset = 0;
+    LoadIntroPart2Graphics(1);
+    gTasks[taskId].func = Task_Scene2_CreateSprites;
 }
 
-__attribute__((naked)) void Task_IntroWaitToSetupPart3LegendsFight(void)
+#define tBgAnimTaskId   data[0]
+#define tPlayerSpriteId data[1]
+#define tFlygonSpriteId data[2]
+#define tFlygonTimer    data[3]
+
+static void Task_Scene2_CreateSprites(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _0816DB00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0x2b\n\t"
-        "	bls _0816DAFC\n\t"
-        "	ldr r0, _0816DB04\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0816DB08\n\t"
-        "	str r0, [r1]\n\t"
-        "_0816DAFC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DB00: .4byte gIntroFrameCounter\n\t"
-        "_0816DB04: .4byte gTasks\n\t"
-        "_0816DB08: .4byte Task_IntroLoadGroudonScene + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+
+    // Load sprite sheets
+    if (sIntroCharacterGender == MALE)
+        LoadCompressedSpriteSheet(gSpriteSheet_IntroBrendan);
+    else
+        LoadCompressedSpriteSheet(gSpriteSheet_IntroMay);
+
+    LoadCompressedSpriteSheet(gSpriteSheet_IntroBicycle);
+    LoadCompressedSpriteSheet(gSpriteSheet_IntroFlygon);
+
+    // Load sprite palettes
+    for (spriteId = 0; spriteId < ARRAY_COUNT(sSpriteSheet_RunningPokemon) - 1; spriteId++)
+        LoadCompressedSpriteSheet(&sSpriteSheet_RunningPokemon[spriteId]);
+
+    LoadSpritePalettes(gSpritePalettes_IntroPlayerFlygon);
+    LoadSpritePalettes(sSpritePalettes_RunningPokemon);
+
+    // Create Pokémon and player sprites
+    CreateSprite(&sSpriteTemplate_Manectric, DISPLAY_WIDTH + 32, 128, 0);
+    CreateSprite(&sSpriteTemplate_Torchic, DISPLAY_WIDTH + 48, 110, 1);
+
+    if (sIntroCharacterGender == MALE)
+        spriteId = CreateIntroBrendanSprite(DISPLAY_WIDTH + 32, 100);
+    else
+        spriteId = CreateIntroMaySprite(DISPLAY_WIDTH + 32, 100);
+
+    gSprites[spriteId].callback = SpriteCB_PlayerOnBicycle;
+    gSprites[spriteId].anims = sAnims_PlayerBicycle;
+    gTasks[taskId].tPlayerSpriteId = spriteId;
+    CreateSprite(&sSpriteTemplate_Volbeat, DISPLAY_WIDTH + 32, 80, 4);
+    spriteId = CreateIntroFlygonSprite(-64, 60);
+    gSprites[spriteId].callback = SpriteCB_Flygon;
+    gTasks[taskId].tFlygonSpriteId = spriteId;
+
+    // Fade in and start bike ride
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_WHITEALPHA);
+    SetVBlankCallback(VBlankCB_Intro);
+    gTasks[taskId].tBgAnimTaskId = CreateBicycleBgAnimationTask(1, 0x4000, 0x400, 0x10);
+    SetIntroPart2BgCnt(1);
+    gTasks[taskId].func = Task_Scene2_BikeRide;
 }
 
-__attribute__((naked)) void Task_IntroLoadGroudonScene(void)
+static void Task_Scene2_BikeRide(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0816DB80\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816DB78\n\t"
-        "	bl intro_reset_and_hide_bgs\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r1, _0816DB84\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _0816DB88\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816DB8C\n\t"
-        "	ldr r1, _0816DB90\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816DB94\n\t"
-        "	ldr r1, _0816DB98\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816DB9C\n\t"
-        "	ldr r1, _0816DBA0\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816DBA4\n\t"
-        "	bl LoadCompressedSpriteSheetUsingHeap\n\t"
-        "	ldr r0, _0816DBA8\n\t"
-        "	bl LoadCompressedSpritePaletteUsingHeap\n\t"
-        "	ldr r0, _0816DBAC\n\t"
-        "	ldr r1, _0816DBB0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r1, _0816DBB4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816DBB8\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816DB78:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DB80: .4byte gPaletteFade\n\t"
-        "_0816DB84: .4byte gReservedSpritePaletteCount\n\t"
-        "_0816DB88: .4byte gIntroGroudon_Gfx\n\t"
-        "_0816DB8C: .4byte gIntroGroudon_Tilemap\n\t"
-        "_0816DB90: .4byte 0x0600C000\n\t"
-        "_0816DB94: .4byte gIntroLegendBg_Gfx\n\t"
-        "_0816DB98: .4byte 0x06004000\n\t"
-        "_0816DB9C: .4byte gIntroGroudonBg_Tilemap\n\t"
-        "_0816DBA0: .4byte 0x0600E000\n\t"
-        "_0816DBA4: .4byte gBattleAnimPicTable + 0x1D0\n\t"
-        "_0816DBA8: .4byte gBattleAnimPaletteTable + 0x1D0\n\t"
-        "_0816DBAC: .4byte gIntro3Bg_Pal\n\t"
-        "_0816DBB0: .4byte gPlttBufferUnfaded\n\t"
-        "_0816DBB4: .4byte gTasks\n\t"
-        "_0816DBB8: .4byte Task_IntroLoadPart3Graphics1 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 offset;
+
+    if (gIntroFrameCounter == TIMER_TORCHIC_EXIT)
+    {
+        // Stop the moving scenery/backgrounds, for when the camera fixes on Torchic
+        gIntroCredits_MovingSceneryState = INTROCRED_SCENERY_FROZEN;
+        DestroyTask(gTasks[taskId].tBgAnimTaskId);
+    }
+
+    if (gIntroFrameCounter > TIMER_END_SCENE_2)
+    {
+        // Fade out to next scene
+        BeginNormalPaletteFade(PALETTES_ALL, 8, 0, 16, RGB_WHITEALPHA);
+        gTasks[taskId].func = Task_Scene2_End;
+    }
+
+    // Check for updates to player/flygon sprites
+    // These states are for SpriteCB_PlayerOnBicycle and SpriteCB_Flygon respectively
+    if (gIntroFrameCounter == TIMER_PLAYER_DRIFT_BACK)
+        gSprites[gTasks[taskId].tPlayerSpriteId].sState = 1;
+    if (gIntroFrameCounter == TIMER_PLAYER_MOVE_FORWARD)
+        gSprites[gTasks[taskId].tPlayerSpriteId].sState = 0;
+    if (gIntroFrameCounter == TIMER_FLYGON_ENTER)
+        gSprites[gTasks[taskId].tFlygonSpriteId].sState = 1;
+    if (gIntroFrameCounter == TIMER_PLAYER_MOVE_BACKWARD)
+        gSprites[gTasks[taskId].tPlayerSpriteId].sState = 2;
+    if (gIntroFrameCounter == TIMER_PLAYER_HOLD_POSITION)
+        gSprites[gTasks[taskId].tPlayerSpriteId].sState = 3;
+    if (gIntroFrameCounter == TIMER_PLAYER_EXIT)
+        gSprites[gTasks[taskId].tPlayerSpriteId].sState = 4;
+
+    // Handle flygon's y movement
+    offset = Sin(gTasks[taskId].tFlygonTimer >> 2 & 0x7F, 48);
+    sFlygonYOffset = offset;
+    if (gTasks[taskId].tFlygonTimer < 512)
+        gTasks[taskId].tFlygonTimer++;
+
+    // Alternate colors of the trees
+    CycleSceneryPalette(0);
 }
 
-__attribute__((naked)) void Task_IntroLoadPart3Graphics1(void)
+static void Task_Scene2_End(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r0, #0x40\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816DC40\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816DC44\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816DC48\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816DC4C\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _0816DC50\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	ldr r0, _0816DC54\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	ldr r1, _0816DC58\n\t"
-        "	strh r1, [r4, #0xc]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	strh r2, [r4, #0xe]\n\t"
-        "	movs r3, #0\n\t"
-        "	bl PanFadeAndZoomScreen\n\t"
-        "	ldr r0, _0816DC5C\n\t"
-        "	str r0, [r4]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DC40: .4byte 0x0000B880\n\t"
-        "_0816DC44: .4byte 0x00001C05\n\t"
-        "_0816DC48: .4byte 0x00003641\n\t"
-        "_0816DC4C: .4byte 0x0000FFFF\n\t"
-        "_0816DC50: .4byte gTasks\n\t"
-        "_0816DC54: .4byte 0x0000FFA0\n\t"
-        "_0816DC58: .4byte 0x0000FF51\n\t"
-        "_0816DC5C: .4byte Task_IntroLoadPart3Graphics2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gIntroFrameCounter > TIMER_START_SCENE_3)
+        gTasks[taskId].func = Task_Scene3_Load;
 }
 
-__attribute__((naked)) void Task_IntroLoadPart3Graphics2(void)
+#define sStateDelay data[1]
+#define sNextState  data[2]
+#define sCosYIdx    data[3]
+#define sSinXIdx    data[4]
+#define sSinYIdx    data[5]
+#define sFig8Loops  data[6]
+
+enum {
+    VOLBEAT_WAIT_ENTER,
+    VOLBEAT_ENTER,
+    VOLBEAT_ZIP_BACKWARD,
+    VOLBEAT_ZIP_DOWN,
+    VOLBEAT_ZIP_FORWARD,
+    VOLBEAT_INIT_FIGURE_8,
+    VOLBEAT_FIGURE_8,
+    VOLBEAT_EXIT,
+    VOLBEAT_WAIT_STATE
+};
+
+static void SpriteCB_Volbeat(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0816DC98\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	ldrh r2, [r4, #8]\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	beq _0816DC9C\n\t"
-        "	adds r0, r2, #4\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x9c\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0816DCAA\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DC98: .4byte gTasks\n\t"
-        "_0816DC9C:\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0x44\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _0816DCB0\n\t"
-        "	str r0, [r4]\n\t"
-        "_0816DCAA:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DCB0: .4byte Task_IntroLoadPart3Graphics3 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sprite->sCosYIdx += 4;
+    switch (sprite->sState)
+    {
+    case VOLBEAT_WAIT_ENTER:
+        if (++sprite->sStateDelay < 180)
+            break;
+        sprite->sState++;
+        // fallthrough
+    case VOLBEAT_ENTER:
+        sprite->x -= 4;
+        if (sprite->x == 60)
+        {
+            sprite->sState = VOLBEAT_WAIT_STATE;
+            sprite->sStateDelay = 20;
+            sprite->sNextState = VOLBEAT_ZIP_BACKWARD;
+        }
+        break;
+    case VOLBEAT_ZIP_BACKWARD:
+        sprite->x += 8;
+        sprite->y -= 2;
+        if (sprite->x == 124)
+        {
+            sprite->sState = VOLBEAT_WAIT_STATE;
+            sprite->sStateDelay = 20;
+            sprite->sNextState = VOLBEAT_ZIP_DOWN;
+        }
+        break;
+    case VOLBEAT_ZIP_DOWN:
+        sprite->y += 4;
+        if (sprite->y == 80)
+        {
+            sprite->sState = VOLBEAT_WAIT_STATE;
+            sprite->sStateDelay = 10;
+            sprite->sNextState = VOLBEAT_ZIP_FORWARD;
+        }
+        break;
+    case VOLBEAT_ZIP_FORWARD:
+        sprite->x -= 8;
+        sprite->y -= 2;
+        if (sprite->x == 60)
+        {
+            sprite->sState = VOLBEAT_WAIT_STATE;
+            sprite->sStateDelay = 10;
+            sprite->sNextState = VOLBEAT_INIT_FIGURE_8;
+        }
+        break;
+    case VOLBEAT_INIT_FIGURE_8:
+        sprite->x += 60;
+        sprite->sSinXIdx = 0xC0;
+        sprite->sSinYIdx = 0x80;
+        sprite->sFig8Loops = 3;
+        sprite->sState++;
+        // fallthrough
+    case VOLBEAT_FIGURE_8:
+        sprite->x2 = Sin((u8)sprite->sSinXIdx, 0x3C);
+        sprite->y2 = Sin((u8)sprite->sSinYIdx, 0x14);
+        sprite->sSinXIdx += 2;
+        sprite->sSinYIdx += 4;
+        if ((sprite->sSinXIdx & 0xFF) == 64)
+        {
+            sprite->hFlip = FALSE;
+            if (--sprite->sFig8Loops == 0)
+            {
+                sprite->x += sprite->x2;
+                sprite->x2 = 0;
+                sprite->sState++;
+            }
+        }
+        break;
+    case VOLBEAT_EXIT:
+        sprite->x -= 2;
+        sprite->y2 = Sin((u8)sprite->sSinYIdx, 0x14);
+        sprite->sSinYIdx += 4;
+        if (sprite->x < -16)
+            DestroySprite(sprite);
+        break;
+    case VOLBEAT_WAIT_STATE:
+        // Wait for state progression, fly idly until then
+        sprite->y2 = Cos((u8)sprite->sCosYIdx, 2);
+        if (!--sprite->sStateDelay)
+            sprite->sState = sprite->sNextState;
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_IntroLoadPart3Graphics3(void)
+#undef sStateDelay
+#undef sNextState
+#undef sCosYIdx
+#undef sSinXIdx
+#undef sSinYIdx
+#undef sFig8Loops
+
+#define sMoveTimer data[1]
+#define sDelay     data[2]
+
+static void SpriteCB_Torchic(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0816DCC8\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _0816DCCC\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DCC8: .4byte gTasks\n\t"
-        "_0816DCCC: .4byte Task_IntroLoadPart3Graphics4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sprite->sState)
+    {
+    case 0:
+        if (gIntroFrameCounter == TIMER_TORCHIC_ENTER)
+        {
+            StartSpriteAnim(sprite, TORCHIC_ANIM_RUN);
+            sprite->sState++;
+        }
+        break;
+    case 1:
+        if (gIntroFrameCounter == TIMER_PLAYER_HOLD_POSITION)
+        {
+            StartSpriteAnim(sprite, TORCHIC_ANIM_WALK);
+            sprite->sState++;
+        }
+        else
+        {
+            sprite->sMoveTimer += 64;
+            if (sprite->sMoveTimer & 0xFF00)
+            {
+                sprite->x--;
+                sprite->sMoveTimer &= 0xFF;
+            }
+        }
+        break;
+    case 2:
+        if (gIntroFrameCounter != TIMER_TORCHIC_SPEED_UP)
+        {
+            sprite->sMoveTimer += 32;
+            if (sprite->sMoveTimer & 0xFF00)
+            {
+                sprite->x++;
+                sprite->sMoveTimer &= 0xFF;
+            }
+        }
+        else
+        {
+            StartSpriteAnim(sprite, TORCHIC_ANIM_RUN);
+            sprite->sState++;
+            sprite->sDelay = 80;
+        }
+        break;
+    case 3:
+        if (--sprite->sDelay)
+        {
+            sprite->sMoveTimer += 64;
+            if (sprite->sMoveTimer & 0xFF00)
+            {
+                sprite->x--;
+                sprite->sMoveTimer &= 0xFF;
+            }
+        }
+        else
+        {
+            StartSpriteAnim(sprite, TORCHIC_ANIM_TRIP);
+            sprite->sState++;
+        }
+        break;
+    case 4:
+        if (sprite->animEnded)
+            sprite->x += 4;
+
+        if (sprite->x > 336)
+        {
+            StartSpriteAnim(sprite, TORCHIC_ANIM_RUN);
+            sprite->sState++;
+        }
+        break;
+    case 5:
+        if (gIntroFrameCounter >= TIMER_TORCHIC_EXIT)
+            sprite->x -= 2;
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_IntroLoadPart3Graphics4(void)
+#undef sMoveTimer
+#undef sDelay
+
+#define sSinIdx data[1]
+#define sCosIdx data[2]
+
+static void SpriteCB_Manectric(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0816DD08\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r1, #8]\n\t"
-        "	ldr r0, _0816DD0C\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #4\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	movs r2, #4\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ScanlineEffect_InitWave\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DD08: .4byte gTasks\n\t"
-        "_0816DD0C: .4byte Task_IntroGroudonScene + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sprite->sState)
+    {
+    case 0:
+        if (gIntroFrameCounter == TIMER_MANECTRIC_ENTER)
+            sprite->sState++;
+        break;
+    case 1:
+        sprite->x -= 2;
+        if (gIntroFrameCounter != TIMER_MANECTRIC_RUN_CIRCULAR)
+            break;
+
+        // Initialize circular pattern running
+        sprite->y -= 12;
+        sprite->sSinIdx = 0x80;
+        sprite->sCosIdx = 0;
+        sprite->sState++;
+        // fallthrough
+    case 2:
+        if (sprite->x + sprite->x2 <= -32)
+        {
+            // Manectric is offscreen now, destroy it
+            DestroySprite(sprite);
+        }
+        else
+        {
+            // Run in circular pattern
+            if ((sprite->sSinIdx & 0xFF) < 64)
+            {
+                sprite->x2 = Sin((u8)sprite->sSinIdx, 16);
+            }
+            else
+            {
+                if ((sprite->sSinIdx & 0xFF) == 64)
+                    sprite->x -= 48;
+                sprite->x2 = Sin((u8)sprite->sSinIdx, 64);
+            }
+            sprite->sSinIdx++;
+            sprite->y2 = Cos((u8)sprite->sCosIdx, 12);
+            sprite->sCosIdx++;
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_IntroGroudonScene(void)
+#undef sSinIdx
+#undef sCosIdx
+
+#define tAlpha        data[0]
+#define tZoomDiv      data[1]
+#define tZoomDivSpeed data[2]
+
+static void Task_Scene3_Load(u8 taskId)
+{
+    IntroResetGpuRegs();
+    LZ77UnCompVram(sIntroPokeball_Gfx, (void *)VRAM);
+    LZ77UnCompVram(sIntroPokeball_Tilemap, (void *)(BG_CHAR_ADDR(1)));
+    LoadPalette(sIntroPokeball_Pal, BG_PLTT_ID(0), sizeof(sIntroPokeball_Pal));
+    gTasks[taskId].tAlpha = 0;
+    gTasks[taskId].tZoomDiv = 0;
+    gTasks[taskId].tZoomDivSpeed = 0;
+    gTasks[taskId].data[3] = 0;
+    PanFadeAndZoomScreen(DISPLAY_WIDTH / 2, DISPLAY_HEIGHT / 2, 0, 0);
+    ResetSpriteData();
+    FreeAllSpritePalettes();
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_WHITEALPHA);
+    SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(3) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(8) | BGCNT_256COLOR | BGCNT_AFF256x256);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1 | DISPCNT_OBJ_1D_MAP | DISPCNT_BG2_ON | DISPCNT_OBJ_ON);
+    gTasks[taskId].func = Task_Scene3_SpinPokeball;
+    gIntroFrameCounter = 0;
+    m4aSongNumStart(MUS_INTRO_BATTLE);
+}
+static void Task_Scene3_SpinPokeball(u8 taskId)
+{
+    gTasks[taskId].tAlpha += 0x400;
+
+    if (gTasks[taskId].tZoomDiv <= 0x6BF)
+    {
+        gTasks[taskId].tZoomDiv += gTasks[taskId].tZoomDivSpeed;
+        gTasks[taskId].tZoomDivSpeed += 2;
+    }
+    else
+    {
+        gTasks[taskId].func = Task_Scene3_WaitGroudon;
+    }
+
+    PanFadeAndZoomScreen(DISPLAY_WIDTH / 2, DISPLAY_HEIGHT / 2, SAFE_DIV(0x10000, gTasks[taskId].tZoomDiv), gTasks[taskId].tAlpha);
+
+    if (gIntroFrameCounter == TIMER_POKEBALL_FADE)
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);
+}
+
+#undef tAlpha
+#undef tZoomDiv
+#undef tZoomDivSpeed
+
+static void Task_Scene3_WaitGroudon(u8 taskId)
+{
+    if (gIntroFrameCounter > TIMER_START_LEGENDARIES)
+        gTasks[taskId].func = Task_Scene3_LoadGroudon;
+}
+
+static void Task_Scene3_LoadGroudon(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        IntroResetGpuRegs();
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        gReservedSpritePaletteCount = 8;
+        LZDecompressVram(gIntroGroudon_Gfx, (void *)VRAM);
+        LZDecompressVram(gIntroGroudon_Tilemap, (void *)(BG_CHAR_ADDR(3)));
+        LZDecompressVram(gIntroLegendBg_Gfx, (void *)(BG_CHAR_ADDR(1)));
+        LZDecompressVram(gIntroGroudonBg_Tilemap, (void *)(BG_SCREEN_ADDR(28)));
+        LoadCompressedSpriteSheetUsingHeap(&gBattleAnimPicTable[GET_TRUE_SPRITE_INDEX(ANIM_TAG_ROCKS)]);
+        LoadCompressedSpritePaletteUsingHeap(&gBattleAnimPaletteTable[GET_TRUE_SPRITE_INDEX(ANIM_TAG_ROCKS)]);
+        CpuCopy16(gIntro3Bg_Pal, gPlttBufferUnfaded, sizeof(gIntro3Bg_Pal));
+        gTasks[taskId].func = Task_Scene3_InitGroudonBg;
+    }
+}
+
+#define tWinPos  data[0]
+#define tScreenX data[1]
+#define tScreenY data[2]
+#define tZoom    data[3]
+
+static void Task_Scene3_InitGroudonBg(u8 taskId)
+{
+    SetGpuReg(REG_OFFSET_WIN0H, DISPLAY_WIDTH);
+    SetGpuReg(REG_OFFSET_WIN0V, DISPLAY_HEIGHT);
+    SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_ALL);
+    SetGpuReg(REG_OFFSET_WINOUT, 0);
+    SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(0)
+                               | BGCNT_CHARBASE(0)
+                               | BGCNT_SCREENBASE(24)
+                               | BGCNT_256COLOR
+                               | BGCNT_WRAP
+                               | BGCNT_AFF512x512);
+    SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(1)
+                               | BGCNT_CHARBASE(1)
+                               | BGCNT_SCREENBASE(28)
+                               | BGCNT_16COLOR
+                               | BGCNT_TXT256x256);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_1
+                                | DISPCNT_OBJ_1D_MAP
+                                | DISPCNT_BG1_ON
+                                | DISPCNT_BG2_ON
+                                | DISPCNT_OBJ_ON
+                                | DISPCNT_WIN0_ON);
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_WHITEALPHA);
+    gTasks[taskId].tWinPos = 0;
+    gTasks[taskId].tScreenX = 0xFFA0;
+    gTasks[taskId].tScreenY = 0xFF51;
+    gTasks[taskId].tZoom = 0x100;
+    PanFadeAndZoomScreen(gTasks[taskId].tScreenX, gTasks[taskId].tScreenY, gTasks[taskId].tZoom, 0);
+    gTasks[taskId].func = Task_Scene3_NarrowWindow;
+}
+
+// Before the Groudon scene starts, the black top/bottom edges of the screen
+// come inward for a more 'cinematic' look
+#define NARROW_HEIGHT 32
+static void Task_Scene3_NarrowWindow(u8 taskId)
+{
+    if (gTasks[taskId].tWinPos != NARROW_HEIGHT)
+    {
+        gTasks[taskId].tWinPos += 4;
+        SetGpuReg(REG_OFFSET_WIN0V, (gTasks[taskId].tWinPos * 256) - (gTasks[taskId].tWinPos - DISPLAY_HEIGHT));
+    }
+    else
+    {
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(NARROW_HEIGHT, DISPLAY_HEIGHT - NARROW_HEIGHT));
+        gTasks[taskId].func = Task_Scene3_EndNarrowWindow;
+    }
+}
+#undef tWinPos
+#undef tScreenX
+#undef tScreenY
+#undef tZoom
+
+static void Task_Scene3_EndNarrowWindow(u8 taskId)
+{
+    gTasks[taskId].func = Task_Scene3_StartGroudon;
+}
+
+static void Task_Scene3_StartGroudon(u8 taskId)
+{
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].func = Task_Scene3_Groudon;
+    ScanlineEffect_InitWave(0, DISPLAY_HEIGHT, 4, 4, 1, SCANLINE_EFFECT_REG_BG1HOFS, FALSE);
+}
+
+#define tScreenX data[1]
+#define tScreenY data[2]
+#define tZoom    data[3]
+#define tYShake  data[4]
+#define tTimer   data[5]
+#define tDelay   data[6]
+#define tTrigIdx data[6] // Re-used
+#define tPalIdx  data[7]
+
+// Treats gIntro3Bg_Pal as u8* and iterates by 1
+#define INTRO3_RAW_PTR(palId)(((void *) &gIntro3Bg_Pal) + palId)
+
+static __attribute__((naked)) void Task_Scene3_Groudon(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3624,7 +2065,7 @@ __attribute__((naked)) void Task_IntroGroudonScene(void)
         "	bl PlayCryInternal\n\t"
         "	b _0816DF32\n\t"
         "	.align 2, 0\n\t"
-        "_0816DEA8: .4byte SPECIAL_ShouldTryGetTrainerScript\n\t"
+        "_0816DEA8: .4byte 405 @ SPECIES_GROUDON\n\t"
         "_0816DEAC:\n\t"
         "	ldrh r0, [r4, #0xc]\n\t"
         "	subs r0, #1\n\t"
@@ -3721,250 +2162,108 @@ __attribute__((naked)) void Task_IntroGroudonScene(void)
         "	.align 2, 0\n\t"
         "_0816DF64: .4byte gPaletteFade\n\t"
         "_0816DF68: .4byte gTasks\n\t"
-        "_0816DF6C: .4byte Task_IntroLoadKyogreScene + 1\n\t"
+        "_0816DF6C: .4byte Task_Scene3_LoadKyogre + 1\n\t"
         "_0816DF70: .4byte gScanlineEffect\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void CreateGroudonRockSprites(void)
+#undef tScreenX
+#undef tScreenY
+#undef tZoom
+#undef tYShake
+#undef tTimer
+#undef tDelay
+#undef tTrigIdx
+#undef tPalIdx
+
+#define sRockId data[1]
+#define sSpeed  data[2]
+#define sTimer  data[3]
+#define sTaskId data[4]
+
+static void CreateGroudonRockSprites(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r6, _0816DFCC\n\t"
-        "	ldr r5, _0816DFD0\n\t"
-        "_0816DF80:\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	lsls r3, r4, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r0, _0816DFD4\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r1, _0816DFD8\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	movs r3, #0xd\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "	strh r4, [r2, #0x30]\n\t"
-        "	strh r7, [r2, #0x36]\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	adds r5, #6\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #5\n\t"
-        "	ble _0816DF80\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816DFCC: .4byte gSprites\n\t"
-        "_0816DFD0: .4byte sGroudonRockData\n\t"
-        "_0816DFD4: .4byte gAncientPowerRockSpriteTemplate\n\t"
-        "_0816DFD8: .4byte SpriteCB_IntroGroudonRocks + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    u8 spriteId;
+
+    for (i = 0; i < (int)ARRAY_COUNT(sGroudonRockData); i++)
+    {
+        spriteId = CreateSprite(&gAncientPowerRockSpriteTemplate, sGroudonRockData[i][0], DISPLAY_HEIGHT, i);
+        gSprites[spriteId].callback = SpriteCB_GroudonRocks;
+        gSprites[spriteId].oam.priority = 0;
+        gSprites[spriteId].sRockId = i;
+        gSprites[spriteId].sTaskId = taskId;
+        StartSpriteAnim(&gSprites[spriteId], sGroudonRockData[i][1]);
+    }
 }
 
-__attribute__((naked)) void SpriteCB_IntroGroudonRocks(void)
+static void SpriteCB_GroudonRocks(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldrh r0, [r3, #0x34]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r3, #0x34]\n\t"
-        "	ldrh r0, [r3, #0x34]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816DFF8\n\t"
-        "	ldrh r0, [r3, #0x26]\n\t"
-        "	movs r1, #3\n\t"
-        "	eors r0, r1\n\t"
-        "	strh r0, [r3, #0x26]\n\t"
-        "_0816DFF8:\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E006\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816E05C\n\t"
-        "	b _0816E080\n\t"
-        "_0816E006:\n\t"
-        "	ldr r2, _0816E054\n\t"
-        "	movs r0, #0x30\n\t"
-        "	ldrsh r1, [r3, r0]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldrh r1, [r3, #0x32]\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	strh r2, [r3, #0x32]\n\t"
-        "	movs r0, #0x32\n\t"
-        "	ldrsh r1, [r3, r0]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	ands r1, r0\n\t"
-        "	asrs r1, r1, #8\n\t"
-        "	ldrh r0, [r3, #0x22]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strh r0, [r3, #0x22]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r2, r0\n\t"
-        "	strh r2, [r3, #0x32]\n\t"
-        "	ldr r2, _0816E058\n\t"
-        "	movs r0, #0x36\n\t"
-        "	ldrsh r1, [r3, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #7\n\t"
-        "	ble _0816E080\n\t"
-        "	ldrh r0, [r3, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r3, #0x2e]\n\t"
-        "	b _0816E080\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E054: .4byte sGroudonRockData\n\t"
-        "_0816E058: .4byte gTasks\n\t"
-        "_0816E05C:\n\t"
-        "	ldrh r1, [r3, #0x20]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	ldrsh r0, [r3, r2]\n\t"
-        "	cmp r0, #0x77\n\t"
-        "	bgt _0816E06A\n\t"
-        "	subs r0, r1, #2\n\t"
-        "	b _0816E06C\n\t"
-        "_0816E06A:\n\t"
-        "	adds r0, r1, #2\n\t"
-        "_0816E06C:\n\t"
-        "	strh r0, [r3, #0x20]\n\t"
-        "	ldrh r1, [r3, #0x22]\n\t"
-        "	movs r2, #0x22\n\t"
-        "	ldrsh r0, [r3, r2]\n\t"
-        "	cmp r0, #0x4f\n\t"
-        "	bgt _0816E07C\n\t"
-        "	subs r0, r1, #2\n\t"
-        "	b _0816E07E\n\t"
-        "_0816E07C:\n\t"
-        "	adds r0, r1, #2\n\t"
-        "_0816E07E:\n\t"
-        "	strh r0, [r3, #0x22]\n\t"
-        "_0816E080:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    // Introduce some wobble to the floating
+    sprite->sTimer++;
+    if (sprite->sTimer % 2 == 0)
+        sprite->y2 ^= 3;
+
+    switch(sprite->sState)
+    {
+    case 0:
+        // Rock floats up
+        sprite->sSpeed += sGroudonRockData[sprite->sRockId][2];
+        sprite->y -= (sprite->sSpeed & 0xFF00) >> 8;
+        sprite->sSpeed &= 0xFF;
+
+        // Check if Groudon scene is ending
+        if (gTasks[sprite->sTaskId].tState > 7)
+            sprite->sState++;
+        break;
+    case 1:
+        // Scene zooms in, move rock offscreen
+        if (sprite->x < DISPLAY_WIDTH / 2)
+            sprite->x -= 2;
+        else
+            sprite->x += 2;
+
+        if (sprite->y < DISPLAY_HEIGHT / 2)
+            sprite->y -= 2;
+        else
+            sprite->y += 2;
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_IntroLoadKyogreScene(void)
+#undef sRockId
+#undef sSpeed
+#undef sTimer
+#undef sTaskId
+
+#define tScreenX data[1]
+#define tScreenY data[2]
+#define tZoom    data[3]
+#define tDelay   data[6]
+#define tTrigIdx data[6] // Re-used
+#define tPalIdx  data[7]
+
+static void Task_Scene3_LoadKyogre(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	ldr r0, _0816E114\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816E118\n\t"
-        "	ldr r1, _0816E11C\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816E120\n\t"
-        "	ldr r1, _0816E124\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816E128\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _0816E12C\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816E130\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _0816E134\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0816E138\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r4, #0\n\t"
-        "	strh r4, [r1, #8]\n\t"
-        "	movs r0, #0xa8\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	movs r2, #0x50\n\t"
-        "	strh r2, [r1, #0xc]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	strh r2, [r1, #0x14]\n\t"
-        "	adds r2, #0xf0\n\t"
-        "	strh r2, [r1, #0xe]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	movs r3, #0\n\t"
-        "	bl PanFadeAndZoomScreen\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #6\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	movs r2, #4\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ScanlineEffect_InitWave\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E114: .4byte gIntroKyogre_Gfx\n\t"
-        "_0816E118: .4byte gIntroKyogre_Tilemap\n\t"
-        "_0816E11C: .4byte 0x0600C000\n\t"
-        "_0816E120: .4byte gIntroKyogreBg_Tilemap\n\t"
-        "_0816E124: .4byte 0x0600E000\n\t"
-        "_0816E128: .4byte sSpriteSheet_Bubbles\n\t"
-        "_0816E12C: .4byte sSpritePalette_Bubbles\n\t"
-        "_0816E130: .4byte 0x0000FFFF\n\t"
-        "_0816E134: .4byte gTasks\n\t"
-        "_0816E138: .4byte Task_IntroKyogreScene + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetSpriteData();
+    LZDecompressVram(gIntroKyogre_Gfx, (void *)VRAM);
+    LZDecompressVram(gIntroKyogre_Tilemap, (void *)(BG_CHAR_ADDR(3)));
+    LZDecompressVram(gIntroKyogreBg_Tilemap, (void *)(BG_SCREEN_ADDR(28)));
+    LoadCompressedSpriteSheet(sSpriteSheet_Bubbles);
+    LoadSpritePalette(sSpritePalette_Bubbles);
+    BeginNormalPaletteFade(PALETTES_ALL & ~1, 0, 16, 0, RGB_WHITEALPHA);
+    gTasks[taskId].func = Task_Scene3_Kyogre;
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tScreenX = 336;
+    gTasks[taskId].tScreenY = 80;
+    gTasks[taskId].tDelay = 16;
+    gTasks[taskId].tZoom = 256;
+    PanFadeAndZoomScreen(gTasks[taskId].tScreenX, gTasks[taskId].tScreenY, gTasks[taskId].tZoom, 0);
+    ScanlineEffect_InitWave(0, DISPLAY_HEIGHT, 4, 4, 1, SCANLINE_EFFECT_REG_BG1VOFS, FALSE);
 }
 
-__attribute__((naked)) void Task_IntroKyogreScene(void)
+static __attribute__((naked)) void Task_Scene3_Kyogre(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4063,7 +2362,7 @@ __attribute__((naked)) void Task_IntroKyogreScene(void)
         "	adds r0, #1\n\t"
         "	strh r0, [r5]\n\t"
         "	movs r0, #0\n\t"
-        "	bl CreateKyogreBubbleSprites_0\n\t"
+        "	bl CreateKyogreBubbleSprites_Body\n\t"
         "	b _0816E4A0\n\t"
         "	.align 2, 0\n\t"
         "_0816E21C: .4byte gTasks\n\t"
@@ -4098,8 +2397,8 @@ __attribute__((naked)) void Task_IntroKyogreScene(void)
         "	adds r0, #1\n\t"
         "	strh r0, [r5]\n\t"
         "	movs r0, #0\n\t"
-        "	bl CreateKyogreBubbleSprites_0\n\t"
-        "	bl CreateKyogreBubbleSprites_1\n\t"
+        "	bl CreateKyogreBubbleSprites_Body\n\t"
+        "	bl CreateKyogreBubbleSprites_Fins\n\t"
         "	b _0816E4A0\n\t"
         "	.align 2, 0\n\t"
         "_0816E264: .4byte gTasks\n\t"
@@ -4309,7 +2608,7 @@ __attribute__((naked)) void Task_IntroKyogreScene(void)
         "	adds r0, #1\n\t"
         "	strh r0, [r5]\n\t"
         "	adds r0, r6, #0\n\t"
-        "	bl CreateKyogreBubbleSprites_0\n\t"
+        "	bl CreateKyogreBubbleSprites_Body\n\t"
         "	b _0816E4A0\n\t"
         "_0816E3FE:\n\t"
         "	ldrh r0, [r5, #0xc]\n\t"
@@ -4399,1043 +2698,403 @@ __attribute__((naked)) void Task_IntroKyogreScene(void)
         "	.align 2, 0\n\t"
         "_0816E4A8: .4byte gPaletteFade\n\t"
         "_0816E4AC: .4byte gTasks\n\t"
-        "_0816E4B0: .4byte Task_IntroLoadClouds1 + 1\n\t"
+        "_0816E4B0: .4byte Task_Scene3_LoadClouds1 + 1\n\t"
         "_0816E4B4: .4byte gScanlineEffect\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void CreateKyogreBubbleSprites_0(void)
+#undef tScreenX
+#undef tScreenY
+#undef tZoom
+#undef tDelay
+#undef tTrigIdx
+#undef tPalIdx
+
+#define sSinIdx data[1]
+#define sBaseY  data[2]
+#define sTaskId data[5]
+#define sDelay  data[6]
+#define sUnk    data[7] // Never read
+
+// taskId is used inconsistently for these two functions.
+// The sprite callback for the bubbles will always read it, unless delay is 0 to
+// start (it never is), but the first function is often passed 0 instead of a
+// taskId, and the second function doesn't take/assign a taskId at all.
+// The only time an actual taskId is given is when it actually needs the
+// result of reading it, to zoom in at the end of the scene.
+
+// Creates bubbles at positions spread across Kyogre's body
+static void CreateKyogreBubbleSprites_Body(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r7, _0816E524\n\t"
-        "	ldr r0, _0816E528\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	movs r6, #0\n\t"
-        "_0816E4D2:\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	adds r0, r7, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	lsls r3, r5, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r0, _0816E52C\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	add r2, sb\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	mov r0, r8\n\t"
-        "	strh r0, [r2, #0x38]\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	strh r0, [r2, #0x3a]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strh r0, [r2, #0x3c]\n\t"
-        "	adds r4, #6\n\t"
-        "	adds r6, #6\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _0816E4D2\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E524: .4byte sKyogreBubbleData\n\t"
-        "_0816E528: .4byte gSprites\n\t"
-        "_0816E52C: .4byte sSpriteTemplate_Bubbles\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    u8 spriteId;
+
+    for (i = 0; i < NUM_BUBBLES_IN_SET; i++)
+    {
+        spriteId = CreateSprite(&sSpriteTemplate_Bubbles,
+                                sKyogreBubbleData[i][0],
+                                sKyogreBubbleData[i][1],
+                                i);
+        gSprites[spriteId].invisible = TRUE;
+        gSprites[spriteId].sTaskId = taskId;
+        gSprites[spriteId].sDelay = sKyogreBubbleData[i][2];
+        gSprites[spriteId].sUnk = 64;
+    }
 }
 
-__attribute__((naked)) void CreateKyogreBubbleSprites_1(void)
+// Creates bubbles at positions around Kyogre's fins, for when it's moving them
+static void CreateKyogreBubbleSprites_Fins(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r7, _0816E58C\n\t"
-        "	adds r4, r7, #4\n\t"
-        "	movs r6, #0x24\n\t"
-        "	ldr r0, _0816E590\n\t"
-        "	mov r8, r0\n\t"
-        "_0816E542:\n\t"
-        "	movs r3, #0x20\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	adds r0, r7, #2\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	lsls r3, r5, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r0, _0816E594\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	add r2, r8\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	strh r0, [r2, #0x3a]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strh r0, [r2, #0x3c]\n\t"
-        "	adds r4, #6\n\t"
-        "	adds r6, #6\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #5\n\t"
-        "	ble _0816E542\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E58C: .4byte sKyogreBubbleData\n\t"
-        "_0816E590: .4byte gSprites\n\t"
-        "_0816E594: .4byte sSpriteTemplate_Bubbles\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    u8 spriteId;
+
+    for (i = 0; i < NUM_BUBBLES_IN_SET; i++)
+    {
+        spriteId = CreateSprite(&sSpriteTemplate_Bubbles,
+                                sKyogreBubbleData[i + NUM_BUBBLES_IN_SET][0],
+                                sKyogreBubbleData[i + NUM_BUBBLES_IN_SET][1],
+                                i);
+        gSprites[spriteId].invisible = TRUE;
+#ifdef BUGFIX
+        gSprites[spriteId].sDelay = sKyogreBubbleData[i + NUM_BUBBLES_IN_SET][2];
+#else
+        gSprites[spriteId].sDelay = sKyogreBubbleData[i][2]; // Using the wrong set of delays here
+#endif
+        gSprites[spriteId].sUnk = 64;
+    }
 }
 
-__attribute__((naked)) static void SpriteCB_KyogreBubbles(struct Sprite *sprite)
+static void SpriteCB_KyogreBubbles(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E5AA\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816E630\n\t"
-        "	b _0816E666\n\t"
-        "_0816E5AA:\n\t"
-        "	ldrh r1, [r4, #0x3a]\n\t"
-        "	movs r2, #0x3a\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816E5EE\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #0xb\n\t"
-        "	movs r1, #0xff\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r1, #4\n\t"
-        "	bl Sin\n\t"
-        "	strh r0, [r4, #0x24]\n\t"
-        "	ldrh r0, [r4, #0x32]\n\t"
-        "	adds r0, #0x30\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E60E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	b _0816E60E\n\t"
-        "_0816E5EE:\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strh r0, [r4, #0x3a]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816E60E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0816E60E:\n\t"
-        "	ldr r2, _0816E62C\n\t"
-        "	movs r0, #0x38\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	ble _0816E666\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	b _0816E666\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E62C: .4byte gTasks\n\t"
-        "_0816E630:\n\t"
-        "	ldrh r1, [r4, #0x20]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0x77\n\t"
-        "	bgt _0816E63E\n\t"
-        "	subs r0, r1, #3\n\t"
-        "	b _0816E640\n\t"
-        "_0816E63E:\n\t"
-        "	adds r0, r1, #3\n\t"
-        "_0816E640:\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	ldrh r1, [r4, #0x22]\n\t"
-        "	movs r2, #0x22\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0x4f\n\t"
-        "	bgt _0816E650\n\t"
-        "	subs r0, r1, #3\n\t"
-        "	b _0816E652\n\t"
-        "_0816E650:\n\t"
-        "	adds r0, r1, #3\n\t"
-        "_0816E652:\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	subs r0, #0x14\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x8c\n\t"
-        "	bls _0816E666\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "_0816E666:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch(sprite->sState)
+    {
+    case 0:
+        if (sprite->sDelay == 0)
+        {
+            // Animation has started, float bubbles up
+            sprite->sSinIdx = (sprite->sSinIdx + 11) & 0xFF;
+            sprite->x2 = Sin(sprite->sSinIdx, 4);
+            sprite->sBaseY += 48;
+            sprite->y2 = -(sprite->sBaseY >> 8);
+            if (sprite->animEnded)
+                DestroySprite(sprite);
+        }
+        else if (--sprite->sDelay == 0)
+        {
+            // Start bubble animation after delay has finished
+            StartSpriteAnim(sprite, 0);
+            sprite->invisible = FALSE;
+        }
+
+        // Check if Kyogre scene is ending
+        // For all but the last bubbles, sTaskId isn't actually set
+        if (gTasks[sprite->sTaskId].tState > 11)
+            sprite->sState++;
+        break;
+    case 1:
+        // Scene zooms in, move bubbles offscreen
+        if (sprite->x < DISPLAY_WIDTH / 2)
+            sprite->x -= 3;
+        else
+            sprite->x += 3;
+
+        if (sprite->y < DISPLAY_HEIGHT / 2)
+            sprite->y -= 3;
+        else
+            sprite->y += 3;
+
+        if ((u16)(sprite->y - 20) > DISPLAY_HEIGHT - 20)
+            DestroySprite(sprite);
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_IntroLoadClouds1(void)
+#undef sSinIdx
+#undef sBaseY
+#undef sTaskId
+#undef sDelay
+#undef sUnk
+
+static void Task_Scene3_LoadClouds1(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0x87\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816E710\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	lsls r1, r1, #7\n\t"
-        "	movs r0, #8\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816E714\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816E718\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0xdd\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x10\n\t"
-        "	movs r1, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816E71C\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x16\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r4, _0816E720\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r1, _0816E724\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816E728\n\t"
-        "	ldr r1, _0816E72C\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r1, _0816E730\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816E734\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E710: .4byte 0x00001F1F\n\t"
-        "_0816E714: .4byte 0x00005A04\n\t"
-        "_0816E718: .4byte 0x00001C06\n\t"
-        "_0816E71C: .4byte 0x0000FFB0\n\t"
-        "_0816E720: .4byte gIntroClouds_Gfx\n\t"
-        "_0816E724: .4byte 0x06004000\n\t"
-        "_0816E728: .4byte gIntroCloudsSun_Tilemap\n\t"
-        "_0816E72C: .4byte 0x0600E000\n\t"
-        "_0816E730: .4byte gTasks\n\t"
-        "_0816E734: .4byte Task_IntroLoadClouds2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG0
+                               | BLDCNT_TGT1_BG1
+                               | BLDCNT_TGT1_BG2
+                               | BLDCNT_EFFECT_LIGHTEN);
+    SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(31, 31));
+    SetGpuReg(REG_OFFSET_BLDY, 31);
+    SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(0)
+                               | BGCNT_CHARBASE(0)
+                               | BGCNT_SCREENBASE(24)
+                               | BGCNT_16COLOR
+                               | BGCNT_TXT512x256);
+    SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(0)
+                               | BGCNT_CHARBASE(1)
+                               | BGCNT_SCREENBASE(26)
+                               | BGCNT_16COLOR
+                               | BGCNT_TXT512x256);
+    SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(2)
+                               | BGCNT_CHARBASE(1)
+                               | BGCNT_SCREENBASE(28)
+                               | BGCNT_16COLOR
+                               | BGCNT_TXT256x256);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0
+                                | DISPCNT_OBJ_1D_MAP
+                                | DISPCNT_BG0_ON
+                                | DISPCNT_BG1_ON
+                                | DISPCNT_BG2_ON
+                                | DISPCNT_OBJ_ON
+                                | DISPCNT_WIN0_ON);
+    SetGpuReg(REG_OFFSET_BG0HOFS, 80);
+    SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1HOFS, -80);
+    SetGpuReg(REG_OFFSET_BG1VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2VOFS, 0);
+    LZDecompressVram(gIntroClouds_Gfx, (void *)VRAM);
+    LZDecompressVram(gIntroClouds_Gfx, (void *)(BG_CHAR_ADDR(1)));
+    LZDecompressVram(gIntroCloudsSun_Tilemap, (void *)(BG_SCREEN_ADDR(28)));
+    gTasks[taskId].func = Task_Scene3_LoadClouds2;
 }
 
-__attribute__((naked)) void Task_IntroLoadClouds2(void)
+static void Task_Scene3_LoadClouds2(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0816E764\n\t"
-        "	ldr r1, _0816E768\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816E76C\n\t"
-        "	ldr r1, _0816E770\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r1, _0816E774\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816E778\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E764: .4byte gIntroCloudsLeft_Tilemap\n\t"
-        "_0816E768: .4byte 0x0600C000\n\t"
-        "_0816E76C: .4byte gIntroCloudsRight_Tilemap\n\t"
-        "_0816E770: .4byte 0x0600D000\n\t"
-        "_0816E774: .4byte gTasks\n\t"
-        "_0816E778: .4byte Task_IntroLoadClouds3 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    LZDecompressVram(gIntroCloudsLeft_Tilemap, (void *)(BG_CHAR_ADDR(3)));
+    LZDecompressVram(gIntroCloudsRight_Tilemap, (void *)(BG_SCREEN_ADDR(26)));
+    gTasks[taskId].func = Task_Scene3_InitClouds;
 }
 
-__attribute__((naked)) void Task_IntroLoadClouds3(void)
+#define tCloudPos data[6]
+
+static void Task_Scene3_InitClouds(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816E7B8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816E7BC\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	strh r1, [r0, #0x14]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E7B8: .4byte gTasks\n\t"
-        "_0816E7BC: .4byte Task_IntroCloudScene + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+    SetGpuReg(REG_OFFSET_BLDY, 0);
+    gTasks[taskId].func = Task_Scene3_Clouds;
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tCloudPos = 16;
 }
 
-__attribute__((naked)) void Task_IntroCloudScene(void)
+// Clouds coming in from the sides before Rayquaza appears
+static void Task_Scene3_Clouds(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r5, r1, #3\n\t"
-        "	ldr r6, _0816E804\n\t"
-        "	adds r4, r5, r6\n\t"
-        "	ldrh r1, [r4, #0xc]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x10\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #0xc]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E808\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816E83C\n\t"
-        "	b _0816E88A\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E804: .4byte gTasks + 0x8\n\t"
-        "_0816E808:\n\t"
-        "	ldrh r0, [r4, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816E88A\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _0816E838\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #7\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	b _0816E88A\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E838: .4byte 0x0000FFFF\n\t"
-        "_0816E83C:\n\t"
-        "	movs r0, #0xc\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816E858\n\t"
-        "	ldr r0, _0816E86C\n\t"
-        "	ldr r1, _0816E870\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "_0816E858:\n\t"
-        "	ldrh r1, [r4, #0xc]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E874\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x80\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	b _0816E88A\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E86C: .4byte 0x0000FFFE\n\t"
-        "_0816E870: .4byte 0x00002949\n\t"
-        "_0816E874:\n\t"
-        "	ldr r0, _0816E894\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816E88A\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _0816E898\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816E88A:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E894: .4byte gPaletteFade\n\t"
-        "_0816E898: .4byte Task_IntroLoadRayquazaLightningScene + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    // Left clouds are on BG0, right clouds are on BG1
+    SetGpuReg(REG_OFFSET_BG0HOFS, (tCloudPos >> 8));
+    SetGpuReg(REG_OFFSET_BG1HOFS, -(tCloudPos >> 8));
+
+    switch (tState)
+    {
+    case 0:
+        // Cloud position is used briefly as a delay, before
+        // the scene has faded in from white
+        if (--tCloudPos == 0)
+        {
+            // Start fade in from white, set cloud starting positions
+            BeginNormalPaletteFade(PALETTES_ALL & ~1, 0, 16, 0, RGB_WHITEALPHA);
+            tCloudPos = 80 << 8;
+            tState++;
+        }
+        break;
+    case 1:
+        // Start fading out
+        if (tCloudPos == 40 << 8)
+            BeginNormalPaletteFade(PALETTES_BG & ~1, 3, 0, 16, RGB(9, 10, 10));
+
+        // Move clouds inward toward each other
+        if (tCloudPos != 0)
+            tCloudPos -= 128;
+        else if (!gPaletteFade.active)
+            gTasks[taskId].func = Task_Scene3_LoadLightning;
+        break;
+    }
+}
+#undef tCloudPos
+
+#define tDelay data[6]
+#define tTimer data[7]
+
+static void Task_Scene3_LoadLightning(u8 taskId)
+{
+    LZDecompressVram(gIntroRayquaza_Tilemap, (void *)(BG_SCREEN_ADDR(28)));
+    LZDecompressVram(gIntroRayquazaClouds_Tilemap, (void *)(BG_CHAR_ADDR(3)));
+    LZDecompressVram(gIntroRayquaza_Gfx, (void *)(BG_CHAR_ADDR(1)));
+    LZDecompressVram(gIntroRayquazaClouds_Gfx, (void *)VRAM);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0
+                                | DISPCNT_OBJ_1D_MAP
+                                | DISPCNT_BG0_ON
+                                | DISPCNT_BG2_ON
+                                | DISPCNT_OBJ_ON
+                                | DISPCNT_WIN0_ON);
+    gTasks[taskId].func = Task_Scene3_Lightning;
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tDelay = 1;
+    gTasks[taskId].tTimer = 0;
+    LoadCompressedSpriteSheetUsingHeap(sSpriteSheet_Lightning);
+    LoadSpritePalettes(sSpritePalette_Lightning);
 }
 
-__attribute__((naked)) void Task_IntroLoadRayquazaLightningScene(void)
+static void Task_Scene3_Lightning(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0816E8FC\n\t"
-        "	ldr r1, _0816E900\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816E904\n\t"
-        "	ldr r1, _0816E908\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816E90C\n\t"
-        "	ldr r1, _0816E910\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	ldr r0, _0816E914\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	bl LZDecompressVram\n\t"
-        "	movs r1, #0xd5\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _0816E918\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816E91C\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x14]\n\t"
-        "	strh r2, [r0, #0x16]\n\t"
-        "	ldr r0, _0816E920\n\t"
-        "	bl LoadCompressedSpriteSheetUsingHeap\n\t"
-        "	ldr r0, _0816E924\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E8FC: .4byte gIntroRayquaza_Tilemap\n\t"
-        "_0816E900: .4byte 0x0600E000\n\t"
-        "_0816E904: .4byte gIntroRayquazaClouds_Tilemap\n\t"
-        "_0816E908: .4byte 0x0600C000\n\t"
-        "_0816E90C: .4byte gIntroRayquaza_Gfx\n\t"
-        "_0816E910: .4byte 0x06004000\n\t"
-        "_0816E914: .4byte gIntroRayquazaClouds_Gfx\n\t"
-        "_0816E918: .4byte gTasks\n\t"
-        "_0816E91C: .4byte Task_IntroRayquazaLightningScene + 1\n\t"
-        "_0816E920: .4byte sSpriteSheet_Lightning\n\t"
-        "_0816E924: .4byte sSpritePalette_Lightning\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    u8 spriteId;
+
+    switch (tState)
+    {
+    case 0:
+        if (--tDelay == 0)
+        {
+            // Do first lightning bolt
+            CreateSprite(&sSpriteTemplate_Lightning, 200, 48, 0);
+            spriteId = CreateSprite(&sSpriteTemplate_Lightning, 200, 80, 1);
+            StartSpriteAnim(&gSprites[spriteId], 1);
+            spriteId = CreateSprite(&sSpriteTemplate_Lightning, 200, 112, 2);
+            StartSpriteAnim(&gSprites[spriteId], 2);
+            tState++;
+            tDelay = 72;
+        }
+        break;
+    case 1:
+        if (--tDelay == 0)
+        {
+            // Do second lightning bolt
+            CreateSprite(&sSpriteTemplate_Lightning, 40, 48, 0);
+            spriteId = CreateSprite(&sSpriteTemplate_Lightning, 40, 80, 1);
+            StartSpriteAnim(&gSprites[spriteId], 1);
+            spriteId = CreateSprite(&sSpriteTemplate_Lightning, 40, 112, 2);
+            StartSpriteAnim(&gSprites[spriteId], 2);
+            tState++;
+            tDelay = 48;
+        }
+        break;
+    case 2:
+        if (--tDelay == 0)
+            gTasks[taskId].func = Task_Scene3_LoadRayquazaAttack;
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_IntroRayquazaLightningScene(void)
+#define sPalIdx data[1]
+#define sDelay data[2]
+
+static void SpriteCB_Lightning(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _0816E94C\n\t"
-        "	adds r6, r1, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r6, r3]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816E9C4\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0816E950\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816E956\n\t"
-        "	b _0816EA46\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E94C: .4byte gTasks + 0x8\n\t"
-        "_0816E950:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0816EA30\n\t"
-        "	b _0816EA46\n\t"
-        "_0816E956:\n\t"
-        "	ldrh r0, [r6, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816EA46\n\t"
-        "	ldr r4, _0816E9BC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	movs r2, #0x30\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r5, _0816E9C0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc8\n\t"
-        "	movs r2, #0x70\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6]\n\t"
-        "	movs r0, #0x48\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	b _0816EA46\n\t"
-        "	.align 2, 0\n\t"
-        "_0816E9BC: .4byte sSpriteTemplate_Lightning\n\t"
-        "_0816E9C0: .4byte gSprites\n\t"
-        "_0816E9C4:\n\t"
-        "	ldrh r0, [r6, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816EA46\n\t"
-        "	ldr r4, _0816EA28\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0x30\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r5, _0816EA2C\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0x70\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6]\n\t"
-        "	movs r0, #0x30\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	b _0816EA46\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EA28: .4byte sSpriteTemplate_Lightning\n\t"
-        "_0816EA2C: .4byte gSprites\n\t"
-        "_0816EA30:\n\t"
-        "	ldrh r0, [r6, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816EA46\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r1, _0816EA4C\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816EA46:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EA4C: .4byte Task_IntroLoadRayquazaGlowScene + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->animEnded)
+        sprite->invisible = TRUE;
+
+    switch(sprite->sState)
+    {
+    case 0:
+        sprite->sPalIdx = 0x1C2;
+        sprite->sState++;
+    case 1:
+        CpuCopy16(INTRO3_RAW_PTR(sprite->sPalIdx), &gPlttBufferFaded[BG_PLTT_ID(5) + 13], PLTT_SIZEOF(1));
+        sprite->sPalIdx += 2;
+        if (sprite->sPalIdx != 0x1CE)
+            break;
+        sprite->sPalIdx = 0x1CC;
+        sprite->sDelay = 4;
+        sprite->sState++;
+    case 2:
+        if (--sprite->sDelay == 0)
+        {
+            sprite->sDelay = 4;
+            CpuCopy16(INTRO3_RAW_PTR(sprite->sPalIdx), &gPlttBufferFaded[BG_PLTT_ID(5) + 13], PLTT_SIZEOF(1));
+            sprite->sPalIdx -= 2;
+            if (sprite->sPalIdx == 0x1C0)
+                DestroySprite(sprite);
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) static void SpriteCB_Lightning(struct Sprite *sprite)
+#undef sPalIdx
+#undef sDelay
+
+#define tRayquazaTaskId data[4]
+
+static void Task_Scene3_LoadRayquazaAttack(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816EA6C\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0816EA6C:\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816EA90\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0816EA7E\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816EA84\n\t"
-        "	b _0816EAF6\n\t"
-        "_0816EA7E:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0816EAC0\n\t"
-        "	b _0816EAF6\n\t"
-        "_0816EA84:\n\t"
-        "	movs r0, #0xe1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "_0816EA90:\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	ldr r1, _0816EAFC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816EB00\n\t"
-        "	movs r2, #1\n\t"
-        "	bl CpuSet\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	movs r1, #0xe7\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0816EAF6\n\t"
-        "	movs r0, #0xe6\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "_0816EAC0:\n\t"
-        "	ldrh r0, [r4, #0x32]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816EAF6\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	ldr r1, _0816EAFC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816EB00\n\t"
-        "	movs r2, #1\n\t"
-        "	bl CpuSet\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0816EAF6\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "_0816EAF6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EAFC: .4byte gIntro3Bg_Pal\n\t"
-        "_0816EB00: .4byte gPlttBufferFaded + 0xba\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 attackTaskId;
+
+    LoadCompressedSpriteSheet(sSpriteSheet_RayquazaOrb);
+    LoadSpritePalettes(sSpritePalette_RayquazaOrb);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0
+                                | DISPCNT_OBJ_1D_MAP
+                                | DISPCNT_BG0_ON
+                                | DISPCNT_BG2_ON
+                                | DISPCNT_OBJ_ON
+                                | DISPCNT_WIN0_ON);
+    gTasks[taskId].func = Task_Scene3_Rayquaza;
+    BeginNormalPaletteFade(PALETTES_BG & ~(0x21), 0, 16, 0, RGB(9, 10, 10));
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].data[1] = 0xA8;
+    gTasks[taskId].data[2] = -0x10;
+    gTasks[taskId].data[3] = -0x88;
+    gTasks[taskId].data[4] = -0x10;
+    attackTaskId = CreateTask(Task_RayquazaAttack, 0);
+    gTasks[attackTaskId].tRayquazaTaskId = taskId;
 }
 
-__attribute__((naked)) void Task_IntroLoadRayquazaGlowScene(void)
+static void Task_Scene3_Rayquaza(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r0, _0816EB74\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _0816EB78\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	movs r1, #0xd5\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r6, _0816EB7C\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldr r0, _0816EB80\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r0, _0816EB84\n\t"
-        "	ldr r1, _0816EB88\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	movs r0, #0xa8\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	ldr r1, _0816EB8C\n\t"
-        "	strh r1, [r4, #0xc]\n\t"
-        "	ldr r0, _0816EB90\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	strh r1, [r4, #0x10]\n\t"
-        "	ldr r0, _0816EB94\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	strh r5, [r1, #0x10]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EB74: .4byte sSpriteSheet_RayquazaOrb\n\t"
-        "_0816EB78: .4byte sSpritePalette_RayquazaOrb\n\t"
-        "_0816EB7C: .4byte gTasks\n\t"
-        "_0816EB80: .4byte Task_IntroRayquazaGlowScene_0 + 1\n\t"
-        "_0816EB84: .4byte 0x0000FFDE\n\t"
-        "_0816EB88: .4byte 0x00002949\n\t"
-        "_0816EB8C: .4byte 0x0000FFF0\n\t"
-        "_0816EB90: .4byte 0x0000FF78\n\t"
-        "_0816EB94: .4byte Task_IntroRayquazaGlowScene_1 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    if (tTimer % 2 == 0)
+        data[6] ^= 2;
+
+    tTimer++;
+
+    switch(tState)
+    {
+    case 0:
+        if ((tTimer & 1) != 0)
+        {
+            data[1] -= 2;
+            data[2]++;
+            data[3] += 2;
+            data[4]++;
+        }
+        if (data[1] == 0x68)
+        {
+            tState++;
+            data[5] = 1;
+        }
+        break;
+    case 1:
+        tState++;
+        data[5] = 4;
+        break;
+    case 2:
+        data[1] += 4;
+        data[2] -= 2;
+        data[3] -= 4;
+        data[4] -= 2;
+        if (!gPaletteFade.active)
+        {
+            data[5] = 0x8C;
+            tState++;
+        }
+        break;
+    case 3:
+        if (--data[5] == 0)
+            gTasks[taskId].func = Task_EndIntroMovie;
+        break;
+    }
+}
+#undef tDelay
+#undef tTimer
+
+static void Task_EndIntroMovie(u8 taskId)
+{
+    DestroyTask(taskId);
+    SetMainCallback2(MainCB2_EndIntro);
 }
 
-__attribute__((naked)) void Task_IntroRayquazaGlowScene_0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r4, r1, #3\n\t"
-        "	ldr r5, _0816EBD4\n\t"
-        "	adds r2, r4, r5\n\t"
-        "	ldrh r0, [r2, #0xe]\n\t"
-        "	movs r3, #1\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816EBBA\n\t"
-        "	ldrh r0, [r2, #0xc]\n\t"
-        "	movs r1, #2\n\t"
-        "	eors r0, r1\n\t"
-        "	strh r0, [r2, #0xc]\n\t"
-        "_0816EBBA:\n\t"
-        "	ldrh r0, [r2, #0xe]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #0xe]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r1, [r2, r6]\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0816EC12\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _0816EBD8\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0816EBE2\n\t"
-        "	b _0816EC6A\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EBD4: .4byte gTasks + 0x8\n\t"
-        "_0816EBD8:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _0816EC1E\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _0816EC54\n\t"
-        "	b _0816EC6A\n\t"
-        "_0816EBE2:\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816EC00\n\t"
-        "	ldrh r0, [r2, #2]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r2, #2]\n\t"
-        "	ldrh r0, [r2, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #4]\n\t"
-        "	ldrh r0, [r2, #6]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r0, [r2, #6]\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "_0816EC00:\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #0x68\n\t"
-        "	bne _0816EC6A\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	strh r3, [r2, #0xa]\n\t"
-        "	b _0816EC6A\n\t"
-        "_0816EC12:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r2, #0xa]\n\t"
-        "	b _0816EC6A\n\t"
-        "_0816EC1E:\n\t"
-        "	ldrh r0, [r2, #2]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r2, #2]\n\t"
-        "	ldrh r0, [r2, #4]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r2, #4]\n\t"
-        "	ldrh r0, [r2, #6]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r2, #6]\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	subs r0, #2\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	ldr r0, _0816EC50\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816EC6A\n\t"
-        "	movs r0, #0x8c\n\t"
-        "	strh r0, [r2, #0xa]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _0816EC6A\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EC50: .4byte gPaletteFade\n\t"
-        "_0816EC54:\n\t"
-        "	ldrh r0, [r2, #0xa]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r2, #0xa]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816EC6A\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r1, _0816EC70\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816EC6A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EC70: .4byte Task_EndIntroMovie + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_EndIntroMovie(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _0816EC88\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EC88: .4byte MainCB2_EndIntro + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_IntroRayquazaGlowScene_1(void)
+static __attribute__((naked)) void Task_RayquazaAttack(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5700,1435 +3359,482 @@ __attribute__((naked)) void Task_IntroRayquazaGlowScene_1(void)
     );
 }
 
-__attribute__((naked)) void intro_reset_and_hide_bgs(void)
+static void IntroResetGpuRegs(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x14\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x16\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_DISPCNT, 0);
+    SetGpuReg(REG_OFFSET_BG3HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG3VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG0HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+    SetGpuReg(REG_OFFSET_BLDY, 0);
 }
 
-__attribute__((naked)) void Task_IntroWaterDrops_1(void)
+static void Task_BlendLogoIn(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _0816EF4C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816EF54\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _0816EF2C\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0816EFA0\n\t"
-        "_0816EF2C:\n\t"
-        "	movs r1, #0xfd\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _0816EF50\n\t"
-        "	ldrh r1, [r0, #0x3e]\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x40\n\t"
-        "	b _0816EF90\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EF4C: .4byte gTasks\n\t"
-        "_0816EF50: .4byte gTitleScreenAlphaBlend\n\t"
-        "_0816EF54:\n\t"
-        "	ldrh r1, [r4, #0xa]\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816EF84\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	lsrs r1, r0, #0x1f\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _0816EF80\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0816EFBE\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EF80: .4byte gTitleScreenAlphaBlend\n\t"
-        "_0816EF84:\n\t"
-        "	ldr r0, _0816EF9C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x10\n\t"
-        "_0816EF90:\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0816EFBE\n\t"
-        "	.align 2, 0\n\t"
-        "_0816EF9C: .4byte gTitleScreenAlphaBlend\n\t"
-        "_0816EFA0:\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0816EFBE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+    default:
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_EFFECT_BLEND
+                                   | BLDCNT_TGT2_BG0
+                                   | BLDCNT_TGT2_BG1
+                                   | BLDCNT_TGT2_BG2
+                                   | BLDCNT_TGT2_BG3
+                                   | BLDCNT_TGT2_OBJ
+                                   | BLDCNT_TGT2_BD);
+        SetGpuReg(REG_OFFSET_BLDALPHA, gTitleScreenAlphaBlend[31]);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        gTasks[taskId].data[1] = ARRAY_COUNT(gTitleScreenAlphaBlend);
+        gTasks[taskId].tState++;
+        break;
+    case 1:
+        if (gTasks[taskId].data[1] != 0)
+        {
+            u8 tmp;
+
+            gTasks[taskId].data[1]--;
+            tmp = gTasks[taskId].data[1] / 2;
+            SetGpuReg(REG_OFFSET_BLDALPHA, gTitleScreenAlphaBlend[tmp]);
+        }
+        else
+        {
+            SetGpuReg(REG_OFFSET_BLDALPHA, gTitleScreenAlphaBlend[0]);
+            gTasks[taskId].data[1] = ARRAY_COUNT(gTitleScreenAlphaBlend) / 4;
+            gTasks[taskId].tState++;
+        }
+        break;
+    case 2:
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        DestroyTask(taskId);
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_IntroWaterDrops_2(void)
+static void Task_BlendLogoOut(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _0816F004\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816F00C\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _0816EFE4\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0816F058\n\t"
-        "_0816EFE4:\n\t"
-        "	movs r1, #0xfd\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, _0816F008\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0816F048\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F004: .4byte gTasks\n\t"
-        "_0816F008: .4byte gTitleScreenAlphaBlend\n\t"
-        "_0816F00C:\n\t"
-        "	ldrh r1, [r4, #0xa]\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0x3d\n\t"
-        "	bgt _0816F03C\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	lsrs r1, r0, #0x1f\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r2, _0816F038\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _0816F086\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F038: .4byte gTitleScreenAlphaBlend\n\t"
-        "_0816F03C:\n\t"
-        "	ldr r0, _0816F054\n\t"
-        "	ldrh r1, [r0, #0x3e]\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x10\n\t"
-        "_0816F048:\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _0816F086\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F054: .4byte gTitleScreenAlphaBlend\n\t"
-        "_0816F058:\n\t"
-        "	ldrh r1, [r4, #0xa]\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816F068\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	b _0816F086\n\t"
-        "_0816F068:\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0816F086:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+    default:
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_EFFECT_BLEND
+                                   | BLDCNT_TGT2_BG0
+                                   | BLDCNT_TGT2_BG1
+                                   | BLDCNT_TGT2_BG2
+                                   | BLDCNT_TGT2_BG3
+                                   | BLDCNT_TGT2_OBJ
+                                   | BLDCNT_TGT2_BD);
+        SetGpuReg(REG_OFFSET_BLDALPHA, gTitleScreenAlphaBlend[0]);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        gTasks[taskId].data[1] = 0;
+        gTasks[taskId].tState++;
+        break;
+    case 1:
+        if (gTasks[taskId].data[1] < (int)ARRAY_COUNT(gTitleScreenAlphaBlend) - 2)
+        {
+            u8 tmp;
+
+            gTasks[taskId].data[1]++;
+            tmp = gTasks[taskId].data[1] / 2;
+            SetGpuReg(REG_OFFSET_BLDALPHA, gTitleScreenAlphaBlend[tmp]);
+        }
+        else
+        {
+            SetGpuReg(REG_OFFSET_BLDALPHA, gTitleScreenAlphaBlend[31]);
+            gTasks[taskId].data[1] = ARRAY_COUNT(gTitleScreenAlphaBlend) / 4;
+            gTasks[taskId].tState++;
+        }
+        break;
+    case 2:
+        if (gTasks[taskId].data[1] != 0)
+        {
+            gTasks[taskId].data[1]--;
+        }
+        else
+        {
+            SetGpuReg(REG_OFFSET_BLDCNT, 0);
+            SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+            SetGpuReg(REG_OFFSET_BLDY, 0);
+            DestroyTask(taskId);
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void PanFadeAndZoomScreen(u16 screenX, u16 screenY, u16 zoom, u16 alpha)
+void PanFadeAndZoomScreen(u16 screenX, u16 screenY, u16 zoom, u16 alpha)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x24\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #8\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r4, sp\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	strh r2, [r0, #0xc]\n\t"
-        "	strh r2, [r0, #0xe]\n\t"
-        "	strh r3, [r0, #0x10]\n\t"
-        "	add r4, sp, #0x14\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl BgAffineSet\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	movs r0, #0x22\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	movs r0, #0x24\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #6]\n\t"
-        "	movs r0, #0x26\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #8]\n\t"
-        "	movs r0, #0x28\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #0xa]\n\t"
-        "	movs r0, #0x2a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #0xc]\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrh r1, [r4, #0xe]\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	bl SetGpuReg\n\t"
-        "	add sp, #0x24\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct BgAffineSrcData src;
+    struct BgAffineDstData dest;
+
+    src.texX = 0x8000;
+    src.texY = 0x8000;
+    src.scrX = screenX;
+    src.scrY = screenY;
+    src.sx = zoom;
+    src.sy = zoom;
+    src.alpha = alpha;
+    BgAffineSet(&src, &dest, 1);
+    SetGpuReg(REG_OFFSET_BG2PA, dest.pa);
+    SetGpuReg(REG_OFFSET_BG2PB, dest.pb);
+    SetGpuReg(REG_OFFSET_BG2PC, dest.pc);
+    SetGpuReg(REG_OFFSET_BG2PD, dest.pd);
+    SetGpuReg(REG_OFFSET_BG2X_L, dest.dx);
+    SetGpuReg(REG_OFFSET_BG2X_H, dest.dx >> 16);
+    SetGpuReg(REG_OFFSET_BG2Y_L, dest.dy);
+    SetGpuReg(REG_OFFSET_BG2Y_H, dest.dy >> 16);
 }
 
-__attribute__((naked)) void sub_0816F0FC(void)
+static void SpriteCB_WaterDrop_Ripple(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x32\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0xbf\n\t"
-        "	ble _0816F178\n\t"
-        "	ldrh r1, [r4, #0x34]\n\t"
-        "	movs r2, #0x34\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816F11A\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strh r0, [r4, #0x34]\n\t"
-        "	b _0816F17E\n\t"
-        "_0816F11A:\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r4, #0x32]\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	movs r0, #0x32\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	movs r2, #0x32\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0xc0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F15C\n\t"
-        "	adds r0, #0x7f\n\t"
-        "_0816F15C:\n\t"
-        "	asrs r0, r0, #7\n\t"
-        "	adds r0, #9\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bls _0816F16A\n\t"
-        "	movs r0, #0xf\n\t"
-        "_0816F16A:\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	ldrb r1, [r4, #5]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "	b _0816F17E\n\t"
-        "_0816F178:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "_0816F17E:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 palNum;
+
+    if (sprite->data[2] >= 192)
+    {
+        if (sprite->data[3] != 0)
+        {
+            sprite->data[3]--;
+        }
+        else
+        {
+            sprite->invisible = FALSE;
+            SetOamMatrix(sprite->data[1], sprite->data[2], 0, 0, sprite->data[2]);
+            sprite->data[2] = (sprite->data[2] * 95) / 100;
+            palNum = (sprite->data[2] - 192) / 128 + 9;
+            if (palNum > 15)
+                palNum = 15;
+            sprite->oam.paletteNum = palNum;
+        }
+    }
+    else
+    {
+        DestroySprite(sprite);
+    }
 }
 
-__attribute__((naked)) void sub_0816F188(void)
+static void SpriteCB_WaterDropHalf(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r2, _0816F1FC\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r3, #0x3c\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816F204\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	ldrh r1, [r4, #0x20]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	ldrh r0, [r4, #0x26]\n\t"
-        "	ldrh r3, [r4, #0x22]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	ldrh r1, [r4, #0x30]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r4, #0x34]\n\t"
-        "	ldr r0, _0816F200\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CalcCenterToCornerVec\n\t"
-        "	b _0816F230\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F1FC: .4byte gSprites\n\t"
-        "_0816F200: .4byte sub_0816F0FC + 1\n\t"
-        "_0816F204:\n\t"
-        "	ldrh r0, [r1, #0x24]\n\t"
-        "	strh r0, [r4, #0x24]\n\t"
-        "	movs r0, #0x3c\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0x26]\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0x20]\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0x22]\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "_0816F230:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSprites[sprite->data[7]].data[7] != 0)
+    {
+        sprite->invisible = TRUE;
+        sprite->x += sprite->x2;
+        sprite->y += sprite->y2;
+        StartSpriteAnim(sprite, DROP_ANIM_RIPPLE);
+        sprite->data[2] = 1024;
+        sprite->data[3] = 8 * (sprite->data[1] & 3);
+        sprite->callback = SpriteCB_WaterDrop_Ripple;
+        sprite->oam.shape = SPRITE_SHAPE(64x32);
+        sprite->oam.size = SPRITE_SIZE(64x32);
+        CalcCenterToCornerVec(sprite, SPRITE_SHAPE(64x32), SPRITE_SIZE(64x32), ST_OAM_AFFINE_ERASE);
+    }
+    else
+    {
+        sprite->x2 = gSprites[sprite->data[7]].x2;
+        sprite->y2 = gSprites[sprite->data[7]].y2;
+        sprite->x = gSprites[sprite->data[7]].x;
+        sprite->y = gSprites[sprite->data[7]].y;
+    }
 }
 
-__attribute__((naked)) static void SpriteCB_WaterDrop(struct Sprite *sprite)
+static void SpriteCB_WaterDrop(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816F248\n\t"
-        "	ldr r0, _0816F24C\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "_0816F248:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F24C: .4byte sub_0816F250 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    // Wait for sState to be modified by Task_Scene1_WaterDrops
+    if (sprite->sState != 0)
+        sprite->callback = SpriteCB_WaterDrop_Slide;
 }
 
-__attribute__((naked)) void sub_0816F250(void)
+static void SpriteCB_WaterDrop_Slide(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	ldrh r4, [r7, #0x20]\n\t"
-        "	movs r1, #0x20\n\t"
-        "	ldrsh r0, [r7, r1]\n\t"
-        "	cmp r0, #0x74\n\t"
-        "	bgt _0816F290\n\t"
-        "	ldrh r0, [r7, #0x26]\n\t"
-        "	ldrh r1, [r7, #0x22]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r0, [r7, #0x22]\n\t"
-        "	strh r1, [r7, #0x26]\n\t"
-        "	adds r0, r4, #4\n\t"
-        "	strh r0, [r7, #0x20]\n\t"
-        "	ldr r0, _0816F288\n\t"
-        "	strh r0, [r7, #0x24]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	strh r0, [r7, #0x36]\n\t"
-        "	ldr r0, _0816F28C\n\t"
-        "	str r0, [r7, #0x1c]\n\t"
-        "	b _0816F382\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F288: .4byte 0x0000FFFC\n\t"
-        "_0816F28C: .4byte sub_0816F398 + 1\n\t"
-        "_0816F290:\n\t"
-        "	ldrh r1, [r7, #0x36]\n\t"
-        "	ldr r5, _0816F394\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x40\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	adds r1, #2\n\t"
-        "	strh r1, [r7, #0x36]\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r0, r2, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F2B6\n\t"
-        "	adds r0, #0x1f\n\t"
-        "_0816F2B6:\n\t"
-        "	asrs r0, r0, #5\n\t"
-        "	strh r0, [r7, #0x26]\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	strh r0, [r7, #0x20]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816F2CC\n\t"
-        "	ldrh r0, [r7, #0x22]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r7, #0x22]\n\t"
-        "_0816F2CC:\n\t"
-        "	lsls r0, r3, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F2D8\n\t"
-        "	adds r0, #0xf\n\t"
-        "_0816F2D8:\n\t"
-        "	lsls r1, r0, #0xc\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldrh r4, [r7, #0x32]\n\t"
-        "	ldrh r3, [r7, #0x34]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r1, #0x30\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x17\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r1, r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F302\n\t"
-        "	adds r0, #0xff\n\t"
-        "_0816F302:\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r2, r0, #0x10\n\t"
-        "	rsbs r0, r2, #0\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F316\n\t"
-        "	adds r0, #0xff\n\t"
-        "_0816F316:\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F326\n\t"
-        "	adds r0, #0xff\n\t"
-        "_0816F326:\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F334\n\t"
-        "	adds r0, #0xff\n\t"
-        "_0816F334:\n\t"
-        "	lsls r6, r0, #8\n\t"
-        "	lsrs r6, r6, #0x10\n\t"
-        "	ldrh r0, [r7, #0x30]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	ldrh r0, [r7, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r5\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r5, r1, #0x10\n\t"
-        "	lsrs r3, r5, #0x10\n\t"
-        "	lsls r4, r6, #0x10\n\t"
-        "	str r6, [sp]\n\t"
-        "	mov r1, r8\n\t"
-        "	mov r2, sb\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	ldrh r0, [r7, #0x30]\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	mov r1, r8\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "_0816F382:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F394: .4byte gSineTable\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->x <= 116)
+    {
+        sprite->y += sprite->y2;
+        sprite->y2 = 0;
+        sprite->x += 4;
+        sprite->x2 = -4;
+        sprite->data[4] = 128;
+        sprite->callback = SpriteCB_WaterDrop_ReachLeafEnd;
+    }
+    else
+    {
+        u16 data2;
+        u16 data3;
+        u16 data4;
+        s16 sin1;
+        s16 sin2;
+        s16 sin3;
+        s16 sin4;
+        s16 var1;
+        s16 var2;
+        s16 var3;
+        s16 var4;
+        s16 temp;
+
+        data4 = sprite->data[4];
+        sin1 = gSineTable[(u8)data4];
+        sin2 = gSineTable[(u8)(data4 + 64)];
+        sprite->data[4] += 2;
+        sprite->y2 = sin1 / 32;
+        sprite->x--;
+        if (sprite->x & 1)
+            sprite->y++;
+        temp = -sin2 / 16;
+        data2 = sprite->data[2];
+        data3 = sprite->data[3];
+        sin3 = gSineTable[(u8)(temp - 16)];
+        sin4 = gSineTable[(u8)(temp + 48)];
+        var1 = sin4 * data2 / 256;
+        var2 = -sin3 * data3 / 256;
+        var3 = sin3 * data2 / 256;
+        var4 = sin4 * data3 / 256;
+        SetOamMatrix(sprite->data[1], data2, 0, 0, data3);
+        SetOamMatrix(sprite->data[1] + 1, var1, var3, var2, var4);
+        SetOamMatrix(sprite->data[1] + 2, var1, var3, var2 * 2, var4 * 2);
+    }
 }
 
-__attribute__((naked)) void sub_0816F398(void)
+static void SpriteCB_WaterDrop_ReachLeafEnd(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r4, #0x3a]\n\t"
-        "	adds r1, #0x40\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r4, #0x3a]\n\t"
-        "	adds r1, #0x40\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r4, #0x3a]\n\t"
-        "	adds r1, #0x40\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	ldrh r1, [r4, #0x36]\n\t"
-        "	movs r2, #0x36\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	beq _0816F430\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	strh r0, [r4, #0x36]\n\t"
-        "	ldrh r0, [r4, #0x36]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r2, _0816F42C\n\t"
-        "	adds r0, #0x40\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r0, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F412\n\t"
-        "	adds r0, #0x3f\n\t"
-        "_0816F412:\n\t"
-        "	asrs r0, r0, #6\n\t"
-        "	strh r0, [r4, #0x24]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F426\n\t"
-        "	adds r0, #0x3f\n\t"
-        "_0816F426:\n\t"
-        "	asrs r0, r0, #6\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	b _0816F438\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F42C: .4byte gSineTable\n\t"
-        "_0816F430:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x36]\n\t"
-        "	ldr r0, _0816F440\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "_0816F438:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F440: .4byte sub_0816F444 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetOamMatrix(sprite->data[1], sprite->data[6] + 64, 0, 0, sprite->data[6] + 64);
+    SetOamMatrix(sprite->data[1] + 1, sprite->data[6] + 64, 0, 0, sprite->data[6] + 64);
+    SetOamMatrix(sprite->data[1] + 2, sprite->data[6] + 64, 0, 0, sprite->data[6] + 64);
+    if (sprite->data[4] != MAX_SPRITES)
+    {
+        u16 sinIdx;
+        sprite->data[4] -= 8;
+        sinIdx = sprite->data[4];
+        sprite->x2 = gSineTable[(u8)(sinIdx + 64)] / 64;
+        sprite->y2 = gSineTable[(u8)sinIdx] / 64;
+    }
+    else
+    {
+        sprite->data[4] = 0;
+        sprite->callback = SpriteCB_WaterDrop_DangleFromLeaf;
+    }
 }
 
-__attribute__((naked)) void sub_0816F444(void)
+static void SpriteCB_WaterDrop_DangleFromLeaf(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0816F4A4\n\t"
-        "	ldrh r0, [r1, #0x36]\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r1, #0x36]\n\t"
-        "	ldr r3, _0816F4A0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r0, [r0, r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F468\n\t"
-        "	adds r0, #0xf\n\t"
-        "_0816F468:\n\t"
-        "	asrs r0, r0, #4\n\t"
-        "	adds r0, #0x40\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x40\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r0, [r0, r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F484\n\t"
-        "	adds r0, #0x3f\n\t"
-        "_0816F484:\n\t"
-        "	asrs r0, r0, #6\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816F498\n\t"
-        "	adds r0, #0x3f\n\t"
-        "_0816F498:\n\t"
-        "	asrs r0, r0, #6\n\t"
-        "	strh r0, [r1, #0x26]\n\t"
-        "	b _0816F4A8\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F4A0: .4byte gSineTable\n\t"
-        "_0816F4A4:\n\t"
-        "	ldr r0, _0816F4B0\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "_0816F4A8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F4B0: .4byte SpriteCB_WaterDropFall_2 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->data[0] != 2)
+    {
+        s16 r2;
+
+        sprite->data[4] += 8;
+        r2 = gSineTable[(u8)sprite->data[4]] / 16 + 64;
+        sprite->x2 = gSineTable[(u8)(r2 + 64)] / 64;
+        sprite->y2 = gSineTable[(u8)r2] / 64;
+    }
+    else
+    {
+        sprite->callback = SpriteCB_WaterDrop_Fall;
+    }
 }
 
-__attribute__((naked)) void SpriteCB_WaterDropFall_2(void)
+static void SpriteCB_WaterDrop_Fall(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrh r2, [r4, #0x22]\n\t"
-        "	movs r0, #0x22\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r3, #0x38\n\t"
-        "	ldrsh r0, [r4, r3]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _0816F4CC\n\t"
-        "	adds r0, r2, #4\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	b _0816F528\n\t"
-        "_0816F4CC:\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x3c]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	ldrh r1, [r4, #0x20]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	ldrh r0, [r4, #0x26]\n\t"
-        "	ldrh r3, [r4, #0x22]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	ldrh r1, [r4, #0x30]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r4, #0x34]\n\t"
-        "	ldr r0, _0816F530\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CalcCenterToCornerVec\n\t"
-        "_0816F528:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F530: .4byte sub_0816F0FC + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->y < sprite->data[5])
+    {
+        sprite->y += 4;
+    }
+    else
+    {
+        sprite->data[7] = 1;
+        sprite->invisible = TRUE;
+        sprite->x += sprite->x2;
+        sprite->y += sprite->y2;
+        StartSpriteAnim(sprite, DROP_ANIM_RIPPLE);
+        sprite->data[2] = 1024;
+        sprite->data[3] = 8 * (sprite->data[1] & 3);
+        sprite->callback = SpriteCB_WaterDrop_Ripple;
+        sprite->oam.shape = SPRITE_SHAPE(64x32);
+        sprite->oam.size = SPRITE_SIZE(64x32);
+        CalcCenterToCornerVec(sprite, SPRITE_SHAPE(64x32), SPRITE_SIZE(64x32), ST_OAM_AFFINE_ERASE);
+    }
 }
 
-__attribute__((naked)) void SpriteCB_WaterDropFall(void)
+// Identical to SpriteCB_WaterDrop_Fall
+// Used by the 2nd and 3rd water drops to skip the leaf slide
+static void SpriteCB_WaterDropShort(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrh r2, [r4, #0x22]\n\t"
-        "	movs r0, #0x22\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r3, #0x38\n\t"
-        "	ldrsh r0, [r4, r3]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _0816F54C\n\t"
-        "	adds r0, r2, #4\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	b _0816F5A8\n\t"
-        "_0816F54C:\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x3c]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	ldrh r1, [r4, #0x20]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	ldrh r0, [r4, #0x26]\n\t"
-        "	ldrh r3, [r4, #0x22]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	ldrh r1, [r4, #0x30]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r4, #0x34]\n\t"
-        "	ldr r0, _0816F5B0\n\t"
-        "	str r0, [r4, #0x1c]\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CalcCenterToCornerVec\n\t"
-        "_0816F5A8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F5B0: .4byte sub_0816F0FC + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->y < sprite->data[5])
+    {
+        sprite->y += 4;
+    }
+    else
+    {
+        sprite->data[7] = 1;
+        sprite->invisible = TRUE;
+        sprite->x += sprite->x2;
+        sprite->y += sprite->y2;
+        StartSpriteAnim(sprite, DROP_ANIM_RIPPLE);
+        sprite->data[2] = 1024;
+        sprite->data[3] = 8 * (sprite->data[1] & 3);
+        sprite->callback = SpriteCB_WaterDrop_Ripple;
+        sprite->oam.shape = SPRITE_SHAPE(64x32);
+        sprite->oam.size = SPRITE_SIZE(64x32);
+        CalcCenterToCornerVec(sprite, SPRITE_SHAPE(64x32), SPRITE_SIZE(64x32), ST_OAM_AFFINE_ERASE);
+    }
 }
 
-__attribute__((naked)) void CreateWaterDrop(void)
+static u8 CreateWaterDrop(s16 x, s16 y, u16 c, u16 d, u16 e, u8 fallImmediately)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r6, [sp, #0x34]\n\t"
-        "	ldr r0, [sp, #0x38]\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	str r3, [sp, #0xc]\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	lsrs r6, r6, #0x10\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r0, _0816F670\n\t"
-        "	lsrs r2, r4, #0x10\n\t"
-        "	mov sl, r2\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	lsrs r1, r5, #0x10\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	asrs r5, r5, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r2, _0816F674\n\t"
-        "	mov sb, r2\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r5, r0, #2\n\t"
-        "	adds r4, r5, r2\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	strh r0, [r4, #0x3c]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0, #0xc]\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1, #8]\n\t"
-        "	strh r1, [r4, #0x32]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrh r2, [r2, #8]\n\t"
-        "	strh r2, [r4, #0x34]\n\t"
-        "	strh r6, [r4, #0x38]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	strh r0, [r4, #0x3a]\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	movs r1, #3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldrb r2, [r4, #3]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CalcCenterToCornerVec\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0816F67C\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _0816F678\n\t"
-        "	b _0816F684\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F670: .4byte sSpriteTemplate_WaterDrop\n\t"
-        "_0816F674: .4byte gSprites\n\t"
-        "_0816F678: .4byte SpriteCB_WaterDrop + 1\n\t"
-        "_0816F67C:\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _0816F7A4\n\t"
-        "_0816F684:\n\t"
-        "	str r1, [r0]\n\t"
-        "	str r7, [sp, #0x10]\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	mov sl, r2\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _0816F7A8\n\t"
-        "	mov r1, sl\n\t"
-        "	mov r2, r8\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r5, _0816F7AC\n\t"
-        "	lsls r4, r7, #4\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r4, r5\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1, #0x10]\n\t"
-        "	strh r1, [r0, #0x3c]\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r2, #1\n\t"
-        "	mov sb, r2\n\t"
-        "	strh r2, [r0, #0x30]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	movs r2, #3\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #1]\n\t"
-        "	mov r2, sb\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	ands r2, r1\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldrb r3, [r0, #3]\n\t"
-        "	movs r6, #0x3f\n\t"
-        "	rsbs r6, r6, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	ands r1, r3\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #3]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CalcCenterToCornerVec\n\t"
-        "	ldr r2, _0816F7B0\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	ldr r0, _0816F7B4\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r0, _0816F7A8\n\t"
-        "	mov r1, sl\n\t"
-        "	mov r2, r8\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r4, r7, #4\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r5, r4, r5\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1, #0x10]\n\t"
-        "	strh r1, [r5, #0x3c]\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r2, #2\n\t"
-        "	mov r8, r2\n\t"
-        "	strh r2, [r5, #0x30]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	movs r1, #3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r2, #0x1f\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldrb r1, [r5, #3]\n\t"
-        "	ands r6, r1\n\t"
-        "	orrs r6, r0\n\t"
-        "	strb r6, [r5, #3]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CalcCenterToCornerVec\n\t"
-        "	ldr r0, _0816F7B0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r1, _0816F7B4\n\t"
-        "	str r1, [r4]\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r5, [sp, #8]\n\t"
-        "	adds r5, #0x20\n\t"
-        "	lsls r4, r5, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	str r4, [sp]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	lsls r5, r5, #0x11\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	str r5, [sp]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F7A4: .4byte SpriteCB_WaterDropFall + 1\n\t"
-        "_0816F7A8: .4byte sSpriteTemplate_WaterDrop\n\t"
-        "_0816F7AC: .4byte gSprites\n\t"
-        "_0816F7B0: .4byte gSprites + 0x1c\n\t"
-        "_0816F7B4: .4byte sub_0816F188 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+    u8 oldSpriteId;
+
+    // Create water drop reflection
+    spriteId = CreateSprite(&sSpriteTemplate_WaterDrop, x, y, 1);
+    gSprites[spriteId].data[0] = 0;
+    gSprites[spriteId].data[7] = 0;
+    gSprites[spriteId].data[1] = d;
+    gSprites[spriteId].data[2] = c;
+    gSprites[spriteId].data[3] = c;
+    gSprites[spriteId].data[5] = e;
+    gSprites[spriteId].data[6] = c;
+    gSprites[spriteId].oam.affineMode = ST_OAM_AFFINE_DOUBLE;
+    gSprites[spriteId].oam.matrixNum = d;
+    CalcCenterToCornerVec(&gSprites[spriteId], SPRITE_SHAPE(32x32), SPRITE_SIZE(32x32), ST_OAM_AFFINE_ERASE);
+    StartSpriteAnim(&gSprites[spriteId], DROP_ANIM_REFLECTION);
+    if (!fallImmediately)
+        gSprites[spriteId].callback = SpriteCB_WaterDrop; // Do full anim, for 1st drop that slides along the leaf
+    else
+        gSprites[spriteId].callback = SpriteCB_WaterDropShort; // Skip to drop falling into the water, for 2nd and 3rd drops
+    oldSpriteId = spriteId;
+
+    // Create water drop upper half
+    // Implicitly anim number 0, DROP_ANIM_UPPER_HALF
+    spriteId = CreateSprite(&sSpriteTemplate_WaterDrop, x, y, 1);
+    gSprites[spriteId].data[7] = oldSpriteId;
+    gSprites[spriteId].data[1] = d + 1;
+    gSprites[spriteId].oam.affineMode = ST_OAM_AFFINE_DOUBLE;
+    gSprites[spriteId].oam.matrixNum = d + 1;
+    CalcCenterToCornerVec(&gSprites[spriteId], SPRITE_SHAPE(32x32), SPRITE_SIZE(32x32), ST_OAM_AFFINE_ERASE);
+    gSprites[spriteId].callback = SpriteCB_WaterDropHalf;
+
+    // Create water drop lower half
+    spriteId = CreateSprite(&sSpriteTemplate_WaterDrop, x, y, 1);
+    gSprites[spriteId].data[7] = oldSpriteId;
+    gSprites[spriteId].data[1] = d + 2;
+    StartSpriteAnim(&gSprites[spriteId], DROP_ANIM_LOWER_HALF);
+    gSprites[spriteId].oam.affineMode = ST_OAM_AFFINE_DOUBLE;
+    gSprites[spriteId].oam.matrixNum = d + 2;
+    CalcCenterToCornerVec(&gSprites[spriteId], SPRITE_SHAPE(32x32), SPRITE_SIZE(32x32), ST_OAM_AFFINE_ERASE);
+    gSprites[spriteId].callback = SpriteCB_WaterDropHalf;
+
+    SetOamMatrix(d, c + 32, 0, 0, c + 32);
+    SetOamMatrix(d + 1, c + 32, 0, 0, c + 32);
+    SetOamMatrix(d + 2, c + 32, 0, 0, 2 * (c + 32));
+
+    return oldSpriteId;
 }
 
-__attribute__((naked)) static void SpriteCB_PlayerOnBicycle(struct Sprite *sprite)
+// State is handled by Task_Scene2_BikeRide
+static void SpriteCB_PlayerOnBicycle(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _0816F846\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0816F7D0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F7D0: .4byte _0816F7D4\n\t"
-        "_0816F7D4:\n\t"
-        "	.4byte _0816F7E8\n\t"
-        "	.4byte _0816F7F6\n\t"
-        "	.4byte _0816F814\n\t"
-        "	.4byte _0816F846\n\t"
-        "	.4byte _0816F834\n\t"
-        "_0816F7E8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnimIfDifferent\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	subs r0, #1\n\t"
-        "	b _0816F844\n\t"
-        "_0816F7F6:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnimIfDifferent\n\t"
-        "	ldr r0, _0816F810\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816F88E\n\t"
-        "	ldrh r0, [r4, #0x20]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _0816F844\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F810: .4byte gIntroFrameCounter\n\t"
-        "_0816F814:\n\t"
-        "	ldrh r2, [r4, #0x20]\n\t"
-        "	movs r1, #0x20\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x78\n\t"
-        "	ble _0816F82A\n\t"
-        "	ldr r0, _0816F830\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816F852\n\t"
-        "_0816F82A:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	b _0816F844\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F830: .4byte gIntroFrameCounter\n\t"
-        "_0816F834:\n\t"
-        "	ldrh r2, [r4, #0x20]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _0816F846\n\t"
-        "	subs r0, r2, #2\n\t"
-        "_0816F844:\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "_0816F846:\n\t"
-        "	ldr r0, _0816F860\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816F88E\n\t"
-        "_0816F852:\n\t"
-        "	movs r1, #0x26\n\t"
-        "	ldrsh r5, [r4, r1]\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0816F864\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	b _0816F88E\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F860: .4byte gIntroFrameCounter\n\t"
-        "_0816F864:\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0816F88C\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _0816F87A\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0816F882\n\t"
-        "	b _0816F88E\n\t"
-        "_0816F87A:\n\t"
-        "	cmp r1, #3\n\t"
-        "	bgt _0816F88E\n\t"
-        "	strh r5, [r4, #0x26]\n\t"
-        "	b _0816F88E\n\t"
-        "_0816F882:\n\t"
-        "	ldr r0, _0816F888\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	b _0816F88E\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F888: .4byte 0x0000FFFF\n\t"
-        "_0816F88C:\n\t"
-        "	strh r1, [r4, #0x26]\n\t"
-        "_0816F88E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    // Adjust x position
+    switch (sprite->sState)
+    {
+    case 0:
+        // Move forwards
+        StartSpriteAnimIfDifferent(sprite, 0);
+        sprite->x--;
+        break;
+    case 1:
+        // Drift backwards slowly
+        StartSpriteAnimIfDifferent(sprite, 0);
+        if (gIntroFrameCounter & 7)
+            return;
+        sprite->x++;
+        break;
+    case 2:
+        // Move backwards
+        if (sprite->x <= 120 || gIntroFrameCounter & 7)
+            sprite->x++;
+        break;
+    case 3:
+        // Bike in place
+        break;
+    case 4:
+        // Exit to the left
+        if (sprite->x > -32)
+            sprite->x -= 2;
+        break;
+    }
+
+    if (gIntroFrameCounter & 7)
+        return;
+
+    // Adjust y position
+    if (sprite->y2 != 0)
+    {
+        // Return to neutral after wobble
+        sprite->y2 = 0;
+    }
+    else
+    {
+        // Random wobble on y axis
+        switch (Random() & 3)
+        {
+        case 0:
+            sprite->y2 = -1;
+            break;
+        case 1:
+            sprite->y2 = 1;
+            break;
+        case 2:
+        case 3:
+            sprite->y2 = 0;
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void SpriteCB_IntroGraphicsFlygon(void)
+#define sSinIdx data[1]
+
+// Movement is started by setting state to 1 in Task_Scene2_BikeRide
+static void SpriteCB_Flygon(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816F8AE\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _0816F8F6\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0816F8CE\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0816F8E8\n\t"
-        "	b _0816F8F6\n\t"
-        "_0816F8AE:\n\t"
-        "	movs r2, #0x24\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816F8C4\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _0816F8C8\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	adds r0, #8\n\t"
-        "	b _0816F8F4\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F8C4: .4byte SPECIAL_ScriptCheckFreePokemonStorageSpace\n\t"
-        "_0816F8C8:\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	b _0816F8F6\n\t"
-        "_0816F8CE:\n\t"
-        "	movs r1, #0x24\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r0, #0x78\n\t"
-        "	ble _0816F8E2\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	subs r0, #1\n\t"
-        "	b _0816F8F4\n\t"
-        "_0816F8E2:\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	b _0816F8F6\n\t"
-        "_0816F8E8:\n\t"
-        "	ldrh r1, [r4, #0x24]\n\t"
-        "	movs r2, #0x24\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0816F8F6\n\t"
-        "	subs r0, r1, #2\n\t"
-        "_0816F8F4:\n\t"
-        "	strh r0, [r4, #0x24]\n\t"
-        "_0816F8F6:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #8\n\t"
-        "	bl Sin\n\t"
-        "	ldr r1, _0816F918\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816F918: .4byte sFlygonYOffset\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sprite->sState)
+    {
+    case 0:
+        break;
+    case 1:
+        if (sprite->x2 + sprite->x < DISPLAY_WIDTH + 64)
+            sprite->x2 += 8;
+        else
+            sprite->sState = 2;
+        break;
+    case 2:
+        if (sprite->x2 + sprite->x > 120)
+            sprite->x2 -= 1;
+        else
+            sprite->sState = 3;
+        break;
+    case 3:
+        if (sprite->x2 > 0)
+            sprite->x2 -= 2;
+        break;
+    }
+    sprite->y2 = Sin((u8)sprite->sSinIdx, 8) - sFlygonYOffset;
+    sprite->sSinIdx += 4;
 }
 
-__attribute__((naked)) static void SpriteCB_LogoLetter(struct Sprite *sprite)
+#undef sSinIdx
+
+#define sTimer      data[1]
+#define sLetterId   data[2]
+#define sColorDelay data[3]
+#define sLetterX    data[3] // Re-used
+
+#define COLOR_CHANGES 9 // Number of stages for changing the letter color
+
+// For the letters in "Game Freak"
+// Also intended for the letters in "Presents", which is never shown
+static __attribute__((naked)) void SpriteCB_LogoLetter(struct Sprite *sprite)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -7392,505 +4098,165 @@ __attribute__((naked)) static void SpriteCB_LogoLetter(struct Sprite *sprite)
     );
 }
 
-__attribute__((naked)) static void SpriteCB_GameFreakLogo(struct Sprite *sprite)
+static void SpriteCB_GameFreakLogo(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816FB74\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0816FB52\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816FB58\n\t"
-        "	b _0816FBA8\n\t"
-        "_0816FB52:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0816FB94\n\t"
-        "	b _0816FBA8\n\t"
-        "_0816FB58:\n\t"
-        "	ldr r0, _0816FB70\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	bne _0816FBA8\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r2]\n\t"
-        "	b _0816FB88\n\t"
-        "	.align 2, 0\n\t"
-        "_0816FB70: .4byte gIntroFrameCounter\n\t"
-        "_0816FB74:\n\t"
-        "	ldr r0, _0816FB90\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x88\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816FBA8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "_0816FB88:\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	b _0816FBA8\n\t"
-        "	.align 2, 0\n\t"
-        "_0816FB90: .4byte gIntroFrameCounter\n\t"
-        "_0816FB94:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816FBA8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "_0816FBA8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch(sprite->sState)
+    {
+    case 0:
+        if (gIntroFrameCounter == TIMER_LOGO_APPEAR)
+        {
+            sprite->invisible = FALSE;
+            sprite->sState++;
+        }
+        break;
+    case 1:
+        if (gIntroFrameCounter == TIMER_LOGO_DISAPPEAR)
+        {
+            // Start the grow disappearance animation
+            StartSpriteAffineAnim(sprite, 3);
+            sprite->sState++;
+        }
+        break;
+    case 2:
+        if (sprite->affineAnimEnded)
+            DestroySprite(sprite);
+        break;
+    }
 }
 
-__attribute__((naked)) void CreatePart1Animations(void)
+static u8 CreateGameFreakLogoSprites(s16 x, s16 y, s16 unused)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r7, #0\n\t"
-        "_0816FBCA:\n\t"
-        "	lsls r5, r7, #2\n\t"
-        "	ldr r0, _0816FCBC\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	lsls r2, r3, #0x10\n\t"
-        "	asrs r0, r2, #0x10\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r3, _0816FCC0\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r0, _0816FCC4\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r4, r6, #4\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	ldr r0, _0816FCC8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r4, #0x2e]\n\t"
-        "	ldr r0, _0816FCCC\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	strh r7, [r4, #0x32]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #4\n\t"
-        "	mov sl, r2\n\t"
-        "	mov r3, sl\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r1, #0xc\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r2, sb\n\t"
-        "	ands r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	movs r3, #0x3f\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	mov r8, r3\n\t"
-        "	mov r2, r8\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	ldr r3, _0816FCBC\n\t"
-        "	adds r5, r5, r3\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	cmp r7, #8\n\t"
-        "	bls _0816FBCA\n\t"
-        "	ldr r0, _0816FCD0\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	subs r2, #6\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	movs r1, #0x78\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0816FCC8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0, #0x2e]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	mov r3, sl\n\t"
-        "	orrs r1, r3\n\t"
-        "	strb r1, [r2]\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	adds r2, #0xc\n\t"
-        "	mov r1, sb\n\t"
-        "	ands r2, r1\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldrb r1, [r0, #3]\n\t"
-        "	mov r3, r8\n\t"
-        "	ands r1, r3\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #3]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAffineAnim\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0816FCBC: .4byte sGameFreakLetterData\n\t"
-        "_0816FCC0: .4byte 0xFFFC0000\n\t"
-        "_0816FCC4: .4byte sSpriteTemplate_GameFreakLetter\n\t"
-        "_0816FCC8: .4byte gSprites\n\t"
-        "_0816FCCC: .4byte sGameFreakLetterStartDelays\n\t"
-        "_0816FCD0: .4byte sSpriteTemplate_GameFreakLogo\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u8 spriteId;
+
+    // Create "Game Freak" letters
+    for (i = 0; i < NUM_GF_LETTERS; i++)
+    {
+        spriteId = CreateSprite(&sSpriteTemplate_GameFreakLetter, sGameFreakLetterData[i][1] + x, y - 4, 0);
+        gSprites[spriteId].sState = 0;
+        gSprites[spriteId].sTimer = sGameFreakLetterStartDelays[i];
+        gSprites[spriteId].sLetterId = i;
+        gSprites[spriteId].invisible = TRUE;
+        gSprites[spriteId].oam.matrixNum = i + 12;
+        StartSpriteAnim(&gSprites[spriteId], sGameFreakLetterData[i][0]);
+        StartSpriteAffineAnim(&gSprites[spriteId], 0);
+    }
+
+    // Create Game Freak logo
+    spriteId = CreateSprite(&sSpriteTemplate_GameFreakLogo, 120, y - 6, 0);
+    gSprites[spriteId].sState = 0;
+    gSprites[spriteId].invisible = TRUE;
+    gSprites[spriteId].oam.matrixNum = i + 12;
+    StartSpriteAffineAnim(&gSprites[spriteId], 1);
+
+    return spriteId;
 }
 
-__attribute__((naked)) static void SpriteCB_FlygonSilhouette(struct Sprite *sprite)
+#undef sTimer
+#undef sLetterId
+#undef sColorDelay
+#undef sLetterX
+#undef COLOR_CHANGES
+
+#define sScale   data[1]
+#define sRot     data[2]
+#define sPos     data[3]
+#define sTimer   data[7]
+
+static void SpriteCB_FlygonSilhouette(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrh r0, [r4, #0x3c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x3c]\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816FD40\n\t"
-        "	ldr r2, _0816FD90\n\t"
-        "	ldrh r1, [r4, #0x32]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	adds r1, #0x40\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x17\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r2, [r4, r1]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bge _0816FD10\n\t"
-        "	adds r0, #0xff\n\t"
-        "_0816FD10:\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r0, r3, #0x10\n\t"
-        "	asrs r3, r0, #0x10\n\t"
-        "	rsbs r0, r3, #0\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816FD22\n\t"
-        "	adds r0, #0xff\n\t"
-        "_0816FD22:\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0816FD30\n\t"
-        "	adds r0, #0xff\n\t"
-        "_0816FD30:\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetOamMatrix\n\t"
-        "_0816FD40:\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816FD94\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _0816FD50\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0816FDF6\n\t"
-        "_0816FD50:\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	movs r1, #3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	ldrb r1, [r4, #3]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #3\n\t"
-        "	bl CalcCenterToCornerVec\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	strh r1, [r4, #0x32]\n\t"
-        "	strh r1, [r4, #0x34]\n\t"
-        "	b _0816FE30\n\t"
-        "	.align 2, 0\n\t"
-        "_0816FD90: .4byte gSineTable\n\t"
-        "_0816FD94:\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x8c\n\t"
-        "	bl Sin\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r4, #0x24]\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x78\n\t"
-        "	bl Sin\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #7\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	adds r0, #3\n\t"
-        "	strh r0, [r4, #0x34]\n\t"
-        "	movs r1, #0x20\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r2, #0x24\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _0816FE30\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	movs r1, #0xc\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "	movs r0, #0x28\n\t"
-        "	strh r0, [r4, #0x22]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	b _0816FE2E\n\t"
-        "_0816FDF6:\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x22\n\t"
-        "	bl Sin\n\t"
-        "	strh r0, [r4, #0x24]\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	bl Cos\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #2\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r1, #5\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816FE30\n\t"
-        "	ldrh r0, [r4, #0x34]\n\t"
-        "	adds r0, #1\n\t"
-        "_0816FE2E:\n\t"
-        "	strh r0, [r4, #0x34]\n\t"
-        "_0816FE30:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    sprite->sTimer++;
+
+    if (sprite->sState != 0)
+    {
+        s16 sin;
+        s16 cos;
+
+        s16 a, b, c, d;
+        // Determines rotation of the sprite
+        sin = gSineTable[(u8)sprite->sRot];
+        cos = gSineTable[(u8)(sprite->sRot + 64)];
+        // Converts rotation and scale into the OAM matrix
+        d = Q_8_8_TO_INT( cos * sprite->sScale);
+        c = Q_8_8_TO_INT(-sin * sprite->sScale);
+        b = Q_8_8_TO_INT( sin * sprite->sScale);
+        a = Q_8_8_TO_INT( cos * sprite->sScale);
+
+        SetOamMatrix(1, a, b, c, d);
+    }
+
+    switch (sprite->sState)
+    {
+    case 0:
+    default:
+        sprite->oam.affineMode = ST_OAM_AFFINE_DOUBLE;
+        sprite->oam.matrixNum = 1;
+        CalcCenterToCornerVec(sprite, SPRITE_SHAPE(64x32), SPRITE_SIZE(64x32), ST_OAM_AFFINE_DOUBLE);
+        sprite->invisible = FALSE;
+        sprite->sState = 1;
+        sprite->sScale = 128;
+        sprite->sRot = 0;
+        sprite->sPos = 0;
+        break;
+    case 1:
+        sprite->x2 = -Sin((u8)sprite->sPos, 140);
+        sprite->y2 = -Sin((u8)sprite->sPos, 120);
+        sprite->sScale += 7;
+        sprite->sPos += 3;
+        if (sprite->x + sprite->x2 <= -16)
+        {
+            sprite->oam.priority = 3;
+            sprite->sState++;
+            sprite->x = 20;
+            sprite->y = 40;
+            sprite->sScale = 512;
+            sprite->sRot = 0;
+            sprite->sPos = 16;
+        }
+        break;
+    case 2:
+        sprite->x2 = Sin((u8)sprite->sPos, 34);
+        sprite->y2 = -Cos((u8)sprite->sPos, 60);
+        sprite->sScale += 2;
+        if (sprite->sTimer % 5 == 0)
+            sprite->sPos++;
+        break;
+    }
 }
 
-__attribute__((naked)) static void SpriteCB_RayquazaOrb(struct Sprite *sprite)
+#undef sScale
+#undef sRot
+#undef sPos
+#undef sTimer
+
+static void SpriteCB_RayquazaOrb(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816FE4E\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #0x3e\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816FE86\n\t"
-        "_0816FE4E:\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #0x3e\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	movs r1, #3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	ldrb r1, [r5, #3]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x24\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r5, #3]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #3\n\t"
-        "	bl CalcCenterToCornerVec\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #0x30]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #0x2e]\n\t"
-        "_0816FE86:\n\t"
-        "	ldrh r0, [r5, #0x3c]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #0x3c]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816FE9E\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _0816FEB6\n\t"
-        "_0816FE9E:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r4]\n\t"
-        "	ldrh r1, [r5, #0x30]\n\t"
-        "	movs r2, #0x30\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	cmp r0, #0x3f\n\t"
-        "	bgt _0816FEB6\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r5, #0x30]\n\t"
-        "_0816FEB6:\n\t"
-        "	ldr r1, _0816FEEC\n\t"
-        "	ldrh r0, [r5, #0x30]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	lsrs r1, r0, #0x1f\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816FEEC: .4byte gSineTable\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 foo;
+    switch (sprite->sState)
+    {
+    case 0:
+    default:
+        sprite->invisible = FALSE;
+        sprite->oam.affineMode = ST_OAM_AFFINE_DOUBLE;
+        sprite->oam.matrixNum = 18;
+        CalcCenterToCornerVec(sprite, SPRITE_SHAPE(64x64), SPRITE_SIZE(64x64), ST_OAM_AFFINE_DOUBLE);
+        sprite->data[1] = 0;
+        sprite->sState = 1;
+        //fall through
+    case 1:
+        sprite->data[7]++;
+        if (sprite->data[7] & 1)
+        {
+            sprite->invisible = TRUE;
+        }
+        else
+        {
+            sprite->invisible = FALSE;
+            if (sprite->data[1] < 64)
+                sprite->data[1]++;
+        }
+        foo = 256 - gSineTable[(u8)sprite->data[1]] / 2;
+        SetOamMatrix(18, foo, 0, 0, foo);
+        break;
+    }
 }

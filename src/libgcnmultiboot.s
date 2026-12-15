@@ -19,8 +19,8 @@ _0828D306:
 	pop {r4, pc}
 	thumb_func_end GameCubeMultiBoot_Hash
 
-	thumb_func_start sGameCubeMultiBoot_Main
-sGameCubeMultiBoot_Main: @ 0x0828D30C
+	thumb_func_start GameCubeMultiBoot_Main
+GameCubeMultiBoot_Main: @ 0x0828D30C
 	ldr r1, [r0, #0x28]
 	cmp r1, #0
 	beq _0828D332
@@ -157,7 +157,7 @@ _0828D3FE:
 _0828D400: .4byte 0x0000A1C1
 _0828D404: .4byte 0x6177614B
 _0828D408: .4byte 0x08000004
-	thumb_func_end sGameCubeMultiBoot_Main
+	thumb_func_end GameCubeMultiBoot_Main
 
 	thumb_func_start GameCubeMultiBoot_ExecuteProgram
 GameCubeMultiBoot_ExecuteProgram: @ 0x0828D40C
