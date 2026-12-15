@@ -181,24 +181,18 @@ struct NamingScreenData
 
 EWRAM_DATA static struct NamingScreenData *sNamingScreen = NULL;
 
-enum
-{
-    PAGE_MAPPING_BOX_OR_MON,
-    PAGE_MAPPING_PLAYER_OR_WALDA,
-    PAGE_MAPPING_COUNT,
-};
-const u32 gNamingScreenBackButton_Gfx[] = INCGFX_U32("graphics/naming_screen/back_button.png", ".4bpp");
-const u32 gNamingScreenInputArrow_Gfx[] = INCGFX_U32("graphics/naming_screen/input_arrow.png", ".4bpp");
-const u32 gNamingScreenOKButton_Gfx[] = INCGFX_U32("graphics/naming_screen/ok_button.png", ".4bpp");
-const u32 gNamingScreenUnderscore_Gfx[] = INCGFX_U32("graphics/naming_screen/underscore.png", ".4bpp");
-const u32 gNamingScreenPageSwapFrame_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_frame.png", ".4bpp");
-const u32 gNamingScreenPageSwapButton_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_button.png", ".4bpp");
-const u32 gNamingScreenPageSwapHiragana_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_hiragana.png", ".4bpp");
-const u32 gNamingScreenPageSwapKatakana_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_katakana.png", ".4bpp");
-const u32 gNamingScreenPageSwapAlphabet_Gfx[] = INCGFX_U32("graphics/naming_screen/page_swap_alphabet.png", ".4bpp");
-const u32 gNamingScreenCursor_Gfx[] = INCGFX_U32("graphics/naming_screen/cursor.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
-const u32 gNamingScreenCursorSquished_Gfx[] = INCGFX_U32("graphics/naming_screen/cursor_squished.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
-const u32 gNamingScreenCursorFilled_Gfx[] = INCGFX_U32("graphics/naming_screen/cursor_filled.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
+const u32 gNamingScreenBackButton_Gfx[]          = INCGFX_U32("graphics/naming_screen/back_button.png", ".4bpp");
+const u32 gNamingScreenInputArrow_Gfx[]          = INCGFX_U32("graphics/naming_screen/input_arrow.png", ".4bpp");
+const u32 gNamingScreenOKButton_Gfx[]            = INCGFX_U32("graphics/naming_screen/ok_button.png", ".4bpp");
+const u32 gNamingScreenUnderscore_Gfx[]          = INCGFX_U32("graphics/naming_screen/underscore.png", ".4bpp");
+const u32 gNamingScreenPageSwapFrame_Gfx[]       = INCGFX_U32("graphics/naming_screen/page_swap_frame.png", ".4bpp");
+const u32 gNamingScreenPageSwapButton_Gfx[]      = INCGFX_U32("graphics/naming_screen/page_swap_button.png", ".4bpp");
+const u32 gNamingScreenPageSwapHiragana_Gfx[]    = INCGFX_U32("graphics/naming_screen/page_swap_hiragana.png", ".4bpp");
+const u32 gNamingScreenPageSwapKatakana_Gfx[]    = INCGFX_U32("graphics/naming_screen/page_swap_katakana.png", ".4bpp");
+const u32 gNamingScreenPageSwapAlphabet_Gfx[]    = INCGFX_U32("graphics/naming_screen/page_swap_alphabet.png", ".4bpp");
+const u32 gNamingScreenCursor_Gfx[]              = INCGFX_U32("graphics/naming_screen/cursor.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
+const u32 gNamingScreenCursorSquished_Gfx[]      = INCGFX_U32("graphics/naming_screen/cursor_squished.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
+const u32 gNamingScreenCursorFilled_Gfx[]        = INCGFX_U32("graphics/naming_screen/cursor_filled.png", ".4bpp", "-num_tiles 4 -Wnum_tiles");
 
 // JP: Existing unreferenced zero data; its original purpose is not established.
 static const u8 sNamingScreenSpritePadding[0x20] = {0};
@@ -207,7 +201,8 @@ static const u8 sPCIconOn_Gfx[] = INCGFX_U8("graphics/naming_screen/pc_icon_on.p
 static const u16 sKeyboard_Pal[] = INCGFX_U16("graphics/naming_screen/keyboard.pal", ".gbapal");
 static const u16 sRival_Pal[] = INCGFX_U16("graphics/naming_screen/rival.pal", ".gbapal"); // Unused, leftover from FRLG rival
 
-const u16 gNamingScreenMenu_Pal[6][16] = {
+const u16 gNamingScreenMenu_Pal[6][16] =
+{
     INCGFX_U16("graphics/naming_screen/menu.pal", ".gbapal"),
     INCGFX_U16("graphics/naming_screen/page_swap_hiragana.pal", ".gbapal"),
     INCGFX_U16("graphics/naming_screen/page_swap_katakana.pal", ".gbapal"),
@@ -215,14 +210,14 @@ const u16 gNamingScreenMenu_Pal[6][16] = {
     INCGFX_U16("graphics/naming_screen/buttons.pal", ".gbapal"),
     INCGFX_U16("graphics/naming_screen/cursor.pal", ".gbapal"),
 };
-const u32 gNamingScreenMenu_Gfx[] = INCGFX_U32("graphics/naming_screen/menu.png", ".4bpp.lz");
+const u32 gNamingScreenMenu_Gfx[]                = INCGFX_U32("graphics/naming_screen/menu.png", ".4bpp.lz");
 
 // JP: Existing unreferenced zero data; its original purpose is not established.
 static const u8 sUnusedNamingScreenMenuData[52] = {0};
-const u32 gNamingScreenBackground_Tilemap[] = INCGFX_U32("graphics/naming_screen/background.bin", ".lz");
-const u32 gNamingScreenKeyboardHiragana_Tilemap[] = INCGFX_U32("graphics/naming_screen/keyboard_hiragana.bin", ".lz");
-const u32 gNamingScreenKeyboardKatakana_Tilemap[] = INCGFX_U32("graphics/naming_screen/keyboard_katakana.bin", ".lz");
-const u32 gNamingScreenKeyboardAlphabet_Tilemap[] = INCGFX_U32("graphics/naming_screen/keyboard_alphabet.bin", ".lz");
+const u32 gNamingScreenBackground_Tilemap[]      = INCGFX_U32("graphics/naming_screen/background.bin", ".lz");
+const u32 gNamingScreenKeyboardHiragana_Tilemap[]= INCGFX_U32("graphics/naming_screen/keyboard_hiragana.bin", ".lz");
+const u32 gNamingScreenKeyboardKatakana_Tilemap[]= INCGFX_U32("graphics/naming_screen/keyboard_katakana.bin", ".lz");
+const u32 gNamingScreenKeyboardAlphabet_Tilemap[]= INCGFX_U32("graphics/naming_screen/keyboard_alphabet.bin", ".lz");
 
 static const u8 *const sTransferredToPCMessages[] =
 {
@@ -233,32 +228,28 @@ static const u8 *const sTransferredToPCMessages[] =
 };
 
 const u8 gText_YourName[] = _("あなた　の　なまえは？");
-
 const u8 gText_BoxName[] = _("ボックス　の　なまえは？");
-
 const u8 gText_PkmnsNickname[] = _("{STR_VAR_1}　の　ニックネームは？");
-
 const u8 gText_TellHimTheWords[] = _("おじさんに　ことばを　おしえよう");
-
 const u8 gText_NamingScreenInstructions[] = _("{DPAD_NONE}いどう　　{R_BUTTON}{JP_DAKUTEN}{JP_HANDAKUTEN}{JP_BIG}{JP_SMALL}　　{A_BUTTON}けってい　{B_BUTTON}もどる　");
 
 static const u8 sText_AlphabetUpperLower[] = _("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!");
-const u8 gText_NamingScreenKeyboard_Katakana1[20] = _("アイウエオ　ナニヌネノ　ヤユヨ！？　　");
-const u8 gText_NamingScreenKeyboard_Katakana2[20] = __(
+const u8 gText_NamingScreenKeyboard_Katakana1[KBCOL_COUNT + 1] = _("アイウエオ　ナニヌネノ　ヤユヨ！？　　");
+const u8 gText_NamingScreenKeyboard_Katakana2[KBCOL_COUNT + 1] = __(
     "カキクケコ　ハヒフヘホ　ワヲン　$\n"
     "　$");
-const u8 gText_NamingScreenKeyboard_Katakana3[20] = _("サシスセソ　マミムメモ　ャュョッー　　");
-const u8 gText_NamingScreenKeyboard_Katakana4[20] = _("タチツテト　ラリルレロ　ァィゥェォ　　");
-const u8 gText_NamingScreenKeyboard_Hiragana1[20] = _("あいうえお　なにぬねの　やゆよ！？　　");
-const u8 gText_NamingScreenKeyboard_Hiragana2[20] = __(
+const u8 gText_NamingScreenKeyboard_Katakana3[KBCOL_COUNT + 1] = _("サシスセソ　マミムメモ　ャュョッー　　");
+const u8 gText_NamingScreenKeyboard_Katakana4[KBCOL_COUNT + 1] = _("タチツテト　ラリルレロ　ァィゥェォ　　");
+const u8 gText_NamingScreenKeyboard_Hiragana1[KBCOL_COUNT + 1] = _("あいうえお　なにぬねの　やゆよ！？　　");
+const u8 gText_NamingScreenKeyboard_Hiragana2[KBCOL_COUNT + 1] = __(
     "かきくけこ　はひふへほ　わをん　$\n"
     "　$");
-const u8 gText_NamingScreenKeyboard_Hiragana3[20] = _("さしすせそ　まみむめも　ゃゅょっー　　");
-const u8 gText_NamingScreenKeyboard_Hiragana4[20] = _("たちつてと　らりるれろ　ぁぃぅぇぉ　　");
-const u8 gText_NamingScreenKeyboard_LatinUpper1[20] = _("ABCDEFGHIJKLMNOPQRS");
-const u8 gText_NamingScreenKeyboard_LatinUpper2[20] = _("TUVWXYZ　0123456789　");
-const u8 gText_NamingScreenKeyboard_LatinLower1[20] = _("abcdefghijklmnopqrs");
-const u8 gText_NamingScreenKeyboard_LatinLower2[20] = _("tuvwxyz　.·…“”‘’/♂♀　");
+const u8 gText_NamingScreenKeyboard_Hiragana3[KBCOL_COUNT + 1] = _("さしすせそ　まみむめも　ゃゅょっー　　");
+const u8 gText_NamingScreenKeyboard_Hiragana4[KBCOL_COUNT + 1] = _("たちつてと　らりるれろ　ぁぃぅぇぉ　　");
+const u8 gText_NamingScreenKeyboard_LatinUpper1[KBCOL_COUNT + 1] = _("ABCDEFGHIJKLMNOPQRS");
+const u8 gText_NamingScreenKeyboard_LatinUpper2[KBCOL_COUNT + 1] = _("TUVWXYZ　0123456789　");
+const u8 gText_NamingScreenKeyboard_LatinLower1[KBCOL_COUNT + 1] = _("abcdefghijklmnopqrs");
+const u8 gText_NamingScreenKeyboard_LatinLower2[KBCOL_COUNT + 1] = _("tuvwxyz　.·…“”‘’/♂♀　");
 
 static const u8 sText_TransferredToPC[] = _("{STR_VAR_1}は　パソコンへ　てんそうされた！");
 
@@ -296,7 +287,7 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .bg = 1,
         .tilemapLeft = 3,
         .tilemapTop = 10,
-        .width = 19,
+        .width = KBCOL_COUNT,
         .height = 8,
         .paletteNum = 10,
         .baseBlock = 0x030,
@@ -305,7 +296,7 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .bg = 2,
         .tilemapLeft = 3,
         .tilemapTop = 10,
-        .width = 19,
+        .width = KBCOL_COUNT,
         .height = 8,
         .paletteNum = 10,
         .baseBlock = 0x0C8,
@@ -337,25 +328,7 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .paletteNum = 11,
         .baseBlock = 0x074,
     },
-    DUMMY_WIN_TEMPLATE,
-};
-
-static const u8 sPageToNextGfxId[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
-{
-    [PAGE_MAPPING_BOX_OR_MON] = { PAGE_SWAP_HIRAGANA, PAGE_SWAP_ALPHABET, PAGE_SWAP_KATAKANA },
-    [PAGE_MAPPING_PLAYER_OR_WALDA] = { PAGE_SWAP_HIRAGANA, PAGE_SWAP_KATAKANA, PAGE_SWAP_ALPHABET },
-};
-
-static const u8 sPageToNextKeyboardId[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
-{
-    [PAGE_MAPPING_BOX_OR_MON] = { KEYBOARD_HIRAGANA, KEYBOARD_ALPHABET, KEYBOARD_KATAKANA },
-    [PAGE_MAPPING_PLAYER_OR_WALDA] = { KEYBOARD_HIRAGANA, KEYBOARD_KATAKANA, KEYBOARD_ALPHABET },
-};
-
-static const u8 sPageToKeyboardId[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
-{
-    [PAGE_MAPPING_BOX_OR_MON] = { KEYBOARD_KATAKANA, KEYBOARD_HIRAGANA, KEYBOARD_ALPHABET },
-    [PAGE_MAPPING_PLAYER_OR_WALDA] = { KEYBOARD_ALPHABET, KEYBOARD_HIRAGANA, KEYBOARD_KATAKANA },
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct NamingScreenTemplate *const sNamingScreenTemplates[];
@@ -378,14 +351,9 @@ static const struct SpritePalette sSpritePalettes[];
 
 static void CB2_LoadNamingScreen(void);
 static void NamingScreen_Init(void);
-static void SetSpritesVisible(void);
 static void NamingScreen_InitBGs(void);
 static void CreateNamingScreenTask(void);
 static void Task_NamingScreen(u8 taskId);
-static int GetKeyboardPageMapping(void);
-static u8 PageToNextGfxId(u8 page);
-static u8 CurrentPageToNextKeyboardId(void);
-static u8 CurrentPageToKeyboardId(void);
 static bool8 MainState_FadeIn(void);
 static bool8 MainState_WaitFadeIn(void);
 static bool8 MainState_HandleInput(void);
@@ -400,84 +368,39 @@ static bool8 MainState_WaitPageSwap(void);
 static void StartPageSwapAnim(void);
 static void Task_HandlePageSwapAnim(u8);
 static bool8 IsPageSwapAnimNotInProgress(void);
-static bool8 PageSwapAnimState_Init(struct Task *task);
-static bool8 PageSwapAnimState_1(struct Task *task);
-static bool8 PageSwapAnimState_2(struct Task *task);
-static bool8 PageSwapAnimState_Done(struct Task *task);
-static void CreateButtonFlashTask(void);
 static void TryStartButtonFlash(u8, bool8, bool8);
 static void Task_UpdateButtonFlash(u8);
 static u16 GetButtonPalOffset(u8);
 static void RestoreButtonColor(u8);
 static void StartButtonFlash(struct Task *, u8, bool8);
-static void SpriteCB_Cursor(struct Sprite *sprite);
-static void SpriteCB_InputArrow(struct Sprite *sprite);
-static void SpriteCB_Underscore(struct Sprite *sprite);
 static void CreateSprites(void);
 static void CreateCursorSprite(void);
 static void SetCursorPos(s16, s16);
 static void GetCursorPos(s16 *x, s16 *y);
 static void MoveCursorToOKButton(void);
-static void SetCursorInvisibility(bool8 invisible);
+static void SetCursorInvisibility(u8);
 static void SetCursorFlashing(bool8);
-static void SquishCursor(void);
-static bool8 IsCursorAnimFinished(void);
-static u8 GetKeyRoleAtCursorPos(void);
+static u8 IsCursorAnimFinished(void);
 static void CreatePageSwapButtonSprites(void);
 static void StartPageSwapButtonAnim(void);
-static void SpriteCB_PageSwap(struct Sprite *sprite);
-static bool8 PageSwapSprite_Init(struct Sprite *sprite);
-static bool8 PageSwapSprite_Idle(struct Sprite *sprite);
-static bool8 PageSwapSprite_SlideOff(struct Sprite *sprite);
-static bool8 PageSwapSprite_SlideOn(struct Sprite *sprite);
 static void SetPageSwapButtonGfx(u8, struct Sprite *, struct Sprite *);
 static void CreateBackOkSprites(void);
 static void CreateTextEntrySprites(void);
 static void CreateInputTargetIcon(void);
-static void NamingScreen_NoIcon(void);
-static void NamingScreen_CreatePlayerIcon(void);
-static void NamingScreen_CreatePCIcon(void);
-static void NamingScreen_CreateMonIcon(void);
-static void NamingScreen_CreateWaldaDadIcon(void);
-static bool8 HandleKeyboardEvent(void);
-static bool8 KeyboardKeyHandler_Character(u8 input);
-static bool8 KeyboardKeyHandler_Page(u8 input);
-static bool8 KeyboardKeyHandler_Backspace(u8 input);
-static bool8 KeyboardKeyHandler_OK(u8 input);
-static bool8 SwapKeyboardPage(void);
-static void CreateInputHandlerTask(void);
+static u8 HandleKeyboardEvent(void);
+static u8 SwapKeyboardPage(void);
 static u8 GetInputEvent(void);
 static void SetInputState(u8);
-static void Task_HandleInput(u8 taskId);
-static void Input_Disabled(struct Task *task);
-static void Input_Enabled(struct Task *task);
-static void Input_Override(struct Task *task);
-static void HandleDpadMovement(struct Task *task);
-static void DrawNormalTextEntryBox(void);
-static void DrawMonTextEntryBox(void);
 static void DrawTextEntryBox(void);
-static void TryDrawGenderIcon(void);
-static void DummyGenderIcon(void);
-static void DrawGenderIcon(void);
-static u8 GetCharAtKeyboardPos(s16 x, s16 y);
 static u8 GetTextEntryPosition(void);
-static u8 GetPreviousTextCaretPosition(void);
 static void DeleteTextCharacter(void);
 static bool8 AddTextCharacter(void);
-static void TransformPreviousCharacter(void);
-static bool8 TryApplyDakuten(void);
-static bool8 TryApplyHandakuten(void);
 static void BufferCharacter(u8);
-static bool8 CanApplyDakuten(u8 ch);
-static bool8 CanApplyHandakuten(u8 ch);
-static void ApplyDakuten(u8 ch, u8 pos);
-static void ApplyHandakuten(u8 ch, u8 pos);
 static void SaveInputText(void);
 static void LoadGfx(void);
 static void CreateHelperTasks(void);
 static void LoadPalettes(void);
 static void DrawBgTilemap(u8, const void *);
-static void DrawKanaModifierKeys(u8 windowId, u8 page);
 static void DrawTextEntry(void);
 static void PrintKeyboardKeys(u8, u8);
 static void DrawKeyboardPageOnDeck(void);
@@ -488,10 +411,6 @@ static void SetVBlank(void);
 static void VBlankCB_NamingScreen(void);
 static void NamingScreen_ShowBgs(void);
 static bool8 IsWideLetter(u8);
-static void UNUSED Debug_NamingScreenPlayer(void);
-static void UNUSED Debug_NamingScreenBox(void);
-static void UNUSED Debug_NamingScreenCaughtMon(void);
-static void UNUSED Debug_NamingScreenNickname(void);
 
 void DoNamingScreen(u8 templateNum, u8 *destBuffer, u16 monSpecies, u16 monGender, u32 monPersonality, MainCallback returnCallback)
 {
@@ -778,6 +697,31 @@ static void Task_NamingScreen(u8 taskId)
         break;
     }
 }
+
+enum {
+    PAGE_MAPPING_BOX_OR_MON,
+    PAGE_MAPPING_PLAYER_OR_WALDA,
+    PAGE_MAPPING_COUNT,
+};
+
+// Which gfx/pal to load for the swap page button
+static const u8 sPageToNextGfxId[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
+{
+    [PAGE_MAPPING_BOX_OR_MON]      = { PAGE_SWAP_HIRAGANA, PAGE_SWAP_ALPHABET, PAGE_SWAP_KATAKANA },
+    [PAGE_MAPPING_PLAYER_OR_WALDA] = { PAGE_SWAP_HIRAGANA, PAGE_SWAP_KATAKANA, PAGE_SWAP_ALPHABET },
+};
+
+static const u8 sPageToNextKeyboardId[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
+{
+    [PAGE_MAPPING_BOX_OR_MON]      = { KEYBOARD_HIRAGANA, KEYBOARD_ALPHABET, KEYBOARD_KATAKANA },
+    [PAGE_MAPPING_PLAYER_OR_WALDA] = { KEYBOARD_HIRAGANA, KEYBOARD_KATAKANA, KEYBOARD_ALPHABET },
+};
+
+static const u8 sPageToKeyboardId[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
+{
+    [PAGE_MAPPING_BOX_OR_MON]      = { KEYBOARD_KATAKANA, KEYBOARD_HIRAGANA, KEYBOARD_ALPHABET },
+    [PAGE_MAPPING_PLAYER_OR_WALDA] = { KEYBOARD_ALPHABET, KEYBOARD_HIRAGANA, KEYBOARD_KATAKANA },
+};
 
 static int GetKeyboardPageMapping(void)
 {
@@ -1093,8 +1037,17 @@ static __attribute__((naked)) bool8 MainState_WaitPageSwap(void)
     );
 }
 
+//--------------------------------------------------
+// Page Swap
+//--------------------------------------------------
+
 #define tState data[0]
 #define tFrameCount data[1]
+
+static bool8 PageSwapAnimState_Init(struct Task *);
+static bool8 PageSwapAnimState_1(struct Task *);
+static bool8 PageSwapAnimState_2(struct Task *);
+static bool8 PageSwapAnimState_Done(struct Task *);
 
 static bool8 (*const sPageSwapAnimStateFuncs[])(struct Task *) =
 {
@@ -1597,6 +1550,12 @@ static u8 GetKeyRoleAtCursorPos(void)
 #undef sColor
 #undef sColorIncr
 #undef sColorDelay
+
+static bool8 PageSwapSprite_Init(struct Sprite *);
+static bool8 PageSwapSprite_Idle(struct Sprite *);
+static bool8 PageSwapSprite_SlideOff(struct Sprite *);
+static bool8 PageSwapSprite_SlideOn(struct Sprite *);
+
 #define sState          data[0]
 #define sPage           data[1]
 #define sTextSpriteId   data[6]
@@ -1835,6 +1794,16 @@ static __attribute__((naked)) void CreateTextEntrySprites(void)
     );
 }
 
+//--------------------------------------------------
+// Icon creation (the thing you're naming or giving input to)
+//--------------------------------------------------
+
+static void NamingScreen_NoIcon(void);
+static void NamingScreen_CreatePlayerIcon(void);
+static void NamingScreen_CreatePCIcon(void);
+static void NamingScreen_CreateMonIcon(void);
+static void NamingScreen_CreateWaldaDadIcon(void);
+
 static void (*const sIconFunctions[])(void) =
 {
     NamingScreen_NoIcon,
@@ -1892,12 +1861,21 @@ static void NamingScreen_CreateWaldaDadIcon(void)
     StartSpriteAnim(&gSprites[spriteId], ANIM_STD_GO_SOUTH);
 }
 
+//--------------------------------------------------
+// Keyboard handling
+//--------------------------------------------------
+
+static bool8 KeyboardKeyHandler_Character(u8);
+static bool8 KeyboardKeyHandler_Page(u8);
+static bool8 KeyboardKeyHandler_Backspace(u8);
+static bool8 KeyboardKeyHandler_OK(u8);
+
 static bool8 (*const sKeyboardKeyHandlers[])(u8) =
 {
-    KeyboardKeyHandler_Character,
-    KeyboardKeyHandler_Page,
-    KeyboardKeyHandler_Backspace,
-    KeyboardKeyHandler_OK,
+    [KEY_ROLE_CHAR]      = KeyboardKeyHandler_Character,
+    [KEY_ROLE_PAGE]      = KeyboardKeyHandler_Page,
+    [KEY_ROLE_BACKSPACE] = KeyboardKeyHandler_Backspace,
+    [KEY_ROLE_OK]        = KeyboardKeyHandler_OK,
 };
 
 static __attribute__((naked)) bool8 HandleKeyboardEvent(void)
@@ -2006,16 +1984,28 @@ static bool8 SwapKeyboardPage(void)
     return TRUE;
 }
 
+//--------------------------------------------------
+// Input handling
+//--------------------------------------------------
+
 #define tState data[0]
 #define tKeyboardEvent data[1]
 #define tButtonId data[2]
 
+
+static void Input_Disabled(struct Task *);
+static void Input_Enabled(struct Task *);
+static void Input_Override(struct Task *);
+
 static void (*const sInputFuncs[])(struct Task *) =
 {
-    Input_Disabled,
-    Input_Enabled,
-    Input_Override,
+    [INPUT_STATE_DISABLED] = Input_Disabled,
+    [INPUT_STATE_ENABLED]  = Input_Enabled,
+    [INPUT_STATE_OVERRIDE] = Input_Override,
 };
+
+static void Task_HandleInput(u8);
+static void HandleDpadMovement(struct Task *);
 
 static void CreateInputHandlerTask(void)
 {
@@ -2360,11 +2350,11 @@ static void DrawMonTextEntryBox(void)
 
 static void (*const sDrawTextEntryBoxFuncs[])(void) =
 {
-    DrawNormalTextEntryBox,
-    DrawNormalTextEntryBox,
-    DrawMonTextEntryBox,
-    DrawMonTextEntryBox,
-    DrawNormalTextEntryBox,
+    [NAMING_SCREEN_PLAYER]     = DrawNormalTextEntryBox,
+    [NAMING_SCREEN_BOX]        = DrawNormalTextEntryBox,
+    [NAMING_SCREEN_CAUGHT_MON] = DrawMonTextEntryBox,
+    [NAMING_SCREEN_NICKNAME]   = DrawMonTextEntryBox,
+    [NAMING_SCREEN_WALDA]      = DrawNormalTextEntryBox,
 };
 
 static void DrawTextEntryBox(void)
@@ -2372,10 +2362,13 @@ static void DrawTextEntryBox(void)
     sDrawTextEntryBoxFuncs[sNamingScreen->templateNum]();
 }
 
+static void DummyGenderIcon(void);
+static void DrawGenderIcon(void);
+
 static void (*const sDrawGenderIconFuncs[])(void) =
 {
-    DummyGenderIcon,
-    DrawGenderIcon,
+    [FALSE] = DummyGenderIcon,
+    [TRUE]  = DrawGenderIcon,
 };
 
 static void TryDrawGenderIcon(void)
@@ -2636,6 +2629,11 @@ static __attribute__((naked)) void TransformPreviousCharacter(void)
         ".syntax divided\n\t"
     );
 }
+
+static bool8 CanApplyDakuten(u8);
+static bool8 CanApplyHandakuten(u8);
+static void ApplyDakuten(u8, u8);
+static void ApplyHandakuten(u8, u8);
 
 static bool8 TryApplyDakuten(void)
 {
@@ -3201,16 +3199,24 @@ static void PrintKeyboardKeys(u8 window, u8 page)
     PutWindowTilemap(window);
 }
 
-static const u8 *const sKeyboardPageTilemaps[] =
+static const u32 *const sNextKeyboardPageTilemaps[PAGE_MAPPING_COUNT][KBPAGE_COUNT] =
 {
-    (const u8 *)gNamingScreenKeyboardHiragana_Tilemap,
-    (const u8 *)gNamingScreenKeyboardAlphabet_Tilemap,
-    (const u8 *)gNamingScreenKeyboardKatakana_Tilemap,
-    (const u8 *)gNamingScreenKeyboardHiragana_Tilemap,
-    (const u8 *)gNamingScreenKeyboardKatakana_Tilemap,
-    (const u8 *)gNamingScreenKeyboardAlphabet_Tilemap,
+    [PAGE_MAPPING_BOX_OR_MON] =
+    {
+        [KBPAGE_FIRST] = gNamingScreenKeyboardHiragana_Tilemap,
+        [KBPAGE_SECOND] = gNamingScreenKeyboardAlphabet_Tilemap,
+        [KBPAGE_THIRD] = gNamingScreenKeyboardKatakana_Tilemap,
+    },
+    [PAGE_MAPPING_PLAYER_OR_WALDA] =
+    {
+        [KBPAGE_FIRST] = gNamingScreenKeyboardHiragana_Tilemap,
+        [KBPAGE_SECOND] = gNamingScreenKeyboardKatakana_Tilemap,
+        [KBPAGE_THIRD] = gNamingScreenKeyboardAlphabet_Tilemap,
+    },
 };
 
+// There are always 2 keyboard pages drawn, the current page and the one that will shown next if the player swaps
+// When the page swap is complete this function invisibly replaces the old page with the new next one
 static __attribute__((naked)) void DrawKeyboardPageOnDeck(void)
 {
     __asm__(".syntax unified\n\t"
@@ -3279,7 +3285,7 @@ static __attribute__((naked)) void DrawKeyboardPageOnDeck(void)
         "	.align 2, 0\n\t"
         "_080E46D4: .4byte sNamingScreen\n\t"
         "_080E46D8: .4byte 0x00001E12\n\t"
-        "_080E46DC: .4byte sKeyboardPageTilemaps\n\t"
+        "_080E46DC: .4byte sNextKeyboardPageTilemaps\n\t"
         "_080E46E0: .4byte 0x00001E22\n\t"
         ".syntax divided\n\t"
     );
@@ -3356,6 +3362,7 @@ static bool8 IsWideLetter(u8 character)
     return FALSE;
 }
 
+// Debug? Arguments aren't sensible for non-player screens.
 static void UNUSED Debug_NamingScreenPlayer(void)
 {
     DoNamingScreen(NAMING_SCREEN_PLAYER, gSaveBlock2Ptr->playerName, gSaveBlock2Ptr->playerGender, 0, 0, CB2_ReturnToFieldWithOpenMenu);
