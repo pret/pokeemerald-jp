@@ -6674,7 +6674,7 @@ void UpdateTrainerFanClubGameClear(void)
     }
 }
 
-u8 sub_0813BB14(u8 incrementId)
+u8 TryGainNewFanFromCounter(u8 incrementId)
 {
     if (VarGet(VAR_LILYCOVE_FAN_CLUB_STATE) == 2)
     {
@@ -6897,7 +6897,7 @@ void SetPlayerGotFirstFans(void)
 
 u8 Script_TryGainNewFanFromCounter(void)
 {
-    return sub_0813BB14(gSpecialVar_0x8004);
+    return TryGainNewFanFromCounter(gSpecialVar_0x8004);
 }
 
 static const u16 sPokemonCenters_UsedWarp[] ALIGNED(2) =

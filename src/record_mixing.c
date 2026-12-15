@@ -279,7 +279,7 @@ static __attribute__((naked)) void PrepareExchangePacketForRubySapphire(struct P
         "	adds r2, r4, #0\n\t"
         "	bl memcpy\n\t"
         "	adds r0, r5, #0\n\t"
-        "	bl ClearJapaneseSecretBases\n\t"
+        "	bl ClearNonJapaneseSecretBases\n\t"
         "	adds r4, r5, r4\n\t"
         "	ldr r0, _080E65D8\n\t"
         "	ldr r1, [r0]\n\t"

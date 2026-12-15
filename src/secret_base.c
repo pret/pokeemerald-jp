@@ -1,25 +1,72 @@
 #include "global.h"
-#include "task.h"
+#include "malloc.h"
+#include "battle.h"
+#include "battle_setup.h"
+#include "decoration.h"
+#include "event_data.h"
+#include "event_object_movement.h"
+#include "event_scripts.h"
+#include "field_camera.h"
+#include "field_effect.h"
+#include "field_player_avatar.h"
+#include "field_screen_effect.h"
+#include "field_specials.h"
+#include "field_weather.h"
+#include "fieldmap.h"
+#include "fldeff.h"
+#include "fldeff_misc.h"
+#include "international_string_util.h"
+#include "item_menu.h"
+#include "link.h"
 #include "list_menu.h"
+#include "main.h"
+#include "map_name_popup.h"
 #include "menu.h"
 #include "menu_helpers.h"
+#include "metatile_behavior.h"
+#include "overworld.h"
+#include "palette.h"
+#include "script.h"
 #include "secret_base.h"
+#include "sound.h"
+#include "string_util.h"
 #include "strings.h"
+#include "task.h"
+#include "tv.h"
+#include "window.h"
+#include "constants/event_bg.h"
+#include "constants/decorations.h"
 #include "constants/event_objects.h"
-#include "constants/map_groups.h"
-#include "constants/maps.h"
+#include "constants/field_specials.h"
+#include "constants/items.h"
+#include "constants/map_types.h"
+#include "constants/metatile_behaviors.h"
 #include "constants/metatile_labels.h"
+#include "constants/moves.h"
 #include "constants/secret_bases.h"
+#include "constants/songs.h"
+#include "constants/trainers.h"
+
+#define TAG_SCROLL_ARROW 5112
+
+// Values for registryStatus
+enum {
+    UNREGISTERED,
+    REGISTERED,
+    NEW, // Temporary, so new secret bases mixed at the same time don't overwrite each other
+};
 
 struct SecretBaseRegistryMenu
 {
     struct ListMenuItem items[11];
-    u8 names[11][16]; // JP registry name slots are 16 bytes.
+    u8 names[11][16];
 };
 
-static EWRAM_DATA u8 sCurSecretBaseId = 0;
-static EWRAM_DATA bool8 sInFriendSecretBase = FALSE;
-static EWRAM_DATA struct SecretBaseRegistryMenu *sRegistryMenu = NULL;
+struct SecretBaseRecordMixer
+{
+    struct SecretBase *secretBases;
+    u32 version;
+};
 
 struct SecretBaseEntranceMetatiles
 {
@@ -27,12 +74,25 @@ struct SecretBaseEntranceMetatiles
     u16 openMetatileId;
 };
 
+static EWRAM_DATA u8 sCurSecretBaseId = 0;
+static EWRAM_DATA bool8 sInFriendSecretBase = FALSE;
+static EWRAM_DATA struct SecretBaseRegistryMenu *sRegistryMenu = NULL;
 
-static void RegistryMenu_OnCursorMove(s32 unused, bool8 flag, struct ListMenu *menu);
-static void ShowRegistryMenuDeleteConfirmation(u8 taskId);
-static void DeleteRegistry_Yes(u8 taskId);
-static void DeleteRegistry_No(u8 taskId);
-static void ReturnToMainRegistryMenu(u8 taskId);
+static void Task_ShowSecretBaseRegistryMenu(u8);
+static void BuildRegistryMenuItems(u8);
+static void RegistryMenu_OnCursorMove(s32, bool8, struct ListMenu *);
+static void FinalizeRegistryMenu(u8);
+static void AddRegistryMenuScrollArrows(u8);
+static void HandleRegistryMenuInput(u8);
+static void ShowRegistryMenuActions(u8);
+static void HandleRegistryMenuActionsInput(u8);
+static void ShowRegistryMenuDeleteConfirmation(u8);
+static void ShowRegistryMenuDeleteYesNo(u8);
+static void DeleteRegistry_Yes(u8);
+static void DeleteRegistry_No(u8);
+static void ReturnToMainRegistryMenu(u8);
+static void GoToSecretBasePCRegisterMenu(u8);
+static u8 GetSecretBaseOwnerType(u8);
 
 static const struct SecretBaseEntranceMetatiles sSecretBaseEntranceMetatiles[] =
 {
@@ -69,11 +129,16 @@ static const u8 sSecretBaseEntrancePositions[NUM_SECRET_BASE_GROUPS * 4] =
     [SECRET_BASE_TREE2]        = MAP_NUM(MAP_SECRET_BASE_TREE2),        0,  5,  6,
     [SECRET_BASE_TREE3]        = MAP_NUM(MAP_SECRET_BASE_TREE3),        0, 15,  3,
     [SECRET_BASE_TREE4]        = MAP_NUM(MAP_SECRET_BASE_TREE4),        0,  4, 10,
-    [SECRET_BASE_SHRUB1]       = MAP_NUM(MAP_SECRET_BASE_SHRUB1),        0,  3,  3,
-    [SECRET_BASE_SHRUB2]       = MAP_NUM(MAP_SECRET_BASE_SHRUB2),        0,  1,  2,
-    [SECRET_BASE_SHRUB3]       = MAP_NUM(MAP_SECRET_BASE_SHRUB3),        0,  7,  8,
-    [SECRET_BASE_SHRUB4]       = MAP_NUM(MAP_SECRET_BASE_SHRUB4),        0,  9,  6,
+    [SECRET_BASE_SHRUB1]       = MAP_NUM(MAP_SECRET_BASE_SHRUB1),       0,  3,  3,
+    [SECRET_BASE_SHRUB2]       = MAP_NUM(MAP_SECRET_BASE_SHRUB2),       0,  1,  2,
+    [SECRET_BASE_SHRUB3]       = MAP_NUM(MAP_SECRET_BASE_SHRUB3),       0,  7,  8,
+    [SECRET_BASE_SHRUB4]       = MAP_NUM(MAP_SECRET_BASE_SHRUB4),       0,  9,  6,
 };
+
+#define GET_BASE_MAP_NUM(group)    (sSecretBaseEntrancePositions[(group) + 0])
+#define GET_BASE_WARP_ID(group)    (sSecretBaseEntrancePositions[(group) + 1])
+#define GET_BASE_COMPUTER_X(group) (sSecretBaseEntrancePositions[(group) + 2])
+#define GET_BASE_COMPUTER_Y(group) (sSecretBaseEntrancePositions[(group) + 3])
 
 static const struct MenuAction sRegistryMenuActions[] =
 {
@@ -95,19 +160,19 @@ static const struct YesNoFuncTable sDeleteRegistryYesNoFuncs =
 
 static const u8 sSecretBaseOwnerGfxIds[10] =
 {
+    // Male
     OBJ_EVENT_GFX_YOUNGSTER,
     OBJ_EVENT_GFX_BUG_CATCHER,
     OBJ_EVENT_GFX_RICH_BOY,
     OBJ_EVENT_GFX_CAMPER,
     OBJ_EVENT_GFX_MAN_3,
+    // Female
     OBJ_EVENT_GFX_LASS,
     OBJ_EVENT_GFX_GIRL_3,
     OBJ_EVENT_GFX_WOMAN_2,
     OBJ_EVENT_GFX_PICNICKER,
     OBJ_EVENT_GFX_WOMAN_5,
 };
-
-
 
 static const struct WindowTemplate sRegistryWindowTemplates[] =
 {
@@ -124,7 +189,7 @@ static const struct WindowTemplate sRegistryWindowTemplates[] =
         .bg = 0,
         .tilemapLeft = 2,
         .tilemapTop = 1,
-        .width = 10, // JP registry menu layout
+        .width = 10,
         .height = 4,
         .paletteNum = 15,
         .baseBlock = 0xc7,
@@ -142,7 +207,7 @@ static const struct ListMenuTemplate sRegistryListMenuTemplate =
     .header_X = 0,
     .item_X = 8,
     .cursor_X = 0,
-    .upText_Y = 10, // JP registry menu layout
+    .upText_Y = 10,
     .cursorPal = 2,
     .fillValue = 1,
     .cursorShadowPal = 3,
@@ -153,6501 +218,1832 @@ static const struct ListMenuTemplate sRegistryListMenuTemplate =
     .cursorKind = CURSOR_BLACK_ARROW,
 };
 
-static __attribute__((naked)) void ClearSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r2, _080E97B0\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl CpuFastSet\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r3, #0xff\n\t"
-        "_080E9796:\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, #6\n\t"
-        "	bls _080E9796\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E97B0: .4byte 0x01000028\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ClearSecretBases()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r5, _080E97DC\n\t"
-        "_080E97BA:\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	ldr r0, _080E97E0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl ClearSecretBase\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x13\n\t"
-        "	bls _080E97BA\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E97DC: .4byte gSaveBlock1Ptr\n\t"
-        "_080E97E0: .4byte 0x00001A9C\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void SetCurSecretBaseId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _080E97F0\n\t"
-        "	ldr r1, _080E97F4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080E97F0: .4byte sCurSecretBaseId\n\t"
-        "_080E97F4: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void TrySetCurSecretBaseIndex()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080E9808\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	b _080E9812\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9808: .4byte gSpecialVar_Result\n\t"
-        "_080E980C:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "_080E9812:\n\t"
-        "	cmp r3, #0x13\n\t"
-        "	bhi _080E983C\n\t"
-        "	ldr r2, _080E9844\n\t"
-        "	ldr r0, _080E9848\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080E984C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080E980C\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r0, _080E9850\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080E983C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9844: .4byte sCurSecretBaseId\n\t"
-        "_080E9848: .4byte gSaveBlock1Ptr\n\t"
-        "_080E984C: .4byte 0x00001A9C\n\t"
-        "_080E9850: .4byte 0x00004054\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CheckPlayerHasSecretBase()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080E986C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080E9870\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080E9878\n\t"
-        "	ldr r1, _080E9874\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _080E987C\n\t"
-        "	.align 2, 0\n\t"
-        "_080E986C: .4byte gSaveBlock1Ptr\n\t"
-        "_080E9870: .4byte 0x00001A9C\n\t"
-        "_080E9874: .4byte gSpecialVar_Result\n\t"
-        "_080E9878:\n\t"
-        "	ldr r0, _080E9880\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080E987C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9880: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void GetSecretBaseTypeInFrontOfPlayer_(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetXYCoordsOneStepInFrontOfPlayer\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r2, _080E98BC\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x90\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _080E98C0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080E991A\n\t"
-        "	.align 2, 0\n\t"
-        "_080E98BC: .4byte 0x00000FFF\n\t"
-        "_080E98C0:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x92\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _080E98D0\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080E991A\n\t"
-        "_080E98D0:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x9a\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _080E98E0\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080E991A\n\t"
-        "_080E98E0:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x94\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _080E98F0\n\t"
-        "	movs r0, #4\n\t"
-        "	b _080E991A\n\t"
-        "_080E98F0:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x96\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _080E9904\n\t"
-        "	cmp r1, #0x9c\n\t"
-        "	beq _080E9904\n\t"
-        "	cmp r1, #0x9d\n\t"
-        "	bne _080E9908\n\t"
-        "_080E9904:\n\t"
-        "	movs r0, #5\n\t"
-        "	b _080E991A\n\t"
-        "_080E9908:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x98\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _080E9918\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080E991A\n\t"
-        "_080E9918:\n\t"
-        "	movs r0, #6\n\t"
-        "_080E991A:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetSecretBaseTypeInFrontOfPlayer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080E9938\n\t"
-        "	bl GetSecretBaseTypeInFrontOfPlayer_\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9938: .4byte gSpecialVar_0x8007\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void FindMetatileIdMapCoords(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	mov sl, r2\n\t"
-        "	ldr r0, _080E99A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	mov ip, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	cmp ip, r0\n\t"
-        "	bge _080E99C8\n\t"
-        "	ldr r4, [r1]\n\t"
-        "_080E9966:\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r0, ip\n\t"
-        "	lsls r7, r0, #0x10\n\t"
-        "	cmp r2, r4\n\t"
-        "	bge _080E99B4\n\t"
-        "	asrs r0, r7, #0x10\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	muls r6, r4, r6\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r5, [r1, #0xc]\n\t"
-        "	ldr r0, _080E99A4\n\t"
-        "	mov sb, r0\n\t"
-        "_080E997E:\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r3, r0, #0x10\n\t"
-        "	adds r0, r6, r3\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, sl\n\t"
-        "	bne _080E99A8\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	strh r2, [r1]\n\t"
-        "	mov r0, ip\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _080E99C8\n\t"
-        "	.align 2, 0\n\t"
-        "_080E99A0: .4byte gMapHeader\n\t"
-        "_080E99A4: .4byte 0x000003FF\n\t"
-        "_080E99A8:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, r4\n\t"
-        "	blt _080E997E\n\t"
-        "_080E99B4:\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	mov ip, r0\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _080E9966\n\t"
-        "_080E99C8:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ToggleSecretBaseEntranceMetatile()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetXYCoordsOneStepInFrontOfPlayer\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	movs r5, #0\n\t"
-        "	mov ip, r4\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r3, r0, #0x10\n\t"
-        "	ldr r1, _080E9A24\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	mov r4, sp\n\t"
-        "	mov r6, ip\n\t"
-        "_080E9A0C:\n\t"
-        "	ldr r0, _080E9A24\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _080E9A28\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r4, r3]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r1, [r6, r5]\n\t"
-        "	ldrh r3, [r2, #2]\n\t"
-        "	b _080E9A50\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9A24: .4byte sSecretBaseEntranceMetatiles\n\t"
-        "_080E9A28:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #6\n\t"
-        "	bls _080E9A0C\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r4, sp\n\t"
-        "	mov r6, ip\n\t"
-        "_080E9A38:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	ldrh r1, [r3, #2]\n\t"
-        "	asrs r0, r7, #0x10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080E9A6A\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r1, [r6, r5]\n\t"
-        "	ldrh r3, [r3]\n\t"
-        "_080E9A50:\n\t"
-        "	movs r5, #0xc0\n\t"
-        "	lsls r5, r5, #4\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	orrs r2, r3\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	bl CurrentMapDrawMetatileAt\n\t"
-        "	b _080E9A74\n\t"
-        "_080E9A6A:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #6\n\t"
-        "	bls _080E9A38\n\t"
-        "_080E9A74:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void GetNameLength(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_080E9A86:\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080E9A92\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	b _080E9A9E\n\t"
-        "_080E9A92:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #6\n\t"
-        "	bls _080E9A86\n\t"
-        "	movs r0, #7\n\t"
-        "_080E9A9E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetPlayerSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	ldr r2, _080E9B40\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, _080E9B44\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ldr r3, _080E9B48\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r5, _080E9B4C\n\t"
-        "	ldr r4, _080E9B50\n\t"
-        "_080E9ABE:\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _080E9ABE\n\t"
-        "	ldr r0, _080E9B54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r6, _080E9B40\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	ldr r0, _080E9B58\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r1, _080E9B50\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r5, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetNameLength\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl StringCopyN\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	ldr r1, _080E9B5C\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	movs r4, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r3, _080E9B60\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, _080E9B64\n\t"
-        "	ldr r1, _080E9B68\n\t"
-        "	ldrb r1, [r1, #0x14]\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9B40: .4byte gSaveBlock1Ptr\n\t"
-        "_080E9B44: .4byte sCurSecretBaseId\n\t"
-        "_080E9B48: .4byte 0x00001A9C\n\t"
-        "_080E9B4C: .4byte 0x00001AA5\n\t"
-        "_080E9B50: .4byte gSaveBlock2Ptr\n\t"
-        "_080E9B54: .4byte 0x00004054\n\t"
-        "_080E9B58: .4byte 0x00001A9E\n\t"
-        "_080E9B5C: .4byte 0x00001A9D\n\t"
-        "_080E9B60: .4byte 0x00001AA9\n\t"
-        "_080E9B64: .4byte 0x00004026\n\t"
-        "_080E9B68: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetOccupiedSecretBaseEntranceMetatiles(struct MapEvents const *events)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	b _080E9C16\n\t"
-        "_080E9B7A:\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, [r0, #0x10]\n\t"
-        "	lsls r2, r5, #1\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	mov sb, r1\n\t"
-        "	cmp r0, #8\n\t"
-        "	bne _080E9C0E\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r7, _080E9BEC\n\t"
-        "_080E9B96:\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080E9BF0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, r0, r6\n\t"
-        "	ldr r0, [r3, #8]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080E9C04\n\t"
-        "	ldrh r5, [r3]\n\t"
-        "	adds r5, #7\n\t"
-        "	ldrh r4, [r3, #2]\n\t"
-        "	adds r4, #7\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	asrs r0, r5, #0x10\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r1, r4, #0x10\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	movs r3, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r1, r0, #0x10\n\t"
-        "	ldr r6, _080E9BF4\n\t"
-        "_080E9BCE:\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080E9BF8\n\t"
-        "	ldrh r0, [r2, #2]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	orrs r2, r0\n\t"
-        "	asrs r0, r5, #0x10\n\t"
-        "	asrs r1, r4, #0x10\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	b _080E9C0E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9BEC: .4byte gSaveBlock1Ptr\n\t"
-        "_080E9BF0: .4byte 0x00001A9C\n\t"
-        "_080E9BF4: .4byte sSecretBaseEntranceMetatiles\n\t"
-        "_080E9BF8:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #6\n\t"
-        "	bls _080E9BCE\n\t"
-        "	b _080E9C0E\n\t"
-        "_080E9C04:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x13\n\t"
-        "	bls _080E9B96\n\t"
-        "_080E9C0E:\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	mov r0, r8\n\t"
-        "_080E9C16:\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	cmp r5, r0\n\t"
-        "	blo _080E9B7A\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void SetSecretBaseWarpDestination(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080E9C54\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	ldr r2, _080E9C58\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsb r2, [r0, r2]\n\t"
-        "	movs r0, #0x19\n\t"
-        "	bl SetWarpDestinationToMapWarp\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9C54: .4byte sCurSecretBaseId\n\t"
-        "_080E9C58: .4byte sSecretBaseEntrancePositions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void Task_EnterSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _080E9C7C\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E9C80\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080E9C98\n\t"
-        "	b _080E9CD6\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9C7C: .4byte gTasks\n\t"
-        "_080E9C80:\n\t"
-        "	ldr r0, _080E9C94\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E9CD6\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	b _080E9CD6\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9C94: .4byte gPaletteFade\n\t"
-        "_080E9C98:\n\t"
-        "	ldr r0, _080E9CDC\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r1, _080E9CE0\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r0, _080E9CE4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	bhi _080E9CBC\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080E9CBC:\n\t"
-        "	bl SetSecretBaseWarpDestination\n\t"
-        "	bl WarpIntoMap\n\t"
-        "	ldr r0, _080E9CE8\n\t"
-        "	ldr r1, _080E9CEC\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _080E9CF0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080E9CD6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9CDC: .4byte 0x00004054\n\t"
-        "_080E9CE0: .4byte gSaveBlock1Ptr\n\t"
-        "_080E9CE4: .4byte 0x00001AAC\n\t"
-        "_080E9CE8: .4byte gFieldCallback\n\t"
-        "_080E9CEC: .4byte FieldCB_ContinueScriptHandleMusic + 1\n\t"
-        "_080E9CF0: .4byte CB2_LoadMap + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void EnterSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080E9D20\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	ldr r0, _080E9D24\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	movs r2, #5\n\t"
-        "	ldrsb r2, [r0, r2]\n\t"
-        "	movs r3, #1\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetDynamicWarp\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9D20: .4byte Task_EnterSecretBase + 1\n\t"
-        "_080E9D24: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 SecretBaseMapPopupEnabled()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080E9D44\n\t"
-        "	ldrb r0, [r0, #0x17]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bne _080E9D4C\n\t"
-        "	ldr r0, _080E9D48\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E9D4C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080E9D4E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9D44: .4byte gMapHeader\n\t"
-        "_080E9D48: .4byte 0x00004097\n\t"
-        "_080E9D4C:\n\t"
-        "	movs r0, #1\n\t"
-        "_080E9D4E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void EnterNewlyCreatedSecretBase_WaitFadeIn(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080E9D8C\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080E9D90\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl ObjectEventTurn\n\t"
-        "	bl IsWeatherNotFadingIn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E9D84\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080E9D84:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9D8C: .4byte gPlayerAvatar\n\t"
-        "_080E9D90: .4byte gObjectEvents\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void EnterNewlyCreatedSecretBase_StartFadeIn(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	bl HideMapNamePopUpWindow\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl FindMetatileIdMapCoords\n\t"
-        "	mov r1, sp\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r0, #7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	adds r0, #7\n\t"
-        "	strh r0, [r4]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r2, #0xe2\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl CurrentMapDrawMetatileAt\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	ldr r0, _080E9DF4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9DF4: .4byte EnterNewlyCreatedSecretBase_WaitFadeIn + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void Task_EnterNewlyCreatedSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r0, _080E9E68\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E9E60\n\t"
-        "	ldr r0, _080E9E6C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	ldr r1, _080E9E70\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r5, #4\n\t"
-        "	ldrsb r5, [r1, r5]\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ldr r4, _080E9E74\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r3, r0, #2\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	asrs r3, r3, #0x18\n\t"
-        "	adds r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SetWarpDestination\n\t"
-        "	bl WarpIntoMap\n\t"
-        "	ldr r1, _080E9E78\n\t"
-        "	ldr r0, _080E9E7C\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _080E9E80\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080E9E60:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9E68: .4byte gPaletteFade\n\t"
-        "_080E9E6C: .4byte sCurSecretBaseId\n\t"
-        "_080E9E70: .4byte gSaveBlock1Ptr\n\t"
-        "_080E9E74: .4byte sSecretBaseEntrancePositions\n\t"
-        "_080E9E78: .4byte gFieldCallback\n\t"
-        "_080E9E7C: .4byte EnterNewlyCreatedSecretBase_StartFadeIn + 1\n\t"
-        "_080E9E80: .4byte CB2_LoadMap + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void EnterNewlyCreatedSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080E9E9C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9E9C: .4byte Task_EnterNewlyCreatedSecretBase + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 CurMapIsSecretBase()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080E9EB8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0x19\n\t"
-        "	bne _080E9EBC\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	cmp r0, #0x17\n\t"
-        "	bhi _080E9EBC\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080E9EBE\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9EB8: .4byte gSaveBlock1Ptr\n\t"
-        "_080E9EBC:\n\t"
-        "	movs r0, #0\n\t"
-        "_080E9EBE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitSecretBaseAppearance(bool8 hidePC)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	bl CurMapIsSecretBase\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E9FBC\n\t"
-        "	ldr r0, _080E9F74\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r1, _080E9F78\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	ldr r2, _080E9F7C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	adds r7, #0x12\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r6, #0x22\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r1, [r0]\n\t"
-        "	mov r4, sp\n\t"
-        "	ldr r0, _080E9F80\n\t"
-        "	mov r8, r0\n\t"
-        "_080E9F0C:\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r2, r7, r1\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x77\n\t"
-        "	bhi _080E9F40\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	lsls r0, r3, #3\n\t"
-        "	subs r0, r0, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _080E9F40\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsrs r0, r2, #4\n\t"
-        "	adds r0, #7\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r2\n\t"
-        "	adds r1, #7\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	bl ShowDecorationOnMap\n\t"
-        "_080E9F40:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	strh r0, [r4]\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bls _080E9F0C\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080E9F88\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl FindMetatileIdMapCoords\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r0, #7\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r1, #7\n\t"
-        "	ldr r2, _080E9F84\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	b _080E9FBC\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9F74: .4byte 0x00004054\n\t"
-        "_080E9F78: .4byte gSaveBlock1Ptr\n\t"
-        "_080E9F7C: .4byte 0x00001A9C\n\t"
-        "_080E9F80: .4byte gDecorations\n\t"
-        "_080E9F84: .4byte 0x00000E21\n\t"
-        "_080E9F88:\n\t"
-        "	mov r2, sb\n\t"
-        "	cmp r2, #1\n\t"
-        "	bne _080E9FBC\n\t"
-        "	ldr r0, _080E9FCC\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E9FBC\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl FindMetatileIdMapCoords\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r0, #7\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r1, #7\n\t"
-        "	ldr r2, _080E9FD0\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "_080E9FBC:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E9FCC: .4byte 0x00004089\n\t"
-        "_080E9FD0: .4byte 0x00000E0A\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitSecretBaseDecorationSprites(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	bl CurMapIsSecretBase\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EA00C\n\t"
-        "	ldr r0, _080EA000\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EA004\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r2, _080EA008\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	movs r3, #0xc\n\t"
-        "	str r3, [sp, #0x10]\n\t"
-        "	b _080EA034\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA000: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA004: .4byte 0x0000271C\n\t"
-        "_080EA008: .4byte 0x00002728\n\t"
-        "_080EA00C:\n\t"
-        "	ldr r0, _080EA038\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r2, _080EA03C\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	ldr r4, _080EA040\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x12\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	adds r0, #0x22\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	str r2, [sp, #0x10]\n\t"
-        "_080EA034:\n\t"
-        "	movs r6, #0\n\t"
-        "	b _080EA1FA\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA038: .4byte 0x00004054\n\t"
-        "_080EA03C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA040: .4byte 0x00001A9C\n\t"
-        "_080EA044:\n\t"
-        "	ldr r4, [sp, #4]\n\t"
-        "	adds r0, r4, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080EA056\n\t"
-        "	b _080EA1F4\n\t"
-        "_080EA056:\n\t"
-        "	mov r1, sl\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _080EA1B0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	ldrb r1, [r1, #0xe]\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _080EA070\n\t"
-        "	b _080EA1F4\n\t"
-        "_080EA070:\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _080EA1B4\n\t"
-        "	ldr r3, [r0, #4]\n\t"
-        "	ldrb r4, [r3]\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r5, r4\n\t"
-        "	bhs _080EA0AE\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	ldrh r2, [r0, #0x14]\n\t"
-        "	ldr r1, _080EA1B8\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #0xae\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _080EA0AE\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_080EA090:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, r2\n\t"
-        "	bhs _080EA0AE\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #0x14]\n\t"
-        "	ldrh r0, [r7]\n\t"
-        "	adds r0, #0xae\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080EA090\n\t"
-        "_080EA0AE:\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _080EA0BA\n\t"
-        "	b _080EA1F4\n\t"
-        "_080EA0BA:\n\t"
-        "	ldr r4, _080EA1BC\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r7, _080EA1C0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r7]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	adds r0, #7\n\t"
-        "	ldrh r1, [r7]\n\t"
-        "	adds r1, #7\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_HoldsSmallDecoration\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EA0FE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_HoldsLargeDecoration\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EA1F4\n\t"
-        "_080EA0FE:\n\t"
-        "	ldr r6, _080EA1C4\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r4, r5, #1\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldr r2, _080EA1C8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r6]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	mov r3, sl\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _080EA1CC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl VarSet\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	strh r0, [r6]\n\t"
-        "	ldr r0, _080EA1B8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r0, #0xae\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl FlagClear\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r5, _080EA1D0\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	bl TrySpawnObjectEvent\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	mov r4, r8\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r4, [r4, r3]\n\t"
-        "	mov r8, r4\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r7, [r7, r4]\n\t"
-        "	str r7, [sp]\n\t"
-        "	mov r3, r8\n\t"
-        "	bl TryMoveObjectEventToMapCoords\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	bl TryOverrideObjectEventTemplateCoords\n\t"
-        "	bl CurMapIsSecretBase\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EA1EC\n\t"
-        "	ldr r0, _080EA1D4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EA1EC\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bne _080EA1D8\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	movs r3, #6\n\t"
-        "	bl OverrideSecretBaseDecorationSpriteScript\n\t"
-        "	b _080EA1EC\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA1B0: .4byte gDecorations\n\t"
-        "_080EA1B4: .4byte gMapHeader\n\t"
-        "_080EA1B8: .4byte gSpecialVar_0x8004\n\t"
-        "_080EA1BC: .4byte gSpecialVar_0x8006\n\t"
-        "_080EA1C0: .4byte gSpecialVar_0x8007\n\t"
-        "_080EA1C4: .4byte gSpecialVar_Result\n\t"
-        "_080EA1C8: .4byte 0x00003F20\n\t"
-        "_080EA1CC: .4byte gDecorations + 24\n\t"
-        "_080EA1D0: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA1D4: .4byte 0x00004054\n\t"
-        "_080EA1D8:\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	cmp r1, #7\n\t"
-        "	bne _080EA1EC\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	movs r3, #7\n\t"
-        "	bl OverrideSecretBaseDecorationSpriteScript\n\t"
-        "_080EA1EC:\n\t"
-        "	ldr r1, _080EA214\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080EA1F4:\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_080EA1FA:\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	cmp r6, r3\n\t"
-        "	bhs _080EA202\n\t"
-        "	b _080EA044\n\t"
-        "_080EA202:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA214: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HideSecretBaseDecorationSprites()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r1, _080EA26C\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhs _080EA264\n\t"
-        "	adds r6, r1, #0\n\t"
-        "_080EA228:\n\t"
-        "	ldr r0, [r6, #4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r4, [r1, #0x14]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	subs r0, #0xae\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bhi _080EA256\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldr r1, _080EA270\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	bl RemoveObjectEventByLocalIdAndMap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FlagSet\n\t"
-        "_080EA256:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, [r6, #4]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	blo _080EA228\n\t"
-        "_080EA264:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA26C: .4byte gMapHeader\n\t"
-        "_080EA270: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetSecretBaseOwnerGfxId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _080EA29C\n\t"
-        "	ldr r4, _080EA2A0\n\t"
-        "	ldr r0, _080EA2A4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetSecretBaseOwnerType\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA29C: .4byte 0x0000401F\n\t"
-        "_080EA2A0: .4byte sSecretBaseOwnerGfxIds\n\t"
-        "_080EA2A4: .4byte 0x00004054\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetCurSecretBaseIdFromPosition(const struct MapPosition *position, const struct MapEvents *events)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bge _080EA300\n\t"
-        "	ldr r6, _080EA2EC\n\t"
-        "_080EA2B8:\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	asrs r1, r3, #0x10\n\t"
-        "	ldr r2, [r4, #0x10]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	cmp r0, #8\n\t"
-        "	bne _080EA2F0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, #7\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080EA2F0\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	ldrh r0, [r2, #2]\n\t"
-        "	adds r0, #7\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080EA2F0\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	strb r0, [r6]\n\t"
-        "	b _080EA300\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA2EC: .4byte sCurSecretBaseId\n\t"
-        "_080EA2F0:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	ldrb r1, [r4, #3]\n\t"
-        "	cmp r0, r1\n\t"
-        "	blt _080EA2B8\n\t"
-        "_080EA300:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void WarpIntoSecretBase(const struct MapPosition *position, const struct MapEvents *events)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SetCurSecretBaseIdFromPosition\n\t"
-        "	bl TrySetCurSecretBaseIndex\n\t"
-        "	ldr r0, _080EA31C\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA31C: .4byte SecretBase_EventScript_Enter\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 TrySetCurSecretBase()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SetCurSecretBaseId\n\t"
-        "	bl TrySetCurSecretBaseIndex\n\t"
-        "	ldr r0, _080EA338\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EA33C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EA33E\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA338: .4byte gSpecialVar_Result\n\t"
-        "_080EA33C:\n\t"
-        "	movs r0, #0\n\t"
-        "_080EA33E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void Task_WarpOutOfSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _080EA368\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EA37C\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080EA36C\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EA372\n\t"
-        "	b _080EA3B4\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA368: .4byte gTasks\n\t"
-        "_080EA36C:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080EA394\n\t"
-        "	b _080EA3B4\n\t"
-        "_080EA372:\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080EA3B4\n\t"
-        "_080EA37C:\n\t"
-        "	ldr r0, _080EA390\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EA3B4\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	b _080EA3B4\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA390: .4byte gPaletteFade\n\t"
-        "_080EA394:\n\t"
-        "	movs r0, #0x7e\n\t"
-        "	bl SetWarpDestinationToDynamicWarp\n\t"
-        "	bl WarpIntoMap\n\t"
-        "	ldr r0, _080EA3BC\n\t"
-        "	ldr r1, _080EA3C0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _080EA3C4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080EA3B4:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA3BC: .4byte gFieldCallback\n\t"
-        "_080EA3C0: .4byte FieldCB_DefaultWarpExit + 1\n\t"
-        "_080EA3C4: .4byte CB2_LoadMap + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void WarpOutOfSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080EA3E0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA3E0: .4byte Task_WarpOutOfSecretBase + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void IsCurSecretBaseOwnedByAnotherPlayer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080EA400\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EA404\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080EA408\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EA410\n\t"
-        "	ldr r1, _080EA40C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EA414\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA400: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA404: .4byte 0x00001A9C\n\t"
-        "_080EA408: .4byte sCurSecretBaseId\n\t"
-        "_080EA40C: .4byte gSpecialVar_Result\n\t"
-        "_080EA410:\n\t"
-        "	ldr r1, _080EA41C\n\t"
-        "	movs r0, #0\n\t"
-        "_080EA414:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA41C: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) u8 *GetSecretBaseName(u8 *dest, u8 secretBaseIdx)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r0, _080EA460\n\t"
-        "	lsls r4, r1, #2\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	lsls r4, r4, #5\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _080EA464\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetNameLength\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringCopyN\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080EA468\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA460: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA464: .4byte 0x00001A9E\n\t"
-        "_080EA468: .4byte gText_ApostropheSBase\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u8 *GetSecretBaseMapName(u8 *dest)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _080EA488\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetSecretBaseName\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA488: .4byte 0x00004054\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CopyCurSecretBaseOwnerName_StrVar1(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080EA4C8\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080EA4CC\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #5\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _080EA4D0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r5, _080EA4D4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetNameLength\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl StringCopyN\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA4C8: .4byte 0x00004054\n\t"
-        "_080EA4CC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA4D0: .4byte 0x00001A9E\n\t"
-        "_080EA4D4: .4byte gStringVar1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void IsSecretBaseRegistered(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080EA4FC\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r0, _080EA500\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsrs r0, r0, #6\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EA504\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080EA506\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA4FC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA500: .4byte 0x00001A9D\n\t"
-        "_080EA504:\n\t"
-        "	movs r0, #1\n\t"
-        "_080EA506:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void GetAverageEVs(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r1, #0x1a\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x1b\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x1c\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x1d\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetPlayerSecretBaseParty()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x24\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r0, _080EA6D0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080EA6D4\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	str r2, [sp]\n\t"
-        "	ldr r3, _080EA6D8\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EA59A\n\t"
-        "	b _080EA6C0\n\t"
-        "_080EA59A:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r7, _080EA6DC\n\t"
-        "	adds r7, r1, r7\n\t"
-        "	str r7, [sp, #0x14]\n\t"
-        "	ldr r0, _080EA6E0\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r2, _080EA6E4\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	str r2, [sp, #0x10]\n\t"
-        "	adds r3, #0x94\n\t"
-        "	adds r3, r1, r3\n\t"
-        "	str r3, [sp, #0x18]\n\t"
-        "	ldr r7, _080EA6E8\n\t"
-        "	adds r7, r1, r7\n\t"
-        "	str r7, [sp, #0x1c]\n\t"
-        "	mov sb, r6\n\t"
-        "_080EA5BC:\n\t"
-        "	movs r4, #0\n\t"
-        "	lsls r5, r6, #2\n\t"
-        "	lsls r3, r6, #1\n\t"
-        "	ldr r0, _080EA6EC\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r1, r6, #1\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "_080EA5CE:\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	mov r7, sb\n\t"
-        "	strh r7, [r0]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _080EA5CE\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	mov r2, sb\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r7, [sp, #0x10]\n\t"
-        "	adds r0, r7, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	mov r2, sb\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	adds r0, r3, r5\n\t"
-        "	mov r7, sb\n\t"
-        "	str r7, [r0]\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	strb r7, [r0]\n\t"
-        "	movs r2, #0x64\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	muls r5, r2, r5\n\t"
-        "	mov r3, r8\n\t"
-        "	adds r4, r5, r3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EA6B4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EA6B4\n\t"
-        "	movs r4, #0\n\t"
-        "	mov r7, sl\n\t"
-        "	lsls r7, r7, #2\n\t"
-        "	mov r8, r7\n\t"
-        "	mov r0, sl\n\t"
-        "	lsls r7, r0, #1\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r2, _080EA6EC\n\t"
-        "_080EA63A:\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0xd\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	str r2, [sp, #0x20]\n\t"
-        "	bl GetMonData3\n\t"
-        "	mov r3, r8\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _080EA63A\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _080EA6EC\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r1, r2, r7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	adds r1, r3, r7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x38\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	add r1, sl\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	add r1, r8\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetAverageEVs\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	add r1, sl\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r7, [sp, #8]\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sl, r0\n\t"
-        "_080EA6B4:\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #5\n\t"
-        "	bhi _080EA6C0\n\t"
-        "	b _080EA5BC\n\t"
-        "_080EA6C0:\n\t"
-        "	add sp, #0x24\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA6D0: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA6D4: .4byte 0x00001AD0\n\t"
-        "_080EA6D8: .4byte 0x00001A9C\n\t"
-        "_080EA6DC: .4byte 0x00001AE8\n\t"
-        "_080EA6E0: .4byte 0x00001B18\n\t"
-        "_080EA6E4: .4byte 0x00001B24\n\t"
-        "_080EA6E8: .4byte 0x00001B36\n\t"
-        "_080EA6EC: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ClearAndLeaveSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _080EA714\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080EA718\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r6, [r1]\n\t"
-        "	ldr r1, _080EA71C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl ClearSecretBase\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r6, [r0]\n\t"
-        "	bl WarpOutOfSecretBase\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA714: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA718: .4byte 0x00001AAA\n\t"
-        "_080EA71C: .4byte 0x00001A9C\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void MoveOutOfSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl IncrementGameStat\n\t"
-        "	bl ClearAndLeaveSecretBase\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void ClosePlayerSecretBaseEntrance(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _080EA73C\n\t"
-        "	ldr r4, [r0, #4]\n\t"
-        "	movs r6, #0\n\t"
-        "	b _080EA7C2\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA73C: .4byte gMapHeader\n\t"
-        "_080EA740:\n\t"
-        "	ldr r2, [r4, #0x10]\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r0, #8\n\t"
-        "	bne _080EA7BC\n\t"
-        "	ldr r0, _080EA790\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EA794\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080EA7BC\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, #7\n\t"
-        "	ldrh r1, [r2, #2]\n\t"
-        "	adds r1, #7\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r5, _080EA798\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r2, r0, #0x10\n\t"
-        "_080EA776:\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r3, r0, r5\n\t"
-        "	ldrh r0, [r3, #2]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _080EA79C\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #6\n\t"
-        "	bls _080EA776\n\t"
-        "_080EA78A:\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	b _080EA7C8\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA790: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA794: .4byte 0x00001A9C\n\t"
-        "_080EA798: .4byte sSecretBaseEntranceMetatiles\n\t"
-        "_080EA79C:\n\t"
-        "	ldr r0, [r4, #0x10]\n\t"
-        "	adds r1, r7, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #7\n\t"
-        "	ldrh r1, [r1, #2]\n\t"
-        "	adds r1, #7\n\t"
-        "	ldrh r3, [r3]\n\t"
-        "	movs r4, #0xc0\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	orrs r2, r3\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	b _080EA78A\n\t"
-        "_080EA7BC:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "_080EA7C2:\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _080EA740\n\t"
-        "_080EA7C8:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void MoveOutOfSecretBaseFromOutside(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	bl ClosePlayerSecretBaseEntrance\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl IncrementGameStat\n\t"
-        "	ldr r5, _080EA7FC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080EA800\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r6, [r1]\n\t"
-        "	ldr r1, _080EA804\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl ClearSecretBase\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r6, [r0]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA7FC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA800: .4byte 0x00001AAA\n\t"
-        "_080EA804: .4byte 0x00001A9C\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void GetNumRegisteredSecretBases(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #1\n\t"
-        "_080EA80E:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl IsSecretBaseRegistered\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EA824\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080EA824:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	ble _080EA80E\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetCurSecretBaseRegistrationValidity(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080EA85C\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl IsSecretBaseRegistered\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _080EA864\n\t"
-        "	ldr r0, _080EA860\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _080EA882\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA85C: .4byte 0x00004054\n\t"
-        "_080EA860: .4byte gSpecialVar_Result\n\t"
-        "_080EA864:\n\t"
-        "	bl GetNumRegisteredSecretBases\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #9\n\t"
-        "	bls _080EA87C\n\t"
-        "	ldr r1, _080EA878\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080EA880\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA878: .4byte gSpecialVar_Result\n\t"
-        "_080EA87C:\n\t"
-        "	ldr r1, _080EA888\n\t"
-        "	movs r0, #0\n\t"
-        "_080EA880:\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080EA882:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA888: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ToggleCurSecretBaseRegistry(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080EA8C8\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EA8CC\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r0, _080EA8D0\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	lsrs r1, r3, #6\n\t"
-        "	movs r0, #1\n\t"
-        "	eors r1, r0\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r0, #0x86\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	bl FlagSet\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA8C8: .4byte 0x00004054\n\t"
-        "_080EA8CC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EA8D0: .4byte 0x00001A9D\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowSecretBaseDecorationMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080EA8E4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA8E4: .4byte DoSecretBaseDecorationMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowSecretBaseRegistryMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080EA8F8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA8F8: .4byte Task_ShowSecretBaseRegistryMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void Task_ShowSecretBaseRegistryMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r7, r0, #3\n\t"
-        "	ldr r0, _080EA960\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r5, r7, r0\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	bl GetNumRegisteredSecretBases\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EA970\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	ldr r4, _080EA964\n\t"
-        "	movs r0, #0x84\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r0, _080EA968\n\t"
-        "	bl AddWindow\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl BuildRegistryMenuItems\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl FinalizeRegistryMenu\n\t"
-        "	mov r0, r8\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r7, r0\n\t"
-        "	ldr r1, _080EA96C\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _080EA97A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA960: .4byte gTasks + 0x8\n\t"
-        "_080EA964: .4byte sRegistryMenu\n\t"
-        "_080EA968: .4byte sRegistryWindowTemplates\n\t"
-        "_080EA96C: .4byte HandleRegistryMenuInput + 1\n\t"
-        "_080EA970:\n\t"
-        "	ldr r1, _080EA984\n\t"
-        "	ldr r2, _080EA988\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_080EA97A:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EA984: .4byte gText_NoRegistry\n\t"
-        "_080EA988: .4byte GoToSecretBasePCRegisterMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void BuildRegistryMenuItems(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _080EAA0C\n\t"
-        "	adds r7, r1, r0\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r5, #1\n\t"
-        "	ldr r0, _080EAA10\n\t"
-        "	mov r8, r0\n\t"
-        "_080EA9A8:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl IsSecretBaseRegistered\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EA9DC\n\t"
-        "	lsls r4, r6, #4\n\t"
-        "	adds r4, #0x58\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl GetSecretBaseName\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	str r4, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r5, [r0]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_080EA9DC:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x13\n\t"
-        "	bls _080EA9A8\n\t"
-        "	ldr r4, _080EAA10\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r3, r6, #3\n\t"
-        "	adds r2, r1, r3\n\t"
-        "	ldr r0, _080EAA14\n\t"
-        "	str r0, [r2]\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r2, r6, #1\n\t"
-        "	strh r2, [r7]\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #7\n\t"
-        "	bgt _080EAA18\n\t"
-        "	strh r2, [r7, #6]\n\t"
-        "	b _080EAA1C\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAA0C: .4byte gTasks + 0x8\n\t"
-        "_080EAA10: .4byte sRegistryMenu\n\t"
-        "_080EAA14: .4byte gText_Cancel\n\t"
-        "_080EAA18:\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r7, #6]\n\t"
-        "_080EAA1C:\n\t"
-        "	ldr r2, _080EAA44\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ldr r0, _080EAA48\n\t"
-        "	ldm r0!, {r3, r5, r6}\n\t"
-        "	stm r1!, {r3, r5, r6}\n\t"
-        "	ldm r0!, {r3, r5, r6}\n\t"
-        "	stm r1!, {r3, r5, r6}\n\t"
-        "	ldrh r0, [r7, #0xc]\n\t"
-        "	strb r0, [r2, #0x10]\n\t"
-        "	ldrh r0, [r7]\n\t"
-        "	strh r0, [r2, #0xc]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldrh r0, [r7, #6]\n\t"
-        "	strh r0, [r2, #0xe]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAA44: .4byte gMultiuseListMenuTemplate\n\t"
-        "_080EAA48: .4byte sRegistryListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void RegistryMenu_OnCursorMove(s32 unused, bool8 flag, struct ListMenu *menu)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080EAA5C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_080EAA5C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void FinalizeRegistryMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _080EAA9C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4, #0xc]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	ldr r0, _080EAAA0\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl AddRegistryMenuScrollArrows\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAA9C: .4byte gTasks + 0x8\n\t"
-        "_080EAAA0: .4byte gMultiuseListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void AddRegistryMenuScrollArrows(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _080EAAE8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r2, #6\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, _080EAAEC\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #4\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0xbc\n\t"
-        "	movs r2, #0xc\n\t"
-        "	movs r3, #0x94\n\t"
-        "	bl AddScrollIndicatorArrowPairParameterized\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAAE8: .4byte gTasks + 0x8\n\t"
-        "_080EAAEC: .4byte 0x000013F8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void HandleRegistryMenuInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080EAB24\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	adds r1, r4, #4\n\t"
-        "	adds r2, r4, #2\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _080EAB28\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _080EAB6C\n\t"
-        "	b _080EAB7A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAB24: .4byte gTasks + 0x8\n\t"
-        "_080EAB28:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldrb r0, [r4, #0x10]\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	ldrb r0, [r4, #0xc]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	ldrb r0, [r4, #0xc]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4, #0xc]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r0, _080EAB68\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GoToSecretBasePCRegisterMenu\n\t"
-        "	b _080EAB7A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAB68: .4byte sRegistryMenu\n\t"
-        "_080EAB6C:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	strh r5, [r4, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ShowRegistryMenuActions\n\t"
-        "_080EAB7A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void ShowRegistryMenuActions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r6, _080EABE8\n\t"
-        "	adds r5, r4, r6\n\t"
-        "	ldrb r0, [r5, #0x10]\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	ldr r0, _080EABEC\n\t"
-        "	bl AddWindow\n\t"
-        "	strh r0, [r5, #0xe]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	ldrb r0, [r5, #0xe]\n\t"
-        "	ldr r1, _080EABF0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTextsAtTop\n\t"
-        "	ldrb r0, [r5, #0xe]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	subs r6, #8\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldr r0, _080EABF4\n\t"
-        "	str r0, [r4]\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EABE8: .4byte gTasks + 0x8\n\t"
-        "_080EABEC: .4byte sRegistryWindowTemplates + 8\n\t"
-        "_080EABF0: .4byte sRegistryMenuActions\n\t"
-        "_080EABF4: .4byte HandleRegistryMenuActionsInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void HandleRegistryMenuActionsInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	bl Menu_ProcessInputNoWrap\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r4, r0, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EAC3A\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080EAC24\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ReturnToMainRegistryMenu\n\t"
-        "	b _080EAC3A\n\t"
-        "_080EAC24:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080EAC40\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_080EAC3A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAC40: .4byte sRegistryMenuActions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void ShowRegistryMenuDeleteConfirmation(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _080EACA0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4, #0xc]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	ldrb r0, [r4, #0xc]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r0, _080EACA4\n\t"
-        "	ldrb r1, [r4, #8]\n\t"
-        "	bl GetSecretBaseName\n\t"
-        "	ldr r4, _080EACA8\n\t"
-        "	ldr r1, _080EACAC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _080EACB0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EACA0: .4byte gTasks + 0x8\n\t"
-        "_080EACA4: .4byte gStringVar1\n\t"
-        "_080EACA8: .4byte gStringVar4\n\t"
-        "_080EACAC: .4byte gText_OkayToDeleteFromRegistry\n\t"
-        "_080EACB0: .4byte ShowRegistryMenuDeleteYesNo + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void ShowRegistryMenuDeleteYesNo(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl DisplayYesNoMenuDefaultYes\n\t"
-        "	ldr r1, _080EACD0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DoYesNoFuncWithChoice\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EACD0: .4byte sDeleteRegistryYesNoFuncs\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DeleteRegistry_Yes_Callback(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sl\n\t"
-        "	mov r5, sb\n\t"
-        "	mov r4, r8\n\t"
-        "	push {r4, r5, r6}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r4, #2\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	ldr r0, _080EAD58\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r6, r5, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	ldrb r0, [r6, #0xa]\n\t"
-        "	adds r1, r6, #4\n\t"
-        "	mov sb, r1\n\t"
-        "	adds r1, r6, #2\n\t"
-        "	mov sl, r1\n\t"
-        "	mov r1, sb\n\t"
-        "	mov r2, sl\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldr r0, _080EAD5C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r6, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r1, _080EAD60\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl BuildRegistryMenuItems\n\t"
-        "	ldrb r2, [r6, #6]\n\t"
-        "	ldrb r3, [r6]\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r1, sl\n\t"
-        "	bl SetCursorWithinListBounds\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FinalizeRegistryMenu\n\t"
-        "	movs r0, #8\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	add r8, r0\n\t"
-        "	add r5, r8\n\t"
-        "	ldr r0, _080EAD64\n\t"
-        "	str r0, [r5]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAD58: .4byte gTasks + 0x8\n\t"
-        "_080EAD5C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EAD60: .4byte 0x00001A9D\n\t"
-        "_080EAD64: .4byte HandleRegistryMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void DeleteRegistry_Yes(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080EAD7C\n\t"
-        "	ldr r2, _080EAD80\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAD7C: .4byte gText_RegisteredDataDeleted\n\t"
-        "_080EAD80: .4byte DeleteRegistry_Yes_Callback + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void DeleteRegistry_No(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _080EADCC\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r6, r4, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	ldrb r0, [r6, #0xa]\n\t"
-        "	adds r1, r6, #4\n\t"
-        "	adds r6, #2\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl FinalizeRegistryMenu\n\t"
-        "	movs r0, #8\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	add r8, r0\n\t"
-        "	add r4, r8\n\t"
-        "	ldr r0, _080EADD0\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EADCC: .4byte gTasks + 0x8\n\t"
-        "_080EADD0: .4byte HandleRegistryMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void ReturnToMainRegistryMenu(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r6, _080EAE10\n\t"
-        "	adds r5, r4, r6\n\t"
-        "	bl AddRegistryMenuScrollArrows\n\t"
-        "	ldrb r0, [r5, #0xe]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrame\n\t"
-        "	ldrb r0, [r5, #0xe]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r5, #0xe]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	subs r6, #8\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	ldr r0, _080EAE14\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAE10: .4byte gTasks + 0x8\n\t"
-        "_080EAE14: .4byte HandleRegistryMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void GoToSecretBasePCRegisterMenu(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080EAE34\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EAE3C\n\t"
-        "	ldr r0, _080EAE38\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	b _080EAE42\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAE34: .4byte 0x00004054\n\t"
-        "_080EAE38: .4byte 0x0821D3D7\n\t"
-        "_080EAE3C:\n\t"
-        "	ldr r0, _080EAE50\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "_080EAE42:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAE50: .4byte 0x0821D4D8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void GetSecretBaseOwnerType(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080EAE8C\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldr r1, _080EAE90\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	bl __umodsi3\n\t"
-        "	ldr r1, _080EAE94\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	lsls r2, r2, #0x1b\n\t"
-        "	lsrs r2, r2, #0x1f\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAE8C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EAE90: .4byte 0x00001AA5\n\t"
-        "_080EAE94: .4byte 0x00001A9D\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) const u8 *GetSecretBaseTrainerLoseText(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080EAEB8\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetSecretBaseOwnerType\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EAEC0\n\t"
-        "	ldr r0, _080EAEBC\n\t"
-        "	b _080EAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAEB8: .4byte 0x00004054\n\t"
-        "_080EAEBC: .4byte SecretBase_Text_Trainer0Defeated\n\t"
-        "_080EAEC0:\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EAECC\n\t"
-        "	ldr r0, _080EAEC8\n\t"
-        "	b _080EAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAEC8: .4byte SecretBase_Text_Trainer1Defeated\n\t"
-        "_080EAECC:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080EAED8\n\t"
-        "	ldr r0, _080EAED4\n\t"
-        "	b _080EAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAED4: .4byte SecretBase_Text_Trainer2Defeated\n\t"
-        "_080EAED8:\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _080EAEE4\n\t"
-        "	ldr r0, _080EAEE0\n\t"
-        "	b _080EAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAEE0: .4byte SecretBase_Text_Trainer3Defeated\n\t"
-        "_080EAEE4:\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _080EAEF0\n\t"
-        "	ldr r0, _080EAEEC\n\t"
-        "	b _080EAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAEEC: .4byte SecretBase_Text_Trainer4Defeated\n\t"
-        "_080EAEF0:\n\t"
-        "	cmp r0, #5\n\t"
-        "	bne _080EAEFC\n\t"
-        "	ldr r0, _080EAEF8\n\t"
-        "	b _080EAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAEF8: .4byte SecretBase_Text_Trainer5Defeated\n\t"
-        "_080EAEFC:\n\t"
-        "	cmp r0, #6\n\t"
-        "	bne _080EAF08\n\t"
-        "	ldr r0, _080EAF04\n\t"
-        "	b _080EAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAF04: .4byte SecretBase_Text_Trainer6Defeated\n\t"
-        "_080EAF08:\n\t"
-        "	cmp r0, #7\n\t"
-        "	bne _080EAF14\n\t"
-        "	ldr r0, _080EAF10\n\t"
-        "	b _080EAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAF10: .4byte SecretBase_Text_Trainer7Defeated\n\t"
-        "_080EAF14:\n\t"
-        "	cmp r1, #8\n\t"
-        "	beq _080EAF20\n\t"
-        "	ldr r0, _080EAF1C\n\t"
-        "	b _080EAF22\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAF1C: .4byte SecretBase_Text_Trainer9Defeated\n\t"
-        "_080EAF20:\n\t"
-        "	ldr r0, _080EAF28\n\t"
-        "_080EAF22:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAF28: .4byte SecretBase_Text_Trainer8Defeated\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrepSecretBaseBattleFlags(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_0813BB14\n\t"
-        "	ldr r1, _080EAF48\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080EAF4C\n\t"
-        "	ldr r0, _080EAF50\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAF48: .4byte gTrainerBattleOpponent_A\n\t"
-        "_080EAF4C: .4byte gBattleTypeFlags\n\t"
-        "_080EAF50: .4byte 0x08000008\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetBattledOwnerFromResult(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080EAF8C\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EAF90\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	ldr r0, _080EAF94\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _080EAF98\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EAF8C: .4byte 0x00004054\n\t"
-        "_080EAF90: .4byte gSaveBlock1Ptr\n\t"
-        "_080EAF94: .4byte gSpecialVar_Result\n\t"
-        "_080EAF98: .4byte 0x00001A9D\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetSecretBaseOwnerAndState(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _080EB014\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r0, _080EB018\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EAFE2\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r7, _080EB01C\n\t"
-        "	ldr r4, _080EB020\n\t"
-        "	movs r6, #0x21\n\t"
-        "	rsbs r6, r6, #0\n\t"
-        "_080EAFBE:\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0x13\n\t"
-        "	bls _080EAFBE\n\t"
-        "	ldr r0, _080EB018\n\t"
-        "	bl FlagSet\n\t"
-        "_080EAFE2:\n\t"
-        "	ldr r4, _080EB024\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl GetSecretBaseOwnerType\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r2, _080EB028\n\t"
-        "	ldr r0, _080EB01C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080EB020\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	strh r0, [r2]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB014: .4byte 0x00004054\n\t"
-        "_080EB018: .4byte 0x00000922\n\t"
-        "_080EB01C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EB020: .4byte 0x00001A9D\n\t"
-        "_080EB024: .4byte gSpecialVar_0x8004\n\t"
-        "_080EB028: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SecretBasePerStepCallback(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _080EB050\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB090\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080EB054\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EB05C\n\t"
-        "	b _080EB468\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB050: .4byte gTasks + 0x8\n\t"
-        "_080EB054:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080EB05A\n\t"
-        "	b _080EB458\n\t"
-        "_080EB05A:\n\t"
-        "	b _080EB468\n\t"
-        "_080EB05C:\n\t"
-        "	ldr r0, _080EB074\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080EB07C\n\t"
-        "	ldr r1, _080EB078\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080EB080\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB074: .4byte 0x00004054\n\t"
-        "_080EB078: .4byte sInFriendSecretBase\n\t"
-        "_080EB07C:\n\t"
-        "	ldr r0, _080EB08C\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080EB080:\n\t"
-        "	adds r0, r5, #4\n\t"
-        "	adds r1, r5, #6\n\t"
-        "	bl PlayerGetDestCoords\n\t"
-        "	b _080EB464\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB08C: .4byte sInFriendSecretBase\n\t"
-        "_080EB090:\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl PlayerGetDestCoords\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r0, r3]\n\t"
-        "	movs r3, #4\n\t"
-        "	ldrsh r0, [r5, r3]\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080EB0BC\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r6, r0]\n\t"
-        "	movs r3, #6\n\t"
-        "	ldrsh r0, [r5, r3]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080EB0BC\n\t"
-        "	b _080EB468\n\t"
-        "_080EB0BC:\n\t"
-        "	strh r2, [r5, #4]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	strh r0, [r5, #6]\n\t"
-        "	ldr r4, _080EB124\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r0, r3]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r0, #0x8d\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB10A\n\t"
-        "	adds r0, #8\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080EB130\n\t"
-        "_080EB10A:\n\t"
-        "	ldr r0, _080EB128\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB114\n\t"
-        "	b _080EB468\n\t"
-        "_080EB114:\n\t"
-        "	ldr r4, _080EB12C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x20\n\t"
-        "	b _080EB442\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB124: .4byte 0x000040EC\n\t"
-        "_080EB128: .4byte sInFriendSecretBase\n\t"
-        "_080EB12C: .4byte 0x000040EF\n\t"
-        "_080EB130:\n\t"
-        "	ldr r3, _080EB17C\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _080EB162\n\t"
-        "	movs r0, #0xb0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB162\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB162\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB162\n\t"
-        "	adds r0, #6\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB162\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB162\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080EB188\n\t"
-        "_080EB162:\n\t"
-        "	ldr r0, _080EB180\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB16C\n\t"
-        "	b _080EB468\n\t"
-        "_080EB16C:\n\t"
-        "	ldr r4, _080EB184\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EB442\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB17C: .4byte 0xFFFFFD48\n\t"
-        "_080EB180: .4byte sInFriendSecretBase\n\t"
-        "_080EB184: .4byte 0x000040EE\n\t"
-        "_080EB188:\n\t"
-        "	ldr r0, _080EB1B8\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB1A0\n\t"
-        "	adds r0, #8\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB1A0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB1A0\n\t"
-        "	adds r0, #8\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080EB1C4\n\t"
-        "_080EB1A0:\n\t"
-        "	ldr r0, _080EB1BC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB1AA\n\t"
-        "	b _080EB468\n\t"
-        "_080EB1AA:\n\t"
-        "	ldr r4, _080EB1C0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #4\n\t"
-        "	b _080EB442\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB1B8: .4byte 0x00000239\n\t"
-        "_080EB1BC: .4byte sInFriendSecretBase\n\t"
-        "_080EB1C0: .4byte 0x000040EE\n\t"
-        "_080EB1C4:\n\t"
-        "	cmp r5, #0x34\n\t"
-        "	bne _080EB1CE\n\t"
-        "	ldr r0, _080EB204\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _080EB1E6\n\t"
-        "_080EB1CE:\n\t"
-        "	cmp r5, #0x35\n\t"
-        "	bne _080EB214\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	ldr r1, _080EB208\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080EB214\n\t"
-        "_080EB1E6:\n\t"
-        "	ldr r0, _080EB20C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB1F0\n\t"
-        "	b _080EB468\n\t"
-        "_080EB1F0:\n\t"
-        "	ldr r4, _080EB210\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	b _080EB442\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB204: .4byte 0x0000026D\n\t"
-        "_080EB208: .4byte 0x0000026A\n\t"
-        "_080EB20C: .4byte sInFriendSecretBase\n\t"
-        "_080EB210: .4byte 0x000040EF\n\t"
-        "_080EB214:\n\t"
-        "	cmp r5, #0xc1\n\t"
-        "	bne _080EB260\n\t"
-        "	ldr r0, _080EB254\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080EB260\n\t"
-        "	ldr r0, _080EB258\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB228\n\t"
-        "	b _080EB468\n\t"
-        "_080EB228:\n\t"
-        "	ldr r4, _080EB25C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	eors r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	b _080EB442\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB254: .4byte 0x0000023D\n\t"
-        "_080EB258: .4byte sInFriendSecretBase\n\t"
-        "_080EB25C: .4byte 0x000040EF\n\t"
-        "_080EB260:\n\t"
-        "	cmp r5, #0x47\n\t"
-        "	bne _080EB2B0\n\t"
-        "	ldr r0, _080EB2A4\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080EB2B0\n\t"
-        "	ldr r0, _080EB2A8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB274\n\t"
-        "	b _080EB468\n\t"
-        "_080EB274:\n\t"
-        "	ldr r4, _080EB2AC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	eors r1, r0\n\t"
-        "	b _080EB444\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB2A4: .4byte 0x0000023E\n\t"
-        "_080EB2A8: .4byte sInFriendSecretBase\n\t"
-        "_080EB2AC: .4byte 0x000040EF\n\t"
-        "_080EB2B0:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBaseGlitterMat\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB2E0\n\t"
-        "	ldr r0, _080EB2D8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB2C8\n\t"
-        "	b _080EB468\n\t"
-        "_080EB2C8:\n\t"
-        "	ldr r4, _080EB2DC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x80\n\t"
-        "	b _080EB442\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB2D8: .4byte sInFriendSecretBase\n\t"
-        "_080EB2DC: .4byte 0x000040EF\n\t"
-        "_080EB2E0:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBaseBalloon\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB374\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r1, r3]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r6, r3]\n\t"
-        "	bl PopSecretBaseBalloon\n\t"
-        "	ldr r0, _080EB340\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB318\n\t"
-        "	b _080EB468\n\t"
-        "_080EB318:\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0xce\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080EB354\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _080EB344\n\t"
-        "	movs r0, #0x8a\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080EB35C\n\t"
-        "	b _080EB468\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB340: .4byte sInFriendSecretBase\n\t"
-        "_080EB344:\n\t"
-        "	movs r0, #0xcf\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080EB354\n\t"
-        "	adds r0, #4\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080EB354\n\t"
-        "	b _080EB468\n\t"
-        "_080EB354:\n\t"
-        "	ldr r4, _080EB358\n\t"
-        "	b _080EB438\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB358: .4byte 0x000040EE\n\t"
-        "_080EB35C:\n\t"
-        "	ldr r4, _080EB370\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	b _080EB442\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB370: .4byte 0x000040EE\n\t"
-        "_080EB374:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBaseBreakableDoor\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB3C0\n\t"
-        "	ldr r0, _080EB3B8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB3A6\n\t"
-        "	ldr r4, _080EB3BC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EB3A6:\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r0, r3]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r6, r2]\n\t"
-        "	bl ShatterSecretBaseBreakableDoor\n\t"
-        "	b _080EB468\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB3B8: .4byte sInFriendSecretBase\n\t"
-        "_080EB3BC: .4byte 0x000040EF\n\t"
-        "_080EB3C0:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBaseSoundMat\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB3F0\n\t"
-        "	ldr r0, _080EB3E8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB468\n\t"
-        "	ldr r4, _080EB3EC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #8\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	b _080EB442\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB3E8: .4byte sInFriendSecretBase\n\t"
-        "_080EB3EC: .4byte 0x000040EE\n\t"
-        "_080EB3F0:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBaseJumpMat\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB420\n\t"
-        "	ldr r0, _080EB418\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB468\n\t"
-        "	ldr r4, _080EB41C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #7\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	b _080EB442\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB418: .4byte sInFriendSecretBase\n\t"
-        "_080EB41C: .4byte 0x000040EF\n\t"
-        "_080EB420:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBaseSpinMat\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB468\n\t"
-        "	ldr r0, _080EB450\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB468\n\t"
-        "	ldr r4, _080EB454\n\t"
-        "_080EB438:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "_080EB442:\n\t"
-        "	orrs r1, r0\n\t"
-        "_080EB444:\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	b _080EB468\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB450: .4byte sInFriendSecretBase\n\t"
-        "_080EB454: .4byte 0x000040EF\n\t"
-        "_080EB458:\n\t"
-        "	ldrb r0, [r5, #8]\n\t"
-        "	bl FieldEffectActiveListContains\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EB468\n\t"
-        "_080EB464:\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "_080EB468:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080EB470(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r6, _080EB4BC\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r2, r3, #2\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r5, r2, #5\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r2, _080EB4C0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	ldr r0, _080EB4C4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	subs r4, #1\n\t"
-        "	cmp r4, #1\n\t"
-        "	bhi _080EB4B6\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _080EB4C8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080EB4B6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB4BC: .4byte gSaveBlock1Ptr\n\t"
-        "_080EB4C0: .4byte 0x00001A9C\n\t"
-        "_080EB4C4: .4byte 0x00001A9D\n\t"
-        "_080EB4C8: .4byte 0x00001AA9\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void SecretBasesHaveSameTrainerId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #9\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #9\n\t"
-        "_080EB4D8:\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EB4E8\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080EB4F4\n\t"
-        "_080EB4E8:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _080EB4D8\n\t"
-        "	movs r0, #1\n\t"
-        "_080EB4F4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void SecretBasesHaveSameTrainerName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080EB510\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080EB53E\n\t"
-        "_080EB510:\n\t"
-        "	adds r2, r6, #2\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	adds r4, r5, #2\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EB524\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080EB540\n\t"
-        "_080EB524:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #6\n\t"
-        "	bhi _080EB53E\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080EB510\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080EB510\n\t"
-        "_080EB53E:\n\t"
-        "	movs r0, #1\n\t"
-        "_080EB540:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void SecretBasesBelongToSamePlayer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldrb r2, [r4, #1]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	ldrb r2, [r5, #1]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080EB57E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl SecretBasesHaveSameTrainerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EB57E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl SecretBasesHaveSameTrainerName\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EB57E\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EB580\n\t"
-        "_080EB57E:\n\t"
-        "	movs r0, #0\n\t"
-        "_080EB580:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void GetSecretBaseIndexFromId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _080EB5B0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r4, _080EB5B4\n\t"
-        "_080EB596:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r1, r0, #0x10\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _080EB5B8\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	b _080EB5C8\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB5B0: .4byte gSaveBlock1Ptr\n\t"
-        "_080EB5B4: .4byte 0x00001A9C\n\t"
-        "_080EB5B8:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	ble _080EB596\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_080EB5C8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void FindAvailableSecretBaseIndex(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r2, #1\n\t"
-        "	ldr r0, _080EB5F4\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r4, _080EB5F8\n\t"
-        "_080EB5DA:\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r1, r0, #0x10\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EB5FC\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _080EB60A\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB5F4: .4byte gSaveBlock1Ptr\n\t"
-        "_080EB5F8: .4byte 0x00001A9C\n\t"
-        "_080EB5FC:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	ble _080EB5DA\n\t"
-        "	movs r0, #0\n\t"
-        "_080EB60A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080EB610(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r3, #1\n\t"
-        "	ldr r0, _080EB63C\n\t"
-        "	ldr r4, [r0]\n\t"
-        "_080EB618:\n\t"
-        "	lsls r2, r3, #0x10\n\t"
-        "	asrs r1, r2, #0x10\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldr r1, _080EB640\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsrs r0, r1, #6\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EB644\n\t"
-        "	lsls r0, r1, #0x1c\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EB644\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _080EB654\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB63C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EB640: .4byte 0x00001A9D\n\t"
-        "_080EB644:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	ble _080EB618\n\t"
-        "	movs r0, #0\n\t"
-        "_080EB654:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080EB65C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EB6DE\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl GetSecretBaseIndexFromId\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	asrs r2, r0, #0x10\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080EB6DE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _080EB6B8\n\t"
-        "	ldr r0, _080EB6B0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080EB6B4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r0, r1, #0x1c\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EB6DE\n\t"
-        "	lsrs r0, r1, #6\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080EB6AA\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB6DE\n\t"
-        "_080EB6AA:\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	b _080EB6D0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB6B0: .4byte gSaveBlock1Ptr\n\t"
-        "_080EB6B4: .4byte 0x00001A9D\n\t"
-        "_080EB6B8:\n\t"
-        "	bl FindAvailableSecretBaseIndex\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080EB6D0\n\t"
-        "	bl sub_080EB610\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080EB6DE\n\t"
-        "_080EB6D0:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl sub_080EB470\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _080EB6E0\n\t"
-        "_080EB6DE:\n\t"
-        "	movs r0, #0\n\t"
-        "_080EB6E0:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void SortSecretBasesByRegistryStatus(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0xa0\n\t"
-        "	ldr r0, _080EB790\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EB794\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	movs r2, #1\n\t"
-        "_080EB6FC:\n\t"
-        "	adds r1, r2, #1\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	mov sb, r1\n\t"
-        "	cmp r5, #0x13\n\t"
-        "	bhi _080EB778\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r6, r0, r7\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	mov r8, r0\n\t"
-        "_080EB714:\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	mov r3, r8\n\t"
-        "	ands r3, r0\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080EB732\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	mov r0, r8\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	beq _080EB74A\n\t"
-        "_080EB732:\n\t"
-        "	cmp r3, #0x80\n\t"
-        "	bne _080EB76E\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	mov r0, r8\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	beq _080EB76E\n\t"
-        "_080EB74A:\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	bl memcpy\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #5\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	bl memcpy\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	bl memcpy\n\t"
-        "_080EB76E:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x13\n\t"
-        "	bls _080EB714\n\t"
-        "_080EB778:\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x12\n\t"
-        "	bls _080EB6FC\n\t"
-        "	add sp, #0xa0\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB790: .4byte gSaveBlock1Ptr\n\t"
-        "_080EB794: .4byte 0x00001A9C\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080EB798(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	movs r4, #1\n\t"
-        "_080EB7A2:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsrs r0, r0, #6\n\t"
-        "	cmp r0, r6\n\t"
-        "	bne _080EB7BC\n\t"
-        "	ldr r1, [r5, #4]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl sub_080EB65C\n\t"
-        "_080EB7BC:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x13\n\t"
-        "	bls _080EB7A2\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void SecretBaseBelongsToPlayer(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EB7E8\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	ldr r1, _080EB7EC\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldrb r1, [r3, #8]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _080EB7F0\n\t"
-        "_080EB7E8:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080EB846\n\t"
-        "	.align 2, 0\n\t"
-        "_080EB7EC: .4byte gSaveBlock2Ptr\n\t"
-        "_080EB7F0:\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #9\n\t"
-        "	adds r3, #0xa\n\t"
-        "_080EB7F8:\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080EB7E8\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _080EB7F8\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080EB81A\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	b _080EB83E\n\t"
-        "_080EB81A:\n\t"
-        "	adds r3, r5, #2\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080EB7E8\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #6\n\t"
-        "	bhi _080EB844\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080EB81A\n\t"
-        "	adds r0, r4, r2\n\t"
-        "_080EB83E:\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080EB81A\n\t"
-        "_080EB844:\n\t"
-        "	movs r0, #1\n\t"
-        "_080EB846:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-static __attribute__((naked)) void DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	mov sl, r0\n\t"
-        "	mov sb, r1\n\t"
-        "	mov r8, r2\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r6, #0\n\t"
-        "_080EB860:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EB88A\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SecretBaseBelongsToPlayer\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB88A\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearSecretBase\n\t"
-        "	movs r0, #1\n\t"
-        "	orrs r5, r0\n\t"
-        "_080EB88A:\n\t"
-        "	movs r7, #2\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EB8B8\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SecretBaseBelongsToPlayer\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB8B8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearSecretBase\n\t"
-        "	orrs r5, r7\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080EB8B8:\n\t"
-        "	movs r7, #4\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EB8E6\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SecretBaseBelongsToPlayer\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB8E6\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearSecretBase\n\t"
-        "	orrs r5, r7\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_080EB8E6:\n\t"
-        "	cmp r5, #7\n\t"
-        "	beq _080EB8F4\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0x13\n\t"
-        "	bls _080EB860\n\t"
-        "_080EB8F4:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080EB904(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r7, r2, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "_080EB914:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EB96E\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SecretBasesBelongToSamePlayer\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EB96E\n\t"
-        "	cmp r7, #0\n\t"
-        "	bne _080EB940\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearSecretBase\n\t"
-        "	b _080EB978\n\t"
-        "_080EB940:\n\t"
-        "	ldrh r0, [r6, #0xe]\n\t"
-        "	ldrh r3, [r4, #0xe]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bls _080EB950\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearSecretBase\n\t"
-        "	b _080EB978\n\t"
-        "_080EB950:\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	movs r3, #0x10\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ClearSecretBase\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080EB97A\n\t"
-        "_080EB96E:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x13\n\t"
-        "	bls _080EB914\n\t"
-        "_080EB978:\n\t"
-        "	movs r0, #0\n\t"
-        "_080EB97A:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080EB984(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	movs r5, #1\n\t"
-        "_080EB996:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EB9E8\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _080EB9BE\n\t"
-        "	movs r2, #0x10\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "_080EB9BE:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl sub_080EB904\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EB9E8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl sub_080EB904\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EB9E8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl sub_080EB904\n\t"
-        "_080EB9E8:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x13\n\t"
-        "	bls _080EB996\n\t"
-        "	movs r5, #0\n\t"
-        "_080EB9F4:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r4, r0, r7\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBA28\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	movs r2, #0x21\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl sub_080EB904\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EBA28\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl sub_080EB904\n\t"
-        "_080EBA28:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x13\n\t"
-        "	bls _080EB9F4\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	adds r7, r0, #0\n\t"
-        "_080EBA3A:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r4, r0, #5\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBA5A\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	ands r0, r7\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl sub_080EB904\n\t"
-        "_080EBA5A:\n\t"
-        "	adds r1, r4, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBA68\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	ands r0, r7\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "_080EBA68:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x13\n\t"
-        "	bls _080EBA3A\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080EBA80(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EBA9E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl sub_080EB65C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearSecretBase\n\t"
-        "_080EBA9E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080EBAA4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r6, #0\n\t"
-        "_080EBAAA:\n\t"
-        "	lsls r4, r6, #2\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #5\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, [r5, #4]\n\t"
-        "	bl sub_080EBA80\n\t"
-        "	ldr r0, [r5, #8]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, [r5, #0xc]\n\t"
-        "	bl sub_080EBA80\n\t"
-        "	ldr r0, [r5, #0x10]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, [r5, #0x14]\n\t"
-        "	bl sub_080EBA80\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #0x13\n\t"
-        "	bls _080EBAAA\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_080EBAE0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r4, #8]\n\t"
-        "	ldr r2, [r4, #0x10]\n\t"
-        "	bl DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords\n\t"
-        "	ldr r0, _080EBB5C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080EBB60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, [r4, #8]\n\t"
-        "	ldr r3, [r4, #0x10]\n\t"
-        "	bl sub_080EB984\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080EBAA4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r4, #4]\n\t"
-        "	bl sub_080EB65C\n\t"
-        "	ldr r0, [r4, #8]\n\t"
-        "	ldr r1, [r4, #0xc]\n\t"
-        "	bl sub_080EB65C\n\t"
-        "	ldr r0, [r4, #0x10]\n\t"
-        "	ldr r1, [r4, #0x14]\n\t"
-        "	bl sub_080EB65C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080EB798\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r6, #8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080EB798\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	adds r5, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080EB798\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_080EB798\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_080EB798\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_080EB798\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBB5C: .4byte gSaveBlock1Ptr\n\t"
-        "_080EBB60: .4byte 0x00001A9C\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ReceiveSecretBasesData(void *secretBases, size_t recordSize, u8 linkIdx)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r7, r2, #0x18\n\t"
-        "	movs r0, #0x60\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080EBB7E\n\t"
-        "	b _080EBD0C\n\t"
-        "_080EBB7E:\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080EBB90\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080EBBAC\n\t"
-        "	b _080EBBBA\n\t"
-        "_080EBB90:\n\t"
-        "	lsls r4, r5, #1\n\t"
-        "	adds r0, r6, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl memset\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	adds r4, r6, r4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl memset\n\t"
-        "	b _080EBBBA\n\t"
-        "_080EBBAC:\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl memset\n\t"
-        "_080EBBBA:\n\t"
-        "	cmp r7, #1\n\t"
-        "	beq _080EBC00\n\t"
-        "	cmp r7, #1\n\t"
-        "	bgt _080EBBC8\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _080EBBD2\n\t"
-        "	b _080EBC76\n\t"
-        "_080EBBC8:\n\t"
-        "	cmp r7, #2\n\t"
-        "	beq _080EBC30\n\t"
-        "	cmp r7, #3\n\t"
-        "	beq _080EBC58\n\t"
-        "	b _080EBC76\n\t"
-        "_080EBBD2:\n\t"
-        "	adds r0, r6, r5\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r3, _080EBBFC\n\t"
-        "	movs r4, #0xff\n\t"
-        "	ldrb r0, [r3, #0x1c]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	adds r0, r6, r1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldrh r2, [r3, #0x38]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	adds r3, #0x54\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ands r4, r0\n\t"
-        "	str r4, [sp, #0x14]\n\t"
-        "	b _080EBC76\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBBFC: .4byte gLinkPlayers\n\t"
-        "_080EBC00:\n\t"
-        "	lsls r2, r5, #1\n\t"
-        "	adds r0, r6, r2\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r4, _080EBC2C\n\t"
-        "	ldrh r3, [r4, #0x38]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	adds r2, r6, r2\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r6, [sp, #0x10]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	b _080EBC72\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBC2C: .4byte gLinkPlayers\n\t"
-        "_080EBC30:\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r1, _080EBC54\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x54\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r6, r5\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	ldrb r0, [r1, #0x1c]\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	b _080EBC76\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBC54: .4byte gLinkPlayers\n\t"
-        "_080EBC58:\n\t"
-        "	str r6, [sp]\n\t"
-        "	ldr r2, _080EBD14\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	adds r0, r6, r5\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	ldrb r0, [r2, #0x1c]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	ldrh r0, [r2, #0x38]\n\t"
-        "_080EBC72:\n\t"
-        "	ands r1, r0\n\t"
-        "	str r1, [sp, #0x14]\n\t"
-        "_080EBC76:\n\t"
-        "	mov r0, sp\n\t"
-        "	bl sub_080EBAE0\n\t"
-        "	movs r3, #1\n\t"
-        "	ldr r6, _080EBD18\n\t"
-        "	movs r7, #0x10\n\t"
-        "	rsbs r7, r7, #0\n\t"
-        "_080EBC84:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r4, r1, #5\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r5, _080EBD1C\n\t"
-        "	adds r2, r0, r5\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #0x1c\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EBCB4\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080EBCB4:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0x13\n\t"
-        "	bls _080EBC84\n\t"
-        "	bl SortSecretBasesByRegistryStatus\n\t"
-        "	movs r3, #1\n\t"
-        "	ldr r7, _080EBD18\n\t"
-        "	adds r6, r7, #0\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	movs r5, #0x3f\n\t"
-        "_080EBCCC:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsrs r0, r1, #6\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080EBCE6\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080EBCE6:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0x13\n\t"
-        "	bls _080EBCCC\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r2, _080EBD20\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBD0C\n\t"
-        "	ldr r0, _080EBD24\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _080EBD28\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080EBD0C\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "_080EBD0C:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBD14: .4byte gLinkPlayers\n\t"
-        "_080EBD18: .4byte gSaveBlock1Ptr\n\t"
-        "_080EBD1C: .4byte 0x00001A9D\n\t"
-        "_080EBD20: .4byte 0x00001A9C\n\t"
-        "_080EBD24: .4byte 0x00001AAA\n\t"
-        "_080EBD28: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ClearJapaneseSecretBases(struct SecretBase *bases)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_080EBD32:\n\t"
-        "	ldrb r0, [r4, #0xd]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080EBD3E\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearSecretBase\n\t"
-        "_080EBD3E:\n\t"
-        "	adds r4, #0xa0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0x13\n\t"
-        "	bls _080EBD32\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitSecretBaseVars(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080EBD84\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _080EBD88\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _080EBD8C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _080EBD90\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _080EBD94\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBD9C\n\t"
-        "	ldr r0, _080EBD98\n\t"
-        "	movs r1, #1\n\t"
-        "	bl VarSet\n\t"
-        "	b _080EBDA4\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBD84: .4byte 0x000040EC\n\t"
-        "_080EBD88: .4byte 0x000040ED\n\t"
-        "_080EBD8C: .4byte 0x000040EE\n\t"
-        "_080EBD90: .4byte 0x000040EF\n\t"
-        "_080EBD94: .4byte 0x00004054\n\t"
-        "_080EBD98: .4byte 0x000040F0\n\t"
-        "_080EBD9C:\n\t"
-        "	ldr r0, _080EBDB0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EBDA4:\n\t"
-        "	ldr r1, _080EBDB4\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBDB0: .4byte 0x000040F0\n\t"
-        "_080EBDB4: .4byte sInFriendSecretBase\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CheckLeftFriendsSecretBase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _080EBE18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBE12\n\t"
-        "	ldr r6, _080EBE1C\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080EBE12\n\t"
-        "	bl CurMapIsSecretBase\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080EBE12\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	strb r4, [r6]\n\t"
-        "	bl sub_080EF588\n\t"
-        "	ldr r0, _080EBE20\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _080EBE24\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _080EBE28\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _080EBE2C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EBE12:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBE18: .4byte 0x000040F0\n\t"
-        "_080EBE1C: .4byte sInFriendSecretBase\n\t"
-        "_080EBE20: .4byte 0x000040EC\n\t"
-        "_080EBE24: .4byte 0x000040ED\n\t"
-        "_080EBE28: .4byte 0x000040EE\n\t"
-        "_080EBE2C: .4byte 0x000040EF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CheckInteractedWithFriendsDollDecor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080EBE60\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBE5A\n\t"
-        "	ldr r4, _080EBE64\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EBE5A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBE60: .4byte 0x00004054\n\t"
-        "_080EBE64: .4byte 0x000040EF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CheckInteractedWithFriendsCushionDecor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080EBE98\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBE92\n\t"
-        "	ldr r4, _080EBE9C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EBE92:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBE98: .4byte 0x00004054\n\t"
-        "_080EBE9C: .4byte 0x000040EE\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DeclinedSecretBaseBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080EBEF4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBEEC\n\t"
-        "	ldr r5, _080EBEF8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EBEFC\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r4, _080EBF00\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EBF04\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EBEEC:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBEF4: .4byte 0x00004054\n\t"
-        "_080EBEF8: .4byte 0x000040EE\n\t"
-        "_080EBEFC: .4byte 0x0000C7FF\n\t"
-        "_080EBF00: .4byte 0x000040EF\n\t"
-        "_080EBF04: .4byte 0x0000FFFE\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void WonSecretBaseBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080EBF5C\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBF54\n\t"
-        "	ldr r5, _080EBF60\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EBF64\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r4, _080EBF68\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EBF6C\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EBF54:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBF5C: .4byte 0x00004054\n\t"
-        "_080EBF60: .4byte 0x000040EE\n\t"
-        "_080EBF64: .4byte 0x0000C7FF\n\t"
-        "_080EBF68: .4byte 0x000040EF\n\t"
-        "_080EBF6C: .4byte 0x0000FFFE\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void LostSecretBaseBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _080EBFC4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EBFBC\n\t"
-        "	ldr r5, _080EBFC8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EBFCC\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r4, _080EBFD0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EBFD4\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EBFBC:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EBFC4: .4byte 0x00004054\n\t"
-        "_080EBFC8: .4byte 0x000040EE\n\t"
-        "_080EBFCC: .4byte 0x0000C7FF\n\t"
-        "_080EBFD0: .4byte 0x000040EF\n\t"
-        "_080EBFD4: .4byte 0x0000FFFE\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DrewSecretBaseBattle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _080EC028\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EC020\n\t"
-        "	ldr r4, _080EC02C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EC030\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	ldr r1, _080EC034\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EC020:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC028: .4byte 0x00004054\n\t"
-        "_080EC02C: .4byte 0x000040EE\n\t"
-        "_080EC030: .4byte 0x0000C7FF\n\t"
-        "_080EC034: .4byte 0x0000FFFE\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CheckInteractedWithFriendsPosterDecor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetXYCoordsOneStepInFrontOfPlayer\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	ldr r1, _080EC068\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r0, #0x18\n\t"
-        "	bhi _080EC0FC\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EC06C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC068: .4byte 0xFFFFFCE4\n\t"
-        "_080EC06C: .4byte _080EC070\n\t"
-        "_080EC070:\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0FC\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "	.4byte _080EC0D4\n\t"
-        "_080EC0D4:\n\t"
-        "	ldr r0, _080EC104\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EC0FC\n\t"
-        "	ldr r4, _080EC108\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #7\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EC0FC:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC104: .4byte 0x00004054\n\t"
-        "_080EC108: .4byte 0x000040EE\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CheckInteractedWithFriendsFurnitureBottom(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetXYCoordsOneStepInFrontOfPlayer\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	ldr r1, _080EC140\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r0, #0xcf\n\t"
-        "	bls _080EC134\n\t"
-        "	b _080EC570\n\t"
-        "_080EC134:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EC144\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC140: .4byte 0xFFFFFDD4\n\t"
-        "_080EC144: .4byte _080EC148\n\t"
-        "_080EC148:\n\t"
-        "	.4byte _080EC4D0\n\t"
-        "	.4byte _080EC51C\n\t"
-        "	.4byte _080EC51C\n\t"
-        "	.4byte _080EC51C\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC4D0\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC4F4\n\t"
-        "	.4byte _080EC4F4\n\t"
-        "	.4byte _080EC488\n\t"
-        "	.4byte _080EC488\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC54C\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC570\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "	.4byte _080EC4AC\n\t"
-        "_080EC488:\n\t"
-        "	ldr r0, _080EC4A4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EC570\n\t"
-        "	ldr r4, _080EC4A8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x40\n\t"
-        "	b _080EC534\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC4A4: .4byte 0x00004054\n\t"
-        "_080EC4A8: .4byte 0x000040EE\n\t"
-        "_080EC4AC:\n\t"
-        "	ldr r0, _080EC4C8\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EC570\n\t"
-        "	ldr r4, _080EC4CC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #8\n\t"
-        "	b _080EC534\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC4C8: .4byte 0x00004054\n\t"
-        "_080EC4CC: .4byte 0x000040EE\n\t"
-        "_080EC4D0:\n\t"
-        "	ldr r0, _080EC4EC\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EC570\n\t"
-        "	ldr r4, _080EC4F0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x40\n\t"
-        "	b _080EC534\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC4EC: .4byte 0x00004054\n\t"
-        "_080EC4F0: .4byte 0x000040EF\n\t"
-        "_080EC4F4:\n\t"
-        "	ldr r0, _080EC514\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EC570\n\t"
-        "	ldr r4, _080EC518\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	b _080EC534\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC514: .4byte 0x00004054\n\t"
-        "_080EC518: .4byte 0x000040EF\n\t"
-        "_080EC51C:\n\t"
-        "	ldr r0, _080EC544\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EC570\n\t"
-        "	ldr r4, _080EC548\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x10\n\t"
-        "_080EC534:\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	b _080EC570\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC544: .4byte 0x00004054\n\t"
-        "_080EC548: .4byte 0x000040EF\n\t"
-        "_080EC54C:\n\t"
-        "	ldr r0, _080EC578\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EC570\n\t"
-        "	ldr r4, _080EC57C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EC570:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC578: .4byte 0x00004054\n\t"
-        "_080EC57C: .4byte 0x000040EF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CheckInteractedWithFriendsFurnitureMiddle(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetXYCoordsOneStepInFrontOfPlayer\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	ldr r1, _080EC5B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r0, #0x35\n\t"
-        "	bls _080EC5A8\n\t"
-        "	b _080EC6B8\n\t"
-        "_080EC5A8:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EC5B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC5B4: .4byte 0xFFFFFD6F\n\t"
-        "_080EC5B8: .4byte _080EC5BC\n\t"
-        "_080EC5BC:\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC6B8\n\t"
-        "	.4byte _080EC694\n\t"
-        "_080EC694:\n\t"
-        "	ldr r0, _080EC6C0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080EC6B8\n\t"
-        "	ldr r4, _080EC6C4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080EC6B8:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC6C0: .4byte 0x00004054\n\t"
-        "_080EC6C4: .4byte 0x000040EF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CheckInteractedWithFriendsFurnitureTop(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetXYCoordsOneStepInFrontOfPlayer\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	ldr r1, _080EC6FC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r0, #0xa2\n\t"
-        "	bls _080EC6F0\n\t"
-        "	b _080ECA0C\n\t"
-        "_080EC6F0:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080EC700\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC6FC: .4byte 0xFFFFFDDB\n\t"
-        "_080EC700: .4byte _080EC704\n\t"
-        "_080EC704:\n\t"
-        "	.4byte _080EC9E8\n\t"
-        "	.4byte _080EC9E8\n\t"
-        "	.4byte _080EC9E8\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC9B4\n\t"
-        "	.4byte _080EC9B4\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080EC990\n\t"
-        "	.4byte _080ECA0C\n\t"
-        "	.4byte _080EC990\n\t"
-        "_080EC990:\n\t"
-        "	ldr r0, _080EC9AC\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECA0C\n\t"
-        "	ldr r4, _080EC9B0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #8\n\t"
-        "	b _080EC9D0\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC9AC: .4byte 0x00004054\n\t"
-        "_080EC9B0: .4byte 0x000040EF\n\t"
-        "_080EC9B4:\n\t"
-        "	ldr r0, _080EC9E0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECA0C\n\t"
-        "	ldr r4, _080EC9E4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "_080EC9D0:\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	b _080ECA0C\n\t"
-        "	.align 2, 0\n\t"
-        "_080EC9E0: .4byte 0x00004054\n\t"
-        "_080EC9E4: .4byte 0x000040EF\n\t"
-        "_080EC9E8:\n\t"
-        "	ldr r0, _080ECA14\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECA0C\n\t"
-        "	ldr r4, _080ECA18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080ECA0C:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECA14: .4byte 0x00004054\n\t"
-        "_080ECA18: .4byte 0x000040EF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CheckInteractedWithFriendsSandOrnament(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetXYCoordsOneStepInFrontOfPlayer\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _080ECA74\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _080ECA6C\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _080ECA6C\n\t"
-        "	ldr r0, _080ECA78\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080ECA6C\n\t"
-        "	ldr r4, _080ECA7C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "_080ECA6C:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080ECA74: .4byte 0x0000028E\n\t"
-        "_080ECA78: .4byte 0x00004054\n\t"
-        "_080ECA7C: .4byte 0x000040EF\n\t"
-        ".syntax divided\n\t"
-    );
+static void ClearSecretBase(struct SecretBase *secretBase)
+{
+    u16 i;
+    CpuFastFill16(0, secretBase, sizeof(struct SecretBase));
+    for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+        secretBase->trainerName[i] = EOS;
+}
+
+void ClearSecretBases(void)
+{
+    u16 i;
+    for (i = 0; i < SECRET_BASES_COUNT; i++)
+        ClearSecretBase(&gSaveBlock1Ptr->secretBases[i]);
+}
+
+static void SetCurSecretBaseId(void)
+{
+    sCurSecretBaseId = gSpecialVar_0x8004;
+}
+
+void TrySetCurSecretBaseIndex(void)
+{
+    u16 i;
+
+    gSpecialVar_Result = FALSE;
+    for (i = 0; i < SECRET_BASES_COUNT; i++)
+    {
+        if (sCurSecretBaseId == gSaveBlock1Ptr->secretBases[i].secretBaseId)
+        {
+            gSpecialVar_Result = TRUE;
+            VarSet(VAR_CURRENT_SECRET_BASE, i);
+            break;
+        }
+    }
+}
+
+void CheckPlayerHasSecretBase(void)
+{
+    // The player's secret base is always the first in the array.
+    if (gSaveBlock1Ptr->secretBases[0].secretBaseId)
+        gSpecialVar_Result = TRUE;
+    else
+        gSpecialVar_Result = FALSE;
+}
+
+static u8 GetSecretBaseTypeInFrontOfPlayer_(void)
+{
+    s16 x, y;
+    s16 behavior;
+
+    GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
+    behavior = MapGridGetMetatileBehaviorAt(x, y) & 0xFFF;
+    if (behavior == MB_SECRET_BASE_SPOT_RED_CAVE || behavior == MB_SECRET_BASE_SPOT_RED_CAVE_OPEN)
+        return SECRET_BASE_RED_CAVE;
+
+    if (behavior == MB_SECRET_BASE_SPOT_BROWN_CAVE || behavior == MB_SECRET_BASE_SPOT_BROWN_CAVE_OPEN)
+        return SECRET_BASE_BROWN_CAVE;
+
+    if (behavior == MB_SECRET_BASE_SPOT_BLUE_CAVE || behavior == MB_SECRET_BASE_SPOT_BLUE_CAVE_OPEN)
+        return SECRET_BASE_BLUE_CAVE;
+
+    if (behavior == MB_SECRET_BASE_SPOT_YELLOW_CAVE || behavior == MB_SECRET_BASE_SPOT_YELLOW_CAVE_OPEN)
+        return SECRET_BASE_YELLOW_CAVE;
+
+    if (behavior == MB_SECRET_BASE_SPOT_TREE_LEFT  || behavior == MB_SECRET_BASE_SPOT_TREE_LEFT_OPEN
+     || behavior == MB_SECRET_BASE_SPOT_TREE_RIGHT || behavior == MB_SECRET_BASE_SPOT_TREE_RIGHT_OPEN)
+        return SECRET_BASE_TREE;
+
+    if (behavior == MB_SECRET_BASE_SPOT_SHRUB || behavior == MB_SECRET_BASE_SPOT_SHRUB_OPEN)
+        return SECRET_BASE_SHRUB;
+
+    return 0;
+}
+
+void GetSecretBaseTypeInFrontOfPlayer(void)
+{
+    gSpecialVar_0x8007 = GetSecretBaseTypeInFrontOfPlayer_();
+}
+
+static void FindMetatileIdMapCoords(s16 *x, s16 *y, u16 metatileId)
+{
+    s16 i, j;
+    const struct MapLayout *mapLayout = gMapHeader.mapLayout;
+
+    for (j = 0; j < mapLayout->height; j++)
+    {
+        for (i = 0; i < mapLayout->width; i++)
+        {
+            if ((mapLayout->map[j * mapLayout->width + i] & MAPGRID_METATILE_ID_MASK) == metatileId)
+            {
+                *x = i;
+                *y = j;
+                return;
+            }
+        }
+    }
+}
+
+// Opens or closes the secret base entrance metatile in front of the player.
+void ToggleSecretBaseEntranceMetatile(void)
+{
+    u16 i;
+    s16 x, y;
+    s16 metatileId;
+
+    GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
+    metatileId = MapGridGetMetatileIdAt(x, y);
+
+    // Look for entrance metatiles to open
+    for (i = 0; i < ARRAY_COUNT(sSecretBaseEntranceMetatiles); i++)
+    {
+        if (sSecretBaseEntranceMetatiles[i].closedMetatileId == metatileId)
+        {
+            MapGridSetMetatileIdAt(x, y, sSecretBaseEntranceMetatiles[i].openMetatileId | MAPGRID_IMPASSABLE);
+            CurrentMapDrawMetatileAt(x, y);
+            return;
+        }
+    }
+
+    // Look for entrance metatiles to close
+    for (i = 0; i < ARRAY_COUNT(sSecretBaseEntranceMetatiles); i++)
+    {
+        if (sSecretBaseEntranceMetatiles[i].openMetatileId == metatileId)
+        {
+            MapGridSetMetatileIdAt(x, y, sSecretBaseEntranceMetatiles[i].closedMetatileId | MAPGRID_IMPASSABLE);
+            CurrentMapDrawMetatileAt(x, y);
+            return;
+        }
+    }
+}
+
+static u8 GetNameLength(const u8 *secretBaseOwnerName)
+{
+    u8 i;
+    for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+    {
+        if (secretBaseOwnerName[i] == EOS)
+            return i;
+    }
+
+    return PLAYER_NAME_LENGTH;
+}
+
+void SetPlayerSecretBase(void)
+{
+    u16 i;
+
+    gSaveBlock1Ptr->secretBases[0].secretBaseId = sCurSecretBaseId;
+    for (i = 0; i < TRAINER_ID_LENGTH; i++)
+        gSaveBlock1Ptr->secretBases[0].trainerId[i] = gSaveBlock2Ptr->playerTrainerId[i];
+
+    VarSet(VAR_CURRENT_SECRET_BASE, 0);
+    StringCopyN(gSaveBlock1Ptr->secretBases[0].trainerName, gSaveBlock2Ptr->playerName, GetNameLength(gSaveBlock2Ptr->playerName));
+    gSaveBlock1Ptr->secretBases[0].gender = gSaveBlock2Ptr->playerGender;
+    gSaveBlock1Ptr->secretBases[0].language = GAME_LANGUAGE;
+    VarSet(VAR_SECRET_BASE_MAP, gMapHeader.regionMapSectionId);
+}
+
+// Set the 'open' entrance metatile for any occupied secret base on this map
+void SetOccupiedSecretBaseEntranceMetatiles(struct MapEvents const *events)
+{
+    u16 bgId;
+    u16 i, j;
+
+    for (bgId = 0; bgId < events->bgEventCount; bgId++)
+    {
+        if (events->bgEvents[bgId].kind == BG_EVENT_SECRET_BASE)
+        {
+            for (j = 0; j < SECRET_BASES_COUNT; j++)
+            {
+                if (gSaveBlock1Ptr->secretBases[j].secretBaseId == events->bgEvents[bgId].bgUnion.secretBaseId)
+                {
+                    s16 x = events->bgEvents[bgId].x + MAP_OFFSET;
+                    s16 y = events->bgEvents[bgId].y + MAP_OFFSET;
+                    s16 tile_id = MapGridGetMetatileIdAt(x, y);
+                    for (i = 0; i < ARRAY_COUNT(sSecretBaseEntranceMetatiles); i++)
+                    {
+                        if (sSecretBaseEntranceMetatiles[i].closedMetatileId == tile_id)
+                        {
+                            MapGridSetMetatileIdAt(x, y, sSecretBaseEntranceMetatiles[i].openMetatileId | MAPGRID_IMPASSABLE);
+                            break;
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+}
+
+static void SetSecretBaseWarpDestination(void)
+{
+    s8 secretBaseGroup = SECRET_BASE_ID_TO_GROUP(sCurSecretBaseId);
+    SetWarpDestinationToMapWarp(MAP_GROUP(MAP_SECRET_BASE_RED_CAVE1), GET_BASE_MAP_NUM(secretBaseGroup), GET_BASE_WARP_ID(secretBaseGroup));
+}
+
+#define tState data[0]
+
+static void Task_EnterSecretBase(u8 taskId)
+{
+    u16 secretBaseIdx;
+
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        if (!gPaletteFade.active)
+            gTasks[taskId].tState = 1;
+        break;
+    case 1:
+        secretBaseIdx = VarGet(VAR_CURRENT_SECRET_BASE);
+        if (gSaveBlock1Ptr->secretBases[secretBaseIdx].numTimesEntered < 255)
+            gSaveBlock1Ptr->secretBases[secretBaseIdx].numTimesEntered++;
+
+        SetSecretBaseWarpDestination();
+        WarpIntoMap();
+        gFieldCallback = FieldCB_ContinueScriptHandleMusic;
+        SetMainCallback2(CB2_LoadMap);
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+#undef tState
+
+void EnterSecretBase(void)
+{
+    CreateTask(Task_EnterSecretBase, 0);
+    FadeScreen(FADE_TO_BLACK, 0);
+    SetDynamicWarp(0, gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum, WARP_ID_NONE);
+}
+
+bool8 SecretBaseMapPopupEnabled(void)
+{
+    if (gMapHeader.mapType == MAP_TYPE_SECRET_BASE && VarGet(VAR_INIT_SECRET_BASE) == 0)
+        return FALSE;
+
+    return TRUE;
+}
+
+static void EnterNewlyCreatedSecretBase_WaitFadeIn(u8 taskId)
+{
+    ObjectEventTurn(&gObjectEvents[gPlayerAvatar.objectEventId], DIR_NORTH);
+    if (IsWeatherNotFadingIn() == TRUE)
+    {
+        ScriptContext_Enable();
+        DestroyTask(taskId);
+    }
+}
+
+static void EnterNewlyCreatedSecretBase_StartFadeIn(void)
+{
+    s16 x, y;
+
+    LockPlayerFieldControls();
+    HideMapNamePopUpWindow();
+    FindMetatileIdMapCoords(&x, &y, METATILE_SecretBase_PC);
+    x += MAP_OFFSET;
+    y += MAP_OFFSET;
+    MapGridSetMetatileIdAt(x, y, METATILE_SecretBase_PC | MAPGRID_IMPASSABLE);
+    CurrentMapDrawMetatileAt(x, y);
+    FadeInFromBlack();
+    CreateTask(EnterNewlyCreatedSecretBase_WaitFadeIn, 0);
+}
+
+static void Task_EnterNewlyCreatedSecretBase(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        s8 secretBaseGroup = SECRET_BASE_ID_TO_GROUP(sCurSecretBaseId);
+        SetWarpDestination(
+            gSaveBlock1Ptr->location.mapGroup,
+            gSaveBlock1Ptr->location.mapNum,
+            WARP_ID_NONE,
+            GET_BASE_COMPUTER_X(secretBaseGroup),
+            GET_BASE_COMPUTER_Y(secretBaseGroup));
+        WarpIntoMap();
+        gFieldCallback = EnterNewlyCreatedSecretBase_StartFadeIn;
+        SetMainCallback2(CB2_LoadMap);
+        DestroyTask(taskId);
+    }
+}
+
+void EnterNewlyCreatedSecretBase(void)
+{
+    CreateTask(Task_EnterNewlyCreatedSecretBase, 0);
+    FadeScreen(FADE_TO_BLACK, 0);
+}
+
+bool8 CurMapIsSecretBase(void)
+{
+    if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_SECRET_BASE_RED_CAVE1)
+     && (u8)gSaveBlock1Ptr->location.mapNum <= MAP_NUM(MAP_SECRET_BASE_SHRUB4))
+        return TRUE;
+    else
+        return FALSE;
+}
+
+void InitSecretBaseAppearance(bool8 hidePC)
+{
+    u16 secretBaseIdx;
+    u16 x, y;
+    u8 *decorations;
+    u8 *decorPos;
+
+    if (CurMapIsSecretBase())
+    {
+        secretBaseIdx = VarGet(VAR_CURRENT_SECRET_BASE);
+        decorations = gSaveBlock1Ptr->secretBases[secretBaseIdx].decorations;
+        decorPos = gSaveBlock1Ptr->secretBases[secretBaseIdx].decorationPositions;
+        for (x = 0; x < DECOR_MAX_SECRET_BASE; x++)
+        {
+            if (decorations[x] > 0 && decorations[x] <= NUM_DECORATIONS && gDecorations[decorations[x]].permission != DECORPERM_SPRITE)
+                ShowDecorationOnMap((decorPos[x] >> 4) + MAP_OFFSET, (decorPos[x] & 0xF) + MAP_OFFSET, decorations[x]);
+        }
+
+        if (secretBaseIdx != 0)
+        {
+            // Another player's secret base. Change PC type to the "Register" PC.
+            FindMetatileIdMapCoords(&x, &y, METATILE_SecretBase_PC);
+            MapGridSetMetatileIdAt(x + MAP_OFFSET, y + MAP_OFFSET, METATILE_SecretBase_RegisterPC | MAPGRID_IMPASSABLE);
+        }
+        else if (hidePC == TRUE && VarGet(VAR_SECRET_BASE_INITIALIZED) == 1)
+        {
+            // Change PC to regular ground tile.
+            FindMetatileIdMapCoords(&x, &y, METATILE_SecretBase_PC);
+            MapGridSetMetatileIdAt(x + MAP_OFFSET, y + MAP_OFFSET, METATILE_SecretBase_Ground | MAPGRID_IMPASSABLE);
+        }
+    }
+}
+
+void InitSecretBaseDecorationSprites(void)
+{
+    u8 i;
+    u8 *decorations;
+    u8 *decorationPositions;
+    u8 objectEventId;
+    u8 metatileBehavior;
+    u8 category;
+    u8 permission;
+    u8 numDecorations;
+
+    objectEventId = 0;
+    if (!CurMapIsSecretBase())
+    {
+        decorations = gSaveBlock1Ptr->playerRoomDecorations;
+        decorationPositions = gSaveBlock1Ptr->playerRoomDecorationPositions;
+        numDecorations = DECOR_MAX_PLAYERS_HOUSE;
+    }
+    else
+    {
+        u16 secretBaseIdx = VarGet(VAR_CURRENT_SECRET_BASE);
+        decorations = gSaveBlock1Ptr->secretBases[secretBaseIdx].decorations;
+        decorationPositions = gSaveBlock1Ptr->secretBases[secretBaseIdx].decorationPositions;
+        numDecorations = DECOR_MAX_SECRET_BASE;
+    }
+
+    for (i = 0; i < numDecorations; i++)
+    {
+        if (decorations[i] == DECOR_NONE)
+            continue;
+
+        permission = gDecorations[decorations[i]].permission;
+        category = gDecorations[decorations[i]].category;
+        if (permission == DECORPERM_SPRITE)
+        {
+            for (objectEventId = 0; objectEventId < gMapHeader.events->objectEventCount; objectEventId++)
+            {
+                if (gMapHeader.events->objectEvents[objectEventId].flagId == FLAG_DECORATION_1 + gSpecialVar_0x8004)
+                    break;
+            }
+
+            if (objectEventId == gMapHeader.events->objectEventCount)
+                continue;
+
+            gSpecialVar_0x8006 = decorationPositions[i] >> 4;
+            gSpecialVar_0x8007 = decorationPositions[i] & 0xF;
+            metatileBehavior = MapGridGetMetatileBehaviorAt(gSpecialVar_0x8006 + MAP_OFFSET, gSpecialVar_0x8007 + MAP_OFFSET);
+            if (MetatileBehavior_HoldsSmallDecoration(metatileBehavior) == TRUE
+             || MetatileBehavior_HoldsLargeDecoration(metatileBehavior) == TRUE)
+            {
+                gSpecialVar_Result = VAR_OBJ_GFX_ID_0 + (gMapHeader.events->objectEvents[objectEventId].graphicsId - OBJ_EVENT_GFX_VAR_0);
+                VarSet(gSpecialVar_Result, gDecorations[decorations[i]].tiles[0]);
+                gSpecialVar_Result = gMapHeader.events->objectEvents[objectEventId].localId;
+                FlagClear(FLAG_DECORATION_1 + gSpecialVar_0x8004);
+                TrySpawnObjectEvent(gSpecialVar_Result, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup);
+                TryMoveObjectEventToMapCoords(gSpecialVar_Result, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup, gSpecialVar_0x8006, gSpecialVar_0x8007);
+                TryOverrideObjectEventTemplateCoords(gSpecialVar_Result, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup);
+                if (CurMapIsSecretBase() == TRUE && VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                {
+                    if (category == DECORCAT_DOLL)
+                    {
+                        OverrideSecretBaseDecorationSpriteScript(
+                            gSpecialVar_Result,
+                            gSaveBlock1Ptr->location.mapNum,
+                            gSaveBlock1Ptr->location.mapGroup,
+                            DECORCAT_DOLL);
+                    }
+                    else if (category == DECORCAT_CUSHION)
+                    {
+                        OverrideSecretBaseDecorationSpriteScript(
+                            gSpecialVar_Result,
+                            gSaveBlock1Ptr->location.mapNum,
+                            gSaveBlock1Ptr->location.mapGroup,
+                            DECORCAT_CUSHION);
+                    }
+                }
+
+                gSpecialVar_0x8004++;
+            }
+        }
+    }
+}
+
+void HideSecretBaseDecorationSprites(void)
+{
+    u8 objectEventId;
+    u16 flag;
+
+    for (objectEventId = 0; objectEventId < gMapHeader.events->objectEventCount; objectEventId++)
+    {
+        flag = gMapHeader.events->objectEvents[objectEventId].flagId;
+        if (flag >= FLAG_DECORATION_1 && flag <= FLAG_DECORATION_14)
+        {
+            RemoveObjectEventByLocalIdAndMap(
+                gMapHeader.events->objectEvents[objectEventId].localId,
+                gSaveBlock1Ptr->location.mapNum,
+                gSaveBlock1Ptr->location.mapGroup);
+            FlagSet(flag);
+        }
+    }
+}
+
+void SetSecretBaseOwnerGfxId(void)
+{
+    VarSet(VAR_OBJ_GFX_ID_F, sSecretBaseOwnerGfxIds[GetSecretBaseOwnerType(VarGet(VAR_CURRENT_SECRET_BASE))]);
+}
+
+void SetCurSecretBaseIdFromPosition(const struct MapPosition *position, const struct MapEvents *events)
+{
+    s16 i;
+    for (i = 0; i < events->bgEventCount; i++)
+    {
+        if (events->bgEvents[i].kind == BG_EVENT_SECRET_BASE
+          && position->x == events->bgEvents[i].x + MAP_OFFSET
+          && position->y == events->bgEvents[i].y + MAP_OFFSET)
+        {
+            sCurSecretBaseId = events->bgEvents[i].bgUnion.secretBaseId;
+            break;
+        }
+    }
+}
+
+void WarpIntoSecretBase(const struct MapPosition *position, const struct MapEvents *events)
+{
+    SetCurSecretBaseIdFromPosition(position, events);
+    TrySetCurSecretBaseIndex();
+    ScriptContext_SetupScript(SecretBase_EventScript_Enter);
+}
+
+bool8 TrySetCurSecretBase(void)
+{
+    SetCurSecretBaseId();
+    TrySetCurSecretBaseIndex();
+    if (gSpecialVar_Result == TRUE)
+        return FALSE;
+
+    return TRUE;
+}
+
+static void Task_WarpOutOfSecretBase(u8 taskId)
+{
+    switch (gTasks[taskId].data[0])
+    {
+    case 0:
+        LockPlayerFieldControls();
+        gTasks[taskId].data[0] = 1;
+        break;
+    case 1:
+        if (!gPaletteFade.active)
+            gTasks[taskId].data[0] = 2;
+        break;
+    case 2:
+        SetWarpDestinationToDynamicWarp(WARP_ID_SECRET_BASE);
+        WarpIntoMap();
+        gFieldCallback = FieldCB_DefaultWarpExit;
+        SetMainCallback2(CB2_LoadMap);
+        UnlockPlayerFieldControls();
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+static void WarpOutOfSecretBase(void)
+{
+    CreateTask(Task_WarpOutOfSecretBase, 0);
+    FadeScreen(FADE_TO_BLACK, 0);
+}
+
+void IsCurSecretBaseOwnedByAnotherPlayer(void)
+{
+    if (gSaveBlock1Ptr->secretBases[0].secretBaseId != sCurSecretBaseId)
+        gSpecialVar_Result = TRUE;
+    else
+        gSpecialVar_Result = FALSE;
+}
+
+static u8 *GetSecretBaseName(u8 *dest, u8 secretBaseIdx)
+{
+    *StringCopyN(dest, gSaveBlock1Ptr->secretBases[secretBaseIdx].trainerName, GetNameLength(gSaveBlock1Ptr->secretBases[secretBaseIdx].trainerName)) = EOS;
+    return StringAppend(dest, gText_ApostropheSBase);
+}
+
+u8 *GetSecretBaseMapName(u8 *dest)
+{
+    return GetSecretBaseName(dest, VarGet(VAR_CURRENT_SECRET_BASE));
+}
+
+void CopyCurSecretBaseOwnerName_StrVar1(void)
+{
+    u8 secretBaseIdx;
+    const u8 *name;
+
+    secretBaseIdx = VarGet(VAR_CURRENT_SECRET_BASE);
+    name = gSaveBlock1Ptr->secretBases[secretBaseIdx].trainerName;
+    *StringCopyN(gStringVar1, name, GetNameLength(name)) = EOS;
+}
+
+static bool8 IsSecretBaseRegistered(u8 secretBaseIdx)
+{
+    if (gSaveBlock1Ptr->secretBases[secretBaseIdx].registryStatus)
+        return TRUE;
+
+    return FALSE;
+}
+
+static u8 GetAverageEVs(struct Pokemon *pokemon)
+{
+    u16 evTotal;
+    evTotal  = GetMonData(pokemon, MON_DATA_HP_EV);
+    evTotal += GetMonData(pokemon, MON_DATA_ATK_EV);
+    evTotal += GetMonData(pokemon, MON_DATA_DEF_EV);
+    evTotal += GetMonData(pokemon, MON_DATA_SPEED_EV);
+    evTotal += GetMonData(pokemon, MON_DATA_SPATK_EV);
+    evTotal += GetMonData(pokemon, MON_DATA_SPDEF_EV);
+    return evTotal / 6;
+}
+
+void SetPlayerSecretBaseParty(void)
+{
+    u16 i;
+    u16 moveIndex;
+    u16 partyId;
+    struct SecretBaseParty *party;
+
+    partyId = 0;
+    party = &gSaveBlock1Ptr->secretBases[0].party;
+    if (gSaveBlock1Ptr->secretBases[0].secretBaseId)
+    {
+        for (i = 0; i < PARTY_SIZE; i++)
+        {
+            for (moveIndex = 0; moveIndex < MAX_MON_MOVES; moveIndex++)
+                party->moves[i * MAX_MON_MOVES + moveIndex] = MOVE_NONE;
+
+            party->species[i] = SPECIES_NONE;
+            party->heldItems[i] = ITEM_NONE;
+            party->levels[i] = 0;
+            party->personality[i] = 0;
+            party->EVs[i] = 0;
+
+            if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES) != SPECIES_NONE
+            && !GetMonData(&gPlayerParty[i], MON_DATA_IS_EGG))
+            {
+                for (moveIndex = 0; moveIndex < MAX_MON_MOVES; moveIndex++)
+                    party->moves[partyId * MAX_MON_MOVES + moveIndex] = GetMonData(&gPlayerParty[i], MON_DATA_MOVE1 + moveIndex);
+
+                party->species[partyId] = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES);
+                party->heldItems[partyId] = GetMonData(&gPlayerParty[i], MON_DATA_HELD_ITEM);
+                party->levels[partyId] = GetMonData(&gPlayerParty[i], MON_DATA_LEVEL);
+                party->personality[partyId] = GetMonData(&gPlayerParty[i], MON_DATA_PERSONALITY);
+                party->EVs[partyId] = GetAverageEVs(&gPlayerParty[i]);
+                partyId++;
+            }
+        }
+    }
+}
+
+void ClearAndLeaveSecretBase(void)
+{
+    u16 temp = gSaveBlock1Ptr->secretBases[0].numSecretBasesReceived;
+    ClearSecretBase(&gSaveBlock1Ptr->secretBases[0]);
+    gSaveBlock1Ptr->secretBases[0].numSecretBasesReceived = temp;
+    WarpOutOfSecretBase();
+}
+
+void MoveOutOfSecretBase(void)
+{
+    IncrementGameStat(GAME_STAT_MOVED_SECRET_BASE);
+    ClearAndLeaveSecretBase();
+}
+
+static void ClosePlayerSecretBaseEntrance(void)
+{
+    u16 i;
+    u16 j;
+    s16 metatileId;
+    const struct MapEvents *events = gMapHeader.events;
+
+    for (i = 0; i < events->bgEventCount; i++)
+    {
+        if (events->bgEvents[i].kind == BG_EVENT_SECRET_BASE
+         && gSaveBlock1Ptr->secretBases[0].secretBaseId == events->bgEvents[i].bgUnion.secretBaseId)
+        {
+            metatileId = MapGridGetMetatileIdAt(events->bgEvents[i].x + MAP_OFFSET, events->bgEvents[i].y + MAP_OFFSET);
+            for (j = 0; j < ARRAY_COUNT(sSecretBaseEntranceMetatiles); j++)
+            {
+                if (sSecretBaseEntranceMetatiles[j].openMetatileId == metatileId)
+                {
+                    MapGridSetMetatileIdAt(events->bgEvents[i].x + MAP_OFFSET,
+                                           events->bgEvents[i].y + MAP_OFFSET,
+                                           sSecretBaseEntranceMetatiles[j].closedMetatileId | MAPGRID_IMPASSABLE);
+                    break;
+                }
+            }
+
+            DrawWholeMapView();
+            break;
+        }
+    }
+}
+
+// When the player moves to a new secret base by interacting with a new secret base
+// entrance in the overworld.
+void MoveOutOfSecretBaseFromOutside(void)
+{
+    u16 temp;
+
+    ClosePlayerSecretBaseEntrance();
+    IncrementGameStat(GAME_STAT_MOVED_SECRET_BASE);
+    temp = gSaveBlock1Ptr->secretBases[0].numSecretBasesReceived;
+    ClearSecretBase(&gSaveBlock1Ptr->secretBases[0]);
+    gSaveBlock1Ptr->secretBases[0].numSecretBasesReceived = temp;
+}
+
+static u8 GetNumRegisteredSecretBases(void)
+{
+    s16 i;
+    u8 count = 0;
+    for (i = 1; i < SECRET_BASES_COUNT; i++)
+    {
+        if (IsSecretBaseRegistered(i) == TRUE)
+            count++;
+    }
+
+    return count;
+}
+
+void GetCurSecretBaseRegistrationValidity(void)
+{
+    if (IsSecretBaseRegistered(VarGet(VAR_CURRENT_SECRET_BASE)) == TRUE)
+        gSpecialVar_Result = 1;
+    else if (GetNumRegisteredSecretBases() >= 10)
+        gSpecialVar_Result = 2;
+    else
+        gSpecialVar_Result = 0;
+}
+
+void ToggleCurSecretBaseRegistry(void)
+{
+    gSaveBlock1Ptr->secretBases[VarGet(VAR_CURRENT_SECRET_BASE)].registryStatus ^= 1;
+    FlagSet(FLAG_SECRET_BASE_REGISTRY_ENABLED);
+}
+
+void ShowSecretBaseDecorationMenu(void)
+{
+    CreateTask(DoSecretBaseDecorationMenu, 0);
+}
+
+void ShowSecretBaseRegistryMenu(void)
+{
+    CreateTask(Task_ShowSecretBaseRegistryMenu, 0);
+}
+
+#define tNumBases       data[0]
+#define tSelectedRow    data[1]
+#define tScrollOffset   data[2]
+#define tMaxShownItems  data[3]
+#define tSelectedBaseId data[4]
+#define tListTaskId     data[5]
+#define tMainWindowId   data[6]
+#define tActionWindowId data[7]
+#define tArrowTaskId    data[8]
+
+static void Task_ShowSecretBaseRegistryMenu(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    LockPlayerFieldControls();
+    tNumBases = GetNumRegisteredSecretBases();
+    if (tNumBases != 0)
+    {
+        tSelectedRow = 0;
+        tScrollOffset = 0;
+        ClearDialogWindowAndFrame(0, FALSE);
+        sRegistryMenu = AllocZeroed(sizeof(*sRegistryMenu));
+        tMainWindowId = AddWindow(&sRegistryWindowTemplates[0]);
+        BuildRegistryMenuItems(taskId);
+        FinalizeRegistryMenu(taskId);
+        gTasks[taskId].func = HandleRegistryMenuInput;
+    }
+    else
+    {
+        DisplayItemMessageOnField(taskId, gText_NoRegistry, GoToSecretBasePCRegisterMenu);
+    }
+}
+
+static void BuildRegistryMenuItems(u8 taskId)
+{
+    s16 *data;
+    u8 i;
+    u8 count;
+
+    data = gTasks[taskId].data;
+    count = 0;
+    for (i = 1; i < SECRET_BASES_COUNT; i++)
+    {
+        if (IsSecretBaseRegistered(i))
+        {
+            GetSecretBaseName(sRegistryMenu->names[count], i);
+            sRegistryMenu->items[count].name = sRegistryMenu->names[count];
+            sRegistryMenu->items[count].id = i;
+            count++;
+        }
+    }
+
+    sRegistryMenu->items[count].name = gText_Cancel;
+    sRegistryMenu->items[count].id = LIST_CANCEL;
+    tNumBases = count + 1;
+    if (tNumBases < 8)
+        tMaxShownItems = tNumBases;
+    else
+        tMaxShownItems = 8;
+
+    gMultiuseListMenuTemplate = sRegistryListMenuTemplate;
+    gMultiuseListMenuTemplate.windowId = tMainWindowId;
+    gMultiuseListMenuTemplate.totalItems = tNumBases;
+    gMultiuseListMenuTemplate.items = sRegistryMenu->items;
+    gMultiuseListMenuTemplate.maxShowed = tMaxShownItems;
+}
+
+static void RegistryMenu_OnCursorMove(s32 unused, bool8 flag, struct ListMenu *menu)
+{
+    if (flag != TRUE)
+        PlaySE(SE_SELECT);
+}
+
+static void FinalizeRegistryMenu(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    SetStandardWindowBorderStyle(tMainWindowId, FALSE);
+    tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, tScrollOffset, tSelectedRow);
+    AddRegistryMenuScrollArrows(taskId);
+    ScheduleBgCopyTilemapToVram(0);
+}
+
+static void AddRegistryMenuScrollArrows(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    tArrowTaskId = AddScrollIndicatorArrowPairParameterized(SCROLL_ARROW_UP, 188, 12, 148, tNumBases - tMaxShownItems, TAG_SCROLL_ARROW, TAG_SCROLL_ARROW, &tScrollOffset);
+}
+
+static void HandleRegistryMenuInput(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    s32 input = ListMenu_ProcessInput(tListTaskId);
+    ListMenuGetScrollAndRow(tListTaskId, &tScrollOffset, &tSelectedRow);
+
+    switch (input)
+    {
+    case LIST_NOTHING_CHOSEN:
+        break;
+    case LIST_CANCEL:
+        PlaySE(SE_SELECT);
+        DestroyListMenuTask(tListTaskId, NULL, NULL);
+        RemoveScrollIndicatorArrowPair(tArrowTaskId);
+        ClearStdWindowAndFrame(tMainWindowId, FALSE);
+        ClearWindowTilemap(tMainWindowId);
+        RemoveWindow(tMainWindowId);
+        ScheduleBgCopyTilemapToVram(0);
+        Free(sRegistryMenu);
+        GoToSecretBasePCRegisterMenu(taskId);
+        break;
+    default:
+        PlaySE(SE_SELECT);
+        tSelectedBaseId = input;
+        ShowRegistryMenuActions(taskId);
+        break;
+    }
+}
+
+static void ShowRegistryMenuActions(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    RemoveScrollIndicatorArrowPair(tArrowTaskId);
+    tActionWindowId = AddWindow(&sRegistryWindowTemplates[1]);
+    SetStandardWindowBorderStyle(tActionWindowId, FALSE);
+    PrintMenuActionTextsAtTop(tActionWindowId, FONT_NORMAL, 16, ARRAY_COUNT(sRegistryMenuActions), sRegistryMenuActions);
+    InitMenuNormal(tActionWindowId, FONT_NORMAL, 0, 2, 16, ARRAY_COUNT(sRegistryMenuActions), 0);
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].func = HandleRegistryMenuActionsInput;
+}
+
+static void HandleRegistryMenuActionsInput(u8 taskId)
+{
+    s8 input = Menu_ProcessInputNoWrap();
+    switch (input)
+    {
+    case MENU_B_PRESSED:
+        PlaySE(SE_SELECT);
+        ReturnToMainRegistryMenu(taskId);
+        break;
+    case MENU_NOTHING_CHOSEN:
+        break;
+    default:
+        PlaySE(SE_SELECT);
+        sRegistryMenuActions[input].func.void_u8(taskId);
+        break;
+    }
+}
+
+static void ShowRegistryMenuDeleteConfirmation(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    ClearStdWindowAndFrame(tMainWindowId, FALSE);
+    ClearStdWindowAndFrame(tActionWindowId, FALSE);
+    ClearWindowTilemap(tMainWindowId);
+    ClearWindowTilemap(tActionWindowId);
+    RemoveWindow(tActionWindowId);
+    ScheduleBgCopyTilemapToVram(0);
+    GetSecretBaseName(gStringVar1, tSelectedBaseId);
+    StringExpandPlaceholders(gStringVar4, gText_OkayToDeleteFromRegistry);
+    DisplayItemMessageOnField(taskId, gStringVar4, ShowRegistryMenuDeleteYesNo);
+}
+
+static void ShowRegistryMenuDeleteYesNo(u8 taskId)
+{
+    DisplayYesNoMenuDefaultYes();
+    DoYesNoFuncWithChoice(taskId, &sDeleteRegistryYesNoFuncs);
+}
+
+void DeleteRegistry_Yes_Callback(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    ClearDialogWindowAndFrame(0, FALSE);
+    DestroyListMenuTask(tListTaskId, &tScrollOffset, &tSelectedRow);
+    gSaveBlock1Ptr->secretBases[tSelectedBaseId].registryStatus = UNREGISTERED;
+    BuildRegistryMenuItems(taskId);
+    SetCursorWithinListBounds(&tScrollOffset, &tSelectedRow, tMaxShownItems, tNumBases);
+    FinalizeRegistryMenu(taskId);
+    gTasks[taskId].func = HandleRegistryMenuInput;
+}
+
+static void DeleteRegistry_Yes(u8 taskId)
+{
+    DisplayItemMessageOnField(taskId, gText_RegisteredDataDeleted, DeleteRegistry_Yes_Callback);
+}
+
+static void DeleteRegistry_No(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    ClearDialogWindowAndFrame(0, FALSE);
+    DestroyListMenuTask(tListTaskId, &tScrollOffset, &tSelectedRow);
+    FinalizeRegistryMenu(taskId);
+    gTasks[taskId].func = HandleRegistryMenuInput;
+}
+
+static void ReturnToMainRegistryMenu(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    AddRegistryMenuScrollArrows(taskId);
+    ClearStdWindowAndFrame(tActionWindowId, FALSE);
+    ClearWindowTilemap(tActionWindowId);
+    RemoveWindow(tActionWindowId);
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].func = HandleRegistryMenuInput;
+}
+
+static void GoToSecretBasePCRegisterMenu(u8 taskId)
+{
+    if (VarGet(VAR_CURRENT_SECRET_BASE) == 0)
+        ScriptContext_SetupScript(SecretBase_EventScript_PCCancel);
+    else
+        ScriptContext_SetupScript(SecretBase_EventScript_ShowRegisterMenu);
+
+    DestroyTask(taskId);
+}
+
+#undef tNumBases
+#undef tSelectedRow
+#undef tScrollOffset
+#undef tMaxShownItems
+#undef tSelectedBaseId
+#undef tListTaskId
+#undef tMainWindowId
+#undef tActionWindowId
+#undef tArrowTaskId
+
+static u8 GetSecretBaseOwnerType(u8 secretBaseIdx)
+{
+    return (gSaveBlock1Ptr->secretBases[secretBaseIdx].trainerId[0] % 5)
+         + (gSaveBlock1Ptr->secretBases[secretBaseIdx].gender * 5);
+}
+
+const u8 *GetSecretBaseTrainerLoseText(void)
+{
+    u8 ownerType = GetSecretBaseOwnerType(VarGet(VAR_CURRENT_SECRET_BASE));
+    if (ownerType == 0)
+        return SecretBase_Text_Trainer0Defeated;
+    else if (ownerType == 1)
+        return SecretBase_Text_Trainer1Defeated;
+    else if (ownerType == 2)
+        return SecretBase_Text_Trainer2Defeated;
+    else if (ownerType == 3)
+        return SecretBase_Text_Trainer3Defeated;
+    else if (ownerType == 4)
+        return SecretBase_Text_Trainer4Defeated;
+    else if (ownerType == 5)
+        return SecretBase_Text_Trainer5Defeated;
+    else if (ownerType == 6)
+        return SecretBase_Text_Trainer6Defeated;
+    else if (ownerType == 7)
+        return SecretBase_Text_Trainer7Defeated;
+    else if (ownerType == 8)
+        return SecretBase_Text_Trainer8Defeated;
+    else
+        return SecretBase_Text_Trainer9Defeated;
+}
+
+void PrepSecretBaseBattleFlags(void)
+{
+    TryGainNewFanFromCounter(FANCOUNTER_BATTLED_AT_BASE);
+    gTrainerBattleOpponent_A = TRAINER_SECRET_BASE;
+    gBattleTypeFlags = BATTLE_TYPE_TRAINER | BATTLE_TYPE_SECRET_BASE;
+}
+
+void SetBattledOwnerFromResult(void)
+{
+    gSaveBlock1Ptr->secretBases[VarGet(VAR_CURRENT_SECRET_BASE)].battledOwnerToday = gSpecialVar_Result;
+}
+
+void GetSecretBaseOwnerAndState(void)
+{
+    u16 secretBaseIdx;
+    u8 i;
+
+    secretBaseIdx = VarGet(VAR_CURRENT_SECRET_BASE);
+    if (!FlagGet(FLAG_DAILY_SECRET_BASE))
+    {
+        for (i = 0; i < SECRET_BASES_COUNT; i++)
+            gSaveBlock1Ptr->secretBases[i].battledOwnerToday = FALSE;
+
+        FlagSet(FLAG_DAILY_SECRET_BASE);
+    }
+    gSpecialVar_0x8004 = GetSecretBaseOwnerType(secretBaseIdx);
+    gSpecialVar_Result = gSaveBlock1Ptr->secretBases[secretBaseIdx].battledOwnerToday;
+}
+
+#define tStepCb  data[0] // See Task_RunPerStepCallback
+#define tState   data[1]
+#define tPlayerX data[2]
+#define tPlayerY data[3]
+#define tFldEff  data[4]
+
+void SecretBasePerStepCallback(u8 taskId)
+{
+    s16 x;
+    s16 y;
+    u8 behavior;
+    u16 tileId;
+    s16 *data;
+
+    data = gTasks[taskId].data;
+    switch (tState)
+    {
+    case 0:
+        if (VarGet(VAR_CURRENT_SECRET_BASE))
+            sInFriendSecretBase = TRUE;
+        else
+            sInFriendSecretBase = FALSE;
+
+        PlayerGetDestCoords(&tPlayerX, &tPlayerY);
+        tState = 1;
+        break;
+    case 1:
+        // End if player hasn't moved
+        PlayerGetDestCoords(&x, &y);
+        if (x == tPlayerX && y == tPlayerY)
+            return;
+
+        tPlayerX = x;
+        tPlayerY = y;
+        VarSet(VAR_SECRET_BASE_STEP_COUNTER, VarGet(VAR_SECRET_BASE_STEP_COUNTER) + 1);
+        behavior = MapGridGetMetatileBehaviorAt(x, y);
+        tileId = MapGridGetMetatileIdAt(x, y);
+        if (tileId == METATILE_SecretBase_SolidBoard_Top || tileId == METATILE_SecretBase_SolidBoard_Bottom)
+        {
+            if (sInFriendSecretBase == TRUE)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_SOLID_BOARD);
+        }
+        else if (tileId == METATILE_SecretBase_SmallChair
+              || tileId == METATILE_SecretBase_PokemonChair
+              || tileId == METATILE_SecretBase_HeavyChair
+              || tileId == METATILE_SecretBase_PrettyChair
+              || tileId == METATILE_SecretBase_ComfortChair
+              || tileId == METATILE_SecretBase_RaggedChair
+              || tileId == METATILE_SecretBase_BrickChair
+              || tileId == METATILE_SecretBase_CampChair
+              || tileId == METATILE_SecretBase_HardChair)
+        {
+            if (sInFriendSecretBase == TRUE)
+                VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_CHAIR);
+        }
+        else if (tileId == METATILE_SecretBase_RedTent_DoorTop
+              || tileId == METATILE_SecretBase_RedTent_Door
+              || tileId == METATILE_SecretBase_BlueTent_DoorTop
+              || tileId == METATILE_SecretBase_BlueTent_Door)
+        {
+            if (sInFriendSecretBase == TRUE)
+                VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_TENT);
+        }
+        else if ((behavior == MB_IMPASSABLE_NORTHEAST && tileId == METATILE_SecretBase_Stand_CornerRight)
+              || (behavior == MB_IMPASSABLE_NORTHWEST && MapGridGetMetatileIdAt(x, y) == METATILE_SecretBase_Stand_CornerLeft))
+        {
+            if (sInFriendSecretBase == TRUE)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_STAND);
+        }
+        else if (behavior == MB_IMPASSABLE_WEST_AND_EAST && tileId == METATILE_SecretBase_Slide_StairLanding)
+        {
+            if (sInFriendSecretBase == TRUE)
+            {
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) ^ SECRET_BASE_USED_SLIDE);
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_DECLINED_SLIDE);
+            }
+        }
+        else if (behavior == MB_SLIDE_SOUTH && tileId == METATILE_SecretBase_Slide_SlideTop)
+        {
+            if (sInFriendSecretBase == TRUE)
+            {
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_SLIDE);
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) ^ SECRET_BASE_DECLINED_SLIDE);
+            }
+        }
+        else if (MetatileBehavior_IsSecretBaseGlitterMat(behavior) == TRUE)
+        {
+            if (sInFriendSecretBase == TRUE)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_GLITTER_MAT);
+        }
+        else if (MetatileBehavior_IsSecretBaseBalloon(behavior) == TRUE)
+        {
+            PopSecretBaseBalloon(MapGridGetMetatileIdAt(x, y), x, y);
+            if (sInFriendSecretBase == TRUE)
+            {
+                switch (MapGridGetMetatileIdAt(x, y))
+                {
+                case METATILE_SecretBase_RedBalloon:
+                case METATILE_SecretBase_BlueBalloon:
+                case METATILE_SecretBase_YellowBalloon:
+                    VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_BALLOON);
+                    break;
+                case METATILE_SecretBase_MudBall:
+                    VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_MUD_BALL);
+                    break;
+                }
+            }
+        }
+        else if (MetatileBehavior_IsSecretBaseBreakableDoor(behavior) == TRUE)
+        {
+            if (sInFriendSecretBase == TRUE)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_BREAKABLE_DOOR);
+
+            ShatterSecretBaseBreakableDoor(x, y);
+        }
+        else if (MetatileBehavior_IsSecretBaseSoundMat(behavior) == TRUE){
+            if (sInFriendSecretBase == TRUE)
+                VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_NOTE_MAT);
+        }
+        else if (MetatileBehavior_IsSecretBaseJumpMat(behavior) == TRUE)
+        {
+            if (sInFriendSecretBase == TRUE)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_JUMP_MAT);
+        }
+        else if (MetatileBehavior_IsSecretBaseSpinMat(behavior) == TRUE)
+        {
+            if (sInFriendSecretBase == TRUE)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_SPIN_MAT);
+        }
+        break;
+    case 2:
+        // This state is never reached, and tFldEff is never set
+        if (!FieldEffectActiveListContains(tFldEff))
+            tState = 1;
+        break;
+    }
+}
+
+#undef tStepCb
+#undef tState
+#undef tPlayerX
+#undef tPlayerY
+#undef tFldEff
+
+static void SaveSecretBase(u8 secretBaseIdx, struct SecretBase *secretBase, u32 version)
+{
+    gSaveBlock1Ptr->secretBases[secretBaseIdx] = *secretBase;
+    gSaveBlock1Ptr->secretBases[secretBaseIdx].registryStatus = NEW;
+    if (version == VERSION_SAPPHIRE || version == VERSION_RUBY)
+        gSaveBlock1Ptr->secretBases[secretBaseIdx].language = GAME_LANGUAGE;
+}
+
+static bool8 SecretBasesHaveSameTrainerId(struct SecretBase *secretBase1, struct SecretBase *secretBase2)
+{
+    u8 i;
+    for (i = 0; i < TRAINER_ID_LENGTH; i++)
+    {
+        if (secretBase1->trainerId[i] != secretBase2->trainerId[i])
+            return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 SecretBasesHaveSameTrainerName(struct SecretBase *sbr1, struct SecretBase *sbr2)
+{
+    u8 i;
+    for (i = 0; i < PLAYER_NAME_LENGTH && (sbr1->trainerName[i] != EOS || sbr2->trainerName[i] != EOS); i++)
+    {
+        if (sbr1->trainerName[i] != sbr2->trainerName[i])
+            return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 SecretBasesBelongToSamePlayer(struct SecretBase *secretBase1, struct SecretBase *secretBase2)
+{
+    if (secretBase1->gender == secretBase2->gender
+     && SecretBasesHaveSameTrainerId(secretBase1, secretBase2)
+     && SecretBasesHaveSameTrainerName(secretBase1, secretBase2))
+    {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static s16 GetSecretBaseIndexFromId(u8 secretBaseId)
+{
+    s16 i;
+    for (i = 0; i < SECRET_BASES_COUNT; i++)
+    {
+        if (gSaveBlock1Ptr->secretBases[i].secretBaseId == secretBaseId)
+            return i;
+    }
+
+    return -1;
+}
+
+static u8 FindAvailableSecretBaseIndex(void)
+{
+    s16 i;
+    for (i = 1; i < SECRET_BASES_COUNT; i++)
+    {
+        if (gSaveBlock1Ptr->secretBases[i].secretBaseId == 0)
+            return i;
+    }
+
+    return 0;
+}
+
+static u8 FindUnregisteredSecretBaseIndex(void)
+{
+    s16 i;
+    for (i = 1; i < SECRET_BASES_COUNT; i++)
+    {
+        if (gSaveBlock1Ptr->secretBases[i].registryStatus == UNREGISTERED && gSaveBlock1Ptr->secretBases[i].toRegister == FALSE)
+            return i;
+    }
+
+    return 0;
+}
+
+static u8 TrySaveFriendsSecretBase(struct SecretBase *secretBase, u32 version)
+{
+    s16 index;
+
+    // Secret base has no location
+    if (!secretBase->secretBaseId)
+        return 0;
+
+    index = GetSecretBaseIndexFromId(secretBase->secretBaseId);
+    if (index != 0)
+    {
+        // An existing secret base is using this location
+        if (index != -1)
+        {
+            if (gSaveBlock1Ptr->secretBases[index].toRegister == TRUE)
+                return 0;
+
+            if (gSaveBlock1Ptr->secretBases[index].registryStatus != NEW || secretBase->toRegister == TRUE)
+            {
+                // Overwrite unregistered base at this location
+                SaveSecretBase(index, secretBase, version);
+                return index;
+            }
+        }
+        // No secret base is using this location, find a spot to save it
+        else
+        {
+            index = FindAvailableSecretBaseIndex();
+            if (index != 0)
+            {
+                // Save in empty space
+                SaveSecretBase(index, secretBase, version);
+                return index;
+            }
+
+            index = FindUnregisteredSecretBaseIndex();
+            if (index != 0)
+            {
+                // Overwrite unregistered base
+                SaveSecretBase(index, secretBase, version);
+                return index;
+            }
+        }
+    }
+
+    // Unable to save. Either...
+    // - This was the player's base
+    // - A registered base exists at this location
+    // - The secret base limit has been filled with registered bases
+    return 0;
+}
+
+// Moves the registered secret bases to the beginning of the array, so that
+// they won't be forgotten during record mixing.
+static void SortSecretBasesByRegistryStatus(void)
+{
+    u8 i;
+    u8 j;
+    struct SecretBase *secretBases;
+
+    secretBases = gSaveBlock1Ptr->secretBases;
+    for (i = 1; i < SECRET_BASES_COUNT - 1; i++)
+    {
+        for (j = i + 1; j < SECRET_BASES_COUNT; j++)
+        {
+            if ((secretBases[i].registryStatus == UNREGISTERED && secretBases[j].registryStatus == REGISTERED)
+             || (secretBases[i].registryStatus == NEW && secretBases[j].registryStatus != NEW))
+            {
+                struct SecretBase temp;
+                SWAP(secretBases[i], secretBases[j], temp)
+            }
+        }
+    }
+}
+
+// Used to save a record mixing friends' bases other than their own
+// registryStatus is so registered bases can be attempted first
+static void TrySaveFriendsSecretBases(struct SecretBaseRecordMixer *mixer, u8 registryStatus)
+{
+    u16 i;
+    for (i = 1; i < SECRET_BASES_COUNT; i++)
+    {
+        if (mixer->secretBases[i].registryStatus == registryStatus)
+            TrySaveFriendsSecretBase(&mixer->secretBases[i], mixer->version);
+    }
+}
+
+static bool8 SecretBaseBelongsToPlayer(struct SecretBase *secretBase)
+{
+    u8 i;
+
+    if (secretBase->secretBaseId == 0)
+        return FALSE;
+
+    if (secretBase->secretBaseId && secretBase->gender != gSaveBlock2Ptr->playerGender)
+        return FALSE;
+
+    // Check if the player's trainer Id matches the secret base's id.
+    for (i = 0; i < TRAINER_ID_LENGTH; i++)
+    {
+        if (secretBase->trainerId[i] != gSaveBlock2Ptr->playerTrainerId[i])
+            return FALSE;
+    }
+
+    for (i = 0; i < PLAYER_NAME_LENGTH && (secretBase->trainerName[i] != EOS || gSaveBlock2Ptr->playerName[i] != EOS); i++)
+    {
+        if (secretBase->trainerName[i] != gSaveBlock2Ptr->playerName[i])
+            return FALSE;
+    }
+
+    return TRUE;
+}
+
+#define DELETED_BASE_A  (1 << 0)
+#define DELETED_BASE_B  (1 << 1)
+#define DELETED_BASE_C  (1 << 2)
+
+static void DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords(struct SecretBase *basesA, struct SecretBase *basesB, struct SecretBase *basesC)
+{
+    u8 i;
+    u8 sbFlags = 0;
+
+    for (i = 0; i < SECRET_BASES_COUNT; i++)
+    {
+        if (!(sbFlags & DELETED_BASE_A))
+        {
+            if (SecretBaseBelongsToPlayer(&basesA[i]) == TRUE)
+            {
+                ClearSecretBase(&basesA[i]);
+                sbFlags |= DELETED_BASE_A;
+            }
+        }
+
+        if (!(sbFlags & DELETED_BASE_B))
+        {
+            if (SecretBaseBelongsToPlayer(&basesB[i]) == TRUE)
+            {
+                ClearSecretBase(&basesB[i]);
+                sbFlags |= DELETED_BASE_B;
+            }
+        }
+
+        if (!(sbFlags & DELETED_BASE_C))
+        {
+            if (SecretBaseBelongsToPlayer(&basesC[i]) == TRUE)
+            {
+                ClearSecretBase(&basesC[i]);
+                sbFlags |= DELETED_BASE_C;
+            }
+        }
+
+        if (sbFlags == (DELETED_BASE_A | DELETED_BASE_B | DELETED_BASE_C))
+        {
+            break;
+        }
+    }
+}
+
+#undef DELETED_BASE_A
+#undef DELETED_BASE_B
+#undef DELETED_BASE_C
+
+// returns TRUE if secretBase was deleted, FALSE otherwise
+static bool8 ClearDuplicateOwnedSecretBase(struct SecretBase *secretBase, struct SecretBase *secretBases, u8 idx)
+{
+    u8 i;
+
+    for (i = 0; i < SECRET_BASES_COUNT; i++)
+    {
+        if (secretBases[i].secretBaseId != 0)
+        {
+            if (SecretBasesBelongToSamePlayer(secretBase, &secretBases[i]) == TRUE)
+            {
+                if (idx == 0)
+                {
+                    ClearSecretBase(&secretBases[i]);
+                    return FALSE;
+                }
+
+                if (secretBase->numSecretBasesReceived > secretBases[i].numSecretBasesReceived)
+                {
+                    ClearSecretBase(&secretBases[i]);
+                    return FALSE;
+                }
+
+                secretBases[i].toRegister = secretBase->toRegister;
+                ClearSecretBase(secretBase);
+                return TRUE;
+            }
+        }
+    }
+
+    return FALSE;
+}
+
+static void ClearDuplicateOwnedSecretBases(struct SecretBase *playersBases, struct SecretBase *friendsBasesA, struct SecretBase *friendsBasesB, struct SecretBase *friendsBasesC)
+{
+    u8 i;
+
+    for (i = 1; i < SECRET_BASES_COUNT; i++)
+    {
+        if (playersBases[i].secretBaseId)
+        {
+            if (playersBases[i].registryStatus == REGISTERED)
+            {
+                // Mark registered bases, so if they're deleted as a duplicate they
+                // will be re-registered later
+                playersBases[i].toRegister = TRUE;
+            }
+            if (!ClearDuplicateOwnedSecretBase(&playersBases[i], friendsBasesA, i))
+            {
+                if (!ClearDuplicateOwnedSecretBase(&playersBases[i], friendsBasesB, i))
+                {
+                    ClearDuplicateOwnedSecretBase(&playersBases[i], friendsBasesC, i);
+                }
+            }
+        }
+    }
+    for (i = 0; i < SECRET_BASES_COUNT; i++)
+    {
+        if (friendsBasesA[i].secretBaseId)
+        {
+            friendsBasesA[i].battledOwnerToday = 0;
+            if (!ClearDuplicateOwnedSecretBase(&friendsBasesA[i], friendsBasesB, i))
+            {
+                ClearDuplicateOwnedSecretBase(&friendsBasesA[i], friendsBasesC, i);
+            }
+        }
+    }
+    for (i = 0; i < SECRET_BASES_COUNT; i++)
+    {
+        if (friendsBasesB[i].secretBaseId)
+        {
+            friendsBasesB[i].battledOwnerToday = 0;
+            ClearDuplicateOwnedSecretBase(&friendsBasesB[i], friendsBasesC, i);
+        }
+        if (friendsBasesC[i].secretBaseId)
+        {
+            friendsBasesC[i].battledOwnerToday = 0;
+        }
+    }
+}
+
+static void TrySaveRegisteredDuplicate(struct SecretBase *base, u32 version)
+{
+    if (base->toRegister == TRUE)
+    {
+        TrySaveFriendsSecretBase(base, version);
+        ClearSecretBase(base);
+    }
+}
+
+static void TrySaveRegisteredDuplicates(struct SecretBaseRecordMixer *mixers)
+{
+    u16 i;
+
+    for (i = 0; i < SECRET_BASES_COUNT; i++)
+    {
+        TrySaveRegisteredDuplicate(&mixers[0].secretBases[i], mixers[0].version);
+        TrySaveRegisteredDuplicate(&mixers[1].secretBases[i], mixers[1].version);
+        TrySaveRegisteredDuplicate(&mixers[2].secretBases[i], mixers[2].version);
+    }
+}
+
+static void SaveRecordMixBases(struct SecretBaseRecordMixer *mixers)
+{
+    DeleteFirstOldBaseFromPlayerInRecordMixingFriendsRecords(mixers[0].secretBases, mixers[1].secretBases, mixers[2].secretBases);
+    ClearDuplicateOwnedSecretBases(gSaveBlock1Ptr->secretBases, mixers[0].secretBases, mixers[1].secretBases, mixers[2].secretBases);
+
+    // First, save any registered secret bases that were deleted as duplicates
+    TrySaveRegisteredDuplicates(mixers);
+
+    // Then try to save the record mixing friends' own bases
+    TrySaveFriendsSecretBase(mixers[0].secretBases, mixers[0].version);
+    TrySaveFriendsSecretBase(mixers[1].secretBases, mixers[1].version);
+    TrySaveFriendsSecretBase(mixers[2].secretBases, mixers[2].version);
+
+    // Then try to save as many of their registered bases as possible
+    TrySaveFriendsSecretBases(&mixers[0], REGISTERED);
+    TrySaveFriendsSecretBases(&mixers[1], REGISTERED);
+    TrySaveFriendsSecretBases(&mixers[2], REGISTERED);
+
+    // Lastly save as many of their unregistered bases as possible
+    TrySaveFriendsSecretBases(&mixers[0], UNREGISTERED);
+    TrySaveFriendsSecretBases(&mixers[1], UNREGISTERED);
+    TrySaveFriendsSecretBases(&mixers[2], UNREGISTERED);
+}
+
+#define INIT_SECRET_BASE_RECORD_MIXER(linkId1, linkId2, linkId3)        \
+            mixers[0].secretBases = secretBases + linkId1 * recordSize; \
+            mixers[0].version = gLinkPlayers[linkId1].version & 0xFF;   \
+            mixers[1].secretBases = secretBases + linkId2 * recordSize; \
+            mixers[1].version = gLinkPlayers[linkId2].version & 0xFF;   \
+            mixers[2].secretBases = secretBases + linkId3 * recordSize; \
+            mixers[2].version = gLinkPlayers[linkId3].version & 0xFF;
+
+void ReceiveSecretBasesData(void *secretBases, size_t recordSize, u8 linkIdx)
+{
+    struct SecretBaseRecordMixer mixers[3];
+    u16 i;
+
+    if (FlagGet(FLAG_RECEIVED_SECRET_POWER))
+    {
+        switch (GetLinkPlayerCount())
+        {
+        case 2:
+            memset(secretBases + 2 * recordSize, 0, recordSize);
+            memset(secretBases + 3 * recordSize, 0, recordSize);
+            break;
+        case 3:
+            memset(secretBases + 3 * recordSize, 0, recordSize);
+            break;
+        }
+
+        switch (linkIdx)
+        {
+        case 0:
+            INIT_SECRET_BASE_RECORD_MIXER(1, 2, 3)
+            break;
+        case 1:
+            INIT_SECRET_BASE_RECORD_MIXER(2, 3, 0)
+            break;
+        case 2:
+            INIT_SECRET_BASE_RECORD_MIXER(3, 0, 1)
+            break;
+        case 3:
+            INIT_SECRET_BASE_RECORD_MIXER(0, 1, 2)
+            break;
+        }
+
+        SaveRecordMixBases(mixers);
+
+        for (i = 1; i < SECRET_BASES_COUNT; i++)
+        {
+            // In the process of deleting duplicate bases, if a base the player has registered is deleted it is
+            // flagged with the temporary toRegister flag, so it can be re-registered after it has been newly saved
+            if (gSaveBlock1Ptr->secretBases[i].toRegister == TRUE)
+            {
+                gSaveBlock1Ptr->secretBases[i].registryStatus = REGISTERED;
+                gSaveBlock1Ptr->secretBases[i].toRegister = FALSE;
+            }
+        }
+
+        SortSecretBasesByRegistryStatus();
+        for (i = 1; i < SECRET_BASES_COUNT; i++)
+        {
+            // Unmark "new" bases, they've been saved now and are no longer important
+            if (gSaveBlock1Ptr->secretBases[i].registryStatus == NEW)
+                gSaveBlock1Ptr->secretBases[i].registryStatus = UNREGISTERED;
+        }
+
+        if (gSaveBlock1Ptr->secretBases[0].secretBaseId != 0
+         && gSaveBlock1Ptr->secretBases[0].numSecretBasesReceived != 0xFFFF)
+        {
+            gSaveBlock1Ptr->secretBases[0].numSecretBasesReceived++;
+        }
+    }
+}
+
+void ClearNonJapaneseSecretBases(struct SecretBase *bases)
+{
+    u32 i;
+    for (i = 0; i < SECRET_BASES_COUNT; i++)
+    {
+        if (bases[i].language != LANGUAGE_JAPANESE)
+            ClearSecretBase(&bases[i]);
+    }
+}
+
+void InitSecretBaseVars(void)
+{
+    VarSet(VAR_SECRET_BASE_STEP_COUNTER, 0);
+    VarSet(VAR_SECRET_BASE_LAST_ITEM_USED, 0);
+    VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, 0);
+    VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, 0);
+    if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+        VarSet(VAR_SECRET_BASE_IS_NOT_LOCAL, TRUE);
+    else
+        VarSet(VAR_SECRET_BASE_IS_NOT_LOCAL, FALSE);
+
+    sInFriendSecretBase = FALSE;
+}
+
+void CheckLeftFriendsSecretBase(void)
+{
+    if (VarGet(VAR_SECRET_BASE_IS_NOT_LOCAL) && sInFriendSecretBase == TRUE && !CurMapIsSecretBase())
+    {
+        VarSet(VAR_SECRET_BASE_IS_NOT_LOCAL, FALSE);
+        sInFriendSecretBase = FALSE;
+        TryPutSecretBaseSecretsOnAir();
+        VarSet(VAR_SECRET_BASE_STEP_COUNTER, 0);
+        VarSet(VAR_SECRET_BASE_LAST_ITEM_USED, 0);
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, 0);
+        VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, 0);
+        VarSet(VAR_SECRET_BASE_IS_NOT_LOCAL, FALSE);
+    }
+}
+
+void CheckInteractedWithFriendsDollDecor(void)
+{
+    if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+        VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_DOLL);
+}
+
+void CheckInteractedWithFriendsCushionDecor(void)
+{
+    if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_CUSHION);
+}
+
+void DeclinedSecretBaseBattle(void)
+{
+    if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+    {
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) & ~(SECRET_BASE_BATTLED_WON | SECRET_BASE_BATTLED_LOST | SECRET_BASE_DECLINED_BATTLE));
+        VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) & ~(SECRET_BASE_BATTLED_DRAW));
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_DECLINED_BATTLE);
+    }
+}
+
+void WonSecretBaseBattle(void)
+{
+    if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+    {
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) & ~(SECRET_BASE_BATTLED_WON | SECRET_BASE_BATTLED_LOST | SECRET_BASE_DECLINED_BATTLE));
+        VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) & ~(SECRET_BASE_BATTLED_DRAW));
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_BATTLED_WON);
+    }
+}
+
+void LostSecretBaseBattle(void)
+{
+    if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+    {
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) & ~(SECRET_BASE_BATTLED_WON | SECRET_BASE_BATTLED_LOST | SECRET_BASE_DECLINED_BATTLE));
+        VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) & ~(SECRET_BASE_BATTLED_DRAW));
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_BATTLED_LOST);
+    }
+}
+
+void DrewSecretBaseBattle(void)
+{
+    if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+    {
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) & ~(SECRET_BASE_BATTLED_WON | SECRET_BASE_BATTLED_LOST | SECRET_BASE_DECLINED_BATTLE));
+        VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) & ~(SECRET_BASE_BATTLED_DRAW));
+        VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_BATTLED_DRAW);
+    }
+}
+
+void CheckInteractedWithFriendsPosterDecor(void)
+{
+    s16 x, y;
+
+    GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
+    switch (MapGridGetMetatileIdAt(x, y))
+    {
+        case METATILE_SecretBase_PikaPoster_Left:
+        case METATILE_SecretBase_PikaPoster_Right:
+        case METATILE_SecretBase_LongPoster_Left:
+        case METATILE_SecretBase_LongPoster_Right:
+        case METATILE_SecretBase_SeaPoster_Left:
+        case METATILE_SecretBase_SeaPoster_Right:
+        case METATILE_SecretBase_SkyPoster_Left:
+        case METATILE_SecretBase_SkyPoster_Right:
+        case METATILE_SecretBase_KissPoster_Left:
+        case METATILE_SecretBase_KissPoster_Right:
+        case METATILE_SecretBase_BallPoster:
+        case METATILE_SecretBase_GreenPoster:
+        case METATILE_SecretBase_RedPoster:
+        case METATILE_SecretBase_BluePoster:
+        case METATILE_SecretBase_CutePoster:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_POSTER);
+            break;
+    }
+}
+
+void CheckInteractedWithFriendsFurnitureBottom(void)
+{
+    s16 x, y;
+
+    GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
+    switch (MapGridGetMetatileIdAt(x, y))
+    {
+        case METATILE_SecretBase_GlassOrnament_Base1:
+        case METATILE_SecretBase_GlassOrnament_Base2:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_GLASS_ORNAMENT);
+            break;
+        case METATILE_SecretBase_RedPlant_Base1:
+        case METATILE_SecretBase_RedPlant_Base2:
+        case METATILE_SecretBase_TropicalPlant_Base1:
+        case METATILE_SecretBase_TropicalPlant_Base2:
+        case METATILE_SecretBase_PrettyFlowers_Base1:
+        case METATILE_SecretBase_PrettyFlowers_Base2:
+        case METATILE_SecretBase_ColorfulPlant_BaseLeft1:
+        case METATILE_SecretBase_ColorfulPlant_BaseRight1:
+        case METATILE_SecretBase_ColorfulPlant_BaseLeft2:
+        case METATILE_SecretBase_ColorfulPlant_BaseRight2:
+        case METATILE_SecretBase_BigPlant_BaseLeft1:
+        case METATILE_SecretBase_BigPlant_BaseRight1:
+        case METATILE_SecretBase_BigPlant_BaseLeft2:
+        case METATILE_SecretBase_BigPlant_BaseRight2:
+        case METATILE_SecretBase_GorgeousPlant_BaseLeft1:
+        case METATILE_SecretBase_GorgeousPlant_BaseRight1:
+        case METATILE_SecretBase_GorgeousPlant_BaseLeft2:
+        case METATILE_SecretBase_GorgeousPlant_BaseRight2:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_PLANT);
+            break;
+        case METATILE_SecretBase_Fence_Horizontal:
+        case METATILE_SecretBase_Fence_Vertical:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_FENCE);
+            break;
+        case METATILE_SecretBase_Tire_BottomLeft:
+        case METATILE_SecretBase_Tire_BottomRight:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_TIRE);
+            break;
+        case METATILE_SecretBase_RedBrick_Bottom:
+        case METATILE_SecretBase_YellowBrick_Bottom:
+        case METATILE_SecretBase_BlueBrick_Bottom:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_BRICK);
+            break;
+        case METATILE_SecretBase_SmallDesk:
+        case METATILE_SecretBase_PokemonDesk:
+        case METATILE_SecretBase_HeavyDesk_BottomLeft:
+        case METATILE_SecretBase_HeavyDesk_BottomMid:
+        case METATILE_SecretBase_HeavyDesk_BottomRight:
+        case METATILE_SecretBase_RaggedDesk_BottomLeft:
+        case METATILE_SecretBase_RaggedDesk_BottomMid:
+        case METATILE_SecretBase_RaggedDesk_BottomRight:
+        case METATILE_SecretBase_ComfortDesk_BottomLeft:
+        case METATILE_SecretBase_ComfortDesk_BottomMid:
+        case METATILE_SecretBase_ComfortDesk_BottomRight:
+        case METATILE_SecretBase_BrickDesk_BottomLeft:
+        case METATILE_SecretBase_BrickDesk_BottomMid:
+        case METATILE_SecretBase_BrickDesk_BottomRight:
+        case METATILE_SecretBase_CampDesk_BottomLeft:
+        case METATILE_SecretBase_CampDesk_BottomMid:
+        case METATILE_SecretBase_CampDesk_BottomRight:
+        case METATILE_SecretBase_HardDesk_BottomLeft:
+        case METATILE_SecretBase_HardDesk_BottomMid:
+        case METATILE_SecretBase_HardDesk_BottomRight:
+        case METATILE_SecretBase_PrettyDesk_BottomLeft:
+        case METATILE_SecretBase_PrettyDesk_BottomMid:
+        case METATILE_SecretBase_PrettyDesk_BottomRight:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_DESK);
+            break;
+    }
+}
+
+void CheckInteractedWithFriendsFurnitureMiddle(void)
+{
+    s16 x, y;
+
+    GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
+    switch (MapGridGetMetatileIdAt(x, y))
+    {
+        case METATILE_SecretBase_HeavyDesk_TopMid:
+        case METATILE_SecretBase_RaggedDesk_TopMid:
+        case METATILE_SecretBase_ComfortDesk_TopMid:
+        case METATILE_SecretBase_BrickDesk_TopMid:
+        case METATILE_SecretBase_BrickDesk_Center:
+        case METATILE_SecretBase_CampDesk_TopMid:
+        case METATILE_SecretBase_CampDesk_Center:
+        case METATILE_SecretBase_HardDesk_TopMid:
+        case METATILE_SecretBase_HardDesk_Center:
+        case METATILE_SecretBase_PrettyDesk_TopMid:
+        case METATILE_SecretBase_PrettyDesk_Center:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_DESK);
+            break;
+    }
+}
+
+void CheckInteractedWithFriendsFurnitureTop(void)
+{
+    s16 x, y;
+
+    GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
+    switch (MapGridGetMetatileIdAt(x, y))
+    {
+        case METATILE_SecretBase_HeavyDesk_TopLeft:
+        case METATILE_SecretBase_HeavyDesk_TopRight:
+        case METATILE_SecretBase_RaggedDesk_TopLeft:
+        case METATILE_SecretBase_RaggedDesk_TopRight:
+        case METATILE_SecretBase_ComfortDesk_TopLeft:
+        case METATILE_SecretBase_ComfortDesk_TopRight:
+        case METATILE_SecretBase_BrickDesk_TopLeft:
+        case METATILE_SecretBase_BrickDesk_TopRight:
+        case METATILE_SecretBase_BrickDesk_MidLeft:
+        case METATILE_SecretBase_BrickDesk_MidRight:
+        case METATILE_SecretBase_CampDesk_TopLeft:
+        case METATILE_SecretBase_CampDesk_TopRight:
+        case METATILE_SecretBase_CampDesk_MidLeft:
+        case METATILE_SecretBase_CampDesk_MidRight:
+        case METATILE_SecretBase_HardDesk_TopLeft:
+        case METATILE_SecretBase_HardDesk_TopRight:
+        case METATILE_SecretBase_HardDesk_MidLeft:
+        case METATILE_SecretBase_HardDesk_MidRight:
+        case METATILE_SecretBase_PrettyDesk_TopLeft:
+        case METATILE_SecretBase_PrettyDesk_TopRight:
+        case METATILE_SecretBase_PrettyDesk_MidLeft:
+        case METATILE_SecretBase_PrettyDesk_MidRight:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_DESK);
+            break;
+        case METATILE_SecretBase_Tire_TopLeft:
+        case METATILE_SecretBase_Tire_TopRight:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_TIRE);
+            break;
+        case METATILE_SecretBase_RedBrick_Top:
+        case METATILE_SecretBase_YellowBrick_Top:
+        case METATILE_SecretBase_BlueBrick_Top:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_BRICK);
+            break;
+    }
+}
+
+void CheckInteractedWithFriendsSandOrnament(void)
+{
+    s16 x, y;
+
+    GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
+    switch (MapGridGetMetatileIdAt(x, y))
+    {
+        case METATILE_SecretBase_SandOrnament_Base1:
+        case METATILE_SecretBase_SandOrnament_Base2:
+            if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
+                VarSet(VAR_SECRET_BASE_HIGH_TV_FLAGS, VarGet(VAR_SECRET_BASE_HIGH_TV_FLAGS) | SECRET_BASE_USED_SAND_ORNAMENT);
+            break;
+    }
 }

@@ -6290,7 +6290,7 @@ __attribute__((naked)) void sub_080EF3E0(void)
     );
 }
 
-__attribute__((naked)) void sub_080EF588(void)
+__attribute__((naked)) void TryPutSecretBaseSecretsOnAir(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
