@@ -1629,23 +1629,17 @@
 	.4byte \value
 	.endm
 
-	.macro setmonobedient partySlot:req
-	.byte SCR_OP_SETMONOBEDIENT
-	.2byte \partySlot
-	.endm
-
-	.macro checkmonobedience partySlot:req
-	.byte SCR_OP_CHECKMONOBEDIENCE
-	.2byte \partySlot
-	.endm
-
-	@ JP uses 0xCD and 0xCE for obedience checks.
+	@ Sets the modernFatefulEncounter bit for the Pokemon in the specified slot of the player's party.
 	.macro setmodernfatefulencounter slot:req
-	.error "setmodernfatefulencounter is not supported by the JP script engine"
+	.byte SCR_OP_SETMODERNFATEFULENCOUNTER
+	.2byte \slot
 	.endm
 
+	@ Checks if the modernFatefulEncounter bit is set for the Pokemon in the specified slot of the player's party. If it isn't set,
+	@ VAR_RESULT is TRUE. If the bit is set (or if the specified slot is empty or invalid), VAR_RESULT is FALSE.
 	.macro checkmodernfatefulencounter slot:req
-	.error "checkmodernfatefulencounter is not supported by the JP script engine"
+	.byte SCR_OP_CHECKMODERNFATEFULENCOUNTER
+	.2byte \slot
 	.endm
 
 	@ Jumps to the ram script saved from a Wonder Card. If there is no valid saved Wonder Card or if the

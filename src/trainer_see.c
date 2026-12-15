@@ -31,7 +31,6 @@ EWRAM_DATA u8 gApproachingTrainerId = 0;
 // These legacy exports select the native movement lookups. Their semantic
 // names must be corrected with the owning movement module.
 void CancelPlayerForcedMovement(void);
-void sub_0809B720(u8 localId);    // JP: SetMovingNpcId
 
 static u8 CheckTrainer(u8 objectEventId);
 static u8 GetTrainerApproachDistance(struct ObjectEvent *trainerObj);
@@ -811,5 +810,5 @@ void PlayerFaceTrainerAfterBattle(void)
         ScriptMovement_StartObjectMovementScript(LOCALID_PLAYER, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup, gPostBattleMovementScript);
     }
 
-    sub_0809B720(LOCALID_PLAYER); // JP: SetMovingNpcId
+    SetMovingNpcId(LOCALID_PLAYER);
 }

@@ -3277,7 +3277,7 @@ __attribute__((naked)) void SaveRecordedItemPurchasesForTVShow(void)
         "	cmp r4, #2\n\t"
         "	bls _080EDDFE\n\t"
         "	movs r0, #1\n\t"
-        "	bl GetPriceReduction\n\t"
+        "	bl IsPokeNewsActive\n\t"
         "	strb r0, [r5, #2]\n\t"
         "	adds r0, r5, #0\n\t"
         "	adds r0, #0x13\n\t"
@@ -7068,7 +7068,7 @@ __attribute__((naked)) void DoPokeNews(void)
     );
 }
 
-__attribute__((naked)) void GetPriceReduction(void)
+__attribute__((naked)) bool8 IsPokeNewsActive(u8 newsKind)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

@@ -54,12 +54,6 @@
 typedef u16 (*SpecialFunc)(void);
 typedef void (*NativeFunc)(void);
 
-
-extern const SpecialFunc gSpecials[];
-extern const u8 *gStdScripts[];
-extern const u8 *gStdScripts_End[];
-
-
 EWRAM_DATA const u8 *gRamScriptRetAddr = NULL;
 static EWRAM_DATA u32 sAddressOffset = 0; // For relative addressing in vgoto etc., used by saved scripts (e.g. Mystery Event)
 static EWRAM_DATA u16 sPauseCounter = 0;
@@ -67,6 +61,14 @@ static EWRAM_DATA u16 sMovingNpcId = 0;
 static EWRAM_DATA u16 sMovingNpcMapGroup = 0;
 static EWRAM_DATA u16 sMovingNpcMapNum = 0;
 static EWRAM_DATA u16 sFieldEffectScriptId = 0;
+
+static u8 sBrailleWindowId;
+
+extern const SpecialFunc gSpecials[];
+extern const u8 *gStdScripts[];
+extern const u8 *gStdScripts_End[];
+
+static void CloseBrailleWindow(void);
 
 static const u8 sScriptConditionTable[COMPARISON_OPERATORS_COUNT][3] =
 {
@@ -86,32 +88,6 @@ static u8 *const sScriptStringVars[] =
     gStringVar3,
 };
 
-// JP-only helpers called by the JP-specific handlers (symbols exist in the
-// JP ROM; declared here so the C compiles).
-void ClearRamScript(void);
-void SetFlashLevel(s32 flashLevel);
-void SetWarpDestination(s8 mapGroup, s8 mapNum, s8 warpId, s8 x, s8 y);
-void DoMossdeepGymWarp(void);
-void DoSpinEnterWarp(void);
-void DoWhiteFadeWarp(void);
-void ResetInitialPlayerAvatarState(void);
-void TryOverrideObjectEventTemplateCoords(u8 localId, u8 x, u8 y);
-void SetObjectInvisibility(u8 localId, u8 mapGroup, u8 mapNum, u8 flag);
-void SetObjectSubpriority(u8 localId, u8 mapNum, u8 mapGroup, u8 priority);
-void ResetObjectSubpriority(u8 localId, u8 mapNum, u8 mapGroup);
-void ShowContestPainting(void);
-u8 GetPriceReduction(u8 a);
-u8 GetCurrentApproachingTrainerObjectEventId(void);
-bool32 IsOverworldLinkActive(void);
-void FreezeForApproachingTrainers(void);
-extern IWRAM_DATA u8 gSelectedObjectEvent;
-
-static u8 sBrailleWindowId;
-
-static void CloseBrailleWindow(void);
-
-// JP adaptation of pokeemerald's src/scrcmd.c: functions kept in JP ROM
-// address order; JP-only handlers implemented from the JP asm.
 bool8 ScrCmd_nop(struct ScriptContext *ctx)
 {
     return FALSE;
@@ -144,12 +120,6 @@ bool8 ScrCmd_special(struct ScriptContext *ctx)
     return FALSE;
 }
 
-
-
-
-
-
-
 bool8 ScrCmd_specialvar(struct ScriptContext *ctx)
 {
     u16 *var = GetVarPointer(ScriptReadHalfword(ctx));
@@ -158,11 +128,6 @@ bool8 ScrCmd_specialvar(struct ScriptContext *ctx)
     return FALSE;
 }
 
-
-
-
-
-
 bool8 ScrCmd_callnative(struct ScriptContext *ctx)
 {
     NativeFunc func = (NativeFunc)ScriptReadWord(ctx);
@@ -170,13 +135,6 @@ bool8 ScrCmd_callnative(struct ScriptContext *ctx)
     func();
     return FALSE;
 }
-
-
-
-
-
-
-
 
 bool8 ScrCmd_waitstate(struct ScriptContext *ctx)
 {
@@ -350,19 +308,17 @@ bool8 ScrCmd_loadword(struct ScriptContext *ctx)
 
 bool8 ScrCmd_loadbytefromptr(struct ScriptContext *ctx)
 {
-    u8 index = *ctx->scriptPtr++;
-    u8 *addr = (u8 *)ScriptReadWord(ctx);
+    u8 index = ScriptReadByte(ctx);
 
-    ctx->data[index] = *addr;
+    ctx->data[index] = *(const u8 *)ScriptReadWord(ctx);
     return FALSE;
 }
 
 bool8 ScrCmd_setptr(struct ScriptContext *ctx)
 {
-    u8 value = *ctx->scriptPtr++;
-    u8 *addr = (u8 *)ScriptReadWord(ctx);
+    u8 value = ScriptReadByte(ctx);
 
-    *addr = value;
+    *(u8 *)ScriptReadWord(ctx) = value;
     return FALSE;
 }
 
@@ -419,7 +375,7 @@ bool8 ScrCmd_setorcopyvar(struct ScriptContext *ctx)
     return FALSE;
 }
 
-static u8 Compare(u16 a, u16 b)
+u8 Compare(u16 a, u16 b)
 {
     if (a < b)
         return 0;
@@ -448,38 +404,35 @@ bool8 ScrCmd_compare_local_to_value(struct ScriptContext *ctx)
 
 bool8 ScrCmd_compare_local_to_ptr(struct ScriptContext *ctx)
 {
-    u8 local = ctx->scriptPtr[0];
-    u8 localVal = ctx->data[local];
-    ctx->scriptPtr++;
+    const u8 value1 = ctx->data[ScriptReadByte(ctx)];
+    const u8 value2 = *(const u8 *)ScriptReadWord(ctx);
 
-    ctx->comparisonResult = Compare(localVal, *(u8 *)(u32)ScriptReadWord(ctx));
+    ctx->comparisonResult = Compare(value1, value2);
     return FALSE;
 }
 
 bool8 ScrCmd_compare_ptr_to_local(struct ScriptContext *ctx)
 {
-    u8 value = *(u8 *)ScriptReadWord(ctx);
-    u8 local = ctx->scriptPtr[0];
-    u8 localVal = ctx->data[local];
-    ctx->scriptPtr++;
+    const u8 value1 = *(const u8 *)ScriptReadWord(ctx);
+    const u8 value2 = ctx->data[ScriptReadByte(ctx)];
 
-    ctx->comparisonResult = Compare(value, localVal);
+    ctx->comparisonResult = Compare(value1, value2);
     return FALSE;
 }
 
 bool8 ScrCmd_compare_ptr_to_value(struct ScriptContext *ctx)
 {
-    u8 value = *(u8 *)ScriptReadWord(ctx);
-    u8 arg = *ctx->scriptPtr++;
+    const u8 value1 = *(const u8 *)ScriptReadWord(ctx);
+    const u8 value2 = ScriptReadByte(ctx);
 
-    ctx->comparisonResult = Compare(value, arg);
+    ctx->comparisonResult = Compare(value1, value2);
     return FALSE;
 }
 
 bool8 ScrCmd_compare_ptr_to_ptr(struct ScriptContext *ctx)
 {
-    u8 value1 = *(u8 *)ScriptReadWord(ctx);
-    u8 value2 = *(u8 *)ScriptReadWord(ctx);
+    const u8 value1 = *(const u8 *)ScriptReadWord(ctx);
+    const u8 value2 = *(const u8 *)ScriptReadWord(ctx);
 
     ctx->comparisonResult = Compare(value1, value2);
     return FALSE;
@@ -503,6 +456,9 @@ bool8 ScrCmd_compare_var_to_var(struct ScriptContext *ctx)
     return FALSE;
 }
 
+// Note: addvar doesn't support adding from a variable in vanilla. If you were to
+// add a VarGet() to the above, make sure you change the `addvar VAR_*, -1`
+// in the contest scripts to `subvar VAR_*, 1`, else contests will break.
 bool8 ScrCmd_addvar(struct ScriptContext *ctx)
 {
     u16 *ptr = GetVarPointer(ScriptReadHalfword(ctx));
@@ -527,19 +483,19 @@ bool8 ScrCmd_random(struct ScriptContext *ctx)
 
 bool8 ScrCmd_additem(struct ScriptContext *ctx)
 {
-    u16 item = VarGet(ScriptReadHalfword(ctx));
-    u16 amount = VarGet(ScriptReadHalfword(ctx));
+    u16 itemId = VarGet(ScriptReadHalfword(ctx));
+    u32 quantity = VarGet(ScriptReadHalfword(ctx));
 
-    gSpecialVar_Result = AddBagItem(item, (u8)amount);
+    gSpecialVar_Result = AddBagItem(itemId, (u8)quantity);
     return FALSE;
 }
 
 bool8 ScrCmd_removeitem(struct ScriptContext *ctx)
 {
-    u16 item = VarGet(ScriptReadHalfword(ctx));
-    u16 amount = VarGet(ScriptReadHalfword(ctx));
+    u16 itemId = VarGet(ScriptReadHalfword(ctx));
+    u32 quantity = VarGet(ScriptReadHalfword(ctx));
 
-    gSpecialVar_Result = RemoveBagItem(item, (u8)amount);
+    gSpecialVar_Result = RemoveBagItem(itemId, (u8)quantity);
     return FALSE;
 }
 
@@ -571,10 +527,10 @@ bool8 ScrCmd_checkitemtype(struct ScriptContext *ctx)
 
 bool8 ScrCmd_addpcitem(struct ScriptContext *ctx)
 {
-    u16 item = VarGet(ScriptReadHalfword(ctx));
-    u16 amount = VarGet(ScriptReadHalfword(ctx));
+    u16 itemId = VarGet(ScriptReadHalfword(ctx));
+    u16 quantity = VarGet(ScriptReadHalfword(ctx));
 
-    gSpecialVar_Result = AddPCItem(item, amount);
+    gSpecialVar_Result = AddPCItem(itemId, quantity);
     return FALSE;
 }
 
@@ -589,17 +545,17 @@ bool8 ScrCmd_checkpcitem(struct ScriptContext *ctx)
 
 bool8 ScrCmd_adddecoration(struct ScriptContext *ctx)
 {
-    u16 decoration = VarGet(ScriptReadHalfword(ctx));
+    u32 decorId = VarGet(ScriptReadHalfword(ctx));
 
-    gSpecialVar_Result = DecorationAdd(decoration);
+    gSpecialVar_Result = DecorationAdd(decorId);
     return FALSE;
 }
 
 bool8 ScrCmd_removedecoration(struct ScriptContext *ctx)
 {
-    u16 decoration = VarGet(ScriptReadHalfword(ctx));
+    u32 decorId = VarGet(ScriptReadHalfword(ctx));
 
-    gSpecialVar_Result = DecorationRemove(decoration);
+    gSpecialVar_Result = DecorationRemove(decorId);
     return FALSE;
 }
 
@@ -836,6 +792,7 @@ bool8 ScrCmd_warphole(struct ScriptContext *ctx)
     return TRUE;
 }
 
+// RS mossdeep gym warp, unused in Emerald
 bool8 ScrCmd_warpteleport(struct ScriptContext *ctx)
 {
     u8 mapGroup = ScriptReadByte(ctx);
@@ -852,9 +809,9 @@ bool8 ScrCmd_warpteleport(struct ScriptContext *ctx)
 
 bool8 ScrCmd_warpmossdeepgym(struct ScriptContext *ctx)
 {
-    s8 mapGroup = *ctx->scriptPtr++;
-    s8 mapNum = *ctx->scriptPtr++;
-    s8 warpId = *ctx->scriptPtr++;
+    u8 mapGroup = ScriptReadByte(ctx);
+    u8 mapNum = ScriptReadByte(ctx);
+    u8 warpId = ScriptReadByte(ctx);
     u16 x = VarGet(ScriptReadHalfword(ctx));
     u16 y = VarGet(ScriptReadHalfword(ctx));
 
@@ -1042,11 +999,11 @@ bool8 ScrCmd_applymovement(struct ScriptContext *ctx)
 bool8 ScrCmd_applymovementat(struct ScriptContext *ctx)
 {
     u16 localId = VarGet(ScriptReadHalfword(ctx));
-    const u8 *movements = (const u8 *)ScriptReadWord(ctx);
-    u8 mapGroup = *ctx->scriptPtr++;
-    u8 mapNum = *ctx->scriptPtr++;
+    const void *movementScript = (const void *)ScriptReadWord(ctx);
+    u8 mapGroup = ScriptReadByte(ctx);
+    u8 mapNum = ScriptReadByte(ctx);
 
-    ScriptMovement_StartObjectMovementScript(localId, mapNum, mapGroup, movements);
+    ScriptMovement_StartObjectMovementScript(localId, mapNum, mapGroup, movementScript);
     sMovingNpcId = localId;
     return FALSE;
 }
@@ -1071,15 +1028,16 @@ bool8 ScrCmd_waitmovement(struct ScriptContext *ctx)
 bool8 ScrCmd_waitmovementat(struct ScriptContext *ctx)
 {
     u16 localId = VarGet(ScriptReadHalfword(ctx));
-    u8 mapGroup, mapNum;
+    u8 mapGroup;
+    u8 mapNum;
 
-    if (localId != 0)
+    if (localId != LOCALID_NONE)
         sMovingNpcId = localId;
-    mapGroup = *ctx->scriptPtr++;
-    mapNum = *ctx->scriptPtr++;
+    mapGroup = ScriptReadByte(ctx);
+    mapNum = ScriptReadByte(ctx);
     sMovingNpcMapGroup = mapGroup;
     sMovingNpcMapNum = mapNum;
-    SetupNativeScript(ctx, (bool8 (*)(void))0x08099FF9);
+    SetupNativeScript(ctx, WaitForMovementFinish);
     return TRUE;
 }
 
@@ -1093,11 +1051,11 @@ bool8 ScrCmd_removeobject(struct ScriptContext *ctx)
 
 bool8 ScrCmd_removeobjectat(struct ScriptContext *ctx)
 {
-    u16 localId = VarGet(ScriptReadHalfword(ctx));
-    u8 mapGroup = *ctx->scriptPtr++;
-    u8 mapNum = *ctx->scriptPtr++;
+    u16 objectId = VarGet(ScriptReadHalfword(ctx));
+    u8 mapGroup = ScriptReadByte(ctx);
+    u8 mapNum = ScriptReadByte(ctx);
 
-    RemoveObjectEventByLocalIdAndMap(localId, mapNum, mapGroup);
+    RemoveObjectEventByLocalIdAndMap(objectId, mapNum, mapGroup);
     return FALSE;
 }
 
@@ -1111,11 +1069,11 @@ bool8 ScrCmd_addobject(struct ScriptContext *ctx)
 
 bool8 ScrCmd_addobjectat(struct ScriptContext *ctx)
 {
-    u16 localId = VarGet(ScriptReadHalfword(ctx));
-    u8 mapGroup = *ctx->scriptPtr++;
-    u8 mapNum = *ctx->scriptPtr++;
+    u16 objectId = VarGet(ScriptReadHalfword(ctx));
+    u8 mapGroup = ScriptReadByte(ctx);
+    u8 mapNum = ScriptReadByte(ctx);
 
-    TrySpawnObjectEvent(localId, mapNum, mapGroup);
+    TrySpawnObjectEvent(objectId, mapNum, mapGroup);
     return FALSE;
 }
 
@@ -1150,20 +1108,20 @@ bool8 ScrCmd_copyobjectxytoperm(struct ScriptContext *ctx)
 bool8 ScrCmd_showobjectat(struct ScriptContext *ctx)
 {
     u16 localId = VarGet(ScriptReadHalfword(ctx));
-    u8 mapGroup = *ctx->scriptPtr++;
-    u8 mapNum = *ctx->scriptPtr++;
+    u8 mapGroup = ScriptReadByte(ctx);
+    u8 mapNum = ScriptReadByte(ctx);
 
-    SetObjectInvisibility(localId, mapNum, mapGroup, 0);
+    SetObjectInvisibility(localId, mapNum, mapGroup, FALSE);
     return FALSE;
 }
 
 bool8 ScrCmd_hideobjectat(struct ScriptContext *ctx)
 {
     u16 localId = VarGet(ScriptReadHalfword(ctx));
-    u8 mapGroup = *ctx->scriptPtr++;
-    u8 mapNum = *ctx->scriptPtr++;
+    u8 mapGroup = ScriptReadByte(ctx);
+    u8 mapNum = ScriptReadByte(ctx);
 
-    SetObjectInvisibility(localId, mapNum, mapGroup, 1);
+    SetObjectInvisibility(localId, mapNum, mapGroup, TRUE);
     return FALSE;
 }
 
@@ -1174,11 +1132,9 @@ bool8 ScrCmd_setobjectsubpriority(struct ScriptContext *ctx)
     u8 mapNum = ScriptReadByte(ctx);
     u8 priority = ScriptReadByte(ctx);
 
-    SetObjectSubpriority(localId, mapNum, mapGroup, priority + 0x53);
+    SetObjectSubpriority(localId, mapNum, mapGroup, priority + 83);
     return FALSE;
 }
-
-
 
 bool8 ScrCmd_resetobjectsubpriority(struct ScriptContext *ctx)
 {
@@ -1189,8 +1145,6 @@ bool8 ScrCmd_resetobjectsubpriority(struct ScriptContext *ctx)
     ResetObjectSubpriority(localId, mapNum, mapGroup);
     return FALSE;
 }
-
-
 
 bool8 ScrCmd_faceplayer(struct ScriptContext *ctx)
 {
@@ -1239,6 +1193,8 @@ bool8 ScrCmd_turnvobject(struct ScriptContext *ctx)
     return FALSE;
 }
 
+// lockall freezes all object events except the player immediately.
+// The player is frozen after waiting for their current movement to finish.
 bool8 ScrCmd_lockall(struct ScriptContext *ctx)
 {
     if (IsOverworldLinkActive())
@@ -1253,6 +1209,8 @@ bool8 ScrCmd_lockall(struct ScriptContext *ctx)
     }
 }
 
+// lock freezes all object events except the player and the selected object immediately.
+// The player and selected object are frozen after waiting for their current movement to finish.
 bool8 ScrCmd_lock(struct ScriptContext *ctx)
 {
     if (IsOverworldLinkActive())
@@ -1333,16 +1291,16 @@ bool8 ScrCmd_messageautoscroll(struct ScriptContext *ctx)
     return FALSE;
 }
 
+// Prints all at once. Skips waiting for player input. Only used by link contests
 bool8 ScrCmd_messageinstant(struct ScriptContext *ctx)
 {
-    u32 text = ScriptReadWord(ctx);
+    const u8 *msg = (const u8 *)ScriptReadWord(ctx);
 
-    if (text == 0)
-        text = ctx->data[0];
-
+    if (msg == NULL)
+        msg = (const u8 *)ctx->data[0];
     LoadMessageBoxAndBorderGfx();
-    DrawDialogueFrame(0, 1);
-    AddTextPrinterParameterized(0, 1, (const u8 *)text, 0, 2, 0, NULL);
+    DrawDialogueFrame(0, TRUE);
+    AddTextPrinterParameterized(0, FONT_NORMAL, msg, 0, 2, 0, NULL);
     return FALSE;
 }
 
@@ -1428,9 +1386,14 @@ bool8 ScrCmd_multichoicedefault(struct ScriptContext *ctx)
 
 bool8 ScrCmd_drawbox(struct ScriptContext *ctx)
 {
+    /*u8 left = ScriptReadByte(ctx);
+    u8 top = ScriptReadByte(ctx);
+    u8 right = ScriptReadByte(ctx);
+    u8 bottom = ScriptReadByte(ctx);
+
+    MenuDrawTextWindow(left, top, right, bottom);*/
     return FALSE;
 }
-
 
 bool8 ScrCmd_multichoicegrid(struct ScriptContext *ctx)
 {
@@ -1458,13 +1421,22 @@ bool8 ScrCmd_erasebox(struct ScriptContext *ctx)
     u8 right = ScriptReadByte(ctx);
     u8 bottom = ScriptReadByte(ctx);
 
-    // EraseWindowRect(left, top, right, bottom);
+    // Menu_EraseWindowRect(left, top, right, bottom);
     return FALSE;
 }
 
 bool8 ScrCmd_drawboxtext(struct ScriptContext *ctx)
 {
-    ctx->scriptPtr += 4;
+    u8 left = ScriptReadByte(ctx);
+    u8 top = ScriptReadByte(ctx);
+    u8 multichoiceId = ScriptReadByte(ctx);
+    bool8 ignoreBPress = ScriptReadByte(ctx);
+
+    /*if (Multichoice(left, top, multichoiceId, ignoreBPress) == TRUE)
+    {
+        ScriptContext_Stop();
+        return TRUE;
+    }*/
     return FALSE;
 }
 
@@ -1492,10 +1464,12 @@ bool8 ScrCmd_hidemonpic(struct ScriptContext *ctx)
 
 bool8 ScrCmd_showcontestpainting(struct ScriptContext *ctx)
 {
-    u8 a = *ctx->scriptPtr++;
+    u8 contestWinnerId = ScriptReadByte(ctx);
 
-    if (a != 0)
-        SetContestWinnerForPainting(a);
+    // Artist's painting is temporary and already has its data loaded
+    if (contestWinnerId != CONTEST_WINNER_ARTIST)
+        SetContestWinnerForPainting(contestWinnerId);
+
     ShowContestPainting();
     ScriptContext_Stop();
     return TRUE;
@@ -1536,9 +1510,6 @@ bool8 ScrCmd_braillemessage(struct ScriptContext *ctx)
     return FALSE;
 }
 
-
-
-
 bool8 ScrCmd_closebraillemessage(struct ScriptContext *ctx)
 {
     CloseBrailleWindow();
@@ -1555,22 +1526,21 @@ bool8 ScrCmd_vmessage(struct ScriptContext *ctx)
 
 bool8 ScrCmd_bufferspeciesname(struct ScriptContext *ctx)
 {
-    u8 stringVarIndex = *ctx->scriptPtr++;
+    u8 stringVarIndex = ScriptReadByte(ctx);
     u16 species = VarGet(ScriptReadHalfword(ctx));
 
-    StringCopy(sScriptStringVars[stringVarIndex], (const u8 *)(0x082EA31C + species * 6));
+    StringCopy(sScriptStringVars[stringVarIndex], gSpeciesNames[species]);
     return FALSE;
 }
 
-
 bool8 ScrCmd_bufferleadmonspeciesname(struct ScriptContext *ctx)
 {
-    u8 stringVarIndex = *ctx->scriptPtr++;
+    u8 stringVarIndex = ScriptReadByte(ctx);
+
     u8 *dest = sScriptStringVars[stringVarIndex];
     u8 partyIndex = GetLeadMonIndex();
     u32 species = GetMonData(&gPlayerParty[partyIndex], MON_DATA_SPECIES, NULL);
-
-    StringCopy(dest, (const u8 *)(0x082EA31C + species * 6));
+    StringCopy(dest, gSpeciesNames[species]);
     return FALSE;
 }
 
@@ -1595,7 +1565,7 @@ bool8 ScrCmd_bufferitemname(struct ScriptContext *ctx)
 
 bool8 ScrCmd_bufferdecorationname(struct ScriptContext *ctx)
 {
-    u8 stringVarIndex = *ctx->scriptPtr++;
+    u8 stringVarIndex = ScriptReadByte(ctx);
     u16 decorId = VarGet(ScriptReadHalfword(ctx));
 
     StringCopy(sScriptStringVars[stringVarIndex], gDecorations[decorId].name);
@@ -1604,13 +1574,12 @@ bool8 ScrCmd_bufferdecorationname(struct ScriptContext *ctx)
 
 bool8 ScrCmd_buffermovename(struct ScriptContext *ctx)
 {
-    u8 stringVarIndex = *ctx->scriptPtr++;
+    u8 stringVarIndex = ScriptReadByte(ctx);
     u16 move = VarGet(ScriptReadHalfword(ctx));
 
-    StringCopy(sScriptStringVars[stringVarIndex], (const u8 *)(0x082EACC4 + move * 8));
+    StringCopy(sScriptStringVars[stringVarIndex], gMoveNames[move]);
     return FALSE;
 }
-
 
 bool8 ScrCmd_buffernumberstring(struct ScriptContext *ctx)
 {
@@ -1642,9 +1611,9 @@ bool8 ScrCmd_bufferstring(struct ScriptContext *ctx)
 
 bool8 ScrCmd_vbuffermessage(struct ScriptContext *ctx)
 {
-    u32 value = ScriptReadWord(ctx) - sAddressOffset;
+    const u8 *ptr = (u8 *)(ScriptReadWord(ctx) - sAddressOffset);
 
-    StringExpandPlaceholders(gStringVar4, (const u8 *)value);
+    StringExpandPlaceholders(gStringVar4, ptr);
     return FALSE;
 }
 
@@ -1723,9 +1692,9 @@ bool8 ScrCmd_checkpartymove(struct ScriptContext *ctx)
 bool8 ScrCmd_addmoney(struct ScriptContext *ctx)
 {
     u32 amount = ScriptReadWord(ctx);
-    u8 silent = *ctx->scriptPtr++;
+    u8 ignore = ScriptReadByte(ctx);
 
-    if (silent == 0)
+    if (!ignore)
         AddMoney(&gSaveBlock1Ptr->money, amount);
     return FALSE;
 }
@@ -1733,9 +1702,9 @@ bool8 ScrCmd_addmoney(struct ScriptContext *ctx)
 bool8 ScrCmd_removemoney(struct ScriptContext *ctx)
 {
     u32 amount = ScriptReadWord(ctx);
-    u8 silent = *ctx->scriptPtr++;
+    u8 ignore = ScriptReadByte(ctx);
 
-    if (silent == 0)
+    if (!ignore)
         RemoveMoney(&gSaveBlock1Ptr->money, amount);
     return FALSE;
 }
@@ -1891,6 +1860,7 @@ bool8 ScrCmd_pokemartdecoration(struct ScriptContext *ctx)
     return TRUE;
 }
 
+// Changes clerk dialogue slightly from above. See MART_TYPE_DECOR2
 bool8 ScrCmd_pokemartdecoration2(struct ScriptContext *ctx)
 {
     const void *ptr = (void *)ScriptReadWord(ctx);
@@ -1926,7 +1896,7 @@ bool8 ScrCmd_getpokenewsactive(struct ScriptContext *ctx)
 {
     u16 newsKind = VarGet(ScriptReadHalfword(ctx));
 
-    gSpecialVar_Result = GetPriceReduction(newsKind);
+    gSpecialVar_Result = IsPokeNewsActive(newsKind);
     return FALSE;
 }
 
@@ -1936,6 +1906,7 @@ bool8 ScrCmd_choosecontestmon(struct ScriptContext *ctx)
     ScriptContext_Stop();
     return TRUE;
 }
+
 
 bool8 ScrCmd_startcontest(struct ScriptContext *ctx)
 {
@@ -1969,10 +1940,9 @@ bool8 ScrCmd_dofieldeffect(struct ScriptContext *ctx)
 
 bool8 ScrCmd_setfieldeffectargument(struct ScriptContext *ctx)
 {
-    u8 index = *ctx->scriptPtr++;
-    u16 value = VarGet(ScriptReadHalfword(ctx));
+    u8 argNum = ScriptReadByte(ctx);
 
-    gFieldEffectArguments[index] = (s16)value;
+    gFieldEffectArguments[argNum] = (s16)VarGet(ScriptReadHalfword(ctx));
     return FALSE;
 }
 
@@ -2019,7 +1989,6 @@ bool8 ScrCmd_waitmoncry(struct ScriptContext *ctx)
     SetupNativeScript(ctx, IsCryFinished);
     return TRUE;
 }
-
 
 bool8 ScrCmd_setmetatile(struct ScriptContext *ctx)
 {
@@ -2096,6 +2065,7 @@ bool8 ScrCmd_setdoorclosed(struct ScriptContext *ctx)
     return FALSE;
 }
 
+// Below two are functions for elevators in RS, do nothing in Emerald
 bool8 ScrCmd_addelevmenuitem(struct ScriptContext *ctx)
 {
     u8 v3 = ScriptReadByte(ctx);
@@ -2109,6 +2079,9 @@ bool8 ScrCmd_addelevmenuitem(struct ScriptContext *ctx)
 
 bool8 ScrCmd_showelevmenu(struct ScriptContext *ctx)
 {
+    /*ScriptShowElevatorMenu();
+    ScriptContext_Stop();
+    return TRUE;*/
     return FALSE;
 }
 
@@ -2121,31 +2094,31 @@ bool8 ScrCmd_checkcoins(struct ScriptContext *ctx)
 
 bool8 ScrCmd_addcoins(struct ScriptContext *ctx)
 {
-    u16 amount = VarGet(ScriptReadHalfword(ctx));
+    u16 coins = VarGet(ScriptReadHalfword(ctx));
 
-    if (AddCoins(amount) == 1)
-        gSpecialVar_Result = 0;
+    if (AddCoins(coins) == TRUE)
+        gSpecialVar_Result = FALSE;
     else
-        gSpecialVar_Result = 1;
+        gSpecialVar_Result = TRUE;
     return FALSE;
 }
 
 bool8 ScrCmd_removecoins(struct ScriptContext *ctx)
 {
-    u16 amount = VarGet(ScriptReadHalfword(ctx));
+    u16 coins = VarGet(ScriptReadHalfword(ctx));
 
-    if (RemoveCoins(amount) == 1)
-        gSpecialVar_Result = 0;
+    if (RemoveCoins(coins) == TRUE)
+        gSpecialVar_Result = FALSE;
     else
-        gSpecialVar_Result = 1;
+        gSpecialVar_Result = TRUE;
     return FALSE;
 }
 
 bool8 ScrCmd_moverotatingtileobjects(struct ScriptContext *ctx)
 {
-    u16 a = VarGet(ScriptReadHalfword(ctx));
+    u16 puzzleNumber = VarGet(ScriptReadHalfword(ctx));
 
-    sMovingNpcId = MoveRotatingTileObjects(a);
+    sMovingNpcId = MoveRotatingTileObjects(puzzleNumber);
     return FALSE;
 }
 
@@ -2157,9 +2130,9 @@ bool8 ScrCmd_turnrotatingtileobjects(struct ScriptContext *ctx)
 
 bool8 ScrCmd_initrotatingtilepuzzle(struct ScriptContext *ctx)
 {
-    u16 a = VarGet(ScriptReadHalfword(ctx));
+    u16 isTrickHouse = VarGet(ScriptReadHalfword(ctx));
 
-    InitRotatingTilePuzzle(a);
+    InitRotatingTilePuzzle(isTrickHouse);
     return FALSE;
 }
 
@@ -2178,39 +2151,43 @@ bool8 ScrCmd_selectapproachingtrainer(struct ScriptContext *ctx)
 bool8 ScrCmd_lockfortrainer(struct ScriptContext *ctx)
 {
     if (IsOverworldLinkActive())
-        return FALSE;
-    if (gObjectEvents[gSelectedObjectEvent].active)
     {
-        FreezeForApproachingTrainers();
-        SetupNativeScript(ctx, IsFreezeObjectAndPlayerFinished);
+        return FALSE;
     }
-    return TRUE;
+    else
+    {
+        if (gObjectEvents[gSelectedObjectEvent].active)
+        {
+            FreezeForApproachingTrainers();
+            SetupNativeScript(ctx, IsFreezeObjectAndPlayerFinished);
+        }
+        return TRUE;
+    }
 }
 
-
-
-bool8 ScrCmd_setmonobedient(struct ScriptContext *ctx)
+// This command will set a Pokémon's modernFatefulEncounter bit; there is no similar command to clear it.
+bool8 ScrCmd_setmodernfatefulencounter(struct ScriptContext *ctx)
 {
-    u8 value = 1;
-    u16 slot = VarGet(ScriptReadHalfword(ctx));
+    bool8 isModernFatefulEncounter = TRUE;
+    u16 partyIndex = VarGet(ScriptReadHalfword(ctx));
 
-    SetMonData(&gPlayerParty[slot], 0x50, &value);
+    SetMonData(&gPlayerParty[partyIndex], MON_DATA_MODERN_FATEFUL_ENCOUNTER, &isModernFatefulEncounter);
     return FALSE;
 }
 
-bool8 ScrCmd_checkmonobedience(struct ScriptContext *ctx)
+bool8 ScrCmd_checkmodernfatefulencounter(struct ScriptContext *ctx)
 {
-    u16 slot = VarGet(ScriptReadHalfword(ctx));
+    u16 partyIndex = VarGet(ScriptReadHalfword(ctx));
 
-    gSpecialVar_Result = GetMonData(&gPlayerParty[slot], 0x50, 0);
+    gSpecialVar_Result = GetMonData(&gPlayerParty[partyIndex], MON_DATA_MODERN_FATEFUL_ENCOUNTER, NULL);
     return FALSE;
 }
 
 bool8 ScrCmd_trywondercardscript(struct ScriptContext *ctx)
 {
-    void *script = GetSavedRamScriptIfValid();
+    const u8 *script = GetSavedRamScriptIfValid();
 
-    if (script != NULL)
+    if (script)
     {
         gRamScriptRetAddr = ctx->scriptPtr;
         ScriptJump(ctx, script);
@@ -2218,11 +2195,13 @@ bool8 ScrCmd_trywondercardscript(struct ScriptContext *ctx)
     return FALSE;
 }
 
+// This warp is only used by the Union Room.
+// For the warp used by the Aqua Hideout, see DoTeleportTileWarp
 bool8 ScrCmd_warpspinenter(struct ScriptContext *ctx)
 {
-    s8 mapGroup = *ctx->scriptPtr++;
-    s8 mapNum = *ctx->scriptPtr++;
-    s8 warpId = *ctx->scriptPtr++;
+    u8 mapGroup = ScriptReadByte(ctx);
+    u8 mapNum = ScriptReadByte(ctx);
+    u8 warpId = ScriptReadByte(ctx);
     u16 x = VarGet(ScriptReadHalfword(ctx));
     u16 y = VarGet(ScriptReadHalfword(ctx));
 
@@ -2267,16 +2246,16 @@ bool8 ScrCmd_buffertrainername(struct ScriptContext *ctx)
     return FALSE;
 }
 
-void sub_0809B720(u16 a)
+void SetMovingNpcId(u16 npcId)
 {
-    sMovingNpcId = a;
+    sMovingNpcId = npcId;
 }
 
 bool8 ScrCmd_warpwhitefade(struct ScriptContext *ctx)
 {
-    s8 mapGroup = *ctx->scriptPtr++;
-    s8 mapNum = *ctx->scriptPtr++;
-    s8 warpId = *ctx->scriptPtr++;
+    u8 mapGroup = ScriptReadByte(ctx);
+    u8 mapNum = ScriptReadByte(ctx);
+    u8 warpId = ScriptReadByte(ctx);
     u16 x = VarGet(ScriptReadHalfword(ctx));
     u16 y = VarGet(ScriptReadHalfword(ctx));
 

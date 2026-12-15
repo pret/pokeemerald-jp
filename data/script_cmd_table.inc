@@ -221,8 +221,8 @@ gScriptCmdTable::
 	script_cmd_table_entry SCR_OP_NORMALMSG ScrCmd_nop1 @ 0xCB
 	script_cmd_table_entry SCR_OP_COMPAREHIDDENVAR ScrCmd_nop1 @ 0xCC
 	@ JP 0xCD/0xCE test obedience, not US modern fateful encounters.
-	script_cmd_table_entry SCR_OP_SETMONOBEDIENT ScrCmd_setmonobedient @ 0xCD
-	script_cmd_table_entry SCR_OP_CHECKMONOBEDIENCE ScrCmd_checkmonobedience @ 0xCE
+	script_cmd_table_entry SCR_OP_SETMODERNFATEFULENCOUNTER ScrCmd_setmodernfatefulencounter @ 0xCD
+	script_cmd_table_entry SCR_OP_CHECKMODERNFATEFULENCOUNTER ScrCmd_checkmodernfatefulencounter @ 0xCE
 	script_cmd_table_entry SCR_OP_TRYWONDERCARDSCRIPT ScrCmd_trywondercardscript @ 0xCF
 	script_cmd_table_entry SCR_OP_SETWORLDMAPFLAG ScrCmd_nop1 @ 0xD0
 	script_cmd_table_entry SCR_OP_WARPSPINENTER ScrCmd_warpspinenter @ 0xD1

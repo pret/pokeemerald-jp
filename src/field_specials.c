@@ -2031,7 +2031,7 @@ __attribute__((naked)) void GetSlotMachineId(void)
         "	ldrb r0, [r0]\n\t"
         "	adds r5, r1, r0\n\t"
         "	movs r0, #2\n\t"
-        "	bl GetPriceReduction\n\t"
+        "	bl IsPokeNewsActive\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	cmp r0, #0\n\t"
         "	bne _08139304\n\t"
