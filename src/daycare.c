@@ -46,14 +46,16 @@ static const struct WindowTemplate sDaycareLevelMenuWindowTemplate =
     .width = 17,
     .height = 6,
     .paletteNum = 15,
-    .baseBlock = 8,
+    .baseBlock = 8
 };
 
+// Indices here are assigned by Task_HandleDaycareLevelMenuInput to VAR_RESULT,
+// which is copied to VAR_0x8004 and used as an index for GetDaycareCostAndPrepareString
 static const struct ListMenuItem sLevelMenuItems[] =
 {
     {gText_ExpandedPlaceholder_Empty, 0},
     {gText_ExpandedPlaceholder_Empty, 1},
-    {gText_Cancel2, DAYCARE_LEVEL_MENU_EXIT},
+    {gText_Cancel2, DAYCARE_LEVEL_MENU_EXIT}
 };
 
 static const struct ListMenuTemplate sDaycareListMenuLevelTemplate =
@@ -75,15 +77,11 @@ static const struct ListMenuTemplate sDaycareListMenuLevelTemplate =
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
-
 const u8 gDaycareText_GetAlongVeryWell[] = _("2ひきの　なかは\nとっても　よい　ようじゃ");
-
 const u8 gDaycareText_GetAlong[] = _("2ひきの　なかは\nまずまずの　ようじゃ");
-
 const u8 gDaycareText_DontLikeOther[] = _("2ひきの　なかは\nそれほど　よくないがなぁ");
-
 const u8 gDaycareText_PlayOther[] = _("2ひきは　おたがいに\nちがう　ポケモンたちと\lあそんでおるがなあ");
 
 static const u8 *const sCompatibilityMessages[] =
@@ -91,11 +89,10 @@ static const u8 *const sCompatibilityMessages[] =
     gDaycareText_GetAlongVeryWell,
     gDaycareText_GetAlong,
     gDaycareText_DontLikeOther,
-    gDaycareText_PlayOther,
+    gDaycareText_PlayOther
 };
 
 const u8 gText_NewLine2[] = _("\n");
-
 const u8 gText_Exit4[] = _("やめる");
 
 // JP also uses strcpy, so the game terminator must be followed by a NUL.
@@ -616,7 +613,7 @@ static __attribute__((naked)) u8 GetEggMoves(struct Pokemon *pokemon, u16 *eggMo
         "	movs r6, #0\n\t"
         "	movs r4, #0\n\t"
         "	movs r1, #0xb\n\t"
-        "	bl GetMonData3\n\t"
+        "	bl GetMonData2\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	lsrs r3, r0, #0x10\n\t"
         "	movs r2, #0\n\t"

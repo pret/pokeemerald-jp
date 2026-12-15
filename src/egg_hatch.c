@@ -331,10 +331,10 @@ static void CreateHatchedMon(struct Pokemon *egg, struct Pokemon *temp)
     CreateMon(temp, species, EGG_HATCH_LEVEL, USE_RANDOM_IVS, TRUE, personality, OT_ID_PLAYER_ID, 0);
 
     for (i = 0; i < MAX_MON_MOVES; i++)
-        SetMonData(temp, MON_DATA_MOVE1 + i, &moves[i]);
+        SetMonData(temp, MON_DATA_MOVE1 + i,  &moves[i]);
 
     for (i = 0; i < NUM_STATS; i++)
-        SetMonData(temp, MON_DATA_HP_IV + i, &ivs[i]);
+        SetMonData(temp, MON_DATA_HP_IV + i,  &ivs[i]);
 
     SetMonData(temp, MON_DATA_LANGUAGE, &language);
     SetMonData(temp, MON_DATA_MET_GAME, &gameMet);
@@ -350,7 +350,7 @@ static void CreateHatchedMon(struct Pokemon *egg, struct Pokemon *temp)
 
 static void AddHatchedMonToParty(u8 id)
 {
-    u8 isEgg = 0x46;
+    u8 isEgg = 0x46; // ?
     u16 species;
     // The JP name table uses 5-character strings, but mon nickname storage
     // retains the 10-character international layout used by this routine.
@@ -376,6 +376,7 @@ static void AddHatchedMonToParty(u8 id)
     ball = ITEM_POKE_BALL;
     SetMonData(mon, MON_DATA_POKEBALL, &ball);
 
+    // A met level of 0 is interpreted on the summary screen as "hatched at"
     metLevel = 0;
     SetMonData(mon, MON_DATA_MET_LEVEL, &metLevel);
 
@@ -624,11 +625,13 @@ static void CB2_EggHatch(void)
     case 2:
         if (++sEggHatchData->delayTimer > 30)
         {
+            // Start hatching animation
             sEggHatchData->state++;
             gSprites[sEggHatchData->eggSpriteId].callback = SpriteCB_Egg_Shake1;
         }
         break;
     case 3:
+        // Wait for hatching animation to finish
         if (gSprites[sEggHatchData->eggSpriteId].callback == SpriteCallbackDummy)
         {
             species = GetMonData(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_SPECIES);
@@ -637,10 +640,12 @@ static void CB2_EggHatch(void)
         }
         break;
     case 4:
+        // Wait for Pokémon's front sprite animation
         if (gSprites[sEggHatchData->monSpriteId].callback == SpriteCallbackDummy)
             sEggHatchData->state++;
         break;
     case 5:
+        // "{mon} hatched from egg" message/fanfare
         GetMonNickname2(&gPlayerParty[sEggHatchData->eggPartyId], gStringVar1);
         StringExpandPlaceholders(gStringVar4, gText_HatchedFromEgg);
         EggHatchPrintMessage(sEggHatchData->windowId, gStringVar4, 0, 3, TEXT_SKIP_DRAW);
@@ -653,35 +658,38 @@ static void CB2_EggHatch(void)
         if (IsFanfareTaskInactive())
             sEggHatchData->state++;
         break;
-    case 7:
+    case 7: // Twice?
         if (IsFanfareTaskInactive())
             sEggHatchData->state++;
         break;
     case 8:
+        // Ready the nickname prompt
         GetMonNickname2(&gPlayerParty[sEggHatchData->eggPartyId], gStringVar1);
         StringExpandPlaceholders(gStringVar4, gText_NicknameHatchPrompt);
         EggHatchPrintMessage(sEggHatchData->windowId, gStringVar4, 0, 2, 1);
         sEggHatchData->state++;
         break;
     case 9:
+        // Print the nickname prompt
         if (!IsTextPrinterActive(sEggHatchData->windowId))
         {
             LoadUserWindowBorderGfx(sEggHatchData->windowId, 0x140, BG_PLTT_ID(14));
-            CreateYesNoMenuAtPos(&sYesNoWinTemplate, FONT_NORMAL, 2, 2, 0x140, 14, 0);
+            CreateYesNoMenuAtPos(&sYesNoWinTemplate, FONT_NORMAL, 2, 2, 0x140, 0xE, 0);
             sEggHatchData->state++;
         }
         break;
     case 10:
+        // Handle the nickname prompt input
         switch (Menu_ProcessInputNoWrapClearOnChoose())
         {
-        case 0:
+        case 0: // Yes
             GetMonNickname2(&gPlayerParty[sEggHatchData->eggPartyId], gStringVar3);
             species = GetMonData(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_SPECIES);
             gender = GetMonGender(&gPlayerParty[sEggHatchData->eggPartyId]);
-            personality = GetMonData(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_PERSONALITY, NULL);
+            personality = GetMonData(&gPlayerParty[sEggHatchData->eggPartyId], MON_DATA_PERSONALITY, 0);
             DoNamingScreen(NAMING_SCREEN_NICKNAME, gStringVar3, species, gender, personality, EggHatchSetMonNickname);
             break;
-        case 1:
+        case 1: // No
         case MENU_B_PRESSED:
             sEggHatchData->state++;
             break;
