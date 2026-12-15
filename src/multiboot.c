@@ -9,9 +9,6 @@ static int MultiBootHandShake(struct MultiBootParam *mp);
 static void MultiBootWaitCycles(u32 cycles);
 static void MultiBootWaitSendDone(void);
 
-// JP's MultiBootInit lives at 0x081BA36C (mislabeled GetGlyphWidthFont6 in
-// unk_text_util_2.s); the ld_script aliases MultiBootInit to it.
-
 void MultiBootInit(struct MultiBootParam *mp)
 {
     mp->client_bit = 0;
@@ -27,7 +24,6 @@ void MultiBootInit(struct MultiBootParam *mp)
     REG_SIOCNT = SIO_MULTI_MODE | SIO_115200_BPS;
     REG_SIODATA8 = 0;
 }
-
 
 int MultiBootMain(struct MultiBootParam *mp)
 {
@@ -473,5 +469,3 @@ static void MultiBootWaitSendDone(void)
 
     MultiBootWaitCycles(600);
 }
-
-

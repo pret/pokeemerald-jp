@@ -4,18 +4,16 @@
 #include "text.h"
 #include "sound.h"
 
-// This file handles the braille font (JP Font6).
+// This file handles the braille font.
 // For printing braille messages, see ScrCmd_braillemessage
 
 ALIGNED(4)
-static const u8 sScrollDistances[] =
-{
+static const u8 sScrollDistances[] = {
     [OPTIONS_TEXT_SPEED_SLOW] = 1,
     [OPTIONS_TEXT_SPEED_MID] = 2,
     [OPTIONS_TEXT_SPEED_FAST] = 4,
 };
 static const u16 sFont_Braille[] = INCGFX_U16("graphics/fonts/braille.png", ".fwjpnfont");
-
 
 static void DecompressGlyph_Braille(u16);
 
@@ -131,7 +129,7 @@ u16 FontFunc_Braille(struct TextPrinter *textPrinter)
             TextPrinterInitDownArrowCounters(textPrinter);
             return RENDER_UPDATE;
         case CHAR_EXTRA_SYMBOL:
-            char_ = *textPrinter->printerTemplate.currentChar++ | 0x100;
+            char_ = *textPrinter->printerTemplate.currentChar++| 0x100;
             break;
         case CHAR_KEYPAD_ICON:
             textPrinter->printerTemplate.currentChar++;

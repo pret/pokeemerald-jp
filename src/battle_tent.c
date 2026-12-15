@@ -58,7 +58,7 @@ static void GenerateInitialRentalMons(void);
 
 static u16 sRandMonId;
 
-void (*const sVerdanturfTentFuncs[])(void) =
+void static (*const sVerdanturfTentFuncs[])(void) =
 {
     [VERDANTURF_TENT_FUNC_INIT]               = InitVerdanturfTentChallenge,
     [VERDANTURF_TENT_FUNC_GET_PRIZE]          = GetVerdanturfTentPrize,
@@ -72,7 +72,7 @@ void (*const sVerdanturfTentFuncs[])(void) =
 
 static const u16 sVerdanturfTentRewards[] = {ITEM_NEST_BALL};
 
-void (*const sFallarborTentFuncs[])(void) =
+void static (*const sFallarborTentFuncs[])(void) =
 {
     [FALLARBOR_TENT_FUNC_INIT]              = InitFallarborTentChallenge,
     [FALLARBOR_TENT_FUNC_GET_PRIZE]         = GetFallarborTentPrize,
@@ -85,7 +85,7 @@ void (*const sFallarborTentFuncs[])(void) =
 
 static const u16 sFallarborTentRewards[] = {ITEM_HYPER_POTION};
 
-void (*const sSlateportTentFuncs[])(void) =
+void static (*const sSlateportTentFuncs[])(void) =
 {
     [SLATEPORT_TENT_FUNC_INIT]                   = InitSlateportTentChallenge,
     [SLATEPORT_TENT_FUNC_GET_PRIZE]              = GetSlateportTentPrize,
@@ -101,17 +101,11 @@ void (*const sSlateportTentFuncs[])(void) =
 
 static const u16 sSlateportTentRewards[] = {ITEM_FULL_HEAL};
 
-
 // code
-// Kept as naked asm with the 2-byte placeholder: agbcc would place the
-// literal pool inside the function and shift the module layout.
 void CallVerdanturfTentFunction(void)
 {
     sVerdanturfTentFuncs[gSpecialVar_0x8004]();
 }
-
-// JP-only alias: the shared bx r0 tail (and literal pool) is labeled sub_081B9668.
-__asm__(".set sub_081B9668, CallVerdanturfTentFunction + 0x14");
 
 static void InitVerdanturfTentChallenge(void)
 {
@@ -175,9 +169,6 @@ void CallFallarborTentFunction(void)
     sFallarborTentFuncs[gSpecialVar_0x8004]();
 }
 
-// JP-only alias: the shared bx r0 tail (and literal pool) is labeled sub_081B9834.
-__asm__(".set sub_081B9834, CallFallarborTentFunction + 0x14");
-
 static void InitFallarborTentChallenge(void)
 {
     gSaveBlock2Ptr->frontier.challengeStatus = 0;
@@ -232,9 +223,6 @@ void CallSlateportTentFunction(void)
 {
     sSlateportTentFuncs[gSpecialVar_0x8004]();
 }
-
-// JP-only alias: the shared bx r0 tail (and literal pool) is labeled sub_081B99BC.
-__asm__(".set sub_081B99BC, CallSlateportTentFunction + 0x14");
 
 static void InitSlateportTentChallenge(void)
 {
@@ -321,7 +309,7 @@ static void GenerateInitialRentalMons(void)
     i = 0;
     while (i != PARTY_SIZE)
     {
-        // Cannot have two Pokemon of the same species.
+        // Cannot have two Pokémon of the same species.
         monSetId = Random() % NUM_SLATEPORT_TENT_MONS;
         for (j = firstMonId; j < firstMonId + i; j++)
         {
@@ -358,7 +346,6 @@ static void GenerateInitialRentalMons(void)
         i++;
     }
 }
-
 
 static void GenerateOpponentMons(void)
 {
