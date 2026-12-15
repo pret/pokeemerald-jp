@@ -1,23 +1,56 @@
 #include "global.h"
-#include "task.h"
 #include "bg.h"
+#include "data.h"
+#include "decompress.h"
+#include "decoration.h"
+#include "decoration_inventory.h"
+#include "event_object_movement.h"
+#include "field_player_avatar.h"
+#include "field_screen_effect.h"
+#include "field_weather.h"
+#include "fieldmap.h"
+#include "gpu_regs.h"
+#include "graphics.h"
+#include "international_string_util.h"
+#include "item.h"
+#include "item_icon.h"
+#include "item_menu.h"
 #include "list_menu.h"
+#include "main.h"
+#include "malloc.h"
 #include "menu.h"
 #include "menu_helpers.h"
+#include "money.h"
+#include "overworld.h"
+#include "palette.h"
+#include "party_menu.h"
+#include "scanline_effect.h"
+#include "script.h"
 #include "shop.h"
+#include "sound.h"
+#include "sprite.h"
+#include "string_util.h"
 #include "strings.h"
-#include "text.h"
-#include "window.h"
-#include "constants/tv.h"
+#include "text_window.h"
+#include "tv.h"
+#include "constants/decorations.h"
+#include "constants/items.h"
+#include "constants/metatile_behaviors.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
 
-enum
-{
+#define TAG_SCROLL_ARROW   2100
+#define TAG_ITEM_ICON_BASE 2110
+
+#define MAX_ITEMS_SHOWN 8
+#define SHOP_MENU_PALETTE_ID 12
+
+enum {
     WIN_BUY_SELL_QUIT,
     WIN_BUY_QUIT,
 };
 
-enum
-{
+enum {
     WIN_MONEY,
     WIN_ITEM_LIST,
     WIN_ITEM_DESCRIPTION,
@@ -26,11 +59,26 @@ enum
     WIN_MESSAGE,
 };
 
+enum {
+    COLORID_NORMAL,      // Item descriptions, quantity in bag, and quantity/price
+    COLORID_ITEM_LIST,   // The text in the item list, and the cursor normally
+    COLORID_GRAY_CURSOR, // When the cursor has selected an item to purchase
+};
+
+enum {
+    MART_TYPE_NORMAL,
+    MART_TYPE_DECOR,
+    MART_TYPE_DECOR2,
+};
+
+// shop view window NPC info enum
 enum
 {
-    COLORID_NORMAL,
-    COLORID_ITEM_LIST,
-    COLORID_GRAY_CURSOR,
+    OBJ_EVENT_ID,
+    X_COORD,
+    Y_COORD,
+    ANIM_NUM,
+    LAYER_TYPE
 };
 
 struct MartInfo
@@ -64,14 +112,49 @@ static EWRAM_DATA u8 (*sItemNames)[ITEM_NAME_LENGTH + 2] = {0};
 static EWRAM_DATA u8 sPurchaseHistoryId = 0;
 EWRAM_DATA struct ItemSlot gMartPurchaseHistory[SMARTSHOPPER_NUM_ITEMS] = {0};
 
-void Task_HandleShopMenuBuy(u8 taskId);
-void Task_HandleShopMenuSell(u8 taskId);
-void Task_HandleShopMenuQuit(u8 taskId);
-void BuyMenuPrintPriceInList(u8 windowId, u32 itemId, u8 y);
-void BuyMenuPrintItemDescriptionAndShowItemIcon(s32 item, bool8 onInit, struct ListMenu *list);
-void BuyMenuTryMakePurchase(u8 taskId);
-void BuyMenuReturnToItemList(u8 taskId);
-
+static void Task_ShopMenu(u8 taskId);
+static void Task_HandleShopMenuQuit(u8 taskId);
+static void CB2_InitBuyMenu(void);
+static void Task_GoToBuyOrSellMenu(u8 taskId);
+static void MapPostLoadHook_ReturnToShopMenu(void);
+static void Task_ReturnToShopMenu(u8 taskId);
+static void ShowShopMenuAfterExitingBuyOrSellMenu(u8 taskId);
+static void BuyMenuDrawGraphics(void);
+static void BuyMenuAddScrollIndicatorArrows(void);
+static void Task_BuyMenu(u8 taskId);
+static void BuyMenuBuildListMenuTemplate(void);
+static void BuyMenuInitBgs(void);
+static void BuyMenuInitWindows(void);
+static void BuyMenuDecompressBgGraphics(void);
+static void BuyMenuSetListEntry(struct ListMenuItem *, u16, u8 *);
+static void BuyMenuAddItemIcon(u16, u8);
+static void BuyMenuRemoveItemIcon(u16, u8);
+static void BuyMenuPrint(u8 windowId, const u8 *text, u8 x, u8 y, u8 speed, u8 colorSet);
+static void BuyMenuDrawMapGraphics(void);
+static void BuyMenuCopyMenuBgToBg1TilemapBuffer(void);
+static void BuyMenuCollectObjectEventData(void);
+static void BuyMenuDrawObjectEvents(void);
+static void BuyMenuDrawMapBg(void);
+static bool8 BuyMenuCheckForOverlapWithMenuBg(int, int);
+static void BuyMenuDrawMapMetatile(s16, s16, const u16 *, u8);
+static void BuyMenuDrawMapMetatileLayer(u16 *dest, s16 offset1, s16 offset2, const u16 *src);
+static bool8 BuyMenuCheckIfObjectEventOverlapsMenuBg(s16 *);
+static void ExitBuyMenu(u8 taskId);
+static void Task_ExitBuyMenu(u8 taskId);
+static void BuyMenuTryMakePurchase(u8 taskId);
+static void BuyMenuReturnToItemList(u8 taskId);
+static void Task_BuyHowManyDialogueInit(u8 taskId);
+static void BuyMenuConfirmPurchase(u8 taskId);
+static void BuyMenuPrintItemQuantityAndPrice(u8 taskId);
+static void Task_BuyHowManyDialogueHandleInput(u8 taskId);
+static void BuyMenuSubtractMoney(u8 taskId);
+static void RecordItemPurchase(u8 taskId);
+static void Task_ReturnToItemListAfterItemPurchase(u8 taskId);
+static void Task_ReturnToItemListAfterDecorationPurchase(u8 taskId);
+static void Task_HandleShopMenuBuy(u8 taskId);
+static void Task_HandleShopMenuSell(u8 taskId);
+static void BuyMenuPrintItemDescriptionAndShowItemIcon(s32 item, bool8 onInit, struct ListMenu *list);
+static void BuyMenuPrintPriceInList(u8 windowId, u32 itemId, u8 y);
 
 static const struct YesNoFuncTable sShopPurchaseYesNoFuncs =
 {
@@ -253,3239 +336,926 @@ static const u8 sShopBuyMenuTextColors[][3] =
     [COLORID_GRAY_CURSOR] = {0, 3, 2},
 };
 
-static const u8 sShopBuyMenuTextColorsPadding = 0;
-
-
-__attribute__((naked)) u8 CreateShopMenu(u8 martType)
+static u8 CreateShopMenu(u8 martType)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	ldr r5, _080DF018\n\t"
-        "	strb r4, [r5, #0xf]\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080DF024\n\t"
-        "	ldr r0, _080DF01C\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r5, #0xe]\n\t"
-        "	ldr r0, _080DF020\n\t"
-        "	str r0, [r5, #4]\n\t"
-        "	movs r6, #3\n\t"
-        "	b _080DF032\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF018: .4byte sMartInfo\n\t"
-        "_080DF01C: .4byte sShopMenuWindowTemplates\n\t"
-        "_080DF020: .4byte sShopMenuActions_BuySellQuit\n\t"
-        "_080DF024:\n\t"
-        "	ldr r0, _080DF088\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r5, #0xe]\n\t"
-        "	ldr r0, _080DF08C\n\t"
-        "	str r0, [r5, #4]\n\t"
-        "	movs r6, #2\n\t"
-        "_080DF032:\n\t"
-        "	ldr r4, _080DF090\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	movs r5, #0x10\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	ldr r1, [r4, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTextsAtPos\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldr r0, _080DF094\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF088: .4byte sShopMenuWindowTemplates + 8\n\t"
-        "_080DF08C: .4byte sShopMenuActions_BuyQuit\n\t"
-        "_080DF090: .4byte sMartInfo\n\t"
-        "_080DF094: .4byte Task_ShopMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 numMenuItems;
+
+    LockPlayerFieldControls();
+    sMartInfo.martType = martType;
+
+    if (martType == MART_TYPE_NORMAL)
+    {
+        sMartInfo.windowId = AddWindow(&sShopMenuWindowTemplates[WIN_BUY_SELL_QUIT]);
+        sMartInfo.menuActions = sShopMenuActions_BuySellQuit;
+        numMenuItems = ARRAY_COUNT(sShopMenuActions_BuySellQuit);
+    }
+    else
+    {
+        sMartInfo.windowId = AddWindow(&sShopMenuWindowTemplates[WIN_BUY_QUIT]);
+        sMartInfo.menuActions = sShopMenuActions_BuyQuit;
+        numMenuItems = ARRAY_COUNT(sShopMenuActions_BuyQuit);
+    }
+
+    SetStandardWindowBorderStyle(sMartInfo.windowId, FALSE);
+    PrintMenuActionTextsAtPos(sMartInfo.windowId, FONT_NORMAL, 8, 2, 16, numMenuItems, sMartInfo.menuActions);
+    InitMenuNormal(sMartInfo.windowId, FONT_NORMAL, 0, 2, 16, numMenuItems, 0);
+    PutWindowTilemap(sMartInfo.windowId);
+    CopyWindowToVram(sMartInfo.windowId, COPYWIN_MAP);
+
+    return CreateTask(Task_ShopMenu, 8);
 }
 
-__attribute__((naked)) void SetShopMenuCallback(void)
+static void SetShopMenuCallback(void (*callback)(void))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _080DF0A0\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF0A0: .4byte sMartInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    sMartInfo.callback = callback;
 }
 
-__attribute__((naked)) void SetShopItemsForSale(void)
+static void SetShopItemsForSale(const u16 *items)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r3, _080DF0D0\n\t"
-        "	str r1, [r3, #8]\n\t"
-        "	strh r2, [r3, #0xc]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DF0CC\n\t"
-        "_080DF0B6:\n\t"
-        "	ldrh r0, [r3, #0xc]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DF0B6\n\t"
-        "_080DF0CC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF0D0: .4byte sMartInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i = 0;
+
+    sMartInfo.itemList = items;
+    sMartInfo.itemCount = 0;
+
+    // Read items until ITEM_NONE / DECOR_NONE is reached
+    while (sMartInfo.itemList[i])
+    {
+        sMartInfo.itemCount++;
+        i++;
+    }
 }
 
-__attribute__((naked)) void Task_ShopMenu(void)
+static void Task_ShopMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	bl Menu_ProcessInputNoWrap\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r2, r0, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _080DF110\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080DF100\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Task_HandleShopMenuQuit\n\t"
-        "	b _080DF110\n\t"
-        "_080DF100:\n\t"
-        "	ldr r0, _080DF118\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_080DF110:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF118: .4byte sMartInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 inputCode = Menu_ProcessInputNoWrap();
+    switch (inputCode)
+    {
+    case MENU_NOTHING_CHOSEN:
+        break;
+    case MENU_B_PRESSED:
+        PlaySE(SE_SELECT);
+        Task_HandleShopMenuQuit(taskId);
+        break;
+    default:
+        sMartInfo.menuActions[inputCode].func.void_u8(taskId);
+        break;
+    }
 }
 
-__attribute__((naked)) void Task_HandleShopMenuBuy(u8 taskId)
+#define tItemCount  data[1]
+#define tItemId     data[5]
+#define tListTaskId data[7]
+#define tCallbackHi data[8]
+#define tCallbackLo data[9]
+
+static void Task_HandleShopMenuBuy(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080DF14C\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	ldr r3, _080DF150\n\t"
-        "	lsrs r0, r3, #0x10\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	strh r3, [r4, #0x12]\n\t"
-        "	subs r2, #8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _080DF154\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF14C: .4byte gTasks + 0x8\n\t"
-        "_080DF150: .4byte CB2_InitBuyMenu + 1\n\t"
-        "_080DF154: .4byte Task_GoToBuyOrSellMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    tCallbackHi = (u32)CB2_InitBuyMenu >> 16;
+    tCallbackLo = (u32)CB2_InitBuyMenu;
+    gTasks[taskId].func = Task_GoToBuyOrSellMenu;
+    FadeScreen(FADE_TO_BLACK, 0);
 }
 
-__attribute__((naked)) void Task_HandleShopMenuSell(u8 taskId)
+static void Task_HandleShopMenuSell(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _080DF188\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	ldr r3, _080DF18C\n\t"
-        "	lsrs r0, r3, #0x10\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	strh r3, [r4, #0x12]\n\t"
-        "	subs r2, #8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _080DF190\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF188: .4byte gTasks + 0x8\n\t"
-        "_080DF18C: .4byte CB2_GoToSellMenu + 1\n\t"
-        "_080DF190: .4byte Task_GoToBuyOrSellMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    tCallbackHi = (u32)CB2_GoToSellMenu >> 16;
+    tCallbackLo = (u32)CB2_GoToSellMenu;
+    gTasks[taskId].func = Task_GoToBuyOrSellMenu;
+    FadeScreen(FADE_TO_BLACK, 0);
 }
 
-__attribute__((naked)) void CB2_ExitSellMenu()
+void CB2_ExitSellMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DF1A8\n\t"
-        "	ldr r1, _080DF1AC\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _080DF1B0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF1A8: .4byte gFieldCallback\n\t"
-        "_080DF1AC: .4byte MapPostLoadHook_ReturnToShopMenu + 1\n\t"
-        "_080DF1B0: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    gFieldCallback = MapPostLoadHook_ReturnToShopMenu;
+    SetMainCallback2(CB2_ReturnToField);
 }
 
-__attribute__((naked)) void Task_HandleShopMenuQuit(u8 taskId)
+static void Task_HandleShopMenuQuit(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r5, _080DF1EC\n\t"
-        "	ldrb r0, [r5, #0xe]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r5, #0xe]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	bl SaveRecordedItemPurchasesForTVShow\n\t"
-        "	bl UnlockPlayerFieldControls\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r5, [r5]\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080DF1E4\n\t"
-        "	bl _call_via_r5\n\t"
-        "_080DF1E4:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF1EC: .4byte sMartInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    ClearStdWindowAndFrameToTransparent(sMartInfo.windowId, 2); // Incorrect use, making it not copy it to vram.
+    RemoveWindow(sMartInfo.windowId);
+    TryPutSmartShopperOnAir();
+    UnlockPlayerFieldControls();
+    DestroyTask(taskId);
+
+    if (sMartInfo.callback)
+        sMartInfo.callback();
 }
 
-__attribute__((naked)) void Task_GoToBuyOrSellMenu(void)
+static void Task_GoToBuyOrSellMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080DF224\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r0, _080DF228\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DF21E\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldrh r0, [r4, #0x10]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldrh r1, [r4, #0x12]\n\t"
-        "	orrs r0, r1\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_080DF21E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF224: .4byte gTasks + 0x8\n\t"
-        "_080DF228: .4byte gPaletteFade\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    if (!gPaletteFade.active)
+    {
+        DestroyTask(taskId);
+        SetMainCallback2((MainCallback)((u16)tCallbackHi << 16 | (u16)tCallbackLo));
+    }
 }
 
-__attribute__((naked)) void MapPostLoadHook_ReturnToShopMenu(void)
+static void MapPostLoadHook_ReturnToShopMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	ldr r0, _080DF240\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF240: .4byte Task_ReturnToShopMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    FadeInFromBlack();
+    CreateTask(Task_ReturnToShopMenu, 8);
 }
 
-__attribute__((naked)) void Task_ReturnToShopMenu(void)
+static void Task_ReturnToShopMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	bl IsWeatherNotFadingIn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080DF282\n\t"
-        "	ldr r0, _080DF26C\n\t"
-        "	ldrb r0, [r0, #0xf]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080DF278\n\t"
-        "	ldr r1, _080DF270\n\t"
-        "	ldr r2, _080DF274\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _080DF282\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF26C: .4byte sMartInfo\n\t"
-        "_080DF270: .4byte gText_CanIHelpWithAnythingElse\n\t"
-        "_080DF274: .4byte ShowShopMenuAfterExitingBuyOrSellMenu + 1\n\t"
-        "_080DF278:\n\t"
-        "	ldr r1, _080DF288\n\t"
-        "	ldr r2, _080DF28C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_080DF282:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF288: .4byte gText_AnythingElseICanHelp\n\t"
-        "_080DF28C: .4byte ShowShopMenuAfterExitingBuyOrSellMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (IsWeatherNotFadingIn() == TRUE)
+    {
+        if (sMartInfo.martType == MART_TYPE_DECOR2)
+            DisplayItemMessageOnField(taskId, gText_CanIHelpWithAnythingElse, ShowShopMenuAfterExitingBuyOrSellMenu);
+        else
+            DisplayItemMessageOnField(taskId, gText_AnythingElseICanHelp, ShowShopMenuAfterExitingBuyOrSellMenu);
+    }
 }
 
-__attribute__((naked)) void ShowShopMenuAfterExitingBuyOrSellMenu(void)
+static void ShowShopMenuAfterExitingBuyOrSellMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _080DF2AC\n\t"
-        "	ldrb r0, [r0, #0xf]\n\t"
-        "	bl CreateShopMenu\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF2AC: .4byte sMartInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateShopMenu(sMartInfo.martType);
+    DestroyTask(taskId);
 }
 
-__attribute__((naked)) void CB2_BuyMenu(void)
+static void CB2_BuyMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl DoScheduledBgTilemapCopiesToVram\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    DoScheduledBgTilemapCopiesToVram();
+    UpdatePaletteFade();
 }
 
-__attribute__((naked)) void VBlankCB_BuyMenu(void)
+static void VBlankCB_BuyMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
 }
 
-__attribute__((naked)) void CB2_InitBuyMenu(void)
+static void CB2_InitBuyMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _080DF354\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r4, [r5]\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080DF36C\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _080DF2F8\n\t"
-        "	b _080DF430\n\t"
-        "_080DF2F8:\n\t"
-        "	bl BuyMenuDrawGraphics\n\t"
-        "	bl BuyMenuAddScrollIndicatorArrows\n\t"
-        "	ldr r0, _080DF358\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _080DF35C\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ListMenuInit\n\t"
-        "	ldr r2, _080DF360\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	strh r0, [r1, #0x16]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	str r5, [sp]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080DF364\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r0, _080DF368\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _080DF440\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF354: .4byte gMain\n\t"
-        "_080DF358: .4byte Task_BuyMenu + 1\n\t"
-        "_080DF35C: .4byte gMultiuseListMenuTemplate\n\t"
-        "_080DF360: .4byte gTasks\n\t"
-        "_080DF364: .4byte VBlankCB_BuyMenu + 1\n\t"
-        "_080DF368: .4byte CB2_BuyMenu + 1\n\t"
-        "_080DF36C:\n\t"
-        "	bl SetVBlankHBlankCallbacksToNull\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _080DF418\n\t"
-        "	add r0, sp, #8\n\t"
-        "	bl CpuFastSet\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	bl ResetTempTileDataBuffers\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl ClearScheduledBgCopiesToVram\n\t"
-        "	ldr r4, _080DF41C\n\t"
-        "	ldr r0, _080DF420\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r1, _080DF424\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080DF428\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080DF42C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl BuyMenuBuildListMenuTemplate\n\t"
-        "	bl BuyMenuInitBgs\n\t"
-        "	movs r4, #0x20\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	bl BuyMenuInitWindows\n\t"
-        "	bl BuyMenuDecompressBgGraphics\n\t"
-        "	b _080DF43A\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF418: .4byte 0x01000100\n\t"
-        "_080DF41C: .4byte sShopData\n\t"
-        "_080DF420: .4byte 0x000020B0\n\t"
-        "_080DF424: .4byte 0x0000200B\n\t"
-        "_080DF428: .4byte 0x0000200D\n\t"
-        "_080DF42C: .4byte 0x0000200E\n\t"
-        "_080DF430:\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DF440\n\t"
-        "_080DF43A:\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r5]\n\t"
-        "_080DF440:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId;
+
+    switch (gMain.state)
+    {
+    case 0:
+        SetVBlankHBlankCallbacksToNull();
+        CpuFastFill(0, (void *)OAM, OAM_SIZE);
+        ScanlineEffect_Stop();
+        ResetTempTileDataBuffers();
+        FreeAllSpritePalettes();
+        ResetPaletteFade();
+        ResetSpriteData();
+        ResetTasks();
+        ClearScheduledBgCopiesToVram();
+        sShopData = AllocZeroed(sizeof(struct ShopData));
+        sShopData->scrollIndicatorsTaskId = TASK_NONE;
+        sShopData->itemSpriteIds[0] = SPRITE_NONE;
+        sShopData->itemSpriteIds[1] = SPRITE_NONE;
+        BuyMenuBuildListMenuTemplate();
+        BuyMenuInitBgs();
+        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, 0x20, 0x20);
+        FillBgTilemapBufferRect_Palette0(1, 0, 0, 0, 0x20, 0x20);
+        FillBgTilemapBufferRect_Palette0(2, 0, 0, 0, 0x20, 0x20);
+        FillBgTilemapBufferRect_Palette0(3, 0, 0, 0, 0x20, 0x20);
+        BuyMenuInitWindows();
+        BuyMenuDecompressBgGraphics();
+        gMain.state++;
+        break;
+    case 1:
+        if (!FreeTempTileDataBuffersIfPossible())
+            gMain.state++;
+        break;
+    default:
+        BuyMenuDrawGraphics();
+        BuyMenuAddScrollIndicatorArrows();
+        taskId = CreateTask(Task_BuyMenu, 8);
+        gTasks[taskId].tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, 0, 0);
+        BlendPalettes(PALETTES_ALL, 16, RGB_BLACK);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        SetVBlankCallback(VBlankCB_BuyMenu);
+        SetMainCallback2(CB2_BuyMenu);
+        break;
+    }
 }
 
-__attribute__((naked)) void BuyMenuFreeMemory(void)
+static void BuyMenuFreeMemory(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DF46C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, _080DF470\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	ldr r0, _080DF474\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF46C: .4byte sShopData\n\t"
-        "_080DF470: .4byte sListMenuItems\n\t"
-        "_080DF474: .4byte sItemNames\n\t"
-        ".syntax divided\n\t"
-    );
+    Free(sShopData);
+    Free(sListMenuItems);
+    Free(sItemNames);
+    FreeAllWindowBuffers();
 }
 
-__attribute__((naked)) void BuyMenuBuildListMenuTemplate(void)
+static void BuyMenuBuildListMenuTemplate(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r7, _080DF518\n\t"
-        "	ldr r4, _080DF51C\n\t"
-        "	ldrh r0, [r4, #0xc]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r7]\n\t"
-        "	ldr r5, _080DF520\n\t"
-        "	ldrh r0, [r4, #0xc]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r5]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrh r0, [r4, #0xc]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bhs _080DF4CA\n\t"
-        "_080DF4A2:\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r4, #8]\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #0xb\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	muls r3, r2, r3\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	bl BuyMenuSetListEntry\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldrh r2, [r4, #0xc]\n\t"
-        "	cmp r6, r2\n\t"
-        "	blo _080DF4A2\n\t"
-        "_080DF4CA:\n\t"
-        "	ldr r5, _080DF520\n\t"
-        "	movs r0, #0xb\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080DF524\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r2, _080DF518\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	ldr r3, _080DF528\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ldr r0, _080DF52C\n\t"
-        "	ldm r0!, {r4, r5, r6}\n\t"
-        "	stm r1!, {r4, r5, r6}\n\t"
-        "	ldm r0!, {r4, r5, r6}\n\t"
-        "	stm r1!, {r4, r5, r6}\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	str r0, [r3]\n\t"
-        "	ldr r0, _080DF51C\n\t"
-        "	ldrh r0, [r0, #0xc]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r3, #0xc]\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #8\n\t"
-        "	bls _080DF530\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	b _080DF532\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF518: .4byte sListMenuItems\n\t"
-        "_080DF51C: .4byte sMartInfo\n\t"
-        "_080DF520: .4byte sItemNames\n\t"
-        "_080DF524: .4byte gText_Cancel2\n\t"
-        "_080DF528: .4byte gMultiuseListMenuTemplate\n\t"
-        "_080DF52C: .4byte sShopBuyMenuListTemplate\n\t"
-        "_080DF530:\n\t"
-        "	strh r1, [r3, #0xe]\n\t"
-        "_080DF532:\n\t"
-        "	ldr r0, _080DF548\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080DF54C\n\t"
-        "	ldrh r1, [r1, #0xe]\n\t"
-        "	ldr r2, _080DF550\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF548: .4byte sShopData\n\t"
-        "_080DF54C: .4byte gMultiuseListMenuTemplate\n\t"
-        "_080DF550: .4byte 0x00002004\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    sListMenuItems = Alloc((sMartInfo.itemCount + 1) * sizeof(*sListMenuItems));
+    sItemNames = Alloc((sMartInfo.itemCount + 1) * sizeof(*sItemNames));
+    for (i = 0; i < sMartInfo.itemCount; i++)
+        BuyMenuSetListEntry(&sListMenuItems[i], sMartInfo.itemList[i], sItemNames[i]);
+
+    StringCopy(sItemNames[i], gText_Cancel2);
+    sListMenuItems[i].name = sItemNames[i];
+    sListMenuItems[i].id = LIST_CANCEL;
+
+    gMultiuseListMenuTemplate = sShopBuyMenuListTemplate;
+    gMultiuseListMenuTemplate.items = sListMenuItems;
+    gMultiuseListMenuTemplate.totalItems = sMartInfo.itemCount + 1;
+    if (gMultiuseListMenuTemplate.totalItems > MAX_ITEMS_SHOWN)
+        gMultiuseListMenuTemplate.maxShowed = MAX_ITEMS_SHOWN;
+    else
+        gMultiuseListMenuTemplate.maxShowed = gMultiuseListMenuTemplate.totalItems;
+
+    sShopData->itemsShowed = gMultiuseListMenuTemplate.maxShowed;
 }
 
-__attribute__((naked)) void BuyMenuSetListEntry(void)
+static void BuyMenuSetListEntry(struct ListMenuItem *menuItem, u16 item, u8 *name)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	ldr r0, _080DF570\n\t"
-        "	ldrb r0, [r0, #0xf]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DF574\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl CopyItemName\n\t"
-        "	b _080DF584\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF570: .4byte sMartInfo\n\t"
-        "_080DF574:\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _080DF590\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "_080DF584:\n\t"
-        "	str r5, [r6]\n\t"
-        "	str r4, [r6, #4]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF590: .4byte gDecorations + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sMartInfo.martType == MART_TYPE_NORMAL)
+        CopyItemName(item, name);
+    else
+        StringCopy(name, gDecorations[item].name);
+
+    menuItem->name = name;
+    menuItem->id = item;
 }
 
-__attribute__((naked)) void BuyMenuPrintItemDescriptionAndShowItemIcon(s32 item, bool8 onInit, struct ListMenu *list)
+static void BuyMenuPrintItemDescriptionAndShowItemIcon(s32 item, bool8 onInit, struct ListMenu *list)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080DF5AC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_080DF5AC:\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r7, r0\n\t"
-        "	beq _080DF5D0\n\t"
-        "	lsls r4, r7, #0x10\n\t"
-        "	lsrs r0, r4, #0x10\n\t"
-        "	ldr r1, _080DF5C8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _080DF5CC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl BuyMenuAddItemIcon\n\t"
-        "	b _080DF5E2\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF5C8: .4byte sShopData\n\t"
-        "_080DF5CC: .4byte 0x0000200C\n\t"
-        "_080DF5D0:\n\t"
-        "	ldr r0, _080DF620\n\t"
-        "	ldr r1, _080DF624\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _080DF628\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl BuyMenuAddItemIcon\n\t"
-        "	lsls r4, r7, #0x10\n\t"
-        "_080DF5E2:\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r6, _080DF624\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r5, _080DF628\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r4, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	eors r1, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	bl BuyMenuRemoveItemIcon\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	eors r0, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r7, r0\n\t"
-        "	beq _080DF644\n\t"
-        "	ldr r0, _080DF62C\n\t"
-        "	ldrb r0, [r0, #0xf]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DF630\n\t"
-        "	mov r0, r8\n\t"
-        "	bl GetItemDescription\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	b _080DF646\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF620: .4byte 0x0000FFFF\n\t"
-        "_080DF624: .4byte sShopData\n\t"
-        "_080DF628: .4byte 0x0000200C\n\t"
-        "_080DF62C: .4byte sMartInfo\n\t"
-        "_080DF630:\n\t"
-        "	ldr r1, _080DF640\n\t"
-        "	lsls r0, r7, #3\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, #0x14\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	b _080DF646\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF640: .4byte gDecorations\n\t"
-        "_080DF644:\n\t"
-        "	ldr r4, _080DF66C\n\t"
-        "_080DF646:\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl BuyMenuPrint\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF66C: .4byte gText_QuitShopping\n\t"
-        ".syntax divided\n\t"
-    );
+    const u8 *description;
+    if (onInit != TRUE)
+        PlaySE(SE_SELECT);
+
+    if (item != LIST_CANCEL)
+        BuyMenuAddItemIcon(item, sShopData->iconSlot);
+    else
+        BuyMenuAddItemIcon(ITEM_LIST_END, sShopData->iconSlot);
+
+    BuyMenuRemoveItemIcon(item, sShopData->iconSlot ^ 1);
+    sShopData->iconSlot ^= 1;
+    if (item != LIST_CANCEL)
+    {
+        if (sMartInfo.martType == MART_TYPE_NORMAL)
+            description = GetItemDescription(item);
+        else
+            description = gDecorations[item].description;
+    }
+    else
+    {
+        description = gText_QuitShopping;
+    }
+
+    FillWindowPixelBuffer(WIN_ITEM_DESCRIPTION, PIXEL_FILL(0));
+    BuyMenuPrint(WIN_ITEM_DESCRIPTION, description, 0, 2, 0, COLORID_NORMAL);
 }
 
-__attribute__((naked)) void BuyMenuPrintPriceInList(u8 windowId, u32 itemId, u8 y)
+static void BuyMenuPrintPriceInList(u8 windowId, u32 itemId, u8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r7, r2, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r3, r0\n\t"
-        "	beq _080DF6F4\n\t"
-        "	ldr r0, _080DF6B8\n\t"
-        "	ldrb r0, [r0, #0xf]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DF6C0\n\t"
-        "	ldr r5, _080DF6BC\n\t"
-        "	lsls r0, r3, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetItemPrice\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl IsPokeNewsActive\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	asrs r4, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	b _080DF6D6\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF6B8: .4byte sMartInfo\n\t"
-        "_080DF6BC: .4byte gStringVar1\n\t"
-        "_080DF6C0:\n\t"
-        "	ldr r0, _080DF6FC\n\t"
-        "	ldr r2, _080DF700\n\t"
-        "	lsls r1, r3, #3\n\t"
-        "	subs r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1, #0x10]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "_080DF6D6:\n\t"
-        "	ldr r4, _080DF704\n\t"
-        "	ldr r1, _080DF708\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x48\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl BuyMenuPrint\n\t"
-        "_080DF6F4:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF6FC: .4byte gStringVar1\n\t"
-        "_080DF700: .4byte gDecorations\n\t"
-        "_080DF704: .4byte gStringVar4\n\t"
-        "_080DF708: .4byte gText_PokedollarVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (itemId != LIST_CANCEL)
+    {
+        if (sMartInfo.martType == MART_TYPE_NORMAL)
+        {
+            ConvertIntToDecimalStringN(
+                gStringVar1,
+                GetItemPrice(itemId) >> IsPokeNewsActive(POKENEWS_SLATEPORT),
+                STR_CONV_MODE_RIGHT_ALIGN,
+                5);
+        }
+        else
+        {
+            ConvertIntToDecimalStringN(
+                gStringVar1,
+                gDecorations[itemId].price,
+                STR_CONV_MODE_RIGHT_ALIGN,
+                5);
+        }
+
+        StringExpandPlaceholders(gStringVar4, gText_PokedollarVar1);
+        BuyMenuPrint(windowId, gStringVar4, 72, y, TEXT_SKIP_DRAW, COLORID_ITEM_LIST);
+    }
 }
 
-__attribute__((naked)) void BuyMenuAddScrollIndicatorArrows(void)
+static void BuyMenuAddScrollIndicatorArrows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r5, _080DF754\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r4, _080DF758\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DF74A\n\t"
-        "	ldr r0, _080DF75C\n\t"
-        "	ldrh r1, [r0, #0xc]\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	cmp r0, #8\n\t"
-        "	ble _080DF74A\n\t"
-        "	subs r0, r1, #7\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, _080DF760\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r1, _080DF764\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0xac\n\t"
-        "	movs r2, #0xc\n\t"
-        "	movs r3, #0x94\n\t"
-        "	bl AddScrollIndicatorArrowPairParameterized\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080DF74A:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF754: .4byte sShopData\n\t"
-        "_080DF758: .4byte 0x0000200B\n\t"
-        "_080DF75C: .4byte sMartInfo\n\t"
-        "_080DF760: .4byte 0x00000834\n\t"
-        "_080DF764: .4byte 0x00002008\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sShopData->scrollIndicatorsTaskId == TASK_NONE && sMartInfo.itemCount + 1 > MAX_ITEMS_SHOWN)
+    {
+        sShopData->scrollIndicatorsTaskId = AddScrollIndicatorArrowPairParameterized(
+            SCROLL_ARROW_UP,
+            172,
+            12,
+            148,
+            sMartInfo.itemCount - (MAX_ITEMS_SHOWN - 1),
+            TAG_SCROLL_ARROW,
+            TAG_SCROLL_ARROW,
+            &sShopData->scrollOffset);
+    }
 }
 
-__attribute__((naked)) void BuyMenuRemoveScrollIndicatorArrows(void)
+static void BuyMenuRemoveScrollIndicatorArrows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080DF78C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080DF790\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080DF786\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080DF790\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080DF786:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF78C: .4byte sShopData\n\t"
-        "_080DF790: .4byte 0x0000200B\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sShopData->scrollIndicatorsTaskId != TASK_NONE)
+    {
+        RemoveScrollIndicatorArrowPair(sShopData->scrollIndicatorsTaskId);
+        sShopData->scrollIndicatorsTaskId = TASK_NONE;
+    }
 }
 
-__attribute__((naked)) void BuyMenuPrintCursor(void)
+static void BuyMenuPrintCursor(u8 scrollIndicatorsTaskId, u8 colorSet)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl ListMenuGetYCoordForPrintingArrowCursor\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r1, _080DF7C4\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BuyMenuPrint\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF7C4: .4byte gText_SelectorArrow2\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 y = ListMenuGetYCoordForPrintingArrowCursor(scrollIndicatorsTaskId);
+    BuyMenuPrint(WIN_ITEM_LIST, gText_SelectorArrow2, 0, y, 0, colorSet);
 }
 
-__attribute__((naked)) void BuyMenuAddItemIcon(void)
+static void BuyMenuAddItemIcon(u16 item, u8 iconSlot)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	ldr r0, _080DF81C\n\t"
-        "	ldr r4, _080DF820\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080DF854\n\t"
-        "	ldr r0, _080DF824\n\t"
-        "	ldrb r0, [r0, #0xf]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DF7F2\n\t"
-        "	ldr r0, _080DF828\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080DF834\n\t"
-        "_080DF7F2:\n\t"
-        "	ldr r0, _080DF82C\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl AddItemIconSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x40\n\t"
-        "	beq _080DF854\n\t"
-        "	strb r2, [r4]\n\t"
-        "	ldr r1, _080DF830\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x18\n\t"
-        "	strh r1, [r0, #0x24]\n\t"
-        "	movs r1, #0x58\n\t"
-        "	strh r1, [r0, #0x26]\n\t"
-        "	b _080DF854\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF81C: .4byte sShopData\n\t"
-        "_080DF820: .4byte 0x0000200D\n\t"
-        "_080DF824: .4byte sMartInfo\n\t"
-        "_080DF828: .4byte 0x0000FFFF\n\t"
-        "_080DF82C: .4byte 0x0000083E\n\t"
-        "_080DF830: .4byte gSprites\n\t"
-        "_080DF834:\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080DF85C\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0x14\n\t"
-        "	movs r2, #0x54\n\t"
-        "	movs r3, #1\n\t"
-        "	bl AddDecorationIconObject\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x40\n\t"
-        "	beq _080DF854\n\t"
-        "	strb r2, [r4]\n\t"
-        "_080DF854:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF85C: .4byte 0x0000083E\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+    u8 *spriteIdPtr = &sShopData->itemSpriteIds[iconSlot];
+    if (*spriteIdPtr != SPRITE_NONE)
+        return;
+
+    if (sMartInfo.martType == MART_TYPE_NORMAL || item == ITEM_LIST_END)
+    {
+        spriteId = AddItemIconSprite(iconSlot + TAG_ITEM_ICON_BASE, iconSlot + TAG_ITEM_ICON_BASE, item);
+        if (spriteId != MAX_SPRITES)
+        {
+            *spriteIdPtr = spriteId;
+            gSprites[spriteId].x2 = 24;
+            gSprites[spriteId].y2 = 88;
+        }
+    }
+    else
+    {
+        spriteId = AddDecorationIconObject(item, 20, 84, 1, iconSlot + TAG_ITEM_ICON_BASE, iconSlot + TAG_ITEM_ICON_BASE);
+        if (spriteId != MAX_SPRITES)
+            *spriteIdPtr = spriteId;
+    }
 }
 
-__attribute__((naked)) void BuyMenuRemoveItemIcon(void)
+static void BuyMenuRemoveItemIcon(u16 item, u8 iconSlot)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	ldr r0, _080DF8A0\n\t"
-        "	ldr r2, _080DF8A4\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080DF89A\n\t"
-        "	ldr r0, _080DF8A8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080DF8AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySprite\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r5]\n\t"
-        "_080DF89A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF8A0: .4byte sShopData\n\t"
-        "_080DF8A4: .4byte 0x0000200D\n\t"
-        "_080DF8A8: .4byte 0x0000083E\n\t"
-        "_080DF8AC: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *spriteIdPtr = &sShopData->itemSpriteIds[iconSlot];
+    if (*spriteIdPtr == SPRITE_NONE)
+        return;
+
+    FreeSpriteTilesByTag(iconSlot + TAG_ITEM_ICON_BASE);
+    FreeSpritePaletteByTag(iconSlot + TAG_ITEM_ICON_BASE);
+    DestroySprite(&gSprites[*spriteIdPtr]);
+    *spriteIdPtr = SPRITE_NONE;
 }
 
-__attribute__((naked)) void BuyMenuInitBgs(void)
+static void BuyMenuInitBgs(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080DF960\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r4, _080DF964\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #3\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	movs r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x14\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x16\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF960: .4byte sShopBuyMenuBgTemplates\n\t"
-        "_080DF964: .4byte sShopData\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetBgsAndClearDma3BusyFlags(0);
+    InitBgsFromTemplates(0, sShopBuyMenuBgTemplates, ARRAY_COUNT(sShopBuyMenuBgTemplates));
+    SetBgTilemapBuffer(1, sShopData->tilemapBuffers[1]);
+    SetBgTilemapBuffer(2, sShopData->tilemapBuffers[3]);
+    SetBgTilemapBuffer(3, sShopData->tilemapBuffers[2]);
+    SetGpuReg(REG_OFFSET_BG0HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG3HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG3VOFS, 0);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
+    ShowBg(0);
+    ShowBg(1);
+    ShowBg(2);
+    ShowBg(3);
 }
 
-__attribute__((naked)) void BuyMenuDecompressBgGraphics(void)
+static void BuyMenuDecompressBgGraphics(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _080DF998\n\t"
-        "	movs r2, #0xe8\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	ldr r3, _080DF99C\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl DecompressAndCopyTileDataToVram\n\t"
-        "	ldr r0, _080DF9A0\n\t"
-        "	ldr r1, _080DF9A4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl LZDecompressWram\n\t"
-        "	ldr r0, _080DF9A8\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF998: .4byte gShopMenu_Gfx\n\t"
-        "_080DF99C: .4byte 0x000003E3\n\t"
-        "_080DF9A0: .4byte gShopMenu_Tilemap\n\t"
-        "_080DF9A4: .4byte sShopData\n\t"
-        "_080DF9A8: .4byte gShopMenu_Pal\n\t"
-        ".syntax divided\n\t"
-    );
+    DecompressAndCopyTileDataToVram(1, gShopMenu_Gfx, 0x3A0, 0x3E3, 0);
+    LZDecompressWram(gShopMenu_Tilemap, sShopData->tilemapBuffers[0]);
+    LoadCompressedPalette(gShopMenu_Pal, BG_PLTT_ID(SHOP_MENU_PALETTE_ID), PLTT_SIZE_4BPP);
 }
 
-__attribute__((naked)) void BuyMenuInitWindows(void)
+static void BuyMenuInitWindows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080DF9E4\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xd0\n\t"
-        "	bl LoadUserWindowBorderGfx\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0xe0\n\t"
-        "	bl LoadMessageBoxGfx\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DF9E4: .4byte sShopBuyMenuWindowTemplates\n\t"
-        ".syntax divided\n\t"
-    );
+    InitWindows(sShopBuyMenuWindowTemplates);
+    DeactivateAllTextPrinters();
+    LoadUserWindowBorderGfx(WIN_MONEY, 1, BG_PLTT_ID(13));
+    LoadMessageBoxGfx(WIN_MONEY, 0xA, BG_PLTT_ID(14));
+    PutWindowTilemap(WIN_MONEY);
+    PutWindowTilemap(WIN_ITEM_LIST);
+    PutWindowTilemap(WIN_ITEM_DESCRIPTION);
 }
 
-__attribute__((naked)) void BuyMenuPrint(void)
+static void BuyMenuPrint(u8 windowId, const u8 *text, u8 x, u8 y, u8 speed, u8 colorSet)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	ldr r6, [sp, #0x24]\n\t"
-        "	ldr r5, [sp, #0x28]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	lsls r4, r5, #1\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldr r5, _080DFA28\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	asrs r6, r6, #0x18\n\t"
-        "	str r6, [sp, #0xc]\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddTextPrinterParameterized4\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFA28: .4byte sShopBuyMenuTextColors\n\t"
-        ".syntax divided\n\t"
-    );
+    AddTextPrinterParameterized4(windowId, FONT_NORMAL, x, y, 0, 0, sShopBuyMenuTextColors[colorSet], speed, text);
 }
 
-__attribute__((naked)) void BuyMenuDisplayMessage(void)
+static void BuyMenuDisplayMessage(u8 taskId, const u8 *text, TaskFunc callback)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl GetPlayerTextSpeedDelay\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r6, [sp, #0xc]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	movs r2, #0xa\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl DisplayMessageAndContinueTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    DisplayMessageAndContinueTask(taskId, WIN_MESSAGE, 10, 14, FONT_NORMAL, GetPlayerTextSpeedDelay(), text, callback);
+    ScheduleBgCopyTilemapToVram(0);
 }
 
-__attribute__((naked)) void BuyMenuDrawGraphics(void)
+static void BuyMenuDrawGraphics(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl BuyMenuDrawMapGraphics\n\t"
-        "	bl BuyMenuCopyMenuBgToBg1TilemapBuffer\n\t"
-        "	movs r0, #0x13\n\t"
-        "	movs r1, #0xb\n\t"
-        "	bl AddMoneyLabelObject\n\t"
-        "	ldr r0, _080DFAB0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x92\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetMoney\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xd\n\t"
-        "	bl PrintMoneyAmount\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFAB0: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void BuyMenuDrawMapGraphics(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl BuyMenuCollectEventObjectData\n\t"
-        "	bl BuyMenuDrawEventObjects\n\t"
-        "	bl BuyMenuDrawMapBg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    BuyMenuDrawMapGraphics();
+    BuyMenuCopyMenuBgToBg1TilemapBuffer();
+    AddMoneyLabelObject(19, 11);
+    PrintMoneyAmountInMoneyBoxWithBorder(WIN_MONEY, 1, 13, GetMoney(&gSaveBlock1Ptr->money));
+    ScheduleBgCopyTilemapToVram(0);
+    ScheduleBgCopyTilemapToVram(1);
+    ScheduleBgCopyTilemapToVram(2);
+    ScheduleBgCopyTilemapToVram(3);
 }
 
-
-
-__attribute__((naked)) void BuyMenuDrawMapBg(void)
+static void BuyMenuDrawMapGraphics(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _080DFB48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetXYCoordsOneStepInFrontOfPlayer\n\t"
-        "	mov r1, sp\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	mov sl, r4\n\t"
-        "_080DFAFA:\n\t"
-        "	movs r4, #0\n\t"
-        "	lsls r7, r1, #0x10\n\t"
-        "	asrs r0, r7, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "_080DFB02:\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r5, r4, #0x10\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r2, sl\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r2, r3]\n\t"
-        "	add r1, r8\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	bl BuyMenuCheckForOverlapWithMenuBg\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080DFB4C\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r2, sl\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r2, r3]\n\t"
-        "	add r1, r8\n\t"
-        "	bl MapGridGetMetatileLayerTypeAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	b _080DFB4E\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFB48: .4byte gMapHeader\n\t"
-        "_080DFB4C:\n\t"
-        "	movs r5, #1\n\t"
-        "_080DFB4E:\n\t"
-        "	ldr r0, _080DFB6C\n\t"
-        "	cmp r6, r0\n\t"
-        "	bhi _080DFB70\n\t"
-        "	asrs r0, r4, #0x10\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r1, [r2, #0x10]\n\t"
-        "	lsls r3, r6, #4\n\t"
-        "	ldr r2, [r1, #0xc]\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	asrs r1, r7, #0x10\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl BuyMenuDrawMapMetatile\n\t"
-        "	b _080DFB88\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFB6C: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        "_080DFB70:\n\t"
-        "	asrs r0, r4, #0x10\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r2, [r3, #0x14]\n\t"
-        "	ldr r3, _080DFBB0\n\t"
-        "	adds r1, r6, r3\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	ldr r2, [r2, #0xc]\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	asrs r1, r7, #0x10\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl BuyMenuDrawMapMetatile\n\t"
-        "_080DFB88:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	ble _080DFB02\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #9\n\t"
-        "	ble _080DFAFA\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFBB0: .4byte 0xFFFFFE00\n\t"
-        ".syntax divided\n\t"
-    );
+    BuyMenuCollectObjectEventData();
+    BuyMenuDrawObjectEvents();
+    BuyMenuDrawMapBg();
 }
 
-__attribute__((naked)) void BuyMenuDrawMapMetatile(void)
+static void BuyMenuDrawMapBg(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x16\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	cmp r3, #1\n\t"
-        "	beq _080DFC04\n\t"
-        "	cmp r3, #1\n\t"
-        "	bgt _080DFBD4\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080DFBDA\n\t"
-        "	b _080DFC6C\n\t"
-        "_080DFBD4:\n\t"
-        "	cmp r2, #2\n\t"
-        "	beq _080DFC3C\n\t"
-        "	b _080DFC6C\n\t"
-        "_080DFBDA:\n\t"
-        "	ldr r6, _080DFC00\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	asrs r5, r5, #0x10\n\t"
-        "	lsls r4, r1, #0x10\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl BuyMenuDrawMapMetatileLayer\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	b _080DFC26\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFC00: .4byte sShopData\n\t"
-        "_080DFC04:\n\t"
-        "	ldr r6, _080DFC38\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	asrs r5, r5, #0x10\n\t"
-        "	lsls r4, r1, #0x10\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl BuyMenuDrawMapMetatileLayer\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "_080DFC26:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl BuyMenuDrawMapMetatileLayer\n\t"
-        "	b _080DFC6C\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFC38: .4byte sShopData\n\t"
-        "_080DFC3C:\n\t"
-        "	ldr r6, _080DFC74\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	asrs r5, r5, #0x10\n\t"
-        "	lsls r4, r1, #0x10\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl BuyMenuDrawMapMetatileLayer\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl BuyMenuDrawMapMetatileLayer\n\t"
-        "_080DFC6C:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFC74: .4byte sShopData\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 i, j;
+    s16 x, y;
+    const struct MapLayout *mapLayout;
+    u16 metatile;
+    u8 metatileLayerType;
+
+    mapLayout = gMapHeader.mapLayout;
+    GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
+    x -= 4;
+    y -= 4;
+
+    for (j = 0; j < 10; j++)
+    {
+        for (i = 0; i < 15; i++)
+        {
+            metatile = MapGridGetMetatileIdAt(x + i, y + j);
+            if (BuyMenuCheckForOverlapWithMenuBg(i, j) == TRUE)
+                metatileLayerType = MapGridGetMetatileLayerTypeAt(x + i, y + j);
+            else
+                metatileLayerType = METATILE_LAYER_TYPE_COVERED;
+
+            if (metatile < NUM_METATILES_IN_PRIMARY)
+                BuyMenuDrawMapMetatile(i, j, mapLayout->primaryTileset->metatiles + metatile * NUM_TILES_PER_METATILE, metatileLayerType);
+            else
+                BuyMenuDrawMapMetatile(i, j, mapLayout->secondaryTileset->metatiles + ((metatile - NUM_METATILES_IN_PRIMARY) * NUM_TILES_PER_METATILE), metatileLayerType);
+        }
+    }
 }
 
-__attribute__((naked)) void BuyMenuDrawMapMetatileLayer(void)
+static void BuyMenuDrawMapMetatile(s16 x, s16 y, const u16 *src, u8 metatileLayerType)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r3, #2]\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x40\n\t"
-        "	ldrh r0, [r3, #4]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r1, #0x42\n\t"
-        "	ldrh r0, [r3, #6]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 offset1 = x * 2;
+    u16 offset2 = y * 64;
+
+    switch (metatileLayerType)
+    {
+    case METATILE_LAYER_TYPE_NORMAL:
+        BuyMenuDrawMapMetatileLayer(sShopData->tilemapBuffers[3], offset1, offset2, src);
+        BuyMenuDrawMapMetatileLayer(sShopData->tilemapBuffers[1], offset1, offset2, src + 4);
+        break;
+    case METATILE_LAYER_TYPE_COVERED:
+        BuyMenuDrawMapMetatileLayer(sShopData->tilemapBuffers[2], offset1, offset2, src);
+        BuyMenuDrawMapMetatileLayer(sShopData->tilemapBuffers[3], offset1, offset2, src + 4);
+        break;
+    case METATILE_LAYER_TYPE_SPLIT:
+        BuyMenuDrawMapMetatileLayer(sShopData->tilemapBuffers[2], offset1, offset2, src);
+        BuyMenuDrawMapMetatileLayer(sShopData->tilemapBuffers[1], offset1, offset2, src + 4);
+        break;
+    }
 }
 
-__attribute__((naked)) void BuyMenuCollectEventObjectData(void)
+static void BuyMenuDrawMapMetatileLayer(u16 *dest, s16 offset1, s16 offset2, const u16 *src)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetXYCoordsOneStepInFrontOfPlayer\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r5, _080DFD94\n\t"
-        "	ldr r3, _080DFD98\n\t"
-        "	movs r2, #0x10\n\t"
-        "_080DFCC4:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #0xf\n\t"
-        "	bls _080DFCC4\n\t"
-        "	movs r7, #0\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	ldr r1, _080DFD94\n\t"
-        "	mov sb, r1\n\t"
-        "	mov r2, sp\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "_080DFCE8:\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r4, r7, #1\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "_080DFCEE:\n\t"
-        "	ldr r1, _080DFD9C\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	ldr r4, _080DFDA0\n\t"
-        "	adds r1, r7, r4\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	str r3, [sp, #0x10]\n\t"
-        "	bl GetObjectEventIdByXY\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	cmp r6, #0x10\n\t"
-        "	beq _080DFE06\n\t"
-        "	mov r4, sb\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	lsls r5, r0, #1\n\t"
-        "	ldr r2, _080DFD98\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r2, #0\n\t"
-        "	mov sl, r2\n\t"
-        "	strh r6, [r0]\n\t"
-        "	ldr r2, _080DFDA4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldr r0, _080DFDA8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	strh r7, [r1]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	subs r1, r3, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r1, r2]\n\t"
-        "	mov ip, r1\n\t"
-        "	subs r1, r7, #2\n\t"
-        "	add r1, ip\n\t"
-        "	str r3, [sp, #0x10]\n\t"
-        "	bl MapGridGetMetatileLayerTypeAt\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, _080DFDAC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	mov ip, r1\n\t"
-        "	add ip, r5\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, ip\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080DFDB0\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0x18]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	ldr r3, [sp, #0x10]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080DFDC8\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _080DFDB4\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080DFDBA\n\t"
-        "	b _080DFDE8\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFD94: .4byte sShopData\n\t"
-        "_080DFD98: .4byte 0x00002010\n\t"
-        "_080DFD9C: .4byte 0x0000FFFC\n\t"
-        "_080DFDA0: .4byte 0x0000FFFE\n\t"
-        "_080DFDA4: .4byte 0x00002012\n\t"
-        "_080DFDA8: .4byte 0x00002014\n\t"
-        "_080DFDAC: .4byte 0x00002018\n\t"
-        "_080DFDB0: .4byte gObjectEvents\n\t"
-        "_080DFDB4:\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080DFDD8\n\t"
-        "	b _080DFDE8\n\t"
-        "_080DFDBA:\n\t"
-        "	ldr r4, _080DFDC4\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	mov r1, sl\n\t"
-        "	b _080DFDFA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFDC4: .4byte 0x00002016\n\t"
-        "_080DFDC8:\n\t"
-        "	ldr r4, _080DFDD4\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #1\n\t"
-        "	b _080DFDFA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFDD4: .4byte 0x00002016\n\t"
-        "_080DFDD8:\n\t"
-        "	ldr r1, _080DFDE4\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #2\n\t"
-        "	b _080DFDFA\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFDE4: .4byte 0x00002016\n\t"
-        "_080DFDE8:\n\t"
-        "	mov r2, sb\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r4, _080DFE30\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #3\n\t"
-        "_080DFDFA:\n\t"
-        "	strh r1, [r0]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "_080DFE06:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #6\n\t"
-        "	bhi _080DFE12\n\t"
-        "	b _080DFCEE\n\t"
-        "_080DFE12:\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #4\n\t"
-        "	bhi _080DFE1E\n\t"
-        "	b _080DFCE8\n\t"
-        "_080DFE1E:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFE30: .4byte 0x00002016\n\t"
-        ".syntax divided\n\t"
-    );
+    // This function draws a whole 2x2 metatile.
+    dest[offset1 + offset2] = src[0]; // top left
+    dest[offset1 + offset2 + 1] = src[1]; // top right
+    dest[offset1 + offset2 + 32] = src[2]; // bottom left
+    dest[offset1 + offset2 + 33] = src[3]; // bottom right
 }
 
-__attribute__((naked)) void BuyMenuDrawEventObjects(void)
+static void BuyMenuCollectObjectEventData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _080DFF38\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _080DFF3C\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r2, _080DFF40\n\t"
-        "	mov sb, r2\n\t"
-        "_080DFE4E:\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	lsls r5, r1, #1\n\t"
-        "	ldr r4, _080DFF44\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	beq _080DFF1C\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	bl GetObjectEventGraphicsInfo\n\t"
-        "	mov r4, r8\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r2, _080DFF44\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r2, [r1, r4]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, sl\n\t"
-        "	ldrb r4, [r1, #5]\n\t"
-        "	ldr r2, _080DFF48\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r2, #8\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	ldr r1, _080DFF4C\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	adds r3, r3, r5\n\t"
-        "	ldrh r3, [r3]\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	lsrs r1, r0, #0x1f\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	subs r0, #0x30\n\t"
-        "	subs r3, r3, r0\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	asrs r3, r3, #0x10\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldr r1, _080DFF50\n\t"
-        "	bl CreateObjectGraphicsSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	ldr r2, _080DFF44\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl BuyMenuCheckIfObjectEventOverlapsMenuBg\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080DFF04\n\t"
-        "	lsls r2, r4, #4\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	add r2, sb\n\t"
-        "	adds r2, #0x42\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r4, #0x40\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080DFF04:\n\t"
-        "	lsls r0, r6, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r3, _080DFF54\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_080DFF1C:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #0xf\n\t"
-        "	bls _080DFE4E\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFF38: .4byte sShopData\n\t"
-        "_080DFF3C: .4byte gObjectEvents\n\t"
-        "_080DFF40: .4byte gSprites\n\t"
-        "_080DFF44: .4byte 0x00002010\n\t"
-        "_080DFF48: .4byte 0x00002012\n\t"
-        "_080DFF4C: .4byte 0x00002014\n\t"
-        "_080DFF50: .4byte SpriteCallbackDummy + 1\n\t"
-        "_080DFF54: .4byte 0x00002016\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 facingX;
+    s16 facingY;
+    u8 y;
+    u8 x;
+    u8 numObjects = 0;
+
+    GetXYCoordsOneStepInFrontOfPlayer(&facingX, &facingY);
+
+    for (y = 0; y < OBJECT_EVENTS_COUNT; y++)
+        sShopData->viewportObjects[y][OBJ_EVENT_ID] = OBJECT_EVENTS_COUNT;
+
+    for (y = 0; y < 5; y++)
+    {
+        for (x = 0; x < 7; x++)
+        {
+            u8 objEventId = GetObjectEventIdByXY(facingX - 4 + x, facingY - 2 + y);
+
+            if (objEventId != OBJECT_EVENTS_COUNT)
+            {
+                sShopData->viewportObjects[numObjects][OBJ_EVENT_ID] = objEventId;
+                sShopData->viewportObjects[numObjects][X_COORD] = x;
+                sShopData->viewportObjects[numObjects][Y_COORD] = y;
+                sShopData->viewportObjects[numObjects][LAYER_TYPE] = MapGridGetMetatileLayerTypeAt(facingX - 4 + x, facingY - 2 + y);
+
+                switch (gObjectEvents[objEventId].facingDirection)
+                {
+                case DIR_SOUTH:
+                    sShopData->viewportObjects[numObjects][ANIM_NUM] = ANIM_STD_FACE_SOUTH;
+                    break;
+                case DIR_NORTH:
+                    sShopData->viewportObjects[numObjects][ANIM_NUM] = ANIM_STD_FACE_NORTH;
+                    break;
+                case DIR_WEST:
+                    sShopData->viewportObjects[numObjects][ANIM_NUM] = ANIM_STD_FACE_WEST;
+                    break;
+                case DIR_EAST:
+                default:
+                    sShopData->viewportObjects[numObjects][ANIM_NUM] = ANIM_STD_FACE_EAST;
+                    break;
+                }
+                numObjects++;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void BuyMenuCheckIfObjectEventOverlapsMenuBg(void)
+static void BuyMenuDrawObjectEvents(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r2, #4\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	adds r1, #2\n\t"
-        "	bl BuyMenuCheckForOverlapWithMenuBg\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080DFF7C\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080DFF7C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080DFF7E\n\t"
-        "_080DFF7C:\n\t"
-        "	movs r0, #0\n\t"
-        "_080DFF7E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 spriteId;
+    const struct ObjectEventGraphicsInfo *graphicsInfo;
+
+    for (i = 0; i < OBJECT_EVENTS_COUNT; i++)
+    {
+        if (sShopData->viewportObjects[i][OBJ_EVENT_ID] == OBJECT_EVENTS_COUNT)
+            continue;
+
+        graphicsInfo = GetObjectEventGraphicsInfo(gObjectEvents[sShopData->viewportObjects[i][OBJ_EVENT_ID]].graphicsId);
+
+        spriteId = CreateObjectGraphicsSprite(
+            gObjectEvents[sShopData->viewportObjects[i][OBJ_EVENT_ID]].graphicsId,
+            SpriteCallbackDummy,
+            (u16)sShopData->viewportObjects[i][X_COORD] * 16 + 8,
+            (u16)sShopData->viewportObjects[i][Y_COORD] * 16 + 48 - graphicsInfo->height / 2,
+            2);
+
+        if (BuyMenuCheckIfObjectEventOverlapsMenuBg(sShopData->viewportObjects[i]) == TRUE)
+        {
+            gSprites[spriteId].subspriteTableNum = 4;
+            gSprites[spriteId].subspriteMode = SUBSPRITES_ON;
+        }
+
+        StartSpriteAnim(&gSprites[spriteId], sShopData->viewportObjects[i][ANIM_NUM]);
+    }
 }
 
-__attribute__((naked)) void BuyMenuCopyMenuBgToBg1TilemapBuffer(void)
+static bool8 BuyMenuCheckIfObjectEventOverlapsMenuBg(s16 *object)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _080DFFC0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _080DFFC4\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r5, _080DFFC8\n\t"
-        "_080DFF9A:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r2, r0, #0x10\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080DFFAE\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080DFFAE:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, r5\n\t"
-        "	ble _080DFF9A\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080DFFC0: .4byte sShopData\n\t"
-        "_080DFFC4: .4byte 0x0000C3E3\n\t"
-        "_080DFFC8: .4byte 0x000003FF\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!BuyMenuCheckForOverlapWithMenuBg(object[X_COORD], object[Y_COORD] + 2) && object[LAYER_TYPE] != METATILE_LAYER_TYPE_COVERED)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) void BuyMenuCheckForOverlapWithMenuBg(void)
+static void BuyMenuCopyMenuBgToBg1TilemapBuffer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _080E0000\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E0004\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x40\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E0004\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E0004\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x42\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E0004\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080E0006\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0000: .4byte sShopData\n\t"
-        "_080E0004:\n\t"
-        "	movs r0, #0\n\t"
-        "_080E0006:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 i;
+    u16 *dest = sShopData->tilemapBuffers[1];
+    const u16 *src = sShopData->tilemapBuffers[0];
+
+    for (i = 0; i < 1024; i++)
+    {
+        if (src[i] != 0)
+            dest[i] = src[i] + ((SHOP_MENU_PALETTE_ID << 12) | 0x3E3);
+    }
 }
 
-__attribute__((naked)) void Task_BuyMenu(void)
+static bool8 BuyMenuCheckForOverlapWithMenuBg(int x, int y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080E0058\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r0, _080E005C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E002E\n\t"
-        "	b _080E01DA\n\t"
-        "_080E002E:\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	ldr r7, _080E0060\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	ldr r3, _080E0064\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	subs r3, #2\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _080E0068\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _080E0076\n\t"
-        "	b _080E01DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0058: .4byte gTasks + 0x8\n\t"
-        "_080E005C: .4byte gPaletteFade\n\t"
-        "_080E0060: .4byte sShopData\n\t"
-        "_080E0064: .4byte 0x00002008\n\t"
-        "_080E0068:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ExitBuyMenu\n\t"
-        "	b _080E01DA\n\t"
-        "_080E0076:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	strh r5, [r4, #0xa]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	bl BuyMenuRemoveScrollIndicatorArrows\n\t"
-        "	ldrb r0, [r4, #0xe]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl BuyMenuPrintCursor\n\t"
-        "	ldr r0, _080E00C0\n\t"
-        "	ldrb r0, [r0, #0xf]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E00C4\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetItemPrice\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl IsPokeNewsActive\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	asrs r4, r0\n\t"
-        "	str r4, [r1]\n\t"
-        "	b _080E00DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080E00C0: .4byte sMartInfo\n\t"
-        "_080E00C4:\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r2, _080E0104\n\t"
-        "	lsls r0, r5, #3\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0x10]\n\t"
-        "	str r0, [r1]\n\t"
-        "_080E00DA:\n\t"
-        "	ldr r0, _080E0108\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x92\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _080E010C\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r7, #0x80\n\t"
-        "	lsls r7, r7, #6\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl IsEnoughMoney\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E0118\n\t"
-        "	ldr r1, _080E0110\n\t"
-        "	ldr r2, _080E0114\n\t"
-        "	b _080E0170\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0104: .4byte gDecorations\n\t"
-        "_080E0108: .4byte gSaveBlock1Ptr\n\t"
-        "_080E010C: .4byte sShopData\n\t"
-        "_080E0110: .4byte gText_YouDontHaveMoney\n\t"
-        "_080E0114: .4byte BuyMenuReturnToItemList + 1\n\t"
-        "_080E0118:\n\t"
-        "	ldr r4, _080E0158\n\t"
-        "	ldrb r0, [r4, #0xf]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E0180\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r1, _080E015C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CopyItemName\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetItemPocket\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _080E016C\n\t"
-        "	ldr r4, _080E0160\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ItemIdToBattleMoveId\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0xd\n\t"
-        "	ldr r0, _080E0164\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _080E0168\n\t"
-        "	b _080E016E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0158: .4byte sMartInfo\n\t"
-        "_080E015C: .4byte gStringVar1\n\t"
-        "_080E0160: .4byte gStringVar2\n\t"
-        "_080E0164: .4byte gMoveNames\n\t"
-        "_080E0168: .4byte gText_Var1CertainlyHowMany2\n\t"
-        "_080E016C:\n\t"
-        "	ldr r1, _080E0178\n\t"
-        "_080E016E:\n\t"
-        "	ldr r2, _080E017C\n\t"
-        "_080E0170:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl BuyMenuDisplayMessage\n\t"
-        "	b _080E01DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0178: .4byte gText_Var1CertainlyHowMany\n\t"
-        "_080E017C: .4byte Task_BuyHowManyDialogueInit + 1\n\t"
-        "_080E0180:\n\t"
-        "	ldr r0, _080E01B4\n\t"
-        "	lsls r1, r5, #3\n\t"
-        "	subs r1, r1, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _080E01B8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, _080E01BC\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #6\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldrb r0, [r4, #0xf]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E01C8\n\t"
-        "	ldr r0, _080E01C0\n\t"
-        "	ldr r1, _080E01C4\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	b _080E01D0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E01B4: .4byte gStringVar1\n\t"
-        "_080E01B8: .4byte gDecorations + 1\n\t"
-        "_080E01BC: .4byte gStringVar2\n\t"
-        "_080E01C0: .4byte gStringVar4\n\t"
-        "_080E01C4: .4byte gText_Var1IsItThatllBeVar2\n\t"
-        "_080E01C8:\n\t"
-        "	ldr r0, _080E01E4\n\t"
-        "	ldr r1, _080E01E8\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "_080E01D0:\n\t"
-        "	ldr r1, _080E01E4\n\t"
-        "	ldr r2, _080E01EC\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl BuyMenuDisplayMessage\n\t"
-        "_080E01DA:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E01E4: .4byte gStringVar4\n\t"
-        "_080E01E8: .4byte gText_YouWantedVar1ThatllBeVar2\n\t"
-        "_080E01EC: .4byte BuyMenuConfirmPurchase + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    const u16 *metatile = sShopData->tilemapBuffers[0];
+    int offset1 = x * 2;
+    int offset2 = y * 64;
+
+    if (metatile[offset2 + offset1] == 0 &&
+        metatile[offset2 + offset1 + 32] == 0 &&
+        metatile[offset2 + offset1 + 1] == 0 &&
+        metatile[offset2 + offset1 + 33] == 0)
+        return TRUE;
+
+    return FALSE;
 }
 
-__attribute__((naked)) void Task_BuyHowManyDialogueInit(void)
+static void Task_BuyMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r5, r6, #2\n\t"
-        "	adds r5, r5, r6\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	ldr r0, _080E0290\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	ldrh r0, [r5, #0xa]\n\t"
-        "	bl CountTotalItemQuantityInBag\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	ldr r0, _080E0294\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _080E0298\n\t"
-        "	ldr r1, _080E029C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl BuyMenuPrint\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl BuyMenuPrintItemQuantityAndPrice\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r0, _080E02A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x92\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetMoney\n\t"
-        "	ldr r1, _080E02A4\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0x63\n\t"
-        "	bls _080E02AC\n\t"
-        "	ldr r0, _080E02A8\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	movs r0, #0x63\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080E02B2\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0290: .4byte gTasks + 0x8\n\t"
-        "_080E0294: .4byte gStringVar1\n\t"
-        "_080E0298: .4byte gStringVar4\n\t"
-        "_080E029C: .4byte gText_InBagVar1\n\t"
-        "_080E02A0: .4byte gSaveBlock1Ptr\n\t"
-        "_080E02A4: .4byte sShopData\n\t"
-        "_080E02A8: .4byte 0x0000200A\n\t"
-        "_080E02AC:\n\t"
-        "	ldr r2, _080E02C8\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080E02B2:\n\t"
-        "	ldr r0, _080E02CC\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080E02D0\n\t"
-        "	str r0, [r1]\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E02C8: .4byte 0x0000200A\n\t"
-        "_080E02CC: .4byte gTasks\n\t"
-        "_080E02D0: .4byte Task_BuyHowManyDialogueHandleInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    if (!gPaletteFade.active)
+    {
+        s32 itemId = ListMenu_ProcessInput(tListTaskId);
+        ListMenuGetScrollAndRow(tListTaskId, &sShopData->scrollOffset, &sShopData->selectedRow);
+
+        switch (itemId)
+        {
+        case LIST_NOTHING_CHOSEN:
+            break;
+        case LIST_CANCEL:
+            PlaySE(SE_SELECT);
+            ExitBuyMenu(taskId);
+            break;
+        default:
+            PlaySE(SE_SELECT);
+            tItemId = itemId;
+            ClearWindowTilemap(WIN_ITEM_DESCRIPTION);
+            BuyMenuRemoveScrollIndicatorArrows();
+            BuyMenuPrintCursor(tListTaskId, COLORID_GRAY_CURSOR);
+
+            if (sMartInfo.martType == MART_TYPE_NORMAL)
+                sShopData->totalCost = (GetItemPrice(itemId) >> IsPokeNewsActive(POKENEWS_SLATEPORT));
+            else
+                sShopData->totalCost = gDecorations[itemId].price;
+
+            if (!IsEnoughMoney(&gSaveBlock1Ptr->money, sShopData->totalCost))
+            {
+                BuyMenuDisplayMessage(taskId, gText_YouDontHaveMoney, BuyMenuReturnToItemList);
+            }
+            else
+            {
+                if (sMartInfo.martType == MART_TYPE_NORMAL)
+                {
+                    CopyItemName(itemId, gStringVar1);
+                    if (GetItemPocket(itemId) == POCKET_TM_HM)
+                    {
+                        StringCopy(gStringVar2, gMoveNames[ItemIdToBattleMoveId(itemId)]);
+                        BuyMenuDisplayMessage(taskId, gText_Var1CertainlyHowMany2, Task_BuyHowManyDialogueInit);
+                    }
+                    else
+                    {
+                        BuyMenuDisplayMessage(taskId, gText_Var1CertainlyHowMany, Task_BuyHowManyDialogueInit);
+                    }
+                }
+                else
+                {
+                    StringCopy(gStringVar1, gDecorations[itemId].name);
+                    ConvertIntToDecimalStringN(gStringVar2, sShopData->totalCost, STR_CONV_MODE_LEFT_ALIGN, 6);
+
+                    if (sMartInfo.martType == MART_TYPE_DECOR)
+                        StringExpandPlaceholders(gStringVar4, gText_Var1IsItThatllBeVar2);
+                    else // MART_TYPE_DECOR2
+                        StringExpandPlaceholders(gStringVar4, gText_YouWantedVar1ThatllBeVar2);
+
+                    BuyMenuDisplayMessage(taskId, gStringVar4, BuyMenuConfirmPurchase);
+                }
+            }
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void Task_BuyHowManyDialogueHandleInput(void)
+static void Task_BuyHowManyDialogueInit(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080E0330\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	adds r0, r5, #2\n\t"
-        "	ldr r7, _080E0334\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r2, _080E0338\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl AdjustQuantityAccordingToDPadInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E033C\n\t"
-        "	ldrh r0, [r5, #0xa]\n\t"
-        "	bl GetItemPrice\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl IsPokeNewsActive\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	asrs r4, r0\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl BuyMenuPrintItemQuantityAndPrice\n\t"
-        "	b _080E03F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0330: .4byte gTasks + 0x8\n\t"
-        "_080E0334: .4byte sShopData\n\t"
-        "_080E0338: .4byte 0x0000200A\n\t"
-        "_080E033C:\n\t"
-        "	ldr r0, _080E03A8\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E03C0\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	movs r0, #4\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrh r0, [r5, #0xa]\n\t"
-        "	ldr r1, _080E03AC\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _080E03B0\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r1, [r5, r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _080E03B4\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #6\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, _080E03B8\n\t"
-        "	ldr r2, _080E03BC\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl BuyMenuDisplayMessage\n\t"
-        "	b _080E03F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E03A8: .4byte gMain\n\t"
-        "_080E03AC: .4byte gStringVar1\n\t"
-        "_080E03B0: .4byte gStringVar2\n\t"
-        "_080E03B4: .4byte gStringVar3\n\t"
-        "_080E03B8: .4byte gText_Var1AndYouWantedVar2\n\t"
-        "_080E03BC: .4byte BuyMenuConfirmPurchase + 1\n\t"
-        "_080E03C0:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E03F0\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	movs r0, #4\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl BuyMenuReturnToItemList\n\t"
-        "_080E03F0:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    u16 quantityInBag = CountTotalItemQuantityInBag(tItemId);
+    u16 maxQuantity;
+
+    DrawStdFrameWithCustomTileAndPalette(WIN_QUANTITY_IN_BAG, FALSE, 1, 13);
+    ConvertIntToDecimalStringN(gStringVar1, quantityInBag, STR_CONV_MODE_RIGHT_ALIGN, MAX_ITEM_DIGITS + 1);
+    StringExpandPlaceholders(gStringVar4, gText_InBagVar1);
+    BuyMenuPrint(WIN_QUANTITY_IN_BAG, gStringVar4, 0, 2, 0, COLORID_NORMAL);
+    tItemCount = 1;
+    DrawStdFrameWithCustomTileAndPalette(WIN_QUANTITY_PRICE, FALSE, 1, 13);
+    BuyMenuPrintItemQuantityAndPrice(taskId);
+    ScheduleBgCopyTilemapToVram(0);
+
+    maxQuantity = GetMoney(&gSaveBlock1Ptr->money) / sShopData->totalCost;
+
+    if (maxQuantity > MAX_BAG_ITEM_CAPACITY)
+        sShopData->maxQuantity = MAX_BAG_ITEM_CAPACITY;
+    else
+        sShopData->maxQuantity = maxQuantity;
+
+    gTasks[taskId].func = Task_BuyHowManyDialogueHandleInput;
 }
 
-__attribute__((naked)) void BuyMenuConfirmPurchase(void)
+static void Task_BuyHowManyDialogueHandleInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080E0420\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #1\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	movs r2, #0xd\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	ldr r2, _080E0424\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateYesNoMenuWithCallbacks\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0420: .4byte sShopBuyMenuYesNoWindowTemplates\n\t"
-        "_080E0424: .4byte sShopPurchaseYesNoFuncs\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    if (AdjustQuantityAccordingToDPadInput(&tItemCount, sShopData->maxQuantity) == TRUE)
+    {
+        sShopData->totalCost = (GetItemPrice(tItemId) >> IsPokeNewsActive(POKENEWS_SLATEPORT)) * tItemCount;
+        BuyMenuPrintItemQuantityAndPrice(taskId);
+    }
+    else
+    {
+        if (JOY_NEW(A_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            ClearStdWindowAndFrameToTransparent(WIN_QUANTITY_PRICE, FALSE);
+            ClearStdWindowAndFrameToTransparent(WIN_QUANTITY_IN_BAG, FALSE);
+            ClearWindowTilemap(WIN_QUANTITY_PRICE);
+            ClearWindowTilemap(WIN_QUANTITY_IN_BAG);
+            PutWindowTilemap(WIN_ITEM_LIST);
+            CopyItemName(tItemId, gStringVar1);
+            ConvertIntToDecimalStringN(gStringVar2, tItemCount, STR_CONV_MODE_LEFT_ALIGN, BAG_ITEM_CAPACITY_DIGITS);
+            ConvertIntToDecimalStringN(gStringVar3, sShopData->totalCost, STR_CONV_MODE_LEFT_ALIGN, 6);
+            BuyMenuDisplayMessage(taskId, gText_Var1AndYouWantedVar2, BuyMenuConfirmPurchase);
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            ClearStdWindowAndFrameToTransparent(WIN_QUANTITY_PRICE, FALSE);
+            ClearStdWindowAndFrameToTransparent(WIN_QUANTITY_IN_BAG, FALSE);
+            ClearWindowTilemap(WIN_QUANTITY_PRICE);
+            ClearWindowTilemap(WIN_QUANTITY_IN_BAG);
+            BuyMenuReturnToItemList(taskId);
+        }
+    }
 }
 
-__attribute__((naked)) void BuyMenuTryMakePurchase(u8 taskId)
+static void BuyMenuConfirmPurchase(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080E046C\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r6, _080E0470\n\t"
-        "	ldrb r0, [r6, #0xf]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E048C\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	bl AddBagItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E047C\n\t"
-        "	ldr r1, _080E0474\n\t"
-        "	ldr r2, _080E0478\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl BuyMenuDisplayMessage\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl RecordItemPurchase\n\t"
-        "	b _080E04C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080E046C: .4byte gTasks + 0x8\n\t"
-        "_080E0470: .4byte sMartInfo\n\t"
-        "_080E0474: .4byte gText_HereYouGoThankYou\n\t"
-        "_080E0478: .4byte BuyMenuSubtractMoney + 1\n\t"
-        "_080E047C:\n\t"
-        "	ldr r1, _080E0484\n\t"
-        "	ldr r2, _080E0488\n\t"
-        "	b _080E04AC\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0484: .4byte gText_NoMoreRoomForThis\n\t"
-        "_080E0488: .4byte BuyMenuReturnToItemList + 1\n\t"
-        "_080E048C:\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	bl DecorationAdd\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E04BC\n\t"
-        "	ldrb r0, [r6, #0xf]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E04A8\n\t"
-        "	ldr r1, _080E04A4\n\t"
-        "	b _080E04AA\n\t"
-        "	.align 2, 0\n\t"
-        "_080E04A4: .4byte gText_ThankYouIllSendItHome\n\t"
-        "_080E04A8:\n\t"
-        "	ldr r1, _080E04B4\n\t"
-        "_080E04AA:\n\t"
-        "	ldr r2, _080E04B8\n\t"
-        "_080E04AC:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl BuyMenuDisplayMessage\n\t"
-        "	b _080E04C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080E04B4: .4byte gText_ThanksIllSendItHome\n\t"
-        "_080E04B8: .4byte BuyMenuSubtractMoney + 1\n\t"
-        "_080E04BC:\n\t"
-        "	ldr r1, _080E04CC\n\t"
-        "	ldr r2, _080E04D0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl BuyMenuDisplayMessage\n\t"
-        "_080E04C6:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E04CC: .4byte gText_SpaceForVar1Full\n\t"
-        "_080E04D0: .4byte BuyMenuReturnToItemList + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateYesNoMenuWithCallbacks(taskId, &sShopBuyMenuYesNoWindowTemplates, 1, 0, 0, 1, 13, &sShopPurchaseYesNoFuncs);
 }
 
-__attribute__((naked)) void BuyMenuSubtractMoney(void)
+static void BuyMenuTryMakePurchase(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r0, #0x26\n\t"
-        "	bl IncrementGameStat\n\t"
-        "	ldr r5, _080E0528\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0x92\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080E052C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl RemoveMoney\n\t"
-        "	movs r0, #0x5f\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl GetMoney\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl PrintMoneyAmountInMoneyBox\n\t"
-        "	ldr r0, _080E0530\n\t"
-        "	ldrb r0, [r0, #0xf]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E053C\n\t"
-        "	ldr r0, _080E0534\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080E0538\n\t"
-        "	b _080E0548\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0528: .4byte gSaveBlock1Ptr\n\t"
-        "_080E052C: .4byte sShopData\n\t"
-        "_080E0530: .4byte sMartInfo\n\t"
-        "_080E0534: .4byte gTasks\n\t"
-        "_080E0538: .4byte Task_ReturnToItemListAfterItemPurchase + 1\n\t"
-        "_080E053C:\n\t"
-        "	ldr r0, _080E0550\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080E0554\n\t"
-        "_080E0548:\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0550: .4byte gTasks\n\t"
-        "_080E0554: .4byte Task_ReturnToItemListAfterDecorationPurchase + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    PutWindowTilemap(WIN_ITEM_LIST);
+
+    if (sMartInfo.martType == MART_TYPE_NORMAL)
+    {
+        if (AddBagItem(tItemId, tItemCount) == TRUE)
+        {
+            BuyMenuDisplayMessage(taskId, gText_HereYouGoThankYou, BuyMenuSubtractMoney);
+            RecordItemPurchase(taskId);
+        }
+        else
+        {
+            BuyMenuDisplayMessage(taskId, gText_NoMoreRoomForThis, BuyMenuReturnToItemList);
+        }
+    }
+    else
+    {
+        if (DecorationAdd(tItemId))
+        {
+            if (sMartInfo.martType == MART_TYPE_DECOR)
+                BuyMenuDisplayMessage(taskId, gText_ThankYouIllSendItHome, BuyMenuSubtractMoney);
+            else // MART_TYPE_DECOR2
+                BuyMenuDisplayMessage(taskId, gText_ThanksIllSendItHome, BuyMenuSubtractMoney);
+        }
+        else
+        {
+            BuyMenuDisplayMessage(taskId, gText_SpaceForVar1Full, BuyMenuReturnToItemList);
+        }
+    }
 }
 
-__attribute__((naked)) void Task_ReturnToItemListAfterItemPurchase(void)
+static void BuyMenuSubtractMoney(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080E05A8\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r0, _080E05AC\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E05BE\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _080E05B8\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #9\n\t"
-        "	ble _080E05B8\n\t"
-        "	movs r0, #0xc\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddBagItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E05B8\n\t"
-        "	ldr r1, _080E05B0\n\t"
-        "	ldr r2, _080E05B4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl BuyMenuDisplayMessage\n\t"
-        "	b _080E05BE\n\t"
-        "	.align 2, 0\n\t"
-        "_080E05A8: .4byte gTasks + 0x8\n\t"
-        "_080E05AC: .4byte gMain\n\t"
-        "_080E05B0: .4byte gText_ThrowInPremierBall\n\t"
-        "_080E05B4: .4byte BuyMenuReturnToItemList + 1\n\t"
-        "_080E05B8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl BuyMenuReturnToItemList\n\t"
-        "_080E05BE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    IncrementGameStat(GAME_STAT_SHOPPED);
+    RemoveMoney(&gSaveBlock1Ptr->money, sShopData->totalCost);
+    PlaySE(SE_SHOP);
+    PrintMoneyAmountInMoneyBox(WIN_MONEY, GetMoney(&gSaveBlock1Ptr->money), 0);
+
+    if (sMartInfo.martType == MART_TYPE_NORMAL)
+        gTasks[taskId].func = Task_ReturnToItemListAfterItemPurchase;
+    else
+        gTasks[taskId].func = Task_ReturnToItemListAfterDecorationPurchase;
 }
 
-__attribute__((naked)) void Task_ReturnToItemListAfterDecorationPurchase(void)
+static void Task_ReturnToItemListAfterItemPurchase(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080E05E8\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E05E2\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl BuyMenuReturnToItemList\n\t"
-        "_080E05E2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E05E8: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+
+        // Purchasing 10+ Poke Balls gets the player a Premier Ball
+        if (tItemId == ITEM_POKE_BALL && tItemCount >= 10 && AddBagItem(ITEM_PREMIER_BALL, 1) == TRUE)
+            BuyMenuDisplayMessage(taskId, gText_ThrowInPremierBall, BuyMenuReturnToItemList);
+        else
+            BuyMenuReturnToItemList(taskId);
+    }
 }
 
-__attribute__((naked)) void BuyMenuReturnToItemList(u8 taskId)
+static void Task_ReturnToItemListAfterDecorationPurchase(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r5, _080E0630\n\t"
-        "	adds r6, r4, r5\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r6, #0xe]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl BuyMenuPrintCursor\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	bl BuyMenuAddScrollIndicatorArrows\n\t"
-        "	subs r5, #8\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	ldr r0, _080E0634\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0630: .4byte gTasks + 0x8\n\t"
-        "_080E0634: .4byte Task_BuyMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        BuyMenuReturnToItemList(taskId);
+    }
 }
 
-__attribute__((naked)) void BuyMenuPrintItemQuantityAndPrice(void)
+static void BuyMenuReturnToItemList(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _080E06A0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r0, _080E06A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #2\n\t"
-        "	bl PrintMoneyAmountInMoneyBoxWithBorder\n\t"
-        "	ldr r0, _080E06A8\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _080E06AC\n\t"
-        "	ldr r1, _080E06B0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl BuyMenuPrint\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E06A0: .4byte gTasks + 0x8\n\t"
-        "_080E06A4: .4byte sShopData\n\t"
-        "_080E06A8: .4byte gStringVar1\n\t"
-        "_080E06AC: .4byte gStringVar4\n\t"
-        "_080E06B0: .4byte gText_xVar1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    ClearDialogWindowAndFrameToTransparent(WIN_MESSAGE, FALSE);
+    BuyMenuPrintCursor(tListTaskId, COLORID_ITEM_LIST);
+    PutWindowTilemap(WIN_ITEM_LIST);
+    PutWindowTilemap(WIN_ITEM_DESCRIPTION);
+    ScheduleBgCopyTilemapToVram(0);
+    BuyMenuAddScrollIndicatorArrows();
+    gTasks[taskId].func = Task_BuyMenu;
 }
 
-__attribute__((naked)) void ExitBuyMenu(void)
+static void BuyMenuPrintItemQuantityAndPrice(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _080E06EC\n\t"
-        "	ldr r0, _080E06F0\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _080E06F4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080E06F8\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E06EC: .4byte gFieldCallback\n\t"
-        "_080E06F0: .4byte MapPostLoadHook_ReturnToShopMenu + 1\n\t"
-        "_080E06F4: .4byte gTasks\n\t"
-        "_080E06F8: .4byte Task_ExitBuyMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    FillWindowPixelBuffer(WIN_QUANTITY_PRICE, PIXEL_FILL(1));
+    PrintMoneyAmount(WIN_QUANTITY_PRICE, 32, 2, sShopData->totalCost, TEXT_SKIP_DRAW);
+    ConvertIntToDecimalStringN(gStringVar1, tItemCount, STR_CONV_MODE_LEADING_ZEROS, BAG_ITEM_CAPACITY_DIGITS);
+    StringExpandPlaceholders(gStringVar4, gText_xVar1);
+    BuyMenuPrint(WIN_QUANTITY_PRICE, gStringVar4, 0, 2, 0, COLORID_NORMAL);
 }
 
-__attribute__((naked)) void Task_ExitBuyMenu(void)
+static void ExitBuyMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080E0728\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E0722\n\t"
-        "	bl RemoveMoneyLabelObject\n\t"
-        "	bl BuyMenuFreeMemory\n\t"
-        "	ldr r0, _080E072C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080E0722:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0728: .4byte gPaletteFade\n\t"
-        "_080E072C: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    gFieldCallback = MapPostLoadHook_ReturnToShopMenu;
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+    gTasks[taskId].func = Task_ExitBuyMenu;
 }
 
-__attribute__((naked)) void ClearItemPurchases(void)
+static void Task_ExitBuyMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080E0748\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _080E074C\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0xc\n\t"
-        "	bl memset\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0748: .4byte sPurchaseHistoryId\n\t"
-        "_080E074C: .4byte gMartPurchaseHistory\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        RemoveMoneyLabelObject();
+        BuyMenuFreeMemory();
+        SetMainCallback2(CB2_ReturnToField);
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void RecordItemPurchase(void)
+static void ClearItemPurchases(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _080E078C\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r5, _080E0790\n\t"
-        "	adds r6, r5, #0\n\t"
-        "_080E0766:\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r2, r0, r6\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	movs r7, #0xa\n\t"
-        "	ldrsh r0, [r4, r7]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080E079C\n\t"
-        "	ldrh r0, [r2, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E079C\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	ldrsh r0, [r4, r3]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	ble _080E0794\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strh r0, [r2, #2]\n\t"
-        "	b _080E07C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080E078C: .4byte gTasks + 0x8\n\t"
-        "_080E0790: .4byte gMartPurchaseHistory\n\t"
-        "_080E0794:\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	strh r0, [r2, #2]\n\t"
-        "	b _080E07C6\n\t"
-        "_080E079C:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #2\n\t"
-        "	bls _080E0766\n\t"
-        "	ldr r2, _080E07CC\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _080E07C6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r4, #0xa]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080E07C6:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E07CC: .4byte sPurchaseHistoryId\n\t"
-        ".syntax divided\n\t"
-    );
+    sPurchaseHistoryId = 0;
+    memset(gMartPurchaseHistory, 0, sizeof(gMartPurchaseHistory));
 }
 
-__attribute__((naked)) void CreatePokemartMenu(const u16 *itemsForSale)
+static void RecordItemPurchase(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CreateShopMenu\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetShopItemsForSale\n\t"
-        "	bl ClearItemPurchases\n\t"
-        "	ldr r0, _080E07F0\n\t"
-        "	bl SetShopMenuCallback\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E07F0: .4byte ScriptContext_Enable + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    u16 i;
+
+    for (i = 0; i < ARRAY_COUNT(gMartPurchaseHistory); i++)
+    {
+        if (gMartPurchaseHistory[i].itemId == tItemId && gMartPurchaseHistory[i].quantity != 0)
+        {
+            if (gMartPurchaseHistory[i].quantity + tItemCount > 255)
+                gMartPurchaseHistory[i].quantity = 255;
+            else
+                gMartPurchaseHistory[i].quantity += tItemCount;
+            return;
+        }
+    }
+
+    if (sPurchaseHistoryId < ARRAY_COUNT(gMartPurchaseHistory))
+    {
+        gMartPurchaseHistory[sPurchaseHistoryId].itemId = tItemId;
+        gMartPurchaseHistory[sPurchaseHistoryId].quantity = tItemCount;
+        sPurchaseHistoryId++;
+    }
 }
 
-__attribute__((naked)) void CreateDecorationShop1Menu(const u16 *itemsForSale)
+#undef tItemCount
+#undef tItemId
+#undef tListTaskId
+#undef tCallbackHi
+#undef tCallbackLo
+
+void CreatePokemartMenu(const u16 *itemsForSale)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CreateShopMenu\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetShopItemsForSale\n\t"
-        "	ldr r0, _080E0810\n\t"
-        "	bl SetShopMenuCallback\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0810: .4byte ScriptContext_Enable + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateShopMenu(MART_TYPE_NORMAL);
+    SetShopItemsForSale(itemsForSale);
+    ClearItemPurchases();
+    SetShopMenuCallback(ScriptContext_Enable);
 }
 
-__attribute__((naked)) void CreateDecorationShop2Menu(const u16 *itemsForSale)
+void CreateDecorationShop1Menu(const u16 *itemsForSale)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CreateShopMenu\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetShopItemsForSale\n\t"
-        "	ldr r0, _080E0830\n\t"
-        "	bl SetShopMenuCallback\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E0830: .4byte ScriptContext_Enable + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateShopMenu(MART_TYPE_DECOR);
+    SetShopItemsForSale(itemsForSale);
+    SetShopMenuCallback(ScriptContext_Enable);
+}
+
+void CreateDecorationShop2Menu(const u16 *itemsForSale)
+{
+    CreateShopMenu(MART_TYPE_DECOR2);
+    SetShopItemsForSale(itemsForSale);
+    SetShopMenuCallback(ScriptContext_Enable);
 }

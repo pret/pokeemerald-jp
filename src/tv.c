@@ -3198,7 +3198,7 @@ __attribute__((naked)) void InterviewAfter_BravoTrainerBattleTowerProfile(void)
     );
 }
 
-__attribute__((naked)) void SaveRecordedItemPurchasesForTVShow(void)
+__attribute__((naked)) void TryPutSmartShopperOnAir(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"

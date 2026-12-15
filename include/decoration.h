@@ -47,8 +47,7 @@ struct Decoration
     u8 permission;
     u8 shape;
     u8 category;
-    u8 pad;
-    u32 price;
+    u16 price;
     const u8 *description;
     const u16 *tiles;
 };

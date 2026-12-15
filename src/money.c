@@ -68,9 +68,6 @@ static const struct CompressedSpritePalette sSpritePalette_MoneyLabel =
     .tag = MONEY_LABEL_TAG,
 };
 
-void PrintMoneyAmountInMoneyBoxWithBorder(u8 windowId, u8 tileStart, u8 pallete, int amount, u8 speed);
-void PrintMoneyAmountInMoneyBox(u8 windowId, int amount, u8 speed);
-
 u32 GetMoney(u32 *moneyPtr)
 {
     return *moneyPtr ^ gSaveBlock2Ptr->encryptionKey;
@@ -134,19 +131,19 @@ void SubtractMoneyFromVar0x8005(void)
 
 void PrintMoneyAmountInMoneyBox(u8 windowId, int amount, u8 speed)
 {
-    PrintMoneyAmountInMoneyBoxWithBorder(windowId, 0x28, 2, amount, speed);
+    PrintMoneyAmount(windowId, 40, 2, amount, speed);
 }
 
-void PrintMoneyAmountInMoneyBoxWithBorder(u8 windowId, u8 tileStart, u8 pallete, int amount, u8 speed)
+void PrintMoneyAmount(u8 windowId, u8 x, u8 y, int amount, u8 speed)
 {
     ConvertIntToDecimalStringN(gStringVar1, amount, STR_CONV_MODE_RIGHT_ALIGN, 6);
     StringExpandPlaceholders(gStringVar4, gText_PokedollarVar1);
-    AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar4, tileStart, pallete, speed, NULL);
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar4, x, y, speed, NULL);
 }
 
-void PrintMoneyAmount(u8 windowId, u16 x, u8 y, int amount)
+void PrintMoneyAmountInMoneyBoxWithBorder(u8 windowId, u16 tileStart, u8 pallete, int amount)
 {
-    DrawStdFrameWithCustomTileAndPalette(windowId, FALSE, x, y);
+    DrawStdFrameWithCustomTileAndPalette(windowId, FALSE, tileStart, pallete);
     PrintMoneyAmountInMoneyBox(windowId, amount, 0);
 }
 
@@ -164,7 +161,7 @@ void DrawMoneyBox(int amount, u8 x, u8 y)
     FillWindowPixelBuffer(sMoneyBoxWindowId, PIXEL_FILL(0));
     PutWindowTilemap(sMoneyBoxWindowId);
     CopyWindowToVram(sMoneyBoxWindowId, COPYWIN_MAP);
-    PrintMoneyAmount(sMoneyBoxWindowId, 0x214, 14, amount);
+    PrintMoneyAmountInMoneyBoxWithBorder(sMoneyBoxWindowId, 0x214, 14, amount);
     AddMoneyLabelObject((8 * x) + 19, (8 * y) + 11);
 }
 
