@@ -57,7 +57,7 @@ u8 *StringGet_Nickname(u8 *str)
 u8 *StringCopy_PlayerName(u8 *dest, const u8 *src)
 {
     s32 i;
-    s32 limit = 5; // JP player names use five characters in a seven-character field.
+    s32 limit = PLAYER_NAME_INPUT_LENGTH;
 
     for (i = 0; i < limit; i++)
     {
@@ -203,7 +203,7 @@ u8 *ConvertIntToDecimalStringN(u8 *dest, s32 value, enum StringConvertMode mode,
         }
         else if (state == WRITING_SPACES)
         {
-            *dest++ = 0; // JP writes a blank (0x00)
+            *dest++ = CHAR_SPACE;
         }
 
         value = temp;
@@ -259,7 +259,7 @@ u8 *ConvertUIntToDecimalStringN(u8 *dest, u32 value, enum StringConvertMode mode
         }
         else if (state == WRITING_SPACES)
         {
-            *dest++ = 0; // JP writes a blank (0x00)
+            *dest++ = CHAR_SPACE;
         }
 
         value = temp;
@@ -319,7 +319,7 @@ u8 *ConvertIntToHexStringN(u8 *dest, s32 value, enum StringConvertMode mode, u8 
         }
         else if (state == WRITING_SPACES)
         {
-            *dest++ = 0; // JP writes a blank (0x00)
+            *dest++ = CHAR_SPACE;
         }
 
         value = temp;

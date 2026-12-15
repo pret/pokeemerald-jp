@@ -109,7 +109,7 @@ extern const u8 gText_ReelTimeHelp[];
 extern const u8 gText_NoDecorations[];
 extern const u8 gText_NoDecorationsInUse[];
 
-extern const u8 gText_Cancel2[];
+extern const u8 gText_Exit[];
 extern const u8 gText_Cancel[];
 
 extern const u8 gText_ThrowAwayVar1[];
@@ -207,6 +207,7 @@ extern const u8 gMenuText_Deselect[];
 extern const u8 gMenuText_CheckTag[];
 extern const u8 gMenuText_Confirm[];
 extern const u8 gMenuText_Show[];
+extern const u8 gMenuText_Give2[];
 
 extern const u8 gText_WithdrawPokemon[];
 extern const u8 gText_WithdrawMonDescription[];
@@ -566,6 +567,7 @@ extern const u8 gText_NoMailHere[];
 extern const u8 gText_TakeOutItemsFromPC[];
 extern const u8 gText_StoreItemsInPC[];
 extern const u8 gText_ThrowAwayItemsInPC[];
+extern const u8 gText_GoBackPrevMenu[];
 
 extern const u8 gText_ItemStorage[];
 extern const u8 gText_Mailbox[];
@@ -575,10 +577,12 @@ extern const u8 gText_TurnOff[];
 extern const u8 gText_WithdrawItem[];
 extern const u8 gText_DepositItem[];
 extern const u8 gText_TossItem[];
+extern const u8 gText_Cancel[];
 
 extern const u8 gText_Read[];
 extern const u8 gText_MoveToBag[];
 extern const u8 gText_Give2[];
+extern const u8 gText_Cancel2[];
 
 extern const u8 gText_NoItems[];
 extern const u8 gText_WhatToDoWithVar1sMail[];
@@ -586,10 +590,15 @@ extern const u8 gText_MessageWillBeLost[];
 extern const u8 gText_BagIsFull[];
 
 extern const u8 gText_MailToBagMessageErased[];
+extern const u8 gText_GoBackPrevMenu[];
 extern const u8 gText_WithdrawHowManyItems[];
 extern const u8 gText_WithdrawXItems[];
+extern const u8 gText_TossHowManyVar1s[];
+extern const u8 gText_ThrewAwayVar2Var1s[];
 extern const u8 gText_NoRoomInBag[];
 extern const u8 gText_TooImportantToToss[];
+extern const u8 gText_ConfirmTossItems[];
+extern const u8 gText_MoveVar1Where[];
 
 extern const u8 gText_ColorLightShadowDarkGray[];
 extern const u8 gText_ColorBlue[];
@@ -622,6 +631,7 @@ extern const u8 gText_Son[];
 extern const u8 gText_Daughter[];
 
 // Multichoice strings
+extern const u8 gText_Exit[];
 extern const u8 gText_1F[];
 extern const u8 gText_2F[];
 extern const u8 gText_3F[];
@@ -930,6 +940,7 @@ extern const u8 gText_RepelEffectsLingered[];
 extern const u8 gText_UsedVar2WildLured[];
 extern const u8 gText_UsedVar2WildRepelled[];
 extern const u8 gText_BoxFull[];
+extern const u8 gText_WontHaveEffect[];
 
 extern const u8 gText_LevelSymbol[];
 extern const u8 gText_PkmnInfo[];
@@ -1964,7 +1975,6 @@ extern const u8 BattlePyramid_Text_SixTrainersRemaining6[];
 extern const u8 BattlePyramid_Text_SevenTrainersRemaining6[];
 
 // PC strings
-extern const u8 gText_Exit[];
 extern const u8 gText_WhatWouldYouLikeToDo[];
 extern const u8 gText_NoTrainersRegistered[];
 extern const u8 gText_Detail[];
@@ -2014,6 +2024,7 @@ extern const u8 gPCText_Jump[];
 extern const u8 gPCText_Wallpaper[];
 extern const u8 gPCText_Name[];
 extern const u8 gPCText_Take[];
+extern const u8 gPCText_Give[];
 extern const u8 gPCText_Give[];
 extern const u8 gPCText_Switch[];
 extern const u8 gPCText_Bag[];
@@ -2084,6 +2095,7 @@ extern const u8 gText_GenderlessSymbol[];
 extern const u8 gText_NewLine2[];
 extern const u8 gText_Exit4[];
 extern const u8 gText_Lv[];
+extern const u8 gText_Exit[];
 extern const u8 gDaycareText_GetAlongVeryWell[];
 extern const u8 gDaycareText_GetAlong[];
 extern const u8 gDaycareText_DontLikeOther[];
@@ -2133,6 +2145,7 @@ extern const u8 gText_Take[];
 extern const u8 gText_Mail[];
 extern const u8 gText_Take2[];
 extern const u8 gText_Read2[];
+extern const u8 gText_Cancel2[];
 extern const u8 gText_Shift[];
 extern const u8 gText_SendOut[];
 extern const u8 gText_Moves[];
@@ -2752,6 +2765,7 @@ extern const u8 gText_WonderNews[];
 extern const u8 gText_Exit3[];
 extern const u8 gText_WirelessCommunication[];
 extern const u8 gText_Friend2[];
+extern const u8 gText_Cancel2[];
 extern const u8 gText_Receive[];
 extern const u8 gText_Send[];
 extern const u8 gText_Toss[];
@@ -2783,12 +2797,14 @@ extern const u8 gText_CantAcceptNewsFromTrainer[];
 extern const u8 gText_CantAcceptCardFromTrainer[];
 extern const u8 gText_CommunicationError[];
 extern const u8 gText_NewTrainerReceived[];
+extern const u8 gText_RecordUploadedViaWireless[];
 extern const u8 gText_WonderCardSentTo[];
 extern const u8 gText_WonderNewsSentTo[];
 extern const u8 gText_StampSentTo[];
 extern const u8 gText_OtherTrainerHasCard[];
 extern const u8 gText_OtherTrainerHasStamp[];
 extern const u8 gText_OtherTrainerHasNews[];
+extern const u8 gText_NoMoreRoomForStamps[];
 extern const u8 gText_OtherTrainerCanceled[];
 extern const u8 gText_GiftSentTo[];
 extern const u8 gText_CantSendGiftToTrainer[];
@@ -2900,6 +2916,8 @@ extern const u8 gText_MemberDroppedOut[];
 extern const u8 gText_TimesUpNoGoodPowder[];
 extern const u8 gText_CommunicationStandby2[];
 extern const u8 gText_SpaceTimes2[];
+extern const u8 gText_XDotY[];
+extern const u8 gText_Var1Berry[];
 extern const u8 gText_NeatnessRankings[];
 extern const u8 gText_CoopRankings[];
 extern const u8 gText_PressingPowerRankings[];

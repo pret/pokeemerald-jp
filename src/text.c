@@ -21,19 +21,19 @@ static u16 FontFunc_Short(struct TextPrinter *);
 static u16 FontFunc_ShortCopy1(struct TextPrinter *);
 static u16 FontFunc_ShortCopy2(struct TextPrinter *);
 static u16 FontFunc_ShortCopy3(struct TextPrinter *);
-static void DecompressGlyph_Small(u16 glyphId);
-static u32 GetGlyphWidth_Small(u16 glyphId, bool32 isJapanese);
-static void DecompressGlyph_Normal(u16 glyphId);
-static u32 GetGlyphWidth_Normal(u16 glyphId, bool32 isJapanese);
-static void DecompressGlyph_Short(u16 glyphId);
-static u32 GetGlyphWidth_Short(u16 glyphId, bool32 isJapanese);
-static void DecompressGlyph_ShortCopy1(u16 glyphId);
-static u32 GetGlyphWidth_ShortCopy1(u16 glyphId, bool32 isJapanese);
-static void DecompressGlyph_FRLGMale(u16 glyphId);
-static u32 GetGlyphWidth_FRLGMale(u16 glyphId, bool32 isJapanese);
-static void DecompressGlyph_FRLGFemale(u16 glyphId);
-static u32 GetGlyphWidth_FRLGFemale(u16 glyphId, bool32 isJapanese);
-static void DecompressGlyph_Bold(u16 glyphId);
+static void DecompressGlyph_Small(u16);
+static void DecompressGlyph_Normal(u16);
+static void DecompressGlyph_Short(u16);
+static void DecompressGlyph_ShortCopy1(u16);
+static void DecompressGlyph_FRLGMale(u16);
+static void DecompressGlyph_FRLGFemale(u16);
+static void DecompressGlyph_Bold(u16);
+static u32 GetGlyphWidth_Small(u16);
+static u32 GetGlyphWidth_Normal(u16);
+static u32 GetGlyphWidth_Short(u16);
+static u32 GetGlyphWidth_ShortCopy1(u16);
+static u32 GetGlyphWidth_FRLGMale(u16);
+static u32 GetGlyphWidth_FRLGFemale(u16);
 
 static EWRAM_DATA struct TextPrinter sTempTextPrinter = {0};
 static EWRAM_DATA struct TextPrinter sTextPrinters[WINDOWS_MAX] = {0};
@@ -48,6 +48,7 @@ COMMON_DATA bool8 gDisableTextPrinters = FALSE;
 COMMON_DATA struct TextGlyph gCurGlyph = {0};
 COMMON_DATA TextFlags gTextFlags = {0};
 
+// JP 0x0829BEB8: Each four-pixel row indexes sFontHalfRowLookupTable.
 static const u8 sFontHalfRowOffsets[] =
 {
     0x00, 0x01, 0x02, 0x00, 0x03, 0x04, 0x05, 0x03, 0x06, 0x07, 0x08, 0x06, 0x00, 0x01, 0x02, 0x00,
@@ -77,7 +78,6 @@ static const u8 sWindowVerticalScrollSpeeds[] = {
     [OPTIONS_TEXT_SPEED_SLOW] = 1,
     [OPTIONS_TEXT_SPEED_MID] = 2,
     [OPTIONS_TEXT_SPEED_FAST] = 4,
-    [3] = 0,
 };
 
 static const struct GlyphWidthFunc sGlyphWidthFuncs[] =
@@ -122,7 +122,6 @@ static const struct FontInfo sFontInfos[] =
         .maxLetterHeight = 12,
         .letterSpacing = 0,
         .lineSpacing = 2,
-        .unk = 0,
         .fgColor = 2,
         .bgColor = 1,
         .shadowColor = 3,
@@ -133,7 +132,6 @@ static const struct FontInfo sFontInfos[] =
         .maxLetterHeight = 16,
         .letterSpacing = 0,
         .lineSpacing = 0,
-        .unk = 0,
         .fgColor = 2,
         .bgColor = 1,
         .shadowColor = 3,
@@ -144,7 +142,6 @@ static const struct FontInfo sFontInfos[] =
         .maxLetterHeight = 12,
         .letterSpacing = 1,
         .lineSpacing = 2,
-        .unk = 0,
         .fgColor = 2,
         .bgColor = 1,
         .shadowColor = 3,
@@ -155,7 +152,6 @@ static const struct FontInfo sFontInfos[] =
         .maxLetterHeight = 12,
         .letterSpacing = 1,
         .lineSpacing = 2,
-        .unk = 0,
         .fgColor = 2,
         .bgColor = 1,
         .shadowColor = 3,
@@ -166,7 +162,6 @@ static const struct FontInfo sFontInfos[] =
         .maxLetterHeight = 12,
         .letterSpacing = 0,
         .lineSpacing = 0,
-        .unk = 0,
         .fgColor = 2,
         .bgColor = 1,
         .shadowColor = 3,
@@ -177,7 +172,6 @@ static const struct FontInfo sFontInfos[] =
         .maxLetterHeight = 12,
         .letterSpacing = 0,
         .lineSpacing = 0,
-        .unk = 0,
         .fgColor = 2,
         .bgColor = 1,
         .shadowColor = 3,
@@ -188,7 +182,6 @@ static const struct FontInfo sFontInfos[] =
         .maxLetterHeight = 16,
         .letterSpacing = 0,
         .lineSpacing = 16,
-        .unk = 0,
         .fgColor = 2,
         .bgColor = 1,
         .shadowColor = 3,
@@ -199,7 +192,6 @@ static const struct FontInfo sFontInfos[] =
         .maxLetterHeight = 8,
         .letterSpacing = 0,
         .lineSpacing = 0,
-        .unk = 0,
         .fgColor = 1,
         .bgColor = 2,
         .shadowColor = 15,
@@ -215,7 +207,7 @@ static const u8 sMenuCursorDimensions[][2] =
     [FONT_SHORT_COPY_2] = { 6, 12 },
     [FONT_SHORT_COPY_3] = { 6, 12 },
     [FONT_BRAILLE]      = { 8, 16 },
-    [FONT_BOLD]         = { 0, 0 },
+    [FONT_BOLD]         = {}
 };
 
 static void SetFontsPointer(const struct FontInfo *fonts)
@@ -341,7 +333,6 @@ static u32 RenderFont(struct TextPrinter *textPrinter)
 }
 
 #ifndef NONMATCHING
-// 逐字节匹配版本：与 baserom_jp.gba 的原始编译结果完全一致。
 __attribute__((naked)) void GenerateFontHalfRowLookupTable(u8 fgColor, u8 bgColor, u8 shadowColor)
 {
     __asm__(".syntax unified\n\t"
@@ -441,8 +432,6 @@ __attribute__((naked)) void GenerateFontHalfRowLookupTable(u8 fgColor, u8 bgColo
 }
 
 #else
-// 可读的 C 版本（NONMATCHING）：语义与汇编版相同，但不保证逐字节一致，
-// 便于阅读、修改和进一步反编译。启用方式见 include/config.h。
 void GenerateFontHalfRowLookupTable(u8 fgColor, u8 bgColor, u8 shadowColor)
 {
     u32 colors[3] = { bgColor, fgColor, shadowColor };
@@ -483,8 +472,6 @@ void RestoreTextColors(u8 *fgColor, u8 *bgColor, u8 *shadowColor)
 {
     GenerateFontHalfRowLookupTable(*fgColor, *bgColor, *shadowColor);
 }
-
-// JP ROM data at 0x0829BEB8 (glyph nibble -> palette index)
 
 void DecompressGlyphTile(const void *src_, void *dest_)
 {
@@ -547,7 +534,6 @@ static u8 GetLastTextColor(u8 colorType)
 }
 
 #ifndef NONMATCHING
-// 逐字节匹配版本：与 baserom_jp.gba 的原始编译结果完全一致。
 __attribute__((naked)) void CopyGlyphToWindow(struct TextPrinter *textPrinter)
 {
     __asm__(".syntax unified\n\t"
@@ -2060,10 +2046,7 @@ __attribute__((naked)) void CopyGlyphToTileBuffer(u8 *tileBuffer, u16 x, u16 y, 
 }
 
 #else
-// 可读的 C 版本（NONMATCHING）：语义与汇编版相同，但不保证逐字节一致。
-// JP 字形为 16x16 4bpp：gfxBufferTop/Bottom 每行 2 个 u32（左半/右半），
-// 因此四个象限的数据指针分别为 gCurGlyph、+0x20、+0x40、+0x60，
-// 与 US 工程 GLYPH_COPY 的四分支一一对应。
+// Each 16x16 glyph contains four 4bpp tiles in row-major order.
 void CopyGlyphToWindow(struct TextPrinter *textPrinter)
 {
     struct Window *window;
@@ -2740,7 +2723,7 @@ static u32 UNUSED GetStringWidthFixedWidthFont(const u8 *str, u8 fontId, u8 lett
     return (u8)(GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH) + letterSpacing) * width;
 }
 
-static u32 (*GetFontWidthFunc(u8 fontId))(u16, bool32)
+static u32 (*GetFontWidthFunc(u8 fontId))(u16)
 {
     u32 i;
 
@@ -3067,7 +3050,7 @@ static void DecompressGlyph_Small(u16 glyphId)
     gCurGlyph.height = 12;
 }
 
-static u32 GetGlyphWidth_Small(u16 glyphId, bool32 isJapanese)
+static u32 GetGlyphWidth_Small(u16 glyphId)
 {
     return 8;
 }
@@ -3081,7 +3064,7 @@ static void DecompressGlyph_Normal(u16 glyphId)
     gCurGlyph.height = 16;
 }
 
-static u32 GetGlyphWidth_Normal(u16 glyphId, bool32 isJapanese)
+static u32 GetGlyphWidth_Normal(u16 glyphId)
 {
     return 8;
 }
@@ -3115,7 +3098,7 @@ static void DecompressGlyph_Short(u16 glyphId)
     }
 }
 
-static u32 GetGlyphWidth_Short(u16 glyphId, bool32 isJapanese)
+static u32 GetGlyphWidth_Short(u16 glyphId)
 {
     if (glyphId == 0)
         return 10;
@@ -3151,7 +3134,7 @@ static void DecompressGlyph_ShortCopy1(u16 glyphId)
     }
 }
 
-static u32 GetGlyphWidth_ShortCopy1(u16 glyphId, bool32 isJapanese)
+static u32 GetGlyphWidth_ShortCopy1(u16 glyphId)
 {
     return 10;
 }
@@ -3185,7 +3168,7 @@ static void DecompressGlyph_FRLGMale(u16 glyphId)
     }
 }
 
-static u32 GetGlyphWidth_FRLGMale(u16 glyphId, bool32 isJapanese)
+static u32 GetGlyphWidth_FRLGMale(u16 glyphId)
 {
     if (glyphId == 0)
         return 10;
@@ -3221,7 +3204,7 @@ static void DecompressGlyph_FRLGFemale(u16 glyphId)
     }
 }
 
-static u32 GetGlyphWidth_FRLGFemale(u16 glyphId, bool32 isJapanese)
+static u32 GetGlyphWidth_FRLGFemale(u16 glyphId)
 {
     if (glyphId == 0)
         return 10;

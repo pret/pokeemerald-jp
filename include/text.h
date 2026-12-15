@@ -114,7 +114,7 @@ extern const struct FontInfo *gFonts;
 struct GlyphWidthFunc
 {
     u32 fontId;
-    u32 (*func)(u16 glyphId, bool32 isJapanese);
+    u32 (*func)(u16 glyphId);
 };
 
 typedef struct {

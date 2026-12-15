@@ -1,6 +1,3 @@
-#ifndef GUARD_DATA_TEXT_MOVE_DESCRIPTIONS_H
-#define GUARD_DATA_TEXT_MOVE_DESCRIPTIONS_H
-
 // The JP ROM stores fixed-width records instead of a pointer table.
 
 const u8 gMoveDescriptions[MOVES_COUNT - 1][JP_MOVE_DESCRIPTION_LENGTH] =
@@ -1421,5 +1418,3 @@ const u8 gMoveDescriptions[MOVES_COUNT - 1][JP_MOVE_DESCRIPTION_LENGTH] =
         "フルパワーで　こうげき　できるが\n"
         "とくこうが　ガクッと　さがってしまう"),
 };
-
-#endif

@@ -1882,7 +1882,7 @@ const u8 gText_OhABite[] = _("ひいてる　ひいてる！！");
 
 static bool8 Fishing_GotBite(struct Task *task)
 {
-    u8 text[12];
+    u8 text[sizeof(gText_OhABite)];
 
     memcpy(text, gText_OhABite, sizeof(text));
     AlignFishingAnimationFrames();

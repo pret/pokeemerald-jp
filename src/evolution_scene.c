@@ -78,9 +78,7 @@ static const u16 sUnusedPal4[] = INCGFX_U16("graphics/evolution_scene/unused_4.p
 static const u16 sBgAnim_Pal[] = INCGFX_U16("graphics/evolution_scene/bg_anim.pal", ".gbapal");
 
 const u8 gText_CommunicationStandby5[] = _("つうしんたいきちゅうです");
-const u8 gText_UnusedColoredYesNo[] = _(
-    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}はい\n"
-    "いいえ");
+const u8 gText_UnusedColoredYesNo[] = _("{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}はい\nいいえ");
 const u8 gText_UnusedTextColors[] = _("{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}");
 
 // The JP slots retain leading space glyphs and their six zero padding bytes.
