@@ -11,7 +11,6 @@
 #include "script.h"
 #include "strings.h"
 #include "string_util.h"
-
 #include "text.h"
 #include "util.h"
 #include "mystery_event_msg.h"
@@ -56,7 +55,7 @@ static void SetIncompatible(void)
     SetMysteryEventScriptStatus(MEVENT_STATUS_FAILURE);
 }
 
-void InitMysteryEventScript(struct ScriptContext *ctx, u8 *script)
+static void InitMysteryEventScript(struct ScriptContext *ctx, u8 *script)
 {
     InitScriptContext(ctx, gMysteryEventScriptCmdTable, gMysteryEventScriptCmdTableEnd);
     SetupBytecodeScript(ctx, script);
@@ -66,7 +65,7 @@ void InitMysteryEventScript(struct ScriptContext *ctx, u8 *script)
     ctx->mValid = FALSE;
 }
 
-bool32 RunMysteryEventScriptCommand(struct ScriptContext *ctx)
+static bool32 RunMysteryEventScriptCommand(struct ScriptContext *ctx)
 {
     if (RunScriptCommand(ctx) && ctx->mValid)
         return TRUE;
