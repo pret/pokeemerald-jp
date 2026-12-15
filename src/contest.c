@@ -34,7 +34,6 @@
 #include "strings.h"
 #include "contest_effect.h"
 #include "contest_link.h"
-#include "international_string_util.h"
 #include "data.h"
 #include "contest_ai.h"
 #include "constants/event_objects.h"

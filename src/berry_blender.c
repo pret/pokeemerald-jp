@@ -22,7 +22,6 @@
 #include "berry.h"
 #include "item.h"
 #include "string_util.h"
-#include "international_string_util.h"
 #include "random.h"
 #include "menu.h"
 #include "pokeblock.h"

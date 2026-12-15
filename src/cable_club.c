@@ -9,7 +9,6 @@
 #include "field_message_box.h"
 #include "field_specials.h"
 #include "field_weather.h"
-#include "international_string_util.h"
 #include "link.h"
 #include "link_rfu.h"
 #include "load_save.h"

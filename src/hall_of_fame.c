@@ -22,7 +22,6 @@
 #include "util.h"
 #include "string_util.h"
 #include "m4a.h"
-#include "international_string_util.h"
 #include "scanline_effect.h"
 #include "trig.h"
 #include "random.h"

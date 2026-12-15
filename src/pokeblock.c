@@ -9,7 +9,6 @@
 #include "field_screen_effect.h"
 #include "gpu_regs.h"
 #include "graphics.h"
-#include "international_string_util.h"
 #include "item.h"
 #include "item_menu.h"
 #include "lilycove_lady.h"

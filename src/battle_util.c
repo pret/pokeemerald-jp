@@ -5,7 +5,6 @@
 #include "battle_pyramid.h"
 #include "battle_util.h"
 #include "pokemon.h"
-#include "international_string_util.h"
 #include "item.h"
 #include "util.h"
 #include "battle_scripts.h"

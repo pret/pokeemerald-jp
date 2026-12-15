@@ -10,7 +10,6 @@
 #include "menu_helpers.h"
 #include "text_window.h"
 #include "string_util.h"
-#include "international_string_util.h"
 #include "strings.h"
 #include "gpu_regs.h"
 #include "bg.h"

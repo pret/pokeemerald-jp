@@ -10,7 +10,6 @@
 #include "overworld.h"
 #include "strings.h"
 #include "string_util.h"
-#include "international_string_util.h"
 #include "sound.h"
 #include "menu.h"
 #include "librfu.h"

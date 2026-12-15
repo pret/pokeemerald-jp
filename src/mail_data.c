@@ -4,7 +4,6 @@
 #include "pokemon.h"
 #include "pokemon_icon.h"
 #include "text.h"
-#include "international_string_util.h"
 
 #define UNOWN_OFFSET 30000
 

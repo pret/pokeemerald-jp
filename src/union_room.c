@@ -16,7 +16,6 @@
 #include "field_player_avatar.h"
 #include "field_screen_effect.h"
 #include "field_weather.h"
-#include "international_string_util.h"
 #include "librfu.h"
 #include "link.h"
 #include "link_rfu.h"

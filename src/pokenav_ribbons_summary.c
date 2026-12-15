@@ -2,7 +2,7 @@
 #include "decompress.h"
 #include "dynamic_placeholder_text_util.h"
 #include "graphics.h"
-#include "international_string_util.h"
+#include "menu.h"
 #include "palette.h"
 #include "pokenav.h"
 #include "sound.h"

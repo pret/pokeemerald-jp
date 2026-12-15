@@ -9,7 +9,6 @@
 #include "event_data.h"
 #include "frontier_util.h"
 #include "graphics.h"
-#include "international_string_util.h"
 #include "item.h"
 #include "link.h"
 #include "menu.h"

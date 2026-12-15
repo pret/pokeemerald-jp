@@ -6,7 +6,6 @@
 #include "daycare.h"
 #include "decompress.h"
 #include "event_data.h"
-#include "international_string_util.h"
 #include "link.h"
 #include "link_rfu.h"
 #include "main.h"

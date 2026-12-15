@@ -16,7 +16,6 @@
 #include "battle_message.h"
 #include "pokedex.h"
 #include "palette.h"
-#include "international_string_util.h"
 #include "safari_zone.h"
 #include "battle_anim.h"
 #include "data.h"

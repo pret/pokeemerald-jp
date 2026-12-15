@@ -7,7 +7,7 @@
 #include "dynamic_placeholder_text_util.h"
 #include "event_data.h"
 #include "gpu_regs.h"
-#include "international_string_util.h"
+#include "menu.h"
 #include "item.h"
 #include "link.h"
 #include "link_rfu.h"

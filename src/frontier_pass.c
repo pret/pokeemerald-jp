@@ -13,7 +13,6 @@
 #include "graphics.h"
 #include "strings.h"
 #include "frontier_pass.h"
-#include "international_string_util.h"
 #include "palette.h"
 #include "window.h"
 #include "decompress.h"

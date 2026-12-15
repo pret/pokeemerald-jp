@@ -3,7 +3,6 @@
 #include "bg.h"
 #include "event_data.h"
 #include "gpu_regs.h"
-#include "international_string_util.h"
 #include "menu.h"
 #include "map_name_popup.h"
 #include "palette.h"

@@ -6,7 +6,6 @@
 #include "bg.h"
 #include "menu.h"
 #include "decompress.h"
-#include "international_string_util.h"
 
 #define GFXTAG_ARROW 10
 #define PALTAG_ARROW 20

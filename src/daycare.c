@@ -11,7 +11,6 @@
 #include "egg_hatch.h"
 #include "text.h"
 #include "menu.h"
-#include "international_string_util.h"
 #include "script.h"
 #include "strings.h"
 #include "task.h"

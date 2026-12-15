@@ -16,7 +16,6 @@
 #include "event_data.h"
 #include "gpu_regs.h"
 #include "graphics.h"
-#include "international_string_util.h"
 #include "item.h"
 #include "link.h"
 #include "m4a.h"

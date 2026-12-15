@@ -11,7 +11,6 @@
 #include "fieldmap.h"
 #include "gpu_regs.h"
 #include "graphics.h"
-#include "international_string_util.h"
 #include "item.h"
 #include "item_icon.h"
 #include "item_menu.h"

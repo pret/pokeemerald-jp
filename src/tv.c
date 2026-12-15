@@ -9,7 +9,6 @@
 #include "fldeff.h"
 #include "strings.h"
 #include "string_util.h"
-#include "international_string_util.h"
 #include "pokemon_storage_system.h"
 #include "field_message_box.h"
 #include "easy_chat.h"

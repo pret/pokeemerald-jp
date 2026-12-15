@@ -7,7 +7,6 @@
 #include "window.h"
 #include "text.h"
 #include "menu.h"
-#include "international_string_util.h"
 #include "constants/songs.h"
 #include "gpu_regs.h"
 #include "m4a.h"

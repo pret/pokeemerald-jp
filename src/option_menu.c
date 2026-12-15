@@ -2,7 +2,6 @@
 #include "option_menu.h"
 #include "bg.h"
 #include "gpu_regs.h"
-#include "international_string_util.h"
 #include "main.h"
 #include "menu.h"
 #include "palette.h"

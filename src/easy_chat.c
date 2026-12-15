@@ -13,7 +13,6 @@
 #include "field_weather.h"
 #include "gpu_regs.h"
 #include "graphics.h"
-#include "international_string_util.h"
 #include "main.h"
 #include "mystery_gift.h"
 #include "menu.h"

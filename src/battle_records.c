@@ -15,7 +15,6 @@
 #include "palette.h"
 #include "main.h"
 #include "scanline_effect.h"
-#include "international_string_util.h"
 #include "sound.h"
 #include "constants/songs.h"
 #include "malloc.h"

@@ -9,7 +9,6 @@
 #include "decompress.h"
 #include "gpu_regs.h"
 #include "image_processing_effects.h"
-#include "international_string_util.h"
 #include "main.h"
 #include "lilycove_lady.h"
 #include "palette.h"

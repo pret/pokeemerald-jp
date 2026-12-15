@@ -19,7 +19,6 @@
 #include "string_util.h"
 #include "trainer_card.h"
 #include "gpu_regs.h"
-#include "international_string_util.h"
 #include "pokedex.h"
 #include "pokemon_icon.h"
 #include "graphics.h"

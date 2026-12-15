@@ -7,7 +7,7 @@
 #include "random.h"
 #include "text.h"
 #include "main.h"
-#include "international_string_util.h"
+#include "menu.h"
 #include "battle.h"
 #include "frontier_util.h"
 #include "strings.h"

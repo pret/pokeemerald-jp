@@ -6,7 +6,6 @@
 #include "window.h"
 #include "sound.h"
 #include "string_util.h"
-#include "international_string_util.h"
 #include "constants/songs.h"
 
 enum

@@ -15,7 +15,7 @@
 #include "field_specials.h"
 #include "gpu_regs.h"
 #include "graphics.h"
-#include "international_string_util.h"
+#include "menu.h"
 #include "link.h"
 #include "link_rfu.h"
 #include "load_save.h"

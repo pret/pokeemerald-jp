@@ -26,7 +26,6 @@
 #include "sound.h"
 #include "pokemon_icon.h"
 #include "data.h"
-#include "international_string_util.h"
 #include "trainer_pokemon_sprites.h"
 #include "scanline_effect.h"
 #include "script_pokemon_util.h"
