@@ -10,16 +10,11 @@
 #include "constants/event_objects.h"
 #include "constants/field_effects.h"
 
+// static functions
 static void FieldCallback_Strength(void);
 static void StartStrengthFieldEffect(void);
 
-extern u16 gSpecialVar_Result;  // EWRAM @ 0x02037290
-// JP names for the pokeemerald equivalents (CreateFieldMoveTask,
-// ScriptContext_SetupScript, ScriptContext_Enable).
-extern u8 CreateFieldMoveTask(void);
-extern void ScriptContext_SetupScript(const u8 *script);
-extern void ScriptContext_Enable(void);
-
+// text
 bool8 SetUpFieldMove_Strength(void)
 {
     if (CheckObjectGraphicsInFrontOfPlayer(OBJ_EVENT_GFX_PUSHABLE_BOULDER) == TRUE)
@@ -47,6 +42,7 @@ bool8 FldEff_UseStrength(void)
     return FALSE;
 }
 
+// Just passes control back to EventScript_UseStrength
 static void StartStrengthFieldEffect(void)
 {
     FieldEffectActiveListRemove(FLDEFF_USE_STRENGTH);

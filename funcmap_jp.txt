@@ -10910,7 +10910,7 @@ src/landmark.c
 08145e08 GetLandmarks GetLandmarks
 src/fldeff_strength.c
 08145e84 SetUpFieldMove_Strength SetUpFieldMove_Strength
-08145ecc FldEff_UseStrength FieldCallback_Strength
+08145ecc FieldCallback_Strength FieldCallback_Strength
 08145eec FldEff_UseStrength FldEff_UseStrength
 08145f34 StartStrengthFieldEffect StartStrengthFieldEffect
 src/battle_transition.c
