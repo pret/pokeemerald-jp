@@ -2,13 +2,7 @@
 #include "bard_music.h"
 #include "m4a.h"
 #include "gba/m4a_internal.h"
-
-// Japanese lyrics use a single phoneme table indexed by character.
-struct WordPhoneme
-{
-    s16 phoneme;
-    u16 song;
-};
+#include "constants/songs.h"
 
 #define PITCH_END 0x1800
 
@@ -64,39 +58,11 @@ static const s16 *const sPitchTables[NUM_BARD_PITCH_TABLES_PER_SIZE * 7] = {
     sPitch7_0, sPitch7_1, sPitch7_2, sPitch7_3, sPitch7_4
 };
 
-const struct WordPhoneme sWordPhonemes[] =
-{
-    { -2, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 },
-    { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 },
-    { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 },
-    { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 },
-    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 27, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 },
-    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 29, 0x0100 }, { 30, 0x0100 }, { 25, 0x00C0 },
-    { 26, 0x00C0 }, { 27, 0x00C0 }, { 28, 0x00C0 }, { 29, 0x00C0 }, { 25, 0x00C0 }, { 27, 0x00C0 }, { 29, 0x00C0 }, { 25, 0x0100 },
-    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 },
-    { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 },
-    { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 },
-    { -2, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 },
-    { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 },
-    { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 },
-    { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 },
-    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 27, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 },
-    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 29, 0x0100 }, { 30, 0x0100 }, { 25, 0x00C0 },
-    { 26, 0x00C0 }, { 27, 0x00C0 }, { 28, 0x00C0 }, { 29, 0x00C0 }, { 25, 0x00C0 }, { 27, 0x00C0 }, { 29, 0x00C0 }, { 25, 0x0100 },
-    { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 },
-    { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 },
-    { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 },
-    { -2, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 }, { 25, 0x0100 }, { 26, 0x0100 }, { 29, 0x0100 }, { 29, 0x0100 },
-    { 25, 0x0100 }, { 25, 0x0100 }, { 27, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -1, 0x0100 }, { -2, 0x0100 },
-    { 0, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { 25, 0x0100 },
-    { -2, 0x0100 }, { -2, 0x0100 }, { -2, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 },
-    { 28, 0x0100 }, { 26, 0x0100 }, { 28, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 },
-    { 28, 0x0100 }, { 29, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 },
-    { 27, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 26, 0x0100 },
-    { 26, 0x0100 }, { 26, 0x0100 }, { 28, 0x0100 }, { 26, 0x0100 }, { 28, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 },
-    { 28, 0x0100 }, { 28, 0x0100 }, { 28, 0x0100 }, { 29, 0x0100 }, { 26, 0x0100 }, { 27, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 },
-    { 26, 0x0100 }, { 27, 0x0100 }, { 27, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { 25, 0x0100 }, { 28, 0x0100 }, { -2, 0x0100 },
-};
+#define BARD_STOP -2
+#define BARD_HOLD -1
+#define BARD_REST  0
+
+#include "data/bard_music/characters.h"
 
 void CalcWordPitch(struct WordInfo *word, u16 wordLen, u16 pitchTableIndex)
 {
@@ -106,55 +72,27 @@ void CalcWordPitch(struct WordInfo *word, u16 wordLen, u16 pitchTableIndex)
     word->skipPlayback = 0;
 }
 
-// JP byte-exact: agbcc folds `phoneme < -2 || phoneme > 0` into a u16
-// range check, but the JP ROM uses two signed comparisons; keep naked asm.
-__attribute__((naked)) void GetWordPhonemes(struct WordInfo *word, u8 phonemeId)
+void GetWordPhonemes(struct WordInfo *word, u8 charCode)
 {
-    __asm__(".syntax unified\n\t"
-        "push {r4, lr}\n\t"
-        "adds r4, r0, #0\n\t"
-        "lsls r1, r1, #0x18\n\t"
-        "lsrs r1, r1, #0x18\n\t"
-        "ldr r2, _0817C6E0\n\t"
-        "lsls r0, r1, #1\n\t"
-        "adds r0, #1\n\t"
-        "lsls r0, r0, #1\n\t"
-        "adds r0, r0, r2\n\t"
-        "ldrh r0, [r0]\n\t"
-        "strh r0, [r4, #0x14]\n\t"
-        "lsls r1, r1, #2\n\t"
-        "adds r1, r1, r2\n\t"
-        "ldrh r0, [r1]\n\t"
-        "movs r2, #0\n\t"
-        "ldrsh r1, [r1, r2]\n\t"
-        "movs r2, #2\n\t"
-        "rsbs r2, r2, #0\n\t"
-        "cmp r1, r2\n\t"
-        "bne _0817C6E8\n\t"
-        "ldr r0, _0817C6E4\n\t"
-        "bl m4aMPlayStop\n\t"
-        "b _0817C6F0\n\t"
-        ".align 2, 0\n\t"
-        "_0817C6E0: .4byte sWordPhonemes\n\t"
-        "_0817C6E4: .4byte gMPlayInfo_SE1\n\t"
-        "_0817C6E8:\n\t"
-        "cmp r1, r2\n\t"
-        "blt _0817C6F8\n\t"
-        "cmp r1, #0\n\t"
-        "bgt _0817C6F8\n\t"
-        "_0817C6F0:\n\t"
-        "ldrh r0, [r4, #0x1c]\n\t"
-        "adds r0, #1\n\t"
-        "strh r0, [r4, #0x1c]\n\t"
-        "b _0817C6FC\n\t"
-        "_0817C6F8:\n\t"
-        "bl m4aSongNumStart\n\t"
-        "_0817C6FC:\n\t"
-        "pop {r4}\n\t"
-        "pop {r0}\n\t"
-        "bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 sound;
+
+    word->volume = sBardSoundsByChar[charCode * 2 + 1];
+    sound = sBardSoundsByChar[charCode * 2];
+
+    switch (sound)
+    {
+    case BARD_STOP:
+        m4aMPlayStop(&gMPlayInfo_SE1);
+        word->skipPlayback++;
+        break;
+    case BARD_HOLD:
+    case BARD_REST:
+        word->skipPlayback++;
+        break;
+    default:
+        m4aSongNumStart(sound);
+        break;
+    }
 }
 
 void GetWordSounds(struct WordInfo *word)

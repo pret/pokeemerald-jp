@@ -12592,9 +12592,9 @@ src/evolution_graphics.c
 0817c53c EndOnPostEvoMon EndOnPostEvoMon
 0817c5ec EndOnPreEvoMon EndOnPreEvoMon
 src/bard_music.c
-0817c69c bard_music.s CalcWordPitch
-0817c6b0 bard_music.s GetWordPhonemes
-0817c704 bard_music.s GetWordSounds
+0817c69c CalcWordPitch CalcWordPitch
+0817c6b0 GetWordPhonemes GetWordPhonemes
+0817c704 GetWordSounds GetWordSounds
 src/fldeff_teleport.c
 0817c768 SetUpFieldMove_Teleport SetUpFieldMove_Teleport
 0817c7a8 FieldCallback_Teleport FieldCallback_Teleport
