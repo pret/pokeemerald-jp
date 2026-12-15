@@ -146,7 +146,7 @@ struct NamingScreenTemplate
     u8 iconFunction;
     u8 addGenderIcon;
     u8 initialPage;
-    u8 unused;
+    u8 textEntryX;
     const u8 *title;
 };
 
@@ -392,12 +392,17 @@ static void DrawTextEntryBox(void);
 static u8 GetTextEntryPosition(void);
 static void DeleteTextCharacter(void);
 static bool8 AddTextCharacter(void);
+static void TransformPreviousCharacter(void);
+static bool8 TryApplyDakuten(void);
+static bool8 TryApplyHandakuten(void);
 static void BufferCharacter(u8);
 static void SaveInputText(void);
 static void LoadGfx(void);
 static void CreateHelperTasks(void);
 static void LoadPalettes(void);
 static void DrawBgTilemap(u8, const void *);
+static void TryDrawGenderIcon(void);
+static void DrawKanaModifierKeys(u8, u8);
 static void DrawTextEntry(void);
 static void PrintKeyboardKeys(u8, u8);
 static void DrawKeyboardPageOnDeck(void);
@@ -479,123 +484,25 @@ static void CB2_LoadNamingScreen(void)
     }
 }
 
-static __attribute__((naked)) void NamingScreen_Init(void)
+static void NamingScreen_Init(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _080E2434\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E2438\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r3, _080E243C\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	movs r4, #0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _080E2440\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	movs r3, #1\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _080E2444\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r2]\n\t"
-        "	movs r2, #0xf1\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r4, [r1]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080E2448\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r6, _080E244C\n\t"
-        "	adds r3, r1, r6\n\t"
-        "	ldr r2, _080E2450\n\t"
-        "	ldr r4, _080E2454\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r3]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	ldr r2, _080E2458\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	movs r1, #0xe\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	ldr r0, _080E245C\n\t"
-        "	adds r3, r2, r0\n\t"
-        "	strh r1, [r3]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _080E23F2\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r3]\n\t"
-        "_080E23F2:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080E2460\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	ldr r2, _080E2464\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #5\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #0x10\n\t"
-        "	bl memset\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E242A\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r3, _080E2468\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "_080E242A:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strh r0, [r4]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E2434: .4byte sNamingScreen\n\t"
-        "_080E2438: .4byte 0x00001E10\n\t"
-        "_080E243C: .4byte 0x00001E18\n\t"
-        "_080E2440: .4byte 0x00001E1C\n\t"
-        "_080E2444: .4byte 0x00001E1E\n\t"
-        "_080E2448: .4byte 0x00001E21\n\t"
-        "_080E244C: .4byte 0x00001E28\n\t"
-        "_080E2450: .4byte sNamingScreenTemplates\n\t"
-        "_080E2454: .4byte 0x00001E2C\n\t"
-        "_080E2458: .4byte 0x00001E22\n\t"
-        "_080E245C: .4byte 0x00001E16\n\t"
-        "_080E2460: .4byte gKeyRepeatStartDelay\n\t"
-        "_080E2464: .4byte 0x00001E25\n\t"
-        "_080E2468: .4byte 0x00001E30\n\t"
-        ".syntax divided\n\t"
-    );
+    sNamingScreen->state = STATE_FADE_IN;
+    sNamingScreen->bg1vOffset = 0;
+    sNamingScreen->bg2vOffset = 0;
+    sNamingScreen->bg1Priority = BGCNT_PRIORITY(1);
+    sNamingScreen->bg2Priority = BGCNT_PRIORITY(2);
+    sNamingScreen->bgToReveal = 0;
+    sNamingScreen->bgToHide = 1;
+    sNamingScreen->template = sNamingScreenTemplates[sNamingScreen->templateNum];
+    sNamingScreen->currentPage = sNamingScreen->template->initialPage;
+    sNamingScreen->inputCharBaseXPos = 14 - sNamingScreen->template->maxChars / 2;
+    if (sNamingScreen->templateNum == NAMING_SCREEN_WALDA)
+        sNamingScreen->inputCharBaseXPos++;
+    sNamingScreen->keyRepeatStartDelayCopy = gKeyRepeatStartDelay;
+    memset(sNamingScreen->textBuffer, EOS, sizeof(sNamingScreen->textBuffer));
+    if (sNamingScreen->template->copyExistingString)
+        StringCopy(sNamingScreen->textBuffer, sNamingScreen->destBuffer);
+    gKeyRepeatStartDelay = 16;
 }
 
 static void SetSpritesVisible(void)
@@ -743,134 +650,40 @@ static u8 CurrentPageToKeyboardId(void)
     return sPageToKeyboardId[GetKeyboardPageMapping()][sNamingScreen->currentPage];
 }
 
-static __attribute__((naked)) bool8 MainState_FadeIn(void)
+static bool8 MainState_FadeIn(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _080E2818\n\t"
-        "	movs r0, #3\n\t"
-        "	bl DrawBgTilemap\n\t"
-        "	bl GetKeyboardPageMapping\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080E2834\n\t"
-        "	ldr r4, _080E281C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080E2820\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080E2824\n\t"
-        "	movs r0, #2\n\t"
-        "	bl DrawBgTilemap\n\t"
-        "	ldr r1, _080E2828\n\t"
-        "	movs r0, #1\n\t"
-        "	bl DrawBgTilemap\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080E282C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl PrintKeyboardKeys\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080E2830\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl PrintKeyboardKeys\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawKanaModifierKeys\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DrawKanaModifierKeys\n\t"
-        "	b _080E287A\n\t"
-        "	.align 2, 0\n\t"
-        "_080E2818: .4byte gNamingScreenBackground_Tilemap\n\t"
-        "_080E281C: .4byte sNamingScreen\n\t"
-        "_080E2820: .4byte 0x00001E22\n\t"
-        "_080E2824: .4byte gNamingScreenKeyboardKatakana_Tilemap\n\t"
-        "_080E2828: .4byte gNamingScreenKeyboardHiragana_Tilemap\n\t"
-        "_080E282C: .4byte 0x00001E12\n\t"
-        "_080E2830: .4byte 0x00001E11\n\t"
-        "_080E2834:\n\t"
-        "	ldr r4, _080E28D4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080E28D8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080E28DC\n\t"
-        "	movs r0, #1\n\t"
-        "	bl DrawBgTilemap\n\t"
-        "	ldr r1, _080E28E0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl DrawBgTilemap\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080E28E4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl PrintKeyboardKeys\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080E28E8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl PrintKeyboardKeys\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawKanaModifierKeys\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DrawKanaModifierKeys\n\t"
-        "_080E287A:\n\t"
-        "	bl DrawTextEntry\n\t"
-        "	bl TryDrawGenderIcon\n\t"
-        "	bl DrawTextEntryBox\n\t"
-        "	bl PrintControls\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080E28D4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080E28EC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080E28D4: .4byte sNamingScreen\n\t"
-        "_080E28D8: .4byte 0x00001E22\n\t"
-        "_080E28DC: .4byte gNamingScreenKeyboardKatakana_Tilemap\n\t"
-        "_080E28E0: .4byte gNamingScreenKeyboardHiragana_Tilemap\n\t"
-        "_080E28E4: .4byte 0x00001E11\n\t"
-        "_080E28E8: .4byte 0x00001E12\n\t"
-        "_080E28EC: .4byte 0x00001E10\n\t"
-        ".syntax divided\n\t"
-    );
+    DrawBgTilemap(3, gNamingScreenBackground_Tilemap);
+    if (GetKeyboardPageMapping() != PAGE_MAPPING_BOX_OR_MON)
+    {
+        sNamingScreen->currentPage = KBPAGE_SECOND;
+        DrawBgTilemap(2, gNamingScreenKeyboardKatakana_Tilemap);
+        DrawBgTilemap(1, gNamingScreenKeyboardHiragana_Tilemap);
+        PrintKeyboardKeys(sNamingScreen->windows[WIN_KB_PAGE_2], KEYBOARD_KATAKANA);
+        PrintKeyboardKeys(sNamingScreen->windows[WIN_KB_PAGE_1], KEYBOARD_HIRAGANA);
+        DrawKanaModifierKeys(2, KEYBOARD_KATAKANA);
+        DrawKanaModifierKeys(1, KEYBOARD_HIRAGANA);
+    }
+    else
+    {
+        sNamingScreen->currentPage = KBPAGE_FIRST;
+        DrawBgTilemap(1, gNamingScreenKeyboardKatakana_Tilemap);
+        DrawBgTilemap(2, gNamingScreenKeyboardHiragana_Tilemap);
+        PrintKeyboardKeys(sNamingScreen->windows[WIN_KB_PAGE_1], KEYBOARD_KATAKANA);
+        PrintKeyboardKeys(sNamingScreen->windows[WIN_KB_PAGE_2], KEYBOARD_HIRAGANA);
+        DrawKanaModifierKeys(1, KEYBOARD_KATAKANA);
+        DrawKanaModifierKeys(2, KEYBOARD_HIRAGANA);
+    }
+    DrawTextEntry();
+    TryDrawGenderIcon();
+    DrawTextEntryBox();
+    PrintControls();
+    CopyBgTilemapBufferToVram(1);
+    CopyBgTilemapBufferToVram(2);
+    CopyBgTilemapBufferToVram(3);
+    BlendPalettes(PALETTES_ALL, 16, 0);
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+    sNamingScreen->state++;
+    return FALSE;
 }
 
 static bool8 MainState_WaitFadeIn(void)
@@ -989,49 +802,19 @@ static bool8 MainState_StartPageSwap(void)
     return FALSE;
 }
 
-static __attribute__((naked)) bool8 MainState_WaitPageSwap(void)
+static bool8 MainState_WaitPageSwap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl IsPageSwapAnimNotInProgress\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E2C56\n\t"
-        "	ldr r2, _080E2C60\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, _080E2C64\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r3, _080E2C68\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r4, [r2]\n\t"
-        "	adds r4, r4, r3\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __umodsi3\n\t"
-        "	strb r0, [r4]\n\t"
-        "	bl DrawKeyboardPageOnDeck\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetInputState\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetCursorInvisibility\n\t"
-        "_080E2C56:\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080E2C60: .4byte sNamingScreen\n\t"
-        "_080E2C64: .4byte 0x00001E10\n\t"
-        "_080E2C68: .4byte 0x00001E22\n\t"
-        ".syntax divided\n\t"
-    );
+    if (IsPageSwapAnimNotInProgress())
+    {
+        sNamingScreen->state = STATE_HANDLE_INPUT;
+        sNamingScreen->currentPage++;
+        sNamingScreen->currentPage %= KBPAGE_COUNT;
+
+        DrawKeyboardPageOnDeck();
+        SetInputState(INPUT_STATE_ENABLED);
+        SetCursorInvisibility(FALSE);
+    }
+    return FALSE;
 }
 
 //--------------------------------------------------
@@ -1256,131 +1039,43 @@ static void StartButtonFlash(struct Task *task, u8 button, bool8 keepFlashing)
 #define sColorIncr  data[6]
 #define sColorDelay data[7]
 
-static __attribute__((naked)) void SpriteCB_Cursor(struct Sprite *sprite)
+static void SpriteCB_Cursor(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3078\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_080E3078:\n\t"
-        "	ldrh r1, [r4, #0x36]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r2, #5\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r2, r1\n\t"
-        "	orrs r2, r0\n\t"
-        "	strb r2, [r3]\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bne _080E30A2\n\t"
-        "	movs r0, #4\n\t"
-        "	orrs r2, r0\n\t"
-        "	strb r2, [r3]\n\t"
-        "_080E30A2:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E30D2\n\t"
-        "	movs r2, #0x36\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E30D2\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r2, #0x32\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080E30D2\n\t"
-        "	movs r0, #0x30\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r2, #0x34\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080E30DC\n\t"
-        "_080E30D2:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x38]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #0x3a]\n\t"
-        "	strh r0, [r4, #0x3c]\n\t"
-        "_080E30DC:\n\t"
-        "	ldrh r0, [r4, #0x3c]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #0x3c]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E3104\n\t"
-        "	ldrh r1, [r4, #0x3a]\n\t"
-        "	ldrh r2, [r4, #0x38]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	strh r0, [r4, #0x38]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	beq _080E30FC\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E3100\n\t"
-        "_080E30FC:\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	strh r0, [r4, #0x3a]\n\t"
-        "_080E3100:\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #0x3c]\n\t"
-        "_080E3104:\n\t"
-        "	movs r1, #0x36\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E313A\n\t"
-        "	ldrh r4, [r4, #0x38]\n\t"
-        "	lsls r5, r4, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r4, r4, #0x11\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #5\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	ldr r2, _080E3140\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl MultiplyInvertedPaletteRGBComponents\n\t"
-        "_080E313A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E3140: .4byte 0x01010000\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->animEnded)
+        StartSpriteAnim(sprite, 0);
+
+    // Hide cursor when on button column
+    sprite->invisible = sprite->sInvisible;
+    if (sprite->sX == KBCOL_COUNT)
+        sprite->invisible = TRUE;
+
+    if (sprite->invisible
+       || !(sprite->sFlashing)
+       || sprite->sX != sprite->sPrevX
+       || sprite->sY != sprite->sPrevY)
+    {
+        sprite->sColor = 0;
+        sprite->sColorIncr = 2;
+        sprite->sColorDelay = 2;
+    }
+
+    sprite->sColorDelay--;
+    if (sprite->sColorDelay == 0)
+    {
+        sprite->sColor += sprite->sColorIncr;
+        if (sprite->sColor == 16 || sprite->sColor == 0)
+            sprite->sColorIncr = -sprite->sColorIncr;
+        sprite->sColorDelay = 2;
+    }
+
+    if (sprite->sFlashing)
+    {
+        s8 gb = sprite->sColor;
+        s8 r = sprite->sColor >> 1;
+        u16 index = OBJ_PLTT_ID(IndexOfSpritePaletteTag(PALTAG_CURSOR)) + 1;
+
+        MultiplyInvertedPaletteRGBComponents(index, r, gb, gb);
+    }
 }
 
 #define sDelay  data[0]
@@ -1678,110 +1373,24 @@ static void CreateBackOkSprites(void)
     gSprites[spriteId].invisible = TRUE;
 }
 
-static __attribute__((naked)) void CreateTextEntrySprites(void)
+static void CreateTextEntrySprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _080E3808\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080E380C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	subs r1, #1\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, #4\n\t"
-        "	ldr r0, _080E3810\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	movs r2, #0x38\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r3, _080E3814\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _080E3818\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhs _080E3800\n\t"
-        "	adds r6, r3, #0\n\t"
-        "_080E37AE:\n\t"
-        "	lsls r1, r4, #0x10\n\t"
-        "	asrs r4, r1, #0x10\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #0xa\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	ldr r0, _080E381C\n\t"
-        "	movs r2, #0x3c\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	movs r2, #0xc\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	strh r5, [r0, #0x2e]\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r4, #0xa\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	ldr r0, _080E3808\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080E3818\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r5, r0\n\t"
-        "	blo _080E37AE\n\t"
-        "_080E3800:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E3808: .4byte sNamingScreen\n\t"
-        "_080E380C: .4byte 0x00001E16\n\t"
-        "_080E3810: .4byte sSpriteTemplate_InputArrow\n\t"
-        "_080E3814: .4byte gSprites\n\t"
-        "_080E3818: .4byte 0x00001E28\n\t"
-        "_080E381C: .4byte sSpriteTemplate_Underscore\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+    s16 xPos;
+    u8 i;
+
+    xPos = (sNamingScreen->inputCharBaseXPos - 1) * 8 + 4;
+    spriteId = CreateSprite(&sSpriteTemplate_InputArrow, xPos, 56, 0);
+    gSprites[spriteId].oam.priority = 3;
+    gSprites[spriteId].invisible = TRUE;
+    xPos = sNamingScreen->inputCharBaseXPos * 8 + 4;
+    for (i = 0; i < sNamingScreen->template->maxChars; i++, xPos += 10)
+    {
+        spriteId = CreateSprite(&sSpriteTemplate_Underscore, xPos + 3, 60, 0);
+        gSprites[spriteId].oam.priority = 3;
+        gSprites[spriteId].data[0] = i;
+        gSprites[spriteId].invisible = TRUE;
+    }
 }
 
 //--------------------------------------------------
@@ -1868,57 +1477,34 @@ static bool8 (*const sKeyboardKeyHandlers[])(u8) =
     [KEY_ROLE_OK]        = KeyboardKeyHandler_OK,
 };
 
-static __attribute__((naked)) bool8 HandleKeyboardEvent(void)
+static bool8 HandleKeyboardEvent(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl GetInputEvent\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	bl GetKeyRoleAtCursorPos\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, #8\n\t"
-        "	bne _080E39A6\n\t"
-        "	bl SwapKeyboardPage\n\t"
-        "	b _080E39CC\n\t"
-        "_080E39A6:\n\t"
-        "	cmp r4, #6\n\t"
-        "	bne _080E39B0\n\t"
-        "	bl DeleteTextCharacter\n\t"
-        "	b _080E39DC\n\t"
-        "_080E39B0:\n\t"
-        "	cmp r4, #7\n\t"
-        "	bne _080E39BA\n\t"
-        "	bl TransformPreviousCharacter\n\t"
-        "	b _080E39DC\n\t"
-        "_080E39BA:\n\t"
-        "	cmp r5, #9\n\t"
-        "	beq _080E39D8\n\t"
-        "	ldr r1, _080E39D4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_080E39CC:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _080E39DE\n\t"
-        "	.align 2, 0\n\t"
-        "_080E39D4: .4byte sKeyboardKeyHandlers\n\t"
-        "_080E39D8:\n\t"
-        "	bl MoveCursorToOKButton\n\t"
-        "_080E39DC:\n\t"
-        "	movs r0, #0\n\t"
-        "_080E39DE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 input = GetInputEvent();
+    u8 keyRole = GetKeyRoleAtCursorPos();
+
+    if (input == INPUT_SELECT)
+    {
+        return SwapKeyboardPage();
+    }
+    else if (input == INPUT_B_BUTTON)
+    {
+        DeleteTextCharacter();
+        return FALSE;
+    }
+    else if (input == INPUT_LR_BUTTON)
+    {
+        TransformPreviousCharacter();
+        return FALSE;
+    }
+    else if (input == INPUT_START)
+    {
+        MoveCursorToOKButton();
+        return FALSE;
+    }
+    else
+    {
+        return sKeyboardKeyHandlers[keyRole](input);
+    }
 }
 
 static bool8 KeyboardKeyHandler_Character(u8 input)
@@ -2026,66 +1612,22 @@ static void Input_Disabled(struct Task *task)
     task->tKeyboardEvent = INPUT_NONE;
 }
 
-static __attribute__((naked)) void Input_Enabled(struct Task *task)
+static void Input_Enabled(struct Task *task)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	ldr r0, _080E3B88\n\t"
-        "	ldrh r2, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3B8C\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	b _080E3BCC\n\t"
-        "	.align 2, 0\n\t"
-        "_080E3B88: .4byte gMain\n\t"
-        "_080E3B8C:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3B9A\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	b _080E3BCC\n\t"
-        "_080E3B9A:\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3BA8\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	b _080E3BCC\n\t"
-        "_080E3BA8:\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3BB6\n\t"
-        "	movs r0, #9\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	b _080E3BCC\n\t"
-        "_080E3BB6:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3BC6\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	b _080E3BCC\n\t"
-        "_080E3BC6:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl HandleDpadMovement\n\t"
-        "_080E3BCC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    task->tKeyboardEvent = INPUT_NONE;
+
+    if (JOY_NEW(A_BUTTON))
+        task->tKeyboardEvent = INPUT_A_BUTTON;
+    else if (JOY_NEW(B_BUTTON))
+        task->tKeyboardEvent = INPUT_B_BUTTON;
+    else if (JOY_NEW(SELECT_BUTTON))
+        task->tKeyboardEvent = INPUT_SELECT;
+    else if (JOY_NEW(START_BUTTON))
+        task->tKeyboardEvent = INPUT_START;
+    else if (JOY_NEW(R_BUTTON))
+        task->tKeyboardEvent = INPUT_LR_BUTTON;
+    else
+        HandleDpadMovement(task);
 }
 
 static void Input_Override(struct Task *task)
@@ -2095,225 +1637,102 @@ static void Input_Override(struct Task *task)
         task->tKeyboardEvent = INPUT_LR_BUTTON;
 }
 
-static const s16 sDpadDeltaX[] =
+static void HandleDpadMovement(struct Task *task)
 {
-    0,
-    0,
-    0,
-    -1,
-    1,
-};
+    const s16 sDpadDeltaX[] =
+    {
+        [INPUT_NONE]       = 0,
+        [INPUT_DPAD_UP]    = 0,
+        [INPUT_DPAD_DOWN]  = 0,
+        [INPUT_DPAD_LEFT]  = -1,
+        [INPUT_DPAD_RIGHT] = 1
+    };
 
-static const s16 sDpadDeltaY[] =
-{
-    0,
-    -1,
-    1,
-    0,
-    0,
-};
+    const s16 sDpadDeltaY[] =
+    {
+        [INPUT_NONE]       = 0,
+        [INPUT_DPAD_UP]    = -1,
+        [INPUT_DPAD_DOWN]  = 1,
+        [INPUT_DPAD_LEFT]  = 0,
+        [INPUT_DPAD_RIGHT] = 0
+    };
 
-static const s16 sKeyRowToButtonRow[] =
-{
-    0,
-    1,
-    1,
-    2,
-};
+    const s16 sKeyRowToButtonRow[KBROW_COUNT] = {0, 1, 1, 2};
+    const s16 sButtonRowToKeyRow[BUTTON_COUNT] = {0, 0, 3};
 
-static const s16 sButtonRowToKeyRow[] =
-{
-    0,
-    0,
-    3,
-};
+    s16 cursorX;
+    s16 cursorY;
+    u16 input;
+    s16 prevCursorX;
 
-static __attribute__((naked)) void HandleDpadMovement(struct Task *task)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x2c\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r1, _080E3CB8\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl memcpy\n\t"
-        "	add r7, sp, #0xc\n\t"
-        "	ldr r1, _080E3CBC\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl memcpy\n\t"
-        "	add r0, sp, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _080E3CC0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memcpy\n\t"
-        "	add r1, sp, #0x20\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r1, _080E3CC4\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r2, #6\n\t"
-        "	bl memcpy\n\t"
-        "	add r4, sp, #0x28\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r5, #0x2a\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl GetCursorPos\n\t"
-        "	ldr r0, _080E3CC8\n\t"
-        "	ldrh r2, [r0, #0x30]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	lsrs r1, r0, #0x1f\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3C58\n\t"
-        "	movs r1, #2\n\t"
-        "_080E3C58:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3C62\n\t"
-        "	movs r1, #3\n\t"
-        "_080E3C62:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3C6C\n\t"
-        "	movs r1, #4\n\t"
-        "_080E3C6C:\n\t"
-        "	ldrh r3, [r4]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r1, r7, r1\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080E3C90\n\t"
-        "	movs r0, #0x13\n\t"
-        "	strh r0, [r4]\n\t"
-        "_080E3C90:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	ble _080E3C9C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "_080E3C9C:\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3CE8\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bne _080E3CCC\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	b _080E3CE4\n\t"
-        "	.align 2, 0\n\t"
-        "_080E3CB8: .4byte sDpadDeltaX\n\t"
-        "_080E3CBC: .4byte sDpadDeltaY\n\t"
-        "_080E3CC0: .4byte sKeyRowToButtonRow\n\t"
-        "_080E3CC4: .4byte sButtonRowToKeyRow\n\t"
-        "_080E3CC8: .4byte gMain\n\t"
-        "_080E3CCC:\n\t"
-        "	cmp r3, #0x13\n\t"
-        "	bne _080E3CE8\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E3CDC\n\t"
-        "	ldrh r0, [r6, #0xc]\n\t"
-        "	b _080E3CE6\n\t"
-        "_080E3CDC:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, sb\n\t"
-        "_080E3CE4:\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "_080E3CE6:\n\t"
-        "	strh r0, [r5]\n\t"
-        "_080E3CE8:\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bne _080E3D1E\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080E3CFC\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r5]\n\t"
-        "_080E3CFC:\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _080E3D08\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5]\n\t"
-        "_080E3D08:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080E3D16\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	b _080E3D36\n\t"
-        "_080E3D16:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080E3D36\n\t"
-        "	strh r0, [r6, #0xc]\n\t"
-        "	b _080E3D36\n\t"
-        "_080E3D1E:\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080E3D2A\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r5]\n\t"
-        "_080E3D2A:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #3\n\t"
-        "	ble _080E3D36\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5]\n\t"
-        "_080E3D36:\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r5, r2]\n\t"
-        "	bl SetCursorPos\n\t"
-        "	add sp, #0x2c\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    GetCursorPos(&cursorX, &cursorY);
+    input = INPUT_NONE;
+    if (JOY_REPEAT(DPAD_UP))
+        input = INPUT_DPAD_UP;
+    if (JOY_REPEAT(DPAD_DOWN))
+        input = INPUT_DPAD_DOWN;
+    if (JOY_REPEAT(DPAD_LEFT))
+        input = INPUT_DPAD_LEFT;
+    if (JOY_REPEAT(DPAD_RIGHT))
+        input = INPUT_DPAD_RIGHT;
+
+    // Get new cursor position
+    prevCursorX = cursorX;
+    cursorX += sDpadDeltaX[input];
+    cursorY += sDpadDeltaY[input];
+
+    // Wrap cursor position in the X direction
+    if (cursorX < 0)
+        cursorX = KBCOL_COUNT;
+    if (cursorX > KBCOL_COUNT)
+        cursorX = 0;
+
+
+    // Handle moving on/off the button column
+    if (sDpadDeltaX[input] != 0)
+    {
+        if (cursorX == KBCOL_COUNT)
+        {
+            // Moved onto button column
+            // Save cursor pos in tButtonId for moving back onto keys
+            task->tButtonId = cursorY;
+            cursorY = sKeyRowToButtonRow[cursorY];
+        }
+        else if (prevCursorX == KBCOL_COUNT)
+        {
+            // Moved off button column
+            // If you're on the middle button, go to the row that
+            // the cursor was on previously (saved in tButtonId above)
+            if (cursorY == BUTTON_COUNT / 2)
+                cursorY = task->tButtonId;
+            else
+                cursorY = sButtonRowToKeyRow[cursorY];
+        }
+    }
+
+    // Wrap cursor position in the y direction
+    if (cursorX == KBCOL_COUNT)
+    {
+        // There are only 3 keys in the button column
+        // so wrap Y accordingly
+        if (cursorY < 0)
+            cursorY = BUTTON_COUNT - 1;
+        if (cursorY >= BUTTON_COUNT)
+            cursorY = 0;
+
+        if (cursorY == 0)
+            task->tButtonId = BUTTON_BACK;
+        else if (cursorY == BUTTON_COUNT - 1)
+            task->tButtonId = BUTTON_OK;
+    }
+    else
+    {
+        if (cursorY < 0)
+            cursorY = KBROW_COUNT - 1;
+        if (cursorY > KBROW_COUNT - 1)
+            cursorY = 0;
+    }
+    SetCursorPos(cursorX, cursorY);
 }
 
 #undef tState
@@ -2424,128 +1843,53 @@ static u8 GetPreviousTextCaretPosition(void)
     return 0;
 }
 
-static __attribute__((naked)) void DeleteTextCharacter(void)
+static void DeleteTextCharacter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	bl GetPreviousTextCaretPosition\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r6, _080E4014\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r5, #0xc0\n\t"
-        "	lsls r5, r5, #5\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl DrawTextEntry\n\t"
-        "	bl TryDrawGenderIcon\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl GetKeyRoleAtCursorPos\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080E3FFC\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080E4006\n\t"
-        "_080E3FFC:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	bl TryStartButtonFlash\n\t"
-        "_080E4006:\n\t"
-        "	movs r0, #0x17\n\t"
-        "	bl PlaySE\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E4014: .4byte sNamingScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 index;
+    u8 keyRole;
+
+    index = GetPreviousTextCaretPosition();
+    sNamingScreen->textBuffer[index] = 0;
+    DrawTextEntry();
+    TryDrawGenderIcon();
+    CopyBgTilemapBufferToVram(3);
+    sNamingScreen->textBuffer[index] = EOS;
+    keyRole = GetKeyRoleAtCursorPos();
+
+    // The below flashes the Back key once on delete
+    // It incorrectly leaves the Back key 1 shade lighter than its default
+    if (keyRole == KEY_ROLE_CHAR || keyRole == KEY_ROLE_BACKSPACE)
+        TryStartButtonFlash(BUTTON_BACK, FALSE, TRUE);
+    PlaySE(SE_BALL);
 }
 
-static __attribute__((naked)) bool8 AddTextCharacter(void)
+static bool8 AddTextCharacter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #2\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetCursorPos\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl GetCharAtKeyboardPos\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r4, #1\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080E4048\n\t"
-        "	bl TryApplyDakuten\n\t"
-        "	b _080E4050\n\t"
-        "_080E4048:\n\t"
-        "	cmp r0, #0xfe\n\t"
-        "	bne _080E4056\n\t"
-        "	bl TryApplyHandakuten\n\t"
-        "_080E4050:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	b _080E405C\n\t"
-        "_080E4056:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl BufferCharacter\n\t"
-        "_080E405C:\n\t"
-        "	bl DrawTextEntry\n\t"
-        "	bl TryDrawGenderIcon\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080E409C\n\t"
-        "	bl GetPreviousTextCaretPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080E4094\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _080E4098\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	subs r1, #1\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080E409C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080E409E\n\t"
-        "	.align 2, 0\n\t"
-        "_080E4094: .4byte sNamingScreen\n\t"
-        "_080E4098: .4byte 0x00001E28\n\t"
-        "_080E409C:\n\t"
-        "	movs r0, #0\n\t"
-        "_080E409E:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 x;
+    s16 y;
+    u8 ch;
+    bool8 added;
+
+    GetCursorPos(&x, &y);
+    ch = GetCharAtKeyboardPos(x, y);
+    added = TRUE;
+    // The kana pages use EOS and newline as the two modifier keys.
+    if (ch == EOS)
+        added = TryApplyDakuten();
+    else if (ch == CHAR_NEWLINE)
+        added = TryApplyHandakuten();
+    else
+        BufferCharacter(ch);
+
+    DrawTextEntry();
+    TryDrawGenderIcon();
+    CopyBgTilemapBufferToVram(3);
+    PlaySE(SE_SELECT);
+
+    if (added && GetPreviousTextCaretPosition() == sNamingScreen->template->maxChars - 1)
+        return TRUE;
+    else
+        return FALSE;
 }
 
 static const u8 sCharacterTransformSourceChars[] = _(
@@ -2564,60 +1908,24 @@ static const u8 sCharacterTransformTargetChars[] = __(
     "1234567890"
 );
 
-static __attribute__((naked)) void TransformPreviousCharacter(void)
+static void TransformPreviousCharacter(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	bl GetPreviousTextCaretPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r6, _080E40E0\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r5, #0xc0\n\t"
-        "	lsls r5, r5, #5\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _080E40E4\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080E40F6\n\t"
-        "	ldr r7, _080E40E8\n\t"
-        "_080E40CC:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080E40EC\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r1, r4, r7\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080E40F6\n\t"
-        "	.align 2, 0\n\t"
-        "_080E40E0: .4byte sNamingScreen\n\t"
-        "_080E40E4: .4byte sCharacterTransformSourceChars\n\t"
-        "_080E40E8: .4byte sCharacterTransformTargetChars\n\t"
-        "_080E40EC:\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r4, #1\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _080E40CC\n\t"
-        "_080E40F6:\n\t"
-        "	bl DrawTextEntry\n\t"
-        "	bl TryDrawGenderIcon\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    int i = 0;
+    u8 pos = GetPreviousTextCaretPosition();
+    u8 ch = sNamingScreen->textBuffer[pos];
+
+    for (; sCharacterTransformSourceChars[i] != EOS; i++)
+    {
+        if (ch == sCharacterTransformSourceChars[i])
+        {
+            sNamingScreen->textBuffer[pos] = sCharacterTransformTargetChars[i];
+            break;
+        }
+    }
+    DrawTextEntry();
+    TryDrawGenderIcon();
+    CopyBgTilemapBufferToVram(3);
+    PlaySE(SE_SELECT);
 }
 
 static bool8 CanApplyDakuten(u8);
@@ -2657,287 +1965,70 @@ static void BufferCharacter(u8 ch)
     sNamingScreen->textBuffer[index] = ch;
 }
 
-static __attribute__((naked)) bool8 CanApplyDakuten(u8 ch)
+static bool8 CanApplyDakuten(u8 ch)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	movs r2, #0xfa\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bls _080E41FE\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x1a\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080E41FE\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x4b\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080E41FE\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x56\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bls _080E41FE\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x6a\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080E41FE\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x65\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E4202\n\t"
-        "_080E41FE:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080E4204\n\t"
-        "_080E4202:\n\t"
-        "	movs r0, #0\n\t"
-        "_080E4204:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if ((ch >= CHAR_HIRAGANA_KA && ch <= CHAR_HIRAGANA_TO)
+     || (ch >= CHAR_HIRAGANA_HA && ch <= CHAR_HIRAGANA_HO)
+     || (ch >= CHAR_HIRAGANA_PA && ch <= CHAR_HIRAGANA_PO)
+     || (ch >= CHAR_KATAKANA_KA && ch <= CHAR_KATAKANA_TO)
+     || (ch >= CHAR_KATAKANA_HA && ch <= CHAR_KATAKANA_HO)
+     || (ch >= CHAR_KATAKANA_PA && ch <= CHAR_KATAKANA_PO))
+        return TRUE;
+    else
+        return FALSE;
 }
 
-static __attribute__((naked)) bool8 CanApplyHandakuten(u8 ch)
+static bool8 CanApplyHandakuten(u8 ch)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	movs r2, #0xe6\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080E423E\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x46\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080E423E\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x6a\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080E423E\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x6a\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E4242\n\t"
-        "_080E423E:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080E4244\n\t"
-        "_080E4242:\n\t"
-        "	movs r0, #0\n\t"
-        "_080E4244:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if ((ch >= CHAR_HIRAGANA_HA && ch <= CHAR_HIRAGANA_HO)
+     || (ch >= CHAR_HIRAGANA_BA && ch <= CHAR_HIRAGANA_BO)
+     || (ch >= CHAR_KATAKANA_HA && ch <= CHAR_KATAKANA_HO)
+     || (ch >= CHAR_KATAKANA_BA && ch <= CHAR_KATAKANA_BO))
+        return TRUE;
+    else
+        return FALSE;
 }
 
-static __attribute__((naked)) void ApplyDakuten(u8 ch, u8 pos)
+static void ApplyDakuten(u8 ch, u8 pos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r3, #0xfa\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E4264\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x31\n\t"
-        "	b _080E42FE\n\t"
-        "_080E4264:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0xb\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E4276\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x31\n\t"
-        "	b _080E42FE\n\t"
-        "_080E4276:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E4288\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x31\n\t"
-        "	b _080E42FE\n\t"
-        "_080E4288:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x1a\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E429A\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	b _080E42FE\n\t"
-        "_080E429A:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x4b\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080E42FA\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x56\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E42B8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x31\n\t"
-        "	b _080E42FE\n\t"
-        "_080E42B8:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x5b\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E42CA\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x31\n\t"
-        "	b _080E42FE\n\t"
-        "_080E42CA:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x60\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E42DC\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x31\n\t"
-        "	b _080E42FE\n\t"
-        "_080E42DC:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x6a\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E42EE\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	b _080E42FE\n\t"
-        "_080E42EE:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x65\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E4302\n\t"
-        "_080E42FA:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0xfb\n\t"
-        "_080E42FE:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "_080E4302:\n\t"
-        "	ldr r0, _080E4314\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #5\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E4314: .4byte sNamingScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 modifiedChar = ch;
+
+    if (ch >= CHAR_HIRAGANA_KA && ch <= CHAR_HIRAGANA_KO)
+        modifiedChar = ch + (CHAR_HIRAGANA_GA - CHAR_HIRAGANA_KA);
+    else if (ch >= CHAR_HIRAGANA_SA && ch <= CHAR_HIRAGANA_SO)
+        modifiedChar = ch + (CHAR_HIRAGANA_ZA - CHAR_HIRAGANA_SA);
+    else if (ch >= CHAR_HIRAGANA_TA && ch <= CHAR_HIRAGANA_TO)
+        modifiedChar = ch + (CHAR_HIRAGANA_DA - CHAR_HIRAGANA_TA);
+    else if (ch >= CHAR_HIRAGANA_HA && ch <= CHAR_HIRAGANA_HO)
+        modifiedChar = ch + (CHAR_HIRAGANA_BA - CHAR_HIRAGANA_HA);
+    else if (ch >= CHAR_HIRAGANA_PA && ch <= CHAR_HIRAGANA_PO)
+        modifiedChar = ch + (u8)(CHAR_HIRAGANA_BA - CHAR_HIRAGANA_PA);
+    else if (ch >= CHAR_KATAKANA_KA && ch <= CHAR_KATAKANA_KO)
+        modifiedChar = ch + (CHAR_KATAKANA_GA - CHAR_KATAKANA_KA);
+    else if (ch >= CHAR_KATAKANA_SA && ch <= CHAR_KATAKANA_SO)
+        modifiedChar = ch + (CHAR_KATAKANA_ZA - CHAR_KATAKANA_SA);
+    else if (ch >= CHAR_KATAKANA_TA && ch <= CHAR_KATAKANA_TO)
+        modifiedChar = ch + (CHAR_KATAKANA_DA - CHAR_KATAKANA_TA);
+    else if (ch >= CHAR_KATAKANA_HA && ch <= CHAR_KATAKANA_HO)
+        modifiedChar = ch + (CHAR_KATAKANA_BA - CHAR_KATAKANA_HA);
+    else if (ch >= CHAR_KATAKANA_PA && ch <= CHAR_KATAKANA_PO)
+        modifiedChar = ch + (u8)(CHAR_KATAKANA_BA - CHAR_KATAKANA_PA);
+    sNamingScreen->textBuffer[pos] = modifiedChar;
 }
 
-static __attribute__((naked)) void ApplyHandakuten(u8 ch, u8 pos)
+static void ApplyHandakuten(u8 ch, u8 pos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r3, #0xe6\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E4334\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x31\n\t"
-        "	b _080E4360\n\t"
-        "_080E4334:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x46\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _080E435E\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x6a\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E4352\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x31\n\t"
-        "	b _080E4360\n\t"
-        "_080E4352:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x6a\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080E4364\n\t"
-        "_080E435E:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "_080E4360:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "_080E4364:\n\t"
-        "	ldr r0, _080E4378\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #5\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E4378: .4byte sNamingScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 modifiedChar = ch;
+
+    if (ch >= CHAR_HIRAGANA_HA && ch <= CHAR_HIRAGANA_HO)
+        modifiedChar = ch + (CHAR_HIRAGANA_PA - CHAR_HIRAGANA_HA);
+    else if (ch >= CHAR_HIRAGANA_BA && ch <= CHAR_HIRAGANA_BO)
+        modifiedChar = ch + (CHAR_HIRAGANA_PA - CHAR_HIRAGANA_BA);
+    else if (ch >= CHAR_KATAKANA_HA && ch <= CHAR_KATAKANA_HO)
+        modifiedChar = ch + (CHAR_KATAKANA_PA - CHAR_KATAKANA_HA);
+    else if (ch >= CHAR_KATAKANA_BA && ch <= CHAR_KATAKANA_BO)
+        modifiedChar = ch + (CHAR_KATAKANA_PA - CHAR_KATAKANA_BA);
+    sNamingScreen->textBuffer[pos] = modifiedChar;
 }
 
 static void SaveInputText(void)
@@ -2991,162 +2082,37 @@ static const u8 sKeyboardPagePaletteIds[] =
     0,
 };
 
-static __attribute__((naked)) void DrawKanaModifierKeys(u8 windowId, u8 page)
+static void DrawKanaModifierKeys(u8 bg, u8 page)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080E4504\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _080E450C\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #0x13\n\t"
-        "	movs r3, #0xc\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x21\n\t"
-        "	movs r2, #0x14\n\t"
-        "	movs r3, #0xc\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	movs r2, #0x14\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	movs r2, #0x14\n\t"
-        "	movs r3, #0xb\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "_080E4504:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E450C: .4byte sKeyboardPagePaletteIds\n\t"
-        ".syntax divided\n\t"
-    );
+    if (page != KEYBOARD_ALPHABET)
+    {
+        FillBgTilemapBufferRect(bg, 0x20, 19, 12, 1, 1, sKeyboardPagePaletteIds[page]);
+        FillBgTilemapBufferRect(bg, 0x21, 20, 12, 1, 1, sKeyboardPagePaletteIds[page]);
+        FillBgTilemapBufferRect(bg, 0x1E, 20, 10, 1, 1, sKeyboardPagePaletteIds[page]);
+        FillBgTilemapBufferRect(bg, 0x1F, 20, 11, 1, 1, sKeyboardPagePaletteIds[page]);
+    }
 }
 
-static __attribute__((naked)) void DrawTextEntry(void)
+static void DrawTextEntry(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r7, _080E45C0\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r2, _080E45C4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r6, [r0, #1]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r0, _080E45C8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r4, #0\n\t"
-        "	cmp r4, r6\n\t"
-        "	bhs _080E45A0\n\t"
-        "	add r5, sp, #0xc\n\t"
-        "	mov r8, r7\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r0, _080E45CC\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov sb, r0\n\t"
-        "_080E454A:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #5\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r5]\n\t"
-        "	mov r0, sb\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl IsWideLetter\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080E4570\n\t"
-        "	movs r1, #2\n\t"
-        "_080E4570:\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r2, _080E45C8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r3, r4, #2\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	add r3, sl\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	str r7, [sp, #8]\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, r6\n\t"
-        "	blo _080E454A\n\t"
-        "_080E45A0:\n\t"
-        "	ldr r0, _080E45C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080E45C8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E45C0: .4byte sNamingScreen\n\t"
-        "_080E45C4: .4byte 0x00001E28\n\t"
-        "_080E45C8: .4byte 0x00001E13\n\t"
-        "_080E45CC: .4byte gText_ExpandedPlaceholder_Empty\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 temp[2];
+    u16 extraWidth;
+    u8 maxChars = sNamingScreen->template->maxChars;
+    u8 x = sNamingScreen->template->textEntryX;
+
+    FillWindowPixelBuffer(sNamingScreen->windows[WIN_TEXT_ENTRY], PIXEL_FILL(1));
+
+    for (i = 0; i < maxChars; i++)
+    {
+        temp[0] = sNamingScreen->textBuffer[i];
+        temp[1] = gText_ExpandedPlaceholder_Empty[0];
+        extraWidth = (IsWideLetter(temp[0]) == TRUE) ? 2 : 0;
+
+        AddTextPrinterParameterized(sNamingScreen->windows[WIN_TEXT_ENTRY], FONT_NORMAL, temp, i * 10 + x + extraWidth, 1, 0, NULL);
+    }
+
+    PutWindowTilemap(sNamingScreen->windows[WIN_TEXT_ENTRY]);
 }
 
 struct TextColor   // Needed because of alignment
@@ -3207,78 +2173,31 @@ static const u32 *const sNextKeyboardPageTilemaps[PAGE_MAPPING_COUNT][KBPAGE_COU
 
 // There are always 2 keyboard pages drawn, the current page and the one that will shown next if the player swaps
 // When the page swap is complete this function invisibly replaces the old page with the new next one
-static __attribute__((naked)) void DrawKeyboardPageOnDeck(void)
+static void DrawKeyboardPageOnDeck(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl GetGpuReg\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r5, #3\n\t"
-        "	ands r4, r5\n\t"
-        "	movs r0, #0xc\n\t"
-        "	bl GetGpuReg\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r4, r0\n\t"
-        "	bls _080E4678\n\t"
-        "	movs r6, #1\n\t"
-        "	movs r7, #1\n\t"
-        "	ldr r0, _080E4670\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080E4674\n\t"
-        "	b _080E4682\n\t"
-        "	.align 2, 0\n\t"
-        "_080E4670: .4byte sNamingScreen\n\t"
-        "_080E4674: .4byte 0x00001E11\n\t"
-        "_080E4678:\n\t"
-        "	movs r6, #2\n\t"
-        "	movs r7, #2\n\t"
-        "	ldr r0, _080E46D4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080E46D8\n\t"
-        "_080E4682:\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	ldr r4, _080E46DC\n\t"
-        "	bl GetKeyboardPageMapping\n\t"
-        "	ldr r1, _080E46D4\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, _080E46E0\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DrawBgTilemap\n\t"
-        "	bl CurrentPageToNextKeyboardId\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl PrintKeyboardKeys\n\t"
-        "	bl CurrentPageToNextKeyboardId\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DrawKanaModifierKeys\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080E46D4: .4byte sNamingScreen\n\t"
-        "_080E46D8: .4byte 0x00001E12\n\t"
-        "_080E46DC: .4byte sNextKeyboardPageTilemaps\n\t"
-        "_080E46E0: .4byte 0x00001E22\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 bg;
+    u8 bg_;
+    u8 windowId;
+    u8 bg1Priority = GetGpuReg(REG_OFFSET_BG1CNT) & 3;
+    u8 bg2Priority = GetGpuReg(REG_OFFSET_BG2CNT) & 3;
+
+    if (bg1Priority > bg2Priority)
+    {
+        bg = 1;
+        bg_ = 1;
+        windowId = sNamingScreen->windows[WIN_KB_PAGE_1];
+    }
+    else
+    {
+        bg = 2;
+        bg_ = 2;
+        windowId = sNamingScreen->windows[WIN_KB_PAGE_2];
+    }
+
+    DrawBgTilemap(bg, sNextKeyboardPageTilemaps[GetKeyboardPageMapping()][sNamingScreen->currentPage]);
+    PrintKeyboardKeys(windowId, CurrentPageToNextKeyboardId());
+    DrawKanaModifierKeys(bg, CurrentPageToNextKeyboardId());
+    CopyBgTilemapBufferToVram(bg_);
 }
 
 static const u8 sTextColor_Title[] =
@@ -3384,7 +2303,7 @@ static const struct NamingScreenTemplate sPlayerNamingScreenTemplate =
     .iconFunction = 1,
     .addGenderIcon = FALSE,
     .initialPage = KBPAGE_SECOND,
-    .unused = 35,
+    .textEntryX = 35,
     .title = gText_YourName,
 };
 
@@ -3395,7 +2314,7 @@ static const struct NamingScreenTemplate sPCBoxNamingTemplate =
     .iconFunction = 2,
     .addGenderIcon = FALSE,
     .initialPage = KBPAGE_FIRST,
-    .unused = 19,
+    .textEntryX = 19,
     .title = gText_BoxName,
 };
 
@@ -3406,7 +2325,7 @@ static const struct NamingScreenTemplate sMonNamingScreenTemplate =
     .iconFunction = 3,
     .addGenderIcon = TRUE,
     .initialPage = KBPAGE_FIRST,
-    .unused = 35,
+    .textEntryX = 35,
     .title = gText_PkmnsNickname,
 };
 
@@ -3417,7 +2336,7 @@ static const struct NamingScreenTemplate sWaldaWordsScreenTemplate =
     .iconFunction = 4,
     .addGenderIcon = FALSE,
     .initialPage = KBPAGE_SECOND,
-    .unused = 11,
+    .textEntryX = 11,
     .title = gText_TellHimTheWords,
 };
 
