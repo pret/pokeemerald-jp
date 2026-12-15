@@ -15,10 +15,7 @@ extern const struct CompressedSpriteSheet gBattleAnimPicTable[];
 extern const struct CompressedSpritePalette gBattleAnimPaletteTable[];
 extern const u8 *const gBattleAnims_StatusConditions[];
 extern const struct OamData gOamData_AffineOff_ObjNormal_8x8;
-extern const struct OamData gOamData_AffineOff_ObjNormal_16x16;
-extern const struct OamData gOamData_AffineOff_ObjNormal_32x32;
 extern const struct OamData gOamData_AffineOff_ObjBlend_64x64;
-extern const struct OamData gOamData_AffineDouble_ObjNormal_16x16;
 
 static void Task_UpdateFlashingCircleImpacts(u8 taskId);
 static void AnimTask_FrozenIceCube_Step1(u8 taskId);
@@ -227,14 +224,14 @@ static const struct Subsprite sFrozenIceCubeSubsprites[] =
     },
     {
         .x = -16,
-        .y = 48,
+        .y =  48,
         .shape = SPRITE_SHAPE(64x32),
         .size = SPRITE_SIZE(64x32),
         .tileOffset = 64,
         .priority = 2
     },
     {
-        .x = 48,
+        .x =  48,
         .y = -16,
         .shape = SPRITE_SHAPE(32x64),
         .size = SPRITE_SIZE(32x64),
@@ -242,8 +239,8 @@ static const struct Subsprite sFrozenIceCubeSubsprites[] =
         .priority = 2
     },
     {
-        .x = 48,
-        .y = 48,
+        .x =  48,
+        .y =  48,
         .shape = SPRITE_SHAPE(32x32),
         .size = SPRITE_SIZE(32x32),
         .tileOffset = 128,
@@ -545,6 +542,8 @@ void AnimTask_StatsChange(u8 taskId)
     gTasks[taskId].func = InitStatsChangeAnimation;
     gTasks[taskId].func(taskId);
 }
+
+#undef CASE
 
 void LaunchStatusAnimation(u8 battler, u8 statusAnimId)
 {

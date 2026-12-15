@@ -169,7 +169,6 @@ static void CB2_ReshowBattleScreenAfterMenu(void)
     gBattleScripting.reshowMainState++;
 }
 
-
 static void ClearBattleBgCntBaseBlocks(void)
 {
     vBgCnt *regBgcnt1, *regBgcnt2;
