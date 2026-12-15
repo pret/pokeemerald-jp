@@ -6,6 +6,7 @@ const u32 gBerryTag_Gfx[] = INCGFX_U32("graphics/bag/berry_tag.bin", ".lz");
 const u32 gBerryTag_Tilemap[] = INCGFX_U32("graphics/bag/berry_tag_title.bin", ".lz");
 
 const u32 gBerryCheckCircle_Gfx[] = INCGFX_U32("graphics/bag/check_berry_circle.png", ".4bpp.lz");
+
 const u32 gBerryPic_Cheri[] = INCGFX_U32("graphics/berries/cheri.png", ".4bpp.lz");
 const u32 gBerryPic_Oran[] = INCGFX_U32("graphics/berries/oran.png", ".4bpp.lz");
 const u32 gBerryPic_Pecha[] = INCGFX_U32("graphics/berries/pecha.png", ".4bpp.lz");

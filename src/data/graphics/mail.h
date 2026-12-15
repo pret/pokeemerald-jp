@@ -1,15 +1,15 @@
-ALIGNED(4) const u16 gMailPalette_Orange[] = INCGFX_U16("graphics/mail/orange/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Harbor[] = INCGFX_U16("graphics/mail/harbor/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Glitter[] = INCGFX_U16("graphics/mail/glitter/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Mech[] = INCGFX_U16("graphics/mail/mech/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Wood[] = INCGFX_U16("graphics/mail/wood/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Wave[] = INCGFX_U16("graphics/mail/wave/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Bead[] = INCGFX_U16("graphics/mail/bead/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Shadow[] = INCGFX_U16("graphics/mail/shadow/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Tropic[] = INCGFX_U16("graphics/mail/tropic/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Dream[] = INCGFX_U16("graphics/mail/dream/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Fab[] = INCGFX_U16("graphics/mail/fab/palette.pal", ".gbapal");
-ALIGNED(4) const u16 gMailPalette_Retro[] = INCGFX_U16("graphics/mail/retro/palette.pal", ".gbapal");
+const u16 gMailPalette_Orange[] = INCGFX_U16("graphics/mail/orange/palette.pal", ".gbapal");
+const u16 gMailPalette_Harbor[] = INCGFX_U16("graphics/mail/harbor/palette.pal", ".gbapal");
+const u16 gMailPalette_Glitter[] = INCGFX_U16("graphics/mail/glitter/palette.pal", ".gbapal");
+const u16 gMailPalette_Mech[] = INCGFX_U16("graphics/mail/mech/palette.pal", ".gbapal");
+const u16 gMailPalette_Wood[] = INCGFX_U16("graphics/mail/wood/palette.pal", ".gbapal");
+const u16 gMailPalette_Wave[] = INCGFX_U16("graphics/mail/wave/palette.pal", ".gbapal");
+const u16 gMailPalette_Bead[] = INCGFX_U16("graphics/mail/bead/palette.pal", ".gbapal");
+const u16 gMailPalette_Shadow[] = INCGFX_U16("graphics/mail/shadow/palette.pal", ".gbapal");
+const u16 gMailPalette_Tropic[] = INCGFX_U16("graphics/mail/tropic/palette.pal", ".gbapal");
+const u16 gMailPalette_Dream[] = INCGFX_U16("graphics/mail/dream/palette.pal", ".gbapal");
+const u16 gMailPalette_Fab[] = INCGFX_U16("graphics/mail/fab/palette.pal", ".gbapal");
+const u16 gMailPalette_Retro[] = INCGFX_U16("graphics/mail/retro/palette.pal", ".gbapal");
 
 const u32 gMailTiles_Orange[] = INCGFX_U32("graphics/mail/orange/tiles.png", ".4bpp.lz");
 const u32 gMailTiles_Harbor[] = INCGFX_U32("graphics/mail/harbor/tiles.png", ".4bpp.lz");
