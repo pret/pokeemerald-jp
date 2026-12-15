@@ -12,9 +12,6 @@
 #include "constants/songs.h"
 #include "constants/rgb.h"
 
-extern const u8 gText_ClearAllSaveData[];
-extern const u8 gText_ClearingData[];
-
 const u8 gText_ClearAllSaveData[] = _(
     "すべての　セーブデータエリアを\n"
     "クリア　しますか？");
@@ -22,26 +19,61 @@ const u8 gText_ClearingData[22] = _(
     "クリア　しています\n"
     "おまち　ください");
 
-static const struct BgTemplate sClearSaveBgTemplates[2] =
-{
-    { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
-    { .bg = 3, .charBaseIndex = 0, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 1, .baseTile = 0 },
-};
-static const struct WindowTemplate sClearSaveTextWindow[] =
-{
-    { .bg = 0, .tilemapLeft = 3, .tilemapTop = 15, .width = 26, .height = 4, .paletteNum = 15, .baseBlock = 11 },
-    DUMMY_WIN_TEMPLATE
-};
-static const struct WindowTemplate sClearSaveYesNo[] =
-{
-    { .bg = 0, .tilemapLeft = 3, .tilemapTop = 2, .width = 5, .height = 4, .paletteNum = 15, .baseBlock = 115 }
-};
 static void Task_DoClearSaveDataScreenYesNo(u8);
 static void Task_ClearSaveDataScreenYesNoChoice(u8);
 static void Task_ClearSaveData(u8);
 static bool8 SetupClearSaveDataScreen(void);
 static void CB2_FadeAndDoReset(void);
 static void InitClearSaveDataScreenWindows(void);
+
+static const struct BgTemplate sClearSaveBgTemplates[2] =
+{
+    {
+        .bg = 0,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 31,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 0,
+        .baseTile = 0,
+    },
+    {
+        .bg = 3,
+        .charBaseIndex = 0,
+        .mapBaseIndex = 30,
+        .screenSize = 0,
+        .paletteMode = 0,
+        .priority = 1,
+        .baseTile = 0,
+    },
+};
+
+static const struct WindowTemplate sClearSaveTextWindow[] =
+{
+    {
+        .bg = 0,
+        .tilemapLeft = 3,
+        .tilemapTop = 15,
+        .width = 26,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 11,
+    },
+    DUMMY_WIN_TEMPLATE
+};
+
+static const struct WindowTemplate sClearSaveYesNo[] =
+{
+    {
+        .bg = 0,
+        .tilemapLeft = 3,
+        .tilemapTop = 2,
+        .width = 5,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 115,
+    }
+};
 
 void CB2_InitClearSaveDataScreen(void)
 {
