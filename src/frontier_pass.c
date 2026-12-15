@@ -172,28 +172,28 @@ static void SpriteCB_PlayerHead(struct Sprite *);
 
 // The original JP load copies 13 palette slots from this 8-slot array,
 // including the following four palettes and sMaleHead_Pal.
-const u16 gFrontierPassBg_Pal[8][16] = INCGFX_U16("graphics/frontier_pass/bg.png", ".gbapal");
+const u16 gFrontierPassBg_Pal[][16]                      = INCGFX_U16("graphics/frontier_pass/bg.png", ".gbapal"); // 8 x 16
 const u16 gFrontierPassCursor_Pal[] = INCGFX_U16("graphics/frontier_pass/cursor.png", ".gbapal");
 const u16 gFrontierPassMapCursor_Pal[] = INCGFX_U16("graphics/frontier_pass/map_cursor.png", ".gbapal");
 const u16 gFrontierPassMedalsSilver_Pal[] = INCGFX_U16("graphics/frontier_pass/silver.pal", ".gbapal");
 const u16 gFrontierPassMedalsGold_Pal[] = INCGFX_U16("graphics/frontier_pass/gold.pal", ".gbapal");
-static const u16 sMaleHead_Pal[] = INCGFX_U16("graphics/frontier_pass/map_heads.png", ".gbapal");
-static const u16 sFemaleHead_Pal[] = INCGFX_U16("graphics/frontier_pass/map_heads_female.pal", ".gbapal");
-const u32 gFrontierPassBg_Gfx[] = INCGFX_U32("graphics/frontier_pass/bg.png", ".4bpp.lz");
-static const u32 sMapScreen_Gfx[] = INCGFX_U32("graphics/frontier_pass/map_screen.png", ".4bpp.lz");
-static const u32 sCursor_Gfx[] = INCGFX_U32("graphics/frontier_pass/cursor.png", ".4bpp.lz");
+static const u16 sMaleHead_Pal[]                 = INCGFX_U16("graphics/frontier_pass/map_heads.png", ".gbapal");
+static const u16 sFemaleHead_Pal[]               = INCGFX_U16("graphics/frontier_pass/map_heads_female.pal", ".gbapal");
+const u32 gFrontierPassBg_Gfx[]                          = INCGFX_U32("graphics/frontier_pass/bg.png", ".4bpp.lz");
+static const u32 sMapScreen_Gfx[]                = INCGFX_U32("graphics/frontier_pass/map_screen.png", ".4bpp.lz");
+static const u32 sCursor_Gfx[]                   = INCGFX_U32("graphics/frontier_pass/cursor.png", ".4bpp.lz");
 const u32 gFrontierPassMedals_Gfx[] = INCGFX_U32("graphics/frontier_pass/medals.png", ".4bpp.lz");
-static const u32 sHeads_Gfx[] = INCGFX_U32("graphics/frontier_pass/map_heads.png", ".4bpp.lz");
-static const u32 sMapCursor_Gfx[] = INCGFX_U32("graphics/frontier_pass/map_cursor.png", ".4bpp.lz");
-const u32 gFrontierPassBg_Tilemap[] = INCGFX_U32("graphics/frontier_pass/bg.bin", ".lz");
-static const u32 sMapScreen_Tilemap[] = INCGFX_U32("graphics/frontier_pass/map_screen.bin", ".lz");
+static const u32 sHeads_Gfx[]                    = INCGFX_U32("graphics/frontier_pass/map_heads.png", ".4bpp.lz");
+static const u32 sMapCursor_Gfx[]                = INCGFX_U32("graphics/frontier_pass/map_cursor.png", ".4bpp.lz");
+const u32 gFrontierPassBg_Tilemap[]                      = INCGFX_U32("graphics/frontier_pass/bg.bin", ".lz");
+static const u32 sMapScreen_Tilemap[]            = INCGFX_U32("graphics/frontier_pass/map_screen.bin", ".lz");
 static const u32 sMapAndCard_ZoomedOut_Tilemap[] = INCGFX_U32("graphics/frontier_pass/small_map_and_card.bin", ".lz");
-static const u32 sCardBall_Filled_Tilemap[] = INCBIN_U32("graphics/frontier_pass/card_ball_filled.bin");
-const u32 gFrontierPassCancelButton_Tilemap[] = INCBIN_U32("graphics/frontier_pass/cancel.bin");
+static const u32 sCardBall_Filled_Tilemap[]      = INCBIN_U32("graphics/frontier_pass/card_ball_filled.bin"); // Unused
+const u32 gFrontierPassCancelButton_Tilemap[]            = INCBIN_U32("graphics/frontier_pass/cancel.bin");
 const u32 gFrontierPassCancelButtonHighlighted_Tilemap[] = INCBIN_U32("graphics/frontier_pass/cancel_highlighted.bin");
-static const u32 sBattleRecord_Tilemap[] = INCGFX_U32("graphics/frontier_pass/record_frame.bin", ".lz");
-const u32 gFrontierPassMapAndCard_Gfx[] = INCGFX_U32("graphics/frontier_pass/map_and_card.png", ".8bpp.lz");
-static const u32 sMapAndCard_Zooming_Tilemap[] = INCGFX_U32("graphics/frontier_pass/small_map_and_card_affine.bin", ".lz");
+static const u32 sBattleRecord_Tilemap[]         = INCGFX_U32("graphics/frontier_pass/record_frame.bin", ".lz");
+const u32 gFrontierPassMapAndCard_Gfx[]                  = INCGFX_U32("graphics/frontier_pass/map_and_card.png", ".8bpp.lz");
+static const u32 sMapAndCard_Zooming_Tilemap[]   = INCGFX_U32("graphics/frontier_pass/small_map_and_card_affine.bin", ".lz");
 static const s16 sBgAffineCoords[][2] =
 {
     [CURSOR_AREA_MAP - 1]  = {216,  32},
