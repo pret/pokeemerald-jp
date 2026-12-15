@@ -1,69 +1,39 @@
 #include "global.h"
-#include "strings.h"
-#include "task.h"
+#include "main.h"
 #include "battle.h"
-#include "battle_main.h"
+#include "battle_records.h"
 #include "battle_setup.h"
 #include "cable_club.h"
-#include "constants/field_weather.h"
-#include "constants/mystery_gift.h"
-#include "constants/songs.h"
-#include "constants/trade.h"
-#include "constants/trainers.h"
 #include "data.h"
 #include "event_data.h"
-#include "field_specials.h"
 #include "field_message_box.h"
+#include "field_specials.h"
+#include "field_weather.h"
+#include "international_string_util.h"
 #include "link.h"
-#include "main.h"
+#include "link_rfu.h"
+#include "load_save.h"
+#include "m4a.h"
 #include "menu.h"
-#include "mystery_gift.h"
 #include "overworld.h"
 #include "palette.h"
-#include "party_menu.h"
+#include "union_room.h"
+#include "mystery_gift.h"
 #include "script.h"
 #include "script_pokemon_util.h"
+#include "sound.h"
 #include "start_menu.h"
 #include "string_util.h"
+#include "strings.h"
+#include "task.h"
 #include "trade.h"
 #include "trainer_card.h"
+#include "party_menu.h"
 #include "window.h"
-
-#define tState      data[0]
-#define tMinPlayers data[1]
-#define tMaxPlayers data[2]
-#define tNumPlayers data[3]
-#define tTimer      data[4]
-#define tWindowId   data[5]
-
-
-
-static void PrintNumPlayersInLink(u16 windowId, u32 numPlayers);
-static void Task_LinkupStart(u8 taskId);
-static void Task_LinkupAwaitConnection(u8 taskId);
-static void Task_LinkupConfirmWhenReady(u8 taskId);
-static void Task_LinkupAwaitConfirmation(u8 taskId);
-static void Task_LinkupTryConfirmation(u8 taskId);
-static void Task_LinkupConfirm(u8 taskId);
-static void Task_LinkupExchangeDataWithLeader(u8 taskId);
-static void Task_LinkupCheckStatusAfterConfirm(u8 taskId);
-static void Task_LinkupAwaitTrainerCardData(u8 taskId);
-static void Task_StopLinkup(u8 taskId);
-static bool8 TryLinkTimeout(u8 taskId);
-static void Task_ReestablishLink(u8 taskId);
-static void Task_ReestablishLinkAwaitConnection(u8 taskId);
-static void Task_ReestablishLinkLeader(u8 taskId);
-static void Task_ReestablishLinkAwaitConfirmation(u8 taskId);
-void Task_LinkupFailed(u8 taskId);
-void Task_LinkupConnectionError(u8 taskId);
-
-extern const u8 gText_ConfirmLinkWhenPlayersReady[];
-extern const u8 gText_ConfirmStartLinkWithXPlayers[];
-extern const u8 gText_AwaitingLinkup[];
-extern struct LinkPlayer gLocalLinkPlayer;
-extern const u8 gText_PleaseWaitForLink[];
-extern void CB2_SetUpSaveAfterLinkBattle(void);
-
+#include "constants/battle_frontier.h"
+#include "constants/cable_club.h"
+#include "constants/songs.h"
+#include "constants/trainers.h"
 
 // JP places the link-count text in this native data unit.
 const u8 gText_NumPlayerLink[] = _("{STR_VAR_1}にん　せつぞく");
@@ -87,6 +57,32 @@ static const u8 sTrainerCardColorNames[][5] =
     _("シルバー"),
     _("ゴールド"),
 };
+static void Task_LinkupStart(u8 taskId);
+static void Task_LinkupAwaitConnection(u8 taskId);
+static void Task_LinkupConfirmWhenReady(u8 taskId);
+static void Task_LinkupAwaitConfirmation(u8 taskId);
+static void Task_LinkupTryConfirmation(u8 taskId);
+static void Task_LinkupConfirm(u8 taskId);
+static void Task_LinkupExchangeDataWithLeader(u8 taskId);
+static void Task_LinkupCheckStatusAfterConfirm(u8 taskId);
+static void Task_LinkupAwaitTrainerCardData(u8 taskId);
+static void Task_StopLinkup(u8 taskId);
+static void Task_LinkupFailed(u8 taskId);
+static void Task_LinkupConnectionError(u8 taskId);
+static bool8 TryLinkTimeout(u8 taskId);
+static void Task_ReestablishLink(u8 taskId);
+static void Task_ReestablishLinkAwaitConnection(u8 taskId);
+static void Task_ReestablishLinkLeader(u8 taskId);
+static void Task_ReestablishLinkAwaitConfirmation(u8 taskId);
+
+#define tState      data[0]
+
+
+#define tMinPlayers data[1]
+#define tMaxPlayers data[2]
+#define tNumPlayers data[3]
+#define tTimer      data[4]
+#define tWindowId   data[5]
 
 static void CreateLinkupTask(u8 minPlayers, u8 maxPlayers)
 {
@@ -111,6 +107,8 @@ static void PrintNumPlayersInLink(u16 windowId, u32 numPlayers)
 
 static void ClearLinkPlayerCountWindow(u16 windowId)
 {
+    // Following this call with a copy-to-vram with mode COPYWIN_FULL is identical to
+    // calling ClearStdWindowAndFrame(windowId, TRUE).
     ClearStdWindowAndFrame(windowId, FALSE);
     CopyWindowToVram(windowId, COPYWIN_FULL);
 }
@@ -164,7 +162,7 @@ static bool32 CheckLinkErrored(u8 taskId)
 
 static bool32 CheckLinkCanceledBeforeConnection(u8 taskId)
 {
-    if (JOY_NEW(B_BUTTON)
+    if ((JOY_NEW(B_BUTTON))
      && IsLinkConnectionEstablished() == FALSE)
     {
         gLinkType = 0;
@@ -198,7 +196,7 @@ static bool32 CheckSioErrored(u8 taskId)
     return FALSE;
 }
 
-static void Task_DelayedBlockRequest(u8 taskId)
+static void UNUSED Task_DelayedBlockRequest(u8 taskId)
 {
     gTasks[taskId].data[0]++;
     if (gTasks[taskId].data[0] == 10)
@@ -597,11 +595,18 @@ void TryBattleLinkup(void)
             gLinkType = LINKTYPE_BATTLE_TOWER_50;
         else
             gLinkType = LINKTYPE_BATTLE_TOWER_OPEN;
+
         break;
     }
 
     CreateLinkupTask(minPlayers, maxPlayers);
 }
+
+#undef tMinPlayers
+#undef tMaxPlayers
+#undef tNumPlayers
+#undef tTimer
+#undef tWindowId
 
 void TryTradeLinkup(void)
 {
@@ -935,6 +940,7 @@ void ExitLinkRoom(void)
     QueueExitLinkRoomKey();
 }
 
+// Note: gSpecialVar_0x8005 contains the id of the seat the player entered
 static void Task_EnterCableClubSeat(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
@@ -1066,7 +1072,13 @@ static void UNUSED CreateTask_StartWiredTrade(void)
     CreateTask(Task_StartWiredTrade, 80);
 }
 
-void Script_StartWiredTrade(void) {}
+// Implemented in Ruby/Sapphire
+void UNUSED Script_StartWiredTrade(void)
+{
+    // CreateTask_StartWiredTrade();
+    // ScriptContext_Stop();
+}
+
 void ColosseumPlayerSpotTriggered(void)
 {
     gLinkType = LINKTYPE_BATTLE;
@@ -1088,6 +1100,8 @@ void Script_ShowLinkTrainerCard(void)
     ShowTrainerCardInLink(gSpecialVar_0x8006, CB2_ReturnToFieldContinueScriptPlayMapMusic);
 }
 
+// Returns FALSE if the player has no stars. Returns TRUE otherwise, and puts the name of the
+// color into gStringVar2.
 bool32 GetLinkTrainerCardColor(u8 linkPlayerIndex)
 {
     u32 numStars;
