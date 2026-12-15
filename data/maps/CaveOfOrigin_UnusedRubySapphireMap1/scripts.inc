@@ -1,5 +1,3 @@
-@ CaveOfOrigin_UnusedRubySapphireMap1 scripts (JP map g24 m39 @ 0x082190CE)
-
 CaveOfOrigin_UnusedRubySapphireMap1_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, CaveOfOrigin_UnusedRubySapphireMap1_OnTransition
 	.byte 0

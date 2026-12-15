@@ -1,23 +1,21 @@
-@ ShoalCave_LowTideEntranceRoom scripts (JP map g24 m46 @ 0x08219E85)
-
 ShoalCave_LowTideEntranceRoom_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, ShoalCave_LowTideEntranceRoom_OnTransition
 	.byte 0
 
-ShoalCave_LowTideEntranceRoom_OnTransition:: @ 0x08219E8B
+ShoalCave_LowTideEntranceRoom_OnTransition:
 	special UpdateShoalTideFlag
 	goto_if_set FLAG_SYS_SHOAL_TIDE, ShoalCave_LowTideEntranceRoom_EventScript_SetHighTide
 	goto ShoalCave_LowTideEntranceRoom_EventScript_SetLowTide
 
-ShoalCave_LowTideEntranceRoom_EventScript_SetHighTide:: @ 0x08219E9C
+ShoalCave_LowTideEntranceRoom_EventScript_SetHighTide::
 	setmaplayoutindex LAYOUT_SHOAL_CAVE_HIGH_TIDE_ENTRANCE_ROOM
 	end
 
-ShoalCave_LowTideEntranceRoom_EventScript_SetLowTide:: @ 0x08219EA0
+ShoalCave_LowTideEntranceRoom_EventScript_SetLowTide::
 	setmaplayoutindex LAYOUT_SHOAL_CAVE_LOW_TIDE_ENTRANCE_ROOM
 	end
 
-ShoalCave_LowTideEntranceRoom_EventScript_ShellBellExpert:: @ 0x08219EA4
+ShoalCave_LowTideEntranceRoom_EventScript_ShellBellExpert::
 	lock
 	faceplayer
 	dotimebasedevents
@@ -41,26 +39,26 @@ ShoalCave_LowTideEntranceRoom_EventScript_ShellBellExpert:: @ 0x08219EA4
 	release
 	end
 
-ShoalCave_LowTideEntranceRoom_EventScript_CheckSpaceWillBeFreed:: @ 0x08219F34
+ShoalCave_LowTideEntranceRoom_EventScript_CheckSpaceWillBeFreed::
 	checkitem ITEM_SHOAL_SALT, 5
 	goto_if_eq VAR_RESULT, TRUE, ShoalCave_LowTideEntranceRoom_EventScript_CheckSpaceWillBeFreedShells
 	return
 
-ShoalCave_LowTideEntranceRoom_EventScript_CheckSpaceWillBeFreedShells:: @ 0x08219F45
+ShoalCave_LowTideEntranceRoom_EventScript_CheckSpaceWillBeFreedShells::
 	checkitem ITEM_SHOAL_SHELL, 5
 	goto_if_eq VAR_RESULT, TRUE, ShoalCave_LowTideEntranceRoom_EventScript_NoSpaceWillBeFreed
 	return
 
-ShoalCave_LowTideEntranceRoom_EventScript_NoSpaceWillBeFreed:: @ 0x08219F56
+ShoalCave_LowTideEntranceRoom_EventScript_NoSpaceWillBeFreed::
 	setvar VAR_RESULT, 2
 	return
 
-ShoalCave_LowTideEntranceRoom_EventScript_NoRoomForShellBell:: @ 0x08219F5C
+ShoalCave_LowTideEntranceRoom_EventScript_NoRoomForShellBell::
 	msgbox ShoalCave_LowTideEntranceRoom_Text_NoSpaceInYourBag, MSGBOX_DEFAULT
 	release
 	end
 
-ShoalCave_LowTideEntranceRoom_EventScript_NotEnoughShoalSaltOrShells:: @ 0x08219F66
+ShoalCave_LowTideEntranceRoom_EventScript_NotEnoughShoalSaltOrShells::
 	checkitem ITEM_SHOAL_SALT
 	goto_if_eq VAR_RESULT, TRUE, ShoalCave_LowTideEntranceRoom_EventScript_HasSomeShoalSaltOrShell
 	checkitem ITEM_SHOAL_SHELL
@@ -69,17 +67,17 @@ ShoalCave_LowTideEntranceRoom_EventScript_NotEnoughShoalSaltOrShells:: @ 0x08219
 	release
 	end
 
-ShoalCave_LowTideEntranceRoom_EventScript_HasSomeShoalSaltOrShell:: @ 0x08219F90
+ShoalCave_LowTideEntranceRoom_EventScript_HasSomeShoalSaltOrShell::
 	msgbox ShoalCave_LowTideEntranceRoom_Text_BringMe4ShoalSaltAndShells, MSGBOX_DEFAULT
 	release
 	end
 
-ShoalCave_LowTideEntranceRoom_EventScript_DeclineShellBell:: @ 0x08219F9A
+ShoalCave_LowTideEntranceRoom_EventScript_DeclineShellBell::
 	msgbox ShoalCave_LowTideEntranceRoom_Text_WantedToMakeShellBell, MSGBOX_DEFAULT
 	release
 	end
 
-ShoalCave_LowTideEntranceRoom_EventScript_ResetShoalItems:: @ 0x08219FA4
+ShoalCave_LowTideEntranceRoom_EventScript_ResetShoalItems::
 	clearflag FLAG_RECEIVED_SHOAL_SALT_1
 	clearflag FLAG_RECEIVED_SHOAL_SALT_2
 	clearflag FLAG_RECEIVED_SHOAL_SALT_3

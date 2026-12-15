@@ -1,24 +1,22 @@
-@ NewMauville_Inside scripts (JP map g24 m53 @ 0x0821A432)
-
 NewMauville_Inside_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, NewMauville_Inside_OnResume
 	map_script MAP_SCRIPT_ON_TRANSITION, NewMauville_Inside_OnTransition
 	map_script MAP_SCRIPT_ON_LOAD, NewMauville_Inside_OnLoad
 	.byte 0
 
-NewMauville_Inside_OnResume:: @ 0x0821A442
+NewMauville_Inside_OnResume:
 	call_if_eq VAR_TEMP_1, 1, NewMauville_Inside_EventScript_SetBarrierStateBlueButton
 	call_if_eq VAR_TEMP_2, 1, NewMauville_Inside_EventScript_SetBarrierStateGreenButton
 	call_if_set FLAG_SYS_CTRL_OBJ_DELETE, NewMauville_Inside_EventScript_TryRemoveVoltorb
 	end
 
-NewMauville_Inside_EventScript_TryRemoveVoltorb:: @ 0x0821A462
+NewMauville_Inside_EventScript_TryRemoveVoltorb::
 	specialvar VAR_RESULT, GetBattleOutcome
 	goto_if_ne VAR_RESULT, B_OUTCOME_CAUGHT, Common_EventScript_NopReturn
 	removeobject VAR_LAST_TALKED
 	return
 
-NewMauville_Inside_OnTransition:: @ 0x0821A476
+NewMauville_Inside_OnTransition:
 	setvar VAR_TEMP_1, 0
 	setvar VAR_TEMP_2, 0
 	call_if_unset FLAG_DEFEATED_VOLTORB_1_NEW_MAUVILLE, NewMauville_Inside_EventScript_ShowVoltorb1
@@ -26,23 +24,23 @@ NewMauville_Inside_OnTransition:: @ 0x0821A476
 	call_if_unset FLAG_DEFEATED_VOLTORB_3_NEW_MAUVILLE, NewMauville_Inside_EventScript_ShowVoltorb3
 	end
 
-NewMauville_Inside_EventScript_ShowVoltorb1:: @ 0x0821A49C
+NewMauville_Inside_EventScript_ShowVoltorb1::
 	clearflag FLAG_HIDE_NEW_MAUVILLE_VOLTORB_1
 	return
 
-NewMauville_Inside_EventScript_ShowVoltorb2:: @ 0x0821A4A0
+NewMauville_Inside_EventScript_ShowVoltorb2::
 	clearflag FLAG_HIDE_NEW_MAUVILLE_VOLTORB_2
 	return
 
-NewMauville_Inside_EventScript_ShowVoltorb3:: @ 0x0821A4A4
+NewMauville_Inside_EventScript_ShowVoltorb3::
 	clearflag FLAG_HIDE_NEW_MAUVILLE_VOLTORB_3
 	return
 
-NewMauville_Inside_OnLoad:: @ 0x0821A4A8
+NewMauville_Inside_OnLoad:
 	call_if_eq VAR_NEW_MAUVILLE_STATE, 2, NewMauville_Inside_EventScript_SetGeneratorOffMetatiles
 	end
 
-NewMauville_Inside_EventScript_BlueButton:: @ 0x0821A4B4
+NewMauville_Inside_EventScript_BlueButton::
 	lockall
 	setvar VAR_TEMP_1, 1
 	setvar VAR_TEMP_2, 0
@@ -52,7 +50,7 @@ NewMauville_Inside_EventScript_BlueButton:: @ 0x0821A4B4
 	releaseall
 	end
 
-NewMauville_Inside_EventScript_GreenButton:: @ 0x0821A4CC
+NewMauville_Inside_EventScript_GreenButton::
 	lockall
 	setvar VAR_TEMP_1, 0
 	setvar VAR_TEMP_2, 1
@@ -62,7 +60,7 @@ NewMauville_Inside_EventScript_GreenButton:: @ 0x0821A4CC
 	releaseall
 	end
 
-NewMauville_Inside_EventScript_SetBarrierStateBlueButton:: @ 0x0821A4E4
+NewMauville_Inside_EventScript_SetBarrierStateBlueButton::
 	setmetatile 23, 34, METATILE_BikeShop_Barrier_Hidden_Top, TRUE
 	setmetatile 23, 35, METATILE_BikeShop_Barrier_Hidden_Bottom, TRUE
 	setmetatile 23, 36, METATILE_BikeShop_Floor_Shadow_Top, FALSE
@@ -102,7 +100,7 @@ NewMauville_Inside_EventScript_SetBarrierStateBlueButton:: @ 0x0821A4E4
 	setmetatile 18, 36, METATILE_BikeShop_Button_Green, FALSE
 	return
 
-NewMauville_Inside_EventScript_SetBarrierStateGreenButton:: @ 0x0821A632
+NewMauville_Inside_EventScript_SetBarrierStateGreenButton::
 	setmetatile 23, 34, METATILE_BikeShop_Barrier_Blue_Top, TRUE
 	setmetatile 23, 35, METATILE_BikeShop_Barrier_Blue_TopMid, TRUE
 	setmetatile 23, 36, METATILE_BikeShop_Barrier_Blue_BottomMid, TRUE
@@ -142,7 +140,7 @@ NewMauville_Inside_EventScript_SetBarrierStateGreenButton:: @ 0x0821A632
 	setmetatile 30, 38, METATILE_BikeShop_Button_Blue, FALSE
 	return
 
-NewMauville_Inside_EventScript_RedButton:: @ 0x0821A780
+NewMauville_Inside_EventScript_RedButton::
 	lockall
 	msgbox NewMauville_Inside_Text_SteppedOnSwitchGeneratorStopped, MSGBOX_DEFAULT
 	call NewMauville_Inside_EventScript_SetGeneratorOffMetatiles
@@ -150,7 +148,7 @@ NewMauville_Inside_EventScript_RedButton:: @ 0x0821A780
 	releaseall
 	end
 
-NewMauville_Inside_EventScript_SetGeneratorOffMetatiles:: @ 0x0821A795
+NewMauville_Inside_EventScript_SetGeneratorOffMetatiles::
 	setmetatile 33, 6, METATILE_BikeShop_Button_Pressed, FALSE
 	setmetatile 32, 2, METATILE_BikeShop_Generator_Off_Tile0, TRUE
 	setmetatile 33, 2, METATILE_BikeShop_Generator_Off_Tile1, TRUE
@@ -163,19 +161,19 @@ NewMauville_Inside_EventScript_SetGeneratorOffMetatiles:: @ 0x0821A795
 	special DrawWholeMapView
 	return
 
-NewMauville_Inside_EventScript_Generator:: @ 0x0821A7EA
+NewMauville_Inside_EventScript_Generator::
 	lockall
 	goto_if_eq VAR_NEW_MAUVILLE_STATE, 2, NewMauville_Inside_EventScript_GeneratorOff
 	msgbox NewMauville_Inside_Text_GeneratorRadiatingHeat, MSGBOX_DEFAULT
 	releaseall
 	end
 
-NewMauville_Inside_EventScript_GeneratorOff:: @ 0x0821A800
+NewMauville_Inside_EventScript_GeneratorOff::
 	msgbox NewMauville_Inside_Text_GeneratorQuietedDown, MSGBOX_DEFAULT
 	releaseall
 	end
 
-NewMauville_Inside_EventScript_Voltorb1:: @ 0x0821A80A
+NewMauville_Inside_EventScript_Voltorb1::
 	lock
 	faceplayer
 	setwildbattle SPECIES_VOLTORB, 25
@@ -194,12 +192,12 @@ NewMauville_Inside_EventScript_Voltorb1:: @ 0x0821A80A
 	release
 	end
 
-NewMauville_Inside_EventScript_DefeatedVoltorb1:: @ 0x0821A84E
+NewMauville_Inside_EventScript_DefeatedVoltorb1::
 	setflag FLAG_DEFEATED_VOLTORB_1_NEW_MAUVILLE
 	goto Common_EventScript_RemoveStaticPokemon
 	end
 
-NewMauville_Inside_EventScript_Voltorb2:: @ 0x0821A857
+NewMauville_Inside_EventScript_Voltorb2::
 	lock
 	faceplayer
 	setwildbattle SPECIES_VOLTORB, 25
@@ -218,12 +216,12 @@ NewMauville_Inside_EventScript_Voltorb2:: @ 0x0821A857
 	release
 	end
 
-NewMauville_Inside_EventScript_DefeatedVoltorb2:: @ 0x0821A89B
+NewMauville_Inside_EventScript_DefeatedVoltorb2::
 	setflag FLAG_DEFEATED_VOLTORB_2_NEW_MAUVILLE
 	goto Common_EventScript_RemoveStaticPokemon
 	end
 
-NewMauville_Inside_EventScript_Voltorb3:: @ 0x0821A8A4
+NewMauville_Inside_EventScript_Voltorb3::
 	lock
 	faceplayer
 	setwildbattle SPECIES_VOLTORB, 25
@@ -242,20 +240,20 @@ NewMauville_Inside_EventScript_Voltorb3:: @ 0x0821A8A4
 	release
 	end
 
-NewMauville_Inside_EventScript_DefeatedVoltorb3:: @ 0x0821A8E8
+NewMauville_Inside_EventScript_DefeatedVoltorb3::
 	setflag FLAG_DEFEATED_VOLTORB_3_NEW_MAUVILLE
 	goto Common_EventScript_RemoveStaticPokemon
 	end
 
-NewMauville_Inside_Text_GeneratorRadiatingHeat: @ 0x0821A8F1
+NewMauville_Inside_Text_GeneratorRadiatingHeat:
 	.string "はつでんそうちに　ちかづいた　だけで\n"
 	.string "ねっきが　つたわってくる！\p"
 	.string "はやく　とめたほうが　よさそうだ$"
 
-NewMauville_Inside_Text_GeneratorQuietedDown: @ 0x0821A923
+NewMauville_Inside_Text_GeneratorQuietedDown:
 	.string "はつでんそうちは　しずかに　なった$"
 
-NewMauville_Inside_Text_SteppedOnSwitchGeneratorStopped: @ 0x0821A935
+NewMauville_Inside_Text_SteppedOnSwitchGeneratorStopped:
 	.string "{PLAYER}は\n"
 	.string "スイッチを　ふんだ！\p"
 	.string "⋯⋯ポチッとな！\p"

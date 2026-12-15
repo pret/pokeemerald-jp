@@ -1,18 +1,16 @@
-@ AbandonedShip_Rooms_1F scripts (JP map g24 m56 @ 0x0821A9FD)
-
 AbandonedShip_Rooms_1F_MapScripts::
 	.byte 0
 
-AbandonedShip_Rooms_1F_EventScript_Gentleman:: @ 0x0821A9FE
+AbandonedShip_Rooms_1F_EventScript_Gentleman::
 	msgbox AbandonedShip_Rooms_1F_Text_TakingALookAround, MSGBOX_NPC
 	end
 
-AbandonedShip_Rooms_1F_EventScript_Demetrius:: @ 0x0821AA07
+AbandonedShip_Rooms_1F_EventScript_Demetrius::
 	trainerbattle_single TRAINER_DEMETRIUS, AbandonedShip_Rooms_1F_Text_DemetriusIntro, AbandonedShip_Rooms_1F_Text_DemetriusDefeat
 	msgbox AbandonedShip_Rooms_1F_Text_DemetriusPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-AbandonedShip_Rooms_1F_EventScript_Thalia:: @ 0x0821AA1E
+AbandonedShip_Rooms_1F_EventScript_Thalia::
 	trainerbattle_single TRAINER_THALIA_1, AbandonedShip_Rooms_1F_Text_ThaliaIntro, AbandonedShip_Rooms_1F_Text_ThaliaDefeat, AbandonedShip_Rooms_1F_EventScript_RegisterThalia
 	specialvar VAR_RESULT, ShouldTryRematchBattle
 	goto_if_eq VAR_RESULT, TRUE, AbandonedShip_Rooms_1F_EventScript_ThaliaRematch
@@ -20,7 +18,7 @@ AbandonedShip_Rooms_1F_EventScript_Thalia:: @ 0x0821AA1E
 	release
 	end
 
-AbandonedShip_Rooms_1F_EventScript_RegisterThalia:: @ 0x0821AA4A
+AbandonedShip_Rooms_1F_EventScript_RegisterThalia::
 	special PlayerFaceTrainerAfterBattle
 	waitmovement 0
 	msgbox AbandonedShip_Rooms_1F_Text_ThaliaRegister, MSGBOX_DEFAULT
@@ -28,55 +26,55 @@ AbandonedShip_Rooms_1F_EventScript_RegisterThalia:: @ 0x0821AA4A
 	release
 	end
 
-AbandonedShip_Rooms_1F_EventScript_ThaliaRematch:: @ 0x0821AA69
+AbandonedShip_Rooms_1F_EventScript_ThaliaRematch::
 	trainerbattle_rematch TRAINER_THALIA_1, AbandonedShip_Rooms_1F_Text_ThaliaRematchIntro, AbandonedShip_Rooms_1F_Text_ThaliaRematchDefeat
 	msgbox AbandonedShip_Rooms_1F_Text_ThaliaPostRematch, MSGBOX_AUTOCLOSE
 	end
 
-AbandonedShip_Rooms_1F_Text_TakingALookAround: @ 0x0821AA80
+AbandonedShip_Rooms_1F_Text_TakingALookAround:
 	.string "こういった　ふねは　めずらしいので\n"
 	.string "けんがく　しておるのですよ\p"
 	.string "フムフム⋯⋯\n"
 	.string "ほかにも　へやが　ありそうですな$"
 
-AbandonedShip_Rooms_1F_Text_ThaliaIntro: @ 0x0821AAB8
+AbandonedShip_Rooms_1F_Text_ThaliaIntro:
 	.string "あら　こんな　ところまで　きて\n"
 	.string "キミも　ものずきね！$"
 
-AbandonedShip_Rooms_1F_Text_ThaliaDefeat: @ 0x0821AAD3
+AbandonedShip_Rooms_1F_Text_ThaliaDefeat:
 	.string "ものずき　だけじゃ　なくて\n"
 	.string "つよいのか⋯⋯$"
 
-AbandonedShip_Rooms_1F_Text_ThaliaPostBattle: @ 0x0821AAE9
+AbandonedShip_Rooms_1F_Text_ThaliaPostBattle:
 	.string "となりのへやの　おじさん\n"
 	.string "けんがく　だなんて　あやしいわ\p"
 	.string "わたしに　きが　あるんじゃない　かしら$"
 
-AbandonedShip_Rooms_1F_Text_ThaliaRegister: @ 0x0821AB1A
+AbandonedShip_Rooms_1F_Text_ThaliaRegister:
 	.string "つよい　トレーナーの　キミを\n"
 	.string "きねんに　とうろく　させて　ちょうだいね！$"
 
-AbandonedShip_Rooms_1F_Text_ThaliaRematchIntro: @ 0x0821AB3F
+AbandonedShip_Rooms_1F_Text_ThaliaRematchIntro:
 	.string "こんな　ところまで　なんども　きて\n"
 	.string "ほんとに　ものずきね　キミって！$"
 
-AbandonedShip_Rooms_1F_Text_ThaliaRematchDefeat: @ 0x0821AB62
+AbandonedShip_Rooms_1F_Text_ThaliaRematchDefeat:
 	.string "ちょっと　つよすぎない？$"
 
-AbandonedShip_Rooms_1F_Text_ThaliaPostRematch: @ 0x0821AB6F
+AbandonedShip_Rooms_1F_Text_ThaliaPostRematch:
 	.string "あの　おじさん　ぜったい\n"
 	.string "わたしの　ことを　みているのよ！\l"
 	.string "わざとらしすぎるわ！$"
 
-AbandonedShip_Rooms_1F_Text_DemetriusIntro: @ 0x0821AB98
+AbandonedShip_Rooms_1F_Text_DemetriusIntro:
 	.string "わーっ！\n"
 	.string "みつかった⋯⋯　って　あれ？$"
 
-AbandonedShip_Rooms_1F_Text_DemetriusDefeat: @ 0x0821ABAC
+AbandonedShip_Rooms_1F_Text_DemetriusDefeat:
 	.string "なんだ\n"
 	.string "かあちゃん　じゃ　なかったのか$"
 
-AbandonedShip_Rooms_1F_Text_DemetriusPostBattle: @ 0x0821ABC0
+AbandonedShip_Rooms_1F_Text_DemetriusPostBattle:
 	.string "かあちゃんに　しかられて\n"
 	.string "ここまで　にげて　きたんだ\l"
 	.string "ボクが　ここに　いるのは　ないしょだぞ！$"

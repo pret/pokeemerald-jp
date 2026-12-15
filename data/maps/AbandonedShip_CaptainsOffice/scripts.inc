@@ -1,9 +1,7 @@
-@ AbandonedShip_CaptainsOffice scripts (JP map g24 m63 @ 0x0821B22D)
-
 AbandonedShip_CaptainsOffice_MapScripts::
 	.byte 0
 
-AbandonedShip_CaptainsOffice_EventScript_CaptSternAide:: @ 0x0821B22E
+AbandonedShip_CaptainsOffice_EventScript_CaptSternAide::
 	lock
 	faceplayer
 	goto_if_set FLAG_EXCHANGED_SCANNER, AbandonedShip_CaptainsOffice_EventScript_ThisIsSSCactus
@@ -14,30 +12,30 @@ AbandonedShip_CaptainsOffice_EventScript_CaptSternAide:: @ 0x0821B22E
 	release
 	end
 
-AbandonedShip_CaptainsOffice_EventScript_CanYouDeliverScanner:: @ 0x0821B25C
+AbandonedShip_CaptainsOffice_EventScript_CanYouDeliverScanner::
 	msgbox AbandonedShip_CaptainsOffice_Text_OhCanYouDeliverScanner, MSGBOX_DEFAULT
 	release
 	end
 
-AbandonedShip_CaptainsOffice_EventScript_ThisIsSSCactus:: @ 0x0821B266
+AbandonedShip_CaptainsOffice_EventScript_ThisIsSSCactus::
 	msgbox AbandonedShip_CaptainsOffice_Text_ThisIsSSCactus, MSGBOX_DEFAULT
 	release
 	end
 
-AbandonedShip_CaptainsOffice_Text_NoSuccessFindingScanner: @ 0x0821B270
+AbandonedShip_CaptainsOffice_Text_NoSuccessFindingScanner:
 	.string "クスノキ　かんちょうに　たのまれてね\n"
 	.string "このふねの　ちょうさを　しているんだ\p"
 	.string "ついでに　たんちきを　さがしてきて\n"
 	.string "ほしいって　いわれたんだけど\l"
 	.string "みあたらないなあ⋯⋯$"
 
-AbandonedShip_CaptainsOffice_Text_OhCanYouDeliverScanner: @ 0x0821B2C2
+AbandonedShip_CaptainsOffice_Text_OhCanYouDeliverScanner:
 	.string "あ！　たんちき　じゃないか！\p"
 	.string "⋯⋯よかったら　それ\n"
 	.string "クスノキ　かんちょうに\l"
 	.string "わたしてきて　くれないかなあ\p"
 	.string "もうすこし　このふね　しらべたいんだ$"
 
-AbandonedShip_CaptainsOffice_Text_ThisIsSSCactus: @ 0x0821B30A
+AbandonedShip_CaptainsOffice_Text_ThisIsSSCactus:
 	.string "この　ふねは　カクタスごうと　いってね\n"
 	.string "ちょいと　むかしの　ふね　らしいんだ$"

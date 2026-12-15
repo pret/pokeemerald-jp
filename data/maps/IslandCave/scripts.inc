@@ -1,26 +1,24 @@
-@ IslandCave scripts (JP map g24 m67 @ 0x0821B76F)
-
 IslandCave_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, IslandCave_OnResume
 	map_script MAP_SCRIPT_ON_LOAD, IslandCave_OnLoad
 	map_script MAP_SCRIPT_ON_TRANSITION, IslandCave_OnTransition
 	.byte 0
 
-IslandCave_OnResume: @ 0x0821B77F
+IslandCave_OnResume:
 	call_if_set FLAG_SYS_CTRL_OBJ_DELETE, IslandCave_EventScript_TryRemoveRegice
 	end
 
-IslandCave_EventScript_TryRemoveRegice:: @ 0x0821B789
+IslandCave_EventScript_TryRemoveRegice::
 	specialvar VAR_RESULT, GetBattleOutcome
 	goto_if_ne VAR_RESULT, B_OUTCOME_CAUGHT, Common_EventScript_NopReturn
 	removeobject VAR_LAST_TALKED
 	return
 
-IslandCave_OnLoad: @ 0x0821B79D
+IslandCave_OnLoad:
 	call_if_unset FLAG_SYS_BRAILLE_REGICE_COMPLETED, IslandCave_EventScript_HideRegiEntrance
 	end
 
-IslandCave_EventScript_HideRegiEntrance:: @ 0x0821B7A7
+IslandCave_EventScript_HideRegiEntrance::
 	setmetatile 7, 19, METATILE_Cave_EntranceCover, TRUE
 	setmetatile 8, 19, METATILE_Cave_EntranceCover, TRUE
 	setmetatile 9, 19, METATILE_Cave_EntranceCover, TRUE
@@ -29,17 +27,17 @@ IslandCave_EventScript_HideRegiEntrance:: @ 0x0821B7A7
 	setmetatile 9, 20, METATILE_Cave_SealedChamberBraille_Mid, TRUE
 	return
 
-IslandCave_OnTransition: @ 0x0821B7DE
+IslandCave_OnTransition:
 	setflag FLAG_LANDMARK_ISLAND_CAVE
 	call IslandCave_EventScript_ClearSteps
 	call_if_unset FLAG_DEFEATED_REGICE, IslandCave_EventScript_ShowRegice
 	end
 
-IslandCave_EventScript_ShowRegice:: @ 0x0821B7F0
+IslandCave_EventScript_ShowRegice::
 	clearflag FLAG_HIDE_REGICE
 	return
 
-IslandCave_EventScript_OpenRegiEntrance:: @ 0x0821B7F4
+IslandCave_EventScript_OpenRegiEntrance::
 	setmetatile 7, 19, METATILE_Cave_SealedChamberEntrance_TopLeft, TRUE
 	setmetatile 8, 19, METATILE_Cave_SealedChamberEntrance_TopMid, TRUE
 	setmetatile 9, 19, METATILE_Cave_SealedChamberEntrance_TopRight, TRUE
@@ -51,7 +49,7 @@ IslandCave_EventScript_OpenRegiEntrance:: @ 0x0821B7F4
 	setflag FLAG_SYS_BRAILLE_REGICE_COMPLETED
 	end
 
-IslandCave_EventScript_CaveEntranceMiddle:: @ 0x0821B834
+IslandCave_EventScript_CaveEntranceMiddle::
 	lockall
 	call_if_set FLAG_TEMP_REGICE_PUZZLE_FAILED, IslandCave_EventScript_ClearSteps
 	goto_if_set FLAG_SYS_BRAILLE_REGICE_COMPLETED, IslandCave_EventScript_BigHoleInWall
@@ -61,12 +59,12 @@ IslandCave_EventScript_CaveEntranceMiddle:: @ 0x0821B834
 	goto IslandCave_EventScript_CloseBrailleMsg
 	end
 
-IslandCave_EventScript_BigHoleInWall:: @ 0x0821B858
+IslandCave_EventScript_BigHoleInWall::
 	msgbox gText_BigHoleInTheWall, MSGBOX_DEFAULT
 	releaseall
 	end
 
-IslandCave_EventScript_CaveEntranceSide:: @ 0x0821B862
+IslandCave_EventScript_CaveEntranceSide::
 	lockall
 	call_if_set FLAG_TEMP_REGICE_PUZZLE_FAILED, IslandCave_EventScript_ClearSteps
 	braillemessage IslandCave_Braille_RunLapAroundWall
@@ -76,20 +74,20 @@ IslandCave_EventScript_CaveEntranceSide:: @ 0x0821B862
 	goto IslandCave_EventScript_CloseBrailleMsg
 	end
 
-IslandCave_EventScript_CloseBrailleMsg:: @ 0x0821B886
+IslandCave_EventScript_CloseBrailleMsg::
 	waitbuttonpress
 	closebraillemessage
 	releaseall
 	end
 
-IslandCave_EventScript_ClearSteps:: @ 0x0821B88A
+IslandCave_EventScript_ClearSteps::
 	setvar VAR_REGICE_STEPS_1, 0
 	setvar VAR_REGICE_STEPS_2, 0
 	setvar VAR_REGICE_STEPS_3, 0
 	clearflag FLAG_TEMP_REGICE_PUZZLE_FAILED
 	return
 
-IslandCave_EventScript_Regice:: @ 0x0821B89D
+IslandCave_EventScript_Regice::
 	lock
 	faceplayer
 	waitse
@@ -108,12 +106,12 @@ IslandCave_EventScript_Regice:: @ 0x0821B89D
 	release
 	end
 
-IslandCave_EventScript_DefeatedRegice:: @ 0x0821B8E4
+IslandCave_EventScript_DefeatedRegice::
 	setflag FLAG_DEFEATED_REGICE
 	goto Common_EventScript_RemoveStaticPokemon
 	end
 
-IslandCave_EventScript_RanFromRegice:: @ 0x0821B8ED
+IslandCave_EventScript_RanFromRegice::
 	setvar VAR_0x8004, SPECIES_REGICE
 	goto Common_EventScript_LegendaryFlewAway
 	end

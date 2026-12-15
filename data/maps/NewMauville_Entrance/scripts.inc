@@ -1,15 +1,13 @@
-@ NewMauville_Entrance scripts (JP map g24 m52 @ 0x0821A326)
-
 NewMauville_Entrance_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, NewMauville_Entrance_OnLoad
 	map_script MAP_SCRIPT_ON_TRANSITION, NewMauville_Entrance_OnTransition
 	.byte 0
 
-NewMauville_Entrance_OnLoad:: @ 0x0821A331
+NewMauville_Entrance_OnLoad:
 	call_if_eq VAR_NEW_MAUVILLE_STATE, 0, NewMauville_Entrance_EventScript_CloseDoor
 	end
 
-NewMauville_Entrance_EventScript_CloseDoor:: @ 0x0821A33D
+NewMauville_Entrance_EventScript_CloseDoor::
 	setmetatile 3, 0, METATILE_Facility_NewMauvilleDoor_Closed_Tile0, TRUE
 	setmetatile 4, 0, METATILE_Facility_NewMauvilleDoor_Closed_Tile1, TRUE
 	setmetatile 5, 0, METATILE_Facility_NewMauvilleDoor_Closed_Tile2, TRUE
@@ -18,11 +16,11 @@ NewMauville_Entrance_EventScript_CloseDoor:: @ 0x0821A33D
 	setmetatile 5, 1, METATILE_Facility_NewMauvilleDoor_Closed_Tile5, TRUE
 	return
 
-NewMauville_Entrance_OnTransition:: @ 0x0821A374
+NewMauville_Entrance_OnTransition:
 	setflag FLAG_LANDMARK_NEW_MAUVILLE
 	end
 
-NewMauville_Entrance_EventScript_Door:: @ 0x0821A378
+NewMauville_Entrance_EventScript_Door::
 	lockall
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterUp
 	msgbox NewMauville_Entrance_Text_DoorIsLocked, MSGBOX_DEFAULT
@@ -43,17 +41,17 @@ NewMauville_Entrance_EventScript_Door:: @ 0x0821A378
 	releaseall
 	end
 
-NewMauville_Entrance_EventScript_DontOpenDoor:: @ 0x0821A3F9
+NewMauville_Entrance_EventScript_DontOpenDoor::
 	releaseall
 	end
 
-NewMauville_Entrance_Text_DoorIsLocked: @ 0x0821A3FB
+NewMauville_Entrance_Text_DoorIsLocked:
 	.string "とびらは　しまっている$"
 
-NewMauville_Entrance_Text_UseBasementKey: @ 0x0821A407
+NewMauville_Entrance_Text_UseBasementKey:
 	.string "ちかのカギを　つかいますか？$"
 
-NewMauville_Entrance_Text_UsedBasementKey: @ 0x0821A416
+NewMauville_Entrance_Text_UsedBasementKey:
 	.string "{PLAYER}は\n"
 	.string "ちかのカギを　つかった！\p"
 	.string "とびらは　ひらいた！$"

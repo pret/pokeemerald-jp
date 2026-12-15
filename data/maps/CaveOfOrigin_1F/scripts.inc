@@ -1,5 +1,3 @@
-@ CaveOfOrigin_1F scripts (JP map g24 m38 @ 0x082190BE)
-
 CaveOfOrigin_1F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, CaveOfOrigin_1F_OnTransition
 	.byte 0

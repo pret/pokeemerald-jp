@@ -1,9 +1,7 @@
-@ CaveOfOrigin_B1F scripts (JP map g24 m42 @ 0x082190FE)
-
 CaveOfOrigin_B1F_MapScripts::
 	.byte 0
 
-CaveOfOrigin_B1F_EventScript_Wallace:: @ 0x082190FF
+CaveOfOrigin_B1F_EventScript_Wallace::
 	lock
 	faceplayer
 	msgbox CaveOfOrigin_B1F_Text_WallaceStory, MSGBOX_DEFAULT
@@ -19,7 +17,7 @@ CaveOfOrigin_B1F_EventScript_Wallace:: @ 0x082190FF
 	waitmessage
 	goto CaveOfOrigin_B1F_EventScript_WheresRayquaza
 
-CaveOfOrigin_B1F_EventScript_WheresRayquaza:: @ 0x08219146
+CaveOfOrigin_B1F_EventScript_WheresRayquaza::
 	multichoice 0, 0, MULTI_WHERES_RAYQUAZA, FALSE
 	switch VAR_RESULT
 	case 0, CaveOfOrigin_B1F_EventScript_AtCaveOfOrigin
@@ -29,22 +27,22 @@ CaveOfOrigin_B1F_EventScript_WheresRayquaza:: @ 0x08219146
 	goto CaveOfOrigin_B1F_EventScript_DontRemember
 	end
 
-CaveOfOrigin_B1F_EventScript_AtCaveOfOrigin:: @ 0x08219182
+CaveOfOrigin_B1F_EventScript_AtCaveOfOrigin::
 	message CaveOfOrigin_B1F_Text_ButWereInCaveOfOrigin
 	waitmessage
 	goto CaveOfOrigin_B1F_EventScript_WheresRayquaza
 
-CaveOfOrigin_B1F_EventScript_AtMtPyre:: @ 0x0821918D
+CaveOfOrigin_B1F_EventScript_AtMtPyre::
 	message CaveOfOrigin_B1F_Text_OldLadyDidntMentionThat
 	waitmessage
 	goto CaveOfOrigin_B1F_EventScript_WheresRayquaza
 
-CaveOfOrigin_B1F_EventScript_DontRemember:: @ 0x08219198
+CaveOfOrigin_B1F_EventScript_DontRemember::
 	message CaveOfOrigin_B1F_Text_CantYouRememberSomehow
 	waitmessage
 	goto CaveOfOrigin_B1F_EventScript_WheresRayquaza
 
-CaveOfOrigin_B1F_EventScript_AtSkyPillar:: @ 0x082191A3
+CaveOfOrigin_B1F_EventScript_AtSkyPillar::
 	msgbox CaveOfOrigin_B1F_Text_WellHeadToSkyPillar, MSGBOX_DEFAULT
 	closemessage
 	playse SE_EXIT
@@ -57,7 +55,7 @@ CaveOfOrigin_B1F_EventScript_AtSkyPillar:: @ 0x082191A3
 	release
 	end
 
-CaveOfOrigin_B1F_Text_WallaceStory: @ 0x082191C4
+CaveOfOrigin_B1F_Text_WallaceStory:
 	.string "そうか　きみが　{PLAYER}{KUN}⋯⋯\n"
 	.string "きみの　かつやくは　きいているよ\p"
 	.string "わたしの　なまえは　ミクリ\n"
@@ -81,20 +79,20 @@ CaveOfOrigin_B1F_Text_WallaceStory: @ 0x082191C4
 	.string "だが　レックウザが　どこに　いるかは\n"
 	.string "わたしにも　わからない⋯⋯$"
 
-CaveOfOrigin_B1F_Text_WhereIsRayquaza: @ 0x0821931C
+CaveOfOrigin_B1F_Text_WhereIsRayquaza:
 	.string "ミクリ“{PLAYER}{KUN}　ひょっとして\n"
 	.string "きみは　レックウザが　どこに　いるか\l"
 	.string "しっているのかい？\p"
 	.string "よかったら　おしえて　くれないか⋯⋯$"
 
-CaveOfOrigin_B1F_Text_ButWereInCaveOfOrigin: @ 0x0821935C
+CaveOfOrigin_B1F_Text_ButWereInCaveOfOrigin:
 	.string "ミクリ“めざめのほこらか⋯⋯\p"
 	.string "って　それは　ここのこと　じゃないか\n"
 	.string "たのむよ　しっかり　してくれ！\p"
 	.string "レックウザが　どこに　いるか\n"
 	.string "もういちど　かんがえて　みてくれ⋯⋯$"
 
-CaveOfOrigin_B1F_Text_OldLadyDidntMentionThat: @ 0x082193B0
+CaveOfOrigin_B1F_Text_OldLadyDidntMentionThat:
 	.string "ミクリ“おくりびやまか⋯⋯\p"
 	.string "しかし　このまえ　オババさまに\n"
 	.string "あったときは　なにも　いってなかった\p"
@@ -103,13 +101,13 @@ CaveOfOrigin_B1F_Text_OldLadyDidntMentionThat: @ 0x082193B0
 	.string "{PLAYER}{KUN}　もういちど\n"
 	.string "よく　かんがえて　くれないか⋯⋯$"
 
-CaveOfOrigin_B1F_Text_CantYouRememberSomehow: @ 0x0821941A
+CaveOfOrigin_B1F_Text_CantYouRememberSomehow:
 	.string "ミクリ“えっ　おぼえてない　って！？\n"
 	.string "うーん　それは　こまったな⋯⋯\p"
 	.string "なんとか\n"
 	.string "おもいだして　もらえない　だろうか⋯⋯$"
 
-CaveOfOrigin_B1F_Text_WellHeadToSkyPillar: @ 0x08219456
+CaveOfOrigin_B1F_Text_WellHeadToSkyPillar:
 	.string "ミクリ“そらのはしら⋯⋯？\p"
 	.string "そうか！　そらのはしら　だったか！\p"
 	.string "よし　{PLAYER}{KUN}\n"

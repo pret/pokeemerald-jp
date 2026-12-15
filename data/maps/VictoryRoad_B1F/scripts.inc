@@ -1,87 +1,85 @@
-@ VictoryRoad_B1F scripts (JP map g24 m44 @ 0x0821996E)
-
 VictoryRoad_B1F_MapScripts::
 	.byte 0
 
-VictoryRoad_B1F_EventScript_Samuel:: @ 0x0821996F
+VictoryRoad_B1F_EventScript_Samuel::
 	trainerbattle_single TRAINER_SAMUEL, VictoryRoad_B1F_Text_SamuelIntro, VictoryRoad_B1F_Text_SamuelDefeat
 	msgbox VictoryRoad_B1F_Text_SamuelPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-VictoryRoad_B1F_EventScript_Shannon:: @ 0x08219986
+VictoryRoad_B1F_EventScript_Shannon::
 	trainerbattle_single TRAINER_SHANNON, VictoryRoad_B1F_Text_ShannonIntro, VictoryRoad_B1F_Text_ShannonDefeat
 	msgbox VictoryRoad_B1F_Text_ShannonPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-VictoryRoad_B1F_EventScript_Michelle:: @ 0x0821999D
+VictoryRoad_B1F_EventScript_Michelle::
 	trainerbattle_single TRAINER_MICHELLE, VictoryRoad_B1F_Text_MichelleIntro, VictoryRoad_B1F_Text_MichelleDefeat
 	msgbox VictoryRoad_B1F_Text_MichellePostBattle, MSGBOX_AUTOCLOSE
 	end
 
-VictoryRoad_B1F_EventScript_Mitchell:: @ 0x082199B4
+VictoryRoad_B1F_EventScript_Mitchell::
 	trainerbattle_single TRAINER_MITCHELL, VictoryRoad_B1F_Text_MitchellIntro, VictoryRoad_B1F_Text_MitchellDefeat
 	msgbox VictoryRoad_B1F_Text_MitchellPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-VictoryRoad_B1F_EventScript_Halle:: @ 0x082199CB
+VictoryRoad_B1F_EventScript_Halle::
 	trainerbattle_single TRAINER_HALLE, VictoryRoad_B1F_Text_HalleIntro, VictoryRoad_B1F_Text_HalleDefeat
 	msgbox VictoryRoad_B1F_Text_HallePostBattle, MSGBOX_AUTOCLOSE
 	end
 
-VictoryRoad_B1F_Text_SamuelIntro: @ 0x082199E2
+VictoryRoad_B1F_Text_SamuelIntro:
 	.string "ポケモンリーグに　ちかづいていると　おもうと\n"
 	.string "なんだか　ドキドキ　してきたよ⋯⋯$"
 
-VictoryRoad_B1F_Text_SamuelDefeat: @ 0x08219A0B
+VictoryRoad_B1F_Text_SamuelDefeat:
 	.string "なにも　できなかった⋯⋯$"
 
-VictoryRoad_B1F_Text_SamuelPostBattle: @ 0x08219A18
+VictoryRoad_B1F_Text_SamuelPostBattle:
 	.string "ポケモンリーグが　とおのいたよ⋯⋯\n"
 	.string "なんだか　がっかり　するな⋯⋯$"
 
-VictoryRoad_B1F_Text_ShannonIntro: @ 0x08219A3A
+VictoryRoad_B1F_Text_ShannonIntro:
 	.string "ポケモンリーグで　かちぬくには\n"
 	.string "ポケモンへの　しんらいが　ひつよう　なの$"
 
-VictoryRoad_B1F_Text_ShannonDefeat: @ 0x08219A5F
+VictoryRoad_B1F_Text_ShannonDefeat:
 	.string "しんらい　かんけい　バッチリね！$"
 
-VictoryRoad_B1F_Text_ShannonPostBattle: @ 0x08219A70
+VictoryRoad_B1F_Text_ShannonPostBattle:
 	.string "いつも　いっしょに　いることで\n"
 	.string "ポケモンと　トレーナーとの　あいだに\l"
 	.string "しんらい　かんけいが　できるの$"
 
-VictoryRoad_B1F_Text_MichelleIntro: @ 0x08219AA3
+VictoryRoad_B1F_Text_MichelleIntro:
 	.string "ここは　ゴール　じゃないの\n"
 	.string "ポケモンリーグへの　つうかてん　よ！$"
 
-VictoryRoad_B1F_Text_MichelleDefeat: @ 0x08219AC4
+VictoryRoad_B1F_Text_MichelleDefeat:
 	.string "その　ちょうし！$"
 
-VictoryRoad_B1F_Text_MichellePostBattle: @ 0x08219ACD
+VictoryRoad_B1F_Text_MichellePostBattle:
 	.string "あなたなら　だいじょうぶよ　きっと！\n"
 	.string "ポケモンも　やるき　まんまん　だしね！$"
 
-VictoryRoad_B1F_Text_MitchellIntro: @ 0x08219AF4
+VictoryRoad_B1F_Text_MitchellIntro:
 	.string "わたしの　ポケモンは　すばらしいですよ！$"
 
-VictoryRoad_B1F_Text_MitchellDefeat: @ 0x08219B09
+VictoryRoad_B1F_Text_MitchellDefeat:
 	.string "あなた　みたいな　かた\n"
 	.string "はじめて　です$"
 
-VictoryRoad_B1F_Text_MitchellPostBattle: @ 0x08219B1D
+VictoryRoad_B1F_Text_MitchellPostBattle:
 	.string "あなたと　あなたの　ポケモンが\n"
 	.string "いっしょに　いるだけで\l"
 	.string "すごい　パワーを　かんじます$"
 
-VictoryRoad_B1F_Text_HalleIntro: @ 0x08219B48
+VictoryRoad_B1F_Text_HalleIntro:
 	.string "オーケイ　そんなに　かまえないで！\n"
 	.string "リラックス　して　いきましょ！$"
 
-VictoryRoad_B1F_Text_HalleDefeat: @ 0x08219B6A
+VictoryRoad_B1F_Text_HalleDefeat:
 	.string "ワンダフル！$"
 
-VictoryRoad_B1F_Text_HallePostBattle: @ 0x08219B71
+VictoryRoad_B1F_Text_HallePostBattle:
 	.string "チャンピオンロード　だって\n"
 	.string "いままでの　みちのりと　かわらないわ\l"
 	.string "のこりも　エンジョイしてね$"
