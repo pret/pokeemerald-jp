@@ -8,7 +8,13 @@
 static void CopyValue16Bit(void);
 static void CopyValue32Bit(void);
 
+// EWRAM vars
+
+// Per-scanline register values.
+// This is double buffered so that it can be safely written to at any time
+// without overwriting the buffer that the DMA is currently reading
 EWRAM_DATA u16 ALIGNED(4) gScanlineEffectRegBuffers[2][0x3C0] = {0};
+
 EWRAM_DATA struct ScanlineEffect gScanlineEffect = {0};
 EWRAM_DATA static bool8 sShouldStopWaveTask = FALSE;
 
@@ -39,25 +45,28 @@ void ScanlineEffect_Clear(void)
 
 void ScanlineEffect_SetParams(struct ScanlineEffectParams params)
 {
-    if (params.dmaControl == SCANLINE_EFFECT_DMACNT_16BIT)
+    if (params.dmaControl == SCANLINE_EFFECT_DMACNT_16BIT)  // 16-bit
     {
-        // The first DMA transfer occurs after the first scanline is drawn.
+        // Set the DMA src to the value for the second scanline because the
+        // first DMA transfer occurs in HBlank *after* the first scanline is drawn
         gScanlineEffect.dmaSrcBuffers[0] = (u16 *)gScanlineEffectRegBuffers[0] + 1;
         gScanlineEffect.dmaSrcBuffers[1] = (u16 *)gScanlineEffectRegBuffers[1] + 1;
         gScanlineEffect.setFirstScanlineReg = CopyValue16Bit;
     }
-    else
+    else  // assume 32-bit
     {
+        // Set the DMA src to the value for the second scanline because the
+        // first DMA transfer occurs in HBlank *after* the first scanline is drawn
         gScanlineEffect.dmaSrcBuffers[0] = (u32 *)gScanlineEffectRegBuffers[0] + 1;
         gScanlineEffect.dmaSrcBuffers[1] = (u32 *)gScanlineEffectRegBuffers[1] + 1;
         gScanlineEffect.setFirstScanlineReg = CopyValue32Bit;
     }
 
     gScanlineEffect.dmaControl = params.dmaControl;
-    gScanlineEffect.dmaDest = params.dmaDest;
-    gScanlineEffect.state = params.initState;
-    gScanlineEffect.unused16 = params.unused9;
-    gScanlineEffect.unused17 = params.unused9;
+    gScanlineEffect.dmaDest    = params.dmaDest;
+    gScanlineEffect.state      = params.initState;
+    gScanlineEffect.unused16   = params.unused9;
+    gScanlineEffect.unused17   = params.unused9;
 }
 
 void ScanlineEffect_InitHBlankDmaTransfer(void)
@@ -75,11 +84,19 @@ void ScanlineEffect_InitHBlankDmaTransfer(void)
     else
     {
         DmaStop(0);
+        // Set DMA to copy to dest register on each HBlank for the next frame.
+        // The HBlank DMA transfers do not occurr during VBlank, so the transfer
+        // will begin on the HBlank after the first scanline
         DmaSet(0, gScanlineEffect.dmaSrcBuffers[gScanlineEffect.srcBuffer], gScanlineEffect.dmaDest, gScanlineEffect.dmaControl);
+        // Manually set the reg for the first scanline
         gScanlineEffect.setFirstScanlineReg();
+        // Swap current buffer
         gScanlineEffect.srcBuffer ^= 1;
     }
 }
+
+// These two functions are used to copy the register for the first scanline,
+// depending whether it is a 16-bit register or a 32-bit register.
 
 static void CopyValue16Bit(void)
 {
@@ -169,6 +186,7 @@ static void TaskFunc_UpdateWavePerFrame(u8 taskId)
                 offset++;
             }
 
+            // increment src buffer offset
             gTasks[taskId].tSrcBufferOffset++;
             if (gTasks[taskId].tSrcBufferOffset == gTasks[taskId].tWaveLength)
                 gTasks[taskId].tSrcBufferOffset = 0;
@@ -189,6 +207,10 @@ static void GenerateWave(u16 *buffer, u8 frequency, u8 amplitude, u8 unused)
     }
 }
 
+// Initializes a background "wave" effect that affects scanlines startLine (inclusive) to endLine (exclusive).
+// 'frequency' and 'amplitude' control the frequency and amplitude of the wave.
+// 'delayInterval' controls how fast the wave travels up the screen. The wave will shift upwards one scanline every 'delayInterval'+1 frames.
+// 'regOffset' is the offset of the video register to modify.
 u8 ScanlineEffect_InitWave(u8 startLine, u8 endLine, u8 frequency, u8 amplitude, u8 delayInterval, u8 regOffset, bool8 applyBattleBgOffsets)
 {
     int i;
@@ -206,13 +228,13 @@ u8 ScanlineEffect_InitWave(u8 startLine, u8 endLine, u8 frequency, u8 amplitude,
 
     taskId = CreateTask(TaskFunc_UpdateWavePerFrame, 0);
 
-    gTasks[taskId].tStartLine = startLine;
-    gTasks[taskId].tEndLine = endLine;
-    gTasks[taskId].tWaveLength = 256 / frequency;
-    gTasks[taskId].tSrcBufferOffset = 0;
-    gTasks[taskId].tFramesUntilMove = delayInterval;
-    gTasks[taskId].tDelayInterval = delayInterval;
-    gTasks[taskId].tRegOffset = regOffset;
+    gTasks[taskId].tStartLine            = startLine;
+    gTasks[taskId].tEndLine              = endLine;
+    gTasks[taskId].tWaveLength           = 256 / frequency;
+    gTasks[taskId].tSrcBufferOffset      = 0;
+    gTasks[taskId].tFramesUntilMove      = delayInterval;
+    gTasks[taskId].tDelayInterval        = delayInterval;
+    gTasks[taskId].tRegOffset            = regOffset;
     gTasks[taskId].tApplyBattleBgOffsets = applyBattleBgOffsets;
 
     gScanlineEffect.waveTaskId = taskId;
