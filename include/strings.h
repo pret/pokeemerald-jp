@@ -394,6 +394,7 @@ extern const u8 gText_DefaultNameMutsumi[];
 extern const u8 gText_DefaultNameMonica[];
 extern const u8 gText_DefaultNameYuume[];
 
+extern const u8 gText_Pokemon4[];
 extern const u8 gText_BirchInTrouble[];
 extern const u8 gText_ConfirmStarterChoice[];
 
