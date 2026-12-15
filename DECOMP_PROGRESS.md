@@ -34,7 +34,7 @@
 
 ## 启动与 COMMON 布局复核（2026-12-15）
 
-- `main.o` 与 `malloc.o` 的代码连续覆盖 `[0x080003A4, 0x08000C48)`，只读数据覆盖 `[0x0829BDA4, 0x0829BEAC)`。启动日期、14 个中断入口及分配器的日版诊断数据均保持原位。
+- `main.o` 与 `malloc.o` 的代码连续覆盖 `[0x080003A4, 0x08000C48)`，只读数据覆盖 `[0x0829BDA4, 0x0829BEAC)`。启动日期、14 个中断入口及分配器的日版诊断数据均保持原位。日版分配器保留 6 处 AGB_ASSERT_EX，表达式和行号与日版火红对应。编译器直接生成 [0x0829BDF4, 0x0829BEAC) 的 184 字节诊断数据，已移除 7 个手工字符串。
 - `main.c` 和 `field_camera.c` 的 12 个 COMMON 变量由 `ramscrgen` 按大小生成对齐。移除重复对齐后，两个对象中供生成器读取的 `common_data` 合计减少 34 字节零填充。最终 RAM 占用不变，`gMain`、`gIntrTable`、`gFieldCamera` 仍位于 `0x03002360`、`0x030027B0`、`0x03005B30`。
 - 完整重建后，`memory.ld`、`sym_common.ld`、`sym_bss.ld`、`sym_ewram.ld` 与调整前逐字节一致。ROM 比对通过，未新增 C 还原函数。
 

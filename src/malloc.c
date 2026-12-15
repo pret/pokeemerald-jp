@@ -1,22 +1,13 @@
+// JP retains the original allocator diagnostics.
+#include "config.h"
+#undef NDEBUG
 #include "global.h"
 #include "malloc.h"
-
-// Preserve the original JP diagnostic path and assertion expressions.
-static const char sMallocAssertFile[] = "../gflib/malloc.c";
-static const char sMallocAssertAlloc[] = "0";
-static const char sMallocAssertPNull[] = "p != NULL";
-static const char sMallocAssertMagic[] = "pos->magic_number == MALLOC_SYSTEM_ID";
-static const char sMallocAssertFlag[] = "pos->flag == TRUE";
-static const char sMallocAssertNextMagic[] = "pos->next->magic_number == MALLOC_SYSTEM_ID";
-static const char sMallocAssertPrevMagic[] = "pos->prev->magic_number == MALLOC_SYSTEM_ID";
 
 static void *sHeapStart;
 static u32 sHeapSize;
 
 ALIGNED(4) EWRAM_DATA u8 gHeap[HEAP_SIZE] = {0};
-
-// The JP startup heap occupies this fixed NOLOAD EWRAM range.
-STATIC_ASSERT(sizeof(gHeap) == 0x1C000, HeapJpSize);
 
 #define MALLOC_SYSTEM_ID 0xA3A3
 
@@ -25,7 +16,7 @@ struct MemBlock {
     bool16 flag;
 
     // Magic number used for error checking. Should equal MALLOC_SYSTEM_ID.
-    u16 magic;
+    u16 magic_number;
 
     // Size of the block (not including this header struct).
     u32 size;
@@ -45,7 +36,7 @@ void PutMemBlockHeader(void *block, struct MemBlock *prev, struct MemBlock *next
     struct MemBlock *header = (struct MemBlock *)block;
 
     header->flag = FALSE;
-    header->magic = MALLOC_SYSTEM_ID;
+    header->magic_number = MALLOC_SYSTEM_ID;
     header->size = size;
     header->prev = prev;
     header->next = next;
@@ -109,7 +100,7 @@ void *AllocInternal(void *heapStart, u32 size)
 
         if (pos->next == head)
         {
-            AGBAssert(sMallocAssertFile, 0xAE, sMallocAssertAlloc, 1);
+            AGB_ASSERT_EX(0, "../gflib/malloc.c", 174);
             return NULL;
         }
 
@@ -117,58 +108,49 @@ void *AllocInternal(void *heapStart, u32 size)
     }
 }
 
-void FreeInternal(void *heapStart, void *pointer)
+void FreeInternal(void *heapStart, void *p)
 {
-    struct MemBlock *head;
-    struct MemBlock *block;
+    AGB_ASSERT_EX(p != NULL, "../gflib/malloc.c", 195);
 
-    if (pointer == NULL)
+    if (p)
     {
-        AGBAssert(sMallocAssertFile, 0xC3, sMallocAssertPNull, 1);
-        return;
-    }
+        struct MemBlock *head = (struct MemBlock *)heapStart;
+        struct MemBlock *pos = (struct MemBlock *)((u8 *)p - sizeof(struct MemBlock));
+        AGB_ASSERT_EX(pos->magic_number == MALLOC_SYSTEM_ID, "../gflib/malloc.c", 204);
+        AGB_ASSERT_EX(pos->flag == TRUE, "../gflib/malloc.c", 205);
+        pos->flag = FALSE;
 
-    head = (struct MemBlock *)heapStart;
-    block = (struct MemBlock *)((u8 *)pointer - sizeof(struct MemBlock));
-
-    if (block->magic != MALLOC_SYSTEM_ID)
-        AGBAssert(sMallocAssertFile, 0xCC, sMallocAssertMagic, 1);
-    if (block->flag != TRUE)
-        AGBAssert(sMallocAssertFile, 0xCD, sMallocAssertFlag, 1);
-
-    block->flag = FALSE;
-
-    // If the freed block isn't the last one, merge with the next block
-    // if it's not in use.
-    if (block->next != head)
-    {
-        if (!block->next->flag)
+        // If the freed block isn't the last one, merge with the next block
+        // if it's not in use.
+        if (pos->next != head)
         {
-            if (block->next->magic != MALLOC_SYSTEM_ID)
-                AGBAssert(sMallocAssertFile, 0xD3, sMallocAssertNextMagic, 1);
-            block->size += sizeof(struct MemBlock) + block->next->size;
-            block->next->magic = 0;
-            block->next = block->next->next;
-            if (block->next != head)
-                block->next->prev = block;
+            if (!pos->next->flag)
+            {
+                AGB_ASSERT_EX(pos->next->magic_number == MALLOC_SYSTEM_ID, "../gflib/malloc.c", 211);
+                pos->size += sizeof(struct MemBlock) + pos->next->size;
+                pos->next->magic_number = 0;
+                pos->next = pos->next->next;
+                if (pos->next != head)
+                    pos->next->prev = pos;
+            }
         }
-    }
 
-    // If the freed block isn't the first one, merge with the previous block
-    // if it's not in use.
-    if (block != head)
-    {
-        if (!block->prev->flag)
+        // If the freed block isn't the first one, merge with the previous block
+        // if it's not in use.
+        if (pos != head)
         {
-            if (block->prev->magic != MALLOC_SYSTEM_ID)
-                AGBAssert(sMallocAssertFile, 0xE4, sMallocAssertPrevMagic, 1);
-            block->prev->next = block->next;
+            if (!pos->prev->flag)
+            {
+                AGB_ASSERT_EX(pos->prev->magic_number == MALLOC_SYSTEM_ID, "../gflib/malloc.c", 228);
 
-            if (block->next != head)
-                block->next->prev = block->prev;
+                pos->prev->next = pos->next;
 
-            block->magic = 0;
-            block->prev->size += sizeof(struct MemBlock) + block->size;
+                if (pos->next != head)
+                    pos->next->prev = pos->prev;
+
+                pos->magic_number = 0;
+                pos->prev->size += sizeof(struct MemBlock) + pos->size;
+            }
         }
     }
 }
@@ -193,16 +175,16 @@ bool32 CheckMemBlockInternal(void *heapStart, void *pointer)
     struct MemBlock *head = (struct MemBlock *)heapStart;
     struct MemBlock *block = (struct MemBlock *)((u8 *)pointer - sizeof(struct MemBlock));
 
-    if (block->magic != MALLOC_SYSTEM_ID)
+    if (block->magic_number != MALLOC_SYSTEM_ID)
         return FALSE;
 
-    if (block->next->magic != MALLOC_SYSTEM_ID)
+    if (block->next->magic_number != MALLOC_SYSTEM_ID)
         return FALSE;
 
     if (block->next != head && block->next->prev != block)
         return FALSE;
 
-    if (block->prev->magic != MALLOC_SYSTEM_ID)
+    if (block->prev->magic_number != MALLOC_SYSTEM_ID)
         return FALSE;
 
     if (block->prev != head && block->prev->next != block)
