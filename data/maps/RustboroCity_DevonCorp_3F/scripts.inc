@@ -1,33 +1,31 @@
-@ RustboroCity_DevonCorp_3F scripts (JP map g11 m2 @ 0x08201C29)
-
 RustboroCity_DevonCorp_3F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, RustboroCity_DevonCorp_3F_OnTransition
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, RustboroCity_DevonCorp_3F_OnWarp
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, RustboroCity_DevonCorp_3F_OnFrame
 	.byte 0
 
-RustboroCity_DevonCorp_3F_OnTransition:: @ 0x08201C39
+RustboroCity_DevonCorp_3F_OnTransition:
 	call_if_eq VAR_DEVON_CORP_3F_STATE, 0, RustboroCity_DevonCorp_3F_EventScript_SetEmployeePos
 	end
 
-RustboroCity_DevonCorp_3F_EventScript_SetEmployeePos:: @ 0x08201C45
+RustboroCity_DevonCorp_3F_EventScript_SetEmployeePos::
 	setobjectxyperm LOCALID_DEVON_CORP_3F_EMPLOYEE, 3, 2
 	setobjectmovementtype LOCALID_DEVON_CORP_3F_EMPLOYEE, MOVEMENT_TYPE_FACE_LEFT
 	return
 
-RustboroCity_DevonCorp_3F_OnWarp:: @ 0x08201C51
+RustboroCity_DevonCorp_3F_OnWarp:
 	map_script_2 VAR_DEVON_CORP_3F_STATE, 0, RustboroCity_DevonCorp_3F_EventScript_PlayerFaceEast
 	.2byte 0
 
-RustboroCity_DevonCorp_3F_EventScript_PlayerFaceEast:: @ 0x08201C5B
+RustboroCity_DevonCorp_3F_EventScript_PlayerFaceEast::
 	turnobject LOCALID_PLAYER, DIR_EAST
 	end
 
-RustboroCity_DevonCorp_3F_OnFrame:: @ 0x08201C60
+RustboroCity_DevonCorp_3F_OnFrame:
 	map_script_2 VAR_DEVON_CORP_3F_STATE, 0, RustboroCity_DevonCorp_3F_EventScript_MeetPresident
 	.2byte 0
 
-RustboroCity_DevonCorp_3F_EventScript_MeetPresident:: @ 0x08201C6A
+RustboroCity_DevonCorp_3F_EventScript_MeetPresident::
 	lockall
 	msgbox RustboroCity_DevonCorp_3F_Text_ThisIs3rdFloorWaitHere, MSGBOX_DEFAULT
 	closemessage
@@ -146,7 +144,7 @@ RustboroCity_DevonCorp_3F_Movement_PlayerApproachDesk:
 	walk_in_place_faster_right
 	step_end
 
-RustboroCity_DevonCorp_3F_EventScript_MrStone:: @ 0x08201D68
+RustboroCity_DevonCorp_3F_EventScript_MrStone::
 	lock
 	faceplayer
 	goto_if_set FLAG_RECEIVED_EXP_SHARE, RustboroCity_DevonCorp_3F_EventScript_MrStoneAfterFavor
@@ -157,7 +155,7 @@ RustboroCity_DevonCorp_3F_EventScript_MrStone:: @ 0x08201D68
 	release
 	end
 
-RustboroCity_DevonCorp_3F_EventScript_GiveExpShare:: @ 0x08201D91
+RustboroCity_DevonCorp_3F_EventScript_GiveExpShare::
 	msgbox RustboroCity_DevonCorp_3F_Text_ThankYouForDeliveringLetter, MSGBOX_DEFAULT
 	giveitem ITEM_EXP_SHARE
 	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_ShowBagIsFull
@@ -168,14 +166,14 @@ RustboroCity_DevonCorp_3F_EventScript_GiveExpShare:: @ 0x08201D91
 	release
 	end
 
-RustboroCity_DevonCorp_3F_EventScript_MrStoneAfterFavor:: @ 0x08201DC8
+RustboroCity_DevonCorp_3F_EventScript_MrStoneAfterFavor::
 	msgbox RustboroCity_DevonCorp_3F_Text_NotFamiliarWithTrends, MSGBOX_DEFAULT
 	closemessage
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_FaceOriginalDirection
 	release
 	end
 
-RustboroCity_DevonCorp_3F_EventScript_Employee:: @ 0x08201DDD
+RustboroCity_DevonCorp_3F_EventScript_Employee::
 	lock
 	faceplayer
 	goto_if_set FLAG_RECEIVED_REPEAT_BALL, RustboroCity_DevonCorp_3F_EventScript_EmployeeBalls
@@ -183,16 +181,16 @@ RustboroCity_DevonCorp_3F_EventScript_Employee:: @ 0x08201DDD
 	release
 	end
 
-RustboroCity_DevonCorp_3F_EventScript_EmployeeBalls:: @ 0x08201DF2
+RustboroCity_DevonCorp_3F_EventScript_EmployeeBalls::
 	msgbox RustboroCity_DevonCorp_3F_Text_RepeatAndTimerHugelyPopular, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_DevonCorp_3F_EventScript_RareRocksDisplay:: @ 0x08201DFC
+RustboroCity_DevonCorp_3F_EventScript_RareRocksDisplay::
 	msgbox RustboroCity_DevonCorp_3F_Text_RareRocksDisplay, MSGBOX_SIGN
 	end
 
-RustboroCity_DevonCorp_3F_Text_MrStoneIHaveFavor: @ 0x08201E05
+RustboroCity_DevonCorp_3F_Text_MrStoneIHaveFavor:
 	.string "わしが　デボン　コーポレーション\n"
 	.string "しゃちょうの　ツワブキ　だ！\p"
 	.string "きみの　ことは　さっき　きいたよ！\p"
@@ -208,18 +206,18 @@ RustboroCity_DevonCorp_3F_Text_MrStoneIHaveFavor: @ 0x08201E05
 	.string "ダイゴという　おとこが　いるはずでね\l"
 	.string "ちょいと　てがみを　とどけてほしいのだ！$"
 
-RustboroCity_DevonCorp_3F_Text_MrStoneWantYouToHaveThis: @ 0x08201EE9
+RustboroCity_DevonCorp_3F_Text_MrStoneWantYouToHaveThis:
 	.string "ツワブキ“もちろん　わしは\n"
 	.string "すごーい　しゃちょうで　あるからな！\p"
 	.string "ただで　おねがいすると　いうような\n"
 	.string "ケチな　まねは　しないのだ！\p"
 	.string "きみに　こいつを　プレゼントしよう！$"
 
-RustboroCity_DevonCorp_3F_Text_ReceivedPokenav: @ 0x08201F3E
+RustboroCity_DevonCorp_3F_Text_ReceivedPokenav:
 	.string "{PLAYER}は\n"
 	.string "ポケナビを　てにいれた！$"
 
-RustboroCity_DevonCorp_3F_Text_MrStoneExplainPokenavRestUp: @ 0x08201F4F
+RustboroCity_DevonCorp_3F_Text_MrStoneExplainPokenavRestUp:
 	.string "ツワブキ“そいつは⋯⋯\p"
 	.string "ポケモン　ナビゲーター！\n"
 	.string "りゃくして　ポケナビ　といってな\p"
@@ -233,34 +231,34 @@ RustboroCity_DevonCorp_3F_Text_MrStoneExplainPokenavRestUp: @ 0x08201F4F
 	.string "あちこちで　わるさを　してるらしい\p"
 	.string "まずは　ひとやすみ　していきなさい！$"
 
-RustboroCity_DevonCorp_3F_Text_MrStoneGoWithCautionAndCare: @ 0x08202015
+RustboroCity_DevonCorp_3F_Text_MrStoneGoWithCautionAndCare:
 	.string "ツワブキ“それでは　{PLAYER}{KUN}\n"
 	.string "じゅうぶん　きをつけて　いくのだよ！$"
 
-RustboroCity_DevonCorp_3F_Text_CountingOnYou: @ 0x08202037
+RustboroCity_DevonCorp_3F_Text_CountingOnYou:
 	.string "ツワブキ“よろしく　たのむよ！$"
 
-RustboroCity_DevonCorp_3F_Text_ThankYouForDeliveringLetter: @ 0x08202047
+RustboroCity_DevonCorp_3F_Text_ThankYouForDeliveringLetter:
 	.string "ツワブキ“てがみを　とどけて　くれたんだね\n"
 	.string "いやいや　ありがとう！\p"
 	.string "こいつは　おれい　だよ\n"
 	.string "トレーナーの　きみに　やくだつ　はずだ！$"
 
-RustboroCity_DevonCorp_3F_Text_ExplainExpShare: @ 0x0820208A
+RustboroCity_DevonCorp_3F_Text_ExplainExpShare:
 	.string "ツワブキ“がくしゅうそうちを　もたせた\n"
 	.string "ポケモンは　しょうぶを　しなくても\l"
 	.string "けいけんちを　わけて　もらえる！\p"
 	.string "よわい　ポケモンを　そだてるのに\n"
 	.string "なかなか　べんりな　どうぐ　なのだよ！$"
 
-RustboroCity_DevonCorp_3F_Text_NotFamiliarWithTrends: @ 0x082020E6
+RustboroCity_DevonCorp_3F_Text_NotFamiliarWithTrends:
 	.string "ツワブキ“わたしは　わかいころ　から\n"
 	.string "しごと　ばかり　だったから\l"
 	.string "いまいち　わからんのだが⋯⋯\p"
 	.string "わかものは　やはり　トレーナーとして\n"
 	.string "ポケモンリーグを　めざす　もの　なのかね$"
 
-RustboroCity_DevonCorp_3F_Text_ThisIs3rdFloorWaitHere: @ 0x0820213E
+RustboroCity_DevonCorp_3F_Text_ThisIs3rdFloorWaitHere:
 	.string "ここが　デボン　コーポレーション　3かい\n"
 	.string "しゃちょうの　おへや　なのよね！\p"
 	.string "いやー！　きみには\n"
@@ -276,24 +274,24 @@ RustboroCity_DevonCorp_3F_Text_ThisIs3rdFloorWaitHere: @ 0x0820213E
 	.string "よろしく　おねがい　しますよ\p"
 	.string "ちょっと　まっていて　くださいね$"
 
-RustboroCity_DevonCorp_3F_Text_WordWithPresidentComeWithMe: @ 0x08202212
+RustboroCity_DevonCorp_3F_Text_WordWithPresidentComeWithMe:
 	.string "しゃちょうが　ぜひ\n"
 	.string "おはなし　したいそうです\p"
 	.string "わたしに　ついて　きてください$"
 
-RustboroCity_DevonCorp_3F_Text_PleaseGoAhead: @ 0x08202239
+RustboroCity_DevonCorp_3F_Text_PleaseGoAhead:
 	.string "ささ　どうぞ！$"
 
-RustboroCity_DevonCorp_3F_Text_VisitCaptSternShipyard: @ 0x08202241
+RustboroCity_DevonCorp_3F_Text_VisitCaptSternShipyard:
 	.string "カイナの　ぞうせんじょ　には\n"
 	.string "クスノキさん　という　ひとが　いるから\l"
 	.string "かれを　たずねていくと　いいですよ！$"
 
-RustboroCity_DevonCorp_3F_Text_RepeatAndTimerHugelyPopular: @ 0x08202277
+RustboroCity_DevonCorp_3F_Text_RepeatAndTimerHugelyPopular:
 	.string "デボンの　しんせいひん\n"
 	.string "リピートボールと　タイマーボール\l"
 	.string "トレーナーに　だいにんき　なのよね！$"
 
-RustboroCity_DevonCorp_3F_Text_RareRocksDisplay: @ 0x082022A7
+RustboroCity_DevonCorp_3F_Text_RareRocksDisplay:
 	.string "しゃちょうの　あつめた\n"
 	.string "めずらしい　いしが　かざってある！$"

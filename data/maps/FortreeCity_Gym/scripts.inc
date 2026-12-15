@@ -1,5 +1,3 @@
-@ FortreeCity_Gym scripts (JP map g12 m1 @ 0x0820439E)
-
 FortreeCity_Gym_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, FortreeCity_Gym_OnTransition
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, FortreeCity_Gym_OnWarp
@@ -7,19 +5,19 @@ FortreeCity_Gym_MapScripts::
 
 @ NOTE: This rotating gate puzzle makes use of VAR_TEMP_0 - VAR_TEMP_3.
 
-FortreeCity_Gym_OnTransition:: @ 0x082043A9
+FortreeCity_Gym_OnTransition:
 	special RotatingGate_InitPuzzle
 	end
 
-FortreeCity_Gym_OnWarp:: @ 0x082043AD
+FortreeCity_Gym_OnWarp:
 	map_script_2 VAR_TEMP_0, VAR_TEMP_0, FortreeCity_Gym_EventScript_InitRotatingGates
 	.2byte 0
 
-FortreeCity_Gym_EventScript_InitRotatingGates:: @ 0x082043B7
+FortreeCity_Gym_EventScript_InitRotatingGates::
 	special RotatingGate_InitPuzzleAndGraphics
 	end
 
-FortreeCity_Gym_EventScript_Winona:: @ 0x082043BB
+FortreeCity_Gym_EventScript_Winona::
 	trainerbattle_single TRAINER_WINONA_1, FortreeCity_Gym_Text_WinonaIntro, FortreeCity_Gym_Text_WinonaDefeat, FortreeCity_Gym_EventScript_WinonaDefeated, NO_MUSIC
 	specialvar VAR_RESULT, ShouldTryRematchBattle
 	goto_if_eq VAR_RESULT, TRUE, FortreeCity_Gym_EventScript_WinonaRematch
@@ -28,7 +26,7 @@ FortreeCity_Gym_EventScript_Winona:: @ 0x082043BB
 	release
 	end
 
-FortreeCity_Gym_EventScript_WinonaDefeated:: @ 0x082043F0
+FortreeCity_Gym_EventScript_WinonaDefeated::
 	message FortreeCity_Gym_Text_ReceivedFeatherBadge
 	waitmessage
 	call Common_EventScript_PlayGymBadgeFanfare
@@ -51,7 +49,7 @@ FortreeCity_Gym_EventScript_WinonaDefeated:: @ 0x082043F0
 	release
 	end
 
-FortreeCity_Gym_EventScript_GiveAerialAce2:: @ 0x08204439
+FortreeCity_Gym_EventScript_GiveAerialAce2::
 	giveitem ITEM_TM_AERIAL_ACE
 	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_ShowBagIsFull
 	msgbox FortreeCity_Gym_Text_ExplainAerialAce, MSGBOX_DEFAULT
@@ -59,49 +57,49 @@ FortreeCity_Gym_EventScript_GiveAerialAce2:: @ 0x08204439
 	release
 	end
 
-FortreeCity_Gym_EventScript_GiveAerialAce:: @ 0x0820445D
+FortreeCity_Gym_EventScript_GiveAerialAce::
 	giveitem ITEM_TM_AERIAL_ACE
 	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_BagIsFull
 	msgbox FortreeCity_Gym_Text_ExplainAerialAce, MSGBOX_DEFAULT
 	setflag FLAG_RECEIVED_TM_AERIAL_ACE
 	return
 
-FortreeCity_Gym_EventScript_WinonaRematch:: @ 0x08204480
+FortreeCity_Gym_EventScript_WinonaRematch::
 	trainerbattle_rematch_double TRAINER_WINONA_1, FortreeCity_Gym_Text_WinonaPreRematch, FortreeCity_Gym_Text_WinonaRematchDefeat, FortreeCity_Gym_Text_WinonaRematchNeedTwoMons
 	msgbox FortreeCity_Gym_Text_WinonaPostRematch, MSGBOX_AUTOCLOSE
 	end
 
-FortreeCity_Gym_EventScript_Jared:: @ 0x0820449B
+FortreeCity_Gym_EventScript_Jared::
 	trainerbattle_single TRAINER_JARED, FortreeCity_Gym_Text_JaredIntro, FortreeCity_Gym_Text_JaredDefeat
 	msgbox FortreeCity_Gym_Text_JaredPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-FortreeCity_Gym_EventScript_Edwardo:: @ 0x082044B2
+FortreeCity_Gym_EventScript_Edwardo::
 	trainerbattle_single TRAINER_EDWARDO, FortreeCity_Gym_Text_EdwardoIntro, FortreeCity_Gym_Text_EdwardoDefeat
 	msgbox FortreeCity_Gym_Text_EdwardoPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-FortreeCity_Gym_EventScript_Flint:: @ 0x082044C9
+FortreeCity_Gym_EventScript_Flint::
 	trainerbattle_single TRAINER_FLINT, FortreeCity_Gym_Text_FlintIntro, FortreeCity_Gym_Text_FlintDefeat
 	msgbox FortreeCity_Gym_Text_FlintPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-FortreeCity_Gym_EventScript_Ashley:: @ 0x082044E0
+FortreeCity_Gym_EventScript_Ashley::
 	trainerbattle_single TRAINER_ASHLEY, FortreeCity_Gym_Text_AshleyIntro, FortreeCity_Gym_Text_AshleyDefeat
 	msgbox FortreeCity_Gym_Text_AshleyPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-FortreeCity_Gym_EventScript_Humberto:: @ 0x082044F7
+FortreeCity_Gym_EventScript_Humberto::
 	trainerbattle_single TRAINER_HUMBERTO, FortreeCity_Gym_Text_HumbertoIntro, FortreeCity_Gym_Text_HumbertoDefeat
 	msgbox FortreeCity_Gym_Text_HumbertoPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-FortreeCity_Gym_EventScript_Darius:: @ 0x0820450E
+FortreeCity_Gym_EventScript_Darius::
 	trainerbattle_single TRAINER_DARIUS, FortreeCity_Gym_Text_DariusIntro, FortreeCity_Gym_Text_DariusDefeat
 	msgbox FortreeCity_Gym_Text_DariusPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-FortreeCity_Gym_EventScript_GymGuide:: @ 0x08204525
+FortreeCity_Gym_EventScript_GymGuide::
 	lock
 	faceplayer
 	goto_if_set FLAG_DEFEATED_FORTREE_GYM, FortreeCity_Gym_EventScript_GymGuidePostVictory
@@ -109,34 +107,34 @@ FortreeCity_Gym_EventScript_GymGuide:: @ 0x08204525
 	release
 	end
 
-FortreeCity_Gym_EventScript_GymGuidePostVictory:: @ 0x0820453A
+FortreeCity_Gym_EventScript_GymGuidePostVictory::
 	msgbox FortreeCity_Gym_Text_GymGuidePostVictory, MSGBOX_DEFAULT
 	release
 	end
 
-FortreeCity_Gym_EventScript_LeftGymStatue:: @ 0x08204544
+FortreeCity_Gym_EventScript_LeftGymStatue::
 	lockall
 	goto_if_set FLAG_BADGE06_GET, FortreeCity_Gym_EventScript_GymStatueCertified
 	goto FortreeCity_Gym_EventScript_GymStatue
 	end
 
-FortreeCity_Gym_EventScript_RightGymStatue:: @ 0x08204554
+FortreeCity_Gym_EventScript_RightGymStatue::
 	lockall
 	goto_if_set FLAG_BADGE06_GET, FortreeCity_Gym_EventScript_GymStatueCertified
 	goto FortreeCity_Gym_EventScript_GymStatue
 	end
 
-FortreeCity_Gym_EventScript_GymStatueCertified:: @ 0x08204564
+FortreeCity_Gym_EventScript_GymStatueCertified::
 	msgbox FortreeCity_Gym_Text_GymStatueCertified, MSGBOX_DEFAULT
 	releaseall
 	end
 
-FortreeCity_Gym_EventScript_GymStatue:: @ 0x0820456E
+FortreeCity_Gym_EventScript_GymStatue::
 	msgbox FortreeCity_Gym_Text_GymStatue, MSGBOX_DEFAULT
 	releaseall
 	end
 
-FortreeCity_Gym_Text_GymGuideAdvice: @ 0x08204578
+FortreeCity_Gym_Text_GymGuideAdvice:
 	.string "げんき　しとぉや！！\n"
 	.string "チャンピオンを　めざす　{PLAYER}！！\p"
 	.string "ヒワマキシティ　ジムの　リーダー　ナギは\n"
@@ -147,89 +145,89 @@ FortreeCity_Gym_Text_GymGuideAdvice: @ 0x08204578
 	.string "はばたこうと　するのを　まっている！\p"
 	.string "じゃ　きばってこォー！！$"
 
-FortreeCity_Gym_Text_GymGuidePostVictory: @ 0x08204609
+FortreeCity_Gym_Text_GymGuidePostVictory:
 	.string "えんやっと　きみは　はばたいたッ！$"
 
-FortreeCity_Gym_Text_JaredIntro: @ 0x0820461B
+FortreeCity_Gym_Text_JaredIntro:
 	.string "かれいな　とりポケモンの　たたかいを\n"
 	.string "みせて　やるぜっ！$"
 
-FortreeCity_Gym_Text_JaredDefeat: @ 0x08204638
+FortreeCity_Gym_Text_JaredDefeat:
 	.string "きみ⋯⋯　つよいんだな⋯⋯$"
 
-FortreeCity_Gym_Text_JaredPostBattle: @ 0x08204646
+FortreeCity_Gym_Text_JaredPostBattle:
 	.string "トレーナーは　あたまの　かいてんも\n"
 	.string "はやく　なければ　つとまらないぜ！\p"
 	.string "きみは　リーダーの　ところまで\n"
 	.string "ちゃんと　たどりつく　ことが　できるかい？$"
 
-FortreeCity_Gym_Text_EdwardoIntro: @ 0x08204690
+FortreeCity_Gym_Text_EdwardoIntro:
 	.string "とりポケモンを　あいする　ものは\n"
 	.string "この　ジムを　もくひょうと　している！\p"
 	.string "ヒワマキ　ジムの　いちいん　として\n"
 	.string "まける　わけには　いかないんだ！$"
 
-FortreeCity_Gym_Text_EdwardoDefeat: @ 0x082046D8
+FortreeCity_Gym_Text_EdwardoDefeat:
 	.string "オレには　にが　おもすぎたか⋯⋯！$"
 
-FortreeCity_Gym_Text_EdwardoPostBattle: @ 0x082046EA
+FortreeCity_Gym_Text_EdwardoPostBattle:
 	.string "せかいは　ひろい\n"
 	.string "つよい　トレーナーは　たくさん　いる\p"
 	.string "オレも　ここで　しゅぎょうを　つづけて\n"
 	.string "つよくなって　みせるよ！$"
 
-FortreeCity_Gym_Text_FlintIntro: @ 0x08204727
+FortreeCity_Gym_Text_FlintIntro:
 	.string "ジムリーダーの　ナギさんの\n"
 	.string "てを　わずらわせるまでも　ない！\p"
 	.string "きみの　あいては　オレで　じゅうぶん！$"
 
-FortreeCity_Gym_Text_FlintDefeat: @ 0x0820475A
+FortreeCity_Gym_Text_FlintDefeat:
 	.string "ナギさん⋯⋯　まけました⋯⋯！$"
 
-FortreeCity_Gym_Text_FlintPostBattle: @ 0x0820476A
+FortreeCity_Gym_Text_FlintPostBattle:
 	.string "ナギさんは　かわいくて　つよい⋯⋯\n"
 	.string "ほんと　さいこうの　リーダーだよ！\p"
 	.string "⋯⋯ポッ$"
 
-FortreeCity_Gym_Text_AshleyIntro: @ 0x08204793
+FortreeCity_Gym_Text_AshleyIntro:
 	.string "ナギさんの　おしえを　うけた　あたし！\n"
 	.string "そう　かんたんに　たおされないわ！$"
 
-FortreeCity_Gym_Text_AshleyDefeat: @ 0x082047B9
+FortreeCity_Gym_Text_AshleyDefeat:
 	.string "たおされ　ちゃった⋯⋯$"
 
-FortreeCity_Gym_Text_AshleyPostBattle: @ 0x082047C5
+FortreeCity_Gym_Text_AshleyPostBattle:
 	.string "ナギさんが　いてくれるから\n"
 	.string "ヒワマキの　ひとは　あんしんして　くらせるの$"
 
-FortreeCity_Gym_Text_HumbertoIntro: @ 0x082047EA
+FortreeCity_Gym_Text_HumbertoIntro:
 	.string "ナギさまが　たたかわれる　ときの\n"
 	.string "あの　りりしい　おかお⋯⋯\p"
 	.string "おまえ　なんかにゃ　みせられないぜ！$"
 
-FortreeCity_Gym_Text_HumbertoDefeat: @ 0x0820481C
+FortreeCity_Gym_Text_HumbertoDefeat:
 	.string "うう！\n"
 	.string "おれでは　とめられ　なかった$"
 
-FortreeCity_Gym_Text_HumbertoPostBattle: @ 0x0820482F
+FortreeCity_Gym_Text_HumbertoPostBattle:
 	.string "ナギさまに　みとれて\n"
 	.string "ボロまけ　しないように\l"
 	.string "ちゅういするんだな！$"
 
-FortreeCity_Gym_Text_DariusIntro: @ 0x08204851
+FortreeCity_Gym_Text_DariusIntro:
 	.string "ひこうタイプ　って　いっても\n"
 	.string "いろんな　ポケモンが　いるんだぜ！\l"
 	.string "おまえ　それ　わかってる？$"
 
-FortreeCity_Gym_Text_DariusDefeat: @ 0x08204880
+FortreeCity_Gym_Text_DariusDefeat:
 	.string "なかなか　わかってるな！$"
 
-FortreeCity_Gym_Text_DariusPostBattle: @ 0x0820488D
+FortreeCity_Gym_Text_DariusPostBattle:
 	.string "ぼくは　まけたけど\n"
 	.string "ナギ　リーダーの　ポケモンは\l"
 	.string "ほんと　てごわいぞ！$"
 
-FortreeCity_Gym_Text_WinonaIntro: @ 0x082048B1
+FortreeCity_Gym_Text_WinonaIntro:
 	.string "わたしは　この　ヒワマキ　ジムで\n"
 	.string "リーダーを　している　ナギ⋯⋯\p"
 	.string "とりポケモンと　こころを　かよわし\n"
@@ -239,18 +237,18 @@ FortreeCity_Gym_Text_WinonaIntro: @ 0x082048B1
 	.string "さあ　わたしと　ポケモンが　おりなす\n"
 	.string "かれいな　まいを　みせましょう！$"
 
-FortreeCity_Gym_Text_WinonaDefeat: @ 0x08204936
+FortreeCity_Gym_Text_WinonaDefeat:
 	.string "わたしより　かれいに\n"
 	.string "ポケモンを　たたかわせる　ひと⋯⋯\l"
 	.string "はじめて　であいました⋯⋯\p"
 	.string "その　じつりょくを　みとめ\n"
 	.string "この　ジムバッジを　おわたしします！$"
 
-FortreeCity_Gym_Text_ReceivedFeatherBadge: @ 0x08204982
+FortreeCity_Gym_Text_ReceivedFeatherBadge:
 	.string "{PLAYER}は　ナギから\n"
 	.string "フェザーバッジを　もらった！$"
 
-FortreeCity_Gym_Text_ExplainFeatherBadgeTakeThis: @ 0x0820499A
+FortreeCity_Gym_Text_ExplainFeatherBadgeTakeThis:
 	.string "フェザーバッジを　つけてると\n"
 	.string "ひとから　もらった　ポケモンでも\l"
 	.string "レベル70までの　ポケモンなら\l"
@@ -260,7 +258,7 @@ FortreeCity_Gym_Text_ExplainFeatherBadgeTakeThis: @ 0x0820499A
 	.string "そして　これを\n"
 	.string "あなたに　プレゼント　します$"
 
-FortreeCity_Gym_Text_ExplainAerialAce: @ 0x08204A14
+FortreeCity_Gym_Text_ExplainAerialAce:
 	.string "わざマシン40の　なかみは\n"
 	.string "つばめがえし！\p"
 	.string "その　すばやさ⋯⋯\n"
@@ -268,24 +266,24 @@ FortreeCity_Gym_Text_ExplainAerialAce: @ 0x08204A14
 	.string "よけることは　できないでしょう！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯$"
 
-FortreeCity_Gym_Text_RegisteredWinona: @ 0x08204A59
+FortreeCity_Gym_Text_RegisteredWinona:
 	.string "ジムリーダー　ナギを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-FortreeCity_Gym_Text_WinonaPostBattle: @ 0x08204A73
+FortreeCity_Gym_Text_WinonaPostBattle:
 	.string "あなたには　まけました　けど\p"
 	.string "わたしは　これからも\n"
 	.string "とりポケモンに　こだわって　いきます$"
 
-FortreeCity_Gym_Text_GymStatue: @ 0x08204AA0
+FortreeCity_Gym_Text_GymStatue:
 	.string "ヒワマキシティ　ポケモンジム$"
 
-FortreeCity_Gym_Text_GymStatueCertified: @ 0x08204AAF
+FortreeCity_Gym_Text_GymStatueCertified:
 	.string "ヒワマキシティ　ポケモンジム\p"
 	.string "ナギ　にんてい　トレーナー！\n"
 	.string "{PLAYER}$"
 
-FortreeCity_Gym_Text_WinonaPreRematch: @ 0x08204AD0
+FortreeCity_Gym_Text_WinonaPreRematch:
 	.string "ナギ“ひとは　ちじょうに　いる　かぎり\n"
 	.string "いんりょくから　のがれることは　できない\p"
 	.string "でも　ぜんりょくで　はばたけば\n"
@@ -294,16 +292,16 @@ FortreeCity_Gym_Text_WinonaPreRematch: @ 0x08204AD0
 	.string "あなたの　じつりょく\l"
 	.string "もういちど　みせて　いただきますわ！$"
 
-FortreeCity_Gym_Text_WinonaRematchDefeat: @ 0x08204B49
+FortreeCity_Gym_Text_WinonaRematchDefeat:
 	.string "やはり　とどかなかった⋯⋯$"
 
-FortreeCity_Gym_Text_WinonaPostRematch: @ 0x08204B57
+FortreeCity_Gym_Text_WinonaPostRematch:
 	.string "ナギ“たとえ　しょうぶに　まけても\n"
 	.string "こころの　つばさが　おれて　いなければ\l"
 	.string "なんどでも　うかび　あがれる⋯⋯\p"
 	.string "わたしは　そう　しんじて　いますよ！$"
 
-FortreeCity_Gym_Text_WinonaRematchNeedTwoMons: @ 0x08204BA1
+FortreeCity_Gym_Text_WinonaRematchNeedTwoMons:
 	.string "ナギ“ひとは　ちじょうに　いる　かぎり\n"
 	.string "いんりょくから　のがれることは　できない\p"
 	.string "でも　ぜんりょくで　はばたけば\n"

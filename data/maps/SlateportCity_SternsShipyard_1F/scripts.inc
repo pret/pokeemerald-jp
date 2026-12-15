@@ -1,9 +1,7 @@
-@ SlateportCity_SternsShipyard_1F scripts (JP map g9 m0 @ 0x081FAB28)
-
 SlateportCity_SternsShipyard_1F_MapScripts::
 	.byte 0
 
-SlateportCity_SternsShipyard_1F_EventScript_Dock:: @ 0x081FAB29
+SlateportCity_SternsShipyard_1F_EventScript_Dock::
 	lockall
 	goto_if_set FLAG_SYS_GAME_CLEAR, SlateportCity_SternsShipyard_1F_EventScript_FerryReady
 	goto_if_set FLAG_BADGE07_GET, SlateportCity_SternsShipyard_1F_EventScript_BrineyJoined
@@ -19,19 +17,19 @@ SlateportCity_SternsShipyard_1F_EventScript_Dock:: @ 0x081FAB29
 	releaseall
 	end
 
-SlateportCity_SternsShipyard_1F_EventScript_FerryReady:: @ 0x081FAB7B
+SlateportCity_SternsShipyard_1F_EventScript_FerryReady::
 	applywaitmovement LOCALID_DOCK, Common_Movement_FacePlayer
 	msgbox SlateportCity_SternsShipyard_1F_Text_FerryIsReady, MSGBOX_DEFAULT
 	releaseall
 	end
 
-SlateportCity_SternsShipyard_1F_EventScript_BrineyJoined:: @ 0x081FAB8F
+SlateportCity_SternsShipyard_1F_EventScript_BrineyJoined::
 	applywaitmovement LOCALID_DOCK, Common_Movement_FacePlayer
 	msgbox SlateportCity_SternsShipyard_1F_Text_BrineyJoinedUs, MSGBOX_DEFAULT
 	releaseall
 	end
 
-SlateportCity_SternsShipyard_1F_EventScript_GoFindStern:: @ 0x081FABA3
+SlateportCity_SternsShipyard_1F_EventScript_GoFindStern::
 	applywaitmovement LOCALID_DOCK, Common_Movement_FacePlayer
 	msgbox SlateportCity_SternsShipyard_1F_Text_CouldYouFindStern, MSGBOX_DEFAULT
 	closemessage
@@ -39,31 +37,31 @@ SlateportCity_SternsShipyard_1F_EventScript_GoFindStern:: @ 0x081FABA3
 	releaseall
 	end
 
-SlateportCity_SternsShipyard_1F_EventScript_NeedVeteran:: @ 0x081FABC2
+SlateportCity_SternsShipyard_1F_EventScript_NeedVeteran::
 	applywaitmovement LOCALID_DOCK, Common_Movement_FacePlayer
 	msgbox SlateportCity_SternsShipyard_1F_Text_CouldUseAdviceFromVeteran, MSGBOX_DEFAULT
 	releaseall
 	end
 
-SlateportCity_SternsShipyard_1F_EventScript_Scientist1:: @ 0x081FABD6
+SlateportCity_SternsShipyard_1F_EventScript_Scientist1::
 	msgbox SlateportCity_SternsShipyard_1F_Text_SeaIsLikeLivingThing, MSGBOX_NPC
 	end
 
-SlateportCity_SternsShipyard_1F_EventScript_Scientist2:: @ 0x081FABDF
+SlateportCity_SternsShipyard_1F_EventScript_Scientist2::
 	msgbox SlateportCity_SternsShipyard_1F_Text_GetSeasickEasily, MSGBOX_NPC
 	end
 
-SlateportCity_SternsShipyard_1F_EventScript_Briney:: @ 0x081FABE8
+SlateportCity_SternsShipyard_1F_EventScript_Briney::
 	msgbox SlateportCity_SternsShipyard_1F_Text_DecidedToHelpDock, MSGBOX_NPC
 	end
 
-SlateportCity_SternsShipyard_1F_Text_CantMakeHeadsOrTails: @ 0x081FABF1
+SlateportCity_SternsShipyard_1F_Text_CantMakeHeadsOrTails:
 	.string "えーと⋯⋯　これが　こーなって\n"
 	.string "そいでもって　あれが　あーなって\l"
 	.string "と　いうことは　それと　これは　どれ？\p"
 	.string "ああ　もう　わけが　わからん！$"
 
-SlateportCity_SternsShipyard_1F_Text_MeetDockDeliverToStern: @ 0x081FAC36
+SlateportCity_SternsShipyard_1F_Text_MeetDockDeliverToStern:
 	.string "⋯⋯ん？\p"
 	.string "ぼくは　クスノキかんちょう　から\n"
 	.string "れんらくせんの　せっけいを　まかされた\l"
@@ -78,27 +76,27 @@ SlateportCity_SternsShipyard_1F_Text_MeetDockDeliverToStern: @ 0x081FAC36
 	.string "わるいけど　きみ　クスノキかんちょう\n"
 	.string "さがして　にもつを　わたしてあげてよ！$"
 
-SlateportCity_SternsShipyard_1F_Text_CouldYouFindStern: @ 0x081FACDE
+SlateportCity_SternsShipyard_1F_Text_CouldYouFindStern:
 	.string "ツガ“クスノキかんちょう\n"
 	.string "どこに　いっちゃったのかな？\p"
 	.string "わるいけど　きみ　クスノキかんちょう\n"
 	.string "さがして　にもつを　わたしてあげてよ！$"
 
-SlateportCity_SternsShipyard_1F_Text_CouldUseAdviceFromVeteran: @ 0x081FAD21
+SlateportCity_SternsShipyard_1F_Text_CouldUseAdviceFromVeteran:
 	.string "ツガ“ふねをつくる　っていうのは\n"
 	.string "つくえの　うえでの　けいさん　だけでは\l"
 	.string "わからないことも　おおくてね\p"
 	.string "やっぱり　うみのことを　しりつくした\n"
 	.string "ベテランの　ちえが　ほしいところだよ⋯⋯$"
 
-SlateportCity_SternsShipyard_1F_Text_BrineyJoinedUs: @ 0x081FAD7D
+SlateportCity_SternsShipyard_1F_Text_BrineyJoinedUs:
 	.string "ツガ“やあ！　ハギろうじんが　ここで\n"
 	.string "てつだって　くれるように　なったよ！\p"
 	.string "でんせつの　ふなのりに　てつだってもらえて\n"
 	.string "れんらくせんは　ちゃくちゃくと\l"
 	.string "かんせいに　むかっているよ！$"
 
-SlateportCity_SternsShipyard_1F_Text_FerryIsReady: @ 0x081FADD8
+SlateportCity_SternsShipyard_1F_Text_FerryIsReady:
 	.string "ツガ“ついに　ふねは　かんせいしたよ！\p"
 	.string "できた　れんらくせん　タイドリップごうは\n"
 	.string "まさに　さいこう　けっさく！\p"
@@ -107,7 +105,7 @@ SlateportCity_SternsShipyard_1F_Text_FerryIsReady: @ 0x081FADD8
 	.string "そう⋯⋯\n"
 	.string "ものづくりに　おわりは　ないのさ！$"
 
-SlateportCity_SternsShipyard_1F_Text_DecidedToHelpDock: @ 0x081FAE4A
+SlateportCity_SternsShipyard_1F_Text_DecidedToHelpDock:
 	.string "ハギ“おお！　{PLAYER}{KUN}！\n"
 	.string "ひさしぶり　じゃのう！\p"
 	.string "いやあ　きみと　であってから\n"
@@ -122,13 +120,13 @@ SlateportCity_SternsShipyard_1F_Text_DecidedToHelpDock: @ 0x081FAE4A
 	.string "がったい　させれば　かならずや\l"
 	.string "すごい　ふねが　できるに　ちがいない！$"
 
-SlateportCity_SternsShipyard_1F_Text_SeaIsLikeLivingThing: @ 0x081FAF20
+SlateportCity_SternsShipyard_1F_Text_SeaIsLikeLivingThing:
 	.string "きせつや　てんきや　つきのいち　など\n"
 	.string "さまざまな　じょうけん　によって\l"
 	.string "うみは　つねに　すがたを　かえていきます\p"
 	.string "そう！　うみ　というのは\n"
 	.string "いきもの　のような　もの　なんですよ！$"
 
-SlateportCity_SternsShipyard_1F_Text_GetSeasickEasily: @ 0x081FAF7A
+SlateportCity_SternsShipyard_1F_Text_GetSeasickEasily:
 	.string "ぼくは　すぐに　ふなよい　するのよね\n"
 	.string "だから　ここで　おてつだい　してるのよね$"

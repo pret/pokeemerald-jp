@@ -1,10 +1,8 @@
-@ MauvilleCity_Gym scripts (JP map g10 m0 @ 0x081FE9B4)
-
 MauvilleCity_Gym_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, MauvilleCity_Gym_OnLoad
 	.byte 0
 
-MauvilleCity_Gym_OnLoad: @ 0x081FE9BA
+MauvilleCity_Gym_OnLoad:
 	goto_if_set FLAG_DEFEATED_MAUVILLE_GYM, MauvilleCity_Gym_EventScript_DeactivatePuzzle
 	switch VAR_MAUVILLE_GYM_STATE
 	case 0, MauvilleCity_Gym_EventScript_UpdateBarriers
@@ -14,11 +12,11 @@ MauvilleCity_Gym_OnLoad: @ 0x081FE9BA
 	case 4, MauvilleCity_Gym_EventScript_Switch4Pressed
 	end
 
-MauvilleCity_Gym_EventScript_UpdateBarriers:: @ 0x081FEA00
+MauvilleCity_Gym_EventScript_UpdateBarriers::
 	goto_if_set FLAG_MAUVILLE_GYM_BARRIERS_STATE, MauvilleCity_Gym_EventScript_SetAltBarriers
 	end
 
-MauvilleCity_Gym_EventScript_SetAltBarriers:: @ 0x081FEA0A
+MauvilleCity_Gym_EventScript_SetAltBarriers::
 	setmetatile 3, 11, METATILE_MauvilleGym_RedBeamV1_On, TRUE
 	setmetatile 3, 12, METATILE_MauvilleGym_RedBeamV2_On, TRUE
 	setmetatile 3, 13, METATILE_MauvilleGym_PoleTop_On, TRUE
@@ -47,35 +45,35 @@ MauvilleCity_Gym_EventScript_SetAltBarriers:: @ 0x081FEA0A
 	setmetatile 5, 7, METATILE_MauvilleGym_GreenBeamH4_Off, FALSE
 	end
 
-MauvilleCity_Gym_EventScript_Switch1Pressed:: @ 0x081FEAF5
+MauvilleCity_Gym_EventScript_Switch1Pressed::
 	setvar VAR_0x8004, 0
 	special MauvilleGymPressSwitch
 	goto MauvilleCity_Gym_EventScript_UpdateBarriers
 	end
 
-MauvilleCity_Gym_EventScript_Switch2Pressed:: @ 0x081FEB03
+MauvilleCity_Gym_EventScript_Switch2Pressed::
 	setvar VAR_0x8004, 1
 	special MauvilleGymPressSwitch
 	goto MauvilleCity_Gym_EventScript_UpdateBarriers
 	end
 
-MauvilleCity_Gym_EventScript_Switch3Pressed:: @ 0x081FEB11
+MauvilleCity_Gym_EventScript_Switch3Pressed::
 	setvar VAR_0x8004, 2
 	special MauvilleGymPressSwitch
 	goto MauvilleCity_Gym_EventScript_UpdateBarriers
 	end
 
-MauvilleCity_Gym_EventScript_Switch4Pressed:: @ 0x081FEB1F
+MauvilleCity_Gym_EventScript_Switch4Pressed::
 	setvar VAR_0x8004, 3
 	special MauvilleGymPressSwitch
 	goto MauvilleCity_Gym_EventScript_UpdateBarriers
 	end
 
-MauvilleCity_Gym_EventScript_DeactivatePuzzle:: @ 0x081FEB2D
+MauvilleCity_Gym_EventScript_DeactivatePuzzle::
 	special MauvilleGymDeactivatePuzzle
 	end
 
-MauvilleCity_Gym_EventScript_Wattson:: @ 0x081FEB31
+MauvilleCity_Gym_EventScript_Wattson::
 	trainerbattle_single TRAINER_WATTSON_1, MauvilleCity_Gym_Text_WattsonIntro, MauvilleCity_Gym_Text_WattsonDefeat, MauvilleCity_Gym_EventScript_WattsonDefeated, NO_MUSIC
 	specialvar VAR_RESULT, ShouldTryRematchBattle
 	goto_if_eq VAR_RESULT, TRUE, MauvilleCity_Gym_EventScript_WattsonRematch
@@ -85,7 +83,7 @@ MauvilleCity_Gym_EventScript_Wattson:: @ 0x081FEB31
 	release
 	end
 
-MauvilleCity_Gym_EventScript_WattsonDefeated:: @ 0x081FEB71
+MauvilleCity_Gym_EventScript_WattsonDefeated::
 	message MauvilleCity_Gym_Text_ReceivedDynamoBadge
 	waitmessage
 	call Common_EventScript_PlayGymBadgeFanfare
@@ -113,7 +111,7 @@ MauvilleCity_Gym_EventScript_WattsonDefeated:: @ 0x081FEB71
 	release
 	end
 
-MauvilleCity_Gym_EventScript_GiveShockWave2:: @ 0x081FEBD3
+MauvilleCity_Gym_EventScript_GiveShockWave2::
 	giveitem ITEM_TM_SHOCK_WAVE
 	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_ShowBagIsFull
 	msgbox MauvilleCity_Gym_Text_ExplainShockWave, MSGBOX_DEFAULT
@@ -121,24 +119,24 @@ MauvilleCity_Gym_EventScript_GiveShockWave2:: @ 0x081FEBD3
 	release
 	end
 
-MauvilleCity_Gym_EventScript_GiveShockWave:: @ 0x081FEBF7
+MauvilleCity_Gym_EventScript_GiveShockWave::
 	giveitem ITEM_TM_SHOCK_WAVE
 	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_BagIsFull
 	msgbox MauvilleCity_Gym_Text_ExplainShockWave, MSGBOX_DEFAULT
 	setflag FLAG_RECEIVED_TM_SHOCK_WAVE
 	return
 
-MauvilleCity_Gym_EventScript_CompletedNewMauville:: @ 0x081FEC1A
+MauvilleCity_Gym_EventScript_CompletedNewMauville::
 	msgbox MauvilleCity_Gym_Text_WattsonGoForthAndEndeavor, MSGBOX_DEFAULT
 	release
 	end
 
-MauvilleCity_Gym_EventScript_WattsonRematch:: @ 0x081FEC24
+MauvilleCity_Gym_EventScript_WattsonRematch::
 	trainerbattle_rematch_double TRAINER_WATTSON_1, MauvilleCity_Gym_Text_WattsonPreRematch, MauvilleCity_Gym_Text_WattsonRematchDefeat, MauvilleCity_Gym_Text_WattsonRematchNeedTwoMons
 	msgbox MauvilleCity_Gym_Text_WattsonPostRematch, MSGBOX_AUTOCLOSE
 	end
 
-MauvilleCity_Gym_EventScript_Switch1:: @ 0x081FEC3F
+MauvilleCity_Gym_EventScript_Switch1::
 	lockall
 	goto_if_set FLAG_DEFEATED_MAUVILLE_GYM, MauvilleCity_Gym_EventScript_SwitchDoNothing
 	goto_if_eq VAR_MAUVILLE_GYM_STATE, 1, MauvilleCity_Gym_EventScript_SwitchDoNothing
@@ -147,7 +145,7 @@ MauvilleCity_Gym_EventScript_Switch1:: @ 0x081FEC3F
 	goto MauvilleCity_Gym_EventScript_PressFloorSwitch
 	end
 
-MauvilleCity_Gym_EventScript_Switch2:: @ 0x081FEC64
+MauvilleCity_Gym_EventScript_Switch2::
 	lockall
 	goto_if_set FLAG_DEFEATED_MAUVILLE_GYM, MauvilleCity_Gym_EventScript_SwitchDoNothing
 	goto_if_eq VAR_MAUVILLE_GYM_STATE, 2, MauvilleCity_Gym_EventScript_SwitchDoNothing
@@ -156,7 +154,7 @@ MauvilleCity_Gym_EventScript_Switch2:: @ 0x081FEC64
 	goto MauvilleCity_Gym_EventScript_PressFloorSwitch
 	end
 
-MauvilleCity_Gym_EventScript_Switch3:: @ 0x081FEC89
+MauvilleCity_Gym_EventScript_Switch3::
 	lockall
 	goto_if_set FLAG_DEFEATED_MAUVILLE_GYM, MauvilleCity_Gym_EventScript_SwitchDoNothing
 	goto_if_eq VAR_MAUVILLE_GYM_STATE, 3, MauvilleCity_Gym_EventScript_SwitchDoNothing
@@ -165,7 +163,7 @@ MauvilleCity_Gym_EventScript_Switch3:: @ 0x081FEC89
 	goto MauvilleCity_Gym_EventScript_PressFloorSwitch
 	end
 
-MauvilleCity_Gym_EventScript_Switch4:: @ 0x081FECAE
+MauvilleCity_Gym_EventScript_Switch4::
 	lockall
 	goto_if_set FLAG_DEFEATED_MAUVILLE_GYM, MauvilleCity_Gym_EventScript_SwitchDoNothing
 	goto_if_eq VAR_MAUVILLE_GYM_STATE, 4, MauvilleCity_Gym_EventScript_SwitchDoNothing
@@ -174,7 +172,7 @@ MauvilleCity_Gym_EventScript_Switch4:: @ 0x081FECAE
 	goto MauvilleCity_Gym_EventScript_PressFloorSwitch
 	end
 
-MauvilleCity_Gym_EventScript_PressFloorSwitch:: @ 0x081FECD3
+MauvilleCity_Gym_EventScript_PressFloorSwitch::
 	special MauvilleGymSetDefaultBarriers
 	special MauvilleGymPressSwitch
 	special DrawWholeMapView
@@ -184,46 +182,46 @@ MauvilleCity_Gym_EventScript_PressFloorSwitch:: @ 0x081FECD3
 	releaseall
 	end
 
-MauvilleCity_Gym_EventScript_SwitchDoNothing:: @ 0x081FECF3
+MauvilleCity_Gym_EventScript_SwitchDoNothing::
 	releaseall
 	end
 
-MauvilleCity_Gym_EventScript_SetBarriersAltState:: @ 0x081FECF5
+MauvilleCity_Gym_EventScript_SetBarriersAltState::
 	setflag FLAG_MAUVILLE_GYM_BARRIERS_STATE
 	releaseall
 	end
 
-MauvilleCity_Gym_EventScript_ClearBarriersAltState:: @ 0x081FECFA
+MauvilleCity_Gym_EventScript_ClearBarriersAltState::
 	clearflag FLAG_MAUVILLE_GYM_BARRIERS_STATE
 	releaseall
 	end
 
-MauvilleCity_Gym_EventScript_Kirk:: @ 0x081FECFF
+MauvilleCity_Gym_EventScript_Kirk::
 	trainerbattle_single TRAINER_KIRK, MauvilleCity_Gym_Text_KirkIntro, MauvilleCity_Gym_Text_KirkDefeat
 	msgbox MauvilleCity_Gym_Text_KirkPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-MauvilleCity_Gym_EventScript_Shawn:: @ 0x081FED16
+MauvilleCity_Gym_EventScript_Shawn::
 	trainerbattle_single TRAINER_SHAWN, MauvilleCity_Gym_Text_ShawnIntro, MauvilleCity_Gym_Text_ShawnDefeat
 	msgbox MauvilleCity_Gym_Text_ShawnPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-MauvilleCity_Gym_EventScript_Ben:: @ 0x081FED2D
+MauvilleCity_Gym_EventScript_Ben::
 	trainerbattle_single TRAINER_BEN, MauvilleCity_Gym_Text_BenIntro, MauvilleCity_Gym_Text_BenDefeat
 	msgbox MauvilleCity_Gym_Text_BenPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-MauvilleCity_Gym_EventScript_Vivian:: @ 0x081FED44
+MauvilleCity_Gym_EventScript_Vivian::
 	trainerbattle_single TRAINER_VIVIAN, MauvilleCity_Gym_Text_VivianIntro, MauvilleCity_Gym_Text_VivianDefeat
 	msgbox MauvilleCity_Gym_Text_VivianPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-MauvilleCity_Gym_EventScript_Angelo:: @ 0x081FED5B
+MauvilleCity_Gym_EventScript_Angelo::
 	trainerbattle_single TRAINER_ANGELO, MauvilleCity_Gym_Text_AngeloIntro, MauvilleCity_Gym_Text_AngeloDefeat
 	msgbox MauvilleCity_Gym_Text_AngeloPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-MauvilleCity_Gym_EventScript_GymGuide:: @ 0x081FED72
+MauvilleCity_Gym_EventScript_GymGuide::
 	lock
 	faceplayer
 	goto_if_set FLAG_DEFEATED_MAUVILLE_GYM, MauvilleCity_Gym_EventScript_GymGuidePostVictory
@@ -231,34 +229,34 @@ MauvilleCity_Gym_EventScript_GymGuide:: @ 0x081FED72
 	release
 	end
 
-MauvilleCity_Gym_EventScript_GymGuidePostVictory:: @ 0x081FED87
+MauvilleCity_Gym_EventScript_GymGuidePostVictory::
 	msgbox MauvilleCity_Gym_Text_GymGuidePostVictory, MSGBOX_DEFAULT
 	release
 	end
 
-MauvilleCity_Gym_EventScript_LeftGymStatue:: @ 0x081FED91
+MauvilleCity_Gym_EventScript_LeftGymStatue::
 	lockall
 	goto_if_set FLAG_BADGE03_GET, MauvilleCity_Gym_EventScript_GymStatueCertified
 	goto MauvilleCity_Gym_EventScript_GymStatue
 	end
 
-MauvilleCity_Gym_EventScript_RightGymStatue:: @ 0x081FEDA1
+MauvilleCity_Gym_EventScript_RightGymStatue::
 	lockall
 	goto_if_set FLAG_BADGE03_GET, MauvilleCity_Gym_EventScript_GymStatueCertified
 	goto MauvilleCity_Gym_EventScript_GymStatue
 	end
 
-MauvilleCity_Gym_EventScript_GymStatueCertified:: @ 0x081FEDB1
+MauvilleCity_Gym_EventScript_GymStatueCertified::
 	msgbox MauvilleCity_Gym_Text_GymStatueCertified, MSGBOX_DEFAULT
 	releaseall
 	end
 
-MauvilleCity_Gym_EventScript_GymStatue:: @ 0x081FEDBB
+MauvilleCity_Gym_EventScript_GymStatue::
 	msgbox MauvilleCity_Gym_Text_GymStatue, MSGBOX_DEFAULT
 	releaseall
 	end
 
-MauvilleCity_Gym_Text_GymGuideAdvice: @ 0x081FEDC5
+MauvilleCity_Gym_Text_GymGuideAdvice:
 	.string "げんき　しとぉや！！\n"
 	.string "チャンピオンを　めざす　{PLAYER}！！\p"
 	.string "キンセツシティの　ジムリーダー　テッセンは\n"
@@ -270,70 +268,70 @@ MauvilleCity_Gym_Text_GymGuideAdvice: @ 0x081FEDC5
 	.string "ジムに　つくって　しまったんだ！\p"
 	.string "きばってこー　な！$"
 
-MauvilleCity_Gym_Text_GymGuidePostVictory: @ 0x081FEE65
+MauvilleCity_Gym_Text_GymGuidePostVictory:
 	.string "こりゃ　びっくり　たまげたッ！\n"
 	.string "きみの　おかげで　とびらは　ひらかれた！$"
 
-MauvilleCity_Gym_Text_KirkIntro: @ 0x081FEE8A
+MauvilleCity_Gym_Text_KirkIntro:
 	.string "しびれる　オレの　ハートが\n"
 	.string "きみの　やぼうを　ふんさい　するっ！$"
 
-MauvilleCity_Gym_Text_KirkDefeat: @ 0x081FEEAB
+MauvilleCity_Gym_Text_KirkDefeat:
 	.string "しびれる　たたかい　だったぜ⋯⋯$"
 
-MauvilleCity_Gym_Text_KirkPostBattle: @ 0x081FEEBC
+MauvilleCity_Gym_Text_KirkPostBattle:
 	.string "ポケモンも　ロックも　ハートが　すべて\n"
 	.string "いぇーい！$"
 
-MauvilleCity_Gym_Text_ShawnIntro: @ 0x081FEED6
+MauvilleCity_Gym_Text_ShawnIntro:
 	.string "テッセンさんに　きたえられた　この　オレが\n"
 	.string "そう　かんたんに　まける　はずがねえ！$"
 
-MauvilleCity_Gym_Text_ShawnDefeat: @ 0x081FEF00
+MauvilleCity_Gym_Text_ShawnDefeat:
 	.string "キュ　キュイィィィン⋯⋯$"
 
-MauvilleCity_Gym_Text_ShawnPostBattle: @ 0x081FEF0D
+MauvilleCity_Gym_Text_ShawnPostBattle:
 	.string "このジムの　リーダー　テッセンさんは\n"
 	.string "きみの　おやじが　うまれる　まえから\l"
 	.string "ポケモンと　たたかってきた　つわものさ！$"
 
-MauvilleCity_Gym_Text_BenIntro: @ 0x081FEF48
+MauvilleCity_Gym_Text_BenIntro:
 	.string "この　ポケモンジムは\n"
 	.string "しかけが　あって　たのしいな！$"
 
-MauvilleCity_Gym_Text_BenDefeat: @ 0x081FEF63
+MauvilleCity_Gym_Text_BenDefeat:
 	.string "まけると　たのしくないよ$"
 
-MauvilleCity_Gym_Text_BenPostBattle: @ 0x081FEF70
+MauvilleCity_Gym_Text_BenPostBattle:
 	.string "テッセンさんは　スイッチを　つかった\n"
 	.string "しかけを　つくるのが　しゅみ　なんだって！$"
 
-MauvilleCity_Gym_Text_VivianIntro: @ 0x081FEF99
+MauvilleCity_Gym_Text_VivianIntro:
 	.string "あたしの　みりょくと\n"
 	.string "ポケモンの　わざで　しびれさせちゃう！$"
 
-MauvilleCity_Gym_Text_VivianDefeat: @ 0x081FEFB8
+MauvilleCity_Gym_Text_VivianDefeat:
 	.string "あなたの　つよさに　しびれたわ！$"
 
-MauvilleCity_Gym_Text_VivianPostBattle: @ 0x081FEFC9
+MauvilleCity_Gym_Text_VivianPostBattle:
 	.string "この　キンセツシティは\n"
 	.string "テッセンさんが　つくったって　はなし\p"
 	.string "あなたや　わたしが\n"
 	.string "うまれる　まえからの　トレーナーだもの\l"
 	.string "きっと　いろんな　ことを　しってるわ$"
 
-MauvilleCity_Gym_Text_AngeloIntro: @ 0x081FF019
+MauvilleCity_Gym_Text_AngeloIntro:
 	.string "ぼく　ひかるもの　だーいすき　なんだ！$"
 
-MauvilleCity_Gym_Text_AngeloDefeat: @ 0x081FF02D
+MauvilleCity_Gym_Text_AngeloDefeat:
 	.string "ああ⋯\n"
 	.string "めのまえが　チカ　チカ$"
 
-MauvilleCity_Gym_Text_AngeloPostBattle: @ 0x081FF03D
+MauvilleCity_Gym_Text_AngeloPostBattle:
 	.string "キンセツジムも　テッセンさんの　おデコも\n"
 	.string "ピカピカ　ひかってて　うれしいな！$"
 
-MauvilleCity_Gym_Text_WattsonIntro: @ 0x081FF064
+MauvilleCity_Gym_Text_WattsonIntro:
 	.string "まちを　かいぞうする　けいかくは\n"
 	.string "あきらめた　わし　じゃが\p"
 	.string "いまは　このジムの　とびらの　しかけを\n"
@@ -347,16 +345,16 @@ MauvilleCity_Gym_Text_WattsonIntro: @ 0x081FF064
 	.string "リーダー　テッセンが\l"
 	.string "ポケモンで　しびれさせて　やるぞい！$"
 
-MauvilleCity_Gym_Text_WattsonDefeat: @ 0x081FF130
+MauvilleCity_Gym_Text_WattsonDefeat:
 	.string "わっはははは！　わしの　まけじゃ！\n"
 	.string "おまえさんには　しびれた　わい\l"
 	.string "この　バッジ　もっていくが　いいぞ！$"
 
-MauvilleCity_Gym_Text_ReceivedDynamoBadge: @ 0x081FF165
+MauvilleCity_Gym_Text_ReceivedDynamoBadge:
 	.string "{PLAYER}は　テッセンから\n"
 	.string "ダイナモバッジを　もらった！$"
 
-MauvilleCity_Gym_Text_ExplainDynamoBadgeTakeThis: @ 0x081FF17F
+MauvilleCity_Gym_Text_ExplainDynamoBadgeTakeThis:
 	.string "ダイナモバッジを　もっておると\n"
 	.string "ひでんの　いわくだきが\l"
 	.string "つかえるように　なるんじゃ！\p"
@@ -365,34 +363,34 @@ MauvilleCity_Gym_Text_ExplainDynamoBadgeTakeThis: @ 0x081FF17F
 	.string "うむ⋯⋯\n"
 	.string "これも　もっていくが　いいぞ！$"
 
-MauvilleCity_Gym_Text_ExplainShockWave: @ 0x081FF1DF
+MauvilleCity_Gym_Text_ExplainShockWave:
 	.string "その　わざマシン34　には\n"
 	.string "でんげきは　が　はいっておる！\p"
 	.string "かならず　めいちゅう　する\n"
 	.string "たのもしい　わざ　なんじゃよ！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯$"
 
-MauvilleCity_Gym_Text_RegisteredWattson: @ 0x081FF224
+MauvilleCity_Gym_Text_RegisteredWattson:
 	.string "ジムリーダー　テッセンを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-MauvilleCity_Gym_Text_WattsonPostBattle: @ 0x081FF240
+MauvilleCity_Gym_Text_WattsonPostBattle:
 	.string "みどころの　ある　わかものの　しゅつげん\n"
 	.string "じつに　たのもしい　ことじゃ！$"
 
-MauvilleCity_Gym_Text_WattsonGoForthAndEndeavor: @ 0x081FF265
+MauvilleCity_Gym_Text_WattsonGoForthAndEndeavor:
 	.string "わっはははは！\n"
 	.string "わかものよ　もっともっと　がんばるんじゃ！$"
 
-MauvilleCity_Gym_Text_GymStatue: @ 0x081FF283
+MauvilleCity_Gym_Text_GymStatue:
 	.string "キンセツシティ　ポケモンジム$"
 
-MauvilleCity_Gym_Text_GymStatueCertified: @ 0x081FF292
+MauvilleCity_Gym_Text_GymStatueCertified:
 	.string "キンセツシティ　ポケモンジム\p"
 	.string "テッセン　にんてい　トレーナー！\n"
 	.string "{PLAYER}$"
 
-MauvilleCity_Gym_Text_WattsonPreRematch: @ 0x081FF2B5
+MauvilleCity_Gym_Text_WattsonPreRematch:
 	.string "テッセン“おーっと　あらわれたな！\n"
 	.string "わかっとる！　わしと　ポケモンの\l"
 	.string "しょうぶを　したいんじゃろう！？\p"
@@ -400,16 +398,16 @@ MauvilleCity_Gym_Text_WattsonPreRematch: @ 0x081FF2B5
 	.string "ひばな　バチバチ　いわせて　やるから\n"
 	.string "かくご　するんじゃぞ！$"
 
-MauvilleCity_Gym_Text_WattsonRematchDefeat: @ 0x081FF310
+MauvilleCity_Gym_Text_WattsonRematchDefeat:
 	.string "ふぅ　バッテリーぎれ　じゃ⋯⋯$"
 
-MauvilleCity_Gym_Text_WattsonPostRematch: @ 0x081FF320
+MauvilleCity_Gym_Text_WattsonPostRematch:
 	.string "テッセン“わしゃ　じゅうでんの　しなおしだ\p"
 	.string "たいせいを　たてなおしたら\n"
 	.string "また　きみの　ちょうせんを　うけるから\l"
 	.string "しばらく　してから　きておくれ⋯⋯$"
 
-MauvilleCity_Gym_Text_WattsonRematchNeedTwoMons: @ 0x081FF36A
+MauvilleCity_Gym_Text_WattsonRematchNeedTwoMons:
 	.string "テッセン“おーっと　あらわれたな！\n"
 	.string "わかっとる！　わしと　ポケモンの\l"
 	.string "しょうぶを　したいんじゃろう！？\p"

@@ -1,9 +1,7 @@
-@ RustboroCity_CuttersHouse scripts (JP map g11 m11 @ 0x08203D7C)
-
 RustboroCity_CuttersHouse_MapScripts::
 	.byte 0
 
-RustboroCity_CuttersHouse_EventScript_Cutter:: @ 0x08203D7D
+RustboroCity_CuttersHouse_EventScript_Cutter::
 	lock
 	faceplayer
 	goto_if_set FLAG_RECEIVED_HM_CUT, RustboroCity_CuttersHouse_EventScript_ExplainCut
@@ -14,16 +12,16 @@ RustboroCity_CuttersHouse_EventScript_Cutter:: @ 0x08203D7D
 	release
 	end
 
-RustboroCity_CuttersHouse_EventScript_ExplainCut:: @ 0x08203DA9
+RustboroCity_CuttersHouse_EventScript_ExplainCut::
 	msgbox RustboroCity_CuttersHouse_Text_ExplainCut, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_CuttersHouse_EventScript_Lass:: @ 0x08203DB3
+RustboroCity_CuttersHouse_EventScript_Lass::
 	msgbox RustboroCity_CuttersHouse_Text_DadHelpedClearLandOfTrees, MSGBOX_NPC
 	end
 
-RustboroCity_CuttersHouse_Text_YouCanPutThisHMToGoodUse: @ 0x08203DBC
+RustboroCity_CuttersHouse_Text_YouCanPutThisHMToGoodUse:
 	.string "その　めつき\n"
 	.string "しなやかな　みの　こなし⋯⋯\l"
 	.string "そして　きたえられた　ポケモン⋯⋯\p"
@@ -34,7 +32,7 @@ RustboroCity_CuttersHouse_Text_YouCanPutThisHMToGoodUse: @ 0x08203DBC
 	.string "うまく　つかえるだろう\l"
 	.string "さあ　えんりょ　せずに　もっていきたまえ！$"
 
-RustboroCity_CuttersHouse_Text_ExplainCut: @ 0x08203E46
+RustboroCity_CuttersHouse_Text_ExplainCut:
 	.string "その　ひでんマシンは　いあいぎり！\p"
 	.string "ひでんは　たたかっていない　ときでも\n"
 	.string "ポケモンが　つかえる　わざ！\p"
@@ -44,7 +42,7 @@ RustboroCity_CuttersHouse_Text_ExplainCut: @ 0x08203E46
 	.string "しかも　ひでんマシンは　わざマシンと　ちがい\n"
 	.string "つかっても　なくならないぞ！$"
 
-RustboroCity_CuttersHouse_Text_DadHelpedClearLandOfTrees: @ 0x08203ED7
+RustboroCity_CuttersHouse_Text_DadHelpedClearLandOfTrees:
 	.string "この　カナズミが　おおきくなるとき\n"
 	.string "おとうさん　みんなの　ために\l"
 	.string "いあいぎりを　つかって\l"

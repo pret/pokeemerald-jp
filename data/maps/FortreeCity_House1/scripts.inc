@@ -1,9 +1,7 @@
-@ FortreeCity_House1 scripts (JP map g12 m0 @ 0x082041CA)
-
 FortreeCity_House1_MapScripts::
 	.byte 0
 
-FortreeCity_House1_EventScript_Trader:: @ 0x082041CB
+FortreeCity_House1_EventScript_Trader::
 	lock
 	faceplayer
 	goto_if_set FLAG_FORTREE_NPC_TRADE_COMPLETED, FortreeCity_House1_EventScript_TradeCompleted
@@ -30,27 +28,27 @@ FortreeCity_House1_EventScript_Trader:: @ 0x082041CB
 	release
 	end
 
-FortreeCity_House1_EventScript_DeclineTrade:: @ 0x0820424D
+FortreeCity_House1_EventScript_DeclineTrade::
 	msgbox FortreeCity_House1_Text_YouWontTradeMe, MSGBOX_DEFAULT
 	release
 	end
 
-FortreeCity_House1_EventScript_NotRequestedMon:: @ 0x08204257
+FortreeCity_House1_EventScript_NotRequestedMon::
 	bufferspeciesname STR_VAR_1, VAR_0x8009
 	msgbox FortreeCity_House1_Text_ThisIsntAMon, MSGBOX_DEFAULT
 	release
 	end
 
-FortreeCity_House1_EventScript_TradeCompleted:: @ 0x08204265
+FortreeCity_House1_EventScript_TradeCompleted::
 	msgbox FortreeCity_House1_Text_GoingToMakeVolbeatStrong, MSGBOX_DEFAULT
 	release
 	end
 
-FortreeCity_House1_EventScript_ExpertF:: @ 0x0820426F
+FortreeCity_House1_EventScript_ExpertF::
 	msgbox FortreeCity_House1_Text_TradingMemoriesWithOthers, MSGBOX_NPC
 	end
 
-FortreeCity_House1_EventScript_Zigzagoon:: @ 0x08204278
+FortreeCity_House1_EventScript_Zigzagoon::
 	lock
 	faceplayer
 	waitse
@@ -60,7 +58,7 @@ FortreeCity_House1_EventScript_Zigzagoon:: @ 0x08204278
 	release
 	end
 
-FortreeCity_House1_Text_YouWillTradeWontYou: @ 0x0820428B
+FortreeCity_House1_Text_YouWillTradeWontYou:
 	.string "うぉー！\n"
 	.string "どうしても　{STR_VAR_1}が　ほしーっ！\l"
 	.string "⋯⋯と\l"
@@ -69,28 +67,28 @@ FortreeCity_House1_Text_YouWillTradeWontYou: @ 0x0820428B
 	.string "きみの　{STR_VAR_1}と　ボクの　{STR_VAR_2}を\l"
 	.string "もちろん　こうかん　するでしょ！$"
 
-FortreeCity_House1_Text_MonYouTakeCare: @ 0x082042E3
+FortreeCity_House1_Text_MonYouTakeCare:
 	.string "おー　やったー！\p"
 	.string "{STR_VAR_1}　よくきたなー！\n"
 	.string "{STR_VAR_2}　げんきで　やれよー！$"
 
-FortreeCity_House1_Text_ThisIsntAMon: @ 0x08204305
+FortreeCity_House1_Text_ThisIsntAMon:
 	.string "いやソレ\n"
 	.string "{STR_VAR_1}じゃないでしょ$"
 
-FortreeCity_House1_Text_YouWontTradeMe: @ 0x08204314
+FortreeCity_House1_Text_YouWontTradeMe:
 	.string "え　こうかん　しないの？\n"
 	.string "こころの　さけびを　きいたくせに⋯⋯$"
 
-FortreeCity_House1_Text_GoingToMakeVolbeatStrong: @ 0x08204334
+FortreeCity_House1_Text_GoingToMakeVolbeatStrong:
 	.string "よし　いまから\n"
 	.string "バルビートを　つよく　するぞー！\l"
 	.string "プラスルも　つよく　してやってよ！$"
 
-FortreeCity_House1_Text_TradingMemoriesWithOthers: @ 0x0820435F
+FortreeCity_House1_Text_TradingMemoriesWithOthers:
 	.string "ひとと　ポケモンを　こうかん　する⋯⋯\p"
 	.string "つまりは　それぞれの\n"
 	.string "おもいでを　こうかん　しているのじゃな$"
 
-FortreeCity_House1_Text_Zigzagoon: @ 0x08204392
+FortreeCity_House1_Text_Zigzagoon:
 	.string "ジグザグマ“グモモォ？$"

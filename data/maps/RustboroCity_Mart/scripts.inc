@@ -1,9 +1,7 @@
-@ RustboroCity_Mart scripts (JP map g11 m7 @ 0x082035E0)
-
 RustboroCity_Mart_MapScripts::
 	.byte 0
 
-RustboroCity_Mart_EventScript_Clerk:: @ 0x082035E1
+RustboroCity_Mart_EventScript_Clerk::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -12,14 +10,14 @@ RustboroCity_Mart_EventScript_Clerk:: @ 0x082035E1
 	goto_if_set FLAG_MET_DEVON_EMPLOYEE, RustboroCity_Mart_EventScript_PokemartExpanded
 	end
 
-RustboroCity_Mart_EventScript_PokemartBasic:: @ 0x082035FC
+RustboroCity_Mart_EventScript_PokemartBasic::
 	pokemart RustboroCity_Mart_Pokemart_Basic
 	msgbox gText_PleaseComeAgain, MSGBOX_DEFAULT
 	release
 	end
 
 	.align 2
-RustboroCity_Mart_Pokemart_Basic: @ 0x0820360C
+RustboroCity_Mart_Pokemart_Basic:
 	.2byte ITEM_POKE_BALL
 	.2byte ITEM_POTION
 	.2byte ITEM_SUPER_POTION
@@ -32,14 +30,14 @@ RustboroCity_Mart_Pokemart_Basic: @ 0x0820360C
 	.2byte ITEM_X_DEFEND
 	pokemartlistend
 
-RustboroCity_Mart_EventScript_PokemartExpanded:: @ 0x08203624
+RustboroCity_Mart_EventScript_PokemartExpanded::
 	pokemart RustboroCity_Mart_Pokemart_Expanded
 	msgbox gText_PleaseComeAgain, MSGBOX_DEFAULT
 	release
 	end
 
 	.align 2
-RustboroCity_Mart_Pokemart_Expanded: @ 0x08203634
+RustboroCity_Mart_Pokemart_Expanded:
 	.2byte ITEM_POKE_BALL
 	.2byte ITEM_TIMER_BALL
 	.2byte ITEM_REPEAT_BALL
@@ -54,29 +52,29 @@ RustboroCity_Mart_Pokemart_Expanded: @ 0x08203634
 	.2byte ITEM_X_DEFEND
 	pokemartlistend
 
-RustboroCity_Mart_EventScript_PokefanF:: @ 0x08203650
+RustboroCity_Mart_EventScript_PokefanF::
 	msgbox RustboroCity_Mart_Text_BuyingHealsInCaseOfShroomish, MSGBOX_NPC
 	end
 
-RustboroCity_Mart_EventScript_Boy:: @ 0x08203659
+RustboroCity_Mart_EventScript_Boy::
 	msgbox RustboroCity_Mart_Text_ShouldBuySuperPotionsInstead, MSGBOX_NPC
 	end
 
-RustboroCity_Mart_EventScript_BugCatcher:: @ 0x08203662
+RustboroCity_Mart_EventScript_BugCatcher::
 	msgbox RustboroCity_Mart_Text_GettingEscapeRopeJustInCase, MSGBOX_NPC
 	end
 
-RustboroCity_Mart_Text_BuyingHealsInCaseOfShroomish: @ 0x0820366B
+RustboroCity_Mart_Text_BuyingHealsInCaseOfShroomish:
 	.string "トウカのもりで　キノココが\n"
 	.string "とびだして　きたときの　ため\l"
 	.string "まひなおしや　どくけしを　かっておくの！$"
 
-RustboroCity_Mart_Text_ShouldBuySuperPotionsInstead: @ 0x0820369D
+RustboroCity_Mart_Text_ShouldBuySuperPotionsInstead:
 	.string "ポケモン　しんかして　たいりょくが\n"
 	.string "ふえたから　キズぐすり　じゃなくて\l"
 	.string "いいキズぐすりを　かってあげようかな$"
 
-RustboroCity_Mart_Text_GettingEscapeRopeJustInCase: @ 0x082036D4
+RustboroCity_Mart_Text_GettingEscapeRopeJustInCase:
 	.string "どうくつで　まよった　ときのため\n"
 	.string "あなぬけのヒモを　かっておこう　っと！\p"
 	.string "つかうと　いっしゅんで\n"

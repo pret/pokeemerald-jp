@@ -1,9 +1,7 @@
-@ PetalburgCity_Mart scripts (JP map g8 m6 @ 0x081FA9E9)
-
 PetalburgCity_Mart_MapScripts::
 	.byte 0
 
-PetalburgCity_Mart_EventScript_Clerk:: @ 0x081FA9EA
+PetalburgCity_Mart_EventScript_Clerk::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -29,7 +27,7 @@ PetalburgCity_Mart_Pokemart_Basic:
 	.2byte ITEM_ORANGE_MAIL
 	pokemartlistend
 
-PetalburgCity_Mart_EventScript_ExpandedItems:: @ 0x081FAA26
+PetalburgCity_Mart_EventScript_ExpandedItems::
 	pokemart PetalburgCity_Mart_Pokemart_Expanded
 	msgbox gText_PleaseComeAgain, MSGBOX_DEFAULT
 	release
@@ -52,30 +50,30 @@ PetalburgCity_Mart_Pokemart_Expanded:
 	.2byte ITEM_ORANGE_MAIL
 	pokemartlistend
 
-PetalburgCity_Mart_EventScript_Woman:: @ 0x081FAA56
+PetalburgCity_Mart_EventScript_Woman::
 	msgbox PetalburgCity_Mart_Text_WeakWillGrowStronger, MSGBOX_NPC
 	end
 
-PetalburgCity_Mart_EventScript_Boy:: @ 0x081FAA5F
+PetalburgCity_Mart_EventScript_Boy::
 	msgbox PetalburgCity_Mart_Text_RepelIsUseful, MSGBOX_NPC
 	end
 
-PetalburgCity_Mart_EventScript_Man:: @ 0x081FAA68
+PetalburgCity_Mart_EventScript_Man::
 	msgbox PetalburgCity_Mart_Text_TakeSomeAntidotesWithYou, MSGBOX_NPC
 	end
 
-PetalburgCity_Mart_Text_WeakWillGrowStronger: @ 0x081FAA71
+PetalburgCity_Mart_Text_WeakWillGrowStronger:
 	.string "いまは　よわい　ポケモンでも\n"
 	.string "そだててあげれば　きっと　つよくなる！\p"
 	.string "だいじ　なのは\n"
 	.string "ポケモンへの　あいじょうよ！$"
 
-PetalburgCity_Mart_Text_RepelIsUseful: @ 0x081FAAAB
+PetalburgCity_Mart_Text_RepelIsUseful:
 	.string "むしよけスプレー　つかってる？\n"
 	.string "つかうと　ポケモンが　よってこないから\l"
 	.string "いそぐとき　べんり　なんだぜ！$"
 
-PetalburgCity_Mart_Text_TakeSomeAntidotesWithYou: @ 0x081FAADF
+PetalburgCity_Mart_Text_TakeSomeAntidotesWithYou:
 	.string "きみ　どくけし　もってるかい？\p"
 	.string "ポケモン　どくを　くらったまま\n"
 	.string "あるいていると　たいりょく　なくなって\l"

@@ -1,29 +1,27 @@
-@ SlateportCity_BattleTentCorridor scripts (JP map g9 m3 @ 0x081FB594)
-
 SlateportCity_BattleTentCorridor_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, SlateportCity_BattleTentCorridor_OnFrame
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, SlateportCity_BattleTentCorridor_OnWarp
 	.byte 0
 
-SlateportCity_BattleTentCorridor_OnWarp:: @ 0x081FB59F
+SlateportCity_BattleTentCorridor_OnWarp:
 	map_script_2 VAR_TEMP_1, 0, SlateportCity_BattleTentCorridor_EventScript_SetUpObjects
 	.2byte 0
 
-SlateportCity_BattleTentCorridor_EventScript_SetUpObjects:: @ 0x081FB5A9
+SlateportCity_BattleTentCorridor_EventScript_SetUpObjects::
 	setvar VAR_TEMP_1, 1
 	goto_if_ne VAR_0x8006, 1, SlateportCity_BattleTentCorridor_EventScript_TurnPlayerNorth
 	setobjectxy LOCALID_SLATEPORT_TENT_CORRIDOR_ATTENDANT, 2, 2
 	turnobject LOCALID_SLATEPORT_TENT_CORRIDOR_ATTENDANT, DIR_SOUTH
 
-SlateportCity_BattleTentCorridor_EventScript_TurnPlayerNorth:: @ 0x081FB5C4
+SlateportCity_BattleTentCorridor_EventScript_TurnPlayerNorth::
 	turnobject LOCALID_PLAYER, DIR_NORTH
 	end
 
-SlateportCity_BattleTentCorridor_OnFrame:: @ 0x081FB5C9
+SlateportCity_BattleTentCorridor_OnFrame:
 	map_script_2 VAR_TEMP_0, 0, SlateportCity_BattleTentCorridor_EventScript_EnterCorridor
 	.2byte 0
 
-SlateportCity_BattleTentCorridor_EventScript_EnterCorridor:: @ 0x081FB5D3
+SlateportCity_BattleTentCorridor_EventScript_EnterCorridor::
 	goto_if_eq VAR_0x8006, 1, SlateportCity_BattleTentCorridor_EventScript_ReturnToRoomFromBattle
 	setvar VAR_TEMP_0, 1
 	applymovement LOCALID_SLATEPORT_TENT_CORRIDOR_ATTENDANT, SlateportCity_BattleTentCorridor_Movement_AttendantEnter
@@ -37,7 +35,7 @@ SlateportCity_BattleTentCorridor_EventScript_EnterCorridor:: @ 0x081FB5D3
 	slateporttent_rentmons
 	waitstate
 
-SlateportCity_BattleTentCorridor_EventScript_EnterBattleRoom:: @ 0x081FB622
+SlateportCity_BattleTentCorridor_EventScript_EnterBattleRoom::
 	msgbox BattleFrontier_BattleFactoryPreBattleRoom_Text_RightThisWay, MSGBOX_DEFAULT
 	closemessage
 	applywaitmovement LOCALID_SLATEPORT_TENT_CORRIDOR_ATTENDANT, Common_Movement_WalkInPlaceFasterUp
@@ -52,7 +50,7 @@ SlateportCity_BattleTentCorridor_EventScript_EnterBattleRoom:: @ 0x081FB622
 	waitstate
 	end
 
-SlateportCity_BattleTentCorridor_EventScript_ReturnToRoomFromBattle:: @ 0x081FB65C
+SlateportCity_BattleTentCorridor_EventScript_ReturnToRoomFromBattle::
 	factory_setopponentmons
 	factory_resethelditems
 	msgbox BattleFrontier_BattleFactoryPreBattleRoom_Text_LetUsRestoreMons, MSGBOX_DEFAULT
@@ -60,7 +58,7 @@ SlateportCity_BattleTentCorridor_EventScript_ReturnToRoomFromBattle:: @ 0x081FB6
 	waitfanfare
 	special HealPlayerParty
 
-SlateportCity_BattleTentCorridor_EventScript_AskReadyForOpponent:: @ 0x081FB67B
+SlateportCity_BattleTentCorridor_EventScript_AskReadyForOpponent::
 	frontier_get FRONTIER_DATA_BATTLE_NUM
 	call_if_eq VAR_RESULT, 1, SlateportCity_BattleTentCorridor_EventScript_ReadyFor2ndOpponent
 	call_if_eq VAR_RESULT, 2, SlateportCity_BattleTentCorridor_EventScript_ReadyFor3rdOpponent
@@ -70,14 +68,14 @@ SlateportCity_BattleTentCorridor_EventScript_AskReadyForOpponent:: @ 0x081FB67B
 	case 1, SlateportCity_BattleTentCorridor_EventScript_AskPauseChallenge
 	case 2, SlateportCity_BattleTentCorridor_EventScript_AskRetireChallenge
 
-SlateportCity_BattleTentCorridor_EventScript_AskPauseChallenge:: @ 0x081FB6C9
+SlateportCity_BattleTentCorridor_EventScript_AskPauseChallenge::
 	msgbox BattleFrontier_BattleFactoryPreBattleRoom_Text_SaveAndQuitGame, MSGBOX_YESNO
 	switch VAR_RESULT
 	case NO, SlateportCity_BattleTentCorridor_EventScript_AskReadyForOpponent
 	case YES, SlateportCity_BattleTentCorridor_EventScript_PauseChallenge
 	case MULTI_B_PRESSED, SlateportCity_BattleTentCorridor_EventScript_AskReadyForOpponent
 
-SlateportCity_BattleTentCorridor_EventScript_AskRetireChallenge:: @ 0x081FB6F7
+SlateportCity_BattleTentCorridor_EventScript_AskRetireChallenge::
 	message BattleFrontier_BattleFactoryPreBattleRoom_Text_RetireFromChallenge
 	waitmessage
 	multichoicedefault 20, 8, MULTI_YESNO, 1, FALSE
@@ -86,7 +84,7 @@ SlateportCity_BattleTentCorridor_EventScript_AskRetireChallenge:: @ 0x081FB6F7
 	case 0, SlateportCity_BattleTent_EventScript_WarpToLobbyLost
 	case MULTI_B_PRESSED, SlateportCity_BattleTentCorridor_EventScript_AskReadyForOpponent
 
-SlateportCity_BattleTentCorridor_EventScript_AskSwapMon:: @ 0x081FB729
+SlateportCity_BattleTentCorridor_EventScript_AskSwapMon::
 	slateporttent_generateopponentmons
 	msgbox BattleFrontier_BattleFactoryPreBattleRoom_Text_LikeToSwapMon, MSGBOX_YESNO
 	switch VAR_RESULT
@@ -94,7 +92,7 @@ SlateportCity_BattleTentCorridor_EventScript_AskSwapMon:: @ 0x081FB729
 	case YES, SlateportCity_BattleTentCorridor_EventScript_SwapMons
 	case MULTI_B_PRESSED, SlateportCity_BattleTentCorridor_EventScript_EnterBattleRoom
 
-SlateportCity_BattleTentCorridor_EventScript_SwapMons:: @ 0x081FB75F
+SlateportCity_BattleTentCorridor_EventScript_SwapMons::
 	fadescreen FADE_TO_BLACK
 	slateporttent_swapmons
 	waitstate
@@ -102,17 +100,17 @@ SlateportCity_BattleTentCorridor_EventScript_SwapMons:: @ 0x081FB75F
 	msgbox BattleFrontier_BattleFactoryPreBattleRoom_Text_YourSwapIsComplete, MSGBOX_DEFAULT
 	goto SlateportCity_BattleTentCorridor_EventScript_EnterBattleRoom
 
-SlateportCity_BattleTentCorridor_EventScript_ReadyFor2ndOpponent:: @ 0x081FB782
+SlateportCity_BattleTentCorridor_EventScript_ReadyFor2ndOpponent::
 	message BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor2ndOpponent
 	waitmessage
 	return
 
-SlateportCity_BattleTentCorridor_EventScript_ReadyFor3rdOpponent:: @ 0x081FB789
+SlateportCity_BattleTentCorridor_EventScript_ReadyFor3rdOpponent::
 	message BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor3rdOpponent
 	waitmessage
 	return
 
-SlateportCity_BattleTentCorridor_EventScript_PauseChallenge:: @ 0x081FB790
+SlateportCity_BattleTentCorridor_EventScript_PauseChallenge::
 	message BattleFrontier_BattleFactoryPreBattleRoom_Text_SavingDataPleaseWait
 	waitmessage
 	slateporttent_save CHALLENGE_STATUS_PAUSED
@@ -122,7 +120,7 @@ SlateportCity_BattleTentCorridor_EventScript_PauseChallenge:: @ 0x081FB790
 	frontier_reset
 	end
 
-SlateportCity_BattleTentCorridor_EventScript_ResumeChallenge:: @ 0x081FB7B2
+SlateportCity_BattleTentCorridor_EventScript_ResumeChallenge::
 	special SavePlayerParty
 	factory_setparties 0
 	goto SlateportCity_BattleTentCorridor_EventScript_AskReadyForOpponent
@@ -153,7 +151,7 @@ SlateportCity_BattleTentCorridor_Movement_AttendantExit:
 	set_invisible
 	step_end
 
-SlateportCity_ContestHall_Text_AdviceForContests: @ 0x081FB7D9
+SlateportCity_ContestHall_Text_AdviceForContests:
 	.string "コンテストの　ナイスな　じょうほう\n"
 	.string "おしえて　やるよ！\p"
 	.string "ある　わざの　つぎに\n"
@@ -163,14 +161,14 @@ SlateportCity_ContestHall_Text_AdviceForContests: @ 0x081FB7D9
 	.string "ゆうりな　アピールが　できるよ！\p"
 	.string "ただ　じゃまされちゃう　ときも　あるけどね$"
 
-SlateportCity_ContestHall_Text_MyPapaIsContestJudge: @ 0x081FB856
+SlateportCity_ContestHall_Text_MyPapaIsContestJudge:
 	.string "ぼくの　おとうさん　コンテストの\n"
 	.string "しんさいんを　やって　いるんだ！\p"
 	.string "ぼくは　おおきく　なったら\n"
 	.string "コンテストの　しんさいん　と\l"
 	.string "ジムリーダーと　どっちに　なろうかな？$"
 
-SlateportCity_ContestHall_Text_ImLikeMajorlyCheesed: @ 0x081FB8A9
+SlateportCity_ContestHall_Text_ImLikeMajorlyCheesed:
 	.string "どうして　おれの　ポケモンが\n"
 	.string "ゆうしょう　できなかったのか\l"
 	.string "ちぃっとも　わからねえ　からよぉ\l"
@@ -180,14 +178,14 @@ SlateportCity_ContestHall_Text_ImLikeMajorlyCheesed: @ 0x081FB8A9
 	.string "おい　おまえ！\n"
 	.string "だまって　これを　うけとれよぉ！$"
 
-SlateportCity_ContestHall_Text_ExplainTorment: @ 0x081FB929
+SlateportCity_ContestHall_Text_ExplainTorment:
 	.string "わざマシン41は　いちゃもん！\p"
 	.string "あいてによぉ　おなじ　わざを　つづけて\n"
 	.string "ださせねえように　する　わざ　なんだよぉ！\p"
 	.string "いっとくけどなぁ\n"
 	.string "おれは　いちゃもん　つけてねぇぞ！$"
 
-SlateportCity_ContestHall_Text_MCStepUpTakePartInContest: @ 0x081FB97E
+SlateportCity_ContestHall_Text_MCStepUpTakePartInContest:
 	.string "しかい“あら！　なかなか　すてきな\n"
 	.string "ポケモンを　つれて　いますね！\p"
 	.string "ぜひ！　コンテストに\n"
@@ -195,7 +193,7 @@ SlateportCity_ContestHall_Text_MCStepUpTakePartInContest: @ 0x081FB97E
 	.string "きっと　いいセン　いきますよ！\n"
 	.string "わたしの　みる　めは　たしかですよ！$"
 
-SlateportCity_ContestHall_Text_JudgeWouldntDoToMissContest: @ 0x081FB9DB
+SlateportCity_ContestHall_Text_JudgeWouldntDoToMissContest:
 	.string "しんさいん“やあ　こんにちは！\n"
 	.string "きみも　トレーナーの　ようだね！\p"
 	.string "だったら　ポケモンコンテストに\n"
@@ -203,17 +201,17 @@ SlateportCity_ContestHall_Text_JudgeWouldntDoToMissContest: @ 0x081FB9DB
 	.string "コンテストパスを　シダケタウンで　もらって\n"
 	.string "いますぐ　エントリーだ！$"
 
-SlateportCity_ContestHall_Text_ItsAppealTime: @ 0x081FBA3B
+SlateportCity_ContestHall_Text_ItsAppealTime:
 	.string "これから　いよいよ　アピールタイム！\n"
 	.string "どの　わざから　みせようかな？$"
 
-SlateportCity_ContestHall_Text_DidntPayAttentionToAppeal: @ 0x081FBA5E
+SlateportCity_ContestHall_Text_DidntPayAttentionToAppeal:
 	.string "オレの　ポケモンの　アピール\n"
 	.string "あんまり　みて　もらえなかった⋯⋯\p"
 	.string "フッ⋯⋯　あの　しんさいん\n"
 	.string "みる　めが　ないな！$"
 
-SlateportCity_ContestHall_Text_RewardWithSageAdvice: @ 0x081FBA98
+SlateportCity_ContestHall_Text_RewardWithSageAdvice:
 	.string "おっ！　こんな　ところまで　あがってきて\n"
 	.string "キミ　けんきゅう　ねっしんだね！\l"
 	.string "じゃあ　いいこと　おしえて　あげるよ\p"
@@ -223,33 +221,33 @@ SlateportCity_ContestHall_Text_RewardWithSageAdvice: @ 0x081FBA98
 	.string "アピールしてた　ポケモンには⋯⋯\p"
 	.string "いいことが　あるかもな！$"
 
-SlateportCity_ContestHall_Text_MoreFreakedOutThanMon: @ 0x081FBB24
+SlateportCity_ContestHall_Text_MoreFreakedOutThanMon:
 	.string "だ　だめだぁ！　ポケモンより\n"
 	.string "じぶんの　ほうが　きんちょう　してる！\l"
 	.string "ブルブル⋯⋯　ドキドキ⋯$"
 
-SlateportCity_ContestHall_Text_BattleAndContestAlike: @ 0x081FBB54
+SlateportCity_ContestHall_Text_BattleAndContestAlike:
 	.string "ポケモンしょうぶも　コンテストも\n"
 	.string "ちがう　ようで　にて　いるよね！\p"
 	.string "だいじに　そだてた　ポケモンを\n"
 	.string "しんらいして　がんばる　ところがさ！$"
 
-SlateportCity_ContestHall_Text_MonLooksOnTopOfGame: @ 0x081FBB99
+SlateportCity_ContestHall_Text_MonLooksOnTopOfGame:
 	.string "あの　ポケモン　ちょうし　よさそうだろ！\p"
 	.string "2じしんさで　ちょうしが　よくなった\n"
 	.string "ポケモンは　あまり　きんちょうしないで\l"
 	.string "アピール　できる　ように　なるみたいだな$"
 
-SlateportCity_ContestHall_Text_MyMonBetterThanThatLot: @ 0x081FBBEA
+SlateportCity_ContestHall_Text_MyMonBetterThanThatLot:
 	.string "なんだあー　このぐらい　なら\n"
 	.string "おれの　ポケモンの　ほうが\l"
 	.string "だんぜん　うえ　だね！$"
 
-SlateportCity_ContestHall_Text_GetUrgeToMoveWithMon: @ 0x081FBC13
+SlateportCity_ContestHall_Text_GetUrgeToMoveWithMon:
 	.string "げんきな　アピールを　みていると\n"
 	.string "いっしょに　からだを\l"
 	.string "うごかしたく　なって　こないか？$"
 
-SlateportCity_ContestHall_Text_HyperRankStage: @ 0x081FBC40
+SlateportCity_ContestHall_Text_HyperRankStage:
 	.string "ポケモン　コンテスト\n"
 	.string "ハイパーランク　ステージ！$"

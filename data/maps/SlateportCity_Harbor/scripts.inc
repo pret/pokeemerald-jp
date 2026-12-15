@@ -1,53 +1,51 @@
-@ SlateportCity_Harbor scripts (JP map g9 m9 @ 0x081FDC6E)
-
 SlateportCity_Harbor_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, SlateportCity_Harbor_OnTransition
 	.byte 0
 
-SlateportCity_Harbor_OnTransition: @ 0x081FDC74
+SlateportCity_Harbor_OnTransition:
 	setescapewarp MAP_SLATEPORT_CITY, 28, 13
 	setvar VAR_TEMP_1, 0
 	call_if_eq VAR_SLATEPORT_HARBOR_STATE, 1, SlateportCity_Harbor_EventScript_ReadyAquaEscapeScene
 	call_if_set FLAG_SYS_GAME_CLEAR, SlateportCity_Harbor_EventScript_ShowSSTidal
 	end
 
-SlateportCity_Harbor_EventScript_ShowSSTidal:: @ 0x081FDC96
+SlateportCity_Harbor_EventScript_ShowSSTidal::
 	clearflag FLAG_HIDE_SLATEPORT_CITY_HARBOR_SS_TIDAL
 	return
 
-SlateportCity_Harbor_EventScript_ReadyAquaEscapeScene:: @ 0x081FDC9A
+SlateportCity_Harbor_EventScript_ReadyAquaEscapeScene::
 	savebgm MUS_ENCOUNTER_AQUA
 	setobjectxyperm LOCALID_SLATEPORT_HARBOR_CAPT_STERN, 12, 13
 	setobjectmovementtype LOCALID_SLATEPORT_HARBOR_CAPT_STERN, MOVEMENT_TYPE_FACE_LEFT
 	setflag FLAG_HIDE_SLATEPORT_CITY_HARBOR_PATRONS
 	return
 
-SlateportCity_Harbor_EventScript_AquaEscapeTrigger0:: @ 0x081FDCAC
+SlateportCity_Harbor_EventScript_AquaEscapeTrigger0::
 	lockall
 	setvar VAR_0x8008, 0
 	goto SlateportCity_Harbor_EventScript_AquaEscapeScene
 	end
 
-SlateportCity_Harbor_EventScript_AquaEscapeTrigger1:: @ 0x081FDCB8
+SlateportCity_Harbor_EventScript_AquaEscapeTrigger1::
 	lockall
 	setvar VAR_0x8008, 1
 	goto SlateportCity_Harbor_EventScript_AquaEscapeScene
 	end
 
-SlateportCity_Harbor_EventScript_AquaEscapeTrigger2:: @ 0x081FDCC4
+SlateportCity_Harbor_EventScript_AquaEscapeTrigger2::
 	lockall
 	setvar VAR_0x8008, 2
 	goto SlateportCity_Harbor_EventScript_AquaEscapeScene
 	end
 
-SlateportCity_Harbor_EventScript_AquaEscapeTrigger3:: @ 0x081FDCD0
+SlateportCity_Harbor_EventScript_AquaEscapeTrigger3::
 	lockall
 	setvar VAR_0x8008, 3
 	applywaitmovement LOCALID_PLAYER, SlateportCity_Harbor_Movement_PlayerWalkUp
 	goto SlateportCity_Harbor_EventScript_AquaEscapeScene
 	end
 
-SlateportCity_Harbor_EventScript_AquaEscapeScene:: @ 0x081FDCE6
+SlateportCity_Harbor_EventScript_AquaEscapeScene::
 	applywaitmovement LOCALID_SLATEPORT_HARBOR_ARCHIE, Common_Movement_WalkInPlaceFasterDown
 	applymovement LOCALID_SLATEPORT_HARBOR_GRUNT, Common_Movement_WalkInPlaceFasterDown
 	applymovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterUp
@@ -77,17 +75,17 @@ SlateportCity_Harbor_EventScript_AquaEscapeScene:: @ 0x081FDCE6
 	releaseall
 	end
 
-SlateportCity_Harbor_EventScript_SternApproachPlayer0:: @ 0x081FDD7A
+SlateportCity_Harbor_EventScript_SternApproachPlayer0::
 	applywaitmovement LOCALID_SLATEPORT_HARBOR_CAPT_STERN, SlateportCity_Harbor_Movement_SternApproachPlayer0
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterDown
 	return
 
-SlateportCity_Harbor_EventScript_SternApproachPlayer1:: @ 0x081FDD8F
+SlateportCity_Harbor_EventScript_SternApproachPlayer1::
 	applywaitmovement LOCALID_SLATEPORT_HARBOR_CAPT_STERN, SlateportCity_Harbor_Movement_SternApproachPlayer1
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterRight
 	return
 
-SlateportCity_Harbor_EventScript_SternApproachPlayer:: @ 0x081FDDA4
+SlateportCity_Harbor_EventScript_SternApproachPlayer::
 	applywaitmovement LOCALID_SLATEPORT_HARBOR_CAPT_STERN, SlateportCity_Harbor_Movement_SternApproachPlayer
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterRight
 	return
@@ -147,7 +145,7 @@ SlateportCity_Harbor_Movement_PlayerWalkUp:
 	walk_up
 	step_end
 
-SlateportCity_Harbor_EventScript_FerryAttendant:: @ 0x081FDDE2
+SlateportCity_Harbor_EventScript_FerryAttendant::
 	lock
 	faceplayer
 	goto_if_set FLAG_SYS_GAME_CLEAR, SlateportCity_Harbor_EventScript_AskForTicket
@@ -155,14 +153,14 @@ SlateportCity_Harbor_EventScript_FerryAttendant:: @ 0x081FDDE2
 	release
 	end
 
-SlateportCity_Harbor_EventScript_AskForTicket:: @ 0x081FDDF7
+SlateportCity_Harbor_EventScript_AskForTicket::
 	msgbox SlateportCity_Harbor_Text_MayISeeYourTicket, MSGBOX_DEFAULT
 	message SlateportCity_Harbor_Text_FlashedTicketWhereTo
 	waitmessage
 	goto SlateportCity_Harbor_EventScript_ChooseDestination
 	end
 
-SlateportCity_Harbor_EventScript_ChooseDestination:: @ 0x081FDE0B
+SlateportCity_Harbor_EventScript_ChooseDestination::
 	goto_if_set FLAG_MET_SCOTT_ON_SS_TIDAL, SlateportCity_Harbor_EventScript_ChooseDestinationWithBattleFrontier
 	multichoicedefault 18, 8, MULTI_SSTIDAL_SLATEPORT_NO_BF, 2, FALSE
 	switch VAR_RESULT
@@ -171,7 +169,7 @@ SlateportCity_Harbor_EventScript_ChooseDestination:: @ 0x081FDE0B
 	case MULTI_B_PRESSED, SlateportCity_Harbor_EventScript_CancelDestinationSelect
 	end
 
-SlateportCity_Harbor_EventScript_ChooseDestinationWithBattleFrontier:: @ 0x081FDE41
+SlateportCity_Harbor_EventScript_ChooseDestinationWithBattleFrontier::
 	multichoicedefault 17, 6, MULTI_SSTIDAL_SLATEPORT_WITH_BF, 2, FALSE
 	switch VAR_RESULT
 	case 0, SlateportCity_Harbor_EventScript_Lilycove
@@ -180,12 +178,12 @@ SlateportCity_Harbor_EventScript_ChooseDestinationWithBattleFrontier:: @ 0x081FD
 	case MULTI_B_PRESSED, SlateportCity_Harbor_EventScript_CancelDestinationSelect
 	end
 
-SlateportCity_Harbor_EventScript_NoTicket:: @ 0x081FDE79
+SlateportCity_Harbor_EventScript_NoTicket::
 	msgbox SlateportCity_Harbor_Text_YouMustHaveTicket, MSGBOX_DEFAULT
 	release
 	end
 
-SlateportCity_Harbor_EventScript_Lilycove:: @ 0x081FDE83
+SlateportCity_Harbor_EventScript_Lilycove::
 	msgbox SlateportCity_Harbor_Text_LilycoveItIs, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SlateportCity_Harbor_EventScript_ChooseNewDestination
 	setvar VAR_SS_TIDAL_STATE, SS_TIDAL_BOARD_SLATEPORT
@@ -195,7 +193,7 @@ SlateportCity_Harbor_EventScript_Lilycove:: @ 0x081FDE83
 	release
 	end
 
-SlateportCity_Harbor_EventScript_BattleFrontier:: @ 0x081FDEAB
+SlateportCity_Harbor_EventScript_BattleFrontier::
 	msgbox SlateportCity_Harbor_Text_BattleFrontierItIs, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SlateportCity_Harbor_EventScript_ChooseNewDestination
 	call SlateportCity_Harbor_EventScript_BoardFerry
@@ -204,13 +202,13 @@ SlateportCity_Harbor_EventScript_BattleFrontier:: @ 0x081FDEAB
 	release
 	end
 
-SlateportCity_Harbor_EventScript_ChooseNewDestination:: @ 0x081FDECE
+SlateportCity_Harbor_EventScript_ChooseNewDestination::
 	message SlateportCity_Harbor_Text_WhereWouldYouLikeToGo
 	waitmessage
 	goto SlateportCity_Harbor_EventScript_ChooseDestination
 	end
 
-SlateportCity_Harbor_EventScript_BoardFerry:: @ 0x081FDEDA
+SlateportCity_Harbor_EventScript_BoardFerry::
 	msgbox SlateportCity_Harbor_Text_PleaseBoardFerry, MSGBOX_DEFAULT
 	closemessage
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_WalkInPlaceFasterUp
@@ -224,16 +222,16 @@ SlateportCity_Harbor_EventScript_BoardFerry:: @ 0x081FDEDA
 	call Common_EventScript_FerryDepart
 	return
 
-SlateportCity_Harbor_EventScript_CancelDestinationSelect:: @ 0x081FDF1E
+SlateportCity_Harbor_EventScript_CancelDestinationSelect::
 	msgbox SlateportCity_Harbor_Text_SailAnotherTime, MSGBOX_DEFAULT
 	release
 	end
 
-SlateportCity_Harbor_EventScript_BoardFerryEast:: @ 0x081FDF28
+SlateportCity_Harbor_EventScript_BoardFerryEast::
 	applywaitmovement LOCALID_PLAYER, SlateportCity_Harbor_Movement_BoardFerryEast
 	return
 
-SlateportCity_Harbor_EventScript_BoardFerryNorth:: @ 0x081FDF33
+SlateportCity_Harbor_EventScript_BoardFerryNorth::
 	applywaitmovement LOCALID_PLAYER, SlateportCity_Harbor_Movement_BoardFerryNorth
 	return
 
@@ -246,7 +244,7 @@ SlateportCity_Harbor_Movement_BoardFerryNorth:
 	walk_up
 	step_end
 
-SlateportCity_Harbor_EventScript_Sailor:: @ 0x081FDF43
+SlateportCity_Harbor_EventScript_Sailor::
 	lock
 	faceplayer
 	goto_if_unset FLAG_SYS_GAME_CLEAR, SlateportCity_Harbor_EventScript_SailorNoAbnormalWeather
@@ -258,20 +256,20 @@ SlateportCity_Harbor_EventScript_Sailor:: @ 0x081FDF43
 	release
 	end
 
-SlateportCity_Harbor_EventScript_SailorNoAbnormalWeather:: @ 0x081FDF7A
+SlateportCity_Harbor_EventScript_SailorNoAbnormalWeather::
 	msgbox SlateportCity_Harbor_Text_LoveToGoDeepUnderwaterSomeday, MSGBOX_DEFAULT
 	release
 	end
 
-SlateportCity_Harbor_EventScript_CountDefeatedLegendary:: @ 0x081FDF84
+SlateportCity_Harbor_EventScript_CountDefeatedLegendary::
 	addvar VAR_0x8004, 1
 	return
 
-SlateportCity_Harbor_EventScript_FatMan:: @ 0x081FDF8A
+SlateportCity_Harbor_EventScript_FatMan::
 	msgbox SlateportCity_Harbor_Text_SubTooSmallForMe, MSGBOX_NPC
 	end
 
-SlateportCity_Harbor_EventScript_CaptStern:: @ 0x081FDF93
+SlateportCity_Harbor_EventScript_CaptStern::
 	lock
 	faceplayer
 	goto_if_set FLAG_BADGE07_GET, SlateportCity_Harbor_EventScript_CaptSternFerryOrScannerComment
@@ -284,23 +282,23 @@ SlateportCity_Harbor_EventScript_CaptStern:: @ 0x081FDF93
 	release
 	end
 
-SlateportCity_Harbor_EventScript_WhyStealSubmarine:: @ 0x081FDFD0
+SlateportCity_Harbor_EventScript_WhyStealSubmarine::
 	msgbox SlateportCity_Harbor_Text_CaptSternWhyStealMySubmarine, MSGBOX_DEFAULT
 	release
 	end
 
-SlateportCity_Harbor_EventScript_TeamAquaLeftNeedDive:: @ 0x081FDFDA
+SlateportCity_Harbor_EventScript_TeamAquaLeftNeedDive::
 	setflag FLAG_EVIL_TEAM_ESCAPED_STERN_SPOKE
 	msgbox SlateportCity_Harbor_Text_TeamAquaLeftNeedDive, MSGBOX_DEFAULT
 	release
 	end
 
-SlateportCity_Harbor_EventScript_NeedDive:: @ 0x081FDFE7
+SlateportCity_Harbor_EventScript_NeedDive::
 	msgbox SlateportCity_Harbor_Text_NeedDiveToCatchSub, MSGBOX_DEFAULT
 	release
 	end
 
-SlateportCity_Harbor_EventScript_CaptSternFerryOrScannerComment:: @ 0x081FDFF1
+SlateportCity_Harbor_EventScript_CaptSternFerryOrScannerComment::
 	goto_if_eq VAR_TEMP_1, 1, SlateportCity_Harbor_EventScript_TradedScanner
 	checkitem ITEM_SCANNER
 	goto_if_eq VAR_RESULT, TRUE, SlateportCity_Harbor_EventScript_AskToTradeScanner
@@ -309,18 +307,18 @@ SlateportCity_Harbor_EventScript_CaptSternFerryOrScannerComment:: @ 0x081FDFF1
 	release
 	end
 
-SlateportCity_Harbor_EventScript_FerryFinished:: @ 0x081FE01F
+SlateportCity_Harbor_EventScript_FerryFinished::
 	msgbox SlateportCity_Harbor_Text_FinishedMakingFerry, MSGBOX_DEFAULT
 	release
 	end
 
-SlateportCity_Harbor_EventScript_AskToTradeScanner:: @ 0x081FE029
+SlateportCity_Harbor_EventScript_AskToTradeScanner::
 	message SlateportCity_Harbor_Text_WouldYouTradeScanner
 	waitmessage
 	goto SlateportCity_Harbor_EventScript_ChooseScannerTrade
 	end
 
-SlateportCity_Harbor_EventScript_ChooseScannerTrade:: @ 0x081FE035
+SlateportCity_Harbor_EventScript_ChooseScannerTrade::
 	multichoice 0, 0, MULTI_STERN_DEEPSEA, FALSE
 	switch VAR_RESULT
 	case 0, SlateportCity_Harbor_EventScript_DeepSeaTooth
@@ -329,7 +327,7 @@ SlateportCity_Harbor_EventScript_ChooseScannerTrade:: @ 0x081FE035
 	case MULTI_B_PRESSED, SlateportCity_Harbor_EventScript_DeclineTrade
 	end
 
-SlateportCity_Harbor_EventScript_DeepSeaTooth:: @ 0x081FE06C
+SlateportCity_Harbor_EventScript_DeepSeaTooth::
 	msgbox SlateportCity_Harbor_Text_TradeForDeepSeaTooth, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SlateportCity_Harbor_EventScript_ChooseDifferentTrade
 	giveitem ITEM_DEEP_SEA_TOOTH
@@ -340,7 +338,7 @@ SlateportCity_Harbor_EventScript_DeepSeaTooth:: @ 0x081FE06C
 	goto SlateportCity_Harbor_EventScript_TradedScanner
 	end
 
-SlateportCity_Harbor_EventScript_DeepSeaScale:: @ 0x081FE0AC
+SlateportCity_Harbor_EventScript_DeepSeaScale::
 	msgbox SlateportCity_Harbor_Text_TradeForDeepSeaScale, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, SlateportCity_Harbor_EventScript_ChooseDifferentTrade
 	giveitem ITEM_DEEP_SEA_SCALE
@@ -351,66 +349,66 @@ SlateportCity_Harbor_EventScript_DeepSeaScale:: @ 0x081FE0AC
 	goto SlateportCity_Harbor_EventScript_TradedScanner
 	end
 
-SlateportCity_Harbor_EventScript_DeclineTrade:: @ 0x081FE0EC
+SlateportCity_Harbor_EventScript_DeclineTrade::
 	msgbox SlateportCity_Harbor_Text_IfYouWantToTradeLetMeKnow, MSGBOX_DEFAULT
 	release
 	end
 
-SlateportCity_Harbor_EventScript_ChooseDifferentTrade:: @ 0x081FE0F6
+SlateportCity_Harbor_EventScript_ChooseDifferentTrade::
 	message SlateportCity_Harbor_Text_WhichOneDoYouWant
 	waitmessage
 	goto SlateportCity_Harbor_EventScript_ChooseScannerTrade
 	end
 
-SlateportCity_Harbor_EventScript_TradedScanner:: @ 0x081FE102
+SlateportCity_Harbor_EventScript_TradedScanner::
 	setvar VAR_TEMP_1, 1
 	msgbox SlateportCity_Harbor_Text_ThisWillHelpResearch, MSGBOX_DEFAULT
 	release
 	end
 
-SlateportCity_Harbor_Text_FerryServiceUnavailable: @ 0x081FE111
+SlateportCity_Harbor_Text_FerryServiceUnavailable:
 	.string "えっ？　ふね　ですか？\p"
 	.string "もうしわけ　ございません　げんざい\n"
 	.string "れんらくせんは　ないんです⋯⋯$"
 
-SlateportCity_Harbor_Text_MayISeeYourTicket: @ 0x081FE13F
+SlateportCity_Harbor_Text_MayISeeYourTicket:
 	.string "れんらくせんを　ごりよう　ですね！\n"
 	.string "チケットは　おもち　でしょうか？$"
 
-SlateportCity_Harbor_Text_YouMustHaveTicket: @ 0x081FE162
+SlateportCity_Harbor_Text_YouMustHaveTicket:
 	.string "{PLAYER}は\n"
 	.string "チケットを　もっていない！\p"
 	.string "⋯⋯もうしわけ　ありません！\p"
 	.string "ふねに　のれるのは\n"
 	.string "チケットの　ある　かた　だけです$"
 
-SlateportCity_Harbor_Text_FlashedTicketWhereTo: @ 0x081FE19E
+SlateportCity_Harbor_Text_FlashedTicketWhereTo:
 	.string "{PLAYER}は\n"
 	.string "ふねのチケットを　みせた！\p"
 	.string "はい！　けっこう　です！\p"
 	.string "いきさきは　どちら　でしょう？$"
 
-SlateportCity_Harbor_Text_SailAnotherTime: @ 0x081FE1CD
+SlateportCity_Harbor_Text_SailAnotherTime:
 	.string "また　ごりよう　ください！$"
 
-SlateportCity_Harbor_Text_LilycoveItIs: @ 0x081FE1DB
+SlateportCity_Harbor_Text_LilycoveItIs:
 	.string "ミナモシティ　ですね！$"
 
-SlateportCity_Harbor_Text_BattleFrontierItIs: @ 0x081FE1E7
+SlateportCity_Harbor_Text_BattleFrontierItIs:
 	.string "バトルフロンティア　ですね！$"
 
-SlateportCity_Harbor_Text_PleaseBoardFerry: @ 0x081FE1F6
+SlateportCity_Harbor_Text_PleaseBoardFerry:
 	.string "れんらくせんに　のって　おまちください$"
 
-SlateportCity_Harbor_Text_WhereWouldYouLikeToGo: @ 0x081FE20A
+SlateportCity_Harbor_Text_WhereWouldYouLikeToGo:
 	.string "いきさきは　どちら　でしょう？$"
 
-SlateportCity_Harbor_Text_LoveToGoDeepUnderwaterSomeday: @ 0x081FE21A
+SlateportCity_Harbor_Text_LoveToGoDeepUnderwaterSomeday:
 	.string "うみの　そこ　かあ⋯⋯\n"
 	.string "いったい　どんなふう　なのかな？\p"
 	.string "おれも　いつか　もぐってみたいぜ！$"
 
-SlateportCity_Harbor_Text_AbnormalWeather: @ 0x081FE249
+SlateportCity_Harbor_Text_AbnormalWeather:
 	.string "ふねを　あんぜんに　すすめる　ためには\n"
 	.string "てんきを　りかいする　ひつようが　ある！\p"
 	.string "そういえば　てんきけんきゅうじょの\n"
@@ -420,19 +418,19 @@ SlateportCity_Harbor_Text_AbnormalWeather: @ 0x081FE249
 	.string "きみも　けんきゅうじょに　いって\n"
 	.string "はなしを　きいてみると　いいぞ！$"
 
-SlateportCity_Harbor_Text_SubTooSmallForMe: @ 0x081FE2D6
+SlateportCity_Harbor_Text_SubTooSmallForMe:
 	.string "ぼくも　クスノキ　かんちょうと　いっしょに\n"
 	.string "かいてい　ちょうさに　いきたかった！\p"
 	.string "でも　せんすいていの　なかは　せまいから\n"
 	.string "ぼくが　のったら　かんちょうが\l"
 	.string "のれなく　なっちゃうんだよね⋯⋯$"
 
-SlateportCity_Harbor_Text_SameThugsTriedToRobAtMuseum: @ 0x081FE335
+SlateportCity_Harbor_Text_SameThugsTriedToRobAtMuseum:
 	.string "クスノキ“あいつらは⋯⋯\p"
 	.string "いぜん　はくぶつかんで\n"
 	.string "デボンのにもつを　うばおうと　していた⋯⋯$"
 
-SlateportCity_Harbor_Text_ArchieYouAgainHideoutInLilycove: @ 0x081FE364
+SlateportCity_Harbor_Text_ArchieYouAgainHideoutInLilycove:
 	.string "アオギリ“おや？　また　きみか⋯⋯\p"
 	.string "わざわざ　ここまで　おいかけて　くるとは\n"
 	.string "ごくろうな　ことだな⋯⋯\p"
@@ -442,7 +440,7 @@ SlateportCity_Harbor_Text_ArchieYouAgainHideoutInLilycove: @ 0x081FE364
 	.string "ミナモの　アジトまで　くるかね？\l"
 	.string "フフフ⋯⋯$"
 
-SlateportCity_Harbor_Text_CaptSternWhyStealMySubmarine: @ 0x081FE3D4
+SlateportCity_Harbor_Text_CaptSternWhyStealMySubmarine:
 	.string "クスノキ“なぜ⋯⋯\p"
 	.string "アクアだんの　れんちゅうが\n"
 	.string "わたしの　せんすいてい\l"
@@ -452,7 +450,7 @@ SlateportCity_Harbor_Text_CaptSternWhyStealMySubmarine: @ 0x081FE3D4
 	.string "だが　わたしが　おいかけても\n"
 	.string "あんな　れんちゅうに　かてる　わけない⋯⋯$"
 
-SlateportCity_Harbor_Text_TeamAquaLeftNeedDive: @ 0x081FE44D
+SlateportCity_Harbor_Text_TeamAquaLeftNeedDive:
 	.string "クスノキ“ああ　{PLAYER}{KUN}⋯⋯\p"
 	.string "そうか⋯⋯　アクアだんは\n"
 	.string "しゅっぱつ　して　しまったか⋯⋯\p"
@@ -466,7 +464,7 @@ SlateportCity_Harbor_Text_TeamAquaLeftNeedDive: @ 0x081FE44D
 	.string "ダイビングを　する　ひとが　おおいから\l"
 	.string "おしえて　もらえるかも　しれないけどね$"
 
-SlateportCity_Harbor_Text_NeedDiveToCatchSub: @ 0x081FE518
+SlateportCity_Harbor_Text_NeedDiveToCatchSub:
 	.string "クスノキ“せんすいていを　おいかけるのは\n"
 	.string "ふつうの　ひとには　むりな　はなし　だよ\p"
 	.string "ポケモンに　ダイビング　といって\n"
@@ -475,13 +473,13 @@ SlateportCity_Harbor_Text_NeedDiveToCatchSub: @ 0x081FE518
 	.string "ダイビングを　する　ひとが　おおいから\l"
 	.string "おしえて　もらえるかも　しれないけどね$"
 
-SlateportCity_Harbor_Text_WontBeLongBeforeWeFinishFerry: @ 0x081FE59B
+SlateportCity_Harbor_Text_WontBeLongBeforeWeFinishFerry:
 	.string "クスノキ“そうだ！　ハギろうじんが\n"
 	.string "ぞうせんじょに　きてくれたんだ！\p"
 	.string "よーし！　これで　れんらくせんが\n"
 	.string "かんせい　するのも　もうすぐ　だぞ！$"
 
-SlateportCity_Harbor_Text_FinishedMakingFerry: @ 0x081FE5E2
+SlateportCity_Harbor_Text_FinishedMakingFerry:
 	.string "クスノキ“{PLAYER}{KUN}！\p"
 	.string "れんらくせん　タイドリップごうが\n"
 	.string "ついに　かんせい　したんだ！\p"
@@ -489,7 +487,7 @@ SlateportCity_Harbor_Text_FinishedMakingFerry: @ 0x081FE5E2
 	.string "てつだって　くれたからだよ\p"
 	.string "ぜひ　のってみてよ！$"
 
-SlateportCity_Harbor_Text_WouldYouTradeScanner: @ 0x081FE638
+SlateportCity_Harbor_Text_WouldYouTradeScanner:
 	.string "クスノキ“おや？\n"
 	.string "{PLAYER}{KUN}が　もってる　それは⋯⋯\p"
 	.string "たんちき　だね！\n"
@@ -498,7 +496,7 @@ SlateportCity_Harbor_Text_WouldYouTradeScanner: @ 0x081FE638
 	.string "しんかいのキバか　しんかいのウロコと\l"
 	.string "たんちきを　こうかん　してくれないかな？$"
 
-SlateportCity_Harbor_Text_IfYouWantToTradeLetMeKnow: @ 0x081FE6A7
+SlateportCity_Harbor_Text_IfYouWantToTradeLetMeKnow:
 	.string "クスノキ“そうかい？\n"
 	.string "{PLAYER}{KUN}が　もっていても\l"
 	.string "つかいみちが　ないと　おもうけどな⋯⋯\p"
@@ -506,19 +504,19 @@ SlateportCity_Harbor_Text_IfYouWantToTradeLetMeKnow: @ 0x081FE6A7
 	.string "たんちきを　こうかん　したくなったら\l"
 	.string "また　はなしかけてよ！$"
 
-SlateportCity_Harbor_Text_TradeForDeepSeaTooth: @ 0x081FE6F9
+SlateportCity_Harbor_Text_TradeForDeepSeaTooth:
 	.string "クスノキ“しんかいのキバが　いいんだね？$"
 
-SlateportCity_Harbor_Text_TradeForDeepSeaScale: @ 0x081FE70E
+SlateportCity_Harbor_Text_TradeForDeepSeaScale:
 	.string "クスノキ“しんかいのウロコに　するんだね？$"
 
-SlateportCity_Harbor_Text_WhichOneDoYouWant: @ 0x081FE724
+SlateportCity_Harbor_Text_WhichOneDoYouWant:
 	.string "クスノキ“どっちに　するんだい？$"
 
-SlateportCity_Harbor_Text_HandedScannerToStern: @ 0x081FE735
+SlateportCity_Harbor_Text_HandedScannerToStern:
 	.string "{PLAYER}は　クスノキかんちょうに\n"
 	.string "たんちきを　わたした！$"
 
-SlateportCity_Harbor_Text_ThisWillHelpResearch: @ 0x081FE750
+SlateportCity_Harbor_Text_ThisWillHelpResearch:
 	.string "クスノキ“{PLAYER}{KUN}　ありがとう！\n"
 	.string "これで　けんきゅうが　はかどるよ$"

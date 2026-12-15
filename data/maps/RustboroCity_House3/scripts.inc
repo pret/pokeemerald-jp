@@ -1,17 +1,15 @@
-@ RustboroCity_House3 scripts (JP map g11 m16 @ 0x08204117)
-
 RustboroCity_House3_MapScripts::
 	.byte 0
 
-RustboroCity_House3_EventScript_OldMan:: @ 0x08204118
+RustboroCity_House3_EventScript_OldMan::
 	msgbox RustboroCity_House3_Text_IGivePerfectlySuitedNicknames, MSGBOX_NPC
 	end
 
-RustboroCity_House3_EventScript_OldWoman:: @ 0x08204121
+RustboroCity_House3_EventScript_OldWoman::
 	msgbox RustboroCity_House3_Text_NamingPikachuPekachu, MSGBOX_NPC
 	end
 
-RustboroCity_House3_EventScript_Pekachu:: @ 0x0820412A
+RustboroCity_House3_EventScript_Pekachu::
 	lock
 	faceplayer
 	waitse
@@ -21,17 +19,17 @@ RustboroCity_House3_EventScript_Pekachu:: @ 0x0820412A
 	release
 	end
 
-RustboroCity_House3_Text_IGivePerfectlySuitedNicknames: @ 0x0820413D
+RustboroCity_House3_Text_IGivePerfectlySuitedNicknames:
 	.string "じぶんの　ポケモンには\n"
 	.string "ぴったりの　ニックネームを　つけるんじゃ\l"
 	.string "いわゆる　おりじなりてぃ　じゃ！$"
 
-RustboroCity_House3_Text_NamingPikachuPekachu: @ 0x0820416F
+RustboroCity_House3_Text_NamingPikachuPekachu:
 	.string "だからって　ピカチュウに\n"
 	.string "‘ペカチュウ’って　つけても\l"
 	.string "ほとんど　かわって　ないでしょうに⋯⋯\p"
 	.string "まあ　わかりやすいのも\n"
 	.string "ニックネームには　だいじ　ですけどねぇ$"
 
-RustboroCity_House3_Text_Pekachu: @ 0x082041BF
+RustboroCity_House3_Text_Pekachu:
 	.string "ペカチュウ“ぺかー！$"

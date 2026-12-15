@@ -1,9 +1,7 @@
-@ RustboroCity_Gym scripts (JP map g11 m3 @ 0x082022C5)
-
 RustboroCity_Gym_MapScripts::
 	.byte 0
 
-RustboroCity_Gym_EventScript_Roxanne:: @ 0x082022C6
+RustboroCity_Gym_EventScript_Roxanne::
 	trainerbattle_single TRAINER_ROXANNE_1, RustboroCity_Gym_Text_RoxanneIntro, RustboroCity_Gym_Text_RoxanneDefeat, RustboroCity_Gym_EventScript_RoxanneDefeated, NO_MUSIC
 	specialvar VAR_RESULT, ShouldTryRematchBattle
 	goto_if_eq VAR_RESULT, TRUE, RustboroCity_Gym_EventScript_RoxanneRematch
@@ -12,7 +10,7 @@ RustboroCity_Gym_EventScript_Roxanne:: @ 0x082022C6
 	release
 	end
 
-RustboroCity_Gym_EventScript_RoxanneDefeated:: @ 0x082022FB
+RustboroCity_Gym_EventScript_RoxanneDefeated::
 	message RustboroCity_Gym_Text_ReceivedStoneBadge
 	waitmessage
 	call Common_EventScript_PlayGymBadgeFanfare
@@ -27,7 +25,7 @@ RustboroCity_Gym_EventScript_RoxanneDefeated:: @ 0x082022FB
 	goto RustboroCity_Gym_EventScript_GiveRockTomb
 	end
 
-RustboroCity_Gym_EventScript_GiveRockTomb:: @ 0x08202339
+RustboroCity_Gym_EventScript_GiveRockTomb::
 	giveitem ITEM_TM_ROCK_TOMB
 	goto_if_eq VAR_RESULT, FALSE, Common_EventScript_ShowBagIsFull
 	setflag FLAG_RECEIVED_TM_ROCK_TOMB
@@ -35,27 +33,27 @@ RustboroCity_Gym_EventScript_GiveRockTomb:: @ 0x08202339
 	release
 	end
 
-RustboroCity_Gym_EventScript_RoxanneRematch:: @ 0x0820235D
+RustboroCity_Gym_EventScript_RoxanneRematch::
 	trainerbattle_rematch_double TRAINER_ROXANNE_1, RustboroCity_Gym_Text_RoxannePreRematch, RustboroCity_Gym_Text_RoxanneRematchDefeat, RustboroCity_Gym_Text_RoxanneRematchNeedTwoMons
 	msgbox RustboroCity_Gym_Text_RoxannePostRematch, MSGBOX_AUTOCLOSE
 	end
 
-RustboroCity_Gym_EventScript_Josh:: @ 0x08202378
+RustboroCity_Gym_EventScript_Josh::
 	trainerbattle_single TRAINER_JOSH, RustboroCity_Gym_Text_JoshIntro, RustboroCity_Gym_Text_JoshDefeat
 	msgbox RustboroCity_Gym_Text_JoshPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-RustboroCity_Gym_EventScript_Tommy:: @ 0x0820238F
+RustboroCity_Gym_EventScript_Tommy::
 	trainerbattle_single TRAINER_TOMMY, RustboroCity_Gym_Text_TommyIntro, RustboroCity_Gym_Text_TommyDefeat
 	msgbox RustboroCity_Gym_Text_TommyPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-RustboroCity_Gym_EventScript_Marc:: @ 0x082023A6
+RustboroCity_Gym_EventScript_Marc::
 	trainerbattle_single TRAINER_MARC, RustboroCity_Gym_Text_MarcIntro, RustboroCity_Gym_Text_MarcDefeat
 	msgbox RustboroCity_Gym_Text_MarcPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-RustboroCity_Gym_EventScript_GymGuide:: @ 0x082023BD
+RustboroCity_Gym_EventScript_GymGuide::
 	lock
 	faceplayer
 	goto_if_set FLAG_DEFEATED_RUSTBORO_GYM, RustboroCity_Gym_EventScript_GymGuidePostVictory
@@ -63,34 +61,34 @@ RustboroCity_Gym_EventScript_GymGuide:: @ 0x082023BD
 	release
 	end
 
-RustboroCity_Gym_EventScript_GymGuidePostVictory:: @ 0x082023D2
+RustboroCity_Gym_EventScript_GymGuidePostVictory::
 	msgbox RustboroCity_Gym_Text_GymGuidePostVictory, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_Gym_EventScript_LeftGymStatue:: @ 0x082023DC
+RustboroCity_Gym_EventScript_LeftGymStatue::
 	lockall
 	goto_if_set FLAG_BADGE01_GET, RustboroCity_Gym_EventScript_GymStatueCertified
 	goto RustboroCity_Gym_EventScript_GymStatue
 	end
 
-RustboroCity_Gym_EventScript_RightGymStatue:: @ 0x082023EC
+RustboroCity_Gym_EventScript_RightGymStatue::
 	lockall
 	goto_if_set FLAG_BADGE01_GET, RustboroCity_Gym_EventScript_GymStatueCertified
 	goto RustboroCity_Gym_EventScript_GymStatue
 	end
 
-RustboroCity_Gym_EventScript_GymStatueCertified:: @ 0x082023FC
+RustboroCity_Gym_EventScript_GymStatueCertified::
 	msgbox RustboroCity_Gym_Text_GymStatueCertified, MSGBOX_DEFAULT
 	releaseall
 	end
 
-RustboroCity_Gym_EventScript_GymStatue:: @ 0x08202406
+RustboroCity_Gym_EventScript_GymStatue::
 	msgbox RustboroCity_Gym_Text_GymStatue, MSGBOX_DEFAULT
 	releaseall
 	end
 
-RustboroCity_Gym_EventScript_RegisterRoxanne:: @ 0x08202410
+RustboroCity_Gym_EventScript_RegisterRoxanne::
 	lockall
 	pokenavcall RustboroCity_Gym_Text_RoxanneRegisterCall
 	waitmessage
@@ -105,7 +103,7 @@ RustboroCity_Gym_EventScript_RegisterRoxanne:: @ 0x08202410
 	releaseall
 	end
 
-RustboroCity_Gym_Text_GymGuideAdvice: @ 0x08202432
+RustboroCity_Gym_Text_GymGuideAdvice:
 	.string "げんき　しとぉや！！\p"
 	.string "いきなり　だが　きみぃ！\n"
 	.string "チャンピオンを　めざして　みないか！\p"
@@ -128,7 +126,7 @@ RustboroCity_Gym_Text_GymGuideAdvice: @ 0x08202432
 	.string "また　ぼくに　はなしかけて　くれよ！\p"
 	.string "じゃ　きばってこォー！！$"
 
-RustboroCity_Gym_Text_GymGuidePostVictory: @ 0x08202581
+RustboroCity_Gym_Text_GymGuidePostVictory:
 	.string "うおォ！　みごとな　しょうり！！\n"
 	.string "ぼくの　おうえんが　よかったのか！？\p"
 	.string "よし！　きみの\n"
@@ -140,42 +138,42 @@ RustboroCity_Gym_Text_GymGuidePostVictory: @ 0x08202581
 	.string "いっぽ　のぼったんだ！\p"
 	.string "ごったましィー！！$"
 
-RustboroCity_Gym_Text_JoshIntro: @ 0x08202612
+RustboroCity_Gym_Text_JoshIntro:
 	.string "ジム　トレーナーを　なめるなよ！\n"
 	.string "じつりょくの　ちがいを　みせてやる！$"
 
-RustboroCity_Gym_Text_JoshDefeat: @ 0x08202636
+RustboroCity_Gym_Text_JoshDefeat:
 	.string "じつりょくが　ちがいすぎた⋯⋯！$"
 
-RustboroCity_Gym_Text_JoshPostBattle: @ 0x08202647
+RustboroCity_Gym_Text_JoshPostBattle:
 	.string "いわタイプの　おそろしさ\n"
 	.string "まだまだ　こんな　ものじゃない！$"
 
-RustboroCity_Gym_Text_TommyIntro: @ 0x08202665
+RustboroCity_Gym_Text_TommyIntro:
 	.string "ボクに　かてる　じつりょくが　ないと\n"
 	.string "ツツジさん　には　ぜったい　かなわないよ！$"
 
-RustboroCity_Gym_Text_TommyDefeat: @ 0x0820268E
+RustboroCity_Gym_Text_TommyDefeat:
 	.string "すごい　じつりょくだ！$"
 
-RustboroCity_Gym_Text_TommyPostBattle: @ 0x0820269A
+RustboroCity_Gym_Text_TommyPostBattle:
 	.string "ツツジさんは　ボクの　すうばい　つよい！\n"
 	.string "ゆだん　しない　ほうが　いいよ！$"
 
-RustboroCity_Gym_Text_MarcIntro: @ 0x082026C0
+RustboroCity_Gym_Text_MarcIntro:
 	.string "こんな　まちなか　でも\n"
 	.string "いわタイプで　おおあばれだ！$"
 
-RustboroCity_Gym_Text_MarcDefeat: @ 0x082026DB
+RustboroCity_Gym_Text_MarcDefeat:
 	.string "おおーっ！\n"
 	.string "いきの　いい　ちょうせんしゃ　だな！$"
 
-RustboroCity_Gym_Text_MarcPostBattle: @ 0x082026F4
+RustboroCity_Gym_Text_MarcPostBattle:
 	.string "わかくして　いわタイプに\n"
 	.string "めを　つける　なんて\l"
 	.string "うちの　ジムリーダーは　センスが　いいぜ！$"
 
-RustboroCity_Gym_Text_RoxanneIntro: @ 0x08202722
+RustboroCity_Gym_Text_RoxanneIntro:
 	.string "わたくし　カナズミ　ポケモンジム\n"
 	.string "リーダーの　ツツジ　といいます\p"
 	.string "トレーナーズ　スクールで\n"
@@ -185,7 +183,7 @@ RustboroCity_Gym_Text_RoxanneIntro: @ 0x08202722
 	.string "どんなふうに　たたかうのか\l"
 	.string "わたくしに　おしえて　くださるかしら？$"
 
-RustboroCity_Gym_Text_RoxanneDefeat: @ 0x082027A3
+RustboroCity_Gym_Text_RoxanneDefeat:
 	.string "わたくし　まけたのね⋯⋯\p"
 	.string "もっと　おおくの　ことを\n"
 	.string "まなぶ　ひつようが　あるみたい⋯⋯\p"
@@ -196,11 +194,11 @@ RustboroCity_Gym_Text_RoxanneDefeat: @ 0x082027A3
 	.string "どうぞ　ポケモンリーグ　こうにんの\n"
 	.string "ストーンバッジ　うけとって　ください$"
 
-RustboroCity_Gym_Text_ReceivedStoneBadge: @ 0x08202830
+RustboroCity_Gym_Text_ReceivedStoneBadge:
 	.string "{PLAYER}は　ツツジから\n"
 	.string "ストーンバッジを　もらった！$"
 
-RustboroCity_Gym_Text_StoneBadgeInfoTakeThis: @ 0x08202849
+RustboroCity_Gym_Text_StoneBadgeInfoTakeThis:
 	.string "ストーンバッジ　には　あなたの\n"
 	.string "ポケモンの　こうげきりょくを\l"
 	.string "たかめる　こうかが　あるの\p"
@@ -210,7 +208,7 @@ RustboroCity_Gym_Text_StoneBadgeInfoTakeThis: @ 0x08202849
 	.string "それから⋯⋯\n"
 	.string "これも　もっていって　ください$"
 
-RustboroCity_Gym_Text_ExplainRockTomb: @ 0x082028BA
+RustboroCity_Gym_Text_ExplainRockTomb:
 	.string "その　わざマシン39の　なかには\n"
 	.string "がんせきふうじが　はいっているわ\p"
 	.string "いわを　あいてに　むかって　おとして\n"
@@ -222,7 +220,7 @@ RustboroCity_Gym_Text_ExplainRockTomb: @ 0x082028BA
 	.string "ただし　つかいすて　だから\n"
 	.string "つかうときは　よく　かんがえてね$"
 
-RustboroCity_Gym_Text_RoxannePostBattle: @ 0x0820295A
+RustboroCity_Gym_Text_RoxannePostBattle:
 	.string "それだけ　つよいなら\n"
 	.string "ほかの　ポケモンジムにも\l"
 	.string "ちょうせん　したら　どうかしら？\p"
@@ -230,15 +228,15 @@ RustboroCity_Gym_Text_RoxannePostBattle: @ 0x0820295A
 	.string "しょうぶを　することで\l"
 	.string "さまざまなこと　まなべるはずよ$"
 
-RustboroCity_Gym_Text_GymStatue: @ 0x082029AB
+RustboroCity_Gym_Text_GymStatue:
 	.string "カナズミシティ　ポケモンジム$"
 
-RustboroCity_Gym_Text_GymStatueCertified: @ 0x082029BA
+RustboroCity_Gym_Text_GymStatueCertified:
 	.string "カナズミシティ　ポケモンジム\p"
 	.string "ツツジ　にんてい　トレーナー！\n"
 	.string "{PLAYER}$"
 
-RustboroCity_Gym_Text_RoxanneRegisterCall: @ 0x082029DC
+RustboroCity_Gym_Text_RoxanneRegisterCall:
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯　ピッ！\p"
 	.string "ツツジ“あっ　{PLAYER}さん　ですか？\n"
@@ -254,11 +252,11 @@ RustboroCity_Gym_Text_RoxanneRegisterCall: @ 0x082029DC
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯　ツー$"
 
-RustboroCity_Gym_Text_RegisteredRoxanne: @ 0x08202AB0
+RustboroCity_Gym_Text_RegisteredRoxanne:
 	.string "ジムリーダー　ツツジを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-RustboroCity_Gym_Text_RoxannePreRematch: @ 0x08202ACB
+RustboroCity_Gym_Text_RoxannePreRematch:
 	.string "ツツジ“また　おめにかかれましたね\n"
 	.string "ジムリーダーの　ツツジ　です\p"
 	.string "あれから　おたがいに\n"
@@ -266,17 +264,17 @@ RustboroCity_Gym_Text_RoxannePreRematch: @ 0x08202ACB
 	.string "どれほど　つよく　なれたのか⋯⋯\p"
 	.string "さあ　おてあわせ　ねがいます！$"
 
-RustboroCity_Gym_Text_RoxanneRematchDefeat: @ 0x08202B2A
+RustboroCity_Gym_Text_RoxanneRematchDefeat:
 	.string "くうぅ⋯⋯\n"
 	.string "またしても　わたくしの　まけ⋯⋯$"
 
-RustboroCity_Gym_Text_RoxannePostRematch: @ 0x08202B41
+RustboroCity_Gym_Text_RoxannePostRematch:
 	.string "ツツジ“まだまだ　ポケモン　しょうぶは\n"
 	.string "まなぶことが　たくさん　あるのですね\p"
 	.string "わたくし⋯⋯　ポケモン　しょうぶが\n"
 	.string "ますます　すきに　なりましたよ！$"
 
-RustboroCity_Gym_Text_RoxanneRematchNeedTwoMons: @ 0x08202B8B
+RustboroCity_Gym_Text_RoxanneRematchNeedTwoMons:
 	.string "ツツジ“また　おめにかかれましたね\n"
 	.string "ジムリーダーの　ツツジ　です\p"
 	.string "あれから　おたがいに\n"

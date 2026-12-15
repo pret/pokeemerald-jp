@@ -1,25 +1,23 @@
-@ SlateportCity_OceanicMuseum_1F scripts (JP map g9 m7 @ 0x081FCA3E)
-
 SlateportCity_OceanicMuseum_1F_MapScripts::
 	.byte 0
 
-SlateportCity_OceanicMuseum_1F_EventScript_EntranceAttendant:: @ 0x081FCA3F
+SlateportCity_OceanicMuseum_1F_EventScript_EntranceAttendant::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_PleaseEnjoyYourself, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFeeLeft:: @ 0x081FCA48
+SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFeeLeft::
 	lockall
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterLeft
 	goto SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFee
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFeeRight:: @ 0x081FCA59
+SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFeeRight::
 	lockall
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterRight
 	goto SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFee
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFee:: @ 0x081FCA6A
+SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFee::
 	showmoneybox 0, 0
 	msgbox SlateportCity_OceanicMuseum_1F_Text_WouldYouLikeToEnter, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, YES, SlateportCity_OceanicMuseum_1F_EventScript_CheckMoneyForFee
@@ -29,7 +27,7 @@ SlateportCity_OceanicMuseum_1F_EventScript_PayEntranceFee:: @ 0x081FCA6A
 	releaseall
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_CheckMoneyForFee:: @ 0x081FCA91
+SlateportCity_OceanicMuseum_1F_EventScript_CheckMoneyForFee::
 	checkmoney 50
 	goto_if_eq VAR_RESULT, FALSE, SlateportCity_OceanicMuseum_1F_EventScript_NotEnoughMoney
 	playse SE_SHOP
@@ -41,7 +39,7 @@ SlateportCity_OceanicMuseum_1F_EventScript_CheckMoneyForFee:: @ 0x081FCA91
 	releaseall
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_NotEnoughMoney:: @ 0x081FCAC1
+SlateportCity_OceanicMuseum_1F_EventScript_NotEnoughMoney::
 	goto_if_unset FLAG_DELIVERED_DEVON_GOODS, SlateportCity_OceanicMuseum_1F_EventScript_AllowEntranceAnyway
 	msgbox SlateportCity_OceanicMuseum_1F_Text_NotEnoughMoney, MSGBOX_DEFAULT
 	closemessage
@@ -50,7 +48,7 @@ SlateportCity_OceanicMuseum_1F_EventScript_NotEnoughMoney:: @ 0x081FCAC1
 	releaseall
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_AllowEntranceAnyway:: @ 0x081FCAE2
+SlateportCity_OceanicMuseum_1F_EventScript_AllowEntranceAnyway::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_CatchUpWithYourGroup, MSGBOX_DEFAULT
 	setvar VAR_SLATEPORT_MUSEUM_1F_STATE, 1
 	hidemoneybox
@@ -61,83 +59,83 @@ SlateportCity_OceanicMuseum_1F_Movement_PushPlayerBackFromCounter:
 	walk_down
 	step_end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt1:: @ 0x081FCAF6
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt1::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_AquaExistForGoodOfAll, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt2:: @ 0x081FCAFF
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt2::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_OurBossIsntHere, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt3:: @ 0x081FCB08
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt3::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_WouldStuffHereMakeMeRich, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt4:: @ 0x081FCB11
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt4::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_CanLearnForNefariousDeeds, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt5:: @ 0x081FCB1A
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt5::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_RustboroBungled, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt6:: @ 0x081FCB23
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumGrunt6::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_DidntHaveMoney, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_WhirlpoolExperiment:: @ 0x081FCB2C
+SlateportCity_OceanicMuseum_1F_EventScript_WhirlpoolExperiment::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_WhirlpoolExperiment, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_WaterfallExperiment:: @ 0x081FCB35
+SlateportCity_OceanicMuseum_1F_EventScript_WaterfallExperiment::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_WaterfallExperiment, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_OceanSoilDisplay:: @ 0x081FCB3E
+SlateportCity_OceanicMuseum_1F_EventScript_OceanSoilDisplay::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_OceanSoilDisplay, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_BeachSandDisplay:: @ 0x081FCB47
+SlateportCity_OceanicMuseum_1F_EventScript_BeachSandDisplay::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_BeachSandDisplay, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_OceanicMinifact1:: @ 0x081FCB50
+SlateportCity_OceanicMuseum_1F_EventScript_OceanicMinifact1::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact1, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_OceanicMinifact2:: @ 0x081FCB59
+SlateportCity_OceanicMuseum_1F_EventScript_OceanicMinifact2::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact2, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_OceanicMinifact3:: @ 0x081FCB62
+SlateportCity_OceanicMuseum_1F_EventScript_OceanicMinifact3::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact3, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_FossilDisplay:: @ 0x081FCB6B
+SlateportCity_OceanicMuseum_1F_EventScript_FossilDisplay::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_FossilDisplay, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_DepthMeasuringMachine:: @ 0x081FCB74
+SlateportCity_OceanicMuseum_1F_EventScript_DepthMeasuringMachine::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_DepthMeasuringMachine, MSGBOX_SIGN
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumPatron1:: @ 0x081FCB7D
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumPatron1::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_LearnAboutSeaForBattling, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumPatron2:: @ 0x081FCB86
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumPatron2::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_SternIsRoleModel, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumPatron3:: @ 0x081FCB8F
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumPatron3::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_MustBePokemonWeDontKnow, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_MuseumPatron4:: @ 0x081FCB98
+SlateportCity_OceanicMuseum_1F_EventScript_MuseumPatron4::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_WantSeaPokemon, MSGBOX_NPC
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGrunt:: @ 0x081FCBA1
+SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGrunt::
 	lock
 	faceplayer
 	delay 8
@@ -156,33 +154,33 @@ SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGrunt:: @ 0x081FCBA1
 	goto_if_eq VAR_FACING, DIR_EAST, SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExitWestEast
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExitNorth:: @ 0x081FCC15
+SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExitNorth::
 	applymovement LOCALID_PLAYER, SlateportCity_OceanicMuseum_1F_Movement_PlayerWatchGruntExitNorth
 	applymovement LOCALID_OCEANIC_MUSEUM_FAMILIAR_GRUNT, SlateportCity_OceanicMuseum_1F_Movement_FamiliarGruntExitNorth
 	waitmovement 0
 	goto SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExited
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExitSouth:: @ 0x081FCC2C
+SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExitSouth::
 	applywaitmovement LOCALID_OCEANIC_MUSEUM_FAMILIAR_GRUNT, SlateportCity_OceanicMuseum_1F_Movement_FamiliarGruntExit
 	goto SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExited
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExitWestEast:: @ 0x081FCC3C
+SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExitWestEast::
 	applymovement LOCALID_PLAYER, SlateportCity_OceanicMuseum_1F_Movement_PlayerWatchGruntExitWestEast
 	applymovement LOCALID_OCEANIC_MUSEUM_FAMILIAR_GRUNT, SlateportCity_OceanicMuseum_1F_Movement_FamiliarGruntExit
 	waitmovement 0
 	goto SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExited
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExited:: @ 0x081FCC53
+SlateportCity_OceanicMuseum_1F_EventScript_FamiliarGruntExited::
 	setflag FLAG_HIDE_SLATEPORT_CITY_OCEANIC_MUSEUM_FAMILIAR_AQUA_GRUNT
 	playse SE_EXIT
 	removeobject LOCALID_OCEANIC_MUSEUM_FAMILIAR_GRUNT
 	release
 	end
 
-SlateportCity_OceanicMuseum_1F_EventScript_NoRoomForThief:: @ 0x081FCC5E
+SlateportCity_OceanicMuseum_1F_EventScript_NoRoomForThief::
 	msgbox SlateportCity_OceanicMuseum_1F_Text_YouHaveToTakeThis, MSGBOX_DEFAULT
 	release
 	end
@@ -217,71 +215,71 @@ SlateportCity_OceanicMuseum_1F_Movement_FamiliarGruntExitNorth:
 	delay_8
 	step_end
 
-SlateportCity_OceanicMuseum_1F_Text_WouldYouLikeToEnter: @ 0x081FCC7E
+SlateportCity_OceanicMuseum_1F_Text_WouldYouLikeToEnter:
 	.string "うみの　かがく　はくぶつかんへ\n"
 	.string "ようこそ　いらっしゃいませ！\p"
 	.string "にゅうじょうりょう　50えんに　なります\n"
 	.string "けんがく　して　いきますか？$"
 
-SlateportCity_OceanicMuseum_1F_Text_PleaseEnjoyYourself: @ 0x081FCCC1
+SlateportCity_OceanicMuseum_1F_Text_PleaseEnjoyYourself:
 	.string "ごゆっくり　どうぞ！$"
 
-SlateportCity_OceanicMuseum_1F_Text_NotEnoughMoney: @ 0x081FCCCC
+SlateportCity_OceanicMuseum_1F_Text_NotEnoughMoney:
 	.string "⋯⋯あら　おかねが　たりませんわ$"
 
-SlateportCity_OceanicMuseum_1F_Text_CatchUpWithYourGroup: @ 0x081FCCDD
+SlateportCity_OceanicMuseum_1F_Text_CatchUpWithYourGroup:
 	.string "⋯⋯あら　さっきの　だんたいさん？\n"
 	.string "あなただけ　おくれちゃって　しかたないわね\l"
 	.string "はやく　とおっちゃって！$"
 
-SlateportCity_OceanicMuseum_1F_Text_AquaExistForGoodOfAll: @ 0x081FCD12
+SlateportCity_OceanicMuseum_1F_Text_AquaExistForGoodOfAll:
 	.string "みんなの　ために\n"
 	.string "われわれ　アクアだんは　いるのよ！$"
 
-SlateportCity_OceanicMuseum_1F_Text_OurBossIsntHere: @ 0x081FCD2D
+SlateportCity_OceanicMuseum_1F_Text_OurBossIsntHere:
 	.string "げんちしゅうごう　で\n"
 	.string "ここに　あつまったのは　いいけど⋯⋯\p"
 	.string "かんじんの　リーダーが　まだ　こないんだ$"
 
-SlateportCity_OceanicMuseum_1F_Text_WouldStuffHereMakeMeRich: @ 0x081FCD60
+SlateportCity_OceanicMuseum_1F_Text_WouldStuffHereMakeMeRich:
 	.string "ここに　おいてある　もの\n"
 	.string "かっぱらうと　もうかるかな？$"
 
-SlateportCity_OceanicMuseum_1F_Text_CanLearnForNefariousDeeds: @ 0x081FCD7C
+SlateportCity_OceanicMuseum_1F_Text_CanLearnForNefariousDeeds:
 	.string "この　ちしきを　いかして\n"
 	.string "わるいこと　してやるか⋯⋯$"
 
-SlateportCity_OceanicMuseum_1F_Text_RustboroBungled: @ 0x081FCD97
+SlateportCity_OceanicMuseum_1F_Text_RustboroBungled:
 	.string "なかまが　カナズミで　ドジらなければ\n"
 	.string "ここに　こなくて　すんだのによ！$"
 
-SlateportCity_OceanicMuseum_1F_Text_DidntHaveMoney: @ 0x081FCDBB
+SlateportCity_OceanicMuseum_1F_Text_DidntHaveMoney:
 	.string "さっき　50えんが　なくて\n"
 	.string "うけつけで　すごい　じかん　かかったよ⋯⋯$"
 
-SlateportCity_OceanicMuseum_1F_Text_LearnAboutSeaForBattling: @ 0x081FCDDF
+SlateportCity_OceanicMuseum_1F_Text_LearnAboutSeaForBattling:
 	.string "うみのこと　べんきょう　して\n"
 	.string "ポケモンしょうぶに　やくだてたいの$"
 
-SlateportCity_OceanicMuseum_1F_Text_SternIsRoleModel: @ 0x081FCE00
+SlateportCity_OceanicMuseum_1F_Text_SternIsRoleModel:
 	.string "わたくしッ\n"
 	.string "うみを　みると　こうふん　するのですッ！\p"
 	.string "そんな　わたくしに　とって\n"
 	.string "クスノキかんちょうは\l"
 	.string "あこがれの　ひと　ナンバー1　なのですッ！$"
 
-SlateportCity_OceanicMuseum_1F_Text_MustBePokemonWeDontKnow: @ 0x081FCE4A
+SlateportCity_OceanicMuseum_1F_Text_MustBePokemonWeDontKnow:
 	.string "うみは　はてしなく　ひろく\n"
 	.string "どこまでも　ふかい⋯⋯\p"
 	.string "きっと　われわれが　しらない　ポケモンも\n"
 	.string "いっぱい　いるのだろうね$"
 
-SlateportCity_OceanicMuseum_1F_Text_WantSeaPokemon: @ 0x081FCE86
+SlateportCity_OceanicMuseum_1F_Text_WantSeaPokemon:
 	.string "あたし　うみの　ポケモンが　ほしいの\p"
 	.string "だって　ひんやりと　してて\n"
 	.string "だきしめたら　きもちよさそう　だもの$"
 
-SlateportCity_OceanicMuseum_1F_Text_RememberMeTakeThis: @ 0x081FCEBA
+SlateportCity_OceanicMuseum_1F_Text_RememberMeTakeThis:
 	.string "ひえー！！\n"
 	.string "なんで　おまえ　ここに　いるんだよ！？\p"
 	.string "おれ？　おれは　カナシダ　トンネルで\n"
@@ -289,28 +287,28 @@ SlateportCity_OceanicMuseum_1F_Text_RememberMeTakeThis: @ 0x081FCEBA
 	.string "アクアだん　だよ\p"
 	.string "これを　やるから　ゆるしてくれよ！$"
 
-SlateportCity_OceanicMuseum_1F_Text_HopeINeverSeeYouAgain: @ 0x081FCF12
+SlateportCity_OceanicMuseum_1F_Text_HopeINeverSeeYouAgain:
 	.string "その　わざマシン\n"
 	.string "おれより　おまえのほうが　にあうぜ！\p"
 	.string "じゃあな　わはははー！$"
 
-SlateportCity_OceanicMuseum_1F_Text_YouHaveToTakeThis: @ 0x081FCF3A
+SlateportCity_OceanicMuseum_1F_Text_YouHaveToTakeThis:
 	.string "たのむから\n"
 	.string "なんとかして　うけとってくれよ！$"
 
-SlateportCity_OceanicMuseum_1F_Text_WhirlpoolExperiment: @ 0x081FCF51
+SlateportCity_OceanicMuseum_1F_Text_WhirlpoolExperiment:
 	.string "ガラスの　なかで　あおい　みずが\n"
 	.string "くるくると　まわって　いる！\p"
 	.string "‘これは　かぜの　ちからで　じんこうてきに\n"
 	.string "　うずしおを　おこす　じっけん　です’$"
 
-SlateportCity_OceanicMuseum_1F_Text_WaterfallExperiment: @ 0x081FCF9B
+SlateportCity_OceanicMuseum_1F_Text_WaterfallExperiment:
 	.string "ガラスの　なかで　あかい　ボールが\n"
 	.string "うかんだり　しずんだり　している！\p"
 	.string "‘これは　ボールの　ふりょくを　りようした\n"
 	.string "　たきのぼりの　げんりの　じっけん　です’$"
 
-SlateportCity_OceanicMuseum_1F_Text_OceanSoilDisplay: @ 0x081FCFEB
+SlateportCity_OceanicMuseum_1F_Text_OceanSoilDisplay:
 	.string "うみの　そこの　つちの　みほんだ！\p"
 	.string "‘かいていには　ながい　ねんげつを　かけて\n"
 	.string "　せいぶつの　しがいが　ふりつもり\l"
@@ -318,7 +316,7 @@ SlateportCity_OceanicMuseum_1F_Text_OceanSoilDisplay: @ 0x081FCFEB
 	.string "‘これらを　ぶんせき　することで\n"
 	.string "　とおい　むかしの　ことが　わかるのです’$"
 
-SlateportCity_OceanicMuseum_1F_Text_BeachSandDisplay: @ 0x081FD062
+SlateportCity_OceanicMuseum_1F_Text_BeachSandDisplay:
 	.string "うみべの　すなの　みほんだ！\p"
 	.string "‘やまから　かわを　つたって　きた　いしは\n"
 	.string "　みずの　なかで　ころがる　うちに\l"
@@ -326,7 +324,7 @@ SlateportCity_OceanicMuseum_1F_Text_BeachSandDisplay: @ 0x081FD062
 	.string "‘それらが　ちいさな　つぶに　なって\n"
 	.string "　うみべの　すなが　できて　いくのです’$"
 
-SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact1: @ 0x081FD0D7
+SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact1:
 	.string "‘うみの　まめちしき　その1\n"
 	.string "　なぜ　うみの　みずは　あおいの？’\p"
 	.string "‘ひかりには　いくつもの　いろが　あって\n"
@@ -336,7 +334,7 @@ SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact1: @ 0x081FD0D7
 	.string "　そのままの　いろで　のこる　ため\l"
 	.string "　うみは　あおく　みえるのです’$"
 
-SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact2: @ 0x081FD16B
+SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact2:
 	.string "‘うみの　まめちしき　その2\n"
 	.string "　なぜ　うみの　みずは　しょっぱいの？’\p"
 	.string "‘かいすい　には　いわから　にじみでた\p"
@@ -345,7 +343,7 @@ SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact2: @ 0x081FD16B
 	.string "　という　ぶっしつが　おおく　ふくまれ\l"
 	.string "　だから　なめると　しょっぱいのです’$"
 
-SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact3: @ 0x081FD1EA
+SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact3:
 	.string "‘うみの　まめちしき　その3\n"
 	.string "　うみと　りくは　どちらが　ひろいの？’\p"
 	.string "‘だいたい　うみが　70パーセントで\n"
@@ -353,7 +351,7 @@ SlateportCity_OceanicMuseum_1F_Text_OceanicMinifact3: @ 0x081FD1EA
 	.string "　りくちに　くらべて　うみは\n"
 	.string "　その　2ばい　いじょうも　あるのです’$"
 
-SlateportCity_OceanicMuseum_1F_Text_FossilDisplay: @ 0x081FD258
+SlateportCity_OceanicMuseum_1F_Text_FossilDisplay:
 	.string "デコボコに　なみうった　かせきが　ある！\p"
 	.string "‘うみの　そこに　たまった　つちには\n"
 	.string "　かいすいが　ながれる　えいきょうで\l"
@@ -361,7 +359,7 @@ SlateportCity_OceanicMuseum_1F_Text_FossilDisplay: @ 0x081FD258
 	.string "‘それが　そのまま　かせきに　なったものを\n"
 	.string "　リップルマークと　よんでいます’$"
 
-SlateportCity_OceanicMuseum_1F_Text_DepthMeasuringMachine: @ 0x081FD2CF
+SlateportCity_OceanicMuseum_1F_Text_DepthMeasuringMachine:
 	.string "まるい　ドームの　なかで　なんだか\n"
 	.string "よく　わからない　きかいが　まわってる！\p"
 	.string "なにかの　ふかさを　しらべるのかな？$"

@@ -1,14 +1,12 @@
-@ FortreeCity_House4 scripts (JP map g12 m7 @ 0x082051A2)
-
 FortreeCity_House4_MapScripts::
 	.byte 0
 
 
-FortreeCity_House4_EventScript_Woman:: @ 0x082051A3
+FortreeCity_House4_EventScript_Woman::
 	msgbox FortreeCity_House4_Text_BringsWorldCloserTogether, MSGBOX_NPC
 	end
 
-FortreeCity_House4_EventScript_Boy:: @ 0x082051AC
+FortreeCity_House4_EventScript_Boy::
 	lockall
 	goto_if_set FLAG_RECEIVED_MENTAL_HERB, FortreeCity_House4_EventScript_ReceivedMentalHerb
 	goto_if_set FLAG_WINGULL_DELIVERED_MAIL, FortreeCity_House4_EventScript_WingullReturned
@@ -22,13 +20,13 @@ FortreeCity_House4_EventScript_Boy:: @ 0x082051AC
 	releaseall
 	end
 
-FortreeCity_House4_EventScript_WingullOnErrand:: @ 0x082051E6
+FortreeCity_House4_EventScript_WingullOnErrand::
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_FacePlayer
 	msgbox FortreeCity_House4_Text_AskedWingullToRunErrand, MSGBOX_DEFAULT
 	releaseall
 	end
 
-FortreeCity_House4_EventScript_WingullReturned:: @ 0x082051FA
+FortreeCity_House4_EventScript_WingullReturned::
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_FacePlayer
 	msgbox FortreeCity_House4_Text_WelcomeWingullTakeMentalHerb, MSGBOX_DEFAULT
 	giveitem ITEM_MENTAL_HERB
@@ -37,7 +35,7 @@ FortreeCity_House4_EventScript_WingullReturned:: @ 0x082051FA
 	releaseall
 	end
 
-FortreeCity_House4_EventScript_ReceivedMentalHerb:: @ 0x08205228
+FortreeCity_House4_EventScript_ReceivedMentalHerb::
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_FacePlayer
 	msgbox FortreeCity_House4_Text_FriendsFarAwayThanksToWingull, MSGBOX_DEFAULT
 	releaseall
@@ -51,7 +49,7 @@ FortreeCity_House4_Movement_WingullExit:
 	delay_8
 	step_end
 
-FortreeCity_House4_EventScript_Wingull:: @ 0x08205242
+FortreeCity_House4_EventScript_Wingull::
 	lock
 	faceplayer
 	waitse
@@ -61,21 +59,21 @@ FortreeCity_House4_EventScript_Wingull:: @ 0x08205242
 	release
 	end
 
-FortreeCity_House4_Text_BringsWorldCloserTogether: @ 0x08205255
+FortreeCity_House4_Text_BringsWorldCloserTogether:
 	.string "ポケモンと　いることで\n"
 	.string "なかの　いい　ともだちが　ふえていく⋯⋯\p"
 	.string "こうして　せかいは　つながって　いくのね！\n"
 	.string "すてきだわ！$"
 
-FortreeCity_House4_Text_GoBirdPokemon: @ 0x08205293
+FortreeCity_House4_Text_GoBirdPokemon:
 	.string "それっ！\n"
 	.string "ゆけっ　とりポケモン$"
 
-FortreeCity_House4_Text_AskedWingullToRunErrand: @ 0x082052A3
+FortreeCity_House4_Text_AskedWingullToRunErrand:
 	.string "えへへ　キャモメに\n"
 	.string "ちょっと　おつかいを　たのんだのさ$"
 
-FortreeCity_House4_Text_WelcomeWingullTakeMentalHerb: @ 0x082052BF
+FortreeCity_House4_Text_WelcomeWingullTakeMentalHerb:
 	.string "よーし！\n"
 	.string "おかえり　キャモメ！\p"
 	.string "あれえ？　なに　もってるんだ？\p"
@@ -84,9 +82,9 @@ FortreeCity_House4_Text_WelcomeWingullTakeMentalHerb: @ 0x082052BF
 	.string "でも　ぼく　トレーナーじゃ　ないからな\n"
 	.string "きみに　あげるよ！$"
 
-FortreeCity_House4_Text_FriendsFarAwayThanksToWingull: @ 0x08205317
+FortreeCity_House4_Text_FriendsFarAwayThanksToWingull:
 	.string "キャモメの　おかげで\n"
 	.string "とおくの　ともだちとも　なかよし　なのさ！$"
 
-FortreeCity_House4_Text_Wingull: @ 0x08205338
+FortreeCity_House4_Text_Wingull:
 	.string "キャモメ“ぴひょー！$"

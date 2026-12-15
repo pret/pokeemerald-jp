@@ -1,18 +1,16 @@
-@ RustboroCity_DevonCorp_2F scripts (JP map g11 m1 @ 0x08201429)
-
 RustboroCity_DevonCorp_2F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, RustboroCity_DevonCorp_2F_OnTransition
 	.byte 0
 
-RustboroCity_DevonCorp_2F_OnTransition:: @ 0x0820142F
+RustboroCity_DevonCorp_2F_OnTransition:
 	call_if_eq VAR_FOSSIL_RESURRECTION_STATE, 1, RustboroCity_DevonCorp_2F_EventScript_SetFossilReady
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_SetFossilReady:: @ 0x0820143B
+RustboroCity_DevonCorp_2F_EventScript_SetFossilReady::
 	setvar VAR_FOSSIL_RESURRECTION_STATE, 2
 	return
 
-RustboroCity_DevonCorp_2F_EventScript_TalkToPokemonScientist:: @ 0x08201441
+RustboroCity_DevonCorp_2F_EventScript_TalkToPokemonScientist::
 	lock
 	faceplayer
 	call_if_eq VAR_FOSSIL_RESURRECTION_STATE, 1, RustboroCity_DevonCorp_2F_EventScript_SetFossilReady
@@ -20,7 +18,7 @@ RustboroCity_DevonCorp_2F_EventScript_TalkToPokemonScientist:: @ 0x08201441
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_BallScientist:: @ 0x08201458
+RustboroCity_DevonCorp_2F_EventScript_BallScientist::
 	lock
 	faceplayer
 	call_if_eq VAR_FOSSIL_RESURRECTION_STATE, 1, RustboroCity_DevonCorp_2F_EventScript_SetFossilReady
@@ -29,12 +27,12 @@ RustboroCity_DevonCorp_2F_EventScript_BallScientist:: @ 0x08201458
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_DevelopedBalls:: @ 0x08201478
+RustboroCity_DevonCorp_2F_EventScript_DevelopedBalls::
 	msgbox RustboroCity_DevonCorp_2F_Text_WeFinallyMadeNewBalls, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_PokenavScientist:: @ 0x08201482
+RustboroCity_DevonCorp_2F_EventScript_PokenavScientist::
 	lock
 	faceplayer
 	call_if_eq VAR_FOSSIL_RESURRECTION_STATE, 1, RustboroCity_DevonCorp_2F_EventScript_SetFossilReady
@@ -43,12 +41,12 @@ RustboroCity_DevonCorp_2F_EventScript_PokenavScientist:: @ 0x08201482
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_HasPokenav:: @ 0x082014A2
+RustboroCity_DevonCorp_2F_EventScript_HasPokenav::
 	msgbox RustboroCity_DevonCorp_2F_Text_WowThatsAPokenav, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_PokemonDreamsScientist:: @ 0x082014AC
+RustboroCity_DevonCorp_2F_EventScript_PokemonDreamsScientist::
 	lock
 	faceplayer
 	call_if_eq VAR_FOSSIL_RESURRECTION_STATE, 1, RustboroCity_DevonCorp_2F_EventScript_SetFossilReady
@@ -56,7 +54,7 @@ RustboroCity_DevonCorp_2F_EventScript_PokemonDreamsScientist:: @ 0x082014AC
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_FossilScientist:: @ 0x082014C3
+RustboroCity_DevonCorp_2F_EventScript_FossilScientist::
 	lock
 	faceplayer
 	goto_if_eq VAR_FOSSIL_RESURRECTION_STATE, 2, RustboroCity_DevonCorp_2F_EventScript_FossilMonReady
@@ -69,7 +67,7 @@ RustboroCity_DevonCorp_2F_EventScript_FossilScientist:: @ 0x082014C3
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_NoticeRootFossil:: @ 0x08201505
+RustboroCity_DevonCorp_2F_EventScript_NoticeRootFossil::
 	closemessage
 	playse SE_PIN
 	applywaitmovement LOCALID_FOSSIL_SCIENTIST, Common_Movement_ExclamationMark
@@ -81,7 +79,7 @@ RustboroCity_DevonCorp_2F_EventScript_NoticeRootFossil:: @ 0x08201505
 	goto RustboroCity_DevonCorp_2F_EventScript_GiveRootFossil
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_GiveRootFossil:: @ 0x08201546
+RustboroCity_DevonCorp_2F_EventScript_GiveRootFossil::
 	bufferitemname STR_VAR_1, ITEM_ROOT_FOSSIL
 	msgbox RustboroCity_DevonCorp_2F_Text_HandedFossilToResearcher, MSGBOX_DEFAULT
 	removeitem ITEM_ROOT_FOSSIL
@@ -90,7 +88,7 @@ RustboroCity_DevonCorp_2F_EventScript_GiveRootFossil:: @ 0x08201546
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_NoticeClawFossil:: @ 0x08201563
+RustboroCity_DevonCorp_2F_EventScript_NoticeClawFossil::
 	closemessage
 	playse SE_PIN
 	applywaitmovement LOCALID_FOSSIL_SCIENTIST, Common_Movement_ExclamationMark
@@ -102,7 +100,7 @@ RustboroCity_DevonCorp_2F_EventScript_NoticeClawFossil:: @ 0x08201563
 	goto RustboroCity_DevonCorp_2F_EventScript_GiveClawFossil
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_GiveClawFossil:: @ 0x082015A4
+RustboroCity_DevonCorp_2F_EventScript_GiveClawFossil::
 	bufferitemname STR_VAR_1, ITEM_CLAW_FOSSIL
 	msgbox RustboroCity_DevonCorp_2F_Text_HandedFossilToResearcher, MSGBOX_DEFAULT
 	removeitem ITEM_CLAW_FOSSIL
@@ -111,34 +109,34 @@ RustboroCity_DevonCorp_2F_EventScript_GiveClawFossil:: @ 0x082015A4
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_DeclineGiveFossil:: @ 0x082015C1
+RustboroCity_DevonCorp_2F_EventScript_DeclineGiveFossil::
 	msgbox RustboroCity_DevonCorp_2F_Text_OhIsThatSo, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_StillRegenerating:: @ 0x082015CB
+RustboroCity_DevonCorp_2F_EventScript_StillRegenerating::
 	msgbox RustboroCity_DevonCorp_2F_Text_FossilRegeneratorTakesTime, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_FossilMonReady:: @ 0x082015D5
+RustboroCity_DevonCorp_2F_EventScript_FossilMonReady::
 	goto_if_eq VAR_WHICH_FOSSIL_REVIVED, 1, RustboroCity_DevonCorp_2F_EventScript_LileepReady
 	goto_if_eq VAR_WHICH_FOSSIL_REVIVED, 2, RustboroCity_DevonCorp_2F_EventScript_AnorithReady
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_LileepReady:: @ 0x082015EC
+RustboroCity_DevonCorp_2F_EventScript_LileepReady::
 	bufferspeciesname STR_VAR_2, SPECIES_LILEEP
 	msgbox RustboroCity_DevonCorp_2F_Text_FossilizedMonBroughtBackToLife, MSGBOX_DEFAULT
 	goto RustboroCity_DevonCorp_2F_EventScript_ReceiveLileep
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_AnorithReady:: @ 0x082015FE
+RustboroCity_DevonCorp_2F_EventScript_AnorithReady::
 	bufferspeciesname STR_VAR_2, SPECIES_ANORITH
 	msgbox RustboroCity_DevonCorp_2F_Text_FossilizedMonBroughtBackToLife, MSGBOX_DEFAULT
 	goto RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorith
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ReceiveLileep:: @ 0x08201610
+RustboroCity_DevonCorp_2F_EventScript_ReceiveLileep::
 	setvar VAR_TEMP_TRANSFERRED_SPECIES, SPECIES_LILEEP
 	givemon SPECIES_LILEEP, 20
 	goto_if_eq VAR_RESULT, MON_GIVEN_TO_PARTY, RustboroCity_DevonCorp_2F_EventScript_ReceiveLileepParty
@@ -146,7 +144,7 @@ RustboroCity_DevonCorp_2F_EventScript_ReceiveLileep:: @ 0x08201610
 	goto Common_EventScript_NoMoreRoomForPokemon
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ReceiveLileepParty:: @ 0x08201640
+RustboroCity_DevonCorp_2F_EventScript_ReceiveLileepParty::
 	call RustboroCity_DevonCorp_2F_EventScript_ReceivedLileepFanfare
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, RustboroCity_DevonCorp_2F_EventScript_FinishReceivingLileep
@@ -155,7 +153,7 @@ RustboroCity_DevonCorp_2F_EventScript_ReceiveLileepParty:: @ 0x08201640
 	goto RustboroCity_DevonCorp_2F_EventScript_FinishReceivingLileep
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ReceiveLileepPC:: @ 0x08201668
+RustboroCity_DevonCorp_2F_EventScript_ReceiveLileepPC::
 	call RustboroCity_DevonCorp_2F_EventScript_ReceivedLileepFanfare
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, RustboroCity_DevonCorp_2F_EventScript_TransferLileepToPC
@@ -163,12 +161,12 @@ RustboroCity_DevonCorp_2F_EventScript_ReceiveLileepPC:: @ 0x08201668
 	goto RustboroCity_DevonCorp_2F_EventScript_TransferLileepToPC
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_TransferLileepToPC:: @ 0x0820168B
+RustboroCity_DevonCorp_2F_EventScript_TransferLileepToPC::
 	call Common_EventScript_TransferredToPC
 	goto RustboroCity_DevonCorp_2F_EventScript_FinishReceivingLileep
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ReceivedLileepFanfare:: @ 0x08201696
+RustboroCity_DevonCorp_2F_EventScript_ReceivedLileepFanfare::
 	bufferspeciesname STR_VAR_2, SPECIES_LILEEP
 	playfanfare MUS_OBTAIN_ITEM
 	message RustboroCity_DevonCorp_2F_Text_ReceivedMonFromResearcher
@@ -177,13 +175,13 @@ RustboroCity_DevonCorp_2F_EventScript_ReceivedLileepFanfare:: @ 0x08201696
 	bufferspeciesname STR_VAR_1, SPECIES_LILEEP
 	return
 
-RustboroCity_DevonCorp_2F_EventScript_FinishReceivingLileep:: @ 0x082016A9
+RustboroCity_DevonCorp_2F_EventScript_FinishReceivingLileep::
 	setvar VAR_FOSSIL_RESURRECTION_STATE, 0
 	setflag FLAG_RECEIVED_REVIVED_FOSSIL_MON
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorith:: @ 0x082016B3
+RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorith::
 	setvar VAR_TEMP_TRANSFERRED_SPECIES, SPECIES_ANORITH
 	givemon SPECIES_ANORITH, 20
 	goto_if_eq VAR_RESULT, MON_GIVEN_TO_PARTY, RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorithParty
@@ -191,7 +189,7 @@ RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorith:: @ 0x082016B3
 	goto Common_EventScript_NoMoreRoomForPokemon
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorithParty:: @ 0x082016E3
+RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorithParty::
 	call RustboroCity_DevonCorp_2F_EventScript_ReceivedAnorithFanfare
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, RustboroCity_DevonCorp_2F_EventScript_FinishReceivingAnorith
@@ -200,7 +198,7 @@ RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorithParty:: @ 0x082016E3
 	goto RustboroCity_DevonCorp_2F_EventScript_FinishReceivingAnorith
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorithPC:: @ 0x0820170B
+RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorithPC::
 	call RustboroCity_DevonCorp_2F_EventScript_ReceivedAnorithFanfare
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, RustboroCity_DevonCorp_2F_EventScript_TransferAnorithToPC
@@ -208,12 +206,12 @@ RustboroCity_DevonCorp_2F_EventScript_ReceiveAnorithPC:: @ 0x0820170B
 	goto RustboroCity_DevonCorp_2F_EventScript_TransferAnorithToPC
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_TransferAnorithToPC:: @ 0x0820172E
+RustboroCity_DevonCorp_2F_EventScript_TransferAnorithToPC::
 	call Common_EventScript_TransferredToPC
 	goto RustboroCity_DevonCorp_2F_EventScript_FinishReceivingAnorith
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ReceivedAnorithFanfare:: @ 0x08201739
+RustboroCity_DevonCorp_2F_EventScript_ReceivedAnorithFanfare::
 	bufferspeciesname STR_VAR_2, SPECIES_ANORITH
 	playfanfare MUS_OBTAIN_ITEM
 	message RustboroCity_DevonCorp_2F_Text_ReceivedMonFromResearcher
@@ -222,13 +220,13 @@ RustboroCity_DevonCorp_2F_EventScript_ReceivedAnorithFanfare:: @ 0x08201739
 	bufferspeciesname STR_VAR_1, SPECIES_ANORITH
 	return
 
-RustboroCity_DevonCorp_2F_EventScript_FinishReceivingAnorith:: @ 0x0820174C
+RustboroCity_DevonCorp_2F_EventScript_FinishReceivingAnorith::
 	setvar VAR_FOSSIL_RESURRECTION_STATE, 0
 	setflag FLAG_RECEIVED_REVIVED_FOSSIL_MON
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ChooseFossil:: @ 0x08201756
+RustboroCity_DevonCorp_2F_EventScript_ChooseFossil::
 	message RustboroCity_DevonCorp_2F_Text_TwoFossilsPickOne
 	waitmessage
 	multichoice 17, 6, MULTI_FOSSIL, FALSE
@@ -239,19 +237,19 @@ RustboroCity_DevonCorp_2F_EventScript_ChooseFossil:: @ 0x08201756
 	case MULTI_B_PRESSED, RustboroCity_DevonCorp_2F_EventScript_CancelFossilSelect
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ChooseClawFossil:: @ 0x08201793
+RustboroCity_DevonCorp_2F_EventScript_ChooseClawFossil::
 	goto RustboroCity_DevonCorp_2F_EventScript_GiveClawFossil
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_ChooseRootFossil:: @ 0x08201799
+RustboroCity_DevonCorp_2F_EventScript_ChooseRootFossil::
 	goto RustboroCity_DevonCorp_2F_EventScript_GiveRootFossil
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_CancelFossilSelect:: @ 0x0820179F
+RustboroCity_DevonCorp_2F_EventScript_CancelFossilSelect::
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_MatchCallScientist:: @ 0x082017A1
+RustboroCity_DevonCorp_2F_EventScript_MatchCallScientist::
 	lock
 	faceplayer
 	call_if_eq VAR_FOSSIL_RESURRECTION_STATE, 1, RustboroCity_DevonCorp_2F_EventScript_SetFossilReady
@@ -260,22 +258,22 @@ RustboroCity_DevonCorp_2F_EventScript_MatchCallScientist:: @ 0x082017A1
 	release
 	end
 
-RustboroCity_DevonCorp_2F_EventScript_WorkOnNext:: @ 0x082017C3
+RustboroCity_DevonCorp_2F_EventScript_WorkOnNext::
 	msgbox RustboroCity_DevonCorp_2F_Text_WhatToWorkOnNext, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_DevonCorp_2F_Text_DeviceForTalkingToPokemon: @ 0x082017CD
+RustboroCity_DevonCorp_2F_Text_DeviceForTalkingToPokemon:
 	.string "いま　ポケモンと　はなせる　どうぐを\n"
 	.string "かいはつ　しているのですが⋯⋯\p"
 	.string "なかなか　うまく　いかないね$"
 
-RustboroCity_DevonCorp_2F_Text_DevelopingNewBalls: @ 0x082017FF
+RustboroCity_DevonCorp_2F_Text_DevelopingNewBalls:
 	.string "いま　しんがたの　モンスターボールを\n"
 	.string "かいはつ　しているのですが⋯⋯\p"
 	.string "なかなか　うまく　いかないね$"
 
-RustboroCity_DevonCorp_2F_Text_WeFinallyMadeNewBalls: @ 0x08201831
+RustboroCity_DevonCorp_2F_Text_WeFinallyMadeNewBalls:
 	.string "しんがたの　モンスターボールが\n"
 	.string "ついに　かんせい　したのです！\p"
 	.string "リピートボールを　つかうと\n"
@@ -287,12 +285,12 @@ RustboroCity_DevonCorp_2F_Text_WeFinallyMadeNewBalls: @ 0x08201831
 	.string "どちらも　わがしゃの　じしんさく\n"
 	.string "ぜひ　つかって　ください！$"
 
-RustboroCity_DevonCorp_2F_Text_IMadePokenav: @ 0x082018CD
+RustboroCity_DevonCorp_2F_Text_IMadePokenav:
 	.string "ポケナビを　つくったのは　わたし！\p"
 	.string "いやー　あんな　すごいモノを　つくれると\n"
 	.string "かいはつしゃ　みょうりに　つきますね！$"
 
-RustboroCity_DevonCorp_2F_Text_WowThatsAPokenav: @ 0x08201908
+RustboroCity_DevonCorp_2F_Text_WowThatsAPokenav:
 	.string "おお！　それは　ポケナビ！\p"
 	.string "ポケモンの　きもちを　しりたい\n"
 	.string "という　しゃちょうの　アイデアを\l"
@@ -302,69 +300,69 @@ RustboroCity_DevonCorp_2F_Text_WowThatsAPokenav: @ 0x08201908
 	.string "そのうちに　わかるでしょう！\l"
 	.string "どんどん　ポケナビを　つかってくださいね！$"
 
-RustboroCity_DevonCorp_2F_Text_DeviceToVisualizePokemonDreams: @ 0x08201983
+RustboroCity_DevonCorp_2F_Text_DeviceToVisualizePokemonDreams:
 	.string "いま　ポケモンが　みている\n"
 	.string "ゆめを　うつしだす　どうぐを\l"
 	.string "かいはつ　しているのですが⋯⋯\p"
 	.string "なかなか　うまく　いかないね$"
 
-RustboroCity_DevonCorp_2F_Text_DevelopDeviceToResurrectFossils: @ 0x082019BF
+RustboroCity_DevonCorp_2F_Text_DevelopDeviceToResurrectFossils:
 	.string "いま　ポケモンの　かせきを\n"
 	.string "さいせい　する　そうちを\l"
 	.string "かいはつ　していたのですが⋯⋯\p"
 	.string "なかなか　うまく　いきましたよ！$"
 
-RustboroCity_DevonCorp_2F_Text_WantToBringFossilBackToLife: @ 0x082019FB
+RustboroCity_DevonCorp_2F_Text_WantToBringFossilBackToLife:
 	.string "きみの　もっている　それは\n"
 	.string "ポケモンの　かせき！？\p"
 	.string "よければ　わたしが　つくった\n"
 	.string "カセキ　さいせい　マシンで\l"
 	.string "いきかえらせて　みましょうか？$"
 
-RustboroCity_DevonCorp_2F_Text_OhIsThatSo: @ 0x08201A42
+RustboroCity_DevonCorp_2F_Text_OhIsThatSo:
 	.string "あー　そうですか\p"
 	.string "デボンの　ぎじゅつは　すごいのにな⋯⋯$"
 
-RustboroCity_DevonCorp_2F_Text_TwoFossilsPickOne: @ 0x08201A5F
+RustboroCity_DevonCorp_2F_Text_TwoFossilsPickOne:
 	.string "なんとまあ！\n"
 	.string "かせきを　ふたつも　もってるんですか！\p"
 	.string "でも　わたしの　マシンでは\n"
 	.string "ひとつづつ　しか　さいせい　できません\p"
 	.string "どちらの　かせきを　かして　くれますか？$"
 
-RustboroCity_DevonCorp_2F_Text_HandedFossilToResearcher: @ 0x08201AB1
+RustboroCity_DevonCorp_2F_Text_HandedFossilToResearcher:
 	.string "わかりました！\n"
 	.string "では　さっそく⋯⋯\p"
 	.string "{PLAYER}は　デボンの　けんきゅういんに\n"
 	.string "{STR_VAR_1}を　あずけた！$"
 
-RustboroCity_DevonCorp_2F_Text_FossilRegeneratorTakesTime: @ 0x08201ADF
+RustboroCity_DevonCorp_2F_Text_FossilRegeneratorTakesTime:
 	.string "わたしが　つくった\n"
 	.string "カセキ　さいせい　マシンは　すごいのですが\l"
 	.string "じかんが　かかるのが　けってん⋯⋯\p"
 	.string "すこし　そこらへんを\n"
 	.string "けんがく　なされては　いかがですか？$"
 
-RustboroCity_DevonCorp_2F_Text_FossilizedMonBroughtBackToLife: @ 0x08201B2F
+RustboroCity_DevonCorp_2F_Text_FossilizedMonBroughtBackToLife:
 	.string "おまたせ　しました！\n"
 	.string "カセキが　いきかえり　ましたよ！\p"
 	.string "カセキは　おおむかしの　ポケモン\n"
 	.string "{STR_VAR_2}　でしたよ！$"
 
-RustboroCity_DevonCorp_2F_Text_ReceivedMonFromResearcher: @ 0x08201B65
+RustboroCity_DevonCorp_2F_Text_ReceivedMonFromResearcher:
 	.string "{PLAYER}は　デボンの　けんきゅういんから\n"
 	.string "{STR_VAR_2}を　うけとった！$"
 
-RustboroCity_DevonCorp_2F_Text_TooManyPokemon: @ 0x08201B83
+RustboroCity_DevonCorp_2F_Text_TooManyPokemon:
 	.string "あー　ポケモン　いっぱいで\n"
 	.string "もてないですね$"
 
-RustboroCity_DevonCorp_2F_Text_DevelopNewPokenavFeature: @ 0x08201B99
+RustboroCity_DevonCorp_2F_Text_DevelopNewPokenavFeature:
 	.string "いま　ポケナビに　ついかする　きのうを\n"
 	.string "かいはつ　しているのですが⋯⋯\p"
 	.string "なかなか　うまく　いかないね$"
 
-RustboroCity_DevonCorp_2F_Text_WhatToWorkOnNext: @ 0x08201BCC
+RustboroCity_DevonCorp_2F_Text_WhatToWorkOnNext:
 	.string "さーて　つぎは　どんな　そうちを\n"
 	.string "かいはつ　しようかな⋯⋯\p"
 	.string "うちの　かいしゃは　ひらめいた　アイデアを\n"

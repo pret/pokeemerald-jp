@@ -1,9 +1,7 @@
-@ RustboroCity_House1 scripts (JP map g11 m10 @ 0x08203BC8)
-
 RustboroCity_House1_MapScripts::
 	.byte 0
 
-RustboroCity_House1_EventScript_Trader:: @ 0x08203BC9
+RustboroCity_House1_EventScript_Trader::
 	lock
 	faceplayer
 	goto_if_set FLAG_RUSTBORO_NPC_TRADE_COMPLETED, RustboroCity_House1_EventScript_TradeCompleted
@@ -29,27 +27,27 @@ RustboroCity_House1_EventScript_Trader:: @ 0x08203BC9
 	release
 	end
 
-RustboroCity_House1_EventScript_DeclineTrade:: @ 0x08203C47
+RustboroCity_House1_EventScript_DeclineTrade::
 	msgbox RustboroCity_House1_Text_YouDontWantToThatsOkay, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_House1_EventScript_NotRequestedMon:: @ 0x08203C51
+RustboroCity_House1_EventScript_NotRequestedMon::
 	bufferspeciesname STR_VAR_1, VAR_0x8009
 	msgbox RustboroCity_House1_Text_DoesntLookLikeMonToMe, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_House1_EventScript_TradeCompleted:: @ 0x08203C5F
+RustboroCity_House1_EventScript_TradeCompleted::
 	msgbox RustboroCity_House1_Text_AnyPokemonCanBeCute, MSGBOX_DEFAULT
 	release
 	end
 
-RustboroCity_House1_EventScript_Hiker:: @ 0x08203C69
+RustboroCity_House1_EventScript_Hiker::
 	msgbox RustboroCity_House1_Text_AllSortsOfPlaces, MSGBOX_NPC
 	end
 
-RustboroCity_House1_Text_IllTradeIfYouWant: @ 0x08203C72
+RustboroCity_House1_Text_IllTradeIfYouWant:
 	.string "え？\n"
 	.string "ぼくの　ポケモンが　かわいい？\l"
 	.string "ウン　しってるよー\p"
@@ -58,23 +56,23 @@ RustboroCity_House1_Text_IllTradeIfYouWant: @ 0x08203C72
 	.string "じゃあ　ぼくの　{STR_VAR_2}\n"
 	.string "{STR_VAR_1}　となら　こうかん　するよ$"
 
-RustboroCity_House1_Text_PleaseBeGoodToMyPokemon: @ 0x08203CCC
+RustboroCity_House1_Text_PleaseBeGoodToMyPokemon:
 	.string "えへへ⋯⋯\n"
 	.string "ちゃんと　かわいがってね$"
 
-RustboroCity_House1_Text_DoesntLookLikeMonToMe: @ 0x08203CDF
+RustboroCity_House1_Text_DoesntLookLikeMonToMe:
 	.string "えー　どうみても　{STR_VAR_1}に\n"
 	.string "みえないんだけど⋯⋯$"
 
-RustboroCity_House1_Text_YouDontWantToThatsOkay: @ 0x08203CF7
+RustboroCity_House1_Text_YouDontWantToThatsOkay:
 	.string "あ　いやなら　いいけど⋯⋯\n"
 	.string "せっかく　かわいい　ポケモンなのに$"
 
-RustboroCity_House1_Text_AnyPokemonCanBeCute: @ 0x08203D17
+RustboroCity_House1_Text_AnyPokemonCanBeCute:
 	.string "だいじに　そだてると\n"
 	.string "どんな　ポケモンも　すごく　かわいいよねー$"
 
-RustboroCity_House1_Text_AllSortsOfPlaces: @ 0x08203D38
+RustboroCity_House1_Text_AllSortsOfPlaces:
 	.string "いろんな　ばしょに\n"
 	.string "いろんな　ポケモンが　いる\l"
 	.string "いろんな　ひとも　いる\p"

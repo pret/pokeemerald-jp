@@ -1,13 +1,11 @@
-@ RustboroCity_Flat2_1F scripts (JP map g11 m13 @ 0x08203F99)
-
 RustboroCity_Flat2_1F_MapScripts::
 	.byte 0
 
-RustboroCity_Flat2_1F_EventScript_OldWoman:: @ 0x08203F9A
+RustboroCity_Flat2_1F_EventScript_OldWoman::
 	msgbox RustboroCity_Flat2_1F_Text_DevonWorkersLiveHere, MSGBOX_NPC
 	end
 
-RustboroCity_Flat2_1F_EventScript_Skitty:: @ 0x08203FA3
+RustboroCity_Flat2_1F_EventScript_Skitty::
 	lock
 	faceplayer
 	waitse
@@ -17,9 +15,9 @@ RustboroCity_Flat2_1F_EventScript_Skitty:: @ 0x08203FA3
 	release
 	end
 
-RustboroCity_Flat2_1F_Text_DevonWorkersLiveHere: @ 0x08203FB6
+RustboroCity_Flat2_1F_Text_DevonWorkersLiveHere:
 	.string "ここには　デボン　コーポレーションの\n"
 	.string "しゃいんの　みなさんが　すんでるのですよ$"
 
-RustboroCity_Flat2_1F_Text_Skitty: @ 0x08203FDE
+RustboroCity_Flat2_1F_Text_Skitty:
 	.string "エネコ“ぎゃー！！$"
