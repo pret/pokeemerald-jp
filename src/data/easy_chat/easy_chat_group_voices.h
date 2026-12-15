@@ -62,8 +62,6 @@ const u8 gEasyChatWord_Wowee[] = _("ワオ");
 const u8 gEasyChatWord_Gwah[] = _("わっ！！");
 const u8 gEasyChatWord_Wahahaha[] = _("わははは！");
 
-const u8 sEasyChatGroupVoicesPadding[] = {0, 0, 0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Voices[] = {
     [EC_INDEX(EC_WORD_EXCL)] =
     {

@@ -59,8 +59,6 @@ const u8 gEasyChatWord_Any[] = _("やっぱり");
 const u8 gEasyChatWord_Instead[] = _("より");
 const u8 gEasyChatWord_Fantastic[] = _("れば");
 
-const u8 sEasyChatGroupSpeechPadding[] = {0, 0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Speech[] = {
     [EC_INDEX(EC_WORD_LISTEN)] =
     {

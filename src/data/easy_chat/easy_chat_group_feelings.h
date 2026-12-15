@@ -68,8 +68,6 @@ const u8 gEasyChatWord_Question[] = _("ろんがい");
 const u8 gEasyChatWord_Understand[] = _("わから");
 const u8 gEasyChatWord_Understands[] = _("わかり");
 
-const u8 sEasyChatGroupFeelingsPadding[] = {0, 0, 0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Feelings[] = {
     [EC_INDEX(EC_WORD_MEET)] =
     {

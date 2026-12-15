@@ -28,8 +28,6 @@ const u8 gEasyChatWord_Room[] = _("ルーム");
 const u8 gEasyChatWord_Wireless[] = _("ワイヤレス");
 const u8 gEasyChatWord_Frontier[] = _("フロンティア");
 
-const u8 sEasyChatGroupEventsPadding[] = {0, 0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Events[] = {
     [EC_INDEX(EC_WORD_APPEAL)] =
     {

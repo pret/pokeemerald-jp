@@ -44,8 +44,6 @@ const u8 gEasyChatWord_Radio[] = _("ラジオ");
 const u8 gEasyChatWord_Rental[] = _("レンタル");
 const u8 gEasyChatWord_World[] = _("ワールド");
 
-const u8 sEasyChatGroupLifestylePadding[] = {0, 0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Lifestyle[] = {
     [EC_INDEX(EC_WORD_CHORES)] =
     {

@@ -53,8 +53,6 @@ const u8 gEasyChatWord_Trendy[] = _("りゅうこう");
 const u8 gEasyChatWord_Vacation[] = _("りょこう");
 const u8 gEasyChatWord_Look[] = _("ルック");
 
-const u8 sEasyChatGroupHobbiesPadding[] = {0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Hobbies[] = {
     [EC_INDEX(EC_WORD_IDOL)] =
     {

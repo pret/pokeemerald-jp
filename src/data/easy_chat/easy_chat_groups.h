@@ -34,7 +34,7 @@ const struct EasyChatGroup gEasyChatGroups[] = {
     {
         .wordData = {.words = gEasyChatGroup_Trainer},
         .numWords = ARRAY_COUNT(gEasyChatGroup_Trainer),
-        .numEnabledWords = ARRAY_COUNT(gEasyChatGroup_Trainer) - 6,
+        .numEnabledWords = ARRAY_COUNT(gEasyChatGroup_Trainer) - 6, // Excludes Red, Green, Flame, Gold, Leaf, and Silver
     },
     [EC_GROUP_STATUS] =
     {

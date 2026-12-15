@@ -41,8 +41,6 @@ const u8 gEasyChatWord_Yo[] = _("よう");
 const u8 gEasyChatWord_ComeOver[] = _("ようこそ");
 const u8 gEasyChatWord_CountOn[] = _("よろしく");
 
-const u8 sEasyChatGroupGreetingsPadding[] = {0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Greetings[] = {
     [EC_INDEX(EC_WORD_THANKS)] =
     {

@@ -35,8 +35,6 @@ const u8 gEasyChatWord_LoveyDovey[] = _("ラブラブ");
 const u8 gEasyChatWord_Happily[] = _("るんるん");
 const u8 gEasyChatWord_Anticipation[] = _("わくわく");
 
-const u8 sEasyChatGroupAdjectivesPadding[] = {0, 0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Adjectives[] = {
     [EC_INDEX(EC_WORD_WANDERING)] =
     {

@@ -68,8 +68,6 @@ const u8 gEasyChatWord_Than[] = _("るよ");
 const u8 gEasyChatWord_Once[] = _("わけ");
 const u8 gEasyChatWord_Anywhere[] = _("わよ！");
 
-const u8 sEasyChatGroupEndingsPadding[] = {0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Endings[] = {
     [EC_INDEX(EC_WORD_WILL)] =
     {

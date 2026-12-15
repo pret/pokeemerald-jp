@@ -41,8 +41,6 @@ const u8 gEasyChatWord_Opposite[] = _("なんの");
 const u8 gEasyChatWord_Left[] = _("ひだり");
 const u8 gEasyChatWord_Right[] = _("みぎ");
 
-const u8 sEasyChatGroupMiscPadding[] = {0, 0, 0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Misc[] = {
     [EC_INDEX(EC_WORD_HIGHS)] =
     {

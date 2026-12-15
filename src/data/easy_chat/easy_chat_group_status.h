@@ -108,8 +108,6 @@ const u8 gEasyChatWord_Chlorophyll[] = _("ようりょくそ");
 const u8 gEasyChatWord_PurePower[] = _("ヨガパワー");
 const u8 gEasyChatWord_ShieldDust[] = _("りんぷん");
 
-const u8 sEasyChatGroupStatusPadding[] = {0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Status[] = {
     [EC_INDEX(EC_WORD_DARK)] =
     {

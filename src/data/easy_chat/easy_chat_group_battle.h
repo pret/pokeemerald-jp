@@ -62,8 +62,6 @@ const u8 gEasyChatWord_Leader[] = _("リーダー");
 const u8 gEasyChatWord_Rule[] = _("ルール");
 const u8 gEasyChatWord_Move[] = _("わざ");
 
-const u8 sEasyChatGroupBattlePadding[] = {0, 0};
-
 const struct EasyChatWordInfo gEasyChatGroup_Battle[] = {
     [EC_INDEX(EC_WORD_MATCH_UP)] =
     {

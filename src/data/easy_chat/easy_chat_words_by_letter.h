@@ -2018,8 +2018,6 @@ const u16 gEasyChatWordsByLetter_JapaneseWa[] = {
     EC_POKEMON(MACHOP),
 };
 
-static const u16 sEasyChatWordsByLetterPadding[] = {0};
-
 const struct EasyChatWordsByLetter gEasyChatWordsByLetterPointers[EC_NUM_ALPHABET_GROUPS] = {
     {
         .words = gEasyChatWordsByLetter_Others,

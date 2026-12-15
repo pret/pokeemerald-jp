@@ -254,5 +254,3 @@ const u16 gEasyChatGroup_Pokemon2[] = {
     SPECIES_TOTODILE,
     SPECIES_MACHOP,
 };
-
-const u8 sEasyChatGroupPokemon2Padding[] = {0, 0};

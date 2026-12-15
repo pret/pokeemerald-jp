@@ -74,8 +74,6 @@ const u8 gEasyChatWord_Hers[] = _("わたしの");
 const u8 gEasyChatWord_SheIs[] = _("わたしは");
 const u8 gEasyChatWord_Some[] = _("わたしを");
 
-const u8 sEasyChatGroupPeoplePadding[] = {0, 0};
-
 const struct EasyChatWordInfo gEasyChatGroup_People[] = {
     [EC_INDEX(EC_WORD_OPPONENT)] =
     {
