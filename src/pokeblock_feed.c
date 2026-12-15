@@ -1,62 +1,32 @@
 #include "global.h"
-#include "strings.h"
-#include "battle_gfx_sfx_util.h"
+#include "malloc.h"
 #include "battle.h"
 #include "bg.h"
 #include "data.h"
 #include "decompress.h"
+#include "event_data.h"
+#include "gpu_regs.h"
 #include "graphics.h"
 #include "item_menu.h"
-#include "m4a.h"
 #include "main.h"
-#include "malloc.h"
+#include "menu.h"
 #include "menu_helpers.h"
+#include "m4a.h"
 #include "palette.h"
+#include "party_menu.h"
 #include "pokeblock.h"
 #include "pokemon.h"
 #include "sprite.h"
+#include "string_util.h"
+#include "strings.h"
 #include "sound.h"
 #include "task.h"
-#include "text.h"
+#include "text_window.h"
 #include "trig.h"
-#include "menu.h"
-#include "string_util.h"
-#include "window.h"
+#include "util.h"
 #include "constants/rgb.h"
 
-void SpriteCB_ThrownPokeblock(struct Sprite *sprite);
-void sub_0817A320(struct Sprite *sprite);
-void sub_0817A484(void);
-void sub_0817A4EC(void);
-bool8 sub_0817A7D4(void);
-bool8 sub_0817A89C(void);
-bool8 FreeMonSpriteOamMatrix(void);
-void sub_0817A90C(void);
-void sub_0817AA20(void);
-void PrepareMonToMoveToPokeblock(u8 spriteId);
-void DoPokeblockCaseThrowEffect(u8 spriteId, bool8 horizontalThrow);
-u8 CreatePokeblockSprite(void);
-void Task_HandlePokeblockFeed(u8 taskId);
-void Task_HandleMonAtePokeblock(u8 taskId);
-void Task_PaletteFadeToReturn(u8 taskId);
-void Task_ReturnAfterPaletteFade(u8 taskId);
-void HandleInitBackgrounds(void);
-bool8 LoadMonAndSceneGfx(struct Pokemon *mon);
-void HandleInitWindows(void);
-void SetPokeblockSpritePal(u8 pokeblockCaseId);
-u8 CreatePokeblockCaseSpriteForFeeding(void);
-u8 CreateMonSprite(struct Pokemon *mon);
-void LaunchPokeblockFeedTask(void);
-
-extern s16 PokeblockGetGain(u8 nature, const struct Pokeblock *pokeblock);
-extern void PlayCry_Normal(u16 species, s8 pan);
-
-#define sSpeed data[0]
-#define sAccel data[1]
-#define sSpecies data[2]
-
-enum
-{
+enum {
     ANIMDATA_ROT_IDX,
     ANIMDATA_ROT_SPEED,
     ANIMDATA_SIN_AMPLITUDE,
@@ -67,11 +37,10 @@ enum
     ANIMDATA_TARGET_Y,
     ANIMDATA_APPR_TIME,
     ANIMDATA_IS_LAST,
-    NUM_ANIMDATA,
+    NUM_ANIMDATA
 };
 
-enum
-{
+enum {
     AFFINE_NONE,
     AFFINE_TURN_UP,
     AFFINE_TURN_UP_AND_DOWN,
@@ -85,39 +54,8 @@ enum
     NUM_MON_AFFINES,
 };
 
-struct PokeblockFeed
-{
-    struct Sprite *monSpritePtr;
-    struct Sprite savedMonSprite;
-    u8 tilemapBuffer[BG_SCREEN_SIZE];
-    u8 unused1[8];
-    s16 monAnimX[0x200];
-    s16 monAnimY[0x200];
-    u8 animRunState;
-    u8 animId;
-    u8 unused2;
-    bool8 noMonFlip;
-    u16 species;
-    u16 monAnimLength;
-    u16 timer;
-    u8 nature;
-    u8 monSpriteId_;
-    u8 unused3;
-    u8 monSpriteId;
-    u8 pokeblockCaseSpriteId;
-    u8 pokeblockSpriteId;
-    s16 animData[NUM_ANIMDATA];
-    s16 monInitX;
-    s16 monInitY;
-    s16 maxAnimStageTime;
-    s16 monX;
-    s16 monY;
-    s16 loadGfxState;
-    u8 unused4;
-};
-
-EWRAM_DATA static struct PokeblockFeed *sPokeblockFeed = NULL;
-EWRAM_DATA static struct CompressedSpritePalette sPokeblockSpritePal = {0};
+#define MON_X 48
+#define MON_Y 80
 
 // The animation the Pokémon does during the feeding scene depends on their nature.
 // The below values are offsets into sMonPokeblockAnims of the animation data for that nature.
@@ -146,6 +84,62 @@ EWRAM_DATA static struct CompressedSpritePalette sPokeblockSpritePal = {0};
 #define ANIM_SASSY   (ANIM_GENTLE + 1)
 #define ANIM_CAREFUL (ANIM_SASSY + 1)
 #define ANIM_QUIRKY  (ANIM_CAREFUL + 5)
+
+struct PokeblockFeed
+{
+    struct Sprite *monSpritePtr;
+    struct Sprite savedMonSprite;
+    u8 tilemapBuffer[BG_SCREEN_SIZE];
+    u8 unused1[8];
+    s16 monAnimX[0x200];
+    s16 monAnimY[0x200];
+    u8 animRunState;
+    u8 animId;
+    u8 unused2;
+    bool8 noMonFlip;
+    u16 species;
+    u16 monAnimLength;
+    u16 timer;
+    u8 nature;
+    u8 monSpriteId_; // Duplicated unnecessarily
+    u8 unused3;
+    u8 monSpriteId;
+    u8 pokeblockCaseSpriteId;
+    u8 pokeblockSpriteId;
+    s16 animData[NUM_ANIMDATA];
+    s16 monInitX;
+    s16 monInitY;
+    s16 maxAnimStageTime;
+    s16 monX;
+    s16 monY;
+    s16 loadGfxState;
+    u8 unused4;
+};
+
+static void HandleInitBackgrounds(void);
+static void HandleInitWindows(void);
+static void LaunchPokeblockFeedTask(void);
+static void SetPokeblockSpritePal(u8);
+static void CalculateMonAnimLength(void);
+static void DoPokeblockCaseThrowEffect(u8, bool8);
+static void StartMonJumpForPokeblock(u8);
+static void Task_PrintAtePokeblockMessage(u8);
+static void Task_FadeOutPokeblockFeed(u8);
+static void UpdateMonAnim(void);
+static void SpriteCB_MonJumpForPokeblock(struct Sprite *);
+static void CalculateMonAnimMovement(void);
+static void CalculateMonAnimMovementEnd(void);
+static bool8 InitMonAnimStage(void);
+static bool8 FreeMonSpriteOamMatrix(void);
+static bool8 DoMonAnimStep(void);
+static bool8 LoadMonAndSceneGfx(struct Pokemon *);
+static u8 CreatePokeblockSprite(void);
+static u8 CreatePokeblockCaseSpriteForFeeding(void);
+static u8 CreateMonSprite(struct Pokemon *);
+static void SpriteCB_ThrownPokeblock(struct Sprite *);
+
+EWRAM_DATA static struct PokeblockFeed *sPokeblockFeed = NULL;
+EWRAM_DATA static struct CompressedSpritePalette sPokeblockSpritePal = {0};
 
 static const u8 sNatureToMonPokeblockAnim[NUM_NATURES][2] =
 {
@@ -471,7 +465,7 @@ static const struct WindowTemplate sWindowTemplates[] =
     DUMMY_WIN_TEMPLATE
 };
 
-// - 1 excludes PBLOCK_CLR_NONE.
+// - 1 excludes PBLOCK_CLR_NONE
 static const u32 *const sPokeblocksPals[] =
 {
     [PBLOCK_CLR_RED - 1]       = gPokeblockRed_Pal,
@@ -487,63 +481,63 @@ static const u32 *const sPokeblocksPals[] =
     [PBLOCK_CLR_GRAY - 1]      = gPokeblockGray_Pal,
     [PBLOCK_CLR_BLACK - 1]     = gPokeblockBlack_Pal,
     [PBLOCK_CLR_WHITE - 1]     = gPokeblockWhite_Pal,
-    [PBLOCK_CLR_GOLD - 1]      = gPokeblockGold_Pal,
+    [PBLOCK_CLR_GOLD - 1]      = gPokeblockGold_Pal
 };
 
 static const union AffineAnimCmd sAffineAnim_Still[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_END,
+    AFFINEANIMCMD_END
 };
 
 static const union AffineAnimCmd *const sSpriteAffineAnimTable_MonNoFlip[] =
 {
-    sAffineAnim_Still,
+    sAffineAnim_Still
 };
 
 static const union AffineAnimCmd sAffineAnim_PokeblockCase_ThrowFromVertical[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 0, 8),
-    AFFINEANIMCMD_FRAME(0, 0, 16, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 16, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 16, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, -8, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, -8, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, -8, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, -8, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 8),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, 16, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, 16, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, 16, 1),
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_END,
+    AFFINEANIMCMD_END
 };
 
 static const union AffineAnimCmd sAffineAnim_PokeblockCase_ThrowFromHorizontal[] =
 {
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 8, 1),
-    AFFINEANIMCMD_FRAME(0, 0, 0, 8),
-    AFFINEANIMCMD_FRAME(0, 0, -16, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -16, 1),
-    AFFINEANIMCMD_FRAME(0, 0, -16, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, 8, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, 8, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, 8, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, 8, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, 0, 8),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, -16, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, -16, 1),
+    AFFINEANIMCMD_FRAME(0x0, 0x0, -16, 1),
     AFFINEANIMCMD_FRAME(-0x100, 0x100, 0, 0),
-    AFFINEANIMCMD_END,
+    AFFINEANIMCMD_END
 };
 
 static const union AffineAnimCmd *const sAffineAnims_PokeblockCase_Still[] =
 {
-    sAffineAnim_Still,
+    sAffineAnim_Still
 };
 
 static const union AffineAnimCmd *const sAffineAnims_PokeblockCase_ThrowFromVertical[] =
 {
-    sAffineAnim_PokeblockCase_ThrowFromVertical,
+    sAffineAnim_PokeblockCase_ThrowFromVertical
 };
 
 static const union AffineAnimCmd *const sAffineAnims_PokeblockCase_ThrowFromHorizontal[] =
 {
-    sAffineAnim_PokeblockCase_ThrowFromHorizontal,
+    sAffineAnim_PokeblockCase_ThrowFromHorizontal
 };
 
 static const struct OamData sOamData_Pokeblock =
@@ -566,7 +560,7 @@ static const struct OamData sOamData_Pokeblock =
 static const union AnimCmd sAnim_Pokeblock[] =
 {
     ANIMCMD_FRAME(0, 0),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sAnims_Pokeblock[] =
@@ -578,19 +572,17 @@ static const union AffineAnimCmd sAffineAnim_Pokeblock[] =
 {
     AFFINEANIMCMD_FRAME(0x100, 0x100, 0, 0),
     AFFINEANIMCMD_FRAME(-8, -8, 0, 1),
-    AFFINEANIMCMD_JUMP(1),
+    AFFINEANIMCMD_JUMP(1)
 };
 
 static const union AffineAnimCmd *const sAffineAnims_Pokeblock[] =
 {
-    sAffineAnim_Pokeblock,
+    sAffineAnim_Pokeblock
 };
 
 static const struct CompressedSpriteSheet sSpriteSheet_Pokeblock =
 {
-    .data = gPokeblock_Gfx,
-    .size = 0x20,
-    .tag = TAG_POKEBLOCK,
+    gPokeblock_Gfx, 0x20, TAG_POKEBLOCK
 };
 
 static const struct SpriteTemplate sSpriteTemplate_Pokeblock =
@@ -601,10 +593,10 @@ static const struct SpriteTemplate sSpriteTemplate_Pokeblock =
     .anims = sAnims_Pokeblock,
     .images = NULL,
     .affineAnims = sAffineAnims_Pokeblock,
-    .callback = SpriteCB_ThrownPokeblock,
+    .callback = SpriteCB_ThrownPokeblock
 };
 
-void CB2_PokeblockFeed(void)
+static void CB2_PokeblockFeed(void)
 {
     RunTasks();
     AnimateSprites();
@@ -613,14 +605,14 @@ void CB2_PokeblockFeed(void)
     UpdatePaletteFade();
 }
 
-void VBlankCB_PokeblockFeed(void)
+static void VBlankCB_PokeblockFeed(void)
 {
     LoadOam();
     ProcessSpriteCopyRequests();
     TransferPlttBuffer();
 }
 
-bool8 TransitionToPokeblockFeedScene(void)
+static bool8 LoadPokeblockFeedScene(void)
 {
     switch (gMain.state)
     {
@@ -689,59 +681,64 @@ bool8 TransitionToPokeblockFeedScene(void)
         SetMainCallback2(CB2_PokeblockFeed);
         return TRUE;
     }
-
     return FALSE;
 }
 
 void PreparePokeblockFeedScene(void)
 {
-    while (TRUE)
+    while (1)
     {
         if (MenuHelpers_ShouldWaitForLinkRecv() == TRUE)
             break;
-        if (TransitionToPokeblockFeedScene() == TRUE)
+        if (LoadPokeblockFeedScene() == TRUE)
             break;
         if (MenuHelpers_IsLinkActive() == TRUE)
             break;
     }
 }
 
-void HandleInitBackgrounds(void)
+static void HandleInitBackgrounds(void)
 {
     ResetVramOamAndBgCntRegs();
+
     ResetBgsAndClearDma3BusyFlags(0);
     InitBgsFromTemplates(0, sBackgroundTemplates, ARRAY_COUNT(sBackgroundTemplates));
     SetBgTilemapBuffer(1, sPokeblockFeed->tilemapBuffer);
     ResetAllBgsCoordinates();
     ScheduleBgCopyTilemapToVram(1);
+
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
+
     ShowBg(0);
     ShowBg(1);
+
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
 }
 
-bool8 LoadMonAndSceneGfx(struct Pokemon *mon)
+static bool8 LoadMonAndSceneGfx(struct Pokemon *mon)
 {
     u16 species;
-    u32 personality;
-    u32 trainerId;
+    u32 personality, trainerId;
     const struct CompressedSpritePalette *palette;
 
     switch (sPokeblockFeed->loadGfxState)
     {
     case 0:
-        species = GetMonData(mon, 0x41);
-        personality = GetMonData(mon, 0);
-        HandleLoadSpecialPokePic_2(&gMonFrontPicTable[species], gMonSpritesGfxPtr->sprites.ptr[1], species, personality);
+        // Load mon gfx
+        species = GetMonData(mon, MON_DATA_SPECIES_OR_EGG);
+        personality = GetMonData(mon, MON_DATA_PERSONALITY);
+        HandleLoadSpecialPokePic_2(&gMonFrontPicTable[species], gMonSpritesGfxPtr->sprites.ptr[B_POSITION_OPPONENT_LEFT], species, personality);
         sPokeblockFeed->loadGfxState++;
         break;
     case 1:
-        species = GetMonData(mon, 0x41);
-        personality = GetMonData(mon, 0);
-        trainerId = GetMonData(mon, 1);
+        // Load mon palette
+        species = GetMonData(mon, MON_DATA_SPECIES_OR_EGG);
+        personality = GetMonData(mon, MON_DATA_PERSONALITY);
+        trainerId = GetMonData(mon, MON_DATA_OT_ID);
         palette = GetMonSpritePalStructFromOtIdPersonality(species, trainerId, personality);
+
         LoadCompressedSpritePalette(palette);
-        SetMultiuseSpriteTemplateToPokemon(palette->tag, 1);
+        SetMultiuseSpriteTemplateToPokemon(palette->tag, B_POSITION_OPPONENT_LEFT);
         sPokeblockFeed->loadGfxState++;
         break;
     case 2:
@@ -782,7 +779,7 @@ bool8 LoadMonAndSceneGfx(struct Pokemon *mon)
     return FALSE;
 }
 
-void HandleInitWindows(void)
+static void HandleInitWindows(void)
 {
     InitWindows(sWindowTemplates);
     DeactivateAllTextPrinters();
@@ -793,73 +790,72 @@ void HandleInitWindows(void)
     ScheduleBgCopyTilemapToVram(0);
 }
 
-void SetPokeblockSpritePal(u8 pokeblockCaseId)
+static void SetPokeblockSpritePal(u8 pokeblockCaseId)
 {
     u8 colorId = GetPokeblockData(&gSaveBlock1Ptr->pokeblocks[pokeblockCaseId], PBLOCK_COLOR);
-
     sPokeblockSpritePal.data = sPokeblocksPals[colorId - 1];
-    sPokeblockSpritePal.tag = 0x39E2;
+    sPokeblockSpritePal.tag = TAG_POKEBLOCK;
 }
 
-#define STATE_START_THROW  255
+// defines for task data fields
+
+#define tState            data[0]
+#define tHorizontalThrow  data[1]
+
+#define STATE_START_THROW  255 // If the length of the Pokémon's animation exceeds 255 the throw may happen twice
 #define STATE_SPAWN_PBLOCK (STATE_START_THROW + 14)
 #define STATE_START_JUMP   (STATE_SPAWN_PBLOCK + 12)
 #define STATE_PRINT_MSG    (STATE_START_JUMP + 16)
 
-void Task_HandlePokeblockFeed(u8 taskId)
+static void Task_HandlePokeblockFeed(u8 taskId)
 {
     if (!gPaletteFade.active)
     {
-        switch (gTasks[taskId].data[0])
+        switch (gTasks[taskId].tState)
         {
         case 0:
             sPokeblockFeed->animRunState = 0;
             sPokeblockFeed->timer = 0;
-            sub_0817A484();
+            CalculateMonAnimLength();
             break;
         case STATE_START_THROW:
-            DoPokeblockCaseThrowEffect(sPokeblockFeed->pokeblockCaseSpriteId, gTasks[taskId].data[1]);
+            DoPokeblockCaseThrowEffect(sPokeblockFeed->pokeblockCaseSpriteId, gTasks[taskId].tHorizontalThrow);
             break;
         case STATE_SPAWN_PBLOCK:
             sPokeblockFeed->pokeblockSpriteId = CreatePokeblockSprite();
             break;
         case STATE_START_JUMP:
-            PrepareMonToMoveToPokeblock(sPokeblockFeed->monSpriteId);
+            StartMonJumpForPokeblock(sPokeblockFeed->monSpriteId);
             break;
         case STATE_PRINT_MSG:
-            gTasks[taskId].func = Task_HandleMonAtePokeblock;
+            gTasks[taskId].func = Task_PrintAtePokeblockMessage;
             return;
         }
 
         if (sPokeblockFeed->timer < sPokeblockFeed->monAnimLength)
-            sub_0817A4EC();
+            UpdateMonAnim();
         else if (sPokeblockFeed->timer == sPokeblockFeed->monAnimLength)
-            gTasks[taskId].data[0] = STATE_START_THROW - 1;
+            gTasks[taskId].tState = STATE_START_THROW - 1;
 
         sPokeblockFeed->timer++;
-        gTasks[taskId].data[0]++;
+        gTasks[taskId].tState++;
     }
 }
 
-#undef STATE_START_THROW
-#undef STATE_SPAWN_PBLOCK
-#undef STATE_START_JUMP
-#undef STATE_PRINT_MSG
-void LaunchPokeblockFeedTask(void)
+static void LaunchPokeblockFeedTask(void)
 {
     u8 taskId = CreateTask(Task_HandlePokeblockFeed, 0);
-
-    gTasks[taskId].data[0] = 0;
-    gTasks[taskId].data[1] = TRUE;
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tHorizontalThrow = TRUE;
 }
 
-void Task_WaitForAtePokeblockText(u8 taskId)
+static void Task_WaitForAtePokeblockMessage(u8 taskId)
 {
     if (RunTextPrintersRetIsActive(0) != TRUE)
-        gTasks[taskId].func = Task_PaletteFadeToReturn;
+        gTasks[taskId].func = Task_FadeOutPokeblockFeed;
 }
 
-void Task_HandleMonAtePokeblock(u8 taskId)
+static void Task_PrintAtePokeblockMessage(u8 taskId)
 {
     struct Pokemon *mon = &gPlayerParty[gPokeblockMonId];
     struct Pokeblock *pokeblock = &gSaveBlock1Ptr->pokeblocks[gSpecialVar_ItemId];
@@ -876,16 +872,17 @@ void Task_HandleMonAtePokeblock(u8 taskId)
         StringExpandPlaceholders(gStringVar4, gText_Var1DisdainfullyAteVar2);
 
     gTextFlags.canABSpeedUpPrint = TRUE;
-    AddTextPrinterParameterized2(0, FONT_NORMAL, gStringVar4, GetPlayerTextSpeedDelay(), NULL, 2, 1, 3);
-    gTasks[taskId].func = Task_WaitForAtePokeblockText;
+    AddTextPrinterParameterized2(0, FONT_NORMAL, gStringVar4, GetPlayerTextSpeedDelay(), NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+    gTasks[taskId].func = Task_WaitForAtePokeblockMessage;
 }
-void Task_ReturnAfterPaletteFade(u8 taskId)
+
+static void Task_ExitPokeblockFeed(u8 taskId)
 {
     if (!gPaletteFade.active)
     {
         ResetSpriteData();
         FreeAllSpritePalettes();
-        m4aMPlayVolumeControl(&gMPlayInfo_BGM, 0xFFFF, 0x100);
+        m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 0x100);
         SetMainCallback2(gMain.savedCallback);
         DestroyTask(taskId);
         FreeAllWindowBuffers();
@@ -894,22 +891,31 @@ void Task_ReturnAfterPaletteFade(u8 taskId)
     }
 }
 
-void Task_PaletteFadeToReturn(u8 taskId)
+static void Task_FadeOutPokeblockFeed(u8 taskId)
 {
     BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
-    gTasks[taskId].func = Task_ReturnAfterPaletteFade;
+    gTasks[taskId].func = Task_ExitPokeblockFeed;
 }
 
-u8 CreateMonSprite(struct Pokemon *mon)
+#undef tState
+#undef tHorizontalThrow
+
+// Sprite data for Pokéblock and Pokémon
+#define sSpeed   data[0]
+#define sAccel   data[1]
+#define sSpecies data[2]
+
+static u8 CreateMonSprite(struct Pokemon *mon)
 {
-    u16 species = GetMonData(mon, 0x41);
-    u8 spriteId = CreateSprite(&gMultiuseSpriteTemplate, 48, 80, 2);
+    u16 species = GetMonData(mon, MON_DATA_SPECIES_OR_EGG);
+    u8 spriteId = CreateSprite(&gMultiuseSpriteTemplate, MON_X, MON_Y, 2);
 
     sPokeblockFeed->species = species;
     sPokeblockFeed->monSpriteId_ = spriteId;
     sPokeblockFeed->nature = GetNature(mon);
     gSprites[spriteId].sSpecies = species;
     gSprites[spriteId].callback = SpriteCallbackDummy;
+
     sPokeblockFeed->noMonFlip = TRUE;
     if (!IsMonSpriteNotFlipped(species))
     {
@@ -921,56 +927,62 @@ u8 CreateMonSprite(struct Pokemon *mon)
 
     return spriteId;
 }
-void PrepareMonToMoveToPokeblock(u8 spriteId)
+
+static void StartMonJumpForPokeblock(u8 spriteId)
 {
-    gSprites[spriteId].x = 48;
-    gSprites[spriteId].y = 80;
+    gSprites[spriteId].x = MON_X;
+    gSprites[spriteId].y = MON_Y;
     gSprites[spriteId].sSpeed = -8;
     gSprites[spriteId].sAccel = 1;
-    gSprites[spriteId].callback = sub_0817A320;
+    gSprites[spriteId].callback = SpriteCB_MonJumpForPokeblock;
 }
-void sub_0817A320(struct Sprite *sprite)
+
+static void SpriteCB_MonJumpForPokeblock(struct Sprite *sprite)
 {
     sprite->x += 4;
     sprite->y += sprite->sSpeed;
     sprite->sSpeed += sprite->sAccel;
+
+    // Play cry at jump peak
     if (sprite->sSpeed == 0)
         PlayCry_Normal(sprite->sSpecies, 0);
 
     if (sprite->sSpeed == 9)
         sprite->callback = SpriteCallbackDummy;
 }
-u8 CreatePokeblockCaseSpriteForFeeding(void)
+
+static u8 CreatePokeblockCaseSpriteForFeeding(void)
 {
     u8 spriteId = CreatePokeblockCaseSprite(188, 100, 2);
-
     gSprites[spriteId].oam.affineMode = ST_OAM_AFFINE_NORMAL;
     gSprites[spriteId].affineAnims = sAffineAnims_PokeblockCase_Still;
     gSprites[spriteId].callback = SpriteCallbackDummy;
     InitSpriteAffineAnim(&gSprites[spriteId]);
     return spriteId;
 }
-void DoPokeblockCaseThrowEffect(u8 spriteId, bool8 horizontalThrow)
+
+static void DoPokeblockCaseThrowEffect(u8 spriteId, bool8 horizontalThrow)
 {
     FreeOamMatrix(gSprites[spriteId].oam.matrixNum);
     gSprites[spriteId].oam.affineMode = ST_OAM_AFFINE_DOUBLE;
 
     if (!horizontalThrow)
-        gSprites[spriteId].affineAnims = sAffineAnims_PokeblockCase_ThrowFromVertical;
+        gSprites[spriteId].affineAnims = sAffineAnims_PokeblockCase_ThrowFromVertical; // Never used, horizontalThrow always TRUE
     else
         gSprites[spriteId].affineAnims = sAffineAnims_PokeblockCase_ThrowFromHorizontal;
 
     InitSpriteAffineAnim(&gSprites[spriteId]);
 }
-u8 CreatePokeblockSprite(void)
+
+static u8 CreatePokeblockSprite(void)
 {
     u8 spriteId = CreateSprite(&sSpriteTemplate_Pokeblock, 174, 84, 1);
-
     gSprites[spriteId].sSpeed = -12;
     gSprites[spriteId].sAccel = 1;
     return spriteId;
 }
-void SpriteCB_ThrownPokeblock(struct Sprite *sprite)
+
+static void SpriteCB_ThrownPokeblock(struct Sprite *sprite)
 {
     sprite->x -= 4;
     sprite->y += sprite->sSpeed;
@@ -979,17 +991,16 @@ void SpriteCB_ThrownPokeblock(struct Sprite *sprite)
         DestroySprite(sprite);
 }
 
-#undef sSpeed
-#undef sAccel
-#undef sSpecies
-void sub_0817A484(void)
+static void CalculateMonAnimLength(void)
 {
-    u8 animId;
-    u8 i;
-    struct PokeblockFeed *pokeblockFeed = sPokeblockFeed;
+    u8 animId, i;
+    struct PokeblockFeed *pokeblockFeed;
 
+    pokeblockFeed = sPokeblockFeed;
     pokeblockFeed->monAnimLength = 1;
     animId = sNatureToMonPokeblockAnim[pokeblockFeed->nature][0];
+
+    // Add up the time each stage of the animation will take
     for (i = 0; i < 8; i++, animId++)
     {
         pokeblockFeed->monAnimLength += sMonPokeblockAnims[animId][ANIMDATA_TIME];
@@ -997,7 +1008,8 @@ void sub_0817A484(void)
             break;
     }
 }
-void sub_0817A4EC(void)
+
+static void UpdateMonAnim(void)
 {
     struct PokeblockFeed *pokeblockFeed = sPokeblockFeed;
 
@@ -1012,9 +1024,10 @@ void sub_0817A4EC(void)
     case 1 ... 9:
         break;
     case 10:
-        sub_0817A7D4();
+        InitMonAnimStage();
         if (sNatureToMonPokeblockAnim[pokeblockFeed->nature][1] != AFFINE_NONE)
         {
+            // Initialize affine anim
             pokeblockFeed->monSpritePtr->oam.affineMode = ST_OAM_AFFINE_DOUBLE;
             pokeblockFeed->monSpritePtr->oam.matrixNum = 0;
             pokeblockFeed->monSpritePtr->affineAnims = sAffineAnims_Mon;
@@ -1024,7 +1037,8 @@ void sub_0817A4EC(void)
     case 50:
         if (sNatureToMonPokeblockAnim[pokeblockFeed->nature][1] != AFFINE_NONE)
         {
-            if (!pokeblockFeed->noMonFlip)
+            // Start affine anim
+            if (!pokeblockFeed->noMonFlip) // double negation, so mon's sprite is flipped
                 StartSpriteAffineAnim(pokeblockFeed->monSpritePtr, sNatureToMonPokeblockAnim[pokeblockFeed->nature][1] + NUM_MON_AFFINES);
             else
                 StartSpriteAffineAnim(pokeblockFeed->monSpritePtr, sNatureToMonPokeblockAnim[pokeblockFeed->nature][1]);
@@ -1032,16 +1046,18 @@ void sub_0817A4EC(void)
         pokeblockFeed->animRunState = 60;
         break;
     case 60:
-        if (sub_0817A89C() == TRUE)
+        if (DoMonAnimStep() == TRUE)
         {
             if (!pokeblockFeed->animData[ANIMDATA_IS_LAST])
             {
+                // Continue to next stage of animation
                 pokeblockFeed->animId++;
-                sub_0817A7D4();
+                InitMonAnimStage();
                 pokeblockFeed->animRunState = 60;
             }
             else
             {
+                // End animation
                 FreeOamMatrix(pokeblockFeed->monSpritePtr->oam.matrixNum);
                 pokeblockFeed->animRunState = 70;
             }
@@ -1056,13 +1072,15 @@ void sub_0817A4EC(void)
         break;
     }
 }
-bool8 sub_0817A7D4(void)
+
+static bool8 InitMonAnimStage(void)
 {
     struct PokeblockFeed *pokeblockFeed = sPokeblockFeed;
     u8 i;
 
     for (i = 0; i < NUM_ANIMDATA; i++)
         pokeblockFeed->animData[i] = sMonPokeblockAnims[pokeblockFeed->animId][i];
+
     if (pokeblockFeed->animData[ANIMDATA_TIME] == 0)
     {
         return TRUE;
@@ -1074,30 +1092,39 @@ bool8 sub_0817A7D4(void)
         pokeblockFeed->maxAnimStageTime = pokeblockFeed->animData[ANIMDATA_TIME];
         pokeblockFeed->monX = pokeblockFeed->monSpritePtr->x2;
         pokeblockFeed->monY = pokeblockFeed->monSpritePtr->y2;
-        sub_0817AA20();
+
+        // Calculate the positions to move to during the animation
+        // The time is counted down during this, so reset it afterwards
+        CalculateMonAnimMovement();
         pokeblockFeed->animData[ANIMDATA_TIME] = pokeblockFeed->maxAnimStageTime;
-        sub_0817A90C();
-        pokeblockFeed->animData[ANIMDATA_TIME] = pokeblockFeed->maxAnimStageTime;
+        CalculateMonAnimMovementEnd();
+        pokeblockFeed->animData[ANIMDATA_TIME] = pokeblockFeed->maxAnimStageTime; // Redundant
         return FALSE;
     }
 }
-bool8 sub_0817A89C(void)
-{
-    u16 time = sPokeblockFeed->maxAnimStageTime - sPokeblockFeed->animData[ANIMDATA_TIME];
 
+static bool8 DoMonAnimStep(void)
+{
+    // Update mon's position
+    u16 time = sPokeblockFeed->maxAnimStageTime - sPokeblockFeed->animData[ANIMDATA_TIME];
     sPokeblockFeed->monSpritePtr->x2 = sPokeblockFeed->monAnimX[time];
     sPokeblockFeed->monSpritePtr->y2 = sPokeblockFeed->monAnimY[time];
+
+    // Count down time remaining in this stage
+    // Return TRUE if this stage is complete
     if (--sPokeblockFeed->animData[ANIMDATA_TIME] == 0)
         return TRUE;
     else
         return FALSE;
 }
-bool8 FreeMonSpriteOamMatrix(void)
+
+static bool8 FreeMonSpriteOamMatrix(void)
 {
     FreeSpriteOamMatrix(sPokeblockFeed->monSpritePtr);
     return FALSE;
 }
-void sub_0817A90C(void)
+
+static void CalculateMonAnimMovementEnd(void)
 {
     struct PokeblockFeed *pokeblockFeed = sPokeblockFeed;
     u16 i;
@@ -1118,14 +1145,15 @@ void sub_0817A90C(void)
     pokeblockFeed->monAnimX[approachTime + time - 1] = x;
     pokeblockFeed->monAnimY[approachTime + time - 1] = y;
 }
-void sub_0817AA20(void)
+
+static void CalculateMonAnimMovement(void)
 {
     struct PokeblockFeed *pokeblockFeed = sPokeblockFeed;
     bool8 negative = FALSE;
     s16 x = pokeblockFeed->monX - pokeblockFeed->monInitX;
     s16 y = pokeblockFeed->monY - pokeblockFeed->monInitY;
 
-    while (TRUE)
+    while (1)
     {
         u16 amplitude;
         u16 time;
@@ -1134,12 +1162,15 @@ void sub_0817AA20(void)
         acceleration = abs(pokeblockFeed->animData[ANIMDATA_ROT_ACCEL]);
         amplitude = acceleration + pokeblockFeed->animData[ANIMDATA_COS_AMPLITUDE];
         pokeblockFeed->animData[ANIMDATA_COS_AMPLITUDE] = amplitude;
+
         if (pokeblockFeed->animData[ANIMDATA_SIN_AMPLITUDE] < 0)
             negative = TRUE;
 
         time = pokeblockFeed->maxAnimStageTime - pokeblockFeed->animData[ANIMDATA_TIME];
+
         if (pokeblockFeed->animData[ANIMDATA_TIME] == 0)
             break;
+
         if (!negative)
         {
             pokeblockFeed->monAnimX[time] = Sin(pokeblockFeed->animData[ANIMDATA_ROT_IDX],
@@ -1155,7 +1186,8 @@ void sub_0817AA20(void)
                                                 pokeblockFeed->animData[ANIMDATA_COS_AMPLITUDE] - amplitude / 0x100) + y;
         }
 
-        pokeblockFeed->animData[ANIMDATA_ROT_IDX] = (pokeblockFeed->animData[ANIMDATA_ROT_IDX] + pokeblockFeed->animData[ANIMDATA_ROT_SPEED]) & 0xFF;
+        pokeblockFeed->animData[ANIMDATA_ROT_IDX] += pokeblockFeed->animData[ANIMDATA_ROT_SPEED];
+        pokeblockFeed->animData[ANIMDATA_ROT_IDX] &= 0xFF;
         pokeblockFeed->animData[ANIMDATA_TIME]--;
     }
 }
