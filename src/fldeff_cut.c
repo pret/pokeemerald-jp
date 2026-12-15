@@ -1,6 +1,6 @@
 #include "global.h"
-#include "battle.h"
-#include "event_data.h"
+#include "event_object_lock.h"
+#include "event_object_movement.h"
 #include "event_scripts.h"
 #include "faraway_island.h"
 #include "field_camera.h"
@@ -8,29 +8,27 @@
 #include "field_player_avatar.h"
 #include "fieldmap.h"
 #include "fldeff.h"
-#include "main.h"
 #include "malloc.h"
 #include "metatile_behavior.h"
 #include "overworld.h"
-#include "palette.h"
 #include "party_menu.h"
-#include "pokemon.h"
 #include "script.h"
 #include "sound.h"
 #include "sprite.h"
-#include "string_util.h"
 #include "task.h"
 #include "trig.h"
 #include "constants/abilities.h"
-#include "constants/field_effects.h"
 #include "constants/event_objects.h"
-#include "constants/metatile_behaviors.h"
-#include "constants/metatile_labels.h"
+#include "constants/field_effects.h"
 #include "constants/songs.h"
+#include "constants/metatile_labels.h"
+
+extern struct MapPosition gPlayerFacingPosition;
+
+extern const u8 FarawayIsland_Interior_EventScript_HideMewWhenGrassCut[];
 
 extern const u8 gFieldEffectPic_CutGrass[];
 extern const u16 gFieldEffectPal_CutGrass[];
-extern const u8 FarawayIsland_Interior_EventScript_HideMewWhenGrassCut[];
 
 // cut 'square' defines
 #define CUT_NORMAL_SIDE 3
@@ -60,13 +58,16 @@ static void CutGrassSpriteCallback2(struct Sprite *);
 static void CutGrassSpriteCallbackEnd(struct Sprite *);
 static void HandleLongGrassOnHyper(u8, s16, s16);
 
+// IWRAM variables
 static u8 sCutSquareSide;
 static u8 sTileCountFromPlayer_X;
 static u8 sTileCountFromPlayer_Y;
 static bool8 sHyperCutTiles[CUT_HYPER_AREA];
+
+// EWRAM variables
 static EWRAM_DATA u8 *sCutGrassSpriteArrayPtr = NULL;
 
-
+// const rom data
 static const struct HyperCutterUnk sHyperCutStruct[] =
 {
     {-2, -2, {1}},
@@ -120,11 +121,7 @@ static const struct SpriteFrameImage sSpriteImageTable_CutGrass[] =
     {gFieldEffectPic_CutGrass, 0x20},
 };
 
-const struct SpritePalette gSpritePalette_CutGrass =
-{
-    gFieldEffectPal_CutGrass,
-    FLDEFF_PAL_TAG_CUT_GRASS,
-};
+const struct SpritePalette gSpritePalette_CutGrass = {gFieldEffectPal_CutGrass, FLDEFF_PAL_TAG_CUT_GRASS};
 
 static const struct SpriteTemplate sSpriteTemplate_CutGrass =
 {
@@ -137,7 +134,7 @@ static const struct SpriteTemplate sSpriteTemplate_CutGrass =
     .callback = CutGrassSpriteCallback1,
 };
 
-
+// code
 bool8 SetUpFieldMove_Cut(void)
 {
     s16 x, y;
@@ -194,7 +191,12 @@ bool8 SetUpFieldMove_Cut(void)
                         sHyperCutTiles[6 + (i * 5) + j] = TRUE;
                         ret = TRUE;
                     }
+                #ifdef BUGFIX
+                    // Collision has a range 0-3, any value != 0 is impassable
+                    if (MapGridGetCollisionAt(x, y))
+                #else
                     if (MapGridGetCollisionAt(x, y) == 1)
+                #endif
                     {
                         cutTiles[i * 3 + j] = FALSE;
                     }

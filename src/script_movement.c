@@ -6,9 +6,6 @@
 #include "constants/event_objects.h"
 #include "constants/event_object_movement.h"
 
-bool8 ObjectEventIsHeldMovementActive(struct ObjectEvent *objectEvent);
-bool8 FreezeObjectEvent(struct ObjectEvent *objectEvent);
-
 static void ScriptMovement_StartMoveObjects(u8 priority);
 static u8 GetMoveObjectsTaskId(void);
 static bool8 ScriptMovement_TryAddNewMovement(u8 taskId, u8 objEventId, const u8 *movementScript);

@@ -79,7 +79,6 @@ u8 GiveMailToMonByItemId(struct Pokemon *mon, u16 itemId)
     return MAIL_NONE;
 }
 
-
 u16 SpeciesToMailSpecies(u16 species, u32 personality)
 {
     if (species == SPECIES_UNOWN)
@@ -178,6 +177,7 @@ u8 TakeMailFromMonAndSave(struct Pokemon *mon)
         }
     }
 
+    // No space to save mail
     return MAIL_NONE;
 }
 

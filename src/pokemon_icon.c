@@ -21,7 +21,6 @@ struct MonIconSpriteTemplate
 static u8 CreateMonIconSprite(struct MonIconSpriteTemplate *, s16, s16, u8);
 static void FreeAndDestroyMonIconSprite_(struct Sprite *sprite);
 
-
 const u16 gMonIconPalettes[][16] =
 {
     INCGFX_U16("graphics/pokemon/icon_palettes/icon_palette_0.pal", ".gbapal"),
@@ -1032,7 +1031,6 @@ static const u16 sSpriteImageSizes[3][4] =
         [SPRITE_SIZE(32x64)] = 32 * 64 / 2,
     },
 };
-
 
 u8 CreateMonIcon(u16 species, void (*callback)(struct Sprite *), s16 x, s16 y, u8 subpriority, u32 personality, bool32 handleDeoxys)
 {
