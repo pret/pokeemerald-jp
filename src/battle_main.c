@@ -250,19 +250,6 @@ STATIC_ASSERT(sizeof(gBattleScripting) == 40, BattleMain_gBattleScripting_JpSize
 STATIC_ASSERT(sizeof(gBattleResults) == 68, BattleMain_gBattleResults_JpSize);
 STATIC_ASSERT(sizeof(struct Pokemon) == 100, BattleMainPartyPokemonJpSize);
 
-enum
-{
-    STATE_TURN_START_RECORD,
-    STATE_BEFORE_ACTION_CHOSEN,
-    STATE_WAIT_ACTION_CHOSEN,
-    STATE_WAIT_ACTION_CASE_CHOSEN,
-    STATE_WAIT_ACTION_CONFIRMED_STANDBY,
-    STATE_WAIT_ACTION_CONFIRMED,
-    STATE_SELECTION_SCRIPT,
-    STATE_WAIT_SET_BEFORE_ACTION,
-    STATE_SELECTION_SCRIPT_MAY_RUN
-};
-
 static const struct ScanlineEffectParams sIntroScanlineParams16Bit =
 {
     &REG_BG3HOFS, SCANLINE_EFFECT_DMACNT_16BIT, 1
@@ -539,7 +526,7 @@ const struct TrainerMoney gTrainerMoneyTable[] =
 
 #include "data/text/abilities.h"
 
-static void (*const sTurnActionsFuncsTable[])(void)  =
+static void (*const sTurnActionsFuncsTable[])(void) =
 {
     [B_ACTION_USE_MOVE]               = HandleAction_UseMove,
     [B_ACTION_USE_ITEM]               = HandleAction_UseItem,
@@ -557,7 +544,7 @@ static void (*const sTurnActionsFuncsTable[])(void)  =
     [B_ACTION_NOTHING_FAINTED]        = HandleAction_NothingIsFainted,
 };
 
-static void (*const sEndTurnFuncsTable[])(void)  =
+static void (*const sEndTurnFuncsTable[])(void) =
 {
     [0]                           = HandleEndTurn_ContinueBattle,
     [B_OUTCOME_WON]               = HandleEndTurn_BattleWon,
@@ -3179,6 +3166,7 @@ void SpriteCB_FaintSlideAnim(struct Sprite *sprite)
 
 #undef sSpeedX
 #undef sSpeedY
+
 #define sSinIndex           data[0]
 #define sDelta              data[1]
 #define sAmplitude          data[2]
@@ -5880,6 +5868,19 @@ void SwitchPartyOrder(u8 battler)
         }
     }
 }
+
+enum
+{
+    STATE_TURN_START_RECORD,
+    STATE_BEFORE_ACTION_CHOSEN,
+    STATE_WAIT_ACTION_CHOSEN,
+    STATE_WAIT_ACTION_CASE_CHOSEN,
+    STATE_WAIT_ACTION_CONFIRMED_STANDBY,
+    STATE_WAIT_ACTION_CONFIRMED,
+    STATE_SELECTION_SCRIPT,
+    STATE_WAIT_SET_BEFORE_ACTION,
+    STATE_SELECTION_SCRIPT_MAY_RUN
+};
 
 static __attribute__((naked)) void HandleTurnActionSelectionState(void)
 {

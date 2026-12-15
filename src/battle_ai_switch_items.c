@@ -1,14 +1,16 @@
 #include "global.h"
 #include "battle.h"
-#include "battle_ai_switch_items.h"
+#include "battle_anim.h"
 #include "battle_controllers.h"
-#include "constants/moves.h"
-#include "constants/item_effects.h"
-#include "constants/items.h"
+#include "battle_main.h"
 #include "data.h"
 #include "pokemon.h"
 #include "random.h"
 #include "util.h"
+#include "constants/abilities.h"
+#include "constants/item_effects.h"
+#include "constants/items.h"
+#include "constants/moves.h"
 
 // this file's functions
 static bool8 HasSuperEffectiveMoveAgainstOpponents(bool8 noRng);
@@ -35,7 +37,6 @@ static bool8 ShouldSwitchIfWonderGuard(void)
     u8 opposingPosition;
     u8 opposingBattler;
     u8 moveFlags;
-    u8 battlerSide;
     s32 i, j;
     s32 firstId;
     s32 lastId; // + 1
@@ -45,12 +46,12 @@ static bool8 ShouldSwitchIfWonderGuard(void)
     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
         return FALSE;
 
-    opposingPosition = BATTLE_OPPOSITE((u8)GetBattlerPosition(gActiveBattler));
+    opposingPosition = BATTLE_OPPOSITE(GetBattlerPosition(gActiveBattler));
 
-    if (gBattleMons[(u8)GetBattlerAtPosition(opposingPosition)].ability != ABILITY_WONDER_GUARD)
+    if (gBattleMons[GetBattlerAtPosition(opposingPosition)].ability != ABILITY_WONDER_GUARD)
         return FALSE;
 
-    // Check if the active Pokémon has a super effective move.
+    // Check if Pokémon has a super effective move.
     for (opposingBattler = GetBattlerAtPosition(opposingPosition), i = 0; i < MAX_MON_MOVES; i++)
     {
         move = gBattleMons[gActiveBattler].moves[i];
@@ -75,13 +76,12 @@ static bool8 ShouldSwitchIfWonderGuard(void)
         firstId = 0, lastId = PARTY_SIZE;
     }
 
-    battlerSide = GetBattlerSide(gActiveBattler);
-    if (battlerSide == B_SIDE_PLAYER)
+    if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
         party = gPlayerParty;
     else
         party = gEnemyParty;
 
-    // Find a party Pokémon that has a super effective move.
+    // Find a Pokémon in the party that has a super effective move.
     for (i = firstId; i < lastId; i++)
     {
         if (GetMonData(&party[i], MON_DATA_HP) == 0)
@@ -105,6 +105,7 @@ static bool8 ShouldSwitchIfWonderGuard(void)
             moveFlags = AI_TypeCalc(move, gBattleMons[opposingBattler].species, gBattleMons[opposingBattler].ability);
             if (moveFlags & MOVE_RESULT_SUPER_EFFECTIVE && Random() % 3 < 2)
             {
+                // We found a mon.
                 *(gBattleStruct->AI_monToSwitchIntoId + gActiveBattler) = i;
                 BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_SWITCH, 0);
                 return TRUE;
@@ -112,14 +113,13 @@ static bool8 ShouldSwitchIfWonderGuard(void)
         }
     }
 
-    return FALSE;
+    return FALSE; // There is not a single Pokémon in the party that has a super effective move against a mon with Wonder Guard.
 }
 
 static bool8 FindMonThatAbsorbsOpponentsMove(void)
 {
     u8 battlerIn1, battlerIn2;
     u8 absorbingTypeAbility;
-    u8 battlerSide;
     s32 firstId;
     s32 lastId; // + 1
     struct Pokemon *party;
@@ -137,10 +137,10 @@ static bool8 FindMonThatAbsorbsOpponentsMove(void)
     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
     {
         battlerIn1 = gActiveBattler;
-        if (gAbsentBattlerFlags & gBitTable[(u8)GetBattlerAtPosition(BATTLE_PARTNER((u8)GetBattlerPosition(gActiveBattler)))])
+        if (gAbsentBattlerFlags & gBitTable[GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gActiveBattler)))])
             battlerIn2 = gActiveBattler;
         else
-            battlerIn2 = GetBattlerAtPosition(BATTLE_PARTNER((u8)GetBattlerPosition(gActiveBattler)));
+            battlerIn2 = GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gActiveBattler)));
     }
     else
     {
@@ -172,8 +172,7 @@ static bool8 FindMonThatAbsorbsOpponentsMove(void)
         firstId = 0, lastId = PARTY_SIZE;
     }
 
-    battlerSide = GetBattlerSide(gActiveBattler);
-    if (battlerSide == B_SIDE_PLAYER)
+    if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
         party = gPlayerParty;
     else
         party = gEnemyParty;
@@ -216,7 +215,6 @@ static bool8 FindMonThatAbsorbsOpponentsMove(void)
     return FALSE;
 }
 
-
 static bool8 ShouldSwitchIfNaturalCure(void)
 {
     if (!(gBattleMons[gActiveBattler].status1 & STATUS1_SLEEP))
@@ -256,7 +254,6 @@ static bool8 ShouldSwitchIfNaturalCure(void)
 
     return FALSE;
 }
-
 
 static bool8 HasSuperEffectiveMoveAgainstOpponents(bool8 noRng)
 {
@@ -314,7 +311,6 @@ static bool8 HasSuperEffectiveMoveAgainstOpponents(bool8 noRng)
     return FALSE;
 }
 
-
 static bool8 AreStatsRaised(void)
 {
     u8 buffedStatsValue = 0;
@@ -329,11 +325,9 @@ static bool8 AreStatsRaised(void)
     return (buffedStatsValue > 3);
 }
 
-
 static bool8 FindMonWithFlagsAndSuperEffective(u8 flags, u8 moduloPercent)
 {
     u8 battlerIn1, battlerIn2;
-    u8 battlerSide;
     s32 firstId;
     s32 lastId; // + 1
     struct Pokemon *party;
@@ -353,10 +347,10 @@ static bool8 FindMonWithFlagsAndSuperEffective(u8 flags, u8 moduloPercent)
     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
     {
         battlerIn1 = gActiveBattler;
-        if (gAbsentBattlerFlags & gBitTable[(u8)GetBattlerAtPosition(BATTLE_PARTNER((u8)GetBattlerPosition(gActiveBattler)))])
+        if (gAbsentBattlerFlags & gBitTable[GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gActiveBattler)))])
             battlerIn2 = gActiveBattler;
         else
-            battlerIn2 = GetBattlerAtPosition(BATTLE_PARTNER((u8)GetBattlerPosition(gActiveBattler)));
+            battlerIn2 = GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gActiveBattler)));
     }
     else
     {
@@ -376,8 +370,7 @@ static bool8 FindMonWithFlagsAndSuperEffective(u8 flags, u8 moduloPercent)
         firstId = 0, lastId = PARTY_SIZE;
     }
 
-    battlerSide = GetBattlerSide(gActiveBattler);
-    if (battlerSide == B_SIDE_PLAYER)
+    if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
         party = gPlayerParty;
     else
         party = gEnemyParty;
@@ -433,11 +426,9 @@ static bool8 FindMonWithFlagsAndSuperEffective(u8 flags, u8 moduloPercent)
     return FALSE;
 }
 
-
 static bool8 ShouldSwitch(void)
 {
     u8 battlerIn1, battlerIn2;
-    u8 battlerSide;
     u8 *activeBattlerPtr; // Needed to match.
     s32 firstId;
     s32 lastId; // + 1
@@ -465,10 +456,10 @@ static bool8 ShouldSwitch(void)
     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
     {
         battlerIn1 = *activeBattlerPtr;
-        if (gAbsentBattlerFlags & gBitTable[(u8)GetBattlerAtPosition(BATTLE_PARTNER((u8)GetBattlerPosition(*activeBattlerPtr)))])
+        if (gAbsentBattlerFlags & gBitTable[GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(*activeBattlerPtr)))])
             battlerIn2 = *activeBattlerPtr;
         else
-            battlerIn2 = GetBattlerAtPosition(BATTLE_PARTNER((u8)GetBattlerPosition(*activeBattlerPtr)));
+            battlerIn2 = GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(*activeBattlerPtr)));
     }
     else
     {
@@ -488,8 +479,7 @@ static bool8 ShouldSwitch(void)
         firstId = 0, lastId = PARTY_SIZE;
     }
 
-    battlerSide = GetBattlerSide(gActiveBattler);
-    if (battlerSide == B_SIDE_PLAYER)
+    if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
         party = gPlayerParty;
     else
         party = gEnemyParty;
@@ -535,18 +525,15 @@ static bool8 ShouldSwitch(void)
     return FALSE;
 }
 
-
 void AI_TrySwitchOrUseItem(void)
 {
     struct Pokemon *party;
     u8 battlerIn1, battlerIn2;
-    u8 battlerSide;
     s32 firstId;
     s32 lastId; // + 1
     u8 battlerIdentity = GetBattlerPosition(gActiveBattler);
 
-    battlerSide = GetBattlerSide(gActiveBattler);
-    if (battlerSide == B_SIDE_PLAYER)
+    if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
         party = gPlayerParty;
     else
         party = gEnemyParty;
@@ -615,7 +602,6 @@ void AI_TrySwitchOrUseItem(void)
     BtlController_EmitTwoReturnValues(B_COMM_TO_ENGINE, B_ACTION_USE_MOVE, BATTLE_OPPOSITE(gActiveBattler) << 8);
 }
 
-
 static void ModulateByTypeEffectiveness(u8 atkType, u8 defType1, u8 defType2, u8 *var)
 {
     s32 i = 0;
@@ -640,13 +626,9 @@ static void ModulateByTypeEffectiveness(u8 atkType, u8 defType1, u8 defType2, u8
     }
 }
 
-
-
-
 u8 GetMostSuitableMonToSwitchInto(void)
 {
     u8 opposingBattler;
-    u8 battlerPosition;
 #ifdef BUGFIX
     s32 bestDmg;
 #else
@@ -669,10 +651,10 @@ u8 GetMostSuitableMonToSwitchInto(void)
     if (gBattleTypeFlags & BATTLE_TYPE_DOUBLE)
     {
         battlerIn1 = gActiveBattler;
-        if (gAbsentBattlerFlags & gBitTable[(u8)GetBattlerAtPosition(BATTLE_PARTNER((u8)GetBattlerPosition(gActiveBattler)))])
+        if (gAbsentBattlerFlags & gBitTable[GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gActiveBattler)))])
             battlerIn2 = gActiveBattler;
         else
-            battlerIn2 = GetBattlerAtPosition(BATTLE_PARTNER((u8)GetBattlerPosition(gActiveBattler)));
+            battlerIn2 = GetBattlerAtPosition(BATTLE_PARTNER(GetBattlerPosition(gActiveBattler)));
 
         // UB: It considers the opponent only player's side even though it can battle alongside player.
         opposingBattler = Random() & BIT_FLANK;
@@ -681,8 +663,7 @@ u8 GetMostSuitableMonToSwitchInto(void)
     }
     else
     {
-        battlerPosition = GetBattlerPosition(gActiveBattler) ^ BIT_SIDE;
-        opposingBattler = GetBattlerAtPosition(battlerPosition);
+        opposingBattler = GetBattlerAtPosition(BATTLE_OPPOSITE(GetBattlerPosition(gActiveBattler)));
         battlerIn1 = gActiveBattler;
         battlerIn2 = gActiveBattler;
     }
@@ -699,7 +680,7 @@ u8 GetMostSuitableMonToSwitchInto(void)
         firstId = 0, lastId = PARTY_SIZE;
     }
 
-    if ((s8)GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
+    if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
         party = gPlayerParty;
     else
         party = gEnemyParty;
@@ -808,7 +789,6 @@ u8 GetMostSuitableMonToSwitchInto(void)
     return bestMonId;
 }
 
-
 static u8 GetAI_ItemType(u8 itemId, const u8 *itemEffect) // NOTE: should take u16 as item Id argument
 {
     if (itemId == ITEM_FULL_RESTORE)
@@ -829,20 +809,13 @@ static bool8 ShouldUseItem(void)
 {
     struct Pokemon *party;
     s32 i;
-    u8 battlerSide;
-    u8 battlerPosition;
     u8 validMons = 0;
     bool8 shouldUse = FALSE;
 
-    if (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER)
-    {
-        battlerPosition = GetBattlerPosition(gActiveBattler);
-        if (battlerPosition == B_POSITION_PLAYER_RIGHT)
-            return FALSE;
-    }
+    if (gBattleTypeFlags & BATTLE_TYPE_INGAME_PARTNER && GetBattlerPosition(gActiveBattler) == B_POSITION_PLAYER_RIGHT)
+        return FALSE;
 
-    battlerSide = GetBattlerSide(gActiveBattler);
-    if (battlerSide == B_SIDE_PLAYER)
+    if (GetBattlerSide(gActiveBattler) == B_SIDE_PLAYER)
         party = gPlayerParty;
     else
         party = gEnemyParty;

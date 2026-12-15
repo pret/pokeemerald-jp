@@ -48,74 +48,6 @@ extern const u8 *const gBattlescriptsForRunningByItem[];
 extern const u8 *const gBattlescriptsForUsingItem[];
 extern const u8 *const gBattlescriptsForSafariActions[];
 
-enum
-{
-    ENDTURN_ORDER,
-    ENDTURN_REFLECT,
-    ENDTURN_LIGHT_SCREEN,
-    ENDTURN_MIST,
-    ENDTURN_SAFEGUARD,
-    ENDTURN_WISH,
-    ENDTURN_RAIN,
-    ENDTURN_SANDSTORM,
-    ENDTURN_SUN,
-    ENDTURN_HAIL,
-    ENDTURN_FIELD_COUNT,
-};
-
-enum
-{
-    ENDTURN_INGRAIN,
-    ENDTURN_ABILITIES,
-    ENDTURN_ITEMS1,
-    ENDTURN_LEECH_SEED,
-    ENDTURN_POISON,
-    ENDTURN_BAD_POISON,
-    ENDTURN_BURN,
-    ENDTURN_NIGHTMARES,
-    ENDTURN_CURSE,
-    ENDTURN_WRAP,
-    ENDTURN_UPROAR,
-    ENDTURN_THRASH,
-    ENDTURN_DISABLE,
-    ENDTURN_ENCORE,
-    ENDTURN_LOCK_ON,
-    ENDTURN_CHARGE,
-    ENDTURN_TAUNT,
-    ENDTURN_YAWN,
-    ENDTURN_ITEMS2,
-    ENDTURN_BATTLER_COUNT
-};
-
-enum
-{
-    CANCELER_FLAGS,
-    CANCELER_ASLEEP,
-    CANCELER_FROZEN,
-    CANCELER_TRUANT,
-    CANCELER_RECHARGE,
-    CANCELER_FLINCH,
-    CANCELER_DISABLED,
-    CANCELER_TAUNTED,
-    CANCELER_IMPRISONED,
-    CANCELER_CONFUSED,
-    CANCELER_PARALYZED,
-    CANCELER_IN_LOVE,
-    CANCELER_BIDE,
-    CANCELER_THAW,
-    CANCELER_END,
-};
-
-enum
-{
-    ITEM_NO_EFFECT,
-    ITEM_STATUS_CHANGE,
-    ITEM_EFFECT_OTHER,
-    ITEM_PP_CHANGE,
-    ITEM_HP_CHANGE,
-    ITEM_STATS_CHANGE,
-};
-
 static const u8 sPkblToEscapeFactor[][3] = {
     {
         [B_MSG_MON_CURIOUS]    = 0,
@@ -1485,6 +1417,21 @@ u8 GetImprisonedMovesCount(u8 battler, u16 move)
     return imprisonedMoves;
 }
 
+enum
+{
+    ENDTURN_ORDER,
+    ENDTURN_REFLECT,
+    ENDTURN_LIGHT_SCREEN,
+    ENDTURN_MIST,
+    ENDTURN_SAFEGUARD,
+    ENDTURN_WISH,
+    ENDTURN_RAIN,
+    ENDTURN_SANDSTORM,
+    ENDTURN_SUN,
+    ENDTURN_HAIL,
+    ENDTURN_FIELD_COUNT,
+};
+
 u8 DoFieldEndTurnEffects(void)
 {
     u8 effect = 0;
@@ -1739,6 +1686,30 @@ u8 DoFieldEndTurnEffects(void)
     } while (effect == 0);
     return (gBattleMainFunc != BattleTurnPassed);
 }
+
+enum
+{
+    ENDTURN_INGRAIN,
+    ENDTURN_ABILITIES,
+    ENDTURN_ITEMS1,
+    ENDTURN_LEECH_SEED,
+    ENDTURN_POISON,
+    ENDTURN_BAD_POISON,
+    ENDTURN_BURN,
+    ENDTURN_NIGHTMARES,
+    ENDTURN_CURSE,
+    ENDTURN_WRAP,
+    ENDTURN_UPROAR,
+    ENDTURN_THRASH,
+    ENDTURN_DISABLE,
+    ENDTURN_ENCORE,
+    ENDTURN_LOCK_ON,
+    ENDTURN_CHARGE,
+    ENDTURN_TAUNT,
+    ENDTURN_YAWN,
+    ENDTURN_ITEMS2,
+    ENDTURN_BATTLER_COUNT
+};
 
 u8 DoBattlerEndTurnEffects(void)
 {
@@ -2250,6 +2221,25 @@ void TryClearRageStatuses(void)
             gBattleMons[i].status2 &= ~STATUS2_RAGE;
     }
 }
+
+enum
+{
+    CANCELER_FLAGS,
+    CANCELER_ASLEEP,
+    CANCELER_FROZEN,
+    CANCELER_TRUANT,
+    CANCELER_RECHARGE,
+    CANCELER_FLINCH,
+    CANCELER_DISABLED,
+    CANCELER_TAUNTED,
+    CANCELER_IMPRISONED,
+    CANCELER_CONFUSED,
+    CANCELER_PARALYZED,
+    CANCELER_IN_LOVE,
+    CANCELER_BIDE,
+    CANCELER_THAW,
+    CANCELER_END,
+};
 
 u8 AtkCanceler_UnableToUseMove(void)
 {
@@ -3467,6 +3457,16 @@ void BattleScriptPushCursorAndCallback(const u8 *BS_ptr)
     gBattleMainFunc = RunBattleScriptCommands;
 }
 
+enum
+{
+    ITEM_NO_EFFECT,
+    ITEM_STATUS_CHANGE,
+    ITEM_EFFECT_OTHER,
+    ITEM_PP_CHANGE,
+    ITEM_HP_CHANGE,
+    ITEM_STATS_CHANGE,
+};
+
 #define TRY_EAT_CONFUSE_BERRY(flavor)                                                       \
     if (gBattleMons[battler].hp <= gBattleMons[battler].maxHP / 2 && !moveTurn)         \
     {                                                                                       \
@@ -3483,6 +3483,7 @@ void BattleScriptPushCursorAndCallback(const u8 *BS_ptr)
             BattleScriptExecute(BattleScript_ItemHealHP_RemoveItem);                        \
         effect = ITEM_HP_CHANGE;                                                            \
     }
+
 #define TRY_EAT_STAT_UP_BERRY(stat)                                                         \
     if (gBattleMons[battler].hp <= gBattleMons[battler].maxHP / battlerHoldEffectParam  \
     && !moveTurn && gBattleMons[battler].statStages[stat] < MAX_STAT_STAGE)               \
