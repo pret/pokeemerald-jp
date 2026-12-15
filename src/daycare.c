@@ -98,8 +98,8 @@ const u8 gText_NewLine2[] = _("\n");
 
 const u8 gText_Exit4[] = _("やめる");
 
-// JP stores one padding byte after the terminator.
-static const u8 sDaycareLevelSymbol[4] = _("{LV_2}");
+// JP also uses strcpy, so the game terminator must be followed by a NUL.
+const u8 gText_Lv[4] = _("{LV_2}");
 
 u8 *GetMonNickname2(struct Pokemon *mon, u8 *dest)
 {
@@ -1231,7 +1231,7 @@ static void UNUSED GetDaycareLevelMenuLevelText(struct DayCare *daycare, u8 *des
     *dest = EOS;
     for (i = 0; i < DAYCARE_MON_COUNT; i++)
     {
-        StringAppend(dest, sDaycareLevelSymbol);
+        StringAppend(dest, gText_Lv);
         level = GetLevelAfterDaycareSteps(&daycare->mons[i].mon, daycare->mons[i].steps);
         ConvertIntToDecimalStringN(text, level, STR_CONV_MODE_LEFT_ALIGN, 3);
         StringAppend(dest, text);
@@ -1275,7 +1275,7 @@ static void DaycarePrintMonLvl(struct DayCare *daycare, u8 windowId, u32 daycare
     u8 lvlText[12];
     u8 intText[8];
 
-    strcpy((char *)lvlText, (const char *)sDaycareLevelSymbol);
+    strcpy((char *)lvlText, (const char *)gText_Lv);
     level = GetLevelAfterDaycareSteps(&daycare->mons[daycareSlotId].mon, daycare->mons[daycareSlotId].steps);
     ConvertIntToDecimalStringN(intText, level, STR_CONV_MODE_LEFT_ALIGN, 3);
     StringAppend(lvlText, intText);

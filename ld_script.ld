@@ -1230,6 +1230,8 @@ SECTIONS {
         src/graphics.o(.rodata);
     } > ROM =0
 
+    ASSERT(gBattleTextboxTiles == 0x08C00000, "BATTLE_TEXTBOX_TILES must match gBattleTextboxTiles")
+
     /* JP retains an unused image before the newlib initializers. */
     unused_data 0x8e00000 :
     ALIGN(4)

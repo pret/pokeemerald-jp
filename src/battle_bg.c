@@ -858,8 +858,7 @@ void DrawMainBattleBackground(void)
 
 void LoadBattleTextboxAndBackground(void)
 {
-    // JP builds the address of gBattleTextboxTiles with a shift.
-    LZDecompressVram((const u32 *)0x08C00000, (void *)(BG_CHAR_ADDR(0)));
+    LZDecompressVram(BATTLE_TEXTBOX_TILES, (void *)(BG_CHAR_ADDR(0)));
     CopyToBgTilemapBuffer(0, gBattleTextboxTilemap, 0, 0);
     CopyBgTilemapBufferToVram(0);
     LoadCompressedPalette(gBattleTextboxPalette, BG_PLTT_ID(0), 2 * PLTT_SIZE_4BPP);
@@ -1224,7 +1223,7 @@ bool8 LoadChosenBattleElement(u8 caseId)
     switch (caseId)
     {
     case 0:
-        LZDecompressVram((const u32 *)0x08C00000, (void *)(BG_CHAR_ADDR(0)));
+        LZDecompressVram(BATTLE_TEXTBOX_TILES, (void *)(BG_CHAR_ADDR(0)));
         break;
     case 1:
         CopyToBgTilemapBuffer(0, gBattleTextboxTilemap, 0, 0);

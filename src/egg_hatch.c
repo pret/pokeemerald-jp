@@ -1,7 +1,6 @@
 #include "global.h"
 #include "pokemon.h"
 #include "egg_hatch.h"
-#include "egg_hatch_graphics.h"
 #include "pokedex.h"
 #include "constants/items.h"
 #include "script.h"
@@ -154,7 +153,7 @@ static const struct SpriteSheet sEggShards_Sheet =
 
 static const struct SpritePalette sEgg_SpritePalette =
 {
-    .data = gEggHatchPalette,
+    .data = gEggPalette,
     .tag = PALTAG_EGG
 };
 
@@ -525,8 +524,7 @@ static void CB2_LoadEggHatch(void)
         gMain.state++;
         break;
     case 2:
-        // JP builds the address of gBattleTextboxTiles with a shift.
-        DecompressAndLoadBgGfxUsingHeap(0, (const u32 *)0x08C00000, 0, 0, 0);
+        DecompressAndLoadBgGfxUsingHeap(0, BATTLE_TEXTBOX_TILES, 0, 0, 0);
         CopyToBgTilemapBuffer(0, gBattleTextboxTilemap, 0, 0);
         LoadCompressedPalette(gBattleTextboxPalette, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
         gMain.state++;

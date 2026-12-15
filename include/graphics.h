@@ -3206,6 +3206,12 @@ extern const u32 gBerryFixWindow_Tilemap[];
 extern const u16 gBerryFixWindow_Pal[];
 
 extern const u32 gBattleTextboxTiles[];
+// JP materializes the fixed address with a shift instead of a literal load.
+#ifdef NONMATCHING
+#define BATTLE_TEXTBOX_TILES gBattleTextboxTiles
+#else
+#define BATTLE_TEXTBOX_TILES ((const u32 *)0x08C00000)
+#endif
 extern const u32 gBattleTextboxTilemap[];
 extern const u32 gBattleTextboxPalette[];
 extern const u32 gVsLettersGfx[];

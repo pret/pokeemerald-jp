@@ -2111,7 +2111,6 @@ extern const u8 gText_GenderlessSymbol[];
 extern const u8 gText_NewLine2[];
 extern const u8 gText_Exit4[];
 extern const u8 gText_Lv[];
-extern const u8 gExpandedPlaceholder_Empty[];
 extern const u8 gDaycareText_GetAlongVeryWell[];
 extern const u8 gDaycareText_GetAlong[];
 extern const u8 gDaycareText_DontLikeOther[];

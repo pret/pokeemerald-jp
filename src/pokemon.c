@@ -1882,7 +1882,7 @@ const u8 gStatStageRatios[MAX_STAT_STAGE + 1][2] =
     {40, 10}, // +6, MAX_STAT_STAGE
 };
 
-static const u8 sUnusedGameFreakName[6] = _("ゲーフリ");
+static const u8 sUnusedGameFreakName[] = _("ゲーフリ");
 
 static const u16 sDeoxysBaseStats[] =
 {
