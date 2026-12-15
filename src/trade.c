@@ -20,6 +20,7 @@
 #include "load_save.h"
 #include "mail.h"
 #include "main.h"
+#include "menu.h"
 #include "mystery_gift.h"
 #include "mystery_gift_menu.h"
 #include "overworld.h"

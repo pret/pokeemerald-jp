@@ -75,7 +75,6 @@ extern const u32 sConfirmButton_Tilemap[];
 extern const u32 sCancelButton_Tilemap[];
 extern const u8 sPartyMenuActionCounts[];
 extern const u8 *const sPartyMenuActions[];
-extern void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
 extern const struct WindowTemplate sDoWhatWithMonMsgWindowTemplate;
 extern const struct WindowTemplate sWhichMoveMsgWindowTemplate;
 extern const struct WindowTemplate sDoWhatWithItemMsgWindowTemplate;

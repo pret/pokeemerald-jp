@@ -41,10 +41,6 @@ static void SpriteCB_HourHand(struct Sprite *sprite);
 static void SpriteCB_PMIndicator(struct Sprite *sprite);
 static void SpriteCB_AMIndicator(struct Sprite *sprite);
 
-// JP calls the positioned yes/no menu helper directly (US CreateYesNoMenu
-// wraps it with top=1, cursor=0; JP passes top=2, cursor=1 here).
-void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
-
 #define sTaskId data[0]
 
 #define tMinuteHandAngle data[0]
@@ -856,6 +852,7 @@ static void Task_SetClock_AskConfirm(u8 taskId)
     AddTextPrinterParameterized(WIN_MSG, FONT_NORMAL, gText_IsThisTheCorrectTime, 0, 2, 0, NULL);
     PutWindowTilemap(WIN_MSG);
     ScheduleBgCopyTilemapToVram(0);
+    // JP starts on No with the cursor two pixels below the top.
     CreateYesNoMenuAtPos(&sWindowTemplate_ConfirmYesNo, FONT_NORMAL, 0, 2, 0x24C, 0x0d, 1);
     gTasks[taskId].func = Task_SetClock_HandleConfirmInput;
 }

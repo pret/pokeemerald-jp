@@ -36,8 +36,6 @@ static const struct WindowTemplate sClearSaveYesNo[] =
 {
     { .bg = 0, .tilemapLeft = 3, .tilemapTop = 2, .width = 5, .height = 4, .paletteNum = 15, .baseBlock = 115 }
 };
-void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
-
 static void Task_DoClearSaveDataScreenYesNo(u8);
 static void Task_ClearSaveDataScreenYesNoChoice(u8);
 static void Task_ClearSaveData(u8);

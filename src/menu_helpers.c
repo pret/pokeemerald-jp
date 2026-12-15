@@ -24,6 +24,7 @@ static void Task_CallYesOrNoCallback(u8 taskId);
 
 EWRAM_DATA static struct YesNoFuncTable sYesNo = {0};
 EWRAM_DATA static u8 sMessageWindowId = 0;
+
 static TaskFunc sMessageNextTask;
 
 static const struct OamData sOamData_SwapLine =
@@ -40,42 +41,42 @@ static const struct OamData sOamData_SwapLine =
     .tileNum = 0,
     .priority = 0,
     .paletteNum = 0,
-    .affineParam = 0,
+    .affineParam = 0
 };
 
 static const union AnimCmd sAnim_SwapLine_RightArrow[] =
 {
     ANIMCMD_FRAME(0, 0),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_SwapLine_Line[] =
 {
     ANIMCMD_FRAME(4, 0),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_SwapLine_LeftArrow[] =
 {
     ANIMCMD_FRAME(0, 0, .hFlip = TRUE),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sAnims_SwapLine[] =
 {
     sAnim_SwapLine_RightArrow,
     sAnim_SwapLine_Line,
-    sAnim_SwapLine_LeftArrow,
+    sAnim_SwapLine_LeftArrow
 };
 
 static const struct CompressedSpriteSheet sSpriteSheet_SwapLine =
 {
-    gSwapLineGfx, 0x100, TAG_SWAP_LINE,
+    gSwapLineGfx, 0x100, TAG_SWAP_LINE
 };
 
 static const struct CompressedSpritePalette sSpritePalette_SwapLine =
 {
-    gSwapLinePal, TAG_SWAP_LINE,
+    gSwapLinePal, TAG_SWAP_LINE
 };
 
 static const struct SpriteTemplate sSpriteTemplate_SwapLine =
@@ -89,8 +90,7 @@ static const struct SpriteTemplate sSpriteTemplate_SwapLine =
     .callback = SpriteCallbackDummy,
 };
 
-void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos);
-
+// code
 void ResetVramOamAndBgCntRegs(void)
 {
     SetGpuReg(REG_OFFSET_DISPCNT, 0);
@@ -153,9 +153,9 @@ void DoYesNoFuncWithChoice(u8 taskId, const struct YesNoFuncTable *data)
     gTasks[taskId].func = Task_CallYesOrNoCallback;
 }
 
-void CreateYesNoMenuWithCallbacks(u8 taskId, const struct WindowTemplate *template, u8 unused1, u8 unused2, u8 unused3, u16 tileStart, u8 palette, const struct YesNoFuncTable *yesNo)
+void CreateYesNoMenuWithCallbacks(u8 taskId, const struct WindowTemplate *template, u8 fontId, u8 left, u8 top, u16 tileStart, u8 palette, const struct YesNoFuncTable *yesNo)
 {
-    CreateYesNoMenuAtPos(template, unused1, unused2, unused3, tileStart, palette, 0);
+    CreateYesNoMenuAtPos(template, fontId, left, top, tileStart, palette, 0);
     sYesNo = *yesNo;
     gTasks[taskId].func = Task_CallYesOrNoCallback;
 }
@@ -303,7 +303,7 @@ bool8 MenuHelpers_IsLinkActive(void)
         return FALSE;
 }
 
-bool8 IsActiveOverworldLinkBusy(void)
+static bool8 IsActiveOverworldLinkBusy(void)
 {
     if (!MenuHelpers_IsLinkActive())
         return FALSE;
