@@ -401,7 +401,7 @@ static const struct ListMenuTemplate sPokeblockListMenuTemplate =
 
 #undef POKEBLOCK_NAME_TEXT_DATA
 
-__attribute__((naked)) void sub_08135850(void)
+__attribute__((naked)) void OpenPokeblockCase(u8 caseId, void (*callback)(void))
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -528,7 +528,7 @@ __attribute__((naked)) void sub_08135944(void)
         "	push {lr}\n\t"
         "	ldr r1, _08135954\n\t"
         "	movs r0, #1\n\t"
-        "	bl sub_08135850\n\t"
+        "	bl OpenPokeblockCase\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -544,7 +544,7 @@ __attribute__((naked)) void OpenPokeblockCaseOnFeeder(void)
         "	push {lr}\n\t"
         "	ldr r1, _08135968\n\t"
         "	movs r0, #2\n\t"
-        "	bl sub_08135850\n\t"
+        "	bl OpenPokeblockCase\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -2869,7 +2869,7 @@ __attribute__((naked)) void sub_08136B10(void)
         "	ldr r0, _08136B20\n\t"
         "	ldr r1, [r0]\n\t"
         "	movs r0, #0\n\t"
-        "	bl sub_08135850\n\t"
+        "	bl OpenPokeblockCase\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"

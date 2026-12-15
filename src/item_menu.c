@@ -1844,7 +1844,7 @@ __attribute__((naked)) void FreeBagItemListBuffers(void)
     );
 }
 
-__attribute__((naked)) void unknown_ItemMenu_Confirm(void)
+__attribute__((naked)) void Task_FadeAndCloseBagMenu(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1938,7 +1938,7 @@ __attribute__((naked)) void TaskCloseBagMenu_2(void)
     );
 }
 
-__attribute__((naked)) void sub_081AB754(void)
+__attribute__((naked)) void UpdatePocketItemList(u8 pocketId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2052,7 +2052,7 @@ __attribute__((naked)) void sub_081AB818(void)
         "	movs r4, #0\n\t"
         "_081AB81C:\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_081AB754\n\t"
+        "	bl UpdatePocketItemList\n\t"
         "	adds r0, r4, #1\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r4, r0, #0x18\n\t"
@@ -2068,7 +2068,7 @@ __attribute__((naked)) void sub_081AB818(void)
 
 
 
-__attribute__((naked)) void SetInitialScrollAndCursorPositions(void)
+__attribute__((naked)) void UpdatePocketListPosition(u8 pocketId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2110,7 +2110,7 @@ __attribute__((naked)) void InitPocketListPositions(void)
         "	movs r4, #0\n\t"
         "_081AB874:\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl SetInitialScrollAndCursorPositions\n\t"
+        "	bl UpdatePocketListPosition\n\t"
         "	adds r0, r4, #1\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r4, r0, #0x18\n\t"
@@ -2252,7 +2252,7 @@ __attribute__((naked)) void DisplayItemMessage(u8 taskId, u8 fontId, const u8 *s
     );
 }
 
-__attribute__((naked)) void BagMenu_InitListsMenu(void)
+__attribute__((naked)) void CloseItemMessage(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2284,9 +2284,9 @@ __attribute__((naked)) void BagMenu_InitListsMenu(void)
         "	adds r2, r4, #0\n\t"
         "	bl DestroyListMenuTask\n\t"
         "	ldrb r0, [r7, #5]\n\t"
-        "	bl sub_081AB754\n\t"
+        "	bl UpdatePocketItemList\n\t"
         "	ldrb r0, [r7, #5]\n\t"
-        "	bl SetInitialScrollAndCursorPositions\n\t"
+        "	bl UpdatePocketListPosition\n\t"
         "	ldrb r0, [r7, #5]\n\t"
         "	bl LoadBagItemListBuffers\n\t"
         "	ldr r0, _081AB9E4\n\t"
@@ -2574,7 +2574,7 @@ __attribute__((naked)) void Task_BagMenu(void)
         "	.align 2, 0\n\t"
         "_081ABBE8: .4byte gSpecialVar_ItemId\n\t"
         "_081ABBEC: .4byte gTasks + 0x8\n\t"
-        "_081ABBF0: .4byte unknown_ItemMenu_Confirm + 1\n\t"
+        "_081ABBF0: .4byte Task_FadeAndCloseBagMenu + 1\n\t"
         "_081ABBF4:\n\t"
         "	movs r0, #5\n\t"
         "	bl PlaySE\n\t"
@@ -5039,9 +5039,9 @@ __attribute__((naked)) void Task_ActuallyToss(void)
         "	adds r2, r7, #0\n\t"
         "	bl DestroyListMenuTask\n\t"
         "	ldrb r0, [r4, #5]\n\t"
-        "	bl sub_081AB754\n\t"
+        "	bl UpdatePocketItemList\n\t"
         "	ldrb r0, [r4, #5]\n\t"
-        "	bl SetInitialScrollAndCursorPositions\n\t"
+        "	bl UpdatePocketListPosition\n\t"
         "	ldrb r0, [r4, #5]\n\t"
         "	bl LoadBagItemListBuffers\n\t"
         "	ldr r0, _081ACFE0\n\t"
@@ -5185,7 +5185,7 @@ __attribute__((naked)) void ItemMenu_Give(void)
         "	ldr r0, _081AD0D8\n\t"
         "	str r0, [r1]\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl unknown_ItemMenu_Confirm\n\t"
+        "	bl Task_FadeAndCloseBagMenu\n\t"
         "	b _081AD0E2\n\t"
         "	.align 2, 0\n\t"
         "_081AD0D4: .4byte gBagMenu\n\t"
@@ -5271,7 +5271,7 @@ __attribute__((naked)) void sub_081AD148(void)
         "	movs r0, #5\n\t"
         "	bl PlaySE\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl BagMenu_InitListsMenu\n\t"
+        "	bl CloseItemMessage\n\t"
         "_081AD166:\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
@@ -5293,7 +5293,7 @@ __attribute__((naked)) void ItemMenu_CheckTag(void)
         "	ldr r2, [r1]\n\t"
         "	ldr r1, _081AD18C\n\t"
         "	str r1, [r2]\n\t"
-        "	bl unknown_ItemMenu_Confirm\n\t"
+        "	bl Task_FadeAndCloseBagMenu\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -5366,7 +5366,7 @@ __attribute__((naked)) void ItemMenu_UseInBattle(void)
     );
 }
 
-__attribute__((naked)) void bag_menu_mail_related(void)
+__attribute__((naked)) void CB2_ReturnToBagMenuPocket(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5439,7 +5439,7 @@ __attribute__((naked)) void item_menu_type_2(void)
         "	cmp r0, #0\n\t"
         "	bne _081AD2A0\n\t"
         "	adds r0, r5, #0\n\t"
-        "	bl unknown_ItemMenu_Confirm\n\t"
+        "	bl Task_FadeAndCloseBagMenu\n\t"
         "	b _081AD2A6\n\t"
         "	.align 2, 0\n\t"
         "_081AD29C: .4byte gBagPosition\n\t"
@@ -5499,7 +5499,7 @@ __attribute__((naked)) void item_menu_type_b(void)
         "	.align 2, 0\n\t"
         "_081AD300: .4byte gBagPosition\n\t"
         "_081AD304: .4byte gTasks\n\t"
-        "_081AD308: .4byte unknown_ItemMenu_Confirm + 1\n\t"
+        "_081AD308: .4byte Task_FadeAndCloseBagMenu + 1\n\t"
         "_081AD30C:\n\t"
         "	adds r0, r4, #0\n\t"
         "	bl BagMenu_PrintItemCantBeHeld\n\t"
@@ -5639,7 +5639,7 @@ __attribute__((naked)) void DisplaySellItemAskString(void)
         "_081AD41C: .4byte gStringVar2\n\t"
         "_081AD420: .4byte gStringVar4\n\t"
         "_081AD424: .4byte gText_CantBuyKeyItem\n\t"
-        "_081AD428: .4byte BagMenu_InitListsMenu + 1\n\t"
+        "_081AD428: .4byte CloseItemMessage + 1\n\t"
         "_081AD42C:\n\t"
         "	movs r0, #1\n\t"
         "	strh r0, [r4, #0x10]\n\t"
@@ -6045,9 +6045,9 @@ __attribute__((naked)) void sub_081AD6DC(void)
         "	adds r2, r5, #0\n\t"
         "	bl DestroyListMenuTask\n\t"
         "	ldrb r0, [r7, #5]\n\t"
-        "	bl sub_081AB754\n\t"
+        "	bl UpdatePocketItemList\n\t"
         "	ldrb r0, [r7, #5]\n\t"
-        "	bl SetInitialScrollAndCursorPositions\n\t"
+        "	bl UpdatePocketListPosition\n\t"
         "	ldrb r0, [r7, #5]\n\t"
         "	bl LoadBagItemListBuffers\n\t"
         "	ldr r0, _081AD7C4\n\t"
@@ -6118,7 +6118,7 @@ __attribute__((naked)) void unknown_ItemMenu_Show(void)
         "	bl PlaySE\n\t"
         "	bl bag_menu_remove_money_window\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl BagMenu_InitListsMenu\n\t"
+        "	bl CloseItemMessage\n\t"
         "_081AD7F6:\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
@@ -6675,7 +6675,7 @@ __attribute__((naked)) void Task_WallyTutorialBagMenu(void)
         "	bl DestroyListMenuTask\n\t"
         "	bl RestoreBagAfterWallyTutorial\n\t"
         "	adds r0, r5, #0\n\t"
-        "	bl unknown_ItemMenu_Confirm\n\t"
+        "	bl Task_FadeAndCloseBagMenu\n\t"
         "	b _081ADC3E\n\t"
         "_081ADC38:\n\t"
         "	ldrh r0, [r4, #0x10]\n\t"
@@ -6706,7 +6706,7 @@ __attribute__((naked)) void sub_081ADC44(void)
         "	strh r0, [r1]\n\t"
         "	bl BagMenu_RemoveSomeWindow\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl unknown_ItemMenu_Confirm\n\t"
+        "	bl Task_FadeAndCloseBagMenu\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
@@ -6755,7 +6755,7 @@ __attribute__((naked)) void unknown_ItemMenu_Give2(void)
         "	strh r0, [r1]\n\t"
         "	bl BagMenu_RemoveSomeWindow\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl unknown_ItemMenu_Confirm\n\t"
+        "	bl Task_FadeAndCloseBagMenu\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
@@ -6799,7 +6799,7 @@ __attribute__((naked)) void unknown_ItemMenu_Confirm2(void)
         "	strh r0, [r1]\n\t"
         "	bl BagMenu_RemoveSomeWindow\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl unknown_ItemMenu_Confirm\n\t"
+        "	bl Task_FadeAndCloseBagMenu\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
@@ -7496,7 +7496,7 @@ static const struct MenuAction sItemMenuActions[] = {
     [ACTION_WALK]              = {gMenuText_Walk,     {(TaskFunc)ItemMenu_UseOutOfBattle}},
     [ACTION_DESELECT]          = {gMenuText_Deselect, {(TaskFunc)ItemMenu_Register}},
     [ACTION_CHECK_TAG]         = {gMenuText_CheckTag, {(TaskFunc)ItemMenu_CheckTag}},
-    [ACTION_CONFIRM]           = {gMenuText_Confirm,  {(TaskFunc)unknown_ItemMenu_Confirm}},
+    [ACTION_CONFIRM]           = {gMenuText_Confirm,  {Task_FadeAndCloseBagMenu}},
     [ACTION_SHOW]              = {gMenuText_Show,     {(TaskFunc)sub_081ADC44}},
     [ACTION_GIVE_FAVOR_LADY]   = {gMenuText_Give2,    {(TaskFunc)unknown_ItemMenu_Give2}},
     [ACTION_CONFIRM_QUIZ_LADY] = {gMenuText_Confirm,  {(TaskFunc)unknown_ItemMenu_Confirm2}},
@@ -7563,7 +7563,7 @@ static const TaskFunc sContextMenuFuncs[] = {
     [ITEMMENULOCATION_BATTLE] =                 (TaskFunc)unknown_item_menu_type,
     [ITEMMENULOCATION_PARTY] =                  (TaskFunc)item_menu_type_2,
     [ITEMMENULOCATION_SHOP] =                   (TaskFunc)DisplaySellItemAskString,
-    [ITEMMENULOCATION_BERRY_TREE] =             (TaskFunc)unknown_ItemMenu_Confirm,
+    [ITEMMENULOCATION_BERRY_TREE] =             Task_FadeAndCloseBagMenu,
     [ITEMMENULOCATION_BERRY_BLENDER_CRUSH] =    (TaskFunc)unknown_item_menu_type,
     [ITEMMENULOCATION_ITEMPC] =                 (TaskFunc)DisplayDepositItemAskString,
     [ITEMMENULOCATION_FAVOR_LADY] =             (TaskFunc)unknown_item_menu_type,

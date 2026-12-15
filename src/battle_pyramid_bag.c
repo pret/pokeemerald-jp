@@ -626,8 +626,8 @@ __attribute__((naked)) void sub_081C4880(void)
         "	bl sub_081C63F0\n\t"
         "	b _081C49AA\n\t"
         "_081C4956:\n\t"
-        "	bl sub_081C5120\n\t"
-        "	bl sub_081C51B8\n\t"
+        "	bl UpdatePyramidBagList\n\t"
+        "	bl UpdatePyramidBagCursorPos\n\t"
         "	bl sub_081C521C\n\t"
         "	b _081C49AA\n\t"
         "_081C4964:\n\t"
@@ -1651,7 +1651,7 @@ __attribute__((naked)) void CompactItems(void)
     );
 }
 
-__attribute__((naked)) void sub_081C5120(void)
+__attribute__((naked)) void UpdatePyramidBagList(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1733,7 +1733,7 @@ __attribute__((naked)) void sub_081C5120(void)
     );
 }
 
-__attribute__((naked)) void sub_081C51B8(void)
+__attribute__((naked)) void UpdatePyramidBagCursorPos(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1930,7 +1930,7 @@ __attribute__((naked)) void sub_081C52B4(void)
     );
 }
 
-__attribute__((naked)) void sub_081C5310(void)
+__attribute__((naked)) void CloseBattlePyramidBag(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2121,7 +2121,7 @@ __attribute__((naked)) void Task_HandlePyramidBagInput(void)
         "	ldr r0, _081C5498\n\t"
         "	strh r4, [r0]\n\t"
         "	adds r0, r5, #0\n\t"
-        "	bl sub_081C5310\n\t"
+        "	bl CloseBattlePyramidBag\n\t"
         "	b _081C5512\n\t"
         "	.align 2, 0\n\t"
         "_081C5498: .4byte gSpecialVar_ItemId\n\t"
@@ -2863,7 +2863,7 @@ __attribute__((naked)) void BagAction_UseOnField(void)
         "	.align 2, 0\n\t"
         "_081C5A48: .4byte gSpecialVar_ItemId\n\t"
         "_081C5A4C: .4byte gText_DadsAdvice\n\t"
-        "_081C5A50: .4byte sub_081C5F24 + 1\n\t"
+        "_081C5A50: .4byte Task_CloseBattlePyramidBagMessage + 1\n\t"
         "_081C5A54:\n\t"
         "	ldrh r0, [r4]\n\t"
         "	bl GetItemFieldFunc\n\t"
@@ -3348,8 +3348,8 @@ __attribute__((naked)) void sub_081C5DDC(void)
         "	adds r1, r6, #0\n\t"
         "	adds r2, r7, #0\n\t"
         "	bl DestroyListMenuTask\n\t"
-        "	bl sub_081C5120\n\t"
-        "	bl sub_081C51B8\n\t"
+        "	bl UpdatePyramidBagList\n\t"
+        "	bl UpdatePyramidBagCursorPos\n\t"
         "	bl SetBagItemsListTemplate\n\t"
         "	ldr r0, _081C5E54\n\t"
         "	ldrh r1, [r6]\n\t"
@@ -3412,7 +3412,7 @@ __attribute__((naked)) void BagAction_Give(void)
         "	ldr r0, _081C5EAC\n\t"
         "	str r0, [r1]\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_081C5310\n\t"
+        "	bl CloseBattlePyramidBag\n\t"
         "	b _081C5EB6\n\t"
         "	.align 2, 0\n\t"
         "_081C5EA8: .4byte gPyramidBagMenu\n\t"
@@ -3477,7 +3477,7 @@ __attribute__((naked)) void sub_081C5EFC(void)
         "	movs r0, #5\n\t"
         "	bl PlaySE\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_081C5F24\n\t"
+        "	bl Task_CloseBattlePyramidBagMessage\n\t"
         "_081C5F1A:\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
@@ -3488,7 +3488,7 @@ __attribute__((naked)) void sub_081C5EFC(void)
     );
 }
 
-__attribute__((naked)) void sub_081C5F24(void)
+__attribute__((naked)) void Task_CloseBattlePyramidBagMessage(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3549,7 +3549,7 @@ __attribute__((naked)) void sub_081C5F5C(void)
         "	cmp r0, #0\n\t"
         "	bne _081C5FA0\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_081C5310\n\t"
+        "	bl CloseBattlePyramidBag\n\t"
         "	b _081C5FA6\n\t"
         "_081C5FA0:\n\t"
         "	adds r0, r6, #0\n\t"

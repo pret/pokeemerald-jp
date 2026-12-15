@@ -2272,7 +2272,7 @@ __attribute__((naked)) void OpenPokeblockCaseForContestLady(void)
         "	push {lr}\n\t"
         "	ldr r1, _0818E598\n\t"
         "	movs r0, #3\n\t"
-        "	bl sub_08135850\n\t"
+        "	bl OpenPokeblockCase\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"

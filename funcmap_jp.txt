@@ -10412,7 +10412,7 @@ src/fldeff_dig.c
 081357d4 FldEff_UseDig FldEff_UseDig
 08135810 StartDigFieldEffect StartDigFieldEffect
 src/pokeblock.c
-08135850 sub_08135850 OpenPokeblockCase
+08135850 OpenPokeblockCase OpenPokeblockCase
 08135944 sub_08135944 CB2_OpenPokeblockFromBag
 08135958 OpenPokeblockCaseOnFeeder OpenPokeblockCaseOnFeeder
 0813596c sub_0813596C CB2_BerryTagScreen
@@ -13900,7 +13900,7 @@ src/item_menu.c
 081ab600 CreatePocketSwitchArrowPair CreatePocketSwitchArrowPair
 081ab648 DestroyPocketSwitchArrowPair DestroyPocketSwitchArrowPair
 081ab674 FreeBagMenu FreeBagMenu
-081ab6a4 unknown_ItemMenu_Confirm Task_FadeAndCloseBagMenu
+081ab6a4 Task_FadeAndCloseBagMenu Task_FadeAndCloseBagMenu
 081ab6dc TaskCloseBagMenu_2 Task_CloseBagMenu
 081ab754 UpdatePocketItemList UpdatePocketItemList
 081ab818 sub_081AB818 UpdatePocketItemLists
@@ -14760,11 +14760,11 @@ src/battle_pyramid_bag.c
 081c4fa4 MovePyramidBagItemSlotInList MovePyramidBagItemSlotInList
 081c5068 CompactItems CompactItems
 081c5120 UpdatePyramidBagList UpdatePyramidBagList
-081c51b8 battle_pyramid_bag.s sub_081C51B8_jp
+081c51b8 UpdatePyramidBagCursorPos UpdatePyramidBagCursorPos
 081c521c InitPyramidBagScroll InitPyramidBagScroll
 081c5294 sub_081C5294_jp PrintSelectorArrow
 081c52b4 PrintSelectorArrowAtPos PrintSelectorArrowAtPos
-081c5310 sub_081C5310_jp CloseBattlePyramidBag
+081c5310 CloseBattlePyramidBag CloseBattlePyramidBag
 081c5348 Task_ClosePyramidBag Task_ClosePyramidBag
 081c53c4 Task_HandlePyramidBagInput Task_HandlePyramidBagInput
 081c551c battle_pyramid_bag.s sub_081C551C_jp

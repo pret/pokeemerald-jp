@@ -77,7 +77,6 @@ static const u8 *const sBerryFirmnessStrings[] =
     gBerryFirmnessString_SuperHard,
 };
 
-void bag_menu_mail_related(void);
 void PrintTextInBerryTagScreen(u8 windowId, const u8 *text, u8 x, u8 y, s32 speed, u8 colorStructId);
 void CB2_InitBerryTagScreen(void);
 bool8 InitBerryTagScreen(void);
@@ -451,7 +450,7 @@ void Task_CloseBerryTagScreen(u8 taskId)
         DestroyFlavorCircleSprites();
         Free(sBerryTag);
         FreeAllWindowBuffers();
-        SetMainCallback2(bag_menu_mail_related);
+        SetMainCallback2(CB2_ReturnToBagMenuPocket);
         DestroyTask(taskId);
     }
 }
