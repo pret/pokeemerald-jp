@@ -78,7 +78,7 @@ static const u8 sTextSpeedFrameDelays[] =
 {
     [OPTIONS_TEXT_SPEED_SLOW] = 8,
     [OPTIONS_TEXT_SPEED_MID]  = 4,
-    [OPTIONS_TEXT_SPEED_FAST] = 1,
+    [OPTIONS_TEXT_SPEED_FAST] = 1
 };
 
 static const struct WindowTemplate sStandardTextBox_WindowTemplates[] =
@@ -108,15 +108,8 @@ static const struct WindowTemplate sYesNo_WindowTemplates =
 
 const u8 gText_YesNo[] = _("はい\nいいえ");
 
-static const u16 sHofPC_TopBar_Pal[] =
-INCGFX_U16("graphics/interface/hof_pc_topbar.pal", ".gbapal");
-
-static const u8 sTextColors[] =
-{
-    TEXT_DYNAMIC_COLOR_6,
-    TEXT_COLOR_WHITE,
-    TEXT_COLOR_DARK_GRAY,
-};
+static const u16 sHofPC_TopBar_Pal[] = INCGFX_U16("graphics/interface/hof_pc_topbar.pal", ".gbapal");
+static const u8 sTextColors[] = { TEXT_DYNAMIC_COLOR_6, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY };
 
 void InitStandardTextBoxWindows(void)
 {
@@ -2339,7 +2332,7 @@ ALIGNED(4) const u8 gText_SelectorArrow3[] = _("▶");
 
 // Table of move info icon offsets in the JP menu-info graphic.
 static const struct MenuInfoIcon sMenuInfoIcons[] =
-{
+{   // { width, height, offset }
     { 12, 12, 0x00 }, // Unused
     [TYPE_NORMAL + 1]   = { 30, 12, 0x20 },
     [TYPE_FIGHTING + 1] = { 30, 12, 0x64 },

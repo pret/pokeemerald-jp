@@ -221,7 +221,7 @@ static const struct MenuAction sItemStorage_MenuActions[] =
     [MENU_EXIT]     = { gText_Cancel,       {ItemStorage_Exit} }
 };
 
-static const struct ItemSlot sNewGamePCItems[] =
+static const u16 sNewGamePCItems[][2] =
 {
     { ITEM_POTION, 1 },
     { ITEM_NONE, 0 }
@@ -356,7 +356,9 @@ static const u8 sSwapArrowTextColors[] = {TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRA
 
 #define PC_ITEM_ID  0
 #define PC_QUANTITY 1
-#define NEW_GAME_PC_ITEMS(i, type) (((const u16 *)sNewGamePCItems + (type))[(i) * 2])
+// Keep separate item and quantity base addresses for agbcc.
+#define NEW_GAME_PC_ITEMS(i, type) \
+    (*(const u16 *)((const u8 *)&sNewGamePCItems + (type) * sizeof(u16) + (i) * sizeof(sNewGamePCItems[0])))
 
 void NewGameInitPCItems(void)
 {

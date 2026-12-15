@@ -26,15 +26,14 @@ enum {
     ICON_TYPE_DREAM,
 };
 
-// JP packs the signature position and width into one byte and pads each line to four bytes.
 struct MailLineLayout
 {
     u8 numEasyChatWords:2;
     u8 xOffset:6;
     u8 height;
-    u8 unused[2];
 };
 
+// JP packs the signature position and width into one byte.
 struct MailLayout
 {
     u8 numLines;
@@ -550,7 +549,7 @@ static bool8 MailReadBuildGraphics(void)
             break;
         case 6:
             ResetBgsAndClearDma3BusyFlags(0);
-            InitBgsFromTemplates(0, sBgTemplates, 3);
+            InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
             SetBgTilemapBuffer(1, sMailRead->bg1TilemapBuffer);
             SetBgTilemapBuffer(2, sMailRead->bg2TilemapBuffer);
             break;

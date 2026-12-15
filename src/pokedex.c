@@ -1003,7 +1003,8 @@ const u32 gPokedexSearchMenu_Gfx[] = INCGFX_U32("graphics/pokedex/search_menu.pn
 const u32 gPokedexSearchMenuNational_Tilemap[] = INCGFX_U32("graphics/pokedex/search_menu_national.bin", ".lz");
 const u32 gPokedexSearchMenuHoenn_Tilemap[] = INCGFX_U32("graphics/pokedex/search_menu_hoenn.bin", ".lz");
 
-// Japanese name sorting uses kana ranges and their voiced/semi-voiced variants.
+// Each row holds two pairs of starting kana and character count.
+// The second range covers voiced kana, semi-voiced kana, or the ワ row.
 static const u8 sLetterSearchRanges[][4] =
 {
     {}, // Name not specified, shouldn't be reached
@@ -1117,6 +1118,7 @@ static const struct SearchMenuItem sSearchMenuItems[SEARCH_COUNT] =
     },
 };
 
+// Left, Right, Up, Down
 static const u8 sSearchMovementMap_SearchNatDex[SEARCH_COUNT][4] =
 {
     [SEARCH_NAME] =

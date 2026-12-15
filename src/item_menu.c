@@ -497,7 +497,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 415,
     },
-    [ITEMWIN_YESNO_LOW] = {
+    [ITEMWIN_YESNO_LOW] = { // Yes/No tucked in corner, for toss confirm
         .bg = 1,
         .tilemapLeft = 24,
         .tilemapTop = 15,
@@ -506,7 +506,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 503,
     },
-    [ITEMWIN_YESNO_HIGH] = {
+    [ITEMWIN_YESNO_HIGH] = { // Yes/No higher up, positioned above a lower message box
         .bg = 1,
         .tilemapLeft = 21,
         .tilemapTop = 9,
@@ -515,7 +515,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 503,
     },
-    [ITEMWIN_QUANTITY] = {
+    [ITEMWIN_QUANTITY] = { // Used for quantity of items to Toss/Deposit
         .bg = 1,
         .tilemapLeft = 24,
         .tilemapTop = 17,
@@ -524,7 +524,7 @@ static const struct WindowTemplate sContextMenuWindowTemplates[] =
         .paletteNum = 15,
         .baseBlock = 503,
     },
-    [ITEMWIN_QUANTITY_WIDE] = {
+    [ITEMWIN_QUANTITY_WIDE] = { // Used for quantity and price of items to Sell
         .bg = 1,
         .tilemapLeft = 16,
         .tilemapTop = 11,

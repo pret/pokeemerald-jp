@@ -238,28 +238,48 @@ static const u16 sUnusedJpMenuSpecializedPal10[] = INCGFX_U16("graphics/unused/j
 
 static const struct OamData sOam_ConditionMonPic =
 {
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
     .shape = SPRITE_SHAPE(64x64),
+    .x = 0,
+    .matrixNum = 0,
     .size = SPRITE_SIZE(64x64),
+    .tileNum = 0,
     .priority = 1,
+    .paletteNum = 0,
+    .affineParam = 0
 };
 
 static const struct OamData sOam_ConditionSelectionIcon =
 {
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .mosaic = FALSE,
+    .bpp = ST_OAM_4BPP,
     .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
+    .matrixNum = 0,
     .size = SPRITE_SIZE(16x16),
+    .tileNum = 0,
     .priority = 2,
+    .paletteNum = 0,
+    .affineParam = 0
 };
 
 static const union AnimCmd sAnim_ConditionSelectionIcon_Selected[] =
 {
     ANIMCMD_FRAME(0, 5),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_ConditionSelectionIcon_Unselected[] =
 {
     ANIMCMD_FRAME(4, 5),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sAnims_ConditionSelectionIcon[] =
@@ -333,23 +353,36 @@ static const struct SpritePalette sConditionSparklePalDescriptor =
 
 static const struct OamData sOam_ConditionSparkle =
 {
+    .y = 0,
+    .affineMode = ST_OAM_AFFINE_OFF,
+    .objMode = ST_OAM_OBJ_NORMAL,
+    .bpp = ST_OAM_4BPP,
     .shape = SPRITE_SHAPE(16x16),
+    .x = 0,
     .size = SPRITE_SIZE(16x16),
+    .priority = 0,
 };
 
 static const union AnimCmd sAnim_ConditionSparkle[] =
 {
-    ANIMCMD_FRAME(0, 5), ANIMCMD_FRAME(4, 5),
-    ANIMCMD_FRAME(8, 5), ANIMCMD_FRAME(12, 5),
-    ANIMCMD_FRAME(16, 5), ANIMCMD_FRAME(20, 5),
-    ANIMCMD_FRAME(24, 5), ANIMCMD_END,
+    ANIMCMD_FRAME(0, 5),
+    ANIMCMD_FRAME(4, 5),
+    ANIMCMD_FRAME(8, 5),
+    ANIMCMD_FRAME(12, 5),
+    ANIMCMD_FRAME(16, 5),
+    ANIMCMD_FRAME(20, 5),
+    ANIMCMD_FRAME(24, 5),
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sAnims_ConditionSparkle[] =
 {
-    &sAnim_ConditionSparkle[0], &sAnim_ConditionSparkle[2],
-    &sAnim_ConditionSparkle[4], &sAnim_ConditionSparkle[6],
-    &sAnim_ConditionSparkle[8], &sAnim_ConditionSparkle[10],
+    &sAnim_ConditionSparkle[0], // Only this entry is used
+    &sAnim_ConditionSparkle[2],
+    &sAnim_ConditionSparkle[4],
+    &sAnim_ConditionSparkle[6],
+    &sAnim_ConditionSparkle[8], // Here below OOB, will crash if used
+    &sAnim_ConditionSparkle[10],
     &sAnim_ConditionSparkle[12],
 };
 

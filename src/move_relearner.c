@@ -190,35 +190,14 @@ static const u8 sUI_Tiles[] = INCGFX_U8("graphics/interface/ui_learn_move.png", 
 // JP stores these prompts between the menu tiles and heart sprites.
 const u8 gText_TeachWhichMoveToPkmn[] = _("{STR_VAR_1}に　どのわざを　おぼえさせる？");
 const u8 gText_MoveRelearnerTeachMoveConfirm[] = _("{STR_VAR_2}を　おぼえさせますか？");
-const u8 gText_MoveRelearnerPkmnLearnedMove[] = _(
-    "{STR_VAR_1}は　あたらしく\n"
-    "{STR_VAR_2}を　おぼえた！");
-const u8 gText_MoveRelearnerPkmnTryingToLearnMove[] = _(
-    "{STR_VAR_1}は　あたらしく　\n"
-    "{STR_VAR_2}を　おぼえたい⋯！\p"
-    "しかし　{STR_VAR_1}は　わざを　4つ\n"
-    "おぼえているので　せいいっぱいだ！\p"
-    "{STR_VAR_2}の　かわりに　ほかの　わざを\n"
-    "わすれさせますか？");
-const u8 gText_MoveRelearnerStopTryingToTeachMove[] = _(
-    "それでは⋯⋯　{STR_VAR_2}を\n"
-    "おぼえるのを　あきらめますか？");
-const u8 gText_MoveRelearnerAndPoof[] = _(
-    "{PAUSE 32}1　{PAUSE 15}2の　{PAUSE 15}⋯{PAUSE 15}⋯{PAUSE 15}⋯　"
-    "{PAUSE 15}{PLAY_SE SE_BALL_BOUNCE_1}ポカン！\p");
-const u8 gText_MoveRelearnerPkmnForgotMoveAndLearnedNew[] = _(
-    "{STR_VAR_1}は　{STR_VAR_3}の　つかいかたを\n"
-    "きれいに　わすれた！\p"
-    "そして⋯！\p"
-    "{STR_VAR_1}は　あたらしく\n"
-    "{STR_VAR_2}を　おぼえた！");
+const u8 gText_MoveRelearnerPkmnLearnedMove[] = _("{STR_VAR_1}は　あたらしく\n{STR_VAR_2}を　おぼえた！");
+const u8 gText_MoveRelearnerPkmnTryingToLearnMove[] = _("{STR_VAR_1}は　あたらしく　\n{STR_VAR_2}を　おぼえたい⋯！\pしかし　{STR_VAR_1}は　わざを　4つ\nおぼえているので　せいいっぱいだ！\p{STR_VAR_2}の　かわりに　ほかの　わざを\nわすれさせますか？");
+const u8 gText_MoveRelearnerStopTryingToTeachMove[] = _("それでは⋯⋯　{STR_VAR_2}を\nおぼえるのを　あきらめますか？");
+const u8 gText_MoveRelearnerAndPoof[] = _("{PAUSE 32}1　{PAUSE 15}2の　{PAUSE 15}⋯{PAUSE 15}⋯{PAUSE 15}⋯　{PAUSE 15}{PLAY_SE SE_BALL_BOUNCE_1}ポカン！\p");
+const u8 gText_MoveRelearnerPkmnForgotMoveAndLearnedNew[] = _("{STR_VAR_1}は　{STR_VAR_3}の　つかいかたを\nきれいに　わすれた！\pそして⋯！\p{STR_VAR_1}は　あたらしく\n{STR_VAR_2}を　おぼえた！");
 const u8 gText_MoveRelearnedPkmnDidNotLearnMove[] = _("{STR_VAR_1}は　{STR_VAR_2}を　おぼえずに　おわった！");
-const u8 gText_MoveRelearnerGiveUp[] = _(
-    "{STR_VAR_1}に　わざを　おぼえさせるのを\n"
-    "あきらめますか？");
-const u8 gText_MoveRelearnerWhichMoveToForget[] = _(
-    "どの　わざを\n"
-    "わすれさせたい？\p");
+const u8 gText_MoveRelearnerGiveUp[] = _("{STR_VAR_1}に　わざを　おぼえさせるのを\nあきらめますか？");
+const u8 gText_MoveRelearnerWhichMoveToForget[] = _("どの　わざを\nわすれさせたい？\p");
 
 static const struct OamData sHeartSpriteOamData =
 {

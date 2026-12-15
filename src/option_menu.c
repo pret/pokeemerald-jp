@@ -562,6 +562,7 @@ static void FrameType_DrawChoices(u8 selection)
     for (i = 0; gText_FrameTypeNumber[i] != EOS && i <= 5; i++)
         text[i] = gText_FrameTypeNumber[i];
 
+    // Convert a number to decimal string
     if (n / 10 != 0)
     {
         text[i] = n / 10 + CHAR_0;
@@ -572,7 +573,7 @@ static void FrameType_DrawChoices(u8 selection)
     {
         text[i] = n % 10 + CHAR_0;
         i++;
-        text[i] = 0;
+        text[i] = CHAR_SPACE;
     }
 
     i++;
