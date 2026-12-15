@@ -24,29 +24,139 @@ static void RotatingGate_HideGatesOutsideViewport(struct Sprite *sprite);
 
 enum
 {
+    /*
+     * |
+     * +--
+     */
     GATE_SHAPE_L1,
+
+    /*
+     * |
+     * |
+     * +--
+     */
     GATE_SHAPE_L2,
+
+    /*
+     * |
+     * +----
+     */
     GATE_SHAPE_L3,
+
+    /*
+     * |
+     * |
+     * +----
+     */
     GATE_SHAPE_L4,
+
+    /*
+     * |
+     * +--
+     * |
+     */
     GATE_SHAPE_T1,
+
+    /*
+     * |
+     * |
+     * +--
+     * |
+     */
     GATE_SHAPE_T2,
+
+    /*
+     * |
+     * +----
+     * |
+     */
     GATE_SHAPE_T3,
+
+    /*
+     * An unused T-shape gate
+     * |
+     * +--
+     * |
+     * |
+     */
     GATE_SHAPE_T4,
+
+    /*
+     * An unused T-shape gate
+     * |
+     * |
+     * +----
+     * |
+     */
     GATE_SHAPE_UNUSED_T1,
+
+    /*
+     * An unused T-shape gate
+     * |
+     * |
+     * +--
+     * |
+     * |
+     */
     GATE_SHAPE_UNUSED_T2,
+
+    /*
+     * An unused T-shape gate
+     * |
+     * +----
+     * |
+     * |
+     */
     GATE_SHAPE_UNUSED_T3,
+
+    /*
+     * An unused T-shape gate
+     * |
+     * |
+     * +----
+     * |
+     * |
+     */
     GATE_SHAPE_UNUSED_T4,
 };
 
 enum
 {
+    /*
+     * 0 degrees (clockwise)
+     * |
+     * +--
+     * |
+     */
     GATE_ORIENTATION_0,
+
+    /*
+     * 90 degress (clockwise)
+     * --+--
+     *   |
+     */
     GATE_ORIENTATION_90,
+
+    /*
+     * 180 degrees (clockwise)
+     *   |
+     * --+
+     *   |
+     */
     GATE_ORIENTATION_180,
+
+    /*
+     * 270 degrees (clockwise)
+     *   |
+     * --+--
+     */
     GATE_ORIENTATION_270,
+
     GATE_ORIENTATION_MAX,
 };
 
+// Describes the location of the gates "arms" when the gate has not
+// been rotated (i.e. rotated 0 degrees)
 enum
 {
     GATE_ARM_NORTH,
@@ -90,7 +200,7 @@ static const struct RotatingGatePuzzle sRotatingGate_FortreePuzzleConfig[] =
     { 6,  3, GATE_SHAPE_L4, GATE_ORIENTATION_180},
 };
 
-// Trick House
+// Trickhouse
 static const struct RotatingGatePuzzle sRotatingGate_TrickHousePuzzleConfig[] =
 {
     {14,  5, GATE_SHAPE_T1, GATE_ORIENTATION_90},
@@ -109,7 +219,11 @@ static const struct RotatingGatePuzzle sRotatingGate_TrickHousePuzzleConfig[] =
 #define MAX_GATES max(ARRAY_COUNT(sRotatingGate_FortreePuzzleConfig), \
                       ARRAY_COUNT(sRotatingGate_TrickHousePuzzleConfig))
 
-STATIC_ASSERT(MAX_GATES <= (2 * NUM_TEMP_VARS), TooManyRotatingGates);
+// Rotating gate puzzles use the temp vars as a byte array to track the orientation of each gate.
+// The assert below makes sure the existing puzzles don't have too many gates, and aren't quietly
+// using vars outside the temp vars. Aside from potentially reading/writing vars being used for
+// something else, using vars that persist when exiting the map could softlock the puzzle.
+STATIC_ASSERT(MAX_GATES <= (2 * NUM_TEMP_VARS), TooManyRotatingGates)
 
 static const u8 sRotatingGateTiles_1[] = INCGFX_U8("graphics/rotating_gates/l1.png", ".4bpp");
 static const u8 sRotatingGateTiles_2[] = INCGFX_U8("graphics/rotating_gates/l2.png", ".4bpp");
@@ -175,8 +289,7 @@ static const union AnimCmd sSpriteAnim_RotatingGateLarge[] =
 
 static const union AnimCmd sSpriteAnim_RotatingGateRegular[] =
 {
-    ANIMCMD_FRAME(0, 0),
-    ANIMCMD_END,
+    ANIMCMD_FRAME(0, 0), ANIMCMD_END,
 };
 
 static const union AnimCmd *const sSpriteAnimTable_RotatingGateLarge[] =
@@ -349,6 +462,7 @@ static const union AffineAnimCmd *const sSpriteAffineAnimTable_RotatingGate[] =
     sSpriteAffineAnim_RotatingClockwise270to360Faster,
 };
 
+
 static const struct SpriteTemplate sSpriteTemplate_RotatingGateLarge =
 {
     .tileTag = ROTATING_GATE_TILE_TAG,
@@ -371,6 +485,12 @@ static const struct SpriteTemplate sSpriteTemplate_RotatingGateRegular =
     .callback = SpriteCallback_RotatingGate,
 };
 
+// These structures describe what happens to the gate if you hit it at
+// a given coordinate in a 4x4 grid when walking in the specified
+// direction. Either the gate does not rotate, or it rotates in the
+// given direction. This information is compared against the gate
+// "arm" layout to see if there is an arm at the position in order to
+// produce the final rotation.
 static const u8 sRotatingGate_RotationInfoNorth[4 * 4] =
 {
     GATE_ROT_NONE,                 GATE_ROT_NONE,                 GATE_ROT_NONE,                  GATE_ROT_NONE,
@@ -403,30 +523,99 @@ static const u8 sRotatingGate_RotationInfoEast[4 * 4] =
     GATE_ROT_NONE, GATE_ROT_NONE, GATE_ROT_ACW(GATE_ARM_SOUTH, 1), GATE_ROT_NONE,
 };
 
-static const struct Coords8 sRotatingGate_ArmPositionsClockwiseRotation[] =
-{
+// These tables describe the relative coordinate positions the arms
+// must move through in order to be rotated.
+static const struct Coords8 sRotatingGate_ArmPositionsClockwiseRotation[] = {
     { 0, -1 }, { 1, -2 }, { 0, 0 }, { 1, 0 }, { -1, 0 }, { -1, 1 }, { -1, -1 }, { -2, -1 },
 };
 
-static const struct Coords8 sRotatingGate_ArmPositionsAntiClockwiseRotation[] =
-{
+static const struct Coords8 sRotatingGate_ArmPositionsAntiClockwiseRotation[] = {
     { -1, -1 }, { -1, -2 }, { 0, -1 }, { 1, -1 }, { 0, 0 }, { 0, 1 }, { -1, 0 }, { -2, 0 },
 };
 
+// Describes where the gates "arms" are in the order north, east, south, west.
+// These are adjusted using the current orientation to perform collision checking
 static const u8 sRotatingGate_ArmLayout[][4 * 2] =
 {
-    { 1, 0, 1, 0, 0, 0, 0, 0 },
-    { 1, 1, 1, 0, 0, 0, 0, 0 },
-    { 1, 0, 1, 1, 0, 0, 0, 0 },
-    { 1, 1, 1, 1, 0, 0, 0, 0 },
-    { 1, 0, 1, 0, 1, 0, 0, 0 },
-    { 1, 1, 1, 0, 1, 0, 0, 0 },
-    { 1, 0, 1, 1, 1, 0, 0, 0 },
-    { 1, 0, 1, 0, 1, 1, 0, 0 },
-    { 1, 1, 1, 1, 1, 0, 0, 0 },
-    { 1, 1, 1, 0, 1, 1, 0, 0 },
-    { 1, 0, 1, 1, 1, 1, 0, 0 },
-    { 1, 1, 1, 1, 1, 1, 0, 0 },
+    // L-shape gates
+    {
+        1, 0,
+        1, 0,
+        0, 0,
+        0, 0,
+    },
+    {
+        1, 1,
+        1, 0,
+        0, 0,
+        0, 0,
+    },
+    {
+        1, 0,
+        1, 1,
+        0, 0,
+        0, 0,
+    },
+    {
+        1, 1,
+        1, 1,
+        0, 0,
+        0, 0,
+    },
+
+    // T-shape gates
+    {
+        1, 0,
+        1, 0,
+        1, 0,
+        0, 0,
+    },
+    {
+        1, 1,
+        1, 0,
+        1, 0,
+        0, 0,
+    },
+    {
+        1, 0,
+        1, 1,
+        1, 0,
+        0, 0,
+    },
+    {
+        1, 0,
+        1, 0,
+        1, 1,
+        0, 0,
+    },
+
+    // Unused T-shape gates
+    // These have 2-3 long arms and cannot actually be used anywhere
+    // since configuration for them is missing from the other tables.
+    {
+        1, 1,
+        1, 1,
+        1, 0,
+        0, 0,
+    },
+    {
+        1, 1,
+        1, 0,
+        1, 1,
+        0, 0,
+    },
+    {
+        1, 0,
+        1, 1,
+        1, 1,
+        0, 0,
+    },
+    {
+        1, 1,
+        1, 1,
+        1, 1,
+        0, 0,
+    },
 };
 
 static EWRAM_DATA u8 sRotatingGate_GateSpriteIds[ROTATING_GATE_PUZZLE_MAX] = {0};
@@ -516,6 +705,8 @@ static void RotatingGate_CreateGatesWithinViewport(s16 deltaX, s16 deltaY)
 {
     u8 i;
 
+    // Calculate the bounding box of the camera
+    // Same as RotatingGate_DestroyGatesOutsideViewport
     s16 x = gSaveBlock1Ptr->pos.x - 2;
     s16 x2 = gSaveBlock1Ptr->pos.x + MAP_OFFSET_W + 2;
     s16 y = gSaveBlock1Ptr->pos.y - 2;
@@ -632,6 +823,7 @@ static void RotatingGate_DestroyGatesOutsideViewport(void)
 {
     s32 i;
 
+    // Same as RotatingGate_CreateGatesWithinViewport
     s16 x = gSaveBlock1Ptr->pos.x - 2;
     s16 x2 = gSaveBlock1Ptr->pos.x + MAP_OFFSET_W + 2;
     s16 y = gSaveBlock1Ptr->pos.y - 2;
@@ -686,7 +878,12 @@ static s32 RotatingGate_CanRotate(u8 gateId, s32 rotationDirection)
 
             if (sRotatingGate_ArmLayout[shape][2 * i + j])
             {
+            #ifdef BUGFIX
+                // Collision has a range 0-3, any value != 0 is impassable
+                if (MapGridGetCollisionAt(x + armPos[armIndex].x, y + armPos[armIndex].y))
+            #else
                 if (MapGridGetCollisionAt(x + armPos[armIndex].x, y + armPos[armIndex].y) == 1)
+            #endif
                     return FALSE;
             }
         }

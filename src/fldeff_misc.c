@@ -1,76 +1,65 @@
 #include "global.h"
-#include "constants/songs.h"
-#include "constants/metatile_labels.h"
-#include "constants/field_effects.h"
-#include "constants/metatile_behaviors.h"
-#include "event_data.h"
-#include "fieldmap.h"
-#include "event_object_movement.h"
+#include "gpu_regs.h"
+#include "palette.h"
 #include "script.h"
-#include "field_player_avatar.h"
+#include "sound.h"
+#include "task.h"
+#include "strings.h"
+#include "party_menu.h"
+#include "fieldmap.h"
 #include "field_effect.h"
+#include "field_camera.h"
+#include "field_player_avatar.h"
 #include "fldeff.h"
 #include "fldeff_misc.h"
-#include "palette.h"
-#include "party_menu.h"
 #include "secret_base.h"
-#include "constants/vars.h"
+#include "event_data.h"
+#include "event_scripts.h"
+#include "event_object_movement.h"
+#include "metatile_behavior.h"
 #include "string_util.h"
-#include "strings.h"
-#include "task.h"
+#include "constants/field_effects.h"
+#include "constants/metatile_behaviors.h"
+#include "constants/metatile_labels.h"
+#include "constants/songs.h"
+
 
 EWRAM_DATA struct MapPosition gPlayerFacingPosition = {0};
 
+static void Task_ComputerScreenOpenEffect(u8);
+static void Task_ComputerScreenCloseEffect(u8);
+static void CreateComputerScreenEffectTask(TaskFunc, u16, u16, u8);
+
+static void Task_SecretBasePCTurnOn(u8);
+
+static void Task_PopSecretBaseBalloon(u8);
+static void DoBalloonSoundEffect(s16);
+
+static void Task_WateringBerryTreeAnim_Start(u8);
+static void Task_WateringBerryTreeAnim_Continue(u8);
+static void Task_WateringBerryTreeAnim_End(u8);
+
+static void FieldCallback_SecretBaseCave(void);
+static void SpriteCB_CaveEntranceInit(struct Sprite *);
+static void SpriteCB_CaveEntranceOpen(struct Sprite *);
+static void SpriteCB_CaveEntranceEnd(struct Sprite *);
 static void StartSecretBaseCaveFieldEffect(void);
-static void StartSecretBaseShrubFieldEffect(void);
+
+static void FieldCallback_SecretBaseTree(void);
+static void SpriteCB_TreeEntranceInit(struct Sprite *);
+static void SpriteCB_TreeEntranceOpen(struct Sprite *);
+static void SpriteCB_TreeEntranceEnd(struct Sprite *);
 static void StartSecretBaseTreeFieldEffect(void);
 
-#define tMetatileID data[0]
-#define tX data[0]
-#define tY data[1]
-#define tState data[2]
-static void Task_SecretBasePCTurnOn(u8 taskId);
-static void Task_PopSecretBaseBalloon(u8 taskId);
-static void DoBalloonSoundEffect(s16 metatileId);
-static void Task_SecretBaseMusicNoteMatSound(u8 taskId);
-static void Task_FieldPoisonEffect(u8 taskId);
-static void Task_ComputerScreenCloseEffect(u8 taskId);
-static void Task_ComputerScreenOpenEffect(u8 taskId);
-
-#undef tState
-#define tState         data[0]
-#define tHorzIncrement data[1]
-#define tVertIncrement data[2]
-#define tWinLeft       data[3]
-#define tWinRight      data[4]
-#define tWinTop        data[5]
-#define tWinBottom     data[6]
-#define tBlendCnt      data[7]
-#define tBlendY        data[8]
-
-static void CreateComputerScreenEffectTask(TaskFunc func, u16 increment, u16 unused, u8 priority);
-static void Task_WateringBerryTreeAnim(u8 taskId);
-static void Task_WateringBerryTreeAnim_Start(u8 taskId);
-static void Task_WateringBerryTreeAnim_Continue(u8 taskId);
-static void Task_WateringBerryTreeAnim_End(u8 taskId);
-static void SpriteCB_CaveEntranceInit(struct Sprite *sprite);
-static void SpriteCB_ShrubEntranceOpen(struct Sprite *sprite);
-static void SpriteCB_CaveEntranceEnd(struct Sprite *sprite);
-static void SpriteCB_ShrubEntranceInit(struct Sprite *sprite);
-static void SpriteCB_CaveEntranceOpen(struct Sprite *sprite);
-static void SpriteCB_ShrubEntranceEnd(struct Sprite *sprite);
-static void SpriteCB_TreeEntranceInit(struct Sprite *sprite);
-static void SpriteCB_TreeEntranceOpen(struct Sprite *sprite);
-static void SpriteCB_TreeEntranceEnd(struct Sprite *sprite);
-static void SpriteCB_SandPillar_BreakTop(struct Sprite *sprite);
-static void SpriteCB_SandPillar_BreakBase(struct Sprite *sprite);
-static void SpriteCB_SandPillar_End(struct Sprite *sprite);
-static void FieldCallback_SecretBaseCave(void);
-static void FieldCallback_SecretBaseTree(void);
 static void FieldCallback_SecretBaseShrub(void);
-extern const u8 SecretBase_EventScript_CaveUseSecretPower[];
-extern const u8 SecretBase_EventScript_TreeUseSecretPower[];
-extern const u8 SecretBase_EventScript_ShrubUseSecretPower[];
+static void SpriteCB_ShrubEntranceInit(struct Sprite *);
+static void SpriteCB_ShrubEntranceOpen(struct Sprite *);
+static void SpriteCB_ShrubEntranceEnd(struct Sprite *);
+static void StartSecretBaseShrubFieldEffect(void);
+
+static void SpriteCB_SandPillar_BreakTop(struct Sprite *);
+static void SpriteCB_SandPillar_BreakBase(struct Sprite *);
+static void SpriteCB_SandPillar_End(struct Sprite *);
 
 static const u8 sSecretPowerCave_Gfx[] = INCGFX_U8("graphics/field_effects/pics/secret_power_cave.png", ".4bpp", "-mwidth 2 -mheight 2");
 static const u8 sFiller[32] = {0};
@@ -319,6 +308,7 @@ static const struct SpriteTemplate sSpriteTemplate_RecordMixLights =
     .callback = SpriteCallbackDummy,
 };
 
+// For accessing Pokémon storage PC or the Hall of Fame PC
 void ComputerScreenOpenEffect(u16 increment, u16 unused, u8 priority)
 {
     CreateComputerScreenEffectTask(Task_ComputerScreenOpenEffect, increment, unused, priority);
@@ -338,6 +328,16 @@ bool8 IsComputerScreenCloseEffectActive(void)
 {
     return FuncIsActiveTask(Task_ComputerScreenCloseEffect);
 }
+
+#define tState         data[0]
+#define tHorzIncrement data[1]
+#define tVertIncrement data[2]
+#define tWinLeft       data[3]
+#define tWinRight      data[4]
+#define tWinTop        data[5]
+#define tWinBottom     data[6]
+#define tBlendCnt      data[7]
+#define tBlendY        data[8]
 
 static void CreateComputerScreenEffectTask(TaskFunc func, u16 increment, u16 unused, u8 priority)
 {
@@ -362,8 +362,8 @@ static void Task_ComputerScreenOpenEffect(u8 taskId)
         task->tWinBottom = DISPLAY_HEIGHT / 2 + 1;
 
         SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
-        SetGpuReg(REG_OFFSET_WIN0H, (u16)WIN_RANGE(task->tWinLeft, task->tWinRight));
-        SetGpuReg(REG_OFFSET_WIN0V, (u16)WIN_RANGE(task->tWinTop, task->tWinBottom));
+        SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(task->tWinLeft, task->tWinRight));
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
         SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_OBJ | WININ_WIN0_CLR);
         SetGpuReg(REG_OFFSET_WINOUT, 0);
 
@@ -385,11 +385,11 @@ static void Task_ComputerScreenOpenEffect(u8 taskId)
             task->tWinLeft = 0;
             task->tWinRight = DISPLAY_WIDTH;
             SetGpuReg(REG_OFFSET_BLDY, 0);
-            SetGpuReg(REG_OFFSET_BLDCNT, (u16)task->tBlendCnt);
+            SetGpuReg(REG_OFFSET_BLDCNT, task->tBlendCnt);
             BlendPalettes(PALETTES_ALL, 0, 0);
             gPlttBufferFaded[0] = 0;
         }
-        SetGpuReg(REG_OFFSET_WIN0H, (u16)WIN_RANGE(task->tWinLeft, task->tWinRight));
+        SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(task->tWinLeft, task->tWinRight));
 
         if (task->tWinLeft != 0)
             return;
@@ -404,13 +404,13 @@ static void Task_ComputerScreenOpenEffect(u8 taskId)
             task->tWinBottom = DISPLAY_HEIGHT;
             ClearGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
         }
-        SetGpuReg(REG_OFFSET_WIN0V, (u16)WIN_RANGE(task->tWinTop, task->tWinBottom));
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
 
         if (task->tWinTop != 0)
             return;
         break;
     default:
-        SetGpuReg(REG_OFFSET_BLDCNT, (u16)task->tBlendCnt);
+        SetGpuReg(REG_OFFSET_BLDCNT, task->tBlendCnt);
         DestroyTask(taskId);
         return;
     }
@@ -433,8 +433,8 @@ static void Task_ComputerScreenCloseEffect(u8 taskId)
         task->tWinBottom = DISPLAY_HEIGHT;
 
         SetGpuRegBits(REG_OFFSET_DISPCNT, DISPCNT_WIN0_ON);
-        SetGpuReg(REG_OFFSET_WIN0H, (u16)WIN_RANGE(task->tWinLeft, task->tWinRight));
-        SetGpuReg(REG_OFFSET_WIN0V, (u16)WIN_RANGE(task->tWinTop, task->tWinBottom));
+        SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(task->tWinLeft, task->tWinRight));
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
         SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_OBJ | WININ_WIN0_CLR);
         SetGpuReg(REG_OFFSET_WINOUT, 0);
         break;
@@ -449,7 +449,7 @@ static void Task_ComputerScreenCloseEffect(u8 taskId)
             SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_ALL | BLDCNT_EFFECT_LIGHTEN);
             SetGpuReg(REG_OFFSET_BLDY, 16);
         }
-        SetGpuReg(REG_OFFSET_WIN0V, (u16)WIN_RANGE(task->tWinTop, task->tWinBottom));
+        SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(task->tWinTop, task->tWinBottom));
 
         if (task->tWinTop != DISPLAY_HEIGHT / 2)
             return;
@@ -465,7 +465,7 @@ static void Task_ComputerScreenCloseEffect(u8 taskId)
             BlendPalettes(PALETTES_ALL, 16, 0);
             gPlttBufferFaded[0] = 0;
         }
-        SetGpuReg(REG_OFFSET_WIN0H, (u16)WIN_RANGE(task->tWinLeft, task->tWinRight));
+        SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(task->tWinLeft, task->tWinRight));
 
         if (task->tWinLeft != DISPLAY_WIDTH / 2)
             return;
@@ -489,7 +489,6 @@ static void Task_ComputerScreenCloseEffect(u8 taskId)
 #undef tWinBottom
 #undef tBlendCnt
 #undef tBlendY
-#define tState data[2]
 
 static void SetCurrentSecretBase(void)
 {
@@ -551,13 +550,13 @@ bool8 SetUpFieldMove_SecretPower(void)
 
     CheckPlayerHasSecretBase();
 
-    if (gSpecialVar_Result == 1 || (u8)GetPlayerFacingDirection() != DIR_NORTH)
+    if (gSpecialVar_Result == 1 || GetPlayerFacingDirection() != DIR_NORTH)
         return FALSE;
 
     GetXYCoordsOneStepInFrontOfPlayer(&gPlayerFacingPosition.x, &gPlayerFacingPosition.y);
     mb = MapGridGetMetatileBehaviorAt(gPlayerFacingPosition.x, gPlayerFacingPosition.y);
 
-    if ((u8)MetatileBehavior_IsSecretBaseCave(mb) == TRUE)
+    if (MetatileBehavior_IsSecretBaseCave(mb) == TRUE)
     {
         SetCurrentSecretBase();
         gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
@@ -565,7 +564,7 @@ bool8 SetUpFieldMove_SecretPower(void)
         return TRUE;
     }
 
-    if ((u8)MetatileBehavior_IsSecretBaseTree(mb) == TRUE)
+    if (MetatileBehavior_IsSecretBaseTree(mb) == TRUE)
     {
         SetCurrentSecretBase();
         gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
@@ -573,7 +572,7 @@ bool8 SetUpFieldMove_SecretPower(void)
         return TRUE;
     }
 
-    if ((u8)MetatileBehavior_IsSecretBaseShrub(mb) == TRUE)
+    if (MetatileBehavior_IsSecretBaseShrub(mb) == TRUE)
     {
         SetCurrentSecretBase();
         gFieldCallback2 = FieldCallback_PrepareFadeInFromMenu;
@@ -586,7 +585,7 @@ bool8 SetUpFieldMove_SecretPower(void)
 
 static void FieldCallback_SecretBaseCave(void)
 {
-    gFieldEffectArguments[0] = (u8)GetCursorSelectionMonId();
+    gFieldEffectArguments[0] = GetCursorSelectionMonId();
     ScriptContext_SetupScript(SecretBase_EventScript_CaveUseSecretPower);
 }
 
@@ -619,6 +618,7 @@ bool8 FldEff_SecretPowerCave(void)
 static void SpriteCB_CaveEntranceInit(struct Sprite *sprite)
 {
     PlaySE(SE_M_ROCK_THROW);
+
     sprite->data[0] = 0;
     sprite->callback = SpriteCB_CaveEntranceOpen;
 }
@@ -645,7 +645,7 @@ static void SpriteCB_CaveEntranceEnd(struct Sprite *sprite)
 
 static void FieldCallback_SecretBaseTree(void)
 {
-    gFieldEffectArguments[0] = (u8)GetCursorSelectionMonId();
+    gFieldEffectArguments[0] = GetCursorSelectionMonId();
     ScriptContext_SetupScript(SecretBase_EventScript_TreeUseSecretPower);
 }
 
@@ -691,6 +691,7 @@ bool8 FldEff_SecretPowerTree(void)
 static void SpriteCB_TreeEntranceInit(struct Sprite *sprite)
 {
     PlaySE(SE_M_SCRATCH);
+
     sprite->animNum = gFieldEffectArguments[7];
     sprite->data[0] = 0;
     sprite->callback = SpriteCB_TreeEntranceOpen;
@@ -718,7 +719,7 @@ static void SpriteCB_TreeEntranceEnd(struct Sprite *sprite)
 
 static void FieldCallback_SecretBaseShrub(void)
 {
-    gFieldEffectArguments[0] = (u8)GetCursorSelectionMonId();
+    gFieldEffectArguments[0] = GetCursorSelectionMonId();
     ScriptContext_SetupScript(SecretBase_EventScript_ShrubUseSecretPower);
 }
 
@@ -753,6 +754,7 @@ bool8 FldEff_SecretPowerShrub(void)
 static void SpriteCB_ShrubEntranceInit(struct Sprite *sprite)
 {
     PlaySE(SE_M_POISON_POWDER);
+
     sprite->data[0] = 0;
     sprite->callback = SpriteCB_ShrubEntranceOpen;
 }
@@ -778,6 +780,10 @@ static void SpriteCB_ShrubEntranceEnd(struct Sprite *sprite)
     FieldEffectStop(sprite, FLDEFF_SECRET_POWER_SHRUB);
     ScriptContext_Enable();
 }
+
+#define tX     data[0]
+#define tY     data[1]
+#define tState data[2]
 
 bool8 FldEff_SecretBasePCTurnOn(void)
 {
@@ -822,6 +828,10 @@ static void Task_SecretBasePCTurnOn(u8 taskId)
     tState++;
 }
 
+#undef tX
+#undef tY
+#undef tState
+
 void DoSecretBasePCTurnOffEffect(void)
 {
     s16 x, y;
@@ -829,7 +839,7 @@ void DoSecretBasePCTurnOffEffect(void)
     GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
     PlaySE(SE_PC_OFF);
 
-    if (!(u16)VarGet(VAR_CURRENT_SECRET_BASE))
+    if (!VarGet(VAR_CURRENT_SECRET_BASE))
         MapGridSetMetatileIdAt(x, y, METATILE_SecretBase_PC | MAPGRID_IMPASSABLE);
     else
         MapGridSetMetatileIdAt(x, y, METATILE_SecretBase_RegisterPC | MAPGRID_IMPASSABLE);
@@ -925,7 +935,7 @@ static void Task_ShatterSecretBaseBreakableDoor(u8 taskId)
 
 void ShatterSecretBaseBreakableDoor(s16 x, s16 y)
 {
-    u8 dir = (u8)GetPlayerFacingDirection();
+    u8 dir = GetPlayerFacingDirection();
 
     if (dir == DIR_SOUTH)
     {
@@ -940,6 +950,7 @@ void ShatterSecretBaseBreakableDoor(s16 x, s16 y)
     }
 }
 
+#define tMetatileID data[0]
 static void Task_SecretBaseMusicNoteMatSound(u8 taskId)
 {
     if (gTasks[taskId].data[1] == 7)
@@ -987,6 +998,7 @@ void PlaySecretBaseMusicNoteMatSound(s16 metatileId)
     gTasks[taskId].tMetatileID = metatileId;
     gTasks[taskId].data[1] = 0;
 }
+#undef tMetatileID
 
 static void SpriteCB_GlitterMatSparkle(struct Sprite *sprite)
 {
@@ -1017,7 +1029,6 @@ void DoSecretBaseGlitterMatSparkle(void)
         gSprites[spriteId].data[0] = 0;
     }
 }
-
 
 bool8 FldEff_SandPillar(void)
 {
@@ -1111,75 +1122,85 @@ void InteractWithShieldOrTVDecoration(void)
     s32 metatileId;
 
     GetXYCoordsOneStepInFrontOfPlayer(&x, &y);
+
     metatileId = MapGridGetMetatileIdAt(x, y);
 
     switch (metatileId)
     {
     case METATILE_SecretBase_GoldShield_Base1:
-        ConvertIntToDecimalStringN(gStringVar1, 100, 0, 3);
+        ConvertIntToDecimalStringN(gStringVar1, 100, STR_CONV_MODE_LEFT_ALIGN, 3);
         StringCopy(gStringVar2, gText_Gold);
+
         gSpecialVar_Result = 0;
-        if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
-        {
-            VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | 0x10);
-        }
+
+        if (!VarGet(VAR_CURRENT_SECRET_BASE))
+            return;
+
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_GOLD_SHIELD);
         break;
     case METATILE_SecretBase_SilverShield_Base1:
-        ConvertIntToDecimalStringN(gStringVar1, 50, 0, 2);
+        ConvertIntToDecimalStringN(gStringVar1, 50, STR_CONV_MODE_LEFT_ALIGN, 2);
         StringCopy(gStringVar2, gText_Silver);
+
         gSpecialVar_Result = 0;
-        if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
-        {
-            VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | 0x20);
-        }
+
+        if (!VarGet(VAR_CURRENT_SECRET_BASE))
+            return;
+
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_SILVER_SHIELD);
         break;
     case METATILE_SecretBase_TV:
         gSpecialVar_Result = 1;
-        if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
-        {
-            VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | 0x80);
-        }
+
+        if (!VarGet(VAR_CURRENT_SECRET_BASE))
+            return;
+
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_TV);
         break;
     case METATILE_SecretBase_RoundTV:
         gSpecialVar_Result = 2;
-        if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
-        {
-            VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | 0x80);
-        }
+
+        if (!VarGet(VAR_CURRENT_SECRET_BASE))
+            return;
+
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_TV);
         break;
     case METATILE_SecretBase_CuteTV:
         gSpecialVar_Result = 3;
-        if (VarGet(VAR_CURRENT_SECRET_BASE) != 0)
-        {
-            VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | 0x80);
-        }
+
+        if (!VarGet(VAR_CURRENT_SECRET_BASE))
+            return;
+
+        VarSet(VAR_SECRET_BASE_LOW_TV_FLAGS, VarGet(VAR_SECRET_BASE_LOW_TV_FLAGS) | SECRET_BASE_USED_TV);
         break;
     }
 }
 
-bool8 IsLargeBreakableDecoration(u16 x, u8 y)
+// As opposed to a small one (single metatile) like the balloons
+bool8 IsLargeBreakableDecoration(u16 metatileId, bool8 checkBase)
 {
     if (!CurMapIsSecretBase())
         return FALSE;
-    if (y == 0)
+
+    if (!checkBase)
     {
-        if ((u16)(x - METATILE_SecretBase_SandOrnament_Top) <= 1)
+        if (metatileId == METATILE_SecretBase_SandOrnament_Top || metatileId == METATILE_SecretBase_SandOrnament_TopWall)
             return TRUE;
-        if (x == METATILE_SecretBase_BreakableDoor_TopClosed)
+        if (metatileId == METATILE_SecretBase_BreakableDoor_TopClosed)
             return TRUE;
     }
     else
     {
-        if (x == METATILE_SecretBase_SandOrnament_Base1)
+        if (metatileId == METATILE_SecretBase_SandOrnament_Base1)
             return TRUE;
-        if (x == METATILE_SecretBase_BreakableDoor_BottomClosed)
+        if (metatileId == METATILE_SecretBase_BreakableDoor_BottomClosed)
             return TRUE;
     }
+
     return FALSE;
 }
 
-#undef tState
-#define tState data[0]
+#define tState  data[0]
 #define tMosaic data[1]
 
 static void Task_FieldPoisonEffect(u8 taskId)
@@ -1202,12 +1223,11 @@ static void Task_FieldPoisonEffect(u8 taskId)
         DestroyTask(taskId);
         return;
     }
-    SetGpuReg(REG_OFFSET_MOSAIC, (u16)((tMosaic << 4) | tMosaic));
+    SetGpuReg(REG_OFFSET_MOSAIC, (tMosaic << 4) | tMosaic);
 }
 
 #undef tState
 #undef tMosaic
-#define tState data[2]
 
 void FldEffPoison_Start(void)
 {
@@ -1232,8 +1252,9 @@ static void Task_WateringBerryTreeAnim_Start(u8 taskId)
     if (!ObjectEventIsMovementOverridden(playerObjEvent)
         || ObjectEventClearHeldMovementIfFinished(playerObjEvent))
     {
-        SetPlayerAvatarWatering((u8)GetPlayerFacingDirection());
-        ObjectEventSetHeldMovement(playerObjEvent, GetWalkInPlaceNormalMovementAction((u8)GetPlayerFacingDirection()));
+        // Start watering
+        SetPlayerAvatarWatering(GetPlayerFacingDirection());
+        ObjectEventSetHeldMovement(playerObjEvent, GetWalkInPlaceNormalMovementAction(GetPlayerFacingDirection()));
         gTasks[taskId].func = Task_WateringBerryTreeAnim_Continue;
     }
 }
@@ -1246,8 +1267,9 @@ static void Task_WateringBerryTreeAnim_Continue(u8 taskId)
     {
         s16 value = gTasks[taskId].data[1]++;
 
+        // Continue holding watering action 10 times, then end
         if (value < 10)
-            ObjectEventSetHeldMovement(playerObjEvent, GetWalkInPlaceNormalMovementAction((u8)GetPlayerFacingDirection()));
+            ObjectEventSetHeldMovement(playerObjEvent, GetWalkInPlaceNormalMovementAction(GetPlayerFacingDirection()));
         else
             gTasks[taskId].func = Task_WateringBerryTreeAnim_End;
     }
@@ -1255,7 +1277,7 @@ static void Task_WateringBerryTreeAnim_Continue(u8 taskId)
 
 static void Task_WateringBerryTreeAnim_End(u8 taskId)
 {
-    SetPlayerAvatarTransitionFlags((u8)GetPlayerAvatarFlags());
+    SetPlayerAvatarTransitionFlags(GetPlayerAvatarFlags());
     DestroyTask(taskId);
     ScriptContext_Enable();
 }
@@ -1265,6 +1287,7 @@ void DoWateringBerryTreeAnim(void)
     CreateTask(Task_WateringBerryTreeAnim, 80);
 }
 
+// The lights that blink on the counter when mixing records in the cable club
 u8 CreateRecordMixingLights(void)
 {
     u8 spriteId;
