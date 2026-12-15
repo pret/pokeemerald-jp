@@ -26,7 +26,7 @@ const u16 gMonMarkingsMenu_Pal[] = INCGFX_U16("graphics/interface/mon_markings_m
 const u8 gMonMarkingsMenu_Gfx[] = INCGFX_U8("graphics/interface/mon_markings_menu.png", ".4bpp");
 
 static const u16 sMonMarkings_Pal[] = INCGFX_U16("graphics/interface/mon_markings.png", ".gbapal");
-static const ALIGNED(4) u8 sMonMarkings_Gfx[] = INCGFX_U8("graphics/interface/mon_markings.png", ".4bpp"); // dma
+static const ALIGNED(4) u8 sMonMarkings_Gfx[] = INCGFX_U8("graphics/interface/mon_markings.png", ".4bpp"); // Alignment needed for dma copy
 
 // JP retains an unused confirmation string immediately after the marking tiles.
 static const u8 sText_Confirm[] = _("けってい");
@@ -48,6 +48,7 @@ static const struct OamData sOamData_MenuWindow =
     .affineParam = 0,
 };
 
+// Used for the markings, OK/Cancel text, and cursor sprites
 static const struct OamData sOamData_8x8 =
 {
     .y = 0,
@@ -292,9 +293,6 @@ static const union AnimCmd *const sAnims_MarkingCombo[] =
 
 static EWRAM_DATA struct MonMarkingsMenu *sMenu = NULL;
 
-#define sMarkingId data[0]
-#define sCursorYOffset data[0]
-
 void InitMonMarkingsMenu(struct MonMarkingsMenu *ptr)
 {
     sMenu = ptr;
@@ -446,6 +444,9 @@ bool8 HandleMonMarkingsMenuInput(void)
     return TRUE;
 }
 
+#define sMarkingId data[0]
+#define sCursorYOffset data[0]
+
 static void CreateMonMarkingsMenuSprites(s16 x, s16 y, u16 baseTileTag, u16 basePaletteTag)
 {
     u16 i;
@@ -571,7 +572,7 @@ static void SpriteCB_Cursor(struct Sprite *sprite)
 
 #undef sCursorYOffset
 
-// Creates a mon marking combination sprite with a spritesheet that holds every possible combination, used by the summary screen / PokÃ©nav
+// Creates a mon marking combination sprite with a spritesheet that holds every possible combination, used by the summary screen / Pokénav
 struct Sprite *CreateMonMarkingAllCombosSprite(u16 tileTag, u16 paletteTag, const u16 *palette)
 {
     if (!palette)
