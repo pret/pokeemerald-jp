@@ -8898,7 +8898,7 @@ __attribute__((naked)) void PrintMoveNameAndPP(void)
         "	bl DynamicPlaceholderTextUtil_ExpandPlaceholders\n\t"
         "	ldrb r0, [r5]\n\t"
         "	adds r1, r6, #0\n\t"
-        "	bl GetCurrentPpToMaxPpState\n\t"
+        "	bl GetCurrentPPToMaxPPState\n\t"
         "	adds r0, #9\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"

@@ -2498,7 +2498,7 @@ __attribute__((naked)) u8 GetFrontierOpponentClass(u16 trainerId)
         "	ldr r0, _08162B1C\n\t"
         "	cmp r4, r0\n\t"
         "	bne _08162B20\n\t"
-        "	bl sub_081A48F8\n\t"
+        "	bl GetFrontierBrainTrainerClass\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r0, r0, #0x18\n\t"
         "	b _08162C22\n\t"
