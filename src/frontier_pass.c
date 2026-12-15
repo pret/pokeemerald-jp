@@ -1,15 +1,42 @@
 #include "global.h"
-#include "task.h"
-#include "frontier_pass.h"
-#include "strings.h"
-#include "constants/battle_frontier.h"
-#include "sprite.h"
+#include "gpu_regs.h"
+#include "main.h"
+#include "trainer_card.h"
 #include "battle_anim.h"
-#include "bg.h"
-#include "window.h"
+#include "event_data.h"
+#include "recorded_battle.h"
+#include "malloc.h"
+#include "sprite.h"
+#include "scanline_effect.h"
+#include "text_window.h"
+#include "task.h"
 #include "graphics.h"
-#include "constants/characters.h"
+#include "strings.h"
+#include "frontier_pass.h"
+#include "international_string_util.h"
+#include "palette.h"
+#include "window.h"
+#include "decompress.h"
+#include "menu_helpers.h"
+#include "menu.h"
+#include "bg.h"
+#include "sound.h"
+#include "string_util.h"
+#include "battle_pyramid.h"
+#include "overworld.h"
+#include "math_util.h"
+#include "constants/battle_frontier.h"
+#include "constants/rgb.h"
+#include "constants/region_map_sections.h"
+#include "constants/songs.h"
 
+#ifdef BUGFIX
+#define NUM_BG_PAL_SLOTS 8
+#else
+#define NUM_BG_PAL_SLOTS 13
+#endif
+
+// All windows displayed in the frontier pass.
 enum
 {
     WINDOW_EARNED_SYMBOLS,
@@ -20,21 +47,13 @@ enum
     WINDOW_COUNT
 };
 
+// Windows displayed in the facilities map view.
 enum
 {
     MAP_WINDOW_UNUSED, // Overlaps the "Battle Frontier" title area of the map
     MAP_WINDOW_NAME,
     MAP_WINDOW_DESCRIPTION,
     MAP_WINDOW_COUNT
-};
-
-enum {
-    TAG_CURSOR,
-    TAG_MAP_INDICATOR,
-    TAG_MEDAL_SILVER,
-    TAG_MEDAL_GOLD,
-    TAG_HEAD_MALE,
-    TAG_HEAD_FEMALE,
 };
 
 enum
@@ -64,11 +83,71 @@ enum {
     MAP_INDICATOR_SQUARE,
 };
 
-struct FrontierPassSaved
+enum {
+    TAG_CURSOR,
+    TAG_MAP_INDICATOR,
+    TAG_MEDAL_SILVER,
+    TAG_MEDAL_GOLD,
+    TAG_HEAD_MALE,
+    TAG_HEAD_FEMALE,
+};
+
+// Error return codes. Never read
+enum {
+    SUCCESS,
+    ERR_ALREADY_DONE,
+    ERR_ALLOC_FAILED,
+};
+
+struct FrontierPassData
 {
-    void (*callback)(void);
+    MainCallback callback;
+    u16 state;
+    u16 battlePoints;
     s16 cursorX;
     s16 cursorY;
+    u8 cursorArea;
+    u8 previousCursorArea;
+    bool8 hasBattleRecord:1;
+    u8 areaToShow:3;
+    u8 trainerStars:4;
+    u8 facilitySymbols[NUM_FRONTIER_FACILITIES]; // 0: no symbol, 1: silver, 2: gold
+};
+
+struct FrontierPassGfx
+{
+    struct Sprite *cursorSprite;
+    struct Sprite *symbolSprites[NUM_FRONTIER_FACILITIES];
+    // These 3 tilemaps are used to overwrite the respective area when highlighted
+    u8 *mapAndCardZoomTilemap;
+    u8 *mapAndCardTilemap;
+    u8 *battleRecordTilemap;
+    bool8 zooming;
+    s16 scaleX;
+    s16 scaleY;
+    u8 tilemapBuff1[BG_SCREEN_SIZE * 2];
+    u8 tilemapBuff2[BG_SCREEN_SIZE * 2];
+    u8 tilemapBuff3[BG_SCREEN_SIZE / 2];
+};
+
+struct FrontierPassSaved
+{
+    MainCallback callback;
+    s16 cursorX;
+    s16 cursorY;
+};
+
+struct FrontierMapData
+{
+    MainCallback callback;
+    struct Sprite *cursorSprite;
+    struct Sprite *playerHeadSprite;
+    struct Sprite *mapIndicatorSprite;
+    u8 cursorPos;
+    u8 unused;
+    u8 tilemapBuff0[BG_SCREEN_SIZE * 2];
+    u8 tilemapBuff1[BG_SCREEN_SIZE * 2];
+    u8 tilemapBuff2[BG_SCREEN_SIZE * 2];
 };
 
 static EWRAM_DATA struct FrontierPassData *sPassData = NULL;
@@ -76,7 +155,21 @@ static EWRAM_DATA struct FrontierPassGfx *sPassGfx = NULL;
 static EWRAM_DATA struct FrontierMapData *sMapData = NULL;
 static EWRAM_DATA struct FrontierPassSaved sSavedPassData = {0};
 
-static void SpriteCB_PlayerHead(struct Sprite *sprite);
+static u32 AllocateFrontierPassData(MainCallback callback);
+static void ShowFrontierMap(MainCallback callback);
+static void CB2_InitFrontierPass(void);
+static void DrawFrontierPassBg(void);
+static void FreeCursorAndSymbolSprites(void);
+static void LoadCursorAndSymbolSprites(void);
+static u32 FreeFrontierPassData(void);
+static bool32 InitFrontierPass(void);
+static bool32 HideFrontierPass(void);
+static void Task_HandleFrontierPassInput(u8);
+static void Task_PassAreaZoom(u8);
+static void UpdateAreaHighlight(u8, u8);
+static void PrintAreaDescription(u8);
+static void ShowHideZoomingArea(bool8, bool8);
+static void SpriteCB_PlayerHead(struct Sprite *);
 
 // The original JP load copies 13 palette slots from this 8-slot array,
 // including the following four palettes and sMaleHead_Pal.
@@ -477,3653 +570,1209 @@ struct
     [FRONTIER_FACILITY_PYRAMID] = {gText_BattlePyramid2, gText_BattlePyramidDesc, 134,  41, MAP_INDICATOR_SQUARE},
 };
 
-__attribute__((naked)) void ResetGpuRegsAndBgs(void)
+static void ResetGpuRegsAndBgs(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xe\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0xa\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x40\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x42\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x46\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _080C4AB8\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	add r0, sp, #4\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _080C4ABC\n\t"
-        "	bl CpuSet\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4AB8: .4byte 0x0100C000\n\t"
-        "_080C4ABC: .4byte 0x05000100\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_DISPCNT, 0);
+    SetGpuReg(REG_OFFSET_BG3CNT, 0);
+    SetGpuReg(REG_OFFSET_BG2CNT, 0);
+    SetGpuReg(REG_OFFSET_BG1CNT, 0);
+    SetGpuReg(REG_OFFSET_BG0CNT, 0);
+    ChangeBgX(0, 0, BG_COORD_SET);
+    ChangeBgY(0, 0, BG_COORD_SET);
+    ChangeBgX(1, 0, BG_COORD_SET);
+    ChangeBgY(1, 0, BG_COORD_SET);
+    ChangeBgX(2, 0, BG_COORD_SET);
+    ChangeBgY(2, 0, BG_COORD_SET);
+    ChangeBgX(3, 0, BG_COORD_SET);
+    ChangeBgY(3, 0, BG_COORD_SET);
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    SetGpuReg(REG_OFFSET_BLDY, 0);
+    SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+    SetGpuReg(REG_OFFSET_WIN0H, 0);
+    SetGpuReg(REG_OFFSET_WIN0V, 0);
+    SetGpuReg(REG_OFFSET_WIN1H, 0);
+    SetGpuReg(REG_OFFSET_WIN1V, 0);
+    SetGpuReg(REG_OFFSET_WININ, 0);
+    SetGpuReg(REG_OFFSET_WINOUT, 0);
+    CpuFill16(0, (void *)VRAM, VRAM_SIZE);
+    CpuFill32(0, (void *)OAM, OAM_SIZE);
 }
 
-__attribute__((naked)) void ShowFrontierPass(void (*callback)(void))
+void ShowFrontierPass(void (*callback)(void))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl AllocateFrontierPassData\n\t"
-        "	ldr r0, _080C4AD0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4AD0: .4byte CB2_InitFrontierPass + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    AllocateFrontierPassData(callback);
+    SetMainCallback2(CB2_InitFrontierPass);
 }
 
-__attribute__((naked)) void LeaveFrontierPass(void)
+static void LeaveFrontierPass(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C4AE8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	bl FreeFrontierPassData\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4AE8: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    SetMainCallback2(sPassData->callback);
+    FreeFrontierPassData();
 }
 
-__attribute__((naked)) void AllocateFrontierPassData(void)
+static u32 AllocateFrontierPassData(MainCallback callback)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r5, _080C4AFC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4B00\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C4BC4\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4AFC: .4byte sPassData\n\t"
-        "_080C4B00:\n\t"
-        "	movs r0, #0x18\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C4B10\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080C4BC4\n\t"
-        "_080C4B10:\n\t"
-        "	str r4, [r0]\n\t"
-        "	bl GetCurrentRegionMapSectionId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0x3a\n\t"
-        "	beq _080C4B2E\n\t"
-        "	cmp r4, #0xca\n\t"
-        "	beq _080C4B2E\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	movs r1, #0x68\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	b _080C4B3C\n\t"
-        "_080C4B2E:\n\t"
-        "	ldr r2, _080C4BCC\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0xb0\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	movs r0, #0x30\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	adds r5, r2, #0\n\t"
-        "_080C4B3C:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _080C4BD0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _080C4BD4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	bl CanCopyRecordedBattleSaveData\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	ldrb r2, [r3, #0xe]\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xe]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "	bl CountPlayerTrainerStars\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r3, #0xe]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xe]\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r6, r5, #0\n\t"
-        "_080C4B82:\n\t"
-        "	lsls r5, r4, #1\n\t"
-        "	ldr r1, _080C4BD8\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4B9E\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, #0xf\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080C4B9E:\n\t"
-        "	ldr r2, _080C4BDC\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4BB8\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, #0xf\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080C4BB8:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #6\n\t"
-        "	bls _080C4B82\n\t"
-        "	movs r0, #0\n\t"
-        "_080C4BC4:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4BCC: .4byte sPassData\n\t"
-        "_080C4BD0: .4byte gSaveBlock2Ptr\n\t"
-        "_080C4BD4: .4byte 0x00000EB8\n\t"
-        "_080C4BD8: .4byte 0x000008C4\n\t"
-        "_080C4BDC: .4byte 0x000008C5\n\t"
-        ".syntax divided\n\t"
-    );
+    // This variable is a MAPSEC initially, but is recycled as a
+    // bare integer near the end of the function.
+    mapsec_u8_t i;
+
+    if (sPassData != NULL)
+        return ERR_ALREADY_DONE;
+
+    sPassData = AllocZeroed(sizeof(*sPassData));
+    if (sPassData == NULL)
+        return ERR_ALLOC_FAILED;
+
+    sPassData->callback = callback;
+    i = GetCurrentRegionMapSectionId();
+    if (i != MAPSEC_BATTLE_FRONTIER && i != MAPSEC_ARTISAN_CAVE)
+    {
+        // Player is not in the frontier, set
+        // cursor position to the Trainer Card
+        sPassData->cursorX = 176;
+        sPassData->cursorY = 104;
+    }
+    else
+    {
+        // Player is in the frontier, set
+        // cursor position to the frontier map
+        sPassData->cursorX = 176;
+        sPassData->cursorY = 48;
+    }
+
+    sPassData->battlePoints = gSaveBlock2Ptr->frontier.battlePoints;
+    sPassData->hasBattleRecord = CanCopyRecordedBattleSaveData();
+    sPassData->areaToShow = CURSOR_AREA_NOTHING;
+    sPassData->trainerStars = CountPlayerTrainerStars();
+    for (i = 0; i < NUM_FRONTIER_FACILITIES; i++)
+    {
+        if (FlagGet(FLAG_SYS_TOWER_SILVER + i * 2))
+            sPassData->facilitySymbols[i]++;
+        if (FlagGet(FLAG_SYS_TOWER_GOLD + i * 2))
+            sPassData->facilitySymbols[i]++;
+    }
+
+    return SUCCESS;
 }
 
-__attribute__((naked)) void FreeFrontierPassData(void)
+static u32 FreeFrontierPassData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C4C00\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4C04\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x18\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "	b _080C4C06\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4C00: .4byte sPassData\n\t"
-        "_080C4C04:\n\t"
-        "	movs r0, #1\n\t"
-        "_080C4C06:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sPassData == NULL)
+        return ERR_ALREADY_DONE;
+
+    memset(sPassData, 0, sizeof(*sPassData)); // Why clear data, if it's going to be freed anyway?
+    FREE_AND_SET_NULL(sPassData);
+    return SUCCESS;
 }
 
-__attribute__((naked)) void AllocateFrontierPassGfx(void)
+static u32 AllocateFrontierPassGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C4C1C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4C20\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C4C36\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4C1C: .4byte sPassGfx\n\t"
-        "_080C4C20:\n\t"
-        "	ldr r0, _080C4C30\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4C34\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C4C36\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4C30: .4byte 0x00002434\n\t"
-        "_080C4C34:\n\t"
-        "	movs r0, #2\n\t"
-        "_080C4C36:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sPassGfx != NULL)
+        return ERR_ALREADY_DONE;
+
+    sPassGfx = AllocZeroed(sizeof(*sPassGfx));
+    if (sPassGfx == NULL)
+        return ERR_ALLOC_FAILED;
+
+    return SUCCESS;
 }
 
-__attribute__((naked)) void FreeFrontierPassGfx(void)
+static u32 FreeFrontierPassGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	ldr r4, _080C4C50\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C4C54\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C4C9C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4C50: .4byte sPassGfx\n\t"
-        "_080C4C54:\n\t"
-        "	ldr r0, [r0, #0x28]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4C64\n\t"
-        "	bl Free\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1, #0x28]\n\t"
-        "_080C4C64:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x24]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4C76\n\t"
-        "	bl Free\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1, #0x24]\n\t"
-        "_080C4C76:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0x20]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4C88\n\t"
-        "	bl Free\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1, #0x20]\n\t"
-        "_080C4C88:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080C4CA4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_080C4C9C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4CA4: .4byte 0x00002434\n\t"
-        ".syntax divided\n\t"
-    );
+    FreeAllWindowBuffers();
+    if (sPassGfx == NULL)
+        return ERR_ALREADY_DONE;
+
+    TRY_FREE_AND_SET_NULL(sPassGfx->battleRecordTilemap);
+    TRY_FREE_AND_SET_NULL(sPassGfx->mapAndCardTilemap);
+    TRY_FREE_AND_SET_NULL(sPassGfx->mapAndCardZoomTilemap);
+
+    memset(sPassGfx, 0, sizeof(*sPassGfx)); // Why clear data, if it's going to be freed anyway?
+    FREE_AND_SET_NULL(sPassGfx);
+    return SUCCESS;
 }
 
-__attribute__((naked)) void VblankCb_FrontierPass(void)
+static void VBlankCB_FrontierPass(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r0, _080C4D28\n\t"
-        "	ldr r6, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4D12\n\t"
-        "	ldr r3, _080C4D2C\n\t"
-        "	ldr r0, _080C4D30\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r4, [r0, #0xe]\n\t"
-        "	lsls r4, r4, #0x1c\n\t"
-        "	lsrs r0, r4, #0x1d\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	lsrs r0, r4, #0x1d\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r5, r3, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r2, [r0, r7]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	lsrs r0, r4, #0x1d\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r3, [r0, r7]\n\t"
-        "	lsrs r4, r4, #0x1d\n\t"
-        "	subs r4, #1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r4, r5]\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r7, #0x2e\n\t"
-        "	ldrsh r0, [r6, r7]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r4, #0x30\n\t"
-        "	ldrsh r0, [r6, r4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgAffine\n\t"
-        "_080C4D12:\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4D28: .4byte sPassGfx\n\t"
-        "_080C4D2C: .4byte sBgAffineCoords\n\t"
-        "_080C4D30: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sPassGfx->zooming)
+    {
+        SetBgAffine(2,
+                    sBgAffineCoords[sPassData->areaToShow - 1][0] << 8,
+                    sBgAffineCoords[sPassData->areaToShow - 1][1] << 8,
+                    sBgAffineCoords[sPassData->areaToShow - 1][0],
+                    sBgAffineCoords[sPassData->areaToShow - 1][1],
+                    sPassGfx->scaleX,
+                    sPassGfx->scaleY,
+                    0);
+    }
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
 }
 
-__attribute__((naked)) void CB2_FrontierPass(void)
+static void CB2_FrontierPass(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
 }
 
-__attribute__((naked)) void CB2_InitFrontierPass(void)
+static void CB2_InitFrontierPass(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InitFrontierPass\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4D60\n\t"
-        "	ldr r0, _080C4D64\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r0, _080C4D68\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_080C4D60:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4D64: .4byte Task_HandleFrontierPassInput + 1\n\t"
-        "_080C4D68: .4byte CB2_FrontierPass + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (InitFrontierPass())
+    {
+        CreateTask(Task_HandleFrontierPassInput, 0);
+        SetMainCallback2(CB2_FrontierPass);
+    }
 }
 
-void CB2_HideFrontierPass(void)
+static void CB2_HideFrontierPass(void)
 {
     if (HideFrontierPass())
         LeaveFrontierPass();
 }
 
-
-__attribute__((naked)) void InitFrontierPass(void)
+static bool32 InitFrontierPass(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _080C4DA0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bls _080C4D94\n\t"
-        "	b _080C4FF0\n\t"
-        "_080C4D94:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C4DA4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4DA0: .4byte sPassData\n\t"
-        "_080C4DA4: .4byte _080C4DA8\n\t"
-        "_080C4DA8:\n\t"
-        "	.4byte _080C4DD4\n\t"
-        "	.4byte _080C4DEA\n\t"
-        "	.4byte _080C4DF0\n\t"
-        "	.4byte _080C4E06\n\t"
-        "	.4byte _080C4E0C\n\t"
-        "	.4byte _080C4E5C\n\t"
-        "	.4byte _080C4E6C\n\t"
-        "	.4byte _080C4ECC\n\t"
-        "	.4byte _080C4F20\n\t"
-        "	.4byte _080C4F80\n\t"
-        "	.4byte _080C4FCC\n\t"
-        "_080C4DD4:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	bl SetVBlankHBlankCallbacksToNull\n\t"
-        "	movs r0, #2\n\t"
-        "	bl DisableInterrupts\n\t"
-        "	b _080C4FF0\n\t"
-        "_080C4DEA:\n\t"
-        "	bl ResetGpuRegsAndBgs\n\t"
-        "	b _080C4FF0\n\t"
-        "_080C4DF0:\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ResetTempTileDataBuffers\n\t"
-        "	b _080C4FF0\n\t"
-        "_080C4E06:\n\t"
-        "	bl AllocateFrontierPassGfx\n\t"
-        "	b _080C4FF0\n\t"
-        "_080C4E0C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080C4E4C\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #3\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r4, _080C4E50\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x32\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _080C4E54\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _080C4E58\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #3\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	b _080C4FF0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4E4C: .4byte sPassBgTemplates\n\t"
-        "_080C4E50: .4byte sPassGfx\n\t"
-        "_080C4E54: .4byte 0x00001032\n\t"
-        "_080C4E58: .4byte 0x00002032\n\t"
-        "_080C4E5C:\n\t"
-        "	ldr r0, _080C4E68\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	b _080C4FF0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4E68: .4byte sPassWindowTemplates\n\t"
-        "_080C4E6C:\n\t"
-        "	ldr r0, _080C4EB4\n\t"
-        "	add r1, sp, #8\n\t"
-        "	bl malloc_and_decompress\n\t"
-        "	ldr r4, _080C4EB8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x20]\n\t"
-        "	ldr r0, _080C4EBC\n\t"
-        "	add r1, sp, #8\n\t"
-        "	bl malloc_and_decompress\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x24]\n\t"
-        "	ldr r0, _080C4EC0\n\t"
-        "	add r1, sp, #8\n\t"
-        "	bl malloc_and_decompress\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	str r0, [r1, #0x28]\n\t"
-        "	ldr r1, _080C4EC4\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndCopyTileDataToVram\n\t"
-        "	ldr r1, _080C4EC8\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndCopyTileDataToVram\n\t"
-        "	b _080C4FF0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4EB4: .4byte sMapAndCard_Zooming_Tilemap\n\t"
-        "_080C4EB8: .4byte sPassGfx\n\t"
-        "_080C4EBC: .4byte sMapAndCard_ZoomedOut_Tilemap\n\t"
-        "_080C4EC0: .4byte sBattleRecord_Tilemap\n\t"
-        "_080C4EC4: .4byte gFrontierPassBg_Gfx\n\t"
-        "_080C4EC8: .4byte gFrontierPassMapAndCard_Gfx\n\t"
-        "_080C4ECC:\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C4ED8\n\t"
-        "	b _080C4FFA\n\t"
-        "_080C4ED8:\n\t"
-        "	movs r5, #0x1e\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #0x14\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _080C4FF0\n\t"
-        "_080C4F20:\n\t"
-        "	ldr r4, _080C4F78\n\t"
-        "	movs r2, #0xd0\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r5, _080C4F7C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0xe]\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r4, #0x20\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetTextWindowPalette\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	bl sub_080C5B88\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	ldrb r1, [r1, #0xd]\n\t"
-        "	bl sub_080C59F0\n\t"
-        "	ldr r5, [r5]\n\t"
-        "	ldrb r0, [r5, #0xe]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080C4F70\n\t"
-        "	cmp r1, #4\n\t"
-        "	bne _080C4FF0\n\t"
-        "_080C4F70:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C4FFC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4F78: .4byte gFrontierPassBg_Pal\n\t"
-        "_080C4F7C: .4byte sPassData\n\t"
-        "_080C4F80:\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	bl LoadCursorAndSymbolSprites\n\t"
-        "	ldr r0, _080C4FC8\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	b _080C4FF0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4FC8: .4byte VblankCb_FrontierPass + 1\n\t"
-        "_080C4FCC:\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080C4FFA\n\t"
-        "	ldr r0, _080C4FEC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r1, [r0, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C4FFC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C4FEC: .4byte sPassData\n\t"
-        "_080C4FF0:\n\t"
-        "	ldr r0, _080C5004\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "_080C4FFA:\n\t"
-        "	movs r0, #0\n\t"
-        "_080C4FFC:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5004: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 sizeOut = 0;
+
+    switch (sPassData->state)
+    {
+    case 0:
+        SetVBlankCallback(NULL);
+        ScanlineEffect_Stop();
+        SetVBlankHBlankCallbacksToNull();
+        DisableInterrupts(INTR_FLAG_HBLANK);
+        break;
+    case 1:
+        ResetGpuRegsAndBgs();
+        break;
+    case 2:
+        ResetTasks();
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        ResetPaletteFade();
+        ResetTempTileDataBuffers();
+        break;
+    case 3:
+        AllocateFrontierPassGfx();
+        break;
+    case 4:
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(1, sPassBgTemplates, ARRAY_COUNT(sPassBgTemplates));
+        SetBgTilemapBuffer(1, sPassGfx->tilemapBuff1);
+        SetBgTilemapBuffer(2, sPassGfx->tilemapBuff2);
+        SetBgTilemapBuffer(3, sPassGfx->tilemapBuff3);
+        SetBgAttribute(2, BG_ATTR_WRAPAROUND, 1);
+        break;
+    case 5:
+        InitWindows(sPassWindowTemplates);
+        DeactivateAllTextPrinters();
+        break;
+    case 6:
+        sPassGfx->mapAndCardZoomTilemap = malloc_and_decompress(sMapAndCard_Zooming_Tilemap, &sizeOut);
+        sPassGfx->mapAndCardTilemap = malloc_and_decompress(sMapAndCard_ZoomedOut_Tilemap, &sizeOut);
+        sPassGfx->battleRecordTilemap = malloc_and_decompress(sBattleRecord_Tilemap, &sizeOut);
+        DecompressAndCopyTileDataToVram(1, gFrontierPassBg_Gfx, 0, 0, 0);
+        DecompressAndCopyTileDataToVram(2, gFrontierPassMapAndCard_Gfx, 0, 0, 0);
+        break;
+    case 7:
+        if (FreeTempTileDataBuffersIfPossible())
+            return FALSE;
+        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        FillBgTilemapBufferRect_Palette0(1, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        FillBgTilemapBufferRect_Palette0(2, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        CopyBgTilemapBufferToVram(0);
+        CopyBgTilemapBufferToVram(1);
+        CopyBgTilemapBufferToVram(2);
+        break;
+    case 8:
+        LoadPalette(gFrontierPassBg_Pal, 0, NUM_BG_PAL_SLOTS * PLTT_SIZE_4BPP);
+        LoadPalette(gFrontierPassBg_Pal[1 + sPassData->trainerStars], BG_PLTT_ID(1), PLTT_SIZE_4BPP);
+        LoadPalette(GetTextWindowPalette(0), BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+        DrawFrontierPassBg();
+        UpdateAreaHighlight(sPassData->cursorArea, sPassData->previousCursorArea);
+        if (sPassData->areaToShow == CURSOR_AREA_MAP || sPassData->areaToShow == CURSOR_AREA_CARD)
+        {
+            sPassData->state = 0;
+            return TRUE;
+        }
+        break;
+    case 9:
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
+        ShowBg(0);
+        ShowBg(1);
+        ShowBg(2);
+        LoadCursorAndSymbolSprites();
+        SetVBlankCallback(VBlankCB_FrontierPass);
+        BlendPalettes(PALETTES_ALL, 16, RGB_BLACK);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        break;
+    case 10:
+        AnimateSprites();
+        BuildOamBuffer();
+        if (UpdatePaletteFade())
+            return FALSE;
+
+        sPassData->state = 0;
+        return TRUE;
+    }
+
+    sPassData->state++;
+    return FALSE;
 }
 
-__attribute__((naked)) void HideFrontierPass(void)
+static bool32 HideFrontierPass(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _080C5024\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _080C50E0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C5028\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5024: .4byte sPassData\n\t"
-        "_080C5028: .4byte _080C502C\n\t"
-        "_080C502C:\n\t"
-        "	.4byte _080C5044\n\t"
-        "	.4byte _080C506C\n\t"
-        "	.4byte _080C5078\n\t"
-        "	.4byte _080C50A2\n\t"
-        "	.4byte _080C50A8\n\t"
-        "	.4byte _080C50BA\n\t"
-        "_080C5044:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #0xe]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080C5066\n\t"
-        "	cmp r1, #4\n\t"
-        "	beq _080C5066\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	b _080C50E0\n\t"
-        "_080C5066:\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080C50E8\n\t"
-        "_080C506C:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C50E0\n\t"
-        "	b _080C50EA\n\t"
-        "_080C5078:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl HideBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl HideBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl HideBg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	bl SetVBlankHBlankCallbacksToNull\n\t"
-        "	b _080C50E0\n\t"
-        "_080C50A2:\n\t"
-        "	bl FreeCursorAndSymbolSprites\n\t"
-        "	b _080C50E0\n\t"
-        "_080C50A8:\n\t"
-        "	bl ResetGpuRegsAndBgs\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	b _080C50E0\n\t"
-        "_080C50BA:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl UnsetBgTilemapBuffer\n\t"
-        "	movs r0, #1\n\t"
-        "	bl UnsetBgTilemapBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	bl UnsetBgTilemapBuffer\n\t"
-        "	bl FreeFrontierPassGfx\n\t"
-        "	ldr r0, _080C50DC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C50EC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C50DC: .4byte sPassData\n\t"
-        "_080C50E0:\n\t"
-        "	ldr r0, _080C50F4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "_080C50E8:\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "_080C50EA:\n\t"
-        "	movs r0, #0\n\t"
-        "_080C50EC:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C50F4: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sPassData->state)
+    {
+    case 0:
+        if (sPassData->areaToShow != CURSOR_AREA_MAP && sPassData->areaToShow != CURSOR_AREA_CARD)
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        }
+        else
+        {
+            sPassData->state = 2;
+            return FALSE;
+        }
+        break;
+    case 1:
+        if (UpdatePaletteFade())
+            return FALSE;
+        break;
+    case 2:
+        SetGpuReg(REG_OFFSET_DISPCNT, 0);
+        HideBg(0);
+        HideBg(1);
+        HideBg(2);
+        SetVBlankCallback(NULL);
+        ScanlineEffect_Stop();
+        SetVBlankHBlankCallbacksToNull();
+        break;
+    case 3:
+        FreeCursorAndSymbolSprites();
+        break;
+    case 4:
+        ResetGpuRegsAndBgs();
+        ResetTasks();
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        break;
+    case 5:
+        UnsetBgTilemapBuffer(0);
+        UnsetBgTilemapBuffer(1);
+        UnsetBgTilemapBuffer(2);
+        FreeFrontierPassGfx();
+        sPassData->state = 0;
+        return TRUE;
+    }
+
+    sPassData->state++;
+    return FALSE;
 }
 
-__attribute__((naked)) void GetCursorAreaFromCoords(void)
+static u8 GetCursorAreaFromCoords(s16 x, s16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r7, _080C5148\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r5, r1, #0x10\n\t"
-        "_080C5106:\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	adds r3, r0, r7\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, r5\n\t"
-        "	bgt _080C5150\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, r5\n\t"
-        "	blt _080C5150\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsh r1, [r3, r0]\n\t"
-        "	lsls r0, r6, #0x10\n\t"
-        "	asrs r2, r0, #0x10\n\t"
-        "	cmp r1, r2\n\t"
-        "	bgt _080C5150\n\t"
-        "	movs r1, #6\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, r2\n\t"
-        "	blt _080C5150\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _080C513E\n\t"
-        "	ldr r0, _080C514C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C515A\n\t"
-        "_080C513E:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _080C515C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5148: .4byte sPassAreasLayout\n\t"
-        "_080C514C: .4byte sPassData\n\t"
-        "_080C5150:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0xc\n\t"
-        "	bls _080C5106\n\t"
-        "_080C515A:\n\t"
-        "	movs r0, #0\n\t"
-        "_080C515C:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    // Minus/Plus 1, because the table doesn't take CURSOR_AREA_NOTHING into account.
+    for (i = 0; i < CURSOR_AREA_COUNT - 1; i++)
+    {
+        if (sPassAreasLayout[i].yStart <= y && sPassAreasLayout[i].yEnd >= y
+         && sPassAreasLayout[i].xStart <= x && sPassAreasLayout[i].xEnd >= x)
+        {
+            if (i >= CURSOR_AREA_SYMBOL - 1 && sPassData->facilitySymbols[i - CURSOR_AREA_SYMBOL + 1] == 0)
+                break;
+
+            return i + 1;
+        }
+    }
+
+    return CURSOR_AREA_NOTHING;
 }
 
-__attribute__((naked)) void CB2_ReshowFrontierPass()
+// For Task_PassAreaZoom
+#define tZoomOut data[0]
+
+void CB2_ReshowFrontierPass(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InitFrontierPass\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C51C2\n\t"
-        "	ldr r1, _080C519C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r0, [r0, #0xe]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	cmp r0, #1\n\t"
-        "	blt _080C51A8\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _080C51A8\n\t"
-        "	ldr r0, _080C51A0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080C51A4\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _080C51BC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C519C: .4byte sPassData\n\t"
-        "_080C51A0: .4byte Task_DoFadeEffect + 1\n\t"
-        "_080C51A4: .4byte gTasks\n\t"
-        "_080C51A8:\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "	ldr r0, _080C51C8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "_080C51BC:\n\t"
-        "	ldr r0, _080C51CC\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_080C51C2:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C51C8: .4byte Task_HandleFrontierPassInput + 1\n\t"
-        "_080C51CC: .4byte CB2_FrontierPass + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId;
+
+    if (!InitFrontierPass())
+        return;
+
+    switch (sPassData->areaToShow)
+    {
+    case CURSOR_AREA_MAP:
+    case CURSOR_AREA_CARD:
+        taskId = CreateTask(Task_PassAreaZoom, 0);
+        gTasks[taskId].tZoomOut = TRUE;
+        break;
+    case CURSOR_AREA_RECORD:
+    default:
+        sPassData->areaToShow = CURSOR_AREA_NOTHING;
+        taskId = CreateTask(Task_HandleFrontierPassInput, 0);
+        break;
+    }
+
+    SetMainCallback2(CB2_FrontierPass);
 }
 
-__attribute__((naked)) void CB2_ReturnFromRecord(void)
+static void CB2_ReturnFromRecord(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _080C5208\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl AllocateFrontierPassData\n\t"
-        "	ldr r0, _080C520C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldrh r0, [r4, #6]\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memset\n\t"
-        "	bl CurrentBattlePyramidLocation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C5210\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080C5218\n\t"
-        "	bl Overworld_PlaySpecialMapMusic\n\t"
-        "	b _080C5220\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5208: .4byte sSavedPassData\n\t"
-        "_080C520C: .4byte sPassData\n\t"
-        "_080C5210:\n\t"
-        "	ldr r0, _080C5214\n\t"
-        "	b _080C521C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5214: .4byte SPECIAL_RemoveBerryPowderVendorMenu\n\t"
-        "_080C5218:\n\t"
-        "	movs r0, #0xe7\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "_080C521C:\n\t"
-        "	bl PlayBGM\n\t"
-        "_080C5220:\n\t"
-        "	ldr r0, _080C522C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C522C: .4byte CB2_ReshowFrontierPass + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    AllocateFrontierPassData(sSavedPassData.callback);
+    sPassData->cursorX = sSavedPassData.cursorX;
+    sPassData->cursorY = sSavedPassData.cursorY;
+    memset(&sSavedPassData, 0, sizeof(sSavedPassData));
+    switch (CurrentBattlePyramidLocation())
+    {
+    case PYRAMID_LOCATION_FLOOR:
+        PlayBGM(MUS_B_PYRAMID);
+        break;
+    case PYRAMID_LOCATION_TOP:
+        PlayBGM(MUS_B_PYRAMID_TOP);
+        break;
+    default:
+        Overworld_PlaySpecialMapMusic();
+        break;
+    }
+
+    SetMainCallback2(CB2_ReshowFrontierPass);
 }
 
-__attribute__((naked)) void CB2_ShowFrontierPassFeature(void)
+static void CB2_ShowFrontierPassFeature(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl HideFrontierPass\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C5296\n\t"
-        "	ldr r0, _080C5254\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #0xe]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080C5290\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _080C5258\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C525E\n\t"
-        "	b _080C5296\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5254: .4byte sPassData\n\t"
-        "_080C5258:\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080C526C\n\t"
-        "	b _080C5296\n\t"
-        "_080C525E:\n\t"
-        "	ldr r0, _080C5268\n\t"
-        "	bl ShowFrontierMap\n\t"
-        "	b _080C5296\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5268: .4byte CB2_ReshowFrontierPass + 1\n\t"
-        "_080C526C:\n\t"
-        "	ldr r1, _080C5288\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	ldrh r0, [r2, #0xa]\n\t"
-        "	strh r0, [r1, #6]\n\t"
-        "	bl FreeFrontierPassData\n\t"
-        "	ldr r0, _080C528C\n\t"
-        "	bl PlayRecordedBattle\n\t"
-        "	b _080C5296\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5288: .4byte sSavedPassData\n\t"
-        "_080C528C: .4byte CB2_ReturnFromRecord + 1\n\t"
-        "_080C5290:\n\t"
-        "	ldr r0, _080C529C\n\t"
-        "	bl ShowPlayerTrainerCard\n\t"
-        "_080C5296:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C529C: .4byte CB2_ReshowFrontierPass + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!HideFrontierPass())
+        return;
+
+    switch (sPassData->areaToShow)
+    {
+    case CURSOR_AREA_MAP:
+        ShowFrontierMap(CB2_ReshowFrontierPass);
+        break;
+    case CURSOR_AREA_RECORD:
+        sSavedPassData.callback = sPassData->callback;
+        sSavedPassData.cursorX = sPassData->cursorX;
+        sSavedPassData.cursorY = sPassData->cursorY;
+        FreeFrontierPassData();
+        PlayRecordedBattle(CB2_ReturnFromRecord);
+        break;
+    case CURSOR_AREA_CARD:
+        ShowPlayerTrainerCard(CB2_ReshowFrontierPass);
+        break;
+    }
 }
 
-__attribute__((naked)) void TryCallPassAreaFunction(void)
+static bool32 TryCallPassAreaFunction(u8 taskId, u8 cursorArea)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r1, #1\n\t"
-        "	blt _080C52C8\n\t"
-        "	cmp r1, #2\n\t"
-        "	ble _080C52F0\n\t"
-        "	cmp r1, #3\n\t"
-        "	bne _080C52C8\n\t"
-        "	ldr r0, _080C52CC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C52D0\n\t"
-        "_080C52C8:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C532C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C52CC: .4byte sPassData\n\t"
-        "_080C52D0:\n\t"
-        "	movs r0, #0xf\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #6\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _080C52EC\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _080C5316\n\t"
-        "	.align 2, 0\n\t"
-        "_080C52EC: .4byte CB2_ShowFrontierPassFeature + 1\n\t"
-        "_080C52F0:\n\t"
-        "	ldr r0, _080C5334\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	movs r0, #7\n\t"
-        "	ands r2, r0\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldrb r1, [r3, #0xe]\n\t"
-        "	subs r0, #0x16\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r3, #0xe]\n\t"
-        "	ldr r1, _080C5338\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080C533C\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "_080C5316:\n\t"
-        "	ldr r0, _080C5334\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _080C5340\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrh r0, [r0, #0x20]\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrh r0, [r0, #0x22]\n\t"
-        "	strh r0, [r2, #0xa]\n\t"
-        "	movs r0, #1\n\t"
-        "_080C532C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5334: .4byte sPassData\n\t"
-        "_080C5338: .4byte gTasks\n\t"
-        "_080C533C: .4byte Task_DoFadeEffect + 1\n\t"
-        "_080C5340: .4byte sPassGfx\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (cursorArea)
+    {
+    case CURSOR_AREA_RECORD:
+        if (!sPassData->hasBattleRecord)
+            return FALSE;
+        sPassData->areaToShow = CURSOR_AREA_RECORD;
+        DestroyTask(taskId);
+        SetMainCallback2(CB2_ShowFrontierPassFeature);
+        break;
+    case CURSOR_AREA_MAP:
+    case CURSOR_AREA_CARD:
+        sPassData->areaToShow = cursorArea;
+        gTasks[taskId].func = Task_PassAreaZoom;
+        gTasks[taskId].tZoomOut = FALSE;
+        break;
+    default:
+        return FALSE;
+    }
+
+    sPassData->cursorX = sPassGfx->cursorSprite->x;
+    sPassData->cursorY = sPassGfx->cursorSprite->y;
+    return TRUE;
 }
 
-__attribute__((naked)) void Task_HandleFrontierPassInput(void)
+static void Task_HandleFrontierPassInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r2, _080C5438\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C537C\n\t"
-        "	ldr r0, _080C543C\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r3, [r1, #0x22]\n\t"
-        "	movs r7, #0x22\n\t"
-        "	ldrsh r0, [r1, r7]\n\t"
-        "	cmp r0, #8\n\t"
-        "	ble _080C537C\n\t"
-        "	subs r0, r3, #2\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r3, #0x22\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bgt _080C537A\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "_080C537A:\n\t"
-        "	movs r5, #1\n\t"
-        "_080C537C:\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C53AA\n\t"
-        "	ldr r0, _080C543C\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r3, [r1, #0x22]\n\t"
-        "	movs r7, #0x22\n\t"
-        "	ldrsh r0, [r1, r7]\n\t"
-        "	cmp r0, #0x87\n\t"
-        "	bgt _080C53AA\n\t"
-        "	adds r0, r3, #2\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r3, #0x22\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #0x88\n\t"
-        "	ble _080C53A8\n\t"
-        "	movs r0, #0x88\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "_080C53A8:\n\t"
-        "	movs r5, #1\n\t"
-        "_080C53AA:\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C53D8\n\t"
-        "	ldr r0, _080C543C\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r3, [r1, #0x20]\n\t"
-        "	movs r7, #0x20\n\t"
-        "	ldrsh r0, [r1, r7]\n\t"
-        "	cmp r0, #5\n\t"
-        "	ble _080C53D8\n\t"
-        "	subs r0, r3, #2\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r3, #0x20\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bgt _080C53D6\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "_080C53D6:\n\t"
-        "	movs r5, #1\n\t"
-        "_080C53D8:\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C5406\n\t"
-        "	ldr r0, _080C543C\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r3, [r1, #0x20]\n\t"
-        "	movs r7, #0x20\n\t"
-        "	ldrsh r0, [r1, r7]\n\t"
-        "	cmp r0, #0xe7\n\t"
-        "	bgt _080C5406\n\t"
-        "	adds r0, r3, #2\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r3, #0x20\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #0xe8\n\t"
-        "	ble _080C5404\n\t"
-        "	movs r0, #0xe8\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "_080C5404:\n\t"
-        "	movs r5, #1\n\t"
-        "_080C5406:\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080C5484\n\t"
-        "	ldr r4, _080C5440\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r3, [r0, #0xc]\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080C545A\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C545A\n\t"
-        "	cmp r3, #3\n\t"
-        "	bhi _080C5444\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl TryCallPassAreaFunction\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C54C6\n\t"
-        "	b _080C545A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5438: .4byte gMain\n\t"
-        "_080C543C: .4byte sPassGfx\n\t"
-        "_080C5440: .4byte sPassData\n\t"
-        "_080C5444:\n\t"
-        "	cmp r3, #4\n\t"
-        "	bne _080C545A\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080C547C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080C545A:\n\t"
-        "	ldr r0, _080C5480\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C54C6\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080C547C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _080C54C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080C547C: .4byte CB2_HideFrontierPass + 1\n\t"
-        "_080C5480: .4byte gMain\n\t"
-        "_080C5484:\n\t"
-        "	ldr r0, _080C54CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #0x20]\n\t"
-        "	subs r0, #5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	ldrh r1, [r1, #0x22]\n\t"
-        "	adds r1, #5\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	bl GetCursorAreaFromCoords\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r4, _080C54D0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	cmp r0, r5\n\t"
-        "	beq _080C54C6\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl PrintAreaDescription\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	strb r0, [r1, #0xd]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r5, [r0, #0xc]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	ldrb r1, [r1, #0xd]\n\t"
-        "	bl sub_080C59F0\n\t"
-        "_080C54C6:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C54CC: .4byte sPassGfx\n\t"
-        "_080C54D0: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 var = FALSE; // Reused, first informs whether the cursor moves, then used as the new cursor area.
+
+    if (JOY_HELD(DPAD_UP) && sPassGfx->cursorSprite->y >= 9)
+    {
+        sPassGfx->cursorSprite->y -= 2;
+        if (sPassGfx->cursorSprite->y <= 7)
+            sPassGfx->cursorSprite->y = 2;
+        var = TRUE;
+    }
+    if (JOY_HELD(DPAD_DOWN) && sPassGfx->cursorSprite->y <= 135)
+    {
+        sPassGfx->cursorSprite->y += 2;
+        if (sPassGfx->cursorSprite->y >= 137)
+            sPassGfx->cursorSprite->y = 136;
+        var = TRUE;
+    }
+
+    if (JOY_HELD(DPAD_LEFT) && sPassGfx->cursorSprite->x >= 6)
+    {
+        sPassGfx->cursorSprite->x -= 2;
+        if (sPassGfx->cursorSprite->x <= 4)
+            sPassGfx->cursorSprite->x = 5;
+        var = TRUE;
+    }
+    if (JOY_HELD(DPAD_RIGHT) && sPassGfx->cursorSprite->x <= 231)
+    {
+        sPassGfx->cursorSprite->x += 2;
+        if (sPassGfx->cursorSprite->x >= 233)
+            sPassGfx->cursorSprite->x = 232;
+        var = TRUE;
+    }
+
+    if (!var) // Cursor did not change.
+    {
+        if (sPassData->cursorArea != CURSOR_AREA_NOTHING && JOY_NEW(A_BUTTON))
+        {
+            if (sPassData->cursorArea <= CURSOR_AREA_RECORD) // Map, Card, Record
+            {
+                PlaySE(SE_SELECT);
+                if (TryCallPassAreaFunction(taskId, sPassData->cursorArea))
+                    return;
+            }
+            else if (sPassData->cursorArea == CURSOR_AREA_CANCEL)
+            {
+                PlaySE(SE_PC_OFF);
+                SetMainCallback2(CB2_HideFrontierPass);
+                DestroyTask(taskId);
+                // BUG. The function should return here. Otherwise, it can play the same sound twice and destroy the same task twice.
+                #ifdef BUGFIX
+                return;
+                #endif
+            }
+        }
+
+        if (JOY_NEW(B_BUTTON))
+        {
+            PlaySE(SE_PC_OFF);
+            SetMainCallback2(CB2_HideFrontierPass);
+            DestroyTask(taskId);
+        }
+    }
+    else
+    {
+        var = GetCursorAreaFromCoords(sPassGfx->cursorSprite->x - 5, sPassGfx->cursorSprite->y + 5);
+        if (sPassData->cursorArea != var)
+        {
+            PrintAreaDescription(var);
+            sPassData->previousCursorArea = sPassData->cursorArea;
+            sPassData->cursorArea = var;
+            UpdateAreaHighlight(sPassData->cursorArea, sPassData->previousCursorArea);
+        }
+    }
 }
 
-__attribute__((naked)) void Task_DoFadeEffect(void)
+#define tScaleX      data[1]
+#define tScaleY      data[2]
+#define tScaleSpeedX data[3]
+#define tScaleSpeedY data[4]
+
+// Zoom in/out for the Frontier map or the trainer card
+static void Task_PassAreaZoom(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r5, r0, #3\n\t"
-        "	ldr r0, _080C5500\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r6, r5, r0\n\t"
-        "	ldr r7, _080C5504\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C55D0\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080C5508\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C5510\n\t"
-        "	b _080C5698\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5500: .4byte gTasks + 0x8\n\t"
-        "_080C5504: .4byte sPassData\n\t"
-        "_080C5508:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080C550E\n\t"
-        "	b _080C5626\n\t"
-        "_080C550E:\n\t"
-        "	b _080C5698\n\t"
-        "_080C5510:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C5548\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_080C5844\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strh r0, [r6, #2]\n\t"
-        "	strh r0, [r6, #4]\n\t"
-        "	movs r0, #0x15\n\t"
-        "	strh r0, [r6, #6]\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _080C5544\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	b _080C55A0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5544: .4byte 0x00007FFF\n\t"
-        "_080C5548:\n\t"
-        "	movs r1, #0xfe\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strh r0, [r6, #2]\n\t"
-        "	strh r0, [r6, #4]\n\t"
-        "	movs r1, #0x15\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strh r0, [r6, #6]\n\t"
-        "	strh r0, [r6, #8]\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	bl LoadCursorAndSymbolSprites\n\t"
-        "	ldr r0, _080C55C4\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r5, #1\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	ldr r4, _080C55C8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	str r4, [sp]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "_080C55A0:\n\t"
-        "	ldr r4, _080C55CC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	bl MathUtil_Inv16\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	bl MathUtil_Inv16\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	strh r0, [r1, #0x30]\n\t"
-        "	b _080C5698\n\t"
-        "	.align 2, 0\n\t"
-        "_080C55C4: .4byte VblankCb_FrontierPass + 1\n\t"
-        "_080C55C8: .4byte 0x00007FFF\n\t"
-        "_080C55CC: .4byte sPassGfx\n\t"
-        "_080C55D0:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	ldrh r0, [r6, #6]\n\t"
-        "	ldrh r1, [r6, #2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r6, #2]\n\t"
-        "	ldrh r0, [r6, #8]\n\t"
-        "	ldrh r1, [r6, #4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r6, #4]\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	bl MathUtil_Inv16\n\t"
-        "	ldr r4, _080C5614\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	bl MathUtil_Inv16\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	strh r0, [r1, #0x30]\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C5618\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsh r1, [r6, r0]\n\t"
-        "	movs r0, #0xfe\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _080C56A2\n\t"
-        "	b _080C5698\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5614: .4byte sPassGfx\n\t"
-        "_080C5618:\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsh r1, [r6, r0]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080C56A2\n\t"
-        "	b _080C5698\n\t"
-        "_080C5626:\n\t"
-        "	ldr r0, _080C5658\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x2c\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C5638\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080C5638:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C56A2\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C5660\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _080C565C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	b _080C567E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5658: .4byte sPassGfx\n\t"
-        "_080C565C: .4byte CB2_ShowFrontierPassFeature + 1\n\t"
-        "_080C5660:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_080C5844\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "	mov r0, r8\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _080C5690\n\t"
-        "	str r1, [r0]\n\t"
-        "_080C567E:\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #0\n\t"
-        "	bl SetBgAttribute\n\t"
-        "	ldr r0, _080C5694\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C56A0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5690: .4byte Task_HandleFrontierPassInput + 1\n\t"
-        "_080C5694: .4byte sPassData\n\t"
-        "_080C5698:\n\t"
-        "	ldr r0, _080C56B0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "_080C56A0:\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "_080C56A2:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C56B0: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    switch (sPassData->state)
+    {
+    case 0:
+        // Initialize the zoom, start fading in/out
+        if (!tZoomOut)
+        {
+            // Zooming in to map/card screen
+            ShowHideZoomingArea(TRUE, FALSE);
+            tScaleX = Q_8_8(1);
+            tScaleY = Q_8_8(1);
+            tScaleSpeedX = 0x15;
+            tScaleSpeedY = 0x15;
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITE);
+        }
+        else
+        {
+            // Zooming out of map/card screen back to frontier pass
+            tScaleX = Q_8_8(1.984375); // 1 and 63/64
+            tScaleY = Q_8_8(1.984375);
+            tScaleSpeedX = -0x15;
+            tScaleSpeedY = -0x15;
+            SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
+            ShowBg(0);
+            ShowBg(1);
+            ShowBg(2);
+            LoadCursorAndSymbolSprites();
+            SetVBlankCallback(VBlankCB_FrontierPass);
+            BlendPalettes(PALETTES_ALL, 16, RGB_WHITE);
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_WHITE);
+        }
+        sPassGfx->zooming = TRUE;
+        sPassGfx->scaleX = MathUtil_Inv16(tScaleX);
+        sPassGfx->scaleY = MathUtil_Inv16(tScaleY);
+        break;
+    case 1:
+        // Update the fade and zoom
+        UpdatePaletteFade();
+        tScaleX += tScaleSpeedX;
+        tScaleY += tScaleSpeedY;
+        sPassGfx->scaleX = MathUtil_Inv16(tScaleX);
+        sPassGfx->scaleY = MathUtil_Inv16(tScaleY);
+
+        // Check if zoom hasn't reached target
+        if (!tZoomOut)
+        {
+            if (tScaleX <= Q_8_8(1.984375))
+                return;
+        }
+        else
+        {
+            if (tScaleX != Q_8_8(1))
+                return;
+        }
+        break;
+    case 2:
+        if (sPassGfx->zooming)
+            sPassGfx->zooming = FALSE;
+        if (UpdatePaletteFade())
+            return;
+
+        if (!tZoomOut)
+        {
+            // Zoomed in and faded out, switch to map or trainer card
+            DestroyTask(taskId);
+            SetMainCallback2(CB2_ShowFrontierPassFeature);
+        }
+        else
+        {
+            // Zoomed out and faded in, return to frontier pass
+            ShowHideZoomingArea(FALSE, FALSE);
+            sPassData->areaToShow = CURSOR_AREA_NOTHING;
+            gTasks[taskId].func = Task_HandleFrontierPassInput;
+        }
+        SetBgAttribute(2, BG_ATTR_WRAPAROUND, 0);
+        sPassData->state = 0;
+        return;
+    }
+
+    sPassData->state++;
 }
 
-__attribute__((naked)) void ShowAndPrintWindows(void)
+static void ShowAndPrintWindows(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r4, #0\n\t"
-        "_080C56BE:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _080C56BE\n\t"
-        "	ldr r6, _080C57A4\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _080C57A8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #6\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r6, [sp]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r0, _080C57AC\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xe\n\t"
-        "	movs r3, #6\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	str r6, [sp]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _080C57B0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	movs r3, #3\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r4, _080C57B4\n\t"
-        "	ldr r5, _080C57B8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrh r1, [r0, #6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #5\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetStringWidth\n\t"
-        "	movs r2, #0x5c\n\t"
-        "	subs r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r3, #0xf\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	subs r0, #5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	ldrh r1, [r1, #0xa]\n\t"
-        "	adds r1, #5\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	bl GetCursorAreaFromCoords\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	mov r1, r8\n\t"
-        "	strb r1, [r0, #0xd]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	bl PrintAreaDescription\n\t"
-        "	movs r4, #0\n\t"
-        "_080C577E:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _080C577E\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C57A4: .4byte sTextColors\n\t"
-        "_080C57A8: .4byte gText_SymbolsEarned\n\t"
-        "_080C57AC: .4byte gText_BattleRecord\n\t"
-        "_080C57B0: .4byte gText_BattlePoints\n\t"
-        "_080C57B4: .4byte gStringVar4\n\t"
-        "_080C57B8: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 x;
+    u8 i;
+
+    for (i = 0; i < WINDOW_COUNT; i++)
+    {
+        PutWindowTilemap(i);
+        FillWindowPixelBuffer(i, PIXEL_FILL(0));
+    }
+
+    AddTextPrinterParameterized3(WINDOW_EARNED_SYMBOLS, FONT_NORMAL, 8, 6, sTextColors[0], 0, gText_SymbolsEarned);
+
+    AddTextPrinterParameterized3(WINDOW_BATTLE_RECORD, FONT_NORMAL, 14, 6, sTextColors[0], 0, gText_BattleRecord);
+
+    AddTextPrinterParameterized3(WINDOW_BATTLE_POINTS, FONT_SMALL, 8, 3, sTextColors[0], 0, gText_BattlePoints);
+    ConvertIntToDecimalStringN(gStringVar4, sPassData->battlePoints, STR_CONV_MODE_LEFT_ALIGN, 5);
+    x = 92 - GetStringWidth(FONT_SMALL, gStringVar4, -1);
+    AddTextPrinterParameterized3(WINDOW_BATTLE_POINTS, FONT_SMALL, x, 15, sTextColors[0], 0, gStringVar4);
+
+    sPassData->cursorArea = GetCursorAreaFromCoords(sPassData->cursorX - 5, sPassData->cursorY + 5);
+    sPassData->previousCursorArea = CURSOR_AREA_NOTHING;
+    PrintAreaDescription(sPassData->cursorArea);
+
+    for (i = 0; i < WINDOW_COUNT; i++)
+        CopyWindowToVram(i, COPYWIN_FULL);
+
+    CopyBgTilemapBufferToVram(0);
 }
 
-__attribute__((naked)) void PrintAreaDescription(void)
+static void PrintAreaDescription(u8 cursorArea)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	cmp r4, #3\n\t"
-        "	bne _080C5804\n\t"
-        "	ldr r0, _080C57F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0xe]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080C5804\n\t"
-        "	ldr r0, _080C57FC\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r0, _080C5800\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C5826\n\t"
-        "	.align 2, 0\n\t"
-        "_080C57F8: .4byte sPassData\n\t"
-        "_080C57FC: .4byte sTextColors + 3\n\t"
-        "_080C5800: .4byte sPassAreaDescriptions\n\t"
-        "_080C5804:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080C5826\n\t"
-        "	ldr r0, _080C583C\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r1, _080C5840\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C5826:\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C583C: .4byte sTextColors + 3\n\t"
-        "_080C5840: .4byte sPassAreaDescriptions\n\t"
-        ".syntax divided\n\t"
-    );
+    FillWindowPixelBuffer(WINDOW_DESCRIPTION, PIXEL_FILL(0));
+
+    if (cursorArea == CURSOR_AREA_RECORD && !sPassData->hasBattleRecord)
+        AddTextPrinterParameterized3(WINDOW_DESCRIPTION, FONT_NORMAL, 0, 2, sTextColors[1], 0, sPassAreaDescriptions[CURSOR_AREA_NOTHING]);
+    else if (cursorArea != CURSOR_AREA_NOTHING)
+        AddTextPrinterParameterized3(WINDOW_DESCRIPTION, FONT_NORMAL, 0, 2, sTextColors[1], 0, sPassAreaDescriptions[cursorArea]);
+
+    CopyWindowToVram(WINDOW_DESCRIPTION, COPYWIN_FULL);
+    CopyBgTilemapBufferToVram(0);
 }
 
-__attribute__((naked)) void sub_080C5844(void)
+static void ShowHideZoomingArea(bool8 show, bool8 zoomedIn)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	ldr r0, _080C5868\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0xe]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C586C\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080C58AE\n\t"
-        "	b _080C59DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5868: .4byte sPassData\n\t"
-        "_080C586C:\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080C5894\n\t"
-        "	ldr r0, _080C5890\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x20]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #3\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	b _080C58F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5890: .4byte sPassGfx\n\t"
-        "_080C5894:\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #3\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	b _080C58F0\n\t"
-        "_080C58AE:\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080C58D8\n\t"
-        "	ldr r0, _080C58D4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x20]\n\t"
-        "	adds r1, #0x54\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	b _080C58F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C58D4: .4byte sPassGfx\n\t"
-        "_080C58D8:\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "_080C58F0:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _080C5970\n\t"
-        "	movs r4, #0xfe\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MathUtil_Inv16\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	asrs r6, r6, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MathUtil_Inv16\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	ldr r5, _080C5968\n\t"
-        "	ldr r1, _080C596C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r4, [r1, #0xe]\n\t"
-        "	lsls r4, r4, #0x1c\n\t"
-        "	lsrs r1, r4, #0x1d\n\t"
-        "	subs r1, #1\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r1, r2]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	lsrs r2, r4, #0x1d\n\t"
-        "	subs r2, #1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r3, r5, #2\n\t"
-        "	mov r8, r3\n\t"
-        "	add r2, r8\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r2, r3]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	lsrs r3, r4, #0x1d\n\t"
-        "	subs r3, #1\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r3, r3, r5\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r3, [r3, r5]\n\t"
-        "	lsrs r4, r4, #0x1d\n\t"
-        "	subs r4, #1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	add r4, r8\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r4, [r4, r5]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgAffine\n\t"
-        "	b _080C59DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5968: .4byte sBgAffineCoords\n\t"
-        "_080C596C: .4byte sPassData\n\t"
-        "_080C5970:\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MathUtil_Inv16\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	asrs r6, r6, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MathUtil_Inv16\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	ldr r5, _080C59E8\n\t"
-        "	ldr r1, _080C59EC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r4, [r1, #0xe]\n\t"
-        "	lsls r4, r4, #0x1c\n\t"
-        "	lsrs r1, r4, #0x1d\n\t"
-        "	subs r1, #1\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r1, r2]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	lsrs r2, r4, #0x1d\n\t"
-        "	subs r2, #1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r3, r5, #2\n\t"
-        "	mov r8, r3\n\t"
-        "	add r2, r8\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r2, r3]\n\t"
-        "	lsls r2, r2, #8\n\t"
-        "	lsrs r3, r4, #0x1d\n\t"
-        "	subs r3, #1\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r3, r3, r5\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r3, [r3, r5]\n\t"
-        "	lsrs r4, r4, #0x1d\n\t"
-        "	subs r4, #1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	add r4, r8\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r4, [r4, r5]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r7, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgAffine\n\t"
-        "_080C59DA:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C59E8: .4byte sBgAffineCoords\n\t"
-        "_080C59EC: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sPassData->areaToShow)
+    {
+    case CURSOR_AREA_MAP:
+        if (show)
+            CopyToBgTilemapBufferRect_ChangePalette(2, sPassGfx->mapAndCardZoomTilemap, 16, 3, 12, 7, 16);
+        else
+            FillBgTilemapBufferRect(2, 0, 16, 3, 12, 7, 16);
+        break;
+    case CURSOR_AREA_CARD:
+        if (show)
+            CopyToBgTilemapBufferRect_ChangePalette(2, sPassGfx->mapAndCardZoomTilemap + 84, 16, 10, 12, 7, 16);
+        else
+            FillBgTilemapBufferRect(2, 0, 16, 10, 12, 7, 16);
+        break;
+    default:
+        return;
+    }
+
+    CopyBgTilemapBufferToVram(2);
+    if (zoomedIn)
+    {
+        SetBgAffine(2,
+                    sBgAffineCoords[sPassData->areaToShow - 1][0] << 8,
+                    sBgAffineCoords[sPassData->areaToShow - 1][1] << 8,
+                    sBgAffineCoords[sPassData->areaToShow - 1][0],
+                    sBgAffineCoords[sPassData->areaToShow - 1][1],
+                    MathUtil_Inv16(Q_8_8(1.984375)), // 1 and 63/64
+                    MathUtil_Inv16(Q_8_8(1.984375)),
+                    0);
+    }
+    else
+    {
+        SetBgAffine(2,
+                    sBgAffineCoords[sPassData->areaToShow - 1][0] << 8,
+                    sBgAffineCoords[sPassData->areaToShow - 1][1] << 8,
+                    sBgAffineCoords[sPassData->areaToShow - 1][0],
+                    sBgAffineCoords[sPassData->areaToShow - 1][1],
+                    MathUtil_Inv16(Q_8_8(1)),
+                    MathUtil_Inv16(Q_8_8(1)),
+                    0);
+    }
 }
 
-__attribute__((naked)) void sub_080C59F0(void)
+static void UpdateAreaHighlight(u8 cursorArea, u8 previousCursorArea)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	cmp r5, #2\n\t"
-        "	beq _080C5A38\n\t"
-        "	cmp r5, #2\n\t"
-        "	bgt _080C5A0A\n\t"
-        "	cmp r5, #1\n\t"
-        "	beq _080C5A14\n\t"
-        "	b _080C5AB0\n\t"
-        "_080C5A0A:\n\t"
-        "	cmp r5, #3\n\t"
-        "	beq _080C5A5C\n\t"
-        "	cmp r5, #4\n\t"
-        "	beq _080C5A90\n\t"
-        "	b _080C5AB0\n\t"
-        "_080C5A14:\n\t"
-        "	ldr r0, _080C5A34\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #3\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	b _080C5ABA\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5A34: .4byte sPassGfx\n\t"
-        "_080C5A38:\n\t"
-        "	ldr r0, _080C5A58\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	movs r0, #0xa8\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x10\n\t"
-        "	b _080C5A7E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5A58: .4byte sPassGfx\n\t"
-        "_080C5A5C:\n\t"
-        "	ldr r0, _080C5A88\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0xe]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C5AB0\n\t"
-        "	ldr r0, _080C5A8C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x28]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #2\n\t"
-        "_080C5A7E:\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	b _080C5ABA\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5A88: .4byte sPassData\n\t"
-        "_080C5A8C: .4byte sPassGfx\n\t"
-        "_080C5A90:\n\t"
-        "	ldr r1, _080C5AAC\n\t"
-        "	movs r0, #6\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x15\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	b _080C5ABA\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5AAC: .4byte gFrontierPassCancelButton_Tilemap\n\t"
-        "_080C5AB0:\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _080C5B80\n\t"
-        "_080C5ABA:\n\t"
-        "	cmp r4, #2\n\t"
-        "	beq _080C5AF8\n\t"
-        "	cmp r4, #2\n\t"
-        "	bgt _080C5AC8\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _080C5AD2\n\t"
-        "	b _080C5B70\n\t"
-        "_080C5AC8:\n\t"
-        "	cmp r4, #3\n\t"
-        "	beq _080C5B1C\n\t"
-        "	cmp r4, #4\n\t"
-        "	beq _080C5B50\n\t"
-        "	b _080C5B70\n\t"
-        "_080C5AD2:\n\t"
-        "	ldr r0, _080C5AF4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	adds r1, #0xa8\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #3\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	b _080C5B7A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5AF4: .4byte sPassGfx\n\t"
-        "_080C5AF8:\n\t"
-        "	ldr r0, _080C5B18\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x24]\n\t"
-        "	movs r0, #0xfc\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #7\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x10\n\t"
-        "	b _080C5B40\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5B18: .4byte sPassGfx\n\t"
-        "_080C5B1C:\n\t"
-        "	ldr r0, _080C5B48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #0xe]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C5B80\n\t"
-        "	ldr r0, _080C5B4C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0x28]\n\t"
-        "	adds r1, #0x48\n\t"
-        "	movs r0, #0xc\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #2\n\t"
-        "_080C5B40:\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	b _080C5B7A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5B48: .4byte sPassData\n\t"
-        "_080C5B4C: .4byte sPassGfx\n\t"
-        "_080C5B50:\n\t"
-        "	ldr r1, _080C5B6C\n\t"
-        "	movs r0, #6\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0x15\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBufferRect_ChangePalette\n\t"
-        "	b _080C5B7A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5B6C: .4byte gFrontierPassCancelButtonHighlighted_Tilemap\n\t"
-        "_080C5B70:\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _080C5B80\n\t"
-        "_080C5B7A:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "_080C5B80:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    #define NON_HIGHLIGHT_AREA(area) ((area) == CURSOR_AREA_NOTHING || (area) > CURSOR_AREA_CANCEL)
+
+    // If moving off highlightable area, unhighlight it
+    switch (previousCursorArea)
+    {
+    case CURSOR_AREA_MAP:
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap, 16, 3, 12, 7, 17);
+        break;
+    case CURSOR_AREA_CARD:
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 336, 16, 10, 12, 7, 17);
+        break;
+    case CURSOR_AREA_RECORD:
+        if (sPassData->hasBattleRecord)
+            CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->battleRecordTilemap, 2, 10, 12, 3, 17);
+        else if (NON_HIGHLIGHT_AREA(cursorArea))
+            return;
+        break;
+    case CURSOR_AREA_CANCEL:
+        CopyToBgTilemapBufferRect_ChangePalette(1, gFrontierPassCancelButton_Tilemap, 21, 0, 6, 2, 17);
+        break;
+    default:
+        if (NON_HIGHLIGHT_AREA(cursorArea))
+            return;
+        break;
+    }
+
+    // If moving on to highlightable area, highlight it
+    switch (cursorArea)
+    {
+    case CURSOR_AREA_MAP:
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 168, 16, 3, 12, 7, 17);
+        break;
+    case CURSOR_AREA_CARD:
+        CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->mapAndCardTilemap + 504, 16, 10, 12, 7, 17);
+        break;
+    case CURSOR_AREA_RECORD:
+        if (sPassData->hasBattleRecord)
+            CopyToBgTilemapBufferRect_ChangePalette(1, sPassGfx->battleRecordTilemap + 72, 2, 10, 12, 3, 17);
+        else
+            return;
+        break;
+    case CURSOR_AREA_CANCEL:
+        CopyToBgTilemapBufferRect_ChangePalette(1, gFrontierPassCancelButtonHighlighted_Tilemap, 21, 0, 6, 2, 17);
+        break;
+    default:
+        if (NON_HIGHLIGHT_AREA(previousCursorArea))
+            return;
+    }
+
+    CopyBgTilemapBufferToVram(1);
 }
 
-__attribute__((naked)) void sub_080C5B88(void)
+static void DrawFrontierPassBg(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r1, _080C5BC0\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	ldr r4, _080C5BC4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	ldrb r1, [r1, #0xd]\n\t"
-        "	bl sub_080C59F0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r0, #0xe]\n\t"
-        "	lsls r1, r1, #0x1c\n\t"
-        "	lsrs r1, r1, #0x1d\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_080C5844\n\t"
-        "	bl ShowAndPrintWindows\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5BC0: .4byte gFrontierPassBg_Tilemap\n\t"
-        "_080C5BC4: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    CopyToBgTilemapBuffer(1, gFrontierPassBg_Tilemap, 0, 0);
+    UpdateAreaHighlight(sPassData->cursorArea, sPassData->previousCursorArea);
+    ShowHideZoomingArea(TRUE, sPassData->areaToShow); // If returning to frontier pass from map/card (areaToShow will be != 0)
+    ShowAndPrintWindows();
+    CopyBgTilemapBufferToVram(1);
 }
 
-__attribute__((naked)) void LoadCursorAndSymbolSprites(void)
+static void LoadCursorAndSymbolSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	bl ResetAffineAnimData\n\t"
-        "	ldr r0, _080C5CC4\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	ldr r4, _080C5CC8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	adds r4, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _080C5CCC\n\t"
-        "	ldr r1, _080C5CD0\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r3, #8\n\t"
-        "	ldrsh r1, [r2, r3]\n\t"
-        "	movs r6, #0xa\n\t"
-        "	ldrsh r2, [r2, r6]\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _080C5CD4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _080C5CD8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	mov r8, sp\n\t"
-        "	mov sb, r3\n\t"
-        "_080C5C28:\n\t"
-        "	ldr r0, _080C5CD0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xf\n\t"
-        "	adds r2, r0, r5\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	adds r4, r5, #1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C5CAE\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _080C5CDC\n\t"
-        "	ldm r0!, {r3, r6, r7}\n\t"
-        "	stm r1!, {r3, r6, r7}\n\t"
-        "	ldm r0!, {r3, r6, r7}\n\t"
-        "	stm r1!, {r3, r6, r7}\n\t"
-        "	mov r7, r8\n\t"
-        "	ldrh r0, [r7, #2]\n\t"
-        "	ldr r1, _080C5CE0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r7, #2]\n\t"
-        "	ldr r1, _080C5CE4\n\t"
-        "	adds r0, r5, #6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	adds r1, #8\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r2, #6\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	lsls r3, r4, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	lsls r3, r5, #2\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _080C5CD8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r6, #0xd\n\t"
-        "	rsbs r6, r6, #0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r2, r0\n\t"
-        "	strb r2, [r1, #5]\n\t"
-        "	mov r7, sb\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_080C5CAE:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #6\n\t"
-        "	bls _080C5C28\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5CC4: .4byte sSpritePalettes\n\t"
-        "_080C5CC8: .4byte sCursorSpriteSheets\n\t"
-        "_080C5CCC: .4byte sSpriteTemplates_Cursors\n\t"
-        "_080C5CD0: .4byte sPassData\n\t"
-        "_080C5CD4: .4byte sPassGfx\n\t"
-        "_080C5CD8: .4byte gSprites\n\t"
-        "_080C5CDC: .4byte sSpriteTemplate_Medal\n\t"
-        "_080C5CE0: .4byte 0x0000FFFF\n\t"
-        "_080C5CE4: .4byte sPassAreasLayout\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+    u8 i = 0;
+
+    FreeAllSpritePalettes();
+    ResetAffineAnimData();
+    LoadSpritePalettes(sSpritePalettes);
+    LoadCompressedSpriteSheet(&sCursorSpriteSheets[0]);
+    LoadCompressedSpriteSheet(&sCursorSpriteSheets[2]);
+    spriteId = CreateSprite(&sSpriteTemplates_Cursors[0], sPassData->cursorX, sPassData->cursorY, 0);
+    sPassGfx->cursorSprite = &gSprites[spriteId];
+    sPassGfx->cursorSprite->oam.priority = 0;
+
+    for (i = 0; i < NUM_FRONTIER_FACILITIES; i++)
+    {
+        if (sPassData->facilitySymbols[i] != 0)
+        {
+            struct SpriteTemplate sprite = sSpriteTemplate_Medal;
+
+            sprite.paletteTag += sPassData->facilitySymbols[i] - 1; // Adds 1 if gold for TAG_MEDAL_GOLD
+            spriteId = CreateSprite(&sprite, sPassAreasLayout[i + CURSOR_AREA_SYMBOL - 1].xStart + 8, sPassAreasLayout[i + CURSOR_AREA_SYMBOL - 1].yStart + 6, i + 1);
+            sPassGfx->symbolSprites[i] = &gSprites[spriteId];
+            sPassGfx->symbolSprites[i]->oam.priority = 2;
+            StartSpriteAnim(sPassGfx->symbolSprites[i], i);
+        }
+    }
 }
 
-__attribute__((naked)) void FreeCursorAndSymbolSprites(void)
+static void FreeCursorAndSymbolSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r4, _080C5D38\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r5, [r0]\n\t"
-        "	adds r6, r4, #0\n\t"
-        "_080C5CFC:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C5D18\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "_080C5D18:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #6\n\t"
-        "	bls _080C5CFC\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	movs r0, #2\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	movs r0, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5D38: .4byte sPassGfx\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i = 0;
+
+    DestroySprite(sPassGfx->cursorSprite);
+    sPassGfx->cursorSprite = NULL;
+    for (i = 0; i < NUM_FRONTIER_FACILITIES; i++)
+    {
+        if (sPassGfx->symbolSprites[i] != NULL)
+        {
+            DestroySprite(sPassGfx->symbolSprites[i]);
+            sPassGfx->symbolSprites[i] = NULL;
+        }
+    }
+    FreeAllSpritePalettes();
+    FreeSpriteTilesByTag(TAG_MEDAL_SILVER);
+    FreeSpriteTilesByTag(TAG_CURSOR);
 }
 
-static void SpriteCB_PlayerHead(struct Sprite *sprite) {}
-__attribute__((naked)) void ShowFrontierMap(void)
+static void SpriteCB_PlayerHead(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r5, _080C5D74\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C5D52\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_080C5D52:\n\t"
-        "	ldr r0, _080C5D78\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r5]\n\t"
-        "	str r4, [r0]\n\t"
-        "	bl ResetTasks\n\t"
-        "	ldr r0, _080C5D7C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r0, _080C5D80\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5D74: .4byte sMapData\n\t"
-        "_080C5D78: .4byte 0x00003014\n\t"
-        "_080C5D7C: .4byte Task_HandleFrontierMap + 1\n\t"
-        "_080C5D80: .4byte CB2_FrontierPass + 1\n\t"
-        ".syntax divided\n\t"
-    );
+
 }
 
-__attribute__((naked)) void FreeFrontierMap(void)
+// Frontier Map code.
+
+// Forward declarations.
+static void Task_HandleFrontierMap(u8 taskId);
+static void PrintOnFrontierMap(void);
+static void InitFrontierMapSprites(void);
+static void HandleFrontierMapCursorMove(u8 direction);
+
+static void ShowFrontierMap(MainCallback callback)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ResetTasks\n\t"
-        "	ldr r4, _080C5DB0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080C5DB4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5DB0: .4byte sMapData\n\t"
-        "_080C5DB4: .4byte 0x00003014\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sMapData != NULL)
+        SetMainCallback2(callback); // This line doesn't make sense at all, since it gets overwritten later anyway.
+
+    sMapData = AllocZeroed(sizeof(*sMapData));
+    sMapData->callback = callback;
+    ResetTasks();
+    CreateTask(Task_HandleFrontierMap, 0);
+    SetMainCallback2(CB2_FrontierPass);
 }
 
-__attribute__((naked)) void InitFrontierMap(void)
+static void FreeFrontierMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _080C5DD4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _080C5DC8\n\t"
-        "	b _080C5F80\n\t"
-        "_080C5DC8:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C5DD8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5DD4: .4byte sPassData\n\t"
-        "_080C5DD8: .4byte _080C5DDC\n\t"
-        "_080C5DDC:\n\t"
-        "	.4byte _080C5DFC\n\t"
-        "	.4byte _080C5E0C\n\t"
-        "	.4byte _080C5E12\n\t"
-        "	.4byte _080C5E24\n\t"
-        "	.4byte _080C5EAC\n\t"
-        "	.4byte _080C5ED4\n\t"
-        "	.4byte _080C5F14\n\t"
-        "	.4byte _080C5F64\n\t"
-        "_080C5DFC:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	bl SetVBlankHBlankCallbacksToNull\n\t"
-        "	b _080C5F80\n\t"
-        "_080C5E0C:\n\t"
-        "	bl ResetGpuRegsAndBgs\n\t"
-        "	b _080C5F80\n\t"
-        "_080C5E12:\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl ResetTempTileDataBuffers\n\t"
-        "	b _080C5F80\n\t"
-        "_080C5E24:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080C5E9C\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r4, _080C5EA0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x12\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _080C5EA4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _080C5EA8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	movs r5, #0x1e\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r4, #0x14\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _080C5F04\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5E9C: .4byte sMapBgTemplates\n\t"
-        "_080C5EA0: .4byte sMapData\n\t"
-        "_080C5EA4: .4byte 0x00001012\n\t"
-        "_080C5EA8: .4byte 0x00002012\n\t"
-        "_080C5EAC:\n\t"
-        "	ldr r0, _080C5ECC\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	bl PrintOnFrontierMap\n\t"
-        "	ldr r1, _080C5ED0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndCopyTileDataToVram\n\t"
-        "	b _080C5F80\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5ECC: .4byte sMapWindowTemplates\n\t"
-        "_080C5ED0: .4byte sMapScreen_Gfx\n\t"
-        "_080C5ED4:\n\t"
-        "	bl FreeTempTileDataBuffersIfPossible\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C5F8A\n\t"
-        "	ldr r0, _080C5F0C\n\t"
-        "	movs r2, #0xd0\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetTextWindowPalette\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r1, _080C5F10\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "_080C5F04:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _080C5F80\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5F0C: .4byte gFrontierPassBg_Pal\n\t"
-        "_080C5F10: .4byte sMapScreen_Tilemap\n\t"
-        "_080C5F14:\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	bl InitFrontierMapSprites\n\t"
-        "	ldr r0, _080C5F5C\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r5, #1\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	ldr r4, _080C5F60\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	str r4, [sp]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	b _080C5F80\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5F5C: .4byte VblankCb_FrontierPass + 1\n\t"
-        "_080C5F60: .4byte 0x00007FFF\n\t"
-        "_080C5F64:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080C5F8A\n\t"
-        "	ldr r0, _080C5F7C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r1, [r0, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C5F8C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5F7C: .4byte sPassData\n\t"
-        "_080C5F80:\n\t"
-        "	ldr r0, _080C5F94\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "_080C5F8A:\n\t"
-        "	movs r0, #0\n\t"
-        "_080C5F8C:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5F94: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetTasks();
+    SetMainCallback2(sMapData->callback);
+    memset(sMapData, 0, sizeof(*sMapData)); // Pointless memory clear.
+    FREE_AND_SET_NULL(sMapData);
 }
 
-__attribute__((naked)) void ExitFrontierMap(void)
+static bool32 InitFrontierMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _080C5FB0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _080C6090\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C5FB4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5FB0: .4byte sPassData\n\t"
-        "_080C5FB4: .4byte _080C5FB8\n\t"
-        "_080C5FB8:\n\t"
-        "	.4byte _080C5FD0\n\t"
-        "	.4byte _080C5FE8\n\t"
-        "	.4byte _080C600E\n\t"
-        "	.4byte _080C601E\n\t"
-        "	.4byte _080C6060\n\t"
-        "	.4byte _080C606E\n\t"
-        "_080C5FD0:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ldr r1, _080C5FE4\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	b _080C6090\n\t"
-        "	.align 2, 0\n\t"
-        "_080C5FE4: .4byte 0x00007FFF\n\t"
-        "_080C5FE8:\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C609A\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl HideBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl HideBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl HideBg\n\t"
-        "	b _080C6090\n\t"
-        "_080C600E:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	bl SetVBlankHBlankCallbacksToNull\n\t"
-        "	b _080C6090\n\t"
-        "_080C601E:\n\t"
-        "	ldr r4, _080C605C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C6032\n\t"
-        "	bl DestroySprite\n\t"
-        "	movs r0, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "_080C6032:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C6044\n\t"
-        "	bl DestroySprite\n\t"
-        "	movs r0, #1\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "_080C6044:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C6056\n\t"
-        "	bl DestroySprite\n\t"
-        "	movs r0, #4\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "_080C6056:\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	b _080C6090\n\t"
-        "	.align 2, 0\n\t"
-        "_080C605C: .4byte sMapData\n\t"
-        "_080C6060:\n\t"
-        "	bl ResetGpuRegsAndBgs\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	b _080C6090\n\t"
-        "_080C606E:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl UnsetBgTilemapBuffer\n\t"
-        "	movs r0, #1\n\t"
-        "	bl UnsetBgTilemapBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	bl UnsetBgTilemapBuffer\n\t"
-        "	ldr r0, _080C608C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C609C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C608C: .4byte sPassData\n\t"
-        "_080C6090:\n\t"
-        "	ldr r0, _080C60A4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "_080C609A:\n\t"
-        "	movs r0, #0\n\t"
-        "_080C609C:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C60A4: .4byte sPassData\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sPassData->state)
+    {
+    case 0:
+        SetVBlankCallback(NULL);
+        ScanlineEffect_Stop();
+        SetVBlankHBlankCallbacksToNull();
+        break;
+    case 1:
+        ResetGpuRegsAndBgs();
+        break;
+    case 2:
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        ResetPaletteFade();
+        ResetTempTileDataBuffers();
+        break;
+    case 3:
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sMapBgTemplates, ARRAY_COUNT(sMapBgTemplates));
+        SetBgTilemapBuffer(0, sMapData->tilemapBuff0);
+        SetBgTilemapBuffer(1, sMapData->tilemapBuff1);
+        SetBgTilemapBuffer(2, sMapData->tilemapBuff2);
+        FillBgTilemapBufferRect_Palette0(0, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        FillBgTilemapBufferRect_Palette0(1, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        FillBgTilemapBufferRect_Palette0(2, 0, 0, 0, DISPLAY_TILE_WIDTH, DISPLAY_TILE_HEIGHT);
+        CopyBgTilemapBufferToVram(0);
+        CopyBgTilemapBufferToVram(1);
+        CopyBgTilemapBufferToVram(2);
+        break;
+    case 4:
+        InitWindows(sMapWindowTemplates);
+        DeactivateAllTextPrinters();
+        PrintOnFrontierMap();
+        DecompressAndCopyTileDataToVram(1, sMapScreen_Gfx, 0, 0, 0);
+        break;
+    case 5:
+        if (FreeTempTileDataBuffersIfPossible())
+            return FALSE;
+        LoadPalette(gFrontierPassBg_Pal, BG_PLTT_ID(0), NUM_BG_PAL_SLOTS * PLTT_SIZE_4BPP);
+        LoadPalette(GetTextWindowPalette(0), BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+        CopyToBgTilemapBuffer(2, sMapScreen_Tilemap, 0, 0);
+        CopyBgTilemapBufferToVram(2);
+        break;
+    case 6:
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
+        ShowBg(0);
+        ShowBg(1);
+        ShowBg(2);
+        InitFrontierMapSprites();
+        SetVBlankCallback(VBlankCB_FrontierPass);
+        BlendPalettes(PALETTES_ALL, 16, RGB_WHITE);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_WHITE);
+        break;
+    case 7:
+        if (UpdatePaletteFade())
+            return FALSE;
+        sPassData->state = 0;
+        return TRUE;
+    }
+
+    sPassData->state++;
+    return FALSE;
 }
 
-__attribute__((naked)) void Task_HandleFrontierMap(void)
+static bool32 ExitFrontierMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080C60CC\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _080C60C2\n\t"
-        "	b _080C61C6\n\t"
-        "_080C60C2:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C60D0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C60CC: .4byte gTasks + 0x8\n\t"
-        "_080C60D0: .4byte _080C60D4\n\t"
-        "_080C60D4:\n\t"
-        "	.4byte _080C60EC\n\t"
-        "	.4byte _080C60F2\n\t"
-        "	.4byte _080C6158\n\t"
-        "	.4byte _080C6180\n\t"
-        "	.4byte _080C61B0\n\t"
-        "	.4byte _080C61BA\n\t"
-        "_080C60EC:\n\t"
-        "	bl InitFrontierMap\n\t"
-        "	b _080C61B4\n\t"
-        "_080C60F2:\n\t"
-        "	ldr r0, _080C610C\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r2, #2\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C6110\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #4\n\t"
-        "	b _080C61CA\n\t"
-        "	.align 2, 0\n\t"
-        "_080C610C: .4byte gMain\n\t"
-        "_080C6110:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C6134\n\t"
-        "	ldr r0, _080C612C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _080C6130\n\t"
-        "	movs r0, #0\n\t"
-        "	bl HandleFrontierMapCursorMove\n\t"
-        "	b _080C61CC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C612C: .4byte sMapData\n\t"
-        "_080C6130:\n\t"
-        "	strh r2, [r4]\n\t"
-        "	b _080C61CC\n\t"
-        "_080C6134:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C61CC\n\t"
-        "	ldr r0, _080C6150\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C6154\n\t"
-        "	movs r0, #1\n\t"
-        "	bl HandleFrontierMapCursorMove\n\t"
-        "	b _080C61CC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C6150: .4byte sMapData\n\t"
-        "_080C6154:\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080C61CA\n\t"
-        "_080C6158:\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #3\n\t"
-        "	ble _080C616E\n\t"
-        "	movs r0, #0\n\t"
-        "	bl HandleFrontierMapCursorMove\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C61CA\n\t"
-        "_080C616E:\n\t"
-        "	ldr r0, _080C617C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ldrh r0, [r1, #0x22]\n\t"
-        "	adds r0, #4\n\t"
-        "	b _080C61A0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C617C: .4byte sMapData\n\t"
-        "_080C6180:\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #3\n\t"
-        "	ble _080C6196\n\t"
-        "	movs r0, #1\n\t"
-        "	bl HandleFrontierMapCursorMove\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C61CA\n\t"
-        "_080C6196:\n\t"
-        "	ldr r0, _080C61AC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ldrh r0, [r1, #0x22]\n\t"
-        "	subs r0, #4\n\t"
-        "_080C61A0:\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	b _080C61CC\n\t"
-        "	.align 2, 0\n\t"
-        "_080C61AC: .4byte sMapData\n\t"
-        "_080C61B0:\n\t"
-        "	bl ExitFrontierMap\n\t"
-        "_080C61B4:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C61C6\n\t"
-        "	b _080C61CC\n\t"
-        "_080C61BA:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl FreeFrontierMap\n\t"
-        "	b _080C61CC\n\t"
-        "_080C61C6:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "_080C61CA:\n\t"
-        "	strh r0, [r4]\n\t"
-        "_080C61CC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sPassData->state)
+    {
+    case 0:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITE);
+        break;
+    case 1:
+        if (UpdatePaletteFade())
+            return FALSE;
+        SetGpuReg(REG_OFFSET_DISPCNT, 0);
+        HideBg(0);
+        HideBg(1);
+        HideBg(2);
+        break;
+    case 2:
+        SetVBlankCallback(NULL);
+        ScanlineEffect_Stop();
+        SetVBlankHBlankCallbacksToNull();
+        break;
+    case 3:
+        if (sMapData->cursorSprite != NULL)
+        {
+            DestroySprite(sMapData->cursorSprite);
+            FreeSpriteTilesByTag(TAG_CURSOR);
+        }
+        if (sMapData->mapIndicatorSprite != NULL)
+        {
+            DestroySprite(sMapData->mapIndicatorSprite);
+            FreeSpriteTilesByTag(TAG_MAP_INDICATOR);
+        }
+        if (sMapData->playerHeadSprite != NULL)
+        {
+            DestroySprite(sMapData->playerHeadSprite);
+            FreeSpriteTilesByTag(TAG_HEAD_MALE);
+        }
+        FreeAllWindowBuffers();
+        break;
+    case 4:
+        ResetGpuRegsAndBgs();
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        break;
+    case 5:
+        UnsetBgTilemapBuffer(0);
+        UnsetBgTilemapBuffer(1);
+        UnsetBgTilemapBuffer(2);
+        sPassData->state = 0;
+        return TRUE;
+    }
+
+    sPassData->state++;
+    return FALSE;
 }
 
-__attribute__((naked)) void MapNumToFrontierFacilityId(void)
+#define tState     data[0]
+#define tMoveSteps data[1]
+
+static void Task_HandleFrontierMap(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r2, _080C61F4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _080C61F0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0xf\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _080C61F8\n\t"
-        "_080C61F0:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080C625A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C61F4: .4byte 0xFFFB0000\n\t"
-        "_080C61F8:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x12\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _080C6208\n\t"
-        "	movs r0, #2\n\t"
-        "	b _080C625A\n\t"
-        "_080C6208:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x16\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _080C6218\n\t"
-        "	movs r0, #3\n\t"
-        "	b _080C625A\n\t"
-        "_080C6218:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x1c\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _080C6228\n\t"
-        "	movs r0, #4\n\t"
-        "	b _080C625A\n\t"
-        "_080C6228:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x1f\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _080C6238\n\t"
-        "	movs r0, #5\n\t"
-        "	b _080C625A\n\t"
-        "_080C6238:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x22\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _080C6248\n\t"
-        "	movs r0, #6\n\t"
-        "	b _080C625A\n\t"
-        "_080C6248:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x19\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _080C6258\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C625A\n\t"
-        "_080C6258:\n\t"
-        "	movs r0, #7\n\t"
-        "_080C625A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    switch (tState)
+    {
+    case 0:
+        if (InitFrontierMap())
+            break;
+        return;
+    case 1:
+        if (JOY_NEW(B_BUTTON))
+        {
+            PlaySE(SE_PC_OFF);
+            tState = 4;
+        }
+        else if (JOY_NEW(DPAD_DOWN))
+        {
+            if (sMapData->cursorPos >= NUM_FRONTIER_FACILITIES - 1)
+                HandleFrontierMapCursorMove(0);
+            else
+                tState = 2;
+        }
+        else if (JOY_NEW(DPAD_UP))
+        {
+            if (sMapData->cursorPos == 0)
+                HandleFrontierMapCursorMove(1);
+            else
+                tState = 3;
+        }
+        return;
+    case 2:
+        if (tMoveSteps > 3)
+        {
+            HandleFrontierMapCursorMove(0);
+            tMoveSteps = 0;
+            tState = 1;
+        }
+        else
+        {
+            sMapData->cursorSprite->y += 4;
+            tMoveSteps++;
+        }
+        return;
+    case 3:
+        if (tMoveSteps > 3)
+        {
+            HandleFrontierMapCursorMove(1);
+            tMoveSteps = 0;
+            tState = 1;
+        }
+        else
+        {
+            sMapData->cursorSprite->y -= 4;
+            tMoveSteps++;
+        }
+        return;
+    case 4:
+        if (ExitFrontierMap())
+            break;
+        return;
+    case 5:
+        DestroyTask(taskId);
+        FreeFrontierMap();
+        return;
+    }
+
+    tState++;
 }
 
-__attribute__((naked)) void InitFrontierMapSprites(void)
+static u8 MapNumToFrontierFacilityId(u16 mapNum) // id + 1, zero means not a frontier map number
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	movs r7, #0\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r0, _080C6368\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	ldr r6, _080C636C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _080C6370\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r4, _080C6374\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r2, [r0, #0x10]\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r2, #8\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r1, #0x9b\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r1, r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _080C6378\n\t"
-        "	mov sb, r2\n\t"
-        "	add r1, sb\n\t"
-        "	str r1, [r0, #4]\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r5, #0xd\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	adds r1, #0x3f\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	adds r6, #8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	movs r3, #0x18\n\t"
-        "	add r8, r3\n\t"
-        "	ldr r6, _080C637C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	movs r3, #0xa\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r3, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	str r0, [r1, #0xc]\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	ands r5, r1\n\t"
-        "	strb r5, [r0, #5]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, [r1, #0xc]\n\t"
-        "	ldrb r1, [r1, #0x10]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1, #0xc]\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	bl GetCurrentRegionMapSectionId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x3a\n\t"
-        "	beq _080C632C\n\t"
-        "	cmp r5, #0xca\n\t"
-        "	beq _080C632C\n\t"
-        "	b _080C6466\n\t"
-        "_080C632C:\n\t"
-        "	ldr r4, _080C6380\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _080C633E\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bne _080C6384\n\t"
-        "	movs r7, #0x37\n\t"
-        "_080C633E:\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	ldrh r6, [r2]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r4, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080C6352\n\t"
-        "	adds r0, #7\n\t"
-        "_080C6352:\n\t"
-        "	lsls r0, r0, #0xd\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080C6360\n\t"
-        "	adds r0, #7\n\t"
-        "_080C6360:\n\t"
-        "	lsls r0, r0, #0xd\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r5, #0\n\t"
-        "	b _080C63DE\n\t"
-        "	.align 2, 0\n\t"
-        "_080C6368: .4byte sSpritePalettes\n\t"
-        "_080C636C: .4byte sCursorSpriteSheets\n\t"
-        "_080C6370: .4byte sSpriteTemplates_Cursors\n\t"
-        "_080C6374: .4byte sMapData\n\t"
-        "_080C6378: .4byte gSprites\n\t"
-        "_080C637C: .4byte sMapLandmarks\n\t"
-        "_080C6380: .4byte gSaveBlock1Ptr\n\t"
-        "_080C6384:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl MapNumToFrontierFacilityId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080C63A0\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r7, [r0, #8]\n\t"
-        "	ldrh r4, [r0, #0xa]\n\t"
-        "	b _080C63DE\n\t"
-        "_080C63A0:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x25\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bne _080C63BA\n\t"
-        "	ldrh r0, [r1, #0x28]\n\t"
-        "	adds r0, #0x37\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	b _080C63BC\n\t"
-        "_080C63BA:\n\t"
-        "	ldrh r7, [r1, #0x28]\n\t"
-        "_080C63BC:\n\t"
-        "	ldr r0, _080C6408\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r4, [r0, #0x2a]\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080C63CC\n\t"
-        "	adds r0, #7\n\t"
-        "_080C63CC:\n\t"
-        "	lsls r0, r0, #0xd\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080C63DA\n\t"
-        "	adds r0, #7\n\t"
-        "_080C63DA:\n\t"
-        "	lsls r0, r0, #0xd\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "_080C63DE:\n\t"
-        "	ldr r0, _080C640C\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _080C6410\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _080C6414\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080C6418\n\t"
-        "	lsls r1, r7, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	lsls r2, r4, #0x10\n\t"
-        "	b _080C642A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C6408: .4byte gSaveBlock1Ptr\n\t"
-        "_080C640C: .4byte sHeadsSpriteSheet\n\t"
-        "_080C6410: .4byte sSpriteTemplate_PlayerHead\n\t"
-        "_080C6414: .4byte gSaveBlock2Ptr\n\t"
-        "_080C6418:\n\t"
-        "	lsls r1, r7, #0x13\n\t"
-        "	lsls r2, r4, #0x13\n\t"
-        "	movs r0, #0xa0\n\t"
-        "	lsls r0, r0, #0xd\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	movs r3, #0x90\n\t"
-        "	lsls r3, r3, #0xe\n\t"
-        "	adds r2, r2, r3\n\t"
-        "_080C642A:\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r4, _080C6474\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	lsls r1, r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _080C6478\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2, #8]\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r0, _080C647C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C6466\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_080C6466:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C6474: .4byte sMapData\n\t"
-        "_080C6478: .4byte gSprites\n\t"
-        "_080C647C: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    // In Battle Tower
+    if ((mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_TOWER_BATTLE_ROOM))
+     || (mapNum >= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_TOWER_MULTI_PARTNER_ROOM) && mapNum <= MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_TOWER_MULTI_BATTLE_ROOM)))
+        return FRONTIER_FACILITY_TOWER + 1;
+
+    // In Battle Dome
+    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_LOBBY)
+             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_CORRIDOR)
+             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_PRE_BATTLE_ROOM)
+             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_DOME_BATTLE_ROOM))
+        return FRONTIER_FACILITY_DOME + 1;
+
+    // In Battle Palace
+    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PALACE_LOBBY)
+        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PALACE_CORRIDOR)
+        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PALACE_BATTLE_ROOM))
+        return FRONTIER_FACILITY_PALACE + 1;
+
+    // In Battle Arena
+    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_ARENA_LOBBY)
+        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_ARENA_CORRIDOR)
+        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_ARENA_BATTLE_ROOM))
+        return FRONTIER_FACILITY_ARENA + 1;
+
+    // In Battle Factory
+    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_FACTORY_LOBBY)
+        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_FACTORY_PRE_BATTLE_ROOM)
+        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_FACTORY_BATTLE_ROOM))
+        return FRONTIER_FACILITY_FACTORY + 1;
+
+    // In Battle Pike
+    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_LOBBY)
+             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_CORRIDOR)
+             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_THREE_PATH_ROOM)
+             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_ROOM_NORMAL)
+             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_ROOM_FINAL)
+             || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PIKE_ROOM_WILD_MONS))
+        return FRONTIER_FACILITY_PIKE + 1;
+
+    // In Battle Pyramid
+    else if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PYRAMID_LOBBY)
+        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PYRAMID_FLOOR)
+        || mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_PYRAMID_TOP))
+        return FRONTIER_FACILITY_PYRAMID + 1;
+
+    else
+        return 0;
 }
 
-__attribute__((naked)) void PrintOnFrontierMap(void)
+static void InitFrontierMapSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r4, #0\n\t"
-        "_080C6486:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _080C6486\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r5, _080C64D0\n\t"
-        "_080C64A4:\n\t"
-        "	ldr r0, _080C64D4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _080C64DC\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r3, r1, #2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r0, _080C64D8\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #4\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	b _080C64FA\n\t"
-        "	.align 2, 0\n\t"
-        "_080C64D0: .4byte sMapLandmarks\n\t"
-        "_080C64D4: .4byte sMapData\n\t"
-        "_080C64D8: .4byte sTextColors + 6\n\t"
-        "_080C64DC:\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	adds r3, r1, #2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r0, _080C654C\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #4\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_080C64FA:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #6\n\t"
-        "	bls _080C64A4\n\t"
-        "	ldr r0, _080C6550\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r1, _080C6554\n\t"
-        "	ldr r0, _080C6558\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #4\n\t"
-        "	movs r3, #1\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r4, #0\n\t"
-        "_080C652C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _080C652C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C654C: .4byte sTextColors + 3\n\t"
-        "_080C6550: .4byte sTextColors\n\t"
-        "_080C6554: .4byte sMapLandmarks\n\t"
-        "_080C6558: .4byte sMapData\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SpriteTemplate sprite;
+    u8 spriteId;
+    u8 id;
+    s16 x = 0, y;
+
+    FreeAllSpritePalettes();
+    LoadSpritePalettes(sSpritePalettes);
+
+    LoadCompressedSpriteSheet(&sCursorSpriteSheets[0]);
+    spriteId = CreateSprite(&sSpriteTemplates_Cursors[0], 155, (sMapData->cursorPos * 16) + 8, 2);
+    sMapData->cursorSprite = &gSprites[spriteId];
+    sMapData->cursorSprite->oam.priority = 0;
+    sMapData->cursorSprite->hFlip = TRUE;
+    StartSpriteAnim(sMapData->cursorSprite, 1);
+
+    LoadCompressedSpriteSheet(&sCursorSpriteSheets[1]);
+    spriteId = CreateSprite(&sSpriteTemplates_Cursors[1], sMapLandmarks[sMapData->cursorPos].x, sMapLandmarks[sMapData->cursorPos].y, 1);
+    sMapData->mapIndicatorSprite = &gSprites[spriteId];
+    sMapData->mapIndicatorSprite->oam.priority = 0;
+    StartSpriteAnim(sMapData->mapIndicatorSprite, sMapLandmarks[sMapData->cursorPos].animNum);
+
+    // Create player indicator head sprite only if it's in vicinity of battle frontier.
+    id = GetCurrentRegionMapSectionId();
+    if (id == MAPSEC_BATTLE_FRONTIER || id == MAPSEC_ARTISAN_CAVE)
+    {
+        s8 mapNum = gSaveBlock1Ptr->location.mapNum;
+
+        if (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_WEST)
+            || (mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST) && (x = 55)))
+        {
+            x += gSaveBlock1Ptr->pos.x;
+            y = gSaveBlock1Ptr->pos.y;
+
+            x /= 8;
+            y /= 8;
+
+            id = 0;
+        }
+        else
+        {
+            id = MapNumToFrontierFacilityId(mapNum);
+            if (id != 0)
+            {
+                x = sMapLandmarks[id - 1].x;
+                y = sMapLandmarks[id - 1].y;
+            }
+            else
+            {
+                // Handle Artisan Cave.
+                if (gSaveBlock1Ptr->escapeWarp.mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_OUTSIDE_EAST))
+                    x = gSaveBlock1Ptr->escapeWarp.x + 55;
+                else
+                    x = gSaveBlock1Ptr->escapeWarp.x;
+
+                y = gSaveBlock1Ptr->escapeWarp.y;
+
+                x /= 8;
+                y /= 8;
+            }
+        }
+
+        LoadCompressedSpriteSheet(sHeadsSpriteSheet);
+        sprite = sSpriteTemplate_PlayerHead;
+        sprite.paletteTag = gSaveBlock2Ptr->playerGender + TAG_HEAD_MALE; // TAG_HEAD_FEMALE if gender is FEMALE
+        if (id != 0)
+        {
+            spriteId = CreateSprite(&sprite, x, y, 0);
+        }
+        else
+        {
+            x *= 8;
+            y *= 8;
+            spriteId = CreateSprite(&sprite, x + 20, y + 36, 0);
+        }
+
+        sMapData->playerHeadSprite = &gSprites[spriteId];
+        sMapData->playerHeadSprite->oam.priority = 0;
+        if (gSaveBlock2Ptr->playerGender != MALE)
+            StartSpriteAnim(sMapData->playerHeadSprite, 1);
+    }
 }
 
-__attribute__((naked)) void HandleFrontierMapCursorMove(void)
+static void PrintOnFrontierMap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C6578\n\t"
-        "	ldr r0, _080C6574\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldrb r5, [r4, #0x10]\n\t"
-        "	adds r0, r5, #6\n\t"
-        "	b _080C6580\n\t"
-        "	.align 2, 0\n\t"
-        "_080C6574: .4byte sMapData\n\t"
-        "_080C6578:\n\t"
-        "	ldr r0, _080C6660\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldrb r5, [r4, #0x10]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "_080C6580:\n\t"
-        "	movs r1, #7\n\t"
-        "	bl __modsi3\n\t"
-        "	strb r0, [r4, #0x10]\n\t"
-        "	lsls r0, r5, #4\n\t"
-        "	adds r3, r0, #2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r6, _080C6664\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r4, _080C6668\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #4\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r5, _080C6660\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrb r3, [r1, #0x10]\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r3, #2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	adds r0, r6, #3\n\t"
-        "	str r0, [sp]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #4\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r2, #0x22]\n\t"
-        "	ldr r0, [r1, #0xc]\n\t"
-        "	ldrb r1, [r1, #0x10]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r1, [r1, #0xc]\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, [r1, #0xc]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "	ldr r2, [r1, #0xc]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0, #0xa]\n\t"
-        "	strh r0, [r2, #0x22]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	subs r6, #3\n\t"
-        "	str r6, [sp]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0x10]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r4, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #4\n\t"
-        "	movs r3, #1\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	movs r4, #0\n\t"
-        "_080C6636:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _080C6636\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	bl PlaySE\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C6660: .4byte sMapData\n\t"
-        "_080C6664: .4byte sTextColors + 3\n\t"
-        "_080C6668: .4byte sMapLandmarks\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < MAP_WINDOW_COUNT; i++)
+    {
+        PutWindowTilemap(i);
+        FillWindowPixelBuffer(i, PIXEL_FILL(0));
+    }
+
+    for (i = 0; i < NUM_FRONTIER_FACILITIES; i++)
+    {
+        if (i == sMapData->cursorPos)
+            AddTextPrinterParameterized3(MAP_WINDOW_NAME, FONT_NORMAL, 4, (i * 16) + 2, sTextColors[2], 0, sMapLandmarks[i].name);
+        else
+            AddTextPrinterParameterized3(MAP_WINDOW_NAME, FONT_NORMAL, 4, (i * 16) + 2, sTextColors[1], 0, sMapLandmarks[i].name);
+    }
+
+    AddTextPrinterParameterized3(MAP_WINDOW_DESCRIPTION, FONT_NORMAL, 4, 1, sTextColors[0], 0, sMapLandmarks[sMapData->cursorPos].description);
+
+    for (i = 0; i < MAP_WINDOW_COUNT; i++)
+        CopyWindowToVram(i, COPYWIN_FULL);
+
+    CopyBgTilemapBufferToVram(0);
+}
+
+static void HandleFrontierMapCursorMove(u8 direction)
+{
+    u8 oldCursorPos, i;
+
+    if (direction)
+    {
+        oldCursorPos = sMapData->cursorPos;
+        sMapData->cursorPos = (oldCursorPos + 6) % NUM_FRONTIER_FACILITIES;
+    }
+    else
+    {
+        oldCursorPos = sMapData->cursorPos;
+        sMapData->cursorPos = (oldCursorPos + 1) % NUM_FRONTIER_FACILITIES;
+    }
+
+    AddTextPrinterParameterized3(MAP_WINDOW_NAME, FONT_NORMAL, 4, (oldCursorPos * 16) + 2, sTextColors[1], 0, sMapLandmarks[oldCursorPos].name);
+    AddTextPrinterParameterized3(MAP_WINDOW_NAME, FONT_NORMAL, 4, (sMapData->cursorPos * 16) + 2, sTextColors[2], 0, sMapLandmarks[sMapData->cursorPos].name);
+
+    sMapData->cursorSprite->y = (sMapData->cursorPos * 16) + 8;
+
+    StartSpriteAnim(sMapData->mapIndicatorSprite, sMapLandmarks[sMapData->cursorPos].animNum);
+    sMapData->mapIndicatorSprite->x = sMapLandmarks[sMapData->cursorPos].x;
+    sMapData->mapIndicatorSprite->y = sMapLandmarks[sMapData->cursorPos].y;
+    FillWindowPixelBuffer(MAP_WINDOW_DESCRIPTION, PIXEL_FILL(0));
+    AddTextPrinterParameterized3(MAP_WINDOW_DESCRIPTION, FONT_NORMAL, 4, 1, sTextColors[0], 0, sMapLandmarks[sMapData->cursorPos].description);
+
+    for (i = 0; i < MAP_WINDOW_COUNT; i++)
+        CopyWindowToVram(i, COPYWIN_FULL);
+
+    CopyBgTilemapBufferToVram(0);
+    PlaySE(SE_DEX_SCROLL);
 }
