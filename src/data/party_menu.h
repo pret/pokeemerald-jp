@@ -59,6 +59,10 @@ static const struct PartyMenuBoxInfoRects sPartyBoxInfoRects[] =
     },
 };
 
+
+// Each layout array has an array for each of the 6 party slots
+// The array for each slot has the sprite coords of its various sprites in the following order
+// Pokémon icon (x, y), held item (x, y), status condition (x, y), menu Poké Ball (x, y)
 static const u8 sPartyMenuSpriteCoords[PARTY_LAYOUT_COUNT][PARTY_SIZE][4 * 2] =
 {
     [PARTY_LAYOUT_SINGLE] =
@@ -99,11 +103,12 @@ static const u8 sPartyMenuSpriteCoords[PARTY_LAYOUT_COUNT][PARTY_SIZE][4 * 2] =
     },
 };
 
-const u32 sConfirmButton_Tilemap[] = INCBIN_U32("graphics/party_menu/confirm_button.bin");
+// Used only when both Cancel and Confirm are present
+static const u32 sConfirmButton_Tilemap[] = INCBIN_U32("graphics/party_menu/confirm_button.bin");
+static const u32 sCancelButton_Tilemap[] = INCBIN_U32("graphics/party_menu/cancel_button.bin");
 
-const u32 sCancelButton_Tilemap[] = INCBIN_U32("graphics/party_menu/cancel_button.bin");
-
-const u8 sFontColorTable[][3] =
+// Text colors for BG, FG, and Shadow in that order
+static const u8 sFontColorTable[][3] =
 {
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_LIGHT_GRAY, TEXT_COLOR_DARK_GRAY},  // Default
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,      TEXT_COLOR_GREEN},      // Unused
@@ -113,7 +118,7 @@ const u8 sFontColorTable[][3] =
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE,      TEXT_COLOR_DARK_GRAY},  // Unused
 };
 
-const struct WindowTemplate sSinglePartyMenuWindowTemplate[] =
+static const struct WindowTemplate sSinglePartyMenuWindowTemplate[] =
 {
     {
         .bg = 0,
@@ -181,7 +186,7 @@ const struct WindowTemplate sSinglePartyMenuWindowTemplate[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
+static const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
 {
     {
         .bg = 0,
@@ -249,7 +254,7 @@ const struct WindowTemplate sDoublePartyMenuWindowTemplate[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
+static const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
 {
     {
         .bg = 0,
@@ -317,7 +322,7 @@ const struct WindowTemplate sMultiPartyMenuWindowTemplate[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
+static const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
 {
     {
         .bg = 0,
@@ -376,7 +381,7 @@ const struct WindowTemplate sShowcaseMultiPartyMenuWindowTemplate[] =
     DUMMY_WIN_TEMPLATE,
 };
 
-const struct WindowTemplate sCancelButtonWindowTemplate =
+static const struct WindowTemplate sCancelButtonWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 24,
@@ -387,7 +392,7 @@ const struct WindowTemplate sCancelButtonWindowTemplate =
     .baseBlock = 0x1c7,
 };
 
-const struct WindowTemplate sMultiCancelButtonWindowTemplate =
+static const struct WindowTemplate sMultiCancelButtonWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 24,
@@ -398,7 +403,7 @@ const struct WindowTemplate sMultiCancelButtonWindowTemplate =
     .baseBlock = 0x1c7,
 };
 
-const struct WindowTemplate sConfirmButtonWindowTemplate =
+static const struct WindowTemplate sConfirmButtonWindowTemplate =
 {
     .bg = 0,
     .tilemapLeft = 24,
@@ -409,7 +414,7 @@ const struct WindowTemplate sConfirmButtonWindowTemplate =
     .baseBlock = 0x1d1,
 };
 
-const struct WindowTemplate sDefaultPartyMsgWindowTemplate =
+static const struct WindowTemplate sDefaultPartyMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -420,7 +425,7 @@ const struct WindowTemplate sDefaultPartyMsgWindowTemplate =
     .baseBlock = 0x235,
 };
 
-const struct WindowTemplate sDoWhatWithMonMsgWindowTemplate =
+static const struct WindowTemplate sDoWhatWithMonMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -431,7 +436,7 @@ const struct WindowTemplate sDoWhatWithMonMsgWindowTemplate =
     .baseBlock = 0x25f,
 };
 
-const struct WindowTemplate sDoWhatWithItemMsgWindowTemplate =
+static const struct WindowTemplate sDoWhatWithItemMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -442,7 +447,7 @@ const struct WindowTemplate sDoWhatWithItemMsgWindowTemplate =
     .baseBlock = 0x283,
 };
 
-const struct WindowTemplate sDoWhatWithMailMsgWindowTemplate =
+static const struct WindowTemplate sDoWhatWithMailMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -453,7 +458,7 @@ const struct WindowTemplate sDoWhatWithMailMsgWindowTemplate =
     .baseBlock = 0x283,
 };
 
-const struct WindowTemplate sWhichMoveMsgWindowTemplate =
+static const struct WindowTemplate sWhichMoveMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -464,7 +469,7 @@ const struct WindowTemplate sWhichMoveMsgWindowTemplate =
     .baseBlock = 0x283,
 };
 
-const struct WindowTemplate sAlreadyHoldingOneMsgWindowTemplate =
+static const struct WindowTemplate sAlreadyHoldingOneMsgWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 1,
@@ -475,7 +480,7 @@ const struct WindowTemplate sAlreadyHoldingOneMsgWindowTemplate =
     .baseBlock = 0x283,
 };
 
-const struct WindowTemplate sItemGiveTakeWindowTemplate =
+static const struct WindowTemplate sItemGiveTakeWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 23,
@@ -486,7 +491,7 @@ const struct WindowTemplate sItemGiveTakeWindowTemplate =
     .baseBlock = 0x363,
 };
 
-const struct WindowTemplate sMailReadTakeWindowTemplate =
+static const struct WindowTemplate sMailReadTakeWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 21,
@@ -497,7 +502,7 @@ const struct WindowTemplate sMailReadTakeWindowTemplate =
     .baseBlock = 0x363,
 };
 
-const struct WindowTemplate sMoveSelectWindowTemplate =
+static const struct WindowTemplate sMoveSelectWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 21,
@@ -508,7 +513,7 @@ const struct WindowTemplate sMoveSelectWindowTemplate =
     .baseBlock = 0x2d3,
 };
 
-const struct WindowTemplate sPartyMenuYesNoWindowTemplate =
+static const struct WindowTemplate sPartyMenuYesNoWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 21,
@@ -519,7 +524,7 @@ const struct WindowTemplate sPartyMenuYesNoWindowTemplate =
     .baseBlock = 0x2d3,
 };
 
-const struct WindowTemplate sLevelUpStatsWindowTemplate =
+static const struct WindowTemplate sLevelUpStatsWindowTemplate =
 {
     .bg = 2,
     .tilemapLeft = 19,
@@ -552,63 +557,43 @@ static const struct WindowTemplate sUnusedWindowTemplate2 =
     .baseBlock = 0x363,
 };
 
-const u8 sSlotTilemap_Main[] = INCBIN_U8("graphics/party_menu/slot_main.bin");
+// Plain tilemaps for party menu slots.
+// The versions with no HP bar are used by eggs, and in certain displays like registering at a battle facility.
+// There is no empty version of the main slot because it shouldn't ever be empty.
+static const u8 sSlotTilemap_Main[]      = INCBIN_U8("graphics/party_menu/slot_main.bin");
+static const u8 sSlotTilemap_MainNoHP[]  = INCBIN_U8("graphics/party_menu/slot_main_no_hp.bin");
+static const u8 sSlotTilemap_Wide[]      = INCBIN_U8("graphics/party_menu/slot_wide.bin");
+static const u8 sSlotTilemap_WideNoHP[]  = INCBIN_U8("graphics/party_menu/slot_wide_no_hp.bin");
+static const u8 sSlotTilemap_WideEmpty[] = INCBIN_U8("graphics/party_menu/slot_wide_empty.bin");
 
-const u8 sSlotTilemap_MainNoHP[] = INCBIN_U8("graphics/party_menu/slot_main_no_hp.bin");
+// Palette offsets
+static const u8 sGenderPalOffsets[] = {11, 12};
+static const u8 sHPBarPalOffsets[] = {9, 10};
+static const u8 sPartyBoxPalOffsets1[] = {4, 5, 6};
+static const u8 sPartyBoxPalOffsets2[] = {1, 7, 8};
+static const u8 sPartyBoxNoMonPalOffsets[] = {1, 11, 12};
 
-const u8 sSlotTilemap_Wide[] = INCBIN_U8("graphics/party_menu/slot_wide.bin");
+// Palette ids
+static const u8 sGenderMalePalIds[] = {59, 60};
+static const u8 sGenderFemalePalIds[] = {75, 76};
+static const u8 sHPBarGreenPalIds[] = {57, 58};
+static const u8 sHPBarYellowPalIds[] = {73, 74};
+static const u8 sHPBarRedPalIds[] = {89, 90};
+static const u8 sPartyBoxEmptySlotPalIds1[] = {52, 53, 54};
+static const u8 sPartyBoxMultiPalIds1[] = {68, 69, 70};
+static const u8 sPartyBoxFaintedPalIds1[] = {84, 85, 86};
+static const u8 sPartyBoxCurrSelectionPalIds1[] = {116, 117, 118};
+static const u8 sPartyBoxCurrSelectionMultiPalIds[] = {132, 133, 134};
+static const u8 sPartyBoxCurrSelectionFaintedPalIds[] = {148, 149, 150};
+static const u8 sPartyBoxSelectedForActionPalIds1[] = {100, 101, 102};
+static const u8 sPartyBoxEmptySlotPalIds2[] = {49, 55, 56};
+static const u8 sPartyBoxMultiPalIds2[] = {65, 71, 72};
+static const u8 sPartyBoxFaintedPalIds2[] = {81, 87, 88};
+static const u8 sPartyBoxCurrSelectionPalIds2[] = {97, 103, 104};
+static const u8 sPartyBoxSelectedForActionPalIds2[] = {161, 167, 168};
+static const u8 sPartyBoxNoMonPalIds[] = {17, 27, 28};
 
-const u8 sSlotTilemap_WideNoHP[] = INCBIN_U8("graphics/party_menu/slot_wide_no_hp.bin");
-
-const u8 sSlotTilemap_WideEmpty[] = INCBIN_U8("graphics/party_menu/slot_wide_empty.bin");
-
-const u8 sGenderPalOffsets[] = {11, 12};
-
-const u8 sHPBarPalOffsets[] = {9, 10};
-
-const u8 sPartyBoxPalOffsets1[] = {4, 5, 6};
-
-const u8 sPartyBoxPalOffsets2[] = {1, 7, 8};
-
-const u8 sPartyBoxNoMonPalOffsets[] = {1, 11, 12};
-
-const u8 sGenderMalePalIds[] = {59, 60};
-
-const u8 sGenderFemalePalIds[] = {75, 76};
-
-const u8 sHPBarGreenPalIds[] = {57, 58};
-
-const u8 sHPBarYellowPalIds[] = {73, 74};
-
-const u8 sHPBarRedPalIds[] = {89, 90};
-
-const u8 sPartyBoxEmptySlotPalIds1[] = {52, 53, 54};
-
-const u8 sPartyBoxMultiPalIds1[] = {68, 69, 70};
-
-const u8 sPartyBoxFaintedPalIds1[] = {84, 85, 86};
-
-const u8 sPartyBoxCurrSelectionPalIds1[] = {116, 117, 118};
-
-const u8 sPartyBoxCurrSelectionMultiPalIds[] = {132, 133, 134};
-
-const u8 sPartyBoxCurrSelectionFaintedPalIds[] = {148, 149, 150};
-
-const u8 sPartyBoxSelectedForActionPalIds1[] = {100, 101, 102};
-
-const u8 sPartyBoxEmptySlotPalIds2[] = {49, 55, 56};
-
-const u8 sPartyBoxMultiPalIds2[] = {65, 71, 72};
-
-const u8 sPartyBoxFaintedPalIds2[] = {81, 87, 88};
-
-const u8 sPartyBoxCurrSelectionPalIds2[] = {97, 103, 104};
-
-const u8 sPartyBoxSelectedForActionPalIds2[] = {161, 167, 168};
-
-const u8 sPartyBoxNoMonPalIds[] = {17, 27, 28};
-
-const u8 *const sActionStringTable[] =
+static const u8 *const sActionStringTable[] =
 {
     [PARTY_MSG_CHOOSE_MON]             = gText_ChoosePokemon,
     [PARTY_MSG_CHOOSE_MON_OR_CANCEL]   = gText_ChoosePokemonCancel,
@@ -639,10 +624,10 @@ const u8 *const sActionStringTable[] =
     [PARTY_MSG_ALREADY_HOLDING_ONE]    = gText_AlreadyHoldingOne,
 };
 
-const u8 *const sDescriptionStringTable[] =
+static const u8 *const sDescriptionStringTable[] =
 {
     [PARTYBOX_DESC_NO_USE]     = gText_NoUse,
-    [PARTYBOX_DESC_ABLE_3]     = gText_NotParticipating, // JP nonparticipating description
+    [PARTYBOX_DESC_ABLE_3]     = gText_NotParticipating,
     [PARTYBOX_DESC_FIRST]      = gText_First_PM,
     [PARTYBOX_DESC_SECOND]     = gText_Second_PM,
     [PARTYBOX_DESC_THIRD]      = gText_Third_PM,
@@ -668,7 +653,7 @@ struct
 {
     const u8 *text;
     TaskFunc func;
-} const sCursorOptions[] =
+} static const sCursorOptions[] =
 {
     [MENU_SUMMARY] = {gText_Summary5, CursorCb_Summary},
     [MENU_SWITCH] = {gText_Switch2, CursorCb_Switch},
@@ -706,32 +691,20 @@ struct
 };
 
 static const u8 sPartyMenuAction_SummarySwitchCancel[] = {MENU_SUMMARY, MENU_SWITCH, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_ShiftSummaryCancel[] = {MENU_SHIFT, MENU_SUMMARY, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_SendOutSummaryCancel[] = {MENU_SEND_OUT, MENU_SUMMARY, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_SummaryCancel[] = {MENU_SUMMARY, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_EnterSummaryCancel[] = {MENU_ENTER, MENU_SUMMARY, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_NoEntrySummaryCancel[] = {MENU_NO_ENTRY, MENU_SUMMARY, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_StoreSummaryCancel[] = {MENU_STORE, MENU_SUMMARY, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_GiveTakeItemCancel[] = {MENU_GIVE, MENU_TAKE_ITEM, MENU_CANCEL2};
-
 static const u8 sPartyMenuAction_ReadTakeMailCancel[] = {MENU_READ, MENU_TAKE_MAIL, MENU_CANCEL2};
-
 static const u8 sPartyMenuAction_RegisterSummaryCancel[] = {MENU_REGISTER, MENU_SUMMARY, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_TradeSummaryCancel1[] = {MENU_TRADE1, MENU_SUMMARY, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_TradeSummaryCancel2[] = {MENU_TRADE2, MENU_SUMMARY, MENU_CANCEL1};
-
 static const u8 sPartyMenuAction_TakeItemTossCancel[] = {MENU_TAKE_ITEM, MENU_TOSS, MENU_CANCEL1};
 
-const u8 *const sPartyMenuActions[] =
+static const u8 *const sPartyMenuActions[] =
 {
     [ACTIONS_NONE]          = NULL,
     [ACTIONS_SWITCH]        = sPartyMenuAction_SummarySwitchCancel,
@@ -749,7 +722,7 @@ const u8 *const sPartyMenuActions[] =
     [ACTIONS_TAKEITEM_TOSS] = sPartyMenuAction_TakeItemTossCancel,
 };
 
-const u8 sPartyMenuActionCounts[] =
+static const u8 sPartyMenuActionCounts[] =
 {
     [ACTIONS_NONE]          = 0,
     [ACTIONS_SWITCH]        = ARRAY_COUNT(sPartyMenuAction_SummarySwitchCancel),
@@ -767,7 +740,7 @@ const u8 sPartyMenuActionCounts[] =
     [ACTIONS_TAKEITEM_TOSS] = ARRAY_COUNT(sPartyMenuAction_TakeItemTossCancel)
 };
 
-const u16 sFieldMoves[FIELD_MOVES_COUNT + 1] =
+static const u16 sFieldMoves[FIELD_MOVES_COUNT + 1] =
 {
     [FIELD_MOVE_CUT]          = MOVE_CUT,
     [FIELD_MOVE_FLASH]        = MOVE_FLASH,
@@ -792,7 +765,7 @@ struct
 {
     bool8 (*fieldMoveFunc)(void);
     u8 msgId;
-} const sFieldMoveCursorCallbacks[FIELD_MOVES_COUNT] =
+} static const sFieldMoveCursorCallbacks[FIELD_MOVES_COUNT] =
 {
     [FIELD_MOVE_CUT]          = {SetUpFieldMove_Cut,         PARTY_MSG_NOTHING_TO_CUT},
     [FIELD_MOVE_FLASH]        = {SetUpFieldMove_Flash,       PARTY_MSG_CANT_USE_HERE},
@@ -810,22 +783,20 @@ struct
     [FIELD_MOVE_SWEET_SCENT]  = {SetUpFieldMove_SweetScent,  PARTY_MSG_CANT_USE_HERE},
 };
 
-// JP starts these three messages after the leading spaces in the shared strings.
-const u8 *const sUnionRoomTradeMessages[] =
+static const u8 *const sUnionRoomTradeMessages[] =
 {
-    [UR_TRADE_MSG_NOT_MON_PARTNER_WANTS - 1]       = gText_NotPkmnOtherTrainerWants + 3,
-    [UR_TRADE_MSG_NOT_EGG - 1]                     = gText_ThatIsntAnEgg + 1,
+    [UR_TRADE_MSG_NOT_MON_PARTNER_WANTS - 1]       = gText_NotPkmnOtherTrainerWants,
+    [UR_TRADE_MSG_NOT_EGG - 1]                     = gText_ThatIsntAnEgg,
     [UR_TRADE_MSG_MON_CANT_BE_TRADED_1 - 1]        = gText_PkmnCantBeTradedNow,
     [UR_TRADE_MSG_MON_CANT_BE_TRADED_2 - 1]        = gText_PkmnCantBeTradedNow,
     [UR_TRADE_MSG_PARTNERS_MON_CANT_BE_TRADED - 1] = gText_OtherTrainersPkmnCantBeTraded,
     [UR_TRADE_MSG_EGG_CANT_BE_TRADED -1]           = gText_EggCantBeTradedNow,
-    [UR_TRADE_MSG_PARTNER_CANT_ACCEPT_MON - 1]     = gText_OtherTrainerCantAcceptPkmn + 1,
+    [UR_TRADE_MSG_PARTNER_CANT_ACCEPT_MON - 1]     = gText_OtherTrainerCantAcceptPkmn,
     [UR_TRADE_MSG_CANT_TRADE_WITH_PARTNER_1 - 1]   = gText_CantTradeWithTrainer,
     [UR_TRADE_MSG_CANT_TRADE_WITH_PARTNER_2 - 1]   = gText_CantTradeWithTrainer,
 };
 
 static const u32 sHeldItemGfx[] = INCGFX_U32("graphics/party_menu/hold_icons.png", ".4bpp");
-
 static const u16 sHeldItemPalette[] = INCGFX_U16("graphics/party_menu/hold_icons.png", ".gbapal");
 
 static const struct OamData sOamData_HeldItem =
@@ -863,17 +834,17 @@ static const union AnimCmd *const sSpriteAnimTable_HeldItem[] =
     sSpriteAnim_HeldMail,
 };
 
-const struct SpriteSheet sSpriteSheet_HeldItem =
+static const struct SpriteSheet sSpriteSheet_HeldItem =
 {
     .data = sHeldItemGfx, .size = sizeof(sHeldItemGfx), .tag = TAG_HELD_ITEM
 };
 
-const struct SpritePalette sSpritePalette_HeldItem =
+static const struct SpritePalette sSpritePalette_HeldItem =
 {
     .data = sHeldItemPalette, .tag = TAG_HELD_ITEM
 };
 
-const struct SpriteTemplate sSpriteTemplate_HeldItem =
+static const struct SpriteTemplate sSpriteTemplate_HeldItem =
 {
     .tileTag = TAG_HELD_ITEM,
     .paletteTag = TAG_HELD_ITEM,
@@ -919,17 +890,18 @@ static const union AnimCmd *const sSpriteAnimTable_MenuPokeball[] =
     sPokeballAnim_Open
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_MenuPokeball =
+static const struct CompressedSpriteSheet sSpriteSheet_MenuPokeball =
 {
     gPartyMenuPokeball_Gfx, 0x400, TAG_POKEBALL
 };
 
-const struct CompressedSpritePalette sSpritePalette_MenuPokeball =
+static const struct CompressedSpritePalette sSpritePalette_MenuPokeball =
 {
     gPartyMenuPokeball_Pal, TAG_POKEBALL
 };
 
-const struct SpriteTemplate sSpriteTemplate_MenuPokeball =
+// Used for the Poké Ball sprite on each party slot / Cancel button
+static const struct SpriteTemplate sSpriteTemplate_MenuPokeball =
 {
     .tileTag = TAG_POKEBALL,
     .paletteTag = TAG_POKEBALL,
@@ -993,6 +965,7 @@ static const union AnimCmd sSmallPokeballAnim_Blank4[] =
     ANIMCMD_END
 };
 
+// The blanks below are never used. See SpriteCB_BounceConfirmCancelButton, where they were intended to be used
 static const union AnimCmd *const sSpriteAnimTable_MenuPokeballSmall[] =
 {
     sSmallPokeballAnim_Closed,
@@ -1003,12 +976,13 @@ static const union AnimCmd *const sSpriteAnimTable_MenuPokeballSmall[] =
     sSmallPokeballAnim_Blank4
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_MenuPokeballSmall =
+static const struct CompressedSpriteSheet sSpriteSheet_MenuPokeballSmall =
 {
     gPartyMenuPokeballSmall_Gfx, 0x0300, TAG_POKEBALL_SMALL
 };
 
-const struct SpriteTemplate sSpriteTemplate_MenuPokeballSmall =
+// Used for the pokeball sprite next to Cancel and Confirm when both are present, otherwise sSpriteTemplate_MenuPokeball is used
+static const struct SpriteTemplate sSpriteTemplate_MenuPokeballSmall =
 {
     .tileTag = TAG_POKEBALL_SMALL,
     .paletteTag = TAG_POKEBALL,
@@ -1096,17 +1070,17 @@ static const union AnimCmd *const sSpriteTemplate_StatusCondition[] =
     sSpriteAnim_Blank
 };
 
-const struct CompressedSpriteSheet sSpriteSheet_StatusIcons =
+static const struct CompressedSpriteSheet sSpriteSheet_StatusIcons =
 {
     gStatusGfx_Icons, 0x400, TAG_STATUS_ICONS
 };
 
-const struct CompressedSpritePalette sSpritePalette_StatusIcons =
+static const struct CompressedSpritePalette sSpritePalette_StatusIcons =
 {
     gStatusPal_Icons, TAG_STATUS_ICONS
 };
 
-const struct SpriteTemplate sSpriteTemplate_StatusIcons =
+static const struct SpriteTemplate sSpriteTemplate_StatusIcons =
 {
     .tileTag = TAG_STATUS_ICONS,
     .paletteTag = TAG_STATUS_ICONS,
@@ -1117,7 +1091,10 @@ const struct SpriteTemplate sSpriteTemplate_StatusIcons =
     .callback = SpriteCallbackDummy,
 };
 
-const bool8 sMultiBattlePartnersPartyMask[PARTY_SIZE + 2] =
+// Mask for the partners party in a multi battle. TRUE if in the partners party, FALSE otherwise
+// The 7th slot is Cancel, and the 8th slot is unreachable
+// Used only to determine whether or not to show the Deoxys form icon sprite
+static const bool8 sMultiBattlePartnersPartyMask[PARTY_SIZE + 2] =
 {
     FALSE,
     TRUE,
@@ -1138,6 +1115,14 @@ static const u8 *const sUnused_StatStrings[] =
     gText_Speed2
 };
 
+/* Expands to:
+ * static const u16 sTMHMMoves[] =
+ * {
+ *     MOVE_FOCUS_PUNCH,
+ *     ...
+ *     MOVE_CUT,
+ *     ...
+ * }; */
 #define TMHM_MOVE(id) CAT(MOVE_, id),
 static const u16 sTMHMMoves[] =
 {

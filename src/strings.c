@@ -977,19 +977,19 @@ const u8 gText_OtherTrainersPkmnCantBeTraded[] = _(
     "あいての　ポケモンとは\n"
     "いまは　こうかん　できません");
 
-const u8 gText_OtherTrainerCantAcceptPkmn[] = _(
-    "　いまは　そのポケモンを　\n"
+ALIGNED(4) const u8 gText_OtherTrainerCantAcceptPkmn[] = _(
+    "いまは　そのポケモンを　\n"
     "あいては　うけとることが　できません");
 
 const u8 gText_CantTradeWithTrainer[] = _(
     "その　あいてとは　いまは　\n"
     "こうかん　できません");
 
-const u8 gText_NotPkmnOtherTrainerWants[] = _(
-    "　　　あいての　ほしがっている　タイプの\n"
+ALIGNED(4) const u8 gText_NotPkmnOtherTrainerWants[] = _(
+    "あいての　ほしがっている　タイプの\n"
     "ポケモンでは　ありません");
 
-const u8 gText_ThatIsntAnEgg[] = _("　それは　タマゴでは　ありません");
+ALIGNED(4) const u8 gText_ThatIsntAnEgg[] = _("それは　タマゴでは　ありません");
 
 const u8 gText_Register[] = _("とうろくする");
 
