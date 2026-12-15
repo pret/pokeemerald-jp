@@ -4,7 +4,7 @@
 #include "strings.h"
 
 // JP keeps the first three placeholder buffers at 20 bytes.
-ALIGNED(4) EWRAM_DATA u8 gStringVar1[0x14] = {0};
+EWRAM_DATA u8 gStringVar1[0x14] = {0};
 EWRAM_DATA u8 gStringVar2[0x14] = {0};
 EWRAM_DATA u8 gStringVar3[0x14] = {0};
 EWRAM_DATA u8 gStringVar4[0x3E8] = {0};

@@ -260,9 +260,9 @@ static const TaskFunc sShutdownTasks[] = {
     Task_PlayerExchangeChat
 };
 
-static const char sAssertFile[8] = "rfu.c";
+static const char sAssertFile[] = "rfu.c";
 static const char sAssertExpr_RfuFuncNull[] = "Rfu.RfuFunc == NULL";
-static const char sAssertExpr_SizeLimit[12] = "size<=252";
+static const char sAssertExpr_SizeLimit[] = "size<=252";
 static const char sASCII_PokemonSioInfo[] = "PokemonSioInfo";
 ALIGNED(4) static const u8 sText_Akito[] = _("あきと");
 static const char sASCII_LinkLossDisconnect[] = "LINK LOSS DISCONNECT!";
@@ -270,7 +270,7 @@ static const char sASCII_LinkLossRecoveryNow[] = "LINK LOSS RECOVERY NOW";
 ALIGNED(4) static const char sASCII_30Spaces[] = {"                              "};
 static const char sASCII_15Spaces[] = {"               "};
 static const char sASCII_8Spaces[] = {"        "};
-static const char sASCII_Space[] = {" "};
+ALIGNED(4) static const char sASCII_Space[] = {" "};
 static const char sASCII_Asterisk[] = {"*"};
 static const char sASCII_NowSlot[] = "NOWSLOT";
 
