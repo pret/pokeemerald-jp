@@ -2020,7 +2020,7 @@ const u16 gEasyChatWordsByLetter_JapaneseWa[] = {
 
 static const u16 sEasyChatWordsByLetterPadding[] = {0};
 
-const struct EasyChatWordsByLetter gEasyChatWordsByLetterPointers[EC_NUM_ALPHABET_GROUPS + 18] = {
+const struct EasyChatWordsByLetter gEasyChatWordsByLetterPointers[EC_NUM_ALPHABET_GROUPS] = {
     {
         .words = gEasyChatWordsByLetter_Others,
         .numWords = ARRAY_COUNT(gEasyChatWordsByLetter_Others),

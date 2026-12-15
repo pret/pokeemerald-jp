@@ -1105,9 +1105,10 @@
 #define PHRASE_COOL_LATIOS          4
 #define PHRASE_SUPER_HUSTLE         5
 
-#define EC_NUM_ALPHABET_GROUPS 27 // 26 (1 for each letter) + 1 (Others)
+#define EC_NUM_ALPHABET_GROUPS 45 // 44 kana groups and Others
 
-#define EC_MAX_WORDS_IN_GROUP 270 // The closest is words by letter S, at 262
+#define EC_MAX_WORDS_PER_KANA 120
+#define EC_MAX_WORDS_IN_GROUP 256
 
 // If the Pokémon or Move group tables have an ID higher than 511, the word will be seen as
 // invalid due to the index looping back to the beginning and not matching the proper value.

@@ -1,66 +1,239 @@
 #include "global.h"
+#include "malloc.h"
+#include "bard_music.h"
 #include "bg.h"
+#include "data.h"
+#include "decompress.h"
+#include "dewford_trend.h"
+#include "dynamic_placeholder_text_util.h"
 #include "easy_chat.h"
+#include "event_data.h"
+#include "event_object_movement.h"
+#include "field_message_box.h"
+#include "field_weather.h"
+#include "gpu_regs.h"
 #include "graphics.h"
+#include "international_string_util.h"
 #include "main.h"
-#include "sprite.h"
+#include "mystery_gift.h"
+#include "menu.h"
+#include "overworld.h"
+#include "palette.h"
+#include "pokedex.h"
+#include "random.h"
+#include "sound.h"
+#include "string_util.h"
 #include "strings.h"
 #include "task.h"
+#include "text_window.h"
 #include "window.h"
-#include "constants/easy_chat.h"
-#include "constants/species.h"
+#include "constants/event_objects.h"
+#include "constants/lilycove_lady.h"
+#include "constants/mauville_old_man.h"
+#include "constants/songs.h"
+#include "constants/rgb.h"
 
 static EWRAM_DATA struct EasyChatScreen *sEasyChatScreen = NULL;
 static EWRAM_DATA struct EasyChatScreenControl *sScreenControl = NULL;
 static EWRAM_DATA struct EasyChatScreenWordData *sWordData = NULL;
 
-void sub_0811E734(struct Sprite *sprite);
+static void Task_InitEasyChatScreen(u8);
+static void CB2_EasyChatScreen(void);
+static bool8 InitEasyChatScreen(u8);
+static void Task_EasyChatScreen(u8);
+static void ExitEasyChatScreen(MainCallback);
+static bool32 IsFuncIdForQuizLadyScreen(u16);
+static void EnterQuizLadyScreen(u16);
+static bool8 InitEasyChatScreenStruct(u8, u16 *, u8);
+static void FreeEasyChatScreenStruct(void);
+static u16 HandleEasyChatInput(void);
+static u16 HandleEasyChatInput_Phrase(void);
+static u16 HandleEasyChatInput_MainScreenButtons(void);
+static u16 HandleEasyChatInput_Keyboard(void);
+static u16 HandleEasyChatInput_WordSelect(void);
+static u16 HandleEasyChatInput_ExitPrompt(void);
+static u16 HandleEasyChatInput_ConfirmWordsYesNo(void);
+static u16 HandleEasyChatInput_DeleteAllYesNo(void);
+static u16 HandleEasyChatInput_QuizQuestion(void);
+static u16 HandleEasyChatInput_WaitForMsg(void);
+static u16 HandleEasyChatInput_StartConfirmLyrics(void);
+static u16 HandleEasyChatInput_ConfirmLyricsYesNo(void);
+static u16 StartConfirmExitPrompt(void);
+static u16 TryConfirmWords(void);
+static u8 GetEasyChatScreenFrameId(void);
+static u8 GetEachChatScreenTemplateId(u8);
+static void GetQuizTitle(u8 *);
+static void UpdateWordLengthRestriction(void);
+static bool8 InitEasyChatScreenControl(void);
+static bool8 LoadEasyChatScreen(void);
+static void FreeEasyChatScreenControl(void);
+static void StartEasyChatFunction(u16);
+static bool8 RunEasyChatFunction(void);
+static bool8 InitEasyChatScreenWordData(void);
+static void FreeEasyChatScreenWordData(void);
+static u8 GetNumUnlockedEasyChatGroups(void);
+static int FooterHasFourOptions(void);
+static int DoDeleteAllButton(void);
+static int DoQuizButton(void);
+static int ExitKeyboardToMainScreen(void);
+static int SelectKeyboardGroup(void);
+static int StartSwitchKeyboardMode(void);
+static int DeleteSelectedWord(void);
+static u16 MoveKeyboardCursor(int);
+static u16 MoveWordSelectCursor(u32);
+static int SelectNewWord(void);
+static u8 GetEasyChatBackupState(void);
+static void SaveCurrentPhrase(void);
+static void SetSpecialEasyChatResult(void);
+static int DidPlayerInputAlternateMysteryGiftPhrase(void);
+static bool32 GetEasyChatCompleted(void);
+static void ResetCurrentPhrase(void);
+static void ResetCurrentPhraseToSaved(void);
+static int IsQuizQuestionEmpty(void);
+static int IsQuizAnswerEmpty(void);
+static bool32 IsCurrentPhraseFull(void);
+static bool32 IsCurrentPhraseEmpty(void);
+static u16 GetSelectedGroupIndex(void);
+static u8 GetUnlockedEasyChatGroupId(u8);
+static void SetSelectedWordGroup(bool32, u16);
+static u16 GetSelectedAlphabetGroupId(void);
+static u16 GetNumWordsInSelectedGroup(void);
+static void SetSelectedWord(u16);
+static u16 GetSelectedWordIndex(void);
+static u16 GetWordFromSelectedGroup(u16);
+static bool32 IsWordTooLong(u16);
+static u16 GetEasyChatWordStringLength(u16);
+static u16 GetWordIndexToReplace(void);
+static int MoveKeyboardCursor_GroupNames(u32);
+static int MoveKeyboardCursor_Alphabet(u32);
+static int MoveKeyboardCursor_ButtonWindow(u32);
+static void ReduceToValidKeyboardColumn(void);
+static void SetKeyboardCursorInButtonWindow(void);
+static bool8 IsSelectedKeyboardIndexInvalid(void);
+static void SetKeyboardCursorToLastColumn(void);
+static u8 GetLastAlphabetColumn(u8);
+static void ReduceToValidWordSelectColumn(void);
+static bool8 IsSelectedWordIndexInvalid(void);
+static int DidPlayerInputMysteryGiftPhrase(void);
+static u16 DidPlayerInputABerryMasterWifePhrase(void);
+static bool8 InitEasyChatScreenControl_(void);
+static void LoadEasyChatPalettes(void);
+static void InitEasyChatBgs(void);
+static void AdjustBgTilemapForFooter(void);
+static void BufferFrameTilemap(u16 *);
+static void AddPhraseWindow(void);
+static void PrintTitle(void);
+static void PrintInitialInstructions(void);
+static void PrintCurrentPhrase(void);
+static void DrawLowerWindow(void);
+static void LoadEasyChatGfx(void);
+static void CreateMainCursorSprite(void);
+static void SpriteCB_Cursor(struct Sprite *);
+static void SetWindowDimensions(u8, u8, u8, u8);
+static void CreateScrollIndicatorSprites(void);
+static void CreateStartSelectButtonSprites(void);
+static void TryAddInterviewObjectEvents(void);
+static bool8 ReprintPhrase(void);
+static bool8 UpdateMainCursor(void);
+static bool8 UpdateMainCursorOnButtons(void);
+static bool8 ShowConfirmDeleteAllPrompt(void);
+static bool8 ShowConfirmExitPrompt(void);
+static bool8 ShowConfirmPrompt(void);
+static bool8 ClosePrompt(void);
+static bool8 ClosePromptAfterDeleteAll(void);
+static bool8 OpenKeyboard(void);
+static bool8 CloseKeyboard(void);
+static bool8 OpenWordSelect(void);
+static bool8 CloseWordSelect(void);
+static bool8 ShowConfirmLyricsPrompt(void);
+static bool8 ReturnToKeyboard(void);
+static bool8 UpdateKeyboardCursor(void);
+static bool8 GroupNamesScrollDown(void);
+static bool8 GroupNamesScrollUp(void);
+static bool8 UpdateWordSelectCursor(void);
+static bool8 WordSelectScrollUp(void);
+static bool8 WordSelectScrollDown(void);
+static bool8 WordSelectPageScrollUp(void);
+static bool8 WordSelectPageScrollDown(void);
+static bool8 SwitchKeyboardMode(void);
+static bool8 ShowCreateQuizMsg(void);
+static bool8 ShowSelectAnswerMsg(void);
+static bool8 ShowSongTooShortMsg(void);
+static bool8 ShowCantDeleteLyricsMsg(void);
+static bool8 ShowCombineTwoWordsMsg(void);
+static bool8 ShowCantExitMsg(void);
+static void SetMainCursorPos(u8, u8);
+static void StopMainCursorAnim(void);
+static void PrintEasyChatStdMessage(u8);
+static void CreateEasyChatYesNoMenu(u8);
+static void StartMainCursorAnim(void);
+static void PrintKeyboardText(void);
+static void InitLowerWindowAnim(int);
+static void CreateSideWindowSprites(void);
+static bool8 ShowSideWindow(void);
+static void CreateRectangleCursorSprites(void);
+static void SetScrollIndicatorXPos(bool32);
+static bool8 UpdateLowerWindowAnim(void);
+static void UpdateScrollIndicatorsVisibility(void);
+static void DestroyRectangleCursorSprites(void);
+static void HideModeWindow(void);
+static void HideScrollIndicators(void);
+static void SetModeWindowToTransition(void);
+static bool8 DestroySideWindowSprites(void);
+static bool8 IsModeWindowAnimActive(void);
+static void UpdateModeWindowAnim(void);
+static void UpdateRectangleCursorPos(void);
+static void InitLowerWindowScroll(s16, u8);
+static bool8 UpdateLowerWindowScroll(void);
+static void ClearWordSelectWindow(void);
+static void InitLowerWindowText(u32);
+static void CreateWordSelectCursorSprite(void);
+static void UpdateStartSelectButtonsVisibility(void);
+static void DestroyWordSelectCursorSprite(void);
+static void HideStartSelectButtons(void);
+static void UpdateWordSelectCursorPos(void);
+static void PrintWordSelectNextRowDown(void);
+static void PrintWordSelectNextRowUp(void);
+static int GetLowerWindowScrollOffset(void);
+static void PrintWordSelectRowsPageDown(void);
+static void PrintWordSelectRowsPageUp(void);
+static void PrintEasyChatTextWithColors(u8, u8, const u8 *, u8, u8, u8, u8, u8, u8);
+static void ResetLowerWindowScroll(void);
+static void PrintKeyboardGroupNames(void);
+static void PrintKeyboardAlphabet(void);
+static void PrintInitialWordSelectText(void);
+static const u8 *GetEasyChatWordGroupName(u8);
+static void PrintWordSelectText(u8, u8);
+static void EraseWordSelectRows(u8, u8);
+static void DrawLowerWindowFrame(u8);
+static void BufferLowerWindowFrame(int, int, int, int);
+static void SetRectangleCursorPos_GroupMode(s8, s8);
+static void SetRectangleCursorPos_AlphabetMode(s8, s8);
+static void SpriteCB_WordSelectCursor(struct Sprite *);
+static void SetWordSelectCursorPos(u8, u8);
+static bool8 EasyChatIsNationalPokedexEnabled(void);
+static u16 GetRandomUnlockedEasyChatPokemon(void);
+static void SetUnlockedEasyChatGroups(void);
+static void SetUnlockedWordsByAlphabet(void);
+static u8 *CopyEasyChatWordPadded(u8 *, u16, u16);
+static u8 IsEasyChatWordUnlocked(u16);
+static u16 SetSelectedWordGroup_GroupMode(u16);
+static u16 SetSelectedWordGroup_AlphabetMode(u16);
+static bool8 IsEasyChatIndexAndGroupUnlocked(u16, u8);
+static int IsRestrictedWordSpecies(u16);
+static void DoQuizAnswerEasyChatScreen(void);
+static void DoQuizQuestionEasyChatScreen(void);
+static void DoQuizSetAnswerEasyChatScreen(void);
+static void DoQuizSetQuestionEasyChatScreen(void);
 
-void DoQuizAnswerEasyChatScreen(void);
-void DoQuizQuestionEasyChatScreen(void);
-void DoQuizSetAnswerEasyChatScreen(void);
-void DoQuizSetQuestionEasyChatScreen(void);
-
-#define NUM_ALPHABET_ROWS 4
-
-enum
-{
-    FRAMEID_GENERAL_2x2,
-    FRAMEID_GENERAL_2x3,
-    FRAMEID_MAIL,
-    FRAMEID_COMBINE_TWO_WORDS,
-    FRAMEID_INTERVIEW_SHOW_PERSON,
-    FRAMEID_INTERVIEW,
-    FRAMEID_QUIZ_ANSWER,
-    FRAMEID_QUIZ_QUESTION,
-    FRAMEID_QUIZ_SET_QUESTION,
-};
-
-enum
-{
-    FOOTER_NORMAL,
-    FOOTER_QUIZ,
-    FOOTER_ANSWER,
-    NUM_FOOTER_TYPES,
-};
-
-enum
-{
-    WIN_TITLE,
-    WIN_MSG,
-    WIN_INPUT_SELECT,
-};
-
-enum
-{
+enum {
     PALTAG_TRIANGLE_CURSOR,
     PALTAG_RECTANGLE_CURSOR,
     PALTAG_MISC_UI,
     PALTAG_RS_INTERVIEW_FRAME,
 };
 
-enum
-{
+enum {
     GFXTAG_TRIANGLE_CURSOR,
     GFXTAG_RECTANGLE_CURSOR,
     GFXTAG_SCROLL_INDICATOR,
@@ -71,6 +244,7 @@ enum
 };
 
 // State values for sEasyChatScreen->inputState
+// Control which input handler to use in HandleEasyChatInput
 enum {
     INPUTSTATE_PHRASE,
     INPUTSTATE_MAIN_SCREEN_BUTTONS,
@@ -95,7 +269,23 @@ enum {
     MAINSTATE_WAIT_FADE_IN,
 };
 
+// IDs provided to PrintEasyChatStdMessage to print a standard message
+enum {
+    MSG_INSTRUCTIONS,
+    MSG_CONFIRM_DELETE,
+    MSG_CONFIRM_EXIT,
+    MSG_CONFIRM,
+    MSG_CREATE_QUIZ,
+    MSG_SELECT_ANSWER,
+    MSG_SONG_TOO_SHORT,
+    MSG_CANT_DELETE_LYRICS,
+    MSG_COMBINE_TWO_WORDS,
+    MSG_CANT_QUIT,
+};
+
 // IDs for supplementary Easy Chat functions
+// Returned by the input handler functions, and run
+// in the main task (MAINSTATE_RUN_FUNC)
 enum {
     ECFUNC_NONE,
     ECFUNC_REPRINT_PHRASE,
@@ -134,12 +324,88 @@ enum {
     ECFUNC_MSG_CANT_EXIT,
 };
 
-static const struct
+// IDs for InitLowerWindowText
+enum {
+    TEXT_GROUPS,
+    TEXT_ALPHABET,
+    TEXT_WORD_SELECT,
+};
+
+#define NUM_ALPHABET_ROWS    4
+#define NUM_GROUP_NAME_ROWS  4
+#define NUM_WORD_SELECT_ROWS 4
+#define NUM_BUTTON_ROWS      3
+
+#define NUM_ALPHABET_COLUMNS    14
+#define NUM_GROUP_NAME_COLUMNS  3
+#define NUM_WORD_SELECT_COLUMNS 3
+
+enum {
+    FRAMEID_GENERAL_2x2,
+    FRAMEID_GENERAL_2x3,
+    FRAMEID_MAIL,
+    FRAMEID_COMBINE_TWO_WORDS,
+    FRAMEID_INTERVIEW_SHOW_PERSON,
+    FRAMEID_INTERVIEW,
+    FRAMEID_QUIZ_ANSWER,
+    FRAMEID_QUIZ_QUESTION,
+    FRAMEID_QUIZ_SET_QUESTION,
+};
+
+// IDs for the footer row of buttons on the main screen
+enum {
+    FOOTER_NORMAL,
+    FOOTER_QUIZ,
+    FOOTER_ANSWER,
+    NUM_FOOTER_TYPES
+};
+
+enum {
+    INPUT_RIGHT,
+    INPUT_LEFT,
+    INPUT_UP,
+    INPUT_DOWN,
+    INPUT_START,
+    INPUT_SELECT,
+};
+
+// Types of animations for the lower window (keyboard/word select), given to InitLowerWindowAnim
+enum {
+    WINANIM_OPEN_KEYBOARD,
+    WINANIM_CLOSE_KEYBOARD,
+    WINANIM_OPEN_WORD_SELECT,
+    WINANIM_CLOSE_WORD_SELECT,
+    WINANIM_RETURN_TO_KEYBOARD,
+    WINANIM_KEYBOARD_SWITCH_OUT,
+    WINANIM_KEYBOARD_SWITCH_IN,
+};
+
+// Window IDs
+enum {
+    WIN_TITLE,
+    WIN_MSG,
+    WIN_INPUT_SELECT, // Word groups, word list, and keyboard
+};
+
+// Values for text frame tilemap
+#define FRAME_OFFSET_ORANGE 0x1000 // Orange frame, for phrase text
+#define FRAME_OFFSET_GREEN  0x4000 // Green frame, for keyboard/word select
+
+#define FRAME_TILE_TRANSPARENT     0x0
+#define FRAME_TILE_TOP_L_CORNER    0x1
+#define FRAME_TILE_TOP_EDGE        0x2
+#define FRAME_TILE_TOP_R_CORNER    0x3
+#define FRAME_TILE_L_EDGE          0x5
+#define FRAME_TILE_R_EDGE          0x7
+#define FRAME_TILE_BOTTOM_L_CORNER 0x9
+#define FRAME_TILE_BOTTOM_EDGE     0xA
+#define FRAME_TILE_BOTTOM_R_CORNER 0xB
+
+struct
 {
     u16 funcId;
     MainCallback callback;
-} sQuizLadyEasyChatScreens[] =
-{
+} static const sQuizLadyEasyChatScreens[] = {
     {
         .funcId = ECFUNC_QUIZ_ANSWER,
         .callback = DoQuizAnswerEasyChatScreen,
@@ -164,7 +430,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_PROFILE,
         .numColumns = 2,
         .numRows = 2,
-        .frameId = 0,
+        .frameId = FRAMEID_GENERAL_2x2,
         .fourFooterOptions = FALSE,
         .titleText = gText_Profile,
         .instructionsText1 = gText_CombineFourWordsOrPhrases,
@@ -176,7 +442,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_BATTLE_START,
         .numColumns = 3,
         .numRows = 2,
-        .frameId = 1,
+        .frameId = FRAMEID_GENERAL_2x3,
         .fourFooterOptions = FALSE,
         .titleText = gText_AtTheBattlesStart,
         .instructionsText1 = gText_CombineSixWordsAndMakeAMessage,
@@ -188,7 +454,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_BATTLE_WON,
         .numColumns = 3,
         .numRows = 2,
-        .frameId = 1,
+        .frameId = FRAMEID_GENERAL_2x3,
         .fourFooterOptions = FALSE,
         .titleText = gText_UponWinningABattle,
         .instructionsText1 = gText_CombineSixWordsAndMakeAMessage,
@@ -200,7 +466,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_BATTLE_LOST,
         .numColumns = 3,
         .numRows = 2,
-        .frameId = 1,
+        .frameId = FRAMEID_GENERAL_2x3,
         .fourFooterOptions = FALSE,
         .titleText = gText_UponLosingABattle,
         .instructionsText1 = gText_CombineSixWordsAndMakeAMessage,
@@ -212,7 +478,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_MAIL,
         .numColumns = 3,
         .numRows = 3,
-        .frameId = 2,
+        .frameId = FRAMEID_MAIL,
         .fourFooterOptions = FALSE,
         .titleText = NULL,
         .instructionsText1 = gText_CombineNineWordsOrPhrases,
@@ -224,7 +490,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_INTERVIEW,
         .numColumns = 2,
         .numRows = 2,
-        .frameId = 5,
+        .frameId = FRAMEID_INTERVIEW,
         .fourFooterOptions = FALSE,
         .titleText = gText_Interview,
         .instructionsText1 = gText_CombineFourWordsOrPhrases,
@@ -236,7 +502,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_BARD_SONG,
         .numColumns = 3,
         .numRows = 2,
-        .frameId = 1,
+        .frameId = FRAMEID_GENERAL_2x3,
         .fourFooterOptions = FALSE,
         .titleText = gText_TheBardsSong,
         .instructionsText1 = gText_ChangeJustOneWordOrPhrase,
@@ -248,7 +514,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_FAN_CLUB,
         .numColumns = 1,
         .numRows = 1,
-        .frameId = 4,
+        .frameId = FRAMEID_INTERVIEW_SHOW_PERSON,
         .fourFooterOptions = FALSE,
         .titleText = gText_Interview,
         .instructionsText1 = gText_FindWordsThatDescribeYour,
@@ -260,7 +526,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_TRENDY_PHRASE,
         .numColumns = 2,
         .numRows = 1,
-        .frameId = 3,
+        .frameId = FRAMEID_COMBINE_TWO_WORDS,
         .fourFooterOptions = FALSE,
         .titleText = gText_WhatsHipAndHappening,
         .instructionsText1 = gText_CombineTwoWordsOrPhrases,
@@ -272,7 +538,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_QUIZ_QUESTION,
         .numColumns = 3,
         .numRows = 3,
-        .frameId = 7,
+        .frameId = FRAMEID_QUIZ_QUESTION,
         .fourFooterOptions = TRUE,
         .titleText = NULL,
         .instructionsText1 = gText_AfterYouHaveReadTheQuiz,
@@ -284,7 +550,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_QUIZ_ANSWER,
         .numColumns = 1,
         .numRows = 1,
-        .frameId = 6,
+        .frameId = FRAMEID_QUIZ_ANSWER,
         .fourFooterOptions = TRUE,
         .titleText = gText_TheQuizAnswerIs,
         .instructionsText1 = gText_OutOfTheListedChoices,
@@ -296,7 +562,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_QUIZ_SET_QUESTION,
         .numColumns = 3,
         .numRows = 3,
-        .frameId = 8,
+        .frameId = FRAMEID_QUIZ_SET_QUESTION,
         .fourFooterOptions = TRUE,
         .titleText = NULL,
         .instructionsText1 = gText_CombineNineWordsOrPhrases,
@@ -308,7 +574,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_QUIZ_SET_ANSWER,
         .numColumns = 1,
         .numRows = 1,
-        .frameId = 6,
+        .frameId = FRAMEID_QUIZ_ANSWER,
         .fourFooterOptions = TRUE,
         .titleText = gText_TheQuizAnswerIs,
         .instructionsText1 = gText_PickAWordOrPhraseAnd,
@@ -320,7 +586,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_BARD_SONG,
         .numColumns = 3,
         .numRows = 2,
-        .frameId = 1,
+        .frameId = FRAMEID_GENERAL_2x3,
         .fourFooterOptions = FALSE,
         .titleText = gText_TheBardsSong,
         .instructionsText1 = gText_ChangeJustOneWordOrPhrase,
@@ -332,7 +598,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_APPRENTICE,
         .numColumns = 3,
         .numRows = 2,
-        .frameId = 1,
+        .frameId = FRAMEID_GENERAL_2x3,
         .fourFooterOptions = FALSE,
         .titleText = gText_ApprenticesPhrase,
         .instructionsText1 = gText_FindWordsWhichFit,
@@ -344,7 +610,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_GOOD_SAYING,
         .numColumns = 2,
         .numRows = 1,
-        .frameId = 3,
+        .frameId = FRAMEID_COMBINE_TWO_WORDS,
         .fourFooterOptions = FALSE,
         .titleText = gText_GoodSaying,
         .instructionsText1 = gText_CombineTwoWordsOrPhrases2,
@@ -356,7 +622,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_GABBY_AND_TY,
         .numColumns = 1,
         .numRows = 1,
-        .frameId = 4,
+        .frameId = FRAMEID_INTERVIEW_SHOW_PERSON,
         .fourFooterOptions = FALSE,
         .titleText = gText_Interview,
         .instructionsText1 = gText_FindWordsThatDescribeYour,
@@ -368,7 +634,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_BATTLE_TOWER_INTERVIEW,
         .numColumns = 1,
         .numRows = 1,
-        .frameId = 4,
+        .frameId = FRAMEID_INTERVIEW_SHOW_PERSON,
         .fourFooterOptions = FALSE,
         .titleText = gText_Interview,
         .instructionsText1 = gText_FindWordsThatDescribeYour,
@@ -380,7 +646,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_CONTEST_INTERVIEW,
         .numColumns = 1,
         .numRows = 1,
-        .frameId = 4,
+        .frameId = FRAMEID_INTERVIEW_SHOW_PERSON,
         .fourFooterOptions = FALSE,
         .titleText = gText_Interview,
         .instructionsText1 = gText_FindWordsThatDescribeYour,
@@ -392,7 +658,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_FAN_QUESTION,
         .numColumns = 1,
         .numRows = 1,
-        .frameId = 4,
+        .frameId = FRAMEID_INTERVIEW_SHOW_PERSON,
         .fourFooterOptions = FALSE,
         .titleText = gText_FansQuestion,
         .instructionsText1 = gText_FindWordsWhichFit,
@@ -404,7 +670,7 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
         .type = EASY_CHAT_TYPE_QUESTIONNAIRE,
         .numColumns = 2,
         .numRows = 2,
-        .frameId = 0,
+        .frameId = FRAMEID_GENERAL_2x2,
         .fourFooterOptions = FALSE,
         .titleText = gText_Questionnaire,
         .instructionsText1 = gText_CombineFourWordsOrPhrases,
@@ -416,31 +682,28 @@ static const struct EasyChatScreenTemplate sEasyChatScreenTemplates[] =
 
 static const u16 sMysteryGiftPhrase[NUM_QUESTIONNAIRE_WORDS] =
 {
-    0x143A, 0x1817, 0x2023, 0x200F,
+    EC_WORD_MYSTERY, EC_WORD_EVENT, EC_WORD_ANTICIPATION, EC_WORD_EXCITING,
 };
 
-// JP-only alternate questionnaire phrase. Its word IDs are deliberately retained byte-exact.
-static const u16 sMysteryGiftPhrase_JpAlternate[NUM_QUESTIONNAIRE_WORDS] =
+static const u16 sAlternateMysteryGiftPhrase[NUM_QUESTIONNAIRE_WORDS] =
 {
-    0x0A33, 0x140C, 0x143A, 0x0209,
+    EC_WORD_FRIEND, EC_WORD_FULL, EC_WORD_MYSTERY, EC_WORD_LINK,
 };
 
-static const u16 sBerryMasterWifePhrases[5][2] =
+static const u16 sBerryMasterWifePhrases[][2] =
 {
-    {0x1421, 0x0618},
-    {0x061F, 0x2204},
-    {0x1422, 0x0197},
-    {0x0415, 0x0198},
-    {0x281E, 0x2818},
+    [PHRASE_GREAT_BATTLE - 1]       = {EC_WORD_MUCH, EC_WORD_MATCH},
+    [PHRASE_CHALLENGE_CONTEST - 1]  = {EC_WORD_CHALLENGE, EC_WORD_CONTEST},
+    [PHRASE_OVERWHELMING_LATIAS - 1]= {EC_WORD_OVERWHELMING, EC_POKEMON(LATIAS)},
+    [PHRASE_COOL_LATIOS - 1]        = {EC_WORD_COOL, EC_POKEMON(LATIOS)},
+    [PHRASE_SUPER_HUSTLE - 1]       = {EC_WORD_OLD, EC_WORD_HASSLE},
 };
 
-static const u16 sTriangleCursor_Pal[16] =
-INCGFX_U16("graphics/easy_chat/triangle_cursor.png", ".gbapal");
+static const u16 sTriangleCursor_Pal[] = INCGFX_U16("graphics/easy_chat/triangle_cursor.png", ".gbapal");
 
 const u16 gEasyChatRectangleCursor_Pal[] = INCGFX_U16("graphics/easy_chat/rectangle_cursor.png", ".gbapal");
 
-static const u32 sTriangleCursor_Gfx[] =
-INCGFX_U32("graphics/easy_chat/triangle_cursor.png", ".4bpp");
+static const u32 sTriangleCursor_Gfx[] = INCGFX_U32("graphics/easy_chat/triangle_cursor.png", ".4bpp");
 
 // JP retains this unused palette between the Easy Chat cursor graphics.
 const u16 gEasyChatUnusedCursor_Pal[] = INCGFX_U16("graphics/easy_chat/unused_cursor.pal", ".gbapal");
@@ -486,7 +749,6 @@ static const u16 sText_Pal[] =
 
 static const struct EasyChatPhraseFrameDimensions sPhraseFrameDimensions[] =
 {
-    // JP text uses a distinct, byte-exact set of frame dimensions.
     [FRAMEID_GENERAL_2x2] = {
         .left = 6,
         .top = 4,
@@ -739,7 +1001,7 @@ static const struct SpriteTemplate sSpriteTemplate_TriangleCursor =
     .anims = gDummySpriteAnimTable,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = sub_0811E734,
+    .callback = SpriteCB_Cursor,
 };
 
 static const struct OamData sOamData_RectangleCursor = {
@@ -778,6 +1040,13 @@ static const union AnimCmd sAnim_RectangleCursor_OnLetter[] = {
     ANIMCMD_END,
 };
 
+enum {
+    RECTCURSOR_ANIM_ON_GROUP,
+    RECTCURSOR_ANIM_ON_BUTTON,
+    RECTCURSOR_ANIM_ON_OTHERS,
+    RECTCURSOR_ANIM_ON_LETTER,
+};
+
 static const union AnimCmd *const sAnims_RectangleCursor[] = {
     sAnim_RectangleCursor_OnGroup,
     sAnim_RectangleCursor_OnButton,
@@ -793,7 +1062,7 @@ static const struct SpriteTemplate sSpriteTemplate_RectangleCursor =
     .anims = sAnims_RectangleCursor,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = sub_0811E734,
+    .callback = SpriteCB_Cursor,
 };
 
 static const struct OamData sOamData_ModeWindow = {
@@ -838,6 +1107,14 @@ static const union AnimCmd sAnim_ModeWindow_ToHidden[] = {
 static const union AnimCmd sAnim_ModeWindow_Transition[] = {
     ANIMCMD_FRAME(64, 4),
     ANIMCMD_END,
+};
+
+enum {
+    MODEWINDOW_ANIM_HIDDEN,
+    MODEWINDOW_ANIM_TO_GROUP,
+    MODEWINDOW_ANIM_TO_ALPHABET,
+    MODEWINDOW_ANIM_TO_HIDDEN,
+    MODEWINDOW_ANIM_TRANSITION,
 };
 
 static const union AnimCmd *const sAnims_ModeWindow[] = {
@@ -957,6 +1234,7 @@ static const struct SpriteTemplate sSpriteTemplate_ScrollIndicator =
 
 #include "data/easy_chat/easy_chat_groups.h"
 #include "data/easy_chat/easy_chat_words_by_letter.h"
+
 const u8 gEasyChatGroupName_Pokemon[] = _("ポケモン");
 const u8 gEasyChatGroupName_Trainer[] = _("トレーナー");
 const u8 gEasyChatGroupName_Status[] = _("ステータス");
@@ -1012,3533 +1290,1389 @@ static const u16 sRestrictedWordSpecies[] =
     SPECIES_DEOXYS,
 };
 
-// Task/sprite data aliases matching the US easy_chat.c field names.
+// In addition to the task defines below, these two elements
+// have their indexes used explicitly because they are 4-byte
+// pointers, and occupy the next data element as well.
+// SetWordTaskArg/GetWordTaskArg use these defines to
+// read the pointer from the two elements
+#define TASKIDX_WORDS         2
+#define TASKIDX_EXIT_CALLBACK 4
+
 #define tState        data[0]
+#define tType         data[1]
+#define tWords        data[TASKIDX_WORDS] // Occupies 2 and 3
+#define tExitCallback data[TASKIDX_EXIT_CALLBACK] // Occupies 4 and 5
+#define tFuncId       data[6]
+#define tPersonType   data[7]
+
+#define sDelayTimer    data[0]
 #define sAnimateCursor data[1]
 
-__attribute__((naked)) void DoEasyChatScreen(u8 type, u16 *words, MainCallback exitCallback, u8 displayedPersonType)
+void DoEasyChatScreen(u8 type, u16 *words, MainCallback exitCallback, u8 displayedPersonType)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	mov sb, r2\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	bl ResetTasks\n\t"
-        "	ldr r0, _0811AABC\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _0811AAC0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r6, [r0, #0xa]\n\t"
-        "	strh r5, [r0, #0x16]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	mov r2, r8\n\t"
-        "	bl SetWordTaskArg\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	mov r2, sb\n\t"
-        "	bl SetWordTaskArg\n\t"
-        "	ldr r0, _0811AAC4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AABC: .4byte Task_InitEasyChatScreen + 1\n\t"
-        "_0811AAC0: .4byte gTasks\n\t"
-        "_0811AAC4: .4byte MainCallback_EasyChatScreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId;
+
+    ResetTasks();
+    taskId = CreateTask(Task_InitEasyChatScreen, 0);
+    gTasks[taskId].tType = type;
+    gTasks[taskId].tPersonType = displayedPersonType;
+    SetWordTaskArg(taskId, TASKIDX_WORDS, (u32)words);
+    SetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK, (u32)exitCallback);
+    SetMainCallback2(CB2_EasyChatScreen);
 }
 
-__attribute__((naked)) void MainCallback_EasyChatScreen(void)
+static void CB2_EasyChatScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    UpdatePaletteFade();
 }
 
-__attribute__((naked)) void VBlankCB_EasyChatScreen(void)
+static void VBlankCB_EasyChatScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    TransferPlttBuffer();
+    LoadOam();
+    ProcessSpriteCopyRequests();
 }
 
-void StartEasyChatScreen(u8 taskId, TaskFunc taskFunc)
+static void StartEasyChatScreen(u8 taskId, TaskFunc taskFunc)
 {
     gTasks[taskId].func = taskFunc;
     gTasks[taskId].tState = MAINSTATE_FADE_IN;
 }
 
-__attribute__((naked)) void Task_InitEasyChatScreen(u8 taskId)
+static void Task_InitEasyChatScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl IsOverworldLinkActive\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811AB2C\n\t"
-        "_0811AB1E:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl InitEasyChatScreen\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811AB1E\n\t"
-        "	b _0811AB3A\n\t"
-        "_0811AB2C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl InitEasyChatScreen\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811AB42\n\t"
-        "_0811AB3A:\n\t"
-        "	ldr r1, _0811AB48\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartEasyChatScreen\n\t"
-        "_0811AB42:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AB48: .4byte Task_EasyChatScreen + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!IsOverworldLinkActive())
+    {
+        while (InitEasyChatScreen(taskId));
+    }
+    else
+    {
+        if (InitEasyChatScreen(taskId) == TRUE)
+            return;
+    }
+    StartEasyChatScreen(taskId, Task_EasyChatScreen);
 }
 
-__attribute__((naked)) void Task_EasyChatScreen(u8 taskId)
+static void Task_EasyChatScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0811AB74\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0811AB68\n\t"
-        "	b _0811AC6C\n\t"
-        "_0811AB68:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811AB78\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AB74: .4byte gTasks + 0x8\n\t"
-        "_0811AB78: .4byte 0x0811AB7C\n\t"
-        "_0811AB7C: @ jump table\n\t"
-        "	.4byte _0811AB94 @ case 0\n\t"
-        "	.4byte _0811ABC0 @ case 1\n\t"
-        "	.4byte _0811AC1C @ case 2\n\t"
-        "	.4byte _0811AC24 @ case 3\n\t"
-        "	.4byte _0811AC3C @ case 4\n\t"
-        "	.4byte _0811AC5C @ case 5\n\t"
-        "_0811AB94:\n\t"
-        "	ldr r0, _0811ABBC\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r0, #5\n\t"
-        "	b _0811AC6A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ABBC: .4byte VBlankCB_EasyChatScreen + 1\n\t"
-        "_0811ABC0:\n\t"
-        "	bl HandleEasyChatInput\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsFuncIdForQuizLadyScreen\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811ABEE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r5]\n\t"
-        "	strh r4, [r5, #0xc]\n\t"
-        "	b _0811AC6C\n\t"
-        "_0811ABEE:\n\t"
-        "	cmp r4, #0x18\n\t"
-        "	bne _0811AC06\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	movs r0, #4\n\t"
-        "	b _0811AC6A\n\t"
-        "_0811AC06:\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _0811AC6C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StartEasyChatFunction\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _0811AC6A\n\t"
-        "_0811AC1C:\n\t"
-        "	bl RunEasyChatFunction\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	b _0811AC64\n\t"
-        "_0811AC24:\n\t"
-        "	ldr r0, _0811AC38\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811AC6C\n\t"
-        "	ldrh r0, [r5, #0xc]\n\t"
-        "	bl EnterQuizLadyScreen\n\t"
-        "	b _0811AC6C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AC38: .4byte gPaletteFade\n\t"
-        "_0811AC3C:\n\t"
-        "	ldr r0, _0811AC58\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811AC6C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl GetWordTaskArg\n\t"
-        "	bl ExitEasyChatScreen\n\t"
-        "	b _0811AC6C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AC58: .4byte gPaletteFade\n\t"
-        "_0811AC5C:\n\t"
-        "	ldr r0, _0811AC74\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "_0811AC64:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811AC6C\n\t"
-        "	movs r0, #1\n\t"
-        "_0811AC6A:\n\t"
-        "	strh r0, [r5]\n\t"
-        "_0811AC6C:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AC74: .4byte gPaletteFade\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 funcId;
+    s16 *data;
+
+    data = gTasks[taskId].data;
+    switch (tState)
+    {
+    case MAINSTATE_FADE_IN:
+        SetVBlankCallback(VBlankCB_EasyChatScreen);
+        BlendPalettes(PALETTES_ALL, 16, 0);
+        BeginNormalPaletteFade(PALETTES_ALL, -1, 16, 0, RGB_BLACK);
+        tState = MAINSTATE_WAIT_FADE_IN;
+        break;
+    case MAINSTATE_HANDLE_INPUT:
+        funcId = HandleEasyChatInput();
+        if (IsFuncIdForQuizLadyScreen(funcId))
+        {
+            // Fade to Quiz Lady screen
+            BeginNormalPaletteFade(PALETTES_ALL, -2, 0, 16, RGB_BLACK);
+            tState = MAINSTATE_TO_QUIZ_LADY;
+            tFuncId = funcId;
+        }
+        else if (funcId == ECFUNC_EXIT)
+        {
+            // Fade and exit Easy Chat
+            BeginNormalPaletteFade(PALETTES_ALL, -1, 0, 16, RGB_BLACK);
+            tState = MAINSTATE_EXIT;
+        }
+        else if (funcId != ECFUNC_NONE)
+        {
+            PlaySE(SE_SELECT);
+            StartEasyChatFunction(funcId);
+            tState++; // MAINSTATE_RUN_FUNC
+        }
+        break;
+    case MAINSTATE_RUN_FUNC:
+        if (!RunEasyChatFunction())
+            tState = MAINSTATE_HANDLE_INPUT;
+        break;
+    case MAINSTATE_TO_QUIZ_LADY:
+        if (!gPaletteFade.active)
+            EnterQuizLadyScreen(tFuncId);
+        break;
+    case MAINSTATE_EXIT:
+        if (!gPaletteFade.active)
+            ExitEasyChatScreen((MainCallback)GetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK));
+        break;
+    case MAINSTATE_WAIT_FADE_IN:
+        if (!gPaletteFade.active)
+            tState = MAINSTATE_HANDLE_INPUT;
+        break;
+    }
 }
 
-__attribute__((naked)) bool8 InitEasyChatScreen(u8 taskId)
+static bool8 InitEasyChatScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0811AC9C\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _0811AD0C\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811ACA0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AC9C: .4byte gTasks + 0x8\n\t"
-        "_0811ACA0: .4byte 0x0811ACA4\n\t"
-        "_0811ACA4: @ jump table\n\t"
-        "	.4byte _0811ACB8 @ case 0\n\t"
-        "	.4byte _0811ACCC @ case 1\n\t"
-        "	.4byte _0811ACD2 @ case 2\n\t"
-        "	.4byte _0811ACE8 @ case 3\n\t"
-        "	.4byte _0811AD00 @ case 4\n\t"
-        "_0811ACB8:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	b _0811AD10\n\t"
-        "_0811ACCC:\n\t"
-        "	bl InitEasyChatScreenWordData\n\t"
-        "	b _0811ACEC\n\t"
-        "_0811ACD2:\n\t"
-        "	ldrb r4, [r6, #2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetWordTaskArg\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldrb r2, [r6, #0xe]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl InitEasyChatScreenStruct\n\t"
-        "	b _0811ACEC\n\t"
-        "_0811ACE8:\n\t"
-        "	bl InitEasyChatScreenControl\n\t"
-        "_0811ACEC:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811AD10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl GetWordTaskArg\n\t"
-        "	bl ExitEasyChatScreen\n\t"
-        "	b _0811AD10\n\t"
-        "_0811AD00:\n\t"
-        "	bl LoadEasyChatScreen\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811AD10\n\t"
-        "	b _0811AD16\n\t"
-        "_0811AD0C:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811AD18\n\t"
-        "_0811AD10:\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6]\n\t"
-        "_0811AD16:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811AD18:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data;
+
+    data = gTasks[taskId].data;
+    switch (tState)
+    {
+    case 0:
+        SetVBlankCallback(NULL);
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        ResetPaletteFade();
+        break;
+    case 1:
+        if (!InitEasyChatScreenWordData())
+        {
+            // Alloc failed, exit
+            ExitEasyChatScreen((MainCallback)GetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK));
+        }
+        break;
+    case 2:
+        if (!InitEasyChatScreenStruct(tType, (u16 *)GetWordTaskArg(taskId, TASKIDX_WORDS), tPersonType))
+        {
+            // Alloc failed, exit
+            ExitEasyChatScreen((MainCallback)GetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK));
+        }
+        break;
+    case 3:
+        if (!InitEasyChatScreenControl())
+        {
+            // Alloc failed, exit
+            ExitEasyChatScreen((MainCallback)GetWordTaskArg(taskId, TASKIDX_EXIT_CALLBACK));
+        }
+        break;
+    case 4:
+        if (LoadEasyChatScreen())
+        {
+            return TRUE;
+        }
+        break;
+    default:
+        return FALSE;
+    }
+    tState++;
+    return TRUE;
 }
 
-__attribute__((naked)) void ExitEasyChatScreen(MainCallback callback)
+static void ExitEasyChatScreen(MainCallback callback)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl sub_0811C9FC\n\t"
-        "	bl FreeEasyChatScreenStruct\n\t"
-        "	bl sub_0811F814\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    FreeEasyChatScreenControl();
+    FreeEasyChatScreenStruct();
+    FreeEasyChatScreenWordData();
+    FreeAllWindowBuffers();
+    SetMainCallback2(callback);
 }
 
-__attribute__((naked)) void ShowEasyChatScreen(void)
+void ShowEasyChatScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r5, #3\n\t"
-        "	ldr r0, _0811AD58\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	bls _0811AD4E\n\t"
-        "	b _0811B024\n\t"
-        "_0811AD4E:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811AD5C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AD58: .4byte gSpecialVar_0x8004\n\t"
-        "_0811AD5C: .4byte 0x0811AD60\n\t"
-        "_0811AD60: @ jump table\n\t"
-        "	.4byte _0811ADB4 @ case 0\n\t"
-        "	.4byte _0811ADC8 @ case 1\n\t"
-        "	.4byte _0811ADDC @ case 2\n\t"
-        "	.4byte _0811ADF0 @ case 3\n\t"
-        "	.4byte _0811AE04 @ case 4\n\t"
-        "	.4byte _0811AE54 @ case 5\n\t"
-        "	.4byte _0811AE28 @ case 6\n\t"
-        "	.4byte _0811AE80 @ case 7\n\t"
-        "	.4byte _0811AEB4 @ case 8\n\t"
-        "	.4byte _0811AED8 @ case 9\n\t"
-        "	.4byte _0811AF04 @ case 10\n\t"
-        "	.4byte _0811AF24 @ case 11\n\t"
-        "	.4byte _0811AF58 @ case 12\n\t"
-        "	.4byte _0811AF7C @ case 13\n\t"
-        "	.4byte _0811AF8C @ case 14\n\t"
-        "	.4byte _0811AFC0 @ case 15\n\t"
-        "	.4byte _0811B024 @ case 16\n\t"
-        "	.4byte _0811AFD4 @ case 17\n\t"
-        "	.4byte _0811AFE8 @ case 18\n\t"
-        "	.4byte _0811AFFC @ case 19\n\t"
-        "	.4byte _0811B00C @ case 20\n\t"
-        "_0811ADB4:\n\t"
-        "	ldr r0, _0811ADC0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811ADC4\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ADC0: .4byte gSaveBlock1Ptr\n\t"
-        "_0811ADC4: .4byte 0x00002BB0\n\t"
-        "_0811ADC8:\n\t"
-        "	ldr r0, _0811ADD4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0811ADD8\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ADD4: .4byte gSaveBlock1Ptr\n\t"
-        "_0811ADD8: .4byte 0x00002BBC\n\t"
-        "_0811ADDC:\n\t"
-        "	ldr r0, _0811ADE8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0811ADEC\n\t"
-        "	adds r4, r0, r3\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ADE8: .4byte gSaveBlock1Ptr\n\t"
-        "_0811ADEC: .4byte 0x00002BC8\n\t"
-        "_0811ADF0:\n\t"
-        "	ldr r0, _0811ADFC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811AE00\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ADFC: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AE00: .4byte 0x00002BD4\n\t"
-        "_0811AE04:\n\t"
-        "	ldr r2, _0811AE1C\n\t"
-        "	ldr r0, _0811AE20\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r3, _0811AE24\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AE1C: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AE20: .4byte gSpecialVar_0x8005\n\t"
-        "_0811AE24: .4byte 0x00002BE0\n\t"
-        "_0811AE28:\n\t"
-        "	ldr r0, _0811AE48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0811AE4C\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldr r3, _0811AE50\n\t"
-        "	adds r2, r0, r3\n\t"
-        "	movs r3, #5\n\t"
-        "_0811AE36:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	strh r0, [r2, #0xc]\n\t"
-        "	adds r2, #2\n\t"
-        "	subs r3, #1\n\t"
-        "	cmp r3, #0\n\t"
-        "	bge _0811AE36\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AE48: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AE4C: .4byte 0x00002E36\n\t"
-        "_0811AE50: .4byte 0x00002E2A\n\t"
-        "_0811AE54:\n\t"
-        "	ldr r2, _0811AE70\n\t"
-        "	ldr r0, _0811AE74\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0811AE78\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r0, _0811AE7C\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AE70: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AE74: .4byte gSpecialVar_0x8005\n\t"
-        "_0811AE78: .4byte 0x000027D0\n\t"
-        "_0811AE7C: .4byte gSpecialVar_0x8006\n\t"
-        "_0811AE80:\n\t"
-        "	ldr r2, _0811AEA4\n\t"
-        "	ldr r0, _0811AEA8\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r3, _0811AEAC\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0811AEB0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r5, #1\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AEA4: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AEA8: .4byte gSpecialVar_0x8005\n\t"
-        "_0811AEAC: .4byte 0x000027CC\n\t"
-        "_0811AEB0: .4byte gSpecialVar_0x8006\n\t"
-        "_0811AEB4:\n\t"
-        "	ldr r2, _0811AECC\n\t"
-        "	ldr r0, _0811AED0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0811AED4\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r5, #0\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AECC: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AED0: .4byte gSpecialVar_0x8005\n\t"
-        "_0811AED4: .4byte 0x000027CE\n\t"
-        "_0811AED8:\n\t"
-        "	ldr r4, _0811AEF4\n\t"
-        "	ldr r1, _0811AEF8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _0811AEFC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r3, _0811AF00\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AEF4: .4byte gStringVar3\n\t"
-        "_0811AEF8: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AEFC: .4byte 0x00002E6C\n\t"
-        "_0811AF00: .4byte 0x00002E6E\n\t"
-        "_0811AF04:\n\t"
-        "	ldr r0, _0811AF18\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811AF1C\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r2, _0811AF20\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	movs r5, #1\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AF18: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AF1C: .4byte 0x00002BAA\n\t"
-        "_0811AF20: .4byte 0x0000FFFF\n\t"
-        "_0811AF24:\n\t"
-        "	ldr r2, _0811AF48\n\t"
-        "	ldr r0, _0811AF4C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r3, _0811AF50\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0811AF54\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AF48: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AF4C: .4byte gSpecialVar_0x8005\n\t"
-        "_0811AF50: .4byte 0x000027CC\n\t"
-        "_0811AF54: .4byte gSpecialVar_0x8006\n\t"
-        "_0811AF58:\n\t"
-        "	ldr r2, _0811AF70\n\t"
-        "	ldr r0, _0811AF74\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0811AF78\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r5, #1\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AF70: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AF74: .4byte gSpecialVar_0x8005\n\t"
-        "_0811AF78: .4byte 0x000027E4\n\t"
-        "_0811AF7C:\n\t"
-        "	ldr r4, _0811AF88\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl InitializeEasyChatWordArray\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AF88: .4byte gStringVar3\n\t"
-        "_0811AF8C:\n\t"
-        "	ldr r2, _0811AFB0\n\t"
-        "	ldr r0, _0811AFB4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r3, _0811AFB8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r4, #0x14\n\t"
-        "	ldr r2, _0811AFBC\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "	movs r5, #2\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AFB0: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AFB4: .4byte gSpecialVar_0x8005\n\t"
-        "_0811AFB8: .4byte 0x000027CC\n\t"
-        "_0811AFBC: .4byte 0x0000FFFF\n\t"
-        "_0811AFC0:\n\t"
-        "	ldr r0, _0811AFCC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0811AFD0\n\t"
-        "	adds r4, r0, r3\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AFCC: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AFD0: .4byte 0x00003B6E\n\t"
-        "_0811AFD4:\n\t"
-        "	ldr r0, _0811AFE0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811AFE4\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AFE0: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AFE4: .4byte 0x00003B5A\n\t"
-        "_0811AFE8:\n\t"
-        "	ldr r0, _0811AFF4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0811AFF8\n\t"
-        "	adds r4, r0, r2\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811AFF4: .4byte gSaveBlock1Ptr\n\t"
-        "_0811AFF8: .4byte 0x00003B6C\n\t"
-        "_0811AFFC:\n\t"
-        "	ldr r0, _0811B008\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0x82\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r4, r0, r3\n\t"
-        "	b _0811B012\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B008: .4byte gSaveBlock2Ptr\n\t"
-        "_0811B00C:\n\t"
-        "	bl GetQuestionnaireWordsPtr\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_0811B012:\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r0, _0811B02C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0811B030\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl DoEasyChatScreen\n\t"
-        "_0811B024:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B02C: .4byte gSpecialVar_0x8004\n\t"
-        "_0811B030: .4byte CB2_ReturnToFieldContinueScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    u16 *words;
+    struct MauvilleManBard *bard;
+    u8 displayedPersonType = EASY_CHAT_PERSON_DISPLAY_NONE;
+    switch (gSpecialVar_0x8004)
+    {
+    case EASY_CHAT_TYPE_PROFILE:
+        words = gSaveBlock1Ptr->easyChatProfile;
+        break;
+    case EASY_CHAT_TYPE_BATTLE_START:
+        words = gSaveBlock1Ptr->easyChatBattleStart;
+        break;
+    case EASY_CHAT_TYPE_BATTLE_WON:
+        words = gSaveBlock1Ptr->easyChatBattleWon;
+        break;
+    case EASY_CHAT_TYPE_BATTLE_LOST:
+        words = gSaveBlock1Ptr->easyChatBattleLost;
+        break;
+    case EASY_CHAT_TYPE_MAIL:
+        words = gSaveBlock1Ptr->mail[gSpecialVar_0x8005].words;
+        break;
+    case EASY_CHAT_TYPE_BARD_SONG:
+        bard = &gSaveBlock1Ptr->oldMan.bard;
+        for (i = 0; i < NUM_BARD_SONG_WORDS; i ++)
+            bard->newSongLyrics[i] = bard->songLyrics[i];
+
+        words = bard->newSongLyrics;
+        break;
+    case EASY_CHAT_TYPE_INTERVIEW:
+        words = gSaveBlock1Ptr->tvShows[gSpecialVar_0x8005].bravoTrainer.words;
+        displayedPersonType = gSpecialVar_0x8006;
+        break;
+    case EASY_CHAT_TYPE_FAN_CLUB:
+        words = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8005].fanclubOpinions.words[gSpecialVar_0x8006];
+        displayedPersonType = EASY_CHAT_PERSON_REPORTER_FEMALE;
+        break;
+    case EASY_CHAT_TYPE_DUMMY_SHOW:
+        words = gSaveBlock1Ptr->tvShows[gSpecialVar_0x8005].dummy.words;
+        displayedPersonType = EASY_CHAT_PERSON_REPORTER_MALE;
+        break;
+    case EASY_CHAT_TYPE_TRENDY_PHRASE:
+        words = (u16 *)gStringVar3;
+        words[0] = gSaveBlock1Ptr->dewfordTrends[0].words[0];
+        words[1] = gSaveBlock1Ptr->dewfordTrends[0].words[1];
+        break;
+    case EASY_CHAT_TYPE_GABBY_AND_TY:
+        words = gSaveBlock1Ptr->gabbyAndTyData.quote;
+        *words = EC_EMPTY_WORD;
+        displayedPersonType = EASY_CHAT_PERSON_REPORTER_FEMALE;
+        break;
+    case EASY_CHAT_TYPE_CONTEST_INTERVIEW:
+        words = &gSaveBlock1Ptr->tvShows[gSpecialVar_0x8005].bravoTrainer.words[gSpecialVar_0x8006];
+        displayedPersonType = EASY_CHAT_PERSON_REPORTER_MALE;
+        break;
+    case EASY_CHAT_TYPE_BATTLE_TOWER_INTERVIEW:
+        words = gSaveBlock1Ptr->tvShows[gSpecialVar_0x8005].bravoTrainerTower.words;
+        displayedPersonType = EASY_CHAT_PERSON_REPORTER_FEMALE;
+        break;
+    case EASY_CHAT_TYPE_GOOD_SAYING:
+        words = (u16 *)gStringVar3;
+        InitializeEasyChatWordArray(words, 2);
+        break;
+    case EASY_CHAT_TYPE_FAN_QUESTION:
+        words = gSaveBlock1Ptr->tvShows[gSpecialVar_0x8005].fanClubSpecial.words;
+        words[0] = EC_EMPTY_WORD;
+        displayedPersonType = EASY_CHAT_PERSON_BOY;
+        break;
+    case EASY_CHAT_TYPE_QUIZ_ANSWER:
+        words = &gSaveBlock1Ptr->lilycoveLady.quiz.playerAnswer;
+        break;
+    case EASY_CHAT_TYPE_QUIZ_QUESTION:
+        return;
+    case EASY_CHAT_TYPE_QUIZ_SET_QUESTION:
+        words = gSaveBlock1Ptr->lilycoveLady.quiz.question;
+        break;
+    case EASY_CHAT_TYPE_QUIZ_SET_ANSWER:
+        words = &gSaveBlock1Ptr->lilycoveLady.quiz.correctAnswer;
+        break;
+    case EASY_CHAT_TYPE_APPRENTICE:
+        words = gSaveBlock2Ptr->apprentices[0].speechWon;
+        break;
+    case EASY_CHAT_TYPE_QUESTIONNAIRE:
+        words = GetQuestionnaireWordsPtr();
+        break;
+    default:
+        return;
+    }
+
+    CleanupOverworldWindowsAndTilemaps();
+    DoEasyChatScreen(gSpecialVar_0x8004, words, CB2_ReturnToFieldContinueScript, displayedPersonType);
 }
 
-__attribute__((naked)) void CB2_QuizLadyQuestion(void)
+static void CB2_QuizLadyQuestion(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	ldr r0, _0811B050\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B054\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811B05E\n\t"
-        "	b _0811B090\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B050: .4byte gMain\n\t"
-        "_0811B054:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	b _0811B090\n\t"
-        "_0811B05E:\n\t"
-        "	ldr r0, _0811B080\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B09E\n\t"
-        "	ldr r0, _0811B084\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811B088\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0811B08C\n\t"
-        "	strh r1, [r0, #0x16]\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	bl DoQuizQuestionEasyChatScreen\n\t"
-        "	b _0811B09E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B080: .4byte gPaletteFade\n\t"
-        "_0811B084: .4byte gSaveBlock1Ptr\n\t"
-        "_0811B088: .4byte 0x00003B58\n\t"
-        "_0811B08C: .4byte 0x0000FFFF\n\t"
-        "_0811B090:\n\t"
-        "	ldr r1, _0811B0A4\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0811B09E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B0A4: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
+    LilycoveLady *lilycoveLady;
+
+    UpdatePaletteFade();
+    switch (gMain.state)
+    {
+    case 0:
+        FadeScreen(FADE_TO_BLACK, 0);
+        break;
+    case 1:
+        if (!gPaletteFade.active)
+        {
+            lilycoveLady = &gSaveBlock1Ptr->lilycoveLady;
+            lilycoveLady->quiz.playerAnswer = EC_EMPTY_WORD;
+            CleanupOverworldWindowsAndTilemaps();
+            DoQuizQuestionEasyChatScreen();
+        }
+        return;
+    }
+    gMain.state ++;
 }
 
-__attribute__((naked)) void QuizLadyShowQuizQuestion(void)
+void QuizLadyShowQuizQuestion(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811B0B4\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B0B4: .4byte CB2_QuizLadyQuestion + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetMainCallback2(CB2_QuizLadyQuestion);
 }
 
-__attribute__((naked)) int GetQuizLadyScreenByFuncId(u16 funcId)
+static int GetQuizLadyScreenByFuncId(u16 funcId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	ldr r1, _0811B0D8\n\t"
-        "_0811B0C2:\n\t"
-        "	ldrh r3, [r1]\n\t"
-        "	cmp r2, r3\n\t"
-        "	beq _0811B0D4\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _0811B0C2\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_0811B0D4:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B0D8: .4byte sQuizLadyEasyChatScreens\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+
+    for (i = 0; i < ARRAY_COUNT(sQuizLadyEasyChatScreens); i ++)
+    {
+        if (funcId == sQuizLadyEasyChatScreens[i].funcId)
+            return i;
+    }
+    return -1;
 }
 
-__attribute__((naked)) bool32 IsFuncIdForQuizLadyScreen(u16 funcId)
+static bool32 IsFuncIdForQuizLadyScreen(u16 funcId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetQuizLadyScreenByFuncId\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mvns r1, r1\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    return GetQuizLadyScreenByFuncId(funcId) == -1 ? FALSE : TRUE;
 }
 
-__attribute__((naked)) void EnterQuizLadyScreen(u16 funcId)
+static void EnterQuizLadyScreen(u16 funcId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetQuizLadyScreenByFuncId\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl ResetTasks\n\t"
-        "	ldr r0, _0811B118\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl ExitEasyChatScreen\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B118: .4byte sQuizLadyEasyChatScreens\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+
+    i = GetQuizLadyScreenByFuncId(funcId);
+    ResetTasks();
+    ExitEasyChatScreen(sQuizLadyEasyChatScreens[i].callback);
 }
 
-__attribute__((naked)) void DoQuizAnswerEasyChatScreen(void)
+static void DoQuizAnswerEasyChatScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811B134\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0811B138\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _0811B13C\n\t"
-        "	movs r0, #0xf\n\t"
-        "	movs r3, #3\n\t"
-        "	bl DoEasyChatScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B134: .4byte gSaveBlock1Ptr\n\t"
-        "_0811B138: .4byte 0x00003B6E\n\t"
-        "_0811B13C: .4byte CB2_ReturnToFieldContinueScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    DoEasyChatScreen(
+        EASY_CHAT_TYPE_QUIZ_ANSWER,
+        &gSaveBlock1Ptr->lilycoveLady.quiz.playerAnswer,
+        CB2_ReturnToFieldContinueScript,
+        EASY_CHAT_PERSON_DISPLAY_NONE);
 }
 
-__attribute__((naked)) void DoQuizQuestionEasyChatScreen(void)
+static void DoQuizQuestionEasyChatScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811B158\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0811B15C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _0811B160\n\t"
-        "	movs r0, #0x10\n\t"
-        "	movs r3, #3\n\t"
-        "	bl DoEasyChatScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B158: .4byte gSaveBlock1Ptr\n\t"
-        "_0811B15C: .4byte 0x00003B5A\n\t"
-        "_0811B160: .4byte CB2_ReturnToFieldContinueScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    DoEasyChatScreen(EASY_CHAT_TYPE_QUIZ_QUESTION,
+        gSaveBlock1Ptr->lilycoveLady.quiz.question,
+        CB2_ReturnToFieldContinueScript,
+        EASY_CHAT_PERSON_DISPLAY_NONE);
 }
 
-__attribute__((naked)) void DoQuizSetAnswerEasyChatScreen(void)
+static void DoQuizSetAnswerEasyChatScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811B17C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0811B180\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _0811B184\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r3, #3\n\t"
-        "	bl DoEasyChatScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B17C: .4byte gSaveBlock1Ptr\n\t"
-        "_0811B180: .4byte 0x00003B6C\n\t"
-        "_0811B184: .4byte CB2_ReturnToFieldContinueScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    DoEasyChatScreen(EASY_CHAT_TYPE_QUIZ_SET_ANSWER,
+        &gSaveBlock1Ptr->lilycoveLady.quiz.correctAnswer,
+        CB2_ReturnToFieldContinueScript,
+        EASY_CHAT_PERSON_DISPLAY_NONE);
 }
 
-__attribute__((naked)) void DoQuizSetQuestionEasyChatScreen(void)
+static void DoQuizSetQuestionEasyChatScreen(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811B1A0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0811B1A4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _0811B1A8\n\t"
-        "	movs r0, #0x11\n\t"
-        "	movs r3, #3\n\t"
-        "	bl DoEasyChatScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B1A0: .4byte gSaveBlock1Ptr\n\t"
-        "_0811B1A4: .4byte 0x00003B5A\n\t"
-        "_0811B1A8: .4byte CB2_ReturnToFieldContinueScript + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    DoEasyChatScreen(EASY_CHAT_TYPE_QUIZ_SET_QUESTION,
+        gSaveBlock1Ptr->lilycoveLady.quiz.question,
+        CB2_ReturnToFieldContinueScript,
+        EASY_CHAT_PERSON_DISPLAY_NONE);
 }
 
-__attribute__((naked)) bool8 InitEasyChatScreenStruct(u8 type, u16 *words, u8 displayedPersonType)
+static bool8 InitEasyChatScreenStruct(u8 type, u16 *words, u8 displayedPersonType)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	mov r8, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	ldr r4, _0811B1D0\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B1D4\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811B2BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B1D0: .4byte sEasyChatScreen\n\t"
-        "_0811B1D4:\n\t"
-        "	movs r7, #0\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [r0, #0x38]\n\t"
-        "	strb r7, [r0, #5]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r7, [r0, #6]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r7, [r0, #9]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r6, [r0, #0x12]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r7, [r0, #0x13]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetEachChatScreenTemplateId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r5, #0x10\n\t"
-        "	bne _0811B216\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x14\n\t"
-        "	bl sub_0811C5F4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x14\n\t"
-        "	str r1, [r0, #0x34]\n\t"
-        "	movs r1, #7\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	b _0811B22E\n\t"
-        "_0811B216:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r7, [r0, #4]\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r1, _0811B26C\n\t"
-        "	lsls r2, r6, #1\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r3, #0x34]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "_0811B22E:\n\t"
-        "	ldr r3, _0811B270\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r1, _0811B26C\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	strb r1, [r2, #2]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r2, [r0, #2]\n\t"
-        "	ldrb r1, [r0, #3]\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	muls r4, r1, r4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	strb r6, [r0, #1]\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B274\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x3c\n\t"
-        "	ldrb r2, [r0, #7]\n\t"
-        "	mov r0, r8\n\t"
-        "	bl CpuSet\n\t"
-        "	b _0811B2A4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B26C: .4byte sEasyChatScreenTemplates\n\t"
-        "_0811B270: .4byte sEasyChatScreen\n\t"
-        "_0811B274:\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bge _0811B29C\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	ldr r1, _0811B2C8\n\t"
-        "	adds r5, r1, #0\n\t"
-        "_0811B284:\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x3c\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	orrs r0, r5\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r4, #1\n\t"
-        "	ldrb r2, [r2, #7]\n\t"
-        "	cmp r4, r2\n\t"
-        "	blt _0811B284\n\t"
-        "_0811B29C:\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x3c\n\t"
-        "	str r0, [r1, #0x38]\n\t"
-        "_0811B2A4:\n\t"
-        "	bl sub_0811F908\n\t"
-        "	ldr r1, _0811B2CC\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	subs r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4, #0xd]\n\t"
-        "	movs r0, #1\n\t"
-        "_0811B2BE:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B2C8: .4byte 0x0000FFFF\n\t"
-        "_0811B2CC: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 templateId;
+    int i;
+
+    sEasyChatScreen = Alloc(sizeof(*sEasyChatScreen));
+    if (sEasyChatScreen == NULL)
+        return FALSE;
+
+    sEasyChatScreen->type = type;
+    sEasyChatScreen->savedPhrase = words;
+    sEasyChatScreen->mainCursorColumn = 0;
+    sEasyChatScreen->mainCursorRow = 0;
+    sEasyChatScreen->inAlphabetMode = FALSE;
+    sEasyChatScreen->displayedPersonType = displayedPersonType;
+    sEasyChatScreen->restrictWordLength = 0;
+    templateId = GetEachChatScreenTemplateId(type);
+    if (type == EASY_CHAT_TYPE_QUIZ_QUESTION)
+    {
+        GetQuizTitle(sEasyChatScreen->quizTitle);
+        sEasyChatScreen->titleText = sEasyChatScreen->quizTitle;
+        sEasyChatScreen->inputState = INPUTSTATE_QUIZ_QUESTION;
+    }
+    else
+    {
+        sEasyChatScreen->inputState = INPUTSTATE_PHRASE;
+        sEasyChatScreen->titleText = sEasyChatScreenTemplates[templateId].titleText;
+    }
+
+    sEasyChatScreen->numColumns = sEasyChatScreenTemplates[templateId].numColumns;
+    sEasyChatScreen->numRows = sEasyChatScreenTemplates[templateId].numRows;
+    sEasyChatScreen->maxWords = sEasyChatScreen->numColumns * sEasyChatScreen->numRows;
+    sEasyChatScreen->templateId = templateId;
+
+    if (words != NULL)
+    {
+        // Phrase starts with words filled in, copy to current phrase
+        CpuCopy16(words, sEasyChatScreen->currentPhrase, sEasyChatScreen->maxWords * sizeof(u16));
+    }
+    else
+    {
+        // Phrase starts with no words, fill with empty words and save
+        for (i = 0; i < sEasyChatScreen->maxWords; i ++)
+            sEasyChatScreen->currentPhrase[i] = EC_EMPTY_WORD;
+
+        sEasyChatScreen->savedPhrase = sEasyChatScreen->currentPhrase;
+    }
+
+    sEasyChatScreen->keyboardLastRow = (GetNumUnlockedEasyChatGroups() - 1) / NUM_GROUP_NAME_COLUMNS + 1;
+    return TRUE;
 }
 
-__attribute__((naked)) void FreeEasyChatScreenStruct(void)
+static void FreeEasyChatScreenStruct(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811B2E8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B2E2\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_0811B2E2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B2E8: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    TRY_FREE_AND_SET_NULL(sEasyChatScreen);
 }
 
-
-__attribute__((naked)) u16 HandleEasyChatInput(void)
+static u16 HandleEasyChatInput(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811B304\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bhi _0811B37E\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811B308\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B304: .4byte sEasyChatScreen\n\t"
-        "_0811B308: .4byte 0x0811B30C\n\t"
-        "_0811B30C: @ jump table\n\t"
-        "	.4byte _0811B338 @ case 0\n\t"
-        "	.4byte _0811B33E @ case 1\n\t"
-        "	.4byte _0811B344 @ case 2\n\t"
-        "	.4byte _0811B34A @ case 3\n\t"
-        "	.4byte _0811B350 @ case 4\n\t"
-        "	.4byte _0811B356 @ case 5\n\t"
-        "	.4byte _0811B35C @ case 6\n\t"
-        "	.4byte _0811B362 @ case 7\n\t"
-        "	.4byte _0811B368 @ case 8\n\t"
-        "	.4byte _0811B36E @ case 9\n\t"
-        "	.4byte _0811B374 @ case 10\n\t"
-        "_0811B338:\n\t"
-        "	bl sub_0811B384\n\t"
-        "	b _0811B378\n\t"
-        "_0811B33E:\n\t"
-        "	bl sub_0811B4D4\n\t"
-        "	b _0811B378\n\t"
-        "_0811B344:\n\t"
-        "	bl HandleEasyChatInput_Keyboard\n\t"
-        "	b _0811B378\n\t"
-        "_0811B34A:\n\t"
-        "	bl HandleEasyChatInput_WordSelect\n\t"
-        "	b _0811B378\n\t"
-        "_0811B350:\n\t"
-        "	bl HandleEasyChatInput_ExitPrompt\n\t"
-        "	b _0811B378\n\t"
-        "_0811B356:\n\t"
-        "	bl HandleEasyChatInput_DeleteAllYesNo\n\t"
-        "	b _0811B378\n\t"
-        "_0811B35C:\n\t"
-        "	bl HandleEasyChatInput_ConfirmWordsYesNo\n\t"
-        "	b _0811B378\n\t"
-        "_0811B362:\n\t"
-        "	bl HandleEasyChatInput_QuizQuestion\n\t"
-        "	b _0811B378\n\t"
-        "_0811B368:\n\t"
-        "	bl HandleEasyChatInput_WaitForMsg\n\t"
-        "	b _0811B378\n\t"
-        "_0811B36E:\n\t"
-        "	bl HandleEasyChatInput_StartConfirmLyrics\n\t"
-        "	b _0811B378\n\t"
-        "_0811B374:\n\t"
-        "	bl HandleEasyChatInput_ConfirmLyricsYesNo\n\t"
-        "_0811B378:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _0811B380\n\t"
-        "_0811B37E:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811B380:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sEasyChatScreen->inputState)
+    {
+    case INPUTSTATE_PHRASE:
+        return HandleEasyChatInput_Phrase();
+    case INPUTSTATE_MAIN_SCREEN_BUTTONS:
+        return HandleEasyChatInput_MainScreenButtons();
+    case INPUTSTATE_KEYBOARD:
+        return HandleEasyChatInput_Keyboard();
+    case INPUTSTATE_WORD_SELECT:
+        return HandleEasyChatInput_WordSelect();
+    case INPUTSTATE_EXIT_PROMPT:
+        return HandleEasyChatInput_ExitPrompt();
+    case INPUTSTATE_DELETE_ALL_YES_NO:
+        return HandleEasyChatInput_DeleteAllYesNo();
+    case INPUTSTATE_CONFIRM_WORDS_YES_NO:
+        return HandleEasyChatInput_ConfirmWordsYesNo();
+    case INPUTSTATE_QUIZ_QUESTION:
+        return HandleEasyChatInput_QuizQuestion();
+    case INPUTSTATE_WAIT_FOR_MSG:
+        return HandleEasyChatInput_WaitForMsg();
+    case INPUTSTATE_START_CONFIRM_LYRICS:
+        return HandleEasyChatInput_StartConfirmLyrics();
+    case INPUTSTATE_CONFIRM_LYRICS_YES_NO:
+        return HandleEasyChatInput_ConfirmLyricsYesNo();
+    }
+    return ECFUNC_NONE;
 }
 
-__attribute__((naked)) void sub_0811B384(void)
+static u16 HandleEasyChatInput_Phrase(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _0811B3B0\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B3D4\n\t"
-        "	bl sub_0811C79C\n\t"
-        "	ldr r1, _0811B3B4\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r3, #4]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r2, [r0, #0xa]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r2, [r0, #0xb]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r2, [r0, #0xc]\n\t"
-        "	movs r0, #9\n\t"
-        "	b _0811B4CE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B3B0: .4byte gMain\n\t"
-        "_0811B3B4: .4byte sEasyChatScreen\n\t"
-        "_0811B3B8:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B484\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B474\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B464\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811B4CE\n\t"
-        "_0811B3D4:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B494\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B49A\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B3B8\n\t"
-        "	ldr r2, _0811B45C\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	subs r0, #1\n\t"
-        "_0811B3F4:\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "_0811B3F6:\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	adds r4, r7, #0\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	movs r0, #6\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	ldr r6, _0811B460\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0811B414\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "_0811B414:\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	movs r2, #6\n\t"
-        "	ldrsb r2, [r3, r2]\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	cmp r2, r0\n\t"
-        "	ble _0811B430\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r3, #6]\n\t"
-        "_0811B430:\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	movs r2, #6\n\t"
-        "	ldrsb r2, [r3, r2]\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _0811B4A4\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r3, r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _0811B452\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r3, #5]\n\t"
-        "_0811B452:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0811B4CE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B45C: .4byte sEasyChatScreen\n\t"
-        "_0811B460: .4byte sEasyChatScreenTemplates\n\t"
-        "_0811B464:\n\t"
-        "	ldr r2, _0811B470\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	b _0811B3F6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B470: .4byte sEasyChatScreen\n\t"
-        "_0811B474:\n\t"
-        "	ldr r2, _0811B480\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _0811B3F4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B480: .4byte sEasyChatScreen\n\t"
-        "_0811B484:\n\t"
-        "	ldr r2, _0811B490\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	b _0811B3F6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B490: .4byte sEasyChatScreen\n\t"
-        "_0811B494:\n\t"
-        "	bl StartConfirmExitPrompt\n\t"
-        "	b _0811B49E\n\t"
-        "_0811B49A:\n\t"
-        "	bl TryConfirmWords\n\t"
-        "_0811B49E:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _0811B4CE\n\t"
-        "_0811B4A4:\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r3, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0811B4B2\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r3, #5]\n\t"
-        "_0811B4B2:\n\t"
-        "	ldr r3, [r7]\n\t"
-        "	movs r2, #5\n\t"
-        "	ldrsb r2, [r3, r2]\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r2, r0\n\t"
-        "	blt _0811B4CC\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r3, #5]\n\t"
-        "_0811B4CC:\n\t"
-        "	movs r0, #2\n\t"
-        "_0811B4CE:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    do
+    {
+        if (JOY_NEW(A_BUTTON))
+        {
+            UpdateWordLengthRestriction();
+            sEasyChatScreen->inputState = INPUTSTATE_KEYBOARD;
+            sEasyChatScreen->keyboardColumn = 0;
+            sEasyChatScreen->keyboardRow = 0;
+            sEasyChatScreen->keyboardScrollOffset = 0;
+            return ECFUNC_OPEN_KEYBOARD;
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            return StartConfirmExitPrompt();
+        }
+        else if (JOY_NEW(START_BUTTON))
+        {
+            return TryConfirmWords();
+        }
+        else if (JOY_NEW(DPAD_UP))
+        {
+            sEasyChatScreen->mainCursorRow--;
+            break;
+        }
+        else if (JOY_NEW(DPAD_LEFT))
+        {
+            sEasyChatScreen->mainCursorColumn--;
+            break;
+        }
+        else if (JOY_NEW(DPAD_DOWN))
+        {
+            sEasyChatScreen->mainCursorRow++;
+            break;
+        }
+        else if (JOY_NEW(DPAD_RIGHT))
+        {
+            sEasyChatScreen->mainCursorColumn++;
+            break;
+        }
+
+        return ECFUNC_NONE;
+    } while (0);
+
+    // Handle D-Pad input
+
+    // Wrap row
+    if (sEasyChatScreen->mainCursorRow < 0)
+        sEasyChatScreen->mainCursorRow = sEasyChatScreenTemplates[sEasyChatScreen->templateId].numRows;
+    if (sEasyChatScreen->mainCursorRow > sEasyChatScreenTemplates[sEasyChatScreen->templateId].numRows)
+        sEasyChatScreen->mainCursorRow = 0;
+
+    if (sEasyChatScreen->mainCursorRow == sEasyChatScreenTemplates[sEasyChatScreen->templateId].numRows)
+    {
+        // Moved onto bottom row (buttons)
+        if (sEasyChatScreen->mainCursorColumn > 2)
+            sEasyChatScreen->mainCursorColumn = 2;
+
+        sEasyChatScreen->inputState = INPUTSTATE_MAIN_SCREEN_BUTTONS;
+        return ECFUNC_UPDATE_MAIN_CURSOR_ON_BUTTONS;
+    }
+
+    // Wrap column
+    if (sEasyChatScreen->mainCursorColumn < 0)
+        sEasyChatScreen->mainCursorColumn = sEasyChatScreenTemplates[sEasyChatScreen->templateId].numColumns - 1;
+    if (sEasyChatScreen->mainCursorColumn >= sEasyChatScreenTemplates[sEasyChatScreen->templateId].numColumns)
+        sEasyChatScreen->mainCursorColumn = 0;
+
+    return ECFUNC_UPDATE_MAIN_CURSOR;
 }
 
-__attribute__((naked)) void sub_0811B4D4(void)
+static u16 HandleEasyChatInput_MainScreenButtons(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r2, _0811B4F4\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B542\n\t"
-        "	ldr r0, _0811B4F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811B536\n\t"
-        "	b _0811B51C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B4F4: .4byte gMain\n\t"
-        "_0811B4F8: .4byte sEasyChatScreen\n\t"
-        "_0811B4FC:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _0811B5D8\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B5C8\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B5B8\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811B60E\n\t"
-        "_0811B51C:\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811B526\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B530\n\t"
-        "	b _0811B542\n\t"
-        "_0811B526:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811B5EE\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811B53C\n\t"
-        "	b _0811B542\n\t"
-        "_0811B530:\n\t"
-        "	bl sub_0811B954\n\t"
-        "	b _0811B5F2\n\t"
-        "_0811B536:\n\t"
-        "	bl StartConfirmExitPrompt\n\t"
-        "	b _0811B5F2\n\t"
-        "_0811B53C:\n\t"
-        "	bl DoQuizButton\n\t"
-        "	b _0811B5F2\n\t"
-        "_0811B542:\n\t"
-        "	ldrh r2, [r2, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B5E8\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B5EE\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B4FC\n\t"
-        "	ldr r2, _0811B5B0\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "_0811B566:\n\t"
-        "	adds r6, r2, #0\n\t"
-        "_0811B568:\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	movs r3, #6\n\t"
-        "	ldrsb r3, [r4, r3]\n\t"
-        "	ldr r2, _0811B5B4\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1, #2]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0811B5F8\n\t"
-        "	bl FooterHasFourOptions\n\t"
-        "	movs r2, #3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B58E\n\t"
-        "	movs r2, #4\n\t"
-        "_0811B58E:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0811B59C\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "_0811B59C:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	blt _0811B5AA\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "_0811B5AA:\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0811B60E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B5B0: .4byte sEasyChatScreen\n\t"
-        "_0811B5B4: .4byte sEasyChatScreenTemplates\n\t"
-        "_0811B5B8:\n\t"
-        "	ldr r2, _0811B5C4\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	b _0811B566\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B5C4: .4byte sEasyChatScreen\n\t"
-        "_0811B5C8:\n\t"
-        "	ldr r1, _0811B5D4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r3, [r0, #6]\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	b _0811B568\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B5D4: .4byte sEasyChatScreen\n\t"
-        "_0811B5D8:\n\t"
-        "	ldr r2, _0811B5E4\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	b _0811B566\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B5E4: .4byte sEasyChatScreen\n\t"
-        "_0811B5E8:\n\t"
-        "	bl StartConfirmExitPrompt\n\t"
-        "	b _0811B5F2\n\t"
-        "_0811B5EE:\n\t"
-        "	bl TryConfirmWords\n\t"
-        "_0811B5F2:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _0811B60E\n\t"
-        "_0811B5F8:\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	blt _0811B606\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "_0811B606:\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "_0811B60E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    do
+    {
+        if (JOY_NEW(A_BUTTON))
+        {
+            switch (sEasyChatScreen->mainCursorColumn)
+            {
+            case 0: // Del. All button
+                return DoDeleteAllButton();
+            case 1: // Cancel button
+                return StartConfirmExitPrompt();
+            case 2: // OK button
+                return TryConfirmWords();
+            case 3: // Quiz/Answer button
+                return DoQuizButton();
+            }
+        }
+
+        if (JOY_NEW(B_BUTTON))
+        {
+            return StartConfirmExitPrompt();
+        }
+        else if (JOY_NEW(START_BUTTON))
+        {
+            return TryConfirmWords();
+        }
+        else if (JOY_NEW(DPAD_UP))
+        {
+            sEasyChatScreen->mainCursorRow--;
+            break;
+        }
+        else if (JOY_NEW(DPAD_LEFT))
+        {
+            sEasyChatScreen->mainCursorColumn--;
+            break;
+        }
+        else if (JOY_NEW(DPAD_DOWN))
+        {
+            sEasyChatScreen->mainCursorRow = 0;
+            break;
+        }
+        else if (JOY_NEW(DPAD_RIGHT))
+        {
+            sEasyChatScreen->mainCursorColumn++;
+            break;
+        }
+
+        return ECFUNC_NONE;
+    } while (0);
+
+    if (sEasyChatScreen->mainCursorRow == sEasyChatScreenTemplates[sEasyChatScreen->templateId].numRows)
+    {
+        int numFooterColumns = FooterHasFourOptions() ? 4 : 3;
+        if (sEasyChatScreen->mainCursorColumn < 0)
+            sEasyChatScreen->mainCursorColumn = numFooterColumns - 1;
+
+        if (sEasyChatScreen->mainCursorColumn >= numFooterColumns)
+            sEasyChatScreen->mainCursorColumn = 0;
+
+        return ECFUNC_UPDATE_MAIN_CURSOR_ON_BUTTONS;
+    }
+
+    if (sEasyChatScreen->mainCursorColumn >= sEasyChatScreenTemplates[sEasyChatScreen->templateId].numColumns)
+        sEasyChatScreen->mainCursorColumn = sEasyChatScreenTemplates[sEasyChatScreen->templateId].numColumns - 1;
+
+    sEasyChatScreen->inputState = INPUTSTATE_PHRASE;
+    return ECFUNC_UPDATE_MAIN_CURSOR;
 }
 
-__attribute__((naked)) u16 HandleEasyChatInput_Keyboard(void)
+static u16 HandleEasyChatInput_Keyboard(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0811B62C\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B630\n\t"
-        "	bl ExitKeyboardToMainScreen\n\t"
-        "	b _0811B6C6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B62C: .4byte gMain\n\t"
-        "_0811B630:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B67E\n\t"
-        "	ldr r0, _0811B650\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811B654\n\t"
-        "	bl SelectKeyboardGroup\n\t"
-        "	b _0811B6C6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B650: .4byte sEasyChatScreen\n\t"
-        "_0811B654:\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811B672\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811B666\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B66C\n\t"
-        "	b _0811B67E\n\t"
-        "_0811B666:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811B678\n\t"
-        "	b _0811B67E\n\t"
-        "_0811B66C:\n\t"
-        "	bl StartSwitchKeyboardMode\n\t"
-        "	b _0811B6C6\n\t"
-        "_0811B672:\n\t"
-        "	bl DeleteSelectedWord\n\t"
-        "	b _0811B6C6\n\t"
-        "_0811B678:\n\t"
-        "	bl ExitKeyboardToMainScreen\n\t"
-        "	b _0811B6C6\n\t"
-        "_0811B67E:\n\t"
-        "	ldrh r1, [r3, #0x2e]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B68E\n\t"
-        "	bl StartSwitchKeyboardMode\n\t"
-        "	b _0811B6C6\n\t"
-        "_0811B68E:\n\t"
-        "	ldrh r1, [r3, #0x30]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B69C\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0811B6C2\n\t"
-        "_0811B69C:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B6A8\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0811B6C2\n\t"
-        "_0811B6A8:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B6B4\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811B6C2\n\t"
-        "_0811B6B4:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B6C0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811B6CA\n\t"
-        "_0811B6C0:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811B6C2:\n\t"
-        "	bl sub_0811BCF8\n\t"
-        "_0811B6C6:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "_0811B6CA:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(B_BUTTON))
+        return ExitKeyboardToMainScreen();
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        if (sEasyChatScreen->keyboardColumn != -1)
+            return SelectKeyboardGroup();
+
+        // Cursor is in button window
+        switch (sEasyChatScreen->keyboardRow)
+        {
+        case 0: // Mode button
+            return StartSwitchKeyboardMode();
+        case 1: // Delete button
+            return DeleteSelectedWord();
+        case 2: // Cancel button
+            return ExitKeyboardToMainScreen();
+        }
+    }
+
+    if (JOY_NEW(SELECT_BUTTON))
+        return StartSwitchKeyboardMode();
+
+    if (JOY_REPEAT(DPAD_UP))
+        return MoveKeyboardCursor(INPUT_UP);
+
+    if (JOY_REPEAT(DPAD_DOWN))
+        return MoveKeyboardCursor(INPUT_DOWN);
+
+    if (JOY_REPEAT(DPAD_LEFT))
+        return MoveKeyboardCursor(INPUT_LEFT);
+
+    if (JOY_REPEAT(DPAD_RIGHT))
+        return MoveKeyboardCursor(INPUT_RIGHT);
+
+    return ECFUNC_NONE;
 }
 
-__attribute__((naked)) u16 HandleEasyChatInput_WordSelect(void)
+static u16 HandleEasyChatInput_WordSelect(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0811B6EC\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B6F4\n\t"
-        "	ldr r0, _0811B6F0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	b _0811B756\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B6EC: .4byte gMain\n\t"
-        "_0811B6F0: .4byte sEasyChatScreen\n\t"
-        "_0811B6F4:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B702\n\t"
-        "	bl SelectNewWord\n\t"
-        "	b _0811B752\n\t"
-        "_0811B702:\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B70E\n\t"
-        "	movs r0, #4\n\t"
-        "	b _0811B74E\n\t"
-        "_0811B70E:\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B71A\n\t"
-        "	movs r0, #5\n\t"
-        "	b _0811B74E\n\t"
-        "_0811B71A:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B728\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0811B74E\n\t"
-        "_0811B728:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B734\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0811B74E\n\t"
-        "_0811B734:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B740\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811B74E\n\t"
-        "_0811B740:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B74C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811B756\n\t"
-        "_0811B74C:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811B74E:\n\t"
-        "	bl MoveWordSelectCursor\n\t"
-        "_0811B752:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "_0811B756:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(B_BUTTON))
+    {
+        sEasyChatScreen->inputState = INPUTSTATE_KEYBOARD;
+        return ECFUNC_RETURN_TO_KEYBOARD;
+    }
+
+    if (JOY_NEW(A_BUTTON))
+        return SelectNewWord();
+
+    if (JOY_NEW(START_BUTTON))
+        return MoveWordSelectCursor(INPUT_START);
+
+    if (JOY_NEW(SELECT_BUTTON))
+        return MoveWordSelectCursor(INPUT_SELECT);
+
+    if (JOY_REPEAT(DPAD_UP))
+        return MoveWordSelectCursor(INPUT_UP);
+
+    if (JOY_REPEAT(DPAD_DOWN))
+        return MoveWordSelectCursor(INPUT_DOWN);
+
+    if (JOY_REPEAT(DPAD_LEFT))
+        return MoveWordSelectCursor(INPUT_LEFT);
+
+    if (JOY_REPEAT(DPAD_RIGHT))
+        return MoveWordSelectCursor(INPUT_RIGHT);
+
+    return ECFUNC_NONE;
 }
 
-__attribute__((naked)) u16 HandleEasyChatInput_ExitPrompt(void)
+static u16 HandleEasyChatInput_ExitPrompt(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Menu_ProcessInputNoWrapClearOnChoose\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0811B790\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _0811B778\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811B77C\n\t"
-        "	b _0811B7B4\n\t"
-        "_0811B778:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0811B7B4\n\t"
-        "_0811B77C:\n\t"
-        "	bl GetEasyChatBackupState\n\t"
-        "	ldr r1, _0811B78C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #7\n\t"
-        "	b _0811B7B6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B78C: .4byte sEasyChatScreen\n\t"
-        "_0811B790:\n\t"
-        "	ldr r0, _0811B7AC\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _0811B7B0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #0x11\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _0811B7A8\n\t"
-        "	bl SaveCurrentPhrase\n\t"
-        "_0811B7A8:\n\t"
-        "	movs r0, #0x18\n\t"
-        "	b _0811B7B6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B7AC: .4byte gSpecialVar_Result\n\t"
-        "_0811B7B0: .4byte sEasyChatScreen\n\t"
-        "_0811B7B4:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811B7B6:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (Menu_ProcessInputNoWrapClearOnChoose())
+    {
+    case MENU_B_PRESSED:
+    case 1: // No (Continue)
+        sEasyChatScreen->inputState = GetEasyChatBackupState();
+        return ECFUNC_CLOSE_PROMPT;
+    case 0: // Yes (Exit)
+        gSpecialVar_Result = 0;
+        if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUIZ_SET_QUESTION
+         || sEasyChatScreen->type == EASY_CHAT_TYPE_QUIZ_SET_ANSWER)
+            SaveCurrentPhrase();
+
+        return ECFUNC_EXIT;
+    default:
+        return ECFUNC_NONE;
+    }
 }
 
-__attribute__((naked)) u16 HandleEasyChatInput_ConfirmWordsYesNo(void)
+static u16 HandleEasyChatInput_ConfirmWordsYesNo(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl Menu_ProcessInputNoWrapClearOnChoose\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0811B7F0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _0811B7D8\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811B7DC\n\t"
-        "	b _0811B808\n\t"
-        "_0811B7D8:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0811B808\n\t"
-        "_0811B7DC:\n\t"
-        "	bl GetEasyChatBackupState\n\t"
-        "	ldr r1, _0811B7EC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #7\n\t"
-        "	b _0811B80A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B7EC: .4byte sEasyChatScreen\n\t"
-        "_0811B7F0:\n\t"
-        "	bl sub_0811C68C\n\t"
-        "	ldr r4, _0811B804\n\t"
-        "	bl GetEasyChatCompleted\n\t"
-        "	strh r0, [r4]\n\t"
-        "	bl SaveCurrentPhrase\n\t"
-        "	movs r0, #0x18\n\t"
-        "	b _0811B80A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B804: .4byte gSpecialVar_Result\n\t"
-        "_0811B808:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811B80A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (Menu_ProcessInputNoWrapClearOnChoose())
+    {
+    case MENU_B_PRESSED:
+    case 1: // No
+        sEasyChatScreen->inputState = GetEasyChatBackupState();
+        return ECFUNC_CLOSE_PROMPT;
+    case 0: // Yes
+        SetSpecialEasyChatResult();
+        gSpecialVar_Result = GetEasyChatCompleted();
+        SaveCurrentPhrase();
+        return ECFUNC_EXIT;
+    default:
+        return ECFUNC_NONE;
+    }
 }
 
-__attribute__((naked)) u16 HandleEasyChatInput_DeleteAllYesNo(void)
+static u16 HandleEasyChatInput_DeleteAllYesNo(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Menu_ProcessInputNoWrapClearOnChoose\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0811B840\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _0811B82C\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811B830\n\t"
-        "	b _0811B854\n\t"
-        "_0811B82C:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0811B854\n\t"
-        "_0811B830:\n\t"
-        "	ldr r0, _0811B83C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #7\n\t"
-        "	b _0811B856\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B83C: .4byte sEasyChatScreen\n\t"
-        "_0811B840:\n\t"
-        "	bl ResetCurrentPhrase\n\t"
-        "	ldr r0, _0811B850\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #8\n\t"
-        "	b _0811B856\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B850: .4byte sEasyChatScreen\n\t"
-        "_0811B854:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811B856:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (Menu_ProcessInputNoWrapClearOnChoose())
+    {
+    case MENU_B_PRESSED:
+    case 1: // No
+        sEasyChatScreen->inputState = INPUTSTATE_MAIN_SCREEN_BUTTONS;
+        return ECFUNC_CLOSE_PROMPT;
+    case 0: // Yes
+        ResetCurrentPhrase();
+        sEasyChatScreen->inputState = INPUTSTATE_MAIN_SCREEN_BUTTONS;
+        return ECFUNC_CLOSE_PROMPT_AFTER_DELETE;
+    default:
+        return ECFUNC_NONE;
+    }
 }
 
-__attribute__((naked)) u16 HandleEasyChatInput_QuizQuestion(void)
+static u16 HandleEasyChatInput_QuizQuestion(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811B870\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B874\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	b _0811B888\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B870: .4byte gMain\n\t"
-        "_0811B874:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B880\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811B888\n\t"
-        "_0811B880:\n\t"
-        "	bl StartConfirmExitPrompt\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "_0811B888:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON))
+        return ECFUNC_QUIZ_ANSWER;
+
+    if (JOY_NEW(B_BUTTON))
+        return StartConfirmExitPrompt();
+
+    return ECFUNC_NONE;
 }
 
-__attribute__((naked)) u16 HandleEasyChatInput_WaitForMsg(void)
+static u16 HandleEasyChatInput_WaitForMsg(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811B8A0\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B8A4\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811B8B0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B8A0: .4byte gMain\n\t"
-        "_0811B8A4:\n\t"
-        "	bl GetEasyChatBackupState\n\t"
-        "	ldr r1, _0811B8B4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #7\n\t"
-        "_0811B8B0:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B8B4: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        sEasyChatScreen->inputState = GetEasyChatBackupState();
+        return ECFUNC_CLOSE_PROMPT;
+    }
+
+    return ECFUNC_NONE;
 }
 
-u16 HandleEasyChatInput_StartConfirmLyrics(void)
+static u16 HandleEasyChatInput_StartConfirmLyrics(void)
 {
     sEasyChatScreen->inputState = INPUTSTATE_CONFIRM_LYRICS_YES_NO;
     return ECFUNC_PROMPT_CONFIRM;
 }
 
-__attribute__((naked)) u16 HandleEasyChatInput_ConfirmLyricsYesNo(void)
+static u16 HandleEasyChatInput_ConfirmLyricsYesNo(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl Menu_ProcessInputNoWrapClearOnChoose\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0811B904\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _0811B8E4\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811B8E8\n\t"
-        "	b _0811B918\n\t"
-        "_0811B8E4:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0811B918\n\t"
-        "_0811B8E8:\n\t"
-        "	bl ResetCurrentPhraseToSaved\n\t"
-        "	ldr r2, _0811B900\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	b _0811B91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B900: .4byte sEasyChatScreen\n\t"
-        "_0811B904:\n\t"
-        "	ldr r4, _0811B914\n\t"
-        "	bl GetEasyChatCompleted\n\t"
-        "	strh r0, [r4]\n\t"
-        "	bl SaveCurrentPhrase\n\t"
-        "	movs r0, #0x18\n\t"
-        "	b _0811B91A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B914: .4byte gSpecialVar_Result\n\t"
-        "_0811B918:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811B91A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (Menu_ProcessInputNoWrapClearOnChoose())
+    {
+    case MENU_B_PRESSED:
+    case 1: // No
+        ResetCurrentPhraseToSaved();
+        sEasyChatScreen->inputStateBackup = INPUTSTATE_PHRASE;
+        sEasyChatScreen->inputState = INPUTSTATE_WAIT_FOR_MSG;
+        return ECFUNC_MSG_SONG_TOO_SHORT;
+    case 0: // Yes
+        gSpecialVar_Result = GetEasyChatCompleted();
+        SaveCurrentPhrase();
+        return ECFUNC_EXIT;
+    default:
+        return ECFUNC_NONE;
+    }
 }
 
-__attribute__((naked)) u16 StartConfirmExitPrompt(void)
+static u16 StartConfirmExitPrompt(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0811B940\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	beq _0811B930\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	bne _0811B944\n\t"
-        "_0811B930:\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0x22\n\t"
-        "	b _0811B950\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B940: .4byte sEasyChatScreen\n\t"
-        "_0811B944:\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #5\n\t"
-        "_0811B950:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sEasyChatScreen->type == EASY_CHAT_TYPE_APPRENTICE
+     || sEasyChatScreen->type == EASY_CHAT_TYPE_CONTEST_INTERVIEW)
+    {
+        sEasyChatScreen->inputStateBackup = sEasyChatScreen->inputState;
+        sEasyChatScreen->inputState = INPUTSTATE_WAIT_FOR_MSG;
+        return ECFUNC_MSG_CANT_EXIT;
+    }
+    else
+    {
+        sEasyChatScreen->inputStateBackup = sEasyChatScreen->inputState;
+        sEasyChatScreen->inputState = INPUTSTATE_EXIT_PROMPT;
+        return ECFUNC_PROMPT_EXIT;
+    }
 }
 
-__attribute__((naked)) void sub_0811B954(void)
+static int DoDeleteAllButton(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0811B974\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	strb r1, [r0, #8]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bne _0811B978\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	b _0811B97E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B974: .4byte sEasyChatScreen\n\t"
-        "_0811B978:\n\t"
-        "	movs r0, #5\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #4\n\t"
-        "_0811B97E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sEasyChatScreen->inputStateBackup = sEasyChatScreen->inputState;
+    if (sEasyChatScreen->type != EASY_CHAT_TYPE_BARD_SONG)
+    {
+        // Show Delete yes/no
+        sEasyChatScreen->inputState = INPUTSTATE_DELETE_ALL_YES_NO;
+        return ECFUNC_PROMPT_DELETE_ALL;
+    }
+    else
+    {
+        // Cannot delete lyrics when setting Bard's song
+        sEasyChatScreen->inputStateBackup = sEasyChatScreen->inputState;
+        sEasyChatScreen->inputState = INPUTSTATE_WAIT_FOR_MSG;
+        return ECFUNC_MSG_CANT_DELETE_LYRICS;
+    }
 }
 
-__attribute__((naked)) u16 TryConfirmWords(void)
+static u16 TryConfirmWords(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811B9A8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0x11\n\t"
-        "	bne _0811B9AC\n\t"
-        "	bl IsQuizQuestionEmpty\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B9CA\n\t"
-        "	bl IsQuizAnswerEmpty\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811B9B8\n\t"
-        "	b _0811BA26\n\t"
-        "	.align 2, 0\n\t"
-        "_0811B9A8: .4byte sEasyChatScreen\n\t"
-        "_0811B9AC:\n\t"
-        "	cmp r0, #0x12\n\t"
-        "	bne _0811B9D4\n\t"
-        "	bl IsQuizAnswerEmpty\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811B9C2\n\t"
-        "_0811B9B8:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	b _0811BA2C\n\t"
-        "_0811B9C2:\n\t"
-        "	bl IsQuizQuestionEmpty\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BA26\n\t"
-        "_0811B9CA:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0x1d\n\t"
-        "	b _0811BA2C\n\t"
-        "_0811B9D4:\n\t"
-        "	cmp r0, #9\n\t"
-        "	beq _0811B9DC\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	bne _0811B9EE\n\t"
-        "_0811B9DC:\n\t"
-        "	bl IsCurrentPhraseFull\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811BA26\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	b _0811BA2C\n\t"
-        "_0811B9EE:\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	beq _0811B9F6\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	bne _0811BA08\n\t"
-        "_0811B9F6:\n\t"
-        "	bl IsCurrentPhraseEmpty\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BA26\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0x22\n\t"
-        "	b _0811BA2C\n\t"
-        "_0811BA08:\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	beq _0811BA28\n\t"
-        "	bl IsCurrentPhraseEmpty\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811BA1C\n\t"
-        "	bl GetEasyChatCompleted\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811BA26\n\t"
-        "_0811BA1C:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #5\n\t"
-        "	b _0811BA2C\n\t"
-        "_0811BA26:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "_0811BA28:\n\t"
-        "	movs r0, #6\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "_0811BA2C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sEasyChatScreen->inputStateBackup = sEasyChatScreen->inputState;
+    if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUIZ_SET_QUESTION)
+    {
+        if (IsQuizQuestionEmpty())
+        {
+            sEasyChatScreen->inputState = INPUTSTATE_WAIT_FOR_MSG;
+            return ECFUNC_MSG_CREATE_QUIZ;
+        }
+
+        if (IsQuizAnswerEmpty())
+        {
+            sEasyChatScreen->inputState = INPUTSTATE_WAIT_FOR_MSG;
+            return ECFUNC_MSG_SELECT_ANSWER;
+        }
+
+        sEasyChatScreen->inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        return ECFUNC_PROMPT_CONFIRM;
+    }
+    else if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUIZ_SET_ANSWER)
+    {
+        if (IsQuizAnswerEmpty())
+        {
+            sEasyChatScreen->inputState = INPUTSTATE_WAIT_FOR_MSG;
+            return ECFUNC_MSG_SELECT_ANSWER;
+        }
+
+        if (IsQuizQuestionEmpty())
+        {
+            sEasyChatScreen->inputState = INPUTSTATE_WAIT_FOR_MSG;
+            return ECFUNC_MSG_CREATE_QUIZ;
+        }
+
+        sEasyChatScreen->inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        return ECFUNC_PROMPT_CONFIRM;
+    }
+    else if (sEasyChatScreen->type == EASY_CHAT_TYPE_TRENDY_PHRASE
+          || sEasyChatScreen->type == EASY_CHAT_TYPE_GOOD_SAYING)
+    {
+        if (!IsCurrentPhraseFull())
+        {
+            sEasyChatScreen->inputState = INPUTSTATE_WAIT_FOR_MSG;
+            return ECFUNC_MSG_COMBINE_TWO_WORDS;
+        }
+
+        sEasyChatScreen->inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        return ECFUNC_PROMPT_CONFIRM;
+    }
+    else if (sEasyChatScreen->type == EASY_CHAT_TYPE_APPRENTICE
+          || sEasyChatScreen->type == EASY_CHAT_TYPE_CONTEST_INTERVIEW)
+    {
+        if (IsCurrentPhraseEmpty())
+        {
+            sEasyChatScreen->inputState = INPUTSTATE_WAIT_FOR_MSG;
+            return ECFUNC_MSG_CANT_EXIT;
+        }
+
+        sEasyChatScreen->inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        return ECFUNC_PROMPT_CONFIRM;
+    }
+    else if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUESTIONNAIRE)
+    {
+        sEasyChatScreen->inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        return ECFUNC_PROMPT_CONFIRM;
+    }
+    else
+    {
+        if (IsCurrentPhraseEmpty() == TRUE || !GetEasyChatCompleted())
+        {
+            sEasyChatScreen->inputState = INPUTSTATE_EXIT_PROMPT;
+            return ECFUNC_PROMPT_EXIT;
+        }
+
+        sEasyChatScreen->inputState = INPUTSTATE_CONFIRM_WORDS_YES_NO;
+        return ECFUNC_PROMPT_CONFIRM;
+    }
 }
 
-__attribute__((naked)) int DoQuizButton(void)
+static int DoQuizButton(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0811BA50\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x11\n\t"
-        "	beq _0811BA5E\n\t"
-        "	cmp r0, #0x11\n\t"
-        "	bgt _0811BA54\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	beq _0811BA5A\n\t"
-        "	b _0811BA6E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BA50: .4byte sEasyChatScreen\n\t"
-        "_0811BA54:\n\t"
-        "	cmp r0, #0x12\n\t"
-        "	beq _0811BA66\n\t"
-        "	b _0811BA6E\n\t"
-        "_0811BA5A:\n\t"
-        "	movs r0, #0x19\n\t"
-        "	b _0811BA70\n\t"
-        "_0811BA5E:\n\t"
-        "	bl SaveCurrentPhrase\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	b _0811BA70\n\t"
-        "_0811BA66:\n\t"
-        "	bl SaveCurrentPhrase\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	b _0811BA70\n\t"
-        "_0811BA6E:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811BA70:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    sEasyChatScreen->inputStateBackup = sEasyChatScreen->inputState;
+    switch (sEasyChatScreen->type)
+    {
+    case EASY_CHAT_TYPE_QUIZ_ANSWER:
+        return ECFUNC_QUIZ_QUESTION;
+    case EASY_CHAT_TYPE_QUIZ_SET_QUESTION:
+        SaveCurrentPhrase();
+        return ECFUNC_SET_QUIZ_ANSWER;
+    case EASY_CHAT_TYPE_QUIZ_SET_ANSWER:
+        SaveCurrentPhrase();
+        return ECFUNC_SET_QUIZ_QUESTION;
+    default:
+        return ECFUNC_NONE;
+    }
 }
 
-u8 GetEasyChatBackupState(void)
+static u8 GetEasyChatBackupState(void)
 {
     return sEasyChatScreen->inputStateBackup;
 }
 
-__attribute__((naked)) int SelectKeyboardGroup(void)
+static int SelectKeyboardGroup(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _0811BAA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811BAAC\n\t"
-        "	bl sub_0811C0B8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_0811F914\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetSelectedWordGroup\n\t"
-        "	b _0811BABC\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BAA8: .4byte sEasyChatScreen\n\t"
-        "_0811BAAC:\n\t"
-        "	bl GetFooterIndex\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetSelectedWordGroup\n\t"
-        "_0811BABC:\n\t"
-        "	bl sub_0811FB08\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BAF4\n\t"
-        "	ldr r4, _0811BAF0\n\t"
-        "	ldr r5, [r4]\n\t"
-        "	subs r0, #1\n\t"
-        "	movs r6, #3\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __divsi3\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r0, [r5, #0xf]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0xe]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0x10]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0x11]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r6, [r0, #4]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	b _0811BAF6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BAF0: .4byte sEasyChatScreen\n\t"
-        "_0811BAF4:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811BAF6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 numWords;
+
+    if (!sEasyChatScreen->inAlphabetMode)
+    {
+        u8 groupId = GetUnlockedEasyChatGroupId(GetSelectedGroupIndex());
+        SetSelectedWordGroup(FALSE, groupId);
+    }
+    else
+    {
+        SetSelectedWordGroup(TRUE, GetSelectedAlphabetGroupId());
+    }
+
+    numWords = GetNumWordsInSelectedGroup();
+    if (numWords == 0)
+        return ECFUNC_NONE;
+
+    sEasyChatScreen->wordSelectLastRow = (numWords - 1) / NUM_WORD_SELECT_COLUMNS;
+    sEasyChatScreen->wordSelectScrollOffset = 0;
+    sEasyChatScreen->wordSelectColumn = 0;
+    sEasyChatScreen->wordSelectRow = 0;
+    sEasyChatScreen->inputState = INPUTSTATE_WORD_SELECT;
+    return ECFUNC_OPEN_WORD_SELECT;
 }
 
-int ExitKeyboardToMainScreen(void)
+static int ExitKeyboardToMainScreen(void)
 {
     sEasyChatScreen->inputState = INPUTSTATE_PHRASE;
     return ECFUNC_CLOSE_KEYBOARD;
 }
 
-__attribute__((naked)) int StartSwitchKeyboardMode(void)
+static int StartSwitchKeyboardMode(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0811BB2C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r0, #0xa]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r2, [r0, #0xb]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r2, [r0, #0xc]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811BB30\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	b _0811BB32\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BB2C: .4byte sEasyChatScreen\n\t"
-        "_0811BB30:\n\t"
-        "	strb r2, [r1, #9]\n\t"
-        "_0811BB32:\n\t"
-        "	movs r0, #0x17\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    sEasyChatScreen->keyboardColumn = 0;
+    sEasyChatScreen->keyboardRow = 0;
+    sEasyChatScreen->keyboardScrollOffset = 0;
+    if (!sEasyChatScreen->inAlphabetMode)
+        sEasyChatScreen->inAlphabetMode = TRUE;
+    else
+        sEasyChatScreen->inAlphabetMode = FALSE;
+
+    return ECFUNC_SWITCH_KEYBOARD_MODE;
 }
 
-
-__attribute__((naked)) int DeleteSelectedWord(void)
+static int DeleteSelectedWord(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811BB50\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #6\n\t"
-        "	beq _0811BB58\n\t"
-        "	ldr r0, _0811BB54\n\t"
-        "	bl SetSelectedWord\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811BB60\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BB50: .4byte sEasyChatScreen\n\t"
-        "_0811BB54: .4byte 0x0000FFFF\n\t"
-        "_0811BB58:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "_0811BB60:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sEasyChatScreen->type == EASY_CHAT_TYPE_BARD_SONG)
+    {
+        PlaySE(SE_FAILURE);
+        return ECFUNC_NONE;
+    }
+    else
+    {
+        SetSelectedWord(EC_EMPTY_WORD);
+        return ECFUNC_REPRINT_PHRASE;
+    }
 }
 
-__attribute__((naked)) int SelectNewWord(void)
+static int SelectNewWord(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl sub_0811C140\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl sub_0811FAD0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0811C820\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0811BB8C\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811BBAC\n\t"
-        "_0811BB8C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SetSelectedWord\n\t"
-        "	ldr r0, _0811BBA4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bne _0811BBA8\n\t"
-        "	movs r0, #9\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	b _0811BBAC\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BBA4: .4byte sEasyChatScreen\n\t"
-        "_0811BBA8:\n\t"
-        "	strb r5, [r1, #4]\n\t"
-        "	movs r0, #0xc\n\t"
-        "_0811BBAC:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 easyChatWord = GetWordFromSelectedGroup(GetSelectedWordIndex());
+    if (IsWordTooLong(easyChatWord))
+    {
+        PlaySE(SE_FAILURE);
+        return ECFUNC_NONE;
+    }
+    else
+    {
+        SetSelectedWord(easyChatWord);
+        if (sEasyChatScreen->type != EASY_CHAT_TYPE_BARD_SONG)
+        {
+            sEasyChatScreen->inputState = INPUTSTATE_PHRASE;
+            return ECFUNC_CLOSE_WORD_SELECT;
+        }
+        else
+        {
+            sEasyChatScreen->inputState = INPUTSTATE_START_CONFIRM_LYRICS;
+            return ECFUNC_PROMPT_CONFIRM_LYRICS;
+        }
+    }
 }
 
-__attribute__((naked)) void SaveCurrentPhrase(void)
+static void SaveCurrentPhrase(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r3, _0811BBE4\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bge _0811BBDE\n\t"
-        "	adds r5, r3, #0\n\t"
-        "_0811BBC4:\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r1, [r3, #0x38]\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x3c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r4, #1\n\t"
-        "	ldrb r3, [r3, #7]\n\t"
-        "	cmp r4, r3\n\t"
-        "	blt _0811BBC4\n\t"
-        "_0811BBDE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BBE4: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    for (i = 0; i < sEasyChatScreen->maxWords; i++)
+        sEasyChatScreen->savedPhrase[i] = sEasyChatScreen->currentPhrase[i];
 }
 
-__attribute__((naked)) void ResetCurrentPhrase(void)
+static void ResetCurrentPhrase(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r2, _0811BC1C\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bge _0811BC14\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r0, _0811BC20\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_0811BBFC:\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x3c\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	orrs r0, r4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r3, #1\n\t"
-        "	ldrb r2, [r2, #7]\n\t"
-        "	cmp r3, r2\n\t"
-        "	blt _0811BBFC\n\t"
-        "_0811BC14:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BC1C: .4byte sEasyChatScreen\n\t"
-        "_0811BC20: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    for (i = 0; i < sEasyChatScreen->maxWords; i++)
+        sEasyChatScreen->currentPhrase[i] = EC_EMPTY_WORD;
 }
 
-__attribute__((naked)) void ResetCurrentPhraseToSaved(void)
+static void ResetCurrentPhraseToSaved(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r3, _0811BC54\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bge _0811BC4E\n\t"
-        "	adds r5, r3, #0\n\t"
-        "_0811BC34:\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x3c\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r0, [r3, #0x38]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r4, #1\n\t"
-        "	ldrb r3, [r3, #7]\n\t"
-        "	cmp r4, r3\n\t"
-        "	blt _0811BC34\n\t"
-        "_0811BC4E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BC54: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    for (i = 0; i < sEasyChatScreen->maxWords; i++)
+        sEasyChatScreen->currentPhrase[i] = sEasyChatScreen->savedPhrase[i];
 }
 
-__attribute__((naked)) void SetSelectedWord(u16 word)
+static void SetSelectedWord(u16 easyChatWord)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	bl GetWordIndexToReplace\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _0811BC78\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsrs r0, r0, #0xf\n\t"
-        "	adds r1, #0x3c\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r4, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BC78: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 index = GetWordIndexToReplace();
+    sEasyChatScreen->currentPhrase[index] = easyChatWord;
 }
 
-__attribute__((naked)) void sub_0811BC7C(void)
+static bool8 DidPhraseChange(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _0811BCA4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	cmp r2, r1\n\t"
-        "	bhs _0811BCB2\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #0x3c\n\t"
-        "	ldr r3, [r0, #0x38]\n\t"
-        "_0811BC92:\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811BCA8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811BCB4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BCA4: .4byte sEasyChatScreen\n\t"
-        "_0811BCA8:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, r5\n\t"
-        "	blo _0811BC92\n\t"
-        "_0811BCB2:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811BCB4:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    for (i = 0; i < sEasyChatScreen->maxWords; i++)
+    {
+        if (sEasyChatScreen->currentPhrase[i] != sEasyChatScreen->savedPhrase[i])
+            return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) bool32 GetEasyChatCompleted(void)
+static bool32 GetEasyChatCompleted(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811BCE4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #0x11\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _0811BCEC\n\t"
-        "	bl IsQuizQuestionEmpty\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811BCDE\n\t"
-        "	bl IsQuizAnswerEmpty\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BCE8\n\t"
-        "_0811BCDE:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811BCF4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BCE4: .4byte sEasyChatScreen\n\t"
-        "_0811BCE8:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811BCF4\n\t"
-        "_0811BCEC:\n\t"
-        "	bl sub_0811BC7C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_0811BCF4:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUIZ_SET_QUESTION
+     || sEasyChatScreen->type == EASY_CHAT_TYPE_QUIZ_SET_ANSWER)
+    {
+        if (IsQuizQuestionEmpty())
+            return FALSE;
+
+        if (IsQuizAnswerEmpty())
+            return FALSE;
+
+        return TRUE;
+    }
+    else
+    {
+        return DidPhraseChange();
+    }
 }
 
-__attribute__((naked)) u16 sub_0811BCF8(int action)
+static u16 MoveKeyboardCursor(int input)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _0811BD1C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsb r1, [r3, r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811BD28\n\t"
-        "	ldrb r0, [r3, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811BD20\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl MoveKeyboardCursor_GroupNames\n\t"
-        "	b _0811BD2E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BD1C: .4byte sEasyChatScreen\n\t"
-        "_0811BD20:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl MoveKeyboardCursor_Alphabet\n\t"
-        "	b _0811BD2E\n\t"
-        "_0811BD28:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl MoveKeyboardCursor_ButtonWindow\n\t"
-        "_0811BD2E:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sEasyChatScreen->keyboardColumn != -1)
+    {
+        if (!sEasyChatScreen->inAlphabetMode)
+            return MoveKeyboardCursor_GroupNames(input);
+        else
+            return MoveKeyboardCursor_Alphabet(input);
+    }
+    else
+    {
+        return MoveKeyboardCursor_ButtonWindow(input);
+    }
 }
 
-__attribute__((naked)) int MoveKeyboardCursor_GroupNames(u32 action)
+static int MoveKeyboardCursor_GroupNames(u32 input)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811BDAE\n\t"
-        "	cmp r0, #1\n\t"
-        "	blo _0811BDCE\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811BD4C\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811BD74\n\t"
-        "	b _0811BDFA\n\t"
-        "_0811BD4C:\n\t"
-        "	ldr r0, _0811BD68\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	ldrb r3, [r1, #0xc]\n\t"
-        "	cmn r0, r3\n\t"
-        "	beq _0811BDFA\n\t"
-        "	ldrb r2, [r1, #0xb]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BD6C\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "_0811BD64:\n\t"
-        "	movs r0, #0xf\n\t"
-        "	b _0811BDFC\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BD68: .4byte sEasyChatScreen\n\t"
-        "_0811BD6C:\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	strb r0, [r1, #0xc]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	b _0811BDFC\n\t"
-        "_0811BD74:\n\t"
-        "	ldr r0, _0811BD9C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0xb\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	ldrb r3, [r2, #0xc]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _0811BDFA\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _0811BDA0\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strb r0, [r2, #0xb]\n\t"
-        "	movs r4, #0xf\n\t"
-        "	b _0811BDA6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BD9C: .4byte sEasyChatScreen\n\t"
-        "_0811BDA0:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	movs r4, #0x10\n\t"
-        "_0811BDA6:\n\t"
-        "	bl ReduceToValidKeyboardColumn\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _0811BDFC\n\t"
-        "_0811BDAE:\n\t"
-        "	ldr r0, _0811BDC4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1, #0xa]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BDC8\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	b _0811BD64\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BDC4: .4byte sEasyChatScreen\n\t"
-        "_0811BDC8:\n\t"
-        "	bl SetKeyboardCursorInButtonWindow\n\t"
-        "	b _0811BD64\n\t"
-        "_0811BDCE:\n\t"
-        "	ldr r0, _0811BDF0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1, #0xa]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811BDF4\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	bl sub_0811C1CC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BD64\n\t"
-        "	bl SetKeyboardCursorInButtonWindow\n\t"
-        "	b _0811BD64\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BDF0: .4byte sEasyChatScreen\n\t"
-        "_0811BDF4:\n\t"
-        "	bl SetKeyboardCursorInButtonWindow\n\t"
-        "	b _0811BD64\n\t"
-        "_0811BDFA:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811BDFC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (input)
+    {
+    case INPUT_UP:
+        if (sEasyChatScreen->keyboardRow != -sEasyChatScreen->keyboardScrollOffset)
+        {
+            if (sEasyChatScreen->keyboardRow)
+            {
+                sEasyChatScreen->keyboardRow--;
+                return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+            }
+            else
+            {
+                sEasyChatScreen->keyboardScrollOffset--;
+                return ECFUNC_GROUP_NAMES_SCROLL_UP;
+            }
+        }
+        break;
+    case INPUT_DOWN:
+        if (sEasyChatScreen->keyboardRow + sEasyChatScreen->keyboardScrollOffset < sEasyChatScreen->keyboardLastRow - 1)
+        {
+            int funcId;
+            if (sEasyChatScreen->keyboardRow < NUM_GROUP_NAME_ROWS - 1)
+            {
+                sEasyChatScreen->keyboardRow++;
+                funcId = ECFUNC_UPDATE_KEYBOARD_CURSOR;
+            }
+            else
+            {
+                sEasyChatScreen->keyboardScrollOffset++;
+                funcId = ECFUNC_GROUP_NAMES_SCROLL_DOWN;
+            }
+
+            ReduceToValidKeyboardColumn();
+            return funcId;
+        }
+        break;
+    case INPUT_LEFT:
+        if (sEasyChatScreen->keyboardColumn)
+            sEasyChatScreen->keyboardColumn--;
+        else
+            SetKeyboardCursorInButtonWindow();
+
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    case INPUT_RIGHT:
+        if (sEasyChatScreen->keyboardColumn < NUM_GROUP_NAME_COLUMNS - 1)
+        {
+            sEasyChatScreen->keyboardColumn++;
+            if (IsSelectedKeyboardIndexInvalid())
+                SetKeyboardCursorInButtonWindow();
+        }
+        else
+        {
+            SetKeyboardCursorInButtonWindow();
+        }
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    }
+
+    return ECFUNC_NONE;
 }
 
-__attribute__((naked)) int MoveKeyboardCursor_Alphabet(u32 action)
+static int MoveKeyboardCursor_Alphabet(u32 input)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811BE70\n\t"
-        "	cmp r0, #1\n\t"
-        "	blo _0811BE54\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811BE1A\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811BE3A\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811BE8C\n\t"
-        "_0811BE1A:\n\t"
-        "	ldr r0, _0811BE2C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1, #0xb]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0811BE30\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	b _0811BE32\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BE2C: .4byte sEasyChatScreen\n\t"
-        "_0811BE30:\n\t"
-        "	movs r0, #3\n\t"
-        "_0811BE32:\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	bl ReduceToValidKeyboardColumn\n\t"
-        "	b _0811BE8A\n\t"
-        "_0811BE3A:\n\t"
-        "	ldr r0, _0811BE4C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1, #0xb]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _0811BE50\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	b _0811BE32\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BE4C: .4byte sEasyChatScreen\n\t"
-        "_0811BE50:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811BE32\n\t"
-        "_0811BE54:\n\t"
-        "	ldr r0, _0811BE6C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	bl sub_0811C1CC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BE8A\n\t"
-        "	b _0811BE86\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BE6C: .4byte sEasyChatScreen\n\t"
-        "_0811BE70:\n\t"
-        "	ldr r2, _0811BE90\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0811BE8A\n\t"
-        "_0811BE86:\n\t"
-        "	bl SetKeyboardCursorInButtonWindow\n\t"
-        "_0811BE8A:\n\t"
-        "	movs r0, #0xf\n\t"
-        "_0811BE8C:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BE90: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (input)
+    {
+    case INPUT_UP:
+        if (sEasyChatScreen->keyboardRow > 0)
+            sEasyChatScreen->keyboardRow--;
+        else
+            sEasyChatScreen->keyboardRow = NUM_ALPHABET_ROWS - 1;
+
+        ReduceToValidKeyboardColumn();
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    case INPUT_DOWN:
+        if (sEasyChatScreen->keyboardRow < NUM_ALPHABET_ROWS - 1)
+            sEasyChatScreen->keyboardRow++;
+        else
+            sEasyChatScreen->keyboardRow = 0;
+
+        ReduceToValidKeyboardColumn();
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    case INPUT_RIGHT:
+        sEasyChatScreen->keyboardColumn++;
+        if (IsSelectedKeyboardIndexInvalid())
+            SetKeyboardCursorInButtonWindow();
+
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    case INPUT_LEFT:
+        sEasyChatScreen->keyboardColumn--;
+        if (sEasyChatScreen->keyboardColumn < 0)
+            SetKeyboardCursorInButtonWindow();
+
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    }
+
+    return ECFUNC_NONE;
 }
 
-__attribute__((naked)) int MoveKeyboardCursor_ButtonWindow(u32 action)
+static int MoveKeyboardCursor_ButtonWindow(u32 input)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r2, #1\n\t"
-        "	beq _0811BEE4\n\t"
-        "	cmp r2, #1\n\t"
-        "	blo _0811BEF8\n\t"
-        "	cmp r2, #2\n\t"
-        "	beq _0811BEAC\n\t"
-        "	cmp r2, #3\n\t"
-        "	beq _0811BEC8\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811BF0A\n\t"
-        "_0811BEAC:\n\t"
-        "	ldr r0, _0811BEC0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r3, [r1, #0xb]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BEC4\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	b _0811BF06\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BEC0: .4byte sEasyChatScreen\n\t"
-        "_0811BEC4:\n\t"
-        "	strb r2, [r1, #0xb]\n\t"
-        "	b _0811BF08\n\t"
-        "_0811BEC8:\n\t"
-        "	ldr r0, _0811BEDC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1, #0xb]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811BEE0\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	b _0811BF06\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BEDC: .4byte sEasyChatScreen\n\t"
-        "_0811BEE0:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811BF06\n\t"
-        "_0811BEE4:\n\t"
-        "	ldr r0, _0811BEF4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	bl SetKeyboardCursorToLastColumn\n\t"
-        "	b _0811BF08\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BEF4: .4byte sEasyChatScreen\n\t"
-        "_0811BEF8:\n\t"
-        "	ldr r2, _0811BF10\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	adds r0, #1\n\t"
-        "_0811BF06:\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "_0811BF08:\n\t"
-        "	movs r0, #0xf\n\t"
-        "_0811BF0A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BF10: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (input)
+    {
+    case INPUT_UP:
+        if (sEasyChatScreen->keyboardRow)
+            sEasyChatScreen->keyboardRow--;
+        else
+            sEasyChatScreen->keyboardRow = NUM_BUTTON_ROWS - 1;
+
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    case INPUT_DOWN:
+        if (sEasyChatScreen->keyboardRow < NUM_BUTTON_ROWS - 1)
+            sEasyChatScreen->keyboardRow++;
+        else
+            sEasyChatScreen->keyboardRow = 0;
+
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    case INPUT_LEFT:
+        sEasyChatScreen->keyboardRow++;
+        SetKeyboardCursorToLastColumn();
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    case INPUT_RIGHT:
+        sEasyChatScreen->keyboardColumn = 0;
+        sEasyChatScreen->keyboardRow++;
+        return ECFUNC_UPDATE_KEYBOARD_CURSOR;
+    }
+
+    return ECFUNC_NONE;
 }
 
-__attribute__((naked)) void SetKeyboardCursorInButtonWindow(void)
+static void SetKeyboardCursorInButtonWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0811BF34\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	ldrb r1, [r2, #0xb]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811BF2E\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strb r0, [r2, #0xb]\n\t"
-        "_0811BF2E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BF34: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    sEasyChatScreen->keyboardColumn = -1;
+    if (sEasyChatScreen->keyboardRow)
+        sEasyChatScreen->keyboardRow--;
 }
 
-__attribute__((naked)) void SetKeyboardCursorToLastColumn(void)
+static void SetKeyboardCursorToLastColumn(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811BF50\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811BF54\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	bl ReduceToValidKeyboardColumn\n\t"
-        "	b _0811BF5E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BF50: .4byte sEasyChatScreen\n\t"
-        "_0811BF54:\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	bl sub_0811C160\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "_0811BF5E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!sEasyChatScreen->inAlphabetMode)
+    {
+        sEasyChatScreen->keyboardColumn = NUM_GROUP_NAME_COLUMNS - 1;
+        ReduceToValidKeyboardColumn();
+    }
+    else
+    {
+        sEasyChatScreen->keyboardColumn = GetLastAlphabetColumn(sEasyChatScreen->keyboardRow);
+    }
 }
 
-__attribute__((naked)) u16 MoveWordSelectCursor(u32 action)
+static u16 MoveWordSelectCursor(u32 input)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0811BF6C\n\t"
-        "	b _0811C090\n\t"
-        "_0811BF6C:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811BF78\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BF78: .4byte 0x0811BF7C\n\t"
-        "_0811BF7C: @ jump table\n\t"
-        "	.4byte _0811C018 @ case 0\n\t"
-        "	.4byte _0811BFF6 @ case 1\n\t"
-        "	.4byte _0811BF94 @ case 2\n\t"
-        "	.4byte _0811BFC0 @ case 3\n\t"
-        "	.4byte _0811C040 @ case 4\n\t"
-        "	.4byte _0811C060 @ case 5\n\t"
-        "_0811BF94:\n\t"
-        "	ldr r0, _0811BFB4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	ldrb r3, [r1, #0xe]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bgt _0811BFA6\n\t"
-        "	b _0811C090\n\t"
-        "_0811BFA6:\n\t"
-        "	ldrb r2, [r1, #0x11]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0811BFB8\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	b _0811BFDE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BFB4: .4byte sEasyChatScreen\n\t"
-        "_0811BFB8:\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "	movs r4, #0x13\n\t"
-        "	b _0811BFEE\n\t"
-        "_0811BFC0:\n\t"
-        "	ldr r0, _0811BFE4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	ldrb r3, [r1, #0xe]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r2, [r1, #0xf]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bge _0811C090\n\t"
-        "	ldrb r2, [r1, #0x11]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _0811BFE8\n\t"
-        "	adds r0, r2, #1\n\t"
-        "_0811BFDE:\n\t"
-        "	strb r0, [r1, #0x11]\n\t"
-        "	movs r4, #0x12\n\t"
-        "	b _0811BFEE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811BFE4: .4byte sEasyChatScreen\n\t"
-        "_0811BFE8:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "	movs r4, #0x14\n\t"
-        "_0811BFEE:\n\t"
-        "	bl ReduceToValidWordSelectColumn\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _0811C092\n\t"
-        "_0811BFF6:\n\t"
-        "	ldr r0, _0811C008\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0811C00C\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	b _0811C00E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C008: .4byte sEasyChatScreen\n\t"
-        "_0811C00C:\n\t"
-        "	movs r0, #2\n\t"
-        "_0811C00E:\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	bl ReduceToValidWordSelectColumn\n\t"
-        "_0811C014:\n\t"
-        "	movs r0, #0x12\n\t"
-        "	b _0811C092\n\t"
-        "_0811C018:\n\t"
-        "	ldr r4, _0811C03C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811C036\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	bl IsSelectedWordIndexInvalid\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C014\n\t"
-        "	ldr r1, [r4]\n\t"
-        "_0811C036:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	b _0811C014\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C03C: .4byte sEasyChatScreen\n\t"
-        "_0811C040:\n\t"
-        "	ldr r0, _0811C054\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #0xe]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0811C090\n\t"
-        "	cmp r1, #3\n\t"
-        "	bls _0811C058\n\t"
-        "	subs r0, #4\n\t"
-        "	b _0811C05A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C054: .4byte sEasyChatScreen\n\t"
-        "_0811C058:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C05A:\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "	movs r0, #0x15\n\t"
-        "	b _0811C092\n\t"
-        "_0811C060:\n\t"
-        "	ldr r3, _0811C08C\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldrb r2, [r1, #0xe]\n\t"
-        "	ldrb r0, [r1, #0xf]\n\t"
-        "	subs r0, #4\n\t"
-        "	cmp r2, r0\n\t"
-        "	bgt _0811C090\n\t"
-        "	adds r0, r2, #4\n\t"
-        "	strb r0, [r1, #0xe]\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	ldrb r3, [r2, #0xf]\n\t"
-        "	subs r0, r3, #3\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _0811C084\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xfd\n\t"
-        "	strb r0, [r2, #0xe]\n\t"
-        "_0811C084:\n\t"
-        "	bl ReduceToValidWordSelectColumn\n\t"
-        "	movs r0, #0x16\n\t"
-        "	b _0811C092\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C08C: .4byte sEasyChatScreen\n\t"
-        "_0811C090:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C092:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 funcId;
+    switch (input)
+    {
+    case INPUT_UP:
+        if (sEasyChatScreen->wordSelectRow + sEasyChatScreen->wordSelectScrollOffset > 0)
+        {
+            if (sEasyChatScreen->wordSelectRow > 0)
+            {
+                sEasyChatScreen->wordSelectRow--;
+                funcId = ECFUNC_UPDATE_WORD_SELECT_CURSOR;
+            }
+            else
+            {
+                sEasyChatScreen->wordSelectScrollOffset--;
+                funcId = ECFUNC_WORD_SELECT_SCROLL_UP;
+            }
+
+            ReduceToValidWordSelectColumn();
+            return funcId;
+        }
+        break;
+    case INPUT_DOWN:
+        if (sEasyChatScreen->wordSelectRow + sEasyChatScreen->wordSelectScrollOffset < sEasyChatScreen->wordSelectLastRow)
+        {
+            if (sEasyChatScreen->wordSelectRow < NUM_WORD_SELECT_ROWS - 1)
+            {
+                sEasyChatScreen->wordSelectRow++;
+                funcId = ECFUNC_UPDATE_WORD_SELECT_CURSOR;
+            }
+            else
+            {
+                sEasyChatScreen->wordSelectScrollOffset++;
+                funcId = ECFUNC_WORD_SELECT_SCROLL_DOWN;
+            }
+
+            ReduceToValidWordSelectColumn();
+            return funcId;
+        }
+        break;
+    case INPUT_LEFT:
+        if (sEasyChatScreen->wordSelectColumn > 0)
+            sEasyChatScreen->wordSelectColumn--;
+        else
+            sEasyChatScreen->wordSelectColumn = NUM_WORD_SELECT_COLUMNS - 1;
+
+        ReduceToValidWordSelectColumn();
+        return ECFUNC_UPDATE_WORD_SELECT_CURSOR;
+    case INPUT_RIGHT:
+        if (sEasyChatScreen->wordSelectColumn < NUM_WORD_SELECT_COLUMNS - 1)
+        {
+            sEasyChatScreen->wordSelectColumn++;
+            if (IsSelectedWordIndexInvalid())
+                sEasyChatScreen->wordSelectColumn = 0;
+        }
+        else
+        {
+            sEasyChatScreen->wordSelectColumn = 0;
+        }
+        return ECFUNC_UPDATE_WORD_SELECT_CURSOR;
+    case INPUT_START:
+        // Page scroll up
+        if (sEasyChatScreen->wordSelectScrollOffset)
+        {
+            if (sEasyChatScreen->wordSelectScrollOffset >= NUM_WORD_SELECT_ROWS)
+                sEasyChatScreen->wordSelectScrollOffset -= NUM_WORD_SELECT_ROWS;
+            else
+                sEasyChatScreen->wordSelectScrollOffset = 0;
+
+            return ECFUNC_WORD_SELECT_PAGE_UP;
+        }
+        break;
+    case INPUT_SELECT:
+        // Page scroll down
+        if (sEasyChatScreen->wordSelectScrollOffset <= sEasyChatScreen->wordSelectLastRow - NUM_WORD_SELECT_ROWS)
+        {
+            sEasyChatScreen->wordSelectScrollOffset += NUM_WORD_SELECT_ROWS;
+            if (sEasyChatScreen->wordSelectScrollOffset > sEasyChatScreen->wordSelectLastRow - NUM_WORD_SELECT_ROWS + 1)
+                sEasyChatScreen->wordSelectScrollOffset = sEasyChatScreen->wordSelectLastRow - NUM_WORD_SELECT_ROWS + 1;
+
+            ReduceToValidWordSelectColumn();
+            return ECFUNC_WORD_SELECT_PAGE_DOWN;
+        }
+        break;
+    }
+
+    return ECFUNC_NONE;
 }
 
-__attribute__((naked)) u16 GetWordIndexToReplace(void)
+static u16 GetWordIndexToReplace(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0811C0B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #6\n\t"
-        "	ldrsb r2, [r0, r2]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C0B4: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    return (sEasyChatScreen->mainCursorRow * sEasyChatScreen->numColumns) + sEasyChatScreen->mainCursorColumn;
 }
 
-__attribute__((naked)) void sub_0811C0B8(void)
+static u16 GetSelectedGroupIndex(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0811C0D4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C0D4: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    return NUM_GROUP_NAME_COLUMNS * (sEasyChatScreen->keyboardRow + sEasyChatScreen->keyboardScrollOffset) + sEasyChatScreen->keyboardColumn;
 }
 
-__attribute__((naked)) int GetFooterIndex(void)
+// The first two blocks have five columns each. The shorter kana rows share the last block with Others.
+static u16 GetSelectedAlphabetGroupId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811C0F8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bgt _0811C0FC\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #1\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _0811C130\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C0F8: .4byte sEasyChatScreen\n\t"
-        "_0811C0FC:\n\t"
-        "	cmp r0, #9\n\t"
-        "	bgt _0811C11E\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _0811C116\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x10\n\t"
-        "	b _0811C130\n\t"
-        "_0811C116:\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	adds r0, #0x22\n\t"
-        "	b _0811C130\n\t"
-        "_0811C11E:\n\t"
-        "	cmp r0, #0xc\n\t"
-        "	bgt _0811C13A\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C136\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	adds r0, #0x1a\n\t"
-        "_0811C130:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _0811C13C\n\t"
-        "_0811C136:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811C13C\n\t"
-        "_0811C13A:\n\t"
-        "	movs r0, #0x2c\n\t"
-        "_0811C13C:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sEasyChatScreen->keyboardColumn < 5)
+        return (u16)(sEasyChatScreen->keyboardRow * 5 + 1 + sEasyChatScreen->keyboardColumn);
+    if (sEasyChatScreen->keyboardColumn < 10)
+    {
+        if (sEasyChatScreen->keyboardRow < 3)
+            return (u16)(sEasyChatScreen->keyboardRow * 5 + sEasyChatScreen->keyboardColumn + 16);
+        return (u16)(sEasyChatScreen->keyboardColumn + 34);
+    }
+    if (sEasyChatScreen->keyboardColumn < 13)
+    {
+        if (sEasyChatScreen->keyboardRow == 0)
+            return (u16)(sEasyChatScreen->keyboardColumn + 26);
+        return 0; // Others
+    }
+    return EC_NUM_ALPHABET_GROUPS - 1;
 }
 
-__attribute__((naked)) void sub_0811C140(void)
+static u16 GetSelectedWordIndex(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0811C15C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	ldrb r1, [r2, #0xe]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C15C: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    return NUM_WORD_SELECT_COLUMNS * (sEasyChatScreen->wordSelectRow + sEasyChatScreen->wordSelectScrollOffset) + sEasyChatScreen->wordSelectColumn;
 }
 
-__attribute__((naked)) void sub_0811C160(void)
+static u8 GetLastAlphabetColumn(u8 row)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C172\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811C176\n\t"
-        "	movs r0, #9\n\t"
-        "	b _0811C178\n\t"
-        "_0811C172:\n\t"
-        "	movs r0, #0xd\n\t"
-        "	b _0811C178\n\t"
-        "_0811C176:\n\t"
-        "	movs r0, #0xa\n\t"
-        "_0811C178:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (row)
+    {
+    case 0:
+        return NUM_ALPHABET_COLUMNS - 1;
+    case 1:
+        return 10;
+    default:
+        return 9;
+    }
 }
 
-
-__attribute__((naked)) void ReduceToValidKeyboardColumn(void)
+static void ReduceToValidKeyboardColumn(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	b _0811C192\n\t"
-        "_0811C180:\n\t"
-        "	ldr r0, _0811C1A0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1, #0xa]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C19C\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "_0811C192:\n\t"
-        "	bl sub_0811C1CC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C180\n\t"
-        "_0811C19C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C1A0: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    while (IsSelectedKeyboardIndexInvalid())
+    {
+        if (sEasyChatScreen->keyboardColumn)
+            sEasyChatScreen->keyboardColumn--;
+        else
+            break;
+    }
 }
 
-__attribute__((naked)) void ReduceToValidWordSelectColumn(void)
+static void ReduceToValidWordSelectColumn(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	b _0811C1BA\n\t"
-        "_0811C1A8:\n\t"
-        "	ldr r0, _0811C1C8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r2, [r1, #0x10]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C1C4\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "_0811C1BA:\n\t"
-        "	bl IsSelectedWordIndexInvalid\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C1A8\n\t"
-        "_0811C1C4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C1C8: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    while (IsSelectedWordIndexInvalid())
+    {
+        if (sEasyChatScreen->wordSelectColumn)
+            sEasyChatScreen->wordSelectColumn--;
+        else
+            break;
+    }
 }
 
-__attribute__((naked)) void sub_0811C1CC(void)
+static bool8 IsSelectedKeyboardIndexInvalid(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811C1F8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C1FC\n\t"
-        "	bl sub_0811C0B8\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl sub_0811F908\n\t"
-        "	movs r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	blo _0811C1F2\n\t"
-        "	movs r1, #1\n\t"
-        "_0811C1F2:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	b _0811C218\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C1F8: .4byte sEasyChatScreen\n\t"
-        "_0811C1FC:\n\t"
-        "	ldrb r0, [r1, #0xb]\n\t"
-        "	bl sub_0811C160\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r1, [r1, #0xa]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _0811C216\n\t"
-        "	movs r2, #1\n\t"
-        "_0811C216:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "_0811C218:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!sEasyChatScreen->inAlphabetMode)
+        return GetSelectedGroupIndex() >= GetNumUnlockedEasyChatGroups() ? TRUE : FALSE;
+    else
+        return sEasyChatScreen->keyboardColumn > GetLastAlphabetColumn(sEasyChatScreen->keyboardRow) ? TRUE : FALSE;
 }
 
-__attribute__((naked)) bool8 IsSelectedWordIndexInvalid(void)
+static bool8 IsSelectedWordIndexInvalid(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl sub_0811C140\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl sub_0811FB08\n\t"
-        "	movs r1, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r4, r0\n\t"
-        "	blo _0811C238\n\t"
-        "	movs r1, #1\n\t"
-        "_0811C238:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    return GetSelectedWordIndex() >= GetNumWordsInSelectedGroup() ? TRUE : FALSE;
 }
 
-__attribute__((naked)) int FooterHasFourOptions(void)
+static int FooterHasFourOptions(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _0811C258\n\t"
-        "	ldr r0, _0811C25C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	lsrs r0, r0, #7\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C258: .4byte sEasyChatScreenTemplates\n\t"
-        "_0811C25C: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    return sEasyChatScreenTemplates[sEasyChatScreen->templateId].fourFooterOptions;
 }
 
-u8 GetEasyChatScreenType(void)
+static u8 GetEasyChatScreenType(void)
 {
     return sEasyChatScreen->type;
 }
@@ -4553,144 +2687,62 @@ const u8 *GetTitleText(void)
     return sEasyChatScreen->titleText;
 }
 
-u16 * GetCurrentPhrase(void)
+static u16 *GetCurrentPhrase(void)
 {
     return sEasyChatScreen->currentPhrase;
 }
 
-u8 GetNumRows(void)
+static u8 GetNumRows(void)
 {
     return sEasyChatScreen->numRows;
 }
 
-u8 GetNumColumns(void)
+static u8 GetNumColumns(void)
 {
     return sEasyChatScreen->numColumns;
 }
 
-u8 GetMainCursorColumn(void)
+static u8 GetMainCursorColumn(void)
 {
     return sEasyChatScreen->mainCursorColumn;
 }
 
-u8 GetMainCursorRow(void)
+static u8 GetMainCursorRow(void)
 {
     return sEasyChatScreen->mainCursorRow;
 }
 
-__attribute__((naked)) void GetEasyChatInstructionsText(const u8 **str1, const u8 **str2)
+static void GetEasyChatInstructionsText(const u8 **str1, const u8 **str2)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _0811C304\n\t"
-        "	ldr r2, _0811C308\n\t"
-        "	ldr r5, [r2]\n\t"
-        "	ldrb r3, [r5, #1]\n\t"
-        "	lsls r2, r3, #1\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	str r2, [r0]\n\t"
-        "	ldrb r2, [r5, #1]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, #0xc\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C304: .4byte sEasyChatScreenTemplates\n\t"
-        "_0811C308: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    *str1 = sEasyChatScreenTemplates[sEasyChatScreen->templateId].instructionsText1;
+    *str2 = sEasyChatScreenTemplates[sEasyChatScreen->templateId].instructionsText2;
 }
 
-__attribute__((naked)) void GetEasyChatConfirmText(const u8 **str1, const u8 **str2)
+static void GetEasyChatConfirmText(const u8 **str1, const u8 **str2)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _0811C33C\n\t"
-        "	ldr r2, _0811C340\n\t"
-        "	ldr r5, [r2]\n\t"
-        "	ldrb r3, [r5, #1]\n\t"
-        "	lsls r2, r3, #1\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	adds r3, #0x10\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	str r2, [r0]\n\t"
-        "	ldrb r2, [r5, #1]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, #0x14\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C33C: .4byte sEasyChatScreenTemplates\n\t"
-        "_0811C340: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
+    *str1 = sEasyChatScreenTemplates[sEasyChatScreen->templateId].confirmText1;
+    *str2 = sEasyChatScreenTemplates[sEasyChatScreen->templateId].confirmText2;
 }
 
-__attribute__((naked)) void GetEasyChatConfirmExitText(const u8 **str1, const u8 **str2)
+static void GetEasyChatConfirmExitText(const u8 **str1, const u8 **str2)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _0811C358\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _0811C360\n\t"
-        "	ldr r0, _0811C35C\n\t"
-        "	b _0811C37E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C358: .4byte sEasyChatScreen\n\t"
-        "_0811C35C: .4byte gText_StopGivingPkmnMail\n\t"
-        "_0811C360:\n\t"
-        "	cmp r0, #4\n\t"
-        "	blt _0811C37C\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bgt _0811C37C\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	blt _0811C37C\n\t"
-        "	ldr r0, _0811C374\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r0, _0811C378\n\t"
-        "	b _0811C382\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C374: .4byte gText_LikeToQuitQuiz\n\t"
-        "_0811C378: .4byte gText_ChallengeQuestionMark\n\t"
-        "_0811C37C:\n\t"
-        "	ldr r0, _0811C388\n\t"
-        "_0811C37E:\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C382:\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C388: .4byte gText_QuitEditing\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sEasyChatScreen->type)
+    {
+    case EASY_CHAT_TYPE_MAIL:
+        *str1 = gText_StopGivingPkmnMail;
+        *str2 = NULL;
+        break;
+    case EASY_CHAT_TYPE_QUIZ_ANSWER:
+    case EASY_CHAT_TYPE_QUIZ_QUESTION:
+        *str1 = gText_LikeToQuitQuiz;
+        *str2 = gText_ChallengeQuestionMark;
+        break;
+    default:
+        *str1 = gText_QuitEditing;
+        *str2 = NULL;
+        break;
+    }
+
 }
 
 static void GetEasyChatConfirmDeletionText(const u8 **str1, const u8 **str2)
@@ -4699,7697 +2751,2685 @@ static void GetEasyChatConfirmDeletionText(const u8 **str1, const u8 **str2)
     *str2 = gText_BeDeletedThatOkay;
 }
 
-void GetKeyboardCursorColAndRow(s8 *column, s8 *row)
+static void GetKeyboardCursorColAndRow(s8 *column, s8 *row)
 {
     *column = sEasyChatScreen->keyboardColumn;
     *row = sEasyChatScreen->keyboardRow;
 }
 
-u8 GetInAlphabetMode(void)
+static bool8 GetInAlphabetMode(void)
 {
     return sEasyChatScreen->inAlphabetMode;
 }
 
-u8 GetKeyboardScrollOffset(void)
+static u8 GetKeyboardScrollOffset(void)
 {
     return sEasyChatScreen->keyboardScrollOffset;
 }
 
-
-void GetWordSelectColAndRow(s8 *column, s8 *row)
+static void GetWordSelectColAndRow(s8 *column, s8 *row)
 {
     *column = sEasyChatScreen->wordSelectColumn;
     *row = sEasyChatScreen->wordSelectRow;
 }
 
-u8 GetWordSelectScrollOffset(void)
+static u8 GetWordSelectScrollOffset(void)
 {
     return sEasyChatScreen->wordSelectScrollOffset;
 }
 
-u8 GetWordSelectLastRow(void)
+static u8 GetWordSelectLastRow(void)
 {
     return sEasyChatScreen->wordSelectLastRow;
 }
 
-__attribute__((naked)) void sub_0811C3F8(void)
+static u8 UNUSED UnusedDummy(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	movs r0, #0\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
+    return FALSE;
 }
 
-__attribute__((naked)) void sub_0811C3FC(void)
+static bool32 CanScrollUp(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811C410\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811C414\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811C41E\n\t"
-        "	b _0811C428\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C410: .4byte sEasyChatScreen\n\t"
-        "_0811C414:\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C428\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	b _0811C420\n\t"
-        "_0811C41E:\n\t"
-        "	ldrb r0, [r1, #0xe]\n\t"
-        "_0811C420:\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C428\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811C42A\n\t"
-        "_0811C428:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C42A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sEasyChatScreen->inputState)
+    {
+    case INPUTSTATE_KEYBOARD:
+        if (!sEasyChatScreen->inAlphabetMode && sEasyChatScreen->keyboardScrollOffset)
+            return TRUE;
+        break;
+    case INPUTSTATE_WORD_SELECT:
+        if (sEasyChatScreen->wordSelectScrollOffset)
+            return TRUE;
+        break;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) void sub_0811C430(void)
+static bool32 CanScrollDown(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811C444\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811C448\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811C45E\n\t"
-        "	b _0811C46C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C444: .4byte sEasyChatScreen\n\t"
-        "_0811C448:\n\t"
-        "	ldrb r0, [r2, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C46C\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _0811C46C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811C46E\n\t"
-        "_0811C45E:\n\t"
-        "	ldrb r0, [r2, #0xe]\n\t"
-        "	adds r0, #4\n\t"
-        "	ldrb r2, [r2, #0xf]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bgt _0811C46C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811C46E\n\t"
-        "_0811C46C:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C46E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sEasyChatScreen->inputState)
+    {
+    case INPUTSTATE_KEYBOARD:
+        if (!sEasyChatScreen->inAlphabetMode && sEasyChatScreen->keyboardScrollOffset + NUM_GROUP_NAME_ROWS <= sEasyChatScreen->keyboardLastRow - 1)
+            return TRUE;
+        break;
+    case INPUTSTATE_WORD_SELECT:
+        if (sEasyChatScreen->wordSelectScrollOffset + NUM_WORD_SELECT_ROWS <= sEasyChatScreen->wordSelectLastRow)
+            return TRUE;
+        break;
+    }
+
+    return FALSE;
 }
 
-int FooterHasFourOptions_(void)
+static int FooterHasFourOptions_(void)
 {
     return FooterHasFourOptions();
 }
 
-
-__attribute__((naked)) bool8 IsPhraseDifferentThanPlayerInput(const u16 *phrase, u8 phraseLength)
+static bool8 IsPhraseDifferentThanPlayerInput(const u16 *phrase, u8 phraseLength)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r3\n\t"
-        "	bhs _0811C4B6\n\t"
-        "	ldr r0, _0811C4A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #0x3c\n\t"
-        "_0811C496:\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811C4AC\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811C4B8\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C4A8: .4byte sEasyChatScreen\n\t"
-        "_0811C4AC:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, r3\n\t"
-        "	blo _0811C496\n\t"
-        "_0811C4B6:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C4B8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < phraseLength; i++)
+    {
+        if (phrase[i] != sEasyChatScreen->currentPhrase[i])
+            return TRUE;
+    }
+
+    return FALSE;
 }
 
-u8 GetDisplayedPersonType(void)
+static u8 GetDisplayedPersonType(void)
 {
     return sEasyChatScreen->displayedPersonType;
 }
 
-__attribute__((naked)) u8 GetEachChatScreenTemplateId(u8 type)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r2, _0811C4E4\n\t"
-        "_0811C4D6:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0811C4E8\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811C4F2\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C4E4: .4byte sEasyChatScreenTemplates\n\t"
-        "_0811C4E8:\n\t"
-        "	adds r2, #0x18\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #0x14\n\t"
-        "	bls _0811C4D6\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C4F2:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool32 IsCurrentPhraseEmpty(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _0811C518\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	cmp r2, r1\n\t"
-        "	bge _0811C528\n\t"
-        "	ldr r4, _0811C51C\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x3c\n\t"
-        "_0811C50E:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _0811C520\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811C52A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C518: .4byte sEasyChatScreen\n\t"
-        "_0811C51C: .4byte 0x0000FFFF\n\t"
-        "_0811C520:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, r3\n\t"
-        "	blt _0811C50E\n\t"
-        "_0811C528:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811C52A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool32 IsCurrentPhraseFull(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _0811C550\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	cmp r2, r1\n\t"
-        "	bge _0811C560\n\t"
-        "	ldr r4, _0811C554\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x3c\n\t"
-        "_0811C546:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0811C558\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811C562\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C550: .4byte sEasyChatScreen\n\t"
-        "_0811C554: .4byte 0x0000FFFF\n\t"
-        "_0811C558:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, r3\n\t"
-        "	blt _0811C546\n\t"
-        "_0811C560:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811C562:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) int IsQuizQuestionEmpty(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0811C57C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x11\n\t"
-        "	bne _0811C584\n\t"
-        "	bl IsCurrentPhraseEmpty\n\t"
-        "	b _0811C5A0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C57C: .4byte sEasyChatScreen\n\t"
-        "_0811C580:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811C5A0\n\t"
-        "_0811C584:\n\t"
-        "	ldr r0, _0811C5A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r3, _0811C5AC\n\t"
-        "	ldr r4, _0811C5B0\n\t"
-        "	adds r1, r0, r4\n\t"
-        "_0811C590:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0811C580\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #8\n\t"
-        "	ble _0811C590\n\t"
-        "	movs r0, #1\n\t"
-        "_0811C5A0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C5A8: .4byte gSaveBlock1Ptr\n\t"
-        "_0811C5AC: .4byte 0x0000FFFF\n\t"
-        "_0811C5B0: .4byte 0x00003B5A\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) int IsQuizAnswerEmpty(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811C5C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x12\n\t"
-        "	bne _0811C5CC\n\t"
-        "	bl IsCurrentPhraseEmpty\n\t"
-        "	b _0811C5E2\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C5C8: .4byte sEasyChatScreen\n\t"
-        "_0811C5CC:\n\t"
-        "	ldr r0, _0811C5E8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811C5EC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrh r1, [r0, #0x14]\n\t"
-        "	ldr r0, _0811C5F0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0811C5E0\n\t"
-        "	movs r2, #1\n\t"
-        "_0811C5E0:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "_0811C5E2:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C5E8: .4byte gSaveBlock1Ptr\n\t"
-        "_0811C5EC: .4byte 0x00003B58\n\t"
-        "_0811C5F0: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811C5F4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r0, _0811C61C\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	bl DynamicPlaceholderTextUtil_Reset\n\t"
-        "	ldr r0, _0811C620\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C624\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DynamicPlaceholderTextUtil_SetPlaceholderPtr\n\t"
-        "	b _0811C62C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C61C: .4byte gSaveBlock1Ptr\n\t"
-        "_0811C620: .4byte 0x00003B70\n\t"
-        "_0811C624:\n\t"
-        "	ldr r1, _0811C63C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl DynamicPlaceholderTextUtil_SetPlaceholderPtr\n\t"
-        "_0811C62C:\n\t"
-        "	ldr r1, _0811C640\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DynamicPlaceholderTextUtil_ExpandPlaceholders\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C63C: .4byte gText_Lady\n\t"
-        "_0811C640: .4byte gText_F700sQuiz\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferCurrentPhraseToStringVar2(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0811C654\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #0x3c\n\t"
-        "	ldr r2, _0811C658\n\t"
-        "	movs r5, #0\n\t"
-        "	b _0811C676\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C654: .4byte sEasyChatScreen\n\t"
-        "_0811C658: .4byte gStringVar2\n\t"
-        "_0811C65C:\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl CopyEasyChatWordPadded\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	ldr r0, _0811C688\n\t"
-        "	ldr r0, [r0]\n\t"
-        "_0811C676:\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	cmp r5, r0\n\t"
-        "	blt _0811C65C\n\t"
-        "	subs r2, #1\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r2]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C688: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811C68C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0811C6A4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #9\n\t"
-        "	beq _0811C6F4\n\t"
-        "	cmp r0, #9\n\t"
-        "	bgt _0811C6A8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C6B2\n\t"
-        "	b _0811C718\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C6A4: .4byte sEasyChatScreen\n\t"
-        "_0811C6A8:\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	beq _0811C710\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	beq _0811C6C0\n\t"
-        "	b _0811C718\n\t"
-        "_0811C6B2:\n\t"
-        "	ldr r0, _0811C6BC\n\t"
-        "	bl FlagSet\n\t"
-        "	b _0811C718\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C6BC: .4byte 0x00000865\n\t"
-        "_0811C6C0:\n\t"
-        "	bl DidPlayerInputMysteryGiftPhrase\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C6D4\n\t"
-        "	ldr r1, _0811C6D0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811C716\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C6D0: .4byte gSpecialVar_0x8004\n\t"
-        "_0811C6D4:\n\t"
-        "	bl sub_0811C744\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0811C6E8\n\t"
-        "	ldr r1, _0811C6E4\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0811C716\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C6E4: .4byte gSpecialVar_0x8004\n\t"
-        "_0811C6E8:\n\t"
-        "	ldr r0, _0811C6F0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _0811C718\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C6F0: .4byte gSpecialVar_0x8004\n\t"
-        "_0811C6F4:\n\t"
-        "	bl BufferCurrentPhraseToStringVar2\n\t"
-        "	ldr r4, _0811C70C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0x3c\n\t"
-        "	bl TrySetTrendyPhrase\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4]\n\t"
-        "	b _0811C718\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C70C: .4byte gSpecialVar_0x8004\n\t"
-        "_0811C710:\n\t"
-        "	bl DidPlayerInputABerryMasterWifePhrase\n\t"
-        "	ldr r1, _0811C720\n\t"
-        "_0811C716:\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811C718:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C720: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) int DidPlayerInputMysteryGiftPhrase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811C740\n\t"
-        "	movs r1, #4\n\t"
-        "	bl IsPhraseDifferentThanPlayerInput\n\t"
-        "	movs r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C738\n\t"
-        "	movs r1, #1\n\t"
-        "_0811C738:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C740: .4byte sMysteryGiftPhrase\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) int sub_0811C744(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811C760\n\t"
-        "	movs r1, #4\n\t"
-        "	bl IsPhraseDifferentThanPlayerInput\n\t"
-        "	movs r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C758\n\t"
-        "	movs r1, #1\n\t"
-        "_0811C758:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C760: .4byte sMysteryGiftPhrase_JpAlternate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 DidPlayerInputABerryMasterWifePhrase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #9\n\t"
-        "_0811C76C:\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	ldr r1, _0811C784\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl IsPhraseDifferentThanPlayerInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C788\n\t"
-        "	lsrs r0, r5, #0x10\n\t"
-        "	b _0811C796\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C784: .4byte sBerryMasterWifePhrases\n\t"
-        "_0811C788:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #4\n\t"
-        "	ble _0811C76C\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C796:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) void sub_0811C79C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _0811C81C\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _0811C814\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x13]\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	bl GetWordIndexToReplace\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xf\n\t"
-        "	adds r4, #0x3c\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	bl GetEasyChatWordStringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #6\n\t"
-        "	bhi _0811C814\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #6\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	muls r5, r0, r5\n\t"
-        "	movs r4, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	bge _0811C80C\n\t"
-        "_0811C7E0:\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0811C800\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x3c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetEasyChatWordStringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #6\n\t"
-        "	bls _0811C814\n\t"
-        "_0811C800:\n\t"
-        "	adds r5, #1\n\t"
-        "	adds r4, #1\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	cmp r4, r0\n\t"
-        "	blt _0811C7E0\n\t"
-        "_0811C80C:\n\t"
-        "	ldr r0, _0811C81C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x13]\n\t"
-        "_0811C814:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C81C: .4byte sEasyChatScreen\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811C820(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _0811C844\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C848\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl GetEasyChatWordStringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #6\n\t"
-        "	bls _0811C848\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811C84A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C844: .4byte sEasyChatScreen\n\t"
-        "_0811C848:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C84A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 InitEasyChatScreenControl(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InitEasyChatScreenControl_\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811C860\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811C862\n\t"
-        "_0811C860:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811C862:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 LoadEasyChatScreen(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _0811C884\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0811C878\n\t"
-        "	b _0811C9E0\n\t"
-        "_0811C878:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811C888\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C884: .4byte sScreenControl\n\t"
-        "_0811C888: .4byte 0x0811C88C\n\t"
-        "_0811C88C: @ jump table\n\t"
-        "	.4byte _0811C8A4 @ case 0\n\t"
-        "	.4byte _0811C908 @ case 1\n\t"
-        "	.4byte _0811C950 @ case 2\n\t"
-        "	.4byte _0811C96C @ case 3\n\t"
-        "	.4byte _0811C97E @ case 4\n\t"
-        "	.4byte _0811C994 @ case 5\n\t"
-        "_0811C8A4:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _0811C8F4\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r4, _0811C8F8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0811C8FC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #3\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0xbf\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r0, _0811C900\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	bl LoadEasyChatPalettes\n\t"
-        "	bl InitEasyChatBgs\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _0811C904\n\t"
-        "	add r0, sp, #4\n\t"
-        "	bl CpuFastSet\n\t"
-        "	b _0811C9E4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C8F4: .4byte sEasyChatBgTemplates\n\t"
-        "_0811C8F8: .4byte sScreenControl\n\t"
-        "_0811C8FC: .4byte 0x00000AFC\n\t"
-        "_0811C900: .4byte sEasyChatWindowTemplates\n\t"
-        "_0811C904: .4byte 0x01000100\n\t"
-        "_0811C908:\n\t"
-        "	ldr r1, _0811C944\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	ldr r1, _0811C948\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	bl AdjustBgTilemapForFooter\n\t"
-        "	ldr r0, _0811C94C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xbf\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl sub_0811DCAC\n\t"
-        "	bl AddPhraseWindow\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _0811C9E4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C944: .4byte gEasyChatWindow_Gfx\n\t"
-        "_0811C948: .4byte gEasyChatWindow_Tilemap\n\t"
-        "_0811C94C: .4byte sScreenControl\n\t"
-        "_0811C950:\n\t"
-        "	ldr r1, _0811C968\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _0811C9E4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C968: .4byte sTextInputFrame_Gfx\n\t"
-        "_0811C96C:\n\t"
-        "	bl sub_0811D87C\n\t"
-        "	bl PrintInitialInstructions\n\t"
-        "	bl sub_0811DBA8\n\t"
-        "	bl DrawLowerWindow\n\t"
-        "	b _0811C9E4\n\t"
-        "_0811C97E:\n\t"
-        "	bl LoadEasyChatGfx\n\t"
-        "	bl GetEasyChatScreenType\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	beq _0811C9E4\n\t"
-        "	bl sub_0811E6D8\n\t"
-        "	b _0811C9E4\n\t"
-        "_0811C994:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811C9EE\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetWindowDimensions\n\t"
-        "	movs r0, #0x48\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	movs r1, #0x3b\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	bl CreateScrollIndicatorSprites\n\t"
-        "	bl CreateStartSelectButtonSprites\n\t"
-        "	bl sub_0811EF74\n\t"
-        "	b _0811C9E4\n\t"
-        "_0811C9E0:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811C9F0\n\t"
-        "_0811C9E4:\n\t"
-        "	ldr r0, _0811C9F8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811C9EE:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811C9F0:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811C9F8: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811C9FC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811CA14\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811CA0E\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_0811CA0E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CA14: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StartEasyChatFunction(u16 funcId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0811CA2C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	strh r2, [r1]\n\t"
-        "	bl RunEasyChatFunction\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CA2C: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 RunEasyChatFunction(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811CA48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	cmp r0, #0x22\n\t"
-        "	bls _0811CA3E\n\t"
-        "	b _0811CB8E\n\t"
-        "_0811CA3E:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811CA4C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CA48: .4byte sScreenControl\n\t"
-        "_0811CA4C: .4byte 0x0811CA50\n\t"
-        "_0811CA50: @ jump table\n\t"
-        "	.4byte _0811CB8E @ case 0\n\t"
-        "	.4byte _0811CADC @ case 1\n\t"
-        "	.4byte _0811CAE2 @ case 2\n\t"
-        "	.4byte _0811CAE8 @ case 3\n\t"
-        "	.4byte _0811CAEE @ case 4\n\t"
-        "	.4byte _0811CAF4 @ case 5\n\t"
-        "	.4byte _0811CAFA @ case 6\n\t"
-        "	.4byte _0811CB00 @ case 7\n\t"
-        "	.4byte _0811CB06 @ case 8\n\t"
-        "	.4byte _0811CB0C @ case 9\n\t"
-        "	.4byte _0811CB12 @ case 10\n\t"
-        "	.4byte _0811CB18 @ case 11\n\t"
-        "	.4byte _0811CB1E @ case 12\n\t"
-        "	.4byte _0811CB24 @ case 13\n\t"
-        "	.4byte _0811CB2A @ case 14\n\t"
-        "	.4byte _0811CB30 @ case 15\n\t"
-        "	.4byte _0811CB36 @ case 16\n\t"
-        "	.4byte _0811CB3C @ case 17\n\t"
-        "	.4byte _0811CB42 @ case 18\n\t"
-        "	.4byte _0811CB48 @ case 19\n\t"
-        "	.4byte _0811CB4E @ case 20\n\t"
-        "	.4byte _0811CB54 @ case 21\n\t"
-        "	.4byte _0811CB5A @ case 22\n\t"
-        "	.4byte _0811CB60 @ case 23\n\t"
-        "	.4byte _0811CB8E @ case 24\n\t"
-        "	.4byte _0811CB8E @ case 25\n\t"
-        "	.4byte _0811CB8E @ case 26\n\t"
-        "	.4byte _0811CB8E @ case 27\n\t"
-        "	.4byte _0811CB8E @ case 28\n\t"
-        "	.4byte _0811CB66 @ case 29\n\t"
-        "	.4byte _0811CB6C @ case 30\n\t"
-        "	.4byte _0811CB72 @ case 31\n\t"
-        "	.4byte _0811CB78 @ case 32\n\t"
-        "	.4byte _0811CB7E @ case 33\n\t"
-        "	.4byte _0811CB84 @ case 34\n\t"
-        "_0811CADC:\n\t"
-        "	bl ReprintPhrase\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CAE2:\n\t"
-        "	bl UpdateMainCursor\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CAE8:\n\t"
-        "	bl UpdateMainCursorOnButtons\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CAEE:\n\t"
-        "	bl ShowConfirmDeleteAllPrompt\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CAF4:\n\t"
-        "	bl ShowConfirmExitPrompt\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CAFA:\n\t"
-        "	bl ShowConfirmPrompt\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB00:\n\t"
-        "	bl ClosePrompt\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB06:\n\t"
-        "	bl ClosePromptAfterDeleteAll\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB0C:\n\t"
-        "	bl OpenKeyboard\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB12:\n\t"
-        "	bl CloseKeyboard\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB18:\n\t"
-        "	bl OpenWordSelect\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB1E:\n\t"
-        "	bl CloseWordSelect\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB24:\n\t"
-        "	bl ShowConfirmLyricsPrompt\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB2A:\n\t"
-        "	bl ReturnToKeyboard\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB30:\n\t"
-        "	bl sub_0811D034\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB36:\n\t"
-        "	bl GroupNamesScrollDown\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB3C:\n\t"
-        "	bl GroupNamesScrollUp\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB42:\n\t"
-        "	bl UpdateWordSelectCursor\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB48:\n\t"
-        "	bl WordSelectScrollUp\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB4E:\n\t"
-        "	bl WordSelectScrollDown\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB54:\n\t"
-        "	bl WordSelectPageScrollUp\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB5A:\n\t"
-        "	bl WordSelectPageScrollDown\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB60:\n\t"
-        "	bl SwitchKeyboardMode\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB66:\n\t"
-        "	bl ShowCreateQuizMsg\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB6C:\n\t"
-        "	bl ShowSelectAnswerMsg\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB72:\n\t"
-        "	bl ShowSongTooShortMsg\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB78:\n\t"
-        "	bl ShowCantDeleteLyricsMsg\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB7E:\n\t"
-        "	bl ShowCombineTwoWordsMsg\n\t"
-        "	b _0811CB88\n\t"
-        "_0811CB84:\n\t"
-        "	bl ShowCantExitMsg\n\t"
-        "_0811CB88:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811CB90\n\t"
-        "_0811CB8E:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811CB90:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ReprintPhrase(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811CBA8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811CBAC\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811CBBA\n\t"
-        "	b _0811CBC4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CBA8: .4byte sScreenControl\n\t"
-        "_0811CBAC:\n\t"
-        "	bl sub_0811DBA8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811CBC4\n\t"
-        "_0811CBBA:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811CBC6\n\t"
-        "_0811CBC4:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811CBC6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void UpdateMainCursor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	bl GetCurrentPhrase\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	bl GetEasyChatScreenFrameId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	bl GetMainCursorColumn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	bl GetMainCursorRow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	bl GetNumColumns\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, sb\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	ldr r1, _0811CC3C\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	lsrs r0, r0, #0xb\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r7\n\t"
-        "	bhs _0811CC56\n\t"
-        "	ldr r2, _0811CC40\n\t"
-        "	mov r8, r2\n\t"
-        "_0811CC2A:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	cmp r0, r8\n\t"
-        "	beq _0811CC44\n\t"
-        "	bl GetEasyChatWordStringLength\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _0811CC46\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CC3C: .4byte sPhraseFrameDimensions\n\t"
-        "_0811CC40: .4byte 0x0000FFFF\n\t"
-        "_0811CC44:\n\t"
-        "	adds r0, r4, #7\n\t"
-        "_0811CC46:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, r7\n\t"
-        "	blo _0811CC2A\n\t"
-        "_0811CC56:\n\t"
-        "	ldr r1, _0811CC84\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsrs r1, r1, #5\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl SetMainCursorPos\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CC84: .4byte sPhraseFrameDimensions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void UpdateMainCursorOnButtons(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811CCB0\n\t"
-        "	bl GetMainCursorColumn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0811CCB4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r1, [r1, #0xa]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl SetMainCursorPos\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CCB0: .4byte sFooterOptionXOffsets\n\t"
-        "_0811CCB4: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowConfirmExitPrompt(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811CCCC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811CCD0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811CCEA\n\t"
-        "	b _0811CCF4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CCCC: .4byte sScreenControl\n\t"
-        "_0811CCD0:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #2\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_0811DAE4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811CCF4\n\t"
-        "_0811CCEA:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811CCF6\n\t"
-        "_0811CCF4:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811CCF6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowConfirmPrompt(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811CD10\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811CD14\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811CD2E\n\t"
-        "	b _0811CD38\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CD10: .4byte sScreenControl\n\t"
-        "_0811CD14:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_0811DAE4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811CD38\n\t"
-        "_0811CD2E:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811CD3A\n\t"
-        "_0811CD38:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811CD3A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowConfirmDeleteAllPrompt(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811CD54\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811CD58\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811CD72\n\t"
-        "	b _0811CD7C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CD54: .4byte sScreenControl\n\t"
-        "_0811CD58:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_0811DAE4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811CD7C\n\t"
-        "_0811CD72:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811CD7E\n\t"
-        "_0811CD7C:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811CD7E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ClosePrompt(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811CD98\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811CD9C\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811CDBA\n\t"
-        "	b _0811CDC4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CD98: .4byte sScreenControl\n\t"
-        "_0811CD9C:\n\t"
-        "	bl StartMainCursorAnim\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	bl sub_0811DBA8\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811CDC4\n\t"
-        "_0811CDBA:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811CDC6\n\t"
-        "_0811CDC4:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811CDC6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ClosePromptAfterDeleteAll(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811CDE0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811CDE4\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811CDFA\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811CE02\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CDE0: .4byte sScreenControl\n\t"
-        "_0811CDE4:\n\t"
-        "	bl StartMainCursorAnim\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	bl sub_0811DBA8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811CDFA:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_0811CE02:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 OpenKeyboard(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811CE20\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _0811CEC2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811CE24\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CE20: .4byte sScreenControl\n\t"
-        "_0811CE24: .4byte 0x0811CE28\n\t"
-        "_0811CE28: @ jump table\n\t"
-        "	.4byte _0811CE3C @ case 0\n\t"
-        "	.4byte _0811CE58 @ case 1\n\t"
-        "	.4byte _0811CE6A @ case 2\n\t"
-        "	.4byte _0811CE80 @ case 3\n\t"
-        "	.4byte _0811CEA0 @ case 4\n\t"
-        "_0811CE3C:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #0\n\t"
-        "	bl HideBg\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetWindowDimensions\n\t"
-        "	bl PrintKeyboardText\n\t"
-        "	b _0811CE8E\n\t"
-        "_0811CE58:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811CECC\n\t"
-        "	movs r0, #0\n\t"
-        "	bl InitLowerWindowAnim\n\t"
-        "	b _0811CE8E\n\t"
-        "_0811CE6A:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811CECC\n\t"
-        "	bl UpdateLowerWindowAnim\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811CECC\n\t"
-        "	b _0811CE8E\n\t"
-        "_0811CE80:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811CECC\n\t"
-        "	bl CreateSideWindowSprites\n\t"
-        "_0811CE8E:\n\t"
-        "	ldr r0, _0811CE9C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811CECC\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CE9C: .4byte sScreenControl\n\t"
-        "_0811CEA0:\n\t"
-        "	bl ShowSideWindow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811CECC\n\t"
-        "	bl sub_0811E7D8\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_0811EE2C\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	ldr r0, _0811CEC8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811CEC2:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811CECE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CEC8: .4byte sScreenControl\n\t"
-        "_0811CECC:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811CECE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 CloseKeyboard(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811CEEC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _0811CF6C\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811CEF0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CEEC: .4byte sScreenControl\n\t"
-        "_0811CEF0: .4byte 0x0811CEF4\n\t"
-        "_0811CEF4: @ jump table\n\t"
-        "	.4byte _0811CF08 @ case 0\n\t"
-        "	.4byte _0811CF16 @ case 1\n\t"
-        "	.4byte _0811CF32 @ case 2\n\t"
-        "	.4byte _0811CF44 @ case 3\n\t"
-        "	.4byte _0811CF68 @ case 4\n\t"
-        "_0811CF08:\n\t"
-        "	bl sub_0811E814\n\t"
-        "	bl HideModeWindow\n\t"
-        "	bl sub_0811EDFC\n\t"
-        "	b _0811CF58\n\t"
-        "_0811CF16:\n\t"
-        "	bl DestroySideWindowSprites\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811CF6C\n\t"
-        "	movs r0, #1\n\t"
-        "	bl InitLowerWindowAnim\n\t"
-        "	ldr r0, _0811CF40\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811CF32:\n\t"
-        "	bl UpdateLowerWindowAnim\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811CF6C\n\t"
-        "	b _0811CF58\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CF40: .4byte sScreenControl\n\t"
-        "_0811CF44:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811CF6C\n\t"
-        "	bl StartMainCursorAnim\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "_0811CF58:\n\t"
-        "	ldr r0, _0811CF64\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811CF6C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CF64: .4byte sScreenControl\n\t"
-        "_0811CF68:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811CF6E\n\t"
-        "_0811CF6C:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811CF6E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 SwitchKeyboardMode(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811CF8C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _0811D02C\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811CF90\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CF8C: .4byte sScreenControl\n\t"
-        "_0811CF90: .4byte 0x0811CF94\n\t"
-        "_0811CF94: @ jump table\n\t"
-        "	.4byte _0811CFA8 @ case 0\n\t"
-        "	.4byte _0811CFBC @ case 1\n\t"
-        "	.4byte _0811CFD6 @ case 2\n\t"
-        "	.4byte _0811CFFC @ case 3\n\t"
-        "	.4byte _0811D022 @ case 4\n\t"
-        "_0811CFA8:\n\t"
-        "	bl sub_0811E814\n\t"
-        "	bl sub_0811EDFC\n\t"
-        "	bl SetModeWindowToTransition\n\t"
-        "	movs r0, #5\n\t"
-        "	bl InitLowerWindowAnim\n\t"
-        "	b _0811CFEA\n\t"
-        "_0811CFBC:\n\t"
-        "	bl UpdateLowerWindowAnim\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D02C\n\t"
-        "	bl sub_0811ED04\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D02C\n\t"
-        "	bl PrintKeyboardText\n\t"
-        "	b _0811CFEA\n\t"
-        "_0811CFD6:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D02C\n\t"
-        "	movs r0, #6\n\t"
-        "	bl InitLowerWindowAnim\n\t"
-        "	bl UpdateModeWindowAnim\n\t"
-        "_0811CFEA:\n\t"
-        "	ldr r0, _0811CFF8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D02C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811CFF8: .4byte sScreenControl\n\t"
-        "_0811CFFC:\n\t"
-        "	bl UpdateLowerWindowAnim\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D02C\n\t"
-        "	bl sub_0811ED04\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D02C\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	bl sub_0811E7D8\n\t"
-        "	ldr r0, _0811D028\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D022:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D02E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D028: .4byte sScreenControl\n\t"
-        "_0811D02C:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D02E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811D034(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl sub_0811E838\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 GroupNamesScrollDown(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D054\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D058\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D068\n\t"
-        "	b _0811D07E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D054: .4byte sScreenControl\n\t"
-        "_0811D058:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #4\n\t"
-        "	bl InitLowerWindowScroll\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D068:\n\t"
-        "	bl UpdateLowerWindowScroll\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D07E\n\t"
-        "	bl sub_0811E838\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D080\n\t"
-        "_0811D07E:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D080:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) bool8 GroupNamesScrollUp(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D0A0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D0BC\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811D0A4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D0AA\n\t"
-        "	b _0811D0DC\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D0A0: .4byte sScreenControl\n\t"
-        "_0811D0A4:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811D0D4\n\t"
-        "	b _0811D0DC\n\t"
-        "_0811D0AA:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl InitLowerWindowScroll\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D0BC:\n\t"
-        "	bl UpdateLowerWindowScroll\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D0DC\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	ldr r0, _0811D0D8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D0D4:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D0DE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D0D8: .4byte sScreenControl\n\t"
-        "_0811D0DC:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D0DE:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 OpenWordSelect(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811D0FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _0811D19C\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811D100\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D0FC: .4byte sScreenControl\n\t"
-        "_0811D100: .4byte 0x0811D104\n\t"
-        "_0811D104: @ jump table\n\t"
-        "	.4byte _0811D11C @ case 0\n\t"
-        "	.4byte _0811D12A @ case 1\n\t"
-        "	.4byte _0811D13A @ case 2\n\t"
-        "	.4byte _0811D14C @ case 3\n\t"
-        "	.4byte _0811D16C @ case 4\n\t"
-        "	.4byte _0811D192 @ case 5\n\t"
-        "_0811D11C:\n\t"
-        "	bl sub_0811E814\n\t"
-        "	bl HideModeWindow\n\t"
-        "	bl sub_0811EDFC\n\t"
-        "	b _0811D15C\n\t"
-        "_0811D12A:\n\t"
-        "	bl DestroySideWindowSprites\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D19C\n\t"
-        "	bl ClearWordSelectWindow\n\t"
-        "	b _0811D15C\n\t"
-        "_0811D13A:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D19C\n\t"
-        "	movs r0, #2\n\t"
-        "	bl InitLowerWindowAnim\n\t"
-        "	b _0811D15C\n\t"
-        "_0811D14C:\n\t"
-        "	bl UpdateLowerWindowAnim\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D19C\n\t"
-        "	movs r0, #2\n\t"
-        "	bl InitLowerWindowText\n\t"
-        "_0811D15C:\n\t"
-        "	ldr r0, _0811D168\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D19C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D168: .4byte sScreenControl\n\t"
-        "_0811D16C:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D19C\n\t"
-        "	bl CreateWordSelectCursorSprite\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_0811EE2C\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	bl sub_0811EEE0\n\t"
-        "	ldr r0, _0811D198\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D192:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D19E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D198: .4byte sScreenControl\n\t"
-        "_0811D19C:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D19E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 CloseWordSelect(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811D1BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _0811D248\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811D1C0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D1BC: .4byte sScreenControl\n\t"
-        "_0811D1C0: .4byte 0x0811D1C4\n\t"
-        "_0811D1C4: @ jump table\n\t"
-        "	.4byte _0811D1DC @ case 0\n\t"
-        "	.4byte _0811D1E2 @ case 1\n\t"
-        "	.4byte _0811D1F4 @ case 2\n\t"
-        "	.4byte _0811D206 @ case 3\n\t"
-        "	.4byte _0811D228 @ case 4\n\t"
-        "	.4byte _0811D240 @ case 5\n\t"
-        "_0811D1DC:\n\t"
-        "	bl sub_0811DBA8\n\t"
-        "	b _0811D216\n\t"
-        "_0811D1E2:\n\t"
-        "	bl DestroyWordSelectCursorSprite\n\t"
-        "	bl sub_0811EDFC\n\t"
-        "	bl sub_0811EF44\n\t"
-        "	bl ClearWordSelectWindow\n\t"
-        "	b _0811D216\n\t"
-        "_0811D1F4:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D248\n\t"
-        "	movs r0, #3\n\t"
-        "	bl InitLowerWindowAnim\n\t"
-        "	b _0811D216\n\t"
-        "_0811D206:\n\t"
-        "	bl UpdateLowerWindowAnim\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D248\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "_0811D216:\n\t"
-        "	ldr r0, _0811D224\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D248\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D224: .4byte sScreenControl\n\t"
-        "_0811D228:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D248\n\t"
-        "	bl StartMainCursorAnim\n\t"
-        "	ldr r0, _0811D244\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D240:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D24A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D244: .4byte sScreenControl\n\t"
-        "_0811D248:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D24A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowConfirmLyricsPrompt(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811D268\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bhi _0811D308\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811D26C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D268: .4byte sScreenControl\n\t"
-        "_0811D26C: .4byte 0x0811D270\n\t"
-        "_0811D270: @ jump table\n\t"
-        "	.4byte _0811D28C @ case 0\n\t"
-        "	.4byte _0811D292 @ case 1\n\t"
-        "	.4byte _0811D2A4 @ case 2\n\t"
-        "	.4byte _0811D2B6 @ case 3\n\t"
-        "	.4byte _0811D2C8 @ case 4\n\t"
-        "	.4byte _0811D2E8 @ case 5\n\t"
-        "	.4byte _0811D300 @ case 6\n\t"
-        "_0811D28C:\n\t"
-        "	bl sub_0811DBA8\n\t"
-        "	b _0811D2D8\n\t"
-        "_0811D292:\n\t"
-        "	bl DestroyWordSelectCursorSprite\n\t"
-        "	bl sub_0811EDFC\n\t"
-        "	bl sub_0811EF44\n\t"
-        "	bl ClearWordSelectWindow\n\t"
-        "	b _0811D2D8\n\t"
-        "_0811D2A4:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D308\n\t"
-        "	movs r0, #3\n\t"
-        "	bl InitLowerWindowAnim\n\t"
-        "	b _0811D2D8\n\t"
-        "_0811D2B6:\n\t"
-        "	bl UpdateLowerWindowAnim\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D308\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	b _0811D2D8\n\t"
-        "_0811D2C8:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D308\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "_0811D2D8:\n\t"
-        "	ldr r0, _0811D2E4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D308\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D2E4: .4byte sScreenControl\n\t"
-        "_0811D2E8:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D308\n\t"
-        "	bl StartMainCursorAnim\n\t"
-        "	ldr r0, _0811D304\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D300:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D30A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D304: .4byte sScreenControl\n\t"
-        "_0811D308:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D30A:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ReturnToKeyboard(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811D328\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _0811D3C4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811D32C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D328: .4byte sScreenControl\n\t"
-        "_0811D32C: .4byte 0x0811D330\n\t"
-        "_0811D330: @ jump table\n\t"
-        "	.4byte _0811D344 @ case 0\n\t"
-        "	.4byte _0811D356 @ case 1\n\t"
-        "	.4byte _0811D368 @ case 2\n\t"
-        "	.4byte _0811D378 @ case 3\n\t"
-        "	.4byte _0811D398 @ case 4\n\t"
-        "_0811D344:\n\t"
-        "	bl DestroyWordSelectCursorSprite\n\t"
-        "	bl sub_0811EDFC\n\t"
-        "	bl sub_0811EF44\n\t"
-        "	bl ClearWordSelectWindow\n\t"
-        "	b _0811D386\n\t"
-        "_0811D356:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D3C4\n\t"
-        "	movs r0, #4\n\t"
-        "	bl InitLowerWindowAnim\n\t"
-        "	b _0811D386\n\t"
-        "_0811D368:\n\t"
-        "	bl UpdateLowerWindowAnim\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D3C4\n\t"
-        "	bl PrintKeyboardText\n\t"
-        "	b _0811D386\n\t"
-        "_0811D378:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D3C4\n\t"
-        "	bl CreateSideWindowSprites\n\t"
-        "_0811D386:\n\t"
-        "	ldr r0, _0811D394\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D3C4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D394: .4byte sScreenControl\n\t"
-        "_0811D398:\n\t"
-        "	bl ShowSideWindow\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D3C4\n\t"
-        "	bl sub_0811E7D8\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_0811EE2C\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	ldr r0, _0811D3C0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D3C6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D3C0: .4byte sScreenControl\n\t"
-        "_0811D3C4:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D3C6:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 UpdateWordSelectCursor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl UpdateWordSelectCursorPos\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 WordSelectScrollDown(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D3F0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D404\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811D3F4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D3FE\n\t"
-        "	b _0811D442\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D3F0: .4byte sScreenControl\n\t"
-        "_0811D3F4:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811D420\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811D43E\n\t"
-        "	b _0811D442\n\t"
-        "_0811D3FE:\n\t"
-        "	bl PrintWordSelectNextRowDown\n\t"
-        "	b _0811D416\n\t"
-        "_0811D404:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D442\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #4\n\t"
-        "	bl InitLowerWindowScroll\n\t"
-        "_0811D416:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D442\n\t"
-        "_0811D420:\n\t"
-        "	bl UpdateLowerWindowScroll\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D442\n\t"
-        "	bl UpdateWordSelectCursorPos\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	bl sub_0811EEE0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D43E:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D444\n\t"
-        "_0811D442:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D444:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 WordSelectScrollUp(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D464\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D478\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811D468\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D472\n\t"
-        "	b _0811D4B4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D464: .4byte sScreenControl\n\t"
-        "_0811D468:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811D496\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811D4B0\n\t"
-        "	b _0811D4B4\n\t"
-        "_0811D472:\n\t"
-        "	bl PrintWordSelectNextRowUp\n\t"
-        "	b _0811D48C\n\t"
-        "_0811D478:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D4B4\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl InitLowerWindowScroll\n\t"
-        "_0811D48C:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D4B4\n\t"
-        "_0811D496:\n\t"
-        "	bl UpdateLowerWindowScroll\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D4B4\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	bl sub_0811EEE0\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D4B0:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D4B6\n\t"
-        "_0811D4B4:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D4B6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 WordSelectPageScrollDown(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0811D4D4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D4E8\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811D4D8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D4E2\n\t"
-        "	b _0811D53A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D4D4: .4byte sScreenControl\n\t"
-        "_0811D4D8:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811D518\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811D536\n\t"
-        "	b _0811D53A\n\t"
-        "_0811D4E2:\n\t"
-        "	bl PrintWordSelectRowsPageDown\n\t"
-        "	b _0811D50E\n\t"
-        "_0811D4E8:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D53A\n\t"
-        "	bl GetWordSelectScrollOffset\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl GetLowerWindowScrollOffset\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	subs r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #8\n\t"
-        "	bl InitLowerWindowScroll\n\t"
-        "_0811D50E:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D53A\n\t"
-        "_0811D518:\n\t"
-        "	bl UpdateLowerWindowScroll\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D53A\n\t"
-        "	bl UpdateWordSelectCursorPos\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	bl sub_0811EEE0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D536:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D53C\n\t"
-        "_0811D53A:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D53C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 WordSelectPageScrollUp(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0811D55C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D570\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811D560\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D56A\n\t"
-        "	b _0811D5BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D55C: .4byte sScreenControl\n\t"
-        "_0811D560:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811D5A0\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811D5BA\n\t"
-        "	b _0811D5BE\n\t"
-        "_0811D56A:\n\t"
-        "	bl PrintWordSelectRowsPageUp\n\t"
-        "	b _0811D596\n\t"
-        "_0811D570:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D5BE\n\t"
-        "	bl GetWordSelectScrollOffset\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl GetLowerWindowScrollOffset\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	subs r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #8\n\t"
-        "	bl InitLowerWindowScroll\n\t"
-        "_0811D596:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D5BE\n\t"
-        "_0811D5A0:\n\t"
-        "	bl UpdateLowerWindowScroll\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811D5BE\n\t"
-        "	bl sub_0811ED98\n\t"
-        "	bl sub_0811EEE0\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0811D5BA:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811D5C0\n\t"
-        "_0811D5BE:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D5C0:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowCreateQuizMsg(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D5DC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D5E0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D5F4\n\t"
-        "	b _0811D5FE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D5DC: .4byte sScreenControl\n\t"
-        "_0811D5E0:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #4\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D5FE\n\t"
-        "_0811D5F4:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811D600\n\t"
-        "_0811D5FE:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D600:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowSelectAnswerMsg(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D61C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D620\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D634\n\t"
-        "	b _0811D63E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D61C: .4byte sScreenControl\n\t"
-        "_0811D620:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #5\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D63E\n\t"
-        "_0811D634:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811D640\n\t"
-        "_0811D63E:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D640:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowSongTooShortMsg(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D65C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D660\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D674\n\t"
-        "	b _0811D67E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D65C: .4byte sScreenControl\n\t"
-        "_0811D660:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #6\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D67E\n\t"
-        "_0811D674:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811D680\n\t"
-        "_0811D67E:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D680:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowCantDeleteLyricsMsg(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D69C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D6A0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D6B4\n\t"
-        "	b _0811D6BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D69C: .4byte sScreenControl\n\t"
-        "_0811D6A0:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #7\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D6BE\n\t"
-        "_0811D6B4:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811D6C0\n\t"
-        "_0811D6BE:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D6C0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowCombineTwoWordsMsg(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D6DC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D6E0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D6F4\n\t"
-        "	b _0811D6FE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D6DC: .4byte sScreenControl\n\t"
-        "_0811D6E0:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #8\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D6FE\n\t"
-        "_0811D6F4:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811D700\n\t"
-        "_0811D6FE:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D700:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShowCantExitMsg(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D71C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811D720\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811D734\n\t"
-        "	b _0811D73E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D71C: .4byte sScreenControl\n\t"
-        "_0811D720:\n\t"
-        "	bl StopMainCursorAnim\n\t"
-        "	movs r0, #9\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0811D73E\n\t"
-        "_0811D734:\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811D740\n\t"
-        "_0811D73E:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811D740:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 InitEasyChatScreenControl_(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811D7A4\n\t"
-        "	ldr r0, _0811D7A8\n\t"
-        "	bl Alloc\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	str r2, [r4]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0811D7AC\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r2]\n\t"
-        "	movs r3, #0xb6\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	str r1, [r0]\n\t"
-        "	bl FooterHasFourOptions_\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811D7AE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D7A4: .4byte sScreenControl\n\t"
-        "_0811D7A8: .4byte 0x000012FC\n\t"
-        "_0811D7AC:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811D7AE:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitEasyChatBgs(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r1, #0xc1\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void LoadEasyChatPalettes(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	ldr r0, _0811D868\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _0811D86C\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _0811D870\n\t"
-        "	movs r1, #0x40\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _0811D874\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r4, _0811D878\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	movs r2, #0xc\n\t"
-        "	bl LoadPalette\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0xc\n\t"
-        "	bl LoadPalette\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0xc\n\t"
-        "	bl LoadPalette\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D868: .4byte gEasyChatMode_Pal\n\t"
-        "_0811D86C: .4byte sTextInputFrameOrange_Pal\n\t"
-        "_0811D870: .4byte sTextInputFrameGreen_Pal\n\t"
-        "_0811D874: .4byte sTitleText_Pal\n\t"
-        "_0811D878: .4byte sText_Pal\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811D87C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	bl GetTitleText\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0811D8D8\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r4, #0x10\n\t"
-        "	subs r4, r4, r0\n\t"
-        "	lsrs r0, r4, #0x1f\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	asrs r4, r4, #1\n\t"
-        "	lsls r4, r4, #0x13\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl sub_0811D920\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0811D8D8:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) void sub_0811D8E0(u8 a0, u8 a1, const u8 *str, u8 a3, u8 a4, u8 a5)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r0, r2, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0811D908\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "_0811D908:\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, [sp, #0x24]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811D920(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	mov sb, r2\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	ldr r4, [sp, #0x30]\n\t"
-        "	ldr r5, [sp, #0x34]\n\t"
-        "	ldr r6, [sp, #0x38]\n\t"
-        "	ldr r7, [sp, #0x3c]\n\t"
-        "	mov r8, r7\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov ip, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r7, r3, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r3, r2, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0811D966\n\t"
-        "	adds r0, r3, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "_0811D966:\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	strb r5, [r0]\n\t"
-        "	strb r6, [r0, #1]\n\t"
-        "	strb r2, [r0, #2]\n\t"
-        "	str r0, [sp]\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintInitialInstructions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x14\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xe0\n\t"
-        "	bl LoadUserWindowBorderGfx\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl DrawTextBorderOuter\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_0811D9D8\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811D9D8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	cmp r1, #9\n\t"
-        "	bhi _0811DA90\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	ldr r1, _0811D9F4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811D9F4: .4byte 0x0811D9F8\n\t"
-        "_0811D9F8: @ jump table\n\t"
-        "	.4byte _0811DA20 @ case 0\n\t"
-        "	.4byte _0811DA3E @ case 1\n\t"
-        "	.4byte _0811DA2A @ case 2\n\t"
-        "	.4byte _0811DA34 @ case 3\n\t"
-        "	.4byte _0811DA48 @ case 4\n\t"
-        "	.4byte _0811DA54 @ case 5\n\t"
-        "	.4byte _0811DA60 @ case 6\n\t"
-        "	.4byte _0811DA70 @ case 7\n\t"
-        "	.4byte _0811DA7C @ case 8\n\t"
-        "	.4byte _0811DA88 @ case 9\n\t"
-        "_0811DA20:\n\t"
-        "	add r1, sp, #0x10\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	bl GetEasyChatInstructionsText\n\t"
-        "	b _0811DA90\n\t"
-        "_0811DA2A:\n\t"
-        "	add r1, sp, #0x10\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	bl GetEasyChatConfirmExitText\n\t"
-        "	b _0811DA90\n\t"
-        "_0811DA34:\n\t"
-        "	add r1, sp, #0x10\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	bl GetEasyChatConfirmText\n\t"
-        "	b _0811DA90\n\t"
-        "_0811DA3E:\n\t"
-        "	add r1, sp, #0x10\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	bl GetEasyChatConfirmDeletionText\n\t"
-        "	b _0811DA90\n\t"
-        "_0811DA48:\n\t"
-        "	ldr r0, _0811DA50\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	b _0811DA90\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DA50: .4byte gText_CreateAQuiz\n\t"
-        "_0811DA54:\n\t"
-        "	ldr r0, _0811DA5C\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	b _0811DA90\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DA5C: .4byte gText_SelectTheAnswer\n\t"
-        "_0811DA60:\n\t"
-        "	ldr r0, _0811DA68\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r0, _0811DA6C\n\t"
-        "	b _0811DA8E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DA68: .4byte gText_OnlyOnePhrase\n\t"
-        "_0811DA6C: .4byte gText_OriginalSongWillBeUsed\n\t"
-        "_0811DA70:\n\t"
-        "	ldr r0, _0811DA78\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	b _0811DA90\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DA78: .4byte gText_LyricsCantBeDeleted\n\t"
-        "_0811DA7C:\n\t"
-        "	ldr r0, _0811DA84\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	b _0811DA90\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DA84: .4byte gText_CombineTwoWordsOrPhrases3\n\t"
-        "_0811DA88:\n\t"
-        "	ldr r0, _0811DADC\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r0, _0811DAE0\n\t"
-        "_0811DA8E:\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "_0811DA90:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0811DAB2\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl sub_0811D8E0\n\t"
-        "_0811DAB2:\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0811DACE\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl sub_0811D8E0\n\t"
-        "_0811DACE:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DADC: .4byte gText_YouCannotQuitHere\n\t"
-        "_0811DAE0: .4byte gText_SectionMustBeCompleted\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811DAE4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0811DB0C\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateYesNoMenuAtPos\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DB0C: .4byte sEasyChatYesNoWindowTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AddPhraseWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	bl GetEasyChatScreenFrameId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r6, _0811DB8C\n\t"
-        "	ldr r4, [sp]\n\t"
-        "	ands r4, r6\n\t"
-        "	movs r1, #3\n\t"
-        "	orrs r4, r1\n\t"
-        "	str r4, [sp]\n\t"
-        "	ldr r1, _0811DB90\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	lsls r1, r3, #0x1b\n\t"
-        "	lsrs r1, r1, #0x13\n\t"
-        "	ldr r5, _0811DB94\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	ands r2, r4\n\t"
-        "	orrs r2, r1\n\t"
-        "	lsrs r3, r3, #5\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	ldr r1, _0811DB98\n\t"
-        "	ands r2, r1\n\t"
-        "	orrs r2, r3\n\t"
-        "	str r2, [sp]\n\t"
-        "	ldrb r3, [r0, #1]\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	ldr r1, _0811DB9C\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r3\n\t"
-        "	str r1, [sp]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ands r0, r6\n\t"
-        "	orrs r0, r1\n\t"
-        "	ands r0, r5\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldr r1, _0811DBA0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0xe\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl AddWindow\n\t"
-        "	ldr r1, _0811DBA4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DB8C: .4byte 0xFFFFFF00\n\t"
-        "_0811DB90: .4byte sPhraseFrameDimensions\n\t"
-        "_0811DB94: .4byte 0xFFFF00FF\n\t"
-        "_0811DB98: .4byte 0xFF00FFFF\n\t"
-        "_0811DB9C: .4byte 0x00FFFFFF\n\t"
-        "_0811DBA0: .4byte 0x0000FFFF\n\t"
-        "_0811DBA4: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811DBA8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	bl GetCurrentPhrase\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	bl GetNumColumns\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	bl GetNumRows\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r4, _0811DBE0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r5, #0\n\t"
-        "	b _0811DC86\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DBE0: .4byte sScreenControl\n\t"
-        "_0811DBE4:\n\t"
-        "	ldr r1, _0811DC20\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0xb\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	bl StringFill\n\t"
-        "	ldr r1, _0811DC20\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0xd\n\t"
-        "	movs r4, #0\n\t"
-        "	lsls r7, r5, #0x1c\n\t"
-        "	adds r5, #1\n\t"
-        "	mov sb, r5\n\t"
-        "	cmp r4, r8\n\t"
-        "	bge _0811DC64\n\t"
-        "	ldr r0, _0811DC24\n\t"
-        "	mov sl, r0\n\t"
-        "_0811DC0A:\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	cmp r0, sl\n\t"
-        "	beq _0811DC28\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r5, r6, #2\n\t"
-        "	adds r4, #1\n\t"
-        "	b _0811DC58\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DC20: .4byte sScreenControl\n\t"
-        "_0811DC24: .4byte 0x0000FFFF\n\t"
-        "_0811DC28:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl WriteColorChangeControlCode\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r5, r6, #2\n\t"
-        "	adds r4, #1\n\t"
-        "	movs r3, #0xf9\n\t"
-        "	movs r1, #9\n\t"
-        "	movs r0, #4\n\t"
-        "_0811DC3E:\n\t"
-        "	strb r3, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "	strb r1, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _0811DC3E\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	bl WriteColorChangeControlCode\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_0811DC58:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	cmp r4, r8\n\t"
-        "	blt _0811DC0A\n\t"
-        "_0811DC64:\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, _0811DCA8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	adds r2, #0xb\n\t"
-        "	lsrs r1, r7, #0x18\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl sub_0811D8E0\n\t"
-        "	mov r5, sb\n\t"
-        "_0811DC86:\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	cmp r5, r0\n\t"
-        "	blt _0811DBE4\n\t"
-        "	ldr r0, _0811DCA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DCA8: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811DCAC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r8, r0\n\t"
-        "	bl GetEasyChatScreenFrameId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r2, _0811DDEC\n\t"
-        "	mov r0, sp\n\t"
-        "	mov r1, r8\n\t"
-        "	bl CpuFastSet\n\t"
-        "	ldr r0, _0811DDF0\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r3, r1, #2\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r1, r2, #0x1d\n\t"
-        "	subs r6, r1, #1\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	lsrs r4, r0, #0x1b\n\t"
-        "	subs r5, r4, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	lsrs r2, r2, #0x1d\n\t"
-        "	ldrb r3, [r3, #2]\n\t"
-        "	adds r3, r2, r3\n\t"
-        "	lsls r0, r6, #5\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r2, _0811DDF4\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	cmp r5, r7\n\t"
-        "	bge _0811DD22\n\t"
-        "	ldr r4, _0811DDF8\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	lsls r0, r6, #6\n\t"
-        "	add r0, r8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	subs r5, r7, r5\n\t"
-        "_0811DD16:\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0811DD16\n\t"
-        "	adds r5, r7, #0\n\t"
-        "_0811DD22:\n\t"
-        "	lsls r0, r6, #5\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r2, _0811DDFC\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r6, #1\n\t"
-        "	ldr r4, _0811DDF0\n\t"
-        "	mov sl, r4\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r6, r3\n\t"
-        "	bge _0811DD94\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1b\n\t"
-        "	mov ip, r0\n\t"
-        "_0811DD48:\n\t"
-        "	mov r1, ip\n\t"
-        "	lsrs r0, r1, #0x1b\n\t"
-        "	subs r5, r0, #1\n\t"
-        "	lsls r1, r6, #5\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	add r1, r8\n\t"
-        "	ldr r4, _0811DE00\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r6, #1\n\t"
-        "	cmp r5, r7\n\t"
-        "	bge _0811DD80\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	lsls r0, r6, #6\n\t"
-        "	add r0, r8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	subs r5, r7, r5\n\t"
-        "_0811DD74:\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0811DD74\n\t"
-        "	adds r5, r7, #0\n\t"
-        "_0811DD80:\n\t"
-        "	lsls r0, r6, #5\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r2, _0811DE04\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	cmp r6, r3\n\t"
-        "	blt _0811DD48\n\t"
-        "_0811DD94:\n\t"
-        "	mov r0, sb\n\t"
-        "	add r0, sl\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r2, r2, #0x1b\n\t"
-        "	lsrs r2, r2, #0x1b\n\t"
-        "	subs r5, r2, #1\n\t"
-        "	lsls r3, r6, #5\n\t"
-        "	adds r0, r3, r5\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r4, _0811DE08\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	cmp r5, r7\n\t"
-        "	bge _0811DDCE\n\t"
-        "	ldr r0, _0811DE0C\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r5, #1\n\t"
-        "	lsls r0, r6, #6\n\t"
-        "	add r0, r8\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	subs r5, r7, r5\n\t"
-        "_0811DDC2:\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r0, #2\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0811DDC2\n\t"
-        "	adds r5, r7, #0\n\t"
-        "_0811DDCE:\n\t"
-        "	adds r0, r3, r5\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r2, _0811DE10\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DDEC: .4byte 0x01000200\n\t"
-        "_0811DDF0: .4byte sPhraseFrameDimensions\n\t"
-        "_0811DDF4: .4byte 0x00001001\n\t"
-        "_0811DDF8: .4byte 0x00001002\n\t"
-        "_0811DDFC: .4byte 0x00001003\n\t"
-        "_0811DE00: .4byte 0x00001005\n\t"
-        "_0811DE04: .4byte 0x00001007\n\t"
-        "_0811DE08: .4byte 0x00001009\n\t"
-        "_0811DE0C: .4byte 0x0000100A\n\t"
-        "_0811DE10: .4byte 0x0000100B\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AdjustBgTilemapForFooter(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	movs r0, #3\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl GetEasyChatScreenFrameId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _0811DE3C\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #3]\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _0811DE46\n\t"
-        "	cmp r1, #2\n\t"
-        "	bgt _0811DE40\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0811DE54\n\t"
-        "	b _0811DE84\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DE3C: .4byte sPhraseFrameDimensions\n\t"
-        "_0811DE40:\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _0811DE70\n\t"
-        "	b _0811DE84\n\t"
-        "_0811DE46:\n\t"
-        "	movs r0, #0xa8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	b _0811DE62\n\t"
-        "_0811DE54:\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "_0811DE62:\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl CopyToBgTilemapBufferRect\n\t"
-        "	b _0811DE84\n\t"
-        "_0811DE70:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #4\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #3\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #9\n\t"
-        "	bl CopyToBgTilemapBufferRect\n\t"
-        "_0811DE84:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DrawLowerWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitLowerWindowText(u32 whichText)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl ResetLowerWindowScroll\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _0811DEC4\n\t"
-        "	cmp r4, #1\n\t"
-        "	blo _0811DEBE\n\t"
-        "	cmp r4, #2\n\t"
-        "	beq _0811DECA\n\t"
-        "	b _0811DECE\n\t"
-        "_0811DEBE:\n\t"
-        "	bl sub_0811DEFC\n\t"
-        "	b _0811DECE\n\t"
-        "_0811DEC4:\n\t"
-        "	bl sub_0811DF70\n\t"
-        "	b _0811DECE\n\t"
-        "_0811DECA:\n\t"
-        "	bl sub_0811DFAC\n\t"
-        "_0811DECE:\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintKeyboardText(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetInAlphabetMode\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811DEF0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl InitLowerWindowText\n\t"
-        "	b _0811DEF6\n\t"
-        "_0811DEF0:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl InitLowerWindowText\n\t"
-        "_0811DEF6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811DEFC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r0, #0x60\n\t"
-        "	mov r8, r0\n\t"
-        "_0811DF0A:\n\t"
-        "	movs r5, #0\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #0x14\n\t"
-        "_0811DF16:\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r6, #1\n\t"
-        "	bl sub_0811F914\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x16\n\t"
-        "	beq _0811DF54\n\t"
-        "	bl GetEasyChatWordGroupName\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsrs r3, r4, #0x18\n\t"
-        "	str r7, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0811D8E0\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	lsls r0, r0, #0x16\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #2\n\t"
-        "	ble _0811DF16\n\t"
-        "	movs r1, #0x10\n\t"
-        "	add r8, r1\n\t"
-        "	b _0811DF0A\n\t"
-        "_0811DF54:\n\t"
-        "	bl GetKeyboardScrollOffset\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl InitLowerWindowScroll\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811DF70(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #0xc0\n\t"
-        "	lsls r4, r4, #0x17\n\t"
-        "	ldr r6, _0811DFA8\n\t"
-        "_0811DF7C:\n\t"
-        "	ldm r6!, {r2}\n\t"
-        "	lsrs r0, r4, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #8\n\t"
-        "	bl sub_0811D8E0\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x15\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _0811DF7C\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811DFA8: .4byte sEasyChatKeyboardAlphabet\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811DFAC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl sub_0811E07C\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintWordSelectNextRowDown(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl GetWordSelectScrollOffset\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #3\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0811E164\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0811E07C\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintWordSelectNextRowUp(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl GetWordSelectScrollOffset\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0811E164\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0811E07C\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintWordSelectRowsPageDown(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl GetWordSelectScrollOffset\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r0, r5, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl GetWordSelectLastRow\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	bls _0811E026\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_0811E026:\n\t"
-        "	cmp r5, r4\n\t"
-        "	bhs _0811E040\n\t"
-        "	subs r4, r4, r5\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl sub_0811E164\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl sub_0811E07C\n\t"
-        "_0811E040:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintWordSelectRowsPageUp(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl GetWordSelectScrollOffset\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	bl GetLowerWindowScrollOffset\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhs _0811E074\n\t"
-        "	subs r4, r0, r5\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl sub_0811E164\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl sub_0811E07C\n\t"
-        "_0811E074:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811E07C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0x14]\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r7, r1, r0\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x60\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r1, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811E144\n\t"
-        "_0811E0A4:\n\t"
-        "	movs r2, #0x10\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	mov sl, r2\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x15\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r2, #2\n\t"
-        "	mov sb, r2\n\t"
-        "_0811E0BC:\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r7, #1\n\t"
-        "	bl sub_0811FAD0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _0811E104\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0811E12E\n\t"
-        "	ldr r5, _0811E108\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0xcc\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl CopyEasyChatWordPadded\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0811C820\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0811E10C\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r2, #0xcc\n\t"
-        "	mov r0, r8\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0811D8E0\n\t"
-        "	b _0811E12E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E104: .4byte 0x0000FFFF\n\t"
-        "_0811E108: .4byte sScreenControl\n\t"
-        "_0811E10C:\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r2, #0xcc\n\t"
-        "	mov r0, r8\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #5\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_0811D920\n\t"
-        "_0811E12E:\n\t"
-        "	movs r2, #0x90\n\t"
-        "	lsls r2, r2, #0x17\n\t"
-        "	add r8, r2\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	add sb, r0\n\t"
-        "	mov r2, sb\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _0811E0BC\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "_0811E144:\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	cmp r0, r2\n\t"
-        "	blt _0811E0A4\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-__attribute__((naked)) void sub_0811E164(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x14\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	adds r3, #0x60\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r3, r0\n\t"
-        "	lsrs r0, r1, #0x14\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	ble _0811E190\n\t"
-        "	ldr r0, _0811E18C\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	subs r0, r0, r3\n\t"
-        "	b _0811E192\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E18C: .4byte 0xFFFFFF00\n\t"
-        "_0811E190:\n\t"
-        "	movs r4, #0\n\t"
-        "_0811E192:\n\t"
-        "	movs r5, #0xe0\n\t"
-        "	str r5, [sp]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0811E1BE\n\t"
-        "	str r5, [sp]\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "_0811E1BE:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ClearWordSelectWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitLowerWindowAnim(int animId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0811E1F4\n\t"
-        "	cmp r0, #6\n\t"
-        "	bhi _0811E29A\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811E1F8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E1F4: .4byte sScreenControl\n\t"
-        "_0811E1F8: .4byte 0x0811E1FC\n\t"
-        "_0811E1FC: @ jump table\n\t"
-        "	.4byte _0811E218 @ case 0\n\t"
-        "	.4byte _0811E22C @ case 1\n\t"
-        "	.4byte _0811E23C @ case 2\n\t"
-        "	.4byte _0811E250 @ case 3\n\t"
-        "	.4byte _0811E264 @ case 4\n\t"
-        "	.4byte _0811E278 @ case 5\n\t"
-        "	.4byte _0811E28C @ case 6\n\t"
-        "_0811E218:\n\t"
-        "	ldr r1, _0811E228\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	b _0811E298\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E228: .4byte sScreenControl\n\t"
-        "_0811E22C:\n\t"
-        "	ldr r1, _0811E238\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r0, #9\n\t"
-        "	b _0811E258\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E238: .4byte sScreenControl\n\t"
-        "_0811E23C:\n\t"
-        "	ldr r1, _0811E24C\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	b _0811E298\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E24C: .4byte sScreenControl\n\t"
-        "_0811E250:\n\t"
-        "	ldr r1, _0811E260\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r0, #0x11\n\t"
-        "_0811E258:\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strb r3, [r0, #7]\n\t"
-        "	b _0811E29A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E260: .4byte sScreenControl\n\t"
-        "_0811E264:\n\t"
-        "	ldr r1, _0811E274\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	b _0811E298\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E274: .4byte sScreenControl\n\t"
-        "_0811E278:\n\t"
-        "	ldr r1, _0811E288\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0x16\n\t"
-        "	b _0811E298\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E288: .4byte sScreenControl\n\t"
-        "_0811E28C:\n\t"
-        "	ldr r1, _0811E2B4\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0x16\n\t"
-        "	strb r0, [r2, #6]\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r0, #0x12\n\t"
-        "_0811E298:\n\t"
-        "	strb r0, [r2, #7]\n\t"
-        "_0811E29A:\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	movs r3, #1\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	ldrb r3, [r1, #7]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bhs _0811E2AC\n\t"
-        "	movs r2, #1\n\t"
-        "_0811E2AC:\n\t"
-        "	strb r2, [r1, #8]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E2B4: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 UpdateLowerWindowAnim(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811E2E4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldrb r2, [r1, #6]\n\t"
-        "	ldrb r0, [r1, #7]\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _0811E2E8\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	bl DrawLowerWindowFrame\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r0, #6]\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	eors r1, r0\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	b _0811E2EA\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E2E4: .4byte sScreenControl\n\t"
-        "_0811E2E8:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811E2EA:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DrawLowerWindowFrame(u8 frameId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl FillBgTilemapBufferRect_Palette0\n\t"
-        "	cmp r4, #0x16\n\t"
-        "	bls _0811E312\n\t"
-        "	b _0811E42E\n\t"
-        "_0811E312:\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	ldr r1, _0811E31C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E31C: .4byte 0x0811E320\n\t"
-        "_0811E320: @ jump table\n\t"
-        "	.4byte _0811E42E @ case 0\n\t"
-        "	.4byte _0811E37C @ case 1\n\t"
-        "	.4byte _0811E384 @ case 2\n\t"
-        "	.4byte _0811E38C @ case 3\n\t"
-        "	.4byte _0811E394 @ case 4\n\t"
-        "	.4byte _0811E39C @ case 5\n\t"
-        "	.4byte _0811E3A4 @ case 6\n\t"
-        "	.4byte _0811E414 @ case 7\n\t"
-        "	.4byte _0811E406 @ case 8\n\t"
-        "	.4byte _0811E3F8 @ case 9\n\t"
-        "	.4byte _0811E3EA @ case 10\n\t"
-        "	.4byte _0811E3B2 @ case 11\n\t"
-        "	.4byte _0811E3BA @ case 12\n\t"
-        "	.4byte _0811E3C2 @ case 13\n\t"
-        "	.4byte _0811E3CA @ case 14\n\t"
-        "	.4byte _0811E3D2 @ case 15\n\t"
-        "	.4byte _0811E3DA @ case 16\n\t"
-        "	.4byte _0811E3E2 @ case 17\n\t"
-        "	.4byte _0811E3EA @ case 18\n\t"
-        "	.4byte _0811E3F8 @ case 19\n\t"
-        "	.4byte _0811E406 @ case 20\n\t"
-        "	.4byte _0811E414 @ case 21\n\t"
-        "	.4byte _0811E422 @ case 22\n\t"
-        "_0811E37C:\n\t"
-        "	movs r0, #0xb\n\t"
-        "	movs r1, #0xe\n\t"
-        "	movs r2, #3\n\t"
-        "	b _0811E3AA\n\t"
-        "_0811E384:\n\t"
-        "	movs r0, #9\n\t"
-        "	movs r1, #0xe\n\t"
-        "	movs r2, #7\n\t"
-        "	b _0811E3AA\n\t"
-        "_0811E38C:\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #0xe\n\t"
-        "	movs r2, #0xb\n\t"
-        "	b _0811E3AA\n\t"
-        "_0811E394:\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #0xe\n\t"
-        "	movs r2, #0xf\n\t"
-        "	b _0811E3AA\n\t"
-        "_0811E39C:\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0xe\n\t"
-        "	movs r2, #0x13\n\t"
-        "	b _0811E3AA\n\t"
-        "_0811E3A4:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xe\n\t"
-        "	movs r2, #0x17\n\t"
-        "_0811E3AA:\n\t"
-        "	movs r3, #2\n\t"
-        "	bl BufferLowerWindowFrame\n\t"
-        "	b _0811E42E\n\t"
-        "_0811E3B2:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0x18\n\t"
-        "	b _0811E3F0\n\t"
-        "_0811E3BA:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0x19\n\t"
-        "	b _0811E3F0\n\t"
-        "_0811E3C2:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0x1a\n\t"
-        "	b _0811E3F0\n\t"
-        "_0811E3CA:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0x1b\n\t"
-        "	b _0811E3F0\n\t"
-        "_0811E3D2:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0x1c\n\t"
-        "	b _0811E3F0\n\t"
-        "_0811E3DA:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0x1d\n\t"
-        "	b _0811E3F0\n\t"
-        "_0811E3E2:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0x1e\n\t"
-        "	b _0811E3F0\n\t"
-        "_0811E3EA:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xa\n\t"
-        "	movs r2, #0x17\n\t"
-        "_0811E3F0:\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl BufferLowerWindowFrame\n\t"
-        "	b _0811E42E\n\t"
-        "_0811E3F8:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0x17\n\t"
-        "	movs r3, #8\n\t"
-        "	bl BufferLowerWindowFrame\n\t"
-        "	b _0811E42E\n\t"
-        "_0811E406:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	movs r2, #0x17\n\t"
-        "	movs r3, #6\n\t"
-        "	bl BufferLowerWindowFrame\n\t"
-        "	b _0811E42E\n\t"
-        "_0811E414:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xd\n\t"
-        "	movs r2, #0x17\n\t"
-        "	movs r3, #4\n\t"
-        "	bl BufferLowerWindowFrame\n\t"
-        "	b _0811E42E\n\t"
-        "_0811E422:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0xe\n\t"
-        "	movs r2, #0x17\n\t"
-        "	movs r3, #2\n\t"
-        "	bl BufferLowerWindowFrame\n\t"
-        "_0811E42E:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferLowerWindowFrame(int a0, int a1, int a2, int a3)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	mov sb, r2\n\t"
-        "	mov sl, r3\n\t"
-        "	ldr r0, _0811E574\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xbf\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	mov r0, ip\n\t"
-        "	add r0, sb\n\t"
-        "	subs r5, r0, #1\n\t"
-        "	adds r0, r7, r3\n\t"
-        "	subs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	lsls r0, r3, #5\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r4, _0811E578\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, r5\n\t"
-        "	bge _0811E498\n\t"
-        "	ldr r0, _0811E57C\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	lsls r0, r3, #6\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	subs r2, r5, r2\n\t"
-        "_0811E48C:\n\t"
-        "	strh r4, [r1]\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _0811E48C\n\t"
-        "	adds r2, r5, #0\n\t"
-        "_0811E498:\n\t"
-        "	lsls r0, r3, #5\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r2, _0811E580\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r3, #1\n\t"
-        "	mov r4, ip\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r1, sb\n\t"
-        "	subs r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #2\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	add sl, r2\n\t"
-        "	cmp r3, r8\n\t"
-        "	bge _0811E508\n\t"
-        "	lsls r7, r4, #1\n\t"
-        "	mov sb, r7\n\t"
-        "_0811E4C4:\n\t"
-        "	lsls r0, r3, #5\n\t"
-        "	add r0, ip\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r2, _0811E584\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r7, r3, #1\n\t"
-        "	cmp r4, r5\n\t"
-        "	bge _0811E4F4\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r3, #6\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	add r0, sb\n\t"
-        "	subs r2, r5, r4\n\t"
-        "_0811E4E8:\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _0811E4E8\n\t"
-        "	adds r2, r5, #0\n\t"
-        "_0811E4F4:\n\t"
-        "	lsls r0, r3, #5\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r2, _0811E588\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	cmp r3, r8\n\t"
-        "	blt _0811E4C4\n\t"
-        "_0811E508:\n\t"
-        "	lsls r0, r3, #5\n\t"
-        "	mov r7, ip\n\t"
-        "	adds r1, r0, r7\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldr r7, _0811E58C\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	strh r2, [r1]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	mov ip, r0\n\t"
-        "	cmp r4, r5\n\t"
-        "	bge _0811E53A\n\t"
-        "	ldr r0, _0811E590\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	lsls r0, r3, #6\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	subs r2, r5, r4\n\t"
-        "_0811E52E:\n\t"
-        "	strh r7, [r0]\n\t"
-        "	adds r0, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _0811E52E\n\t"
-        "	adds r2, r5, #0\n\t"
-        "_0811E53A:\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r2, _0811E594\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	lsls r0, r4, #0x1b\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	lsls r1, r3, #0x1b\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r4, [sp]\n\t"
-        "	lsls r2, r4, #0x1b\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r7, sl\n\t"
-        "	lsls r3, r7, #0x1b\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	bl SetWindowDimensions\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E574: .4byte sScreenControl\n\t"
-        "_0811E578: .4byte 0x00004001\n\t"
-        "_0811E57C: .4byte 0x00004002\n\t"
-        "_0811E580: .4byte 0x00004003\n\t"
-        "_0811E584: .4byte 0x00004005\n\t"
-        "_0811E588: .4byte 0x00004007\n\t"
-        "_0811E58C: .4byte 0x00004009\n\t"
-        "_0811E590: .4byte 0x0000400A\n\t"
-        "_0811E594: .4byte 0x0000400B\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ResetLowerWindowScroll(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	ldr r0, _0811E5B8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811E5BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E5B8: .4byte sScreenControl\n\t"
-        "_0811E5BC: .4byte 0x000002CE\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitLowerWindowScroll(s16 scrollOffset, u8 speed)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	bl GetBgY\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _0811E60C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _0811E610\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	lsls r4, r4, #0x14\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	lsls r0, r4, #8\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0811E614\n\t"
-        "	movs r1, #0xb4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	str r2, [r0]\n\t"
-        "	movs r0, #0xb5\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	lsls r0, r5, #8\n\t"
-        "	str r0, [r1]\n\t"
-        "	cmp r4, #0\n\t"
-        "	bge _0811E61E\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _0811E61E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E60C: .4byte sScreenControl\n\t"
-        "_0811E610: .4byte 0x000002CE\n\t"
-        "_0811E614:\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "_0811E61E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 UpdateLowerWindowScroll(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #2\n\t"
-        "	bl GetBgY\n\t"
-        "	ldr r1, _0811E650\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r3, #0xb4\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0811E654\n\t"
-        "	movs r1, #0xb5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811E656\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E650: .4byte sScreenControl\n\t"
-        "_0811E654:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811E656:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) int GetLowerWindowScrollOffset(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0811E668\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811E66C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E668: .4byte sScreenControl\n\t"
-        "_0811E66C: .4byte 0x000002CE\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetWindowDimensions(u8 x, u8 y, u8 width, u8 height)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r4, r0, #8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	orrs r4, r0\n\t"
-        "	lsls r5, r1, #8\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	orrs r5, r1\n\t"
-        "	movs r0, #0x40\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void LoadEasyChatGfx(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0811E6CC\n\t"
-        "	bl LoadSpriteSheets\n\t"
-        "	ldr r0, _0811E6D0\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r4, _0811E6D4\n\t"
-        "_0811E6B6:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	adds r4, #8\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _0811E6B6\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E6CC: .4byte sSpriteSheets\n\t"
-        "_0811E6D0: .4byte sSpritePalettes\n\t"
-        "_0811E6D4: .4byte sCompressedSpriteSheets\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811E6D8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetEasyChatScreenFrameId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _0811E724\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r1, r2, #0x1b\n\t"
-        "	lsrs r1, r1, #8\n\t"
-        "	lsrs r2, r2, #5\n\t"
-        "	adds r2, #1\n\t"
-        "	ldr r0, _0811E728\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #0xc\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0811E72C\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r1, #0xb6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _0811E730\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0x30]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E724: .4byte sPhraseFrameDimensions\n\t"
-        "_0811E728: .4byte sSpriteTemplate_TriangleCursor\n\t"
-        "_0811E72C: .4byte sScreenControl\n\t"
-        "_0811E730: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0811E734(struct Sprite *sprite)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x30\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811E762\n\t"
-        "	ldrh r0, [r1, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _0811E762\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrh r0, [r1, #0x24]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0811E762\n\t"
-        "	ldr r0, _0811E768\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "_0811E762:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E768: .4byte 0x0000FFFA\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetMainCursorPos(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	ldr r2, _0811E79C\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	movs r3, #0xb6\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	lsrs r0, r0, #0x15\n\t"
-        "	adds r0, #4\n\t"
-        "	movs r4, #0\n\t"
-        "	strh r0, [r3, #0x20]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsrs r1, r1, #0x15\n\t"
-        "	adds r1, #8\n\t"
-        "	strh r1, [r0, #0x22]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strh r4, [r0, #0x24]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	strh r4, [r0, #0x2e]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E79C: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void StopMainCursorAnim(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0811E7BC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0xb6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0, #0x2e]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strh r2, [r0, #0x30]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	strh r2, [r0, #0x24]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E7BC: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void StartMainCursorAnim(void)
+static u8 GetEachChatScreenTemplateId(u8 type)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sEasyChatScreenTemplates); i++)
+    {
+        if (sEasyChatScreenTemplates[i].type == type)
+            return i;
+    }
+
+    return 0;
+}
+
+static bool32 IsCurrentPhraseEmpty(void)
+{
+    int i;
+
+    for (i = 0; i < sEasyChatScreen->maxWords; i++)
+    {
+        if (sEasyChatScreen->currentPhrase[i] != EC_EMPTY_WORD)
+            return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool32 IsCurrentPhraseFull(void)
+{
+    int i;
+
+    for (i = 0; i < sEasyChatScreen->maxWords; i++)
+    {
+        if (sEasyChatScreen->currentPhrase[i] == EC_EMPTY_WORD)
+            return FALSE;
+    }
+
+    return TRUE;
+}
+
+static int IsQuizQuestionEmpty(void)
+{
+    int i;
+    struct SaveBlock1 *saveBlock1;
+
+    if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUIZ_SET_QUESTION)
+        return IsCurrentPhraseEmpty();
+
+    saveBlock1 = gSaveBlock1Ptr;
+    for (i = 0; i < QUIZ_QUESTION_LEN; i++)
+    {
+        if (saveBlock1->lilycoveLady.quiz.question[i] != EC_EMPTY_WORD)
+            return FALSE;
+    }
+
+    return TRUE;
+}
+
+static int IsQuizAnswerEmpty(void)
+{
+    struct LilycoveLadyQuiz *quiz;
+    if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUIZ_SET_ANSWER)
+        return IsCurrentPhraseEmpty();
+
+    quiz = &gSaveBlock1Ptr->lilycoveLady.quiz;
+    return quiz->correctAnswer == EC_EMPTY_WORD ? TRUE : FALSE;
+}
+
+static void GetQuizTitle(u8 *dst)
+{
+    struct SaveBlock1 *saveBlock1 = gSaveBlock1Ptr;
+    DynamicPlaceholderTextUtil_Reset();
+
+    // Buffer author's name
+    if (StringLength(saveBlock1->lilycoveLady.quiz.playerName) != 0)
+    {
+        DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, saveBlock1->lilycoveLady.quiz.playerName);
+    }
+    else
+    {
+        DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, gText_Lady);
+    }
+
+    // "<author>'s Quiz"
+    DynamicPlaceholderTextUtil_ExpandPlaceholders(dst, gText_F700sQuiz);
+}
+
+static void BufferCurrentPhraseToStringVar2(void)
+{
+    int i;
+    u16 *phrase;
+    u8 *str;
+
+    phrase = sEasyChatScreen->currentPhrase;
+    str = gStringVar2;
+    i = 0;
+    while (i < sEasyChatScreen->maxWords)
+    {
+        str = CopyEasyChatWordPadded(str, *phrase, 0);
+        *str = 0;
+        str++;
+        phrase++;
+        i++;
+    }
+
+    str--;
+    str[0] = EOS;
+}
+
+static void SetSpecialEasyChatResult(void)
+{
+    switch (sEasyChatScreen->type)
+    {
+    case EASY_CHAT_TYPE_PROFILE:
+        FlagSet(FLAG_SYS_CHAT_USED);
+        break;
+    case EASY_CHAT_TYPE_QUESTIONNAIRE:
+        if (DidPlayerInputMysteryGiftPhrase())
+            gSpecialVar_0x8004 = 1;
+        else if (DidPlayerInputAlternateMysteryGiftPhrase())
+            gSpecialVar_0x8004 = 2;
+        else
+            gSpecialVar_0x8004 = 0;
+        break;
+    case EASY_CHAT_TYPE_TRENDY_PHRASE:
+        BufferCurrentPhraseToStringVar2();
+        gSpecialVar_0x8004 = TrySetTrendyPhrase(sEasyChatScreen->currentPhrase);
+        break;
+    case EASY_CHAT_TYPE_GOOD_SAYING:
+        gSpecialVar_0x8004 = DidPlayerInputABerryMasterWifePhrase();
+        break;
+    }
+}
+
+static int DidPlayerInputMysteryGiftPhrase(void)
+{
+    return !IsPhraseDifferentThanPlayerInput(sMysteryGiftPhrase, ARRAY_COUNT(sMysteryGiftPhrase));
+}
+
+static int DidPlayerInputAlternateMysteryGiftPhrase(void)
+{
+    return !IsPhraseDifferentThanPlayerInput(sAlternateMysteryGiftPhrase, ARRAY_COUNT(sAlternateMysteryGiftPhrase));
+}
+
+static u16 DidPlayerInputABerryMasterWifePhrase(void)
+{
+    int i;
+    for (i = 0; i < (int)ARRAY_COUNT(sBerryMasterWifePhrases); i++)
+    {
+        if (!IsPhraseDifferentThanPlayerInput(sBerryMasterWifePhrases[i], ARRAY_COUNT(*sBerryMasterWifePhrases)))
+            return i + 1;
+    }
+
+    return 0;
+}
+
+// A row of three battle words must include at least one word of six characters or fewer.
+static void UpdateWordLengthRestriction(void)
+{
+    int i, index;
+
+    if (sEasyChatScreen->type >= EASY_CHAT_TYPE_BATTLE_START && sEasyChatScreen->type <= EASY_CHAT_TYPE_BATTLE_LOST)
+    {
+        sEasyChatScreen->restrictWordLength = FALSE;
+        if (GetEasyChatWordStringLength(sEasyChatScreen->currentPhrase[GetWordIndexToReplace()]) > 6)
+            return;
+
+        index = sEasyChatScreen->mainCursorRow * sEasyChatScreen->numColumns;
+        for (i = 0; i < sEasyChatScreen->numColumns; i++)
+        {
+            if (i != sEasyChatScreen->mainCursorColumn)
+            {
+                if (GetEasyChatWordStringLength(sEasyChatScreen->currentPhrase[index]) <= 6)
+                    return;
+            }
+            index++;
+        }
+        sEasyChatScreen->restrictWordLength = TRUE;
+    }
+}
+
+static bool32 IsWordTooLong(u16 easyChatWord)
+{
+    if (sEasyChatScreen->restrictWordLength && GetEasyChatWordStringLength(easyChatWord) > 6)
+        return TRUE;
+    return FALSE;
+}
+
+static bool8 InitEasyChatScreenControl(void)
+{
+    if (!InitEasyChatScreenControl_())
+        return FALSE;
+    else
+        return TRUE;
+}
+
+static bool8 LoadEasyChatScreen(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sEasyChatBgTemplates, ARRAY_COUNT(sEasyChatBgTemplates));
+        SetBgTilemapBuffer(3, sScreenControl->bg3TilemapBuffer);
+        SetBgTilemapBuffer(1, sScreenControl->bg1TilemapBuffer);
+        InitWindows(sEasyChatWindowTemplates);
+        DeactivateAllTextPrinters();
+        LoadEasyChatPalettes();
+        InitEasyChatBgs();
+        CpuFastFill(0, (void *)OAM, OAM_SIZE);
+        break;
+    case 1:
+        DecompressAndLoadBgGfxUsingHeap(3, gEasyChatWindow_Gfx, 0, 0, 0);
+        CopyToBgTilemapBuffer(3, gEasyChatWindow_Tilemap, 0, 0);
+        AdjustBgTilemapForFooter();
+        BufferFrameTilemap(sScreenControl->bg1TilemapBuffer);
+        AddPhraseWindow();
+        CopyBgTilemapBufferToVram(3);
+        break;
+    case 2:
+        DecompressAndLoadBgGfxUsingHeap(1, sTextInputFrame_Gfx, 0, 0, 0);
+        CopyBgTilemapBufferToVram(1);
+        break;
+    case 3:
+        PrintTitle();
+        PrintInitialInstructions();
+        PrintCurrentPhrase();
+        DrawLowerWindow();
+        break;
+    case 4:
+        LoadEasyChatGfx();
+        if (GetEasyChatScreenType() != EASY_CHAT_TYPE_QUIZ_QUESTION)
+            CreateMainCursorSprite();
+        break;
+    case 5:
+        if (IsDma3ManagerBusyWithBgCopy())
+        {
+            return TRUE;
+        }
+        else
+        {
+            SetWindowDimensions(0, 0, 0, 0);
+            SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG_ALL | WININ_WIN0_OBJ | WININ_WIN0_CLR);
+            SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_BG0
+                                       | WINOUT_WIN01_BG1
+                                       | WINOUT_WIN01_BG3
+                                       | WINOUT_WIN01_OBJ
+                                       | WINOUT_WIN01_CLR);
+            ShowBg(3);
+            ShowBg(1);
+            ShowBg(2);
+            ShowBg(0);
+            CreateScrollIndicatorSprites();
+            CreateStartSelectButtonSprites();
+            TryAddInterviewObjectEvents();
+        }
+        break;
+    default:
+        return FALSE;
+    }
+
+    sScreenControl->funcState++;
+    return TRUE;
+}
+
+static void FreeEasyChatScreenControl(void)
+{
+    TRY_FREE_AND_SET_NULL(sScreenControl);
+}
+
+static void StartEasyChatFunction(u16 funcId)
+{
+    sScreenControl->currentFuncId = funcId;
+    sScreenControl->funcState = 0;
+    RunEasyChatFunction();
+}
+
+static bool8 RunEasyChatFunction(void)
+{
+    switch (sScreenControl->currentFuncId)
+    {
+    case ECFUNC_NONE: return FALSE;
+    case ECFUNC_REPRINT_PHRASE: return ReprintPhrase();
+    case ECFUNC_UPDATE_MAIN_CURSOR: return UpdateMainCursor();
+    case ECFUNC_UPDATE_MAIN_CURSOR_ON_BUTTONS: return UpdateMainCursorOnButtons();
+    case ECFUNC_PROMPT_DELETE_ALL: return ShowConfirmDeleteAllPrompt();
+    case ECFUNC_PROMPT_EXIT: return ShowConfirmExitPrompt();
+    case ECFUNC_PROMPT_CONFIRM: return ShowConfirmPrompt();
+    case ECFUNC_CLOSE_PROMPT: return ClosePrompt();
+    case ECFUNC_CLOSE_PROMPT_AFTER_DELETE: return ClosePromptAfterDeleteAll();
+    case ECFUNC_OPEN_KEYBOARD: return OpenKeyboard();
+    case ECFUNC_CLOSE_KEYBOARD: return CloseKeyboard();
+    case ECFUNC_OPEN_WORD_SELECT: return OpenWordSelect();
+    case ECFUNC_CLOSE_WORD_SELECT: return CloseWordSelect();
+    case ECFUNC_PROMPT_CONFIRM_LYRICS: return ShowConfirmLyricsPrompt();
+    case ECFUNC_RETURN_TO_KEYBOARD: return ReturnToKeyboard();
+    case ECFUNC_UPDATE_KEYBOARD_CURSOR: return UpdateKeyboardCursor();
+    case ECFUNC_GROUP_NAMES_SCROLL_DOWN: return GroupNamesScrollDown();
+    case ECFUNC_GROUP_NAMES_SCROLL_UP: return GroupNamesScrollUp();
+    case ECFUNC_UPDATE_WORD_SELECT_CURSOR: return UpdateWordSelectCursor();
+    case ECFUNC_WORD_SELECT_SCROLL_UP: return WordSelectScrollUp();
+    case ECFUNC_WORD_SELECT_SCROLL_DOWN: return WordSelectScrollDown();
+    case ECFUNC_WORD_SELECT_PAGE_UP: return WordSelectPageScrollUp();
+    case ECFUNC_WORD_SELECT_PAGE_DOWN: return WordSelectPageScrollDown();
+    case ECFUNC_SWITCH_KEYBOARD_MODE: return SwitchKeyboardMode();
+    case ECFUNC_EXIT: return FALSE;
+    case ECFUNC_QUIZ_QUESTION: return FALSE;     // The 4 quiz functions
+    case ECFUNC_QUIZ_ANSWER: return FALSE;       // 'finish' automatically
+    case ECFUNC_SET_QUIZ_QUESTION: return FALSE; // because they switch to a
+    case ECFUNC_SET_QUIZ_ANSWER: return FALSE;   // callback in sQuizLadyEasyChatScreens
+    case ECFUNC_MSG_CREATE_QUIZ: return ShowCreateQuizMsg();
+    case ECFUNC_MSG_SELECT_ANSWER: return ShowSelectAnswerMsg();
+    case ECFUNC_MSG_SONG_TOO_SHORT: return ShowSongTooShortMsg();
+    case ECFUNC_MSG_CANT_DELETE_LYRICS: return ShowCantDeleteLyricsMsg();
+    case ECFUNC_MSG_COMBINE_TWO_WORDS: return ShowCombineTwoWordsMsg();
+    case ECFUNC_MSG_CANT_EXIT: return ShowCantExitMsg();
+    default:        return FALSE;
+    }
+}
+
+static bool8 ReprintPhrase(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        PrintCurrentPhrase();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 UpdateMainCursor(void)
+{
+    u8 i;
+    u16 *ecWord = GetCurrentPhrase();
+    u8 frameId = GetEasyChatScreenFrameId();
+    u8 cursorColumn = GetMainCursorColumn();
+    u8 cursorRow = GetMainCursorRow();
+    u8 numColumns = GetNumColumns();
+    u16 x, y;
+
+    ecWord += cursorRow * numColumns;
+    x = sPhraseFrameDimensions[frameId].left + 1;
+
+    for (i = 0; i < cursorColumn; i++)
+    {
+        if (*ecWord != EC_EMPTY_WORD)
+            x = GetEasyChatWordStringLength(*ecWord) + (u16)(x + 2);
+        else
+            x += 7;
+        ecWord++;
+    }
+
+    y = sPhraseFrameDimensions[frameId].top + cursorRow * 2;
+    SetMainCursorPos(x, y);
+    return FALSE;
+}
+
+static bool8 UpdateMainCursorOnButtons(void)
+{
+    u8 xOffset = sFooterOptionXOffsets[sScreenControl->fourFooterOptions][GetMainCursorColumn()];
+    SetMainCursorPos(xOffset, 10);
+    return FALSE;
+}
+
+static bool8 ShowConfirmExitPrompt(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_CONFIRM_EXIT);
+        CreateEasyChatYesNoMenu(1);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 ShowConfirmPrompt(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_CONFIRM);
+        CreateEasyChatYesNoMenu(0);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 ShowConfirmDeleteAllPrompt(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_CONFIRM_DELETE);
+        CreateEasyChatYesNoMenu(1);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 ClosePrompt(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StartMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_INSTRUCTIONS);
+        PrintCurrentPhrase();
+        ShowBg(0);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 ClosePromptAfterDeleteAll(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StartMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_INSTRUCTIONS);
+        PrintCurrentPhrase();
+        sScreenControl->funcState++;
+        // Fall through
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 OpenKeyboard(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        HideBg(0);
+        SetWindowDimensions(0, 0, 0, 0);
+        PrintKeyboardText();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            InitLowerWindowAnim(WINANIM_OPEN_KEYBOARD);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 2:
+        if (!IsDma3ManagerBusyWithBgCopy() && !UpdateLowerWindowAnim())
+            sScreenControl->funcState++;
+        break;
+    case 3:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            CreateSideWindowSprites();
+            sScreenControl->funcState++;
+        }
+        break;
+    case 4:
+        if (!ShowSideWindow())
+        {
+            CreateRectangleCursorSprites();
+            SetScrollIndicatorXPos(FALSE);
+            UpdateScrollIndicatorsVisibility();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    default:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 CloseKeyboard(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        DestroyRectangleCursorSprites();
+        HideModeWindow();
+        HideScrollIndicators();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        if (DestroySideWindowSprites() == TRUE)
+            break;
+
+        InitLowerWindowAnim(WINANIM_CLOSE_KEYBOARD);
+        sScreenControl->funcState++;
+        // Fall through
+    case 2:
+        if (!UpdateLowerWindowAnim())
+            sScreenControl->funcState++;
+        break;
+    case 3:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            StartMainCursorAnim();
+            ShowBg(0);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 4:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 SwitchKeyboardMode(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        DestroyRectangleCursorSprites();
+        HideScrollIndicators();
+        SetModeWindowToTransition();
+        InitLowerWindowAnim(WINANIM_KEYBOARD_SWITCH_OUT);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        if (!UpdateLowerWindowAnim() && !IsModeWindowAnimActive())
+        {
+            PrintKeyboardText();
+            sScreenControl->funcState++;
+        }
+        break;
+    case 2:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            InitLowerWindowAnim(WINANIM_KEYBOARD_SWITCH_IN);
+            UpdateModeWindowAnim();
+            sScreenControl->funcState++;
+        }
+        break;
+    case 3:
+        if (!UpdateLowerWindowAnim() && !IsModeWindowAnimActive())
+        {
+            UpdateScrollIndicatorsVisibility();
+            CreateRectangleCursorSprites();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    case 4:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 UpdateKeyboardCursor(void)
+{
+    UpdateRectangleCursorPos();
+    return FALSE;
+}
+
+static bool8 GroupNamesScrollDown(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        InitLowerWindowScroll(1, 4);
+        sScreenControl->funcState++;
+        // Fall through
+    case 1:
+        if (!UpdateLowerWindowScroll())
+        {
+            UpdateRectangleCursorPos();
+            UpdateScrollIndicatorsVisibility();
+            return FALSE;
+        }
+        break;
+    }
+
+    return TRUE;
+}
+
+static bool8 GroupNamesScrollUp(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        InitLowerWindowScroll(-1, 4);
+        sScreenControl->funcState++;
+        // Fall through
+    case 1:
+        if (!UpdateLowerWindowScroll())
+        {
+            UpdateScrollIndicatorsVisibility();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    case 2:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 OpenWordSelect(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        DestroyRectangleCursorSprites();
+        HideModeWindow();
+        HideScrollIndicators();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        if (!DestroySideWindowSprites())
+        {
+            ClearWordSelectWindow();
+            sScreenControl->funcState++;
+        }
+        break;
+    case 2:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            InitLowerWindowAnim(WINANIM_OPEN_WORD_SELECT);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 3:
+        if (!UpdateLowerWindowAnim())
+        {
+            InitLowerWindowText(TEXT_WORD_SELECT);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 4:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            CreateWordSelectCursorSprite();
+            SetScrollIndicatorXPos(TRUE);
+            UpdateScrollIndicatorsVisibility();
+            UpdateStartSelectButtonsVisibility();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    case 5:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 CloseWordSelect(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        PrintCurrentPhrase();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        DestroyWordSelectCursorSprite();
+        HideScrollIndicators();
+        HideStartSelectButtons();
+        ClearWordSelectWindow();
+        sScreenControl->funcState++;
+        break;
+    case 2:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            InitLowerWindowAnim(WINANIM_CLOSE_WORD_SELECT);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 3:
+        if (!UpdateLowerWindowAnim())
+        {
+            ShowBg(0);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 4:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            StartMainCursorAnim();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    case 5:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 ShowConfirmLyricsPrompt(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        PrintCurrentPhrase();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        DestroyWordSelectCursorSprite();
+        HideScrollIndicators();
+        HideStartSelectButtons();
+        ClearWordSelectWindow();
+        sScreenControl->funcState++;
+        break;
+    case 2:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            InitLowerWindowAnim(WINANIM_CLOSE_WORD_SELECT);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 3:
+        if (!UpdateLowerWindowAnim())
+        {
+            PrintEasyChatStdMessage(MSG_CONFIRM);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 4:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            ShowBg(0);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 5:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            StartMainCursorAnim();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    case 6:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 ReturnToKeyboard(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        DestroyWordSelectCursorSprite();
+        HideScrollIndicators();
+        HideStartSelectButtons();
+        ClearWordSelectWindow();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            InitLowerWindowAnim(WINANIM_RETURN_TO_KEYBOARD);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 2:
+        if (!UpdateLowerWindowAnim())
+        {
+            PrintKeyboardText();
+            sScreenControl->funcState++;
+        }
+        break;
+    case 3:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            CreateSideWindowSprites();
+            sScreenControl->funcState++;
+        }
+        break;
+    case 4:
+        if (!ShowSideWindow())
+        {
+            CreateRectangleCursorSprites();
+            SetScrollIndicatorXPos(FALSE);
+            UpdateScrollIndicatorsVisibility();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    }
+
+    return TRUE;
+}
+
+static bool8 UpdateWordSelectCursor(void)
+{
+    UpdateWordSelectCursorPos();
+    return FALSE;
+}
+
+static bool8 WordSelectScrollDown(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        PrintWordSelectNextRowDown();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            InitLowerWindowScroll(1, 4);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 2:
+        if (!UpdateLowerWindowScroll())
+        {
+            UpdateWordSelectCursorPos();
+            UpdateScrollIndicatorsVisibility();
+            UpdateStartSelectButtonsVisibility();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    case 3:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 WordSelectScrollUp(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        PrintWordSelectNextRowUp();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            InitLowerWindowScroll(-1, 4);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 2:
+        if (!UpdateLowerWindowScroll())
+        {
+            UpdateScrollIndicatorsVisibility();
+            UpdateStartSelectButtonsVisibility();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    case 3:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 WordSelectPageScrollDown(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        PrintWordSelectRowsPageDown();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            s16 scrollChange = GetWordSelectScrollOffset() - GetLowerWindowScrollOffset();
+            InitLowerWindowScroll(scrollChange, 8);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 2:
+        if (!UpdateLowerWindowScroll())
+        {
+            UpdateWordSelectCursorPos();
+            UpdateScrollIndicatorsVisibility();
+            UpdateStartSelectButtonsVisibility();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    case 3:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 WordSelectPageScrollUp(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        PrintWordSelectRowsPageUp();
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        if (!IsDma3ManagerBusyWithBgCopy())
+        {
+            s16 scrollChange = GetWordSelectScrollOffset() - GetLowerWindowScrollOffset();
+            InitLowerWindowScroll(scrollChange, 8);
+            sScreenControl->funcState++;
+        }
+        break;
+    case 2:
+        if (!UpdateLowerWindowScroll())
+        {
+            UpdateScrollIndicatorsVisibility();
+            UpdateStartSelectButtonsVisibility();
+            sScreenControl->funcState++;
+            return FALSE;
+        }
+        break;
+    case 3:
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 ShowCreateQuizMsg(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_CREATE_QUIZ);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 ShowSelectAnswerMsg(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_SELECT_ANSWER);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 ShowSongTooShortMsg(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_SONG_TOO_SHORT);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 ShowCantDeleteLyricsMsg(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_CANT_DELETE_LYRICS);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 ShowCombineTwoWordsMsg(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_COMBINE_TWO_WORDS);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 ShowCantExitMsg(void)
+{
+    switch (sScreenControl->funcState)
+    {
+    case 0:
+        StopMainCursorAnim();
+        PrintEasyChatStdMessage(MSG_CANT_QUIT);
+        sScreenControl->funcState++;
+        break;
+    case 1:
+        return IsDma3ManagerBusyWithBgCopy();
+    }
+
+    return TRUE;
+}
+
+static bool8 InitEasyChatScreenControl_(void)
+{
+    sScreenControl = Alloc(sizeof(*sScreenControl));
+    if (!sScreenControl)
+        return FALSE;
+
+    sScreenControl->funcState = 0;
+    sScreenControl->mainCursorSprite = NULL;
+    sScreenControl->rectangleCursorSprite = NULL;
+    sScreenControl->wordSelectCursorSprite = NULL;
+    sScreenControl->buttonWindowSprite = NULL;
+    sScreenControl->modeWindowSprite = NULL;
+    sScreenControl->scrollIndicatorUpSprite = NULL;
+    sScreenControl->scrollIndicatorDownSprite = NULL;
+    sScreenControl->startButtonSprite = NULL;
+    sScreenControl->selectButtonSprite = NULL;
+    sScreenControl->fourFooterOptions = FooterHasFourOptions_();
+    return TRUE;
+}
+
+static void InitEasyChatBgs(void)
+{
+    ChangeBgX(3, 0, BG_COORD_SET);
+    ChangeBgY(3, 0, BG_COORD_SET);
+    ChangeBgX(1, 0, BG_COORD_SET);
+    ChangeBgY(1, 0, BG_COORD_SET);
+    ChangeBgX(2, 0, BG_COORD_SET);
+    ChangeBgY(2, 0, BG_COORD_SET);
+    ChangeBgX(0, 0, BG_COORD_SET);
+    ChangeBgY(0, 0, BG_COORD_SET);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON | DISPCNT_WIN0_ON);
+}
+
+static void LoadEasyChatPalettes(void)
+{
+    ResetPaletteFade();
+    LoadPalette(gEasyChatMode_Pal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+    LoadPalette(sTextInputFrameOrange_Pal, BG_PLTT_ID(1), sizeof(sTextInputFrameOrange_Pal));
+    LoadPalette(sTextInputFrameGreen_Pal, BG_PLTT_ID(4), sizeof(sTextInputFrameGreen_Pal));
+    LoadPalette(sTitleText_Pal, BG_PLTT_ID(10), sizeof(sTitleText_Pal));
+    LoadPalette(sText_Pal, BG_PLTT_ID(11), sizeof(sText_Pal));
+    LoadPalette(sText_Pal, BG_PLTT_ID(15), sizeof(sText_Pal));
+    LoadPalette(sText_Pal, BG_PLTT_ID(3), sizeof(sText_Pal));
+}
+
+static void PrintTitle(void)
+{
+    s16 xOffset;
+    const u8 *titleText = GetTitleText();
+    if (!titleText)
+        return;
+
+    xOffset = ((16 - StringLength(titleText)) / 2) * 8;
+    FillWindowPixelBuffer(WIN_TITLE, PIXEL_FILL(0));
+    PrintEasyChatTextWithColors(WIN_TITLE, FONT_NORMAL, titleText, xOffset, 0, TEXT_SKIP_DRAW, TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY);
+    PutWindowTilemap(WIN_TITLE);
+    CopyWindowToVram(WIN_TITLE, COPYWIN_FULL);
+}
+
+static void PrintEasyChatText(u8 windowId, u8 fontId, const u8 *str, u8 x, u8 y, u8 speed, TextPrinterCallback callback)
+{
+    if (fontId == FONT_NORMAL)
+        y += 2;
+    AddTextPrinterParameterized(windowId, fontId, str, x, y, speed, callback);
+}
+
+static void PrintEasyChatTextWithColors(u8 windowId, u8 fontId, const u8 *str, u8 left, u8 top, u8 speed, u8 bg, u8 fg, u8 shadow)
+{
+    u8 color[3];
+    if (fontId == FONT_NORMAL)
+        top += 2;
+    color[0] = bg;
+    color[1] = fg;
+    color[2] = shadow;
+    AddTextPrinterParameterized3(windowId, fontId, left, top, color, speed, str);
+}
+
+static void PrintInitialInstructions(void)
+{
+    FillBgTilemapBufferRect(0, 0, 0, 0, 32, 20, 17);
+    LoadUserWindowBorderGfx(WIN_MSG, 1, BG_PLTT_ID(14));
+    DrawTextBorderOuter(WIN_MSG, 1, 14);
+    PrintEasyChatStdMessage(MSG_INSTRUCTIONS);
+    PutWindowTilemap(WIN_MSG);
+    CopyBgTilemapBufferToVram(0);
+}
+
+static void PrintEasyChatStdMessage(u8 msgId)
+{
+    const u8 *text2 = NULL;
+    const u8 *text1 = NULL;
+    switch (msgId)
+    {
+    case MSG_INSTRUCTIONS:
+        GetEasyChatInstructionsText(&text1, &text2);
+        break;
+    case MSG_CONFIRM_EXIT:
+        GetEasyChatConfirmExitText(&text1, &text2);
+        break;
+    case MSG_CONFIRM:
+        GetEasyChatConfirmText(&text1, &text2);
+        break;
+    case MSG_CONFIRM_DELETE:
+        GetEasyChatConfirmDeletionText(&text1, &text2);
+        break;
+    case MSG_CREATE_QUIZ:
+        text1 = gText_CreateAQuiz;
+        break;
+    case MSG_SELECT_ANSWER:
+        text1 = gText_SelectTheAnswer;
+        break;
+    case MSG_SONG_TOO_SHORT:
+        text1 = gText_OnlyOnePhrase;
+        text2 = gText_OriginalSongWillBeUsed;
+        break;
+    case MSG_CANT_DELETE_LYRICS:
+        text1 = gText_LyricsCantBeDeleted;
+        break;
+    case MSG_COMBINE_TWO_WORDS:
+        text1 = gText_CombineTwoWordsOrPhrases3;
+        break;
+    case MSG_CANT_QUIT:
+        text1 = gText_YouCannotQuitHere;
+        text2 = gText_SectionMustBeCompleted;
+        break;
+    }
+
+    FillWindowPixelBuffer(WIN_MSG, PIXEL_FILL(1));
+    if (text1)
+        PrintEasyChatText(WIN_MSG, FONT_NORMAL, text1, 0, 0, TEXT_SKIP_DRAW, 0);
+
+    if (text2)
+        PrintEasyChatText(WIN_MSG, FONT_NORMAL, text2, 0, 16, TEXT_SKIP_DRAW, 0);
+
+    CopyWindowToVram(WIN_MSG, COPYWIN_FULL);
+}
+
+static void CreateEasyChatYesNoMenu(u8 initialCursorPos)
+{
+    CreateYesNoMenuAtPos(&sEasyChatYesNoWindowTemplate, FONT_NORMAL, 0, 2, 1, 14, initialCursorPos);
+}
+
+static void AddPhraseWindow(void)
+{
+    u8 frameId;
+    struct WindowTemplate template;
+
+    frameId = GetEasyChatScreenFrameId();
+    template.bg = 3;
+    template.tilemapLeft = sPhraseFrameDimensions[frameId].left;
+    template.tilemapTop = sPhraseFrameDimensions[frameId].top;
+    template.width = sPhraseFrameDimensions[frameId].width;
+    template.height = sPhraseFrameDimensions[frameId].height;
+    template.paletteNum = 11;
+    template.baseBlock = 0x30;
+    sScreenControl->windowId = AddWindow(&template);
+    PutWindowTilemap(sScreenControl->windowId);
+}
+
+static void PrintCurrentPhrase(void)
+{
+    u16 *currentPhrase = GetCurrentPhrase();
+    u8 numColumns = GetNumColumns();
+    u8 numRows = GetNumRows();
+    int i, j, k;
+    u8 *str;
+
+    FillWindowPixelBuffer(sScreenControl->windowId, PIXEL_FILL(1));
+    for (i = 0; i < numRows; i++)
+    {
+        StringFill(sScreenControl->phrasePrintBuffer, CHAR_SPACE, sizeof(sScreenControl->phrasePrintBuffer) - 1);
+        str = sScreenControl->phrasePrintBuffer + 2;
+        for (j = 0; j < numColumns; j++)
+        {
+            if (*currentPhrase != EC_EMPTY_WORD)
+            {
+                str = CopyEasyChatWord(str, *currentPhrase);
+            }
+            else
+            {
+                str = WriteColorChangeControlCode(str, 0, TEXT_COLOR_RED);
+                for (k = 0; k < 5; k++)
+                {
+                    *str++ = CHAR_EXTRA_SYMBOL;
+                    *str++ = CHAR_UNDERSCORE;
+                }
+                str = WriteColorChangeControlCode(str, 0, TEXT_COLOR_DARK_GRAY);
+            }
+            *str = CHAR_SPACE;
+            str += 2;
+            currentPhrase++;
+        }
+        *str = EOS;
+        PrintEasyChatText(sScreenControl->windowId, FONT_NORMAL, sScreenControl->phrasePrintBuffer, 0, i * 16, TEXT_SKIP_DRAW, NULL);
+    }
+    CopyWindowToVram(sScreenControl->windowId, COPYWIN_FULL);
+}
+
+static void BufferFrameTilemap(u16 *tilemap)
+{
+    u8 frameId;
+    int right, bottom;
+    int x, y;
+
+    frameId = GetEasyChatScreenFrameId();
+    CpuFastFill(0, tilemap, BG_SCREEN_SIZE);
+    y = sPhraseFrameDimensions[frameId].top - 1;
+    x = sPhraseFrameDimensions[frameId].left - 1;
+    right = sPhraseFrameDimensions[frameId].left + sPhraseFrameDimensions[frameId].width;
+    bottom = sPhraseFrameDimensions[frameId].top + sPhraseFrameDimensions[frameId].height;
+
+    // Draw top edge
+    tilemap[y * 32 + x] = FRAME_OFFSET_ORANGE + FRAME_TILE_TOP_L_CORNER;
+    x++;
+    for (; x < right; x++)
+        tilemap[y * 32 + x] = FRAME_OFFSET_ORANGE + FRAME_TILE_TOP_EDGE;
+
+    tilemap[y * 32 + x] = FRAME_OFFSET_ORANGE + FRAME_TILE_TOP_R_CORNER;
+    y++;
+
+    // Draw middle section
+    for (; y < bottom; y++)
+    {
+        x = sPhraseFrameDimensions[frameId].left - 1;
+        tilemap[y * 32 + x] = FRAME_OFFSET_ORANGE + FRAME_TILE_L_EDGE;
+        x++;
+        for (; x < right; x++)
+            tilemap[y * 32 + x] = FRAME_OFFSET_ORANGE + FRAME_TILE_TRANSPARENT;
+
+        tilemap[y* 32 + x] = FRAME_OFFSET_ORANGE + FRAME_TILE_R_EDGE;
+    }
+
+    // Draw bottom edge
+    x = sPhraseFrameDimensions[frameId].left - 1;
+    tilemap[y * 32 + x] = FRAME_OFFSET_ORANGE + FRAME_TILE_BOTTOM_L_CORNER;
+    x++;
+    for (; x < right; x++)
+        tilemap[y * 32 + x] = FRAME_OFFSET_ORANGE + FRAME_TILE_BOTTOM_EDGE;
+
+    tilemap[y * 32 + x] = FRAME_OFFSET_ORANGE + FRAME_TILE_BOTTOM_R_CORNER;
+}
+
+static void AdjustBgTilemapForFooter(void)
+{
+    u8 frameId;
+    u16 *tilemap;
+
+    tilemap = GetBgTilemapBuffer(3);
+    frameId = GetEasyChatScreenFrameId();
+    switch (sPhraseFrameDimensions[frameId].footerId)
+    {
+    case FOOTER_ANSWER:
+        tilemap += 0x2A0;
+        CopyToBgTilemapBufferRect(3, tilemap, 0, 10, 32, 2);
+        break;
+    case FOOTER_QUIZ:
+        tilemap += 0x300;
+        CopyToBgTilemapBufferRect(3, tilemap, 0, 10, 32, 2);
+        break;
+    case NUM_FOOTER_TYPES:
+        CopyToBgTilemapBufferRect(3, tilemap, 0, 9, 32, 4);
+        break;
+    }
+}
+
+static void DrawLowerWindow(void)
+{
+    PutWindowTilemap(WIN_INPUT_SELECT);
+    CopyBgTilemapBufferToVram(WIN_INPUT_SELECT);
+}
+
+static void InitLowerWindowText(u32 whichText)
+{
+    ResetLowerWindowScroll();
+    FillWindowPixelBuffer(WIN_INPUT_SELECT, PIXEL_FILL(1));
+    switch (whichText)
+    {
+    case TEXT_GROUPS:
+        PrintKeyboardGroupNames();
+        break;
+    case TEXT_ALPHABET:
+        PrintKeyboardAlphabet();
+        break;
+    case TEXT_WORD_SELECT:
+        PrintInitialWordSelectText();
+        break;
+    }
+
+    CopyWindowToVram(WIN_INPUT_SELECT, COPYWIN_GFX);
+}
+
+static void PrintKeyboardText(void)
+{
+    if (!GetInAlphabetMode())
+        InitLowerWindowText(TEXT_GROUPS);
+    else
+        InitLowerWindowText(TEXT_ALPHABET);
+}
+
+static void PrintKeyboardGroupNames(void)
+{
+    int i;
+    int x, y;
+
+    i = 0;
+    y = 96;
+    while (1)
+    {
+        for (x = 0; x < NUM_GROUP_NAME_COLUMNS; x++)
+        {
+            u8 groupId = GetUnlockedEasyChatGroupId(i++);
+            if (groupId == EC_NUM_GROUPS)
+            {
+                InitLowerWindowScroll(GetKeyboardScrollOffset(), 0);
+                return;
+            }
+
+            PrintEasyChatText(WIN_INPUT_SELECT, FONT_NORMAL, GetEasyChatWordGroupName(groupId), x * 56 + 8, y, TEXT_SKIP_DRAW, NULL);
+        }
+
+        y += 16;
+    }
+}
+
+static void PrintKeyboardAlphabet(void)
+{
+    u32 i;
+
+    for (i = 0; i < ARRAY_COUNT(sEasyChatKeyboardAlphabet); i++)
+        PrintEasyChatText(WIN_INPUT_SELECT, FONT_NORMAL, sEasyChatKeyboardAlphabet[i], 8, 96 + i * 16, TEXT_SKIP_DRAW, NULL);
+}
+
+static void PrintInitialWordSelectText(void)
+{
+    PrintWordSelectText(0, NUM_WORD_SELECT_ROWS);
+}
+
+static void PrintWordSelectNextRowDown(void)
+{
+    u8 wordScroll = GetWordSelectScrollOffset() + NUM_WORD_SELECT_ROWS - 1;
+    EraseWordSelectRows(wordScroll, 1);
+    PrintWordSelectText(wordScroll, 1);
+}
+
+static void PrintWordSelectNextRowUp(void)
+{
+    u8 wordScroll = GetWordSelectScrollOffset();
+    EraseWordSelectRows(wordScroll, 1);
+    PrintWordSelectText(wordScroll, 1);
+}
+
+static void PrintWordSelectRowsPageDown(void)
+{
+    u8 wordScroll = GetWordSelectScrollOffset();
+    u8 maxScroll = wordScroll + NUM_WORD_SELECT_ROWS;
+    u8 maxRows = GetWordSelectLastRow() + 1;
+    if (maxScroll > maxRows)
+        maxScroll = maxRows;
+
+    if (wordScroll < maxScroll)
+    {
+        u8 numRows = maxScroll - wordScroll;
+        EraseWordSelectRows(wordScroll, numRows);
+        PrintWordSelectText(wordScroll, numRows);
+    }
+}
+
+static void PrintWordSelectRowsPageUp(void)
+{
+    u8 wordScroll = GetWordSelectScrollOffset();
+    u8 windowScroll = GetLowerWindowScrollOffset();
+    if (wordScroll < windowScroll)
+    {
+        u8 numRows = windowScroll - wordScroll;
+        EraseWordSelectRows(wordScroll, numRows);
+        PrintWordSelectText(wordScroll, numRows);
+    }
+}
+
+static void PrintWordSelectText(u8 scrollOffset, u8 numRows)
+{
+    int i, j;
+    u16 easyChatWord;
+    int y;
+    int wordIndex;
+
+    wordIndex = scrollOffset * NUM_WORD_SELECT_COLUMNS;
+    y = (scrollOffset * 16 + 96) & 0xFF;
+    for (i = 0; i < numRows; i++)
+    {
+        for (j = 0; j < NUM_WORD_SELECT_COLUMNS; j++)
+        {
+            easyChatWord = GetWordFromSelectedGroup(wordIndex++);
+            if (easyChatWord != EC_EMPTY_WORD)
+            {
+                CopyEasyChatWordPadded(sScreenControl->wordSelectPrintBuffer, easyChatWord, 0);
+                if (!IsWordTooLong(easyChatWord))
+                    PrintEasyChatText(WIN_INPUT_SELECT, FONT_NORMAL, sScreenControl->wordSelectPrintBuffer, (j * 9 + 2) * 8, y, TEXT_SKIP_DRAW, NULL);
+                else
+                    PrintEasyChatTextWithColors(WIN_INPUT_SELECT, FONT_NORMAL, sScreenControl->wordSelectPrintBuffer, (j * 9 + 2) * 8, y, TEXT_SKIP_DRAW, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_RED, TEXT_COLOR_LIGHT_GRAY);
+            }
+        }
+
+        y += 16;
+    }
+
+    CopyWindowToVram(WIN_INPUT_SELECT, COPYWIN_GFX);
+}
+
+static void EraseWordSelectRows(u8 scrollOffset, u8 numRows)
+{
+    int y;
+    int var0;
+    int var1;
+    int var2;
+
+    y = (scrollOffset * 16 + 96) & 0xFF;
+    var2 = numRows * 16;
+    var0 = y + var2;
+
+    if (var0 > 255)
+    {
+        var1 = var0 - 256;
+        var2 = 256 - y;
+    }
+    else
+    {
+        var1 = 0;
+    }
+
+    FillWindowPixelRect(WIN_INPUT_SELECT, PIXEL_FILL(1), 0, y, 224, var2);
+    if (var1)
+        FillWindowPixelRect(WIN_INPUT_SELECT, PIXEL_FILL(1), 0, 0, 224, var1);
+}
+
+static void ClearWordSelectWindow(void)
+{
+    FillWindowPixelBuffer(WIN_INPUT_SELECT, PIXEL_FILL(1));
+    CopyWindowToVram(WIN_INPUT_SELECT, COPYWIN_GFX);
+}
+
+static void InitLowerWindowAnim(int winAnimType)
+{
+    switch (winAnimType)
+    {
+    case WINANIM_OPEN_KEYBOARD:
+        sScreenControl->curWindowAnimState = 0;
+        sScreenControl->destWindowAnimState = 10;
+        break;
+    case WINANIM_CLOSE_KEYBOARD:
+        sScreenControl->curWindowAnimState = 9;
+        sScreenControl->destWindowAnimState = 0;
+        break;
+    case WINANIM_OPEN_WORD_SELECT:
+        sScreenControl->curWindowAnimState = 11;
+        sScreenControl->destWindowAnimState = 17;
+        break;
+    case WINANIM_CLOSE_WORD_SELECT:
+        sScreenControl->curWindowAnimState = 17;
+        sScreenControl->destWindowAnimState = 0;
+        break;
+    case WINANIM_RETURN_TO_KEYBOARD:
+        sScreenControl->curWindowAnimState = 17;
+        sScreenControl->destWindowAnimState = 10;
+        break;
+    case WINANIM_KEYBOARD_SWITCH_OUT:
+        sScreenControl->curWindowAnimState = 18;
+        sScreenControl->destWindowAnimState = 22;
+        break;
+    case WINANIM_KEYBOARD_SWITCH_IN:
+        sScreenControl->curWindowAnimState = 22;
+        sScreenControl->destWindowAnimState = 18;
+        break;
+    }
+
+    sScreenControl->windowAnimStateDir = sScreenControl->curWindowAnimState < sScreenControl->destWindowAnimState ? 1 : -1;
+}
+
+static bool8 UpdateLowerWindowAnim(void)
+{
+    u8 curState, destState;
+    if (sScreenControl->curWindowAnimState == sScreenControl->destWindowAnimState)
+        return FALSE;
+
+    sScreenControl->curWindowAnimState += sScreenControl->windowAnimStateDir;
+    DrawLowerWindowFrame(sScreenControl->curWindowAnimState);
+    curState = sScreenControl->curWindowAnimState;
+    destState = sScreenControl->destWindowAnimState;
+    return (curState ^ destState) > 0;
+}
+
+static void DrawLowerWindowFrame(u8 type)
+{
+    FillBgTilemapBufferRect_Palette0(1, 0, 0, 10, 30, 10);
+    switch (type)
+    {
+    case 0: // Closed
+        break;
+    case 1:
+        BufferLowerWindowFrame(11, 14, 3, 2);
+        break;
+    case 2:
+        BufferLowerWindowFrame(9, 14, 7, 2);
+        break;
+    case 3:
+        BufferLowerWindowFrame(7, 14, 11, 2);
+        break;
+    case 4:
+        BufferLowerWindowFrame(5, 14, 15, 2);
+        break;
+    case 5:
+        BufferLowerWindowFrame(3, 14, 19, 2);
+        break;
+    case 6:
+        BufferLowerWindowFrame(1, 14, 23, 2);
+        break;
+    case 7:
+        BufferLowerWindowFrame(1, 13, 23, 4);
+        break;
+    case 8:
+        BufferLowerWindowFrame(1, 12, 23, 6);
+        break;
+    case 9:
+        BufferLowerWindowFrame(1, 11, 23, 8);
+        break;
+    case 10:
+        BufferLowerWindowFrame(1, 10, 23, 10);
+        break;
+    case 11:
+        BufferLowerWindowFrame(1, 10, 24, 10);
+        break;
+    case 12:
+        BufferLowerWindowFrame(1, 10, 25, 10);
+        break;
+    case 13:
+        BufferLowerWindowFrame(1, 10, 26, 10);
+        break;
+    case 14:
+        BufferLowerWindowFrame(1, 10, 27, 10);
+        break;
+    case 15:
+        BufferLowerWindowFrame(1, 10, 28, 10);
+        break;
+    case 16:
+        BufferLowerWindowFrame(1, 10, 29, 10);
+        break;
+    case 17:
+        BufferLowerWindowFrame(0, 10, 30, 10);
+        break;
+    case 18:
+        BufferLowerWindowFrame(1, 10, 23, 10);
+        break;
+    case 19:
+        BufferLowerWindowFrame(1, 11, 23, 8);
+        break;
+    case 20:
+        BufferLowerWindowFrame(1, 12, 23, 6);
+        break;
+    case 21:
+        BufferLowerWindowFrame(1, 13, 23, 4);
+        break;
+    case 22:
+        BufferLowerWindowFrame(1, 14, 23, 2);
+        break;
+    }
+
+    CopyBgTilemapBufferToVram(1);
+}
+
+static void BufferLowerWindowFrame(int left, int top, int width, int height)
+{
+    u16 *tilemap;
+    int right;
+    int bottom;
+    int x, y;
+
+    tilemap = sScreenControl->bg1TilemapBuffer;
+    right = left + width - 1;
+    bottom = top + height - 1;
+    x = left;
+    y = top;
+
+    // Draw top edge
+    tilemap[y * 32 + x] = FRAME_OFFSET_GREEN + FRAME_TILE_TOP_L_CORNER;
+    x++;
+    for (; x < right; x++)
+        tilemap[y * 32 + x] = FRAME_OFFSET_GREEN + FRAME_TILE_TOP_EDGE;
+
+    tilemap[y * 32 + x] = FRAME_OFFSET_GREEN + FRAME_TILE_TOP_R_CORNER;
+    y++;
+
+    // Draw middle section
+    for (; y < bottom; y++)
+    {
+        tilemap[y * 32 + left] = FRAME_OFFSET_GREEN + FRAME_TILE_L_EDGE;
+        x = left + 1;
+        for (; x < right; x++)
+            tilemap[y * 32 + x] = FRAME_OFFSET_GREEN + FRAME_TILE_TRANSPARENT;
+
+        tilemap[y * 32 + x] = FRAME_OFFSET_GREEN + FRAME_TILE_R_EDGE;
+    }
+
+    // Draw bottom edge
+    tilemap[y * 32 + left] = FRAME_OFFSET_GREEN + FRAME_TILE_BOTTOM_L_CORNER;
+    x = left + 1;
+    for (; x < right; x++)
+        tilemap[y * 32 + x] = FRAME_OFFSET_GREEN + FRAME_TILE_BOTTOM_EDGE;
+
+    tilemap[y * 32 + x] = FRAME_OFFSET_GREEN + FRAME_TILE_BOTTOM_R_CORNER;
+
+    SetWindowDimensions((left + 1) * 8, (top + 1) * 8, (width - 2) * 8, (height - 2) * 8);
+}
+
+static void ResetLowerWindowScroll(void)
+{
+    ChangeBgY(2, 0x800, BG_COORD_SET);
+    sScreenControl->scrollOffset = 0;
+}
+
+static void InitLowerWindowScroll(s16 scrollChange, u8 speed)
+{
+    int bgY;
+    s16 yChange;
+
+    bgY = GetBgY(2);
+    sScreenControl->scrollOffset += scrollChange;
+    yChange = scrollChange * 16;
+    bgY += yChange * 256;
+    if (speed)
+    {
+        sScreenControl->scrollDest = bgY;
+        sScreenControl->scrollSpeed = speed * 256;
+        if (yChange < 0)
+            sScreenControl->scrollSpeed = -sScreenControl->scrollSpeed;
+    }
+    else
+    {
+        ChangeBgY(2, bgY, BG_COORD_SET);
+    }
+}
+
+static bool8 UpdateLowerWindowScroll(void)
+{
+    int bgY;
+
+    bgY = GetBgY(2);
+    if (bgY == sScreenControl->scrollDest)
+    {
+        return FALSE;
+    }
+    else
+    {
+        ChangeBgY(2, sScreenControl->scrollSpeed, BG_COORD_ADD);
+        return TRUE;
+    }
+}
+
+static int GetLowerWindowScrollOffset(void)
+{
+    return sScreenControl->scrollOffset;
+}
+
+static void SetWindowDimensions(u8 left, u8 top, u8 width, u8 height)
+{
+    u16 horizontalDimensions = WIN_RANGE(left, left + width);
+    u16 verticalDimensions = WIN_RANGE(top, top + height);
+    SetGpuReg(REG_OFFSET_WIN0H, horizontalDimensions);
+    SetGpuReg(REG_OFFSET_WIN0V, verticalDimensions);
+}
+
+static void LoadEasyChatGfx(void)
+{
+    u32 i;
+
+    LoadSpriteSheets(sSpriteSheets);
+    LoadSpritePalettes(sSpritePalettes);
+    for (i = 0; i < ARRAY_COUNT(sCompressedSpriteSheets); i++)
+        LoadCompressedSpriteSheet(&sCompressedSpriteSheets[i]);
+}
+
+static void CreateMainCursorSprite(void)
+{
+    u8 frameId = GetEasyChatScreenFrameId();
+    s16 x = sPhraseFrameDimensions[frameId].left * 8 + 12;
+    s16 y = (sPhraseFrameDimensions[frameId].top + 1) * 8;
+    u8 spriteId = CreateSprite(&sSpriteTemplate_TriangleCursor, x, y, 2);
+    sScreenControl->mainCursorSprite = &gSprites[spriteId];
+    gSprites[spriteId].sAnimateCursor = TRUE;
+}
+
+static void SpriteCB_Cursor(struct Sprite *sprite)
+{
+    if (sprite->sAnimateCursor)
+    {
+        if (++sprite->sDelayTimer > 2)
+        {
+            sprite->sDelayTimer = 0;
+            if (++sprite->x2 > 0)
+                sprite->x2 = -6;
+        }
+    }
+}
+
+static void SetMainCursorPos(u8 x, u8 y)
+{
+    sScreenControl->mainCursorSprite->x = x * 8 + 4;
+    sScreenControl->mainCursorSprite->y = y * 8 + 8;
+    sScreenControl->mainCursorSprite->x2 = 0;
+    sScreenControl->mainCursorSprite->sDelayTimer = 0;
+}
+
+static void StopMainCursorAnim(void)
+{
+    sScreenControl->mainCursorSprite->sDelayTimer = 0;
+    sScreenControl->mainCursorSprite->sAnimateCursor = FALSE;
+    sScreenControl->mainCursorSprite->x2 = 0;
+}
+
+static void StartMainCursorAnim(void)
 {
     sScreenControl->mainCursorSprite->sAnimateCursor = TRUE;
 }
 
-__attribute__((naked)) void sub_0811E7D8(void)
+static void CreateRectangleCursorSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811E808\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0811E80C\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r1, #0xb7\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _0811E810\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2]\n\t"
-        "	bl sub_0811E838\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E808: .4byte sSpriteTemplate_RectangleCursor\n\t"
-        "_0811E80C: .4byte sScreenControl\n\t"
-        "_0811E810: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId = CreateSprite(&sSpriteTemplate_RectangleCursor, 0, 0, 3);
+    sScreenControl->rectangleCursorSprite = &gSprites[spriteId];
+    UpdateRectangleCursorPos();
 }
 
-__attribute__((naked)) void sub_0811E814(void)
+static void DestroyRectangleCursorSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0811E834\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0xb7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E834: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    DestroySprite(sScreenControl->rectangleCursorSprite);
+    sScreenControl->rectangleCursorSprite = NULL;
 }
 
-__attribute__((naked)) void sub_0811E838(void)
+static void UpdateRectangleCursorPos(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _0811E874\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xb7\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811E888\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #1\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetKeyboardCursorColAndRow\n\t"
-        "	bl GetInAlphabetMode\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811E878\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	bl sub_0811E890\n\t"
-        "	b _0811E888\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E874: .4byte sScreenControl\n\t"
-        "_0811E878:\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	bl sub_0811E904\n\t"
-        "_0811E888:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 column;
+    s8 row;
+
+    if (sScreenControl->rectangleCursorSprite)
+    {
+        GetKeyboardCursorColAndRow(&column, &row);
+        if (!GetInAlphabetMode())
+            SetRectangleCursorPos_GroupMode(column, row);
+        else
+            SetRectangleCursorPos_AlphabetMode(column, row);
+    }
 }
 
-
-__attribute__((naked)) void sub_0811E890(void)
+static void SetRectangleCursorPos_GroupMode(s8 column, s8 row)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r6, r0, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _0811E8D4\n\t"
-        "	ldr r5, _0811E8D0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0xb7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	lsls r0, r6, #3\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #0x28\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	asrs r0, r0, #0x14\n\t"
-        "	adds r0, #0x60\n\t"
-        "	b _0811E8F8\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E8D0: .4byte sScreenControl\n\t"
-        "_0811E8D4:\n\t"
-        "	ldr r5, _0811E900\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0xb7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0xd8\n\t"
-        "	strh r1, [r2, #0x20]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	asrs r0, r0, #0x14\n\t"
-        "	adds r0, #0x70\n\t"
-        "_0811E8F8:\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E900: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    if (column != -1)
+    {
+        StartSpriteAnim(sScreenControl->rectangleCursorSprite, RECTCURSOR_ANIM_ON_GROUP);
+        sScreenControl->rectangleCursorSprite->x = column * 56 + 40;
+        sScreenControl->rectangleCursorSprite->y = row * 16 + 96;
+    }
+    else
+    {
+        StartSpriteAnim(sScreenControl->rectangleCursorSprite, RECTCURSOR_ANIM_ON_BUTTON);
+        sScreenControl->rectangleCursorSprite->x = 216;
+        sScreenControl->rectangleCursorSprite->y = row * 16 + 112;
+    }
 }
 
-__attribute__((naked)) void sub_0811E904(void)
+static void SetRectangleCursorPos_AlphabetMode(s8 column, s8 row)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811E99C\n\t"
-        "	lsls r7, r6, #0x18\n\t"
-        "	cmp r1, #0xa\n\t"
-        "	bne _0811E950\n\t"
-        "	asrs r0, r7, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0811E950\n\t"
-        "	ldr r5, _0811E94C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0xb7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0x7c\n\t"
-        "	strh r1, [r2, #0x20]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #0x70\n\t"
-        "	b _0811E9C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E94C: .4byte sScreenControl\n\t"
-        "_0811E950:\n\t"
-        "	ldr r5, _0811E998\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0xb7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r6, r0, r4\n\t"
-        "	ldr r5, [r6]\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r4, r0, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #0x14\n\t"
-        "	strh r0, [r5, #0x20]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	asrs r0, r7, #0x14\n\t"
-        "	adds r0, #0x60\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	cmp r4, #0xc\n\t"
-        "	ble _0811E9C2\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldrh r0, [r1, #0x20]\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	b _0811E9C2\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E998: .4byte sScreenControl\n\t"
-        "_0811E99C:\n\t"
-        "	ldr r5, _0811E9CC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0xb7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0xd8\n\t"
-        "	strh r1, [r2, #0x20]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	asrs r0, r0, #0x14\n\t"
-        "	adds r0, #0x70\n\t"
-        "_0811E9C0:\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "_0811E9C2:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811E9CC: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    if (column != -1)
+    {
+        if (column == 10 && row == 1)
+        {
+            StartSpriteAnim(sScreenControl->rectangleCursorSprite, RECTCURSOR_ANIM_ON_OTHERS);
+            sScreenControl->rectangleCursorSprite->x = 124;
+            sScreenControl->rectangleCursorSprite->y = 112;
+        }
+        else
+        {
+            StartSpriteAnim(sScreenControl->rectangleCursorSprite, RECTCURSOR_ANIM_ON_LETTER);
+            sScreenControl->rectangleCursorSprite->x = (column + (s8)(column / 5)) * 8 + 20;
+            sScreenControl->rectangleCursorSprite->y = row * 16 + 96;
+            if (column > 12)
+                sScreenControl->rectangleCursorSprite->x += 8;
+        }
+    }
+    else
+    {
+        StartSpriteAnim(sScreenControl->rectangleCursorSprite, RECTCURSOR_ANIM_ON_BUTTON);
+        sScreenControl->rectangleCursorSprite->x = 216;
+        sScreenControl->rectangleCursorSprite->y = row * 16 + 112;
+    }
 }
 
-__attribute__((naked)) void CreateWordSelectCursorSprite(void)
+static void CreateWordSelectCursorSprite(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811EA14\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #4\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0811EA18\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r1, #0xb8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _0811EA1C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r0, _0811EA20\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	movs r2, #8\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	bl UpdateWordSelectCursorPos\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EA14: .4byte sSpriteTemplate_TriangleCursor\n\t"
-        "_0811EA18: .4byte sScreenControl\n\t"
-        "_0811EA1C: .4byte gSprites\n\t"
-        "_0811EA20: .4byte SpriteCB_WordSelectCursor + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId = CreateSprite(&sSpriteTemplate_TriangleCursor, 0, 0, 4);
+    sScreenControl->wordSelectCursorSprite = &gSprites[spriteId];
+    sScreenControl->wordSelectCursorSprite->callback = SpriteCB_WordSelectCursor;
+    sScreenControl->wordSelectCursorSprite->oam.priority = 2;
+    UpdateWordSelectCursorPos();
 }
 
-__attribute__((naked)) void SpriteCB_WordSelectCursor(struct Sprite *sprite)
+static void SpriteCB_WordSelectCursor(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldrh r0, [r1, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _0811EA4A\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	ldrh r0, [r1, #0x24]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0811EA4A\n\t"
-        "	ldr r0, _0811EA50\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "_0811EA4A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EA50: .4byte 0x0000FFFA\n\t"
-        ".syntax divided\n\t"
-    );
+    if (++sprite->sDelayTimer > 2)
+    {
+        sprite->sDelayTimer = 0;
+        if (++sprite->x2 > 0)
+            sprite->x2 = -6;
+    }
 }
 
-__attribute__((naked)) void UpdateWordSelectCursorPos(void)
+static void UpdateWordSelectCursorPos(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #1\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl GetWordSelectColAndRow\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r4, r1]\n\t"
-        "	lsls r1, r1, #0x19\n\t"
-        "	movs r2, #0xb0\n\t"
-        "	lsls r2, r2, #0x14\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_0811EA90\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 column, row;
+    u8 x, y;
+
+    GetWordSelectColAndRow(&column, &row);
+    x = column * 9 + 2;
+    y = row * 2 + 11;
+    SetWordSelectCursorPos(x, y);
 }
 
-__attribute__((naked)) void sub_0811EA90(void)
+static void SetWordSelectCursorPos(u8 x, u8 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	ldr r0, _0811EAC8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xb8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0811EAC2\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	strh r2, [r0, #0x24]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	strh r2, [r0, #0x2e]\n\t"
-        "_0811EAC2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EAC8: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sScreenControl->wordSelectCursorSprite)
+    {
+        sScreenControl->wordSelectCursorSprite->x = x * 8 + 4;
+        sScreenControl->wordSelectCursorSprite->y = (y + 1) * 8;
+        sScreenControl->wordSelectCursorSprite->x2 = 0;
+        sScreenControl->wordSelectCursorSprite->sDelayTimer = 0;
+    }
 }
 
-__attribute__((naked)) void DestroyWordSelectCursorSprite(void)
+static void DestroyWordSelectCursorSprite(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811EAF4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xb8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811EAEE\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xb8\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "_0811EAEE:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EAF4: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sScreenControl->wordSelectCursorSprite)
+    {
+        DestroySprite(sScreenControl->wordSelectCursorSprite);
+        sScreenControl->wordSelectCursorSprite = NULL;
+    }
 }
 
-__attribute__((naked)) void CreateSideWindowSprites(void)
+static void CreateSideWindowSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _0811EB50\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	movs r3, #6\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r5, _0811EB54\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	movs r1, #0xb9\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r4, _0811EB58\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	str r1, [r2]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _0811EB5C\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	ldr r0, _0811EB60\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #5\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r3, r2, r1\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	str r1, [r3]\n\t"
-        "	strb r6, [r2, #9]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EB50: .4byte sSpriteTemplate_ButtonWindow\n\t"
-        "_0811EB54: .4byte sScreenControl\n\t"
-        "_0811EB58: .4byte gSprites\n\t"
-        "_0811EB5C: .4byte 0x0000FFC0\n\t"
-        "_0811EB60: .4byte sSpriteTemplate_ModeWindow\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId = CreateSprite(&sSpriteTemplate_ButtonWindow, 208, 128, 6);
+    sScreenControl->buttonWindowSprite = &gSprites[spriteId];
+    sScreenControl->buttonWindowSprite->x2 = -64;
+
+    spriteId = CreateSprite(&sSpriteTemplate_ModeWindow, 208, 80, 5);
+    sScreenControl->modeWindowSprite = &gSprites[spriteId];
+    sScreenControl->modeWindowState = 0;
 }
 
-__attribute__((naked)) bool8 ShowSideWindow(void)
+static bool8 ShowSideWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811EB78\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r3, [r2, #9]\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0811EB7C\n\t"
-        "	cmp r3, #1\n\t"
-        "	beq _0811EBD4\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811EBF2\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EB78: .4byte sScreenControl\n\t"
-        "_0811EB7C:\n\t"
-        "	movs r0, #0xb9\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrh r0, [r1, #0x24]\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	movs r1, #0x24\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _0811EBF0\n\t"
-        "	strh r3, [r2, #0x24]\n\t"
-        "	bl GetInAlphabetMode\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811EBB2\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _0811EBC2\n\t"
-        "_0811EBB2:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_0811EBC2:\n\t"
-        "	ldr r0, _0811EBD0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	b _0811EBF0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EBD0: .4byte sScreenControl\n\t"
-        "_0811EBD4:\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811EBF0\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r2, #9]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811EBF2\n\t"
-        "_0811EBF0:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811EBF2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sScreenControl->modeWindowState)
+    {
+    default:
+        return FALSE;
+    case 0:
+        // Slide button window on
+        sScreenControl->buttonWindowSprite->x2 += 8;
+        if (sScreenControl->buttonWindowSprite->x2 >= 0)
+        {
+            sScreenControl->buttonWindowSprite->x2 = 0;
+
+            // Set mode window anim
+            if (!GetInAlphabetMode())
+                StartSpriteAnim(sScreenControl->modeWindowSprite, MODEWINDOW_ANIM_TO_GROUP);
+            else
+                StartSpriteAnim(sScreenControl->modeWindowSprite, MODEWINDOW_ANIM_TO_ALPHABET);
+
+            sScreenControl->modeWindowState++;
+        }
+        break;
+    case 1:
+        if (sScreenControl->modeWindowSprite->animEnded)
+        {
+            sScreenControl->modeWindowState = 2;
+            return FALSE;
+        }
+    }
+
+    return TRUE;
 }
 
-__attribute__((naked)) void HideModeWindow(void)
+static void HideModeWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0811EC18\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EC18: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    sScreenControl->modeWindowState = 0;
+    StartSpriteAnim(sScreenControl->modeWindowSprite, MODEWINDOW_ANIM_TO_HIDDEN);
 }
 
-__attribute__((naked)) bool8 DestroySideWindowSprites(void)
+static bool8 DestroySideWindowSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _0811EC30\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldrb r0, [r3, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811EC34\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811EC4E\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811ECA0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EC30: .4byte sScreenControl\n\t"
-        "_0811EC34:\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811EC9E\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r3, #9]\n\t"
-        "	b _0811EC9E\n\t"
-        "_0811EC4E:\n\t"
-        "	movs r0, #0xb9\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldrh r0, [r1, #0x24]\n\t"
-        "	subs r0, #8\n\t"
-        "	movs r6, #0\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	movs r2, #0x24\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _0811EC9E\n\t"
-        "	movs r4, #0xba\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r1, #0xb9\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	str r6, [r4]\n\t"
-        "	movs r2, #0xb9\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	str r6, [r0]\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811ECA0\n\t"
-        "_0811EC9E:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811ECA0:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sScreenControl->modeWindowState)
+    {
+    default:
+        return FALSE;
+    case 0:
+        if (sScreenControl->modeWindowSprite->animEnded)
+            sScreenControl->modeWindowState = 1;
+        break;
+    case 1:
+        sScreenControl->buttonWindowSprite->x2 -= 8;
+        if (sScreenControl->buttonWindowSprite->x2 <= -64)
+        {
+            DestroySprite(sScreenControl->modeWindowSprite);
+            DestroySprite(sScreenControl->buttonWindowSprite);
+            sScreenControl->modeWindowSprite = NULL;
+            sScreenControl->buttonWindowSprite = NULL;
+            sScreenControl->modeWindowState++;
+            return FALSE;
+        }
+    }
+
+    return TRUE;
 }
 
-__attribute__((naked)) void SetModeWindowToTransition(void)
+static void SetModeWindowToTransition(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0811ECC0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ECC0: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    StartSpriteAnim(sScreenControl->modeWindowSprite, MODEWINDOW_ANIM_TRANSITION);
 }
 
-__attribute__((naked)) void UpdateModeWindowAnim(void)
+static void UpdateModeWindowAnim(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetInAlphabetMode\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811ECE8\n\t"
-        "	ldr r0, _0811ECE4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _0811ECFA\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ECE4: .4byte sScreenControl\n\t"
-        "_0811ECE8:\n\t"
-        "	ldr r0, _0811ED00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_0811ECFA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ED00: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!GetInAlphabetMode())
+        StartSpriteAnim(sScreenControl->modeWindowSprite, MODEWINDOW_ANIM_TO_GROUP);
+    else
+        StartSpriteAnim(sScreenControl->modeWindowSprite, MODEWINDOW_ANIM_TO_ALPHABET);
 }
 
-__attribute__((naked)) void sub_0811ED04(void)
+static bool8 IsModeWindowAnimActive(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0811ED1C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xba\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsrs r1, r1, #4\n\t"
-        "	movs r0, #1\n\t"
-        "	bics r0, r1\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ED1C: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    return !sScreenControl->modeWindowSprite->animEnded;
 }
 
-__attribute__((naked)) void CreateScrollIndicatorSprites(void)
+static void CreateScrollIndicatorSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811ED8C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x60\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	beq _0811ED4E\n\t"
-        "	ldr r0, _0811ED90\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0xbb\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811ED94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "_0811ED4E:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x60\n\t"
-        "	movs r2, #0x9c\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	beq _0811ED82\n\t"
-        "	ldr r0, _0811ED90\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0xbc\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811ED94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #2\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0811ED82:\n\t"
-        "	bl sub_0811EDFC\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811ED8C: .4byte sSpriteTemplate_ScrollIndicator\n\t"
-        "_0811ED90: .4byte sScreenControl\n\t"
-        "_0811ED94: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId = CreateSprite(&sSpriteTemplate_ScrollIndicator, 96, 80, 0);
+    if (spriteId != MAX_SPRITES)
+        sScreenControl->scrollIndicatorUpSprite = &gSprites[spriteId];
+
+    spriteId = CreateSprite(&sSpriteTemplate_ScrollIndicator, 96, 156, 0);
+    if (spriteId != MAX_SPRITES)
+    {
+        sScreenControl->scrollIndicatorDownSprite = &gSprites[spriteId];
+        sScreenControl->scrollIndicatorDownSprite->vFlip = TRUE;
+    }
+
+    HideScrollIndicators();
 }
 
-__attribute__((naked)) void sub_0811ED98(void)
+static void UpdateScrollIndicatorsVisibility(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	bl sub_0811C3FC\n\t"
-        "	ldr r6, _0811EDF8\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r2, #0xbb\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811EDB2\n\t"
-        "	movs r2, #1\n\t"
-        "_0811EDB2:\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	movs r4, #1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r5, #5\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r3]\n\t"
-        "	bl sub_0811C430\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r2, #0xbc\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811EDDE\n\t"
-        "	movs r2, #1\n\t"
-        "_0811EDDE:\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EDF8: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    sScreenControl->scrollIndicatorUpSprite->invisible = !CanScrollUp();
+    sScreenControl->scrollIndicatorDownSprite->invisible = !CanScrollDown();
 }
 
-__attribute__((naked)) void sub_0811EDFC(void)
+static void HideScrollIndicators(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r3, _0811EE28\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	movs r1, #0xbb\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	movs r1, #0xbc\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EE28: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    sScreenControl->scrollIndicatorUpSprite->invisible = TRUE;
+    sScreenControl->scrollIndicatorDownSprite->invisible = TRUE;
 }
 
-__attribute__((naked)) void sub_0811EE2C(void)
+static void SetScrollIndicatorXPos(bool32 inWordSelect)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811EE48\n\t"
-        "	ldr r0, _0811EE44\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0xbb\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x60\n\t"
-        "	b _0811EE56\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EE44: .4byte sScreenControl\n\t"
-        "_0811EE48:\n\t"
-        "	ldr r0, _0811EE68\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0xbb\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x78\n\t"
-        "_0811EE56:\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	movs r3, #0xbc\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EE68: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!inWordSelect)
+    {
+        // Keyboard (only relevant for group mode, can't scroll in alphabet mode)
+        sScreenControl->scrollIndicatorUpSprite->x = 96;
+        sScreenControl->scrollIndicatorDownSprite->x = 96;
+    }
+    else
+    {
+        // Word select
+        sScreenControl->scrollIndicatorUpSprite->x = 120;
+        sScreenControl->scrollIndicatorDownSprite->x = 120;
+    }
 }
 
-__attribute__((naked)) void CreateStartSelectButtonSprites(void)
+static void CreateStartSelectButtonSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811EED4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xdc\n\t"
-        "	movs r2, #0x54\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	beq _0811EE9A\n\t"
-        "	ldr r0, _0811EED8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0xbd\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811EEDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "_0811EE9A:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xdc\n\t"
-        "	movs r2, #0x9c\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	beq _0811EECA\n\t"
-        "	ldr r0, _0811EED8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0xbe\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0811EEDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_0811EECA:\n\t"
-        "	bl sub_0811EF44\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EED4: .4byte sSpriteTemplate_StartSelectButton\n\t"
-        "_0811EED8: .4byte sScreenControl\n\t"
-        "_0811EEDC: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId = CreateSprite(&sSpriteTemplate_StartSelectButton, 220, 84, 1);
+    if (spriteId != MAX_SPRITES)
+        sScreenControl->startButtonSprite = &gSprites[spriteId];
+
+    spriteId = CreateSprite(&sSpriteTemplate_StartSelectButton, 220, 156, 1);
+    if (spriteId != MAX_SPRITES)
+    {
+        sScreenControl->selectButtonSprite = &gSprites[spriteId];
+        StartSpriteAnim(sScreenControl->selectButtonSprite, 1);
+    }
+
+    HideStartSelectButtons();
 }
 
-__attribute__((naked)) void sub_0811EEE0(void)
+static void UpdateStartSelectButtonsVisibility(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	bl sub_0811C3FC\n\t"
-        "	ldr r6, _0811EF40\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r2, #0xbd\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811EEFA\n\t"
-        "	movs r2, #1\n\t"
-        "_0811EEFA:\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	movs r4, #1\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r5, #5\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r3]\n\t"
-        "	bl sub_0811C430\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	movs r2, #0xbe\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811EF26\n\t"
-        "	movs r2, #1\n\t"
-        "_0811EF26:\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EF40: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    sScreenControl->startButtonSprite->invisible = !CanScrollUp();
+    sScreenControl->selectButtonSprite->invisible = !CanScrollDown();
 }
 
-
-__attribute__((naked)) void sub_0811EF44(void)
+static void HideStartSelectButtons(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r3, _0811EF70\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	movs r1, #0xbd\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	movs r1, #0xbe\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x3e\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811EF70: .4byte sScreenControl\n\t"
-        ".syntax divided\n\t"
-    );
+    sScreenControl->startButtonSprite->invisible = TRUE;
+    sScreenControl->selectButtonSprite->invisible = TRUE;
 }
 
-__attribute__((naked)) void sub_0811EF74(void)
+static void TryAddInterviewObjectEvents(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	bl GetDisplayedPersonType\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811EF98\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811EF8E\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811EF94\n\t"
-        "	b _0811F02E\n\t"
-        "_0811EF8E:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811EF9C\n\t"
-        "	b _0811F02E\n\t"
-        "_0811EF94:\n\t"
-        "	movs r4, #0x43\n\t"
-        "	b _0811EF9E\n\t"
-        "_0811EF98:\n\t"
-        "	movs r4, #0x44\n\t"
-        "	b _0811EF9E\n\t"
-        "_0811EF9C:\n\t"
-        "	movs r4, #7\n\t"
-        "_0811EF9E:\n\t"
-        "	bl GetEasyChatScreenFrameId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _0811EFB0\n\t"
-        "	cmp r0, #5\n\t"
-        "	beq _0811EFB6\n\t"
-        "	b _0811F02E\n\t"
-        "_0811EFB0:\n\t"
-        "	movs r5, #0x4c\n\t"
-        "	movs r3, #0x28\n\t"
-        "	b _0811EFBA\n\t"
-        "_0811EFB6:\n\t"
-        "	movs r5, #0x30\n\t"
-        "	movs r3, #0x30\n\t"
-        "_0811EFBA:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldr r7, _0811F038\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	str r6, [sp]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl CreateObjectGraphicsSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x40\n\t"
-        "	beq _0811EFEE\n\t"
-        "	ldr r1, _0811F03C\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	movs r1, #0xd\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_0811EFEE:\n\t"
-        "	ldr r0, _0811F040\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	movs r1, #0x69\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811EFFC\n\t"
-        "	movs r1, #0x64\n\t"
-        "_0811EFFC:\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	subs r2, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl CreateObjectGraphicsSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x40\n\t"
-        "	beq _0811F02E\n\t"
-        "	ldr r1, _0811F03C\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	movs r1, #0xd\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_0811F02E:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F038: .4byte SpriteCallbackDummy + 1\n\t"
-        "_0811F03C: .4byte gSprites\n\t"
-        "_0811F040: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    int graphicsId;
+    int x, y;
+    u8 spriteId;
+
+    switch (GetDisplayedPersonType())
+    {
+    case EASY_CHAT_PERSON_REPORTER_MALE:
+        graphicsId = OBJ_EVENT_GFX_REPORTER_M;
+        break;
+    case EASY_CHAT_PERSON_REPORTER_FEMALE:
+        graphicsId = OBJ_EVENT_GFX_REPORTER_F;
+        break;
+    case EASY_CHAT_PERSON_BOY:
+        graphicsId = OBJ_EVENT_GFX_BOY_1;
+        break;
+    default:
+        return;
+    }
+
+    switch (GetEasyChatScreenFrameId())
+    {
+    case FRAMEID_INTERVIEW_SHOW_PERSON:
+        x = 76;
+        y = 40;
+        break;
+    case FRAMEID_INTERVIEW:
+        x = 48;
+        y = 48;
+        break;
+    default:
+        return;
+    }
+
+    // Add object for reporter/interviewing fan (facing left)
+    spriteId = CreateObjectGraphicsSprite(graphicsId, SpriteCallbackDummy, x, y, 0);
+    if (spriteId != MAX_SPRITES)
+    {
+        gSprites[spriteId].oam.priority = 0;
+        StartSpriteAnim(&gSprites[spriteId], 2);
+    }
+
+    // Add object for player (facing right)
+    spriteId = CreateObjectGraphicsSprite(
+        gSaveBlock2Ptr->playerGender == MALE ? OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL : OBJ_EVENT_GFX_RIVAL_MAY_NORMAL,
+        SpriteCallbackDummy,
+        x - 24,
+        y,
+        0);
+
+    if (spriteId != MAX_SPRITES)
+    {
+        gSprites[spriteId].oam.priority = 0;
+        StartSpriteAnim(&gSprites[spriteId], 3);
+    }
 }
 
-__attribute__((naked)) bool8 IsEasyChatGroupUnlocked(u8 groupId)
+static bool8 IsEasyChatGroupUnlocked(u8 groupId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	beq _0811F06A\n\t"
-        "	cmp r0, #0x14\n\t"
-        "	bgt _0811F064\n\t"
-        "	cmp r0, #0x11\n\t"
-        "	blt _0811F082\n\t"
-        "	ldr r0, _0811F060\n\t"
-        "	bl FlagGet\n\t"
-        "	b _0811F07C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F060: .4byte 0x00000864\n\t"
-        "_0811F064:\n\t"
-        "	cmp r1, #0x15\n\t"
-        "	beq _0811F078\n\t"
-        "	b _0811F082\n\t"
-        "_0811F06A:\n\t"
-        "	ldr r0, _0811F074\n\t"
-        "	bl FlagGet\n\t"
-        "	b _0811F07C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F074: .4byte 0x00000866\n\t"
-        "_0811F078:\n\t"
-        "	bl EasyChatIsNationalPokedexEnabled\n\t"
-        "_0811F07C:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811F084\n\t"
-        "_0811F082:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811F084:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (groupId)
+    {
+    case EC_GROUP_TRENDY_SAYING:
+        return FlagGet(FLAG_UNLOCKED_TRENDY_SAYINGS);
+    case EC_GROUP_EVENTS:
+    case EC_GROUP_MOVE_1:
+    case EC_GROUP_MOVE_2:
+        return FlagGet(FLAG_SYS_GAME_CLEAR);
+    case EC_GROUP_POKEMON_NATIONAL:
+        return EasyChatIsNationalPokedexEnabled();
+    default:
+        return TRUE;
+    }
 }
 
-__attribute__((naked)) u16 EasyChat_GetNumWordsInGroup(u8 groupId)
+u16 EasyChat_GetNumWordsInGroup(u8 groupId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811F0A0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetNationalPokedexCount\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _0811F0B6\n\t"
-        "_0811F0A0:\n\t"
-        "	bl IsEasyChatGroupUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811F0AE\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811F0B6\n\t"
-        "_0811F0AE:\n\t"
-        "	ldr r0, _0811F0BC\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "_0811F0B6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F0BC: .4byte gEasyChatGroups\n\t"
-        ".syntax divided\n\t"
-    );
+    if (groupId == EC_GROUP_POKEMON)
+        return GetNationalPokedexCount(FLAG_GET_SEEN);
+
+    if (IsEasyChatGroupUnlocked(groupId))
+        return gEasyChatGroups[groupId].numEnabledWords;
+
+    return 0;
 }
 
-__attribute__((naked)) bool8 IsEasyChatWordInvalid(u16 easyChatWord)
+static bool8 IsEasyChatWordInvalid(u16 easyChatWord)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r2, r0, #0x10\n\t"
-        "	lsrs r1, r2, #0x10\n\t"
-        "	ldr r0, _0811F0EC\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0811F120\n\t"
-        "	lsrs r3, r2, #0x19\n\t"
-        "	ldr r5, _0811F0F0\n\t"
-        "	ands r5, r1\n\t"
-        "	cmp r3, #0x15\n\t"
-        "	bhi _0811F124\n\t"
-        "	ldr r0, _0811F0F4\n\t"
-        "	lsls r2, r3, #3\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	ldrh r4, [r1, #4]\n\t"
-        "	cmp r3, #0x13\n\t"
-        "	bgt _0811F0F8\n\t"
-        "	cmp r3, #0x12\n\t"
-        "	bge _0811F0FC\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0811F0FC\n\t"
-        "	b _0811F11C\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F0EC: .4byte 0x0000FFFF\n\t"
-        "_0811F0F0: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        "_0811F0F4: .4byte gEasyChatGroups\n\t"
-        "_0811F0F8:\n\t"
-        "	cmp r3, #0x15\n\t"
-        "	bne _0811F11C\n\t"
-        "_0811F0FC:\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r1, r4\n\t"
-        "	bhs _0811F124\n\t"
-        "_0811F106:\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _0811F120\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, r4\n\t"
-        "	blo _0811F106\n\t"
-        "	b _0811F124\n\t"
-        "_0811F11C:\n\t"
-        "	cmp r5, r4\n\t"
-        "	bhs _0811F124\n\t"
-        "_0811F120:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811F126\n\t"
-        "_0811F124:\n\t"
-        "	movs r0, #1\n\t"
-        "_0811F126:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u8 groupId;
+    u32 index;
+    u16 numWords;
+    const u16 *list;
+    if (easyChatWord == EC_EMPTY_WORD)
+        return FALSE;
+
+    groupId = EC_GROUP(easyChatWord);
+    index = EC_INDEX(easyChatWord);
+    if (groupId >= EC_NUM_GROUPS)
+        return TRUE;
+
+    numWords = gEasyChatGroups[groupId].numWords;
+    switch (groupId)
+    {
+    case EC_GROUP_POKEMON:
+    case EC_GROUP_POKEMON_NATIONAL:
+    case EC_GROUP_MOVE_1:
+    case EC_GROUP_MOVE_2:
+        list = gEasyChatGroups[groupId].wordData.valueList;
+        for (i = 0; i < numWords; i++)
+        {
+            if (index == list[i])
+                return FALSE;
+        }
+        return TRUE;
+    }
+
+    if (index >= numWords)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) const u8 *GetEasyChatWord(u8 groupId, u16 index)
+static const u8 *GetEasyChatWord(u8 groupId, u16 index)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r2, r1, #0x10\n\t"
-        "	cmp r0, #0x13\n\t"
-        "	bgt _0811F144\n\t"
-        "	cmp r0, #0x12\n\t"
-        "	bge _0811F158\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F148\n\t"
-        "	b _0811F164\n\t"
-        "_0811F144:\n\t"
-        "	cmp r0, #0x15\n\t"
-        "	bne _0811F164\n\t"
-        "_0811F148:\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ldr r1, _0811F154\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _0811F176\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F154: .4byte gSpeciesNames\n\t"
-        "_0811F158:\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	ldr r1, _0811F160\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _0811F176\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F160: .4byte gMoveNames\n\t"
-        "_0811F164:\n\t"
-        "	ldr r1, _0811F17C\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "_0811F176:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F17C: .4byte gEasyChatGroups\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (groupId)
+    {
+    case EC_GROUP_POKEMON:
+    case EC_GROUP_POKEMON_NATIONAL:
+        return gSpeciesNames[index];
+    case EC_GROUP_MOVE_1:
+    case EC_GROUP_MOVE_2:
+        return gMoveNames[index];
+    default:
+        return gEasyChatGroups[groupId].wordData.words[index].text;
+    }
 }
 
-__attribute__((naked)) u8 *CopyEasyChatWord(u8 *dest, u16 easyChatWord)
+u8 *CopyEasyChatWord(u8 *dest, u16 easyChatWord)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r6, r1, #0x10\n\t"
-        "	lsrs r0, r6, #0x10\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl IsEasyChatWordInvalid\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F19C\n\t"
-        "	ldr r1, _0811F198\n\t"
-        "	b _0811F1AE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F198: .4byte gText_ThreeQuestionMarks\n\t"
-        "_0811F19C:\n\t"
-        "	ldr r0, _0811F1B8\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0811F1C0\n\t"
-        "	ldr r1, _0811F1BC\n\t"
-        "	ands r1, r4\n\t"
-        "	lsrs r0, r6, #0x19\n\t"
-        "	bl GetEasyChatWord\n\t"
-        "	adds r1, r0, #0\n\t"
-        "_0811F1AE:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _0811F1C6\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F1B8: .4byte 0x0000FFFF\n\t"
-        "_0811F1BC: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        "_0811F1C0:\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r5]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "_0811F1C6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *resultStr;
+    if (IsEasyChatWordInvalid(easyChatWord))
+    {
+        resultStr = StringCopy(dest, gText_ThreeQuestionMarks);
+    }
+    else if (easyChatWord != EC_EMPTY_WORD)
+    {
+        u16 index = EC_INDEX(easyChatWord);
+        u8 groupId = EC_GROUP(easyChatWord);
+        resultStr = StringCopy(dest, GetEasyChatWord(groupId, index));
+    }
+    else
+    {
+        *dest = EOS;
+        resultStr = dest;
+    }
+
+    return resultStr;
 }
 
-__attribute__((naked)) u8 *ConvertEasyChatWordsToString(u8 *dest, const u16 *src, u16 columns, u16 rows)
+u8 *ConvertEasyChatWordsToString(u8 *dest, const u16 *src, u16 columns, u16 rows)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	mov sb, r3\n\t"
-        "	ldr r0, _0811F254\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsrs r7, r2, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	cmp r0, sb\n\t"
-        "	bhs _0811F23C\n\t"
-        "_0811F1EE:\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r6, r7\n\t"
-        "	bhs _0811F220\n\t"
-        "	ldr r2, _0811F258\n\t"
-        "_0811F1FA:\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	cmp r0, r2\n\t"
-        "	beq _0811F214\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	adds r4, #1\n\t"
-        "_0811F214:\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, r7\n\t"
-        "	blo _0811F1FA\n\t"
-        "_0811F220:\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #0xfe\n\t"
-        "	strb r0, [r4]\n\t"
-        "	adds r4, #1\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, sb\n\t"
-        "	blo _0811F1EE\n\t"
-        "_0811F23C:\n\t"
-        "	subs r4, #1\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F254: .4byte 0xFFFF0000\n\t"
-        "_0811F258: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i, j;
+    u16 numColumns = columns - 1;
+
+    for (i = 0; i < rows; i++)
+    {
+        for (j = 0; j < numColumns; j++)
+        {
+            dest = CopyEasyChatWord(dest, *src);
+            if (*src != EC_EMPTY_WORD)
+            {
+                *dest = CHAR_SPACE;
+                dest++;
+            }
+
+            src++;
+        }
+
+        dest = CopyEasyChatWord(dest, *(src++));
+        *dest = CHAR_NEWLINE;
+        dest++;
+    }
+
+    dest--;
+    *dest = EOS;
+    return dest;
 }
 
-__attribute__((naked)) u16 GetEasyChatWordStringLength(u16 easyChatWord)
+static u16 GetEasyChatWordStringLength(u16 easyChatWord)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r5, r0, #0x10\n\t"
-        "	lsrs r0, r5, #0x10\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _0811F270\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0811F274\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0811F29A\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F270: .4byte 0x0000FFFF\n\t"
-        "_0811F274:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsEasyChatWordInvalid\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811F290\n\t"
-        "	ldr r1, _0811F28C\n\t"
-        "	ands r1, r4\n\t"
-        "	lsrs r0, r5, #0x19\n\t"
-        "	bl GetEasyChatWord\n\t"
-        "	b _0811F292\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F28C: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        "_0811F290:\n\t"
-        "	ldr r0, _0811F2A0\n\t"
-        "_0811F292:\n\t"
-        "	bl StringLength\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "_0811F29A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F2A0: .4byte gText_ThreeQuestionMarks\n\t"
-        ".syntax divided\n\t"
-    );
+    if (easyChatWord == EC_EMPTY_WORD)
+        return 0;
+
+    if (IsEasyChatWordInvalid(easyChatWord))
+    {
+        return StringLength(gText_ThreeQuestionMarks);
+    }
+    else
+    {
+        u16 index = EC_INDEX(easyChatWord);
+        u8 groupId = EC_GROUP(easyChatWord);
+        return StringLength(GetEasyChatWord(groupId, index));
+    }
 }
 
-__attribute__((naked)) bool8 CanPhraseFitInXRowsYCols(const u16 *easyChatWords, u8 numRows, u8 numColumns, u16 maxLength)
+bool8 CanPhraseFitInXRowsYCols(const u16 *easyChatWords, u8 numRows, u8 numColumns, u16 maxLength)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	mov sl, r3\n\t"
-        "	movs r7, #0\n\t"
-        "	cmp r7, r8\n\t"
-        "	bhs _0811F306\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "_0811F2CE:\n\t"
-        "	mov r0, sb\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	movs r5, #0\n\t"
-        "	cmp r5, r1\n\t"
-        "	bhs _0811F2F4\n\t"
-        "_0811F2D8:\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	adds r6, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	bl GetEasyChatWordStringLength\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	cmp r5, r1\n\t"
-        "	blo _0811F2D8\n\t"
-        "_0811F2F4:\n\t"
-        "	cmp r4, sl\n\t"
-        "	bls _0811F2FC\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811F308\n\t"
-        "_0811F2FC:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, r8\n\t"
-        "	blo _0811F2CE\n\t"
-        "_0811F306:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811F308:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j;
+
+    for (i = 0; i < numColumns; i++)
+    {
+        u16 totalLength = numRows - 1;
+        for (j = 0; j < numRows; j++)
+            totalLength += GetEasyChatWordStringLength(*(easyChatWords++));
+
+        if (totalLength > maxLength)
+            return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) u16 GetRandomEasyChatWordFromGroup(u16 groupId)
+u16 GetRandomEasyChatWordFromGroup(u16 groupId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	bl Random\n\t"
-        "	ldr r2, _0811F368\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r1, [r1, #4]\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0811F346\n\t"
-        "	cmp r4, #0x15\n\t"
-        "	beq _0811F346\n\t"
-        "	cmp r4, #0x12\n\t"
-        "	beq _0811F346\n\t"
-        "	cmp r4, #0x13\n\t"
-        "	bne _0811F354\n\t"
-        "_0811F346:\n\t"
-        "	ldr r1, _0811F368\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "_0811F354:\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r4\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	ldr r1, _0811F36C\n\t"
-        "	ands r2, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F368: .4byte gEasyChatGroups\n\t"
-        "_0811F36C: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 index = Random() % gEasyChatGroups[groupId].numWords;
+    if (groupId == EC_GROUP_POKEMON
+     || groupId == EC_GROUP_POKEMON_NATIONAL
+     || groupId == EC_GROUP_MOVE_1
+     || groupId == EC_GROUP_MOVE_2)
+    {
+        index = gEasyChatGroups[groupId].wordData.valueList[index];
+    }
+
+    return EC_WORD(groupId, index);
 }
 
-__attribute__((naked)) u16 GetRandomEasyChatWordFromUnlockedGroup(u16 groupId)
+u16 GetRandomEasyChatWordFromUnlockedGroup(u16 groupId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl IsEasyChatGroupUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811F390\n\t"
-        "	ldr r0, _0811F38C\n\t"
-        "	b _0811F3A4\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F38C: .4byte 0x0000FFFF\n\t"
-        "_0811F390:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0811F39C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetRandomEasyChatWordFromGroup\n\t"
-        "	b _0811F3A0\n\t"
-        "_0811F39C:\n\t"
-        "	bl GetRandomUnlockedEasyChatPokemon\n\t"
-        "_0811F3A0:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "_0811F3A4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!IsEasyChatGroupUnlocked(groupId))
+        return EC_EMPTY_WORD;
+
+    if (groupId == EC_GROUP_POKEMON)
+        return GetRandomUnlockedEasyChatPokemon();
+
+    return GetRandomEasyChatWordFromGroup(groupId);
 }
 
-__attribute__((naked)) void ShowEasyChatProfile(void)
+void ShowEasyChatProfile(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0811F3C0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0811F3E4\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0811F3C4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F3CE\n\t"
-        "	b _0811F438\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F3C0: .4byte gSpecialVar_0x8004\n\t"
-        "_0811F3C4:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0811F40C\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0811F41C\n\t"
-        "	b _0811F438\n\t"
-        "_0811F3CE:\n\t"
-        "	ldr r0, _0811F3DC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811F3E0\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r2, #2\n\t"
-        "	b _0811F426\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F3DC: .4byte gSaveBlock1Ptr\n\t"
-        "_0811F3E0: .4byte 0x00002BB0\n\t"
-        "_0811F3E4:\n\t"
-        "	ldr r0, _0811F404\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811F408\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #0x12\n\t"
-        "	bl CanPhraseFitInXRowsYCols\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F424\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #3\n\t"
-        "	b _0811F428\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F404: .4byte gSaveBlock1Ptr\n\t"
-        "_0811F408: .4byte 0x00002BBC\n\t"
-        "_0811F40C:\n\t"
-        "	ldr r0, _0811F414\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811F418\n\t"
-        "	b _0811F422\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F414: .4byte gSaveBlock1Ptr\n\t"
-        "_0811F418: .4byte 0x00002BC8\n\t"
-        "_0811F41C:\n\t"
-        "	ldr r0, _0811F440\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811F444\n\t"
-        "_0811F422:\n\t"
-        "	adds r5, r0, r1\n\t"
-        "_0811F424:\n\t"
-        "	movs r2, #3\n\t"
-        "_0811F426:\n\t"
-        "	movs r3, #2\n\t"
-        "_0811F428:\n\t"
-        "	ldr r4, _0811F448\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl ConvertEasyChatWordsToString\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ShowFieldAutoScrollMessage\n\t"
-        "_0811F438:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F440: .4byte gSaveBlock1Ptr\n\t"
-        "_0811F444: .4byte 0x00002BD4\n\t"
-        "_0811F448: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 *easyChatWords;
+    int columns, rows;
+    switch (gSpecialVar_0x8004)
+    {
+    case 0:
+        easyChatWords = gSaveBlock1Ptr->easyChatProfile;
+        columns = 2;
+        rows = 2;
+        break;
+    case 1:
+        easyChatWords = gSaveBlock1Ptr->easyChatBattleStart;
+        if (CanPhraseFitInXRowsYCols(gSaveBlock1Ptr->easyChatBattleStart, 3, 2, 18))
+        {
+            columns = 2;
+            rows = 3;
+        }
+        else
+        {
+            columns = 3;
+            rows = 2;
+        }
+        break;
+    case 2:
+        easyChatWords = gSaveBlock1Ptr->easyChatBattleWon;
+        columns = 3;
+        rows = 2;
+        break;
+    case 3:
+        easyChatWords = gSaveBlock1Ptr->easyChatBattleLost;
+        columns = 3;
+        rows = 2;
+        break;
+    default:
+        return;
+    }
+
+    ConvertEasyChatWordsToString(gStringVar4, easyChatWords, columns, rows);
+    ShowFieldAutoScrollMessage(gStringVar4);
 }
 
-__attribute__((naked)) void BufferDeepLinkPhrase(void)
+void BufferDeepLinkPhrase(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl Random\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	movs r0, #0xc\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0811F45E\n\t"
-        "	movs r0, #0xd\n\t"
-        "_0811F45E:\n\t"
-        "	bl GetRandomEasyChatWordFromUnlockedGroup\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, _0811F474\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F474: .4byte gStringVar2\n\t"
-        ".syntax divided\n\t"
-    );
+    int groupId = Random() & 1 ? EC_GROUP_HOBBIES : EC_GROUP_LIFESTYLE;
+    u16 easyChatWord = GetRandomEasyChatWordFromUnlockedGroup(groupId);
+    CopyEasyChatWord(gStringVar2, easyChatWord);
 }
 
-__attribute__((naked)) bool8 IsTrendySayingUnlocked(u8 wordIndex)
+static bool8 IsTrendySayingUnlocked(u8 wordIndex)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x1b\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ands r1, r0\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r0, _0811F498\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _0811F49C\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	asrs r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F498: .4byte gSaveBlock1Ptr\n\t"
-        "_0811F49C: .4byte 0x00002E20\n\t"
-        ".syntax divided\n\t"
-    );
+    int byteOffset = wordIndex / 8;
+    int shift = wordIndex % 8;
+    return (gSaveBlock1Ptr->unlockedTrendySayings[byteOffset] >> shift) & 1;
 }
 
-__attribute__((naked)) void UnlockTrendySaying(u8 wordIndex)
+void UnlockTrendySaying(u8 wordIndex)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x20\n\t"
-        "	bhi _0811F4C4\n\t"
-        "	lsrs r3, r0, #0x1b\n\t"
-        "	movs r2, #7\n\t"
-        "	ands r2, r1\n\t"
-        "	ldr r0, _0811F4C8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _0811F4CC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	movs r0, #1\n\t"
-        "	lsls r0, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0811F4C4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F4C8: .4byte gSaveBlock1Ptr\n\t"
-        "_0811F4CC: .4byte 0x00002E20\n\t"
-        ".syntax divided\n\t"
-    );
+    if (wordIndex < NUM_TRENDY_SAYINGS)
+    {
+        int byteOffset = wordIndex / 8;
+        int shift = wordIndex % 8;
+        gSaveBlock1Ptr->unlockedTrendySayings[byteOffset] |= 1 << shift;
+    }
 }
 
-__attribute__((naked)) u8 GetNumTrendySayingsUnlocked(void)
+static u8 GetNumTrendySayingsUnlocked(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_0811F4D6:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsTrendySayingUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F4E8\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_0811F4E8:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0x20\n\t"
-        "	bls _0811F4D6\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 numUnlocked;
+
+    for (i = 0, numUnlocked = 0; i < NUM_TRENDY_SAYINGS; i++)
+    {
+        if (IsTrendySayingUnlocked(i))
+            numUnlocked++;
+    }
+
+    return numUnlocked;
 }
 
-__attribute__((naked)) u16 UnlockRandomTrendySaying(void)
+u16 UnlockRandomTrendySaying(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	bl GetNumTrendySayingsUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0x21\n\t"
-        "	bne _0811F528\n\t"
-        "	b _0811F562\n\t"
-        "_0811F50C:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl UnlockTrendySaying\n\t"
-        "	ldr r0, _0811F524\n\t"
-        "	ands r4, r0\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	orrs r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _0811F564\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F524: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        "_0811F528:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0x21\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "_0811F53E:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl IsTrendySayingUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811F558\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _0811F50C\n\t"
-        "	subs r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "_0811F558:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x20\n\t"
-        "	bls _0811F53E\n\t"
-        "_0811F562:\n\t"
-        "	ldr r0, _0811F56C\n\t"
-        "_0811F564:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F56C: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 numToSkip;
+    u8 numUnlocked = GetNumTrendySayingsUnlocked();
+    if (numUnlocked == NUM_TRENDY_SAYINGS)
+        return EC_EMPTY_WORD;
+
+    numToSkip = Random() % (NUM_TRENDY_SAYINGS - numUnlocked);
+    for (i = 0; i < NUM_TRENDY_SAYINGS; i++)
+    {
+        if (!IsTrendySayingUnlocked(i))
+        {
+            if (numToSkip)
+            {
+                // Skip the first n locked words, as determined by the Random call above.
+                numToSkip--;
+            }
+            else
+            {
+                UnlockTrendySaying(i);
+                return EC_WORD(EC_GROUP_TRENDY_SAYING, i);
+            }
+        }
+    }
+
+    // Would only be reached if there are no new words to teach, which is handled at the start.
+    return EC_EMPTY_WORD;
 }
 
-__attribute__((naked)) u16 GetRandomUnlockedTrendySaying(void)
+static u16 UNUSED GetRandomUnlockedTrendySaying(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl GetNumTrendySayingsUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0811F594\n\t"
-        "	b _0811F5CA\n\t"
-        "_0811F580:\n\t"
-        "	ldr r0, _0811F590\n\t"
-        "	ands r4, r0\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	orrs r4, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _0811F5CC\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F590: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        "_0811F594:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "_0811F5A8:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl IsTrendySayingUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F5C0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0811F580\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_0811F5C0:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x20\n\t"
-        "	bls _0811F5A8\n\t"
-        "_0811F5CA:\n\t"
-        "	ldr r0, _0811F5D4\n\t"
-        "_0811F5CC:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F5D4: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 n = GetNumTrendySayingsUnlocked();
+    if (n == 0)
+        return EC_EMPTY_WORD;
+
+    n = Random() % n;
+    for (i = 0; i < NUM_TRENDY_SAYINGS; i++)
+    {
+        if (IsTrendySayingUnlocked(i))
+        {
+            if (n)
+                n--;
+            else
+                return EC_WORD(EC_GROUP_TRENDY_SAYING, i);
+        }
+    }
+
+    return EC_EMPTY_WORD;
 }
 
-__attribute__((naked)) bool8 EasyChatIsNationalPokedexEnabled(void)
+static bool8 EasyChatIsNationalPokedexEnabled(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    return IsNationalPokedexEnabled();
 }
 
-
-__attribute__((naked)) u16 GetRandomUnlockedEasyChatPokemon(void)
+static u16 GetRandomUnlockedEasyChatPokemon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl EasyChat_GetNumWordsInGroup\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0811F608\n\t"
-        "	b _0811F652\n\t"
-        "_0811F5FA:\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	ldr r0, _0811F604\n\t"
-        "	ands r0, r1\n\t"
-        "	b _0811F654\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F604: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        "_0811F608:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _0811F65C\n\t"
-        "	ldr r5, [r0]\n\t"
-        "	ldrh r7, [r0, #4]\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r7\n\t"
-        "	bhs _0811F652\n\t"
-        "_0811F626:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	bl SpeciesToNationalPokedexNum\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F646\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0811F5FA\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "_0811F646:\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, r7\n\t"
-        "	blo _0811F626\n\t"
-        "_0811F652:\n\t"
-        "	ldr r0, _0811F660\n\t"
-        "_0811F654:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F65C: .4byte gEasyChatGroups\n\t"
-        "_0811F660: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 numWords;
+    const u16 *species;
+    u16 index = EasyChat_GetNumWordsInGroup(EC_GROUP_POKEMON);
+    if (index == 0)
+        return EC_EMPTY_WORD;
+
+    index = Random() % index;
+    species = gEasyChatGroups[EC_GROUP_POKEMON].wordData.valueList;
+    numWords = gEasyChatGroups[EC_GROUP_POKEMON].numWords;
+    for (i = 0; i < numWords; i++)
+    {
+        u16 dexNum = SpeciesToNationalPokedexNum(*species);
+        if (GetSetPokedexFlag(dexNum, FLAG_GET_SEEN))
+        {
+            if (index)
+                index--;
+            else
+                return EC_WORD(EC_GROUP_POKEMON, *species);
+        }
+
+        species++;
+    }
+
+    return EC_EMPTY_WORD;
 }
 
-__attribute__((naked)) void InitEasyChatPhrases(void)
+void InitEasyChatPhrases(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r4, _0811F770\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _0811F774\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _0811F778\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r5, _0811F77C\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldr r0, _0811F780\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _0811F784\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _0811F788\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r5, #4\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldr r0, _0811F78C\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _0811F790\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _0811F794\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r5, #8\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldr r0, _0811F798\n\t"
-        "	strh r0, [r2]\n\t"
-        "	movs r0, #0xaf\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _0811F79C\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r5, #4\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldr r0, _0811F7A0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _0811F7A4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _0811F7A8\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r2, _0811F7AC\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r3, _0811F7B0\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r5, #6\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldr r0, _0811F7B4\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r2, _0811F7B8\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r5, #4\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldr r0, _0811F7BC\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r2, _0811F7C0\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r2, _0811F7C4\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r5, #4\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r2, _0811F7C8\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r5, #4\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldr r0, _0811F7CC\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r2, _0811F7D0\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	adds r3, #5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r5, #4\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _0811F7D4\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	movs r0, #0xc6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r5, #4\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldr r0, _0811F7D8\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _0811F7DC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r3, [r1]\n\t"
-        "	movs r3, #0\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	ldr r6, _0811F7E0\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "_0811F724:\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r0, r3, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "_0811F72C:\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	orrs r0, r5\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, #8\n\t"
-        "	bls _0811F72C\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0xf\n\t"
-        "	bls _0811F724\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r4, _0811F770\n\t"
-        "	ldr r2, _0811F7E4\n\t"
-        "	movs r1, #0\n\t"
-        "_0811F758:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0x3f\n\t"
-        "	bls _0811F758\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F770: .4byte gSaveBlock1Ptr\n\t"
-        "_0811F774: .4byte 0x00002BB0\n\t"
-        "_0811F778: .4byte 0x0000020E\n\t"
-        "_0811F77C: .4byte 0x00002BB2\n\t"
-        "_0811F780: .4byte 0x00001228\n\t"
-        "_0811F784: .4byte 0x00002BB4\n\t"
-        "_0811F788: .4byte SPECIAL_TrySetBattleTowerLinkType\n\t"
-        "_0811F78C: .4byte 0x0000101F\n\t"
-        "_0811F790: .4byte 0x00002BBC\n\t"
-        "_0811F794: .4byte 0x00000603\n\t"
-        "_0811F798: .4byte 0x00001405\n\t"
-        "_0811F79C: .4byte 0x00000C02\n\t"
-        "_0811F7A0: .4byte 0x00000E0E\n\t"
-        "_0811F7A4: .4byte 0x00002BC4\n\t"
-        "_0811F7A8: .4byte 0x00000803\n\t"
-        "_0811F7AC: .4byte 0x00002BC6\n\t"
-        "_0811F7B0: .4byte 0x00000C01\n\t"
-        "_0811F7B4: .4byte 0x0000123C\n\t"
-        "_0811F7B8: .4byte 0x00002BCA\n\t"
-        "_0811F7BC: .4byte 0x0000FFFF\n\t"
-        "_0811F7C0: .4byte 0x00002BCE\n\t"
-        "_0811F7C4: .4byte 0x00000607\n\t"
-        "_0811F7C8: .4byte 0x00002BD2\n\t"
-        "_0811F7CC: .4byte 0x0000121B\n\t"
-        "_0811F7D0: .4byte 0x00002BD6\n\t"
-        "_0811F7D4: .4byte 0x00002BDA\n\t"
-        "_0811F7D8: .4byte 0x0000121F\n\t"
-        "_0811F7DC: .4byte 0x00002BDE\n\t"
-        "_0811F7E0: .4byte 0x00002BE0\n\t"
-        "_0811F7E4: .4byte 0x00002E20\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i, j;
+
+    gSaveBlock1Ptr->easyChatProfile[0] = EC_WORD_POKEMON;
+    gSaveBlock1Ptr->easyChatProfile[1] = EC_WORD_ADORE;
+    gSaveBlock1Ptr->easyChatProfile[2] = EC_WORD_TRAINER;
+    gSaveBlock1Ptr->easyChatProfile[3] = EC_WORD_HAVEN_T;
+
+    gSaveBlock1Ptr->easyChatBattleStart[0] = EC_WORD_DECIDE;
+    gSaveBlock1Ptr->easyChatBattleStart[1] = EC_WORD_GOOD;
+    gSaveBlock1Ptr->easyChatBattleStart[2] = EC_WORD_QUES_EXCL;
+    gSaveBlock1Ptr->easyChatBattleStart[3] = EC_WORD_MISS;
+    gSaveBlock1Ptr->easyChatBattleStart[4] = EC_WORD_HERE_I_COME;
+    gSaveBlock1Ptr->easyChatBattleStart[5] = EC_WORD_EXCL_EXCL;
+
+    gSaveBlock1Ptr->easyChatBattleWon[0] = EC_WORD_DONE;
+    gSaveBlock1Ptr->easyChatBattleWon[1] = EC_WORD_EXCL_EXCL;
+    gSaveBlock1Ptr->easyChatBattleWon[2] = EC_EMPTY_WORD;
+    gSaveBlock1Ptr->easyChatBattleWon[3] = EC_WORD_WON;
+    gSaveBlock1Ptr->easyChatBattleWon[4] = EC_WORD_WON;
+    gSaveBlock1Ptr->easyChatBattleWon[5] = EC_WORD_EXCL_EXCL;
+
+    gSaveBlock1Ptr->easyChatBattleLost[0] = EC_WORD_DISAPPOINT;
+    gSaveBlock1Ptr->easyChatBattleLost[1] = EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS;
+    gSaveBlock1Ptr->easyChatBattleLost[2] = EC_EMPTY_WORD;
+    gSaveBlock1Ptr->easyChatBattleLost[3] = EC_WORD_LOST;
+    gSaveBlock1Ptr->easyChatBattleLost[4] = EC_WORD_DARN;
+    gSaveBlock1Ptr->easyChatBattleLost[5] = EC_WORD_ELLIPSIS_ELLIPSIS_ELLIPSIS;
+
+    for (i = 0; i < MAIL_COUNT; i++)
+    {
+        for (j = 0; j < MAIL_WORDS_COUNT; j++)
+            gSaveBlock1Ptr->mail[i].words[j] = EC_EMPTY_WORD;
+    }
+
+    // JP clears 64 bytes instead of 64 bits, including the start of the
+    // Mauville old man data initialized immediately afterwards.
+    for (i = 0; i < 64; i++)
+    {
+        u8 *data = (u8 *)gSaveBlock1Ptr + offsetof(struct SaveBlock1, unlockedTrendySayings);
+        data[i] = 0;
+    }
 }
 
-__attribute__((naked)) bool8 InitEasyChatScreenWordData(void)
+static bool8 InitEasyChatScreenWordData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811F804\n\t"
-        "	ldr r0, _0811F808\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F80C\n\t"
-        "	bl SetUnlockedEasyChatGroups\n\t"
-        "	bl SetUnlockedWordsByAlphabet\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811F80E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F804: .4byte sWordData\n\t"
-        "_0811F808: .4byte 0x00002CE8\n\t"
-        "_0811F80C:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811F80E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    sWordData = Alloc(sizeof(*sWordData));
+    if (!sWordData)
+        return FALSE;
+
+    SetUnlockedEasyChatGroups();
+    SetUnlockedWordsByAlphabet();
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_0811F814(void)
+static void FreeEasyChatScreenWordData(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0811F82C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F826\n\t"
-        "	bl Free\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4]\n\t"
-        "_0811F826:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F82C: .4byte sWordData\n\t"
-        ".syntax divided\n\t"
-    );
+    TRY_FREE_AND_SET_NULL(sWordData);
 }
 
-__attribute__((naked)) void SetUnlockedEasyChatGroups(void)
+static void SetUnlockedEasyChatGroups(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _0811F8FC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r5, #0\n\t"
-        "	strh r5, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetNationalPokedexCount\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F858\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0xf\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r5, [r0]\n\t"
-        "_0811F858:\n\t"
-        "	movs r3, #1\n\t"
-        "_0811F85A:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r1, r2, #1\n\t"
-        "	strh r1, [r0]\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0xf\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #0x10\n\t"
-        "	ble _0811F85A\n\t"
-        "	ldr r0, _0811F900\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F8B4\n\t"
-        "	ldr r0, _0811F8FC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xf\n\t"
-        "	adds r3, r2, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xf\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	movs r1, #0x12\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xf\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	movs r0, #0x13\n\t"
-        "	strh r0, [r3]\n\t"
-        "_0811F8B4:\n\t"
-        "	ldr r0, _0811F904\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F8D6\n\t"
-        "	ldr r0, _0811F8FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0xf\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x14\n\t"
-        "	strh r1, [r0]\n\t"
-        "_0811F8D6:\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811F8F4\n\t"
-        "	ldr r0, _0811F8FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0xf\n\t"
-        "	adds r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x15\n\t"
-        "	strh r1, [r0]\n\t"
-        "_0811F8F4:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F8FC: .4byte sWordData\n\t"
-        "_0811F900: .4byte 0x00000864\n\t"
-        "_0811F904: .4byte 0x00000866\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+
+    sWordData->numUnlockedGroups = 0;
+    if (GetNationalPokedexCount(FLAG_GET_SEEN))
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_POKEMON;
+
+    // These groups are unlocked automatically
+    for (i = EC_GROUP_TRAINER; i <= EC_GROUP_ADJECTIVES; i++)
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = i;
+
+    if (FlagGet(FLAG_SYS_GAME_CLEAR))
+    {
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_EVENTS;
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_MOVE_1;
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_MOVE_2;
+    }
+
+    if (FlagGet(FLAG_UNLOCKED_TRENDY_SAYINGS))
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_TRENDY_SAYING;
+
+    if (IsNationalPokedexEnabled())
+        sWordData->unlockedGroupIds[sWordData->numUnlockedGroups++] = EC_GROUP_POKEMON_NATIONAL;
 }
 
-__attribute__((naked)) void sub_0811F908(void)
+static u8 GetNumUnlockedEasyChatGroups(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0811F910\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F910: .4byte sWordData\n\t"
-        ".syntax divided\n\t"
-    );
+    return sWordData->numUnlockedGroups;
 }
 
-__attribute__((naked)) void sub_0811F914(void)
+static u8 GetUnlockedEasyChatGroupId(u8 index)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _0811F930\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhs _0811F934\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	b _0811F936\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F930: .4byte sWordData\n\t"
-        "_0811F934:\n\t"
-        "	movs r0, #0x16\n\t"
-        "_0811F936:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (index >= sWordData->numUnlockedGroups)
+        return EC_NUM_GROUPS;
+    else
+        return sWordData->unlockedGroupIds[index];
 }
 
-__attribute__((naked)) u8 *BufferEasyChatWordGroupName(u8 *dest, u8 groupId, u16 totalChars)
+static u8 UNUSED *BufferEasyChatWordGroupName(u8 *dest, u8 groupId, u16 totalChars)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r5, r2, #0x10\n\t"
-        "	ldr r0, _0811F97C\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	subs r4, r1, r4\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r0, r4, #0x10\n\t"
-        "	cmp r0, r5\n\t"
-        "	bhs _0811F970\n\t"
-        "	movs r2, #0\n\t"
-        "_0811F962:\n\t"
-        "	strb r2, [r1]\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r5\n\t"
-        "	blo _0811F962\n\t"
-        "_0811F970:\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811F97C: .4byte sEasyChatGroupNamePointers\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u8 *str = StringCopy(dest, sEasyChatGroupNamePointers[groupId]);
+    for (i = str - dest; i < totalChars; i++)
+    {
+        *str = CHAR_SPACE;
+        str++;
+    }
+
+    *str = EOS;
+    return str;
 }
 
 static const u8 *GetEasyChatWordGroupName(u8 groupId)
@@ -12397,681 +5437,194 @@ static const u8 *GetEasyChatWordGroupName(u8 groupId)
     return sEasyChatGroupNamePointers[groupId];
 }
 
-__attribute__((naked)) u8 *CopyEasyChatWordPadded(u8 *dest, u16 easyChatWord, u16 length)
+static u8 *CopyEasyChatWordPadded(u8 *dest, u16 easyChatWord, u16 totalChars)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r5, r2, #0x10\n\t"
-        "	bl CopyEasyChatWord\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	subs r4, r1, r4\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r0, r4, #0x10\n\t"
-        "	cmp r0, r5\n\t"
-        "	bhs _0811F9BC\n\t"
-        "	movs r2, #0\n\t"
-        "_0811F9AE:\n\t"
-        "	strb r2, [r1]\n\t"
-        "	adds r1, #1\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r5\n\t"
-        "	blo _0811F9AE\n\t"
-        "_0811F9BC:\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u8 *str = CopyEasyChatWord(dest, easyChatWord);
+    for (i = str - dest; i < totalChars; i++)
+    {
+        *str = CHAR_SPACE;
+        str++;
+    }
+
+    *str = EOS;
+    return str;
 }
 
-__attribute__((naked)) void SetUnlockedWordsByAlphabet(void)
+static void SetUnlockedWordsByAlphabet(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "_0811F9D6:\n\t"
-        "	ldr r2, _0811FA18\n\t"
-        "	lsls r1, r3, #3\n\t"
-        "	adds r0, r2, #4\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r7, [r1]\n\t"
-        "	ldr r0, _0811FA1C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r2, r3, #1\n\t"
-        "	adds r1, #0x2e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	cmp r1, r2\n\t"
-        "	bge _0811FA88\n\t"
-        "_0811FA04:\n\t"
-        "	ldrh r0, [r7]\n\t"
-        "	ldr r2, _0811FA20\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _0811FA54\n\t"
-        "	adds r7, #2\n\t"
-        "	ldrh r4, [r7]\n\t"
-        "	adds r7, #2\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	b _0811FA56\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FA18: .4byte gEasyChatWordsByLetterPointers\n\t"
-        "_0811FA1C: .4byte sWordData\n\t"
-        "_0811FA20: .4byte 0x0000FFFF\n\t"
-        "_0811FA24:\n\t"
-        "	ldr r0, _0811FA50\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	mov r0, sl\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	lsls r0, r3, #4\n\t"
-        "	subs r0, r0, r3\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x88\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	add sl, r0\n\t"
-        "	adds r2, #0x2e\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _0811FA7E\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FA50: .4byte sWordData\n\t"
-        "_0811FA54:\n\t"
-        "	movs r4, #1\n\t"
-        "_0811FA56:\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r1, #1\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	mov r8, r2\n\t"
-        "	cmp r6, r4\n\t"
-        "	bge _0811FA7E\n\t"
-        "	adds r5, r7, #0\n\t"
-        "_0811FA66:\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	str r3, [sp, #0xc]\n\t"
-        "	bl IsEasyChatWordUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r3, [sp, #0xc]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811FA24\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, r4\n\t"
-        "	blt _0811FA66\n\t"
-        "_0811FA7E:\n\t"
-        "	add r7, r8\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _0811FA04\n\t"
-        "_0811FA88:\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r3, #0x2c\n\t"
-        "	ble _0811F9D6\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    int i, j, k;
+    int numWords;
+    const u16 *words;
+    u16 numToProcess;
+    int index;
+
+    for (i = 0; i < EC_NUM_ALPHABET_GROUPS; i++)
+    {
+        numWords = gEasyChatWordsByLetterPointers[i].numWords;
+        words = gEasyChatWordsByLetterPointers[i].words;
+        sWordData->numUnlockedAlphabetWords[i] = 0;
+        index = 0;
+        for (j = 0; j < numWords; j++)
+        {
+            if (*words == EC_EMPTY_WORD)
+            {
+                words++;
+                numToProcess = *words;
+                words++;
+                j += 1 + numToProcess;
+            }
+            else
+            {
+                numToProcess = 1;
+            }
+
+            for (k = 0; k < numToProcess; k++)
+            {
+                if (IsEasyChatWordUnlocked(words[k]))
+                {
+                    sWordData->unlockedAlphabetWords[i][index++] = words[k];
+                    sWordData->numUnlockedAlphabetWords[i]++;
+                    break;
+                }
+            }
+
+            words += numToProcess;
+        }
+    }
 }
 
-__attribute__((naked)) void SetSelectedWordGroup(bool32 groupMode, u16 word)
+static void SetSelectedWordGroup(bool32 inAlphabetMode, u16 groupId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0811FAB2\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl SetSelectedWordGroup_GroupMode\n\t"
-        "	b _0811FAB8\n\t"
-        "_0811FAB2:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl sub_0811FC10\n\t"
-        "_0811FAB8:\n\t"
-        "	ldr r1, _0811FAC8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _0811FACC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FAC8: .4byte sWordData\n\t"
-        "_0811FACC: .4byte 0x00002CE4\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!inAlphabetMode)
+        sWordData->numSelectedGroupWords = SetSelectedWordGroup_GroupMode(groupId);
+    else
+        sWordData->numSelectedGroupWords = SetSelectedWordGroup_AlphabetMode(groupId);
 }
 
-__attribute__((naked)) void sub_0811FAD0(void)
+static u16 GetWordFromSelectedGroup(u16 index)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldr r0, _0811FAF0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _0811FAF4\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhs _0811FAFC\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	ldr r2, _0811FAF8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	b _0811FAFE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FAF0: .4byte sWordData\n\t"
-        "_0811FAF4: .4byte 0x00002CE4\n\t"
-        "_0811FAF8: .4byte 0x00002AE4\n\t"
-        "_0811FAFC:\n\t"
-        "	ldr r0, _0811FB04\n\t"
-        "_0811FAFE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FB04: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    if (index >= sWordData->numSelectedGroupWords)
+        return EC_EMPTY_WORD;
+    else
+        return sWordData->selectedGroupWords[index];
 }
 
-__attribute__((naked)) void sub_0811FB08(void)
+static u16 GetNumWordsInSelectedGroup(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0811FB14\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0811FB18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FB14: .4byte sWordData\n\t"
-        "_0811FB18: .4byte 0x00002CE4\n\t"
-        ".syntax divided\n\t"
-    );
+    return sWordData->numSelectedGroupWords;
 }
 
-__attribute__((naked)) u16 SetSelectedWordGroup_GroupMode(u16 word)
+static u16 SetSelectedWordGroup_GroupMode(u16 groupId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldr r1, _0811FB94\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r3, [r0, #4]\n\t"
-        "	mov r8, r3\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0811FB44\n\t"
-        "	cmp r2, #0x15\n\t"
-        "	beq _0811FB44\n\t"
-        "	cmp r2, #0x12\n\t"
-        "	beq _0811FB44\n\t"
-        "	cmp r2, #0x13\n\t"
-        "	bne _0811FBA4\n\t"
-        "_0811FB44:\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	cmp r5, r8\n\t"
-        "	bhs _0811FBF0\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r6, r2, #0x18\n\t"
-        "_0811FB5E:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	lsrs r1, r6, #0x18\n\t"
-        "	bl IsEasyChatIndexAndGroupUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811FB88\n\t"
-        "	ldr r0, _0811FB98\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	ldr r1, _0811FB9C\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldr r3, _0811FBA0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	mov r1, sb\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r5, #1\n\t"
-        "_0811FB88:\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, r8\n\t"
-        "	blo _0811FB5E\n\t"
-        "	b _0811FBF0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FB94: .4byte gEasyChatGroups\n\t"
-        "_0811FB98: .4byte sWordData\n\t"
-        "_0811FB9C: .4byte 0x00002AE4\n\t"
-        "_0811FBA0: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        "_0811FBA4:\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	cmp r5, r8\n\t"
-        "	bhs _0811FBF0\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	mov sb, r2\n\t"
-        "_0811FBBC:\n\t"
-        "	ldrh r4, [r6, #4]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	lsrs r1, r2, #0x18\n\t"
-        "	bl IsEasyChatIndexAndGroupUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811FBE8\n\t"
-        "	ldr r0, _0811FC04\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	ldr r3, _0811FC08\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _0811FC0C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r4, r0\n\t"
-        "	mov r3, sl\n\t"
-        "	orrs r4, r3\n\t"
-        "	strh r4, [r1]\n\t"
-        "	adds r5, #1\n\t"
-        "_0811FBE8:\n\t"
-        "	adds r6, #0xc\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, r8\n\t"
-        "	blo _0811FBBC\n\t"
-        "_0811FBF0:\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FC04: .4byte sWordData\n\t"
-        "_0811FC08: .4byte 0x00002AE4\n\t"
-        "_0811FC0C: .4byte SPECIAL_TryGetWallpaperWithWaldaPhrase\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+    int totalWords;
+    const u16 *list;
+    const struct EasyChatWordInfo *wordInfo;
+    u16 numWords = gEasyChatGroups[groupId].numWords;
+
+    if (groupId == EC_GROUP_POKEMON || groupId == EC_GROUP_POKEMON_NATIONAL
+     || groupId == EC_GROUP_MOVE_1  || groupId == EC_GROUP_MOVE_2)
+    {
+        list = gEasyChatGroups[groupId].wordData.valueList;
+        for (i = 0, totalWords = 0; i < numWords; i++)
+        {
+            if (IsEasyChatIndexAndGroupUnlocked(list[i], groupId))
+                sWordData->selectedGroupWords[totalWords++] = EC_WORD(groupId, list[i]);
+        }
+
+        return totalWords;
+    }
+    else
+    {
+        wordInfo = gEasyChatGroups[groupId].wordData.words;
+        for (i = 0, totalWords = 0; i < numWords; i++)
+        {
+            u16 alphabeticalOrder = wordInfo[i].alphabeticalOrder;
+            if (IsEasyChatIndexAndGroupUnlocked(alphabeticalOrder, groupId))
+                sWordData->selectedGroupWords[totalWords++] = EC_WORD(groupId, alphabeticalOrder);
+        }
+
+        return totalWords;
+    }
 }
 
-__attribute__((naked)) void sub_0811FC10(void)
+static u16 SetSelectedWordGroup_AlphabetMode(u16 groupId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r3, _0811FC78\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r5, r1, #1\n\t"
-        "	adds r0, #0x2e\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bhs _0811FC6C\n\t"
-        "	mov r8, r3\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r7, r0, #4\n\t"
-        "	ldr r0, _0811FC7C\n\t"
-        "	mov ip, r0\n\t"
-        "_0811FC3A:\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x88\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r3, #0x2e\n\t"
-        "	adds r3, r3, r5\n\t"
-        "	ldrh r3, [r3]\n\t"
-        "	cmp r4, r3\n\t"
-        "	blo _0811FC3A\n\t"
-        "_0811FC6C:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FC78: .4byte sWordData\n\t"
-        "_0811FC7C: .4byte 0x00002AE4\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 totalWords;
+
+    for (i = 0, totalWords = 0; i < sWordData->numUnlockedAlphabetWords[groupId]; i++)
+        sWordData->selectedGroupWords[totalWords++] = sWordData->unlockedAlphabetWords[groupId][i];
+
+    return totalWords;
 }
 
-__attribute__((naked)) bool8 IsEasyChatGroupUnlocked2(u8 groupId)
+static bool8 IsEasyChatGroupUnlocked2(u8 groupId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _0811FCA4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	cmp r2, r1\n\t"
-        "	bge _0811FCB0\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r1, r0, #2\n\t"
-        "_0811FC98:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0811FCA8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811FCB2\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FCA4: .4byte sWordData\n\t"
-        "_0811FCA8:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, r3\n\t"
-        "	blt _0811FC98\n\t"
-        "_0811FCB0:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811FCB2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    for (i = 0; i < sWordData->numUnlockedGroups; i++)
+    {
+        if (sWordData->unlockedGroupIds[i] == groupId)
+            return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) bool8 IsEasyChatIndexAndGroupUnlocked(u16 word, u8 groupId)
+static bool8 IsEasyChatIndexAndGroupUnlocked(u16 wordIndex, u8 groupId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r2, r1, #0x18\n\t"
-        "	cmp r2, #0x15\n\t"
-        "	bhi _0811FD6E\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	ldr r1, _0811FCD0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FCD0: .4byte 0x0811FCD4\n\t"
-        "_0811FCD4: @ jump table\n\t"
-        "	.4byte _0811FD2C @ case 0\n\t"
-        "	.4byte _0811FD6E @ case 1\n\t"
-        "	.4byte _0811FD6E @ case 2\n\t"
-        "	.4byte _0811FD6E @ case 3\n\t"
-        "	.4byte _0811FD6E @ case 4\n\t"
-        "	.4byte _0811FD6E @ case 5\n\t"
-        "	.4byte _0811FD6E @ case 6\n\t"
-        "	.4byte _0811FD6E @ case 7\n\t"
-        "	.4byte _0811FD6E @ case 8\n\t"
-        "	.4byte _0811FD6E @ case 9\n\t"
-        "	.4byte _0811FD6E @ case 10\n\t"
-        "	.4byte _0811FD6E @ case 11\n\t"
-        "	.4byte _0811FD6E @ case 12\n\t"
-        "	.4byte _0811FD6E @ case 13\n\t"
-        "	.4byte _0811FD6E @ case 14\n\t"
-        "	.4byte _0811FD6E @ case 15\n\t"
-        "	.4byte _0811FD6E @ case 16\n\t"
-        "	.4byte _0811FD6E @ case 17\n\t"
-        "	.4byte _0811FD5C @ case 18\n\t"
-        "	.4byte _0811FD5C @ case 19\n\t"
-        "	.4byte _0811FD60 @ case 20\n\t"
-        "	.4byte _0811FD42 @ case 21\n\t"
-        "_0811FD2C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SpeciesToNationalPokedexNum\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811FD80\n\t"
-        "_0811FD42:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsRestrictedWordSpecies\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811FD5C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SpeciesToNationalPokedexNum\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "_0811FD5C:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811FD80\n\t"
-        "_0811FD60:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl IsTrendySayingUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811FD80\n\t"
-        "_0811FD6E:\n\t"
-        "	ldr r1, _0811FD88\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "_0811FD80:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FD88: .4byte gEasyChatGroups\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (groupId)
+    {
+    case EC_GROUP_POKEMON:
+        return GetSetPokedexFlag(SpeciesToNationalPokedexNum(wordIndex), FLAG_GET_SEEN);
+    case EC_GROUP_POKEMON_NATIONAL:
+        if (IsRestrictedWordSpecies(wordIndex))
+            GetSetPokedexFlag(SpeciesToNationalPokedexNum(wordIndex), FLAG_GET_SEEN);
+        return TRUE;
+    case EC_GROUP_MOVE_1:
+    case EC_GROUP_MOVE_2:
+        return TRUE;
+    case EC_GROUP_TRENDY_SAYING:
+        return IsTrendySayingUnlocked(wordIndex);
+    default:
+        return gEasyChatGroups[groupId].wordData.words[wordIndex].enabled;
+    }
 }
 
-__attribute__((naked)) int IsRestrictedWordSpecies(u16 species)
+static int IsRestrictedWordSpecies(u16 species)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r1, _0811FDA0\n\t"
-        "_0811FD96:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0811FDA4\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0811FDAE\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FDA0: .4byte sRestrictedWordSpecies\n\t"
-        "_0811FDA4:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0811FD96\n\t"
-        "	movs r0, #0\n\t"
-        "_0811FDAE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 i;
+    for (i = 0; i < ARRAY_COUNT(sRestrictedWordSpecies); i++)
+    {
+        if (sRestrictedWordSpecies[i] == species)
+            return TRUE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) u8 IsEasyChatWordUnlocked(u16 word)
+static u8 IsEasyChatWordUnlocked(u16 easyChatWord)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x19\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	lsrs r4, r0, #0x17\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl IsEasyChatGroupUnlocked2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0811FDD8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl IsEasyChatIndexAndGroupUnlocked\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0811FDDA\n\t"
-        "_0811FDD8:\n\t"
-        "	movs r0, #0\n\t"
-        "_0811FDDA:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 groupId = EC_GROUP(easyChatWord);
+    u32 index = EC_INDEX(easyChatWord);
+    if (!IsEasyChatGroupUnlocked2(groupId))
+        return FALSE;
+    else
+        return IsEasyChatIndexAndGroupUnlocked(index, groupId);
 }
 
-__attribute__((naked)) void InitializeEasyChatWordArray(u16 *words, u16 length)
+void InitializeEasyChatWordArray(u16 *words, u16 length)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	ldr r0, _0811FE08\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	ldr r1, _0811FE0C\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0811FE02\n\t"
-        "	adds r3, r1, #0\n\t"
-        "_0811FDF4:\n\t"
-        "	strh r3, [r2]\n\t"
-        "	adds r2, #2\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0811FDF4\n\t"
-        "_0811FE02:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FE08: .4byte 0xFFFF0000\n\t"
-        "_0811FE0C: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    for (i = length - 1; i != EC_EMPTY_WORD; i--)
+        *(words++) = EC_EMPTY_WORD;
 }
 
-__attribute__((naked)) void InitQuestionnaireWords(void)
+void InitQuestionnaireWords(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl GetQuestionnaireWordsPtr\n\t"
-        "	ldr r1, _0811FE28\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r1, r0, #6\n\t"
-        "_0811FE1C:\n\t"
-        "	strh r2, [r1]\n\t"
-        "	subs r1, #2\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _0811FE1C\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0811FE28: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    u16 *words = GetQuestionnaireWordsPtr();
+    for (i = 0; i < NUM_QUESTIONNAIRE_WORDS; i++)
+        words[i] = EC_EMPTY_WORD;
 }

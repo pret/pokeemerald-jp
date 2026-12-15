@@ -38,7 +38,7 @@ struct EasyChatScreen
     /*0x10*/ s8 wordSelectColumn;
     /*0x11*/ s8 wordSelectRow;
     /*0x12*/ u8 displayedPersonType;
-    /*0x13*/ u8 unused; // Set to 0, never read
+    /*0x13*/ bool8 restrictWordLength;
     /*0x14*/ u8 quizTitle[32];
     /*0x34*/ const u8 *titleText;
     /*0x38*/ u16 *savedPhrase;
@@ -54,15 +54,14 @@ struct EasyChatScreenControl
     u8 destWindowAnimState;
     s8 windowAnimStateDir;
     u8 modeWindowState;
-    bool8 fourFooterOptions; // Never read (template is used directly instead)
+    bool8 fourFooterOptions;
     u8 phrasePrintBuffer[193];
     u8 wordSelectPrintBuffer[514];
     u16 scrollOffset;
     int scrollDest;
     int scrollSpeed;
     struct Sprite *mainCursorSprite;
-    struct Sprite *rectangleCursorSpriteRight;
-    struct Sprite *rectangleCursorSpriteLeft;
+    struct Sprite *rectangleCursorSprite;
     struct Sprite *wordSelectCursorSprite;
     struct Sprite *buttonWindowSprite;
     struct Sprite *modeWindowSprite;
@@ -108,11 +107,11 @@ struct EasyChatScreenWordData
     u16 numUnlockedGroups;
     u16 unlockedGroupIds[EC_NUM_GROUPS];
     u16 numUnlockedAlphabetWords[EC_NUM_ALPHABET_GROUPS];
-    u16 unlockedAlphabetWords[EC_NUM_ALPHABET_GROUPS][EC_MAX_WORDS_IN_GROUP];
+    u16 unlockedAlphabetWords[EC_NUM_ALPHABET_GROUPS][EC_MAX_WORDS_PER_KANA];
     u8 unused[44];
     u16 selectedGroupWords[EC_MAX_WORDS_IN_GROUP];
     u16 numSelectedGroupWords;
-}; /*size = 0x3BA4*/
+}; /*size = 0x2CE8*/
 
 struct EasyChatWordsByLetter
 {
@@ -123,10 +122,9 @@ struct EasyChatWordsByLetter
 void InitEasyChatPhrases(void);
 void ShowEasyChatScreen(void);
 u8 *CopyEasyChatWord(u8 *dest, u16 easyChatWord);
-bool32 IsEasyChatAnswerUnlocked(int easyChatWord);
 void InitializeEasyChatWordArray(u16 *words, u16 length);
 u8 *ConvertEasyChatWordsToString(u8 *dest, const u16 *src, u16 columns, u16 rows);
-bool8 IsBardWordInvalid(u16 easyChatWord);
+bool8 CanPhraseFitInXRowsYCols(const u16 *easyChatWords, u8 numRows, u8 numColumns, u16 maxLength);
 u16 GetRandomEasyChatWordFromGroup(u16 groupId);
 u16 UnlockRandomTrendySaying(void);
 u16 EasyChat_GetNumWordsInGroup(u8 groupId);
