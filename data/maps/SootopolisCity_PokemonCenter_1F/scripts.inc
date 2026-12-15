@@ -1,15 +1,13 @@
-@ SootopolisCity_PokemonCenter_1F scripts (JP map g15 m2 @ 0x0820EFD5)
-
 SootopolisCity_PokemonCenter_1F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, SootopolisCity_PokemonCenter_1F_OnTransition
 	map_script MAP_SCRIPT_ON_RESUME, CableClub_OnResume
 	.byte 0
 
-SootopolisCity_PokemonCenter_1F_OnTransition: @ 0x0820EFE0
+SootopolisCity_PokemonCenter_1F_OnTransition:
 	setrespawn HEAL_LOCATION_SOOTOPOLIS_CITY
 	end
 
-SootopolisCity_PokemonCenter_1F_EventScript_Nurse:: @ 0x0820EFE4
+SootopolisCity_PokemonCenter_1F_EventScript_Nurse::
 	setvar VAR_0x800B, LOCALID_SOOTOPOLIS_NURSE
 	call Common_EventScript_PkmnCenterNurse
 	waitmessage
@@ -17,7 +15,7 @@ SootopolisCity_PokemonCenter_1F_EventScript_Nurse:: @ 0x0820EFE4
 	release
 	end
 
-SootopolisCity_PokemonCenter_1F_EventScript_Gentleman:: @ 0x0820EFF2
+SootopolisCity_PokemonCenter_1F_EventScript_Gentleman::
 	lock
 	faceplayer
 	goto_if_ge VAR_SKY_PILLAR_STATE, 2, SootopolisCity_PokemonCenter_1F_EventScript_GentlemanNoLegendaries
@@ -26,12 +24,12 @@ SootopolisCity_PokemonCenter_1F_EventScript_Gentleman:: @ 0x0820EFF2
 	release
 	end
 
-SootopolisCity_PokemonCenter_1F_EventScript_GentlemanNoLegendaries:: @ 0x0820F012
+SootopolisCity_PokemonCenter_1F_EventScript_GentlemanNoLegendaries::
 	msgbox SootopolisCity_PokemonCenter_1F_Text_WallaceToughestInHoenn, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_PokemonCenter_1F_EventScript_Woman:: @ 0x0820F01C
+SootopolisCity_PokemonCenter_1F_EventScript_Woman::
 	lock
 	faceplayer
 	goto_if_ge VAR_SKY_PILLAR_STATE, 2, SootopolisCity_PokemonCenter_1F_EventScript_WomanNoLegendaries
@@ -40,12 +38,12 @@ SootopolisCity_PokemonCenter_1F_EventScript_Woman:: @ 0x0820F01C
 	release
 	end
 
-SootopolisCity_PokemonCenter_1F_EventScript_WomanNoLegendaries:: @ 0x0820F03C
+SootopolisCity_PokemonCenter_1F_EventScript_WomanNoLegendaries::
 	msgbox SootopolisCity_PokemonCenter_1F_Text_AlwaysBeFriendsWithPokemon, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_PokemonCenter_1F_Text_WallaceToughestInHoenn: @ 0x0820F046
+SootopolisCity_PokemonCenter_1F_Text_WallaceToughestInHoenn:
 	.string "この　まちの　ジムリーダーは\n"
 	.string "ホウエンちほう　でも　いちばんと\l"
 	.string "うわさの　じつりょくしゃ　ミクリに\p"
@@ -55,20 +53,20 @@ SootopolisCity_PokemonCenter_1F_Text_WallaceToughestInHoenn: @ 0x0820F046
 	.string "つよいと　いわれる　してんのう⋯⋯\l"
 	.string "その　つよさは　どれほどの　ものだろう$"
 
-SootopolisCity_PokemonCenter_1F_Text_EveryoneTakenRefuge: @ 0x0820F0D5
+SootopolisCity_PokemonCenter_1F_Text_EveryoneTakenRefuge:
 	.string "この　まちの　みんなが　みんな\n"
 	.string "いえに　とじこもって　でてこないんです！\p"
 	.string "そう　いってる　わたしも\n"
 	.string "ここから　でたくないんです⋯⋯$"
 
-SootopolisCity_PokemonCenter_1F_Text_AlwaysBeFriendsWithPokemon: @ 0x0820F117
+SootopolisCity_PokemonCenter_1F_Text_AlwaysBeFriendsWithPokemon:
 	.string "どんな　ときでも\n"
 	.string "どんな　ことが　あっても\l"
 	.string "あたし　ポケモンと　ともだちで　いるわ\p"
 	.string "だって　ポケモンと　いっしょだと\n"
 	.string "すごく　たのしいもの！$"
 
-SootopolisCity_PokemonCenter_1F_Text_ArentPokemonOurFriends: @ 0x0820F15E
+SootopolisCity_PokemonCenter_1F_Text_ArentPokemonOurFriends:
 	.string "ポケモンって\n"
 	.string "あたしたちの　ともだちじゃ⋯⋯　ないの？\p"
 	.string "どうして\n"

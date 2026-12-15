@@ -1,15 +1,13 @@
-@ LilycoveCity_House3 scripts (JP map g13 m14 @ 0x0820A065)
-
 LilycoveCity_House3_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, LilycoveCity_House3_OnTransition
 	.byte 0
 
-LilycoveCity_House3_OnTransition: @ 0x0820A06B
+LilycoveCity_House3_OnTransition:
 	random 4
 	copyvar VAR_TEMP_1, VAR_RESULT
 	end
 
-LilycoveCity_House3_EventScript_PokefanF:: @ 0x0820A074
+LilycoveCity_House3_EventScript_PokefanF::
 	lock
 	faceplayer
 	msgbox LilycoveCity_House3_Text_LearnFromMasterOfPokeblocks, MSGBOX_YESNO
@@ -20,14 +18,14 @@ LilycoveCity_House3_EventScript_PokefanF:: @ 0x0820A074
 	release
 	end
 
-LilycoveCity_House3_EventScript_DeclinePokeblockLearn:: @ 0x0820A09E
+LilycoveCity_House3_EventScript_DeclinePokeblockLearn::
 	msgbox LilycoveCity_House3_Text_OhAreYouSure, MSGBOX_DEFAULT
 	closemessage
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_FaceOriginalDirection
 	release
 	end
 
-LilycoveCity_House3_EventScript_Man:: @ 0x0820A0B3
+LilycoveCity_House3_EventScript_Man::
 	lock
 	faceplayer
 	msgbox LilycoveCity_House3_Text_HappyToHaveQuadruplets, MSGBOX_DEFAULT
@@ -36,7 +34,7 @@ LilycoveCity_House3_EventScript_Man:: @ 0x0820A0B3
 	release
 	end
 
-LilycoveCity_House3_EventScript_GameBoyKid1:: @ 0x0820A0CA
+LilycoveCity_House3_EventScript_GameBoyKid1::
 	lock
 	faceplayer
 	switch VAR_TEMP_1
@@ -46,7 +44,7 @@ LilycoveCity_House3_EventScript_GameBoyKid1:: @ 0x0820A0CA
 	case 3, LilycoveCity_House3_EventScript_WereDoingContest
 	end
 
-LilycoveCity_House3_EventScript_GameBoyKid2:: @ 0x0820A0FE
+LilycoveCity_House3_EventScript_GameBoyKid2::
 	lock
 	faceplayer
 	switch VAR_TEMP_1
@@ -56,7 +54,7 @@ LilycoveCity_House3_EventScript_GameBoyKid2:: @ 0x0820A0FE
 	case 3, LilycoveCity_House3_EventScript_WereDoingContest
 	end
 
-LilycoveCity_House3_EventScript_GameBoyKid3:: @ 0x0820A132
+LilycoveCity_House3_EventScript_GameBoyKid3::
 	lock
 	faceplayer
 	switch VAR_TEMP_1
@@ -66,7 +64,7 @@ LilycoveCity_House3_EventScript_GameBoyKid3:: @ 0x0820A132
 	case 3, LilycoveCity_House3_EventScript_WereDoingContest
 	end
 
-LilycoveCity_House3_EventScript_GameBoyKid4:: @ 0x0820A166
+LilycoveCity_House3_EventScript_GameBoyKid4::
 	lock
 	faceplayer
 	switch VAR_TEMP_1
@@ -76,27 +74,27 @@ LilycoveCity_House3_EventScript_GameBoyKid4:: @ 0x0820A166
 	case 3, LilycoveCity_House3_EventScript_WereDoingContest
 	end
 
-LilycoveCity_House3_EventScript_WereDoingMultiBattle:: @ 0x0820A19A
+LilycoveCity_House3_EventScript_WereDoingMultiBattle::
 	msgbox LilycoveCity_House3_Text_GoingToWinMultiBattles, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_House3_EventScript_WereMixingRecords:: @ 0x0820A1A4
+LilycoveCity_House3_EventScript_WereMixingRecords::
 	msgbox LilycoveCity_House3_Text_LikeMixingAtRecordCorner, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_House3_EventScript_WereBlendingBerries:: @ 0x0820A1AE
+LilycoveCity_House3_EventScript_WereBlendingBerries::
 	msgbox LilycoveCity_House3_Text_MakePokeblocksWithBerryBlender, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_House3_EventScript_WereDoingContest:: @ 0x0820A1B8
+LilycoveCity_House3_EventScript_WereDoingContest::
 	msgbox LilycoveCity_House3_Text_GoingToEnterContest, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_House3_Text_LearnFromMasterOfPokeblocks: @ 0x0820A1C2
+LilycoveCity_House3_Text_LearnFromMasterOfPokeblocks:
 	.string "あら　あら　あら！　あなた　わかいのに\n"
 	.string "ひとりたび？　えらいわねえー！\l"
 	.string "うちのこ　たちにも　みならわせたいわあ\p"
@@ -106,12 +104,12 @@ LilycoveCity_House3_Text_LearnFromMasterOfPokeblocks: @ 0x0820A1C2
 	.string "ポロックめいじんの　おばさんが\n"
 	.string "いろいろと　おしえてあげようか？$"
 
-LilycoveCity_House3_Text_OhAreYouSure: @ 0x0820A24F
+LilycoveCity_House3_Text_OhAreYouSure:
 	.string "あらあ　そう？\n"
 	.string "なんでも　じぶん　ひとりだけで\l"
 	.string "がんばろうと　しちゃ　ダメよー！$"
 
-LilycoveCity_House3_Text_ExplainPokeblocks: @ 0x0820A278
+LilycoveCity_House3_Text_ExplainPokeblocks:
 	.string "あらあ　すなおな　いいコねえー！\n"
 	.string "じゃ　ちょっとながいけど　ききなさいよ\p"
 	.string "いい？\p"
@@ -141,24 +139,24 @@ LilycoveCity_House3_Text_ExplainPokeblocks: @ 0x0820A278
 	.string "このよは　しあわせ！\l"
 	.string "あなたも　がんばりなさいな！$"
 
-LilycoveCity_House3_Text_HappyToHaveQuadruplets: @ 0x0820A44F
+LilycoveCity_House3_Text_HappyToHaveQuadruplets:
 	.string "よつごが　うまれた　ときは\n"
 	.string "すごく　ビックリ　したが\l"
 	.string "みんなで　なかよく　あそんでいる　すがたを\l"
 	.string "みていると　しあわせ　きぶんに　なるよ！$"
 
-LilycoveCity_House3_Text_GoingToWinMultiBattles: @ 0x0820A495
+LilycoveCity_House3_Text_GoingToWinMultiBattles:
 	.string "マルチバトル　してるけど\n"
 	.string "ぼくが　かつに　きまってるぜ！$"
 
-LilycoveCity_House3_Text_LikeMixingAtRecordCorner: @ 0x0820A4B2
+LilycoveCity_House3_Text_LikeMixingAtRecordCorner:
 	.string "レコードコーナーで　まぜまくる！\n"
 	.string "って　なにが　まざってるんだ？$"
 
-LilycoveCity_House3_Text_MakePokeblocksWithBerryBlender: @ 0x0820A4D3
+LilycoveCity_House3_Text_MakePokeblocksWithBerryBlender:
 	.string "きのみブレンダーで\n"
 	.string "とびっきりの　ポロック　つくっちゃうぜ！$"
 
-LilycoveCity_House3_Text_GoingToEnterContest: @ 0x0820A4F2
+LilycoveCity_House3_Text_GoingToEnterContest:
 	.string "ポケモンの　たくましさ　じまん　したいから\n"
 	.string "みんなで　コンテスト　してるんだ！$"

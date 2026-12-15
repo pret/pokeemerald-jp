@@ -1,68 +1,66 @@
-@ LilycoveCity_LilycoveMuseum_2F scripts (JP map g13 m3 @ 0x082061E6)
-
 LilycoveCity_LilycoveMuseum_2F_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, LilycoveCity_LilycoveMuseum_2F_OnLoad
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, LilycoveCity_LilycoveMuseum_2F_OnFrame
 	.byte 0
 
-LilycoveCity_LilycoveMuseum_2F_OnLoad: @ 0x082061F1
+LilycoveCity_LilycoveMuseum_2F_OnLoad:
 	goto_if_set FLAG_COOL_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_SetCoolPainting
 	goto LilycoveCity_LilycoveMuseum_2F_EventScript_CheckBeautyPainting
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_CheckBeautyPainting:: @ 0x08206200
+LilycoveCity_LilycoveMuseum_2F_EventScript_CheckBeautyPainting::
 	goto_if_set FLAG_BEAUTY_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_SetBeautyPainting
 	goto LilycoveCity_LilycoveMuseum_2F_EventScript_CheckCutePainting
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_CheckCutePainting:: @ 0x0820620F
+LilycoveCity_LilycoveMuseum_2F_EventScript_CheckCutePainting::
 	goto_if_set FLAG_CUTE_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_SetCutePainting
 	goto LilycoveCity_LilycoveMuseum_2F_EventScript_CheckSmartPainting
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_CheckSmartPainting:: @ 0x0820621E
+LilycoveCity_LilycoveMuseum_2F_EventScript_CheckSmartPainting::
 	goto_if_set FLAG_SMART_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_SetSmartPainting
 	goto LilycoveCity_LilycoveMuseum_2F_EventScript_CheckToughPainting
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_CheckToughPainting:: @ 0x0820622D
+LilycoveCity_LilycoveMuseum_2F_EventScript_CheckToughPainting::
 	goto_if_set FLAG_TOUGH_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_SetToughPainting
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_SetCoolPainting:: @ 0x08206237
+LilycoveCity_LilycoveMuseum_2F_EventScript_SetCoolPainting::
 	setmetatile 10, 6, METATILE_LilycoveMuseum_Painting2_Left, TRUE
 	setmetatile 11, 6, METATILE_LilycoveMuseum_Painting2_Right, TRUE
 	goto LilycoveCity_LilycoveMuseum_2F_EventScript_CheckBeautyPainting
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_SetBeautyPainting:: @ 0x0820624F
+LilycoveCity_LilycoveMuseum_2F_EventScript_SetBeautyPainting::
 	setmetatile 18, 6, METATILE_LilycoveMuseum_Painting1_Left, TRUE
 	setmetatile 19, 6, METATILE_LilycoveMuseum_Painting1_Right, TRUE
 	goto LilycoveCity_LilycoveMuseum_2F_EventScript_CheckCutePainting
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_SetCutePainting:: @ 0x08206267
+LilycoveCity_LilycoveMuseum_2F_EventScript_SetCutePainting::
 	setmetatile 14, 10, METATILE_LilycoveMuseum_Painting3_Left, TRUE
 	setmetatile 15, 10, METATILE_LilycoveMuseum_Painting3_Right, TRUE
 	goto LilycoveCity_LilycoveMuseum_2F_EventScript_CheckSmartPainting
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_SetSmartPainting:: @ 0x0820627F
+LilycoveCity_LilycoveMuseum_2F_EventScript_SetSmartPainting::
 	setmetatile 6, 10, METATILE_LilycoveMuseum_Painting0_Left, TRUE
 	setmetatile 7, 10, METATILE_LilycoveMuseum_Painting0_Right, TRUE
 	goto LilycoveCity_LilycoveMuseum_2F_EventScript_CheckToughPainting
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_SetToughPainting:: @ 0x08206297
+LilycoveCity_LilycoveMuseum_2F_EventScript_SetToughPainting::
 	setmetatile 2, 6, METATILE_LilycoveMuseum_Painting4_Left, TRUE
 	setmetatile 3, 6, METATILE_LilycoveMuseum_Painting4_Right, TRUE
 	end
 
-LilycoveCity_LilycoveMuseum_2F_OnFrame: @ 0x082062AA
+LilycoveCity_LilycoveMuseum_2F_OnFrame:
 	map_script_2 VAR_LILYCOVE_MUSEUM_2F_STATE, 0, LilycoveCity_LilycoveMuseum_2F_EventScript_ShowExhibitHall
 	.2byte 0
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ShowExhibitHall:: @ 0x082062B4
+LilycoveCity_LilycoveMuseum_2F_EventScript_ShowExhibitHall::
 	lockall
 	applymovement LOCALID_MUSEUM_2F_CURATOR, Common_Movement_FacePlayer
 	applymovement LOCALID_PLAYER, LilycoveCity_LilycoveMuseum_2F_Movement_PlayerWalkInPlaceLeft
@@ -87,7 +85,7 @@ LilycoveCity_LilycoveMuseum_2F_Movement_FaceExhibitHall:
 	delay_16
 	step_end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_Curator:: @ 0x08206312
+LilycoveCity_LilycoveMuseum_2F_EventScript_Curator::
 	lockall
 	goto_if_set FLAG_RECEIVED_GLASS_ORNAMENT, LilycoveCity_LilycoveMuseum_2F_EventScript_ReceivedGlassOrnament
 	specialvar VAR_0x8004, CountPlayerMuseumPaintings
@@ -100,11 +98,11 @@ LilycoveCity_LilycoveMuseum_2F_EventScript_Curator:: @ 0x08206312
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_WishToFillExhibit, MSGBOX_NPC
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_AddedPainting:: @ 0x08206366
+LilycoveCity_LilycoveMuseum_2F_EventScript_AddedPainting::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ThanksAddedNewPainting, MSGBOX_NPC
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ThankPlayer:: @ 0x0820636F
+LilycoveCity_LilycoveMuseum_2F_EventScript_ThankPlayer::
 	applywaitmovement LOCALID_MUSEUM_2F_CURATOR, Common_Movement_FacePlayer
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsYouPlayer, MSGBOX_DEFAULT
 	applymovement LOCALID_MUSEUM_2F_CURATOR, LilycoveCity_LilycoveMuseum_2F_Movement_FaceExhibitHall
@@ -112,7 +110,7 @@ LilycoveCity_LilycoveMuseum_2F_EventScript_ThankPlayer:: @ 0x0820636F
 	goto LilycoveCity_LilycoveMuseum_2F_EventScript_GiveGlassOrnament
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_GiveGlassOrnament:: @ 0x08206396
+LilycoveCity_LilycoveMuseum_2F_EventScript_GiveGlassOrnament::
 	applymovement LOCALID_MUSEUM_2F_CURATOR, Common_Movement_FacePlayer
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_TokenOfGratitude, MSGBOX_DEFAULT
 	givedecoration DECOR_GLASS_ORNAMENT
@@ -122,99 +120,99 @@ LilycoveCity_LilycoveMuseum_2F_EventScript_GiveGlassOrnament:: @ 0x08206396
 	releaseall
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_NoRoomForGlassOrnament:: @ 0x082063BD
+LilycoveCity_LilycoveMuseum_2F_EventScript_NoRoomForGlassOrnament::
 	call Common_EventScript_NoRoomForDecor
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_KeepThisForYou, MSGBOX_DEFAULT
 	closemessage
 	releaseall
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ReceivedGlassOrnament:: @ 0x082063CD
+LilycoveCity_LilycoveMuseum_2F_EventScript_ReceivedGlassOrnament::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_HonorToHaveYouVisit, MSGBOX_NPC
 	releaseall
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_CutePainting:: @ 0x082063D7
+LilycoveCity_LilycoveMuseum_2F_EventScript_CutePainting::
 	lockall
 	goto_if_set FLAG_CUTE_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_ShowCutePainting
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsPinkPictureFrame, MSGBOX_SIGN
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ToughPainting:: @ 0x082063EA
+LilycoveCity_LilycoveMuseum_2F_EventScript_ToughPainting::
 	lockall
 	goto_if_set FLAG_TOUGH_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_ShowToughPainting
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsYellowPictureFrame, MSGBOX_SIGN
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_CoolPainting:: @ 0x082063FD
+LilycoveCity_LilycoveMuseum_2F_EventScript_CoolPainting::
 	lockall
 	goto_if_set FLAG_COOL_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_ShowCoolPainting
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsRedPictureFrame, MSGBOX_SIGN
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_BeautyPainting:: @ 0x08206410
+LilycoveCity_LilycoveMuseum_2F_EventScript_BeautyPainting::
 	lockall
 	goto_if_set FLAG_BEAUTY_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_ShowBeautyPainting
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsBluePictureFrame, MSGBOX_SIGN
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_SmartPainting:: @ 0x08206423
+LilycoveCity_LilycoveMuseum_2F_EventScript_SmartPainting::
 	lockall
 	goto_if_set FLAG_SMART_PAINTING_MADE, LilycoveCity_LilycoveMuseum_2F_EventScript_ShowSmartPainting
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsGreenPictureFrame, MSGBOX_SIGN
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_Girl:: @ 0x08206436
+LilycoveCity_LilycoveMuseum_2F_EventScript_Girl::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_NewPaintingsSurprisedMe, MSGBOX_NPC
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ExpertM:: @ 0x0820643F
+LilycoveCity_LilycoveMuseum_2F_EventScript_ExpertM::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_NewPaintingsRatherAmusing, MSGBOX_NPC
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_RichBoy:: @ 0x08206448
+LilycoveCity_LilycoveMuseum_2F_EventScript_RichBoy::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ThesePaintingsOfYourPokemon, MSGBOX_NPC
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ShowCoolPainting:: @ 0x08206451
+LilycoveCity_LilycoveMuseum_2F_EventScript_ShowCoolPainting::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsPaintingOfPokemon, MSGBOX_SIGN
 	fadescreen FADE_TO_BLACK
 	showcontestpainting CONTEST_WINNER_MUSEUM_COOL
 	releaseall
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ShowBeautyPainting:: @ 0x0820645F
+LilycoveCity_LilycoveMuseum_2F_EventScript_ShowBeautyPainting::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsPaintingOfPokemon, MSGBOX_SIGN
 	fadescreen FADE_TO_BLACK
 	showcontestpainting CONTEST_WINNER_MUSEUM_BEAUTY
 	releaseall
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ShowCutePainting:: @ 0x0820646D
+LilycoveCity_LilycoveMuseum_2F_EventScript_ShowCutePainting::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsPaintingOfPokemon, MSGBOX_SIGN
 	fadescreen FADE_TO_BLACK
 	showcontestpainting CONTEST_WINNER_MUSEUM_CUTE
 	releaseall
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ShowSmartPainting:: @ 0x0820647B
+LilycoveCity_LilycoveMuseum_2F_EventScript_ShowSmartPainting::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsPaintingOfPokemon, MSGBOX_SIGN
 	fadescreen FADE_TO_BLACK
 	showcontestpainting CONTEST_WINNER_MUSEUM_SMART
 	releaseall
 	end
 
-LilycoveCity_LilycoveMuseum_2F_EventScript_ShowToughPainting:: @ 0x08206489
+LilycoveCity_LilycoveMuseum_2F_EventScript_ShowToughPainting::
 	msgbox LilycoveCity_LilycoveMuseum_2F_Text_ItsPaintingOfPokemon, MSGBOX_SIGN
 	fadescreen FADE_TO_BLACK
 	showcontestpainting CONTEST_WINNER_MUSEUM_TOUGH
 	releaseall
 	end
 
-LilycoveCity_LilycoveMuseum_2F_Text_ThisIsExhibitHall: @ 0x08206497
+LilycoveCity_LilycoveMuseum_2F_Text_ThisIsExhibitHall:
 	.string "ここは　とくべつ　てんじしつ　です$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ExplainExhibitHall: @ 0x082064A9
+LilycoveCity_LilycoveMuseum_2F_Text_ExplainExhibitHall:
 	.string "ごらんの　とおり　まだ\n"
 	.string "えが　かざられて　おりません\p"
 	.string "ここには　1かいに　あるような\n"
@@ -227,7 +225,7 @@ LilycoveCity_LilycoveMuseum_2F_Text_ExplainExhibitHall: @ 0x082064A9
 	.string "モダンで　いきいきとした　さくひんを\l"
 	.string "かざって　みたいのです！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_PleaseObtainPaintingsForExhibit: @ 0x0820655D
+LilycoveCity_LilycoveMuseum_2F_Text_PleaseObtainPaintingsForExhibit:
 	.string "つい　ながながと　しつれい　しました\p"
 	.string "あなたは　まだ　おわかいし\n"
 	.string "たびを　なさって　いる　ようだから\p"
@@ -239,22 +237,22 @@ LilycoveCity_LilycoveMuseum_2F_Text_PleaseObtainPaintingsForExhibit: @ 0x0820655
 	.string "あなたから　おねがい　して　くださると\l"
 	.string "たいへん　うれしいです$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_WishToFillExhibit: @ 0x08206607
+LilycoveCity_LilycoveMuseum_2F_Text_WishToFillExhibit:
 	.string "この　てんじしつ　には\n"
 	.string "げんだいの　いきいき　とした　ポケモンの\l"
 	.string "えを　かざりたい　ものです$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ThanksAddedNewPainting: @ 0x08206636
+LilycoveCity_LilycoveMuseum_2F_Text_ThanksAddedNewPainting:
 	.string "おかげさまで　えを\n"
 	.string "かざる　ことが　できましたよ！\p"
 	.string "あなたの　ポケモン　なんですって　ね！\n"
 	.string "ほんとうに　すばらしい　です！\p"
 	.string "どうも　ありがとう⋯⋯！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ItsYouPlayer: @ 0x08206681
+LilycoveCity_LilycoveMuseum_2F_Text_ItsYouPlayer:
 	.string "あ　あなた！　{PLAYER}さん！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_PaintingsAttractedMoreGuests: @ 0x0820668E
+LilycoveCity_LilycoveMuseum_2F_Text_PaintingsAttractedMoreGuests:
 	.string "どうです　みて　ください！\n"
 	.string "この　すばらしい　さくひん　たちを！\p"
 	.string "どれも　おたがいに\n"
@@ -264,51 +262,51 @@ LilycoveCity_LilycoveMuseum_2F_Text_PaintingsAttractedMoreGuests: @ 0x0820668E
 	.string "ほんとうに　ありがとう　{PLAYER}さん！\n"
 	.string "わたしの　ゆめが　かないました！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_TokenOfGratitude: @ 0x0820670F
+LilycoveCity_LilycoveMuseum_2F_Text_TokenOfGratitude:
 	.string "⋯⋯これは　わたしからの\n"
 	.string "おれいの　きもち　です！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_KeepThisForYou: @ 0x08206729
+LilycoveCity_LilycoveMuseum_2F_Text_KeepThisForYou:
 	.string "それでは　また　いらした　ときに\n"
 	.string "さしあげましょう$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_HonorToHaveYouVisit: @ 0x08206743
+LilycoveCity_LilycoveMuseum_2F_Text_HonorToHaveYouVisit:
 	.string "やあ　これは　{PLAYER}さん！\p"
 	.string "おいそがしい　たびの　あいまに\n"
 	.string "おたちより　くださって　こうえいです！\p"
 	.string "どうぞ　ごゆっくり　おすごしくださいね$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ItsPinkPictureFrame: @ 0x08206788
+LilycoveCity_LilycoveMuseum_2F_Text_ItsPinkPictureFrame:
 	.string "ももいろの　かざりが　ついた　がくぶちだ！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ItsYellowPictureFrame: @ 0x0820679E
+LilycoveCity_LilycoveMuseum_2F_Text_ItsYellowPictureFrame:
 	.string "きいろの　かざりが　ついた　がくぶちだ！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ItsBluePictureFrame: @ 0x082067B3
+LilycoveCity_LilycoveMuseum_2F_Text_ItsBluePictureFrame:
 	.string "あおい　かざりが　ついた　がくぶちだ！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ItsRedPictureFrame: @ 0x082067C7
+LilycoveCity_LilycoveMuseum_2F_Text_ItsRedPictureFrame:
 	.string "あかい　かざりが　ついた　がくぶちだ！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ItsGreenPictureFrame: @ 0x082067DB
+LilycoveCity_LilycoveMuseum_2F_Text_ItsGreenPictureFrame:
 	.string "みどりいろの　かざりが　ついた　がくぶちだ！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ItsPaintingOfPokemon: @ 0x082067F2
+LilycoveCity_LilycoveMuseum_2F_Text_ItsPaintingOfPokemon:
 	.string "ポケモンの　えが　かざってある！$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_NewPaintingsSurprisedMe: @ 0x08206803
+LilycoveCity_LilycoveMuseum_2F_Text_NewPaintingsSurprisedMe:
 	.string "ひさしぶりに　きて　みたら　2かいにも\n"
 	.string "えが　かざって　あって　びっくり！\p"
 	.string "いいなあ　あたしの　ポケモンも\n"
 	.string "こんなふうに　すてきに　かいて　ほしいな$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_NewPaintingsRatherAmusing: @ 0x0820684E
+LilycoveCity_LilycoveMuseum_2F_Text_NewPaintingsRatherAmusing:
 	.string "ほう⋯⋯　ここが　さいきん　わだいの\n"
 	.string "ポケモンの　えが　ある　ところか⋯⋯\p"
 	.string "なるほど　あたらしい　えが　いっぱいで\n"
 	.string "なかなか　おもしろい　のう⋯⋯$"
 
-LilycoveCity_LilycoveMuseum_2F_Text_ThesePaintingsOfYourPokemon: @ 0x08206898
+LilycoveCity_LilycoveMuseum_2F_Text_ThesePaintingsOfYourPokemon:
 	.string "へえー！　これって\n"
 	.string "きみの　ポケモンの　えなんだ！\p"
 	.string "それって　トレーナー　として\n"

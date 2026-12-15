@@ -1,9 +1,7 @@
-@ LilycoveCity_MoveDeletersHouse scripts (JP map g13 m11 @ 0x08209D70)
-
 LilycoveCity_MoveDeletersHouse_MapScripts::
 	.byte 0
 
-LilycoveCity_MoveDeletersHouse_EventScript_MoveDeleter:: @ 0x08209D71
+LilycoveCity_MoveDeletersHouse_EventScript_MoveDeleter::
 	lockall
 	applywaitmovement LOCALID_MOVE_DELETER, Common_Movement_FacePlayer
 	msgbox LilycoveCity_MoveDeletersHouse_Text_ICanMakeMonForgetMove, MSGBOX_YESNO
@@ -13,7 +11,7 @@ LilycoveCity_MoveDeletersHouse_EventScript_MoveDeleter:: @ 0x08209D71
 	releaseall
 	end
 
-LilycoveCity_MoveDeletersHouse_EventScript_ChooseMonAndMoveToForget:: @ 0x08209DA1
+LilycoveCity_MoveDeletersHouse_EventScript_ChooseMonAndMoveToForget::
 	msgbox LilycoveCity_MoveDeletersHouse_Text_WhichMonShouldForget, MSGBOX_DEFAULT
 	special ChoosePartyMon
 	goto_if_eq VAR_0x8004, PARTY_NOTHING_CHOSEN, LilycoveCity_MoveDeletersHouse_EventScript_ComeAgain
@@ -34,7 +32,7 @@ LilycoveCity_MoveDeletersHouse_EventScript_ChooseMonAndMoveToForget:: @ 0x08209D
 	releaseall
 	end
 
-LilycoveCity_MoveDeletersHouse_EventScript_TryForgetMove:: @ 0x08209E16
+LilycoveCity_MoveDeletersHouse_EventScript_TryForgetMove::
 	special IsLastMonThatKnowsSurf
 	goto_if_eq VAR_RESULT, TRUE, LilycoveCity_MoveDeletersHouse_EventScript_LastMonWithSurf
 	special MoveDeleterForgetMove
@@ -44,64 +42,64 @@ LilycoveCity_MoveDeletersHouse_EventScript_TryForgetMove:: @ 0x08209E16
 	releaseall
 	end
 
-LilycoveCity_MoveDeletersHouse_EventScript_MonOnlyKnowsOneMove:: @ 0x08209E35
+LilycoveCity_MoveDeletersHouse_EventScript_MonOnlyKnowsOneMove::
 	special BufferMoveDeleterNicknameAndMove
 	msgbox LilycoveCity_MoveDeletersHouse_Text_MonOnlyKnowsOneMove, MSGBOX_DEFAULT
 	releaseall
 	end
 
-LilycoveCity_MoveDeletersHouse_EventScript_EggCantForgetMoves:: @ 0x08209E42
+LilycoveCity_MoveDeletersHouse_EventScript_EggCantForgetMoves::
 	msgbox LilycoveCity_MoveDeletersHouse_Text_EggCantForgetMoves, MSGBOX_DEFAULT
 	releaseall
 	end
 
-LilycoveCity_MoveDeletersHouse_EventScript_ComeAgain:: @ 0x08209E4C
+LilycoveCity_MoveDeletersHouse_EventScript_ComeAgain::
 	msgbox LilycoveCity_MoveDeletersHouse_Text_ComeAgain, MSGBOX_DEFAULT
 	releaseall
 	end
 
-LilycoveCity_MoveDeletersHouse_EventScript_LastMonWithSurf:: @ 0x08209E56
+LilycoveCity_MoveDeletersHouse_EventScript_LastMonWithSurf::
 	special BufferMoveDeleterNicknameAndMove
 	msgbox LilycoveCity_MoveDeletersHouse_Text_CantForgetSurf, MSGBOX_DEFAULT
 	releaseall
 	end
 
-LilycoveCity_MoveDeletersHouse_Text_ICanMakeMonForgetMove: @ 0x08209E63
+LilycoveCity_MoveDeletersHouse_Text_ICanMakeMonForgetMove:
 	.string "えーと⋯⋯\n"
 	.string "そうじゃ　わし　わすれじいさん\p"
 	.string "ポケモンの　わざを\n"
 	.string "わすれさせる　ことが　できるんじゃ！\p"
 	.string "わざを　わすれ　させるかね？$"
 
-LilycoveCity_MoveDeletersHouse_Text_WhichMonShouldForget: @ 0x08209EA5
+LilycoveCity_MoveDeletersHouse_Text_WhichMonShouldForget:
 	.string "どの　ポケモンに　するんじゃ？$"
 
-LilycoveCity_MoveDeletersHouse_Text_WhichMoveShouldBeForgotten: @ 0x08209EB5
+LilycoveCity_MoveDeletersHouse_Text_WhichMoveShouldBeForgotten:
 	.string "どの　わざを\n"
 	.string "わすれ　させるんじゃ？$"
 
-LilycoveCity_MoveDeletersHouse_Text_MonOnlyKnowsOneMove: @ 0x08209EC8
+LilycoveCity_MoveDeletersHouse_Text_MonOnlyKnowsOneMove:
 	.string "{STR_VAR_1}は　わざを　1つしか\n"
 	.string "もってない　ようじゃ⋯⋯$"
 
-LilycoveCity_MoveDeletersHouse_Text_MonsMoveShouldBeForgotten: @ 0x08209EE2
+LilycoveCity_MoveDeletersHouse_Text_MonsMoveShouldBeForgotten:
 	.string "むむ！\n"
 	.string "{STR_VAR_1}の　{STR_VAR_2}じゃな？$"
 
-LilycoveCity_MoveDeletersHouse_Text_MonHasForgottenMove: @ 0x08209EF1
+LilycoveCity_MoveDeletersHouse_Text_MonHasForgottenMove:
 	.string "だいせいこう　じゃ！\p"
 	.string "{STR_VAR_1}は　{STR_VAR_2}を\n"
 	.string "わすれた　ようじゃ！$"
 
-LilycoveCity_MoveDeletersHouse_Text_ComeAgain: @ 0x08209F0F
+LilycoveCity_MoveDeletersHouse_Text_ComeAgain:
 	.string "わすれさせたい　わざが　あったら\n"
 	.string "また　くるのじゃぞ！$"
 
-LilycoveCity_MoveDeletersHouse_Text_EggCantForgetMoves: @ 0x08209F2B
+LilycoveCity_MoveDeletersHouse_Text_EggCantForgetMoves:
 	.string "なぬ！？　タマゴは\n"
 	.string "わざを　おぼえていない　ようじゃが⋯⋯？$"
 
-LilycoveCity_MoveDeletersHouse_Text_CantForgetSurf: @ 0x08209F4A
+LilycoveCity_MoveDeletersHouse_Text_CantForgetSurf:
 	.string "むむ！\p"
 	.string "{STR_VAR_1}は　なみのりを\n"
 	.string "わすれたくない　ようじゃ！$"

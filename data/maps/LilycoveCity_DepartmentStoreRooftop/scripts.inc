@@ -1,24 +1,22 @@
-@ LilycoveCity_DepartmentStoreRooftop scripts (JP map g13 m21 @ 0x0820AE53)
-
 LilycoveCity_DepartmentStoreRooftop_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, LilycoveCity_DepartmentStoreRooftop_OnTransition
 	.byte 0
 
-LilycoveCity_DepartmentStoreRooftop_OnTransition: @ 0x0820AE59
+LilycoveCity_DepartmentStoreRooftop_OnTransition:
 	getpokenewsactive POKENEWS_LILYCOVE
 	call_if_eq VAR_RESULT, TRUE, LilycoveCity_DepartmentStoreRooftop_EventScript_ShowSaleWoman
 	call_if_eq VAR_RESULT, FALSE, LilycoveCity_DepartmentStoreRooftop_EventScript_HideSaleWoman
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_ShowSaleWoman:: @ 0x0820AE73
+LilycoveCity_DepartmentStoreRooftop_EventScript_ShowSaleWoman::
 	clearflag FLAG_HIDE_LILYCOVE_DEPARTMENT_STORE_ROOFTOP_SALE_WOMAN
 	return
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_HideSaleWoman:: @ 0x0820AE77
+LilycoveCity_DepartmentStoreRooftop_EventScript_HideSaleWoman::
 	setflag FLAG_HIDE_LILYCOVE_DEPARTMENT_STORE_ROOFTOP_SALE_WOMAN
 	return
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_SaleWoman:: @ 0x0820AE7B
+LilycoveCity_DepartmentStoreRooftop_EventScript_SaleWoman::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -29,7 +27,7 @@ LilycoveCity_DepartmentStoreRooftop_EventScript_SaleWoman:: @ 0x0820AE7B
 	end
 
 	.align 2
-LilycoveCity_DepartmentStoreRooftop_PokemartDecor_ClearOutSale: @ 0x0820AE94
+LilycoveCity_DepartmentStoreRooftop_PokemartDecor_ClearOutSale:
 	.2byte DECOR_MUD_BALL
 	.2byte DECOR_FENCE_LENGTH
 	.2byte DECOR_FENCE_WIDTH
@@ -44,9 +42,11 @@ LilycoveCity_DepartmentStoreRooftop_PokemartDecor_ClearOutSale: @ 0x0820AE94
 	.2byte DECOR_CUTE_TV
 	.2byte DECOR_WAILMER_DOLL
 	.2byte DECOR_RHYDON_DOLL
-	pokemartlistend
+	.2byte 0
+	release
+	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_Man:: @ 0x0820AEB4
+LilycoveCity_DepartmentStoreRooftop_EventScript_Man::
 	lock
 	faceplayer
 	getpokenewsactive POKENEWS_LILYCOVE
@@ -55,16 +55,16 @@ LilycoveCity_DepartmentStoreRooftop_EventScript_Man:: @ 0x0820AEB4
 	release
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_ManClearOutSale:: @ 0x0820AECE
+LilycoveCity_DepartmentStoreRooftop_EventScript_ManClearOutSale::
 	msgbox LilycoveCity_DepartmentStoreRooftop_Text_BeenWaitingForClearOutSale, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_ThirstyMan:: @ 0x0820AED8
+LilycoveCity_DepartmentStoreRooftop_EventScript_ThirstyMan::
 	msgbox LilycoveCity_DepartmentStoreRooftop_Text_BoneDryThirsty, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_VendingMachine:: @ 0x0820AEE1
+LilycoveCity_DepartmentStoreRooftop_EventScript_VendingMachine::
 	lockall
 	message LilycoveCity_DepartmentStoreRooftop_Text_WhichDrinkWouldYouLike
 	waitmessage
@@ -72,7 +72,7 @@ LilycoveCity_DepartmentStoreRooftop_EventScript_VendingMachine:: @ 0x0820AEE1
 	goto LilycoveCity_DepartmentStoreRooftop_EventScript_ChooseDrink
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_ChooseDrink:: @ 0x0820AEF2
+LilycoveCity_DepartmentStoreRooftop_EventScript_ChooseDrink::
 	multichoice 16, 0, MULTI_VENDING_MACHINE, FALSE
 	copyvar VAR_TEMP_1, VAR_RESULT
 	switch VAR_TEMP_1
@@ -83,46 +83,46 @@ LilycoveCity_DepartmentStoreRooftop_EventScript_ChooseDrink:: @ 0x0820AEF2
 	goto LilycoveCity_DepartmentStoreRooftop_EventScript_ExitVendingMachine
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_FreshWater:: @ 0x0820AF30
+LilycoveCity_DepartmentStoreRooftop_EventScript_FreshWater::
 	setvar VAR_TEMP_0, ITEM_FRESH_WATER
 	goto LilycoveCity_DepartmentStoreRooftop_EventScript_TryBuyDrink
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_SodaPop:: @ 0x0820AF3B
+LilycoveCity_DepartmentStoreRooftop_EventScript_SodaPop::
 	setvar VAR_TEMP_0, ITEM_SODA_POP
 	goto LilycoveCity_DepartmentStoreRooftop_EventScript_TryBuyDrink
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_Lemonade:: @ 0x0820AF46
+LilycoveCity_DepartmentStoreRooftop_EventScript_Lemonade::
 	setvar VAR_TEMP_0, ITEM_LEMONADE
 	goto LilycoveCity_DepartmentStoreRooftop_EventScript_TryBuyDrink
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_CheckMoneyFreshWater:: @ 0x0820AF51
+LilycoveCity_DepartmentStoreRooftop_EventScript_CheckMoneyFreshWater::
 	checkmoney 200
 	return
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_CheckMoneySodaPop:: @ 0x0820AF58
+LilycoveCity_DepartmentStoreRooftop_EventScript_CheckMoneySodaPop::
 	checkmoney 300
 	return
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_CheckMoneyLemonade:: @ 0x0820AF5F
+LilycoveCity_DepartmentStoreRooftop_EventScript_CheckMoneyLemonade::
 	checkmoney 350
 	return
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_RemoveMoneyFreshWater:: @ 0x0820AF66
+LilycoveCity_DepartmentStoreRooftop_EventScript_RemoveMoneyFreshWater::
 	removemoney 200
 	return
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_RemoveMoneySodaPop:: @ 0x0820AF6D
+LilycoveCity_DepartmentStoreRooftop_EventScript_RemoveMoneySodaPop::
 	removemoney 300
 	return
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_RemoveMoneyLemonade:: @ 0x0820AF74
+LilycoveCity_DepartmentStoreRooftop_EventScript_RemoveMoneyLemonade::
 	removemoney 350
 	return
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_TryBuyDrink:: @ 0x0820AF7B
+LilycoveCity_DepartmentStoreRooftop_EventScript_TryBuyDrink::
 	call_if_eq VAR_TEMP_1, 0, LilycoveCity_DepartmentStoreRooftop_EventScript_CheckMoneyFreshWater
 	call_if_eq VAR_TEMP_1, 1, LilycoveCity_DepartmentStoreRooftop_EventScript_CheckMoneySodaPop
 	call_if_eq VAR_TEMP_1, 2, LilycoveCity_DepartmentStoreRooftop_EventScript_CheckMoneyLemonade
@@ -153,7 +153,7 @@ LilycoveCity_DepartmentStoreRooftop_EventScript_TryBuyDrink:: @ 0x0820AF7B
 	random 64
 	goto_if_ne VAR_RESULT, 0, LilycoveCity_DepartmentStoreRooftop_EventScript_ChooseNewDrink
 	checkitemspace VAR_TEMP_0
-	goto_if_eq VAR_RESULT, FALSE, LilycoveCity_DepartmentStoreRooftop_EventScript_NoRoomForDrink
+	goto_if_eq VAR_RESULT, 0, LilycoveCity_DepartmentStoreRooftop_EventScript_NoRoomForDrink
 	playse SE_VEND
 	msgbox LilycoveCity_DepartmentStoreRooftop_Text_ExtraCanOfDrinkDroppedDown, MSGBOX_DEFAULT
 	additem VAR_TEMP_0
@@ -163,56 +163,56 @@ LilycoveCity_DepartmentStoreRooftop_EventScript_TryBuyDrink:: @ 0x0820AF7B
 	goto LilycoveCity_DepartmentStoreRooftop_EventScript_ChooseNewDrink
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_ChooseNewDrink:: @ 0x0820B082
+LilycoveCity_DepartmentStoreRooftop_EventScript_ChooseNewDrink::
 	message LilycoveCity_DepartmentStoreRooftop_Text_WhichDrinkWouldYouLike
 	waitmessage
 	goto LilycoveCity_DepartmentStoreRooftop_EventScript_ChooseDrink
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_NotEnoughMoneyForDrink:: @ 0x0820B08E
+LilycoveCity_DepartmentStoreRooftop_EventScript_NotEnoughMoneyForDrink::
 	msgbox LilycoveCity_DepartmentStoreRooftop_Text_NotEnoughMoney, MSGBOX_DEFAULT
 	goto LilycoveCity_DepartmentStoreRooftop_EventScript_ExitVendingMachine
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_NoRoomForDrink:: @ 0x0820B09C
+LilycoveCity_DepartmentStoreRooftop_EventScript_NoRoomForDrink::
 	msgbox gText_TheBagIsFull, MSGBOX_DEFAULT
 	goto LilycoveCity_DepartmentStoreRooftop_EventScript_ExitVendingMachine
 	end
 
-LilycoveCity_DepartmentStoreRooftop_EventScript_ExitVendingMachine:: @ 0x0820B0AA
+LilycoveCity_DepartmentStoreRooftop_EventScript_ExitVendingMachine::
 	hidemoneybox
 	releaseall
 	end
 
-LilycoveCity_DepartmentStoreRooftop_Text_SetDatesForClearOutSales: @ 0x0820B0AF
+LilycoveCity_DepartmentStoreRooftop_Text_SetDatesForClearOutSales:
 	.string "ほりだしものいち⋯⋯\n"
 	.string "いつ　やるのか　きまって　ないのかな？\p"
 	.string "テレビ　みてても\n"
 	.string "ぜんぜん　コマーシャル　ないんだよね$"
 
-LilycoveCity_DepartmentStoreRooftop_Text_BeenWaitingForClearOutSale: @ 0x0820B0EA
+LilycoveCity_DepartmentStoreRooftop_Text_BeenWaitingForClearOutSale:
 	.string "まちに　まった　ほりだしものいち！\n"
 	.string "ここでしか　かえないもの　ばかり！\l"
 	.string "よーし　たくさん　かっちゃうぞお！$"
 
-LilycoveCity_DepartmentStoreRooftop_Text_BoneDryThirsty: @ 0x0820B120
+LilycoveCity_DepartmentStoreRooftop_Text_BoneDryThirsty:
 	.string "ああ　のどが　かわいたなあ$"
 
-LilycoveCity_DepartmentStoreRooftop_Text_WhichDrinkWouldYouLike: @ 0x0820B12E
+LilycoveCity_DepartmentStoreRooftop_Text_WhichDrinkWouldYouLike:
 	.string "じどう　はんばいき　がある！\n"
 	.string "ほしい　のみもの　は⋯⋯$"
 
-LilycoveCity_DepartmentStoreRooftop_Text_CanOfDrinkDroppedDown: @ 0x0820B14A
+LilycoveCity_DepartmentStoreRooftop_Text_CanOfDrinkDroppedDown:
 	.string "ガゴン！\p"
 	.string "{STR_VAR_1}が　でてきた！$"
 
-LilycoveCity_DepartmentStoreRooftop_Text_ExtraCanOfDrinkDroppedDown: @ 0x0820B159
+LilycoveCity_DepartmentStoreRooftop_Text_ExtraCanOfDrinkDroppedDown:
 	.string "ガゴン！\p"
 	.string "あたりだ！　もういっぽん\n"
 	.string "{STR_VAR_1}が　でてきた！$"
 
-LilycoveCity_DepartmentStoreRooftop_Text_NotEnoughMoney: @ 0x0820B175
+LilycoveCity_DepartmentStoreRooftop_Text_NotEnoughMoney:
 	.string "おかねが　たりない！$"
 
-LilycoveCity_DepartmentStoreRooftop_Text_DecidedAgainstBuyingDrink: @ 0x0820B180
+LilycoveCity_DepartmentStoreRooftop_Text_DecidedAgainstBuyingDrink:
 	.string "⋯⋯やっぱり　やめた！$"

@@ -1,17 +1,15 @@
-@ MossdeepCity_House2 scripts (JP map g14 m2 @ 0x0820C3D2)
-
 MossdeepCity_House2_MapScripts::
 	.byte 0
 
-MossdeepCity_House2_EventScript_Man:: @ 0x0820C3D3
+MossdeepCity_House2_EventScript_Man::
 	msgbox MossdeepCity_House2_Text_SisterMailsBoyfriendInFortree, MSGBOX_NPC
 	end
 
-MossdeepCity_House2_EventScript_Twin:: @ 0x0820C3DC
+MossdeepCity_House2_EventScript_Twin::
 	msgbox MossdeepCity_House2_Text_PokemonCarriesMailBackAndForth, MSGBOX_NPC
 	end
 
-MossdeepCity_House2_EventScript_Wingull:: @ 0x0820C3E5
+MossdeepCity_House2_EventScript_Wingull::
 	lock
 	faceplayer
 	waitse
@@ -27,11 +25,11 @@ MossdeepCity_House2_EventScript_Wingull:: @ 0x0820C3E5
 	release
 	end
 
-MossdeepCity_House2_EventScript_WingullExitNorth:: @ 0x0820C418
+MossdeepCity_House2_EventScript_WingullExitNorth::
 	applywaitmovement LOCALID_MOSSDEEP_HOUSE_WINGULL, MossdeepCity_House2_Movement_WingullExitNorth
 	return
 
-MossdeepCity_House2_EventScript_WingullExitWest:: @ 0x0820C423
+MossdeepCity_House2_EventScript_WingullExitWest::
 	applywaitmovement LOCALID_MOSSDEEP_HOUSE_WINGULL, MossdeepCity_House2_Movement_WingullExitEast
 	return
 
@@ -51,15 +49,15 @@ MossdeepCity_House2_Movement_WingullExitEast:
 	delay_8
 	step_end
 
-MossdeepCity_House2_Text_SisterMailsBoyfriendInFortree: @ 0x0820C43A
+MossdeepCity_House2_Text_SisterMailsBoyfriendInFortree:
 	.string "おれの　いもうとは　ヒワマキの\n"
 	.string "ボーイフレンドと　ぶんつう　してる\p"
 	.string "ちっとも　うらやましく　ないぞ！$"
 
-MossdeepCity_House2_Text_PokemonCarriesMailBackAndForth: @ 0x0820C46D
+MossdeepCity_House2_Text_PokemonCarriesMailBackAndForth:
 	.string "ヒワマキの　おともだちに　あえなくても\n"
 	.string "ポケモンが　おてがみを　はこんでくれるの\l"
 	.string "はなれていても　さみしくないわ！$"
 
-MossdeepCity_House2_Text_Wingull: @ 0x0820C4A7
+MossdeepCity_House2_Text_Wingull:
 	.string "キャモメ“ぴひょー！$"

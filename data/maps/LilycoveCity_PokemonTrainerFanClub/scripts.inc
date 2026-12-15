@@ -1,15 +1,13 @@
-@ LilycoveCity_PokemonTrainerFanClub scripts (JP map g13 m9 @ 0x0820839E)
-
 LilycoveCity_PokemonTrainerFanClub_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, LilycoveCity_PokemonTrainerFanClub_OnFrame
 	map_script MAP_SCRIPT_ON_TRANSITION, LilycoveCity_PokemonTrainerFanClub_OnTransition
 	.byte 0
 
-LilycoveCity_PokemonTrainerFanClub_OnFrame: @ 0x082083A9
+LilycoveCity_PokemonTrainerFanClub_OnFrame:
 	map_script_2 VAR_LILYCOVE_FAN_CLUB_STATE, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_MeetFirstFans
 	.2byte 0
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_MeetFirstFans:: @ 0x082083B3
+LilycoveCity_PokemonTrainerFanClub_EventScript_MeetFirstFans::
 	lockall
 	applywaitmovement LOCALID_TRAINER_FAN_CLUB_LASS, Common_Movement_WalkInPlaceFasterDown
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_OhWowItsPlayer, MSGBOX_DEFAULT
@@ -57,13 +55,13 @@ LilycoveCity_PokemonTrainerFanClub_Movement_LittleGirlHideFromPlayer:
 	walk_in_place_faster_down
 	step_end
 
-LilycoveCity_PokemonTrainerFanClub_OnTransition: @ 0x08208426
+LilycoveCity_PokemonTrainerFanClub_OnTransition:
 	call LilycoveCity_PokemonTrainerFanClub_EventScript_HideOrShowInterviewer
 	goto_if_eq VAR_LILYCOVE_FAN_CLUB_STATE, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_SetFanMemberPositionsForFirstFanMeeting
 	goto_if_eq VAR_LILYCOVE_FAN_CLUB_STATE, 2, LilycoveCity_PokemonTrainerFanClub_EventScript_UpdateFanMemberPositions
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_UpdateFanMemberPositions:: @ 0x08208442
+LilycoveCity_PokemonTrainerFanClub_EventScript_UpdateFanMemberPositions::
 	special TryLoseFansFromPlayTime
 	call LilycoveCity_PokemonTrainerFanClub_EventScript_CheckSetUpTVShow
 	setvar VAR_0x8004, FANCLUB_MEMBER1
@@ -92,18 +90,18 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_UpdateFanMemberPositions:: @ 0x08
 	call_if_eq VAR_RESULT, FALSE, LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember8ToFarTable
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_HideOrShowInterviewer:: @ 0x082084F3
+LilycoveCity_PokemonTrainerFanClub_EventScript_HideOrShowInterviewer::
 	specialvar VAR_RESULT, ShouldHideFanClubInterviewer
 	goto_if_eq VAR_RESULT, TRUE, LilycoveCity_PokemonTrainerFanClub_EventScript_HideInterviewer
 	clearflag FLAG_HIDE_LILYCOVE_FAN_CLUB_INTERVIEWER
 	clearflag FLAG_FAN_CLUB_STRENGTH_SHARED
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_HideInterviewer:: @ 0x0820850A
+LilycoveCity_PokemonTrainerFanClub_EventScript_HideInterviewer::
 	setflag FLAG_HIDE_LILYCOVE_FAN_CLUB_INTERVIEWER
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_CheckSetUpTVShow:: @ 0x0820850E
+LilycoveCity_PokemonTrainerFanClub_EventScript_CheckSetUpTVShow::
 	setvar VAR_0x8005, NUM_TRAINER_FAN_CLUB_MEMBERS
 	setvar VAR_0x8004, FANCLUB_MEMBER1
 	specialvar VAR_RESULT, IsFanClubMemberFanOfPlayer
@@ -132,47 +130,47 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_CheckSetUpTVShow:: @ 0x0820850E
 	goto_if_ge VAR_0x8005, 5, LilycoveCity_PokemonTrainerFanClub_EventScript_TrySetUpTVShow
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_CountNotPlayersFan:: @ 0x082085C7
+LilycoveCity_PokemonTrainerFanClub_EventScript_CountNotPlayersFan::
 	subvar VAR_0x8005, 1
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_TrySetUpTVShow:: @ 0x082085CD
+LilycoveCity_PokemonTrainerFanClub_EventScript_TrySetUpTVShow::
 	special TryPutTrainerFanClubOnAir
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember1ToFarTable:: @ 0x082085D1
+LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember1ToFarTable::
 	setobjectxyperm LOCALID_TRAINER_FAN_CLUB_LASS, 7, 5
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember2ToFarTable:: @ 0x082085D9
+LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember2ToFarTable::
 	setobjectxyperm LOCALID_TRAINER_FAN_CLUB_POKEFAN_M, 3, 4
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember3ToFarTable:: @ 0x082085E1
+LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember3ToFarTable::
 	setobjectxyperm LOCALID_TRAINER_FAN_CLUB_LITTLE_GIRL, 7, 2
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember4ToFarTable:: @ 0x082085E9
+LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember4ToFarTable::
 	setobjectxyperm LOCALID_TRAINER_FAN_CLUB_NINJA_BOY, 5, 5
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember5ToFarTable:: @ 0x082085F1
+LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember5ToFarTable::
 	setobjectxyperm LOCALID_TRAINER_FAN_CLUB_BOY, 5, 2
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember6ToFarTable:: @ 0x082085F9
+LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember6ToFarTable::
 	setobjectxyperm LOCALID_TRAINER_FAN_CLUB_MAN, 8, 4
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember7ToFarTable:: @ 0x08208601
+LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember7ToFarTable::
 	setobjectxyperm LOCALID_TRAINER_FAN_CLUB_WOMAN, 3, 3
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember8ToFarTable:: @ 0x08208609
+LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember8ToFarTable::
 	setobjectxyperm LOCALID_TRAINER_FAN_CLUB_EXPERT_F, 8, 3
 	return
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_SetFanMemberPositionsForFirstFanMeeting:: @ 0x08208611
+LilycoveCity_PokemonTrainerFanClub_EventScript_SetFanMemberPositionsForFirstFanMeeting::
 	call LilycoveCity_PokemonTrainerFanClub_EventScript_CheckSetUpTVShow
 	call LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember2ToFarTable
 	call LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember4ToFarTable
@@ -181,7 +179,7 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_SetFanMemberPositionsForFirstFanM
 	call LilycoveCity_PokemonTrainerFanClub_EventScript_MoveMember8ToFarTable
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_Man:: @ 0x08208630
+LilycoveCity_PokemonTrainerFanClub_EventScript_Man::
 	lock
 	faceplayer
 	setvar VAR_0x8004, FANCLUB_MEMBER6
@@ -195,29 +193,29 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_Man:: @ 0x08208630
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_ManPlayersFan:: @ 0x0820866F
+LilycoveCity_PokemonTrainerFanClub_EventScript_ManPlayersFan::
 	specialvar VAR_RESULT, GetNumFansOfPlayerInTrainerFanClub
 	goto_if_eq VAR_RESULT, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_ManOnlyFan
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YoureOneWeWantToWin, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_ManOnlyFan:: @ 0x08208689
+LilycoveCity_PokemonTrainerFanClub_EventScript_ManOnlyFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_OthersDontKnowYoureTheBest, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_ManOnlyNonFan:: @ 0x08208693
+LilycoveCity_PokemonTrainerFanClub_EventScript_ManOnlyNonFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsBestNoOneWantsToListen, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_ManPlayerNotChampion:: @ 0x0820869D
+LilycoveCity_PokemonTrainerFanClub_EventScript_ManPlayerNotChampion::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_HearingAboutToughNewTrainer, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_Lass:: @ 0x082086A7
+LilycoveCity_PokemonTrainerFanClub_EventScript_Lass::
 	lock
 	faceplayer
 	setvar VAR_0x8004, FANCLUB_MEMBER1
@@ -231,29 +229,29 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_Lass:: @ 0x082086A7
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_LassPlayersFan:: @ 0x082086E6
+LilycoveCity_PokemonTrainerFanClub_EventScript_LassPlayersFan::
 	specialvar VAR_RESULT, GetNumFansOfPlayerInTrainerFanClub
 	goto_if_eq VAR_RESULT, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_LassOnlyFan
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_ImPullingForYou, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_LassOnlyFan:: @ 0x08208700
+LilycoveCity_PokemonTrainerFanClub_EventScript_LassOnlyFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_BrawlyNoImYourFan, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_LassOnlyNonFan:: @ 0x0820870A
+LilycoveCity_PokemonTrainerFanClub_EventScript_LassOnlyNonFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_NobodyUnderstandsBrawly, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_LassPlayerNotChampion:: @ 0x08208714
+LilycoveCity_PokemonTrainerFanClub_EventScript_LassPlayerNotChampion::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_MyFavoriteTrainerIsBrawly, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanM:: @ 0x0820871E
+LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanM::
 	lock
 	faceplayer
 	setvar VAR_0x8004, FANCLUB_MEMBER2
@@ -267,29 +265,29 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanM:: @ 0x0820871E
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanMPlayersFan:: @ 0x0820875D
+LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanMPlayersFan::
 	specialvar VAR_RESULT, GetNumFansOfPlayerInTrainerFanClub
 	goto_if_eq VAR_RESULT, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanMOnlyFan
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YouveSurpassedYourFather, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanMOnlyFan:: @ 0x08208777
+LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanMOnlyFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YourFatherNeverGaveUpSoKeepOnBattling, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanMOnlyNonFan:: @ 0x08208781
+LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanMOnlyNonFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YouAndNormanAreDifferent, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanMPlayerNotChampion:: @ 0x0820878B
+LilycoveCity_PokemonTrainerFanClub_EventScript_PokefanMPlayerNotChampion::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_WeDiscussStrongestTrainers, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirl:: @ 0x08208795
+LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirl::
 	lock
 	faceplayer
 	setvar VAR_0x8004, FANCLUB_MEMBER3
@@ -303,29 +301,29 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirl:: @ 0x08208795
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirlPlayersFan:: @ 0x082087D4
+LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirlPlayersFan::
 	specialvar VAR_RESULT, GetNumFansOfPlayerInTrainerFanClub
 	goto_if_eq VAR_RESULT, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirlOnlyFan
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_OhWoweeItsPlayer, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirlOnlyFan:: @ 0x082087EE
+LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirlOnlyFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_AlwaysCheerForYou, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirlOnlyNonFan:: @ 0x082087F8
+LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirlOnlyNonFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsReallyCoolItsJustMe, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirlPlayerNotChampion:: @ 0x08208802
+LilycoveCity_PokemonTrainerFanClub_EventScript_LittleGirlPlayerNotChampion::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_WishThereWasTrainerLikeThat, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoy:: @ 0x0820880C
+LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoy::
 	lock
 	faceplayer
 	setvar VAR_0x8004, FANCLUB_MEMBER4
@@ -338,24 +336,24 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoy:: @ 0x0820880C
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoyPlayersFan:: @ 0x08208840
+LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoyPlayersFan::
 	specialvar VAR_RESULT, GetNumFansOfPlayerInTrainerFanClub
 	goto_if_eq VAR_RESULT, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoyOnlyFan
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_WantToBeStrongLikeYou, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoyOnlyFan:: @ 0x0820885A
+LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoyOnlyFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_OnlyOneWhoCheersForYou, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoyOnlyNonFan:: @ 0x08208864
+LilycoveCity_PokemonTrainerFanClub_EventScript_NinjaBoyOnlyNonFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_NeverGoingToStopBeingTrainersFan, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_Boy:: @ 0x0820886E
+LilycoveCity_PokemonTrainerFanClub_EventScript_Boy::
 	lock
 	faceplayer
 	setvar VAR_0x8004, FANCLUB_MEMBER5
@@ -368,24 +366,24 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_Boy:: @ 0x0820886E
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_BoyPlayersFan:: @ 0x082088A2
+LilycoveCity_PokemonTrainerFanClub_EventScript_BoyPlayersFan::
 	specialvar VAR_RESULT, GetNumFansOfPlayerInTrainerFanClub
 	goto_if_eq VAR_RESULT, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_BoyOnlyFan
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YoureAmazingAfterAll, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_BoyOnlyFan:: @ 0x082088BC
+LilycoveCity_PokemonTrainerFanClub_EventScript_BoyOnlyFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_ImInYourCorner, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_BoyOnlyNonFan:: @ 0x082088C6
+LilycoveCity_PokemonTrainerFanClub_EventScript_BoyOnlyNonFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YoureMaybeStrongerThanTrainer, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_Woman:: @ 0x082088D0
+LilycoveCity_PokemonTrainerFanClub_EventScript_Woman::
 	lock
 	faceplayer
 	setvar VAR_0x8004, FANCLUB_MEMBER7
@@ -398,24 +396,24 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_Woman:: @ 0x082088D0
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_WomanPlayersFan:: @ 0x08208904
+LilycoveCity_PokemonTrainerFanClub_EventScript_WomanPlayersFan::
 	specialvar VAR_RESULT, GetNumFansOfPlayerInTrainerFanClub
 	goto_if_eq VAR_RESULT, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_WomanOnlyFan
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YouChangedMyMind, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_WomanOnlyFan:: @ 0x0820891E
+LilycoveCity_PokemonTrainerFanClub_EventScript_WomanOnlyFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YouBattleAttractivelyInToughSituation, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_WomanOnlyNonFan:: @ 0x08208928
+LilycoveCity_PokemonTrainerFanClub_EventScript_WomanOnlyNonFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_NoOneCanKnockYouButTrainerStronger, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertF:: @ 0x08208932
+LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertF::
 	lock
 	faceplayer
 	setvar VAR_0x8004, FANCLUB_MEMBER8
@@ -428,31 +426,31 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertF:: @ 0x08208932
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertFPlayersFan:: @ 0x08208966
+LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertFPlayersFan::
 	specialvar VAR_RESULT, GetNumFansOfPlayerInTrainerFanClub
 	goto_if_eq VAR_RESULT, 1, LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertFOnlyFan
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YouImpressive, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertFOnlyFan:: @ 0x08208980
+LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertFOnlyFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_OnlyIRecognizeYourTrueWorth, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertFOnlyNonFan:: @ 0x0820898A
+LilycoveCity_PokemonTrainerFanClub_EventScript_ExpertFOnlyNonFan::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YourePowerfulButNotTrueStrength, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_Interviewer:: @ 0x08208994
+LilycoveCity_PokemonTrainerFanClub_EventScript_Interviewer::
 	lock
 	faceplayer
 	goto_if_set FLAG_FAN_CLUB_STRENGTH_SHARED, LilycoveCity_PokemonTrainerFanClub_EventScript_AlreadyInterviewed
 	goto_if_unset FLAG_FAN_CLUB_STRENGTH_SHARED, LilycoveCity_PokemonTrainerFanClub_EventScript_Interview
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_Interview:: @ 0x082089A9
+LilycoveCity_PokemonTrainerFanClub_EventScript_Interview::
 	setvar VAR_0x8005, TVSHOW_FAN_CLUB_SPECIAL
 	special InterviewBefore
 	goto_if_eq VAR_RESULT, TRUE, LilycoveCity_PokemonTrainerFanClub_EventScript_AlreadyInterviewed2
@@ -469,12 +467,12 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_Interview:: @ 0x082089A9
 	goto_if_eq VAR_RESULT, 0, LilycoveCity_PokemonTrainerFanClub_EventScript_CancelGiveOpinion
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_SubmitOpinion:: @ 0x082089F9
+LilycoveCity_PokemonTrainerFanClub_EventScript_SubmitOpinion::
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_ThatsWhatYouThink, MSGBOX_DEFAULT
 	goto LilycoveCity_PokemonTrainerFanClub_EventScript_RateTrainer
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_CancelGiveOpinion:: @ 0x08208A07
+LilycoveCity_PokemonTrainerFanClub_EventScript_CancelGiveOpinion::
 	setvar VAR_0x8004, FANCLUB_MEMBER1
 	special BufferFanClubTrainerName
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_HaveYouForgottenTrainer, MSGBOX_YESNO
@@ -482,7 +480,7 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_CancelGiveOpinion:: @ 0x08208A07
 	goto_if_eq VAR_RESULT, NO, LilycoveCity_PokemonTrainerFanClub_EventScript_AskForOpinion
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_AskForOpinion:: @ 0x08208A2E
+LilycoveCity_PokemonTrainerFanClub_EventScript_AskForOpinion::
 	setvar VAR_0x8004, FANCLUB_MEMBER1
 	special BufferFanClubTrainerName
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_WhatsYourOpinionOfTrainer2, MSGBOX_DEFAULT
@@ -495,7 +493,7 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_AskForOpinion:: @ 0x08208A2E
 	goto_if_eq VAR_RESULT, 0, LilycoveCity_PokemonTrainerFanClub_EventScript_CancelGiveOpinion
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_RateTrainer:: @ 0x08208A66
+LilycoveCity_PokemonTrainerFanClub_EventScript_RateTrainer::
 	setvar VAR_0x8004, FANCLUB_MEMBER1
 	special BufferFanClubTrainerName
 	message LilycoveCity_PokemonTrainerFanClub_Text_HowStrongRateTrainer
@@ -514,7 +512,7 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_RateTrainer:: @ 0x08208A66
 	goto LilycoveCity_PokemonTrainerFanClub_EventScript_CompleteInterview
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_CancelRateTrainer:: @ 0x08208AB8
+LilycoveCity_PokemonTrainerFanClub_EventScript_CancelRateTrainer::
 	setvar VAR_0x8004, FANCLUB_MEMBER1
 	special BufferFanClubTrainerName
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_HaveYouForgottenTrainer2, MSGBOX_YESNO
@@ -522,14 +520,14 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_CancelRateTrainer:: @ 0x08208AB8
 	goto_if_eq VAR_RESULT, NO, LilycoveCity_PokemonTrainerFanClub_EventScript_RateTrainer
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_ForgetTrainer:: @ 0x08208ADF
+LilycoveCity_PokemonTrainerFanClub_EventScript_ForgetTrainer::
 	setvar VAR_0x8004, FANCLUB_MEMBER1
 	special BufferFanClubTrainerName
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_YouShouldMeetTrainer, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_CompleteInterview:: @ 0x08208AF1
+LilycoveCity_PokemonTrainerFanClub_EventScript_CompleteInterview::
 	setvar VAR_0x8004, FANCLUB_MEMBER1
 	special BufferFanClubTrainerName
 	msgbox LilycoveCity_PokemonTrainerFanClub_Text_ThankYouIllShareThisInfo, MSGBOX_DEFAULT
@@ -537,21 +535,21 @@ LilycoveCity_PokemonTrainerFanClub_EventScript_CompleteInterview:: @ 0x08208AF1
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_AlreadyInterviewed:: @ 0x08208B06
+LilycoveCity_PokemonTrainerFanClub_EventScript_AlreadyInterviewed::
 	setvar VAR_0x8004, FANCLUB_MEMBER1
 	special BufferFanClubTrainerName
 	msgbox LilycoveCity_PokemonTrainerFanClub_HopeYouCatchTVSpecial, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_PokemonTrainerFanClub_EventScript_AlreadyInterviewed2:: @ 0x08208B18
+LilycoveCity_PokemonTrainerFanClub_EventScript_AlreadyInterviewed2::
 	end
 
-LilycoveCity_PokemonTrainerFanClub_Text_OhWowItsPlayer: @ 0x08208B19
+LilycoveCity_PokemonTrainerFanClub_Text_OhWowItsPlayer:
 	.string "あ！\n"
 	.string "{PLAYER}だ！！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_HeardAboutYouImYourFan: @ 0x08208B22
+LilycoveCity_PokemonTrainerFanClub_Text_HeardAboutYouImYourFan:
 	.string "きいたよ！\n"
 	.string "きみ　つよいんだってな\p"
 	.string "ここでは　みんな\n"
@@ -568,42 +566,42 @@ LilycoveCity_PokemonTrainerFanClub_Text_HeardAboutYouImYourFan: @ 0x08208B22
 	.string "じゃあ　きたい　してるよ！\n"
 	.string "{PLAYER}！！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YoureOneWeWantToWin: @ 0x08208BEC
+LilycoveCity_PokemonTrainerFanClub_Text_YoureOneWeWantToWin:
 	.string "おう　{PLAYER}！！\n"
 	.string "おうえん　してるぞ！！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_OthersDontKnowYoureTheBest: @ 0x08208C00
+LilycoveCity_PokemonTrainerFanClub_Text_OthersDontKnowYoureTheBest:
 	.string "あいつらは　しらないんだ\n"
 	.string "きみが　いちばん　すごいって　ことをさ！\p"
 	.string "そうだろ　{PLAYER}！\n"
 	.string "こんじょう　みせてくれ！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_TrainersPowerIsOutOfTheOrdinary: @ 0x08208C38
+LilycoveCity_PokemonTrainerFanClub_Text_TrainersPowerIsOutOfTheOrdinary:
 	.string "きみには　わるいけど　いま　いちばん\n"
 	.string "ちゅうもくの　トレーナーは\l"
 	.string "まちがいなく　{STR_VAR_1}　だね！\p"
 	.string "あの　つよさは\n"
 	.string "だたものじゃ　ないよ$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsBestNoOneWantsToListen: @ 0x08208C7A
+LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsBestNoOneWantsToListen:
 	.string "くそー　いまは　{STR_VAR_1}が\n"
 	.string "いちばん　つよいって　いってるのに\p"
 	.string "だれも　きいて　くれない⋯⋯$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_HearingAboutToughNewTrainer: @ 0x08208CA7
+LilycoveCity_PokemonTrainerFanClub_Text_HearingAboutToughNewTrainer:
 	.string "さいきん　つぎつぎと　ジムリーダーを\n"
 	.string "たおしている　っていう\p"
 	.string "つよい　トレーナーが\n"
 	.string "あらわれた　らしいんだ\p"
 	.string "きみ　しらないかい？$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_ImPullingForYou: @ 0x08208CE8
+LilycoveCity_PokemonTrainerFanClub_Text_ImPullingForYou:
 	.string "あ！\n"
 	.string "{PLAYER}！！\p"
 	.string "がんばってね\n"
 	.string "おうえん　してるから！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_BrawlyNoImYourFan: @ 0x08208D03
+LilycoveCity_PokemonTrainerFanClub_Text_BrawlyNoImYourFan:
 	.string "トウキさま⋯⋯\p"
 	.string "あ！\n"
 	.string "ちがう　ちがう！\p"
@@ -612,30 +610,30 @@ LilycoveCity_PokemonTrainerFanClub_Text_BrawlyNoImYourFan: @ 0x08208D03
 	.string "だから　あたしの　ために\n"
 	.string "がんばってよ！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_ICantHelpLikingBrawly: @ 0x08208D47
+LilycoveCity_PokemonTrainerFanClub_Text_ICantHelpLikingBrawly:
 	.string "やっぱり　わたしは　トウキさま　しか\n"
 	.string "すきに　なれないのよねー$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_NobodyUnderstandsBrawly: @ 0x08208D67
+LilycoveCity_PokemonTrainerFanClub_Text_NobodyUnderstandsBrawly:
 	.string "だれも　トウキさまの\n"
 	.string "みりょくを　わかって　くれないの⋯⋯\p"
 	.string "いいわ！\p"
 	.string "わたし　ひとりでも　トウキさまの　ことを\n"
 	.string "おうえん　しつづけるから！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_MyFavoriteTrainerIsBrawly: @ 0x08208DAD
+LilycoveCity_PokemonTrainerFanClub_Text_MyFavoriteTrainerIsBrawly:
 	.string "わたしの　いちばん　すきな\n"
 	.string "トレーナーは　なんと　いっても\p"
 	.string "ムロの　ジムリーダー\n"
 	.string "トウキさまよ！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YouveSurpassedYourFather: @ 0x08208DDE
+LilycoveCity_PokemonTrainerFanClub_Text_YouveSurpassedYourFather:
 	.string "きみは　ついに　あらゆる　めんで\n"
 	.string "きみの　おとうさんを　こえたな！\p"
 	.string "この　わしが　いって　いるんだから\n"
 	.string "まちがいない！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YourFatherNeverGaveUpSoKeepOnBattling: @ 0x08208E1A
+LilycoveCity_PokemonTrainerFanClub_Text_YourFatherNeverGaveUpSoKeepOnBattling:
 	.string "きみの　おとうさんは　ピンチに　なっても\n"
 	.string "あきらめずに　たたかって　いたよ⋯⋯\p"
 	.string "わしは　しっているよ\p"
@@ -643,7 +641,7 @@ LilycoveCity_PokemonTrainerFanClub_Text_YourFatherNeverGaveUpSoKeepOnBattling: @
 	.string "あきらめない　という　ことを！\l"
 	.string "だから　がんばってくれ！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_LongWayToGoComparedToNorman: @ 0x08208E7C
+LilycoveCity_PokemonTrainerFanClub_Text_LongWayToGoComparedToNorman:
 	.string "きみより　センリさんの　ほうが\n"
 	.string "もっと　つよくて　かっこよく\l"
 	.string "みごたえの　ある　たたかいを　していたぞ！\p"
@@ -652,7 +650,7 @@ LilycoveCity_PokemonTrainerFanClub_Text_LongWayToGoComparedToNorman: @ 0x08208E7
 	.string "きみの　おとうさんに　くらべたら\n"
 	.string "まだまだ　だな$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YouAndNormanAreDifferent: @ 0x08208EE0
+LilycoveCity_PokemonTrainerFanClub_Text_YouAndNormanAreDifferent:
 	.string "きみも　センリさんと　おなじ　ふんいき\n"
 	.string "というか　はくりょくが　でてきたね\p"
 	.string "しかし　センリさん　とは　けっていてきに\n"
@@ -660,7 +658,7 @@ LilycoveCity_PokemonTrainerFanClub_Text_YouAndNormanAreDifferent: @ 0x08208EE0
 	.string "⋯⋯それは　わたしからは　いえない\n"
 	.string "じぶんで　さがして　みるんだな$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_WeDiscussStrongestTrainers: @ 0x08208F49
+LilycoveCity_PokemonTrainerFanClub_Text_WeDiscussStrongestTrainers:
 	.string "ここにいる　みんなは\n"
 	.string "ポケモンしょうぶが　だいすきでね\p"
 	.string "だれが　いちばん　つよい　トレーナーか\n"
@@ -668,13 +666,13 @@ LilycoveCity_PokemonTrainerFanClub_Text_WeDiscussStrongestTrainers: @ 0x08208F49
 	.string "きみも　ゆうめいに　なれば\n"
 	.string "みんな　ファンに　なるかもな！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_OhWoweeItsPlayer: @ 0x08208FA5
+LilycoveCity_PokemonTrainerFanClub_Text_OhWoweeItsPlayer:
 	.string "うわー！　{PLAYER}だー\n"
 	.string "ほんもの　だー\p"
 	.string "あくしゅ　してー\n"
 	.string "あくしゅ！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_AlwaysCheerForYou: @ 0x08208FC6
+LilycoveCity_PokemonTrainerFanClub_Text_AlwaysCheerForYou:
 	.string "⋯⋯わたし　いつまでも　{PLAYER}の　こと\n"
 	.string "おうえん　する　からね！\p"
 	.string "わたし　もう　{PLAYER}の　まける\n"
@@ -682,18 +680,18 @@ LilycoveCity_PokemonTrainerFanClub_Text_AlwaysCheerForYou: @ 0x08208FC6
 	.string "{PLAYER}　ほんとは\n"
 	.string "つよいんだ　もんね！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_EveryoneThinksTrainerIsCool: @ 0x08209015
+LilycoveCity_PokemonTrainerFanClub_Text_EveryoneThinksTrainerIsCool:
 	.string "{STR_VAR_1}さん　って　かっこいい⋯⋯\p"
 	.string "ねえ　みんなも\n"
 	.string "そう　おもうでしょー？$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsReallyCoolItsJustMe: @ 0x08209039
+LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsReallyCoolItsJustMe:
 	.string "{STR_VAR_1}さん　って　ほんとうに\n"
 	.string "かっこいい　よねぇ⋯⋯\p"
 	.string "わたし　ひとりに　なっても\n"
 	.string "ずうっと　おうえん　するんだー！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_WishThereWasTrainerLikeThat: @ 0x08209072
+LilycoveCity_PokemonTrainerFanClub_Text_WishThereWasTrainerLikeThat:
 	.string "わたしのね\n"
 	.string "すきな　トレーナーは\p"
 	.string "かっこよくて\p"
@@ -701,13 +699,13 @@ LilycoveCity_PokemonTrainerFanClub_Text_WishThereWasTrainerLikeThat: @ 0x0820907
 	.string "それでいて　やさしい\p"
 	.string "そんな　トレーナーが　いいなぁ⋯⋯$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_WantToBeStrongLikeYou: @ 0x082090AC
+LilycoveCity_PokemonTrainerFanClub_Text_WantToBeStrongLikeYou:
 	.string "あ！　{PLAYER}だー！\n"
 	.string "すげー！\p"
 	.string "ぼくも　おおきく　なったら\n"
 	.string "{PLAYER}　みたいに　つよく　なりたいよ！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_OnlyOneWhoCheersForYou: @ 0x082090DB
+LilycoveCity_PokemonTrainerFanClub_Text_OnlyOneWhoCheersForYou:
 	.string "⋯⋯\n"
 	.string "ぼく　ひとりに　なったって\p"
 	.string "ずっと　{PLAYER}の　ことを\n"
@@ -715,11 +713,11 @@ LilycoveCity_PokemonTrainerFanClub_Text_OnlyOneWhoCheersForYou: @ 0x082090DB
 	.string "だって　{PLAYER}の　こと\n"
 	.string "しんじてるもん！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsWickedlyCool: @ 0x08209116
+LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsWickedlyCool:
 	.string "{STR_VAR_1}って　かっこいいよねー\n"
 	.string "ぼく　あくしゅ　してほしいなー$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_NeverGoingToStopBeingTrainersFan: @ 0x08209134
+LilycoveCity_PokemonTrainerFanClub_Text_NeverGoingToStopBeingTrainersFan:
 	.string "⋯⋯\n"
 	.string "ぼく　ひとりに　なったって\p"
 	.string "ぜったい　{STR_VAR_1}の　ファンを\n"
@@ -727,21 +725,21 @@ LilycoveCity_PokemonTrainerFanClub_Text_NeverGoingToStopBeingTrainersFan: @ 0x08
 	.string "だって　ぼく　きいたんだもん\n"
 	.string "{STR_VAR_1}は　ぜったいに　まけないって$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YoureAmazingAfterAll: @ 0x0820917D
+LilycoveCity_PokemonTrainerFanClub_Text_YoureAmazingAfterAll:
 	.string "{PLAYER}！\n"
 	.string "やっぱり　すごいよ　きみは！\p"
 	.string "ぼくは　きみを　はじめて　みたときから\n"
 	.string "すごい　やつだって　おもってたよ！\l"
 	.string "やはり　ぼくのめは　たしかな　ようだね！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_ImInYourCorner: @ 0x082091CB
+LilycoveCity_PokemonTrainerFanClub_Text_ImInYourCorner:
 	.string "まあ　ほかの　やつの\n"
 	.string "ことなんて　きにするなよ\l"
 	.string "ぼくが　ついて　いるんだ！\p"
 	.string "きみは　しんぱい　しないで　いつもどおり\n"
 	.string "たたかって　いれば　いいんだよ$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_ThinkTrainerIsNumberOne: @ 0x08209216
+LilycoveCity_PokemonTrainerFanClub_Text_ThinkTrainerIsNumberOne:
 	.string "きみも　なかなか\n"
 	.string "いい　トレーナーだと　おもうけど\p"
 	.string "いまは　やっぱり　{STR_VAR_1}が\n"
@@ -749,7 +747,7 @@ LilycoveCity_PokemonTrainerFanClub_Text_ThinkTrainerIsNumberOne: @ 0x08209216
 	.string "まあ　ぼくが　おもっている　だけだから\n"
 	.string "あまり　きにしなくて　いいよ$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YoureMaybeStrongerThanTrainer: @ 0x0820926D
+LilycoveCity_PokemonTrainerFanClub_Text_YoureMaybeStrongerThanTrainer:
 	.string "きみは　ほんとうに　つよいな⋯⋯\n"
 	.string "{STR_VAR_1}　より　つよいかも　しれない\p"
 	.string "でも　{STR_VAR_1}　には\n"
@@ -758,25 +756,25 @@ LilycoveCity_PokemonTrainerFanClub_Text_YoureMaybeStrongerThanTrainer: @ 0x08209
 	.string "おうえん　しなきゃ\l"
 	.string "だれが　おうえん　するんだ！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YouChangedMyMind: @ 0x082092CA
+LilycoveCity_PokemonTrainerFanClub_Text_YouChangedMyMind:
 	.string "みなおしたわ！\n"
 	.string "あなたって　ほんとうに　つよいのね！\p"
 	.string "どうしたら　そんなに　つよく　なれるのか\n"
 	.string "おしえて　もらいたいわ$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YouBattleAttractivelyInToughSituation: @ 0x08209306
+LilycoveCity_PokemonTrainerFanClub_Text_YouBattleAttractivelyInToughSituation:
 	.string "あなたって　ピンチに　なれば　なるほど\n"
 	.string "みりょくてきな　たたかいを　するのよね\l"
 	.string "つぎの　たいせんが　たのしみだわ！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsStandout: @ 0x08209340
+LilycoveCity_PokemonTrainerFanClub_Text_TrainerIsStandout:
 	.string "さいきんの　トレーナーは\n"
 	.string "やっぱり　{STR_VAR_1}よね！\l"
 	.string "あの　つよさは　ただもの　じゃないわ\p"
 	.string "あなたも　いいせん　いってるけど\n"
 	.string "{STR_VAR_1}に　くらべたら　まだまだねー$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_NoOneCanKnockYouButTrainerStronger: @ 0x0820938D
+LilycoveCity_PokemonTrainerFanClub_Text_NoOneCanKnockYouButTrainerStronger:
 	.string "あなたって　ほんとうに\n"
 	.string "にんき　ものよね⋯⋯\p"
 	.string "つよいし　ポケモンにも　やさしいし\n"
@@ -786,24 +784,24 @@ LilycoveCity_PokemonTrainerFanClub_Text_NoOneCanKnockYouButTrainerStronger: @ 0x
 	.string "{STR_VAR_1}の　ほうが　ぜったいに\n"
 	.string "つよいに　きまってるん　だから！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YouImpressive: @ 0x082093F5
+LilycoveCity_PokemonTrainerFanClub_Text_YouImpressive:
 	.string "おぬし⋯⋯\p"
 	.string "やるな！$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_OnlyIRecognizeYourTrueWorth: @ 0x08209400
+LilycoveCity_PokemonTrainerFanClub_Text_OnlyIRecognizeYourTrueWorth:
 	.string "おぬしの　しんの　ちからは\n"
 	.string "この　わしだけが　しっていれば　よいのじゃ\p"
 	.string "みなには　その　ひめられた　ちから\n"
 	.string "わかるまい⋯⋯$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_HaventRealizedPotential: @ 0x0820943E
+LilycoveCity_PokemonTrainerFanClub_Text_HaventRealizedPotential:
 	.string "うむ　おぬし　なかなかの\n"
 	.string "めを　しておるな\p"
 	.string "じゃが！\p"
 	.string "⋯⋯うーむ\n"
 	.string "まだまだの　ようじゃな$"
 
-LilycoveCity_PokemonTrainerFanClub_Text_YourePowerfulButNotTrueStrength: @ 0x0820946B
+LilycoveCity_PokemonTrainerFanClub_Text_YourePowerfulButNotTrueStrength:
 	.string "たしかに　おぬしは\n"
 	.string "とてつもなく　つよいかも　しれない\p"
 	.string "じゃが！\n"

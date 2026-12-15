@@ -1,13 +1,11 @@
-@ LilycoveCity_DepartmentStore_1F scripts (JP map g13 m16 @ 0x0820A5AF)
-
 LilycoveCity_DepartmentStore_1F_MapScripts::
 	.byte 0
 
-LilycoveCity_DepartmentStore_1F_EventScript_Greeter:: @ 0x0820A5B0
+LilycoveCity_DepartmentStore_1F_EventScript_Greeter::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_WelcomeToDeptStore, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_LotteryClerk:: @ 0x0820A5B9
+LilycoveCity_DepartmentStore_1F_EventScript_LotteryClerk::
 	lock
 	faceplayer
 	dotimebasedevents
@@ -45,62 +43,62 @@ LilycoveCity_DepartmentStore_1F_EventScript_LotteryClerk:: @ 0x0820A5B9
 	goto LilycoveCity_DepartmentStore_1F_EventScript_PleaseVisitAgain2
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_TicketMatchPartyMon:: @ 0x0820A698
+LilycoveCity_DepartmentStore_1F_EventScript_TicketMatchPartyMon::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_TicketMatchesPartyMon, MSGBOX_DEFAULT
 	return
 
-LilycoveCity_DepartmentStore_1F_EventScript_TicketMatchPCMon:: @ 0x0820A6A1
+LilycoveCity_DepartmentStore_1F_EventScript_TicketMatchPCMon::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_TicketMatchesPCMon, MSGBOX_DEFAULT
 	return
 
-LilycoveCity_DepartmentStore_1F_EventScript_ComeBackTomorrow:: @ 0x0820A6AA
+LilycoveCity_DepartmentStore_1F_EventScript_ComeBackTomorrow::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_ComeBackTomorrow, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_PleaseVisitAgain:: @ 0x0820A6B4
+LilycoveCity_DepartmentStore_1F_EventScript_PleaseVisitAgain::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_PleaseVisitAgain, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_NoMatch:: @ 0x0820A6BE
+LilycoveCity_DepartmentStore_1F_EventScript_NoMatch::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_NoNumbersMatched, MSGBOX_DEFAULT
 	goto LilycoveCity_DepartmentStore_1F_EventScript_PleaseVisitAgain2
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_PleaseVisitAgain2:: @ 0x0820A6CC
+LilycoveCity_DepartmentStore_1F_EventScript_PleaseVisitAgain2::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_PleaseVisitAgain2, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_TwoDigitMatch:: @ 0x0820A6D6
+LilycoveCity_DepartmentStore_1F_EventScript_TwoDigitMatch::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_TwoDigitsMatched, MSGBOX_DEFAULT
 	return
 
-LilycoveCity_DepartmentStore_1F_EventScript_ThreeDigitMatch:: @ 0x0820A6DF
+LilycoveCity_DepartmentStore_1F_EventScript_ThreeDigitMatch::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_ThreeDigitsMatched, MSGBOX_DEFAULT
 	return
 
-LilycoveCity_DepartmentStore_1F_EventScript_FourDigitMatch:: @ 0x0820A6E8
+LilycoveCity_DepartmentStore_1F_EventScript_FourDigitMatch::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_FourDigitsMatched, MSGBOX_DEFAULT
 	return
 
-LilycoveCity_DepartmentStore_1F_EventScript_FullMatch:: @ 0x0820A6F1
+LilycoveCity_DepartmentStore_1F_EventScript_FullMatch::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_AllFiveDigitsMatched, MSGBOX_DEFAULT
 	return
 
-LilycoveCity_DepartmentStore_1F_EventScript_RecordPrizeNoRoom:: @ 0x0820A6FA
+LilycoveCity_DepartmentStore_1F_EventScript_RecordPrizeNoRoom::
 	copyvar VAR_POKELOT_PRIZE_PLACE, VAR_0x8004
 	copyvar VAR_POKELOT_PRIZE_ITEM, VAR_0x8005
 	goto LilycoveCity_DepartmentStore_1F_EventScript_NoRoomForPrize
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_NoRoomForPrize:: @ 0x0820A70A
+LilycoveCity_DepartmentStore_1F_EventScript_NoRoomForPrize::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_NoRoomForThis, MSGBOX_DEFAULT
 	release
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_GivePrizeFromEarlier:: @ 0x0820A714
+LilycoveCity_DepartmentStore_1F_EventScript_GivePrizeFromEarlier::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_PrizeWeveBeenHolding, MSGBOX_DEFAULT
 	giveitem VAR_POKELOT_PRIZE_ITEM
 	goto_if_eq VAR_RESULT, FALSE, LilycoveCity_DepartmentStore_1F_EventScript_NoRoomForPrize
@@ -112,19 +110,19 @@ LilycoveCity_DepartmentStore_1F_EventScript_GivePrizeFromEarlier:: @ 0x0820A714
 	release
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_PokefanF:: @ 0x0820A74C
+LilycoveCity_DepartmentStore_1F_EventScript_PokefanF::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_IBuyAllSortsOfThings, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_LittleGirl:: @ 0x0820A755
+LilycoveCity_DepartmentStore_1F_EventScript_LittleGirl::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_MomBuyingMeFurniture, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_PokefanM:: @ 0x0820A75E
+LilycoveCity_DepartmentStore_1F_EventScript_PokefanM::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_BuyingSomethingForAzumarill, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_Azumarill:: @ 0x0820A767
+LilycoveCity_DepartmentStore_1F_EventScript_Azumarill::
 	lock
 	faceplayer
 	waitse
@@ -134,30 +132,30 @@ LilycoveCity_DepartmentStore_1F_EventScript_Azumarill:: @ 0x0820A767
 	release
 	end
 
-LilycoveCity_DepartmentStore_1F_EventScript_FloorNamesSign:: @ 0x0820A77A
+LilycoveCity_DepartmentStore_1F_EventScript_FloorNamesSign::
 	msgbox LilycoveCity_DepartmentStore_1F_Text_FloorNamesSign, MSGBOX_SIGN
 	end
 
-LilycoveCity_DepartmentStore_1F_Text_WelcomeToDeptStore: @ 0x0820A783
+LilycoveCity_DepartmentStore_1F_Text_WelcomeToDeptStore:
 	.string "いらっしゃいませ！\n"
 	.string "ミナモ　デパート　です$"
 
-LilycoveCity_DepartmentStore_1F_Text_IBuyAllSortsOfThings: @ 0x0820A799
+LilycoveCity_DepartmentStore_1F_Text_IBuyAllSortsOfThings:
 	.string "デパートに　くると　たのしくなって\n"
 	.string "いろんな　ものを　かっちゃうのよ$"
 
-LilycoveCity_DepartmentStore_1F_Text_MomBuyingMeFurniture: @ 0x0820A7BC
+LilycoveCity_DepartmentStore_1F_Text_MomBuyingMeFurniture:
 	.string "きょうは　すてきな　かぐを\n"
 	.string "おかあさんに　かって　もらうの$"
 
-LilycoveCity_DepartmentStore_1F_Text_BuyingSomethingForAzumarill: @ 0x0820A7DA
+LilycoveCity_DepartmentStore_1F_Text_BuyingSomethingForAzumarill:
 	.string "コンテストで　ゆうしょうした　ごほうびに\n"
 	.string "マリルリに　なにか　かって　あげるんだよ！$"
 
-LilycoveCity_DepartmentStore_1F_Text_Azumarill: @ 0x0820A805
+LilycoveCity_DepartmentStore_1F_Text_Azumarill:
 	.string "マリルリ“まりりるぅー！$"
 
-LilycoveCity_DepartmentStore_1F_Text_FloorNamesSign: @ 0x0820A812
+LilycoveCity_DepartmentStore_1F_Text_FloorNamesSign:
 	.string "1かい　⋯⋯　サービス　カウンター\n"
 	.string "　　　　　　　ちゅうせん　かいじょう\p"
 	.string "2かい　⋯⋯　トレーナーズ　ゾーン\p"
@@ -166,7 +164,7 @@ LilycoveCity_DepartmentStore_1F_Text_FloorNamesSign: @ 0x0820A812
 	.string "5かい　⋯⋯　ぬいぐるみ　フロアー\p"
 	.string "おくじょう　⋯⋯　いこいの　ひろば$"
 
-LilycoveCity_DepartmentStore_1F_Text_WirelessCommIsFun: @ 0x0820A891
+LilycoveCity_DepartmentStore_1F_Text_WirelessCommIsFun:
 	.string "むせん　つうしん　って\n"
 	.string "たのしい　よね！\p"
 	.string "いままで　できなかった　ことが\n"
@@ -176,6 +174,6 @@ LilycoveCity_DepartmentStore_1F_Text_WirelessCommIsFun: @ 0x0820A891
 	.string "なんだか　とっても\n"
 	.string "わくわく　しちゃう！$"
 
-LilycoveCity_DepartmentStore_1F_Text_SpreadWordAboutWirelessComm: @ 0x0820A8FE
+LilycoveCity_DepartmentStore_1F_Text_SpreadWordAboutWirelessComm:
 	.string "むせん　つうしんの　たのしさを\n"
 	.string "たくさんの　ひとに　つたえたいなー$"

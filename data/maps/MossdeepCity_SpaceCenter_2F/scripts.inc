@@ -1,16 +1,14 @@
-@ MossdeepCity_SpaceCenter_2F scripts (JP map g14 m10 @ 0x0820D682)
-
 MossdeepCity_SpaceCenter_2F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, MossdeepCity_SpaceCenter_2F_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, MossdeepCity_SpaceCenter_2F_OnFrame
 	.byte 0
 
-MossdeepCity_SpaceCenter_2F_OnTransition:: @ 0x0820D68D
+MossdeepCity_SpaceCenter_2F_OnTransition:
 	call_if_eq VAR_MOSSDEEP_CITY_STATE, 2, MossdeepCity_SpaceCenter_2F_EventScript_MoveCivilians
 	call_if_eq VAR_MOSSDEEP_SPACE_CENTER_STATE, 2, MossdeepCity_SpaceCenter_2F_EventScript_MoveDefeatedGrunts
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_MoveCivilians:: @ 0x0820D6A4
+MossdeepCity_SpaceCenter_2F_EventScript_MoveCivilians::
 	clearflag FLAG_INTERACTED_WITH_STEVEN_SPACE_CENTER
 	setobjectxyperm LOCALID_SPACE_CENTER_2F_SCIENTIST, 5, 3
 	setobjectmovementtype LOCALID_SPACE_CENTER_2F_SCIENTIST, MOVEMENT_TYPE_FACE_RIGHT
@@ -20,17 +18,17 @@ MossdeepCity_SpaceCenter_2F_EventScript_MoveCivilians:: @ 0x0820D6A4
 	setobjectmovementtype LOCALID_SPACE_CENTER_2F_GENTLEMAN, MOVEMENT_TYPE_FACE_RIGHT
 	return
 
-MossdeepCity_SpaceCenter_2F_EventScript_MoveDefeatedGrunts:: @ 0x0820D6C9
+MossdeepCity_SpaceCenter_2F_EventScript_MoveDefeatedGrunts::
 	setobjectxyperm LOCALID_SPACE_CENTER_GRUNT_6, 11, 2
 	setobjectxyperm LOCALID_SPACE_CENTER_GRUNT_7, 15, 2
 	setobjectxyperm LOCALID_SPACE_CENTER_GRUNT_5, 13, 4
 	return
 
-MossdeepCity_SpaceCenter_2F_OnFrame:: @ 0x0820D6DF
+MossdeepCity_SpaceCenter_2F_OnFrame:
 	map_script_2 VAR_MOSSDEEP_SPACE_CENTER_STATE, 1, MossdeepCity_SpaceCenter_2F_EventScript_ThreeMagmaGrunts
 	.2byte 0
 
-MossdeepCity_SpaceCenter_2F_EventScript_ThreeMagmaGrunts:: @ 0x0820D6E9
+MossdeepCity_SpaceCenter_2F_EventScript_ThreeMagmaGrunts::
 	playse SE_PIN
 	applywaitmovement LOCALID_PLAYER, Common_Movement_ExclamationMark
 	applywaitmovement LOCALID_PLAYER, Common_Movement_Delay48
@@ -48,7 +46,7 @@ MossdeepCity_SpaceCenter_2F_Movement_PlayerExit:
 	walk_up
 	step_end
 
-MossdeepCity_SpaceCenter_2F_EventScript_BattleThreeMagmaGrunts:: @ 0x0820D733
+MossdeepCity_SpaceCenter_2F_EventScript_BattleThreeMagmaGrunts::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_Grunt5Intro, MSGBOX_DEFAULT
 	trainerbattle_no_intro TRAINER_GRUNT_SPACE_CENTER_5, MossdeepCity_SpaceCenter_2F_Text_Grunt5Defeat
 	applywaitmovement LOCALID_SPACE_CENTER_GRUNT_5, MossdeepCity_SpaceCenter_2F_Movement_Grunt5Defeated
@@ -85,7 +83,7 @@ MossdeepCity_SpaceCenter_2F_Movement_Grunt7Defeated:
 	unlock_facing_direction
 	step_end
 
-MossdeepCity_SpaceCenter_2F_EventScript_Scientist:: @ 0x0820D7B7
+MossdeepCity_SpaceCenter_2F_EventScript_Scientist::
 	lock
 	faceplayer
 	goto_if_set FLAG_SYS_GAME_CLEAR, MossdeepCity_SpaceCenter_2F_EventScript_ScientistNormal
@@ -94,17 +92,17 @@ MossdeepCity_SpaceCenter_2F_EventScript_Scientist:: @ 0x0820D7B7
 	goto MossdeepCity_SpaceCenter_2F_EventScript_ScientistMagma
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_ScientistNormal:: @ 0x0820D7DE
+MossdeepCity_SpaceCenter_2F_EventScript_ScientistNormal::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_MossdeepIdealForRockets, MSGBOX_DEFAULT
 	release
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_ScientistMagma:: @ 0x0820D7E8
+MossdeepCity_SpaceCenter_2F_EventScript_ScientistMagma::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_WhyWouldMagmaStealRocketFuel, MSGBOX_DEFAULT
 	release
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_Gentleman:: @ 0x0820D7F2
+MossdeepCity_SpaceCenter_2F_EventScript_Gentleman::
 	lock
 	faceplayer
 	goto_if_set FLAG_SYS_GAME_CLEAR, MossdeepCity_SpaceCenter_2F_EventScript_GentlemanNormal
@@ -113,17 +111,17 @@ MossdeepCity_SpaceCenter_2F_EventScript_Gentleman:: @ 0x0820D7F2
 	goto MossdeepCity_SpaceCenter_2F_EventScript_GentlemanMagma
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_GentlemanNormal:: @ 0x0820D819
+MossdeepCity_SpaceCenter_2F_EventScript_GentlemanNormal::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_WouldveLikedToBeAstronaut, MSGBOX_DEFAULT
 	release
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_GentlemanMagma:: @ 0x0820D823
+MossdeepCity_SpaceCenter_2F_EventScript_GentlemanMagma::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_MagmaCantGetAwayWithThis, MSGBOX_DEFAULT
 	release
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_RichBoy:: @ 0x0820D82D
+MossdeepCity_SpaceCenter_2F_EventScript_RichBoy::
 	lock
 	faceplayer
 	goto_if_set FLAG_SYS_GAME_CLEAR, MossdeepCity_SpaceCenter_2F_EventScript_RichBoyNormal
@@ -132,29 +130,29 @@ MossdeepCity_SpaceCenter_2F_EventScript_RichBoy:: @ 0x0820D82D
 	goto MossdeepCity_SpaceCenter_2F_EventScript_RichBoyMagma
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_RichBoyNormal:: @ 0x0820D854
+MossdeepCity_SpaceCenter_2F_EventScript_RichBoyNormal::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_WishOrdinaryPeopleCouldGoIntoSpace, MSGBOX_DEFAULT
 	release
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_RichBoyMagma:: @ 0x0820D85E
+MossdeepCity_SpaceCenter_2F_EventScript_RichBoyMagma::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_DoesMagmaWantToGoToSpace, MSGBOX_DEFAULT
 	release
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_Grunt6:: @ 0x0820D868
+MossdeepCity_SpaceCenter_2F_EventScript_Grunt6::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_Grunt6PostBattle, MSGBOX_NPC
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_Grunt7:: @ 0x0820D871
+MossdeepCity_SpaceCenter_2F_EventScript_Grunt7::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_Grunt7PostBattle, MSGBOX_NPC
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_Grunt5:: @ 0x0820D87A
+MossdeepCity_SpaceCenter_2F_EventScript_Grunt5::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_Grunt5PostBattle, MSGBOX_NPC
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_Tabitha:: @ 0x0820D883
+MossdeepCity_SpaceCenter_2F_EventScript_Tabitha::
 	lock
 	faceplayer
 	msgbox MossdeepCity_SpaceCenter_2F_Text_WellTakeCareOfYou, MSGBOX_DEFAULT
@@ -162,13 +160,13 @@ MossdeepCity_SpaceCenter_2F_EventScript_Tabitha:: @ 0x0820D883
 	release
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_Maxie:: @ 0x0820D899
+MossdeepCity_SpaceCenter_2F_EventScript_Maxie::
 	lockall
 	msgbox MossdeepCity_SpaceCenter_2F_Text_MaxieDontInterfere, MSGBOX_DEFAULT
 	releaseall
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_Steven:: @ 0x0820D8A4
+MossdeepCity_SpaceCenter_2F_EventScript_Steven::
 	lockall
 	goto_if_set FLAG_INTERACTED_WITH_STEVEN_SPACE_CENTER, MossdeepCity_SpaceCenter_2F_EventScript_ReadyForBattlePrompt
 	setflag FLAG_INTERACTED_WITH_STEVEN_SPACE_CENTER
@@ -183,7 +181,7 @@ MossdeepCity_SpaceCenter_2F_EventScript_Steven:: @ 0x0820D8A4
 	releaseall
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_StevenFightMovementSouth:: @ 0x0820D8E4
+MossdeepCity_SpaceCenter_2F_EventScript_StevenFightMovementSouth::
 	applywaitmovement LOCALID_SPACE_CENTER_2F_STEVEN, MossdeepCity_SpaceCenter_2F_Movement_StevenFightSouth
 	releaseall
 	end
@@ -212,7 +210,7 @@ MossdeepCity_SpaceCenter_2F_Movement_StevenFightSouth:
 	face_down
 	step_end
 
-MossdeepCity_SpaceCenter_2F_EventScript_ReadyForBattlePrompt:: @ 0x0820D904
+MossdeepCity_SpaceCenter_2F_EventScript_ReadyForBattlePrompt::
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_FacePlayer
 	msgbox MossdeepCity_SpaceCenter_2F_Text_StevenAreYouReadyToBattle, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, YES, MossdeepCity_SpaceCenter_2F_EventScript_ChoosePartyForMultiBattle
@@ -222,7 +220,7 @@ MossdeepCity_SpaceCenter_2F_EventScript_ReadyForBattlePrompt:: @ 0x0820D904
 	releaseall
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_ChoosePartyForMultiBattle:: @ 0x0820D936
+MossdeepCity_SpaceCenter_2F_EventScript_ChoosePartyForMultiBattle::
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_WalkInPlaceFasterDown
 	special SavePlayerParty
 	fadescreen FADE_TO_BLACK
@@ -231,7 +229,7 @@ MossdeepCity_SpaceCenter_2F_EventScript_ChoosePartyForMultiBattle:: @ 0x0820D936
 	special LoadPlayerParty
 	goto MossdeepCity_SpaceCenter_2F_EventScript_ReadyForBattlePrompt
 
-MossdeepCity_SpaceCenter_2F_EventScript_DoStevenMultiBattle:: @ 0x0820D95C
+MossdeepCity_SpaceCenter_2F_EventScript_DoStevenMultiBattle::
 	special ReducePlayerPartyToSelectedMons
 	frontier_set FRONTIER_DATA_SELECTED_MON_ORDER
 	setvar VAR_0x8004, SPECIAL_BATTLE_STEVEN
@@ -244,7 +242,7 @@ MossdeepCity_SpaceCenter_2F_EventScript_DoStevenMultiBattle:: @ 0x0820D95C
 	fadescreen FADE_TO_BLACK
 	special SetCB2WhiteOut
 
-MossdeepCity_SpaceCenter_2F_EventScript_DefeatedMaxieTabitha:: @ 0x0820D99B
+MossdeepCity_SpaceCenter_2F_EventScript_DefeatedMaxieTabitha::
 	msgbox MossdeepCity_SpaceCenter_2F_Text_MaxieWeFailedIsAquaAlsoMisguided, MSGBOX_DEFAULT
 	closemessage
 	delay 20
@@ -295,29 +293,29 @@ MossdeepCity_SpaceCenter_2F_EventScript_DefeatedMaxieTabitha:: @ 0x0820D99B
 	fadescreen FADE_FROM_BLACK
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_StevenFacePlayer:: @ 0x0820DA5B
+MossdeepCity_SpaceCenter_2F_EventScript_StevenFacePlayer::
 	switch VAR_FACING
 	case DIR_SOUTH, MossdeepCity_SpaceCenter_2F_EventScript_StevenFacePlayerSouth
 	case DIR_WEST, MossdeepCity_SpaceCenter_2F_EventScript_StevenFacePlayerWest
 	return
 
-MossdeepCity_SpaceCenter_2F_EventScript_StevenFacePlayerSouth:: @ 0x0820DA77
+MossdeepCity_SpaceCenter_2F_EventScript_StevenFacePlayerSouth::
 	turnobject LOCALID_SPACE_CENTER_2F_STEVEN, DIR_NORTH
 	return
 
-MossdeepCity_SpaceCenter_2F_EventScript_StevenFacePlayerWest:: @ 0x0820DA7C
+MossdeepCity_SpaceCenter_2F_EventScript_StevenFacePlayerWest::
 	turnobject LOCALID_SPACE_CENTER_2F_STEVEN, DIR_EAST
 	return
 
-MossdeepCity_SpaceCenter_2F_EventScript_MaxieTrainer:: @ 0x0820DA81
+MossdeepCity_SpaceCenter_2F_EventScript_MaxieTrainer::
 	trainerbattle TRAINER_BATTLE_SET_TRAINER_A, TRAINER_MAXIE_MOSSDEEP, LOCALID_NONE, MossdeepCity_SpaceCenter_2F_Text_JustWantToExpandLand, MossdeepCity_SpaceCenter_2F_Text_JustWantToExpandLand
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_TabithaTrainer:: @ 0x0820DA90
+MossdeepCity_SpaceCenter_2F_EventScript_TabithaTrainer::
 	trainerbattle TRAINER_BATTLE_SET_TRAINER_B, TRAINER_TABITHA_MOSSDEEP, LOCALID_NONE, MossdeepCity_SpaceCenter_Text_TabithaDefeat, MossdeepCity_SpaceCenter_Text_TabithaDefeat
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_RivalRayquazaCall:: @ 0x0820DA9F
+MossdeepCity_SpaceCenter_2F_EventScript_RivalRayquazaCall::
 	lockall
 	checkplayergender
 	call_if_eq VAR_RESULT, MALE, MossdeepCity_SpaceCenter_2F_EventScript_MayRayquazaCall
@@ -327,104 +325,104 @@ MossdeepCity_SpaceCenter_2F_EventScript_RivalRayquazaCall:: @ 0x0820DA9F
 	releaseall
 	end
 
-MossdeepCity_SpaceCenter_2F_EventScript_MayRayquazaCall:: @ 0x0820DABD
+MossdeepCity_SpaceCenter_2F_EventScript_MayRayquazaCall::
 	pokenavcall MatchCall_Text_MayRayquazaCall
 	waitmessage
 	return
 
-MossdeepCity_SpaceCenter_2F_EventScript_BrendanRayquazaCall:: @ 0x0820DAC4
+MossdeepCity_SpaceCenter_2F_EventScript_BrendanRayquazaCall::
 	pokenavcall MatchCall_Text_BrendanRayquazaCall
 	waitmessage
 	return
 
-MossdeepCity_SpaceCenter_2F_Text_MossdeepIdealForRockets: @ 0x0820DACB
+MossdeepCity_SpaceCenter_2F_Text_MossdeepIdealForRockets:
 	.string "トクサネは　てんきの　よい　ひが　おおい\n"
 	.string "かぜの　むきも　あんてい　している\p"
 	.string "ロケットを　うちあげる　には\n"
 	.string "もってこいの　ばしょ　なんですな$"
 
-MossdeepCity_SpaceCenter_2F_Text_WhyWouldMagmaStealRocketFuel: @ 0x0820DB12
+MossdeepCity_SpaceCenter_2F_Text_WhyWouldMagmaStealRocketFuel:
 	.string "ロケットの　ねんりょうなんか　うばって\n"
 	.string "マグマだんは　なにする　つもりだ！？$"
 
-MossdeepCity_SpaceCenter_2F_Text_WouldveLikedToBeAstronaut: @ 0x0820DB39
+MossdeepCity_SpaceCenter_2F_Text_WouldveLikedToBeAstronaut:
 	.string "わしも　もうすこし　わかければ\n"
 	.string "うちゅう　ひこうしに　なりたかった⋯⋯\p"
 	.string "いや　いまからでも　おそくない！\n"
 	.string "よーし　がんばるぞー！！$"
 
-MossdeepCity_SpaceCenter_2F_Text_MagmaCantGetAwayWithThis: @ 0x0820DB7B
+MossdeepCity_SpaceCenter_2F_Text_MagmaCantGetAwayWithThis:
 	.string "マグマだんに　ねんりょうを　うばわれたら\n"
 	.string "わしが　うちゅうに　いけなくなる！\p"
 	.string "そんなこと　させて　たまるかー！$"
 
-MossdeepCity_SpaceCenter_2F_Text_WishOrdinaryPeopleCouldGoIntoSpace: @ 0x0820DBB3
+MossdeepCity_SpaceCenter_2F_Text_WishOrdinaryPeopleCouldGoIntoSpace:
 	.string "いつか　ふつーの　ひとも\n"
 	.string "うちゅうに　いけると　いいのにな⋯⋯$"
 
-MossdeepCity_SpaceCenter_2F_Text_DoesMagmaWantToGoToSpace: @ 0x0820DBD3
+MossdeepCity_SpaceCenter_2F_Text_DoesMagmaWantToGoToSpace:
 	.string "マグマだんも⋯⋯\n"
 	.string "うちゅうに　いきたいの　かな？$"
 
-MossdeepCity_SpaceCenter_2F_Text_YoureOutnumberedTakeUsOn: @ 0x0820DBEC
+MossdeepCity_SpaceCenter_2F_Text_YoureOutnumberedTakeUsOn:
 	.string "なんだ　おまえ！\p"
 	.string "おれたち　3にんに　かこまれてるのに\n"
 	.string "やろうってのか！？$"
 
-MossdeepCity_SpaceCenter_2F_Text_GoodAnswer: @ 0x0820DC12
+MossdeepCity_SpaceCenter_2F_Text_GoodAnswer:
 	.string "だよな！\n"
 	.string "そのほうが　おりこうさん　だぜ！$"
 
-MossdeepCity_SpaceCenter_2F_Text_Grunt5Intro: @ 0x0820DC28
+MossdeepCity_SpaceCenter_2F_Text_Grunt5Intro:
 	.string "むてっぽうな　やつめ⋯⋯\n"
 	.string "まずは　オレからだ！$"
 
-MossdeepCity_SpaceCenter_2F_Text_Grunt5Defeat: @ 0x0820DC40
+MossdeepCity_SpaceCenter_2F_Text_Grunt5Defeat:
 	.string "オレは　まけたが　しかし！$"
 
-MossdeepCity_SpaceCenter_2F_Text_Grunt6Intro: @ 0x0820DC4E
+MossdeepCity_SpaceCenter_2F_Text_Grunt6Intro:
 	.string "あんしん　するのは　まだ　はやい\n"
 	.string "つぎは　オレが　あいてだ！$"
 
-MossdeepCity_SpaceCenter_2F_Text_Grunt6Defeat: @ 0x0820DC6D
+MossdeepCity_SpaceCenter_2F_Text_Grunt6Defeat:
 	.string "オレも　まけたが　だけど！$"
 
-MossdeepCity_SpaceCenter_2F_Text_Grunt7Intro: @ 0x0820DC7B
+MossdeepCity_SpaceCenter_2F_Text_Grunt7Intro:
 	.string "ひとやすみ　したいだろう　けど\n"
 	.string "そんな　わけには　いきませーん！$"
 
-MossdeepCity_SpaceCenter_2F_Text_Grunt7Defeat: @ 0x0820DC9C
+MossdeepCity_SpaceCenter_2F_Text_Grunt7Defeat:
 	.string "オレたちが　ひとやすみ\n"
 	.string "しておけば⋯⋯　よかった⋯⋯$"
 
-MossdeepCity_SpaceCenter_2F_Text_Grunt6PostBattle: @ 0x0820DCB7
+MossdeepCity_SpaceCenter_2F_Text_Grunt6PostBattle:
 	.string "3にんも　いて　このザマか！$"
 
-MossdeepCity_SpaceCenter_2F_Text_Grunt7PostBattle: @ 0x0820DCC6
+MossdeepCity_SpaceCenter_2F_Text_Grunt7PostBattle:
 	.string "3にんがかりで　まけると\n"
 	.string "いつもの　3ばい　かっこわるいぜ！$"
 
-MossdeepCity_SpaceCenter_2F_Text_Grunt5PostBattle: @ 0x0820DCE5
+MossdeepCity_SpaceCenter_2F_Text_Grunt5PostBattle:
 	.string "オレたち　リーダーの\n"
 	.string "やくに　たってるのかな⋯⋯？$"
 
-MossdeepCity_SpaceCenter_2F_Text_WellTakeCareOfYou: @ 0x0820DCFF
+MossdeepCity_SpaceCenter_2F_Text_WellTakeCareOfYou:
 	.string "ウヒョヒョ！　せっかく\n"
 	.string "ねんりょうを　いただきに　きたのに\l"
 	.string "ジャマが　はいっちまった！\p"
 	.string "おまえも　オレたちの　ジャマを　するなら\n"
 	.string "いっしょに　かたづけて　やろうか！$"
 
-MossdeepCity_SpaceCenter_2F_Text_MaxieDontInterfere: @ 0x0820DD52
+MossdeepCity_SpaceCenter_2F_Text_MaxieDontInterfere:
 	.string "マツブサ“えーい　そこをどけ！\n"
 	.string "われわれの　ジャマを　するんじゃない！$"
 
-MossdeepCity_SpaceCenter_2F_Text_StevenWhyStealRocketFuel: @ 0x0820DD76
+MossdeepCity_SpaceCenter_2F_Text_StevenWhyStealRocketFuel:
 	.string "ダイゴ“マグマだん⋯⋯\n"
 	.string "ロケットの　ねんりょうなんか　ぬすんで\l"
 	.string "いったい　なにをする　つもりなんだ！$"
 
-MossdeepCity_SpaceCenter_2F_Text_MaxieUseFuelToEruptVolcano: @ 0x0820DDA9
+MossdeepCity_SpaceCenter_2F_Text_MaxieUseFuelToEruptVolcano:
 	.string "マツブサ“ふふふ⋯⋯\n"
 	.string "そんなに　しりたけりゃ　おしえてやろう\p"
 	.string "えんとつやまの　かこうに\n"
@@ -435,24 +433,24 @@ MossdeepCity_SpaceCenter_2F_Text_MaxieUseFuelToEruptVolcano: @ 0x0820DDA9
 	.string "かざんを　ふんか　させて　やるのさ\l"
 	.string "ズドドーン　とな！$"
 
-MossdeepCity_SpaceCenter_2F_Text_StevenAreYouReadyToBattle: @ 0x0820DE3B
+MossdeepCity_SpaceCenter_2F_Text_StevenAreYouReadyToBattle:
 	.string "ダイゴ“{PLAYER}{KUN}！\n"
 	.string "ちからを　かして　くれるのかい！？\p"
 	.string "ボクと　いっしょに　たたかおう！\n"
 	.string "じゅんびは　いいね？$"
 
-MossdeepCity_SpaceCenter_2F_Text_StevenHurryGetReadyQuickly: @ 0x0820DE73
+MossdeepCity_SpaceCenter_2F_Text_StevenHurryGetReadyQuickly:
 	.string "ダイゴ“じゃあ　いそいで\n"
 	.string "じゅんびを　ととのえて　くるんだ！$"
 
-MossdeepCity_SpaceCenter_2F_Text_JustWantToExpandLand: @ 0x0820DE92
+MossdeepCity_SpaceCenter_2F_Text_JustWantToExpandLand:
 	.string "わたしは　ただ⋯⋯\n"
 	.string "りくちを　ふやしたい　だけなのに⋯⋯$"
 
-MossdeepCity_SpaceCenter_Text_TabithaDefeat: @ 0x0820DEAF
+MossdeepCity_SpaceCenter_Text_TabithaDefeat:
 	.string "みぎに　おなじ　だ⋯⋯$"
 
-MossdeepCity_SpaceCenter_2F_Text_MaxieWeFailedIsAquaAlsoMisguided: @ 0x0820DEBB
+MossdeepCity_SpaceCenter_2F_Text_MaxieWeFailedIsAquaAlsoMisguided:
 	.string "マツブサ“われわれは　かざんを\n"
 	.string "ふんか　させられ　なかった⋯⋯\p"
 	.string "ねむりから　めざめた　グラードンも\n"
@@ -467,13 +465,13 @@ MossdeepCity_SpaceCenter_2F_Text_MaxieWeFailedIsAquaAlsoMisguided: @ 0x0820DEBB
 	.string "まさか　アクアだんの\n"
 	.string "うみをふやす　という　かんがえも⋯⋯$"
 
-MossdeepCity_SpaceCenter_2F_Text_MaxieWeWillGiveUp: @ 0x0820DF75
+MossdeepCity_SpaceCenter_2F_Text_MaxieWeWillGiveUp:
 	.string "マツブサ“わかった⋯⋯\n"
 	.string "ねんりょうは　あきらめよう⋯⋯\p"
 	.string "わたしには　ほかに　たしかめ　なければ\n"
 	.string "ならない　ことが　あるようだ⋯⋯$"
 
-MossdeepCity_SpaceCenter_2F_Text_StevenThankYouComeSeeMeAtHome: @ 0x0820DFB6
+MossdeepCity_SpaceCenter_2F_Text_StevenThankYouComeSeeMeAtHome:
 	.string "ダイゴ“ふう　あぶない　ところ　だった\n"
 	.string "{PLAYER}{KUN}　ありがとう\p"
 	.string "ちからを　かしてくれた　おれいに\n"

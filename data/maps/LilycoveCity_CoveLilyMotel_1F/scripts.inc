@@ -1,9 +1,7 @@
-@ LilycoveCity_CoveLilyMotel_1F scripts (JP map g13 m0 @ 0x082054FC)
-
 LilycoveCity_CoveLilyMotel_1F_MapScripts::
 	.byte 0
 
-LilycoveCity_CoveLilyMotel_1F_EventScript_MotelOwner:: @ 0x082054FD
+LilycoveCity_CoveLilyMotel_1F_EventScript_MotelOwner::
 	lockall
 	goto_if_set FLAG_SYS_GAME_CLEAR, LilycoveCity_CoveLilyMotel_1F_EventScript_GameClear
 	goto_if_set FLAG_BADGE07_GET, LilycoveCity_CoveLilyMotel_1F_EventScript_AquaHideoutBusted
@@ -15,7 +13,7 @@ LilycoveCity_CoveLilyMotel_1F_EventScript_MotelOwner:: @ 0x082054FD
 	releaseall
 	end
 
-LilycoveCity_CoveLilyMotel_1F_EventScript_AquaHideoutBusted:: @ 0x08205537
+LilycoveCity_CoveLilyMotel_1F_EventScript_AquaHideoutBusted::
 	msgbox LilycoveCity_CoveLilyMotel_1F_Text_MonFoundLostItem, MSGBOX_DEFAULT
 	applywaitmovement LOCALID_MOTEL_OWNER, Common_Movement_FacePlayer
 	msgbox LilycoveCity_CoveLilyMotel_1F_Text_HeardAquaHideoutBusted, MSGBOX_DEFAULT
@@ -24,7 +22,7 @@ LilycoveCity_CoveLilyMotel_1F_EventScript_AquaHideoutBusted:: @ 0x08205537
 	releaseall
 	end
 
-LilycoveCity_CoveLilyMotel_1F_EventScript_GameClear:: @ 0x0820555E
+LilycoveCity_CoveLilyMotel_1F_EventScript_GameClear::
 	msgbox LilycoveCity_CoveLilyMotel_1F_Text_HouseSittingMonCaughtBurglar, MSGBOX_DEFAULT
 	applywaitmovement LOCALID_MOTEL_OWNER, Common_Movement_FacePlayer
 	msgbox LilycoveCity_CoveLilyMotel_1F_Text_BetterGetWorkingOnGuestsDinner, MSGBOX_DEFAULT
@@ -33,7 +31,7 @@ LilycoveCity_CoveLilyMotel_1F_EventScript_GameClear:: @ 0x0820555E
 	releaseall
 	end
 
-LilycoveCity_CoveLilyMotel_1F_EventScript_BlockingTV:: @ 0x08205585
+LilycoveCity_CoveLilyMotel_1F_EventScript_BlockingTV::
 	lockall
 	playse SE_PIN
 	applywaitmovement LOCALID_MOTEL_OWNER, Common_Movement_ExclamationMark
@@ -65,7 +63,7 @@ LilycoveCity_CoveLilyMotel_1F_Movement_OwnerReturn:
 	face_up
 	step_end
 
-LilycoveCity_CoveLilyMotel_1F_Text_GuestsDoubledByMascot: @ 0x082055D8
+LilycoveCity_CoveLilyMotel_1F_Text_GuestsDoubledByMascot:
 	.string "ほほう　ポケモンの　みりょくで\n"
 	.string "おきゃくさまが　ばいぞう　したって！？\p"
 	.string "そうかあ　うちも　かわいい　ポケモンを\n"
@@ -73,18 +71,18 @@ LilycoveCity_CoveLilyMotel_1F_Text_GuestsDoubledByMascot: @ 0x082055D8
 	.string "もっと　たくさんの　おきゃくさまが\n"
 	.string "とまりに　きてくれるように　なるかな？$"
 
-LilycoveCity_CoveLilyMotel_1F_Text_NoGuestsWithTeamAqua: @ 0x08205647
+LilycoveCity_CoveLilyMotel_1F_Text_NoGuestsWithTeamAqua:
 	.string "あ　ごめん　ごめん！\n"
 	.string "テレビに　むちゅう　だったもんで！\p"
 	.string "アクアだん　とかいう　れんちゅうが\n"
 	.string "まちに　やってきた　おかげで\l"
 	.string "かんこうきゃくも　さっぱり　なんだよね$"
 
-LilycoveCity_CoveLilyMotel_1F_Text_CantSeeTheTV: @ 0x08205699
+LilycoveCity_CoveLilyMotel_1F_Text_CantSeeTheTV:
 	.string "あー　ちょっと　じゃま　しないで！\n"
 	.string "テレビが　みえない　じゃないか！$"
 
-LilycoveCity_CoveLilyMotel_1F_Text_MonFoundLostItem: @ 0x082056BC
+LilycoveCity_CoveLilyMotel_1F_Text_MonFoundLostItem:
 	.string "なんと！　なくした　どうぐを\n"
 	.string "ポケモンが　ひろって　きたって！？\p"
 	.string "そうかあ　うちも　そんな\n"
@@ -92,7 +90,7 @@ LilycoveCity_CoveLilyMotel_1F_Text_MonFoundLostItem: @ 0x082056BC
 	.string "おきゃくさまの　なくした　ものも\n"
 	.string "すぐに　みつかるのになぁ⋯⋯$"
 
-LilycoveCity_CoveLilyMotel_1F_Text_HeardAquaHideoutBusted: @ 0x0820571C
+LilycoveCity_CoveLilyMotel_1F_Text_HeardAquaHideoutBusted:
 	.string "あ　ごめん　ごめん！\n"
 	.string "テレビに　むちゅう　だったもんで！\p"
 	.string "そういえば　だれかが　アクアだんの\n"
@@ -102,7 +100,7 @@ LilycoveCity_CoveLilyMotel_1F_Text_HeardAquaHideoutBusted: @ 0x0820571C
 	.string "たしか⋯⋯　ゲームなんとか　っていう\n"
 	.string "かいしゃ　だったかな⋯⋯$"
 
-LilycoveCity_CoveLilyMotel_1F_Text_HouseSittingMonCaughtBurglar: @ 0x082057A5
+LilycoveCity_CoveLilyMotel_1F_Text_HouseSittingMonCaughtBurglar:
 	.string "なんと！　しのびこんだ　どろぼうを\n"
 	.string "るすばんの　ポケモンが　つかまえたって！？\p"
 	.string "そうかあ　うちも　ガードマンの　かわりに\n"
@@ -110,7 +108,7 @@ LilycoveCity_CoveLilyMotel_1F_Text_HouseSittingMonCaughtBurglar: @ 0x082057A5
 	.string "おきゃくさまの　あんぜんを\n"
 	.string "まもることが　できそうだなぁ⋯⋯$"
 
-LilycoveCity_CoveLilyMotel_1F_Text_BetterGetWorkingOnGuestsDinner: @ 0x08205812
+LilycoveCity_CoveLilyMotel_1F_Text_BetterGetWorkingOnGuestsDinner:
 	.string "あ　ごめん　ごめん！\n"
 	.string "テレビに　むちゅう　だったもんで！\p"
 	.string "そういえば　さっき\n"

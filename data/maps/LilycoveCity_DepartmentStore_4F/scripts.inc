@@ -1,21 +1,19 @@
-@ LilycoveCity_DepartmentStore_4F scripts (JP map g13 m19 @ 0x0820AB4E)
-
 LilycoveCity_DepartmentStore_4F_MapScripts::
 	.byte 0
 
-LilycoveCity_DepartmentStore_4F_EventScript_Gentleman:: @ 0x0820AB4F
+LilycoveCity_DepartmentStore_4F_EventScript_Gentleman::
 	msgbox LilycoveCity_DepartmentStore_4F_Text_AttackOrDefenseTM, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_4F_EventScript_Woman:: @ 0x0820AB58
+LilycoveCity_DepartmentStore_4F_EventScript_Woman::
 	msgbox LilycoveCity_DepartmentStore_4F_Text_FiftyDifferentTMs, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_4F_EventScript_Youngster:: @ 0x0820AB61
+LilycoveCity_DepartmentStore_4F_EventScript_Youngster::
 	msgbox LilycoveCity_DepartmentStore_4F_Text_PokemonOnlyHaveFourMoves, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_4F_EventScript_ClerkLeft:: @ 0x0820AB6A
+LilycoveCity_DepartmentStore_4F_EventScript_ClerkLeft::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -26,14 +24,14 @@ LilycoveCity_DepartmentStore_4F_EventScript_ClerkLeft:: @ 0x0820AB6A
 	end
 
 	.align 2
-LilycoveCity_DepartmentStore_4F_Pokemart_AttackTMs: @ 0x0820AB84
+LilycoveCity_DepartmentStore_4F_Pokemart_AttackTMs:
 	.2byte ITEM_TM_FIRE_BLAST
 	.2byte ITEM_TM_THUNDER
 	.2byte ITEM_TM_BLIZZARD
 	.2byte ITEM_TM_HYPER_BEAM
 	pokemartlistend
 
-LilycoveCity_DepartmentStore_4F_EventScript_ClerkRight:: @ 0x0820AB90
+LilycoveCity_DepartmentStore_4F_EventScript_ClerkRight::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -44,26 +42,26 @@ LilycoveCity_DepartmentStore_4F_EventScript_ClerkRight:: @ 0x0820AB90
 	end
 
 	.align 2
-LilycoveCity_DepartmentStore_4F_Pokemart_DefenseTMs: @ 0x0820ABA8
+LilycoveCity_DepartmentStore_4F_Pokemart_DefenseTMs:
 	.2byte ITEM_TM_PROTECT
 	.2byte ITEM_TM_SAFEGUARD
 	.2byte ITEM_TM_REFLECT
 	.2byte ITEM_TM_LIGHT_SCREEN
 	pokemartlistend
 
-LilycoveCity_DepartmentStore_4F_Text_AttackOrDefenseTM: @ 0x0820ABB4
+LilycoveCity_DepartmentStore_4F_Text_AttackOrDefenseTM:
 	.string "うむむ⋯⋯\p"
 	.string "こうげきの　わざ　か⋯⋯\n"
 	.string "まもりの　わざ　か⋯⋯\p"
 	.string "どの　わざマシンを\n"
 	.string "ポケモンに　おぼえさせるか　なやむ⋯⋯$"
 
-LilycoveCity_DepartmentStore_4F_Text_FiftyDifferentTMs: @ 0x0820ABF1
+LilycoveCity_DepartmentStore_4F_Text_FiftyDifferentTMs:
 	.string "わざマシンって　たくさん　あるのね！\p"
 	.string "なにかの　カタログには\n"
 	.string "ぜんぶで　50しゅるい　って\l"
 	.string "かいて　あったわ$"
 
-LilycoveCity_DepartmentStore_4F_Text_PokemonOnlyHaveFourMoves: @ 0x0820AC28
+LilycoveCity_DepartmentStore_4F_Text_PokemonOnlyHaveFourMoves:
 	.string "わざマシン　ぜんぶ　ほしいけど\n"
 	.string "ポケモン　4つしか　わざ　おぼえないもんな$"

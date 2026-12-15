@@ -1,25 +1,23 @@
-@ LilycoveCity_ContestHall scripts (JP map g13 m5 @ 0x082077B9)
-
 LilycoveCity_ContestHall_MapScripts::
 	.byte 0
 
-LilycoveCity_ContestHall_EventScript_Boy1:: @ 0x082077BA
+LilycoveCity_ContestHall_EventScript_Boy1::
 	msgbox LilycoveCity_ContestHall_Text_TodayWonSmartnessContest, MSGBOX_NPC
 	end
 
-LilycoveCity_ContestHall_EventScript_Boy2:: @ 0x082077C3
+LilycoveCity_ContestHall_EventScript_Boy2::
 	msgbox LilycoveCity_ContestHall_Text_EnteredBunchOfContests, MSGBOX_NPC
 	end
 
-LilycoveCity_ContestHall_EventScript_Girl:: @ 0x082077CC
+LilycoveCity_ContestHall_EventScript_Girl::
 	msgbox LilycoveCity_ContestHall_Text_ManWhoWonEarlierHadPokeblocks, MSGBOX_NPC
 	end
 
-LilycoveCity_ContestHall_EventScript_Sailor:: @ 0x082077D5
+LilycoveCity_ContestHall_EventScript_Sailor::
 	msgbox LilycoveCity_ContestHall_Text_IsntThisPlaceHumongous, MSGBOX_NPC
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestMC:: @ 0x082077DE
+LilycoveCity_ContestHall_EventScript_SmartContestMC::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_GiveItBestSmartAppeal, MSGBOX_DEFAULT
@@ -28,7 +26,7 @@ LilycoveCity_ContestHall_EventScript_SmartContestMC:: @ 0x082077DE
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestJudge:: @ 0x082077F5
+LilycoveCity_ContestHall_EventScript_SmartContestJudge::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_AreYouEnjoyingThisContest, MSGBOX_DEFAULT
@@ -37,7 +35,7 @@ LilycoveCity_ContestHall_EventScript_SmartContestJudge:: @ 0x082077F5
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestant1:: @ 0x0820780C
+LilycoveCity_ContestHall_EventScript_SmartContestant1::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_EnteredWrongContest, MSGBOX_DEFAULT
@@ -46,7 +44,7 @@ LilycoveCity_ContestHall_EventScript_SmartContestant1:: @ 0x0820780C
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestant2:: @ 0x08207823
+LilycoveCity_ContestHall_EventScript_SmartContestant2::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_RaisedMonToBeSmart, MSGBOX_DEFAULT
@@ -55,7 +53,7 @@ LilycoveCity_ContestHall_EventScript_SmartContestant2:: @ 0x08207823
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestant3:: @ 0x0820783A
+LilycoveCity_ContestHall_EventScript_SmartContestant3::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_IfMonPullsSmartMoveNext, MSGBOX_DEFAULT
@@ -64,7 +62,7 @@ LilycoveCity_ContestHall_EventScript_SmartContestant3:: @ 0x0820783A
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestant4:: @ 0x08207851
+LilycoveCity_ContestHall_EventScript_SmartContestant4::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_DontAppreciateCuteLeechLife, MSGBOX_DEFAULT
@@ -73,11 +71,11 @@ LilycoveCity_ContestHall_EventScript_SmartContestant4:: @ 0x08207851
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestAudience1:: @ 0x08207868
+LilycoveCity_ContestHall_EventScript_SmartContestAudience1::
 	msgbox LilycoveCity_ContestHall_Text_YoureBeautifulGrandpa, MSGBOX_SIGN
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestAudience2:: @ 0x08207871
+LilycoveCity_ContestHall_EventScript_SmartContestAudience2::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_AllSeemToUseDifferentMoves, MSGBOX_DEFAULT
@@ -86,7 +84,7 @@ LilycoveCity_ContestHall_EventScript_SmartContestAudience2:: @ 0x08207871
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestAudience3:: @ 0x08207888
+LilycoveCity_ContestHall_EventScript_SmartContestAudience3::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_PokemonSmarterThanTrainers, MSGBOX_DEFAULT
@@ -95,7 +93,7 @@ LilycoveCity_ContestHall_EventScript_SmartContestAudience3:: @ 0x08207888
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartContestAudience4:: @ 0x0820789F
+LilycoveCity_ContestHall_EventScript_SmartContestAudience4::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_StillLoveSmartnessContests, MSGBOX_DEFAULT
@@ -104,7 +102,7 @@ LilycoveCity_ContestHall_EventScript_SmartContestAudience4:: @ 0x0820789F
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyContestMC:: @ 0x082078B6
+LilycoveCity_ContestHall_EventScript_BeautyContestMC::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_AreYouEnteringBeautyContest, MSGBOX_DEFAULT
@@ -113,7 +111,7 @@ LilycoveCity_ContestHall_EventScript_BeautyContestMC:: @ 0x082078B6
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyContestJudge:: @ 0x082078CD
+LilycoveCity_ContestHall_EventScript_BeautyContestJudge::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_EveryPokemonPristineBeauty, MSGBOX_DEFAULT
@@ -122,7 +120,7 @@ LilycoveCity_ContestHall_EventScript_BeautyContestJudge:: @ 0x082078CD
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyContestant1:: @ 0x082078E4
+LilycoveCity_ContestHall_EventScript_BeautyContestant1::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_EyesWillBeGluedToMyBeauty, MSGBOX_DEFAULT
@@ -131,7 +129,7 @@ LilycoveCity_ContestHall_EventScript_BeautyContestant1:: @ 0x082078E4
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyContestant2:: @ 0x082078FB
+LilycoveCity_ContestHall_EventScript_BeautyContestant2::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_OverdidGrooming, MSGBOX_DEFAULT
@@ -140,7 +138,7 @@ LilycoveCity_ContestHall_EventScript_BeautyContestant2:: @ 0x082078FB
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyContestant3:: @ 0x08207912
+LilycoveCity_ContestHall_EventScript_BeautyContestant3::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_JudgeWontSeeAuroraBeam, MSGBOX_DEFAULT
@@ -149,7 +147,7 @@ LilycoveCity_ContestHall_EventScript_BeautyContestant3:: @ 0x08207912
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyContestant4:: @ 0x08207929
+LilycoveCity_ContestHall_EventScript_BeautyContestant4::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_PokemonLooksLikeYoungerMe, MSGBOX_DEFAULT
@@ -158,7 +156,7 @@ LilycoveCity_ContestHall_EventScript_BeautyContestant4:: @ 0x08207929
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyContestAudience1:: @ 0x08207940
+LilycoveCity_ContestHall_EventScript_BeautyContestAudience1::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_WinBeautyContestMakesMeHappy, MSGBOX_DEFAULT
@@ -167,7 +165,7 @@ LilycoveCity_ContestHall_EventScript_BeautyContestAudience1:: @ 0x08207940
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyContestAudience2:: @ 0x08207957
+LilycoveCity_ContestHall_EventScript_BeautyContestAudience2::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_GanderAtAllThosePrettyPokemon, MSGBOX_DEFAULT
@@ -176,7 +174,7 @@ LilycoveCity_ContestHall_EventScript_BeautyContestAudience2:: @ 0x08207957
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyContestAudience3:: @ 0x0820796E
+LilycoveCity_ContestHall_EventScript_BeautyContestAudience3::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_CantWinOnBeautyAlone, MSGBOX_DEFAULT
@@ -185,7 +183,7 @@ LilycoveCity_ContestHall_EventScript_BeautyContestAudience3:: @ 0x0820796E
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteContestMC:: @ 0x08207985
+LilycoveCity_ContestHall_EventScript_CuteContestMC::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_InTheMiddleOfContest, MSGBOX_DEFAULT
@@ -194,7 +192,7 @@ LilycoveCity_ContestHall_EventScript_CuteContestMC:: @ 0x08207985
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteContestJudge:: @ 0x0820799C
+LilycoveCity_ContestHall_EventScript_CuteContestJudge::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_SuchCharmingCuteAppeals, MSGBOX_DEFAULT
@@ -203,7 +201,7 @@ LilycoveCity_ContestHall_EventScript_CuteContestJudge:: @ 0x0820799C
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteContestant1:: @ 0x082079B3
+LilycoveCity_ContestHall_EventScript_CuteContestant1::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_MyAzurillWasDistracted, MSGBOX_DEFAULT
@@ -212,7 +210,7 @@ LilycoveCity_ContestHall_EventScript_CuteContestant1:: @ 0x082079B3
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteContestant2:: @ 0x082079CA
+LilycoveCity_ContestHall_EventScript_CuteContestant2::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_NeverWonBattleButContest, MSGBOX_DEFAULT
@@ -221,7 +219,7 @@ LilycoveCity_ContestHall_EventScript_CuteContestant2:: @ 0x082079CA
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteContestant3:: @ 0x082079E1
+LilycoveCity_ContestHall_EventScript_CuteContestant3::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_PetalDanceIsMarvel, MSGBOX_DEFAULT
@@ -230,7 +228,7 @@ LilycoveCity_ContestHall_EventScript_CuteContestant3:: @ 0x082079E1
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteContestant4:: @ 0x082079F8
+LilycoveCity_ContestHall_EventScript_CuteContestant4::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_MyMonAppealSoMuchCuter, MSGBOX_DEFAULT
@@ -239,7 +237,7 @@ LilycoveCity_ContestHall_EventScript_CuteContestant4:: @ 0x082079F8
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteContestAudience1:: @ 0x08207A0F
+LilycoveCity_ContestHall_EventScript_CuteContestAudience1::
 	lockall
 	applywaitmovement LOCALID_CUTE_AUDIENCE_1, Common_Movement_FacePlayer
 	msgbox LilycoveCity_ContestHall_Text_MyChildIsInContest, MSGBOX_DEFAULT
@@ -250,7 +248,7 @@ LilycoveCity_ContestHall_EventScript_CuteContestAudience1:: @ 0x08207A0F
 	releaseall
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteContestAudience2:: @ 0x08207A3A
+LilycoveCity_ContestHall_EventScript_CuteContestAudience2::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_WantCuteMonOfMyOwn, MSGBOX_DEFAULT
@@ -259,7 +257,7 @@ LilycoveCity_ContestHall_EventScript_CuteContestAudience2:: @ 0x08207A3A
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteContestAudience3:: @ 0x08207A51
+LilycoveCity_ContestHall_EventScript_CuteContestAudience3::
 	lock
 	faceplayer
 	msgbox LilycoveCity_ContestHall_Text_ThatGirlThereIsCutest, MSGBOX_DEFAULT
@@ -268,26 +266,26 @@ LilycoveCity_ContestHall_EventScript_CuteContestAudience3:: @ 0x08207A51
 	release
 	end
 
-LilycoveCity_ContestHall_EventScript_BeautyStageSign:: @ 0x08207A68
+LilycoveCity_ContestHall_EventScript_BeautyStageSign::
 	msgbox LilycoveCity_ContestHall_Text_BeautyContestStage, MSGBOX_SIGN
 	end
 
-LilycoveCity_ContestHall_EventScript_CuteStageSign:: @ 0x08207A71
+LilycoveCity_ContestHall_EventScript_CuteStageSign::
 	msgbox LilycoveCity_ContestHall_Text_CuteContestStage, MSGBOX_SIGN
 	end
 
-LilycoveCity_ContestHall_EventScript_SmartStageSign:: @ 0x08207A7A
+LilycoveCity_ContestHall_EventScript_SmartStageSign::
 	msgbox LilycoveCity_ContestHall_Text_SmartContestStage, MSGBOX_SIGN
 	end
 
-LilycoveCity_ContestHall_Text_TodayWonSmartnessContest: @ 0x08207A83
+LilycoveCity_ContestHall_Text_TodayWonSmartnessContest:
 	.string "うつくしさ　コンテストで\n"
 	.string "ゆうしょうした　この　ポケモンを\l"
 	.string "きょうは　かしこさ　コンテストで\l"
 	.string "ゆうしょう　させたんだぜ！\p"
 	.string "ああ　じぶんの　さいのうが　こわい⋯⋯$"
 
-LilycoveCity_ContestHall_Text_EnteredBunchOfContests: @ 0x08207AD4
+LilycoveCity_ContestHall_Text_EnteredBunchOfContests:
 	.string "なんども　コンテストに　でていて\n"
 	.string "なんとなく　わかって　きたんだけど\p"
 	.string "たとえば　かっこいいコンテストで\n"
@@ -295,30 +293,30 @@ LilycoveCity_ContestHall_Text_EnteredBunchOfContests: @ 0x08207AD4
 	.string "かしこいアピールや　かわいいアピールは\l"
 	.string "なぜか　うけが　わるいんだよな⋯⋯$"
 
-LilycoveCity_ContestHall_Text_ManWhoWonEarlierHadPokeblocks: @ 0x08207B41
+LilycoveCity_ContestHall_Text_ManWhoWonEarlierHadPokeblocks:
 	.string "さっき　ゆうしょう　した　おにいさん\n"
 	.string "すっごい　たくさんの　しゅるいの\l"
 	.string "ポロックを　もってた！\p"
 	.string "あれだけ　もってれば\n"
 	.string "ゆうしょう　できるのかな？$"
 
-LilycoveCity_ContestHall_Text_IsntThisPlaceHumongous: @ 0x08207B8A
+LilycoveCity_ContestHall_Text_IsntThisPlaceHumongous:
 	.string "かーっ　ひろいね　ここは！\n"
 	.string "いなかの　コンテスト　かいじょう　とは\l"
 	.string "きんちょうかんが　ちがうね！$"
 
-LilycoveCity_ContestHall_Text_GiveItBestSmartAppeal: @ 0x08207BBB
+LilycoveCity_ContestHall_Text_GiveItBestSmartAppeal:
 	.string "しかい“はあい　かしこい　ポケモンと\n"
 	.string "そして　トレーナーの　みなさーん！\l"
 	.string "がんばってくださーーい！\l"
 	.string "レッツ！　アピール！！$"
 
-LilycoveCity_ContestHall_Text_AreYouEnjoyingThisContest: @ 0x08207BF9
+LilycoveCity_ContestHall_Text_AreYouEnjoyingThisContest:
 	.string "しんさいん“コンテスト　たのしんでますか？\p"
 	.string "おともだちを　3にん　つれてくれば\n"
 	.string "4にん　いっしょに　さんか　できますよ！$"
 
-LilycoveCity_ContestHall_Text_EnteredWrongContest: @ 0x08207C36
+LilycoveCity_ContestHall_Text_EnteredWrongContest:
 	.string "あわわわ⋯⋯\n"
 	.string "でる　コンテスト　まちがえた⋯⋯\p"
 	.string "たくましい　ポケモンを\n"
@@ -326,7 +324,7 @@ LilycoveCity_ContestHall_Text_EnteredWrongContest: @ 0x08207C36
 	.string "よ　よしっ\n"
 	.string "かしこそうな　いわくだき　たのむぞ！$"
 
-LilycoveCity_ContestHall_Text_RaisedMonToBeSmart: @ 0x08207C81
+LilycoveCity_ContestHall_Text_RaisedMonToBeSmart:
 	.string "わしが　ながねん\n"
 	.string "ちしきの　すべてを　かけて\l"
 	.string "かしこく　そだてた　ポケモン！\p"
@@ -334,53 +332,53 @@ LilycoveCity_ContestHall_Text_RaisedMonToBeSmart: @ 0x08207C81
 	.string "そう　やすやすと　まけたりは　せんぞ！\p"
 	.string "ばあさん　みとるかー！？$"
 
-LilycoveCity_ContestHall_Text_IfMonPullsSmartMoveNext: @ 0x08207CDC
+LilycoveCity_ContestHall_Text_IfMonPullsSmartMoveNext:
 	.string "よし！　おれの　ポケモンが\n"
 	.string "このつぎに　かしこい　わざをだせば\l"
 	.string "いっきに　かいじょうが　エキサイトするぞ！$"
 
-LilycoveCity_ContestHall_Text_DontAppreciateCuteLeechLife: @ 0x08207D12
+LilycoveCity_ContestHall_Text_DontAppreciateCuteLeechLife:
 	.string "やだあ！\p"
 	.string "わたしの　ズバットちゃんの\n"
 	.string "きゅうけつが　あんまり　すてきで\l"
 	.string "つづけて　なんども　だしてたら\l"
 	.string "なんか　がっかり　されちゃってるー！$"
 
-LilycoveCity_ContestHall_Text_YoureBeautifulGrandpa: @ 0x08207D59
+LilycoveCity_ContestHall_Text_YoureBeautifulGrandpa:
 	.string "キャー！　おじいさん　すてきー！$"
 
-LilycoveCity_ContestHall_Text_AllSeemToUseDifferentMoves: @ 0x08207D6A
+LilycoveCity_ContestHall_Text_AllSeemToUseDifferentMoves:
 	.string "おなじ　ポケモンを　つかっていても\n"
 	.string "トレーナーに　よって\l"
 	.string "ぜんぜん　ちがう　わざで\l"
 	.string "アピールして　くるんだよね\p"
 	.string "それは　しょうぶと　いっしょだね！$"
 
-LilycoveCity_ContestHall_Text_PokemonSmarterThanTrainers: @ 0x08207DB4
+LilycoveCity_ContestHall_Text_PokemonSmarterThanTrainers:
 	.string "トレーナーより　ポケモンの　ほうが\n"
 	.string "あたま　よさそうに　みえるなあ$"
 
-LilycoveCity_ContestHall_Text_StillLoveSmartnessContests: @ 0x08207DD6
+LilycoveCity_ContestHall_Text_StillLoveSmartnessContests:
 	.string "やっぱり　かしこさ　コンテストよ！\p"
 	.string "ちせいてきな　みどりいろが\n"
 	.string "うーん　クールだわー！$"
 
-LilycoveCity_ContestHall_Text_AreYouEnteringBeautyContest: @ 0x08207E02
+LilycoveCity_ContestHall_Text_AreYouEnteringBeautyContest:
 	.string "しかい“あら？　あなたも\n"
 	.string "うつくしさ　コンテストに　でるの？\l"
 	.string "がんばってね！$"
 
-LilycoveCity_ContestHall_Text_EveryPokemonPristineBeauty: @ 0x08207E29
+LilycoveCity_ContestHall_Text_EveryPokemonPristineBeauty:
 	.string "しんさいん“どの　ポケモンも\n"
 	.string "じつに　うつくしい　ですなぁ！\p"
 	.string "おもわず　さいてんを　わすれますよ！$"
 
-LilycoveCity_ContestHall_Text_EyesWillBeGluedToMyBeauty: @ 0x08207E5B
+LilycoveCity_ContestHall_Text_EyesWillBeGluedToMyBeauty:
 	.string "こんなに　うつくしい　ポケモン\n"
 	.string "ほかに　いないわよ　ねえ\p"
 	.string "みんなの　めを　くぎづけに　しちゃうわ！$"
 
-LilycoveCity_ContestHall_Text_OverdidGrooming: @ 0x08207E8D
+LilycoveCity_ContestHall_Text_OverdidGrooming:
 	.string "うわーん！\p"
 	.string "この　コンテストの　ために\n"
 	.string "いっしょけんめい　けづくろい　したら\p"
@@ -388,95 +386,95 @@ LilycoveCity_ContestHall_Text_OverdidGrooming: @ 0x08207E8D
 	.string "ボサボサに　なっちゃった！\p"
 	.string "どうしよう⋯⋯$"
 
-LilycoveCity_ContestHall_Text_JudgeWontSeeAuroraBeam: @ 0x08207EDA
+LilycoveCity_ContestHall_Text_JudgeWontSeeAuroraBeam:
 	.string "この　まぶしすぎる　オーロラビームに\n"
 	.string "しんさいんも　めを　あけられない！\p"
 	.string "⋯⋯あれ？\n"
 	.string "それじゃ　いみが　ないのか？$"
 
-LilycoveCity_ContestHall_Text_PokemonLooksLikeYoungerMe: @ 0x08207F14
+LilycoveCity_ContestHall_Text_PokemonLooksLikeYoungerMe:
 	.string "この　きれいな　ポケモン\n"
 	.string "あたしの　わかい　ころに　そっくり！\p"
 	.string "って　いったら⋯⋯　とうちゃんが\n"
 	.string "のんでた　おちゃを　ふきだしたよ\p"
 	.string "あたし　なんか　へんなこと　いったかね？$"
 
-LilycoveCity_ContestHall_Text_WinBeautyContestMakesMeHappy: @ 0x08207F6B
+LilycoveCity_ContestHall_Text_WinBeautyContestMakesMeHappy:
 	.string "やっぱり　じょせいと　しては\p"
 	.string "うつくしさコンテストで　かてると\n"
 	.string "いつもより　ちょっぴり　うれしいのよねー！$"
 
-LilycoveCity_ContestHall_Text_GanderAtAllThosePrettyPokemon: @ 0x08207FA1
+LilycoveCity_ContestHall_Text_GanderAtAllThosePrettyPokemon:
 	.string "うわっはっは！\p"
 	.string "べっぴんな　ポケモンちゃん　が\n"
 	.string "いっぱいだ⋯⋯\l"
 	.string "こりゃ　はなやかで　ええのう！$"
 
-LilycoveCity_ContestHall_Text_CantWinOnBeautyAlone: @ 0x08207FD1
+LilycoveCity_ContestHall_Text_CantWinOnBeautyAlone:
 	.string "ただ　うつくしい　だけじゃ\n"
 	.string "なかなか　かてないわよ！\p"
 	.string "あたしの　ポケモンみたいに\n"
 	.string "おていれして　ツヤツヤ　じゃなきゃ！$"
 
-LilycoveCity_ContestHall_Text_InTheMiddleOfContest: @ 0x0820800D
+LilycoveCity_ContestHall_Text_InTheMiddleOfContest:
 	.string "しかい“あら　あらー！\n"
 	.string "いまは　コンテスト　ちゅう　ですよー！\p"
 	.string "うけつけで　エントリー　してから\n"
 	.string "でて　くださーい！　ねっ！$"
 
-LilycoveCity_ContestHall_Text_SuchCharmingCuteAppeals: @ 0x0820804C
+LilycoveCity_ContestHall_Text_SuchCharmingCuteAppeals:
 	.string "しんさいん“おお\n"
 	.string "みんな　かわいい　アピールだなあ！\p"
 	.string "おおっ　なんて　かわいい\n"
 	.string "みずあそびの　アピールなんだろう！$"
 
-LilycoveCity_ContestHall_Text_MyAzurillWasDistracted: @ 0x08208086
+LilycoveCity_ContestHall_Text_MyAzurillWasDistracted:
 	.string "ああ　ぼくの　ルリリちゃんが\n"
 	.string "ほかの　ポケモンに　きを　とられちゃった！$"
 
-LilycoveCity_ContestHall_Text_NeverWonBattleButContest: @ 0x082080AB
+LilycoveCity_ContestHall_Text_NeverWonBattleButContest:
 	.string "わたしの　ポケモンって　しょうぶだと\n"
 	.string "1ども　かった　こと　ないけど\l"
 	.string "コンテストは　おとくい　なのよ！$"
 
-LilycoveCity_ContestHall_Text_PetalDanceIsMarvel: @ 0x082080DF
+LilycoveCity_ContestHall_Text_PetalDanceIsMarvel:
 	.string "ぼくの　ポケモンの　かれいな\n"
 	.string "はなびらのまい⋯⋯\l"
 	.string "だれにも　じゃまは　させないぞ！$"
 
-LilycoveCity_ContestHall_Text_MyMonAppealSoMuchCuter: @ 0x08208109
+LilycoveCity_ContestHall_Text_MyMonAppealSoMuchCuter:
 	.string "どなたの　ポケモンも\n"
 	.string "ほんとうに　かわいいわねえ\p"
 	.string "でも　わたしの　ポケモンが\n"
 	.string "かわいく　アピール　すれば⋯⋯\p"
 	.string "きっと　もっと　かわいい　はずよ$"
 
-LilycoveCity_ContestHall_Text_MyChildIsInContest: @ 0x08208151
+LilycoveCity_ContestHall_Text_MyChildIsInContest:
 	.string "うちのこが　コンテストに　でてるんですよ$"
 
-LilycoveCity_ContestHall_Text_ComeOnDear: @ 0x08208166
+LilycoveCity_ContestHall_Text_ComeOnDear:
 	.string "ほらっ　がんばって！\n"
 	.string "あなたの　ポケモンが　いちばんよっ！$"
 
-LilycoveCity_ContestHall_Text_ThatGirlThereIsCutest: @ 0x08208184
+LilycoveCity_ContestHall_Text_ThatGirlThereIsCutest:
 	.string "ワシは　あの　おんなのこが\n"
 	.string "いちばん　かわいいと　おもうな⋯⋯\p"
 	.string "えっ？　ポケモンの　みためを\n"
 	.string "くらべてるんか！？$"
 
-LilycoveCity_ContestHall_Text_WantCuteMonOfMyOwn: @ 0x082081BD
+LilycoveCity_ContestHall_Text_WantCuteMonOfMyOwn:
 	.string "ああん　みてたら\n"
 	.string "あの　ポケモン　ほしく　なっちゃった\l"
 	.string "つかまえに　いこっと！$"
 
-LilycoveCity_ContestHall_Text_BeautyContestStage: @ 0x082081E5
+LilycoveCity_ContestHall_Text_BeautyContestStage:
 	.string "うつくしさコンテスト　ステージ\n"
 	.string "ビューティフル　ポケモンに　クラクラ！$"
 
-LilycoveCity_ContestHall_Text_CuteContestStage: @ 0x08208209
+LilycoveCity_ContestHall_Text_CuteContestStage:
 	.string "かわいさコンテスト　ステージ\n"
 	.string "キュートな　ポケモンに　ウキウキ！$"
 
-LilycoveCity_ContestHall_Text_SmartContestStage: @ 0x0820822A
+LilycoveCity_ContestHall_Text_SmartContestStage:
 	.string "かしこさコンテスト　ステージ\n"
 	.string "インテリ　ポケモンに　トロトロ！$"

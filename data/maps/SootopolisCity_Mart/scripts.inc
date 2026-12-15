@@ -1,9 +1,7 @@
-@ SootopolisCity_Mart scripts (JP map g15 m4 @ 0x0820F1B7)
-
 SootopolisCity_Mart_MapScripts::
 	.byte 0
 
-SootopolisCity_Mart_EventScript_Clerk:: @ 0x0820F1B8
+SootopolisCity_Mart_EventScript_Clerk::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -26,7 +24,7 @@ SootopolisCity_Mart_Pokemart:
 	.2byte ITEM_SHADOW_MAIL
 	pokemartlistend
 
-SootopolisCity_Mart_EventScript_FatMan:: @ 0x0820F1E6
+SootopolisCity_Mart_EventScript_FatMan::
 	lock
 	faceplayer
 	goto_if_ge VAR_SKY_PILLAR_STATE, 2, SootopolisCity_Mart_EventScript_FatManNoLegendaries
@@ -35,12 +33,12 @@ SootopolisCity_Mart_EventScript_FatMan:: @ 0x0820F1E6
 	release
 	end
 
-SootopolisCity_Mart_EventScript_FatManNoLegendaries:: @ 0x0820F206
+SootopolisCity_Mart_EventScript_FatManNoLegendaries::
 	msgbox SootopolisCity_Mart_Text_PPUpIsGreat, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_Mart_EventScript_Gentleman:: @ 0x0820F210
+SootopolisCity_Mart_EventScript_Gentleman::
 	lock
 	faceplayer
 	goto_if_ge VAR_SKY_PILLAR_STATE, 2, SootopolisCity_Mart_EventScript_GentlemanNoLegendaries
@@ -49,27 +47,27 @@ SootopolisCity_Mart_EventScript_Gentleman:: @ 0x0820F210
 	release
 	end
 
-SootopolisCity_Mart_EventScript_GentlemanNoLegendaries:: @ 0x0820F230
+SootopolisCity_Mart_EventScript_GentlemanNoLegendaries::
 	msgbox SootopolisCity_Mart_Text_FullRestoreItemOfDreams, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_Mart_Text_PPUpIsGreat: @ 0x0820F23A
+SootopolisCity_Mart_Text_PPUpIsGreat:
 	.string "ポイントアップは　すごいぞ！\p"
 	.string "なんたって　ポケモンの\n"
 	.string "パワーポイントを　ふやせるからな！$"
 
-SootopolisCity_Mart_Text_TooScaryOutside: @ 0x0820F267
+SootopolisCity_Mart_Text_TooScaryOutside:
 	.string "いったい　なにが　おこってるんだ！？\p"
 	.string "ものすごく　きになる　けど\n"
 	.string "こわくて　そとに　でられないよ！$"
 
-SootopolisCity_Mart_Text_FullRestoreItemOfDreams: @ 0x0820F299
+SootopolisCity_Mart_Text_FullRestoreItemOfDreams:
 	.string "かいふくのくすり　ごぞんじ　ですか？\p"
 	.string "ポケモンの　たいりょく　ぜんかい！\n"
 	.string "じょうたい　いじょうも　すべて　かいふく！\l"
 	.string "まさに　ゆめのような　どうぐ　なのです$"
 
-SootopolisCity_Mart_Text_DidSomethingAwaken: @ 0x0820F2E8
+SootopolisCity_Mart_Text_DidSomethingAwaken:
 	.string "この　てんき⋯⋯\n"
 	.string "なにかが　めざめたのか⋯⋯？$"

@@ -1,19 +1,17 @@
-@ SootopolisCity_MysteryEventsHouse_B1F scripts (JP map g15 m14 @ 0x08210134)
-
 SootopolisCity_MysteryEventsHouse_B1F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, SootopolisCity_MysteryEventsHouse_B1F_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, SootopolisCity_MysteryEventsHouse_B1F_OnFrame
 	.byte 0
 
-SootopolisCity_MysteryEventsHouse_B1F_OnTransition:: @ 0x0821013F
+SootopolisCity_MysteryEventsHouse_B1F_OnTransition:
 	special SetEReaderTrainerGfxId
 	end
 
-SootopolisCity_MysteryEventsHouse_B1F_OnFrame:: @ 0x08210143
+SootopolisCity_MysteryEventsHouse_B1F_OnFrame:
 	map_script_2 VAR_TEMP_1, 0, SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleVisitingTrainer
 	.2byte 0
 
-SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleVisitingTrainer:: @ 0x0821014D
+SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleVisitingTrainer::
 	lockall
 	applywaitmovement LOCALID_PLAYER, SootopolisCity_MysteryEventsHouse_B1F_Movement_PlayerEnterBasement
 	special CopyEReaderTrainerGreeting
@@ -35,19 +33,19 @@ SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleVisitingTrainer:: @ 0x08
 	releaseall
 	end
 
-SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleTie:: @ 0x082101B4
+SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleTie::
 	setvar VAR_SOOTOPOLIS_MYSTERY_EVENTS_STATE, 3
 	msgbox SootopolisCity_MysteryEventsHouse_B1F_Text_MatchEndedUpDraw, MSGBOX_DEFAULT
 	return
 
-SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleWon:: @ 0x082101C2
+SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleWon::
 	setvar VAR_SOOTOPOLIS_MYSTERY_EVENTS_STATE, 1
 	special ShowFieldMessageStringVar4
 	waitmessage
 	waitbuttonpress
 	return
 
-SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleLost:: @ 0x082101CD
+SootopolisCity_MysteryEventsHouse_B1F_EventScript_BattleLost::
 	setvar VAR_SOOTOPOLIS_MYSTERY_EVENTS_STATE, 2
 	special ShowFieldMessageStringVar4
 	waitmessage

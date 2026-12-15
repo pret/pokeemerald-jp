@@ -1,33 +1,31 @@
-@ MossdeepCity_StevensHouse scripts (JP map g14 m7 @ 0x0820C816)
-
 MossdeepCity_StevensHouse_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, MossdeepCity_StevensHouse_OnLoad
 	map_script MAP_SCRIPT_ON_TRANSITION, MossdeepCity_StevensHouse_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, MossdeepCity_StevensHouse_OnFrame
 	.byte 0
 
-MossdeepCity_StevensHouse_OnLoad:: @ 0x0820C826
+MossdeepCity_StevensHouse_OnLoad:
 	call_if_unset FLAG_SYS_GAME_CLEAR, MossdeepCity_StevensHouse_EventScript_HideStevensNote
 	end
 
-MossdeepCity_StevensHouse_EventScript_HideStevensNote:: @ 0x0820C830
+MossdeepCity_StevensHouse_EventScript_HideStevensNote::
 	setmetatile 6, 4, METATILE_GenericBuilding_TableEdge, TRUE
 	return
 
-MossdeepCity_StevensHouse_OnTransition:: @ 0x0820C83A
+MossdeepCity_StevensHouse_OnTransition:
 	call_if_eq VAR_STEVENS_HOUSE_STATE, 2, MossdeepCity_StevensHouse_EventScript_SetStevenPos
 	end
 
-MossdeepCity_StevensHouse_EventScript_SetStevenPos:: @ 0x0820C846
+MossdeepCity_StevensHouse_EventScript_SetStevenPos::
 	setobjectxyperm LOCALID_STEVENS_HOUSE_STEVEN, 6, 5
 	setobjectmovementtype LOCALID_STEVENS_HOUSE_STEVEN, MOVEMENT_TYPE_FACE_UP
 	return
 
-MossdeepCity_StevensHouse_OnFrame:: @ 0x0820C852
+MossdeepCity_StevensHouse_OnFrame:
 	map_script_2 VAR_STEVENS_HOUSE_STATE, 1, MossdeepCity_StevensHouse_EventScript_StevenGivesDive
 	.2byte 0
 
-MossdeepCity_StevensHouse_EventScript_StevenGivesDive:: @ 0x0820C85C
+MossdeepCity_StevensHouse_EventScript_StevenGivesDive::
 	lockall
 	applywaitmovement LOCALID_STEVENS_HOUSE_STEVEN, Common_Movement_WalkInPlaceFasterLeft
 	playse SE_PIN
@@ -66,19 +64,19 @@ MossdeepCity_StevensHouse_Movement_StevenReturn:
 	walk_in_place_faster_up
 	step_end
 
-MossdeepCity_StevensHouse_EventScript_BeldumPokeball:: @ 0x0820C8D3
+MossdeepCity_StevensHouse_EventScript_BeldumPokeball::
 	lockall
 	msgbox MossdeepCity_StevensHouse_Text_TakeBallContainingBeldum, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, MossdeepCity_StevensHouse_EventScript_LeaveBeldum
 	goto MossdeepCity_StevensHouse_EventScript_GiveBeldum
 	end
 
-MossdeepCity_StevensHouse_EventScript_LeaveBeldum:: @ 0x0820C8ED
+MossdeepCity_StevensHouse_EventScript_LeaveBeldum::
 	msgbox MossdeepCity_StevensHouse_Text_LeftPokeBallWhereItWas, MSGBOX_DEFAULT
 	releaseall
 	end
 
-MossdeepCity_StevensHouse_EventScript_GiveBeldum:: @ 0x0820C8F7
+MossdeepCity_StevensHouse_EventScript_GiveBeldum::
 	setvar VAR_TEMP_TRANSFERRED_SPECIES, SPECIES_BELDUM
 	givemon SPECIES_BELDUM, 5
 	goto_if_eq VAR_RESULT, MON_GIVEN_TO_PARTY, MossdeepCity_StevensHouse_EventScript_SendBeldumParty
@@ -86,7 +84,7 @@ MossdeepCity_StevensHouse_EventScript_GiveBeldum:: @ 0x0820C8F7
 	goto Common_EventScript_NoMoreRoomForPokemon
 	end
 
-MossdeepCity_StevensHouse_EventScript_SendBeldumParty:: @ 0x0820C927
+MossdeepCity_StevensHouse_EventScript_SendBeldumParty::
 	call MossdeepCity_StevensHouse_EventScript_ReceivedBeldumFanfare
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, MossdeepCity_StevensHouse_EventScript_ReceivedBeldum
@@ -95,7 +93,7 @@ MossdeepCity_StevensHouse_EventScript_SendBeldumParty:: @ 0x0820C927
 	goto MossdeepCity_StevensHouse_EventScript_ReceivedBeldum
 	end
 
-MossdeepCity_StevensHouse_EventScript_SendBeldumPC:: @ 0x0820C94F
+MossdeepCity_StevensHouse_EventScript_SendBeldumPC::
 	call MossdeepCity_StevensHouse_EventScript_ReceivedBeldumFanfare
 	msgbox gText_NicknameThisPokemon, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, MossdeepCity_StevensHouse_EventScript_BeldumTransferredToPC
@@ -103,12 +101,12 @@ MossdeepCity_StevensHouse_EventScript_SendBeldumPC:: @ 0x0820C94F
 	goto MossdeepCity_StevensHouse_EventScript_BeldumTransferredToPC
 	end
 
-MossdeepCity_StevensHouse_EventScript_BeldumTransferredToPC:: @ 0x0820C972
+MossdeepCity_StevensHouse_EventScript_BeldumTransferredToPC::
 	call Common_EventScript_TransferredToPC
 	goto MossdeepCity_StevensHouse_EventScript_ReceivedBeldum
 	end
 
-MossdeepCity_StevensHouse_EventScript_ReceivedBeldumFanfare:: @ 0x0820C97D
+MossdeepCity_StevensHouse_EventScript_ReceivedBeldumFanfare::
 	bufferspeciesname STR_VAR_2, SPECIES_BELDUM
 	removeobject LOCALID_STEVENS_HOUSE_BALL
 	playfanfare MUS_OBTAIN_ITEM
@@ -118,32 +116,32 @@ MossdeepCity_StevensHouse_EventScript_ReceivedBeldumFanfare:: @ 0x0820C97D
 	bufferspeciesname STR_VAR_1, SPECIES_BELDUM
 	return
 
-MossdeepCity_StevensHouse_EventScript_ReceivedBeldum:: @ 0x0820C993
+MossdeepCity_StevensHouse_EventScript_ReceivedBeldum::
 	setflag FLAG_HIDE_MOSSDEEP_CITY_STEVENS_HOUSE_BELDUM_POKEBALL
 	setflag FLAG_RECEIVED_BELDUM
 	releaseall
 	end
 
-MossdeepCity_StevensHouse_EventScript_RockDisplay:: @ 0x0820C99B
+MossdeepCity_StevensHouse_EventScript_RockDisplay::
 	msgbox MossdeepCity_StevensHouse_Text_CollectionOfRareRocks, MSGBOX_SIGN
 	end
 
-MossdeepCity_StevensHouse_EventScript_Steven:: @ 0x0820C9A4
+MossdeepCity_StevensHouse_EventScript_Steven::
 	msgbox MossdeepCity_StevensHouse_Text_UnderwateCavernBetweenMossdeepSootopolis, MSGBOX_NPC
 	end
 
-MossdeepCity_StevensHouse_EventScript_Letter:: @ 0x0820C9AD
+MossdeepCity_StevensHouse_EventScript_Letter::
 	lockall
 	msgbox MossdeepCity_StevensHouse_Text_LetterFromSteven, MSGBOX_DEFAULT
 	releaseall
 	end
 
-MossdeepCity_StevensHouse_EventScript_DiveItemBall:: @ 0x0820C9B8
+MossdeepCity_StevensHouse_EventScript_DiveItemBall::
 	finditem ITEM_HM_DIVE
 	setflag FLAG_RECEIVED_HM_DIVE
 	end
 
-MossdeepCity_StevensHouse_Text_YouveEarnedHMDive: @ 0x0820C9C8
+MossdeepCity_StevensHouse_Text_YouveEarnedHMDive:
 	.string "ダイゴ“{PLAYER}{KUN}⋯⋯\p"
 	.string "みてのとおり　なにも　ないけど\n"
 	.string "ここが　ボクの　いえなんだ\p"
@@ -152,7 +150,7 @@ MossdeepCity_StevensHouse_Text_YouveEarnedHMDive: @ 0x0820C9C8
 	.string "ひでんマシンの　ダイビングだ\p"
 	.string "えんりょ　しないで　もっていきなよ$"
 
-MossdeepCity_StevensHouse_Text_ExplainDive: @ 0x0820CA36
+MossdeepCity_StevensHouse_Text_ExplainDive:
 	.string "ダイゴ“なみのりを　していると\n"
 	.string "みずの　いろが　こい　ばしょが　ある\p"
 	.string "そこで　ダイビングを　つかうと\n"
@@ -162,31 +160,31 @@ MossdeepCity_StevensHouse_Text_ExplainDive: @ 0x0820CA36
 	.string "ばしょに　よっては\n"
 	.string "うかべない　ばあいも　あるけど$"
 
-MossdeepCity_StevensHouse_Text_UnderwateCavernBetweenMossdeepSootopolis: @ 0x0820CAAF
+MossdeepCity_StevensHouse_Text_UnderwateCavernBetweenMossdeepSootopolis:
 	.string "ダイゴ“トクサネと　ルネの　あいだには\n"
 	.string "かいていどうくつが　あるらしい\p"
 	.string "ほら　たしか⋯⋯　クスノキかんちょうが\n"
 	.string "はっけんした　という　あれだよ$"
 
-MossdeepCity_StevensHouse_Text_TakeBallContainingBeldum: @ 0x0820CAF7
+MossdeepCity_StevensHouse_Text_TakeBallContainingBeldum:
 	.string "{PLAYER}は\n"
 	.string "モンスターボールを　しらべた！\p"
 	.string "なかには　ポケモンの\n"
 	.string "ダンバルが　はいっている！\p"
 	.string "モンスターボールを　もって　いきますか？$"
 
-MossdeepCity_StevensHouse_Text_ObtainedBeldum: @ 0x0820CB39
+MossdeepCity_StevensHouse_Text_ObtainedBeldum:
 	.string "{PLAYER}は\n"
 	.string "ダンバルを　てにいれた！$"
 
-MossdeepCity_StevensHouse_Text_NoSpaceForAnotherMon: @ 0x0820CB4A
+MossdeepCity_StevensHouse_Text_NoSpaceForAnotherMon:
 	.string "これいじょう　ポケモンを　もてない！$"
 
-MossdeepCity_StevensHouse_Text_LeftPokeBallWhereItWas: @ 0x0820CB5D
+MossdeepCity_StevensHouse_Text_LeftPokeBallWhereItWas:
 	.string "{PLAYER}は　モンスターボールを\n"
 	.string "そのままに　しておいた$"
 
-MossdeepCity_StevensHouse_Text_LetterFromSteven: @ 0x0820CB77
+MossdeepCity_StevensHouse_Text_LetterFromSteven:
 	.string "てがみが　ある！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯\p"
@@ -203,6 +201,6 @@ MossdeepCity_StevensHouse_Text_LetterFromSteven: @ 0x0820CB77
 	.string "では　また　いつか　あおう！\n"
 	.string "　　　　　　ツワブキ　ダイゴより$"
 
-MossdeepCity_StevensHouse_Text_CollectionOfRareRocks: @ 0x0820CC3F
+MossdeepCity_StevensHouse_Text_CollectionOfRareRocks:
 	.string "ダイゴの　あつめた\n"
 	.string "めずらしい　いしが　かざってある！$"

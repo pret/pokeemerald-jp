@@ -1,9 +1,7 @@
-@ SootopolisCity_LotadAndSeedotHouse scripts (JP map g15 m12 @ 0x0820F861)
-
 SootopolisCity_LotadAndSeedotHouse_MapScripts::
 	.byte 0
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_SeedotBrother:: @ 0x0820F862
+SootopolisCity_LotadAndSeedotHouse_EventScript_SeedotBrother::
 	special GetSeedotSizeRecordInfo
 	lock
 	faceplayer
@@ -18,22 +16,22 @@ SootopolisCity_LotadAndSeedotHouse_EventScript_SeedotBrother:: @ 0x0820F862
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_CancelShowSeedot:: @ 0x0820F8A9
+SootopolisCity_LotadAndSeedotHouse_EventScript_CancelShowSeedot::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_DontHaveBigSeedot, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_NotSeedot:: @ 0x0820F8B3
+SootopolisCity_LotadAndSeedotHouse_EventScript_NotSeedot::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_ThatsNotSeedot, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_SmallSeedot:: @ 0x0820F8BD
+SootopolisCity_LotadAndSeedotHouse_EventScript_SmallSeedot::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_SeenBiggerSeedot, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_BigSeedot:: @ 0x0820F8C7
+SootopolisCity_LotadAndSeedotHouse_EventScript_BigSeedot::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_GoshMightBeBiggerThanLotad, MSGBOX_DEFAULT
 	giveitem ITEM_ELIXIR
 	goto_if_eq VAR_RESULT, FALSE, SootopolisCity_LotadAndSeedotHouse_EventScript_NoRoomForElixir1
@@ -41,12 +39,12 @@ SootopolisCity_LotadAndSeedotHouse_EventScript_BigSeedot:: @ 0x0820F8C7
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_NoRoomForElixir1:: @ 0x0820F8E9
+SootopolisCity_LotadAndSeedotHouse_EventScript_NoRoomForElixir1::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_BagCrammedFull1, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_LotadBrother:: @ 0x0820F8F3
+SootopolisCity_LotadAndSeedotHouse_EventScript_LotadBrother::
 	special GetLotadSizeRecordInfo
 	lock
 	faceplayer
@@ -61,22 +59,22 @@ SootopolisCity_LotadAndSeedotHouse_EventScript_LotadBrother:: @ 0x0820F8F3
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_CancelShowLotad:: @ 0x0820F93A
+SootopolisCity_LotadAndSeedotHouse_EventScript_CancelShowLotad::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_DontHaveBigLotad, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_NotLotad:: @ 0x0820F944
+SootopolisCity_LotadAndSeedotHouse_EventScript_NotLotad::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_ThatsNotLotad, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_SmallLotad:: @ 0x0820F94E
+SootopolisCity_LotadAndSeedotHouse_EventScript_SmallLotad::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_SeenBiggerLotad, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_BigLotad:: @ 0x0820F958
+SootopolisCity_LotadAndSeedotHouse_EventScript_BigLotad::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_WowMightBeBiggerThanSeedot, MSGBOX_DEFAULT
 	giveitem ITEM_ELIXIR
 	goto_if_eq VAR_RESULT, FALSE, SootopolisCity_LotadAndSeedotHouse_EventScript_NoRoomForElixir2
@@ -84,26 +82,26 @@ SootopolisCity_LotadAndSeedotHouse_EventScript_BigLotad:: @ 0x0820F958
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_NoRoomForElixir2:: @ 0x0820F97A
+SootopolisCity_LotadAndSeedotHouse_EventScript_NoRoomForElixir2::
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_BagCrammedFull2, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_SeedotSizeRecord:: @ 0x0820F984
+SootopolisCity_LotadAndSeedotHouse_EventScript_SeedotSizeRecord::
 	special GetSeedotSizeRecordInfo
 	lockall
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_BiggestSeedotInHistory, MSGBOX_DEFAULT
 	releaseall
 	end
 
-SootopolisCity_LotadAndSeedotHouse_EventScript_LotadSizeRecord:: @ 0x0820F992
+SootopolisCity_LotadAndSeedotHouse_EventScript_LotadSizeRecord::
 	special GetLotadSizeRecordInfo
 	lockall
 	msgbox SootopolisCity_LotadAndSeedotHouse_Text_BiggestLotadInHistory, MSGBOX_DEFAULT
 	releaseall
 	end
 
-SootopolisCity_LotadAndSeedotHouse_Text_PleaseShowMeBigSeedot: @ 0x0820F9A0
+SootopolisCity_LotadAndSeedotHouse_Text_PleaseShowMeBigSeedot:
 	.string "きみ　タネボーって　ポケモン　しってる？\n"
 	.string "ルネでは　めったに　みられないん　だけどね\p"
 	.string "わし　おおきな　タネボーが\n"
@@ -116,7 +114,7 @@ SootopolisCity_LotadAndSeedotHouse_Text_PleaseShowMeBigSeedot: @ 0x0820F9A0
 	.string "ちょ　ちょ　ちょっと⋯⋯\l"
 	.string "おじさんに　みせて　おくれ！$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_GoshMightBeBiggerThanLotad: @ 0x0820FA50
+SootopolisCity_LotadAndSeedotHouse_Text_GoshMightBeBiggerThanLotad:
 	.string "{STR_VAR_2}cm！！\n"
 	.string "おお！　こいつは　でかい！\p"
 	.string "おとうとが　みた　でかい　ハスボーに\n"
@@ -124,35 +122,35 @@ SootopolisCity_LotadAndSeedotHouse_Text_GoshMightBeBiggerThanLotad: @ 0x0820FA50
 	.string "みせて　くれて　ありがとう\n"
 	.string "おれいに　これを　あげるよ！$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_ReceivedPotion1: @ 0x0820FAA3
+SootopolisCity_LotadAndSeedotHouse_Text_ReceivedPotion1:
 	.string "{PLAYER}は\n"
 	.string "きずぐすりを　もらった！$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_BagCrammedFull1: @ 0x0820FAB4
+SootopolisCity_LotadAndSeedotHouse_Text_BagCrammedFull1:
 	.string "ありゃ？\n"
 	.string "きみ　もちもの　いっぱいだね$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_SeenBiggerSeedot: @ 0x0820FAC8
+SootopolisCity_LotadAndSeedotHouse_Text_SeenBiggerSeedot:
 	.string "{STR_VAR_2}cmか⋯⋯\p"
 	.string "ううむ　わしは　これより　おおきい\n"
 	.string "タネボーを　みたこと　あるな⋯⋯$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_ThatsNotSeedot: @ 0x0820FAF3
+SootopolisCity_LotadAndSeedotHouse_Text_ThatsNotSeedot:
 	.string "おお　こいつは　なかなか⋯⋯　って\n"
 	.string "これ　タネボーじゃ　ないよ！$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_DontHaveBigSeedot: @ 0x0820FB14
+SootopolisCity_LotadAndSeedotHouse_Text_DontHaveBigSeedot:
 	.string "おおきい　タネボー　もってないの？\n"
 	.string "それは　ざんねん⋯⋯\p"
 	.string "こんど　おおきい　タネボー　みせてね$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_BiggestSeedotInHistory: @ 0x0820FB44
+SootopolisCity_LotadAndSeedotHouse_Text_BiggestSeedotInHistory:
 	.string "しじょう　さいだいの　タネボー！\n"
 	.string "{STR_VAR_2}の　{STR_VAR_3}cmのやつ！\p"
 	.string "ハスボーより　おおきい　タネボー\n"
 	.string "いつでも　ぼしゅうちゅう！$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_PleaseShowMeBigLotad: @ 0x0820FB81
+SootopolisCity_LotadAndSeedotHouse_Text_PleaseShowMeBigLotad:
 	.string "きみ　ハスボーって　ポケモン　しってる？\n"
 	.string "ルネでは　めったに　みられないん　だけどね\p"
 	.string "わし　おおきな　ハスボーが\n"
@@ -165,7 +163,7 @@ SootopolisCity_LotadAndSeedotHouse_Text_PleaseShowMeBigLotad: @ 0x0820FB81
 	.string "ちょ　ちょ　ちょっと⋯⋯\l"
 	.string "おじさんに　みせて　おくれ！$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_WowMightBeBiggerThanSeedot: @ 0x0820FC30
+SootopolisCity_LotadAndSeedotHouse_Text_WowMightBeBiggerThanSeedot:
 	.string "{STR_VAR_2}cm！！\n"
 	.string "おお！　こいつは　でかい！\p"
 	.string "あにきが　みた　でかい　タネボーに\n"
@@ -173,29 +171,29 @@ SootopolisCity_LotadAndSeedotHouse_Text_WowMightBeBiggerThanSeedot: @ 0x0820FC30
 	.string "みせて　くれて　ありがとう\n"
 	.string "おれいに　これを　あげるよ！$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_ReceivedPotion2: @ 0x0820FC82
+SootopolisCity_LotadAndSeedotHouse_Text_ReceivedPotion2:
 	.string "{PLAYER}は\n"
 	.string "きずぐすりを　もらった！$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_BagCrammedFull2: @ 0x0820FC93
+SootopolisCity_LotadAndSeedotHouse_Text_BagCrammedFull2:
 	.string "ありゃ？\n"
 	.string "きみ　もちもの　いっぱいだね$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_SeenBiggerLotad: @ 0x0820FCA7
+SootopolisCity_LotadAndSeedotHouse_Text_SeenBiggerLotad:
 	.string "{STR_VAR_2}cmか⋯⋯\p"
 	.string "ううむ　わしは　これより　おおきい\n"
 	.string "ハスボーを　みたこと　あるな⋯⋯$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_ThatsNotLotad: @ 0x0820FCD2
+SootopolisCity_LotadAndSeedotHouse_Text_ThatsNotLotad:
 	.string "おお　こいつは　なかなか⋯⋯　って\n"
 	.string "これ　ハスボーじゃ　ないよ！$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_DontHaveBigLotad: @ 0x0820FCF3
+SootopolisCity_LotadAndSeedotHouse_Text_DontHaveBigLotad:
 	.string "おおきい　ハスボー　もってないの？\n"
 	.string "それは　ざんねん⋯⋯\p"
 	.string "こんど　おおきい　ハスボー　みせてね$"
 
-SootopolisCity_LotadAndSeedotHouse_Text_BiggestLotadInHistory: @ 0x0820FD23
+SootopolisCity_LotadAndSeedotHouse_Text_BiggestLotadInHistory:
 	.string "しじょう　さいだいの　ハスボー！\n"
 	.string "{STR_VAR_2}の　{STR_VAR_3}cmのやつ！\p"
 	.string "タネボーより　おおきい　ハスボー\n"

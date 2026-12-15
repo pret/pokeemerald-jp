@@ -1,35 +1,33 @@
-@ SootopolisCity_MysteryEventsHouse_1F scripts (JP map g15 m13 @ 0x0820FD60)
-
 SootopolisCity_MysteryEventsHouse_1F_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, SootopolisCity_MysteryEventsHouse_1F_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, SootopolisCity_MysteryEventsHouse_1F_OnFrame
 	.byte 0
 
-SootopolisCity_MysteryEventsHouse_1F_OnTransition:: @ 0x0820FD6B
+SootopolisCity_MysteryEventsHouse_1F_OnTransition:
 	frontier_checkvisittrainer
 	call_if_eq VAR_RESULT, 0, SootopolisCity_MysteryEventsHouse_1F_EventScript_SetTrainerVisitingLayout
 	call_if_ne VAR_SOOTOPOLIS_MYSTERY_EVENTS_STATE, 0, SootopolisCity_MysteryEventsHouse_1F_EventScript_MoveOldManToDoor
 	end
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_SetTrainerVisitingLayout:: @ 0x0820FD8A
+SootopolisCity_MysteryEventsHouse_1F_EventScript_SetTrainerVisitingLayout::
 	setvar VAR_TEMP_1, 1
 	setobjectxyperm LOCALID_MYSTERY_EVENTS_OLD_MAN, 3, 2
 	setobjectmovementtype LOCALID_MYSTERY_EVENTS_OLD_MAN, MOVEMENT_TYPE_FACE_DOWN
 	setmaplayoutindex LAYOUT_SOOTOPOLIS_CITY_MYSTERY_EVENTS_HOUSE_1F_STAIRS_UNBLOCKED
 	return
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_MoveOldManToDoor:: @ 0x0820FD9E
+SootopolisCity_MysteryEventsHouse_1F_EventScript_MoveOldManToDoor::
 	setobjectxyperm LOCALID_MYSTERY_EVENTS_OLD_MAN, 2, 2
 	setobjectmovementtype LOCALID_MYSTERY_EVENTS_OLD_MAN, MOVEMENT_TYPE_FACE_RIGHT
 	return
 
-SootopolisCity_MysteryEventsHouse_1F_OnFrame:: @ 0x0820FDAA
+SootopolisCity_MysteryEventsHouse_1F_OnFrame:
 	map_script_2 VAR_SOOTOPOLIS_MYSTERY_EVENTS_STATE, 1, SootopolisCity_MysteryEventsHouse_1F_EventScript_OldManCommentOnBattle
 	map_script_2 VAR_SOOTOPOLIS_MYSTERY_EVENTS_STATE, 2, SootopolisCity_MysteryEventsHouse_1F_EventScript_OldManCommentOnBattle
 	map_script_2 VAR_SOOTOPOLIS_MYSTERY_EVENTS_STATE, 3, SootopolisCity_MysteryEventsHouse_1F_EventScript_OldManCommentOnBattle
 	.2byte 0
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_OldManCommentOnBattle:: @ 0x0820FDC4
+SootopolisCity_MysteryEventsHouse_1F_EventScript_OldManCommentOnBattle::
 	lockall
 	applywaitmovement LOCALID_PLAYER, SootopolisCity_MysteryEventsHouse_1F_Movement_PlayerExitStairs
 	applywaitmovement LOCALID_MYSTERY_EVENTS_OLD_MAN, SootopolisCity_MysteryEventsHouse_1F_Movement_OldManWalkBehindPlayer
@@ -43,15 +41,15 @@ SootopolisCity_MysteryEventsHouse_1F_EventScript_OldManCommentOnBattle:: @ 0x082
 	releaseall
 	end
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_BattleWonComment:: @ 0x0820FE11
+SootopolisCity_MysteryEventsHouse_1F_EventScript_BattleWonComment::
 	msgbox SootopolisCity_MysteryEventsHouse_1F_Text_ThatWasSuperlative, MSGBOX_DEFAULT
 	return
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_BattleLostComment:: @ 0x0820FE1A
+SootopolisCity_MysteryEventsHouse_1F_EventScript_BattleLostComment::
 	msgbox SootopolisCity_MysteryEventsHouse_1F_Text_TooBadForYou, MSGBOX_DEFAULT
 	return
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_BattleTiedComment:: @ 0x0820FE23
+SootopolisCity_MysteryEventsHouse_1F_EventScript_BattleTiedComment::
 	msgbox SootopolisCity_MysteryEventsHouse_1F_Text_BrilliantStandoff, MSGBOX_DEFAULT
 	return
 
@@ -64,7 +62,7 @@ SootopolisCity_MysteryEventsHouse_1F_Movement_OldManWalkBehindPlayer:
 	walk_in_place_faster_down
 	step_end
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_OldMan:: @ 0x0820FE31
+SootopolisCity_MysteryEventsHouse_1F_EventScript_OldMan::
 	lock
 	faceplayer
 	frontier_checkvisittrainer
@@ -74,12 +72,12 @@ SootopolisCity_MysteryEventsHouse_1F_EventScript_OldMan:: @ 0x0820FE31
 	release
 	end
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_InvalidVisitingTrainer:: @ 0x0820FE5B
+SootopolisCity_MysteryEventsHouse_1F_EventScript_InvalidVisitingTrainer::
 	msgbox SootopolisCity_MysteryEventsHouse_1F_Text_OnlyAmusementWatchingBattles, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_TrainerVisiting:: @ 0x0820FE65
+SootopolisCity_MysteryEventsHouse_1F_EventScript_TrainerVisiting::
 	special SavePlayerParty
 	special BufferEReaderTrainerName
 	msgbox SootopolisCity_MysteryEventsHouse_1F_Text_ChallengeVisitingTrainer, MSGBOX_YESNO
@@ -103,31 +101,31 @@ SootopolisCity_MysteryEventsHouse_1F_EventScript_TrainerVisiting:: @ 0x0820FE65
 	release
 	end
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_DeclineBattle:: @ 0x0820FEEF
+SootopolisCity_MysteryEventsHouse_1F_EventScript_DeclineBattle::
 	special LoadPlayerParty
 	msgbox SootopolisCity_MysteryEventsHouse_1F_Text_YouWontBattle, MSGBOX_DEFAULT
 	release
 	end
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_ChooseParty:: @ 0x0820FEFC
+SootopolisCity_MysteryEventsHouse_1F_EventScript_ChooseParty::
 	msgbox SootopolisCity_MysteryEventsHouse_1F_Text_KeepItTo3On3, MSGBOX_DEFAULT
 	fadescreen FADE_TO_BLACK
 	special ChooseHalfPartyForBattle
 	return
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_EnterBasementNorth:: @ 0x0820FF0B
+SootopolisCity_MysteryEventsHouse_1F_EventScript_EnterBasementNorth::
 	applymovement VAR_LAST_TALKED, SootopolisCity_MysteryEventsHouse_1F_Movement_OldManMoveAsideLeft
 	applymovement LOCALID_PLAYER, SootopolisCity_MysteryEventsHouse_1F_Movement_PlayerEnterBasementNorth
 	waitmovement 0
 	return
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_EnterBasementEast:: @ 0x0820FF1D
+SootopolisCity_MysteryEventsHouse_1F_EventScript_EnterBasementEast::
 	applymovement VAR_LAST_TALKED, SootopolisCity_MysteryEventsHouse_1F_Movement_OldManMoveAsideRight
 	applymovement LOCALID_PLAYER, SootopolisCity_MysteryEventsHouse_1F_Movement_PlayerEnterBasementEast
 	waitmovement 0
 	return
 
-SootopolisCity_MysteryEventsHouse_1F_EventScript_EnterBasementWest:: @ 0x0820FF2F
+SootopolisCity_MysteryEventsHouse_1F_EventScript_EnterBasementWest::
 	applymovement VAR_LAST_TALKED, SootopolisCity_MysteryEventsHouse_1F_Movement_OldManMoveAsideLeft
 	applymovement LOCALID_PLAYER, SootopolisCity_MysteryEventsHouse_1F_Movement_PlayerEnterBasementWest
 	waitmovement 0
@@ -161,7 +159,7 @@ SootopolisCity_MysteryEventsHouse_1F_Movement_OldManMoveAsideRight:
 	walk_in_place_faster_left
 	step_end
 
-SootopolisCity_MysteryEventsHouse_1F_Text_OnlyAmusementWatchingBattles: @ 0x0820FF53
+SootopolisCity_MysteryEventsHouse_1F_Text_OnlyAmusementWatchingBattles:
 	.string "わしも　わかいころは\n"
 	.string "ポケモン　トレーナーとして\l"
 	.string "せかいじゅうを　たび　していたのじゃ\p"
@@ -169,55 +167,55 @@ SootopolisCity_MysteryEventsHouse_1F_Text_OnlyAmusementWatchingBattles: @ 0x0820
 	.string "わかい　トレーナーの　しょうぶを　みるのが\l"
 	.string "ゆいいつの　たのしみ　じゃ$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_DoorAppearsToBeLocked: @ 0x0820FFB0
+SootopolisCity_MysteryEventsHouse_1F_Text_DoorAppearsToBeLocked:
 	.string "とびらには　かぎが　かかって　いるようだ！$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_ChallengeVisitingTrainer: @ 0x0820FFC6
+SootopolisCity_MysteryEventsHouse_1F_Text_ChallengeVisitingTrainer:
 	.string "いまは　{STR_VAR_1}　という　トレーナーが\n"
 	.string "わしの　いえに　きておる！\p"
 	.string "{STR_VAR_1}と　しょうぶ　してみたいのじゃな？$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_YouWontBattle: @ 0x0820FFFA
+SootopolisCity_MysteryEventsHouse_1F_Text_YouWontBattle:
 	.string "しょうぶ　せんのか⋯⋯\n"
 	.string "しょうぶを　みられなくて　ガッカリ⋯⋯$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_KeepItTo3On3: @ 0x0821001A
+SootopolisCity_MysteryEventsHouse_1F_Text_KeepItTo3On3:
 	.string "おお　そうか　そうか！\p"
 	.string "じゃが　この　いえは\n"
 	.string "あんまり　がんじょう　じゃないから\p"
 	.string "せめて　3たい3の\n"
 	.string "しょうぶに　して　くれんかのう？$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_SaveProgressBeforeBattle: @ 0x0821005E
+SootopolisCity_MysteryEventsHouse_1F_Text_SaveProgressBeforeBattle:
 	.string "じゃあ　しょうぶの　まえに\n"
 	.string "レポートを　かいて　おいたほうが　よいぞ$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_HopeToSeeGoodMatch: @ 0x08210081
+SootopolisCity_MysteryEventsHouse_1F_Text_HopeToSeeGoodMatch:
 	.string "よい　しょうぶを　きたい　しておるぞ！$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_StrVar1Tie: @ 0x08210095
+SootopolisCity_MysteryEventsHouse_1F_Text_StrVar1Tie:
 	.string "{STR_VAR_1}$"
 
-SootopolisCity_MysteryEventsHouse_B1F_Text_MatchEndedUpDraw: @ 0x08210098
+SootopolisCity_MysteryEventsHouse_B1F_Text_MatchEndedUpDraw:
 	.string "しょうぶは　ひきわけに　おわった！$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_BrilliantStandoff: @ 0x082100AA
+SootopolisCity_MysteryEventsHouse_1F_Text_BrilliantStandoff:
 	.string "ひきわけ　じゃったか！\p"
 	.string "おたがい　いっぽも　ゆずらぬ\n"
 	.string "すばらしい　しょうぶ　じゃったぞ！$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_StrVar1Won: @ 0x082100D7
+SootopolisCity_MysteryEventsHouse_1F_Text_StrVar1Won:
 	.string "{STR_VAR_1}$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_ThatWasSuperlative: @ 0x082100DA
+SootopolisCity_MysteryEventsHouse_1F_Text_ThatWasSuperlative:
 	.string "みごと　じゃったぞ！\p"
 	.string "まるで　わしの　わかい　ころを\n"
 	.string "みている　ようじゃわい！$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_StrVar1Lost: @ 0x08210102
+SootopolisCity_MysteryEventsHouse_1F_Text_StrVar1Lost:
 	.string "{STR_VAR_1}$"
 
-SootopolisCity_MysteryEventsHouse_1F_Text_TooBadForYou: @ 0x08210105
+SootopolisCity_MysteryEventsHouse_1F_Text_TooBadForYou:
 	.string "ざんねん　じゃったのう\n"
 	.string "じゃが　よい　しょうぶ　じゃったぞ！\l"
 	.string "つぎこそは　かてると　よいのう$"

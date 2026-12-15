@@ -1,21 +1,19 @@
-@ LilycoveCity_DepartmentStore_5F scripts (JP map g13 m20 @ 0x0820AC4E)
-
 LilycoveCity_DepartmentStore_5F_MapScripts::
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, LilycoveCity_DepartmentStore_5F_OnWarp
 	.byte 0
 
-LilycoveCity_DepartmentStore_5F_OnWarp: @ 0x0820AC54
+LilycoveCity_DepartmentStore_5F_OnWarp:
 	map_script_2 VAR_SOOTOPOLIS_CITY_STATE, 1, LilycoveCity_DepartmentStore_5F_EventScript_BlockRoofStairs
 	map_script_2 VAR_SOOTOPOLIS_CITY_STATE, 2, LilycoveCity_DepartmentStore_5F_EventScript_BlockRoofStairs
 	map_script_2 VAR_SOOTOPOLIS_CITY_STATE, 3, LilycoveCity_DepartmentStore_5F_EventScript_BlockRoofStairs
 	.2byte 0
 
-LilycoveCity_DepartmentStore_5F_EventScript_BlockRoofStairs:: @ 0x0820AC6E
+LilycoveCity_DepartmentStore_5F_EventScript_BlockRoofStairs::
 	setobjectxy LOCALID_DEPARTMENT_STORE_STAIRS_WOMAN, 16, 2
 	turnobject LOCALID_DEPARTMENT_STORE_STAIRS_WOMAN, DIR_NORTH
 	end
 
-LilycoveCity_DepartmentStore_5F_EventScript_ClerkFarLeft:: @ 0x0820AC7A
+LilycoveCity_DepartmentStore_5F_EventScript_ClerkFarLeft::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -26,7 +24,7 @@ LilycoveCity_DepartmentStore_5F_EventScript_ClerkFarLeft:: @ 0x0820AC7A
 	end
 
 	.align 2
-LilycoveCity_DepartmentStore_5F_Pokemart_Dolls: @ 0x0820AC94
+LilycoveCity_DepartmentStore_5F_Pokemart_Dolls:
 	.2byte DECOR_PICHU_DOLL
 	.2byte DECOR_PIKACHU_DOLL
 	.2byte DECOR_MARILL_DOLL
@@ -41,7 +39,7 @@ LilycoveCity_DepartmentStore_5F_Pokemart_Dolls: @ 0x0820AC94
 	.2byte DECOR_GULPIN_DOLL
 	pokemartlistend
 
-LilycoveCity_DepartmentStore_5F_EventScript_ClerkMidLeft:: @ 0x0820ACB0
+LilycoveCity_DepartmentStore_5F_EventScript_ClerkMidLeft::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -52,7 +50,7 @@ LilycoveCity_DepartmentStore_5F_EventScript_ClerkMidLeft:: @ 0x0820ACB0
 	end
 
 	.align 2
-LilycoveCity_DepartmentStore_5F_Pokemart_Cushions: @ 0x0820ACC8
+LilycoveCity_DepartmentStore_5F_Pokemart_Cushions:
 	.2byte DECOR_PIKA_CUSHION
 	.2byte DECOR_ROUND_CUSHION
 	.2byte DECOR_ZIGZAG_CUSHION
@@ -64,7 +62,7 @@ LilycoveCity_DepartmentStore_5F_Pokemart_Cushions: @ 0x0820ACC8
 	.2byte DECOR_WATER_CUSHION
 	pokemartlistend
 
-LilycoveCity_DepartmentStore_5F_EventScript_ClerkMidRight:: @ 0x0820ACDE
+LilycoveCity_DepartmentStore_5F_EventScript_ClerkMidRight::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -75,7 +73,7 @@ LilycoveCity_DepartmentStore_5F_EventScript_ClerkMidRight:: @ 0x0820ACDE
 	end
 
 	.align 2
-LilycoveCity_DepartmentStore_5F_Pokemart_Posters: @ 0x0820ACF8
+LilycoveCity_DepartmentStore_5F_Pokemart_Posters:
 	.2byte DECOR_BALL_POSTER
 	.2byte DECOR_GREEN_POSTER
 	.2byte DECOR_RED_POSTER
@@ -87,7 +85,7 @@ LilycoveCity_DepartmentStore_5F_Pokemart_Posters: @ 0x0820ACF8
 	.2byte DECOR_SKY_POSTER
 	pokemartlistend
 
-LilycoveCity_DepartmentStore_5F_EventScript_ClerkFarRight:: @ 0x0820AD0E
+LilycoveCity_DepartmentStore_5F_EventScript_ClerkFarRight::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -98,7 +96,7 @@ LilycoveCity_DepartmentStore_5F_EventScript_ClerkFarRight:: @ 0x0820AD0E
 	end
 
 	.align 2
-LilycoveCity_DepartmentStore_5F_Pokemart_Mats: @ 0x0820AD28
+LilycoveCity_DepartmentStore_5F_Pokemart_Mats:
 	.2byte DECOR_SURF_MAT
 	.2byte DECOR_THUNDER_MAT
 	.2byte DECOR_FIRE_BLAST_MAT
@@ -111,11 +109,11 @@ LilycoveCity_DepartmentStore_5F_Pokemart_Mats: @ 0x0820AD28
 	.2byte DECOR_SPIN_MAT
 	pokemartlistend
 
-LilycoveCity_DepartmentStore_5F_EventScript_PokefanF:: @ 0x0820AD40
+LilycoveCity_DepartmentStore_5F_EventScript_PokefanF::
 	msgbox LilycoveCity_DepartmentStore_5F_Text_PlaceFullOfCuteDolls, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_5F_EventScript_Woman:: @ 0x0820AD49
+LilycoveCity_DepartmentStore_5F_EventScript_Woman::
 	lockall
 	applywaitmovement LOCALID_DEPARTMENT_STORE_STAIRS_WOMAN, Common_Movement_FacePlayer
 	goto_if_eq VAR_SOOTOPOLIS_CITY_STATE, 0, LilycoveCity_DepartmentStore_5F_EventScript_WomanNormal
@@ -123,37 +121,37 @@ LilycoveCity_DepartmentStore_5F_EventScript_Woman:: @ 0x0820AD49
 	goto LilycoveCity_DepartmentStore_5F_EventScript_WomanLegendaryWeather
 	end
 
-LilycoveCity_DepartmentStore_5F_EventScript_WomanNormal:: @ 0x0820AD70
+LilycoveCity_DepartmentStore_5F_EventScript_WomanNormal::
 	msgbox LilycoveCity_DepartmentStore_5F_Text_SellManyCuteMatsHere, MSGBOX_DEFAULT
 	closemessage
 	releaseall
 	end
 
-LilycoveCity_DepartmentStore_5F_EventScript_WomanLegendaryWeather:: @ 0x0820AD7B
+LilycoveCity_DepartmentStore_5F_EventScript_WomanLegendaryWeather::
 	msgbox LilycoveCity_DepartmentStore_5F_Text_ClosedRooftopForWeather, MSGBOX_DEFAULT
 	closemessage
 	applywaitmovement LOCALID_DEPARTMENT_STORE_STAIRS_WOMAN, Common_Movement_WalkInPlaceFasterUp
 	releaseall
 	end
 
-LilycoveCity_DepartmentStore_5F_EventScript_LittleGirl:: @ 0x0820AD90
+LilycoveCity_DepartmentStore_5F_EventScript_LittleGirl::
 	msgbox LilycoveCity_DepartmentStore_5F_Text_GettingDollInsteadOfPokemon, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_5F_Text_PlaceFullOfCuteDolls: @ 0x0820AD99
+LilycoveCity_DepartmentStore_5F_Text_PlaceFullOfCuteDolls:
 	.string "すてきな　ぬいぐるみが　いっぱい　なのねー\n"
 	.string "こどものぶん　だけじゃ　なくて\l"
 	.string "あたしのぶんも　かおうかしら　オホホホホ！$"
 
-LilycoveCity_DepartmentStore_5F_Text_GettingDollInsteadOfPokemon: @ 0x0820ADD5
+LilycoveCity_DepartmentStore_5F_Text_GettingDollInsteadOfPokemon:
 	.string "あたし　まだ　ポケモン　そだてられないから\n"
 	.string "かわいい　ぬいぐるみ　かってもらうの$"
 
-LilycoveCity_DepartmentStore_5F_Text_SellManyCuteMatsHere: @ 0x0820ADFE
+LilycoveCity_DepartmentStore_5F_Text_SellManyCuteMatsHere:
 	.string "かわいい　マットが　たくさん　うってるの！\n"
 	.string "どれを　かおうかな⋯⋯\l"
 	.string "ぜーんぶ　かっちゃおうかな⋯⋯$"
 
-LilycoveCity_DepartmentStore_5F_Text_ClosedRooftopForWeather: @ 0x0820AE30
+LilycoveCity_DepartmentStore_5F_Text_ClosedRooftopForWeather:
 	.string "いまは　てんきが　あれてるから\n"
 	.string "おくじょうに　でられない　みたい⋯⋯$"

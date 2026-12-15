@@ -1,21 +1,19 @@
-@ LilycoveCity_DepartmentStore_2F scripts (JP map g13 m17 @ 0x0820A920)
-
 LilycoveCity_DepartmentStore_2F_MapScripts::
 	.byte 0
 
-LilycoveCity_DepartmentStore_2F_EventScript_Cook:: @ 0x0820A921
+LilycoveCity_DepartmentStore_2F_EventScript_Cook::
 	msgbox LilycoveCity_DepartmentStore_2F_Text_LearnToUseItemsProperly, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_2F_EventScript_PokefanF:: @ 0x0820A92A
+LilycoveCity_DepartmentStore_2F_EventScript_PokefanF::
 	msgbox LilycoveCity_DepartmentStore_2F_Text_GoodGiftForHusband, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_2F_EventScript_Sailor:: @ 0x0820A933
+LilycoveCity_DepartmentStore_2F_EventScript_Sailor::
 	msgbox LilycoveCity_DepartmentStore_2F_Text_StockUpOnItems, MSGBOX_NPC
 	end
 
-LilycoveCity_DepartmentStore_2F_EventScript_ClerkLeft:: @ 0x0820A93C
+LilycoveCity_DepartmentStore_2F_EventScript_ClerkLeft::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -26,7 +24,7 @@ LilycoveCity_DepartmentStore_2F_EventScript_ClerkLeft:: @ 0x0820A93C
 	end
 
 	.align 2
-LilycoveCity_DepartmentStore_2F_Pokemart1: @ 0x0820A954
+LilycoveCity_DepartmentStore_2F_Pokemart1:
 	.2byte ITEM_POKE_BALL
 	.2byte ITEM_GREAT_BALL
 	.2byte ITEM_ULTRA_BALL
@@ -40,7 +38,7 @@ LilycoveCity_DepartmentStore_2F_Pokemart1: @ 0x0820A954
 	.2byte ITEM_FLUFFY_TAIL
 	pokemartlistend
 
-LilycoveCity_DepartmentStore_2F_EventScript_ClerkRight:: @ 0x0820A96E
+LilycoveCity_DepartmentStore_2F_EventScript_ClerkRight::
 	lock
 	faceplayer
 	message gText_HowMayIServeYou
@@ -51,7 +49,7 @@ LilycoveCity_DepartmentStore_2F_EventScript_ClerkRight:: @ 0x0820A96E
 	end
 
 	.align 2
-LilycoveCity_DepartmentStore_2F_Pokemart2: @ 0x0820A988
+LilycoveCity_DepartmentStore_2F_Pokemart2:
 	.2byte ITEM_POTION
 	.2byte ITEM_SUPER_POTION
 	.2byte ITEM_HYPER_POTION
@@ -64,15 +62,15 @@ LilycoveCity_DepartmentStore_2F_Pokemart2: @ 0x0820A988
 	.2byte ITEM_MECH_MAIL
 	pokemartlistend
 
-LilycoveCity_DepartmentStore_2F_Text_LearnToUseItemsProperly: @ 0x0820A9A0
+LilycoveCity_DepartmentStore_2F_Text_LearnToUseItemsProperly:
 	.string "どうぐの　きほんは　うまく　つかいこなすこと\n"
 	.string "これ　いちばん　だいじ　なのヨ$"
 
-LilycoveCity_DepartmentStore_2F_Text_GoodGiftForHusband: @ 0x0820A9C7
+LilycoveCity_DepartmentStore_2F_Text_GoodGiftForHusband:
 	.string "いえで　まってる　ダンナの\n"
 	.string "おみやげ　なんだけど　どれが　いいかしら？$"
 
-LilycoveCity_DepartmentStore_2F_Text_StockUpOnItems: @ 0x0820A9EB
+LilycoveCity_DepartmentStore_2F_Text_StockUpOnItems:
 	.string "これから　とおい　ところへ\n"
 	.string "たびに　いくからな\l"
 	.string "ここで　どっさり　どうぐを　かっておくのさ$"

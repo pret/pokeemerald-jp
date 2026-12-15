@@ -1,9 +1,7 @@
-@ MossdeepCity_House4 scripts (JP map g14 m8 @ 0x0820CC5B)
-
 MossdeepCity_House4_MapScripts::
 	.byte 0
 
-MossdeepCity_House4_EventScript_Woman:: @ 0x0820CC5C
+MossdeepCity_House4_EventScript_Woman::
 	lock
 	faceplayer
 	goto_if_set FLAG_SYS_GAME_CLEAR, MossdeepCity_House4_EventScript_CanBattleAtSecretBases
@@ -11,12 +9,12 @@ MossdeepCity_House4_EventScript_Woman:: @ 0x0820CC5C
 	release
 	end
 
-MossdeepCity_House4_EventScript_CanBattleAtSecretBases:: @ 0x0820CC71
+MossdeepCity_House4_EventScript_CanBattleAtSecretBases::
 	msgbox MossdeepCity_House4_Text_BrotherLikesToVisitBasesAndBattle, MSGBOX_DEFAULT
 	release
 	end
 
-MossdeepCity_House4_EventScript_NinjaBoy:: @ 0x0820CC7B
+MossdeepCity_House4_EventScript_NinjaBoy::
 	lock
 	faceplayer
 	special CheckPlayerHasSecretBase
@@ -26,12 +24,12 @@ MossdeepCity_House4_EventScript_NinjaBoy:: @ 0x0820CC7B
 	release
 	end
 
-MossdeepCity_House4_EventScript_NoSecretBase:: @ 0x0820CC98
+MossdeepCity_House4_EventScript_NoSecretBase::
 	msgbox MossdeepCity_House4_Text_MakeSecretBase, MSGBOX_DEFAULT
 	release
 	end
 
-MossdeepCity_House4_EventScript_Skitty:: @ 0x0820CCA2
+MossdeepCity_House4_EventScript_Skitty::
 	lock
 	faceplayer
 	waitse
@@ -41,24 +39,24 @@ MossdeepCity_House4_EventScript_Skitty:: @ 0x0820CCA2
 	release
 	end
 
-MossdeepCity_House4_Text_BrotherLikesToFindBases: @ 0x0820CCB5
+MossdeepCity_House4_Text_BrotherLikesToFindBases:
 	.string "おとうと　ったら\n"
 	.string "ひとの　ひみつきちを　さがすのが\l"
 	.string "たのしみ　なんだって！$"
 
-MossdeepCity_House4_Text_BrotherLikesToVisitBasesAndBattle: @ 0x0820CCDB
+MossdeepCity_House4_Text_BrotherLikesToVisitBasesAndBattle:
 	.string "おとうと　ったら\n"
 	.string "ともだちの　ひみつきちに　いって\l"
 	.string "ポケモンしょうぶを　するのが\l"
 	.string "たのしみ　なんだって！$"
 
-MossdeepCity_House4_Text_YouMadeSecretBaseNearX: @ 0x0820CD10
+MossdeepCity_House4_Text_YouMadeSecretBaseNearX:
 	.string "ひょっとして　{STR_VAR_1}　に\n"
 	.string "ひみつきち　つくったの　きみ？$"
 
-MossdeepCity_House4_Text_MakeSecretBase: @ 0x0820CD2C
+MossdeepCity_House4_Text_MakeSecretBase:
 	.string "きみ　どこかに　ひみつきち　つくりなよ！\n"
 	.string "ぼくが　さがしだして　みせるからさ$"
 
-MossdeepCity_House4_Text_Skitty: @ 0x0820CD53
+MossdeepCity_House4_Text_Skitty:
 	.string "エネコ“みゃあん？$"
