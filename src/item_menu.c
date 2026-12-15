@@ -4173,7 +4173,7 @@ __attribute__((naked)) void sub_081AC8BC(void)
         "	movs r1, #1\n\t"
         "	movs r2, #8\n\t"
         "	movs r3, #2\n\t"
-        "	bl AddItemMenuActionTextPrinters\n\t"
+        "	bl PrintMenuActionTexts\n\t"
         "	movs r0, #1\n\t"
         "	movs r1, #1\n\t"
         "	bl GetFontAttribute\n\t"

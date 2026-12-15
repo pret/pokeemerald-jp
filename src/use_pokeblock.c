@@ -1625,7 +1625,7 @@ __attribute__((naked)) void sub_08166840(void)
         "	bne _081669E6\n\t"
         "	ldr r0, _081669F0\n\t"
         "	ldrb r0, [r0]\n\t"
-        "	bl sub_08136FD8\n\t"
+        "	bl TryClearPokeblock\n\t"
         "	ldr r0, _081669F4\n\t"
         "	bl sub_08166178\n\t"
         "_081669E6:\n\t"

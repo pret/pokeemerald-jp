@@ -196,7 +196,7 @@ __attribute__((naked)) void InitPlayerPCMenu(void)
         "	movs r1, #1\n\t"
         "	adds r2, r4, #0\n\t"
         "	movs r3, #2\n\t"
-        "	bl AddItemMenuActionTextPrinters\n\t"
+        "	bl PrintMenuActionTexts\n\t"
         "	ldrb r0, [r7, #8]\n\t"
         "	str r6, [sp]\n\t"
         "	ldrb r1, [r5]\n\t"

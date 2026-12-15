@@ -1,4 +1,5 @@
 #include "global.h"
+#include "pokeblock.h"
 #include "pokemon.h"
 #include "random.h"
 #include "data.h"
@@ -72,7 +73,6 @@ bool8 DidPlayerGetFirstFans(void);
 #define CLEAR_TRAINER_FAN_CLUB_COUNTER (FANCLUB_BITFIELD &= ~FANCLUB_COUNTER)
 extern void Task_DeoxysRockInteraction(u8 taskId);
 
-extern u8 sub_081370D8(u8 nature, u8 *dest);
 extern void GetEreaderTrainerName(u8 *dest);
 #include "field_specials.h"
 #include "constants/characters.h"
@@ -1973,7 +1973,7 @@ void RemoveCameraObject(void)
 
 u8 GetPokeblockNameByMonNature(void)
 {
-    return sub_081370D8(GetNature(&gPlayerParty[GetLeadMonIndex()]), gStringVar1);
+    return CopyMonFavoritePokeblockName(GetNature(&gPlayerParty[GetLeadMonIndex()]), gStringVar1);
 }
 
 void GetSecretBaseNearbyMapName(void)

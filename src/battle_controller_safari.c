@@ -30,7 +30,6 @@ void SafariBufferRunCommand(void);
 void SafariBufferExecCompleted(void);
 void sub_081595D4(void);
 
-extern void sub_08135944(void);
 extern void SpriteCB_TrainerSlideIn(struct Sprite *sprite);
 extern void StartHealthboxSlideIn(u8 battler);
 extern void PlayCry_Normal(u16 species, s8 pan);
@@ -158,7 +157,7 @@ void SafariOpenPokeblockCase(void)
     {
         gBattlerControllerFuncs[gActiveBattler] = sub_081595D4;
         FreeAllWindowBuffers();
-        sub_08135944();
+        OpenPokeblockCaseInBattle();
     }
 }
 

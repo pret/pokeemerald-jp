@@ -49,8 +49,6 @@ u8 CreateMonSprite(struct Pokemon *mon);
 void LaunchPokeblockFeedTask(void);
 
 extern s16 PokeblockGetGain(u8 nature, const struct Pokeblock *pokeblock);
-extern void sub_081370B4(const struct Pokeblock *pokeblock, u8 *dest);
-extern u8 sub_08136484(s16 x, s16 y, u8 subpriority);
 extern void PlayCry_Normal(u16 species, s8 pan);
 
 #define sSpeed data[0]
@@ -868,7 +866,7 @@ void Task_HandleMonAtePokeblock(u8 taskId)
 
     gPokeblockGain = PokeblockGetGain(GetNature(mon), pokeblock);
     GetMonNickname(mon, gStringVar1);
-    sub_081370B4(pokeblock, gStringVar2);
+    PokeblockCopyName(pokeblock, gStringVar2);
 
     if (gPokeblockGain == 0)
         StringExpandPlaceholders(gStringVar4, gText_Var1AteTheVar2);
@@ -944,7 +942,7 @@ void sub_0817A320(struct Sprite *sprite)
 }
 u8 CreatePokeblockCaseSpriteForFeeding(void)
 {
-    u8 spriteId = sub_08136484(188, 100, 2);
+    u8 spriteId = CreatePokeblockCaseSprite(188, 100, 2);
 
     gSprites[spriteId].oam.affineMode = ST_OAM_AFFINE_NORMAL;
     gSprites[spriteId].affineAnims = sAffineAnims_PokeblockCase_Still;

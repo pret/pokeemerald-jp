@@ -3973,7 +3973,7 @@ __attribute__((naked)) void PrintMenuActionTextsAtTop(u8 windowId, u8 fontId, u8
     );
 }
 
-__attribute__((naked)) void AddItemMenuActionTextPrinters(void)
+__attribute__((naked)) void PrintMenuActionTexts(u8 windowId, u8 fontId, u8 left, u8 top, u8 letterSpacing, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions, const u8 *actionIds)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4161,7 +4161,7 @@ __attribute__((naked)) void sub_08198AC8(void)
         "	adds r1, r4, #0\n\t"
         "	adds r2, r5, #0\n\t"
         "	movs r3, #2\n\t"
-        "	bl AddItemMenuActionTextPrinters\n\t"
+        "	bl PrintMenuActionTexts\n\t"
         "	add sp, #0x14\n\t"
         "	pop {r3, r4}\n\t"
         "	mov r8, r3\n\t"
