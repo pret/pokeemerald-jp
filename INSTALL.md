@@ -84,9 +84,8 @@ stays ready for the next build.
 
 ## Notes
 
-* The ROM regions that are still raw data are `.incbin`'d directly from
-  `baserom_jp.gba` at absolute offsets; there is no separate extraction
-  step.
+* Setup verifies the reference ROM. The build uses project files for
+  all binary includes and requires no separate extraction step.
 * The multiboot programs `data/mb_ereader.gba` and
   `data/mb_berry_fix.gba` are committed, following pokeemerald's layout.
 * If you are here to contribute decompilation work, read

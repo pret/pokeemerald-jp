@@ -1247,9 +1247,9 @@ SECTIONS {
         *libc.a:mallocr.o(.data);
     } > EWRAM
 
-    rom_tail 0x8f00000 :
+    unused_rom_data 0x8f00000 :
     {
-        data/rom_tail.o(.rodata);
+        src/unused_rom_data.o(.rodata);
     } > ROM =0
 
     /* DWARF debug sections.
