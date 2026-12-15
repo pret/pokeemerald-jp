@@ -1,8 +1,9 @@
 #include "global.h"
 #include "image_processing_effects.h"
+#include "contest_painting.h"
 #include "constants/rgb.h"
 
-// These JP IWRAM slots retain their fixed addresses and reserved sizes.
+// IWRAM common
 COMMON_DATA u8 gCanvasColumnStart = 0;
 COMMON_DATA u16 *gCanvasPixels = NULL;
 COMMON_DATA u8 gCanvasRowEnd = 0;
@@ -14,55 +15,45 @@ COMMON_DATA u8 gCanvasWidth = 0;
 COMMON_DATA u16 *gCanvasPalette = NULL;
 COMMON_DATA u16 gCanvasPaletteStart = 0;
 
-#include "data/pointillism_points.h"
+static void ApplyImageEffect_Pointillism(void);
+static void ApplyImageEffect_Blur(void);
+static void ApplyImageEffect_BlackOutline(void);
+static void ApplyImageEffect_Invert(void);
+static void ApplyImageEffect_BlackAndWhite(void);
+static void ApplyImageEffect_BlurRight(void);
+static void ApplyImageEffect_BlurDown(void);
+static void ApplyImageEffect_Shimmer(void);
+static void ApplyImageEffect_Grayscale(void);
+static void ApplyImageEffect_PersonalityColor(u8);
+static void ApplyImageEffect_RedChannelGrayscale(u8);
+static void ApplyImageEffect_RedChannelGrayscaleHighlight(u8);
+static void AddPointillismPoints(u16);
+static u16 ConvertColorToGrayscale(u16 *);
+static u16 QuantizePixel_Blur(u16 *, u16 *, u16 *);
+static u16 QuantizePixel_PersonalityColor(u16 *, u8);
+static u16 QuantizePixel_BlackAndWhite(u16 *);
+static u16 QuantizePixel_BlackOutline(u16 *, u16 *);
+static u16 QuantizePixel_Invert(u16 *);
+static u16 QuantizePixel_BlurHard(u16 *, u16 *, u16 *);
+static u16 QuantizePixel_MotionBlur(u16 *, u16 *);
+static u16 GetColorFromPersonality(u8);
+static void QuantizePalette_Standard(bool8);
+static void SetPresetPalette_PrimaryColors(void);
+static void QuantizePalette_PrimaryColors(void);
+static void SetPresetPalette_Grayscale(void);
+static void QuantizePalette_Grayscale(void);
+static void SetPresetPalette_GrayscaleSmall(void);
+static void QuantizePalette_GrayscaleSmall(void);
+static void SetPresetPalette_BlackAndWhite(void);
+static void QuantizePalette_BlackAndWhite(void);
+static u16 QuantizePixel_Standard(u16 *);
+static u16 QuantizePixel_GrayscaleSmall(u16 *);
+static u16 QuantizePixel_Grayscale(u16 *);
+static u16 QuantizePixel_PrimaryColors(u16 *);
 
 #define MAX_DIMENSION 64
 
-struct PointillismPoint
-{
-    u8 column;
-    u8 row;
-    u16 delta;
-};
-
-void ApplyImageProcessingEffects(struct ImageProcessingContext *context);
-void ApplyImageEffect_RedChannelGrayscale(u8 delta);
-void ApplyImageEffect_RedChannelGrayscaleHighlight(u8 highlight);
-void ApplyImageEffect_Pointillism(void);
-void ApplyImageEffect_Grayscale(void);
-void ApplyImageEffect_Blur(void);
-void ApplyImageEffect_PersonalityColor(u8 personality);
-void ApplyImageEffect_BlackAndWhite(void);
-void ApplyImageEffect_BlackOutline(void);
-void ApplyImageEffect_Invert(void);
-void ApplyImageEffect_Shimmer(void);
-void ApplyImageEffect_BlurRight(void);
-void ApplyImageEffect_BlurDown(void);
-void AddPointillismPoints(u16 point);
-u16 ConvertColorToGrayscale(u16 *color);
-u16 QuantizePixel_PersonalityColor(u16 *color, u8 personality);
-u16 GetColorFromPersonality(u8 personality);
-u16 QuantizePixel_BlackAndWhite(u16 *color);
-u16 QuantizePixel_BlackOutline(u16 *pixelA, u16 *pixelB);
-u16 QuantizePixel_Invert(u16 *color);
-u16 QuantizePixel_MotionBlur(u16 *prevPixel, u16 *curPixel);
-u16 QuantizePixel_Blur(u16 *prevPixel, u16 *curPixel, u16 *nextPixel);
-u16 QuantizePixel_BlurHard(u16 *prevPixel, u16 *curPixel, u16 *nextPixel);
-void ConvertImageProcessingToGBA(struct ImageProcessingContext *context);
-void ApplyImageProcessingQuantization(struct ImageProcessingContext *context);
-void SetPresetPalette_PrimaryColors(void);
-void SetPresetPalette_BlackAndWhite(void);
-void SetPresetPalette_GrayscaleSmall(void);
-void SetPresetPalette_Grayscale(void);
-void QuantizePalette_Standard(bool8 useLimitedPalette);
-void QuantizePalette_BlackAndWhite(void);
-void QuantizePalette_GrayscaleSmall(void);
-void QuantizePalette_Grayscale(void);
-void QuantizePalette_PrimaryColors(void);
-u16 QuantizePixel_Standard(u16 *pixel);
-u16 QuantizePixel_PrimaryColors(u16 *color);
-u16 QuantizePixel_GrayscaleSmall(u16 *color);
-u16 QuantizePixel_Grayscale(u16 *color);
+#include "data/pointillism_points.h"
 
 void ApplyImageProcessingEffects(struct ImageProcessingContext *context)
 {
@@ -130,7 +121,7 @@ void ApplyImageProcessingEffects(struct ImageProcessingContext *context)
     }
 }
 
-void ApplyImageEffect_RedChannelGrayscale(u8 delta)
+static void ApplyImageEffect_RedChannelGrayscale(u8 delta)
 {
     u8 i, j;
 
@@ -155,7 +146,7 @@ void ApplyImageEffect_RedChannelGrayscale(u8 delta)
     }
 }
 
-void ApplyImageEffect_RedChannelGrayscaleHighlight(u8 highlight)
+static void ApplyImageEffect_RedChannelGrayscaleHighlight(u8 highlight)
 {
     u8 i, j;
 
@@ -177,14 +168,14 @@ void ApplyImageEffect_RedChannelGrayscaleHighlight(u8 highlight)
     }
 }
 
-void ApplyImageEffect_Pointillism(void)
+static void ApplyImageEffect_Pointillism(void)
 {
     u32 i;
     for (i = 0; i < ARRAY_COUNT(sPointillismPoints); i++)
         AddPointillismPoints(i);
 }
 
-void ApplyImageEffect_Grayscale(void)
+static void ApplyImageEffect_Grayscale(void)
 {
     u8 i, j;
 
@@ -200,7 +191,7 @@ void ApplyImageEffect_Grayscale(void)
     }
 }
 
-void ApplyImageEffect_Blur(void)
+static void ApplyImageEffect_Blur(void)
 {
     u8 i, j;
 
@@ -226,7 +217,7 @@ void ApplyImageEffect_Blur(void)
     }
 }
 
-void ApplyImageEffect_PersonalityColor(u8 personality)
+static void ApplyImageEffect_PersonalityColor(u8 personality)
 {
     u8 i, j;
 
@@ -242,7 +233,7 @@ void ApplyImageEffect_PersonalityColor(u8 personality)
     }
 }
 
-void ApplyImageEffect_BlackAndWhite(void)
+static void ApplyImageEffect_BlackAndWhite(void)
 {
     u8 i, j;
 
@@ -258,7 +249,7 @@ void ApplyImageEffect_BlackAndWhite(void)
     }
 }
 
-void ApplyImageEffect_BlackOutline(void)
+static void ApplyImageEffect_BlackOutline(void)
 {
     u8 i, j;
     u16 *pixel;
@@ -294,7 +285,7 @@ void ApplyImageEffect_BlackOutline(void)
     }
 }
 
-void ApplyImageEffect_Invert(void)
+static void ApplyImageEffect_Invert(void)
 {
     u8 i, j;
 
@@ -310,7 +301,7 @@ void ApplyImageEffect_Invert(void)
     }
 }
 
-void ApplyImageEffect_Shimmer(void)
+static void ApplyImageEffect_Shimmer(void)
 {
     u8 i, j;
     u16 *pixel;
@@ -372,7 +363,7 @@ void ApplyImageEffect_Shimmer(void)
     }
 }
 
-void ApplyImageEffect_BlurRight(void)
+static void ApplyImageEffect_BlurRight(void)
 {
     u8 i, j;
 
@@ -392,7 +383,7 @@ void ApplyImageEffect_BlurRight(void)
     }
 }
 
-void ApplyImageEffect_BlurDown(void)
+static void ApplyImageEffect_BlurDown(void)
 {
     u8 i, j;
 
@@ -412,7 +403,14 @@ void ApplyImageEffect_BlurDown(void)
     }
 }
 
-void AddPointillismPoints(u16 point)
+struct PointillismPoint
+{
+    u8 column;
+    u8 row;
+    u16 delta;
+};
+
+static void AddPointillismPoints(u16 point)
 {
     u8 i;
     bool8 offsetDownLeft;
@@ -502,7 +500,7 @@ void AddPointillismPoints(u16 point)
     }
 }
 
-u16 ConvertColorToGrayscale(u16 *color)
+static u16 ConvertColorToGrayscale(u16 *color)
 {
     s32 clr = *color;
     s32 r = GET_R(clr);
@@ -512,7 +510,9 @@ u16 ConvertColorToGrayscale(u16 *color)
     return RGB2(gray, gray, gray);
 }
 
-u16 QuantizePixel_PersonalityColor(u16 *color, u8 personality)
+// The dark colors are the colored edges of the Cool painting effect.
+// Everything else is white.
+static u16 QuantizePixel_PersonalityColor(u16 *color, u8 personality)
 {
     u16 red =   GET_R(*color);
     u16 green = GET_G(*color);
@@ -524,7 +524,9 @@ u16 QuantizePixel_PersonalityColor(u16 *color, u8 personality)
         return RGB_WHITE;
 }
 
-u16 GetColorFromPersonality(u8 personality)
+// Based on the given value, which comes from the first 8 bits of
+// the mon's personality value, return a color.
+static u16 GetColorFromPersonality(u8 personality)
 {
     u16 red =   0;
     u16 green = 0;
@@ -575,7 +577,7 @@ u16 GetColorFromPersonality(u8 personality)
     return RGB2(red, green, blue);
 }
 
-u16 QuantizePixel_BlackAndWhite(u16 *color)
+static u16 QuantizePixel_BlackAndWhite(u16 *color)
 {
     u16 red =   GET_R(*color);
     u16 green = GET_G(*color);
@@ -587,7 +589,7 @@ u16 QuantizePixel_BlackAndWhite(u16 *color)
         return RGB_WHITE;
 }
 
-u16 QuantizePixel_BlackOutline(u16 *pixelA, u16 *pixelB)
+static u16 QuantizePixel_BlackOutline(u16 *pixelA, u16 *pixelB)
 {
     if (*pixelA != RGB_BLACK)
     {
@@ -602,7 +604,7 @@ u16 QuantizePixel_BlackOutline(u16 *pixelA, u16 *pixelB)
     return RGB_BLACK;
 }
 
-u16 QuantizePixel_Invert(u16 *color)
+static u16 QuantizePixel_Invert(u16 *color)
 {
     u16 red =   GET_R(*color);
     u16 green = GET_G(*color);
@@ -615,7 +617,7 @@ u16 QuantizePixel_Invert(u16 *color)
     return RGB2(red, green, blue);
 }
 
-u16 QuantizePixel_MotionBlur(u16 *prevPixel, u16 *curPixel)
+static u16 QuantizePixel_MotionBlur(u16 *prevPixel, u16 *curPixel)
 {
     u16 pixelChannels[2][3];
     u16 diffs[3];
@@ -673,7 +675,7 @@ u16 QuantizePixel_MotionBlur(u16 *prevPixel, u16 *curPixel)
     return RGB2(red, green, blue);
 }
 
-u16 QuantizePixel_Blur(u16 *prevPixel, u16 *curPixel, u16 *nextPixel)
+static u16 QuantizePixel_Blur(u16 *prevPixel, u16 *curPixel, u16 *nextPixel)
 {
     u16 red, green, blue;
     u16 prevAvg, curAvg, nextAvg;
@@ -717,7 +719,7 @@ u16 QuantizePixel_Blur(u16 *prevPixel, u16 *curPixel, u16 *nextPixel)
     return RGB2(red, green, blue);
 }
 
-u16 QuantizePixel_BlurHard(u16 *prevPixel, u16 *curPixel, u16 *nextPixel)
+static u16 QuantizePixel_BlurHard(u16 *prevPixel, u16 *curPixel, u16 *nextPixel)
 {
     u16 red, green, blue;
     u16 prevAvg, curAvg, nextAvg;
@@ -849,7 +851,7 @@ void ApplyImageProcessingQuantization(struct ImageProcessingContext *context)
     }
 }
 
-void SetPresetPalette_PrimaryColors(void)
+static void SetPresetPalette_PrimaryColors(void)
 {
     gCanvasPalette[0]  = RGB_BLACK;
     gCanvasPalette[1]  = RGB(6, 6, 6);
@@ -869,14 +871,14 @@ void SetPresetPalette_PrimaryColors(void)
     gCanvasPalette[15] = RGB(11, 6, 29);
 }
 
-void SetPresetPalette_BlackAndWhite(void)
+static void SetPresetPalette_BlackAndWhite(void)
 {
     gCanvasPalette[0] = RGB_BLACK;
     gCanvasPalette[1] = RGB_BLACK;
     gCanvasPalette[2] = RGB_WHITE;
 }
 
-void SetPresetPalette_GrayscaleSmall(void)
+static void SetPresetPalette_GrayscaleSmall(void)
 {
     u8 i;
 
@@ -886,7 +888,7 @@ void SetPresetPalette_GrayscaleSmall(void)
         gCanvasPalette[i + 2] = RGB2(2 * (i + 2), 2 * (i + 2), 2 * (i + 2));
 }
 
-void SetPresetPalette_Grayscale(void)
+static void SetPresetPalette_Grayscale(void)
 {
     u8 i;
 
@@ -895,7 +897,7 @@ void SetPresetPalette_Grayscale(void)
         gCanvasPalette[i + 1] = RGB2(i, i, i);
 }
 
-void QuantizePalette_Standard(bool8 useLimitedPalette)
+static void QuantizePalette_Standard(bool8 useLimitedPalette)
 {
     u8 i, j;
     u16 maxIndex;
@@ -972,7 +974,7 @@ void QuantizePalette_Standard(bool8 useLimitedPalette)
     }
 }
 
-void QuantizePalette_BlackAndWhite(void)
+static void QuantizePalette_BlackAndWhite(void)
 {
     u8 i, j;
 
@@ -1003,7 +1005,7 @@ void QuantizePalette_BlackAndWhite(void)
     }
 }
 
-void QuantizePalette_GrayscaleSmall(void)
+static void QuantizePalette_GrayscaleSmall(void)
 {
     u8 i, j;
 
@@ -1021,7 +1023,7 @@ void QuantizePalette_GrayscaleSmall(void)
     }
 }
 
-void QuantizePalette_Grayscale(void)
+static void QuantizePalette_Grayscale(void)
 {
     u8 i, j;
 
@@ -1039,7 +1041,7 @@ void QuantizePalette_Grayscale(void)
     }
 }
 
-void QuantizePalette_PrimaryColors(void)
+static void QuantizePalette_PrimaryColors(void)
 {
     u8 i, j;
 
@@ -1057,7 +1059,8 @@ void QuantizePalette_PrimaryColors(void)
     }
 }
 
-u16 QuantizePixel_Standard(u16 *pixel)
+// Quantizes the pixel's color channels to nearest multiple of 4, and clamps to [6, 30].
+static u16 QuantizePixel_Standard(u16 *pixel)
 {
     u16 red =   GET_R(*pixel);
     u16 green = GET_G(*pixel);
@@ -1088,7 +1091,7 @@ u16 QuantizePixel_Standard(u16 *pixel)
     return RGB2(red, green, blue);
 }
 
-u16 QuantizePixel_PrimaryColors(u16 *color)
+static u16 QuantizePixel_PrimaryColors(u16 *color)
 {
     u16 red =   GET_R(*color);
     u16 green = GET_G(*color);
@@ -1203,7 +1206,7 @@ u16 QuantizePixel_PrimaryColors(u16 *color)
     return 3;
 }
 
-u16 QuantizePixel_GrayscaleSmall(u16 *color)
+static u16 QuantizePixel_GrayscaleSmall(u16 *color)
 {
     u16 red =   GET_R(*color);
     u16 green = GET_G(*color);
@@ -1215,7 +1218,7 @@ u16 QuantizePixel_GrayscaleSmall(u16 *color)
         return average / 2;
 }
 
-u16 QuantizePixel_Grayscale(u16 *color)
+static u16 QuantizePixel_Grayscale(u16 *color)
 {
     u16 red =   GET_R(*color);
     u16 green = GET_G(*color);

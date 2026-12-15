@@ -4,7 +4,7 @@
 
 #define PT(x, y, delta, colorType, offsetDownLeft) {x, y, (delta << 3) | (colorType << 1) | offsetDownLeft}
 
-static const u8 sPointillismPoints[][3] ALIGNED(4) = {
+static const u8 sPointillismPoints[][3] = {
     PT( 0, 29, 3, 2, FALSE),
     PT(14, 30, 3, 1,  TRUE),
     PT( 0,  1, 6, 1, FALSE),
