@@ -1,5 +1,37 @@
 #include "global.h"
+#include "malloc.h"
+#include "bg.h"
+#include "blit.h"
+#include "dma3.h"
+#include "event_data.h"
+#include "graphics.h"
+#include "main.h"
 #include "menu.h"
+#include "menu_helpers.h"
+#include "palette.h"
+#include "pokedex.h"
+#include "pokemon_icon.h"
+#include "region_map.h"
+#include "sound.h"
+#include "string_util.h"
+#include "strings.h"
+#include "task.h"
+#include "text_window.h"
+#include "window.h"
+#include "constants/songs.h"
+
+#define DLG_WINDOW_PALETTE_NUM 15
+#define DLG_WINDOW_BASE_TILE_NUM 0x200
+#define STD_WINDOW_PALETTE_NUM 14
+#define STD_WINDOW_PALETTE_SIZE PLTT_SIZEOF(10)
+#define STD_WINDOW_BASE_TILE_NUM 0x214
+
+struct MenuInfoIcon
+{
+    u8 width;
+    u8 height;
+    u16 offset;
+};
 
 struct Menu
 {
@@ -17,6 +49,17 @@ struct Menu
     bool8 APressMuted;
 };
 
+static u16 AddWindowParameterized(u8, u8, u8, u8, u8, u8, u16);
+static void WindowFunc_DrawStandardFrame(u8, u8, u8, u8, u8, u8);
+static void WindowFunc_DrawDialogueFrame(u8, u8, u8, u8, u8, u8);
+static void WindowFunc_ClearStdWindowAndFrame(u8, u8, u8, u8, u8, u8);
+static void WindowFunc_ClearDialogWindowAndFrame(u8, u8, u8, u8, u8, u8);
+static void WindowFunc_DrawDialogFrameWithCustomTileAndPalette(u8, u8, u8, u8, u8, u8);
+static void WindowFunc_ClearDialogWindowAndFrameNullPalette(u8, u8, u8, u8, u8, u8);
+static void WindowFunc_DrawStdFrameWithCustomTileAndPalette(u8, u8, u8, u8, u8, u8);
+static void WindowFunc_ClearStdWindowAndFrameToTransparent(u8, u8, u8, u8, u8, u8);
+static void task_free_buf_after_copying_tile_data_to_vram(u8 taskId);
+
 static EWRAM_DATA u8 sStartMenuWindowId = 0;
 static EWRAM_DATA u8 sMapNamePopupWindowId = 0;
 static EWRAM_DATA struct Menu sMenu = {0};
@@ -30,13 +73,6 @@ static EWRAM_DATA u16 sTempTileDataBufferIdx = 0;
 static EWRAM_DATA void *sTempTileDataBuffer[0x20] = {NULL};
 
 const u16 gStandardMenuPalette[] = INCGFX_U16("graphics/interface/std_menu.pal", ".gbapal");
-
-struct MenuInfoIcon
-{
-    u8 width;
-    u8 height;
-    u16 offset;
-};
 
 static const u8 sTextSpeedFrameDelays[] =
 {
@@ -82,2855 +118,959 @@ static const u8 sTextColors[] =
     TEXT_COLOR_DARK_GRAY,
 };
 
-ALIGNED(4) const u8 gText_SelectorArrow3[] = _("▶");
-
-// Table of move info icon offsets in the JP menu-info graphic.
-static const struct MenuInfoIcon sMenuInfoIcons[] =
+void InitStandardTextBoxWindows(void)
 {
-    { 12, 12, 0x00 }, // Unused
-    [TYPE_NORMAL + 1]   = { 30, 12, 0x20 },
-    [TYPE_FIGHTING + 1] = { 30, 12, 0x64 },
-    [TYPE_FLYING + 1]   = { 30, 12, 0x60 },
-    [TYPE_POISON + 1]   = { 30, 12, 0x80 },
-    [TYPE_GROUND + 1]   = { 30, 12, 0x48 },
-    [TYPE_ROCK + 1]     = { 30, 12, 0x44 },
-    [TYPE_BUG + 1]      = { 30, 12, 0x6C },
-    [TYPE_GHOST + 1]    = { 30, 12, 0x68 },
-    [TYPE_STEEL + 1]    = { 30, 12, 0x88 },
-    [TYPE_MYSTERY + 1]  = { 30, 12, 0xA4 },
-    [TYPE_FIRE + 1]     = { 30, 12, 0x24 },
-    [TYPE_WATER + 1]    = { 30, 12, 0x28 },
-    [TYPE_GRASS + 1]    = { 30, 12, 0x2C },
-    [TYPE_ELECTRIC + 1] = { 30, 12, 0x40 },
-    [TYPE_PSYCHIC + 1]  = { 30, 12, 0x84 },
-    [TYPE_ICE + 1]      = { 30, 12, 0x4C },
-    [TYPE_DRAGON + 1]   = { 30, 12, 0xA0 },
-    [TYPE_DARK + 1]     = { 30, 12, 0x8C },
-    [MENU_INFO_ICON_TYPE]      = { 30, 12, 0xA8 },
-    [MENU_INFO_ICON_POWER]     = { 30, 12, 0xAC },
-    [MENU_INFO_ICON_ACCURACY]  = { 30, 12, 0xC0 },
-    [MENU_INFO_ICON_PP]        = { 30, 12, 0xC4 },
-    [MENU_INFO_ICON_EFFECT]    = { 30, 12, 0xC8 }, // Unused
-    [MENU_INFO_ICON_BALL_RED]  = {  8,  8, 0xCC },
-    [MENU_INFO_ICON_BALL_BLUE] = {  8,  8, 0xCD },
-};
-
-// JP menu-info graphics retain their localized icon widths and palette data.
-const u16 gMenuInfoElements1_Pal[] = INCGFX_U16("graphics/interface/menu_info1.pal", ".gbapal");
-const u16 gMenuInfoElements2_Pal[] = INCGFX_U16("graphics/interface/menu_info2.pal", ".gbapal");
-const u16 gMenuInfoElements3_Pal[] = INCGFX_U16("graphics/interface/menu_info3.pal", ".gbapal");
-const u8 gMenuInfoElements_Gfx[] = INCGFX_U8("graphics/interface/menu_info.png", ".4bpp");
-
-__attribute__((naked)) void InitStandardTextBoxWindows()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08196DDC\n\t"
-        "	bl InitWindows\n\t"
-        "	ldr r0, _08196DE0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _08196DE4\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08196DDC: .4byte sStandardTextBox_WindowTemplates\n\t"
-        "_08196DE0: .4byte sStartMenuWindowId\n\t"
-        "_08196DE4: .4byte sMapNamePopupWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    InitWindows(sStandardTextBox_WindowTemplates);
+    sStartMenuWindowId = WINDOW_NONE;
+    sMapNamePopupWindowId = WINDOW_NONE;
 }
 
-__attribute__((naked)) void FreeAllOverworldWindowBuffers()
+void FreeAllOverworldWindowBuffers(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    FreeAllWindowBuffers();
 }
 
-__attribute__((naked)) void InitTextBoxGfxAndPrinters(void)
+void InitTextBoxGfxAndPrinters(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	bl LoadMessageBoxAndBorderGfx\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ChangeBgX(0, 0, BG_COORD_SET);
+    ChangeBgY(0, 0, BG_COORD_SET);
+    DeactivateAllTextPrinters();
+    LoadMessageBoxAndBorderGfx();
 }
 
-__attribute__((naked)) u16 RunTextPrintersAndIsPrinter0Active()
+u16 RunTextPrintersAndIsPrinter0Active(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTextPrinters\n\t"
-        "	movs r0, #0\n\t"
-        "	bl IsTextPrinterActive\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    RunTextPrinters();
+    return IsTextPrinterActive(0);
 }
 
-__attribute__((naked)) bool16 AddTextPrinterParameterized2(u8 windowId, u8 fontId, const u8 *str, u8 speed, TextPrinterCallback callback, u8 fgColor, u8 bgColor, u8 shadowColor)
+bool16 AddTextPrinterParameterized2(u8 windowId, u8 fontId, const u8 *str, u8 speed, TextPrinterCallback callback, u8 fgColor, u8 bgColor, u8 shadowColor)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r7, [sp, #0x28]\n\t"
-        "	ldr r4, [sp, #0x2c]\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r5, [sp, #0x30]\n\t"
-        "	ldr r6, [sp, #0x34]\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	str r2, [sp]\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r4, #0\n\t"
-        "	strb r0, [r2, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	strb r4, [r0, #6]\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	strb r4, [r0, #8]\n\t"
-        "	strb r1, [r0, #9]\n\t"
-        "	strb r4, [r0, #0xa]\n\t"
-        "	strb r4, [r0, #0xb]\n\t"
-        "	mov r4, sp\n\t"
-        "	ldrb r2, [r4, #0xc]\n\t"
-        "	subs r1, #0x12\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "	mov r0, sp\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	movs r4, #0xf\n\t"
-        "	strb r2, [r0, #0xc]\n\t"
-        "	mov r2, sp\n\t"
-        "	ands r5, r4\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	ands r1, r0\n\t"
-        "	orrs r1, r5\n\t"
-        "	strb r1, [r2, #0xd]\n\t"
-        "	mov r0, sp\n\t"
-        "	lsrs r6, r6, #0x14\n\t"
-        "	ands r1, r4\n\t"
-        "	orrs r1, r6\n\t"
-        "	strb r1, [r0, #0xd]\n\t"
-        "	ldr r2, _08196EB4\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08196EB4: .4byte gTextFlags\n\t"
-        ".syntax divided\n\t"
-    );
+    struct TextPrinterTemplate printer;
+
+    printer.currentChar = str;
+    printer.windowId = windowId;
+    printer.fontId = fontId;
+    printer.x = 0;
+    printer.y = 2;
+    printer.currentX = 0;
+    printer.currentY = 2;
+    printer.letterSpacing = 0;
+    printer.lineSpacing = 0;
+    printer.unk = 0;
+    printer.fgColor = fgColor;
+    printer.bgColor = bgColor;
+    printer.shadowColor = shadowColor;
+
+    gTextFlags.useAlternateDownArrow = 0;
+    return AddTextPrinter(&printer, speed, callback);
 }
 
-__attribute__((naked)) void AddTextPrinterForMessage(bool8 allowSkippingDelayWithButtonPress)
+void AddTextPrinterForMessage(bool8 allowSkippingDelayWithButtonPress)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r3, _08196EFC\n\t"
-        "	movs r4, #1\n\t"
-        "	ands r0, r4\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3]\n\t"
-        "	bl GetPlayerTextSpeedDelay\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r2, _08196F00\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08196EFC: .4byte gTextFlags\n\t"
-        "_08196F00: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
+    TextPrinterCallback callback = NULL;
+    gTextFlags.canABSpeedUpPrint = allowSkippingDelayWithButtonPress;
+    AddTextPrinterParameterized2(0, FONT_NORMAL, gStringVar4, GetPlayerTextSpeedDelay(), callback, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
 }
 
-__attribute__((naked)) void AddTextPrinterForMessage_2(bool8 allowSkippingDelayWithButtonPress)
+void AddTextPrinterForMessage_2(bool8 allowSkippingDelayWithButtonPress)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _08196F48\n\t"
-        "	movs r4, #1\n\t"
-        "	ands r0, r4\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3]\n\t"
-        "	bl GetPlayerTextSpeedDelay\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r2, _08196F4C\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08196F48: .4byte gTextFlags\n\t"
-        "_08196F4C: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
+    gTextFlags.canABSpeedUpPrint = allowSkippingDelayWithButtonPress;
+    AddTextPrinterParameterized2(0, FONT_NORMAL, gStringVar4, GetPlayerTextSpeedDelay(), NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
 }
 
-__attribute__((naked)) void AddTextPrinterWithCustomSpeedForMessage(bool8 allowSkippingDelayWithButtonPress, u8 speed)
+void AddTextPrinterWithCustomSpeedForMessage(bool8 allowSkippingDelayWithButtonPress, u8 speed)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r4, _08196F90\n\t"
-        "	movs r5, #1\n\t"
-        "	ands r0, r5\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r4]\n\t"
-        "	ldr r2, _08196F94\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08196F90: .4byte gTextFlags\n\t"
-        "_08196F94: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
+    gTextFlags.canABSpeedUpPrint = allowSkippingDelayWithButtonPress;
+    AddTextPrinterParameterized2(0, FONT_NORMAL, gStringVar4, speed, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
 }
 
-__attribute__((naked)) void LoadMessageBoxAndBorderGfx()
+void LoadMessageBoxAndBorderGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0xf0\n\t"
-        "	bl LoadMessageBoxGfx\n\t"
-        "	movs r1, #0x85\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0xe0\n\t"
-        "	bl LoadUserWindowBorderGfx\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadMessageBoxGfx(0, DLG_WINDOW_BASE_TILE_NUM, BG_PLTT_ID(DLG_WINDOW_PALETTE_NUM));
+    LoadUserWindowBorderGfx(0, STD_WINDOW_BASE_TILE_NUM, BG_PLTT_ID(STD_WINDOW_PALETTE_NUM));
 }
 
-__attribute__((naked)) void DrawDialogueFrame(u8 windowId, bool8 copyToVram)
+void DrawDialogueFrame(u8 windowId, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _08196FEC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _08196FE6\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_08196FE6:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08196FEC: .4byte WindowFunc_DrawDialogueFrame + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CallWindowFunction(windowId, WindowFunc_DrawDialogueFrame);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    PutWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void DrawStdWindowFrame(u8 windowId, bool8 copyToVram)
+void DrawStdWindowFrame(u8 windowId, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _08197024\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _0819701E\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0819701E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197024: .4byte WindowFunc_DrawStandardFrame + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CallWindowFunction(windowId, WindowFunc_DrawStandardFrame);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    PutWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void ClearDialogWindowAndFrame(u8 windowId, bool8 copyToVram)
+void ClearDialogWindowAndFrame(u8 windowId, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _0819705C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _08197056\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_08197056:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819705C: .4byte WindowFunc_ClearDialogWindowAndFrame + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CallWindowFunction(windowId, WindowFunc_ClearDialogWindowAndFrame);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    ClearWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void ClearStdWindowAndFrame(u8 windowId, bool8 copyToVram)
+void ClearStdWindowAndFrame(u8 windowId, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _08197094\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _0819708E\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0819708E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197094: .4byte WindowFunc_ClearStdWindowAndFrame + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CallWindowFunction(windowId, WindowFunc_ClearStdWindowAndFrame);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    ClearWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void WindowFunc_DrawStandardFrame(void)
+static void WindowFunc_DrawStandardFrame(u8 bg, u8 tilemapLeft, u8 tilemapTop, u8 width, u8 height, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	ldr r2, [sp, #0x3c]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp, #0x10]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x14]\n\t"
-        "	movs r3, #0x85\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	lsrs r0, r1, #0x18\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r2, #0xff\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	mov r8, r2\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsrs r0, r4, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r5, #1\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r6, #0xe\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _081971D0\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _081971D4\n\t"
-        "	ldr r3, [sp, #0xc]\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	add r0, sb\n\t"
-        "	cmp sb, r0\n\t"
-        "	bge _0819716C\n\t"
-        "	mov r3, r8\n\t"
-        "	str r3, [sp, #0x18]\n\t"
-        "	movs r6, #1\n\t"
-        "	movs r0, #0xe\n\t"
-        "	mov r8, r0\n\t"
-        "_08197132:\n\t"
-        "	lsls r4, r5, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ldr r1, _081971D8\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	lsrs r2, r3, #0x18\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ldr r1, _081971DC\n\t"
-        "	mov r3, sl\n\t"
-        "	lsrs r2, r3, #0x18\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	adds r5, #1\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	add r0, sb\n\t"
-        "	cmp r5, r0\n\t"
-        "	blt _08197132\n\t"
-        "_0819716C:\n\t"
-        "	ldr r1, _081971E0\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	subs r2, #1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r4, [sp, #0x14]\n\t"
-        "	add r4, sb\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r5, #1\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	movs r6, #0xe\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _081971E4\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r3, [sp, #0xc]\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081971D0: .4byte 0x00000215\n\t"
-        "_081971D4: .4byte 0x00000216\n\t"
-        "_081971D8: .4byte 0x00000217\n\t"
-        "_081971DC: .4byte 0x00000219\n\t"
-        "_081971E0: .4byte 0x0000021A\n\t"
-        "_081971E4: .4byte 0x0000021B\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+
+    FillBgTilemapBufferRect(bg,
+                            STD_WINDOW_BASE_TILE_NUM + 0,
+                            tilemapLeft - 1,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            STD_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            STD_WINDOW_BASE_TILE_NUM + 1,
+                            tilemapLeft,
+                            tilemapTop - 1,
+                            width,
+                            1,
+                            STD_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            STD_WINDOW_BASE_TILE_NUM + 2,
+                            tilemapLeft + width,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            STD_WINDOW_PALETTE_NUM);
+
+    for (i = tilemapTop; i < tilemapTop + height; i++)
+    {
+        FillBgTilemapBufferRect(bg,
+                                STD_WINDOW_BASE_TILE_NUM + 3,
+                                tilemapLeft - 1,
+                                i,
+                                1,
+                                1,
+                                STD_WINDOW_PALETTE_NUM);
+        FillBgTilemapBufferRect(bg,
+                                STD_WINDOW_BASE_TILE_NUM + 5,
+                                tilemapLeft + width,
+                                i,
+                                1,
+                                1,
+                                STD_WINDOW_PALETTE_NUM);
+    }
+
+    FillBgTilemapBufferRect(bg,
+                            STD_WINDOW_BASE_TILE_NUM + 6,
+                            tilemapLeft - 1,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            STD_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            STD_WINDOW_BASE_TILE_NUM + 7,
+                            tilemapLeft,
+                            tilemapTop + height,
+                            width,
+                            1,
+                            STD_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            STD_WINDOW_BASE_TILE_NUM + 8,
+                            tilemapLeft + width,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            STD_WINDOW_PALETTE_NUM);
 }
 
-__attribute__((naked)) void WindowFunc_DrawDialogueFrame(void)
+static void WindowFunc_DrawDialogueFrame(u8 bg, u8 tilemapLeft, u8 tilemapTop, u8 width, u8 height, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x30\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r4, [sp, #0x50]\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r2, r1, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r1, _08197544\n\t"
-        "	lsrs r0, r2, #0x18\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0xfd\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x18]\n\t"
-        "	lsrs r2, r5, #0x18\n\t"
-        "	mov sl, r2\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r2, #0xf\n\t"
-        "	mov r8, r2\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197548\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	subs r0, #2\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x1c]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _0819754C\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x20]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	movs r1, #0x81\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197550\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	adds r7, r2, r0\n\t"
-        "	lsls r2, r7, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x24]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x28]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197554\n\t"
-        "	adds r0, r7, #2\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x2c]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r7, _08197558\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r5, _0819755C\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197560\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r1, _08197564\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197568\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r1, _0819756C\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r5, sl\n\t"
-        "	adds r5, #1\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	mov sb, r0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	adds r7, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r1, _08197564\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r1, _0819756C\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197570\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	add sl, r0\n\t"
-        "	mov r5, sl\n\t"
-        "	subs r5, #1\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197574\n\t"
-        "	mov sb, r0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197578\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _0819757C\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197580\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197584\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197588\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov sl, r2\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r5, _0819758C\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197590\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197594\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _08197598\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r1, _0819759C\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	mov r3, sl\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	add sp, #0x30\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197544: .4byte SPECIAL_GetBattlePyramidHint\n\t"
-        "_08197548: .4byte 0x00000202\n\t"
-        "_0819754C: .4byte SPECIAL_ShowTrainerHillRecords\n\t"
-        "_08197550: .4byte SPECIAL_ResetHealLocationFromDewford\n\t"
-        "_08197554: .4byte SPECIAL_IsLastMonThatKnowsSurf\n\t"
-        "_08197558: .4byte SPECIAL_CountPartyAliveNonEggMons\n\t"
-        "_0819755C: .4byte 0x0000020D\n\t"
-        "_08197560: .4byte SPECIAL_TrySetBattleTowerLinkType\n\t"
-        "_08197564: .4byte SPECIAL_RemoveRecordsWindow\n\t"
-        "_08197568: .4byte 0x0000060B\n\t"
-        "_0819756C: .4byte SPECIAL_CloseDeptStoreElevatorWindow\n\t"
-        "_08197570: .4byte 0x00000A07\n\t"
-        "_08197574: .4byte 0x00000A0D\n\t"
-        "_08197578: .4byte 0x00000A0B\n\t"
-        "_0819757C: .4byte 0x00000A09\n\t"
-        "_08197580: .4byte 0x00000E0B\n\t"
-        "_08197584: .4byte 0x00000A0A\n\t"
-        "_08197588: .4byte 0x00000A01\n\t"
-        "_0819758C: .4byte 0x00000A02\n\t"
-        "_08197590: .4byte 0x00000A03\n\t"
-        "_08197594: .4byte 0x00000A04\n\t"
-        "_08197598: .4byte 0x00000A05\n\t"
-        "_0819759C: .4byte 0x00000A06\n\t"
-        ".syntax divided\n\t"
-    );
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 1,
+                            tilemapLeft - 3,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 2,
+                            tilemapLeft - 2,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 3,
+                            tilemapLeft - 1,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 4,
+                            tilemapLeft,
+                            tilemapTop - 1,
+                            width,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 5,
+                            tilemapLeft + width,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 2,
+                            tilemapLeft + width + 1,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 6,
+                            tilemapLeft + width + 2,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 7,
+                            tilemapLeft - 3,
+                            tilemapTop,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 13,
+                            tilemapLeft - 2,
+                            tilemapTop,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 11,
+                            tilemapLeft - 1,
+                            tilemapTop,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 9,
+                            tilemapLeft,
+                            tilemapTop,
+                            width,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_H_FLIP(DLG_WINDOW_BASE_TILE_NUM + 11),
+                            tilemapLeft + width,
+                            tilemapTop,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 13,
+                            tilemapLeft + width + 1,
+                            tilemapTop,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 10,
+                            tilemapLeft + width + 2,
+                            tilemapTop,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 7,
+                            tilemapLeft - 3,
+                            tilemapTop + 1,
+                            1,
+                            2,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 8,
+                            tilemapLeft - 2,
+                            tilemapTop + 1,
+                            1,
+                            2,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 9,
+                            tilemapLeft - 1,
+                            tilemapTop + 1,
+                            width + 2,
+                            2,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 8,
+                            tilemapLeft + width + 1,
+                            tilemapTop + 1,
+                            1,
+                            2,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            DLG_WINDOW_BASE_TILE_NUM + 10,
+                            tilemapLeft + width + 2,
+                            tilemapTop + 1,
+                            1,
+                            2,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 7),
+                            tilemapLeft - 3,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 13),
+                            tilemapLeft - 2,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 11),
+                            tilemapLeft - 1,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 9),
+                            tilemapLeft,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(BG_TILE_H_FLIP(DLG_WINDOW_BASE_TILE_NUM + 11)),
+                            tilemapLeft + width,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 13),
+                            tilemapLeft + width + 1,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 10),
+                            tilemapLeft + width + 2,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 1),
+                            tilemapLeft - 3,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 2),
+                            tilemapLeft - 2,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 3),
+                            tilemapLeft - 1,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 4),
+                            tilemapLeft,
+                            tilemapTop + height,
+                            width,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 5),
+                            tilemapLeft + width,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 2),
+                            tilemapLeft + width + 1,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(DLG_WINDOW_BASE_TILE_NUM + 6),
+                            tilemapLeft + width + 2,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            DLG_WINDOW_PALETTE_NUM);
 }
 
-__attribute__((naked)) void WindowFunc_ClearStdWindowAndFrame(void)
+static void WindowFunc_ClearStdWindowAndFrame(u8 bg, u8 tilemapLeft, u8 tilemapTop, u8 width, u8 height, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	movs r2, #0xff\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r5, r5, r2\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillBgTilemapBufferRect(bg, 0, tilemapLeft - 1, tilemapTop - 1, width + 2, height + 2, STD_WINDOW_PALETTE_NUM);
 }
 
-__attribute__((naked)) void WindowFunc_ClearDialogWindowAndFrame(void)
+static void WindowFunc_ClearDialogWindowAndFrame(u8 bg, u8 tilemapLeft, u8 tilemapTop, u8 width, u8 height, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	movs r2, #0xfd\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r2, #0xff\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r5, r5, r2\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #0x13\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillBgTilemapBufferRect(bg, 0, tilemapLeft - 3, tilemapTop - 1, width + 6, height + 2, STD_WINDOW_PALETTE_NUM);
 }
 
-__attribute__((naked)) void SetStandardWindowBorderStyle(u8 windowId, bool8 copyToVram)
+void SetStandardWindowBorderStyle(u8 windowId, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r2, #0x85\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    DrawStdFrameWithCustomTileAndPalette(windowId, copyToVram, STD_WINDOW_BASE_TILE_NUM, STD_WINDOW_PALETTE_NUM);
 }
 
-__attribute__((naked)) void LoadMessageBoxAndFrameGfx(u8 windowId, bool8 copyToVram)
+void LoadMessageBoxAndFrameGfx(u8 windowId, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r6, #0x80\n\t"
-        "	lsls r6, r6, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #0xf0\n\t"
-        "	bl LoadMessageBoxGfx\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	movs r3, #0xf\n\t"
-        "	bl DrawDialogFrameWithCustomTileAndPalette\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadMessageBoxGfx(windowId, DLG_WINDOW_BASE_TILE_NUM, BG_PLTT_ID(DLG_WINDOW_PALETTE_NUM));
+    DrawDialogFrameWithCustomTileAndPalette(windowId, copyToVram, DLG_WINDOW_BASE_TILE_NUM, DLG_WINDOW_PALETTE_NUM);
 }
 
-__attribute__((naked)) void Menu_LoadStdPal(void)
+void Menu_LoadStdPal(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08197690\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl LoadPalette\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197690: .4byte gStandardMenuPalette\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadPalette(gStandardMenuPalette, BG_PLTT_ID(STD_WINDOW_PALETTE_NUM), STD_WINDOW_PALETTE_SIZE);
 }
 
-__attribute__((naked)) void Menu_LoadStdPalAt(u16 offset)
+void Menu_LoadStdPalAt(u16 offset)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, _081976A8\n\t"
-        "	movs r2, #0x14\n\t"
-        "	bl LoadPalette\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081976A8: .4byte gStandardMenuPalette\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadPalette(gStandardMenuPalette, offset, STD_WINDOW_PALETTE_SIZE);
 }
 
-__attribute__((naked)) void sub_081976AC(void)
+static UNUSED const u16 *Menu_GetStdPal(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _081976B0\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081976B0: .4byte gStandardMenuPalette\n\t"
-        ".syntax divided\n\t"
-    );
+    return gStandardMenuPalette;
 }
 
-__attribute__((naked)) void sub_081976B4(void)
+static u16 UNUSED Menu_GetStdPalColor(u8 colorNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	bls _081976C0\n\t"
-        "	movs r1, #0\n\t"
-        "_081976C0:\n\t"
-        "	ldr r0, _081976CC\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081976CC: .4byte gStandardMenuPalette\n\t"
-        ".syntax divided\n\t"
-    );
+    if (colorNum > 15)
+        colorNum = 0;
+    return gStandardMenuPalette[colorNum];
 }
 
-__attribute__((naked)) void DisplayItemMessageOnField(void)
+void DisplayItemMessageOnField(u8 taskId, const u8 *string, TaskFunc callback)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl LoadMessageBoxAndBorderGfx\n\t"
-        "	bl GetPlayerTextSpeedDelay\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r6, [sp, #0xc]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r3, #0xf\n\t"
-        "	bl DisplayMessageAndContinueTask\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadMessageBoxAndBorderGfx();
+    DisplayMessageAndContinueTask(taskId, 0, DLG_WINDOW_BASE_TILE_NUM, DLG_WINDOW_PALETTE_NUM, FONT_NORMAL, GetPlayerTextSpeedDelay(), string, callback);
+    CopyWindowToVram(0, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void DisplayYesNoMenuDefaultYes()
+void DisplayYesNoMenuDefaultYes(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r0, _08197738\n\t"
-        "	movs r1, #0x85\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateYesNoMenuAtPos\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197738: .4byte sYesNo_WindowTemplates\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateYesNoMenuAtPos(&sYesNo_WindowTemplates, FONT_NORMAL, 0, 2, STD_WINDOW_BASE_TILE_NUM, STD_WINDOW_PALETTE_NUM, 0);
 }
 
-__attribute__((naked)) void DisplayYesNoMenuWithDefault(u8 initialCursorPos)
+void DisplayYesNoMenuWithDefault(u8 initialCursorPos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _08197764\n\t"
-        "	movs r1, #0x85\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateYesNoMenuAtPos\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197764: .4byte sYesNo_WindowTemplates\n\t"
-        ".syntax divided\n\t"
-    );
+    CreateYesNoMenuAtPos(&sYesNo_WindowTemplates, FONT_NORMAL, 0, 2, STD_WINDOW_BASE_TILE_NUM, STD_WINDOW_PALETTE_NUM, initialCursorPos);
 }
 
-__attribute__((naked)) u32 GetPlayerTextSpeed()
+u32 GetPlayerTextSpeed(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08197784\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819778C\n\t"
-        "	ldr r0, _08197788\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	b _0819778E\n\t"
-        "	.align 2, 0\n\t"
-        "_08197784: .4byte gTextFlags\n\t"
-        "_08197788: .4byte gSaveBlock2Ptr\n\t"
-        "_0819778C:\n\t"
-        "	movs r0, #1\n\t"
-        "_0819778E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTextFlags.forceMidTextSpeed)
+        return OPTIONS_TEXT_SPEED_MID;
+    return gSaveBlock2Ptr->optionsTextSpeed;
 }
 
-__attribute__((naked)) u8 GetPlayerTextSpeedDelay()
+u8 GetPlayerTextSpeedDelay(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081977C0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldrb r1, [r2, #0x14]\n\t"
-        "	lsls r0, r1, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	cmp r0, #2\n\t"
-        "	bls _081977B0\n\t"
-        "	movs r0, #8\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #0x14]\n\t"
-        "_081977B0:\n\t"
-        "	bl GetPlayerTextSpeed\n\t"
-        "	ldr r1, _081977C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081977C0: .4byte gSaveBlock2Ptr\n\t"
-        "_081977C4: .4byte sTextSpeedFrameDelays\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 speed;
+    if (gSaveBlock2Ptr->optionsTextSpeed > OPTIONS_TEXT_SPEED_FAST)
+        gSaveBlock2Ptr->optionsTextSpeed = OPTIONS_TEXT_SPEED_MID;
+    speed = GetPlayerTextSpeed();
+    return sTextSpeedFrameDelays[speed];
 }
 
-__attribute__((naked)) u8 AddStartMenuWindow(u8 numActions)
+u8 AddStartMenuWindow(u8 numActions)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r4, _08197808\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081977FC\n\t"
-        "	lsls r0, r1, #0x19\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x12\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xad\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x17\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #6\n\t"
-        "	bl sub_08198BB4\n\t"
-        "	strb r0, [r4]\n\t"
-        "_081977FC:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08197808: .4byte sStartMenuWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sStartMenuWindowId == WINDOW_NONE)
+        sStartMenuWindowId = AddWindowParameterized(0, 23, 1, 6, (numActions * 2) + 2, 15, 0x15A);
+    return sStartMenuWindowId;
 }
 
-__attribute__((naked)) u8 GetStartMenuWindowId()
+u8 GetStartMenuWindowId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr	r0, .LGetStartMenuWindowId\n\t"
-        "	ldrb	r0, [r0]\n\t"
-        "	bx	lr\n\t"
-        ".LGetStartMenuWindowIdPad:\n\t"
-        "	.align	2, 0\n\t"
-        ".LGetStartMenuWindowId:\n\t"
-        "	.word	sStartMenuWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    return sStartMenuWindowId;
 }
 
-__attribute__((naked)) void RemoveStartMenuWindow(void)
+void RemoveStartMenuWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08197830\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0819782A\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "_0819782A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197830: .4byte sStartMenuWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sStartMenuWindowId != WINDOW_NONE)
+    {
+        RemoveWindow(sStartMenuWindowId);
+        sStartMenuWindowId = WINDOW_NONE;
+    }
 }
 
-__attribute__((naked)) void sub_08197834(void)
+static u16 UNUSED GetDialogFrameBaseTileNum(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    return DLG_WINDOW_BASE_TILE_NUM;
 }
 
-__attribute__((naked)) void sub_0819783C(void)
+static u16 UNUSED GetStandardFrameBaseTileNum(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	movs r0, #0x85\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    return STD_WINDOW_BASE_TILE_NUM;
 }
 
-__attribute__((naked)) u8 AddMapNamePopUpWindow()
+u8 AddMapNamePopUpWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r4, _08197878\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0819786C\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x94\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl sub_08198BB4\n\t"
-        "	strb r0, [r4]\n\t"
-        "_0819786C:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08197878: .4byte sMapNamePopupWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sMapNamePopupWindowId == WINDOW_NONE)
+        sMapNamePopupWindowId = AddWindowParameterized(0, 1, 1, 10, 3, 14, 0x128);
+    return sMapNamePopupWindowId;
 }
 
-__attribute__((naked)) u8 GetMapNamePopUpWindowId()
+u8 GetMapNamePopUpWindowId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr	r0, .LGetMapNamePopUpWindowId\n\t"
-        "	ldrb	r0, [r0]\n\t"
-        "	bx	lr\n\t"
-        ".LGetMapNamePopUpWindowIdPad:\n\t"
-        "	.align	2, 0\n\t"
-        ".LGetMapNamePopUpWindowId:\n\t"
-        "	.word	sMapNamePopupWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    return sMapNamePopupWindowId;
 }
 
-__attribute__((naked)) void RemoveMapNamePopUpWindow(void)
+void RemoveMapNamePopUpWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081978A0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0819789A\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "_0819789A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081978A0: .4byte sMapNamePopupWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sMapNamePopupWindowId != WINDOW_NONE)
+    {
+        RemoveWindow(sMapNamePopupWindowId);
+        sMapNamePopupWindowId = WINDOW_NONE;
+    }
 }
 
-__attribute__((naked)) void AddTextPrinterWithCallbackForMessage(bool8 canSpeedUp, TextPrinterCallback callback)
+void AddTextPrinterWithCallbackForMessage(bool8 canSpeedUp, TextPrinterCallback callback)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _081978E8\n\t"
-        "	movs r4, #1\n\t"
-        "	ands r0, r4\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3]\n\t"
-        "	bl GetPlayerTextSpeedDelay\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r2, _081978EC\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081978E8: .4byte gTextFlags\n\t"
-        "_081978EC: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
+    gTextFlags.canABSpeedUpPrint = canSpeedUp;
+    AddTextPrinterParameterized2(0, FONT_NORMAL, gStringVar4, GetPlayerTextSpeedDelay(), callback, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
 }
 
-__attribute__((naked)) void EraseFieldMessageBox(bool8 copyToVram)
+void EraseFieldMessageBox(bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _0819791A\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "_0819791A:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillBgTilemapBufferRect(0, 0, 0, 0, 32, 32, 17);
+    if (copyToVram == TRUE)
+        CopyBgTilemapBufferToVram(0);
 }
 
-__attribute__((naked)) void DrawDialogFrameWithCustomTileAndPalette(u8 windowId, bool8 copyToVram, u16 tileNum, u8 paletteNum)
+void DrawDialogFrameWithCustomTileAndPalette(u8 windowId, bool8 copyToVram, u16 tileNum, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _08197960\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _08197964\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldr r1, _08197968\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _0819795A\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0819795A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197960: .4byte sTileNum\n\t"
-        "_08197964: .4byte sPaletteNum\n\t"
-        "_08197968: .4byte WindowFunc_DrawDialogFrameWithCustomTileAndPalette + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sTileNum = tileNum;
+    sPaletteNum = paletteNum;
+    CallWindowFunction(windowId, WindowFunc_DrawDialogFrameWithCustomTileAndPalette);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    PutWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void DrawDialogFrameWithCustomTile(void)
+static void UNUSED DrawDialogFrameWithCustomTile(u8 windowId, bool8 copyToVram, u16 tileNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _081979B0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r5, _081979B4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GetWindowAttribute\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldr r1, _081979B8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _081979AA\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_081979AA:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081979B0: .4byte sTileNum\n\t"
-        "_081979B4: .4byte sPaletteNum\n\t"
-        "_081979B8: .4byte WindowFunc_DrawDialogFrameWithCustomTileAndPalette + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sTileNum = tileNum;
+    sPaletteNum = GetWindowAttribute(windowId, WINDOW_PALETTE_NUM);
+    CallWindowFunction(windowId, WindowFunc_DrawDialogFrameWithCustomTileAndPalette);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    PutWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void WindowFunc_DrawDialogFrameWithCustomTileAndPalette(void)
+static void WindowFunc_DrawDialogFrameWithCustomTileAndPalette(u8 bg, u8 tilemapLeft, u8 tilemapTop, u8 width, u8 height, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x30\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r4, [sp, #0x50]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r2, r1, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r1, _08197DD0\n\t"
-        "	mov sl, r1\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsrs r0, r2, #0x18\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0xfd\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x18]\n\t"
-        "	lsrs r7, r5, #0x18\n\t"
-        "	movs r2, #0xff\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r5, r5, r2\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r4, #1\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r0, _08197DD4\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r1, #2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	subs r0, #2\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x1c]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #3\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x20]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #4\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #5\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	adds r6, r2, r0\n\t"
-        "	lsls r2, r6, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x24]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x28]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #6\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r6, #2\n\t"
-        "	lsls r2, r0, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x2c]\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #7\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #0xd\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #0xb\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #9\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	str r2, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197DD8\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #0xd\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #0xa\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #7\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r5, r7, #1\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r6, #2\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #8\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #9\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #8\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #0xa\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197DDC\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	adds r7, r7, r0\n\t"
-        "	subs r6, r7, #1\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197DE0\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197DE4\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197DE8\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197DEC\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r2, _08197DF0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197DF4\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r3, r7, #0x18\n\t"
-        "	lsrs r6, r3, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197DF8\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197DFC\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _08197E00\n\t"
-        "	.align 2, 0\n\t"
-        "_08197DD0: .4byte sTileNum\n\t"
-        "_08197DD4: .4byte sPaletteNum\n\t"
-        "_08197DD8: .4byte 0x0000040B\n\t"
-        "_08197DDC: .4byte 0x00000807\n\t"
-        "_08197DE0: .4byte 0x0000080D\n\t"
-        "_08197DE4: .4byte 0x0000080B\n\t"
-        "_08197DE8: .4byte 0x00000809\n\t"
-        "_08197DEC: .4byte 0x00000C0B\n\t"
-        "_08197DF0: .4byte 0x0000080A\n\t"
-        "_08197DF4: .4byte 0x00000801\n\t"
-        "_08197DF8: .4byte 0x00000802\n\t"
-        "_08197DFC: .4byte 0x00000803\n\t"
-        "_08197E00:\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197EB0\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _08197EB4\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sl\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r2, [sp, #0x28]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r2, _08197EB8\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	mov r0, sl\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	mov r2, sb\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	add sp, #0x30\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197EB0: .4byte 0x00000804\n\t"
-        "_08197EB4: .4byte 0x00000805\n\t"
-        "_08197EB8: .4byte 0x00000806\n\t"
-        ".syntax divided\n\t"
-    );
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 1,
+                            tilemapLeft - 3,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 2,
+                            tilemapLeft - 2,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 3,
+                            tilemapLeft - 1,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 4,
+                            tilemapLeft,
+                            tilemapTop - 1,
+                            width,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 5,
+                            tilemapLeft + width,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 2,
+                            tilemapLeft + width + 1,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 6,
+                            tilemapLeft + width + 2,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 7,
+                            tilemapLeft - 3,
+                            tilemapTop,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 13,
+                            tilemapLeft - 2,
+                            tilemapTop,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 11,
+                            tilemapLeft - 1,
+                            tilemapTop,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 9,
+                            tilemapLeft,
+                            tilemapTop,
+                            width,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_H_FLIP(sTileNum + 11),
+                            tilemapLeft + width,
+                            tilemapTop,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 13,
+                            tilemapLeft + width + 1,
+                            tilemapTop,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 10,
+                            tilemapLeft + width + 2,
+                            tilemapTop,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 7,
+                            tilemapLeft - 3,
+                            tilemapTop + 1,
+                            1,
+                            2,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 8,
+                            tilemapLeft - 2,
+                            tilemapTop + 1,
+                            1,
+                            2,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 9,
+                            tilemapLeft - 1,
+                            tilemapTop + 1,
+                            width + 2,
+                            2,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 8,
+                            tilemapLeft + width + 1,
+                            tilemapTop + 1,
+                            1,
+                            2,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 10,
+                            tilemapLeft + width + 2,
+                            tilemapTop + 1,
+                            1,
+                            2,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 7),
+                            tilemapLeft - 3,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 13),
+                            tilemapLeft - 2,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 11),
+                            tilemapLeft - 1,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 9),
+                            tilemapLeft,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(BG_TILE_H_FLIP(sTileNum + 11)),
+                            tilemapLeft + width,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 13),
+                            tilemapLeft + width + 1,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 10),
+                            tilemapLeft + width + 2,
+                            tilemapTop + height - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 1),
+                            tilemapLeft - 3,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 2),
+                            tilemapLeft - 2,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 3),
+                            tilemapLeft - 1,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 4),
+                            tilemapLeft,
+                            tilemapTop + height,
+                            width,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 5),
+                            tilemapLeft + width,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 2),
+                            tilemapLeft + width + 1,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            BG_TILE_V_FLIP(sTileNum + 6),
+                            tilemapLeft + width + 2,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            sPaletteNum);
 }
 
-__attribute__((naked)) void ClearDialogWindowAndFrameToTransparent(u8 windowId, bool8 copyToVram)
+void ClearDialogWindowAndFrameToTransparent(u8 windowId, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _08197EF0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _08197EEA\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_08197EEA:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197EF0: .4byte WindowFunc_ClearDialogWindowAndFrameNullPalette + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    // The palette slot doesn't matter, since the tiles are transparent.
+    CallWindowFunction(windowId, WindowFunc_ClearDialogWindowAndFrameNullPalette);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(0));
+    ClearWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void WindowFunc_ClearDialogWindowAndFrameNullPalette(void)
+static void WindowFunc_ClearDialogWindowAndFrameNullPalette(u8 bg, u8 tilemapLeft, u8 tilemapTop, u8 width, u8 height, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	movs r2, #0xfd\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r2, #0xff\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r5, r5, r2\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #0x13\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillBgTilemapBufferRect(bg, 0, tilemapLeft - 3, tilemapTop - 1, width + 6, height + 2, 0);
 }
 
-__attribute__((naked)) void DrawStdFrameWithCustomTileAndPalette(u8 windowId, bool8 copyToVram, u16 baseTileNum, u8 paletteNum)
+void DrawStdFrameWithCustomTileAndPalette(u8 windowId, bool8 copyToVram, u16 baseTileNum, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _08197F80\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _08197F84\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldr r1, _08197F88\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _08197F7A\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_08197F7A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197F80: .4byte sTileNum\n\t"
-        "_08197F84: .4byte sPaletteNum\n\t"
-        "_08197F88: .4byte WindowFunc_DrawStdFrameWithCustomTileAndPalette + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sTileNum = baseTileNum;
+    sPaletteNum = paletteNum;
+    CallWindowFunction(windowId, WindowFunc_DrawStdFrameWithCustomTileAndPalette);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    PutWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void DrawStdFrameWithCustomTile(void)
+// Never used.
+void DrawStdFrameWithCustomTile(u8 windowId, bool8 copyToVram, u16 baseTileNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _08197FD0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r5, _08197FD4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GetWindowAttribute\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldr r1, _08197FD8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _08197FCA\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_08197FCA:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08197FD0: .4byte sTileNum\n\t"
-        "_08197FD4: .4byte sPaletteNum\n\t"
-        "_08197FD8: .4byte WindowFunc_DrawStdFrameWithCustomTileAndPalette + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sTileNum = baseTileNum;
+    sPaletteNum = GetWindowAttribute(windowId, WINDOW_PALETTE_NUM);
+    CallWindowFunction(windowId, WindowFunc_DrawStdFrameWithCustomTileAndPalette);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    PutWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void WindowFunc_DrawStdFrameWithCustomTileAndPalette(void)
+static void WindowFunc_DrawStdFrameWithCustomTileAndPalette(u8 bg, u8 tilemapLeft, u8 tilemapTop, u8 width, u8 height, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	ldr r0, [sp, #0x38]\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp, #0x10]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r2, _0819812C\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	lsrs r0, r6, #0x18\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r2, #0xff\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r6, r6, r2\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsrs r0, r4, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r5, #1\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r7, _08198130\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r2, _0819812C\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r2, _0819812C\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r1, #2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0xc]\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r2, sl\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _0819812C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #3\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r5, [sp]\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	mov r3, r8\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _0819812C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #5\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r5, [sp]\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r2, sl\n\t"
-        "	mov r3, r8\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r0, _0819812C\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r1, #6\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	add r8, r2\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	mov r3, r8\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r2, _0819812C\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r1, #7\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	mov r3, r8\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	ldr r2, _0819812C\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	adds r1, #8\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r2, sl\n\t"
-        "	mov r3, r8\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819812C: .4byte sTileNum\n\t"
-        "_08198130: .4byte sPaletteNum\n\t"
-        ".syntax divided\n\t"
-    );
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 0,
+                            tilemapLeft - 1,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 1,
+                            tilemapLeft,
+                            tilemapTop - 1,
+                            width,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 2,
+                            tilemapLeft + width,
+                            tilemapTop - 1,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 3,
+                            tilemapLeft - 1,
+                            tilemapTop,
+                            1,
+                            height,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 5,
+                            tilemapLeft + width,
+                            tilemapTop,
+                            1,
+                            height,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 6,
+                            tilemapLeft - 1,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 7,
+                            tilemapLeft,
+                            tilemapTop + height,
+                            width,
+                            1,
+                            sPaletteNum);
+    FillBgTilemapBufferRect(bg,
+                            sTileNum + 8,
+                            tilemapLeft + width,
+                            tilemapTop + height,
+                            1,
+                            1,
+                            sPaletteNum);
 }
 
-__attribute__((naked)) void ClearStdWindowAndFrameToTransparent(u8 windowId, bool8 copyToVram)
+void ClearStdWindowAndFrameToTransparent(u8 windowId, bool8 copyToVram)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _08198168\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CallWindowFunction\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _08198162\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_08198162:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08198168: .4byte WindowFunc_ClearStdWindowAndFrameToTransparent + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    CallWindowFunction(windowId, WindowFunc_ClearStdWindowAndFrameToTransparent);
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(0));
+    ClearWindowTilemap(windowId);
+    if (copyToVram == TRUE)
+        CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void WindowFunc_ClearStdWindowAndFrameToTransparent(void)
+static void WindowFunc_ClearStdWindowAndFrameToTransparent(u8 bg, u8 tilemapLeft, u8 tilemapTop, u8 width, u8 height, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	movs r2, #0xff\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r5, r5, r2\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl FillBgTilemapBufferRect\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillBgTilemapBufferRect(bg, 0, tilemapLeft - 1, tilemapTop - 1, width + 2, height + 2, 0);
 }
 
-__attribute__((naked)) u8 HofPCTopBar_AddWindow(u8 bg, u8 xPos, u8 yPos, u8 palette, u16 baseTile)
+// Creates the window used to display the info bar at the top of the HOF PC that shows the controls and team number.
+u8 HofPCTopBar_AddWindow(u8 bg, u8 xPos, u8 yPos, u8 palette, u16 baseTile)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r5, r3, #0x18\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memset\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _081981EA\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _081981EE\n\t"
-        "_081981EA:\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r6, [r0]\n\t"
-        "_081981EE:\n\t"
-        "	mov r1, sp\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	subs r0, r0, r7\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	strb r7, [r1, #3]\n\t"
-        "	strb r5, [r1, #5]\n\t"
-        "	strh r4, [r1, #6]\n\t"
-        "	ldr r4, _08198218\n\t"
-        "	mov r0, sp\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	bls _0819821C\n\t"
-        "	movs r5, #0xf0\n\t"
-        "	b _08198220\n\t"
-        "	.align 2, 0\n\t"
-        "_08198218: .4byte sHofPCTopBarWindowId\n\t"
-        "_0819821C:\n\t"
-        "	lsls r0, r5, #0x1c\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_08198220:\n\t"
-        "	ldr r0, _0819823C\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _08198240\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0819823C: .4byte sHofPC_TopBar_Pal\n\t"
-        "_08198240: .4byte sHofPCTopBarWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    struct WindowTemplate window;
+    memset(&window, 0, sizeof(window));
+
+    if (bg > 3)
+        window.bg = 0;
+    else
+        window.bg = bg;
+
+    window.tilemapTop = yPos;
+    window.height = 2;
+    window.tilemapLeft = 30 - xPos;
+    window.width = xPos;
+    window.paletteNum = palette;
+    window.baseBlock = baseTile;
+
+    sHofPCTopBarWindowId = AddWindow(&window);
+
+    if (palette > 15)
+        palette = BG_PLTT_ID(15);
+    else
+        palette = BG_PLTT_ID(palette);
+
+    LoadPalette(sHofPC_TopBar_Pal, palette, sizeof(sHofPC_TopBar_Pal));
+    return sHofPCTopBarWindowId;
 }
 
+// All the below functions checking WINDOW_NONE only handle failure of AddWindow in the above function.
+// Because sHofPCTopBarWindowId is not initialized to WINDOW_NONE anywhere it does not handle
+// the window not having been drawn yet.
 __attribute__((naked)) void HofPCTopBar_Print(const u8 *string, u8 left, bool8 copyToVram)
 {
     __asm__(".syntax unified\n\t"
@@ -3147,176 +1287,61 @@ __attribute__((naked)) void HofPCTopBar_PrintPair(const u8 *string, const u8 *st
     );
 }
 
-__attribute__((naked)) void sub_081983DC(void)
+static void UNUSED HofPCTopBar_CopyToVram(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _081983F0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081983EC\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_081983EC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081983F0: .4byte sHofPCTopBarWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sHofPCTopBarWindowId != WINDOW_NONE)
+        CopyWindowToVram(sHofPCTopBarWindowId, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void sub_081983F4(void)
+static void UNUSED HofPCTopBar_Clear(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08198414\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0819840C\n\t"
-        "	movs r1, #0xff\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0819840C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08198414: .4byte sHofPCTopBarWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sHofPCTopBarWindowId != WINDOW_NONE)
+    {
+        FillWindowPixelBuffer(sHofPCTopBarWindowId, PIXEL_FILL(15));
+        CopyWindowToVram(sHofPCTopBarWindowId, COPYWIN_FULL);
+    }
 }
 
-__attribute__((naked)) void HofPCTopBar_RemoveWindow(void)
+void HofPCTopBar_RemoveWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08198448\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08198440\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "_08198440:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08198448: .4byte sHofPCTopBarWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sHofPCTopBarWindowId != WINDOW_NONE)
+    {
+        FillWindowPixelBuffer(sHofPCTopBarWindowId, PIXEL_FILL(0));
+        ClearWindowTilemap(sHofPCTopBarWindowId);
+        CopyWindowToVram(sHofPCTopBarWindowId, COPYWIN_FULL);
+        RemoveWindow(sHofPCTopBarWindowId);
+        sHofPCTopBarWindowId = WINDOW_NONE;
+    }
 }
 
-__attribute__((naked)) void sub_0819844C(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos, bool8 muteAPress)
+u8 InitMenu(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos, bool8 muteAPress)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r4, [sp, #0x18]\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r4, [sp, #0x1c]\n\t"
-        "	ldr r5, [sp, #0x20]\n\t"
-        "	ldr r6, [sp, #0x24]\n\t"
-        "	mov ip, r6\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r7, r5, #0x18\n\t"
-        "	ldr r5, _08198490\n\t"
-        "	movs r6, #0\n\t"
-        "	strb r2, [r5]\n\t"
-        "	strb r3, [r5, #1]\n\t"
-        "	strb r6, [r5, #3]\n\t"
-        "	subs r4, #1\n\t"
-        "	strb r4, [r5, #4]\n\t"
-        "	strb r0, [r5, #5]\n\t"
-        "	strb r1, [r5, #6]\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r0, [r5, #8]\n\t"
-        "	mov r4, ip\n\t"
-        "	strb r4, [r5, #0xb]\n\t"
-        "	cmp r7, #0\n\t"
-        "	blt _0819848C\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	cmp r7, r0\n\t"
-        "	ble _08198494\n\t"
-        "_0819848C:\n\t"
-        "	strb r6, [r5, #2]\n\t"
-        "	b _08198496\n\t"
-        "	.align 2, 0\n\t"
-        "_08198490: .4byte sMenu\n\t"
-        "_08198494:\n\t"
-        "	strb r7, [r5, #2]\n\t"
-        "_08198496:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl Menu_MoveCursor\n\t"
-        "	ldr r0, _081984AC\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081984AC: .4byte sMenu\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 pos;
+
+    sMenu.left = left;
+    sMenu.top = top;
+    sMenu.minCursorPos = 0;
+    sMenu.maxCursorPos = numChoices - 1;
+    sMenu.windowId = windowId;
+    sMenu.fontId = fontId;
+    sMenu.optionHeight = cursorHeight;
+    sMenu.APressMuted = muteAPress;
+
+    pos = initialCursorPos;
+
+    if (pos < 0 || pos > sMenu.maxCursorPos)
+        sMenu.cursorPos = 0;
+    else
+        sMenu.cursorPos = pos;
+
+    Menu_MoveCursor(0);
+    return sMenu.cursorPos;
 }
 
-__attribute__((naked)) u8 InitMenuNormal(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos)
+// There is no muted version of this, so the version that plays sound when A is pressed is the "Normal" one.
+u8 InitMenuNormal(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	ldr r5, [sp, #0x24]\n\t"
-        "	ldr r6, [sp, #0x28]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	bl sub_0819844C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    return InitMenu(windowId, fontId, left, top, cursorHeight, numChoices, initialCursorPos, FALSE);
 }
 
 u8 InitMenuDefaultCursorHeight(u8 windowId, u8 fontId, u8 left, u8 top, u8 numChoices, u8 initialCursorPos)
@@ -3325,1135 +1350,277 @@ u8 InitMenuDefaultCursorHeight(u8 windowId, u8 fontId, u8 left, u8 top, u8 numCh
     return InitMenuNormal(windowId, fontId, left, top, cursorHeight, numChoices, initialCursorPos);
 }
 
-__attribute__((naked)) void RedrawMenuCursor(void)
+void RedrawMenuCursor(u8 oldPos, u8 newPos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _081985E0\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r2, #2\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r4, _081985E4\n\t"
-        "	ldrb r0, [r4, #6]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldrb r0, [r4, #6]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r4, #5]\n\t"
-        "	mov sb, r1\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldrb r1, [r4, #8]\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	muls r3, r6, r3\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sb\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	ldrb r1, [r4, #6]\n\t"
-        "	ldrb r3, [r4]\n\t"
-        "	ldrb r2, [r4, #8]\n\t"
-        "	mov r5, r8\n\t"
-        "	muls r5, r2, r5\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	ldrb r4, [r4, #1]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081985E0: .4byte gText_SelectorArrow3\n\t"
-        "_081985E4: .4byte sMenu\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 arrow[2];
+    u8 width, height;
+
+    memcpy(arrow, gText_SelectorArrow3, sizeof(arrow));
+
+    width = GetMenuCursorDimensionByFont(sMenu.fontId, 0);
+    height = GetMenuCursorDimensionByFont(sMenu.fontId, 1);
+    FillWindowPixelRect(sMenu.windowId, PIXEL_FILL(1), sMenu.left, sMenu.optionHeight * oldPos + sMenu.top, width, height);
+    AddTextPrinterParameterized(sMenu.windowId, sMenu.fontId, arrow, sMenu.left, sMenu.optionHeight * newPos + sMenu.top, 0, 0);
 }
 
-__attribute__((naked)) u8 Menu_MoveCursor(s8 cursorDelta)
+u8 Menu_MoveCursor(s8 cursorDelta)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r1, _08198608\n\t"
-        "	ldrb r5, [r1, #2]\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsb r2, [r1, r2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r3, r0, #0x18\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r0, #3\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bge _0819860C\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	b _0819861A\n\t"
-        "	.align 2, 0\n\t"
-        "_08198608: .4byte sMenu\n\t"
-        "_0819860C:\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	cmp r2, r0\n\t"
-        "	ble _08198618\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	b _0819861A\n\t"
-        "_08198618:\n\t"
-        "	adds r0, r3, r5\n\t"
-        "_0819861A:\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl RedrawMenuCursor\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 oldPos = sMenu.cursorPos;
+    int newPos = sMenu.cursorPos + cursorDelta;
+
+    if (newPos < sMenu.minCursorPos)
+        sMenu.cursorPos = sMenu.maxCursorPos;
+    else if (newPos > sMenu.maxCursorPos)
+        sMenu.cursorPos = sMenu.minCursorPos;
+    else
+        sMenu.cursorPos += cursorDelta;
+
+    RedrawMenuCursor(oldPos, sMenu.cursorPos);
+    return sMenu.cursorPos;
 }
 
-__attribute__((naked)) u8 Menu_MoveCursorNoWrapAround(s8 cursorDelta)
+u8 Menu_MoveCursorNoWrapAround(s8 cursorDelta)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r1, _0819864C\n\t"
-        "	ldrb r5, [r1, #2]\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsb r2, [r1, r2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r3, r0, #0x18\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r0, #3\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bge _08198650\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	b _0819865E\n\t"
-        "	.align 2, 0\n\t"
-        "_0819864C: .4byte sMenu\n\t"
-        "_08198650:\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	cmp r2, r0\n\t"
-        "	ble _0819865C\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	b _0819865E\n\t"
-        "_0819865C:\n\t"
-        "	adds r0, r3, r5\n\t"
-        "_0819865E:\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	ldrb r1, [r4, #2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl RedrawMenuCursor\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 oldPos = sMenu.cursorPos;
+    int newPos = sMenu.cursorPos + cursorDelta;
+
+    if (newPos < sMenu.minCursorPos)
+        sMenu.cursorPos = sMenu.minCursorPos;
+    else if (newPos > sMenu.maxCursorPos)
+        sMenu.cursorPos = sMenu.maxCursorPos;
+    else
+        sMenu.cursorPos += cursorDelta;
+
+    RedrawMenuCursor(oldPos, sMenu.cursorPos);
+    return sMenu.cursorPos;
 }
 
-__attribute__((naked)) u8 Menu_GetCursorPos()
+u8 Menu_GetCursorPos(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08198678\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08198678: .4byte sMenu\n\t"
-        ".syntax divided\n\t"
-    );
+    return sMenu.cursorPos;
 }
 
-__attribute__((naked)) s8 Menu_ProcessInput()
+s8 Menu_ProcessInput(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081986A0\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081986A8\n\t"
-        "	ldr r4, _081986A4\n\t"
-        "	ldrb r0, [r4, #0xb]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08198698\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_08198698:\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	b _081986E2\n\t"
-        "	.align 2, 0\n\t"
-        "_081986A0: .4byte gMain\n\t"
-        "_081986A4: .4byte sMenu\n\t"
-        "_081986A8:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081986B6\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _081986E2\n\t"
-        "_081986B6:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081986CA\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _081986DA\n\t"
-        "_081986CA:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081986DE\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "_081986DA:\n\t"
-        "	bl Menu_MoveCursor\n\t"
-        "_081986DE:\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_081986E2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON))
+    {
+        if (!sMenu.APressMuted)
+            PlaySE(SE_SELECT);
+        return sMenu.cursorPos;
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        return MENU_B_PRESSED;
+    }
+    else if (JOY_NEW(DPAD_UP))
+    {
+        PlaySE(SE_SELECT);
+        Menu_MoveCursor(-1);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_NEW(DPAD_DOWN))
+    {
+        PlaySE(SE_SELECT);
+        Menu_MoveCursor(1);
+        return MENU_NOTHING_CHOSEN;
+    }
+
+    return MENU_NOTHING_CHOSEN;
 }
 
-__attribute__((naked)) s8 Menu_ProcessInputNoWrap()
+s8 Menu_ProcessInputNoWrap(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r4, _08198710\n\t"
-        "	ldrb r5, [r4, #2]\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	ldr r0, _08198714\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08198718\n\t"
-        "	ldrb r0, [r4, #0xb]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08198708\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_08198708:\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	b _08198760\n\t"
-        "	.align 2, 0\n\t"
-        "_08198710: .4byte sMenu\n\t"
-        "_08198714: .4byte gMain\n\t"
-        "_08198718:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08198726\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _08198760\n\t"
-        "_08198726:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08198740\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl Menu_MoveCursorNoWrapAround\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _0819875C\n\t"
-        "	b _08198756\n\t"
-        "_08198740:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819875C\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Menu_MoveCursorNoWrapAround\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _0819875C\n\t"
-        "_08198756:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_0819875C:\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_08198760:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 oldPos = sMenu.cursorPos;
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        if (!sMenu.APressMuted)
+            PlaySE(SE_SELECT);
+        return sMenu.cursorPos;
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        return MENU_B_PRESSED;
+    }
+    else if (JOY_NEW(DPAD_UP))
+    {
+        if (oldPos != Menu_MoveCursorNoWrapAround(-1))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_NEW(DPAD_DOWN))
+    {
+        if (oldPos != Menu_MoveCursorNoWrapAround(1))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+
+    return MENU_NOTHING_CHOSEN;
 }
 
-__attribute__((naked)) s8 ProcessMenuInput_other()
+s8 ProcessMenuInput_other(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, _0819878C\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08198794\n\t"
-        "	ldr r4, _08198790\n\t"
-        "	ldrb r0, [r4, #0xb]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08198784\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_08198784:\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	b _081987CC\n\t"
-        "	.align 2, 0\n\t"
-        "_0819878C: .4byte gMain\n\t"
-        "_08198790: .4byte sMenu\n\t"
-        "_08198794:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081987A2\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _081987CC\n\t"
-        "_081987A2:\n\t"
-        "	ldrh r0, [r2, #0x30]\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	bne _081987B8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _081987C4\n\t"
-        "_081987B8:\n\t"
-        "	cmp r1, #0x80\n\t"
-        "	bne _081987C8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "_081987C4:\n\t"
-        "	bl Menu_MoveCursor\n\t"
-        "_081987C8:\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_081987CC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON))
+    {
+        if (!sMenu.APressMuted)
+            PlaySE(SE_SELECT);
+        return sMenu.cursorPos;
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        return MENU_B_PRESSED;
+    }
+    else if ((JOY_REPEAT(DPAD_ANY)) == DPAD_UP)
+    {
+        PlaySE(SE_SELECT);
+        Menu_MoveCursor(-1);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if ((JOY_REPEAT(DPAD_ANY)) == DPAD_DOWN)
+    {
+        PlaySE(SE_SELECT);
+        Menu_MoveCursor(1);
+        return MENU_NOTHING_CHOSEN;
+    }
+
+    return MENU_NOTHING_CHOSEN;
 }
 
-__attribute__((naked)) s8 Menu_ProcessInputNoWrapAround_other()
+s8 Menu_ProcessInputNoWrapAround_other(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r4, _081987FC\n\t"
-        "	ldrb r5, [r4, #2]\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	ldr r2, _08198800\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08198804\n\t"
-        "	ldrb r0, [r4, #0xb]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081987F4\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_081987F4:\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r4, r0]\n\t"
-        "	b _0819884A\n\t"
-        "	.align 2, 0\n\t"
-        "_081987FC: .4byte sMenu\n\t"
-        "_08198800: .4byte gMain\n\t"
-        "_08198804:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08198812\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0819884A\n\t"
-        "_08198812:\n\t"
-        "	ldrh r0, [r2, #0x30]\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	bne _0819882E\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	bl Menu_MoveCursorNoWrapAround\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _08198846\n\t"
-        "	b _08198840\n\t"
-        "_0819882E:\n\t"
-        "	cmp r1, #0x80\n\t"
-        "	bne _08198846\n\t"
-        "	movs r0, #1\n\t"
-        "	bl Menu_MoveCursorNoWrapAround\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _08198846\n\t"
-        "_08198840:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_08198846:\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_0819884A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 oldPos = sMenu.cursorPos;
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        if (!sMenu.APressMuted)
+            PlaySE(SE_SELECT);
+        return sMenu.cursorPos;
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        return MENU_B_PRESSED;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_UP)
+    {
+        if (oldPos != Menu_MoveCursorNoWrapAround(-1))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_DOWN)
+    {
+        if (oldPos != Menu_MoveCursorNoWrapAround(1))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+
+    return MENU_NOTHING_CHOSEN;
 }
 
-__attribute__((naked)) void PrintMenuActionTextsAtPos(u8 windowId, u8 fontId, u8 left, u8 top, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions)
+void PrintMenuActionTextsAtPos(u8 windowId, u8 fontId, u8 left, u8 top, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r4, [sp, #0x2c]\n\t"
-        "	ldr r5, [sp, #0x30]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov sb, r2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	mov r8, r3\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r7, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	cmp r4, r5\n\t"
-        "	bhs _081988B4\n\t"
-        "_08198884:\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sl\n\t"
-        "	mov r3, sb\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, r5\n\t"
-        "	blo _08198884\n\t"
-        "_081988B4:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    for (i = 0; i < itemCount; i++)
+        AddTextPrinterParameterized(windowId, fontId, menuActions[i].text, left, (lineHeight * i) + top, TEXT_SKIP_DRAW, NULL);
+    CopyWindowToVram(windowId, COPYWIN_GFX);
 }
 
-__attribute__((naked)) void PrintMenuActionTextsWithSpacing(u8 windowId, u8 fontId, u8 left, u8 top, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions, u8 letterSpacing, u8 lineSpacing)
+void PrintMenuActionTextsWithSpacing(u8 windowId, u8 fontId, u8 left, u8 top, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions, u8 letterSpacing, u8 lineSpacing)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	ldr r4, [sp, #0x40]\n\t"
-        "	ldr r5, [sp, #0x44]\n\t"
-        "	ldr r6, [sp, #0x4c]\n\t"
-        "	ldr r7, [sp, #0x50]\n\t"
-        "	mov r8, r7\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0x14]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x18]\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp, #0x1c]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	mov sl, r4\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	mov sb, r6\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	cmp r4, r5\n\t"
-        "	bhs _0819894C\n\t"
-        "_08198914:\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	ldr r1, [sp, #0x48]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	mov r0, sl\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	str r6, [sp, #0x10]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	bl AddTextPrinterParameterized5\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, r5\n\t"
-        "	blo _08198914\n\t"
-        "_0819894C:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    for (i = 0; i < itemCount; i++)
+        AddTextPrinterParameterized5(windowId, fontId, menuActions[i].text, left, (lineHeight * i) + top, TEXT_SKIP_DRAW, NULL, letterSpacing, lineSpacing);
+    CopyWindowToVram(windowId, COPYWIN_GFX);
 }
 
-__attribute__((naked)) void PrintMenuActionTextsAtTop(u8 windowId, u8 fontId, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions)
+void PrintMenuActionTextsAtTop(u8 windowId, u8 fontId, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	ldr r7, [sp, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r7, [sp, #8]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTextsAtPos\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    PrintMenuActionTextsAtPos(windowId, fontId, GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH), 2, lineHeight, itemCount, menuActions);
 }
 
-__attribute__((naked)) void PrintMenuActionTexts(u8 windowId, u8 fontId, u8 left, u8 top, u8 letterSpacing, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions, const u8 *actionIds)
+void PrintMenuActionTexts(u8 windowId, u8 fontId, u8 left, u8 top, u8 letterSpacing, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions, const u8 *actionIds)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r1, [sp, #0x38]\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r1, [sp, #0x3c]\n\t"
-        "	ldr r2, [sp, #0x40]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	mov r8, r4\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp, #0x14]\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r7, r2, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	strb r6, [r0, #5]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r3, sp\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	movs r5, #0xf\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r2, [r3, #0xd]\n\t"
-        "	movs r4, #0x10\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3, #0xd]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r3, sp\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r3, #0xd]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xd]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r1, sp\n\t"
-        "	ands r5, r0\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r5\n\t"
-        "	strb r4, [r1, #0xc]\n\t"
-        "	mov r0, sp\n\t"
-        "	mov r2, sb\n\t"
-        "	strb r2, [r0, #0xa]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	mov r0, sp\n\t"
-        "	mov r4, r8\n\t"
-        "	strb r4, [r0, #6]\n\t"
-        "	strb r4, [r0, #8]\n\t"
-        "	movs r4, #0\n\t"
-        "	cmp r4, r7\n\t"
-        "	bhs _08198AAE\n\t"
-        "	mov r5, sp\n\t"
-        "_08198A7E:\n\t"
-        "	ldr r1, [sp, #0x48]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, [sp, #0x44]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp]\n\t"
-        "	mov r0, sl\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	strb r0, [r5, #7]\n\t"
-        "	strb r0, [r5, #9]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, r7\n\t"
-        "	blo _08198A7E\n\t"
-        "_08198AAE:\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    struct TextPrinterTemplate printer;
+
+    printer.windowId = windowId;
+    printer.fontId = fontId;
+    printer.fgColor = GetFontAttribute(fontId, FONTATTR_COLOR_FOREGROUND);
+    printer.bgColor = GetFontAttribute(fontId, FONTATTR_COLOR_BACKGROUND);
+    printer.shadowColor = GetFontAttribute(fontId, FONTATTR_COLOR_SHADOW);
+    printer.unk = GetFontAttribute(fontId, FONTATTR_UNKNOWN);
+    printer.letterSpacing = letterSpacing;
+    printer.lineSpacing = GetFontAttribute(fontId, FONTATTR_LINE_SPACING);
+    printer.x = left;
+    printer.currentX = left;
+
+    for (i = 0; i < itemCount; i++)
+    {
+        printer.currentChar = menuActions[actionIds[i]].text;
+        printer.y = (lineHeight * i) + top;
+        printer.currentY = printer.y;
+        AddTextPrinter(&printer, TEXT_SKIP_DRAW, NULL);
+    }
+
+    CopyWindowToVram(windowId, COPYWIN_GFX);
 }
 
-__attribute__((naked)) void sub_08198AC8(void)
+static void UNUSED PrintMenuActionTextsAtTopById(u8 windowId, u8 fontId, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions, const u8 *actionIds)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r7, [sp, #0x30]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r7, [sp, #0xc]\n\t"
-        "	ldr r0, [sp, #0x34]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTexts\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    PrintMenuActionTexts(windowId, fontId, GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH), 2, GetFontAttribute(fontId, FONTATTR_LETTER_SPACING), lineHeight, itemCount, menuActions, actionIds);
 }
 
-__attribute__((naked)) void SetWindowTemplateFields(struct WindowTemplate *template, u8 bg, u8 left, u8 top, u8 width, u8 height, u8 paletteNum, u16 baseBlock)
+void SetWindowTemplateFields(struct WindowTemplate *template, u8 bg, u8 left, u8 top, u8 width, u8 height, u8 paletteNum, u16 baseBlock)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r4, [sp, #0x18]\n\t"
-        "	ldr r5, [sp, #0x1c]\n\t"
-        "	ldr r6, [sp, #0x20]\n\t"
-        "	ldr r7, [sp, #0x24]\n\t"
-        "	mov r8, r7\n\t"
-        "	strb r1, [r0]\n\t"
-        "	strb r2, [r0, #1]\n\t"
-        "	strb r3, [r0, #2]\n\t"
-        "	strb r4, [r0, #3]\n\t"
-        "	strb r5, [r0, #4]\n\t"
-        "	strb r6, [r0, #5]\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r1, [r0, #6]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    template->bg = bg;
+    template->tilemapLeft = left;
+    template->tilemapTop = top;
+    template->width = width;
+    template->height = height;
+    template->paletteNum = paletteNum;
+    template->baseBlock = baseBlock;
 }
 
-__attribute__((naked)) struct WindowTemplate CreateWindowTemplate(u8 bg, u8 left, u8 top, u8 width, u8 height, u8 paletteNum, u16 baseBlock)
+struct WindowTemplate CreateWindowTemplate(u8 bg, u8 left, u8 top, u8 width, u8 height, u8 paletteNum, u16 baseBlock)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, [sp, #0x2c]\n\t"
-        "	ldr r4, [sp, #0x30]\n\t"
-        "	ldr r5, [sp, #0x34]\n\t"
-        "	ldr r6, [sp, #0x38]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	lsrs r6, r6, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	str r6, [sp, #0xc]\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	bl SetWindowTemplateFields\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r0, [r2]\n\t"
-        "	str r1, [r2, #4]\n\t"
-        "	mov r0, r8\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r2}\n\t"
-        "	bx r2\n\t"
-        ".syntax divided\n\t"
-    );
+    struct WindowTemplate template;
+    SetWindowTemplateFields(&template, bg, left, top, width, height, paletteNum, baseBlock);
+    return template;
 }
 
-__attribute__((naked)) void sub_08198BB4(void)
+u16 AddWindowParameterized(u8 bg, u8 left, u8 top, u8 width, u8 height, u8 paletteNum, u16 baseBlock)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	ldr r0, [sp, #0x28]\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	ldr r2, [sp, #0x30]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	str r3, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl SetWindowTemplateFields\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	bl AddWindow\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct WindowTemplate template;
+    SetWindowTemplateFields(&template, bg, left, top, width, height, paletteNum, baseBlock);
+    return AddWindow(&template);
 }
 
-__attribute__((naked)) void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos)
+void CreateYesNoMenuAtPos(const struct WindowTemplate *window, u8 fontId, u8 left, u8 top, u16 baseTileNum, u8 paletteNum, u8 initialCursorPos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	mov sb, r3\n\t"
-        "	ldr r4, [sp, #0x3c]\n\t"
-        "	ldr r5, [sp, #0x40]\n\t"
-        "	ldr r1, [sp, #0x44]\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r7, _08198D3C\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r7]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	ldr r0, _08198D40\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	strb r6, [r0, #5]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	add r0, r8\n\t"
-        "	strb r0, [r1, #6]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	strb r1, [r0, #7]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	add r3, sp, #0xc\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	movs r5, #0xf\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	add r3, sp, #0xc\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r2, [r3, #0xd]\n\t"
-        "	movs r4, #0x10\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3, #0xd]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	add r3, sp, #0xc\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r3, #0xd]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xd]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	ands r5, r0\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r5\n\t"
-        "	strb r4, [r1, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r7]\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sl\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	mov r3, sb\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08198D3C: .4byte sYesNoWindowId\n\t"
-        "_08198D40: .4byte gText_YesNo\n\t"
-        ".syntax divided\n\t"
-    );
+    struct TextPrinterTemplate printer;
+
+    sYesNoWindowId = AddWindow(window);
+    DrawStdFrameWithCustomTileAndPalette(sYesNoWindowId, TRUE, baseTileNum, paletteNum);
+
+    printer.currentChar = gText_YesNo;
+    printer.windowId = sYesNoWindowId;
+    printer.fontId = fontId;
+    printer.x = GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH) + left;
+    printer.y = top;
+    printer.currentX = printer.x;
+    printer.currentY = printer.y;
+    printer.fgColor = GetFontAttribute(fontId, FONTATTR_COLOR_FOREGROUND);
+    printer.bgColor = GetFontAttribute(fontId, FONTATTR_COLOR_BACKGROUND);
+    printer.shadowColor = GetFontAttribute(fontId, FONTATTR_COLOR_SHADOW);
+    printer.unk = GetFontAttribute(fontId, FONTATTR_UNKNOWN);
+    printer.letterSpacing = GetFontAttribute(fontId, FONTATTR_LETTER_SPACING);
+    printer.lineSpacing = GetFontAttribute(fontId, FONTATTR_LINE_SPACING);
+
+    AddTextPrinter(&printer, TEXT_SKIP_DRAW, NULL);
+
+    InitMenuNormal(sYesNoWindowId, fontId, left, top, GetFontAttribute(fontId, FONTATTR_MAX_LETTER_HEIGHT), 2, initialCursorPos);
 }
 
-void CreateYesNoMenu(const struct WindowTemplate *window, u8 fontId, u16 baseTileNum, u8 paletteNum)
+void CreateYesNoMenuInTopLeft(const struct WindowTemplate *window, u8 fontId, u16 baseTileNum, u8 paletteNum)
 {
     CreateYesNoMenuAtPos(window, fontId, 0, 2, baseTileNum, paletteNum, 0);
 }
@@ -4466,2776 +1633,819 @@ s8 Menu_ProcessInputNoWrapClearOnChoose(void)
     return result;
 }
 
-__attribute__((naked)) void EraseYesNoWindow(void)
+void EraseYesNoWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08198DA0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08198DA0: .4byte sYesNoWindowId\n\t"
-        ".syntax divided\n\t"
-    );
+    ClearStdWindowAndFrameToTransparent(sYesNoWindowId, TRUE);
+    RemoveWindow(sYesNoWindowId);
 }
 
-__attribute__((naked)) void PrintMenuActionGridText(u8 windowId, u8 fontId, u8 left, u8 top, u8 width, u8 height, u8 columns, u8 rows, const struct MenuAction *menuActions)
+void PrintMenuActionGridText(u8 windowId, u8 fontId, u8 left, u8 top, u8 width, u8 height, u8 columns, u8 rows, const struct MenuAction *menuActions)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	ldr r4, [sp, #0x40]\n\t"
-        "	ldr r5, [sp, #0x44]\n\t"
-        "	ldr r6, [sp, #0x48]\n\t"
-        "	ldr r7, [sp, #0x4c]\n\t"
-        "	mov r8, r7\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x10]\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp, #0x14]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	str r4, [sp, #0x18]\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r5, [sp, #0x1c]\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	cmp r5, sb\n\t"
-        "	bhs _08198E4A\n\t"
-        "_08198DF0:\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	mov r8, r1\n\t"
-        "	cmp r4, r6\n\t"
-        "	bhs _08198E40\n\t"
-        "	ldr r7, [sp, #0x1c]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "_08198E08:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, [sp, #0x50]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	muls r3, r4, r3\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	adds r3, r1, r3\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r7, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, r6\n\t"
-        "	blo _08198E08\n\t"
-        "_08198E40:\n\t"
-        "	mov r7, r8\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, sb\n\t"
-        "	blo _08198DF0\n\t"
-        "_08198E4A:\n\t"
-        "	mov r0, sl\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j;
+    for (i = 0; i < rows; i++)
+    {
+        for (j = 0; j < columns; j++)
+            AddTextPrinterParameterized(windowId, fontId, menuActions[(i * columns) + j].text, (width * j) + left, (height * i) + top, TEXT_SKIP_DRAW, NULL);
+    }
+    CopyWindowToVram(windowId, COPYWIN_GFX);
 }
 
-__attribute__((naked)) void sub_08198E64(void)
+static void UNUSED PrintMenuActionGridTextAtTop(u8 windowId, u8 fontId, u8 width, u8 height, u8 columns, u8 rows, const struct MenuAction *menuActions)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	ldr r6, [sp, #0x34]\n\t"
-        "	ldr r3, [sp, #0x38]\n\t"
-        "	ldr r7, [sp, #0x3c]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	str r3, [sp, #0x14]\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	str r3, [sp, #0xc]\n\t"
-        "	str r7, [sp, #0x10]\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r1, r8\n\t"
-        "	movs r3, #0\n\t"
-        "	bl PrintMenuActionGridText\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    PrintMenuActionGridText(windowId, fontId, GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH), 0, width, height, columns, rows, menuActions);
 }
 
-__attribute__((naked)) void sub_08198ECC(void)
+void PrintMenuActionGrid(u8 windowId, u8 fontId, u8 left, u8 top, u8 optionWidth, u8 horizontalCount, u8 verticalCount, const struct MenuAction *menuActions, const u8 *actionIds)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	ldr r4, [sp, #0x40]\n\t"
-        "	ldr r5, [sp, #0x44]\n\t"
-        "	ldr r6, [sp, #0x48]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #0x14]\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp, #0x18]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	str r4, [sp, #0x1c]\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	mov r8, r5\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	mov sl, r6\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	strb r1, [r0, #4]\n\t"
-        "	strb r7, [r0, #5]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r3, sp\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	movs r5, #0xf\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xc]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r2, [r3, #0xd]\n\t"
-        "	movs r4, #0x10\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3, #0xd]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r3, sp\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r3, #0xd]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xd]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r1, sp\n\t"
-        "	ands r5, r0\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r5\n\t"
-        "	strb r4, [r1, #0xc]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, sl\n\t"
-        "	bhs _08198FEE\n\t"
-        "_08198F8A:\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r2, r6, #1\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r5, r8\n\t"
-        "	bhs _08198FE4\n\t"
-        "	mov r4, sp\n\t"
-        "_08198F96:\n\t"
-        "	mov r0, r8\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, [sp, #0x50]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, [sp, #0x4c]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r1, [sp, #0x1c]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r2, [sp, #0x14]\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	strb r0, [r4, #6]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldr r0, [sp, #0x18]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	strb r1, [r4, #7]\n\t"
-        "	ldrb r0, [r4, #6]\n\t"
-        "	strb r0, [r4, #8]\n\t"
-        "	strb r1, [r4, #9]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, r8\n\t"
-        "	blo _08198F96\n\t"
-        "_08198FE4:\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, sl\n\t"
-        "	blo _08198F8A\n\t"
-        "_08198FEE:\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j;
+    struct TextPrinterTemplate printer;
+
+    printer.windowId = windowId;
+    printer.fontId = fontId;
+    printer.fgColor = GetFontAttribute(fontId, FONTATTR_COLOR_FOREGROUND);
+    printer.bgColor = GetFontAttribute(fontId, FONTATTR_COLOR_BACKGROUND);
+    printer.shadowColor = GetFontAttribute(fontId, FONTATTR_COLOR_SHADOW);
+    printer.unk = GetFontAttribute(fontId, FONTATTR_UNKNOWN);
+    printer.letterSpacing = GetFontAttribute(fontId, FONTATTR_LETTER_SPACING);
+    printer.lineSpacing = GetFontAttribute(fontId, FONTATTR_LINE_SPACING);
+
+    for (i = 0; i < verticalCount; i++)
+    {
+        for (j = 0; j < horizontalCount; j++)
+        {
+            printer.currentChar = menuActions[actionIds[(horizontalCount * i) + j]].text;
+            printer.x = (optionWidth * j) + left;
+            printer.y = (GetFontAttribute(fontId, FONTATTR_MAX_LETTER_HEIGHT) * i) + top;
+            printer.currentX = printer.x;
+            printer.currentY = printer.y;
+            AddTextPrinter(&printer, TEXT_SKIP_DRAW, NULL);
+        }
+    }
+
+    CopyWindowToVram(windowId, COPYWIN_GFX);
 }
 
-__attribute__((naked)) void sub_08199008(void)
+static void UNUSED PrintMenuActionGrid_TopLeft(u8 windowId, u8 fontId, u8 optionWidth, u8 unused, u8 horizontalCount, u8 verticalCount, const struct MenuAction *menuActions, const u8 *actionIds)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	ldr r5, [sp, #0x30]\n\t"
-        "	ldr r6, [sp, #0x34]\n\t"
-        "	ldr r7, [sp, #0x38]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r3, [sp, #0x14]\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	str r7, [sp, #0xc]\n\t"
-        "	ldr r0, [sp, #0x3c]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl sub_08198ECC\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    PrintMenuActionGrid(windowId, fontId, GetFontAttribute(fontId, FONTATTR_MAX_LETTER_WIDTH), 0, optionWidth, horizontalCount, verticalCount, menuActions, actionIds);
 }
 
-__attribute__((naked)) void sub_08199068(void)
+static u8 InitMenuGrid(u8 windowId, u8 fontId, u8 left, u8 top, u8 optionWidth, u8 optionHeight, u8 columns, u8 rows, u8 numChoices, u8 cursorPos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	mov ip, r4\n\t"
-        "	ldr r4, [sp, #0x24]\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r4, [sp, #0x28]\n\t"
-        "	mov sb, r4\n\t"
-        "	ldr r4, [sp, #0x2c]\n\t"
-        "	mov sl, r4\n\t"
-        "	ldr r4, [sp, #0x30]\n\t"
-        "	ldr r5, [sp, #0x34]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r7, r5, #0x18\n\t"
-        "	ldr r5, _081990C0\n\t"
-        "	movs r6, #0\n\t"
-        "	strb r2, [r5]\n\t"
-        "	strb r3, [r5, #1]\n\t"
-        "	strb r6, [r5, #3]\n\t"
-        "	subs r4, #1\n\t"
-        "	strb r4, [r5, #4]\n\t"
-        "	strb r0, [r5, #5]\n\t"
-        "	strb r1, [r5, #6]\n\t"
-        "	mov r0, ip\n\t"
-        "	strb r0, [r5, #7]\n\t"
-        "	mov r4, r8\n\t"
-        "	strb r4, [r5, #8]\n\t"
-        "	mov r0, sb\n\t"
-        "	strb r0, [r5, #9]\n\t"
-        "	mov r4, sl\n\t"
-        "	strb r4, [r5, #0xa]\n\t"
-        "	cmp r7, #0\n\t"
-        "	blt _081990BC\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	cmp r7, r0\n\t"
-        "	ble _081990C4\n\t"
-        "_081990BC:\n\t"
-        "	strb r6, [r5, #2]\n\t"
-        "	b _081990C6\n\t"
-        "	.align 2, 0\n\t"
-        "_081990C0: .4byte sMenu\n\t"
-        "_081990C4:\n\t"
-        "	strb r7, [r5, #2]\n\t"
-        "_081990C6:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_08199250\n\t"
-        "	ldr r0, _081990E0\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081990E0: .4byte sMenu\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 pos;
+
+    sMenu.left = left;
+    sMenu.top = top;
+    sMenu.minCursorPos = 0;
+    sMenu.maxCursorPos = numChoices - 1;
+    sMenu.windowId = windowId;
+    sMenu.fontId = fontId;
+    sMenu.optionWidth = optionWidth;
+    sMenu.optionHeight = optionHeight;
+    sMenu.columns = columns;
+    sMenu.rows = rows;
+
+    pos = cursorPos;
+
+    if (pos < 0 || pos > sMenu.maxCursorPos)
+        sMenu.cursorPos = 0;
+    else
+        sMenu.cursorPos = pos;
+
+    // Why call this when it's not gonna move?
+    ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_NONE);
+    return sMenu.cursorPos;
 }
 
-__attribute__((naked)) u8 InitMenuGridDefaultCursorHeight(u8 windowId, u8 fontId, u8 left, u8 top, u8 width, u8 columns, u8 rows, u8 cursorPos)
+u8 InitMenuGridDefaultCursorHeight(u8 windowId, u8 fontId, u8 left, u8 top, u8 width, u8 columns, u8 rows, u8 cursorPos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sl\n\t"
-        "	mov r5, sb\n\t"
-        "	mov r4, r8\n\t"
-        "	push {r4, r5, r6}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r8, r1\n\t"
-        "	mov sl, r2\n\t"
-        "	ldr r6, [sp, #0x3c]\n\t"
-        "	ldr r4, [sp, #0x40]\n\t"
-        "	ldr r5, [sp, #0x44]\n\t"
-        "	ldr r2, [sp, #0x48]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r0, sl\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r1, #1\n\t"
-        "	str r2, [sp, #0x18]\n\t"
-        "	str r3, [sp, #0x1c]\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	muls r1, r5, r1\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	str r2, [sp, #0x14]\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r1, r8\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r3, [sp, #0x1c]\n\t"
-        "	bl sub_08199068\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 cursorHeight = GetMenuCursorDimensionByFont(fontId, 1);
+    u8 numChoices = columns * rows;
+    return InitMenuGrid(windowId, fontId, left, top, width, cursorHeight, columns, rows, numChoices, cursorPos);
 }
 
-__attribute__((naked)) void sub_08199170(void)
+// Erase cursor at old position, draw cursor at new position.
+static void MoveMenuGridCursor(u8 oldCursorPos, u8 newCursorPos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r1, _08199248\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	movs r2, #2\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r5, _0819924C\n\t"
-        "	ldrb r0, [r5, #6]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	ldrb r0, [r5, #6]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	ldrb r0, [r5, #9]\n\t"
-        "	mov sl, r0\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r1, sl\n\t"
-        "	bl __umodsi3\n\t"
-        "	ldrb r1, [r5, #7]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r1, sl\n\t"
-        "	bl __udivsi3\n\t"
-        "	ldrb r1, [r5, #8]\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	muls r3, r0, r3\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	movs r1, #0x11\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	ldrb r6, [r5, #9]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __umodsi3\n\t"
-        "	ldrb r1, [r5, #7]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __udivsi3\n\t"
-        "	ldrb r1, [r5, #8]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	muls r2, r0, r2\n\t"
-        "	ldrb r1, [r5, #1]\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	ldrb r1, [r5, #6]\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199248: .4byte gText_SelectorArrow3\n\t"
-        "_0819924C: .4byte sMenu\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 arrow[2];
+    u8 cursorWidth, cursorHeight;
+    u8 xPos, yPos;
+
+    memcpy(arrow, gText_SelectorArrow3, sizeof(arrow));
+    cursorWidth = GetMenuCursorDimensionByFont(sMenu.fontId, 0);
+    cursorHeight = GetMenuCursorDimensionByFont(sMenu.fontId, 1);
+
+    xPos = (oldCursorPos % sMenu.columns) * sMenu.optionWidth + sMenu.left;
+    yPos = (oldCursorPos / sMenu.columns) * sMenu.optionHeight + sMenu.top;
+    FillWindowPixelRect(sMenu.windowId, PIXEL_FILL(1), xPos, yPos, cursorWidth, cursorHeight);
+
+    xPos = (newCursorPos % sMenu.columns) * sMenu.optionWidth + sMenu.left;
+    yPos = (newCursorPos / sMenu.columns) * sMenu.optionHeight + sMenu.top;
+    AddTextPrinterParameterized(sMenu.windowId, sMenu.fontId, arrow, xPos, yPos, 0, 0);
 }
 
-__attribute__((naked)) void sub_08199250(void)
+u8 ChangeMenuGridCursorPosition(s8 deltaX, s8 deltaY)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r1, _0819928C\n\t"
-        "	ldrb r2, [r1, #2]\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r6, r0, #0x18\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _081992A6\n\t"
-        "	movs r7, #2\n\t"
-        "	ldrsb r7, [r5, r7]\n\t"
-        "	ldrb r4, [r5, #9]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08199290\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0xff\n\t"
-        "	add r0, r8\n\t"
-        "	b _081992A4\n\t"
-        "	.align 2, 0\n\t"
-        "_0819928C: .4byte sMenu\n\t"
-        "_08199290:\n\t"
-        "	cmp r0, r4\n\t"
-        "	blt _081992A0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	b _081992A4\n\t"
-        "_081992A0:\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r0, r6, r1\n\t"
-        "_081992A4:\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "_081992A6:\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	asrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _081992EA\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	ldrb r4, [r5, #9]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	cmp r1, #0\n\t"
-        "	bge _081992CE\n\t"
-        "	ldrb r0, [r5, #0xa]\n\t"
-        "	subs r0, #1\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _081992E8\n\t"
-        "_081992CE:\n\t"
-        "	ldrb r0, [r5, #0xa]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _081992E0\n\t"
-        "	subs r0, #1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	muls r1, r0, r1\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	b _081992E8\n\t"
-        "_081992E0:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	muls r0, r6, r0\n\t"
-        "	ldrb r2, [r5, #2]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "_081992E8:\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "_081992EA:\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsb r1, [r5, r1]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _08199300\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	mov r0, r8\n\t"
-        "	bl sub_08199170\n\t"
-        "	b _08199304\n\t"
-        "_08199300:\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "_08199304:\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 oldPos = sMenu.cursorPos;
+
+    if (deltaX != 0)
+    {
+        if ((sMenu.cursorPos % sMenu.columns) + deltaX < 0)
+            sMenu.cursorPos += sMenu.columns - 1;
+        else if ((sMenu.cursorPos % sMenu.columns) + deltaX >= sMenu.columns)
+            sMenu.cursorPos = (sMenu.cursorPos / sMenu.columns) * sMenu.columns;
+        else
+            sMenu.cursorPos += deltaX;
+    }
+
+    if (deltaY != 0)
+    {
+        if ((sMenu.cursorPos / sMenu.columns) + deltaY < 0)
+            sMenu.cursorPos += sMenu.columns * (sMenu.rows - 1);
+        else if ((sMenu.cursorPos / sMenu.columns) + deltaY >= sMenu.rows)
+            sMenu.cursorPos -= sMenu.columns * (sMenu.rows - 1);
+        else
+            sMenu.cursorPos += (sMenu.columns * deltaY);
+    }
+
+    if (sMenu.cursorPos > sMenu.maxCursorPos)
+    {
+        sMenu.cursorPos = oldPos;
+        return sMenu.cursorPos;
+    }
+    else
+    {
+        MoveMenuGridCursor(oldPos, sMenu.cursorPos);
+        return sMenu.cursorPos;
+    }
 }
 
-__attribute__((naked)) void sub_08199314(void)
+u8 ChangeGridMenuCursorPosition(s8 deltaX, s8 deltaY)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r1, _0819938C\n\t"
-        "	ldrb r7, [r1, #2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r4, r0, #0x18\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08199348\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	ldrb r6, [r5, #9]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _08199348\n\t"
-        "	cmp r0, r6\n\t"
-        "	bge _08199348\n\t"
-        "	adds r0, r4, r7\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "_08199348:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	asrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08199374\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	ldrb r6, [r5, #9]\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	cmp r0, #0\n\t"
-        "	blt _08199374\n\t"
-        "	ldrb r1, [r5, #0xa]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08199374\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "_08199374:\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsb r1, [r5, r1]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _08199390\n\t"
-        "	ldrb r1, [r5, #2]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl sub_08199170\n\t"
-        "	b _08199392\n\t"
-        "	.align 2, 0\n\t"
-        "_0819938C: .4byte sMenu\n\t"
-        "_08199390:\n\t"
-        "	strb r7, [r5, #2]\n\t"
-        "_08199392:\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 oldPos = sMenu.cursorPos;
+
+    if (deltaX != 0)
+    {
+        if (((sMenu.cursorPos % sMenu.columns) + deltaX >= 0) &&
+        ((sMenu.cursorPos % sMenu.columns) + deltaX < sMenu.columns))
+        {
+            sMenu.cursorPos += deltaX;
+        }
+    }
+
+    if (deltaY != 0)
+    {
+        if (((sMenu.cursorPos / sMenu.columns) + deltaY >= 0) &&
+        ((sMenu.cursorPos / sMenu.columns) + deltaY < sMenu.rows))
+        {
+            sMenu.cursorPos += (sMenu.columns * deltaY);
+        }
+    }
+
+    if (sMenu.cursorPos > sMenu.maxCursorPos)
+    {
+        sMenu.cursorPos = oldPos;
+        return sMenu.cursorPos;
+    }
+    else
+    {
+        MoveMenuGridCursor(oldPos, sMenu.cursorPos);
+        return sMenu.cursorPos;
+    }
 }
 
-__attribute__((naked)) void sub_081993A0(void)
+static s8 UNUSED Menu_ProcessGridInput_NoSoundLimit(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081993C0\n\t"
-        "	ldrh r1, [r4, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081993C8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081993C4\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	b _08199448\n\t"
-        "	.align 2, 0\n\t"
-        "_081993C0: .4byte gMain\n\t"
-        "_081993C4: .4byte sMenu\n\t"
-        "_081993C8:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081993D6\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _08199448\n\t"
-        "_081993D6:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081993EC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08199440\n\t"
-        "_081993EC:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199400\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	b _08199440\n\t"
-        "_08199400:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08199414\n\t"
-        "	bl GetLRKeysPressed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08199420\n\t"
-        "_08199414:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0819943E\n\t"
-        "_08199420:\n\t"
-        "	ldrh r1, [r4, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08199436\n\t"
-        "	bl GetLRKeysPressed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08199444\n\t"
-        "_08199436:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "_0819943E:\n\t"
-        "	movs r1, #0\n\t"
-        "_08199440:\n\t"
-        "	bl sub_08199250\n\t"
-        "_08199444:\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_08199448:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        return sMenu.cursorPos;
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        return MENU_B_PRESSED;
+    }
+    else if (JOY_NEW(DPAD_UP))
+    {
+        PlaySE(SE_SELECT);
+        ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_UP);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_NEW(DPAD_DOWN))
+    {
+        PlaySE(SE_SELECT);
+        ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_DOWN);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_NEW(DPAD_LEFT) || GetLRKeysPressed() == MENU_L_PRESSED)
+    {
+        PlaySE(SE_SELECT);
+        ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_LEFT, MENU_CURSOR_DELTA_NONE);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_NEW(DPAD_RIGHT) || GetLRKeysPressed() == MENU_R_PRESSED)
+    {
+        PlaySE(SE_SELECT);
+        ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_RIGHT, MENU_CURSOR_DELTA_NONE);
+        return MENU_NOTHING_CHOSEN;
+    }
+
+    return MENU_NOTHING_CHOSEN;
 }
 
-__attribute__((naked)) s8 Menu_ProcessGridInput(void)
+s8 Menu_ProcessGridInput(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _08199470\n\t"
-        "	ldrb r4, [r5, #2]\n\t"
-        "	ldr r6, _08199474\n\t"
-        "	ldrh r1, [r6, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199478\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r5, r0]\n\t"
-        "	b _081994EE\n\t"
-        "	.align 2, 0\n\t"
-        "_08199470: .4byte sMenu\n\t"
-        "_08199474: .4byte gMain\n\t"
-        "_08199478:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199486\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _081994EE\n\t"
-        "_08199486:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199496\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081994D8\n\t"
-        "_08199496:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081994A4\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	b _081994D8\n\t"
-        "_081994A4:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081994B8\n\t"
-        "	bl GetLRKeysPressed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081994BE\n\t"
-        "_081994B8:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _081994D6\n\t"
-        "_081994BE:\n\t"
-        "	ldrh r1, [r6, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081994D4\n\t"
-        "	bl GetLRKeysPressed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081994EA\n\t"
-        "_081994D4:\n\t"
-        "	movs r0, #1\n\t"
-        "_081994D6:\n\t"
-        "	movs r1, #0\n\t"
-        "_081994D8:\n\t"
-        "	bl sub_08199314\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _081994EA\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_081994EA:\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_081994EE:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 oldPos = sMenu.cursorPos;
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        return sMenu.cursorPos;
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        return MENU_B_PRESSED;
+    }
+    else if (JOY_NEW(DPAD_UP))
+    {
+        if (oldPos != ChangeGridMenuCursorPosition(0, -1))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_NEW(DPAD_DOWN))
+    {
+        if (oldPos != ChangeGridMenuCursorPosition(0, 1))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_NEW(DPAD_LEFT) || GetLRKeysPressed() == MENU_L_PRESSED)
+    {
+        if (oldPos != ChangeGridMenuCursorPosition(-1, 0))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_NEW(DPAD_RIGHT) || GetLRKeysPressed() == MENU_R_PRESSED)
+    {
+        if (oldPos != ChangeGridMenuCursorPosition(1, 0))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+
+    return MENU_NOTHING_CHOSEN;
 }
 
-__attribute__((naked)) void sub_081994F4(void)
+static s8 UNUSED Menu_ProcessGridInputRepeat_NoSoundLimit(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _08199514\n\t"
-        "	ldrh r1, [r4, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819951C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _08199518\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	b _08199598\n\t"
-        "	.align 2, 0\n\t"
-        "_08199514: .4byte gMain\n\t"
-        "_08199518: .4byte sMenu\n\t"
-        "_0819951C:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819952A\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _08199598\n\t"
-        "_0819952A:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	movs r5, #0xf0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	bne _08199544\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08199590\n\t"
-        "_08199544:\n\t"
-        "	cmp r1, #0x80\n\t"
-        "	bne _08199554\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	b _08199590\n\t"
-        "_08199554:\n\t"
-        "	cmp r1, #0x20\n\t"
-        "	beq _08199564\n\t"
-        "	bl GetLRKeysPressedAndHeld\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08199570\n\t"
-        "_08199564:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0819958E\n\t"
-        "_08199570:\n\t"
-        "	ldrh r1, [r4, #0x30]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	beq _08199586\n\t"
-        "	bl GetLRKeysPressedAndHeld\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08199594\n\t"
-        "_08199586:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "_0819958E:\n\t"
-        "	movs r1, #0\n\t"
-        "_08199590:\n\t"
-        "	bl sub_08199250\n\t"
-        "_08199594:\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_08199598:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        return sMenu.cursorPos;
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        return MENU_B_PRESSED;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_UP)
+    {
+        PlaySE(SE_SELECT);
+        ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_UP);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_DOWN)
+    {
+        PlaySE(SE_SELECT);
+        ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_NONE, MENU_CURSOR_DELTA_DOWN);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_LEFT || GetLRKeysPressedAndHeld() == MENU_L_PRESSED)
+    {
+        PlaySE(SE_SELECT);
+        ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_LEFT, MENU_CURSOR_DELTA_NONE);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_RIGHT || GetLRKeysPressedAndHeld() == MENU_R_PRESSED)
+    {
+        PlaySE(SE_SELECT);
+        ChangeMenuGridCursorPosition(MENU_CURSOR_DELTA_RIGHT, MENU_CURSOR_DELTA_NONE);
+        return MENU_NOTHING_CHOSEN;
+    }
+
+    return MENU_NOTHING_CHOSEN;
 }
 
-__attribute__((naked)) void sub_081995A0(void)
+static s8 UNUSED Menu_ProcessGridInputRepeat(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _081995C0\n\t"
-        "	ldrb r4, [r6, #2]\n\t"
-        "	ldr r5, _081995C4\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081995C8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsb r0, [r6, r0]\n\t"
-        "	b _0819963A\n\t"
-        "	.align 2, 0\n\t"
-        "_081995C0: .4byte sMenu\n\t"
-        "_081995C4: .4byte gMain\n\t"
-        "_081995C8:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081995D6\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _0819963A\n\t"
-        "_081995D6:\n\t"
-        "	ldrh r0, [r5, #0x30]\n\t"
-        "	movs r6, #0xf0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	bne _081995EA\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08199624\n\t"
-        "_081995EA:\n\t"
-        "	cmp r1, #0x80\n\t"
-        "	bne _081995F4\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	b _08199624\n\t"
-        "_081995F4:\n\t"
-        "	cmp r1, #0x20\n\t"
-        "	beq _08199604\n\t"
-        "	bl GetLRKeysPressedAndHeld\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819960A\n\t"
-        "_08199604:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	b _08199622\n\t"
-        "_0819960A:\n\t"
-        "	ldrh r1, [r5, #0x30]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	beq _08199620\n\t"
-        "	bl GetLRKeysPressedAndHeld\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08199636\n\t"
-        "_08199620:\n\t"
-        "	movs r0, #1\n\t"
-        "_08199622:\n\t"
-        "	movs r1, #0\n\t"
-        "_08199624:\n\t"
-        "	bl sub_08199314\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08199636\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_08199636:\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "_0819963A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 oldPos = sMenu.cursorPos;
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        PlaySE(SE_SELECT);
+        return sMenu.cursorPos;
+    }
+    else if (JOY_NEW(B_BUTTON))
+    {
+        return MENU_B_PRESSED;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_UP)
+    {
+        if (oldPos != ChangeGridMenuCursorPosition(0, -1))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_DOWN)
+    {
+        if (oldPos != ChangeGridMenuCursorPosition(0, 1))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_LEFT || GetLRKeysPressedAndHeld() == MENU_L_PRESSED)
+    {
+        if (oldPos != ChangeGridMenuCursorPosition(-1, 0))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+    else if (JOY_REPEAT(DPAD_ANY) == DPAD_RIGHT || GetLRKeysPressedAndHeld() == MENU_R_PRESSED)
+    {
+        if (oldPos != ChangeGridMenuCursorPosition(1, 0))
+            PlaySE(SE_SELECT);
+        return MENU_NOTHING_CHOSEN;
+    }
+
+    return MENU_NOTHING_CHOSEN;
 }
 
-__attribute__((naked)) void ClearScheduledBgCopiesToVram()
+void ClearScheduledBgCopiesToVram(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08199650\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl memset\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199650: .4byte sScheduledBgCopiesToVram\n\t"
-        ".syntax divided\n\t"
-    );
+    memset(sScheduledBgCopiesToVram, 0, sizeof(sScheduledBgCopiesToVram));
 }
 
-__attribute__((naked)) void ScheduleBgCopyTilemapToVram(u8 bgId)
+void ScheduleBgCopyTilemapToVram(u8 bgId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _08199664\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08199664: .4byte sScheduledBgCopiesToVram\n\t"
-        ".syntax divided\n\t"
-    );
+    sScheduledBgCopiesToVram[bgId] = TRUE;
 }
 
-__attribute__((naked)) void DoScheduledBgTilemapCopiesToVram()
+void DoScheduledBgTilemapCopiesToVram(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081996B4\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819967C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "_0819967C:\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819968C\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4, #1]\n\t"
-        "_0819968C:\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0819969C\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "_0819969C:\n\t"
-        "	ldrb r0, [r4, #3]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081996AC\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "_081996AC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081996B4: .4byte sScheduledBgCopiesToVram\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sScheduledBgCopiesToVram[0] == TRUE)
+    {
+        CopyBgTilemapBufferToVram(0);
+        sScheduledBgCopiesToVram[0] = FALSE;
+    }
+    if (sScheduledBgCopiesToVram[1] == TRUE)
+    {
+        CopyBgTilemapBufferToVram(1);
+        sScheduledBgCopiesToVram[1] = FALSE;
+    }
+    if (sScheduledBgCopiesToVram[2] == TRUE)
+    {
+        CopyBgTilemapBufferToVram(2);
+        sScheduledBgCopiesToVram[2] = FALSE;
+    }
+    if (sScheduledBgCopiesToVram[3] == TRUE)
+    {
+        CopyBgTilemapBufferToVram(3);
+        sScheduledBgCopiesToVram[3] = FALSE;
+    }
 }
 
-__attribute__((naked)) void ResetTempTileDataBuffers()
+void ResetTempTileDataBuffers(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r3, _081996D4\n\t"
-        "	ldr r1, _081996D8\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x7c\n\t"
-        "_081996C4:\n\t"
-        "	str r2, [r0]\n\t"
-        "	subs r0, #4\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _081996C4\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r3]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081996D4: .4byte sTempTileDataBufferIdx\n\t"
-        "_081996D8: .4byte sTempTileDataBuffer\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    for (i = 0; i < (int)ARRAY_COUNT(sTempTileDataBuffer); i++)
+        sTempTileDataBuffer[i] = NULL;
+    sTempTileDataBufferIdx = 0;
 }
 
-__attribute__((naked)) bool8 FreeTempTileDataBuffersIfPossible()
+bool8 FreeTempTileDataBuffersIfPossible(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	bl IsDma3ManagerBusyWithBgCopy\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08199720\n\t"
-        "	ldr r1, _08199718\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199714\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r4, r1\n\t"
-        "	bge _0819970E\n\t"
-        "	ldr r5, _0819971C\n\t"
-        "	movs r6, #0\n\t"
-        "_081996FC:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	bl Free\n\t"
-        "	stm r5!, {r6}\n\t"
-        "	adds r4, #1\n\t"
-        "	ldr r0, _08199718\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	blt _081996FC\n\t"
-        "_0819970E:\n\t"
-        "	ldr r1, _08199718\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08199714:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08199722\n\t"
-        "	.align 2, 0\n\t"
-        "_08199718: .4byte sTempTileDataBufferIdx\n\t"
-        "_0819971C: .4byte sTempTileDataBuffer\n\t"
-        "_08199720:\n\t"
-        "	movs r0, #1\n\t"
-        "_08199722:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+
+    if (!IsDma3ManagerBusyWithBgCopy())
+    {
+        if (sTempTileDataBufferIdx)
+        {
+            for (i = 0; i < sTempTileDataBufferIdx; i++)
+                FREE_AND_SET_NULL(sTempTileDataBuffer[i]);
+            sTempTileDataBufferIdx = 0;
+        }
+        return FALSE;
+    }
+    else
+    {
+        return TRUE;
+    }
 }
 
-__attribute__((naked)) void *DecompressAndCopyTileDataToVram(u8 bgId, const void *src, u32 size, u16 offset, u8 mode)
+void *DecompressAndCopyTileDataToVram(u8 bgId, const void *src, u32 size, u16 offset, u8 mode)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	mov sb, r3\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r7, r1, #0x18\n\t"
-        "	ldr r6, _08199788\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	cmp r0, #0x1f\n\t"
-        "	bhi _08199790\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	add r1, sp, #4\n\t"
-        "	bl malloc_and_decompress\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _08199760\n\t"
-        "	ldr r5, [sp, #4]\n\t"
-        "_08199760:\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08199784\n\t"
-        "	lsls r2, r5, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	str r7, [sp]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	mov r3, sb\n\t"
-        "	bl copy_decompressed_tile_data_to_vram\n\t"
-        "	ldr r2, _0819978C\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	strh r1, [r6]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xe\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r4, [r0]\n\t"
-        "_08199784:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _08199792\n\t"
-        "	.align 2, 0\n\t"
-        "_08199788: .4byte sTempTileDataBufferIdx\n\t"
-        "_0819978C: .4byte sTempTileDataBuffer\n\t"
-        "_08199790:\n\t"
-        "	movs r0, #0\n\t"
-        "_08199792:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 sizeOut;
+    if (sTempTileDataBufferIdx < ARRAY_COUNT(sTempTileDataBuffer))
+    {
+        void *ptr = malloc_and_decompress(src, &sizeOut);
+        if (!size)
+            size = sizeOut;
+        if (ptr)
+        {
+            copy_decompressed_tile_data_to_vram(bgId, ptr, size, offset, mode);
+            sTempTileDataBuffer[sTempTileDataBufferIdx++] = ptr;
+        }
+        return ptr;
+    }
+    return NULL;
 }
 
-__attribute__((naked)) void DecompressAndLoadBgGfxUsingHeap(u8 bgId, const void *src, u32 size, u16 offset, u8 mode)
+void DecompressAndLoadBgGfxUsingHeap(u8 bgId, const void *src, u32 size, u16 offset, u8 mode)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	mov sb, r3\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r7, r2, #0x18\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	add r1, sp, #4\n\t"
-        "	bl malloc_and_decompress\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _081997CE\n\t"
-        "	ldr r5, [sp, #4]\n\t"
-        "_081997CE:\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _08199806\n\t"
-        "	ldr r0, _08199814\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r2, r5, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	str r7, [sp]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	mov r3, sb\n\t"
-        "	bl copy_decompressed_tile_data_to_vram\n\t"
-        "	ldr r2, _08199818\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl SetWordTaskArg\n\t"
-        "_08199806:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199814: .4byte task_free_buf_after_copying_tile_data_to_vram + 1\n\t"
-        "_08199818: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 sizeOut;
+    void *ptr = malloc_and_decompress(src, &sizeOut);
+    if (!size)
+        size = sizeOut;
+    if (ptr)
+    {
+        u8 taskId = CreateTask(task_free_buf_after_copying_tile_data_to_vram, 0);
+        gTasks[taskId].data[0] = copy_decompressed_tile_data_to_vram(bgId, ptr, size, offset, mode);
+        SetWordTaskArg(taskId, 1, (u32)ptr);
+    }
 }
 
-__attribute__((naked)) void task_free_buf_after_copying_tile_data_to_vram(void)
+void task_free_buf_after_copying_tile_data_to_vram(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _08199854\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	bl CheckForSpaceForDma3Request\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0819984C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetWordTaskArg\n\t"
-        "	bl Free\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0819984C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199854: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!CheckForSpaceForDma3Request(gTasks[taskId].data[0]))
+    {
+        Free((void *)GetWordTaskArg(taskId, 1));
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void *malloc_and_decompress(const void *src, u32 *size)
+void *malloc_and_decompress(const void *src, u32 *size)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r5, #2]\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldrb r0, [r5, #3]\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl Alloc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08199880\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl LZ77UnCompWram\n\t"
-        "_08199880:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    void *ptr;
+    u8 *sizeAsBytes = (u8 *)size;
+    u8 *srcAsBytes = (u8 *)src;
+
+    sizeAsBytes[0] = srcAsBytes[1];
+    sizeAsBytes[1] = srcAsBytes[2];
+    sizeAsBytes[2] = srcAsBytes[3];
+    sizeAsBytes[3] = 0;
+
+    ptr = Alloc(*size);
+    if (ptr)
+        LZ77UnCompWram(src, ptr);
+    return ptr;
 }
 
-__attribute__((naked)) u16 copy_decompressed_tile_data_to_vram(u8 bgId, const void *src, u16 size, u16 offset, u8 mode)
+u16 copy_decompressed_tile_data_to_vram(u8 bgId, const void *src, u16 size, u16 offset, u8 mode)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _081998B0\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _081998B8\n\t"
-        "	ldr r0, _081998AC\n\t"
-        "	b _081998C2\n\t"
-        "	.align 2, 0\n\t"
-        "_081998AC: .4byte 0x0000FFFF\n\t"
-        "_081998B0:\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl LoadBgTiles\n\t"
-        "	b _081998BE\n\t"
-        "_081998B8:\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl LoadBgTilemap\n\t"
-        "_081998BE:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "_081998C2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (mode)
+    {
+        case 0:
+            return LoadBgTiles(bgId, src, size, offset);
+        case 1:
+            return LoadBgTilemap(bgId, src, size, offset);
+        default:
+            return -1;
+    }
 }
 
-__attribute__((naked)) void SetBgTilemapPalette(u8 bgId, u8 left, u8 top, u8 width, u8 height, u8 palette)
+void SetBgTilemapPalette(u8 bgId, u8 left, u8 top, u8 width, u8 height, u8 palette)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r4, [sp, #0x28]\n\t"
-        "	ldr r2, [sp, #0x2c]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp]\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov sl, r2\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r5, r4\n\t"
-        "	cmp r5, r0\n\t"
-        "	bge _08199940\n\t"
-        "	mov sb, r0\n\t"
-        "_08199906:\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r7, r5, #1\n\t"
-        "	cmp r3, r0\n\t"
-        "	bge _08199938\n\t"
-        "	lsls r6, r5, #5\n\t"
-        "	ldr r1, _08199950\n\t"
-        "	mov ip, r1\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r5, r1, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_0819991E:\n\t"
-        "	adds r1, r6, r3\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	add r1, r8\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	mov r0, ip\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r5\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, r4\n\t"
-        "	blt _0819991E\n\t"
-        "_08199938:\n\t"
-        "	lsls r0, r7, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, sb\n\t"
-        "	blt _08199906\n\t"
-        "_08199940:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199950: .4byte 0x00000FFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j;
+    u16 *ptr = GetBgTilemapBuffer(bgId);
+
+    for (i = top; i < top + height; i++)
+    {
+        for (j = left; j < left + width; j++)
+        {
+            ptr[(i * 32) + j] = (ptr[(i * 32) + j] & 0xFFF) | (palette << 12);
+        }
+    }
 }
 
-__attribute__((naked)) void sub_08199954(void)
+void CopyToBufferFromBgTilemap(u8 bgId, u16 *dest, u8 left, u8 top, u8 width, u8 height)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r1, [sp, #0x24]\n\t"
-        "	ldr r4, [sp, #0x28]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov sb, r2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	mov r8, r4\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	cmp r0, r8\n\t"
-        "	bhs _081999C2\n\t"
-        "_0819998C:\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r6, r0, #1\n\t"
-        "	cmp r2, r5\n\t"
-        "	bhs _081999BA\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	muls r4, r5, r4\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r3, r0, #5\n\t"
-        "_0819999E:\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	add r1, sl\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	add r0, sb\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, r5\n\t"
-        "	blo _0819999E\n\t"
-        "_081999BA:\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, r8\n\t"
-        "	blo _0819998C\n\t"
-        "_081999C2:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j;
+    const u16 *src = GetBgTilemapBuffer(bgId);
+
+    for (i = 0; i < height; i++)
+    {
+        for (j = 0; j < width; j++)
+            dest[(i * width) + j] = src[(i + top) * 32 + j + left];
+    }
 }
 
-__attribute__((naked)) void AddValToTilemapBuffer(void *ptr, int delta, int width, int height, bool32 isAffine)
+void AddValToTilemapBuffer(void *ptr, int delta, int width, int height, bool32 isAffine)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	muls r4, r3, r4\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081999FC\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r4\n\t"
-        "	bge _08199A24\n\t"
-        "_081999EC:\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, r4\n\t"
-        "	blt _081999EC\n\t"
-        "	b _08199A24\n\t"
-        "_081999FC:\n\t"
-        "	cmp r4, #0\n\t"
-        "	ble _08199A24\n\t"
-        "	movs r0, #0xfc\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r0, _08199A2C\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_08199A0E:\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	mov r1, ip\n\t"
-        "	ands r1, r0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ands r0, r7\n\t"
-        "	orrs r1, r0\n\t"
-        "	strh r1, [r3]\n\t"
-        "	adds r3, #2\n\t"
-        "	subs r2, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _08199A0E\n\t"
-        "_08199A24:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199A2C: .4byte 0x000003FF\n\t"
-        ".syntax divided\n\t"
-    );
+    int i;
+    int area = width * height;
+    if (isAffine == TRUE)
+    {
+        u8 *as8BPP = ptr;
+        for (i = 0; i < area; i++)
+            as8BPP[i] += delta;
+    }
+    else
+    {
+        // Limit add to first 10 bits
+        u16 *as4BPP = ptr;
+        for (i = 0; i < area; i++)
+            as4BPP[i] = (as4BPP[i] & 0xFC00) | ((as4BPP[i] + delta) & 0x3FF);
+    }
 }
 
-__attribute__((naked)) void ResetBgPositions()
+void ResetBgPositions(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    ChangeBgX(0, 0, BG_COORD_SET);
+    ChangeBgX(1, 0, BG_COORD_SET);
+    ChangeBgX(2, 0, BG_COORD_SET);
+    ChangeBgX(3, 0, BG_COORD_SET);
+    ChangeBgY(0, 0, BG_COORD_SET);
+    ChangeBgY(1, 0, BG_COORD_SET);
+    ChangeBgY(2, 0, BG_COORD_SET);
+    ChangeBgY(3, 0, BG_COORD_SET);
 }
 
-__attribute__((naked)) void BgDmaFill(u32 bg, u8 value, int offset, int size)
+void BgDmaFill(u32 bg, u8 value, int offset, int size)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	mov r8, r2\n\t"
-        "	mov sb, r3\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl GetBgAttribute\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	movs r7, #0x40\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08199AAE\n\t"
-        "	movs r7, #0x20\n\t"
-        "_08199AAE:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetBgAttribute\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl GetBgAttribute\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	add r0, r8\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsls r1, r6, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsls r1, r6, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	orrs r0, r6\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	mov r2, sb\n\t"
-        "	muls r2, r7, r2\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl RequestDma3Fill\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    int temp = (!GetBgAttribute(bg, BG_ATTR_PALETTEMODE)) ? 32 : 64;
+    void *addr = (void *)((GetBgAttribute(bg, BG_ATTR_CHARBASEINDEX) * 0x4000) + (GetBgAttribute(bg, BG_ATTR_BASETILE) + offset) * temp);
+    RequestDma3Fill(value << 24 | value << 16 | value << 8 | value, VRAM + addr, size * temp, 1);
 }
 
-__attribute__((naked)) void AddTextPrinterParameterized3(u8 windowId, u8 fontId, u8 left, u8 top, const u8 *color, s8 speed, const u8 *str)
+void AddTextPrinterParameterized3(u8 windowId, u8 fontId, u8 left, u8 top, const u8 *color, s8 speed, const u8 *str)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	ldr r6, [sp, #0x20]\n\t"
-        "	ldr r5, [sp, #0x24]\n\t"
-        "	ldr r1, [sp, #0x28]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r1, [sp]\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r4, [r0, #5]\n\t"
-        "	strb r2, [r0, #6]\n\t"
-        "	strb r3, [r0, #7]\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	strb r0, [r1, #8]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1, #0xb]\n\t"
-        "	mov r3, sp\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	movs r4, #0xf\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	ldrb r2, [r6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	ldrb r2, [r3, #0xd]\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xd]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ands r1, r4\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r2, #0xd]\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct TextPrinterTemplate printer;
+
+    printer.currentChar = str;
+    printer.windowId = windowId;
+    printer.fontId = fontId;
+    printer.x = left;
+    printer.y = top;
+    printer.currentX = printer.x;
+    printer.currentY = printer.y;
+    printer.letterSpacing = GetFontAttribute(fontId, FONTATTR_LETTER_SPACING);
+    printer.lineSpacing = GetFontAttribute(fontId, FONTATTR_LINE_SPACING);
+    printer.unk = 0;
+    printer.fgColor = color[1];
+    printer.bgColor = color[0];
+    printer.shadowColor = color[2];
+
+    AddTextPrinter(&printer, speed, NULL);
 }
 
-__attribute__((naked)) void AddTextPrinterParameterized4(u8 windowId, u8 fontId, u8 left, u8 top, u8 letterSpacing, u8 lineSpacing, const u8 *color, s8 speed, const u8 *str)
+void AddTextPrinterParameterized4(u8 windowId, u8 fontId, u8 left, u8 top, u8 letterSpacing, u8 lineSpacing, const u8 *color, s8 speed, const u8 *str)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r1, [sp, #0x28]\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r6, [sp, #0x30]\n\t"
-        "	ldr r1, [sp, #0x34]\n\t"
-        "	ldr r4, [sp, #0x38]\n\t"
-        "	str r4, [sp]\n\t"
-        "	mov r4, sp\n\t"
-        "	strb r0, [r4, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r5, [r0, #5]\n\t"
-        "	strb r2, [r0, #6]\n\t"
-        "	strb r3, [r0, #7]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrb r0, [r0, #7]\n\t"
-        "	strb r0, [r2, #9]\n\t"
-        "	mov r0, sp\n\t"
-        "	mov r2, r8\n\t"
-        "	strb r2, [r0, #0xa]\n\t"
-        "	mov r2, sb\n\t"
-        "	strb r2, [r0, #0xb]\n\t"
-        "	ldrb r3, [r4, #0xc]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "	mov r3, sp\n\t"
-        "	ldrb r0, [r6, #1]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	movs r5, #0xf\n\t"
-        "	strb r0, [r3, #0xc]\n\t"
-        "	ldrb r3, [r6]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	ldrb r3, [r4, #0xd]\n\t"
-        "	ands r2, r3\n\t"
-        "	orrs r2, r0\n\t"
-        "	strb r2, [r4, #0xd]\n\t"
-        "	mov r3, sp\n\t"
-        "	ldrb r0, [r6, #2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ands r2, r5\n\t"
-        "	orrs r2, r0\n\t"
-        "	strb r2, [r3, #0xd]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct TextPrinterTemplate printer;
+
+    printer.currentChar = str;
+    printer.windowId = windowId;
+    printer.fontId = fontId;
+    printer.x = left;
+    printer.y = top;
+    printer.currentX = printer.x;
+    printer.currentY = printer.y;
+    printer.letterSpacing = letterSpacing;
+    printer.lineSpacing = lineSpacing;
+    printer.unk = 0;
+    printer.fgColor = color[1];
+    printer.bgColor = color[0];
+    printer.shadowColor = color[2];
+
+    AddTextPrinter(&printer, speed, NULL);
 }
 
-__attribute__((naked)) void AddTextPrinterParameterized5(u8 windowId, u8 fontId, const u8 *str, u8 left, u8 top, u8 speed, TextPrinterCallback callback, u8 letterSpacing, u8 lineSpacing)
+void AddTextPrinterParameterized5(u8 windowId, u8 fontId, const u8 *str, u8 left, u8 top, u8 speed, TextPrinterCallback callback, u8 letterSpacing, u8 lineSpacing)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldr r4, [sp, #0x2c]\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r7, [sp, #0x34]\n\t"
-        "	ldr r5, [sp, #0x38]\n\t"
-        "	ldr r1, [sp, #0x3c]\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	str r2, [sp]\n\t"
-        "	mov r1, sp\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r6, [r0, #5]\n\t"
-        "	strb r3, [r0, #6]\n\t"
-        "	strb r4, [r0, #7]\n\t"
-        "	strb r3, [r0, #8]\n\t"
-        "	strb r4, [r0, #9]\n\t"
-        "	strb r5, [r0, #0xa]\n\t"
-        "	mov r1, sb\n\t"
-        "	strb r1, [r0, #0xb]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrb r1, [r2, #0xc]\n\t"
-        "	movs r5, #0x10\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r3, sp\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r3, #0xc]\n\t"
-        "	movs r4, #0xf\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r3, #0xc]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	ands r5, r0\n\t"
-        "	orrs r5, r1\n\t"
-        "	strb r5, [r2, #0xd]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #7\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	mov r2, sp\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r1, [r2, #0xd]\n\t"
-        "	ands r4, r1\n\t"
-        "	orrs r4, r0\n\t"
-        "	strb r4, [r2, #0xd]\n\t"
-        "	mov r0, sp\n\t"
-        "	mov r1, r8\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl AddTextPrinter\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct TextPrinterTemplate printer;
+
+    printer.currentChar = str;
+    printer.windowId = windowId;
+    printer.fontId = fontId;
+    printer.x = left;
+    printer.y = top;
+    printer.currentX = left;
+    printer.currentY = top;
+    printer.letterSpacing = letterSpacing;
+    printer.lineSpacing = lineSpacing;
+    printer.unk = 0;
+
+    printer.fgColor = GetFontAttribute(fontId, FONTATTR_COLOR_FOREGROUND);
+    printer.bgColor = GetFontAttribute(fontId, FONTATTR_COLOR_BACKGROUND);
+    printer.shadowColor = GetFontAttribute(fontId, FONTATTR_COLOR_SHADOW);
+
+    AddTextPrinter(&printer, speed, callback);
 }
 
-__attribute__((naked)) void PrintPlayerNameOnWindow(u8 windowId, const u8 *src, u16 x, u16 y)
+void PrintPlayerNameOnWindow(u8 windowId, const u8 *src, u16 x, u16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r4, r2, #0x10\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r5, r3, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _08199D10\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	ldr r6, _08199D14\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08199CE4\n\t"
-        "_08199CDA:\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _08199CDA\n\t"
-        "_08199CE4:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	lsls r3, r4, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199D10: .4byte gSaveBlock2Ptr\n\t"
-        "_08199D14: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
+    int count = 0;
+    while (gSaveBlock2Ptr->playerName[count] != EOS)
+        count++;
+
+    StringExpandPlaceholders(gStringVar4, src);
+
+    AddTextPrinterParameterized(windowId, 1, gStringVar4, x, y, TEXT_SKIP_DRAW, 0);
 }
 
-__attribute__((naked)) void sub_08199D18(void)
+static void UNUSED UnusedBlitBitmapRect(const struct Bitmap *src, struct Bitmap *dst, u16 srcX, u16 srcY, u16 dstX, u16 dstY, u16 width, u16 height)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x28\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r0, [sp, #0x48]\n\t"
-        "	ldr r4, [sp, #0x4c]\n\t"
-        "	ldr r1, [sp, #0x50]\n\t"
-        "	ldr r5, [sp, #0x54]\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	ldrh r0, [r2, #4]\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	str r2, [sp, #0x10]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08199D64\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "_08199D64:\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	ldrh r1, [r2, #6]\n\t"
-        "	subs r0, r1, r4\n\t"
-        "	cmp r0, r5\n\t"
-        "	bge _08199D76\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	b _08199D7A\n\t"
-        "_08199D76:\n\t"
-        "	adds r5, r3, r5\n\t"
-        "	str r5, [sp, #0x14]\n\t"
-        "_08199D7A:\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	movs r2, #7\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r1, r1, #3\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r1, r1, #3\n\t"
-        "	str r1, [sp, #0x1c]\n\t"
-        "	mov ip, r3\n\t"
-        "	mov r8, r4\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	cmp ip, r1\n\t"
-        "	blt _08199DA4\n\t"
-        "	b _08199EE2\n\t"
-        "_08199DA4:\n\t"
-        "	ldr r5, [sp, #8]\n\t"
-        "	ldr r6, [sp, #0xc]\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r2, #1\n\t"
-        "	str r2, [sp, #0x20]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	cmp r5, r1\n\t"
-        "	blt _08199DBC\n\t"
-        "	b _08199ED2\n\t"
-        "_08199DBC:\n\t"
-        "	movs r7, #1\n\t"
-        "	movs r2, #0xf0\n\t"
-        "	mov sl, r2\n\t"
-        "	movs r0, #0xf\n\t"
-        "	mov sb, r0\n\t"
-        "_08199DC6:\n\t"
-        "	asrs r0, r5, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r0, r5, #3\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r2, ip\n\t"
-        "	asrs r0, r2, #3\n\t"
-        "	ldr r2, [sp, #0x18]\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r2, ip\n\t"
-        "	lsls r0, r2, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	adds r3, r1, r0\n\t"
-        "	asrs r0, r6, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r0, r6, #3\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r2, r8\n\t"
-        "	asrs r0, r2, #3\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1b\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199E72\n\t"
-        "	subs r4, #1\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199E4A\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldr r2, _08199E3C\n\t"
-        "	ands r2, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199E40\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov r0, sl\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	b _08199EC2\n\t"
-        "	.align 2, 0\n\t"
-        "_08199E3C: .4byte 0x00000FFF\n\t"
-        "_08199E40:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0xc\n\t"
-        "	b _08199EC2\n\t"
-        "_08199E4A:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldr r2, _08199E64\n\t"
-        "	ands r2, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199E68\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov r0, sl\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	b _08199EC2\n\t"
-        "	.align 2, 0\n\t"
-        "_08199E64: .4byte 0x0000F0FF\n\t"
-        "_08199E68:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	b _08199EC2\n\t"
-        "_08199E72:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199E9E\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldr r2, _08199E90\n\t"
-        "	ands r2, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199E94\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov r0, sl\n\t"
-        "	b _08199EC0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199E90: .4byte 0x0000FF0F\n\t"
-        "_08199E94:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	b _08199EC2\n\t"
-        "_08199E9E:\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldr r2, _08199EB8\n\t"
-        "	ands r2, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08199EBC\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov r0, sl\n\t"
-        "	ands r0, r1\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	b _08199EC2\n\t"
-        "	.align 2, 0\n\t"
-        "_08199EB8: .4byte 0x0000FFF0\n\t"
-        "_08199EBC:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov r0, sb\n\t"
-        "_08199EC0:\n\t"
-        "	ands r0, r1\n\t"
-        "_08199EC2:\n\t"
-        "	orrs r2, r0\n\t"
-        "	strh r2, [r4]\n\t"
-        "	adds r5, #1\n\t"
-        "	adds r6, #1\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bge _08199ED2\n\t"
-        "	b _08199DC6\n\t"
-        "_08199ED2:\n\t"
-        "	ldr r1, [sp, #0x20]\n\t"
-        "	mov ip, r1\n\t"
-        "	ldr r2, [sp, #0x24]\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	cmp ip, r0\n\t"
-        "	bge _08199EE2\n\t"
-        "	b _08199DA4\n\t"
-        "_08199EE2:\n\t"
-        "	add sp, #0x28\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    int loopSrcY, loopDstY, loopSrcX, loopDstX, xEnd, yEnd, multiplierSrcY, multiplierDstY;
+    const u8 *pixelsSrc;
+    u8 *pixelsDst;
+    u16 toOrr;
+
+    if (dst->width - dstX < width)
+        xEnd = dst->width - dstX + srcX;
+    else
+        xEnd = width + srcX;
+
+    if (dst->height - dstY < height)
+        yEnd = srcY + dst->height - dstY;
+    else
+        yEnd = srcY + height;
+
+    multiplierSrcY = (src->width + (src->width % 8)) >> 3;
+    multiplierDstY = (dst->width + (dst->width % 8)) >> 3;
+
+    for (loopSrcY = srcY, loopDstY = dstY; loopSrcY < yEnd; loopSrcY++, loopDstY++)
+    {
+        for (loopSrcX = srcX, loopDstX = dstX; loopSrcX < xEnd; loopSrcX++, loopDstX++)
+        {
+            pixelsSrc = src->pixels + ((loopSrcX >> 1) & 3) + ((loopSrcX >> 3) << 5) + (((loopSrcY >> 3) * multiplierSrcY) << 5) + ((u32)(loopSrcY << 29) >> 27);
+            pixelsDst = (void *) dst->pixels + ((loopDstX >> 1) & 3) + ((loopDstX >> 3) << 5) + ((( loopDstY >> 3) * multiplierDstY) << 5) + ((u32)(loopDstY << 29) >> 27);
+
+            if ((uintptr_t)pixelsDst & 1)
+            {
+                pixelsDst--;
+                if (loopDstX & 1)
+                {
+                    toOrr = *(vu16 *)pixelsDst;
+                    toOrr &= 0x0fff;
+                    if (loopSrcX & 1)
+                        toOrr |= ((*pixelsSrc & 0xf0) << 8);
+                    else
+                        toOrr |= ((*pixelsSrc & 0x0f) << 12);
+                }
+                else
+                {
+                    toOrr = *(vu16 *)pixelsDst;
+                    toOrr &= 0xf0ff;
+                    if (loopSrcX & 1)
+                        toOrr |= ((*pixelsSrc & 0xf0) << 4);
+                    else
+                        toOrr |= ((*pixelsSrc & 0x0f) << 8);
+                }
+            }
+            else
+            {
+                if (loopDstX & 1)
+                {
+                    toOrr = *(vu16 *)pixelsDst;
+                    toOrr &= 0xff0f;
+                    if (loopSrcX & 1)
+                        toOrr |= ((*pixelsSrc & 0xf0) << 0);
+                    else
+                        toOrr |= ((*pixelsSrc & 0x0f) << 4);
+                }
+                else
+                {
+                    toOrr = *(vu16 *)pixelsDst;
+                    toOrr &= 0xfff0;
+                    if (loopSrcX & 1)
+                        toOrr |= ((*pixelsSrc & 0xf0) >> 4);
+                    else
+                        toOrr |= ((*pixelsSrc & 0x0f) >> 0);
+                }
+            }
+            *(vu16 *)pixelsDst = toOrr;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_08199EF4(void)
+static void UNUSED LoadMonIconPalAtOffset(u8 palOffset, u16 speciesId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetValidMonIconPalettePtr\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadPalette(GetValidMonIconPalettePtr(speciesId), palOffset, PLTT_SIZE_4BPP);
 }
 
-__attribute__((naked)) void sub_08199F14(void)
+static void UNUSED DrawMonIconAtPos(u8 windowId, u16 speciesId, u32 personality, u16 x, u16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	ldr r5, [sp, #0x18]\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	movs r2, #1\n\t"
-        "	bl GetMonIconPtr\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl BlitBitmapToWindow\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    BlitBitmapToWindow(windowId, GetMonIconPtr(speciesId, personality, 1), x, y, 32, 32);
 }
 
-__attribute__((naked)) void ListMenuLoadStdPalAt(u8 palOffset, u8 palId)
+ALIGNED(4) const u8 gText_SelectorArrow3[] = _("▶");
+
+// Table of move info icon offsets in the JP menu-info graphic.
+static const struct MenuInfoIcon sMenuInfoIcons[] =
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _08199F74\n\t"
-        "	cmp r1, #1\n\t"
-        "	ble _08199F6A\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _08199F7C\n\t"
-        "_08199F6A:\n\t"
-        "	ldr r0, _08199F70\n\t"
-        "	b _08199F7E\n\t"
-        "	.align 2, 0\n\t"
-        "_08199F70: .4byte gMenuInfoElements1_Pal\n\t"
-        "_08199F74:\n\t"
-        "	ldr r0, _08199F78\n\t"
-        "	b _08199F7E\n\t"
-        "	.align 2, 0\n\t"
-        "_08199F78: .4byte gMenuInfoElements2_Pal\n\t"
-        "_08199F7C:\n\t"
-        "	ldr r0, _08199F8C\n\t"
-        "_08199F7E:\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199F8C: .4byte gMenuInfoElements3_Pal\n\t"
-        ".syntax divided\n\t"
-    );
+    { 12, 12, 0x00 }, // Unused
+    [TYPE_NORMAL + 1]   = { 30, 12, 0x20 },
+    [TYPE_FIGHTING + 1] = { 30, 12, 0x64 },
+    [TYPE_FLYING + 1]   = { 30, 12, 0x60 },
+    [TYPE_POISON + 1]   = { 30, 12, 0x80 },
+    [TYPE_GROUND + 1]   = { 30, 12, 0x48 },
+    [TYPE_ROCK + 1]     = { 30, 12, 0x44 },
+    [TYPE_BUG + 1]      = { 30, 12, 0x6C },
+    [TYPE_GHOST + 1]    = { 30, 12, 0x68 },
+    [TYPE_STEEL + 1]    = { 30, 12, 0x88 },
+    [TYPE_MYSTERY + 1]  = { 30, 12, 0xA4 },
+    [TYPE_FIRE + 1]     = { 30, 12, 0x24 },
+    [TYPE_WATER + 1]    = { 30, 12, 0x28 },
+    [TYPE_GRASS + 1]    = { 30, 12, 0x2C },
+    [TYPE_ELECTRIC + 1] = { 30, 12, 0x40 },
+    [TYPE_PSYCHIC + 1]  = { 30, 12, 0x84 },
+    [TYPE_ICE + 1]      = { 30, 12, 0x4C },
+    [TYPE_DRAGON + 1]   = { 30, 12, 0xA0 },
+    [TYPE_DARK + 1]     = { 30, 12, 0x8C },
+    [MENU_INFO_ICON_TYPE]      = { 30, 12, 0xA8 },
+    [MENU_INFO_ICON_POWER]     = { 30, 12, 0xAC },
+    [MENU_INFO_ICON_ACCURACY]  = { 30, 12, 0xC0 },
+    [MENU_INFO_ICON_PP]        = { 30, 12, 0xC4 },
+    [MENU_INFO_ICON_EFFECT]    = { 30, 12, 0xC8 }, // Unused
+    [MENU_INFO_ICON_BALL_RED]  = {  8,  8, 0xCC },
+    [MENU_INFO_ICON_BALL_BLUE] = {  8,  8, 0xCD },
+};
+
+// JP menu-info graphics retain their localized icon widths and palette data.
+const u16 gMenuInfoElements1_Pal[] = INCGFX_U16("graphics/interface/menu_info1.pal", ".gbapal");
+const u16 gMenuInfoElements2_Pal[] = INCGFX_U16("graphics/interface/menu_info2.pal", ".gbapal");
+const u16 gMenuInfoElements3_Pal[] = INCGFX_U16("graphics/interface/menu_info3.pal", ".gbapal");
+const u8 gMenuInfoElements_Gfx[] = INCGFX_U8("graphics/interface/menu_info.png", ".4bpp");
+
+void ListMenuLoadStdPalAt(u8 palOffset, u8 palId)
+{
+    const u16 *palette;
+
+    switch (palId)
+    {
+        case 0:
+        default:
+            palette = gMenuInfoElements1_Pal;
+            break;
+        case 1:
+            palette = gMenuInfoElements2_Pal;
+            break;
+        case 2:
+            palette = gMenuInfoElements3_Pal;
+            break;
+    }
+
+    LoadPalette(palette, palOffset, PLTT_SIZE_4BPP);
 }
 
-__attribute__((naked)) void BlitMenuInfoIcon(u8 windowId, u8 iconId, u16 x, u16 y)
+void BlitMenuInfoIcon(u8 windowId, u8 iconId, u16 x, u16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	ldr r4, _08199FD4\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r5, [r1, #2]\n\t"
-        "	lsls r5, r5, #5\n\t"
-        "	ldr r4, _08199FD8\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	movs r4, #0x80\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	str r3, [sp, #0xc]\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	str r2, [sp, #0x10]\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	str r1, [sp, #0x14]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BlitBitmapRectToWindow\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08199FD4: .4byte sMenuInfoIcons\n\t"
-        "_08199FD8: .4byte gMenuInfoElements_Gfx\n\t"
-        ".syntax divided\n\t"
-    );
+    BlitBitmapRectToWindow(windowId, &gMenuInfoElements_Gfx[sMenuInfoIcons[iconId].offset * 32], 0, 0, 128, 128, x, y, sMenuInfoIcons[iconId].width, sMenuInfoIcons[iconId].height);
 }
 
-__attribute__((naked)) void BufferSaveMenuText(u8 textId, u8 *dest, u8 color)
+void BufferSaveMenuText(u8 textId, u8 *dest, u8 color)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	movs r1, #0xfc\n\t"
-        "	strb r1, [r5]\n\t"
-        "	adds r5, #1\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r5]\n\t"
-        "	adds r5, #1\n\t"
-        "	strb r2, [r5]\n\t"
-        "	adds r5, #1\n\t"
-        "	strb r1, [r5]\n\t"
-        "	adds r5, #1\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r5]\n\t"
-        "	adds r5, #1\n\t"
-        "	adds r2, #1\n\t"
-        "	strb r2, [r5]\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r3, #4\n\t"
-        "	bhi _0819A0DE\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	ldr r1, _0819A018\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A018: .4byte _0819A01C\n\t"
-        "_0819A01C:\n\t"
-        "	.4byte _0819A030\n\t"
-        "	.4byte _0819A040\n\t"
-        "	.4byte _0819A072\n\t"
-        "	.4byte _0819A0A0\n\t"
-        "	.4byte _0819A0B0\n\t"
-        "_0819A030:\n\t"
-        "	ldr r0, _0819A03C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _0819A0DE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A03C: .4byte gSaveBlock2Ptr\n\t"
-        "_0819A040:\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819A050\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetNationalPokedexCount\n\t"
-        "	b _0819A056\n\t"
-        "_0819A050:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetHoennPokedexCount\n\t"
-        "_0819A056:\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r0, #0x1b\n\t"
-        "	strb r0, [r5]\n\t"
-        "	adds r5, #1\n\t"
-        "	movs r0, #7\n\t"
-        "	b _0819A0D8\n\t"
-        "_0819A072:\n\t"
-        "	ldr r4, _0819A09C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrh r1, [r0, #0xe]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r0, #0xf0\n\t"
-        "	strb r0, [r5]\n\t"
-        "	adds r5, #1\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r1, [r0, #0x10]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	b _0819A0DE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A09C: .4byte gSaveBlock2Ptr\n\t"
-        "_0819A0A0:\n\t"
-        "	ldr r0, _0819A0AC\n\t"
-        "	ldrb r1, [r0, #0x14]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl GetMapNameGeneric\n\t"
-        "	b _0819A0DE\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A0AC: .4byte gMapHeader\n\t"
-        "_0819A0B0:\n\t"
-        "	ldr r4, _0819A0E4\n\t"
-        "	movs r6, #0\n\t"
-        "	adds r7, r5, #1\n\t"
-        "_0819A0B6:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0819A0C6\n\t"
-        "	adds r6, #1\n\t"
-        "_0819A0C6:\n\t"
-        "	adds r4, #1\n\t"
-        "	ldr r0, _0819A0E8\n\t"
-        "	cmp r4, r0\n\t"
-        "	ble _0819A0B6\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	subs r0, #0x5f\n\t"
-        "	strb r0, [r5]\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	movs r0, #0xa\n\t"
-        "_0819A0D8:\n\t"
-        "	strb r0, [r5]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "_0819A0DE:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0819A0E4: .4byte 0x00000867\n\t"
-        "_0819A0E8: .4byte 0x0000086E\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 curFlag;
+    s32 flagCount;
+    u8 *endOfString;
+    u8 *string = dest;
+
+    *(string++) = EXT_CTRL_CODE_BEGIN;
+    *(string++) = EXT_CTRL_CODE_COLOR;
+    *(string++) = color;
+    *(string++) = EXT_CTRL_CODE_BEGIN;
+    *(string++) = EXT_CTRL_CODE_SHADOW;
+    *(string++) = color + 1;
+
+    switch (textId)
+    {
+        case SAVE_MENU_NAME:
+            StringCopy(string, gSaveBlock2Ptr->playerName);
+            break;
+        case SAVE_MENU_CAUGHT:
+            if (IsNationalPokedexEnabled())
+                string = ConvertIntToDecimalStringN(string, GetNationalPokedexCount(FLAG_GET_CAUGHT), STR_CONV_MODE_LEFT_ALIGN, 3);
+            else
+                string = ConvertIntToDecimalStringN(string, GetHoennPokedexCount(FLAG_GET_CAUGHT), STR_CONV_MODE_LEFT_ALIGN, 3);
+            *string++ = CHAR_HIRAGANA_HI;
+            *string++ = CHAR_HIRAGANA_KI;
+            *string = EOS;
+            break;
+        case SAVE_MENU_PLAY_TIME:
+            string = ConvertIntToDecimalStringN(string, gSaveBlock2Ptr->playTimeHours, STR_CONV_MODE_LEFT_ALIGN, 3);
+            *(string++) = CHAR_COLON;
+            ConvertIntToDecimalStringN(string, gSaveBlock2Ptr->playTimeMinutes, STR_CONV_MODE_LEADING_ZEROS, 2);
+            break;
+        case SAVE_MENU_LOCATION:
+            GetMapNameGeneric(string, gMapHeader.regionMapSectionId);
+            break;
+        case SAVE_MENU_BADGES:
+            for (curFlag = FLAG_BADGE01_GET, flagCount = 0, endOfString = string + 1; curFlag < FLAG_BADGE01_GET + NUM_BADGES; curFlag++)
+            {
+                if (FlagGet(curFlag))
+                    flagCount++;
+            }
+            *string = flagCount + CHAR_0;
+            string = endOfString;
+            *string++ = CHAR_HIRAGANA_KO;
+            *string = EOS;
+            break;
+    }
 }

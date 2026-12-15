@@ -82,8 +82,8 @@ extern const struct WindowTemplate sDoWhatWithMailMsgWindowTemplate;
 extern const struct WindowTemplate sDoWhatWithMailMsgWindowTemplate;
 extern const struct WindowTemplate sAlreadyHoldingOneMsgWindowTemplate;
 extern const u8 *const sActionStringTable[];
-// JP: 0x0819844C = US static InitMenu (name kept to avoid clash with storage InitMenu)
-void sub_0819844C(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos, bool8 muteAPress);
+// Public in JP. The storage system has its own static InitMenu.
+u8 InitMenu(u8 windowId, u8 fontId, u8 left, u8 top, u8 cursorHeight, u8 numChoices, u8 initialCursorPos, bool8 muteAPress);
 #include "constants/items.h"
 #include "constants/item_effects.h"
 #include "constants/contest.h"
@@ -576,7 +576,6 @@ static void LoadPartyMenuAilmentGfx(void);
 void ScanlineEffect_Stop(void);
 void ShowPokemonSummaryScreen(u8 mode, void *mons, u8 monIndex, u8 maxMonIndex, void (*callback)(void));
 void UpdatePartyToBattleOrder(void); // UpdatePartyToBattleOrder
-void sub_08199954(u8 bgId, u16 *dest, u8 left, u8 top, u8 width, u8 height); // CopyToBufferFromBgTilemap
 static void SlidePartyMenuBoxOneStep(u8 taskId);
 static void Task_SlideSelectedSlotsOffscreen(u8 taskId);
 static void Task_SlideSelectedSlotsOnscreen(u8 taskId);
@@ -2687,8 +2686,8 @@ static u8 DisplaySelectionWindow(u8 windowType)
         AddTextPrinterParameterized4(sPartyMenuInternal->windowId[0], FONT_NORMAL, cursorDimension, (i * 16) + 2, letterSpacing, 0, sFontColorTable[fontColorsId], 0, sCursorOptions[sPartyMenuInternal->actions[i]].text);
     }
 
-    // JP: calls InitMenu (0x0819844C) directly with top=2 (US wraps in InitMenuInUpperLeftCorner with top=0)
-    sub_0819844C(sPartyMenuInternal->windowId[0], FONT_NORMAL, 0, 2, 16, sPartyMenuInternal->numActions, 0, TRUE);
+    // JP places the cursor two pixels below the top.
+    InitMenu(sPartyMenuInternal->windowId[0], FONT_NORMAL, 0, 2, 16, sPartyMenuInternal->numActions, 0, TRUE);
     ScheduleBgCopyTilemapToVram(2);
 
     return sPartyMenuInternal->windowId[0];
@@ -2701,7 +2700,7 @@ static void PrintMessage(const u8 *text)
     AddTextPrinterParameterized2(WIN_MSG, FONT_NORMAL, text, GetPlayerTextSpeedDelay(), 0, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
 }
 
-// JP-only: yes/no menu via CreateYesNoMenuAtPos (US wraps in CreateYesNoMenu; JP left=2/top=2)
+// The Japanese menu uses a two-pixel inset on both axes.
 void sub_081B2FDC(void)
 {
     CreateYesNoMenuAtPos(&sPartyMenuYesNoWindowTemplate, FONT_NORMAL, 2, 2, 0x4F, 13, 0);
@@ -2981,8 +2980,8 @@ static void SwitchSelectedMons(u8 taskId)
             tSlot2SlideDir = 1;
         sSlot1TilemapBuffer = Alloc(tSlot1Width * (tSlot1Height << 1));
         sSlot2TilemapBuffer = Alloc(tSlot2Width * (tSlot2Height << 1));
-        sub_08199954(0, sSlot1TilemapBuffer, tSlot1Left, tSlot1Top, tSlot1Width, tSlot1Height); // CopyToBufferFromBgTilemap
-        sub_08199954(0, sSlot2TilemapBuffer, tSlot2Left, tSlot2Top, tSlot2Width, tSlot2Height);
+        CopyToBufferFromBgTilemap(0, sSlot1TilemapBuffer, tSlot1Left, tSlot1Top, tSlot1Width, tSlot1Height);
+        CopyToBufferFromBgTilemap(0, sSlot2TilemapBuffer, tSlot2Left, tSlot2Top, tSlot2Width, tSlot2Height);
         ClearWindowTilemap(windowIds[0]);
         ClearWindowTilemap(windowIds[1]);
         gPartyMenu.action = PARTY_ACTION_SWITCHING;
@@ -3109,8 +3108,8 @@ static void Task_SlideSelectedSlotsOffscreen(u8 taskId)
         DisplayPartyPokemonData(gPartyMenu.slotId2);
         PutWindowTilemap(sPartyMenuBoxes[gPartyMenu.slotId].windowId);
         PutWindowTilemap(sPartyMenuBoxes[gPartyMenu.slotId2].windowId);
-        sub_08199954(0, sSlot1TilemapBuffer, tSlot1Left, tSlot1Top, tSlot1Width, tSlot1Height); // CopyToBufferFromBgTilemap
-        sub_08199954(0, sSlot2TilemapBuffer, tSlot2Left, tSlot2Top, tSlot2Width, tSlot2Height); // CopyToBufferFromBgTilemap
+        CopyToBufferFromBgTilemap(0, sSlot1TilemapBuffer, tSlot1Left, tSlot1Top, tSlot1Width, tSlot1Height);
+        CopyToBufferFromBgTilemap(0, sSlot2TilemapBuffer, tSlot2Left, tSlot2Top, tSlot2Width, tSlot2Height);
         ClearWindowTilemap(sPartyMenuBoxes[gPartyMenu.slotId].windowId);
         ClearWindowTilemap(sPartyMenuBoxes[gPartyMenu.slotId2].windowId);
         gTasks[taskId].func = Task_SlideSelectedSlotsOnscreen;

@@ -872,7 +872,7 @@ static void AskUsePokeblock(void)
     AddTextPrinterParameterized(WIN_TEXT, FONT_NORMAL, gStringVar4, 0, 2, 0, NULL);
     CopyWindowToVram(WIN_TEXT, COPYWIN_FULL);
     PutWindowTilemap(WIN_TEXT);
-    CreateYesNoMenu(&sUsePokeblockYesNoWinTemplate, FONT_NORMAL, 145, 14);
+    CreateYesNoMenuInTopLeft(&sUsePokeblockYesNoWinTemplate, FONT_NORMAL, 145, 14);
 }
 
 static s8 HandleAskUsePokeblockInput(void)

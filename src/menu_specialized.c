@@ -1014,7 +1014,7 @@ bool16 MoveRelearnerRunTextPrinters(void)
 
 void MoveRelearnerCreateYesNoMenu(void)
 {
-    CreateYesNoMenu(&sMoveRelearnerYesNoMenuTemplate, 1, 1, 0xE);
+    CreateYesNoMenuInTopLeft(&sMoveRelearnerYesNoMenuTemplate, 1, 1, 0xE);
 }
 
 //----------------

@@ -531,7 +531,7 @@ static void Task_AskConfirmStarter(u8 taskId)
     FillWindowPixelBuffer(0, PIXEL_FILL(1));
     AddTextPrinterParameterized(0, FONT_NORMAL, gText_ConfirmStarterChoice, 0, 2, 0, NULL);
     ScheduleBgCopyTilemapToVram(0);
-    CreateYesNoMenu(&sWindowTemplate_ConfirmStarter, FONT_NORMAL, 0x298, 0xD);
+    CreateYesNoMenuInTopLeft(&sWindowTemplate_ConfirmStarter, FONT_NORMAL, 0x298, 0xD);
     gTasks[taskId].func = Task_HandleConfirmStarterInput;
 }
 

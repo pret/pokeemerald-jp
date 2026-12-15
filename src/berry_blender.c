@@ -2694,7 +2694,7 @@ static void CB2_EndBlenderGame(void)
         break;
     case 9:
         sBerryBlender->yesNoAnswer = 0;
-        CreateYesNoMenu(&sYesNoWindowTemplate_ContinuePlaying, FONT_NORMAL, 1, 0xD);
+        CreateYesNoMenuInTopLeft(&sYesNoWindowTemplate_ContinuePlaying, FONT_NORMAL, 1, 0xD);
         sBerryBlender->gameEndState++;
         break;
     case 10:

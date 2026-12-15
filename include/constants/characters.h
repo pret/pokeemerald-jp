@@ -1,6 +1,10 @@
 #ifndef GUARD_CHARACTERS_H
 #define GUARD_CHARACTERS_H
 
+#define CHAR_HIRAGANA_KI       0x07
+#define CHAR_HIRAGANA_KO       0x0A
+#define CHAR_HIRAGANA_HI       0x1B
+
 #define CHAR_SPACE             0x00
 #define CHAR_A_GRAVE           0x01
 #define CHAR_A_ACUTE           0x02
