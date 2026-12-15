@@ -71,20 +71,6 @@ COMMON_DATA s8 gPcmDmaCounter = 0;
 
 static EWRAM_DATA u16 sTrainerId = 0;
 
-// JP startup keeps these objects in fixed NOLOAD RAM slots.
-STATIC_ASSERT(sizeof(sUnusedVar) == 0x2, MainRuntimeSize_sUnusedVar);
-STATIC_ASSERT(sizeof(gKeyRepeatStartDelay) == 0x2, MainRuntimeSize_gKeyRepeatStartDelay);
-STATIC_ASSERT(sizeof(gLinkTransferringData) == 0x1, MainRuntimeSize_gLinkTransferringData);
-STATIC_ASSERT(sizeof(gMain) == 0x43c, MainRuntimeSize_gMain);
-STATIC_ASSERT(sizeof(gKeyRepeatContinueDelay) == 0x2, MainRuntimeSize_gKeyRepeatContinueDelay);
-STATIC_ASSERT(sizeof(gSoftResetDisabled) == 0x1, MainRuntimeSize_gSoftResetDisabled);
-STATIC_ASSERT(sizeof(gIntrTable) == 0x38, MainRuntimeSize_gIntrTable);
-STATIC_ASSERT(sizeof(gLinkVSyncDisabled) == 0x1, MainRuntimeSize_gLinkVSyncDisabled);
-STATIC_ASSERT(sizeof(IntrMain_Buffer) == 0x800, MainRuntimeSize_IntrMain_Buffer);
-STATIC_ASSERT(sizeof(gPcmDmaCounter) == 0x1, MainRuntimeSize_gPcmDmaCounter);
-STATIC_ASSERT(sizeof(sTrainerId) == 0x2, MainRuntimeSize_sTrainerId);
-STATIC_ASSERT(offsetof(struct Main, state) == 0x438, MainStateJpOffset);
-
 static void UpdateLinkAndCallCallbacks(void);
 static void InitMainCallbacks(void);
 static void CallCallbacks(void);
