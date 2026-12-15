@@ -17,9 +17,9 @@
 #include "constants/characters.h"
 #include "constants/songs.h"
 
-// Fixed JP Sound Check literals emitted through inline assembly.
-#define SOUND_CHECK_MUSIC_ID_BASE 0x15D
-#define SOUND_CHECK_MAX_SE_ID 0x10D
+// Music index 0 is reserved for Stop.
+#define SOUND_CHECK_MUSIC_ID_BASE (MUS_LITTLEROOT_TEST - 1)
+#define SOUND_CHECK_MAX_SE_ID SE_SUDOWOODO_SHAKE
 #define SOUND_CHECK_ASM_STRINGIFY_(value) #value
 #define SOUND_CHECK_ASM_STRINGIFY(value) SOUND_CHECK_ASM_STRINGIFY_(value)
 

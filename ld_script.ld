@@ -537,6 +537,7 @@ SECTIONS {
         src/secret_base.o(.rodata);
         src/tv.o(.rodata);
         src/contest_util.o(.rodata);
+        src/script_pokemon_util.o(.rodata);
         src/pokemon_size_record.o(.rodata);
         src/give_gift_ribbon_to_party.o(.rodata);
         src/fldeff_misc.o(.rodata);

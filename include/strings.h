@@ -107,10 +107,6 @@ extern const u8 gText_YouveGot9999Coins[];
 extern const u8 gText_YouveRunOutOfCoins[];
 extern const u8 gText_ReelTimeHelp[];
 
-extern const u8 gText_First[];
-extern const u8 gText_Second[];
-extern const u8 gText_Third[];
-
 extern const u8 gText_NoDecorations[];
 extern const u8 gText_NoDecorationsInUse[];
 
@@ -1295,10 +1291,6 @@ extern const u8 gText_MtPyre[];
 extern const u8 gText_SkyPillar[];
 extern const u8 gText_DontRemember[];
 extern const u8 gText_BattlePokemon[];
-extern const u8 gText_NormalTagMatch[];
-extern const u8 gText_VarietyTagMatch[];
-extern const u8 gText_UniqueTagMatch[];
-extern const u8 gText_ExpertTagMatch[];
 extern const u8 gText_TimeBoard[];
 extern const u8 gText_TimeCleared[];
 extern const u8 gText_XMinYDotZSec[];
@@ -2718,18 +2710,6 @@ extern const u8 gText_EasyChatKeyboard_Hiragana1[];
 extern const u8 gText_EasyChatKeyboard_Hiragana2[];
 extern const u8 gText_EasyChatKeyboard_Hiragana3[];
 extern const u8 gText_EasyChatKeyboard_Hiragana4[];
-extern const u8 gText_NamingScreenKeyboard_abcdef[];
-extern const u8 gText_NamingScreenKeyboard_ghijkl[];
-extern const u8 gText_NamingScreenKeyboard_mnopqrs[];
-extern const u8 gText_NamingScreenKeyboard_tuvwxyz[];
-extern const u8 gText_NamingScreenKeyboard_ABCDEF[];
-extern const u8 gText_NamingScreenKeyboard_GHIJKL[];
-extern const u8 gText_NamingScreenKeyboard_MNOPQRS[];
-extern const u8 gText_NamingScreenKeyboard_TUVWXYZ[];
-extern const u8 gText_NamingScreenKeyboard_01234[];
-extern const u8 gText_NamingScreenKeyboard_56789[];
-extern const u8 gText_NamingScreenKeyboard_Symbols1[];
-extern const u8 gText_NamingScreenKeyboard_Symbols2[];
 extern const u8 gText_UnionRoomChatKeyboard_ABCDE[];
 extern const u8 gText_UnionRoomChatKeyboard_FGHIJ[];
 extern const u8 gText_UnionRoomChatKeyboard_KLMNO[];
@@ -3103,7 +3083,6 @@ extern const u8 gText_SamePkmnInPartyAlready[];
 extern const u8 gText_Cancel3[];
 
 // Naming Screen
-extern const u8 gText_MoveOkBack[];
 extern const u8 gText_YourName[];
 extern const u8 gText_BoxName[];
 extern const u8 gText_PkmnsNickname[];
