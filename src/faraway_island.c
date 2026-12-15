@@ -17,7 +17,7 @@ static bool8 ShouldMewMoveWest(struct ObjectEvent *, u8);
 static u8 GetRandomMewDirectionCandidate(u8);
 static bool8 CanMewMoveToCoords(s16, s16);
 
-static EWRAM_DATA u8 sGrassSpriteId = 0;
+static EWRAM_DATA u8 sGrassSpriteId = MAX_SPRITES;
 
 static s16 sPlayerToMewDeltaX;
 static s16 sPlayerToMewDeltaY;

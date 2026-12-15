@@ -6,7 +6,8 @@ __anim_mon_load_address = 0x8b00000;
 __gfx_load_address = 0x8c00000;
 
 SECTIONS {
-    ewram 0x2000000 (NOLOAD) :
+    /* JP retains the EWRAM initializers in ROM even though startup clears RAM. */
+    ewram 0x2000000 : AT(0x8e00000)
     ALIGN(4)
     {
         INCLUDE "sym_ewram.ld"
@@ -1238,15 +1239,8 @@ SECTIONS {
 
     ASSERT(gBattleTextboxTiles == 0x08C00000, "BATTLE_TEXTBOX_TILES must match gBattleTextboxTiles")
 
-    /* JP retains an unused image before the newlib initializers. */
-    unused_data 0x8e00000 :
-    ALIGN(4)
-    {
-        src/graphics_unused.o(.rodata);
-    } > ROM =0
-
     /* Store the initialized newlib data once, with its original EWRAM addresses. */
-    .data ADDR(ewram) + SIZEOF(ewram) : AT(LOADADDR(unused_data) + SIZEOF(unused_data))
+    .data ADDR(ewram) + SIZEOF(ewram) : AT(LOADADDR(ewram) + SIZEOF(ewram))
     {
         *libc.a:impure.o(.data);
         *libc.a:locale.o(.data);
