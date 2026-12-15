@@ -1,28 +1,74 @@
 #include "global.h"
+#include "malloc.h"
+#include "decompress.h"
 #include "decoration.h"
-
-#include "window.h"
-#include "strings.h"
+#include "decoration_inventory.h"
+#include "event_data.h"
+#include "event_object_movement.h"
+#include "event_scripts.h"
+#include "field_camera.h"
+#include "field_player_avatar.h"
+#include "field_screen_effect.h"
+#include "field_weather.h"
 #include "fieldmap.h"
 #include "graphics.h"
+#include "international_string_util.h"
+#include "item_icon.h"
+#include "item_menu.h"
 #include "list_menu.h"
+#include "main.h"
 #include "menu.h"
 #include "menu_helpers.h"
+#include "metatile_behavior.h"
+#include "overworld.h"
+#include "palette.h"
+#include "player_pc.h"
+#include "script.h"
+#include "secret_base.h"
+#include "sound.h"
+#include "string_util.h"
+#include "strings.h"
 #include "task.h"
+#include "text.h"
+#include "tilesets.h"
+#include "trader.h"
+#include "tv.h"
 #include "constants/decorations.h"
 #include "constants/event_objects.h"
+#include "constants/songs.h"
+#include "constants/region_map_sections.h"
 #include "constants/metatile_labels.h"
 
-#define PLACE_DECORATION_SELECTOR_TAG 0x0BE5
-#define PLACE_DECORATION_PLAYER_TAG 0x0008
+#define PLACE_DECORATION_SELECTOR_TAG 0xbe5
+#define PLACE_DECORATION_PLAYER_TAG   0x008
+#define NUM_DECORATION_FLAGS (FLAG_DECORATION_14 - FLAG_DECORATION_1 + 1)
 
-enum Windows
+#define tCursorX data[0]
+#define tCursorY data[1]
+#define tState data[2]
+#define tInitialX data[3]
+#define tInitialY data[4]
+#define tDecorWidth data[5]
+#define tDecorHeight data[6]
+#define tButton data[10]
+#define tDecorationMenuCommand data[11]
+#define tDecorationItemsMenuCommand data[12]
+#define tMenuTaskId data[13]
+
+#define DECOR_MENU_PLACE 0
+#define DECOR_MENU_TOSS 1
+#define DECOR_MENU_TRADE 2
+
+#define DECOR_ITEMS_MENU_PLACE 0
+#define DECOR_ITEMS_MENU_PUT_AWAY 1
+
+struct DecorationItemsMenu
 {
-    WINDOW_MAIN_MENU,
-    WINDOW_DECORATION_CATEGORIES,
-    WINDOW_DECORATION_CATEGORY_SUMMARY,
-    WINDOW_DECORATION_CATEGORY_ITEMS,
-    WINDOW_COUNT
+    struct ListMenuItem items[41];
+    u8 names[41][16];
+    u8 numMenuItems;
+    u8 maxShownItems;
+    u8 scrollIndicatorsTaskId;
 };
 
 struct PlaceDecorationGraphicsDataBuffer
@@ -49,6 +95,15 @@ struct DecorationPCContext
     u8 isPlayerRoom;
 };
 
+enum Windows
+{
+    WINDOW_MAIN_MENU,
+    WINDOW_DECORATION_CATEGORIES,
+    WINDOW_DECORATION_CATEGORY_SUMMARY,
+    WINDOW_DECORATION_CATEGORY_ITEMS,
+    WINDOW_COUNT
+};
+
 EWRAM_DATA u8 *gCurDecorationItems = NULL;
 EWRAM_DATA static u8 sDecorationActionsCursorPos = 0;
 EWRAM_DATA static u8 sNumOwnedDecorationsInCurCategory = 0;
@@ -72,29 +127,82 @@ EWRAM_DATA static struct OamData sDecorSelectorOam = {};
 EWRAM_DATA static struct DecorRearrangementDataBuffer sDecorRearrangementDataBuffer[DECOR_MAX_SECRET_BASE] = {};
 EWRAM_DATA static u8 sCurDecorSelectedInRearrangement = 0;
 
-void DecorationMenuAction_Decorate(u8 taskId);
-void DecorationMenuAction_PutAway(u8 taskId);
-void DecorationMenuAction_Toss(u8 taskId);
-void DecorationMenuAction_Cancel(u8 taskId);
-void sub_08127F3C(u8 taskId);
-void sub_08127A3C(u8 taskId);
-void sub_0812A3E0(u8 taskId);
-void DecorationItemsMenuAction_Trade(u8 taskId);
-void DecorationItemsMenu_OnCursorMove(s32 itemIndex, bool8 flag, struct ListMenu *menu);
-void sub_08127450(u8 windowId, u32 itemIndex, u8 y);
-void sub_081289CC(u8 taskId);
-void sub_08128FB8(u8 taskId);
-void sub_08128B80(u8 taskId);
-void sub_08128394(u8 taskId);
-void sub_081283EC(u8 taskId);
-void sub_08129BBC(u8 taskId);
-void sub_08129BE8(u8 taskId);
-void sub_0812A1CC(u8 taskId);
-void sub_08129B24(u8 taskId);
-void sub_0812A21C(u8 taskId);
-void sub_0812A488(u8 taskId);
-void sub_081279E0(u8 taskId);
-void sub_0812A378(struct Sprite *sprite);
+static void HandleDecorationActionsMenuInput(u8 taskId);
+static void PrintCurMainMenuDescription(void);
+static void DecorationMenuAction_Decorate(u8 taskId);
+static void DecorationMenuAction_PutAway(u8 taskId);
+static void DecorationMenuAction_Toss(u8 taskId);
+static void DecorationMenuAction_Cancel(u8 taskId);
+static void ReturnToDecorationActionsAfterInvalidSelection(u8 taskId);
+static void SecretBasePC_PrepMenuForSelectingStoredDecors(u8 taskId);
+static void InitDecorationCategoriesWindow(u8 taskId);
+static void PrintDecorationCategoryMenuItems(u8 taskId);
+static void PrintDecorationCategoryMenuItem(u8 winid, u8 category, u8 x, u8 y, bool8 disabled, u8 speed);
+static void ColorMenuItemString(u8 *str, bool8 disabled);
+static void HandleDecorationCategoriesMenuInput(u8 taskId);
+static void SelectDecorationCategory(u8 taskId);
+static void ReturnToDecorationCategoriesAfterInvalidSelection(u8 taskId);
+static void ExitDecorationCategoriesMenu(u8 taskId);
+static void ReturnToActionsMenuFromCategories(u8 taskId);
+static void ExitTraderDecorationMenu(u8 taskId);
+static void CopyDecorationMenuItemName(u8 *dest, u16 decoration);
+static void DecorationItemsMenu_OnCursorMove(s32 itemIndex, bool8 flag, struct ListMenu *menu);
+static void DecorationItemsMenu_PrintDecorationInUse(u8 windowId, u32 itemIndex, u8 y);
+static void ShowDecorationItemsWindow(u8 taskId);
+static void HandleDecorationItemsMenuInput(u8 taskId);
+static void PrintDecorationItemDescription(s32 itemIndex);
+static void RemoveDecorationItemsOtherWindows(void);
+static bool8 IsDecorationIndexInSecretBase(u8 idx);
+static bool8 IsDecorationIndexInPlayersRoom(u8 idx);
+static void IdentifyOwnedDecorationsCurrentlyInUse(u8 taskId);
+static void InitDecorationItemsWindow(u8 taskId);
+static void ShowDecorationCategorySummaryWindow(u8 category);
+static void DontTossDecoration(u8 taskId);
+static void DecorationItemsMenuAction_Cancel(u8 taskId);
+static void DecorationItemsMenuAction_AttemptPlace(u8 taskId);
+static void Task_PlaceDecoration(u8 taskId);
+static void ConfigureCameraObjectForPlacingDecoration(struct PlaceDecorationGraphicsDataBuffer *data, u8 decor);
+static void SetUpPlacingDecorationPlayerAvatar(u8 taskId, struct PlaceDecorationGraphicsDataBuffer *data);
+static void SetUpDecorationShape(u8 taskId);
+static void AttemptPlaceDecoration(u8 taskId);
+static void AttemptCancelPlaceDecoration(u8 taskId);
+static void AttemptPlaceDecoration_(u8 taskId);
+static void PlaceDecorationPrompt(u8 taskId);
+static void PlaceDecoration(u8 taskId);
+static void PlaceDecoration_(u8 taskId);
+static void CancelDecoratingPrompt(u8 taskId);
+static void CancelDecorating(u8 taskId);
+static void CancelDecorating_(u8 taskId);
+static void c1_overworld_prev_quest(u8 taskId);
+static void FieldCB_InitDecorationItemsWindow(void);
+static void ResetCursorMovement(void);
+static void ContinueDecorating(u8 taskId);
+static void CantPlaceDecorationPrompt(u8 taskId);
+static void InitializePuttingAwayCursorSprite(struct Sprite *sprite);
+static void InitializePuttingAwayCursorSprite2(struct Sprite *sprite);
+static u8 gpu_pal_decompress_alloc_tag_and_upload(struct PlaceDecorationGraphicsDataBuffer *data, u8 decor);
+static const u32 *GetDecorationIconPicOrPalette(u16 decor, u8 mode);
+static bool8 HasDecorationsInUse(u8 taskId);
+static void Task_ContinuePuttingAwayDecorations(u8 taskId);
+static void ContinuePuttingAwayDecorations(u8 taskId);
+static void AttemptPutAwayDecoration(u8 taskId);
+static void AttemptCancelPutAwayDecoration(u8 taskId);
+static void AttemptPutAwayDecoration_(u8 taskId);
+static void ContinuePuttingAwayDecorationsPrompt(u8 taskId);
+static void AttemptMarkDecorUnderCursorForRemoval(u8 taskId);
+static void ReturnDecorationPrompt(u8 taskId);
+static void PutAwayDecoration(u8 taskId);
+static void StopPuttingAwayDecorationsPrompt(u8 taskId);
+static void StopPuttingAwayDecorations(u8 taskId);
+static void StopPuttingAwayDecorations_(u8 taskId);
+static void Task_StopPuttingAwayDecorations(u8 taskId);
+static void FieldCB_StopPuttingAwayDecorations(void);
+static void InitializeCameraSprite1(struct Sprite *sprite);
+static void LoadPlayerSpritePalette(void);
+static void FreePlayerSpritePalette(void);
+static void DecorationItemsMenuAction_AttemptToss(u8 taskId);
+static void TossDecorationPrompt(u8 taskId);
+static void TossDecoration(u8 taskId);
 
 #include "data/decoration/tiles.h"
 #include "data/decoration/description.h"
@@ -142,9 +250,9 @@ static const u8 *const sSecretBasePCMenuItemDescriptions[] =
 
 static const TaskFunc sSecretBasePC_SelectedDecorationActions[][2] =
 {
-   { sub_08127F3C, sub_08127A3C },
-   { sub_0812A3E0,  sub_08127A3C },
-   { DecorationItemsMenuAction_Trade,        sub_08127A3C },
+   { DecorationItemsMenuAction_AttemptPlace, DecorationItemsMenuAction_Cancel },
+   { DecorationItemsMenuAction_AttemptToss,  DecorationItemsMenuAction_Cancel },
+   { DecorationItemsMenuAction_Trade,        DecorationItemsMenuAction_Cancel },
 };
 
 static const struct WindowTemplate sDecorationWindowTemplates[WINDOW_COUNT] =
@@ -154,7 +262,7 @@ static const struct WindowTemplate sDecorationWindowTemplates[WINDOW_COUNT] =
         .tilemapLeft = 1,
         .tilemapTop = 1,
         .width = 9,
-        .height = 8,
+        .height = 2 * ARRAY_COUNT(sDecorationMainMenuActions),
         .paletteNum = 15,
         .baseBlock = 0x0001,
     },
@@ -193,7 +301,7 @@ static const struct ListMenuTemplate sDecorationItemsListMenuTemplate =
 {
     .items = NULL,
     .moveCursorFunc = DecorationItemsMenu_OnCursorMove,
-    .itemPrintFunc = sub_08127450,
+    .itemPrintFunc = DecorationItemsMenu_PrintDecorationInUse,
     .totalItems = 0,
     .maxShowed = 0,
     .windowId = 0,
@@ -277,25 +385,25 @@ static const struct SpritePalette sSpritePal_PlaceDecoration =
 
 static const struct YesNoFuncTable sPlaceDecorationYesNoFunctions =
 {
-    .yesFunc = sub_081289CC,
-    .noFunc = sub_08128FB8,
+    .yesFunc = PlaceDecoration,
+    .noFunc = ContinueDecorating,
 };
 
 static const struct YesNoFuncTable sCancelDecoratingYesNoFunctions =
 {
-    .yesFunc = sub_08128B80,
-    .noFunc = sub_08128FB8,
+    .yesFunc = CancelDecorating,
+    .noFunc = ContinueDecorating,
 };
 
 static const struct YesNoFuncTable sPlacePutAwayYesNoFunctions[] =
 {
     {
-        .yesFunc = sub_08128394,
-        .noFunc = sub_081283EC,
+        .yesFunc = AttemptPlaceDecoration,
+        .noFunc = AttemptCancelPlaceDecoration,
     },
     {
-        .yesFunc = sub_08129BBC,
-        .noFunc = sub_08129BE8,
+        .yesFunc = AttemptPutAwayDecoration,
+        .noFunc = AttemptCancelPutAwayDecoration,
     }
 };
 
@@ -332,14 +440,14 @@ static const u16 sMayPalette[] = INCGFX_U16("graphics/decorations/may.pal", ".gb
 
 static const struct YesNoFuncTable sReturnDecorationYesNoFunctions =
 {
-    .yesFunc = sub_0812A1CC,
-    .noFunc = sub_08129B24,
+    .yesFunc = PutAwayDecoration,
+    .noFunc = ContinuePuttingAwayDecorations,
 };
 
 static const struct YesNoFuncTable sStopPuttingAwayDecorationsYesNoFunctions =
 {
-    .yesFunc = sub_0812A21C,
-    .noFunc = sub_08129B24,
+    .yesFunc = StopPuttingAwayDecorations,
+    .noFunc = ContinuePuttingAwayDecorations,
 };
 
 static const u8 sDecorationPuttingAwayCursor[] = INCGFX_U8("graphics/decorations/put_away_cursor.png", ".4bpp");
@@ -395,8238 +503,2225 @@ static const struct SpriteTemplate sPuttingAwayCursorSpriteTemplate =
     sPuttingAwayCursorAnimCmds,
     &sPuttingAwayCursorPicTable,
     gDummySpriteAffineAnimTable,
-    sub_0812A378
+    InitializeCameraSprite1
 };
 
 static const struct YesNoFuncTable sTossDecorationYesNoFunctions =
 {
-    .yesFunc = sub_0812A488,
-    .noFunc = sub_081279E0,
+    .yesFunc = TossDecoration,
+    .noFunc = DontTossDecoration,
 };
 
-__attribute__((naked)) void InitDecorationContextItems()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r3, _08126998\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bhi _08126966\n\t"
-        "	ldr r2, _0812699C\n\t"
-        "	ldr r1, _081269A0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "_08126966:\n\t"
-        "	ldr r2, _081269A4\n\t"
-        "	ldrb r0, [r2, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0812697E\n\t"
-        "	ldr r0, _081269A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _081269AC\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r1, _081269B0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "_0812697E:\n\t"
-        "	ldrb r0, [r2, #9]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08126994\n\t"
-        "	ldr r0, _081269A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _081269B4\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r1, _081269B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "_08126994:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126998: .4byte sCurDecorationCategory\n\t"
-        "_0812699C: .4byte gCurDecorationItems\n\t"
-        "_081269A0: .4byte gDecorationInventories\n\t"
-        "_081269A4: .4byte sDecorationContext\n\t"
-        "_081269A8: .4byte gSaveBlock1Ptr\n\t"
-        "_081269AC: .4byte 0x00001AAE\n\t"
-        "_081269B0: .4byte 0x00001ABE\n\t"
-        "_081269B4: .4byte 0x0000271C\n\t"
-        "_081269B8: .4byte 0x00002728\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081269BC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r4, _081269F0\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _081269F4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r2, #0x85\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081269F0: .4byte sDecorMenuWindowIds\n\t"
-        "_081269F4: .4byte sDecorationWindowTemplates\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RemoveDecorationWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _08126A24\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126A24: .4byte sDecorMenuWindowIds\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AddDecorationActionsWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_081269BC\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r6, #0x10\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r5, #4\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r0, _08126A7C\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTextsAtPos\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r0, _08126A80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126A7C: .4byte sDecorationMainMenuActions\n\t"
-        "_08126A80: .4byte sDecorationActionsCursorPos\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitDecorationActionsWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _08126A9C\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	bl AddDecorationActionsWindow\n\t"
-        "	bl PrintCurMainMenuDescription\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126A9C: .4byte sDecorationActionsCursorPos\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DoSecretBaseDecorationMenu(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl InitDecorationActionsWindow\n\t"
-        "	ldr r2, _08126ADC\n\t"
-        "	ldr r0, _08126AE0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _08126AE4\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r1, _08126AE8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #0x10\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	strb r1, [r2, #9]\n\t"
-        "	ldr r1, _08126AEC\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08126AF0\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126ADC: .4byte sDecorationContext\n\t"
-        "_08126AE0: .4byte gSaveBlock1Ptr\n\t"
-        "_08126AE4: .4byte 0x00001AAE\n\t"
-        "_08126AE8: .4byte 0x00001ABE\n\t"
-        "_08126AEC: .4byte gTasks\n\t"
-        "_08126AF0: .4byte HandleDecorationActionsMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DoPlayerRoomDecorationMenu(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl InitDecorationActionsWindow\n\t"
-        "	ldr r2, _08126B30\n\t"
-        "	ldr r0, _08126B34\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _08126B38\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	str r1, [r2]\n\t"
-        "	ldr r1, _08126B3C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r2, #9]\n\t"
-        "	ldr r1, _08126B40\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08126B44\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126B30: .4byte sDecorationContext\n\t"
-        "_08126B34: .4byte gSaveBlock1Ptr\n\t"
-        "_08126B38: .4byte 0x0000271C\n\t"
-        "_08126B3C: .4byte 0x00002728\n\t"
-        "_08126B40: .4byte gTasks\n\t"
-        "_08126B44: .4byte HandleDecorationActionsMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HandleDecorationActionsMenuInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _08126B94\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08126BC8\n\t"
-        "	bl Menu_GetCursorPos\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl Menu_ProcessInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08126BA0\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08126BBC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r1, _08126B98\n\t"
-        "	ldr r0, _08126B9C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _08126BC8\n\t"
-        "	.align 2, 0\n\t"
-        "_08126B94: .4byte gPaletteFade\n\t"
-        "_08126B98: .4byte sDecorationMainMenuActions\n\t"
-        "_08126B9C: .4byte sDecorationActionsCursorPos\n\t"
-        "_08126BA0:\n\t"
-        "	bl Menu_GetCursorPos\n\t"
-        "	ldr r1, _08126BB8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08126BC8\n\t"
-        "	bl PrintCurMainMenuDescription\n\t"
-        "	b _08126BC8\n\t"
-        "	.align 2, 0\n\t"
-        "_08126BB8: .4byte sDecorationActionsCursorPos\n\t"
-        "_08126BBC:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DecorationMenuAction_Cancel\n\t"
-        "_08126BC8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintCurMainMenuDescription(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r1, _08126C08\n\t"
-        "	ldr r0, _08126C0C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126C08: .4byte sSecretBasePCMenuItemDescriptions\n\t"
-        "_08126C0C: .4byte sDecorationActionsCursorPos\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DecorationMenuAction_Decorate(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	bl GetNumOwnedDecorations\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08126C44\n\t"
-        "	ldr r4, _08126C38\n\t"
-        "	ldr r1, _08126C3C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08126C40\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _08126C5E\n\t"
-        "	.align 2, 0\n\t"
-        "_08126C38: .4byte gStringVar4\n\t"
-        "_08126C3C: .4byte gText_NoDecorations\n\t"
-        "_08126C40: .4byte ReturnToDecorationActionsAfterInvalidSelection + 1\n\t"
-        "_08126C44:\n\t"
-        "	ldr r1, _08126C64\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x1e]\n\t"
-        "	ldr r0, _08126C68\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SecretBasePC_PrepMenuForSelectingStoredDecors\n\t"
-        "_08126C5E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126C64: .4byte gTasks\n\t"
-        "_08126C68: .4byte sCurDecorationCategory\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DecorationMenuAction_PutAway(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_0812999C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08126CA0\n\t"
-        "	ldr r4, _08126C94\n\t"
-        "	ldr r1, _08126C98\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08126C9C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _08126CC8\n\t"
-        "	.align 2, 0\n\t"
-        "_08126C94: .4byte gStringVar4\n\t"
-        "_08126C98: .4byte gText_NoDecorationsInUse\n\t"
-        "_08126C9C: .4byte ReturnToDecorationActionsAfterInvalidSelection + 1\n\t"
-        "_08126CA0:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl RemoveDecorationWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	ldr r1, _08126CD0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	ldr r1, _08126CD4\n\t"
-        "	str r1, [r0]\n\t"
-        "_08126CC8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126CD0: .4byte gTasks\n\t"
-        "_08126CD4: .4byte sub_08129AAC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DecorationMenuAction_Toss(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	bl GetNumOwnedDecorations\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08126D0C\n\t"
-        "	ldr r4, _08126D00\n\t"
-        "	ldr r1, _08126D04\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08126D08\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _08126D26\n\t"
-        "	.align 2, 0\n\t"
-        "_08126D00: .4byte gStringVar4\n\t"
-        "_08126D04: .4byte gText_NoDecorations\n\t"
-        "_08126D08: .4byte ReturnToDecorationActionsAfterInvalidSelection + 1\n\t"
-        "_08126D0C:\n\t"
-        "	ldr r1, _08126D2C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x1e]\n\t"
-        "	ldr r0, _08126D30\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SecretBasePC_PrepMenuForSelectingStoredDecors\n\t"
-        "_08126D26:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126D2C: .4byte gTasks\n\t"
-        "_08126D30: .4byte sCurDecorationCategory\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DecorationMenuAction_Cancel(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	bl RemoveDecorationWindow\n\t"
-        "	ldr r0, _08126D58\n\t"
-        "	ldrb r0, [r0, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08126D60\n\t"
-        "	ldr r0, _08126D5C\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _08126D66\n\t"
-        "	.align 2, 0\n\t"
-        "_08126D58: .4byte sDecorationContext\n\t"
-        "_08126D5C: .4byte 0x0821D3D7\n\t"
-        "_08126D60:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ReshowPlayerPC\n\t"
-        "_08126D66:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ReturnToDecorationActionsAfterInvalidSelection(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl PrintCurMainMenuDescription\n\t"
-        "	ldr r1, _08126D8C\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08126D90\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126D8C: .4byte gTasks\n\t"
-        "_08126D90: .4byte HandleDecorationActionsMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SecretBasePC_PrepMenuForSelectingStoredDecors(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _08126DC0\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	movs r0, #0\n\t"
-        "	bl RemoveDecorationWindow\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08126DC4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126DC0: .4byte sDecorationMenuPalette\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08126DC4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_081269BC\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PrintDecorationCategoryMenuItems\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #9\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _08126E10\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	ldr r1, _08126E14\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08126E18\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126E10: .4byte sCurDecorationCategory\n\t"
-        "_08126E14: .4byte gTasks\n\t"
-        "_08126E18: .4byte HandleDecorationCategoriesMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08126E1C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r5, _08126E68\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PrintDecorationCategoryMenuItems\n\t"
-        "	ldrb r0, [r5, #1]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #9\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	ldr r1, _08126E6C\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	ldr r1, _08126E70\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08126E74\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126E68: .4byte sDecorMenuWindowIds\n\t"
-        "_08126E6C: .4byte sCurDecorationCategory\n\t"
-        "_08126E70: .4byte gTasks\n\t"
-        "_08126E74: .4byte HandleDecorationCategoriesMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintDecorationCategoryMenuItems(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _08126EC8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _08126ECC\n\t"
-        "	ldrb r5, [r0, #1]\n\t"
-        "	ldr r0, _08126ED0\n\t"
-        "	ldrb r0, [r0, #9]\n\t"
-        "	movs r7, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08126EA2\n\t"
-        "	movs r2, #0x16\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08126EA2\n\t"
-        "	movs r7, #1\n\t"
-        "_08126EA2:\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r6, #0xff\n\t"
-        "_08126EA6:\n\t"
-        "	cmp r7, #1\n\t"
-        "	bne _08126ED4\n\t"
-        "	cmp r4, #6\n\t"
-        "	beq _08126ED4\n\t"
-        "	cmp r4, #7\n\t"
-        "	beq _08126ED4\n\t"
-        "	lsls r3, r4, #0x1c\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r7, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl PrintDecorationCategoryMenuItem\n\t"
-        "	b _08126EE8\n\t"
-        "	.align 2, 0\n\t"
-        "_08126EC8: .4byte gTasks + 0x8\n\t"
-        "_08126ECC: .4byte sDecorMenuWindowIds\n\t"
-        "_08126ED0: .4byte sDecorationContext\n\t"
-        "_08126ED4:\n\t"
-        "	lsls r3, r4, #0x1c\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl PrintDecorationCategoryMenuItem\n\t"
-        "_08126EE8:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #7\n\t"
-        "	bls _08126EA6\n\t"
-        "	ldr r2, _08126F1C\n\t"
-        "	lsls r0, r4, #4\n\t"
-        "	adds r0, #2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #8\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126F1C: .4byte gText_Cancel\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintDecorationCategoryMenuItem(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	adds r5, r3, #0\n\t"
-        "	ldr r1, [sp, #0x2c]\n\t"
-        "	ldr r2, [sp, #0x30]\n\t"
-        "	mov sl, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r0, sl\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r2, _08126FF4\n\t"
-        "	mov r8, r2\n\t"
-        "	mov r0, r8\n\t"
-        "	bl ColorMenuItemString\n\t"
-        "	ldr r0, _08126FF8\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _08126FFC\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	mov r0, sb\n\t"
-        "	bl StringAppend\n\t"
-        "	adds r5, #2\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	str r5, [sp]\n\t"
-        "	mov r2, sl\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldr r2, _08127000\n\t"
-        "	mov r8, r2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl GetNumOwnedDecorationsInCategory\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _08127004\n\t"
-        "	ldr r1, _08127008\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldrb r1, [r4, #4]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, _0812700C\n\t"
-        "	mov r0, sb\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	adds r6, #0x30\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	str r5, [sp]\n\t"
-        "	mov r0, sl\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08126FF4: .4byte gStringVar3\n\t"
-        "_08126FF8: .4byte gStringVar4\n\t"
-        "_08126FFC: .4byte sDecorationCategoryNames\n\t"
-        "_08127000: .4byte gStringVar1\n\t"
-        "_08127004: .4byte gStringVar2\n\t"
-        "_08127008: .4byte gDecorationInventories\n\t"
-        "_0812700C: .4byte gText_Var3Var1SlashVar2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ColorMenuItemString(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r4, r1, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _0812702C\n\t"
-        "	bl StringCopy\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _08127030\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "	movs r0, #5\n\t"
-        "	b _08127036\n\t"
-        "	.align 2, 0\n\t"
-        "_0812702C: .4byte gText_Color161Shadow161\n\t"
-        "_08127030:\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "	movs r0, #3\n\t"
-        "_08127036:\n\t"
-        "	strb r0, [r5, #5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HandleDecorationCategoriesMenuInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _08127070\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08127096\n\t"
-        "	bl Menu_ProcessInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08127078\n\t"
-        "	cmp r1, r0\n\t"
-        "	bgt _08127074\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08127096\n\t"
-        "	b _08127086\n\t"
-        "	.align 2, 0\n\t"
-        "_08127070: .4byte gPaletteFade\n\t"
-        "_08127074:\n\t"
-        "	cmp r1, #8\n\t"
-        "	bne _08127086\n\t"
-        "_08127078:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ExitDecorationCategoriesMenu\n\t"
-        "	b _08127096\n\t"
-        "_08127086:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0812709C\n\t"
-        "	strb r4, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl SelectDecorationCategory\n\t"
-        "_08127096:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812709C: .4byte sCurDecorationCategory\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SelectDecorationCategory(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r4, _081270EC\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl GetNumOwnedDecorationsInCategory\n\t"
-        "	ldr r1, _081270F0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812710C\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl CondenseDecorationsInCategory\n\t"
-        "	ldr r2, _081270F4\n\t"
-        "	ldr r1, _081270F8\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl IdentifyOwnedDecorationsCurrentlyInUse\n\t"
-        "	ldr r0, _081270FC\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08127100\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _08127104\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08127108\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _08127126\n\t"
-        "	.align 2, 0\n\t"
-        "_081270EC: .4byte sCurDecorationCategory\n\t"
-        "_081270F0: .4byte sNumOwnedDecorationsInCurCategory\n\t"
-        "_081270F4: .4byte gCurDecorationItems\n\t"
-        "_081270F8: .4byte gDecorationInventories\n\t"
-        "_081270FC: .4byte sDecorationsScrollOffset\n\t"
-        "_08127100: .4byte sDecorationsCursorPos\n\t"
-        "_08127104: .4byte gTasks\n\t"
-        "_08127108: .4byte ShowDecorationItemsWindow + 1\n\t"
-        "_0812710C:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl RemoveDecorationWindow\n\t"
-        "	ldr r4, _0812712C\n\t"
-        "	ldr r1, _08127130\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08127134\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_08127126:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812712C: .4byte gStringVar4\n\t"
-        "_08127130: .4byte gText_NoDecorations\n\t"
-        "_08127134: .4byte ReturnToDecorationCategoriesAfterInvalidSelection + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ReturnToDecorationCategoriesAfterInvalidSelection(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08126DC4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ExitDecorationCategoriesMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r1, _08127174\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x1e\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08127178\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl ReturnToActionsMenuFromCategories\n\t"
-        "	b _0812717E\n\t"
-        "	.align 2, 0\n\t"
-        "_08127174: .4byte gTasks\n\t"
-        "_08127178:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl ExitTraderDecorationMenu\n\t"
-        "_0812717E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ReturnToActionsMenuFromCategories(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	bl RemoveDecorationWindow\n\t"
-        "	bl AddDecorationActionsWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawDialogueFrame\n\t"
-        "	bl PrintCurMainMenuDescription\n\t"
-        "	ldr r1, _081271B8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081271BC\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081271B8: .4byte gTasks\n\t"
-        "_081271BC: .4byte HandleDecorationActionsMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowDecorationCategoriesWindow(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _081271FC\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	ldr r1, _08127200\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0x1e]\n\t"
-        "	ldr r0, _08127204\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08126DC4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081271FC: .4byte sDecorationMenuPalette\n\t"
-        "_08127200: .4byte gTasks\n\t"
-        "_08127204: .4byte sCurDecorationCategory\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CopyDecorationCategoryName(u8 *dest, u8 category)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	ldr r2, _0812721C\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl StringCopy\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812721C: .4byte sDecorationCategoryNames\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ExitTraderDecorationMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	bl RemoveDecorationWindow\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ExitTraderMenu\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitDecorationItemsMenuLimits(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r3, _08127264\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldr r0, _08127268\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0xf6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r1, #8\n\t"
-        "	bls _08127270\n\t"
-        "	ldr r2, _0812726C\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08127276\n\t"
-        "	.align 2, 0\n\t"
-        "_08127264: .4byte sDecorationItemsMenu\n\t"
-        "_08127268: .4byte sNumOwnedDecorationsInCurCategory\n\t"
-        "_0812726C: .4byte 0x000003D9\n\t"
-        "_08127270:\n\t"
-        "	ldr r2, _0812727C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08127276:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812727C: .4byte 0x000003D9\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127280(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081272A0\n\t"
-        "	ldr r1, _081272A4\n\t"
-        "	ldr r2, _081272A8\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldr r4, _081272AC\n\t"
-        "	adds r2, r3, r4\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	subs r4, #1\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	bl SetCursorWithinListBounds\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081272A0: .4byte sDecorationsScrollOffset\n\t"
-        "_081272A4: .4byte sDecorationsCursorPos\n\t"
-        "_081272A8: .4byte sDecorationItemsMenu\n\t"
-        "_081272AC: .4byte 0x000003D9\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081272B0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _081272D8\n\t"
-        "	ldr r1, _081272DC\n\t"
-        "	ldr r2, _081272E0\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldr r4, _081272E4\n\t"
-        "	adds r2, r3, r4\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	subs r4, #1\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	movs r4, #8\n\t"
-        "	str r4, [sp]\n\t"
-        "	bl SetCursorScrollWithinListBounds\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081272D8: .4byte sDecorationsScrollOffset\n\t"
-        "_081272DC: .4byte sDecorationsCursorPos\n\t"
-        "_081272E0: .4byte sDecorationItemsMenu\n\t"
-        "_081272E4: .4byte 0x000003D9\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintDecorationItemMenuItems(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _08127320\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _08127324\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #6\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _08127330\n\t"
-        "	ldr r0, _08127328\n\t"
-        "	ldrb r0, [r0, #9]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08127330\n\t"
-        "	movs r2, #0x16\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08127330\n\t"
-        "	ldr r0, _0812732C\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ColorMenuItemString\n\t"
-        "	b _08127338\n\t"
-        "	.align 2, 0\n\t"
-        "_08127320: .4byte gTasks + 0x8\n\t"
-        "_08127324: .4byte sCurDecorationCategory\n\t"
-        "_08127328: .4byte sDecorationContext\n\t"
-        "_0812732C: .4byte gStringVar1\n\t"
-        "_08127330:\n\t"
-        "	ldr r0, _081273E4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ColorMenuItemString\n\t"
-        "_08127338:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r1, _081273E8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r3, #0xf6\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _0812738A\n\t"
-        "	adds r5, r1, #0\n\t"
-        "_0812734E:\n\t"
-        "	lsls r4, r6, #4\n\t"
-        "	movs r0, #0xa4\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _081273EC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl CopyDecorationMenuItemName\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	str r4, [r0]\n\t"
-        "	adds r0, r1, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r6, [r0]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	movs r2, #0xf6\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	blt _0812734E\n\t"
-        "_0812738A:\n\t"
-        "	ldr r5, _081273E8\n\t"
-        "	lsls r4, r6, #4\n\t"
-        "	movs r3, #0xa4\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r4, r4, r3\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _081273F0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	str r4, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r2, _081273F4\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ldr r0, _081273F8\n\t"
-        "	ldm r0!, {r3, r4, r6}\n\t"
-        "	stm r1!, {r3, r4, r6}\n\t"
-        "	ldm r0!, {r3, r4, r6}\n\t"
-        "	stm r1!, {r3, r4, r6}\n\t"
-        "	ldr r0, _081273FC\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	strb r0, [r2, #0x10]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r4, #0xf6\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	strh r1, [r2, #0xc]\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r6, _08127400\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r2, #0xe]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081273E4: .4byte gStringVar1\n\t"
-        "_081273E8: .4byte sDecorationItemsMenu\n\t"
-        "_081273EC: .4byte gCurDecorationItems\n\t"
-        "_081273F0: .4byte gText_Cancel\n\t"
-        "_081273F4: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081273F8: .4byte sDecorationItemsListMenuTemplate\n\t"
-        "_081273FC: .4byte sDecorMenuWindowIds\n\t"
-        "_08127400: .4byte 0x000003D9\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CopyDecorationMenuItemName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r4, r1, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	ldr r1, _08127428\n\t"
-        "	bl StringCopy\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _0812742C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127428: .4byte gStringVar1\n\t"
-        "_0812742C: .4byte gDecorations + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void DecorationItemsMenu_OnCursorMove(s32 itemIndex, bool8 flag, struct ListMenu *menu)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _08127442\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_08127442:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PrintDecorationItemDescription\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127450(u8 windowId, u32 itemIndex, u8 y)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	mov r8, r6\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _081274A6\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0812776C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0812748C\n\t"
-        "	adds r3, r5, #2\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x18\n\t"
-        "	movs r2, #0x5c\n\t"
-        "	bl BlitMenuInfoIcon\n\t"
-        "	b _081274A6\n\t"
-        "_0812748C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08127798\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081274A6\n\t"
-        "	adds r3, r7, #2\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r1, #0x19\n\t"
-        "	movs r2, #0x5c\n\t"
-        "	bl BlitMenuInfoIcon\n\t"
-        "_081274A6:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AddDecorationItemsScrollIndicators(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r4, _081274F8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _081274FC\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _081274F0\n\t"
-        "	subs r2, #2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x6e\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _08127500\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	movs r2, #0xc\n\t"
-        "	movs r3, #0x94\n\t"
-        "	bl AddScrollIndicatorArrowPairParameterized\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _081274FC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081274F0:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081274F8: .4byte sDecorationItemsMenu\n\t"
-        "_081274FC: .4byte 0x000003DA\n\t"
-        "_08127500: .4byte sDecorationsScrollOffset\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RemoveDecorationItemsScrollIndicators(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08127528\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _0812752C\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08127522\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0812752C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08127522:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127528: .4byte sDecorationItemsMenu\n\t"
-        "_0812752C: .4byte 0x000003DA\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127530(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_081269BC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl InitDecorationItemsWindow\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitDecorationItemsWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r4, #2\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	ldr r0, _081275B0\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_081269BC\n\t"
-        "	ldr r0, _081275B4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl ShowDecorationCategorySummaryWindow\n\t"
-        "	ldr r6, _081275B8\n\t"
-        "	movs r0, #0xf7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r6]\n\t"
-        "	ldr r1, _081275BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl InitDecorationItemsMenuLimits\n\t"
-        "	bl sub_08127280\n\t"
-        "	bl sub_081272B0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl PrintDecorationItemMenuItems\n\t"
-        "	ldr r0, _081275C0\n\t"
-        "	ldr r1, _081275C4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r2, _081275C8\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x1a]\n\t"
-        "	bl AddDecorationItemsScrollIndicators\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081275B0: .4byte gTasks + 0x8\n\t"
-        "_081275B4: .4byte sCurDecorationCategory\n\t"
-        "_081275B8: .4byte sDecorationItemsMenu\n\t"
-        "_081275BC: .4byte 0x000003DA\n\t"
-        "_081275C0: .4byte gMultiuseListMenuTemplate\n\t"
-        "_081275C4: .4byte sDecorationsScrollOffset\n\t"
-        "_081275C8: .4byte sDecorationsCursorPos\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowDecorationItemsWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl InitDecorationItemsWindow\n\t"
-        "	ldr r1, _081275F0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081275F4\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081275F0: .4byte gTasks\n\t"
-        "_081275F4: .4byte HandleDecorationItemsMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void HandleDecorationItemsMenuInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08127640\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r0, _08127644\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081276AC\n\t"
-        "	ldrb r0, [r5, #0x1a]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrb r0, [r5, #0x1a]\n\t"
-        "	ldr r7, _08127648\n\t"
-        "	ldr r1, _0812764C\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _08127650\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _08127670\n\t"
-        "	b _081276AC\n\t"
-        "	.align 2, 0\n\t"
-        "_08127640: .4byte gTasks + 0x8\n\t"
-        "_08127644: .4byte gPaletteFade\n\t"
-        "_08127648: .4byte sDecorationsScrollOffset\n\t"
-        "_0812764C: .4byte sDecorationsCursorPos\n\t"
-        "_08127650:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0812766C\n\t"
-        "	movs r2, #0x16\n\t"
-        "	ldrsh r1, [r5, r2]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _081276AC\n\t"
-        "	.align 2, 0\n\t"
-        "_0812766C: .4byte sSecretBasePC_SelectedDecorationActions\n\t"
-        "_08127670:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _081276B8\n\t"
-        "	strb r4, [r0]\n\t"
-        "	bl RemoveDecorationItemsScrollIndicators\n\t"
-        "	ldrb r0, [r5, #0x1a]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	movs r0, #1\n\t"
-        "	bl RemoveDecorationWindow\n\t"
-        "	bl RemoveDecorationItemsOtherWindows\n\t"
-        "	ldr r0, _081276BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	ldr r1, _081276C0\n\t"
-        "	movs r2, #0x16\n\t"
-        "	ldrsh r0, [r5, r2]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_081276AC:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081276B8: .4byte gCurDecorationIndex\n\t"
-        "_081276BC: .4byte sDecorationItemsMenu\n\t"
-        "_081276C0: .4byte sSecretBasePC_SelectedDecorationActions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowDecorationCategorySummaryWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	bl sub_081269BC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl PrintDecorationCategoryMenuItem\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PrintDecorationItemDescription(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _08127710\n\t"
-        "	ldrb r5, [r0, #3]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r0, _08127714\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	blo _0812771C\n\t"
-        "	ldr r2, _08127718\n\t"
-        "	b _08127732\n\t"
-        "	.align 2, 0\n\t"
-        "_08127710: .4byte sDecorMenuWindowIds\n\t"
-        "_08127714: .4byte sNumOwnedDecorationsInCurCategory\n\t"
-        "_08127718: .4byte gText_GoBackPrevMenu\n\t"
-        "_0812771C:\n\t"
-        "	ldr r2, _08127750\n\t"
-        "	ldr r0, _08127754\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, #0x14\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r2, [r0]\n\t"
-        "_08127732:\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127750: .4byte gDecorations\n\t"
-        "_08127754: .4byte gCurDecorationItems\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void RemoveDecorationItemsOtherWindows(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #3\n\t"
-        "	bl RemoveDecorationWindow\n\t"
-        "	movs r0, #2\n\t"
-        "	bl RemoveDecorationWindow\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812776C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _08127784\n\t"
-        "_08127776:\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08127788\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08127794\n\t"
-        "	.align 2, 0\n\t"
-        "_08127784: .4byte sSecretBaseItemsIndicesBuffer\n\t"
-        "_08127788:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	bls _08127776\n\t"
-        "	movs r0, #0\n\t"
-        "_08127794:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127798(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _081277B0\n\t"
-        "_081277A2:\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _081277B4\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081277C0\n\t"
-        "	.align 2, 0\n\t"
-        "_081277B0: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
-        "_081277B4:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xb\n\t"
-        "	bls _081277A2\n\t"
-        "	movs r0, #0\n\t"
-        "_081277C0:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void IdentifyOwnedDecorationsCurrentlyInUseInternal(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _08127864\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, _08127868\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0xc\n\t"
-        "	bl memset\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _0812786C\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r1, _08127870\n\t"
-        "	mov sb, r1\n\t"
-        "	ldr r3, _08127874\n\t"
-        "	mov r8, r3\n\t"
-        "_081277F2:\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	add r0, sb\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08127892\n\t"
-        "	movs r2, #0\n\t"
-        "	mov r3, r8\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08127878\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhs _08127892\n\t"
-        "	ldr r7, _08127864\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	mov ip, r3\n\t"
-        "_08127818:\n\t"
-        "	ldr r0, _0812787C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	mov r3, sl\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	add r0, sb\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r4, r2, #1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08127880\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r1, r5\n\t"
-        "	bhs _08127852\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08127852\n\t"
-        "	ldr r3, _08127864\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_08127840:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, r5\n\t"
-        "	bhs _08127852\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08127840\n\t"
-        "_08127852:\n\t"
-        "	cmp r1, r5\n\t"
-        "	bne _08127880\n\t"
-        "	adds r0, r5, r7\n\t"
-        "	strb r4, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	b _08127892\n\t"
-        "	.align 2, 0\n\t"
-        "_08127864: .4byte sSecretBaseItemsIndicesBuffer\n\t"
-        "_08127868: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
-        "_0812786C: .4byte gSaveBlock1Ptr\n\t"
-        "_08127870: .4byte 0x00001AAE\n\t"
-        "_08127874: .4byte sCurDecorationCategory\n\t"
-        "_08127878: .4byte gDecorationInventories\n\t"
-        "_0812787C: .4byte gCurDecorationItems\n\t"
-        "_08127880:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r0, ip\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r2, r0\n\t"
-        "	blo _08127818\n\t"
-        "_08127892:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	bls _081277F2\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r3, _081278BC\n\t"
-        "	mov r8, r3\n\t"
-        "_081278A4:\n\t"
-        "	ldr r0, _081278C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081278C4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r7, r6, #1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812794A\n\t"
-        "	movs r2, #0\n\t"
-        "	b _0812793C\n\t"
-        "	.align 2, 0\n\t"
-        "_081278BC: .4byte gDecorationInventories\n\t"
-        "_081278C0: .4byte gSaveBlock1Ptr\n\t"
-        "_081278C4: .4byte 0x0000271C\n\t"
-        "_081278C8:\n\t"
-        "	ldr r0, _08127928\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _0812792C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _08127930\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r4, r2, #1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08127938\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_0812776C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08127938\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r1, r5\n\t"
-        "	bhs _08127916\n\t"
-        "	ldr r2, _08127934\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08127916\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_08127904:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, r5\n\t"
-        "	bhs _08127916\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _08127904\n\t"
-        "_08127916:\n\t"
-        "	cmp r1, r5\n\t"
-        "	bne _08127938\n\t"
-        "	ldr r0, _08127934\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	strb r4, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	b _0812794A\n\t"
-        "	.align 2, 0\n\t"
-        "_08127928: .4byte gCurDecorationItems\n\t"
-        "_0812792C: .4byte gSaveBlock1Ptr\n\t"
-        "_08127930: .4byte 0x0000271C\n\t"
-        "_08127934: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
-        "_08127938:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "_0812793C:\n\t"
-        "	ldr r0, _08127960\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r2, r0\n\t"
-        "	blo _081278C8\n\t"
-        "_0812794A:\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #0xb\n\t"
-        "	bls _081278A4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127960: .4byte sCurDecorationCategory\n\t"
-        ".syntax divided\n\t"
-    );
-}
-__attribute__((naked)) void IdentifyOwnedDecorationsCurrentlyInUse(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl IdentifyOwnedDecorationsCurrentlyInUseInternal\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-
-
-__attribute__((naked)) bool8 IsSelectedDecorInThePC()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _081279A0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081279A4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r0, #1\n\t"
-        "	ldr r4, _081279A8\n\t"
-        "	ldr r3, _081279AC\n\t"
-        "_08127988:\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0812799C\n\t"
-        "	cmp r2, #0xb\n\t"
-        "	bhi _081279B0\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081279B0\n\t"
-        "_0812799C:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081279BC\n\t"
-        "	.align 2, 0\n\t"
-        "_081279A0: .4byte sDecorationsScrollOffset\n\t"
-        "_081279A4: .4byte sDecorationsCursorPos\n\t"
-        "_081279A8: .4byte sSecretBaseItemsIndicesBuffer\n\t"
-        "_081279AC: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
-        "_081279B0:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bls _08127988\n\t"
-        "	movs r0, #1\n\t"
-        "_081279BC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081279C4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_081269BC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ShowDecorationItemsWindow\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081279E0(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	ldr r1, _08127A04\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08127A08\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127A04: .4byte gTasks\n\t"
-        "_08127A08: .4byte sub_081279C4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127A0C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _08127A38\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08127A32\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_081269BC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ShowDecorationItemsWindow\n\t"
-        "_08127A32:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127A38: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127A3C(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _08127A74\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	bl RemoveDecorationItemsScrollIndicators\n\t"
-        "	bl RemoveDecorationItemsOtherWindows\n\t"
-        "	ldrb r0, [r4, #0x1a]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldr r0, _08127A78\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_08126E1C\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127A74: .4byte gTasks + 0x8\n\t"
-        "_08127A78: .4byte sDecorationItemsMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127A7C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _08127AAC\n\t"
-        "	lsls r2, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r4, r2, r3\n\t"
-        "	ldr r0, _08127AB0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	strh r0, [r4, #0x10]\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	adds r1, r2, #2\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl PlayerGetDestCoords\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127AAC: .4byte gTasks\n\t"
-        "_08127AB0: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127AB4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	ldr r0, _08127AFC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	movs r2, #1\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ldr r3, _08127B00\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r3\n\t"
-        "	movs r3, #0xe\n\t"
-        "	ldrsb r3, [r4, r3]\n\t"
-        "	ldrb r4, [r4, #0x10]\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	bl SetWarpDestination\n\t"
-        "	bl WarpIntoMap\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127AFC: .4byte gSaveBlock1Ptr\n\t"
-        "_08127B00: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetDecorationElevation(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r0, _08127B24\n\t"
-        "	cmp r2, #0x22\n\t"
-        "	beq _08127B2C\n\t"
-        "	cmp r2, #0x26\n\t"
-        "	bne _08127B36\n\t"
-        "	ldr r0, _08127B28\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _08127B36\n\t"
-        "	.align 2, 0\n\t"
-        "_08127B24: .4byte 0x0000FFFF\n\t"
-        "_08127B28: .4byte sDecorationStandElevations\n\t"
-        "_08127B2C:\n\t"
-        "	ldr r0, _08127B3C\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "_08127B36:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08127B3C: .4byte sDecorationSlideElevation\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowDecorationOnMap_(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x38\n\t"
-        "	ldr r4, [sp, #0x58]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp, #0xc]\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	str r4, [sp, #0x10]\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r0, r3, #0x10\n\t"
-        "	cmp r2, r3\n\t"
-        "	blo _08127B76\n\t"
-        "	b _08127CF4\n\t"
-        "_08127B76:\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	str r1, [sp, #0x2c]\n\t"
-        "	str r0, [sp, #0x34]\n\t"
-        "_08127B7C:\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r4, [sp, #0xc]\n\t"
-        "	subs r1, r3, r4\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	str r1, [sp, #0x18]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	adds r1, r2, #1\n\t"
-        "	str r1, [sp, #0x30]\n\t"
-        "	ldr r3, [sp, #0x2c]\n\t"
-        "	cmp r0, r3\n\t"
-        "	blo _08127BA0\n\t"
-        "	b _08127CE4\n\t"
-        "_08127BA0:\n\t"
-        "	ldr r0, _08127C10\n\t"
-        "	ldr r4, [sp, #0x10]\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	str r1, [sp, #0x1c]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r3, r1, r0\n\t"
-        "	str r3, [sp, #0x28]\n\t"
-        "	ldr r4, _08127C14\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	str r1, [sp, #0x20]\n\t"
-        "	ldr r1, [sp, #8]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	str r0, [sp, #0x24]\n\t"
-        "_08127BBE:\n\t"
-        "	ldr r2, [sp]\n\t"
-        "	ldr r3, [sp, #0x14]\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r4, [sp, #0x24]\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetMetatileAttributesById\n\t"
-        "	lsls r4, r0, #0x10\n\t"
-        "	lsls r0, r4, #8\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl MetatileBehavior_IsSecretBaseImpassable\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08127C06\n\t"
-        "	ldr r1, [sp, #0x28]\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08127C18\n\t"
-        "	lsrs r0, r4, #0x1c\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08127C18\n\t"
-        "_08127C06:\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	mov sl, r2\n\t"
-        "	b _08127C1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08127C10: .4byte gDecorations\n\t"
-        "_08127C14: .4byte gDecorations + 24\n\t"
-        "_08127C18:\n\t"
-        "	movs r3, #0\n\t"
-        "	mov sl, r3\n\t"
-        "_08127C1C:\n\t"
-        "	ldr r4, [sp, #0x28]\n\t"
-        "	ldrb r0, [r4, #0xc]\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	mov r8, r5\n\t"
-        "	ldr r1, [sp, #0x18]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	mov sb, r1\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08127C48\n\t"
-        "	asrs r0, r5, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl MetatileBehavior_IsSecretBaseNorthWall\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r7, #1\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08127C4A\n\t"
-        "_08127C48:\n\t"
-        "	movs r7, #0\n\t"
-        "_08127C4A:\n\t"
-        "	ldr r0, _08127C9C\n\t"
-        "	ldr r2, [sp, #0x1c]\n\t"
-        "	lsls r4, r2, #2\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	adds r5, r3, r1\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl GetDecorationElevation\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _08127CA0\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _08127CA8\n\t"
-        "	mov r2, r8\n\t"
-        "	asrs r0, r2, #0x10\n\t"
-        "	mov r3, sb\n\t"
-        "	asrs r1, r3, #0x10\n\t"
-        "	ldr r3, _08127CA4\n\t"
-        "	adds r2, r4, r3\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	lsls r3, r5, #1\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	orrs r7, r2\n\t"
-        "	ldrh r3, [r3]\n\t"
-        "	adds r2, r7, r3\n\t"
-        "	mov r3, sl\n\t"
-        "	orrs r3, r2\n\t"
-        "	orrs r3, r6\n\t"
-        "	lsls r2, r3, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	bl MapGridSetMetatileEntryAt\n\t"
-        "	b _08127CD2\n\t"
-        "	.align 2, 0\n\t"
-        "_08127C9C: .4byte gDecorations\n\t"
-        "_08127CA0: .4byte 0x0000FFFF\n\t"
-        "_08127CA4: .4byte gDecorations + 24\n\t"
-        "_08127CA8:\n\t"
-        "	mov r1, r8\n\t"
-        "	asrs r0, r1, #0x10\n\t"
-        "	mov r2, sb\n\t"
-        "	asrs r1, r2, #0x10\n\t"
-        "	ldr r3, _08127D04\n\t"
-        "	adds r2, r4, r3\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	lsls r3, r5, #1\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	orrs r7, r2\n\t"
-        "	ldrh r3, [r3]\n\t"
-        "	adds r2, r7, r3\n\t"
-        "	mov r3, sl\n\t"
-        "	orrs r3, r2\n\t"
-        "	lsls r2, r3, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "_08127CD2:\n\t"
-        "	ldr r0, [sp, #0x14]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r4, [sp, #0x2c]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bhs _08127CE4\n\t"
-        "	b _08127BBE\n\t"
-        "_08127CE4:\n\t"
-        "	ldr r1, [sp, #0x30]\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldr r3, [sp, #0x34]\n\t"
-        "	lsrs r0, r3, #0x10\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhs _08127CF4\n\t"
-        "	b _08127B7C\n\t"
-        "_08127CF4:\n\t"
-        "	add sp, #0x38\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127D04: .4byte gDecorations + 24\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowDecorationOnMap(u16 mapX, u16 mapY, u16 decoration)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	ldr r1, _08127D34\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bhi _08127DE4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08127D38\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08127D34: .4byte gDecorations\n\t"
-        "_08127D38: .4byte _08127D3C\n\t"
-        "_08127D3C:\n\t"
-        "	.4byte _08127D64\n\t"
-        "	.4byte _08127D6E\n\t"
-        "	.4byte _08127D78\n\t"
-        "	.4byte _08127D88\n\t"
-        "	.4byte _08127D92\n\t"
-        "	.4byte _08127D9C\n\t"
-        "	.4byte _08127DAC\n\t"
-        "	.4byte _08127DB6\n\t"
-        "	.4byte _08127DC6\n\t"
-        "	.4byte _08127DD6\n\t"
-        "_08127D64:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	b _08127D80\n\t"
-        "_08127D6E:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	b _08127D80\n\t"
-        "_08127D78:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #3\n\t"
-        "_08127D80:\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ShowDecorationOnMap_\n\t"
-        "	b _08127DE4\n\t"
-        "_08127D88:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	b _08127DA4\n\t"
-        "_08127D92:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	b _08127DA4\n\t"
-        "_08127D9C:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "_08127DA4:\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ShowDecorationOnMap_\n\t"
-        "	b _08127DE4\n\t"
-        "_08127DAC:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	b _08127DCE\n\t"
-        "_08127DB6:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ShowDecorationOnMap_\n\t"
-        "	b _08127DE4\n\t"
-        "_08127DC6:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #3\n\t"
-        "_08127DCE:\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ShowDecorationOnMap_\n\t"
-        "	b _08127DE4\n\t"
-        "_08127DD6:\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #3\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ShowDecorationOnMap_\n\t"
-        "_08127DE4:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetDecoration(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r7, _08127ECC\n\t"
-        "	ldr r0, _08127ED0\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _08127ED4\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r2, _08127ED8\n\t"
-        "	mov sb, r2\n\t"
-        "_08127E08:\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	adds r5, #0xae\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08127EF0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FlagClear\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, [r7, #4]\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	cmp r2, r4\n\t"
-        "	bhs _08127E56\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	ldrh r0, [r0, #0x14]\n\t"
-        "	cmp r0, r5\n\t"
-        "	beq _08127E56\n\t"
-        "	ldr r0, _08127ECC\n\t"
-        "	ldr r3, [r0, #4]\n\t"
-        "	ldrb r6, [r3]\n\t"
-        "	adds r4, r5, #0\n\t"
-        "_08127E3C:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, r6\n\t"
-        "	bhs _08127E56\n\t"
-        "	ldr r0, [r3, #4]\n\t"
-        "	lsls r1, r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #0x14]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _08127E3C\n\t"
-        "_08127E56:\n\t"
-        "	ldr r0, [r7, #4]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r4, r2, #1\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldr r5, _08127EDC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08127EE0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1, #0x18]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, [r7, #4]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	mov r6, r8\n\t"
-        "	strh r0, [r6]\n\t"
-        "	ldr r1, _08127EE4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	mov r2, sl\n\t"
-        "	strh r1, [r2]\n\t"
-        "	ldr r1, _08127EE8\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r4, _08127EEC\n\t"
-        "	strh r1, [r4]\n\t"
-        "	mov r5, sb\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	bl TrySpawnObjectEvent\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	mov r6, sl\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r3, [r6, r4]\n\t"
-        "	ldr r5, _08127EEC\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r4, [r5, r6]\n\t"
-        "	str r4, [sp]\n\t"
-        "	bl TryMoveObjectEventToMapCoords\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	mov r4, sb\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	bl TryOverrideObjectEventTemplateCoords\n\t"
-        "	b _08127EFA\n\t"
-        "	.align 2, 0\n\t"
-        "_08127ECC: .4byte gMapHeader\n\t"
-        "_08127ED0: .4byte gSpecialVar_0x8005\n\t"
-        "_08127ED4: .4byte gSpecialVar_0x8006\n\t"
-        "_08127ED8: .4byte gSaveBlock1Ptr\n\t"
-        "_08127EDC: .4byte 0x00003F20\n\t"
-        "_08127EE0: .4byte sPlaceDecorationGraphicsDataBuffer\n\t"
-        "_08127EE4: .4byte sCurDecorMapX\n\t"
-        "_08127EE8: .4byte sCurDecorMapY\n\t"
-        "_08127EEC: .4byte gSpecialVar_0x8007\n\t"
-        "_08127EF0:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0xd\n\t"
-        "	bls _08127E08\n\t"
-        "_08127EFA:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127F0C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _08127F28\n\t"
-        "	ldrb r2, [r0, #8]\n\t"
-        "	cmp r1, r2\n\t"
-        "	bhs _08127F36\n\t"
-        "	ldr r3, [r0]\n\t"
-        "_08127F1A:\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08127F2C\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08127F38\n\t"
-        "	.align 2, 0\n\t"
-        "_08127F28: .4byte sDecorationContext\n\t"
-        "_08127F2C:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, r2\n\t"
-        "	blo _08127F1A\n\t"
-        "_08127F36:\n\t"
-        "	movs r0, #0\n\t"
-        "_08127F38:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08127F3C(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _08127F6C\n\t"
-        "	ldrb r0, [r0, #9]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08127F80\n\t"
-        "	ldr r0, _08127F70\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #6\n\t"
-        "	beq _08127F80\n\t"
-        "	cmp r0, #7\n\t"
-        "	beq _08127F80\n\t"
-        "	ldr r4, _08127F74\n\t"
-        "	ldr r1, _08127F78\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08127F7C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _08128020\n\t"
-        "	.align 2, 0\n\t"
-        "_08127F6C: .4byte sDecorationContext\n\t"
-        "_08127F70: .4byte sCurDecorationCategory\n\t"
-        "_08127F74: .4byte gStringVar4\n\t"
-        "_08127F78: .4byte gText_CantPlaceInRoom\n\t"
-        "_08127F7C: .4byte sub_08127A0C + 1\n\t"
-        "_08127F80:\n\t"
-        "	bl IsSelectedDecorInThePC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0812800C\n\t"
-        "	bl sub_08127F0C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08127FBC\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	ldr r1, _08127FB4\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	ldr r1, _08127FB8\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _08128020\n\t"
-        "	.align 2, 0\n\t"
-        "_08127FB4: .4byte gTasks\n\t"
-        "_08127FB8: .4byte sub_08128034 + 1\n\t"
-        "_08127FBC:\n\t"
-        "	ldr r0, _08127FDC\n\t"
-        "	ldr r4, _08127FE0\n\t"
-        "	ldrb r1, [r4, #8]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldrb r0, [r4, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08127FEC\n\t"
-        "	ldr r0, _08127FE4\n\t"
-        "	ldr r1, _08127FE8\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	b _08127FF4\n\t"
-        "	.align 2, 0\n\t"
-        "_08127FDC: .4byte gStringVar1\n\t"
-        "_08127FE0: .4byte sDecorationContext\n\t"
-        "_08127FE4: .4byte gStringVar4\n\t"
-        "_08127FE8: .4byte gText_NoMoreDecorations\n\t"
-        "_08127FEC:\n\t"
-        "	ldr r0, _08128000\n\t"
-        "	ldr r1, _08128004\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "_08127FF4:\n\t"
-        "	ldr r1, _08128000\n\t"
-        "	ldr r2, _08128008\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _08128020\n\t"
-        "	.align 2, 0\n\t"
-        "_08128000: .4byte gStringVar4\n\t"
-        "_08128004: .4byte gText_NoMoreDecorations2\n\t"
-        "_08128008: .4byte sub_08127A0C + 1\n\t"
-        "_0812800C:\n\t"
-        "	ldr r4, _08128028\n\t"
-        "	ldr r1, _0812802C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08128030\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_08128020:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128028: .4byte gStringVar4\n\t"
-        "_0812802C: .4byte gText_InUseAlready\n\t"
-        "_08128030: .4byte sub_08127A0C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128034(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r1, _08128058\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r7, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08128080\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0812805C\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08128062\n\t"
-        "	b _081280E6\n\t"
-        "	.align 2, 0\n\t"
-        "_08128058: .4byte gTasks\n\t"
-        "_0812805C:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _081280D0\n\t"
-        "	b _081280E6\n\t"
-        "_08128062:\n\t"
-        "	ldr r0, _0812807C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081280E6\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08127A7C\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r7, #0xc]\n\t"
-        "	b _081280E6\n\t"
-        "	.align 2, 0\n\t"
-        "_0812807C: .4byte gPaletteFade\n\t"
-        "_08128080:\n\t"
-        "	ldr r4, _081280C0\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #8]\n\t"
-        "	ldr r5, _081280C4\n\t"
-        "	ldr r0, _081280C8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r0, _081280CC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ConfigureCameraObjectForPlacingDecoration\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08128240\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl SetUpPlacingDecorationPlayerAvatar\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	ldrb r1, [r4, #8]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r4, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r7, #0xc]\n\t"
-        "	b _081280E6\n\t"
-        "	.align 2, 0\n\t"
-        "_081280C0: .4byte gPaletteFade\n\t"
-        "_081280C4: .4byte sPlaceDecorationGraphicsDataBuffer\n\t"
-        "_081280C8: .4byte gCurDecorationIndex\n\t"
-        "_081280CC: .4byte gCurDecorationItems\n\t"
-        "_081280D0:\n\t"
-        "	bl IsWeatherNotFadingIn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081280E6\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r7, #0x20]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08128FB8\n\t"
-        "_081280E6:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ConfigureCameraObjectForPlacingDecoration(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r3, _08128168\n\t"
-        "	ldr r4, _0812816C\n\t"
-        "	ldr r5, _08128170\n\t"
-        "	ldr r2, [r5, #4]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0, #0x2e]\n\t"
-        "	strb r0, [r3]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl gpu_pal_decompress_alloc_tag_and_upload\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [r5, #4]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r0, [r5, #4]\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldr r1, _08128174\n\t"
-        "	str r1, [r0]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	ldr r3, _08128178\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "	ldr r0, [r5, #4]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #3]\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128168: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_0812816C: .4byte gSprites\n\t"
-        "_08128170: .4byte gFieldCamera\n\t"
-        "_08128174: .4byte sub_081292B0 + 1\n\t"
-        "_08128178: .4byte sDecorationMovementInfo\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetUpPlacingDecorationPlayerAvatar(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _081281D0\n\t"
-        "	lsls r2, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrb r2, [r2, #0x12]\n\t"
-        "	ldr r3, _081281D4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldrb r4, [r0, #0xd]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	ldrb r1, [r1, #2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	subs r2, #1\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	beq _081281B6\n\t"
-        "	cmp r4, #8\n\t"
-        "	beq _081281B6\n\t"
-        "	cmp r4, #9\n\t"
-        "	bne _081281BE\n\t"
-        "_081281B6:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "_081281BE:\n\t"
-        "	ldr r0, _081281D8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081281E0\n\t"
-        "	ldr r1, _081281DC\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xc1\n\t"
-        "	b _081281E8\n\t"
-        "	.align 2, 0\n\t"
-        "_081281D0: .4byte gTasks\n\t"
-        "_081281D4: .4byte sDecorationMovementInfo\n\t"
-        "_081281D8: .4byte gSaveBlock2Ptr\n\t"
-        "_081281DC: .4byte SpriteCallbackDummy + 1\n\t"
-        "_081281E0:\n\t"
-        "	ldr r1, _0812822C\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xc2\n\t"
-        "_081281E8:\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl CreateObjectGraphicsSprite\n\t"
-        "	ldr r1, _08128230\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r3, _08128234\n\t"
-        "	ldr r0, _08128230\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	movs r1, #0xd\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0, #5]\n\t"
-        "	ldr r4, _08128238\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, _0812823C\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	strb r0, [r4]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812822C: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08128230: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
-        "_08128234: .4byte gSprites\n\t"
-        "_08128238: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_0812823C: .4byte gFieldCamera\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128240(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	ldr r2, _08128270\n\t"
-        "	ldr r0, _08128274\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r0, _08128278\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bls _08128264\n\t"
-        "	b _0812838A\n\t"
-        "_08128264:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0812827C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128270: .4byte gDecorations\n\t"
-        "_08128274: .4byte gCurDecorationIndex\n\t"
-        "_08128278: .4byte gCurDecorationItems\n\t"
-        "_0812827C: .4byte _08128280\n\t"
-        "_08128280:\n\t"
-        "	.4byte _081282A8\n\t"
-        "	.4byte _081282BC\n\t"
-        "	.4byte _081282D4\n\t"
-        "	.4byte _081282EC\n\t"
-        "	.4byte _08128300\n\t"
-        "	.4byte _08128314\n\t"
-        "	.4byte _08128328\n\t"
-        "	.4byte _08128348\n\t"
-        "	.4byte _08128360\n\t"
-        "	.4byte _08128378\n\t"
-        "_081282A8:\n\t"
-        "	ldr r0, _081282B8\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0812836C\n\t"
-        "	.align 2, 0\n\t"
-        "_081282B8: .4byte gTasks\n\t"
-        "_081282BC:\n\t"
-        "	ldr r1, _081282D0\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	movs r1, #1\n\t"
-        "	b _08128388\n\t"
-        "	.align 2, 0\n\t"
-        "_081282D0: .4byte gTasks\n\t"
-        "_081282D4:\n\t"
-        "	ldr r1, _081282E8\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #3\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	movs r1, #1\n\t"
-        "	b _08128388\n\t"
-        "	.align 2, 0\n\t"
-        "_081282E8: .4byte gTasks\n\t"
-        "_081282EC:\n\t"
-        "	ldr r1, _081282FC\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #4\n\t"
-        "	b _08128384\n\t"
-        "	.align 2, 0\n\t"
-        "_081282FC: .4byte gTasks\n\t"
-        "_08128300:\n\t"
-        "	ldr r0, _08128310\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0812836C\n\t"
-        "	.align 2, 0\n\t"
-        "_08128310: .4byte gTasks\n\t"
-        "_08128314:\n\t"
-        "	ldr r1, _08128324\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	b _08128384\n\t"
-        "	.align 2, 0\n\t"
-        "_08128324: .4byte gTasks\n\t"
-        "_08128328:\n\t"
-        "	ldr r0, _08128344\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0x12]\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "	ldrh r0, [r1, #0xa]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	b _0812838A\n\t"
-        "	.align 2, 0\n\t"
-        "_08128344: .4byte gTasks\n\t"
-        "_08128348:\n\t"
-        "	ldr r1, _0812835C\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	movs r1, #4\n\t"
-        "	b _08128388\n\t"
-        "	.align 2, 0\n\t"
-        "_0812835C: .4byte gTasks\n\t"
-        "_08128360:\n\t"
-        "	ldr r0, _08128374\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #3\n\t"
-        "_0812836C:\n\t"
-        "	strh r0, [r1, #0x12]\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "	b _0812838A\n\t"
-        "	.align 2, 0\n\t"
-        "_08128374: .4byte gTasks\n\t"
-        "_08128378:\n\t"
-        "	ldr r1, _08128390\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #3\n\t"
-        "_08128384:\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	movs r1, #2\n\t"
-        "_08128388:\n\t"
-        "	strh r1, [r0, #0x14]\n\t"
-        "_0812838A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128390: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128394(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _081283DC\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x1c]\n\t"
-        "	ldr r3, _081283E0\n\t"
-        "	ldr r0, _081283E4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r2, #1\n\t"
-        "	strh r2, [r0, #0x3c]\n\t"
-        "	ldr r0, _081283E8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r2, [r0, #0x3c]\n\t"
-        "	bl sub_08128DC0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08128928\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081283DC: .4byte gTasks\n\t"
-        "_081283E0: .4byte gSprites\n\t"
-        "_081283E4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_081283E8: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081283EC(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _08128440\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x1c]\n\t"
-        "	ldr r3, _08128444\n\t"
-        "	ldr r0, _08128448\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r2, #1\n\t"
-        "	strh r2, [r0, #0x3c]\n\t"
-        "	ldr r0, _0812844C\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strh r2, [r0, #0x3c]\n\t"
-        "	bl sub_08128DC0\n\t"
-        "	ldr r5, _08128450\n\t"
-        "	ldr r1, _08128454\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08128458\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128440: .4byte gTasks\n\t"
-        "_08128444: .4byte gSprites\n\t"
-        "_08128448: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_0812844C: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
-        "_08128450: .4byte gStringVar4\n\t"
-        "_08128454: .4byte gText_CancelDecorating\n\t"
-        "_08128458: .4byte sub_08128B60 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812845C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	bl MetatileBehavior_IsSecretBaseTrainerSpot\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08128476\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0812847A\n\t"
-        "_08128476:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0812847C\n\t"
-        "_0812847A:\n\t"
-        "	movs r0, #1\n\t"
-        "_0812847C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128484(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r4, r2, #0x10\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r5, r3, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	ldr r3, _081284C0\n\t"
-        "	lsls r2, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	movs r3, #0xe\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	adds r0, #7\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081284C4\n\t"
-        "	lsls r1, r4, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	movs r3, #0x10\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	adds r0, #7\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081284C4\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _081284C4\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081284C6\n\t"
-        "	.align 2, 0\n\t"
-        "_081284C0: .4byte gTasks\n\t"
-        "_081284C4:\n\t"
-        "	movs r0, #1\n\t"
-        "_081284C6:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081284CC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBaseTrainerSpot\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0812850C\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0x21\n\t"
-        "	bne _081284FA\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBaseHole\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08128508\n\t"
-        "_081284FA:\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl MetatileBehavior_IsNormal\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812850C\n\t"
-        "_08128508:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0812850E\n\t"
-        "_0812850C:\n\t"
-        "	movs r0, #0\n\t"
-        "_0812850E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128514(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x24\n\t"
-        "	str r1, [sp]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r1, _08128550\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0, #0x14]\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	ldrb r0, [r0, #0x12]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	ldrb r0, [r3, #0xc]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #4\n\t"
-        "	bls _08128546\n\t"
-        "	b _08128914\n\t"
-        "_08128546:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08128554\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128550: .4byte gTasks\n\t"
-        "_08128554: .4byte _08128558\n\t"
-        "_08128558:\n\t"
-        "	.4byte _0812856C\n\t"
-        "	.4byte _0812856C\n\t"
-        "	.4byte _08128658\n\t"
-        "	.4byte _0812880C\n\t"
-        "	.4byte _08128890\n\t"
-        "_0812856C:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _08128576\n\t"
-        "	b _08128914\n\t"
-        "_08128576:\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	str r1, [sp, #0x1c]\n\t"
-        "_0812857C:\n\t"
-        "	mov r2, sl\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r3, _08128654\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0, #0xa]\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	adds r6, #1\n\t"
-        "	str r6, [sp, #0x14]\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	cmp r7, r0\n\t"
-        "	bhs _08128646\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	mov sb, r1\n\t"
-        "_081285A8:\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, _08128654\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	asrs r6, r0, #0x10\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	subs r0, r3, r1\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	ldr r0, [r3, #0x18]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetMetatileAttributesById\n\t"
-        "	movs r3, #0xf0\n\t"
-        "	lsls r3, r3, #8\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ands r5, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	bl sub_081284CC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0812860A\n\t"
-        "	b _081288E4\n\t"
-        "_0812860A:\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl sub_08128484\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0812861E\n\t"
-        "	b _081288E4\n\t"
-        "_0812861E:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	lsrs r1, r2, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetObjectEventIdByPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0812863A\n\t"
-        "	cmp r4, #0x10\n\t"
-        "	beq _0812863A\n\t"
-        "	b _081288E4\n\t"
-        "_0812863A:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r7, r3\n\t"
-        "	blo _081285A8\n\t"
-        "_08128646:\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	cmp r6, r2\n\t"
-        "	blo _0812857C\n\t"
-        "	b _08128914\n\t"
-        "	.align 2, 0\n\t"
-        "_08128654: .4byte gTasks\n\t"
-        "_08128658:\n\t"
-        "	movs r6, #0\n\t"
-        "	mov r3, sl\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	str r3, [sp, #0x1c]\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	subs r0, #1\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _08128744\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "_08128672:\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0, #0xa]\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	adds r6, #1\n\t"
-        "	str r6, [sp, #0x14]\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r7, r3\n\t"
-        "	bhs _08128738\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "_08128690:\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	asrs r6, r0, #0x10\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	subs r0, r3, r1\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	ldr r0, [r3, #0x18]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetMetatileAttributesById\n\t"
-        "	movs r3, #0xf0\n\t"
-        "	lsls r3, r3, #8\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ands r5, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_IsNormal\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081286FC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl sub_0812845C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081286FC\n\t"
-        "	b _081288E4\n\t"
-        "_081286FC:\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	ldr r3, [sp, #0x20]\n\t"
-        "	asrs r2, r3, #0x10\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl sub_08128484\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08128712\n\t"
-        "	b _081288E4\n\t"
-        "_08128712:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	lsrs r1, r2, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetObjectEventIdByPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	beq _0812872A\n\t"
-        "	b _081288E4\n\t"
-        "_0812872A:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r2, _08128808\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r7, r3\n\t"
-        "	blo _08128690\n\t"
-        "_08128738:\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	cmp r6, r3\n\t"
-        "	blt _08128672\n\t"
-        "_08128744:\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0xa]\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r7, r3\n\t"
-        "	blo _08128764\n\t"
-        "	b _08128914\n\t"
-        "_08128764:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	str r0, [sp, #0x20]\n\t"
-        "_08128768:\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08128808\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	asrs r6, r0, #0x10\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	ldr r0, [r3, #0x18]\n\t"
-        "	lsls r1, r7, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetMetatileAttributesById\n\t"
-        "	movs r3, #0xf0\n\t"
-        "	lsls r3, r3, #8\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ands r5, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_IsNormal\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081287CA\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBaseNorthWall\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081287CA\n\t"
-        "	b _081288E4\n\t"
-        "_081287CA:\n\t"
-        "	mov r0, sl\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	ldr r3, [sp, #0x20]\n\t"
-        "	asrs r2, r3, #0x10\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl sub_08128484\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081287E0\n\t"
-        "	b _081288E4\n\t"
-        "_081287E0:\n\t"
-        "	mov r1, r8\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	lsrs r1, r2, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetObjectEventIdByPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _081287FA\n\t"
-        "	cmp r4, #0x10\n\t"
-        "	bne _081288E4\n\t"
-        "_081287FA:\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r7, r3\n\t"
-        "	blo _08128768\n\t"
-        "	b _08128914\n\t"
-        "	.align 2, 0\n\t"
-        "_08128808: .4byte gTasks\n\t"
-        "_0812880C:\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _08128816\n\t"
-        "	b _08128914\n\t"
-        "_08128816:\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	ldr r2, _0812888C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0, #0xa]\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r7, r3\n\t"
-        "	bhs _0812887C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r8, r1\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r5, r0, #0x10\n\t"
-        "_08128840:\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrh r0, [r2, #8]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl MetatileBehavior_IsSecretBaseNorthWall\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081288E4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	movs r1, #0xa3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _081288E4\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r7, r3\n\t"
-        "	blo _08128840\n\t"
-        "_0812887C:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _08128816\n\t"
-        "	b _08128914\n\t"
-        "	.align 2, 0\n\t"
-        "_0812888C: .4byte gTasks\n\t"
-        "_08128890:\n\t"
-        "	mov r3, sl\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0xa]\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	str r1, [sp, #0x1c]\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	cmp r7, r0\n\t"
-        "	bhs _08128914\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	mov r1, sb\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	str r1, [sp, #0x20]\n\t"
-        "_081288B0:\n\t"
-        "	ldr r0, [sp, #0x1c]\n\t"
-        "	add r0, sl\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r3, [sp]\n\t"
-        "	ldrb r0, [r3, #0xd]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bne _081288E8\n\t"
-        "_081288D8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_HoldsLargeDecoration\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081288F4\n\t"
-        "_081288E4:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08128916\n\t"
-        "_081288E8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_HoldsSmallDecoration\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081288D8\n\t"
-        "_081288F4:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ldr r2, [sp, #0x20]\n\t"
-        "	lsrs r1, r2, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetObjectEventIdByPosition\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _081288E4\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	cmp r7, r3\n\t"
-        "	blo _081288B0\n\t"
-        "_08128914:\n\t"
-        "	movs r0, #1\n\t"
-        "_08128916:\n\t"
-        "	add sp, #0x24\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128928(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _08128968\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r0, _0812896C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _08128970\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_08128514\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08128980\n\t"
-        "	ldr r4, _08128974\n\t"
-        "	ldr r1, _08128978\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _0812897C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _0812899A\n\t"
-        "	.align 2, 0\n\t"
-        "_08128968: .4byte gCurDecorationIndex\n\t"
-        "_0812896C: .4byte gCurDecorationItems\n\t"
-        "_08128970: .4byte gDecorations\n\t"
-        "_08128974: .4byte gStringVar4\n\t"
-        "_08128978: .4byte gText_PlaceItHere\n\t"
-        "_0812897C: .4byte sub_081289AC + 1\n\t"
-        "_08128980:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r4, _081289A0\n\t"
-        "	ldr r1, _081289A4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _081289A8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_0812899A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081289A0: .4byte gStringVar4\n\t"
-        "_081289A4: .4byte gText_CantBePlacedHere\n\t"
-        "_081289A8: .4byte sub_08129000 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081289AC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl DisplayYesNoMenuDefaultYes\n\t"
-        "	ldr r1, _081289C8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DoYesNoFuncWithChoice\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081289C8: .4byte sPlaceDecorationYesNoFunctions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081289CC(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08128A8C\n\t"
-        "	ldr r2, _08128A14\n\t"
-        "	ldr r0, _08128A18\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r0, _08128A1C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	lsls r0, r3, #3\n\t"
-        "	subs r0, r0, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _08128A24\n\t"
-        "	ldr r0, _08128A20\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	ldrh r1, [r1, #0xa]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	bl ShowDecorationOnMap\n\t"
-        "	b _08128A44\n\t"
-        "	.align 2, 0\n\t"
-        "_08128A14: .4byte gDecorations\n\t"
-        "_08128A18: .4byte gCurDecorationIndex\n\t"
-        "_08128A1C: .4byte gCurDecorationItems\n\t"
-        "_08128A20: .4byte gTasks\n\t"
-        "_08128A24:\n\t"
-        "	ldr r2, _08128A70\n\t"
-        "	ldr r0, _08128A74\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	subs r0, #7\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r2, _08128A78\n\t"
-        "	ldrh r0, [r1, #0xa]\n\t"
-        "	subs r0, #7\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r0, _08128A7C\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "_08128A44:\n\t"
-        "	ldr r2, _08128A80\n\t"
-        "	ldr r0, _08128A84\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r1, [r0, #0x22]\n\t"
-        "	adds r1, #2\n\t"
-        "	strh r1, [r0, #0x22]\n\t"
-        "	ldr r0, _08128A88\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0x56\n\t"
-        "	bne _08128A64\n\t"
-        "	bl TryPutSecretBaseVisitOnAir\n\t"
-        "_08128A64:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08128B9C\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128A70: .4byte sCurDecorMapX\n\t"
-        "_08128A74: .4byte gTasks\n\t"
-        "_08128A78: .4byte sCurDecorMapY\n\t"
-        "_08128A7C: .4byte SecretBase_EventScript_SetDecoration\n\t"
-        "_08128A80: .4byte gSprites\n\t"
-        "_08128A84: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_08128A88: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128A8C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _08128AC8\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r3, r1\n\t"
-        "	bhs _08128AB2\n\t"
-        "	ldr r4, [r5]\n\t"
-        "_08128AA0:\n\t"
-        "	adds r2, r4, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08128AD0\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, r1\n\t"
-        "	blo _08128AA0\n\t"
-        "_08128AB2:\n\t"
-        "	ldrb r0, [r5, #9]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08128B1C\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _08128ACC\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08128B08\n\t"
-        "	b _08128B28\n\t"
-        "	.align 2, 0\n\t"
-        "_08128AC8: .4byte sDecorationContext\n\t"
-        "_08128ACC: .4byte sSecretBaseItemsIndicesBuffer\n\t"
-        "_08128AD0:\n\t"
-        "	ldr r0, _08128AFC\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r0, _08128B00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r2, [r5, #4]\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r0, _08128B04\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	subs r0, #7\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r1, [r1, #0xa]\n\t"
-        "	subs r1, #7\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _08128AB2\n\t"
-        "	.align 2, 0\n\t"
-        "_08128AFC: .4byte gCurDecorationIndex\n\t"
-        "_08128B00: .4byte gCurDecorationItems\n\t"
-        "_08128B04: .4byte gTasks\n\t"
-        "_08128B08:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0xf\n\t"
-        "	bhi _08128B56\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08128B08\n\t"
-        "	b _08128B4E\n\t"
-        "_08128B1C:\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _08128B34\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08128B3C\n\t"
-        "_08128B28:\n\t"
-        "	ldr r0, _08128B38\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _08128B56\n\t"
-        "	.align 2, 0\n\t"
-        "_08128B34: .4byte sPlayerRoomItemsIndicesBuffer\n\t"
-        "_08128B38: .4byte gCurDecorationIndex\n\t"
-        "_08128B3C:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0xb\n\t"
-        "	bhi _08128B56\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08128B3C\n\t"
-        "_08128B4E:\n\t"
-        "	ldr r0, _08128B5C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_08128B56:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128B5C: .4byte gCurDecorationIndex\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128B60(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl DisplayYesNoMenuDefaultYes\n\t"
-        "	ldr r1, _08128B7C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DoYesNoFuncWithChoice\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128B7C: .4byte sCancelDecoratingYesNoFunctions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128B80(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08128B9C\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128B9C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	ldr r1, _08128BC4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	ldr r1, _08128BC8\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128BC4: .4byte gTasks\n\t"
-        "_08128BC8: .4byte c1_overworld_prev_quest + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void c1_overworld_prev_quest(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _08128BEC\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08128BF0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08128C10\n\t"
-        "	b _08128C2C\n\t"
-        "	.align 2, 0\n\t"
-        "_08128BEC: .4byte gTasks\n\t"
-        "_08128BF0:\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	ldr r0, _08128C0C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08128C2C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08127AB4\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	b _08128C2C\n\t"
-        "	.align 2, 0\n\t"
-        "_08128C0C: .4byte gPaletteFade\n\t"
-        "_08128C10:\n\t"
-        "	bl sub_0812A3D4\n\t"
-        "	ldr r0, _08128C34\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	ldr r1, _08128C38\n\t"
-        "	ldr r0, _08128C3C\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _08128C40\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_08128C2C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128C34: .4byte 0x00000BE5\n\t"
-        "_08128C38: .4byte gFieldCallback\n\t"
-        "_08128C3C: .4byte sub_08128CB4 + 1\n\t"
-        "_08128C40: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128C44(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r5, r1, #3\n\t"
-        "	ldr r6, _08128C68\n\t"
-        "	adds r4, r5, r6\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08128C7C\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08128C6C\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08128C76\n\t"
-        "	b _08128CAA\n\t"
-        "	.align 2, 0\n\t"
-        "_08128C68: .4byte gTasks + 0x8\n\t"
-        "_08128C6C:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08128C88\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08128C94\n\t"
-        "	b _08128CAA\n\t"
-        "_08128C76:\n\t"
-        "	bl HideSecretBaseDecorationSprites\n\t"
-        "	b _08128C8C\n\t"
-        "_08128C7C:\n\t"
-        "	ldr r0, _08128C84\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	b _08128C8C\n\t"
-        "	.align 2, 0\n\t"
-        "_08128C84: .4byte SecretBase_EventScript_InitDecorations\n\t"
-        "_08128C88:\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "_08128C8C:\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	b _08128CAA\n\t"
-        "_08128C94:\n\t"
-        "	bl IsWeatherNotFadingIn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08128CAA\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _08128CB0\n\t"
-        "	str r1, [r0]\n\t"
-        "_08128CAA:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128CB0: .4byte HandleDecorationItemsMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128CB4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	ldr r0, _08128CE8\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08127530\n\t"
-        "	ldr r1, _08128CEC\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128CE8: .4byte sub_08128C44 + 1\n\t"
-        "_08128CEC: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128CF0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _08128D20\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldr r0, _08128D24\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08128D28\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	movs r4, #0xc\n\t"
-        "	ldrsh r1, [r2, r4]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	subs r0, #6\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08128D28\n\t"
-        "	ldrh r0, [r2, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _08128D42\n\t"
-        "	.align 2, 0\n\t"
-        "_08128D20: .4byte gTasks + 0x8\n\t"
-        "_08128D24: .4byte sDecorationLastDirectionMoved\n\t"
-        "_08128D28:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08128D4C\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsh r1, [r2, r0]\n\t"
-        "	subs r1, #7\n\t"
-        "	ldr r0, _08128D48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _08128D4C\n\t"
-        "	ldrh r0, [r2, #2]\n\t"
-        "	subs r0, #1\n\t"
-        "_08128D42:\n\t"
-        "	strh r0, [r2, #2]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08128D8E\n\t"
-        "	.align 2, 0\n\t"
-        "_08128D48: .4byte gMapHeader\n\t"
-        "_08128D4C:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _08128D62\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	subs r0, #7\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08128D62\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, #1\n\t"
-        "	b _08128D82\n\t"
-        "_08128D62:\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08128D8C\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r2, r3]\n\t"
-        "	movs r4, #0xa\n\t"
-        "	ldrsh r0, [r2, r4]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	subs r1, #8\n\t"
-        "	ldr r0, _08128D88\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	blt _08128D8C\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	subs r0, #1\n\t"
-        "_08128D82:\n\t"
-        "	strh r0, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08128D8E\n\t"
-        "	.align 2, 0\n\t"
-        "_08128D88: .4byte gMapHeader\n\t"
-        "_08128D8C:\n\t"
-        "	movs r0, #1\n\t"
-        "_08128D8E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128D94(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08128DB4\n\t"
-        "	ldrh r0, [r0, #0x2c]\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	beq _08128DB8\n\t"
-        "	cmp r1, #0x80\n\t"
-        "	beq _08128DB8\n\t"
-        "	cmp r1, #0x20\n\t"
-        "	beq _08128DB8\n\t"
-        "	cmp r1, #0x10\n\t"
-        "	beq _08128DB8\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08128DBA\n\t"
-        "	.align 2, 0\n\t"
-        "_08128DB4: .4byte gMain\n\t"
-        "_08128DB8:\n\t"
-        "	movs r0, #1\n\t"
-        "_08128DBA:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128DC0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r1, _08128DEC\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r4, _08128DF0\n\t"
-        "	ldr r3, _08128DF4\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0, #0x32]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r2, [r0, #0x34]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128DEC: .4byte sDecorationLastDirectionMoved\n\t"
-        "_08128DF0: .4byte gSprites\n\t"
-        "_08128DF4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128DF8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08128E38\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r5, _08128E3C\n\t"
-        "	ldr r3, _08128E40\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0x36\n\t"
-        "	ldrsh r6, [r0, r1]\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _08128E26\n\t"
-        "	b _08128F46\n\t"
-        "_08128E26:\n\t"
-        "	movs r1, #0x14\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08128E48\n\t"
-        "	ldr r0, _08128E44\n\t"
-        "	movs r3, #0x18\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	b _08128E56\n\t"
-        "	.align 2, 0\n\t"
-        "_08128E38: .4byte gTasks + 0x8\n\t"
-        "_08128E3C: .4byte gSprites\n\t"
-        "_08128E40: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_08128E44: .4byte sPlacePutAwayYesNoFunctions\n\t"
-        "_08128E48:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08128E68\n\t"
-        "	ldr r0, _08128E64\n\t"
-        "	movs r3, #0x18\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, #4\n\t"
-        "_08128E56:\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _08128F9A\n\t"
-        "	.align 2, 0\n\t"
-        "_08128E64: .4byte sPlacePutAwayYesNoFunctions\n\t"
-        "_08128E68:\n\t"
-        "	ldr r2, _08128FA4\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r7, #0xf0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	bne _08128E9C\n\t"
-        "	ldr r1, _08128FA8\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _08128FAC\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "_08128E9C:\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x80\n\t"
-        "	bne _08128ECC\n\t"
-        "	ldr r1, _08128FA8\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r6, [r0, #0x32]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "_08128ECC:\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x20\n\t"
-        "	bne _08128EFC\n\t"
-        "	ldr r1, _08128FA8\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r1, _08128FAC\n\t"
-        "	strh r1, [r0, #0x32]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r6, [r0, #0x34]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4]\n\t"
-        "_08128EFC:\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bne _08128F2C\n\t"
-        "	ldr r1, _08128FA8\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #2\n\t"
-        "	strh r1, [r0, #0x32]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r6, [r0, #0x34]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4]\n\t"
-        "_08128F2C:\n\t"
-        "	bl sub_08128D94\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08128F42\n\t"
-        "	mov r0, r8\n\t"
-        "	bl sub_08128CF0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08128F46\n\t"
-        "_08128F42:\n\t"
-        "	bl sub_08128DC0\n\t"
-        "_08128F46:\n\t"
-        "	ldr r0, _08128FA8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08128F74\n\t"
-        "	ldr r3, _08128FB0\n\t"
-        "	ldr r2, _08128FB4\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r0, #0x36]\n\t"
-        "	adds r1, #1\n\t"
-        "	strh r1, [r0, #0x36]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrh r2, [r1, #0x36]\n\t"
-        "	movs r0, #7\n\t"
-        "	ands r0, r2\n\t"
-        "	strh r0, [r1, #0x36]\n\t"
-        "_08128F74:\n\t"
-        "	movs r1, #0x14\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08128F9A\n\t"
-        "	ldr r3, _08128FA4\n\t"
-        "	ldrh r1, [r3, #0x2e]\n\t"
-        "	movs r2, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08128F8C\n\t"
-        "	strh r2, [r4, #0x14]\n\t"
-        "_08128F8C:\n\t"
-        "	ldrh r1, [r3, #0x2e]\n\t"
-        "	movs r2, #2\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08128F9A\n\t"
-        "	strh r2, [r4, #0x14]\n\t"
-        "_08128F9A:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128FA4: .4byte gMain\n\t"
-        "_08128FA8: .4byte sDecorationLastDirectionMoved\n\t"
-        "_08128FAC: .4byte 0x0000FFFE\n\t"
-        "_08128FB0: .4byte gSprites\n\t"
-        "_08128FB4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08128FB8(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	ldr r2, _08128FF0\n\t"
-        "	ldr r0, _08128FF4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0, #0x3c]\n\t"
-        "	ldr r1, _08128FF8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r2, [r0, #0x1c]\n\t"
-        "	ldr r1, _08128FFC\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08128FF0: .4byte gSprites\n\t"
-        "_08128FF4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_08128FF8: .4byte gTasks\n\t"
-        "_08128FFC: .4byte sub_08128DF8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129000(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _08129024\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0812901A\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08129020\n\t"
-        "_0812901A:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl sub_08128FB8\n\t"
-        "_08129020:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129024: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129028(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r2, _08129044\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129044: .4byte 0x01000452\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129048(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	ldr r0, _08129064\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsrs r1, r1, #0xb\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl CpuFastSet\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129064: .4byte gTilesetPointer_SecretBase\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129068(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r2, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x1a\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0812907E\n\t"
-        "	ldr r0, _081290A0\n\t"
-        "	ands r2, r0\n\t"
-        "_0812907E:\n\t"
-        "	ldr r0, _081290A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r2, #5\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #8\n\t"
-        "	bl CpuFastSet\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _081290BE\n\t"
-        "	cmp r4, #1\n\t"
-        "	bgt _081290A8\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _081290B2\n\t"
-        "	b _0812917A\n\t"
-        "	.align 2, 0\n\t"
-        "_081290A0: .4byte 0x000003FF\n\t"
-        "_081290A4: .4byte gTilesetPointer_SecretBase\n\t"
-        "_081290A8:\n\t"
-        "	cmp r5, #2\n\t"
-        "	beq _0812911E\n\t"
-        "	cmp r5, #3\n\t"
-        "	beq _08129156\n\t"
-        "	b _0812917A\n\t"
-        "_081290B2:\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl CpuFastSet\n\t"
-        "	b _0812917A\n\t"
-        "_081290BE:\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r6, #0xf\n\t"
-        "_081290C2:\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	adds r5, #1\n\t"
-        "	lsls r3, r5, #2\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	add r0, sp\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsrs r1, r2, #4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r1, [r4]\n\t"
-        "	subs r0, r3, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsrs r1, r2, #4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	subs r0, r3, #3\n\t"
-        "	add r0, sp\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsrs r1, r2, #4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r1, [r4, #2]\n\t"
-        "	subs r3, #4\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsrs r1, r2, #4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r1, [r4, #3]\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	cmp r5, #7\n\t"
-        "	bls _081290C2\n\t"
-        "	b _0812917A\n\t"
-        "_0812911E:\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r3, #7\n\t"
-        "_08129122:\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	adds r2, r2, r7\n\t"
-        "	subs r1, r3, r5\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	add r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	adds r0, r1, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	adds r1, #3\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2, #3]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #7\n\t"
-        "	bls _08129122\n\t"
-        "	b _0812917A\n\t"
-        "_08129156:\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #0x1f\n\t"
-        "	movs r6, #0xf\n\t"
-        "_0812915C:\n\t"
-        "	adds r3, r7, r5\n\t"
-        "	subs r0, r4, r5\n\t"
-        "	add r0, sp\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsrs r1, r2, #4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r1, [r3]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #0x1f\n\t"
-        "	bls _0812915C\n\t"
-        "_0812917A:\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129184(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r4, #0\n\t"
-        "_0812918A:\n\t"
-        "	lsls r0, r4, #5\n\t"
-        "	adds r0, #0x84\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	adds r1, r5, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl sub_08129068\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x3f\n\t"
-        "	bls _0812918A\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081291AC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _081291C0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r1, [r1, #0xc]\n\t"
-        "	lsrs r0, r0, #0xf\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r0, _081291C4\n\t"
-        "	ands r0, r1\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081291C0: .4byte gTilesetPointer_SecretBaseRedCave\n\t"
-        "_081291C4: .4byte 0x00000FFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081291C8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r1, _08129238\n\t"
-        "	lsls r5, r0, #4\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bhs _0812922C\n\t"
-        "	adds r7, r1, #0\n\t"
-        "_081291E4:\n\t"
-        "	mov r4, r8\n\t"
-        "	ldm r4!, {r1}\n\t"
-        "	adds r0, r7, #4\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, [r1, #0x18]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r1, #8\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl sub_081291AC\n\t"
-        "	adds r2, r5, r7\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldrb r2, [r2, #0xc]\n\t"
-        "	cmp r6, r2\n\t"
-        "	blo _081291E4\n\t"
-        "_0812922C:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129238: .4byte sDecorTilemaps\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetDecorSelectionBoxOamAttributes(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r3, _081292A0\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r3]\n\t"
-        "	ldrb r2, [r3, #1]\n\t"
-        "	subs r1, #4\n\t"
-        "	ands r1, r2\n\t"
-        "	movs r5, #0xd\n\t"
-        "	rsbs r5, r5, #0\n\t"
-        "	ands r1, r5\n\t"
-        "	movs r2, #0x11\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	subs r2, #0x10\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r3, #1]\n\t"
-        "	ldr r1, _081292A4\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r4, #0x3f\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	strb r1, [r3, #1]\n\t"
-        "	ldrh r2, [r3, #2]\n\t"
-        "	ldr r1, _081292A8\n\t"
-        "	ands r1, r2\n\t"
-        "	strh r1, [r3, #2]\n\t"
-        "	ldrb r2, [r3, #3]\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r3, #3]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	ands r4, r1\n\t"
-        "	orrs r4, r0\n\t"
-        "	strb r4, [r3, #3]\n\t"
-        "	ldrh r1, [r3, #4]\n\t"
-        "	ldr r0, _081292AC\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r3, #4]\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	ands r5, r0\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r5, r0\n\t"
-        "	strb r5, [r3, #5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081292A0: .4byte sDecorSelectorOam\n\t"
-        "_081292A4: .4byte sDecorationMovementInfo\n\t"
-        "_081292A8: .4byte 0xFFFFFE00\n\t"
-        "_081292AC: .4byte 0xFFFFFC00\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081292B0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x32]\n\t"
-        "	strh r1, [r0, #0x34]\n\t"
-        "	strh r1, [r0, #0x36]\n\t"
-        "	strh r1, [r0, #0x38]\n\t"
-        "	strh r1, [r0, #0x3a]\n\t"
-        "	strh r1, [r0, #0x3c]\n\t"
-        "	ldr r1, _081292C4\n\t"
-        "	str r1, [r0, #0x1c]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081292C4: .4byte sub_081292C8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081292C8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08129302\n\t"
-        "	movs r1, #0x3a\n\t"
-        "	ldrsh r0, [r2, r1]\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bgt _081292EA\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	b _081292F4\n\t"
-        "_081292EA:\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "_081292F4:\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldrh r0, [r2, #0x3a]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r2, #0x3a]\n\t"
-        "	b _0812930E\n\t"
-        "_08129302:\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0812930E:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void gpu_pal_decompress_alloc_tag_and_upload(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r4, r1, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl sub_08129028\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08129380\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	str r1, [r5]\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _08129398\n\t"
-        "	ldr r0, _08129384\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_081291C8\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	bl SetDecorSelectionBoxOamAttributes\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_08129184\n\t"
-        "	ldr r1, _08129388\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldr r1, _0812938C\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r1, [r1, #0x18]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r2, [r2, #0xc]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1, #0xe]\n\t"
-        "	lsrs r1, r1, #0xc\n\t"
-        "	bl sub_08129048\n\t"
-        "	ldr r0, _08129390\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	ldr r0, _08129394\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	b _081293AA\n\t"
-        "	.align 2, 0\n\t"
-        "_08129380: .4byte gDecorations\n\t"
-        "_08129384: .4byte 0x00000BE5\n\t"
-        "_08129388: .4byte 0x00000884\n\t"
-        "_0812938C: .4byte gTilesetPointer_SecretBaseRedCave\n\t"
-        "_08129390: .4byte sSpritePal_PlaceDecoration\n\t"
-        "_08129394: .4byte sDecorationSelectorSpriteTemplate\n\t"
-        "_08129398:\n\t"
-        "	ldr r0, [r1, #0x18]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081293B8\n\t"
-        "	movs r2, #1\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateObjectGraphicsSprite\n\t"
-        "_081293AA:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081293B8: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AddDecorationIconObjectFromIconTable(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r6, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	bl AllocItemIconTemporaryBuffers\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08129474\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetDecorationIconPicOrPalette\n\t"
-        "	ldr r4, _08129460\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	bl LZDecompressWram\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r4, _08129464\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	bl CopyItemIconPicTo4x4Buffer\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r4, _08129468\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ands r0, r4\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsls r2, r7, #0x10\n\t"
-        "	ldr r1, _0812946C\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl LoadSpriteSheet\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetDecorationIconPicOrPalette\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	add r0, sp, #8\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ands r1, r4\n\t"
-        "	orrs r1, r6\n\t"
-        "	str r1, [r0, #4]\n\t"
-        "	bl LoadCompressedSpritePalette\n\t"
-        "	movs r0, #0x18\n\t"
-        "	bl Alloc\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r0, _08129470\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	strh r7, [r5]\n\t"
-        "	strh r6, [r5, #2]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl FreeItemIconTemporaryBuffers\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Free\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _08129476\n\t"
-        "	.align 2, 0\n\t"
-        "_08129460: .4byte gItemIconDecompressionBuffer\n\t"
-        "_08129464: .4byte gItemIcon4x4Buffer\n\t"
-        "_08129468: .4byte 0xFFFF0000\n\t"
-        "_0812946C: .4byte 0x0000FFFF\n\t"
-        "_08129470: .4byte gItemIconSpriteTemplate\n\t"
-        "_08129474:\n\t"
-        "	movs r0, #0x40\n\t"
-        "_08129476:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetDecorationIconPicOrPalette(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r0, r1, #0x18\n\t"
-        "	cmp r3, #0x78\n\t"
-        "	bls _08129490\n\t"
-        "	movs r3, #0\n\t"
-        "_08129490:\n\t"
-        "	ldr r2, _081294A0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	lsls r1, r3, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081294A0: .4byte gDecorIconTable\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AddDecorationIconObjectFromEventObject(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r7, r1, #0x10\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r6, _08129570\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08129028\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08129574\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	str r1, [r6]\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _0812958C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_081291C8\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	bl SetDecorSelectionBoxOamAttributes\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08129184\n\t"
-        "	ldr r0, _08129578\n\t"
-        "	adds r5, r6, r0\n\t"
-        "	ldr r0, _0812957C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #0x18]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, [r1, #0xc]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #0xe]\n\t"
-        "	lsrs r1, r1, #0xc\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_08129048\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r0, #0x84\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r1, _08129580\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #0x15\n\t"
-        "	ldr r4, _08129584\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r1, r2, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	add r0, sp, #4\n\t"
-        "	bl LoadSpriteSheet\n\t"
-        "	str r5, [sp, #0xc]\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ands r1, r4\n\t"
-        "	orrs r1, r7\n\t"
-        "	str r1, [r0, #4]\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	movs r0, #0x18\n\t"
-        "	bl Alloc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ldr r0, _08129588\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	mov r3, r8\n\t"
-        "	strh r3, [r4]\n\t"
-        "	strh r7, [r4, #2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Free\n\t"
-        "	b _081295A2\n\t"
-        "	.align 2, 0\n\t"
-        "_08129570: .4byte sPlaceDecorationGraphicsDataBuffer\n\t"
-        "_08129574: .4byte gDecorations\n\t"
-        "_08129578: .4byte 0x00000884\n\t"
-        "_0812957C: .4byte gTilesetPointer_SecretBaseRedCave\n\t"
-        "_08129580: .4byte sDecorShapeSizes\n\t"
-        "_08129584: .4byte 0xFFFF0000\n\t"
-        "_08129588: .4byte sDecorWhilePlacingSpriteTemplate\n\t"
-        "_0812958C:\n\t"
-        "	ldr r0, [r1, #0x18]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _081295B0\n\t"
-        "	movs r2, #1\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateObjectGraphicsSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_081295A2:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081295B0: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u8 AddDecorationIconObject(u8 decor, s16 x, s16 y, u8 priority, u16 tilesTag, u16 paletteTag)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, [sp, #0x24]\n\t"
-        "	ldr r5, [sp, #0x28]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	mov ip, r6\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov r8, r1\n\t"
-        "	mov sb, r8\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r7, r2, #0x10\n\t"
-        "	mov sl, r7\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r3, r4, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	cmp r6, #0x78\n\t"
-        "	bls _0812961C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl AddDecorationIconObjectFromIconTable\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0x40\n\t"
-        "	beq _0812967E\n\t"
-        "	ldr r2, _08129618\n\t"
-        "	lsls r3, r4, #4\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	mov r5, r8\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	b _0812969A\n\t"
-        "	.align 2, 0\n\t"
-        "_08129618: .4byte gSprites\n\t"
-        "_0812961C:\n\t"
-        "	ldr r0, _08129660\n\t"
-        "	lsls r1, r6, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0812966C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl AddDecorationIconObjectFromEventObject\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0x40\n\t"
-        "	beq _0812967E\n\t"
-        "	ldr r1, _08129664\n\t"
-        "	lsls r2, r4, #4\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	mov r0, r8\n\t"
-        "	strh r0, [r5, #0x24]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	subs r0, #0x2a\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _08129668\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	subs r0, #4\n\t"
-        "	strh r0, [r5, #0x26]\n\t"
-        "	b _081296A4\n\t"
-        "	.align 2, 0\n\t"
-        "_08129660: .4byte gDecorIconTable\n\t"
-        "_08129664: .4byte gSprites\n\t"
-        "_08129668:\n\t"
-        "	strh r7, [r5, #0x26]\n\t"
-        "	b _081296A4\n\t"
-        "_0812966C:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	mov r2, ip\n\t"
-        "	bl AddDecorationIconObjectFromIconTable\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0x40\n\t"
-        "	bne _08129682\n\t"
-        "_0812967E:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	b _081296C0\n\t"
-        "_08129682:\n\t"
-        "	ldr r2, _081296D0\n\t"
-        "	lsls r3, r4, #4\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	mov r5, sb\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	mov r5, sl\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "_0812969A:\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	adds r0, #4\n\t"
-        "	strh r0, [r1, #0x26]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r2, r3, #0\n\t"
-        "_081296A4:\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	movs r0, #3\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r3, [r2, #5]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "_081296C0:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081296D0: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081296D4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _081296EC\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r2, [r1]\n\t"
-        "	ldr r1, [r3, #4]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r2, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081296EC: .4byte sDecorationContext\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PutAwayDecorationIteration(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r6, _08129710\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r6]\n\t"
-        "	ldr r2, _08129714\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r4, _08129718\n\t"
-        "	ldr r1, _0812971C\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0812972C\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _08129782\n\t"
-        "	.align 2, 0\n\t"
-        "_08129710: .4byte gSpecialVar_0x8005\n\t"
-        "_08129714: .4byte gSpecialVar_Result\n\t"
-        "_08129718: .4byte gSpecialVar_0x8004\n\t"
-        "_0812971C: .4byte sCurDecorSelectedInRearrangement\n\t"
-        "_08129720:\n\t"
-        "	ldr r1, _08129728\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _08129782\n\t"
-        "	.align 2, 0\n\t"
-        "_08129728: .4byte gSpecialVar_0x8006\n\t"
-        "_0812972C:\n\t"
-        "	ldr r3, _08129788\n\t"
-        "	ldr r2, _0812978C\n\t"
-        "	ldr r1, _08129790\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _08129782\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	strh r0, [r6]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl sub_081296D4\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _08129794\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r1, r2\n\t"
-        "	bhs _08129782\n\t"
-        "	ldr r5, [r0, #4]\n\t"
-        "	ldrh r4, [r6]\n\t"
-        "	adds r3, r2, #0\n\t"
-        "_0812976A:\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, r0, r5\n\t"
-        "	ldrh r0, [r2, #0x14]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _08129720\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, r3\n\t"
-        "	blo _0812976A\n\t"
-        "_08129782:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129788: .4byte gDecorations\n\t"
-        "_0812978C: .4byte sDecorationContext\n\t"
-        "_08129790: .4byte sDecorRearrangementDataBuffer\n\t"
-        "_08129794: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetObjectEventLocalIdByFlag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _081297C4\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r2, r1\n\t"
-        "	bhs _081297DC\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r5, [r3, #4]\n\t"
-        "	ldr r0, _081297C8\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	ldr r6, _081297CC\n\t"
-        "_081297B0:\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrh r0, [r1, #0x14]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _081297D0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strh r0, [r6]\n\t"
-        "	b _081297DC\n\t"
-        "	.align 2, 0\n\t"
-        "_081297C4: .4byte gMapHeader\n\t"
-        "_081297C8: .4byte gSpecialVar_0x8004\n\t"
-        "_081297CC: .4byte gSpecialVar_0x8005\n\t"
-        "_081297D0:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	cmp r2, r0\n\t"
-        "	blo _081297B0\n\t"
-        "_081297DC:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081297E4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r6, #0\n\t"
-        "	b _081298AE\n\t"
-        "_081297F4:\n\t"
-        "	ldr r3, _081298C8\n\t"
-        "	lsls r5, r6, #3\n\t"
-        "	adds r4, r5, r3\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldr r1, _081298CC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r7, _081298D0\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	ldr r7, _081298CC\n\t"
-        "	ldr r0, [r7, #4]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsrs r2, r0, #4\n\t"
-        "	mov r8, r2\n\t"
-        "	movs r7, #0xf\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	ands r2, r0\n\t"
-        "	str r2, [sp]\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	adds r6, #1\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	cmp r1, #4\n\t"
-        "	beq _081298A8\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrb r4, [r4, #2]\n\t"
-        "	cmp r6, r4\n\t"
-        "	bhs _0812989E\n\t"
-        "_08129836:\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r0, r5, r3\n\t"
-        "	adds r3, r6, #1\n\t"
-        "	mov sl, r3\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bhs _0812988C\n\t"
-        "	ldr r5, _081298C8\n\t"
-        "	adds r5, r5, r7\n\t"
-        "	mov sb, r5\n\t"
-        "	subs r0, r6, #7\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "_0812984E:\n\t"
-        "	adds r0, r4, #7\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r1, _081298D4\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	subs r2, r1, r6\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	muls r2, r1, r2\n\t"
-        "	mov r5, r8\n\t"
-        "	adds r1, r5, r4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, [r3, #0xc]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	orrs r2, r1\n\t"
-        "	ldr r5, [sp]\n\t"
-        "	ldr r3, [sp, #8]\n\t"
-        "	subs r1, r5, r3\n\t"
-        "	bl MapGridSetMetatileEntryAt\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	mov r5, sb\n\t"
-        "	ldrb r5, [r5, #1]\n\t"
-        "	cmp r4, r5\n\t"
-        "	blo _0812984E\n\t"
-        "_0812988C:\n\t"
-        "	mov r1, sl\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r3, _081298C8\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	adds r0, r7, r3\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _08129836\n\t"
-        "_0812989E:\n\t"
-        "	ldr r2, _081298C8\n\t"
-        "	adds r0, r7, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_081296D4\n\t"
-        "_081298A8:\n\t"
-        "	ldr r3, [sp, #4]\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_081298AE:\n\t"
-        "	ldr r0, _081298D8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _081297F4\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081298C8: .4byte sDecorRearrangementDataBuffer\n\t"
-        "_081298CC: .4byte sDecorationContext\n\t"
-        "_081298D0: .4byte gDecorations\n\t"
-        "_081298D4: .4byte gMapHeader\n\t"
-        "_081298D8: .4byte sCurDecorSelectedInRearrangement\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_081298DC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _08129900\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08129918\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08129904\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812990E\n\t"
-        "	b _08129984\n\t"
-        "	.align 2, 0\n\t"
-        "_08129900: .4byte gTasks\n\t"
-        "_08129904:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08129944\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08129958\n\t"
-        "	b _08129984\n\t"
-        "_0812990E:\n\t"
-        "	bl sub_081297E4\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	b _08129984\n\t"
-        "_08129918:\n\t"
-        "	ldr r0, _0812993C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08129984\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	ldr r0, _08129940\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	b _08129984\n\t"
-        "	.align 2, 0\n\t"
-        "_0812993C: .4byte gPaletteFade\n\t"
-        "_08129940: .4byte SecretBase_EventScript_PutAwayDecoration\n\t"
-        "_08129944:\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl IdentifyOwnedDecorationsCurrentlyInUseInternal\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	movs r0, #3\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	b _08129984\n\t"
-        "_08129958:\n\t"
-        "	bl IsWeatherNotFadingIn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08129984\n\t"
-        "	ldr r4, _0812998C\n\t"
-        "	ldr r1, _08129990\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08129994\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	ldr r0, _08129998\n\t"
-        "	ldrb r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0x56\n\t"
-        "	bne _08129984\n\t"
-        "	bl TryPutSecretBaseVisitOnAir\n\t"
-        "_08129984:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812998C: .4byte gStringVar4\n\t"
-        "_08129990: .4byte gText_DecorationReturnedToPC\n\t"
-        "_08129994: .4byte sub_08129D54 + 1\n\t"
-        "_08129998: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812999C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _081299B8\n\t"
-        "	ldrb r2, [r0, #8]\n\t"
-        "	cmp r1, r2\n\t"
-        "	bhs _081299C6\n\t"
-        "	ldr r3, [r0]\n\t"
-        "_081299AA:\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081299BC\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081299C8\n\t"
-        "	.align 2, 0\n\t"
-        "_081299B8: .4byte sDecorationContext\n\t"
-        "_081299BC:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, r2\n\t"
-        "	blo _081299AA\n\t"
-        "_081299C6:\n\t"
-        "	movs r0, #0\n\t"
-        "_081299C8:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetUpPuttingAwayDecorationPlayerAvatar(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #4\n\t"
-        "	bl GetPlayerFacingDirection\n\t"
-        "	ldr r3, _08129A14\n\t"
-        "	ldr r2, _08129A18\n\t"
-        "	ldr r4, _08129A1C\n\t"
-        "	ldr r1, [r4, #4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #0x2e]\n\t"
-        "	strb r0, [r3]\n\t"
-        "	bl sub_0812A3A8\n\t"
-        "	ldr r0, _08129A20\n\t"
-        "	movs r1, #0x78\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [r4, #4]\n\t"
-        "	ldr r0, _08129A24\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08129A2C\n\t"
-        "	ldr r1, _08129A28\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xc1\n\t"
-        "	b _08129A34\n\t"
-        "	.align 2, 0\n\t"
-        "_08129A14: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_08129A18: .4byte gSprites\n\t"
-        "_08129A1C: .4byte gFieldCamera\n\t"
-        "_08129A20: .4byte sPuttingAwayCursorSpriteTemplate\n\t"
-        "_08129A24: .4byte gSaveBlock2Ptr\n\t"
-        "_08129A28: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08129A2C:\n\t"
-        "	ldr r1, _08129A98\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xc2\n\t"
-        "_08129A34:\n\t"
-        "	movs r2, #0x88\n\t"
-        "	movs r3, #0x48\n\t"
-        "	bl CreateObjectGraphicsSprite\n\t"
-        "	ldr r1, _08129A9C\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r6, _08129AA0\n\t"
-        "	ldr r0, _08129A9C\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r4, #0xd\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	movs r2, #4\n\t"
-        "	mov r8, r2\n\t"
-        "	mov r2, r8\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldr r5, _08129AA4\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, _08129AA8\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	ands r4, r1\n\t"
-        "	mov r1, r8\n\t"
-        "	orrs r4, r1\n\t"
-        "	strb r4, [r0, #5]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129A98: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08129A9C: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
-        "_08129AA0: .4byte gSprites\n\t"
-        "_08129AA4: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_08129AA8: .4byte gFieldCamera\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129AAC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08129AD0\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08129AFC\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08129AD4\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08129ADA\n\t"
-        "	b _08129B1E\n\t"
-        "	.align 2, 0\n\t"
-        "_08129AD0: .4byte gTasks + 0x8\n\t"
-        "_08129AD4:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08129B0A\n\t"
-        "	b _08129B1E\n\t"
-        "_08129ADA:\n\t"
-        "	ldr r0, _08129AF8\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08129B1E\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_08127A7C\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	b _08129B1E\n\t"
-        "	.align 2, 0\n\t"
-        "_08129AF8: .4byte gPaletteFade\n\t"
-        "_08129AFC:\n\t"
-        "	bl SetUpPuttingAwayDecorationPlayerAvatar\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	b _08129B1E\n\t"
-        "_08129B0A:\n\t"
-        "	bl IsWeatherNotFadingIn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08129B1E\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_08129B24\n\t"
-        "_08129B1E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129B24(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	ldr r4, _08129BA4\n\t"
-        "	ldr r3, _08129BA8\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r6, #0\n\t"
-        "	strh r6, [r0, #0x3c]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08129BAC\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r2, _08129BB0\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x88\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x48\n\t"
-        "	strh r1, [r0, #0x22]\n\t"
-        "	ldr r1, _08129BB4\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r6, [r0, #0x1c]\n\t"
-        "	ldr r1, _08129BB8\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129BA4: .4byte gSprites\n\t"
-        "_08129BA8: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_08129BAC: .4byte sub_0812A378 + 1\n\t"
-        "_08129BB0: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
-        "_08129BB4: .4byte gTasks\n\t"
-        "_08129BB8: .4byte sub_08128DF8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129BBC(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _08129BE4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x1c]\n\t"
-        "	bl sub_08128DC0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08129C64\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129BE4: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129BE8(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _08129C48\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x1c]\n\t"
-        "	bl sub_08128DC0\n\t"
-        "	ldr r3, _08129C4C\n\t"
-        "	ldr r5, _08129C50\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, _08129C54\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r5, _08129C58\n\t"
-        "	ldr r1, _08129C5C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08129C60\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129C48: .4byte gTasks\n\t"
-        "_08129C4C: .4byte gSprites\n\t"
-        "_08129C50: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_08129C54: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08129C58: .4byte gStringVar4\n\t"
-        "_08129C5C: .4byte gText_StopPuttingAwayDecorations\n\t"
-        "_08129C60: .4byte sub_0812A1FC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129C64(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_0812A0F4\n\t"
-        "	ldr r0, _08129C88\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08129C98\n\t"
-        "	ldr r4, _08129C8C\n\t"
-        "	ldr r1, _08129C90\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08129C94\n\t"
-        "	b _08129D04\n\t"
-        "	.align 2, 0\n\t"
-        "_08129C88: .4byte sCurDecorSelectedInRearrangement\n\t"
-        "_08129C8C: .4byte gStringVar4\n\t"
-        "_08129C90: .4byte gText_ReturnDecorationToPC\n\t"
-        "_08129C94: .4byte sub_0812A1AC + 1\n\t"
-        "_08129C98:\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _08129D10\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r1, [r1, r2]\n\t"
-        "	bl MapGridGetMetatileBehaviorAt\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_IsSecretBasePC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08129CCE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MetatileBehavior_IsPlayerRoomPCOn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _08129D2C\n\t"
-        "_08129CCE:\n\t"
-        "	ldr r3, _08129D14\n\t"
-        "	ldr r4, _08129D18\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, _08129D1C\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r4, _08129D20\n\t"
-        "	ldr r1, _08129D24\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08129D28\n\t"
-        "_08129D04:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _08129D40\n\t"
-        "	.align 2, 0\n\t"
-        "_08129D10: .4byte gTasks + 0x8\n\t"
-        "_08129D14: .4byte gSprites\n\t"
-        "_08129D18: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_08129D1C: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08129D20: .4byte gStringVar4\n\t"
-        "_08129D24: .4byte gText_StopPuttingAwayDecorations\n\t"
-        "_08129D28: .4byte sub_0812A1FC + 1\n\t"
-        "_08129D2C:\n\t"
-        "	ldr r4, _08129D48\n\t"
-        "	ldr r1, _08129D4C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _08129D50\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_08129D40:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129D48: .4byte gStringVar4\n\t"
-        "_08129D4C: .4byte gText_NoDecorationHere\n\t"
-        "_08129D50: .4byte sub_08129D54 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129D54(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _08129D78\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08129D6E\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08129D74\n\t"
-        "_08129D6E:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl sub_08129B24\n\t"
-        "_08129D74:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129D78: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129D7C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _08129D9C\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1, #0xd]\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08129DA0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	b _08129DFE\n\t"
-        "	.align 2, 0\n\t"
-        "_08129D9C: .4byte gDecorations\n\t"
-        "_08129DA0:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08129DAC\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	strb r1, [r3, #2]\n\t"
-        "	b _08129E00\n\t"
-        "_08129DAC:\n\t"
-        "	cmp r1, #2\n\t"
-        "	bne _08129DB8\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08129DFE\n\t"
-        "_08129DB8:\n\t"
-        "	cmp r1, #3\n\t"
-        "	bne _08129DC0\n\t"
-        "	movs r0, #4\n\t"
-        "	b _08129DFA\n\t"
-        "_08129DC0:\n\t"
-        "	cmp r1, #4\n\t"
-        "	bne _08129DCA\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	b _08129DFE\n\t"
-        "_08129DCA:\n\t"
-        "	cmp r1, #5\n\t"
-        "	bne _08129DD2\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08129DFA\n\t"
-        "_08129DD2:\n\t"
-        "	cmp r1, #6\n\t"
-        "	bne _08129DDE\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	movs r0, #3\n\t"
-        "	b _08129DFE\n\t"
-        "_08129DDE:\n\t"
-        "	cmp r1, #7\n\t"
-        "	bne _08129DEA\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	movs r0, #4\n\t"
-        "	b _08129DFE\n\t"
-        "_08129DEA:\n\t"
-        "	cmp r1, #8\n\t"
-        "	bne _08129DF4\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	b _08129DFE\n\t"
-        "_08129DF4:\n\t"
-        "	cmp r1, #9\n\t"
-        "	bne _08129E00\n\t"
-        "	movs r0, #3\n\t"
-        "_08129DFA:\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	movs r0, #2\n\t"
-        "_08129DFE:\n\t"
-        "	strb r0, [r3, #2]\n\t"
-        "_08129E00:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129E04(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	ldr r5, _08129E5C\n\t"
-        "	ldr r6, _08129E60\n\t"
-        "	ldrb r3, [r6]\n\t"
-        "	lsls r2, r3, #4\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	movs r4, #4\n\t"
-        "	orrs r3, r4\n\t"
-        "	strb r3, [r2]\n\t"
-        "	ldrb r3, [r6]\n\t"
-        "	lsls r2, r3, #4\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r3, _08129E64\n\t"
-        "	str r3, [r2]\n\t"
-        "	ldr r4, _08129E68\n\t"
-        "	ldrb r3, [r4]\n\t"
-        "	lsls r2, r3, #4\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	lsrs r0, r0, #0x14\n\t"
-        "	adds r0, #0x88\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsrs r1, r1, #0x14\n\t"
-        "	adds r1, #0x48\n\t"
-        "	strh r1, [r0, #0x22]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08129E5C: .4byte gSprites\n\t"
-        "_08129E60: .4byte sDecor_CameraSpriteObjectIdx1\n\t"
-        "_08129E64: .4byte SpriteCallbackDummy + 1\n\t"
-        "_08129E68: .4byte sDecor_CameraSpriteObjectIdx2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129E6C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	mov sb, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r3, _08129F00\n\t"
-        "	lsls r2, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	subs r0, #7\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldrb r0, [r2, #0xa]\n\t"
-        "	subs r0, #7\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r2, _08129F04\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsrs r5, r0, #4\n\t"
-        "	movs r6, #0xf\n\t"
-        "	ands r6, r0\n\t"
-        "	mov r0, sb\n\t"
-        "	ldrb r4, [r0, #2]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x29\n\t"
-        "	bne _08129ECC\n\t"
-        "	adds r0, r5, #7\n\t"
-        "	adds r1, r6, #7\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	movs r1, #0xa3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08129ECC\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "_08129ECC:\n\t"
-        "	cmp r7, r5\n\t"
-        "	blo _08129F08\n\t"
-        "	mov r0, sb\n\t"
-        "	ldrb r2, [r0, #1]\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	cmp r7, r0\n\t"
-        "	bge _08129F08\n\t"
-        "	subs r0, r6, r4\n\t"
-        "	cmp r8, r0\n\t"
-        "	ble _08129F08\n\t"
-        "	cmp r8, r6\n\t"
-        "	bhi _08129F08\n\t"
-        "	subs r0, r7, r5\n\t"
-        "	adds r0, #1\n\t"
-        "	subs r0, r2, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r2, r8\n\t"
-        "	subs r1, r6, r2\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl sub_08129E04\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08129F0A\n\t"
-        "	.align 2, 0\n\t"
-        "_08129F00: .4byte gTasks\n\t"
-        "_08129F04: .4byte sDecorationContext\n\t"
-        "_08129F08:\n\t"
-        "	movs r0, #0\n\t"
-        "_08129F0A:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129F18(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	ldr r2, _08129F8C\n\t"
-        "	ldr r3, _08129F90\n\t"
-        "	ldr r0, _08129F94\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsrs r1, r0, #4\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r6, #0xf\n\t"
-        "	ands r6, r0\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r7, _08129F98\n\t"
-        "	mov sb, r3\n\t"
-        "_08129F42:\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r5, r0, #3\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldr r2, _08129F9C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	cmp r0, r8\n\t"
-        "	bne _08129FA8\n\t"
-        "	ldr r2, _08129FA0\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	cmp r0, r6\n\t"
-        "	bne _08129FA8\n\t"
-        "	ldr r2, _08129FA4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08129FA8\n\t"
-        "	ldr r0, _08129F94\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	add r1, sb\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldr r2, _08129FA4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1, #4]\n\t"
-        "	b _08129FB2\n\t"
-        "	.align 2, 0\n\t"
-        "_08129F8C: .4byte sDecorationContext\n\t"
-        "_08129F90: .4byte sDecorRearrangementDataBuffer\n\t"
-        "_08129F94: .4byte sCurDecorSelectedInRearrangement\n\t"
-        "_08129F98: .4byte gSaveBlock1Ptr\n\t"
-        "_08129F9C: .4byte 0x00000C74\n\t"
-        "_08129FA0: .4byte 0x00000C76\n\t"
-        "_08129FA4: .4byte 0x00000C84\n\t"
-        "_08129FA8:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0x3f\n\t"
-        "	bls _08129F42\n\t"
-        "_08129FB2:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_08129FC0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _0812A020\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	cmp r6, r1\n\t"
-        "	bhs _0812A03E\n\t"
-        "	ldr r1, _0812A024\n\t"
-        "	mov r8, r1\n\t"
-        "_08129FD8:\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812A030\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	ldrb r0, [r0, #0xc]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _0812A030\n\t"
-        "	ldr r5, _0812A028\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl sub_08129D7C\n\t"
-        "	lsls r1, r6, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl sub_08129E6C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _0812A030\n\t"
-        "	strb r6, [r5]\n\t"
-        "	bl sub_08129F18\n\t"
-        "	ldr r0, _0812A02C\n\t"
-        "	strb r4, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0812A040\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A020: .4byte sDecorationContext\n\t"
-        "_0812A024: .4byte gDecorations\n\t"
-        "_0812A028: .4byte sDecorRearrangementDataBuffer\n\t"
-        "_0812A02C: .4byte sCurDecorSelectedInRearrangement\n\t"
-        "_0812A030:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _0812A04C\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	cmp r6, r1\n\t"
-        "	blo _08129FD8\n\t"
-        "_0812A03E:\n\t"
-        "	movs r0, #0\n\t"
-        "_0812A040:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A04C: .4byte sDecorationContext\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A050(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sb, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r7, r3, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r1, _0812A0E4\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhs _0812A0D4\n\t"
-        "	ldr r6, _0812A0E8\n\t"
-        "_0812A07C:\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r0, [r1, #4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsrs r4, r0, #4\n\t"
-        "	movs r3, #0xf\n\t"
-        "	ands r3, r0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0812A0C6\n\t"
-        "	ldr r0, _0812A0EC\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1, #0xc]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _0812A0C6\n\t"
-        "	cmp sl, r4\n\t"
-        "	bhi _0812A0C6\n\t"
-        "	cmp sb, r3\n\t"
-        "	bhi _0812A0C6\n\t"
-        "	cmp r8, r4\n\t"
-        "	blo _0812A0C6\n\t"
-        "	cmp r7, r3\n\t"
-        "	blo _0812A0C6\n\t"
-        "	ldr r0, _0812A0F0\n\t"
-        "	ldrb r1, [r6]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r5, [r1]\n\t"
-        "	bl sub_08129F18\n\t"
-        "	ldrb r0, [r6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r6]\n\t"
-        "_0812A0C6:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _0812A0E4\n\t"
-        "	ldrb r0, [r1, #8]\n\t"
-        "	cmp r5, r0\n\t"
-        "	blo _0812A07C\n\t"
-        "_0812A0D4:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A0E4: .4byte sDecorationContext\n\t"
-        "_0812A0E8: .4byte sCurDecorSelectedInRearrangement\n\t"
-        "_0812A0EC: .4byte gDecorations\n\t"
-        "_0812A0F0: .4byte sDecorRearrangementDataBuffer\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A0F4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r4, _0812A14C\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl sub_08129FC0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0812A198\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r0, _0812A150\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	cmp r5, r1\n\t"
-        "	bhs _0812A166\n\t"
-        "	adds r7, r4, #0\n\t"
-        "_0812A11A:\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0812A158\n\t"
-        "	ldr r4, _0812A154\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl sub_08129D7C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl sub_08129E6C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0812A158\n\t"
-        "	strb r5, [r4]\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r7]\n\t"
-        "	b _0812A166\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A14C: .4byte sCurDecorSelectedInRearrangement\n\t"
-        "_0812A150: .4byte sDecorationContext\n\t"
-        "_0812A154: .4byte sDecorRearrangementDataBuffer\n\t"
-        "_0812A158:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _0812A1A0\n\t"
-        "	ldrb r1, [r0, #8]\n\t"
-        "	cmp r5, r1\n\t"
-        "	blo _0812A11A\n\t"
-        "_0812A166:\n\t"
-        "	ldr r0, _0812A1A4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812A198\n\t"
-        "	ldr r0, _0812A1A0\n\t"
-        "	ldr r2, _0812A1A8\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsrs r0, r1, #4\n\t"
-        "	movs r3, #0xf\n\t"
-        "	ands r3, r1\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	subs r1, r3, r1\n\t"
-        "	adds r1, #1\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldrb r2, [r2, #1]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	subs r2, #1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	bl sub_0812A050\n\t"
-        "_0812A198:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A1A0: .4byte sDecorationContext\n\t"
-        "_0812A1A4: .4byte sCurDecorSelectedInRearrangement\n\t"
-        "_0812A1A8: .4byte sDecorRearrangementDataBuffer\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A1AC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl DisplayYesNoMenuDefaultYes\n\t"
-        "	ldr r1, _0812A1C8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DoYesNoFuncWithChoice\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A1C8: .4byte sReturnDecorationYesNoFunctions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A1CC(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	ldr r1, _0812A1F4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	ldr r1, _0812A1F8\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A1F4: .4byte gTasks\n\t"
-        "_0812A1F8: .4byte sub_081298DC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A1FC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl DisplayYesNoMenuDefaultYes\n\t"
-        "	ldr r1, _0812A218\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DoYesNoFuncWithChoice\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A218: .4byte sStopPuttingAwayDecorationsYesNoFunctions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A21C(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0812A238\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A238(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	ldr r1, _0812A260\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	ldr r1, _0812A264\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A260: .4byte gTasks\n\t"
-        "_0812A264: .4byte sub_0812A268 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A268(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _0812A288\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812A28C\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0812A2A8\n\t"
-        "	b _0812A2BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A288: .4byte gTasks\n\t"
-        "_0812A28C:\n\t"
-        "	ldr r0, _0812A2A4\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0812A2BE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_08127AB4\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r5, #0xc]\n\t"
-        "	b _0812A2BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A2A4: .4byte gPaletteFade\n\t"
-        "_0812A2A8:\n\t"
-        "	bl sub_0812A3D4\n\t"
-        "	ldr r0, _0812A2C4\n\t"
-        "	ldr r1, _0812A2C8\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0812A2CC\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0812A2BE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A2C4: .4byte gFieldCallback\n\t"
-        "_0812A2C8: .4byte sub_0812A340 + 1\n\t"
-        "_0812A2CC: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A2D0(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r5, r1, #3\n\t"
-        "	ldr r6, _0812A2F4\n\t"
-        "	adds r4, r5, r6\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0812A308\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _0812A2F8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0812A302\n\t"
-        "	b _0812A336\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A2F4: .4byte gTasks + 0x8\n\t"
-        "_0812A2F8:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0812A314\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _0812A320\n\t"
-        "	b _0812A336\n\t"
-        "_0812A302:\n\t"
-        "	bl HideSecretBaseDecorationSprites\n\t"
-        "	b _0812A318\n\t"
-        "_0812A308:\n\t"
-        "	ldr r0, _0812A310\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	b _0812A318\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A310: .4byte SecretBase_EventScript_InitDecorations\n\t"
-        "_0812A314:\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "_0812A318:\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	b _0812A336\n\t"
-        "_0812A320:\n\t"
-        "	bl IsWeatherNotFadingIn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0812A336\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldr r1, _0812A33C\n\t"
-        "	str r1, [r0]\n\t"
-        "_0812A336:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A33C: .4byte HandleDecorationActionsMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A340(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DrawDialogueFrame\n\t"
-        "	bl InitDecorationActionsWindow\n\t"
-        "	ldr r0, _0812A370\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0812A374\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A370: .4byte sub_0812A2D0 + 1\n\t"
-        "_0812A374: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A378(struct Sprite *sprite)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r0, [r2, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r1, #0x1f\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r2, #0x2e]\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	ble _0812A398\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _0812A3A4\n\t"
-        "_0812A398:\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0812A3A4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A3A8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0812A3BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0812A3C4\n\t"
-        "	ldr r0, _0812A3C0\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	b _0812A3CA\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A3BC: .4byte gSaveBlock2Ptr\n\t"
-        "_0812A3C0: .4byte sSpritePal_PuttingAwayCursorBrendan\n\t"
-        "_0812A3C4:\n\t"
-        "	ldr r0, _0812A3D0\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "_0812A3CA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A3D0: .4byte sSpritePal_PuttingAwayCursorMay\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A3D4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #8\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A3E0(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	bl IsSelectedDecorInThePC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0812A440\n\t"
-        "	ldr r0, _0812A424\n\t"
-        "	ldr r1, _0812A428\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ldr r1, _0812A42C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _0812A430\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r4, _0812A434\n\t"
-        "	ldr r1, _0812A438\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _0812A43C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _0812A454\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A424: .4byte gStringVar1\n\t"
-        "_0812A428: .4byte gCurDecorationIndex\n\t"
-        "_0812A42C: .4byte gCurDecorationItems\n\t"
-        "_0812A430: .4byte gDecorations + 1\n\t"
-        "_0812A434: .4byte gStringVar4\n\t"
-        "_0812A438: .4byte gText_DecorationWillBeDiscarded\n\t"
-        "_0812A43C: .4byte sub_0812A468 + 1\n\t"
-        "_0812A440:\n\t"
-        "	ldr r4, _0812A45C\n\t"
-        "	ldr r1, _0812A460\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _0812A464\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_0812A454:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A45C: .4byte gStringVar4\n\t"
-        "_0812A460: .4byte gText_CantThrowAwayInUse\n\t"
-        "_0812A464: .4byte sub_08127A0C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A468(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl DisplayYesNoMenuDefaultYes\n\t"
-        "	ldr r1, _0812A484\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DoYesNoFuncWithChoice\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A484: .4byte sTossDecorationYesNoFunctions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0812A488(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0812A4D0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r0, _0812A4D4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r5, _0812A4D8\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl GetNumOwnedDecorationsInCategory\n\t"
-        "	ldr r1, _0812A4DC\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	bl CondenseDecorationsInCategory\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IdentifyOwnedDecorationsCurrentlyInUseInternal\n\t"
-        "	ldr r5, _0812A4E0\n\t"
-        "	ldr r1, _0812A4E4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _0812A4E8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0812A4D0: .4byte gCurDecorationIndex\n\t"
-        "_0812A4D4: .4byte gCurDecorationItems\n\t"
-        "_0812A4D8: .4byte sCurDecorationCategory\n\t"
-        "_0812A4DC: .4byte sNumOwnedDecorationsInCurCategory\n\t"
-        "_0812A4E0: .4byte gStringVar4\n\t"
-        "_0812A4E4: .4byte gText_DecorationThrownAway\n\t"
-        "_0812A4E8: .4byte sub_08127A0C + 1\n\t"
-        ".syntax divided\n\t"
-    );
+void InitDecorationContextItems(void)
+{
+    if (sCurDecorationCategory < DECORCAT_COUNT)
+        gCurDecorationItems = gDecorationInventories[sCurDecorationCategory].items;
+
+    if (sDecorationContext.isPlayerRoom == FALSE)
+    {
+        sDecorationContext.items = gSaveBlock1Ptr->secretBases[0].decorations;
+        sDecorationContext.pos = gSaveBlock1Ptr->secretBases[0].decorationPositions;
+    }
+
+    if (sDecorationContext.isPlayerRoom == TRUE)
+    {
+        sDecorationContext.items = gSaveBlock1Ptr->playerRoomDecorations;
+        sDecorationContext.pos = gSaveBlock1Ptr->playerRoomDecorationPositions;
+    }
+}
+
+static u8 AddDecorationWindow(u8 windowIndex)
+{
+    u8 *windowId = &sDecorMenuWindowIds[windowIndex];
+
+    *windowId = AddWindow(&sDecorationWindowTemplates[windowIndex]);
+    DrawStdFrameWithCustomTileAndPalette(*windowId, FALSE, 0x214, 14);
+    ScheduleBgCopyTilemapToVram(0);
+    return *windowId;
+}
+
+static void RemoveDecorationWindow(u8 windowIndex)
+{
+    ClearStdWindowAndFrameToTransparent(sDecorMenuWindowIds[windowIndex], FALSE);
+    ClearWindowTilemap(sDecorMenuWindowIds[windowIndex]);
+    RemoveWindow(sDecorMenuWindowIds[windowIndex]);
+    ScheduleBgCopyTilemapToVram(0);
+}
+
+static void AddDecorationActionsWindow(void)
+{
+    u8 windowId = AddDecorationWindow(WINDOW_MAIN_MENU);
+    PrintMenuActionTextsAtPos(windowId, FONT_NORMAL, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH), 2, 16, ARRAY_COUNT(sDecorationMainMenuActions), sDecorationMainMenuActions);
+    InitMenuNormal(windowId, FONT_NORMAL, 0, 2, 16, ARRAY_COUNT(sDecorationMainMenuActions), sDecorationActionsCursorPos);
+}
+
+static void InitDecorationActionsWindow(void)
+{
+    sDecorationActionsCursorPos = 0;
+    LockPlayerFieldControls();
+    AddDecorationActionsWindow();
+    PrintCurMainMenuDescription();
+}
+
+void DoSecretBaseDecorationMenu(u8 taskId)
+{
+    InitDecorationActionsWindow();
+    sDecorationContext.items = gSaveBlock1Ptr->secretBases[0].decorations;
+    sDecorationContext.pos = gSaveBlock1Ptr->secretBases[0].decorationPositions;
+    sDecorationContext.size = DECOR_MAX_SECRET_BASE;
+    sDecorationContext.isPlayerRoom = FALSE;
+    gTasks[taskId].func = HandleDecorationActionsMenuInput;
+}
+
+void DoPlayerRoomDecorationMenu(u8 taskId)
+{
+    InitDecorationActionsWindow();
+    sDecorationContext.items = gSaveBlock1Ptr->playerRoomDecorations;
+    sDecorationContext.pos = gSaveBlock1Ptr->playerRoomDecorationPositions;
+    sDecorationContext.size = DECOR_MAX_PLAYERS_HOUSE;
+    sDecorationContext.isPlayerRoom = TRUE;
+    gTasks[taskId].func = HandleDecorationActionsMenuInput;
+}
+
+static void HandleDecorationActionsMenuInput(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        s8 menuPos = Menu_GetCursorPos();
+        switch (Menu_ProcessInput())
+        {
+        default:
+            PlaySE(SE_SELECT);
+            sDecorationMainMenuActions[sDecorationActionsCursorPos].func.void_u8(taskId);
+            break;
+        case MENU_NOTHING_CHOSEN:
+            sDecorationActionsCursorPos = Menu_GetCursorPos();
+            if (menuPos != sDecorationActionsCursorPos)
+                PrintCurMainMenuDescription();
+            break;
+        case MENU_B_PRESSED:
+            PlaySE(SE_SELECT);
+            DecorationMenuAction_Cancel(taskId);
+            break;
+        }
+    }
+}
+
+static void PrintCurMainMenuDescription(void)
+{
+    FillWindowPixelBuffer(0, PIXEL_FILL(1));
+    AddTextPrinterParameterized2(0, FONT_NORMAL, sSecretBasePCMenuItemDescriptions[sDecorationActionsCursorPos], 0, 0, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+}
+
+static void DecorationMenuAction_Decorate(u8 taskId)
+{
+    if (GetNumOwnedDecorations() == 0)
+    {
+        StringExpandPlaceholders(gStringVar4, gText_NoDecorations);
+        DisplayItemMessageOnField(taskId, gStringVar4, ReturnToDecorationActionsAfterInvalidSelection);
+    }
+    else
+    {
+        gTasks[taskId].tDecorationMenuCommand = DECOR_MENU_PLACE;
+        sCurDecorationCategory = DECORCAT_DESK;
+        SecretBasePC_PrepMenuForSelectingStoredDecors(taskId);
+    }
+}
+
+static void DecorationMenuAction_PutAway(u8 taskId)
+{
+    if (!HasDecorationsInUse(taskId))
+    {
+        StringExpandPlaceholders(gStringVar4, gText_NoDecorationsInUse);
+        DisplayItemMessageOnField(taskId, gStringVar4, ReturnToDecorationActionsAfterInvalidSelection);
+    }
+    else
+    {
+        RemoveDecorationWindow(WINDOW_MAIN_MENU);
+        ClearDialogWindowAndFrame(0, FALSE);
+        FadeScreen(FADE_TO_BLACK, 0);
+        gTasks[taskId].tState = 0;
+        gTasks[taskId].func = Task_ContinuePuttingAwayDecorations;
+    }
+}
+
+static void DecorationMenuAction_Toss(u8 taskId)
+{
+    if (GetNumOwnedDecorations() == 0)
+    {
+        StringExpandPlaceholders(gStringVar4, gText_NoDecorations);
+        DisplayItemMessageOnField(taskId, gStringVar4, ReturnToDecorationActionsAfterInvalidSelection);
+    }
+    else
+    {
+        gTasks[taskId].tDecorationMenuCommand = DECOR_MENU_TOSS;
+        sCurDecorationCategory = DECORCAT_DESK;
+        SecretBasePC_PrepMenuForSelectingStoredDecors(taskId);
+    }
+}
+
+static void DecorationMenuAction_Cancel(u8 taskId)
+{
+    RemoveDecorationWindow(WINDOW_MAIN_MENU);
+    if (!sDecorationContext.isPlayerRoom)
+    {
+        ScriptContext_SetupScript(SecretBase_EventScript_PCCancel);
+        DestroyTask(taskId);
+    }
+    else
+    {
+        ReshowPlayerPC(taskId);
+    }
+}
+
+static void ReturnToDecorationActionsAfterInvalidSelection(u8 taskId)
+{
+    PrintCurMainMenuDescription();
+    gTasks[taskId].func = HandleDecorationActionsMenuInput;
+}
+
+static void SecretBasePC_PrepMenuForSelectingStoredDecors(u8 taskId)
+{
+    LoadPalette(sDecorationMenuPalette, BG_PLTT_ID(13), sizeof(sDecorationMenuPalette));
+    ClearDialogWindowAndFrame(0, FALSE);
+    RemoveDecorationWindow(WINDOW_MAIN_MENU);
+    InitDecorationCategoriesWindow(taskId);
+}
+
+static void InitDecorationCategoriesWindow(u8 taskId)
+{
+    u8 windowId = AddDecorationWindow(WINDOW_DECORATION_CATEGORIES);
+    PrintDecorationCategoryMenuItems(taskId);
+    InitMenuNormal(windowId, FONT_NORMAL, 0, 2, 16, DECORCAT_COUNT + 1, sCurDecorationCategory);
+    gTasks[taskId].func = HandleDecorationCategoriesMenuInput;
+}
+
+static void ReinitDecorationCategoriesWindow(u8 taskId)
+{
+    FillWindowPixelBuffer(sDecorMenuWindowIds[WINDOW_DECORATION_CATEGORIES], PIXEL_FILL(1));
+    PrintDecorationCategoryMenuItems(taskId);
+    InitMenuNormal(sDecorMenuWindowIds[WINDOW_DECORATION_CATEGORIES], FONT_NORMAL, 0, 2, 16, DECORCAT_COUNT + 1, sCurDecorationCategory);
+    gTasks[taskId].func = HandleDecorationCategoriesMenuInput;
+}
+
+static void PrintDecorationCategoryMenuItems(u8 taskId)
+{
+    u8 i;
+    s16 *data = gTasks[taskId].data;
+    u8 windowId = sDecorMenuWindowIds[WINDOW_DECORATION_CATEGORIES];
+    bool8 isPlayerRoom = sDecorationContext.isPlayerRoom;
+    bool8 shouldDisable = FALSE;
+    if (isPlayerRoom == TRUE && tDecorationMenuCommand == DECOR_MENU_PLACE)
+        shouldDisable = TRUE;
+
+    for (i = 0; i < DECORCAT_COUNT; i++)
+    {
+        // Only DOLL and CUSHION decorations are enabled when decorating the player's room.
+        if (shouldDisable == TRUE && i != DECORCAT_DOLL && i != DECORCAT_CUSHION)
+            PrintDecorationCategoryMenuItem(windowId, i, 8, i * 16, TRUE, TEXT_SKIP_DRAW);
+        else
+            PrintDecorationCategoryMenuItem(windowId, i, 8, i * 16, FALSE, TEXT_SKIP_DRAW);
+    }
+
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_Cancel, 8, i * 16 + 2, 0, NULL);
+    ScheduleBgCopyTilemapToVram(0);
+}
+
+static void PrintDecorationCategoryMenuItem(u8 winid, u8 category, u8 x, u8 y, bool8 disabled, u8 speed)
+{
+    ColorMenuItemString(gStringVar3, disabled);
+    StringCopy(gStringVar4, gStringVar3);
+    StringAppend(gStringVar4, sDecorationCategoryNames[category]);
+    AddTextPrinterParameterized(winid, FONT_NORMAL, gStringVar4, x, y + 2, speed, NULL);
+    ConvertIntToDecimalStringN(gStringVar1, GetNumOwnedDecorationsInCategory(category), STR_CONV_MODE_RIGHT_ALIGN, 2);
+    ConvertIntToDecimalStringN(gStringVar2, gDecorationInventories[category].size, STR_CONV_MODE_RIGHT_ALIGN, 2);
+    StringExpandPlaceholders(gStringVar4, gText_Var3Var1SlashVar2);
+    AddTextPrinterParameterized(winid, FONT_NORMAL, gStringVar4, x + 48, y + 2, speed, NULL);
+}
+
+static void ColorMenuItemString(u8 *str, bool8 disabled)
+{
+    StringCopy(str, gText_Color161Shadow161);
+    if (disabled == TRUE)
+    {
+        str[2] = 4;
+        str[5] = 5;
+    }
+    else
+    {
+        str[2] = 2;
+        str[5] = 3;
+    }
+}
+
+static void HandleDecorationCategoriesMenuInput(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        s8 input = Menu_ProcessInput();
+        switch (input)
+        {
+        case MENU_B_PRESSED:
+        case DECORCAT_COUNT: // CANCEL
+            PlaySE(SE_SELECT);
+            ExitDecorationCategoriesMenu(taskId);
+            break;
+        case MENU_NOTHING_CHOSEN:
+            break;
+        default:
+            PlaySE(SE_SELECT);
+            sCurDecorationCategory = input;
+            SelectDecorationCategory(taskId);
+            break;
+        }
+    }
+}
+
+static void SelectDecorationCategory(u8 taskId)
+{
+    sNumOwnedDecorationsInCurCategory = GetNumOwnedDecorationsInCategory(sCurDecorationCategory);
+    if (sNumOwnedDecorationsInCurCategory != 0)
+    {
+        CondenseDecorationsInCategory(sCurDecorationCategory);
+        gCurDecorationItems = gDecorationInventories[sCurDecorationCategory].items;
+        IdentifyOwnedDecorationsCurrentlyInUse(taskId);
+        sDecorationsScrollOffset = 0;
+        sDecorationsCursorPos = 0;
+        gTasks[taskId].func = ShowDecorationItemsWindow;
+    }
+    else
+    {
+        RemoveDecorationWindow(WINDOW_DECORATION_CATEGORIES);
+        StringExpandPlaceholders(gStringVar4, gText_NoDecorations);
+        DisplayItemMessageOnField(taskId, gStringVar4, ReturnToDecorationCategoriesAfterInvalidSelection);
+    }
+}
+
+static void ReturnToDecorationCategoriesAfterInvalidSelection(u8 taskId)
+{
+    ClearDialogWindowAndFrame(0, FALSE);
+    InitDecorationCategoriesWindow(taskId);
+}
+
+static void ExitDecorationCategoriesMenu(u8 taskId)
+{
+    if (gTasks[taskId].tDecorationMenuCommand != DECOR_MENU_TRADE)
+        ReturnToActionsMenuFromCategories(taskId);
+    else
+        ExitTraderDecorationMenu(taskId);
+}
+
+static void ReturnToActionsMenuFromCategories(u8 taskId)
+{
+    RemoveDecorationWindow(WINDOW_DECORATION_CATEGORIES);
+    AddDecorationActionsWindow();
+    DrawDialogueFrame(0, FALSE);
+    PrintCurMainMenuDescription();
+    gTasks[taskId].func = HandleDecorationActionsMenuInput;
+}
+
+void ShowDecorationCategoriesWindow(u8 taskId)
+{
+    LoadPalette(sDecorationMenuPalette, BG_PLTT_ID(13), sizeof(sDecorationMenuPalette));
+    ClearDialogWindowAndFrame(0, FALSE);
+    gTasks[taskId].tDecorationMenuCommand = DECOR_MENU_TRADE;
+    sCurDecorationCategory = DECORCAT_DESK;
+    InitDecorationCategoriesWindow(taskId);
+}
+
+void CopyDecorationCategoryName(u8 *dest, u8 category)
+{
+    StringCopy(dest, sDecorationCategoryNames[category]);
+}
+
+static void ExitTraderDecorationMenu(u8 taskId)
+{
+    RemoveDecorationWindow(WINDOW_DECORATION_CATEGORIES);
+    ExitTraderMenu(taskId);
+}
+
+static void InitDecorationItemsMenuLimits(void)
+{
+    sDecorationItemsMenu->numMenuItems = sNumOwnedDecorationsInCurCategory + 1;
+    if (sDecorationItemsMenu->numMenuItems > 8)
+        sDecorationItemsMenu->maxShownItems = 8;
+    else
+        sDecorationItemsMenu->maxShownItems = sDecorationItemsMenu->numMenuItems;
+}
+
+static void InitDecorationItemsMenuScrollAndCursor(void)
+{
+    SetCursorWithinListBounds(&sDecorationsScrollOffset, &sDecorationsCursorPos, sDecorationItemsMenu->maxShownItems, sDecorationItemsMenu->numMenuItems);
+}
+
+static void InitDecorationItemsMenuScrollAndCursor2(void)
+{
+    SetCursorScrollWithinListBounds(&sDecorationsScrollOffset, &sDecorationsCursorPos, sDecorationItemsMenu->maxShownItems, sDecorationItemsMenu->numMenuItems, 8);
+}
+
+static void PrintDecorationItemMenuItems(u8 taskId)
+{
+    s16 *data;
+    u16 i;
+
+    data = gTasks[taskId].data;
+    if ((sCurDecorationCategory < DECORCAT_DOLL || sCurDecorationCategory > DECORCAT_CUSHION) && sDecorationContext.isPlayerRoom == TRUE && tDecorationMenuCommand == DECOR_MENU_PLACE)
+        ColorMenuItemString(gStringVar1, TRUE);
+    else
+        ColorMenuItemString(gStringVar1, FALSE);
+
+    for (i = 0; i < sDecorationItemsMenu->numMenuItems - 1; i++)
+    {
+        CopyDecorationMenuItemName(sDecorationItemsMenu->names[i], gCurDecorationItems[i]);
+        sDecorationItemsMenu->items[i].name = sDecorationItemsMenu->names[i];
+        sDecorationItemsMenu->items[i].id = i;
+    }
+
+    StringCopy(sDecorationItemsMenu->names[i], gText_Cancel);
+    sDecorationItemsMenu->items[i].name = sDecorationItemsMenu->names[i];
+    sDecorationItemsMenu->items[i].id = LIST_CANCEL;
+    gMultiuseListMenuTemplate = sDecorationItemsListMenuTemplate;
+    gMultiuseListMenuTemplate.windowId = sDecorMenuWindowIds[WINDOW_DECORATION_CATEGORIES];
+    gMultiuseListMenuTemplate.totalItems = sDecorationItemsMenu->numMenuItems;
+    gMultiuseListMenuTemplate.items = sDecorationItemsMenu->items;
+    gMultiuseListMenuTemplate.maxShowed = sDecorationItemsMenu->maxShownItems;
+}
+
+static void CopyDecorationMenuItemName(u8 *dest, u16 decoration)
+{
+    StringCopy(dest, gStringVar1);
+    StringAppend(dest, gDecorations[decoration].name);
+}
+
+static void DecorationItemsMenu_OnCursorMove(s32 itemIndex, bool8 flag, struct ListMenu *menu)
+{
+    if (flag != TRUE)
+        PlaySE(SE_SELECT);
+
+    PrintDecorationItemDescription(itemIndex);
+}
+
+static void DecorationItemsMenu_PrintDecorationInUse(u8 windowId, u32 itemIndex, u8 y)
+{
+    if (itemIndex != LIST_CANCEL)
+    {
+        if (IsDecorationIndexInSecretBase(itemIndex + 1) == TRUE)
+            BlitMenuInfoIcon(windowId, MENU_INFO_ICON_BALL_RED, 92, y + 2);
+        else if (IsDecorationIndexInPlayersRoom(itemIndex + 1) == TRUE)
+            BlitMenuInfoIcon(windowId, MENU_INFO_ICON_BALL_BLUE, 92, y + 2);
+    }
+}
+
+static void AddDecorationItemsScrollIndicators(void)
+{
+    if (sDecorationItemsMenu->scrollIndicatorsTaskId == TASK_NONE)
+    {
+        sDecorationItemsMenu->scrollIndicatorsTaskId = AddScrollIndicatorArrowPairParameterized(
+            SCROLL_ARROW_UP,
+            0x3c,
+            0x0c,
+            0x94,
+            sDecorationItemsMenu->numMenuItems - sDecorationItemsMenu->maxShownItems,
+            0x6e,
+            0x6e,
+            &sDecorationsScrollOffset);
+    }
+}
+
+static void RemoveDecorationItemsScrollIndicators(void)
+{
+    if (sDecorationItemsMenu->scrollIndicatorsTaskId != TASK_NONE)
+    {
+        RemoveScrollIndicatorArrowPair(sDecorationItemsMenu->scrollIndicatorsTaskId);
+        sDecorationItemsMenu->scrollIndicatorsTaskId = TASK_NONE;
+    }
+}
+
+static void AddDecorationItemsWindow(u8 taskId)
+{
+    AddDecorationWindow(WINDOW_DECORATION_CATEGORIES);
+    InitDecorationItemsWindow(taskId);
+}
+
+static void InitDecorationItemsWindow(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    AddDecorationWindow(WINDOW_DECORATION_CATEGORY_ITEMS);
+    ShowDecorationCategorySummaryWindow(sCurDecorationCategory);
+    sDecorationItemsMenu = AllocZeroed(sizeof(*sDecorationItemsMenu));
+    sDecorationItemsMenu->scrollIndicatorsTaskId = TASK_NONE;
+    InitDecorationItemsMenuLimits();
+    InitDecorationItemsMenuScrollAndCursor();
+    InitDecorationItemsMenuScrollAndCursor2();
+    PrintDecorationItemMenuItems(taskId);
+    tMenuTaskId = ListMenuInit(&gMultiuseListMenuTemplate, sDecorationsScrollOffset, sDecorationsCursorPos);
+    AddDecorationItemsScrollIndicators();
+}
+
+static void ShowDecorationItemsWindow(u8 taskId)
+{
+    InitDecorationItemsWindow(taskId);
+    gTasks[taskId].func = HandleDecorationItemsMenuInput;
+}
+
+static void HandleDecorationItemsMenuInput(u8 taskId)
+{
+    s16 *data;
+    s32 input;
+
+    data = gTasks[taskId].data;
+    if (!gPaletteFade.active)
+    {
+        input = ListMenu_ProcessInput(tMenuTaskId);
+        ListMenuGetScrollAndRow(tMenuTaskId, &sDecorationsScrollOffset, &sDecorationsCursorPos);
+        switch (input)
+        {
+        case LIST_NOTHING_CHOSEN:
+            break;
+        case LIST_CANCEL:
+            PlaySE(SE_SELECT);
+            sSecretBasePC_SelectedDecorationActions[tDecorationMenuCommand][1](taskId);
+            break;
+        default:
+            PlaySE(SE_SELECT);
+            gCurDecorationIndex = input;
+            RemoveDecorationItemsScrollIndicators();
+            DestroyListMenuTask(tMenuTaskId, &sDecorationsScrollOffset, &sDecorationsCursorPos);
+            RemoveDecorationWindow(WINDOW_DECORATION_CATEGORIES);
+            RemoveDecorationItemsOtherWindows();
+            Free(sDecorationItemsMenu);
+            sSecretBasePC_SelectedDecorationActions[tDecorationMenuCommand][0](taskId);
+            break;
+        }
+    }
+}
+
+static void ShowDecorationCategorySummaryWindow(u8 category)
+{
+    PrintDecorationCategoryMenuItem(AddDecorationWindow(WINDOW_DECORATION_CATEGORY_SUMMARY), category, 0, 0, 0, 0);
+}
+
+static void PrintDecorationItemDescription(s32 itemIndex)
+{
+    u8 windowId;
+    const u8 *str;
+
+    windowId = sDecorMenuWindowIds[WINDOW_DECORATION_CATEGORY_ITEMS];
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    if ((u32)itemIndex >= sNumOwnedDecorationsInCurCategory)
+        str = gText_GoBackPrevMenu;
+    else
+        str = gDecorations[gCurDecorationItems[itemIndex]].description;
+
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, str, 0, 2, 0, 0);
+}
+
+static void RemoveDecorationItemsOtherWindows(void)
+{
+    RemoveDecorationWindow(WINDOW_DECORATION_CATEGORY_ITEMS);
+    RemoveDecorationWindow(WINDOW_DECORATION_CATEGORY_SUMMARY);
+}
+
+static bool8 IsDecorationIndexInSecretBase(u8 idx)
+{
+    u8 i;
+    for (i = 0; i < ARRAY_COUNT(sSecretBaseItemsIndicesBuffer); i++)
+    {
+        if (sSecretBaseItemsIndicesBuffer[i] == idx)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+static bool8 IsDecorationIndexInPlayersRoom(u8 idx)
+{
+    u8 i;
+    for (i = 0; i < ARRAY_COUNT(sPlayerRoomItemsIndicesBuffer); i++)
+    {
+        if (sPlayerRoomItemsIndicesBuffer[i] == idx)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+static void IdentifyOwnedDecorationsCurrentlyInUseInternal(u8 taskId)
+{
+    u16 i, j, k;
+    u16 count;
+
+    count = 0;
+    memset(sSecretBaseItemsIndicesBuffer, 0, sizeof(sSecretBaseItemsIndicesBuffer));
+    memset(sPlayerRoomItemsIndicesBuffer, 0, sizeof(sPlayerRoomItemsIndicesBuffer));
+
+    for (i = 0; i < ARRAY_COUNT(sSecretBaseItemsIndicesBuffer); i++)
+    {
+        if (gSaveBlock1Ptr->secretBases[0].decorations[i] != DECOR_NONE)
+        {
+            for (j = 0; j < gDecorationInventories[sCurDecorationCategory].size; j++)
+            {
+                if (gCurDecorationItems[j] == gSaveBlock1Ptr->secretBases[0].decorations[i])
+                {
+                    for (k = 0; k < count && sSecretBaseItemsIndicesBuffer[k] != j + 1; k++)
+                        ;
+
+                    if (k == count)
+                    {
+                        sSecretBaseItemsIndicesBuffer[count] = j + 1;
+                        count++;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    count = 0;
+    for (i = 0; i < ARRAY_COUNT(sPlayerRoomItemsIndicesBuffer); i++)
+    {
+        if (gSaveBlock1Ptr->playerRoomDecorations[i] != DECOR_NONE)
+        {
+            for (j = 0; j < gDecorationInventories[sCurDecorationCategory].size; j++)
+            {
+                if (gCurDecorationItems[j] == gSaveBlock1Ptr->playerRoomDecorations[i] && IsDecorationIndexInSecretBase(j + 1) != TRUE)
+                {
+                    for (k = 0; k < count && sPlayerRoomItemsIndicesBuffer[k] != j + 1; k++);
+                    if (k == count)
+                    {
+                        sPlayerRoomItemsIndicesBuffer[count] = j + 1;
+                        count++;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+static void IdentifyOwnedDecorationsCurrentlyInUse(u8 taskId)
+{
+    IdentifyOwnedDecorationsCurrentlyInUseInternal(taskId);
+}
+
+bool8 IsSelectedDecorInThePC(void)
+{
+    u16 i;
+    for (i = 0; i < ARRAY_COUNT(sSecretBaseItemsIndicesBuffer); i++)
+    {
+        if (sSecretBaseItemsIndicesBuffer[i] == sDecorationsScrollOffset + sDecorationsCursorPos + 1)
+            return FALSE;
+
+        if (i < ARRAY_COUNT(sPlayerRoomItemsIndicesBuffer)
+         && sPlayerRoomItemsIndicesBuffer[i] == sDecorationsScrollOffset + sDecorationsCursorPos + 1)
+        {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+
+static void Task_ShowDecorationItemsWindow(u8 taskId)
+{
+    AddDecorationWindow(WINDOW_DECORATION_CATEGORIES);
+    ShowDecorationItemsWindow(taskId);
+}
+
+static void DontTossDecoration(u8 taskId)
+{
+    ClearDialogWindowAndFrame(0, FALSE);
+    gTasks[taskId].func = Task_ShowDecorationItemsWindow;
+}
+
+static void ReturnToDecorationItemsAfterInvalidSelection(u8 taskId)
+{
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        ClearDialogWindowAndFrame(0, FALSE);
+        AddDecorationWindow(WINDOW_DECORATION_CATEGORIES);
+        ShowDecorationItemsWindow(taskId);
+    }
+}
+
+static void DecorationItemsMenuAction_Cancel(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    RemoveDecorationItemsScrollIndicators();
+    RemoveDecorationItemsOtherWindows();
+    DestroyListMenuTask(tMenuTaskId, NULL, NULL);
+    Free(sDecorationItemsMenu);
+    ReinitDecorationCategoriesWindow(taskId);
+}
+
+static void SetInitialPositions(u8 taskId)
+{
+    gTasks[taskId].tInitialX = gSaveBlock1Ptr->pos.x;
+    gTasks[taskId].tInitialY = gSaveBlock1Ptr->pos.y;
+    PlayerGetDestCoords(&gTasks[taskId].tCursorX, &gTasks[taskId].tCursorY);
+}
+
+static void WarpToInitialPosition(u8 taskId)
+{
+    DrawWholeMapView();
+    SetWarpDestination(gSaveBlock1Ptr->location.mapGroup, gSaveBlock1Ptr->location.mapNum, WARP_ID_NONE, gTasks[taskId].tInitialX, gTasks[taskId].tInitialY);
+    WarpIntoMap();
+}
+
+static u16 GetDecorationElevation(u8 decoration, u8 tileIndex)
+{
+    u16 elevation = ELEVATION_INVALID;
+    switch (decoration)
+    {
+    case DECOR_STAND:
+        elevation = sDecorationStandElevations[tileIndex] << MAPGRID_ELEVATION_SHIFT;
+        return elevation;
+    case DECOR_SLIDE:
+        elevation = sDecorationSlideElevation[tileIndex] << MAPGRID_ELEVATION_SHIFT;
+        return elevation;
+    default:
+        return elevation;
+    }
+}
+
+static void ShowDecorationOnMap_(u16 mapX, u16 mapY, u8 decWidth, u8 decHeight, u16 decoration)
+{
+    u16 i, j;
+    s16 x, y;
+    u16 attributes;
+    u16 impassableFlag;
+    u16 overlapsWall;
+    u16 elevation;
+
+    for (j = 0; j < decHeight; j++)
+    {
+        y = mapY - decHeight + 1 + j;
+        for (i = 0; i < decWidth; i++)
+        {
+            x = mapX + i;
+            attributes = GetMetatileAttributesById(NUM_TILES_IN_PRIMARY + gDecorations[decoration].tiles[j * decWidth + i]);
+            if (MetatileBehavior_IsSecretBaseImpassable(UNPACK_BEHAVIOR(attributes)) == TRUE
+             || (gDecorations[decoration].permission != DECORPERM_PASS_FLOOR && (attributes >> METATILE_ATTR_LAYER_SHIFT) != METATILE_LAYER_TYPE_NORMAL))
+                impassableFlag = MAPGRID_IMPASSABLE;
+            else
+                impassableFlag = 0;
+
+            // Choose the metatile that has the wall background instead of the floor if overlapping a wall.
+            if (gDecorations[decoration].permission != DECORPERM_NA_WALL && MetatileBehavior_IsSecretBaseNorthWall(MapGridGetMetatileBehaviorAt(x, y)) == TRUE)
+                overlapsWall = 1;
+            else
+                overlapsWall = 0;
+
+            elevation = GetDecorationElevation(gDecorations[decoration].id, j * decWidth + i);
+            if (elevation != ELEVATION_INVALID)
+                MapGridSetMetatileEntryAt(x, y, (gDecorations[decoration].tiles[j * decWidth + i] + (NUM_TILES_IN_PRIMARY | overlapsWall)) | impassableFlag | elevation);
+            else
+                MapGridSetMetatileIdAt(x, y, (gDecorations[decoration].tiles[j * decWidth + i] + (NUM_TILES_IN_PRIMARY | overlapsWall)) | impassableFlag);
+        }
+    }
+}
+
+void ShowDecorationOnMap(u16 mapX, u16 mapY, u16 decoration)
+{
+    switch (gDecorations[decoration].shape)
+    {
+    case DECORSHAPE_1x1:
+        ShowDecorationOnMap_(mapX, mapY, 1, 1, decoration);
+        break;
+    case DECORSHAPE_2x1:
+        ShowDecorationOnMap_(mapX, mapY, 2, 1, decoration);
+        break;
+    case DECORSHAPE_3x1: // unused
+        ShowDecorationOnMap_(mapX, mapY, 3, 1, decoration);
+        break;
+    case DECORSHAPE_4x2:
+        ShowDecorationOnMap_(mapX, mapY, 4, 2, decoration);
+        break;
+    case DECORSHAPE_2x2:
+        ShowDecorationOnMap_(mapX, mapY, 2, 2, decoration);
+        break;
+    case DECORSHAPE_1x2:
+        ShowDecorationOnMap_(mapX, mapY, 1, 2, decoration);
+        break;
+    case DECORSHAPE_1x3: // unused
+        ShowDecorationOnMap_(mapX, mapY, 1, 3, decoration);
+        break;
+    case DECORSHAPE_2x4:
+        ShowDecorationOnMap_(mapX, mapY, 2, 4, decoration);
+        break;
+    case DECORSHAPE_3x3:
+        ShowDecorationOnMap_(mapX, mapY, 3, 3, decoration);
+        break;
+    case DECORSHAPE_3x2:
+        ShowDecorationOnMap_(mapX, mapY, 3, 2, decoration);
+        break;
+    }
+}
+
+void SetDecoration(void)
+{
+    u8 i;
+    u8 j;
+
+    for (i = 0; i < NUM_DECORATION_FLAGS; i++)
+    {
+        if (FlagGet(FLAG_DECORATION_1 + i) == TRUE)
+        {
+            FlagClear(FLAG_DECORATION_1 + i);
+            for (j = 0; j < gMapHeader.events->objectEventCount; j++)
+            {
+                if (gMapHeader.events->objectEvents[j].flagId == FLAG_DECORATION_1 + i)
+                    break;
+            }
+
+            VarSet(
+                VAR_OBJ_GFX_ID_0 + (gMapHeader.events->objectEvents[j].graphicsId - OBJ_EVENT_GFX_VAR_0),
+                sPlaceDecorationGraphicsDataBuffer.decoration->tiles[0]);
+
+            gSpecialVar_0x8005 = gMapHeader.events->objectEvents[j].localId;
+            gSpecialVar_0x8006 = sCurDecorMapX;
+            gSpecialVar_0x8007 = sCurDecorMapY;
+            TrySpawnObjectEvent(gSpecialVar_0x8005, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup);
+            TryMoveObjectEventToMapCoords(gSpecialVar_0x8005, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup, gSpecialVar_0x8006, gSpecialVar_0x8007);
+            TryOverrideObjectEventTemplateCoords(gSpecialVar_0x8005, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup);
+            break;
+        }
+    }
+}
+
+static bool8 HasDecorationSpace(void)
+{
+    u16 i;
+    for (i = 0; i < sDecorationContext.size; i++)
+    {
+        if (sDecorationContext.items[i] == DECOR_NONE)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+static void DecorationItemsMenuAction_AttemptPlace(u8 taskId)
+{
+    if (sDecorationContext.isPlayerRoom == TRUE && sCurDecorationCategory != DECORCAT_DOLL && sCurDecorationCategory != DECORCAT_CUSHION)
+    {
+        StringExpandPlaceholders(gStringVar4, gText_CantPlaceInRoom);
+        DisplayItemMessageOnField(taskId, gStringVar4, ReturnToDecorationItemsAfterInvalidSelection);
+    }
+    else if (IsSelectedDecorInThePC() == TRUE)
+    {
+        if (HasDecorationSpace() == TRUE)
+        {
+            FadeScreen(FADE_TO_BLACK, 0);
+            gTasks[taskId].tState = 0;
+            gTasks[taskId].func = Task_PlaceDecoration;
+        }
+        else
+        {
+            ConvertIntToDecimalStringN(gStringVar1, sDecorationContext.size, STR_CONV_MODE_RIGHT_ALIGN, 2);
+            if (sDecorationContext.isPlayerRoom == FALSE)
+            {
+                StringExpandPlaceholders(gStringVar4, gText_NoMoreDecorations);
+            }
+            else
+            {
+                StringExpandPlaceholders(gStringVar4, gText_NoMoreDecorations2);
+            }
+            DisplayItemMessageOnField(taskId, gStringVar4, ReturnToDecorationItemsAfterInvalidSelection);
+        }
+    }
+    else
+    {
+        StringExpandPlaceholders(gStringVar4, gText_InUseAlready);
+        DisplayItemMessageOnField(taskId, gStringVar4, ReturnToDecorationItemsAfterInvalidSelection);
+    }
+}
+
+static void Task_PlaceDecoration(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+        case 0:
+            if (!gPaletteFade.active)
+            {
+                SetInitialPositions(taskId);
+                gTasks[taskId].tState = 1;
+            }
+            break;
+        case 1:
+            gPaletteFade.bufferTransferDisabled = TRUE;
+            ConfigureCameraObjectForPlacingDecoration(&sPlaceDecorationGraphicsDataBuffer, gCurDecorationItems[gCurDecorationIndex]);
+            SetUpDecorationShape(taskId);
+            SetUpPlacingDecorationPlayerAvatar(taskId, &sPlaceDecorationGraphicsDataBuffer);
+            FadeInFromBlack();
+            gPaletteFade.bufferTransferDisabled = FALSE;
+            gTasks[taskId].tState = 2;
+            break;
+        case 2:
+            if (IsWeatherNotFadingIn() == TRUE)
+            {
+                gTasks[taskId].tDecorationItemsMenuCommand = DECOR_ITEMS_MENU_PLACE;
+                ContinueDecorating(taskId);
+            }
+            break;
+    }
+}
+
+static void ConfigureCameraObjectForPlacingDecoration(struct PlaceDecorationGraphicsDataBuffer *data, u8 decor)
+{
+    sDecor_CameraSpriteObjectIdx1 = gSprites[gFieldCamera.spriteId].data[0];
+    gFieldCamera.spriteId = gpu_pal_decompress_alloc_tag_and_upload(data, decor);
+    gSprites[gFieldCamera.spriteId].oam.priority = 1;
+    gSprites[gFieldCamera.spriteId].callback = InitializePuttingAwayCursorSprite;
+    gSprites[gFieldCamera.spriteId].x = sDecorationMovementInfo[data->decoration->shape].cameraX;
+    gSprites[gFieldCamera.spriteId].y = sDecorationMovementInfo[data->decoration->shape].cameraY;
+}
+
+static void SetUpPlacingDecorationPlayerAvatar(u8 taskId, struct PlaceDecorationGraphicsDataBuffer *data)
+{
+    u8 x;
+
+    x = 16 * (u8)gTasks[taskId].tDecorWidth + sDecorationMovementInfo[data->decoration->shape].cameraX - 8 * ((u8)gTasks[taskId].tDecorWidth - 1);
+    if (data->decoration->shape == DECORSHAPE_3x1 || data->decoration->shape == DECORSHAPE_3x3 || data->decoration->shape == DECORSHAPE_3x2)
+        x -= 8;
+
+    if (gSaveBlock2Ptr->playerGender == MALE)
+        sDecor_CameraSpriteObjectIdx2 = CreateObjectGraphicsSprite(OBJ_EVENT_GFX_BRENDAN_DECORATING, SpriteCallbackDummy, x, 72, 0);
+    else
+        sDecor_CameraSpriteObjectIdx2 = CreateObjectGraphicsSprite(OBJ_EVENT_GFX_MAY_DECORATING, SpriteCallbackDummy, x, 72, 0);
+
+    gSprites[sDecor_CameraSpriteObjectIdx2].oam.priority = 1;
+    DestroySprite(&gSprites[sDecor_CameraSpriteObjectIdx1]);
+    sDecor_CameraSpriteObjectIdx1 = gFieldCamera.spriteId;
+}
+
+static void SetUpDecorationShape(u8 taskId)
+{
+    switch (gDecorations[gCurDecorationItems[gCurDecorationIndex]].shape)
+    {
+        case DECORSHAPE_1x1:
+            gTasks[taskId].tDecorWidth = 1;
+            gTasks[taskId].tDecorHeight = 1;
+            break;
+        case DECORSHAPE_2x1:
+            gTasks[taskId].tDecorWidth = 2;
+            gTasks[taskId].tDecorHeight = 1;
+            break;
+        case DECORSHAPE_3x1:
+            gTasks[taskId].tDecorWidth = 3;
+            gTasks[taskId].tDecorHeight = 1;
+            break;
+        case DECORSHAPE_4x2:
+            gTasks[taskId].tDecorWidth = 4;
+            gTasks[taskId].tDecorHeight = 2;
+            break;
+        case DECORSHAPE_2x2:
+            gTasks[taskId].tDecorWidth = 2;
+            gTasks[taskId].tDecorHeight = 2;
+            break;
+        case DECORSHAPE_1x2:
+            gTasks[taskId].tDecorWidth = 1;
+            gTasks[taskId].tDecorHeight = 2;
+            break;
+        case DECORSHAPE_1x3:
+            gTasks[taskId].tDecorWidth = 1;
+            gTasks[taskId].tDecorHeight = 3;
+            gTasks[taskId].tCursorY++;
+            break;
+        case DECORSHAPE_2x4:
+            gTasks[taskId].tDecorWidth = 2;
+            gTasks[taskId].tDecorHeight = 4;
+            break;
+        case DECORSHAPE_3x3:
+            gTasks[taskId].tDecorWidth = 3;
+            gTasks[taskId].tDecorHeight = 3;
+            break;
+        case DECORSHAPE_3x2:
+            gTasks[taskId].tDecorWidth = 3;
+            gTasks[taskId].tDecorHeight = 2;
+            break;
+    }
+}
+
+static void AttemptPlaceDecoration(u8 taskId)
+{
+    gTasks[taskId].tButton = 0;
+    gSprites[sDecor_CameraSpriteObjectIdx1].data[7] = 1;
+    gSprites[sDecor_CameraSpriteObjectIdx2].data[7] = 1;
+    ResetCursorMovement();
+    AttemptPlaceDecoration_(taskId);
+}
+
+static void AttemptCancelPlaceDecoration(u8 taskId)
+{
+    gTasks[taskId].tButton = 0;
+    gSprites[sDecor_CameraSpriteObjectIdx1].data[7] = 1;
+    gSprites[sDecor_CameraSpriteObjectIdx2].data[7] = 1;
+    ResetCursorMovement();
+    StringExpandPlaceholders(gStringVar4, gText_CancelDecorating);
+    DisplayItemMessageOnField(taskId, gStringVar4, CancelDecoratingPrompt);
+}
+
+static bool8 IsSecretBaseTrainerSpot(u8 behaviorAt, u16 layerType)
+{
+    if (!(MetatileBehavior_IsSecretBaseTrainerSpot(behaviorAt) == TRUE && layerType == METATILE_LAYER_TYPE_NORMAL))
+        return FALSE;
+    return TRUE;
+}
+
+// Can't place decoration where the player was standing when they interacted with the PC
+static bool8 IsntInitialPosition(u8 taskId, s16 x, s16 y, u16 layerType)
+{
+    if (x == gTasks[taskId].tInitialX + MAP_OFFSET
+     && y == gTasks[taskId].tInitialY + MAP_OFFSET
+     && layerType != METATILE_LAYER_TYPE_NORMAL)
+        return FALSE;
+    return TRUE;
+}
+
+static bool8 IsFloorOrBoardAndHole(u16 behaviorAt, const struct Decoration *decoration)
+{
+    if (MetatileBehavior_IsSecretBaseTrainerSpot(behaviorAt) != TRUE)
+    {
+        if (decoration->id == DECOR_SOLID_BOARD && MetatileBehavior_IsSecretBaseHole(behaviorAt) == TRUE)
+            return TRUE;
+
+        if (MetatileBehavior_IsNormal(behaviorAt))
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+#ifdef BUGFIX
+#define GetLayerType(tileId) UNPACK_LAYER_TYPE(GetMetatileAttributesById(tileId))
+#else
+// This incompletely extracts the layer type data. The result is that comparisons against any nonzero
+// value in the valid range always have the same result.
+// Because GF only compares against 0 (METATILE_LAYER_TYPE_NORMAL) there are no ill effects and it's possible this
+// is what they intended. We use the named constant for the comparisons, which implies you can use nonzero constants at
+// those locations (which you can't), so to avoid this trap and keep the better documentation this is included as a bug fix.
+#define GetLayerType(tileId) GetMetatileAttributesById(tileId) & METATILE_ATTR_LAYER_MASK
+#endif
+
+static bool8 CanPlaceDecoration(u8 taskId, const struct Decoration *decoration)
+{
+    u8 i;
+    u8 j;
+    u8 behaviorAt;
+    u16 layerType;
+    u8 mapY;
+    u8 mapX;
+    s16 curY;
+    s16 curX;
+    mapY = gTasks[taskId].tDecorHeight;
+    mapX = gTasks[taskId].tDecorWidth;
+
+    switch (decoration->permission)
+    {
+    case DECORPERM_SOLID_FLOOR:
+    case DECORPERM_PASS_FLOOR:
+        for (i = 0; i < mapY; i++)
+        {
+            curY = gTasks[taskId].tCursorY - i;
+            for (j = 0; j < mapX; j++)
+            {
+                curX = gTasks[taskId].tCursorX + j;
+                behaviorAt = MapGridGetMetatileBehaviorAt(curX, curY);
+                layerType = GetLayerType(NUM_TILES_IN_PRIMARY + decoration->tiles[(mapY - 1 - i) * mapX + j]);
+                if (!IsFloorOrBoardAndHole(behaviorAt, decoration))
+                    return FALSE;
+
+                if (!IsntInitialPosition(taskId, curX, curY, layerType))
+                    return FALSE;
+
+                behaviorAt = GetObjectEventIdByPosition(curX, curY, 0);
+                if (behaviorAt != 0 && behaviorAt != OBJECT_EVENTS_COUNT)
+                    return FALSE;
+            }
+        }
+        break;
+    case DECORPERM_BEHIND_FLOOR:
+        for (i = 0; i < mapY - 1; i++)
+        {
+            curY = gTasks[taskId].tCursorY - i;
+            for (j = 0; j < mapX; j++)
+            {
+                curX = gTasks[taskId].tCursorX + j;
+                behaviorAt = MapGridGetMetatileBehaviorAt(curX, curY);
+                layerType = GetLayerType(NUM_TILES_IN_PRIMARY + decoration->tiles[(mapY - 1 - i) * mapX + j]);
+                if (!MetatileBehavior_IsNormal(behaviorAt) && !IsSecretBaseTrainerSpot(behaviorAt, layerType))
+                    return FALSE;
+
+                if (!IsntInitialPosition(taskId, curX, curY, layerType))
+                    return FALSE;
+
+                if (GetObjectEventIdByPosition(curX, curY, 0) != OBJECT_EVENTS_COUNT)
+                    return FALSE;
+            }
+        }
+
+        curY = gTasks[taskId].tCursorY - mapY + 1;
+        for (j = 0; j < mapX; j++)
+        {
+            curX = gTasks[taskId].tCursorX + j;
+            behaviorAt = MapGridGetMetatileBehaviorAt(curX, curY);
+            layerType = GetLayerType(NUM_TILES_IN_PRIMARY + decoration->tiles[j]);
+            if (!MetatileBehavior_IsNormal(behaviorAt) && !MetatileBehavior_IsSecretBaseNorthWall(behaviorAt))
+                return FALSE;
+
+            if (!IsntInitialPosition(taskId, curX, curY, layerType))
+                return FALSE;
+
+            behaviorAt = GetObjectEventIdByPosition(curX, curY, 0);
+            if (behaviorAt != 0 && behaviorAt != OBJECT_EVENTS_COUNT)
+                return FALSE;
+        }
+        break;
+    case DECORPERM_NA_WALL:
+        for (i = 0; i < mapY; i++)
+        {
+            curY = gTasks[taskId].tCursorY - i;
+            for (j = 0; j < mapX; j++)
+            {
+                curX = gTasks[taskId].tCursorX + j;
+                if (!MetatileBehavior_IsSecretBaseNorthWall(MapGridGetMetatileBehaviorAt(curX, curY)))
+                    return FALSE;
+
+                if (MapGridGetMetatileIdAt(curX, curY + 1) == METATILE_SecretBase_SandOrnament_BrokenBase)
+                    return FALSE;
+            }
+        }
+        break;
+    case DECORPERM_SPRITE:
+        curY = gTasks[taskId].tCursorY;
+        for (j = 0; j < mapX; j++)
+        {
+            curX = gTasks[taskId].tCursorX + j;
+            behaviorAt = MapGridGetMetatileBehaviorAt(curX, curY);
+            if (decoration->shape == DECORSHAPE_1x2)
+            {
+                if (!MetatileBehavior_HoldsLargeDecoration(behaviorAt))
+                    return FALSE;
+            }
+            else if (!MetatileBehavior_HoldsSmallDecoration(behaviorAt))
+            {
+                if (!MetatileBehavior_HoldsLargeDecoration(behaviorAt))
+                    return FALSE;
+            }
+
+            if (GetObjectEventIdByPosition(curX, curY, 0) != OBJECT_EVENTS_COUNT)
+                return FALSE;
+        }
+        break;
+    }
+    return TRUE;
+}
+
+static void AttemptPlaceDecoration_(u8 taskId)
+{
+    if (CanPlaceDecoration(taskId, &gDecorations[gCurDecorationItems[gCurDecorationIndex]]) == TRUE)
+    {
+        StringExpandPlaceholders(gStringVar4, gText_PlaceItHere);
+        DisplayItemMessageOnField(taskId, gStringVar4, PlaceDecorationPrompt);
+    }
+    else
+    {
+        PlaySE(SE_FAILURE);
+        StringExpandPlaceholders(gStringVar4, gText_CantBePlacedHere);
+        DisplayItemMessageOnField(taskId, gStringVar4, CantPlaceDecorationPrompt);
+    }
+}
+
+static void PlaceDecorationPrompt(u8 taskId)
+{
+    DisplayYesNoMenuDefaultYes();
+    DoYesNoFuncWithChoice(taskId, &sPlaceDecorationYesNoFunctions);
+}
+
+static void PlaceDecoration(u8 taskId)
+{
+    ClearDialogWindowAndFrame(0, FALSE);
+    PlaceDecoration_(taskId);
+    if (gDecorations[gCurDecorationItems[gCurDecorationIndex]].permission != DECORPERM_SPRITE)
+    {
+        ShowDecorationOnMap(gTasks[taskId].tCursorX, gTasks[taskId].tCursorY, gCurDecorationItems[gCurDecorationIndex]);
+    }
+    else
+    {
+        sCurDecorMapX = gTasks[taskId].tCursorX - MAP_OFFSET;
+        sCurDecorMapY = gTasks[taskId].tCursorY - MAP_OFFSET;
+        ScriptContext_SetupScript(SecretBase_EventScript_SetDecoration);
+    }
+
+    gSprites[sDecor_CameraSpriteObjectIdx1].y += 2;
+    if (gMapHeader.regionMapSectionId == MAPSEC_SECRET_BASE)
+        TryPutSecretBaseVisitOnAir();
+
+    CancelDecorating_(taskId);
+}
+
+static void PlaceDecoration_(u8 taskId)
+{
+    u16 i;
+
+    for (i = 0; i < sDecorationContext.size; i++)
+    {
+        if (sDecorationContext.items[i] == DECOR_NONE)
+        {
+            sDecorationContext.items[i] = gCurDecorationItems[gCurDecorationIndex];
+            sDecorationContext.pos[i] = ((gTasks[taskId].tCursorX - MAP_OFFSET) << 4) + (gTasks[taskId].tCursorY - MAP_OFFSET);
+            break;
+        }
+    }
+
+    if (!sDecorationContext.isPlayerRoom)
+    {
+        for (i = 0; i < DECOR_MAX_SECRET_BASE; i++)
+        {
+            if (sSecretBaseItemsIndicesBuffer[i] == DECOR_NONE)
+            {
+                sSecretBaseItemsIndicesBuffer[i] = gCurDecorationIndex + 1;
+                break;
+            }
+        }
+    }
+    else
+    {
+        for (i = 0; i < DECOR_MAX_PLAYERS_HOUSE; i++)
+        {
+            if (sPlayerRoomItemsIndicesBuffer[i] == DECOR_NONE)
+            {
+                sPlayerRoomItemsIndicesBuffer[i] = gCurDecorationIndex + 1;
+                break;
+            }
+        }
+    }
+}
+
+static void CancelDecoratingPrompt(u8 taskId)
+{
+    DisplayYesNoMenuDefaultYes();
+    DoYesNoFuncWithChoice(taskId, &sCancelDecoratingYesNoFunctions);
+}
+
+static void CancelDecorating(u8 taskId)
+{
+    ClearDialogWindowAndFrame(0, FALSE);
+    CancelDecorating_(taskId);
+}
+
+static void CancelDecorating_(u8 taskId)
+{
+    FadeScreen(FADE_TO_BLACK, 0);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].func = c1_overworld_prev_quest;
+}
+
+static void c1_overworld_prev_quest(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        LockPlayerFieldControls();
+        if (!gPaletteFade.active)
+        {
+            WarpToInitialPosition(taskId);
+            gTasks[taskId].tState = 1;
+        }
+        break;
+    case 1:
+        FreePlayerSpritePalette();
+        FreeSpritePaletteByTag(PLACE_DECORATION_SELECTOR_TAG);
+        gFieldCallback = FieldCB_InitDecorationItemsWindow;
+        SetMainCallback2(CB2_ReturnToField);
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+static void Task_InitDecorationItemsWindow(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    switch (tState)
+    {
+    case 0:
+        HideSecretBaseDecorationSprites();
+        tState++;
+        break;
+    case 1:
+        ScriptContext_SetupScript(SecretBase_EventScript_InitDecorations);
+        tState++;
+        break;
+    case 2:
+        LockPlayerFieldControls();
+        tState++;
+        break;
+    case 3:
+        if (IsWeatherNotFadingIn() == TRUE)
+            gTasks[taskId].func = HandleDecorationItemsMenuInput;
+        break;
+    }
+}
+
+static void FieldCB_InitDecorationItemsWindow(void)
+{
+    u8 taskId;
+
+    LockPlayerFieldControls();
+    FadeInFromBlack();
+    taskId = CreateTask(Task_InitDecorationItemsWindow, 8);
+    AddDecorationItemsWindow(taskId);
+    gTasks[taskId].tState = 0;
+}
+
+static bool8 ApplyCursorMovement_IsInvalid(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (sDecorationLastDirectionMoved == DIR_SOUTH && tCursorY - tDecorHeight - 6 < 0)
+    {
+        tCursorY++;
+        return FALSE;
+    }
+
+    if (sDecorationLastDirectionMoved == DIR_NORTH && tCursorY - 7 >= gMapHeader.mapLayout->height)
+    {
+        tCursorY--;
+        return FALSE;
+    }
+
+    if (sDecorationLastDirectionMoved == DIR_WEST && tCursorX - 7 < 0)
+    {
+        tCursorX++;
+        return FALSE;
+    }
+
+    if (sDecorationLastDirectionMoved == DIR_EAST && tCursorX + tDecorWidth - 8 >= gMapHeader.mapLayout->width)
+    {
+        tCursorX--;
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+static bool8 IsHoldingDirection(void)
+{
+    u16 heldKeys = JOY_HELD(DPAD_ANY);
+    if (heldKeys != DPAD_UP && heldKeys != DPAD_DOWN && heldKeys != DPAD_LEFT && heldKeys != DPAD_RIGHT)
+        return FALSE;
+
+    return TRUE;
+}
+
+static void ResetCursorMovement(void)
+{
+    sDecorationLastDirectionMoved = 0;
+    gSprites[sDecor_CameraSpriteObjectIdx1].data[2] = 0;
+    gSprites[sDecor_CameraSpriteObjectIdx1].data[3] = 0;
+}
+
+static void Task_SelectLocation(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (!gSprites[sDecor_CameraSpriteObjectIdx1].data[4])
+    {
+        if (tButton == A_BUTTON)
+        {
+            sPlacePutAwayYesNoFunctions[tDecorationItemsMenuCommand].yesFunc(taskId);
+            return;
+        }
+
+        if (tButton == B_BUTTON)
+        {
+            sPlacePutAwayYesNoFunctions[tDecorationItemsMenuCommand].noFunc(taskId);
+            return;
+        }
+
+        if ((JOY_HELD(DPAD_ANY)) == DPAD_UP)
+        {
+            sDecorationLastDirectionMoved = DIR_SOUTH;
+            gSprites[sDecor_CameraSpriteObjectIdx1].data[2] =  0;
+            gSprites[sDecor_CameraSpriteObjectIdx1].data[3] = -2;
+            tCursorY--;
+        }
+
+        if ((JOY_HELD(DPAD_ANY)) == DPAD_DOWN)
+        {
+            sDecorationLastDirectionMoved = DIR_NORTH;
+            gSprites[sDecor_CameraSpriteObjectIdx1].data[2] =  0;
+            gSprites[sDecor_CameraSpriteObjectIdx1].data[3] =  2;
+            tCursorY++;
+        }
+
+        if ((JOY_HELD(DPAD_ANY)) == DPAD_LEFT)
+        {
+            sDecorationLastDirectionMoved = DIR_WEST;
+            gSprites[sDecor_CameraSpriteObjectIdx1].data[2] = -2;
+            gSprites[sDecor_CameraSpriteObjectIdx1].data[3] =  0;
+            tCursorX--;
+        }
+
+        if ((JOY_HELD(DPAD_ANY)) == DPAD_RIGHT)
+        {
+            sDecorationLastDirectionMoved = DIR_EAST;
+            gSprites[sDecor_CameraSpriteObjectIdx1].data[2] =  2;
+            gSprites[sDecor_CameraSpriteObjectIdx1].data[3] =  0;
+            tCursorX++;
+        }
+
+        if (!IsHoldingDirection() || !ApplyCursorMovement_IsInvalid(taskId))
+            ResetCursorMovement();
+    }
+
+    if (sDecorationLastDirectionMoved)
+    {
+        gSprites[sDecor_CameraSpriteObjectIdx1].data[4]++;
+        gSprites[sDecor_CameraSpriteObjectIdx1].data[4] &= 7;
+    }
+
+    if (!tButton)
+    {
+        if (JOY_NEW(A_BUTTON))
+            tButton = A_BUTTON;
+
+        if (JOY_NEW(B_BUTTON))
+            tButton = B_BUTTON;
+    }
+}
+
+static void ContinueDecorating(u8 taskId)
+{
+    ClearDialogWindowAndFrame(0, TRUE);
+    gSprites[sDecor_CameraSpriteObjectIdx1].data[7] = 0;
+    gTasks[taskId].tButton = 0;
+    gTasks[taskId].func = Task_SelectLocation;
+}
+
+static void CantPlaceDecorationPrompt(u8 taskId)
+{
+    if (JOY_NEW(A_BUTTON) || JOY_NEW(B_BUTTON))
+        ContinueDecorating(taskId);
+}
+
+static void ClearPlaceDecorationGraphicsDataBuffer(struct PlaceDecorationGraphicsDataBuffer *data)
+{
+    CpuFill16(0, data, sizeof(*data));
+}
+
+static void CopyPalette(u16 *dest, u16 pal)
+{
+    CpuFastCopy(&gTilesetPointer_SecretBase->palettes[pal], dest, PLTT_SIZE_4BPP);
+}
+
+static void CopyTile(u8 *dest, u16 tile)
+{
+    u8 ALIGNED(4) buffer[TILE_SIZE_4BPP];
+    u16 mode;
+    u16 i;
+
+    mode = tile >> 10;
+    if (tile != 0)
+        tile &= 0x03FF;
+
+    CpuFastCopy(&gTilesetPointer_SecretBase->tiles[tile * TILE_SIZE_4BPP / sizeof(u32)], buffer, TILE_SIZE_4BPP);
+    switch (mode)
+    {
+    case 0:
+        CpuFastCopy(buffer, dest, TILE_SIZE_4BPP);
+        break;
+    case BG_TILE_H_FLIP(0) >> 10:
+        for (i = 0; i < 8; i++)
+        {
+            dest[4 * i + 0] = (buffer[4 * (i + 1) - 1] >> 4) + ((buffer[4 * (i + 1) - 1] & 0x0F) << 4);
+            dest[4 * i + 1] = (buffer[4 * (i + 1) - 2] >> 4) + ((buffer[4 * (i + 1) - 2] & 0x0F) << 4);
+            dest[4 * i + 2] = (buffer[4 * (i + 1) - 3] >> 4) + ((buffer[4 * (i + 1) - 3] & 0x0F) << 4);
+            dest[4 * i + 3] = (buffer[4 * (i + 1) - 4] >> 4) + ((buffer[4 * (i + 1) - 4] & 0x0F) << 4);
+        }
+        break;
+    case BG_TILE_V_FLIP(0) >> 10:
+        for (i = 0; i < 8; i++)
+        {
+            dest[4 * i + 0] = buffer[4 * (7 - i) + 0];
+            dest[4 * i + 1] = buffer[4 * (7 - i) + 1];
+            dest[4 * i + 2] = buffer[4 * (7 - i) + 2];
+            dest[4 * i + 3] = buffer[4 * (7 - i) + 3];
+        }
+        break;
+    case BG_TILE_H_FLIP(BG_TILE_V_FLIP(0)) >> 10:
+        for (i = 0; i < 32; i++)
+        {
+            dest[i] = (buffer[31 - i] >> 4) + ((buffer[31 - i] & 0x0F) << 4);
+        }
+        break;
+    }
+}
+
+static void SetDecorSelectionBoxTiles(struct PlaceDecorationGraphicsDataBuffer *data)
+{
+    u16 i;
+    for (i = 0; i < 64; i++)
+        CopyTile(&data->image[i * TILE_SIZE_4BPP], data->tiles[i]);
+}
+
+static u16 GetMetatile(u16 tile)
+{
+    return gTilesetPointer_SecretBaseRedCave->metatiles[tile] & 0xFFF;
+}
+
+static void SetDecorSelectionMetatiles(struct PlaceDecorationGraphicsDataBuffer *data)
+{
+    u8 i;
+    u8 shape;
+
+    shape = data->decoration->shape;
+    for (i = 0; i < sDecorTilemaps[shape].size; i++)
+    {
+        data->tiles[sDecorTilemaps[shape].tiles[i]] = GetMetatile(data->decoration->tiles[sDecorTilemaps[shape].y[i]] * NUM_TILES_PER_METATILE + sDecorTilemaps[shape].x[i]);
+    }
+}
+
+static void SetDecorSelectionBoxOamAttributes(u8 decorShape)
+{
+    sDecorSelectorOam.y = 0;
+    sDecorSelectorOam.affineMode = ST_OAM_AFFINE_OFF;
+    sDecorSelectorOam.objMode = ST_OAM_OBJ_NORMAL;
+    sDecorSelectorOam.mosaic = FALSE;
+    sDecorSelectorOam.bpp = ST_OAM_4BPP;
+    sDecorSelectorOam.shape = sDecorationMovementInfo[decorShape].shape;
+    sDecorSelectorOam.x = 0;
+    sDecorSelectorOam.matrixNum = 0;
+    sDecorSelectorOam.size = sDecorationMovementInfo[decorShape].size;
+    sDecorSelectorOam.tileNum = 0;
+    sDecorSelectorOam.priority = 0;
+    sDecorSelectorOam.paletteNum = 0;
+}
+
+static void InitializePuttingAwayCursorSprite(struct Sprite *sprite)
+{
+    sprite->data[2] = 0;
+    sprite->data[3] = 0;
+    sprite->data[4] = 0;
+    sprite->data[5] = 0;
+    sprite->data[6] = 0;
+    sprite->data[7] = 0;
+    sprite->callback = InitializePuttingAwayCursorSprite2;
+}
+
+static void InitializePuttingAwayCursorSprite2(struct Sprite *sprite)
+{
+    if (sprite->data[7] == 0)
+    {
+        if (sprite->data[6] < 15)
+            sprite->invisible = 0;
+        else
+            sprite->invisible = 1;
+
+        sprite->data[6]++;
+        sprite->data[6] &= 0x1F;
+    }
+    else
+    {
+        sprite->invisible = FALSE;
+    }
+}
+
+static u8 gpu_pal_decompress_alloc_tag_and_upload(struct PlaceDecorationGraphicsDataBuffer *data, u8 decor)
+{
+    ClearPlaceDecorationGraphicsDataBuffer(data);
+    data->decoration = &gDecorations[decor];
+    if (data->decoration->permission == DECORPERM_SPRITE)
+        return CreateObjectGraphicsSprite(data->decoration->tiles[0], SpriteCallbackDummy, 0, 0, 1);
+
+    FreeSpritePaletteByTag(PLACE_DECORATION_SELECTOR_TAG);
+    SetDecorSelectionMetatiles(data);
+    SetDecorSelectionBoxOamAttributes(data->decoration->shape);
+    SetDecorSelectionBoxTiles(data);
+    CopyPalette(data->palette, gTilesetPointer_SecretBaseRedCave->metatiles[(data->decoration->tiles[0] * NUM_TILES_PER_METATILE) + 7] >> 12);
+    LoadSpritePalette(&sSpritePal_PlaceDecoration);
+    return CreateSprite(&sDecorationSelectorSpriteTemplate, 0, 0, 0);
+}
+
+static u8 AddDecorationIconObjectFromIconTable(u16 tilesTag, u16 paletteTag, u8 decor)
+{
+    struct SpriteSheet sheet;
+    struct CompressedSpritePalette palette;
+    struct SpriteTemplate *template;
+    u8 spriteId;
+
+    if (!AllocItemIconTemporaryBuffers())
+        return MAX_SPRITES;
+
+    LZDecompressWram(GetDecorationIconPicOrPalette(decor, 0), gItemIconDecompressionBuffer);
+    CopyItemIconPicTo4x4Buffer(gItemIconDecompressionBuffer, gItemIcon4x4Buffer);
+    sheet.data = gItemIcon4x4Buffer;
+    sheet.size = 0x200;
+    sheet.tag = tilesTag;
+    LoadSpriteSheet(&sheet);
+    palette.data = GetDecorationIconPicOrPalette(decor, 1);
+    palette.tag = paletteTag;
+    LoadCompressedSpritePalette(&palette);
+    template = Alloc(sizeof(struct SpriteTemplate));
+    *template = gItemIconSpriteTemplate;
+    template->tileTag = tilesTag;
+    template->paletteTag = paletteTag;
+    spriteId = CreateSprite(template, 0, 0, 0);
+    FreeItemIconTemporaryBuffers();
+    Free(template);
+    return spriteId;
+}
+
+static const u32 *GetDecorationIconPicOrPalette(u16 decor, u8 mode)
+{
+    if (decor > NUM_DECORATIONS)
+        decor = DECOR_NONE;
+
+    return gDecorIconTable[decor][mode];
+}
+
+static u8 AddDecorationIconObjectFromObjectEvent(u16 tilesTag, u16 paletteTag, u8 decor)
+{
+    u8 spriteId;
+    struct SpriteSheet sheet;
+    struct SpritePalette palette;
+    struct SpriteTemplate *template;
+
+    ClearPlaceDecorationGraphicsDataBuffer(&sPlaceDecorationGraphicsDataBuffer);
+    sPlaceDecorationGraphicsDataBuffer.decoration = &gDecorations[decor];
+    if (sPlaceDecorationGraphicsDataBuffer.decoration->permission != DECORPERM_SPRITE)
+    {
+        SetDecorSelectionMetatiles(&sPlaceDecorationGraphicsDataBuffer);
+        SetDecorSelectionBoxOamAttributes(sPlaceDecorationGraphicsDataBuffer.decoration->shape);
+        SetDecorSelectionBoxTiles(&sPlaceDecorationGraphicsDataBuffer);
+        CopyPalette(sPlaceDecorationGraphicsDataBuffer.palette, gTilesetPointer_SecretBaseRedCave->metatiles[(sPlaceDecorationGraphicsDataBuffer.decoration->tiles[0] * NUM_TILES_PER_METATILE) + 7] >> 12);
+        sheet.data = sPlaceDecorationGraphicsDataBuffer.image;
+        sheet.size = sDecorShapeSizes[sPlaceDecorationGraphicsDataBuffer.decoration->shape] * TILE_SIZE_4BPP;
+        sheet.tag = tilesTag;
+        LoadSpriteSheet(&sheet);
+        palette.data = sPlaceDecorationGraphicsDataBuffer.palette;
+        palette.tag = paletteTag;
+        LoadSpritePalette(&palette);
+        template = Alloc(sizeof(struct SpriteTemplate));
+        *template = sDecorWhilePlacingSpriteTemplate;
+        template->tileTag = tilesTag;
+        template->paletteTag = paletteTag;
+        spriteId = CreateSprite(template, 0, 0, 0);
+        Free(template);
+    }
+    else
+    {
+        spriteId = CreateObjectGraphicsSprite(sPlaceDecorationGraphicsDataBuffer.decoration->tiles[0], SpriteCallbackDummy, 0, 0, 1);
+    }
+    return spriteId;
+}
+
+u8 AddDecorationIconObject(u8 decor, s16 x, s16 y, u8 priority, u16 tilesTag, u16 paletteTag)
+{
+    u8 spriteId;
+
+    if (decor > NUM_DECORATIONS)
+    {
+        spriteId = AddDecorationIconObjectFromIconTable(tilesTag, paletteTag, DECOR_NONE);
+        if (spriteId == MAX_SPRITES)
+            return MAX_SPRITES;
+
+        gSprites[spriteId].x2 = x + 4;
+        gSprites[spriteId].y2 = y + 4;
+    }
+    else if (gDecorIconTable[decor][0] == NULL)
+    {
+        spriteId = AddDecorationIconObjectFromObjectEvent(tilesTag, paletteTag, decor);
+        if (spriteId == MAX_SPRITES)
+            return MAX_SPRITES;
+
+        gSprites[spriteId].x2 = x;
+        if (decor == DECOR_SILVER_SHIELD || decor == DECOR_GOLD_SHIELD)
+            gSprites[spriteId].y2 = y - 4;
+        else
+            gSprites[spriteId].y2 = y;
+    }
+    else
+    {
+        spriteId = AddDecorationIconObjectFromIconTable(tilesTag, paletteTag, decor);
+        if (spriteId == MAX_SPRITES)
+            return MAX_SPRITES;
+
+        gSprites[spriteId].x2 = x + 4;
+        gSprites[spriteId].y2 = y + 4;
+    }
+
+    gSprites[spriteId].oam.priority = priority;
+    return spriteId;
+}
+
+static void ClearDecorationContextIndex(u8 idx)
+{
+    sDecorationContext.items[idx] = DECOR_NONE;
+    sDecorationContext.pos[idx] = 0;
+}
+
+// Input
+// gSpecialVar_0x8004: Current iteration.
+//
+// Output
+// gSpecialVar_Result: TRUE if all iterations complete.
+// gSpecialVar_0x8005: flagId of decoration (if any).
+// gSpecialVar_0x8006: localId of decoration object event (if any).
+void PutAwayDecorationIteration(void)
+{
+    u16 i;
+
+    gSpecialVar_0x8005 = 0;
+    gSpecialVar_Result = FALSE;
+    if (gSpecialVar_0x8004 == sCurDecorSelectedInRearrangement)
+    {
+        gSpecialVar_Result = TRUE;
+    }
+    else if (gDecorations[sDecorationContext.items[sDecorRearrangementDataBuffer[gSpecialVar_0x8004].idx]].permission == DECORPERM_SPRITE)
+    {
+        gSpecialVar_0x8005 = sDecorRearrangementDataBuffer[gSpecialVar_0x8004].flagId;
+        ClearDecorationContextIndex(sDecorRearrangementDataBuffer[gSpecialVar_0x8004].idx);
+        for (i = 0; i < gMapHeader.events->objectEventCount; i++)
+        {
+            if (gMapHeader.events->objectEvents[i].flagId == gSpecialVar_0x8005)
+            {
+                gSpecialVar_0x8006 = gMapHeader.events->objectEvents[i].localId;
+                break;
+            }
+        }
+    }
+}
+
+// Unused
+void GetObjectEventLocalIdByFlag(void)
+{
+    u8 i;
+
+    for (i = 0; i < gMapHeader.events->objectEventCount; i++)
+    {
+        if (gMapHeader.events->objectEvents[i].flagId == gSpecialVar_0x8004)
+        {
+            gSpecialVar_0x8005 = gMapHeader.events->objectEvents[i].localId;
+            break;
+        }
+    }
+}
+
+static void ClearRearrangementNonSprites(void)
+{
+    u8 i;
+    u8 y;
+    u8 x;
+    int posX;
+    int posY;
+    u8 perm;
+
+    for (i = 0; i < sCurDecorSelectedInRearrangement; i++)
+    {
+        perm = gDecorations[sDecorationContext.items[sDecorRearrangementDataBuffer[i].idx]].permission;
+        posX = sDecorationContext.pos[sDecorRearrangementDataBuffer[i].idx] >> 4;
+        posY = sDecorationContext.pos[sDecorRearrangementDataBuffer[i].idx] & 0x0F;
+        if (perm != DECORPERM_SPRITE)
+        {
+            for (y = 0; y < sDecorRearrangementDataBuffer[i].height; y++)
+            {
+                for (x = 0; x < sDecorRearrangementDataBuffer[i].width; x++)
+                {
+                    MapGridSetMetatileEntryAt(posX + MAP_OFFSET + x, posY + MAP_OFFSET - y, gMapHeader.mapLayout->map[posX + x + gMapHeader.mapLayout->width * (posY - y)] | 0x3000);
+                }
+            }
+
+            ClearDecorationContextIndex(sDecorRearrangementDataBuffer[i].idx);
+        }
+    }
+}
+
+static void Task_PutAwayDecoration(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        ClearRearrangementNonSprites();
+        gTasks[taskId].tState = 1;
+        break;
+    case 1:
+        if (!gPaletteFade.active)
+        {
+            DrawWholeMapView();
+            ScriptContext_SetupScript(SecretBase_EventScript_PutAwayDecoration);
+            ClearDialogWindowAndFrame(0, TRUE);
+            gTasks[taskId].tState = 2;
+        }
+        break;
+    case 2:
+        LockPlayerFieldControls();
+        IdentifyOwnedDecorationsCurrentlyInUseInternal(taskId);
+        FadeInFromBlack();
+        gTasks[taskId].tState = 3;
+        break;
+    case 3:
+        if (IsWeatherNotFadingIn() == TRUE)
+        {
+            StringExpandPlaceholders(gStringVar4, gText_DecorationReturnedToPC);
+            DisplayItemMessageOnField(taskId, gStringVar4, ContinuePuttingAwayDecorationsPrompt);
+            if (gMapHeader.regionMapSectionId == MAPSEC_SECRET_BASE)
+                TryPutSecretBaseVisitOnAir();
+        }
+        break;
+    }
+}
+
+static bool8 HasDecorationsInUse(u8 taskId)
+{
+    u16 i;
+    for (i = 0; i < sDecorationContext.size; i++)
+    {
+        if (sDecorationContext.items[i] != DECOR_NONE)
+            return TRUE;
+    }
+
+    return FALSE;
+}
+
+static void SetUpPuttingAwayDecorationPlayerAvatar(void)
+{
+    GetPlayerFacingDirection();
+    sDecor_CameraSpriteObjectIdx1 = gSprites[gFieldCamera.spriteId].data[0];
+    LoadPlayerSpritePalette();
+    gFieldCamera.spriteId = CreateSprite(&sPuttingAwayCursorSpriteTemplate, 120, 80, 0);
+    if (gSaveBlock2Ptr->playerGender == MALE)
+        sDecor_CameraSpriteObjectIdx2 = CreateObjectGraphicsSprite(OBJ_EVENT_GFX_BRENDAN_DECORATING, SpriteCallbackDummy, 136, 72, 0);
+    else
+        sDecor_CameraSpriteObjectIdx2 = CreateObjectGraphicsSprite(OBJ_EVENT_GFX_MAY_DECORATING, SpriteCallbackDummy, 136, 72, 0);
+
+    gSprites[sDecor_CameraSpriteObjectIdx2].oam.priority = 1;
+    DestroySprite(&gSprites[sDecor_CameraSpriteObjectIdx1]);
+    sDecor_CameraSpriteObjectIdx1 = gFieldCamera.spriteId;
+    gSprites[sDecor_CameraSpriteObjectIdx1].oam.priority = 1;
+}
+
+static void Task_ContinuePuttingAwayDecorations(u8 taskId)
+{
+    s16 *data;
+
+    data = gTasks[taskId].data;
+    switch (tState)
+    {
+    case 0:
+        if (!gPaletteFade.active)
+        {
+            SetInitialPositions(taskId);
+            tState = 1;
+            tDecorHeight = 1;
+            tDecorWidth = 1;
+        }
+        break;
+    case 1:
+        SetUpPuttingAwayDecorationPlayerAvatar();
+        FadeInFromBlack();
+        tState = 2;
+        break;
+    case 2:
+        if (IsWeatherNotFadingIn() == TRUE)
+        {
+            tDecorationItemsMenuCommand = DECOR_ITEMS_MENU_PUT_AWAY;
+            ContinuePuttingAwayDecorations(taskId);
+        }
+        break;
+    }
+}
+
+static void ContinuePuttingAwayDecorations(u8 taskId)
+{
+    ClearDialogWindowAndFrame(0, TRUE);
+    gSprites[sDecor_CameraSpriteObjectIdx1].data[7] = 0;
+    gSprites[sDecor_CameraSpriteObjectIdx1].invisible = FALSE;
+    gSprites[sDecor_CameraSpriteObjectIdx1].callback = InitializeCameraSprite1;
+    gSprites[sDecor_CameraSpriteObjectIdx2].x = 136;
+    gSprites[sDecor_CameraSpriteObjectIdx2].y = 72;
+    gTasks[taskId].tButton = 0;
+    gTasks[taskId].func = Task_SelectLocation;
+}
+
+static void AttemptPutAwayDecoration(u8 taskId)
+{
+    gTasks[taskId].tButton = 0;
+    ResetCursorMovement();
+    AttemptPutAwayDecoration_(taskId);
+}
+
+static void AttemptCancelPutAwayDecoration(u8 taskId)
+{
+    gTasks[taskId].tButton = 0;
+    ResetCursorMovement();
+    gSprites[sDecor_CameraSpriteObjectIdx1].invisible = FALSE;
+    gSprites[sDecor_CameraSpriteObjectIdx1].callback = SpriteCallbackDummy;
+    StringExpandPlaceholders(gStringVar4, gText_StopPuttingAwayDecorations);
+    DisplayItemMessageOnField(taskId, gStringVar4, StopPuttingAwayDecorationsPrompt);
+}
+
+static void AttemptPutAwayDecoration_(u8 taskId)
+{
+    s16 *data;
+    u8 behavior;
+
+    AttemptMarkDecorUnderCursorForRemoval(taskId);
+    if (sCurDecorSelectedInRearrangement != 0)
+    {
+        StringExpandPlaceholders(gStringVar4, gText_ReturnDecorationToPC);
+        DisplayItemMessageOnField(taskId, gStringVar4, ReturnDecorationPrompt);
+    }
+    else
+    {
+        data = gTasks[taskId].data;
+        behavior = MapGridGetMetatileBehaviorAt(tCursorX, tCursorY);
+        if (MetatileBehavior_IsSecretBasePC(behavior) == TRUE || MetatileBehavior_IsPlayerRoomPCOn(behavior) == TRUE)
+        {
+            gSprites[sDecor_CameraSpriteObjectIdx1].invisible = FALSE;
+            gSprites[sDecor_CameraSpriteObjectIdx1].callback = SpriteCallbackDummy;
+            StringExpandPlaceholders(gStringVar4, gText_StopPuttingAwayDecorations);
+            DisplayItemMessageOnField(taskId, gStringVar4, StopPuttingAwayDecorationsPrompt);
+        }
+        else
+        {
+            StringExpandPlaceholders(gStringVar4, gText_NoDecorationHere);
+            DisplayItemMessageOnField(taskId, gStringVar4, ContinuePuttingAwayDecorationsPrompt);
+        }
+    }
+}
+
+static void ContinuePuttingAwayDecorationsPrompt(u8 taskId)
+{
+    if (JOY_NEW(A_BUTTON) || JOY_NEW(B_BUTTON))
+        ContinuePuttingAwayDecorations(taskId);
+}
+
+static void SetDecorRearrangementShape(u8 decor, struct DecorRearrangementDataBuffer *data)
+{
+    if (gDecorations[decor].shape == DECORSHAPE_1x1)
+    {
+        data->width = 1;
+        data->height = 1;
+    }
+    else if (gDecorations[decor].shape == DECORSHAPE_2x1)
+    {
+        data->width = 2;
+        data->height = 1;
+    }
+    else if (gDecorations[decor].shape == DECORSHAPE_3x1)
+    {
+        data->width = 3;
+        data->height = 1;
+    }
+    else if (gDecorations[decor].shape == DECORSHAPE_4x2)
+    {
+        data->width = 4;
+        data->height = 2;
+    }
+    else if (gDecorations[decor].shape == DECORSHAPE_2x2)
+    {
+        data->width = 2;
+        data->height = 2;
+    }
+    else if (gDecorations[decor].shape == DECORSHAPE_1x2)
+    {
+        data->width = 1;
+        data->height = 2;
+    }
+    else if (gDecorations[decor].shape == DECORSHAPE_1x3)
+    {
+        data->width = 1;
+        data->height = 3;
+    }
+    else if (gDecorations[decor].shape == DECORSHAPE_2x4)
+    {
+        data->width = 2;
+        data->height = 4;
+    }
+    else if (gDecorations[decor].shape == DECORSHAPE_3x3)
+    {
+        data->width = 3;
+        data->height = 3;
+    }
+    else if (gDecorations[decor].shape == DECORSHAPE_3x2)
+    {
+        data->width = 3;
+        data->height = 2;
+    }
+}
+
+static void SetCameraSpritePosition(u8 x, u8 y)
+{
+    gSprites[sDecor_CameraSpriteObjectIdx1].invisible = TRUE;
+    gSprites[sDecor_CameraSpriteObjectIdx1].callback = SpriteCallbackDummy;
+    gSprites[sDecor_CameraSpriteObjectIdx2].x = x * 16 + 136;
+    gSprites[sDecor_CameraSpriteObjectIdx2].y = y * 16 + 72;
+}
+
+static bool8 DecorationIsUnderCursor(u8 taskId, u8 idx, struct DecorRearrangementDataBuffer *data)
+{
+    u8 x;
+    u8 y;
+    u8 xOff;
+    u8 yOff;
+    u8 ht;
+
+    x = gTasks[taskId].tCursorX - MAP_OFFSET;
+    y = gTasks[taskId].tCursorY - MAP_OFFSET;
+    xOff = sDecorationContext.pos[idx] >> 4;
+    yOff = sDecorationContext.pos[idx] & 0x0F;
+    ht = data->height;
+    if (sDecorationContext.items[idx] == DECOR_SAND_ORNAMENT && MapGridGetMetatileIdAt(xOff + MAP_OFFSET, yOff + MAP_OFFSET) == METATILE_SecretBase_SandOrnament_BrokenBase)
+        ht--;
+
+    if (x >= xOff && x < xOff + data->width && y > yOff - ht && y <= yOff)
+    {
+        SetCameraSpritePosition(data->width - (x - xOff + 1), yOff - y);
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+static void SetDecorRearrangementFlagIdIfFlagUnset(void)
+{
+    u8 xOff;
+    u8 yOff;
+    u16 i;
+
+    xOff = sDecorationContext.pos[sDecorRearrangementDataBuffer[sCurDecorSelectedInRearrangement].idx] >> 4;
+    yOff = sDecorationContext.pos[sDecorRearrangementDataBuffer[sCurDecorSelectedInRearrangement].idx] & 0x0F;
+    for (i = 0; i < OBJECT_EVENT_TEMPLATES_COUNT; i++)
+    {
+        if (gSaveBlock1Ptr->objectEventTemplates[i].x == xOff && gSaveBlock1Ptr->objectEventTemplates[i].y == yOff && !FlagGet(gSaveBlock1Ptr->objectEventTemplates[i].flagId))
+        {
+            sDecorRearrangementDataBuffer[sCurDecorSelectedInRearrangement].flagId = gSaveBlock1Ptr->objectEventTemplates[i].flagId;
+            break;
+        }
+    }
+}
+
+static bool8 AttemptMarkSpriteDecorUnderCursorForRemoval(u8 taskId)
+{
+    u16 i;
+
+    for (i = 0; i < sDecorationContext.size; i++)
+    {
+        if (sDecorationContext.items[i] != DECOR_NONE)
+        {
+            if (gDecorations[sDecorationContext.items[i]].permission == DECORPERM_SPRITE)
+            {
+                SetDecorRearrangementShape(sDecorationContext.items[i], sDecorRearrangementDataBuffer);
+                if (DecorationIsUnderCursor(taskId, i, sDecorRearrangementDataBuffer) == TRUE)
+                {
+                    sDecorRearrangementDataBuffer->idx = i;
+                    SetDecorRearrangementFlagIdIfFlagUnset();
+                    sCurDecorSelectedInRearrangement = 1;
+                    return TRUE;
+                }
+            }
+        }
+    }
+    return FALSE;
+}
+
+static void MarkSpriteDecorsInBoundsForRemoval(u8 left, u8 top, u8 right, u8 bottom)
+{
+    u8 i;
+    u8 xOff;
+    u8 yOff;
+    u8 decor;
+
+    for (i = 0; i < sDecorationContext.size; i++)
+    {
+        decor = sDecorationContext.items[i];
+        xOff = sDecorationContext.pos[i] >> 4;
+        yOff = sDecorationContext.pos[i] & 0x0F;
+        if (decor != DECOR_NONE && gDecorations[decor].permission == DECORPERM_SPRITE && left <= xOff && top <= yOff && right >= xOff && bottom >= yOff)
+        {
+            sDecorRearrangementDataBuffer[sCurDecorSelectedInRearrangement].idx = i;
+            SetDecorRearrangementFlagIdIfFlagUnset();
+            sCurDecorSelectedInRearrangement++;
+        }
+    }
+}
+
+static void AttemptMarkDecorUnderCursorForRemoval(u8 taskId)
+{
+    u8 i;
+    u8 xOff;
+    u8 yOff;
+    u8 var1;
+    u32 var2;
+
+    sCurDecorSelectedInRearrangement = 0;
+    if (AttemptMarkSpriteDecorUnderCursorForRemoval(taskId) != TRUE)
+    {
+        // Not a sprite.
+        for (i = 0; i < sDecorationContext.size; i++)
+        {
+            var1 = sDecorationContext.items[i];
+            if (var1 != DECOR_NONE)
+            {
+                SetDecorRearrangementShape(var1, &sDecorRearrangementDataBuffer[0]);
+                if (DecorationIsUnderCursor(taskId, i, &sDecorRearrangementDataBuffer[0]) == TRUE)
+                {
+                    sDecorRearrangementDataBuffer[0].idx = i;
+                    sCurDecorSelectedInRearrangement++;
+                    break;
+                }
+            }
+        }
+        if (sCurDecorSelectedInRearrangement != 0)
+        {
+            xOff = sDecorationContext.pos[sDecorRearrangementDataBuffer[0].idx] >> 4;
+            yOff = sDecorationContext.pos[sDecorRearrangementDataBuffer[0].idx] & 0x0F;
+            var1 = yOff - sDecorRearrangementDataBuffer[0].height + 1;
+            var2 = sDecorRearrangementDataBuffer[0].width + xOff - 1;
+
+            // Remove any dolls/cushions on this decoration.
+            MarkSpriteDecorsInBoundsForRemoval(xOff, var1, var2, yOff);
+        }
+    }
+}
+
+static void ReturnDecorationPrompt(u8 taskId)
+{
+    DisplayYesNoMenuDefaultYes();
+    DoYesNoFuncWithChoice(taskId, &sReturnDecorationYesNoFunctions);
+}
+
+static void PutAwayDecoration(u8 taskId)
+{
+    FadeScreen(FADE_TO_BLACK, 0);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].func = Task_PutAwayDecoration;
+}
+
+static void StopPuttingAwayDecorationsPrompt(u8 taskId)
+{
+    DisplayYesNoMenuDefaultYes();
+    DoYesNoFuncWithChoice(taskId, &sStopPuttingAwayDecorationsYesNoFunctions);
+}
+
+static void StopPuttingAwayDecorations(u8 taskId)
+{
+    ClearDialogWindowAndFrame(0, FALSE);
+    StopPuttingAwayDecorations_(taskId);
+}
+
+static void StopPuttingAwayDecorations_(u8 taskId)
+{
+    FadeScreen(FADE_TO_BLACK, 0);
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].func = Task_StopPuttingAwayDecorations;
+}
+
+static void Task_StopPuttingAwayDecorations(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        if (!gPaletteFade.active)
+        {
+            WarpToInitialPosition(taskId);
+            gTasks[taskId].tState = 1;
+        }
+        break;
+    case 1:
+        FreePlayerSpritePalette();
+        gFieldCallback = FieldCB_StopPuttingAwayDecorations;
+        SetMainCallback2(CB2_ReturnToField);
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+static void Task_ReinitializeDecorationMenuHandler(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    switch (tState)
+    {
+    case 0:
+        HideSecretBaseDecorationSprites();
+        tState++;
+        break;
+    case 1:
+        ScriptContext_SetupScript(SecretBase_EventScript_InitDecorations);
+        tState++;
+        break;
+    case 2:
+        LockPlayerFieldControls();
+        tState++;
+        break;
+    case 3:
+        if (IsWeatherNotFadingIn() == TRUE)
+            gTasks[taskId].func = HandleDecorationActionsMenuInput;
+        break;
+    }
+}
+
+static void FieldCB_StopPuttingAwayDecorations(void)
+{
+    u8 taskId;
+
+    FadeInFromBlack();
+    DrawDialogueFrame(0, TRUE);
+    InitDecorationActionsWindow();
+    taskId = CreateTask(Task_ReinitializeDecorationMenuHandler, 8);
+    gTasks[taskId].tState = 0;
+}
+
+static void InitializeCameraSprite1(struct Sprite *sprite)
+{
+    sprite->data[0]++;
+    sprite->data[0] &= 0x1F;
+    if (sprite->data[0] > 15)
+        sprite->invisible = TRUE;
+    else
+        sprite->invisible = FALSE;
+}
+
+static void LoadPlayerSpritePalette(void)
+{
+    if (gSaveBlock2Ptr->playerGender == MALE)
+        LoadSpritePalette(&sSpritePal_PuttingAwayCursorBrendan);
+    else
+        LoadSpritePalette(&sSpritePal_PuttingAwayCursorMay);
+}
+
+static void FreePlayerSpritePalette(void)
+{
+    FreeSpritePaletteByTag(PLACE_DECORATION_PLAYER_TAG);
+}
+
+static void DecorationItemsMenuAction_AttemptToss(u8 taskId)
+{
+    if (IsSelectedDecorInThePC() == TRUE)
+    {
+        StringCopy(gStringVar1, gDecorations[gCurDecorationItems[gCurDecorationIndex]].name);
+        StringExpandPlaceholders(gStringVar4, gText_DecorationWillBeDiscarded);
+        DisplayItemMessageOnField(taskId, gStringVar4, TossDecorationPrompt);
+    }
+    else
+    {
+        StringExpandPlaceholders(gStringVar4, gText_CantThrowAwayInUse);
+        DisplayItemMessageOnField(taskId, gStringVar4, ReturnToDecorationItemsAfterInvalidSelection);
+    }
+}
+
+static void TossDecorationPrompt(u8 taskId)
+{
+    DisplayYesNoMenuDefaultYes();
+    DoYesNoFuncWithChoice(taskId, &sTossDecorationYesNoFunctions);
+}
+
+static void TossDecoration(u8 taskId)
+{
+    gCurDecorationItems[gCurDecorationIndex] = DECOR_NONE;
+    sNumOwnedDecorationsInCurCategory = GetNumOwnedDecorationsInCategory(sCurDecorationCategory);
+    CondenseDecorationsInCategory(sCurDecorationCategory);
+    IdentifyOwnedDecorationsCurrentlyInUseInternal(taskId);
+    StringExpandPlaceholders(gStringVar4, gText_DecorationThrownAway);
+    DisplayItemMessageOnField(taskId, gStringVar4, ReturnToDecorationItemsAfterInvalidSelection);
 }
