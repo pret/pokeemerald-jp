@@ -1,15 +1,15 @@
 #include "global.h"
 #include "hall_of_fame.h"
 #include "main.h"
-#include "overworld.h"
 #include "palette.h"
+#include "overworld.h"
 #include "script.h"
 #include "script_menu.h"
 #include "task.h"
 #include "constants/rgb.h"
 
 static void ReshowPCMenuAfterHallOfFamePC(void);
-static void Task_WaitForPaletteFade(u8 taskId);
+static void Task_WaitForPaletteFade(u8);
 
 void AccessHallOfFamePC(void)
 {

@@ -10506,7 +10506,7 @@ src/hof_pc.c
 08137c98 AccessHallOfFamePC AccessHallOfFamePC
 08137cac ReturnFromHallOfFamePC ReturnFromHallOfFamePC
 08137ccc ReshowPCMenuAfterHallOfFamePC ReshowPCMenuAfterHallOfFamePC
-08137d04 Task_WaitForPaletteFade DestroyBlendPalettesGraduallyTask
+08137d04 Task_WaitForPaletteFade Task_WaitForPaletteFade
 src/field_specials.c
 08137d24 Special_ShowDiploma Special_ShowDiploma
 08137d38 Special_ViewWallClock Special_ViewWallClock
