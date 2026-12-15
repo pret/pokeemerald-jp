@@ -1,7 +1,15 @@
 #ifndef GUARD_BERRY_FIX_PROGRAM_H
 #define GUARD_BERRY_FIX_PROGRAM_H
 
+enum {
+    SCENE_ENSURE_CONNECT,
+    SCENE_TURN_OFF_POWER,
+    SCENE_TRANSMITTING,
+    SCENE_FOLLOW_INSTRUCT,
+    SCENE_TRANSMIT_FAILED,
+    SCENE_BEGIN
+};
 void CB2_InitBerryFixProgram(void);
-void LoadBerryFixGraphics(u32 idx);
+void LoadBerryFixGraphics(u32 scene);
 
 #endif // GUARD_BERRY_FIX_PROGRAM_H

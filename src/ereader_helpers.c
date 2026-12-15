@@ -22,7 +22,8 @@
 // Save data using TryWriteSpecialSaveSector is allowed to exceed SECTOR_DATA_SIZE (up to the counter field)
 STATIC_ASSERT(sizeof(struct TrainerHillChallenge) <= SECTOR_COUNTER_OFFSET, TrainerHillChallengeFreeSpace);
 
-// Link-time capacity checks only. No save data is emitted to ROM.
+// Produce a link error if 'TrainerHillChallenge' is larger than the
+// space allotted for it in the flash.
 __attribute__((section(".pseudo.trainer_hill_challenge"))) const struct TrainerHillChallenge _trainerHillChallenge = {0};
 
 struct SendRecvMgr
@@ -60,8 +61,7 @@ static u16 sSavedRCnt;
 STATIC_ASSERT(sizeof(struct TrainerHillTrainer) == 324, EReaderTrainerJpSize);
 STATIC_ASSERT(sizeof(struct BattleTowerPokemon) == 44, EReaderPokemonJpSize);
 
-static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[NUM_TRAINER_HILL_FLOORS] =
-{
+static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[] = {
     [0] = {
         .name = __("マキエ$$$$$"),
         .facilityClass = FACILITY_CLASS_HEX_MANIAC,
@@ -384,9 +384,9 @@ static const struct TrainerHillTrainer sTrainerHillTrainerTemplates_JP[NUM_TRAIN
     },
 };
 
-static const u8 sEReaderToolFileName[] = "cereader_tool.c";
-static const u8 sEReaderTrainerHillDummyAssert[] = "ttdata->dummy == 0\0";
-static const u8 sEReaderTrainerHillIdAssert[] = "ttdata->id == 0";
+static const char sEReaderToolFileName[] = "cereader_tool.c";
+static const char sEReaderTrainerHillDummyAssert[] = "ttdata->dummy == 0\0";
+static const char sEReaderTrainerHillIdAssert[] = "ttdata->id == 0";
 
 static u8 GetTrainerHillUnkVal(void)
 {
@@ -442,8 +442,6 @@ static bool32 ValidateTrainerHillChecksum(struct EReaderTrainerHillSet *hillSet)
     return TRUE;
 }
 
-// JP 0x081D2FC8: JP e-reader trainer data flattens the floor-map fields, so
-// copy the map bytes explicitly rather than using the US nested-map assignment.
 static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet, struct TrainerHillChallenge *challenge)
 {
     int i;
@@ -463,9 +461,7 @@ static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet
         if (!(i & 1))
         {
             challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainerNum1 = hillSet->trainers[i].trainerNum;
-            memcpy(&challenge->floors[i / HILL_TRAINERS_PER_FLOOR].map,
-                   hillSet->trainers[i].mapMetatileData,
-                   sizeof(struct TrainerHillFloorMap));
+            challenge->floors[i / HILL_TRAINERS_PER_FLOOR].map = hillSet->trainers[i].map;
             challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainers[0] = hillSet->trainers[i].trainer;
         }
         else
@@ -476,7 +472,9 @@ static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet
     }
 
     if (i & 1)
+    {
         challenge->floors[i / HILL_TRAINERS_PER_FLOOR].trainers[1] = sTrainerHillTrainerTemplates_JP[i / HILL_TRAINERS_PER_FLOOR];
+    }
 
     challenge->checksum = CalcByteArraySum((u8 *)challenge->floors, NUM_TRAINER_HILL_FLOORS * sizeof(struct TrainerHillFloor));
     if (TryWriteSpecialSaveSector(SECTOR_ID_TRAINER_HILL, (u8 *)challenge) != SAVE_STATUS_OK)
@@ -853,10 +851,9 @@ void EReaderHelper_SerialCallback(void)
     }
 }
 
-// JP 0x081D37BC: JP enables the SIOCNT SI bit directly.
 static void EnableSio(void)
 {
-    REG_SIOCNT |= 0x80;
+    REG_SIOCNT |= SIO_ENABLE;
 }
 
 static void DisableTm3(void)

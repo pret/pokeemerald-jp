@@ -34,15 +34,10 @@ enum {
 struct EReaderTrainerHillTrainer
 {
     u8 trainerNum;
-    u8 pad[3];
     struct TrainerHillTrainer trainer;
-    u8 mapMetatileData[HILL_FLOOR_WIDTH * HILL_FLOOR_HEIGHT_MAIN];
-    u16 mapCollisionData[HILL_FLOOR_WIDTH];
-    u8 mapTrainerCoords[HILL_TRAINERS_PER_FLOOR];
-    u8 mapTrainerDirections;
-    u8 mapTrainerRanges;
+    struct TrainerHillFloorMap map;
     u32 checksum;
-}; // size = 0x270 (JP e-reader layout: checksum at 0x26C, no trainerCoords)
+}; // size = 0x270 (JP e-reader layout: checksum at 0x26C)
 
 struct EReaderTrainerHillSet
 {
@@ -56,6 +51,7 @@ struct EReaderTrainerHillSet
 
 bool8 ValidateTrainerHillData(struct EReaderTrainerHillSet *hillSet);
 bool32 TryWriteTrainerHill(struct EReaderTrainerHillSet *hillSet);
+bool32 TryReadTrainerHill(struct EReaderTrainerHillSet *hillSet);
 bool32 ReadTrainerHillAndValidate(void);
 int EReaderHandleTransfer(u8 mode, size_t size, const void *data, void *recvBuffer);
 void EReaderHelper_Timer3Callback(void);

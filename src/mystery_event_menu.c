@@ -30,25 +30,13 @@ static void PrintMysteryMenuText(u8 windowId, const u8 *text, u8 x, u8 y, s32 sp
 
 static EWRAM_DATA u8 sUnused = 0; // set but unused
 
-const u8 gText_LinkStandby2[] = _(
-    "つうしん　たいき　ちゅう　です\n"
-    "⋯⋯Bボタンで　キャンセル　します");
-const u8 gText_PressAToLoadEvent[] = _(
-    "Aボタンで　できごとを　よみこみます\n"
-    "⋯⋯Bボタンで　キャンセル　します");
+const u8 gText_LinkStandby2[] = _("つうしん　たいき　ちゅう　です\n⋯⋯Bボタンで　キャンセル　します");
+const u8 gText_PressAToLoadEvent[] = _("Aボタンで　できごとを　よみこみます\n⋯⋯Bボタンで　キャンセル　します");
 const u8 gText_LoadingEvent[] = _("できごとを　よみこみちゅう！！");
-const u8 gText_DontRemoveCableTurnOff[] = _(
-    "つうしんケーブルを　ぬかないで　ください\n"
-    "でんげんを　きらないで　ください");
-const u8 gText_EventSafelyLoaded[] = _(
-    "できごとの　よみこみが\n"
-    "せいじょうに　しゅうりょう　しました");
-const u8 gText_MysteryEventIncorrectDevice[] = _(
-    "せつぞく　できない　ききの　ようです\n"
-    "ただしい　ききと　やりなおしてください");
-const u8 gText_LoadErrorEndingSession[] = _(
-    "エラーがはっせいしました\n"
-    "しゅうりょうします");
+const u8 gText_DontRemoveCableTurnOff[] = _("つうしんケーブルを　ぬかないで　ください\nでんげんを　きらないで　ください");
+const u8 gText_EventSafelyLoaded[] = _("できごとの　よみこみが\nせいじょうに　しゅうりょう　しました");
+const u8 gText_MysteryEventIncorrectDevice[] = _("せつぞく　できない　ききの　ようです\nただしい　ききと　やりなおしてください");
+const u8 gText_LoadErrorEndingSession[] = _("エラーがはっせいしました\nしゅうりょうします");
 const u8 gText_MysteryEventPressA[] = _("Aボタンを　おしてください");
 const u8 gText_MysteryEventConnected[] = _("つながりました");
 const u8 gText_MysteryEventDataReceived[] = _("データを　じゅしんしました");

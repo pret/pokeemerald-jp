@@ -73,7 +73,7 @@ static const struct BgTemplate sBGTemplates[] = {
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0x000,
+        .baseTile = 0x000
     }, {
         .bg = 1,
         .charBaseIndex = 0,
@@ -81,7 +81,7 @@ static const struct BgTemplate sBGTemplates[] = {
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 1,
-        .baseTile = 0x000,
+        .baseTile = 0x000
     }, {
         .bg = 2,
         .charBaseIndex = 0,
@@ -89,7 +89,7 @@ static const struct BgTemplate sBGTemplates[] = {
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 2,
-        .baseTile = 0x000,
+        .baseTile = 0x000
     }, {
         .bg = 3,
         .charBaseIndex = 0,
@@ -97,37 +97,39 @@ static const struct BgTemplate sBGTemplates[] = {
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 3,
-        .baseTile = 0x000,
-    },
+        .baseTile = 0x000
+    }
 };
 
 static const struct WindowTemplate sMainWindows[] = {
-    {
+    [WIN_HEADER] = {
         .bg = 0,
         .tilemapLeft = 0,
         .tilemapTop = 0,
-        .width = 30,
+        .width = DISPLAY_TILE_WIDTH,
         .height = 2,
         .paletteNum = 12,
-        .baseBlock = 0x0013,
-    }, {
+        .baseBlock = 0x0013
+    },
+    [WIN_MSG] = {
         .bg = 0,
         .tilemapLeft = 1,
         .tilemapTop = 15,
         .width = 28,
         .height = 4,
         .paletteNum = 12,
-        .baseBlock = 0x004F,
-    }, {
+        .baseBlock = 0x004f
+    },
+    [WIN_UNK] = {
         .bg = 0,
         .tilemapLeft = 0,
         .tilemapTop = 15,
-        .width = 30,
+        .width = DISPLAY_TILE_WIDTH,
         .height = 5,
         .paletteNum = 13,
-        .baseBlock = 0x004F,
+        .baseBlock = 0x004f
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct WindowTemplate sWindowTemplate_YesNoMsg_Wide = {
@@ -137,7 +139,7 @@ static const struct WindowTemplate sWindowTemplate_YesNoMsg_Wide = {
     .width = 28,
     .height = 4,
     .paletteNum = 12,
-    .baseBlock = 0x00E5,
+    .baseBlock = 0x00e5
 };
 
 static const struct WindowTemplate sWindowTemplate_YesNoMsg = {
@@ -147,7 +149,7 @@ static const struct WindowTemplate sWindowTemplate_YesNoMsg = {
     .width = 20,
     .height = 4,
     .paletteNum = 12,
-    .baseBlock = 0x00E5,
+    .baseBlock = 0x00e5
 };
 
 static const struct WindowTemplate sWindowTemplate_GiftSelect = {
@@ -157,7 +159,7 @@ static const struct WindowTemplate sWindowTemplate_GiftSelect = {
     .width = 19,
     .height = 4,
     .paletteNum = 12,
-    .baseBlock = 0x00E5,
+    .baseBlock = 0x00e5
 };
 
 static const struct WindowTemplate sWindowTemplate_ThreeOptions = {
@@ -167,7 +169,7 @@ static const struct WindowTemplate sWindowTemplate_ThreeOptions = {
     .width = 14,
     .height = 6,
     .paletteNum = 12,
-    .baseBlock = 0x0155,
+    .baseBlock = 0x0155
 };
 
 static const struct WindowTemplate sWindowTemplate_YesNoBox = {
@@ -177,7 +179,7 @@ static const struct WindowTemplate sWindowTemplate_YesNoBox = {
     .width = 5,
     .height = 4,
     .paletteNum = 12,
-    .baseBlock = 0x0155,
+    .baseBlock = 0x0155
 };
 
 static const struct WindowTemplate sWindowTemplate_GiftSelect_3Options = {
@@ -187,7 +189,7 @@ static const struct WindowTemplate sWindowTemplate_GiftSelect_3Options = {
     .width = 6,
     .height = 8,
     .paletteNum = 12,
-    .baseBlock = 0x0155,
+    .baseBlock = 0x0155
 };
 
 static const struct WindowTemplate sWindowTemplate_GiftSelect_2Options = {
@@ -197,7 +199,7 @@ static const struct WindowTemplate sWindowTemplate_GiftSelect_2Options = {
     .width = 6,
     .height = 6,
     .paletteNum = 12,
-    .baseBlock = 0x0155,
+    .baseBlock = 0x0155
 };
 
 static const struct WindowTemplate sWindowTemplate_GiftSelect_1Option = {
@@ -207,7 +209,7 @@ static const struct WindowTemplate sWindowTemplate_GiftSelect_1Option = {
     .width = 6,
     .height = 4,
     .paletteNum = 12,
-    .baseBlock = 0x0155,
+    .baseBlock = 0x0155
 };
 
 ALIGNED(4) const u8 gText_WonderCards[] = _("ふしぎなカード");
@@ -223,13 +225,13 @@ ALIGNED(4) const u8 gText_Exit3[] = _("やめる");
 static const struct ListMenuItem sListMenuItems_CardsOrNews[] = {
     { gText_WonderCards, 0 },
     { gText_WonderNews, 1 },
-    { gText_Exit3, LIST_CANCEL },
+    { gText_Exit3,        LIST_CANCEL }
 };
 
 static const struct ListMenuItem sListMenuItems_WirelessOrFriend[] = {
     { gText_WirelessCommunication, 0 },
     { gText_Friend2, 1 },
-    { gText_Exit3, LIST_CANCEL },
+    { gText_Exit3,                  LIST_CANCEL }
 };
 
 static const struct ListMenuTemplate sListMenuTemplate_ThreeOptions = {
@@ -238,7 +240,7 @@ static const struct ListMenuTemplate sListMenuTemplate_ThreeOptions = {
     .itemPrintFunc = NULL,
     .totalItems = 3,
     .maxShowed = 3,
-    .windowId = 0,
+    .windowId = 0, // Overwritten by DoMysteryGiftListMenu
     .header_X = 0,
     .item_X = 11,
     .cursor_X = 1,
@@ -250,7 +252,7 @@ static const struct ListMenuTemplate sListMenuTemplate_ThreeOptions = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 ALIGNED(4) const u8 gText_Receive[] = _("よみこむ");
@@ -263,24 +265,24 @@ static const struct ListMenuItem sListMenuItems_ReceiveSendToss[] = {
     { gText_Receive, 0 },
     { gText_Send, 1 },
     { gText_Toss, 2 },
-    { gText_Exit3, LIST_CANCEL },
+    { gText_Exit3,    LIST_CANCEL }
 };
 
 static const struct ListMenuItem sListMenuItems_ReceiveToss[] = {
     { gText_Receive, 0 },
     { gText_Toss, 2 },
-    { gText_Exit3, LIST_CANCEL },
+    { gText_Exit3,    LIST_CANCEL }
 };
 
 static const struct ListMenuItem sListMenuItems_ReceiveSend[] = {
     { gText_Receive, 0 },
     { gText_Send, 1 },
-    { gText_Exit3, LIST_CANCEL },
+    { gText_Exit3,    LIST_CANCEL }
 };
 
 static const struct ListMenuItem sListMenuItems_Receive[] = {
     { gText_Receive, 0 },
-    { gText_Exit3, LIST_CANCEL },
+    { gText_Exit3,    LIST_CANCEL }
 };
 
 static const struct ListMenuTemplate sListMenu_ReceiveSendToss = {
@@ -289,7 +291,7 @@ static const struct ListMenuTemplate sListMenu_ReceiveSendToss = {
     .itemPrintFunc = NULL,
     .totalItems = 4,
     .maxShowed = 4,
-    .windowId = 0,
+    .windowId = 0, // Overwritten by DoMysteryGiftListMenu
     .header_X = 0,
     .item_X = 10,
     .cursor_X = 1,
@@ -301,7 +303,7 @@ static const struct ListMenuTemplate sListMenu_ReceiveSendToss = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 static const struct ListMenuTemplate sListMenu_ReceiveToss = {
@@ -310,7 +312,7 @@ static const struct ListMenuTemplate sListMenu_ReceiveToss = {
     .itemPrintFunc = NULL,
     .totalItems = 3,
     .maxShowed = 3,
-    .windowId = 0,
+    .windowId = 0, // Overwritten by DoMysteryGiftListMenu
     .header_X = 0,
     .item_X = 10,
     .cursor_X = 1,
@@ -322,7 +324,7 @@ static const struct ListMenuTemplate sListMenu_ReceiveToss = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 static const struct ListMenuTemplate sListMenu_ReceiveSend = {
@@ -331,7 +333,7 @@ static const struct ListMenuTemplate sListMenu_ReceiveSend = {
     .itemPrintFunc = NULL,
     .totalItems = 3,
     .maxShowed = 3,
-    .windowId = 0,
+    .windowId = 0, // Overwritten by DoMysteryGiftListMenu
     .header_X = 0,
     .item_X = 10,
     .cursor_X = 1,
@@ -343,7 +345,7 @@ static const struct ListMenuTemplate sListMenu_ReceiveSend = {
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
 static const struct ListMenuTemplate sListMenu_Receive = {
@@ -352,7 +354,7 @@ static const struct ListMenuTemplate sListMenu_Receive = {
     .itemPrintFunc = NULL,
     .totalItems = 2,
     .maxShowed = 2,
-    .windowId = 0,
+    .windowId = 0, // Overwritten by DoMysteryGiftListMenu
     .header_X = 0,
     .item_X = 10,
     .cursor_X = 1,
@@ -364,21 +366,12 @@ static const struct ListMenuTemplate sListMenu_Receive = {
     .itemVerticalPadding = 1,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
     .fontId = FONT_NORMAL,
-    .cursorKind = CURSOR_BLACK_ARROW,
+    .cursorKind = CURSOR_BLACK_ARROW
 };
 
-ALIGNED(4) const u8 gText_VarietyOfEventsImportedWireless[] = _(
-    "ワイヤレスで　いろいろな　できごとを\n"
-    "よみこみます");
-
-ALIGNED(4) const u8 gText_WonderCardsInPossession[] = _(
-    "もっている　ふしぎなカードを\n"
-    "みることが　できます");
-
-ALIGNED(4) const u8 gText_ReadNewsThatArrived[] = _(
-    "おくられてきた　ニュースを\n"
-    "みることが　できます");
-
+ALIGNED(4) const u8 gText_VarietyOfEventsImportedWireless[] = _("ワイヤレスで　いろいろな　できごとを\nよみこみます");
+ALIGNED(4) const u8 gText_WonderCardsInPossession[] = _("もっている　ふしぎなカードを\nみることが　できます");
+ALIGNED(4) const u8 gText_ReadNewsThatArrived[] = _("おくられてきた　ニュースを\nみることが　できます");
 ALIGNED(4) const u8 gText_ReturnToTitle[] = _("タイトルに　もどります");
 
 static const u8 *const sUnusedMenuTexts[] = {
@@ -388,23 +381,10 @@ static const u8 *const sUnusedMenuTexts[] = {
     gText_ReturnToTitle,
 };
 
-ALIGNED(4) const u8 gText_DontHaveCardNewOneInput[] = _(
-    "ふしぎなカードを　もっていないので\n"
-    "あたらしく　カードを　よみこみます");
-
-ALIGNED(4) const u8 gText_DontHaveNewsNewOneInput[] = _(
-    "ふしぎなニュースを　もっていないので\n"
-    "あたらしく　ニュースを　よみこみます");
-
-ALIGNED(4) const u8 gText_WhereShouldCardBeAccessed[] = _(
-    "どちらから　ふしぎなカードを\n"
-    "よみこみ　ますか？");
-
-ALIGNED(4) const u8 gText_WhereShouldNewsBeAccessed[] = _(
-    "どちらから　ふしぎなニュースを\n"
-    "よみこみ　ますか？$　　つうしん　たいき　ちゅう　です\n"
-    ",,,Bボタンで　キャンセル　します");
-
+ALIGNED(4) const u8 gText_DontHaveCardNewOneInput[] = _("ふしぎなカードを　もっていないので\nあたらしく　カードを　よみこみます");
+ALIGNED(4) const u8 gText_DontHaveNewsNewOneInput[] = _("ふしぎなニュースを　もっていないので\nあたらしく　ニュースを　よみこみます");
+ALIGNED(4) const u8 gText_WhereShouldCardBeAccessed[] = _("どちらから　ふしぎなカードを\nよみこみ　ますか？");
+ALIGNED(4) const u8 gText_WhereShouldNewsBeAccessed[] = _("どちらから　ふしぎなニュースを\nよみこみ　ますか？$　　つうしん　たいき　ちゅう　です\n,,,Bボタンで　キャンセル　します");
 ALIGNED(4) const u8 gText_Communicating[] = _("つうしん　しています,,,");
 
 ALIGNED(4) const u8 gText_CommunicationCompleted[] = _("つうしんが　しゅうりょう　しました");
@@ -412,137 +392,41 @@ ALIGNED(4) const u8 gText_CommunicationCompleted[] = _("つうしんが　しゅ
 ALIGNED(4) const u8 gText_CommunicationError[] = _("つうしんに　しっぱい　しました");
 
 ALIGNED(4) const u8 gText_CommunicationCanceled[] = _("つうしんを　キャンセル　しました");
-
-ALIGNED(4) const u8 gText_ThrowAwayWonderCard[] = _(
-    "いまの　ふしぎなカードを　すてて\n"
-    "あたらしい　カードを　よみこみますか？");
-
-ALIGNED(4) const u8 gText_HaventReceivedCardsGift[] = _(
-    "まだ　カードの　おくりものを　もらって\n"
-    "ませんが　ほんとうに　よみこみますか？");
-
-ALIGNED(4) const u8 gText_WonderCardReceivedFrom[] = _(
-    "{STR_VAR_1}から　ふしぎなカードが\n"
-    "おくられて　きました！");
-
-ALIGNED(4) const u8 gText_WonderNewsReceivedFrom[] = _(
-    "{STR_VAR_1}から　ニュースが\n"
-    "おくられて　きました！");
-
-ALIGNED(4) const u8 gText_WonderCardReceived[] = _(
-    "あたらしい　ふしぎなカードが\n"
-    "おくられて　きました！");
-
-ALIGNED(4) const u8 gText_WonderNewsReceived[] = _(
-    "あたらしい　ニュースが\n"
-    "おくられて　きました！");
-
-ALIGNED(4) const u8 gText_NewStampReceived[] = _(
-    "あたらしい　スタンプが\n"
-    "おくられて　きました！");
-
-ALIGNED(4) const u8 gText_NewTrainerReceived[] = _(
-    "あたらしい　トレーナーが\n"
-    "おくられて　きました！");
-
-ALIGNED(4) const u8 gText_AlreadyHadCard[] = _(
-    "おなじ　ふしぎなカードを\n"
-    "すでに　もっています");
-
-ALIGNED(4) const u8 gText_AlreadyHadNews[] = _(
-    "おなじ　ニュースを\n"
-    "すでに　もっています");
-
-ALIGNED(4) const u8 gText_AlreadyHadStamp[] = _(
-    "おなじ　スタンプを\n"
-    "すでに　もっています");
-
-ALIGNED(4) const u8 gText_NoMoreRoomForStamps[] = _(
-    "スタンプが　いっぱい　なので\n"
-    "もう　おせません！");
-
-ALIGNED(4) const u8 gText_RecordUploadedViaWireless[] = _(
-    "じぶんの　きろくを\n"
-    "ジョイスポットに　よみこませ　ました！");
-
-ALIGNED(4) const u8 gText_CantAcceptCardFromTrainer[] = _(
-    "この　あいて　からは　ふしぎなカードを\n"
-    "うけとれません！");
-
-ALIGNED(4) const u8 gText_CantAcceptNewsFromTrainer[] = _(
-    "この　あいて　からは　ニュースを\n"
-    "うけとれません！");
-
-ALIGNED(4) const u8 gText_NothingSentOver[] = _(
-    "なにも　おくられて\n"
-    "きません　でした");
-
+ALIGNED(4) const u8 gText_ThrowAwayWonderCard[] = _("いまの　ふしぎなカードを　すてて\nあたらしい　カードを　よみこみますか？");
+ALIGNED(4) const u8 gText_HaventReceivedCardsGift[] = _("まだ　カードの　おくりものを　もらって\nませんが　ほんとうに　よみこみますか？");
+ALIGNED(4) const u8 gText_WonderCardReceivedFrom[] = _("{STR_VAR_1}から　ふしぎなカードが\nおくられて　きました！");
+ALIGNED(4) const u8 gText_WonderNewsReceivedFrom[] = _("{STR_VAR_1}から　ニュースが\nおくられて　きました！");
+ALIGNED(4) const u8 gText_WonderCardReceived[] = _("あたらしい　ふしぎなカードが\nおくられて　きました！");
+ALIGNED(4) const u8 gText_WonderNewsReceived[] = _("あたらしい　ニュースが\nおくられて　きました！");
+ALIGNED(4) const u8 gText_NewStampReceived[] = _("あたらしい　スタンプが\nおくられて　きました！");
+ALIGNED(4) const u8 gText_NewTrainerReceived[] = _("あたらしい　トレーナーが\nおくられて　きました！");
+ALIGNED(4) const u8 gText_AlreadyHadCard[] = _("おなじ　ふしぎなカードを\nすでに　もっています");
+ALIGNED(4) const u8 gText_AlreadyHadNews[] = _("おなじ　ニュースを\nすでに　もっています");
+ALIGNED(4) const u8 gText_AlreadyHadStamp[] = _("おなじ　スタンプを\nすでに　もっています");
+ALIGNED(4) const u8 gText_NoMoreRoomForStamps[] = _("スタンプが　いっぱい　なので\nもう　おせません！");
+ALIGNED(4) const u8 gText_RecordUploadedViaWireless[] = _("じぶんの　きろくを\nジョイスポットに　よみこませ　ました！");
+ALIGNED(4) const u8 gText_CantAcceptCardFromTrainer[] = _("この　あいて　からは　ふしぎなカードを\nうけとれません！");
+ALIGNED(4) const u8 gText_CantAcceptNewsFromTrainer[] = _("この　あいて　からは　ニュースを\nうけとれません！");
+ALIGNED(4) const u8 gText_NothingSentOver[] = _("なにも　おくられて\nきません　でした");
 ALIGNED(4) const u8 gText_WhatToDoWithCards[] = _("カードを　どうしますか？");
 
 ALIGNED(4) const u8 gText_WhatToDoWithNews[] = _("ニュースを　どうしますか？");
-
-ALIGNED(4) const u8 gText_SendingWonderCard[] = _(
-    "ふしぎなカード　を\n"
-    "おくって　います,,,");
-
-ALIGNED(4) const u8 gText_SendingWonderNews[] = _(
-    "ニュースを\n"
-    "おくって　います,,,");
-
-ALIGNED(4) const u8 gText_WonderCardSentTo[] = _(
-    "{STR_VAR_1}に　ふしぎなカードを\n"
-    "おくり　ました！");
-
-ALIGNED(4) const u8 gText_WonderNewsSentTo[] = _(
-    "{STR_VAR_1}に　ニュース　を\n"
-    "おくり　ました！");
-
-ALIGNED(4) const u8 gText_StampSentTo[] = _(
-    "{STR_VAR_1}に　スタンプ　を\n"
-    "おくり　ました！");
-
+ALIGNED(4) const u8 gText_SendingWonderCard[] = _("ふしぎなカード　を\nおくって　います,,,");
+ALIGNED(4) const u8 gText_SendingWonderNews[] = _("ニュースを\nおくって　います,,,");
+ALIGNED(4) const u8 gText_WonderCardSentTo[] = _("{STR_VAR_1}に　ふしぎなカードを\nおくり　ました！");
+ALIGNED(4) const u8 gText_WonderNewsSentTo[] = _("{STR_VAR_1}に　ニュース　を\nおくり　ました！");
+ALIGNED(4) const u8 gText_StampSentTo[] = _("{STR_VAR_1}に　スタンプ　を\nおくり　ました！");
 ALIGNED(4) const u8 gText_GiftSentTo[] = _("{STR_VAR_1}に　おくりものを　しました！");
-
-ALIGNED(4) const u8 gText_OtherTrainerHasCard[] = _(
-    "あいてが　おなじ\n"
-    "ふしぎなカードを　もっています！");
-
-ALIGNED(4) const u8 gText_OtherTrainerHasNews[] = _(
-    "あいてが　おなじ\n"
-    "ニュースを　もっています！");
-
-ALIGNED(4) const u8 gText_OtherTrainerHasStamp[] = _(
-    "あいてが　おなじ\n"
-    "スタンプを　もっています！");
-
-ALIGNED(4) const u8 gText_OtherTrainerCanceled[] = _(
-    "あいてが　つうしんを　\n"
-    "キャンセル　しました");
-
-ALIGNED(4) const u8 gText_CantSendGiftToTrainer[] = _(
-    "この　あいて　には\n"
-    "ふしぎなおくりものを　わたせません");
-
-ALIGNED(4) const u8 gText_IfThrowAwayCardEventWontHappen[] = _(
-    "カードをすてると　できごとも\n"
-    "なくなりますが　よいですか？");
-
-ALIGNED(4) const u8 gText_OkayToDiscardNews[] = _(
-    "ほんとうに　ニュースを\n"
-    "すてても　よいですか？");
-
-ALIGNED(4) const u8 gText_HaventReceivedGiftOkayToDiscard[] = _(
-    "おくりものを　もらってません\n"
-    "が　ほんとうに　すてますか？");
-
-ALIGNED(4) const u8 gText_DataWillBeSaved[] = _(
-    "レポートを　かいています\n"
-    "しばらく　おまちください");
-
-ALIGNED(4) const u8 gText_SaveCompletedPressA[] = _(
-    "レポートを　かきこみました！\n"
-    "Aボタンを　おしてください");
-
+ALIGNED(4) const u8 gText_OtherTrainerHasCard[] = _("あいてが　おなじ\nふしぎなカードを　もっています！");
+ALIGNED(4) const u8 gText_OtherTrainerHasNews[] = _("あいてが　おなじ\nニュースを　もっています！");
+ALIGNED(4) const u8 gText_OtherTrainerHasStamp[] = _("あいてが　おなじ\nスタンプを　もっています！");
+ALIGNED(4) const u8 gText_OtherTrainerCanceled[] = _("あいてが　つうしんを　\nキャンセル　しました");
+ALIGNED(4) const u8 gText_CantSendGiftToTrainer[] = _("この　あいて　には\nふしぎなおくりものを　わたせません");
+ALIGNED(4) const u8 gText_IfThrowAwayCardEventWontHappen[] = _("カードをすてると　できごとも\nなくなりますが　よいですか？");
+ALIGNED(4) const u8 gText_OkayToDiscardNews[] = _("ほんとうに　ニュースを\nすてても　よいですか？");
+ALIGNED(4) const u8 gText_HaventReceivedGiftOkayToDiscard[] = _("おくりものを　もらってません\nが　ほんとうに　すてますか？");
+ALIGNED(4) const u8 gText_DataWillBeSaved[] = _("レポートを　かいています\nしばらく　おまちください");
+ALIGNED(4) const u8 gText_SaveCompletedPressA[] = _("レポートを　かきこみました！\nAボタンを　おしてください");
 ALIGNED(4) const u8 gText_WonderCardThrownAway[] = _("ふしぎなカードを　すてました");
 
 ALIGNED(4) const u8 gText_WonderNewsThrownAway[] = _("ニュースを　すてました");
@@ -554,7 +438,7 @@ ALIGNED(4) const u8 gText_PickOKExit[20] = _("{DPAD_UPDOWN}えらぶ　{A_BUTTON
 static const u8 sTextColors_Header[] ALIGNED(2) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
 static const u8 sTextColors_Header_Copy[] ALIGNED(2) = {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_WHITE, TEXT_COLOR_DARK_GRAY};
 
-// JP reuses the first three encoded kana as the e-Reader text colors.
+// JP uses the first three kana bytes as the colors for messages and menu prompts.
 ALIGNED(4) static const u8 sText_Test[]  = _("あいうテスト");
 static const u8 sUnusedText_EonTicket[]  = _("むげんのチケット");
 
@@ -1397,24 +1281,24 @@ static void Task_MysteryGift(u8 taskId)
         data->state = MG_STATE_CLIENT_LINK;
         break;
     case MG_STATE_CLIENT_LINK:
-        switch (MysteryGiftClient_Run(&data->var) - 2)
+        switch (MysteryGiftClient_Run(&data->var))
         {
-        case 4: // link end
+        case CLI_RET_END:
             Rfu_SetCloseLinkCallback();
             data->msgId = data->var;
             data->state = MG_STATE_CLIENT_LINK_END;
             break;
-        case 3: // copy message
+        case CLI_RET_COPY_MSG:
             memcpy(data->clientMsg, MysteryGiftClient_GetMsg(), CLIENT_MAX_MSG_SIZE);
             MysteryGiftClient_AdvanceState();
             break;
-        case 1: // print message
+        case CLI_RET_PRINT_MSG:
             data->state = MG_STATE_CLIENT_MESSAGE;
             break;
-        case 0: // yes/no prompt
+        case CLI_RET_YES_NO:
             data->state = MG_STATE_CLIENT_YES_NO;
             break;
-        case 2: // ask toss
+        case CLI_RET_ASK_TOSS:
             data->state = MG_STATE_CLIENT_ASK_TOSS;
             StringCopy(gStringVar1, gLinkPlayers[0].name);
             break;
@@ -1516,9 +1400,9 @@ static void Task_MysteryGift(u8 taskId)
             if (data->msgId == CLI_MSG_NEWS_RECEIVED)
             {
                 if (data->sourceIsFriend == TRUE)
-                    WonderNews_SetReward(1);
+                    WonderNews_SetReward(WONDER_NEWS_RECV_FRIEND);
                 else
-                    WonderNews_SetReward(2);
+                    WonderNews_SetReward(WONDER_NEWS_RECV_WIRELESS);
             }
             if (!successMsg)
                 data->state = MG_STATE_TO_MAIN_MENU;
@@ -1720,7 +1604,7 @@ static void Task_MysteryGift(u8 taskId)
         {
             if (data->sourceIsFriend == TRUE && data->msgId == SVR_MSG_NEWS_SENT)
             {
-                WonderNews_SetReward(3);
+                WonderNews_SetReward(WONDER_NEWS_SENT);
                 data->state = MG_STATE_SAVE_LOAD_GIFT;
             }
             else

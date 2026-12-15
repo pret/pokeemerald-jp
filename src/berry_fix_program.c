@@ -1,14 +1,14 @@
 #include "global.h"
-#include "berry_fix_program.h"
-#include "gba/m4a_internal.h"
 #include "gpu_regs.h"
-#include "main.h"
 #include "multiboot.h"
-#include "scanline_effect.h"
+#include "main.h"
 #include "sprite.h"
 #include "task.h"
+#include "scanline_effect.h"
+#include "m4a.h"
+#include "berry_fix_program.h"
 
-extern const u8 gMultiBootProgram_BerryGlitchFix_Start[];
+extern const u8 gMultiBootProgram_BerryGlitchFix_Start[0x348C];
 extern const u8 gMultiBootProgram_BerryGlitchFix_End[];
 
 COMMON_DATA const u8 *gBerryFixProgram = NULL;
@@ -19,36 +19,36 @@ COMMON_DATA struct MultiBootParam gBerryFixMultiBoot = {0};
 static void Task_BerryFix(u8 taskId);
 static void CB2_RunBerryFixTasks(void);
 
+enum {
+    MAINSTATE_INIT,
+    MAINSTATE_BEGIN,
+    MAINSTATE_CONNECT,
+    MAINSTATE_INIT_MULTIBOOT = 4,
+    MAINSTATE_MULTIBOOT,
+    MAINSTATE_TRANSMIT,
+    MAINSTATE_FINISH,
+    MAINSTATE_EXIT,
+    MAINSTATE_FAILED,
+    MAINSTATE_RETRY,
+};
 void CB2_InitBerryFixProgram(void)
 {
-    volatile u32 zero;
-    vu32 *dma;
     u8 taskId;
 
-    DisableInterrupts(0xFFFF);
-    EnableInterrupts(1);
+    DisableInterrupts(0xFFFF); // all
+    EnableInterrupts(INTR_FLAG_VBLANK);
     m4aSoundVSyncOff();
     SetVBlankCallback(NULL);
 
-    zero = 0;
-    dma = (vu32 *)REG_ADDR_DMA3SAD;
-    dma[0] = (u32)&zero;
-    dma[1] = VRAM;
-    dma[2] = 0x85006000;
-    (void)dma[2];
-
-    zero = 0;
-    dma[0] = (u32)&zero;
-    dma[1] = PLTT;
-    dma[2] = 0x85000100;
-    (void)dma[2];
+    DmaFill32(3, 0, VRAM, VRAM_SIZE);
+    DmaFill32(3, 0, PLTT, PLTT_SIZE);
 
     ResetSpriteData();
     ResetTasks();
     ScanlineEffect_Stop();
 
     taskId = CreateTask(Task_BerryFix, 0);
-    gTasks[taskId].data[0] = 0;
+    gTasks[taskId].data[0] = MAINSTATE_INIT;
     SetMainCallback2(CB2_RunBerryFixTasks);
 }
 
@@ -63,34 +63,34 @@ static void Task_BerryFix(u8 taskId)
 
     switch (data[0])
     {
-    case 0:
-        LoadBerryFixGraphics(5);
-        data[0] = 1;
+        case MAINSTATE_INIT:
+            LoadBerryFixGraphics(SCENE_BEGIN);
+            data[0] = MAINSTATE_BEGIN;
         break;
-    case 1:
-        if (gMain.newKeys & A_BUTTON)
+        case MAINSTATE_BEGIN:
+            if (JOY_NEW(A_BUTTON))
         {
-            LoadBerryFixGraphics(0);
-            data[0] = 2;
+                LoadBerryFixGraphics(SCENE_ENSURE_CONNECT);
+                data[0] = MAINSTATE_CONNECT;
         }
         break;
-    case 2:
-        if (gMain.newKeys & A_BUTTON)
+        case MAINSTATE_CONNECT:
+            if (JOY_NEW(A_BUTTON))
         {
-            LoadBerryFixGraphics(1);
-            data[0] = 4;
+                LoadBerryFixGraphics(SCENE_TURN_OFF_POWER);
+                data[0] = MAINSTATE_INIT_MULTIBOOT;
         }
         break;
-    case 4:
+        case MAINSTATE_INIT_MULTIBOOT:
         gBerryFixProgram = gMultiBootProgram_BerryGlitchFix_Start;
         gBerryFixProgramSize = gMultiBootProgram_BerryGlitchFix_End - gMultiBootProgram_BerryGlitchFix_Start;
         gBerryFixMultiBoot.masterp = gMultiBootProgram_BerryGlitchFix_Start;
         gBerryFixMultiBoot.server_type = 0;
         MultiBootInit(&gBerryFixMultiBoot);
         data[1] = 0;
-        data[0] = 5;
+            data[0] = MAINSTATE_MULTIBOOT;
         break;
-    case 5:
+        case MAINSTATE_MULTIBOOT:
     {
         u8 probeCount = gBerryFixMultiBoot.probe_count;
         struct MultiBootParam *multiBoot = &gBerryFixMultiBoot;
@@ -101,14 +101,14 @@ static void Task_BerryFix(u8 taskId)
         {
             if (++data[1] > 180)
             {
-                LoadBerryFixGraphics(2);
+                    LoadBerryFixGraphics(SCENE_TRANSMITTING);
                 MultiBootStartMaster(multiBoot,
-                                     gBerryFixProgram + MULTIBOOT_HEADER_SIZE,
-                                     gBerryFixProgramSize - MULTIBOOT_HEADER_SIZE,
+                                         gBerryFixProgram + ROM_HEADER_SIZE,
+                                         gBerryFixProgramSize - ROM_HEADER_SIZE,
                                      4,
                                      1);
                 data[1] = probeCount;
-                data[0] = 6;
+                    data[0] = MAINSTATE_TRANSMIT;
                 break;
             }
         }
@@ -120,35 +120,35 @@ static void Task_BerryFix(u8 taskId)
         gBerryFixResult = MultiBootMain(multiBoot);
         break;
     }
-    case 6:
+        case MAINSTATE_TRANSMIT:
         gBerryFixResult = MultiBootMain(&gBerryFixMultiBoot);
         if (MultiBootCheckComplete(&gBerryFixMultiBoot))
         {
-            LoadBerryFixGraphics(3);
-            data[0] = 7;
+                LoadBerryFixGraphics(SCENE_FOLLOW_INSTRUCT);
+                data[0] = MAINSTATE_FINISH;
         }
         else if (!(gBerryFixMultiBoot.client_bit & 2))
         {
-            data[0] = 9;
+                data[0] = MAINSTATE_FAILED;
         }
         break;
-    case 7:
-        data[0] = 8;
+        case MAINSTATE_FINISH:
+            data[0] = MAINSTATE_EXIT;
         break;
-    case 8:
-        if (gMain.newKeys & A_BUTTON)
+        case MAINSTATE_EXIT:
+            if (JOY_NEW(A_BUTTON))
         {
             DestroyTask(taskId);
             DoSoftReset();
         }
         break;
-    case 9:
-        LoadBerryFixGraphics(4);
-        data[0] = 10;
+        case MAINSTATE_FAILED:
+            LoadBerryFixGraphics(SCENE_TRANSMIT_FAILED);
+            data[0] = MAINSTATE_RETRY;
         break;
-    case 10:
-        if (gMain.newKeys & A_BUTTON)
-            data[0] = 0;
+        case MAINSTATE_RETRY:
+            if (JOY_NEW(A_BUTTON))
+                data[0] = MAINSTATE_INIT;
         break;
     }
 }
