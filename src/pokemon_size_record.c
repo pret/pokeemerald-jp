@@ -5,7 +5,6 @@
 #include "pokemon.h"
 #include "pokemon_size_record.h"
 #include "string_util.h"
-#include "window.h"
 #include "text.h"
 #include "constants/party_menu.h"
 #include "constants/pokemon_size_record.h"
@@ -39,6 +38,7 @@ static const struct UnknownStruct sBigMonSizeTable[] =
     { 1700,   1,   -26 },
 };
 
+// JP stores the metric separator immediately after the size table.
 const u8 gText_DecimalPoint[] = _(",");
 
 extern const u8 gText_Marco[];
