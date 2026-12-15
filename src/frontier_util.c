@@ -90,7 +90,7 @@ __attribute__((naked)) void sub_081A1648(void)
         "_081A1694:\n\t"
         "	movs r0, #1\n\t"
         "_081A1696:\n\t"
-        "	bl sub_0813A880\n\t"
+        "	bl FrontierGamblerSetWonOrLost\n\t"
         "	movs r0, #0x80\n\t"
         "	lsls r0, r0, #7\n\t"
         "	ldr r1, _081A16B0\n\t"

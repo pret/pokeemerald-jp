@@ -54,7 +54,7 @@ gSpecials::
 	def_special CableClubSaveGame
 	def_special TryBerryBlenderLinkup, waitstate=1
 	def_special GetLinkPartnerNames
-	def_special SpawnLinkPartnerEventObject
+	def_special SpawnLinkPartnerObjectEvent
 	def_special SavePlayerParty
 	def_special LoadPlayerParty
 	def_special ChooseHalfPartyForBattle, waitstate=1

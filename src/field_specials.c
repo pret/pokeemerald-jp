@@ -1,85 +1,80 @@
 #include "global.h"
+#include "gba/isagbprint.h"
+#include "malloc.h"
+#include "battle.h"
+#include "battle_tower.h"
+#include "cable_club.h"
+#include "data.h"
+#include "decoration.h"
+#include "diploma.h"
+#include "event_data.h"
+#include "event_object_movement.h"
+#include "fieldmap.h"
+#include "field_camera.h"
+#include "field_effect.h"
+#include "field_message_box.h"
+#include "field_player_avatar.h"
+#include "field_screen_effect.h"
+#include "field_specials.h"
+#include "field_weather.h"
+#include "graphics.h"
+#include "international_string_util.h"
+#include "item_icon.h"
+#include "link.h"
+#include "list_menu.h"
+#include "main.h"
+#include "mystery_gift.h"
+#include "match_call.h"
+#include "menu.h"
+#include "overworld.h"
+#include "party_menu.h"
 #include "pokeblock.h"
 #include "pokemon.h"
+#include "pokemon_storage_system.h"
 #include "random.h"
-#include "data.h"
-#include "link.h"
+#include "rayquaza_scene.h"
 #include "region_map.h"
-#include "field_camera.h"
-#include "menu.h"
-#include "constants/items.h"
-#include "constants/decorations.h"
-#include "constants/heal_locations.h"
-#include "constants/field_specials.h"
-#include "constants/event_object_movement.h"
-#include "constants/metatile_labels.h"
-#include "constants/event_objects.h"
-#include "constants/weather.h"
-#include "constants/songs.h"
-#include "overworld.h"
-#include "fieldmap.h"
-extern void CB2_ShowDiploma(void);
-extern void CB2_ReturnToField(void);
-extern void CB2_ViewWallClock(void);
-
-#include "task.h"
-extern void Task_LotteryCornerComputerEffect(u8 taskId);
-extern void Task_PCTurnOnEffect(u8 taskId);
-#define tPaused       data[0]
-#define tTaskId       data[1]
-#define tFlickerCount data[2]
-#define tTimer        data[3]
-#define tIsScreenOn   data[4]
-
 #include "rtc.h"
-#include "field_player_avatar.h"
-#include "event_data.h"
-#include "tv.h"
-#include "battle.h"
+#include "script.h"
+#include "script_menu.h"
+#include "sound.h"
+#include "starter_choose.h"
 #include "string_util.h"
 #include "strings.h"
-// JP Trainer Fan Club tables kept in their original ROM order.
-
-extern const u8 sFanClubCounterIncrements[4];
-extern const u8 sFanClubGainOrder[NUM_TRAINER_FAN_CLUB_MEMBERS];
-extern const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS];
-
+#include "task.h"
+#include "text.h"
+#include "tv.h"
+#include "wallclock.h"
 #include "window.h"
-#include "list_menu.h"
-#include "constants/moves.h"
-static const u8 sAbnormalWeatherMapNumbers[16];
-static const u8 sPokeMarts[12][3];
-extern u16 ItemIdToBattleMoveId(u16 itemId);
-extern s32 GetRematchIdxByTrainerIdx(u16 trainerId);
-void PCTurnOnEffect(struct Task *task);
-void PCTurnOnEffect_SetMetatile(s16 isScreenOn, s8 dx, s8 dy);
-void LotteryCornerComputerEffect(struct Task *task);
-void TryLoseFansFromPlayTime(void);
-u16 GetNumFansOfPlayerInTrainerFanClub(void);
-u16 sub_0813BBAC(void);
-u16 sub_0813BC38(void);
-void sub_0813BDBC(void);
-void sub_0813BE68(struct LinkBattleRecords *linkRecords, u8 whichLinkTrainer, u8 whichNPCTrainer);
-bool8 DidPlayerGetFirstFans(void);
-
-#define FANCLUB_BITFIELD (gSaveBlock1Ptr->vars[VAR_FANCLUB_FAN_COUNTER - VARS_START])
-#define FANCLUB_COUNTER 0x007F
-#define GET_TRAINER_FAN_CLUB_FLAG(flag) (FANCLUB_BITFIELD >> (flag) & 1)
-#define SET_TRAINER_FAN_CLUB_FLAG(flag) (FANCLUB_BITFIELD |= 1 << (flag))
-#define FLIP_TRAINER_FAN_CLUB_FLAG(flag) (FANCLUB_BITFIELD ^= 1 << (flag))
-#define GET_TRAINER_FAN_CLUB_COUNTER (FANCLUB_BITFIELD & FANCLUB_COUNTER)
-#define SET_TRAINER_FAN_CLUB_COUNTER(count) (FANCLUB_BITFIELD = (FANCLUB_BITFIELD & ~FANCLUB_COUNTER) | (count))
-#define INCR_TRAINER_FAN_CLUB_COUNTER(count) (FANCLUB_BITFIELD += (count))
-#define CLEAR_TRAINER_FAN_CLUB_COUNTER (FANCLUB_BITFIELD &= ~FANCLUB_COUNTER)
-extern void Task_DeoxysRockInteraction(u8 taskId);
-
-extern void GetEreaderTrainerName(u8 *dest);
-#include "field_specials.h"
-#include "constants/characters.h"
-#include "constants/map_types.h"
 #include "constants/battle_frontier.h"
+#include "constants/battle_pyramid.h"
+#include "constants/battle_tower.h"
+#include "constants/decorations.h"
+#include "constants/event_objects.h"
+#include "constants/event_object_movement.h"
+#include "constants/field_effects.h"
+#include "constants/field_specials.h"
+#include "constants/items.h"
+#include "constants/heal_locations.h"
+#include "constants/map_types.h"
+#include "constants/mystery_gift.h"
+#include "constants/slot_machine.h"
+#include "constants/songs.h"
+#include "constants/moves.h"
+#include "constants/party_menu.h"
+#include "constants/battle_frontier.h"
+#include "constants/weather.h"
+#include "constants/metatile_labels.h"
+#include "palette.h"
 
-COMMON_DATA struct ListMenuTemplate gScrollableMultichoice_ListMenuTemplate = {0};
+#define TAG_ITEM_ICON 5500
+
+#define GFXTAG_MULTICHOICE_SCROLL_ARROWS 2000
+#define PALTAG_MULTICHOICE_SCROLL_ARROWS 100
+
+#define ELEVATOR_WINDOW_WIDTH  3
+#define ELEVATOR_WINDOW_HEIGHT 3
+#define ELEVATOR_LIGHT_STAGES  3
 
 EWRAM_DATA bool8 gBikeCyclingChallenge = FALSE;
 EWRAM_DATA u8 gBikeCollisions = 0;
@@ -98,12 +93,51 @@ static EWRAM_DATA u8 sFrontierExchangeCorner_ItemIconWindowId = 0;
 static EWRAM_DATA u8 sPCBoxToSendMon = 0;
 static EWRAM_DATA u32 sBattleTowerMultiBattleTypeFlags = 0;
 
-#define GFXTAG_MULTICHOICE_SCROLL_ARROWS 2000
-#define PALTAG_MULTICHOICE_SCROLL_ARROWS 100
+COMMON_DATA struct ListMenuTemplate gScrollableMultichoice_ListMenuTemplate = {0};
 
-#define ELEVATOR_WINDOW_WIDTH  3
-#define ELEVATOR_WINDOW_HEIGHT 3
-#define ELEVATOR_LIGHT_STAGES  3
+void TryLoseFansFromPlayTime(void);
+void SetPlayerGotFirstFans(void);
+u16 GetNumFansOfPlayerInTrainerFanClub(void);
+
+static void RecordCyclingRoadResults(u32, u8);
+static void LoadLinkPartnerObjectEventSpritePalette(u8, u8, u8);
+static void Task_PetalburgGymSlideOpenRoomDoors(u8);
+static void PetalburgGymSetDoorMetatiles(u8, u16);
+static void Task_PCTurnOnEffect(u8);
+static void PCTurnOnEffect(struct Task *);
+static void PCTurnOnEffect_SetMetatile(s16, s8, s8);
+static void PCTurnOffEffect(void);
+static void Task_LotteryCornerComputerEffect(u8);
+static void LotteryCornerComputerEffect(struct Task *);
+static void Task_ShakeCamera(u8);
+static void StopCameraShake(u8);
+static void Task_MoveElevator(u8);
+static void MoveElevatorWindowLights(u16, bool8);
+static void Task_MoveElevatorWindowLights(u8);
+static void Task_ShowScrollableMultichoice(u8);
+static void FillFrontierExchangeCornerWindowAndItemIcon(u16, u16);
+static void ShowBattleFrontierTutorWindow(u8, u16);
+static void InitScrollableMultichoice(void);
+static void ScrollableMultichoice_ProcessInput(u8);
+static void ScrollableMultichoice_UpdateScrollArrows(u8);
+static void ScrollableMultichoice_MoveCursor(s32, bool8, struct ListMenu *);
+static void HideFrontierExchangeCornerItemIcon(u16, u16);
+static void ShowBattleFrontierTutorMoveDescription(u8, u16);
+static void CloseScrollableMultichoice(u8);
+static void ScrollableMultichoice_RemoveScrollArrows(u8);
+static void Task_ScrollableMultichoice_WaitReturnToList(u8);
+static void Task_ScrollableMultichoice_ReturnToList(u8);
+static void ShowFrontierExchangeCornerItemIcon(u16);
+static void Task_DeoxysRockInteraction(u8);
+static void ChangeDeoxysRockLevel(u8);
+static void WaitForDeoxysRockMovement(u8);
+static void Task_LinkRetireStatusWithBattleTowerPartner(u8);
+static void Task_LoopWingFlapSE(u8);
+static void Task_CloseBattlePikeCurtain(u8);
+static u8 DidPlayerGetFirstFans(void);
+static void SetInitialFansOfPlayer(void);
+static u16 PlayerGainRandomTrainerFan(void);
+static void BufferFanClubTrainerName_(struct LinkBattleRecords *, u8, u8);
 
 void Special_ShowDiploma(void)
 {
@@ -141,9 +175,8 @@ u16 GetPlayerAvatarBike(void)
     return 0;
 }
 
-void DetermineCyclingRoadResults(u32 numFrames, u16 bikeCollisions)
+static void DetermineCyclingRoadResults(u32 numFrames, u8 numBikeCollisions)
 {
-    u8 numBikeCollisions = bikeCollisions;
     u8 result;
 
     if (numBikeCollisions < 100)
@@ -202,9 +235,8 @@ void FinishCyclingRoadChallenge(void)
     RecordCyclingRoadResults(numFrames, gBikeCollisions);
 }
 
-void RecordCyclingRoadResults(u32 numFrames, u16 bikeCollisions)
+static void RecordCyclingRoadResults(u32 numFrames, u8 numBikeCollisions)
 {
-    u8 numBikeCollisions = bikeCollisions;
     u16 low = VarGet(VAR_CYCLING_ROAD_RECORD_TIME_L);
     u16 high = VarGet(VAR_CYCLING_ROAD_RECORD_TIME_H);
     u32 framesRecord = low + (high << 16);
@@ -226,7 +258,7 @@ u16 GetRecordedCyclingRoadResults(void)
     if (framesRecord == 0)
         return FALSE;
 
-    DetermineCyclingRoadResults(framesRecord, (u8)VarGet(VAR_CYCLING_ROAD_RECORD_COLLISIONS));
+    DetermineCyclingRoadResults(framesRecord, VarGet(VAR_CYCLING_ROAD_RECORD_COLLISIONS));
     return TRUE;
 }
 
@@ -253,6 +285,7 @@ void ResetSSTidalFlag(void)
     FlagClear(FLAG_SYS_CRUISE_MODE);
 }
 
+// Returns TRUE if the Cruise is over
 bool32 CountSSTidalStep(u16 delta)
 {
     if (!FlagGet(FLAG_SYS_CRUISE_MODE) || (*GetVarPointer(VAR_CRUISE_STEP_COUNT) += delta) < SS_TIDAL_MAX_STEPS)
@@ -443,894 +476,315 @@ bool32 ShouldDoRivalRayquazaCall(void)
     return TRUE;
 }
 
-__attribute__((naked)) void GetLinkPartnerNames(void)
+u8 GetLinkPartnerNames(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	movs r6, #0\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	bl GetLinkPlayerCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	cmp r4, r5\n\t"
-        "	bhs _081382FA\n\t"
-        "	ldr r0, _08138308\n\t"
-        "	mov r8, r0\n\t"
-        "_081382D2:\n\t"
-        "	cmp r7, r4\n\t"
-        "	beq _081382F0\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, _0813830C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_081382F0:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, r5\n\t"
-        "	blo _081382D2\n\t"
-        "_081382FA:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08138308: .4byte gTVStringVarPtrs\n\t"
-        "_0813830C: .4byte gLinkPlayers + 8\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j = 0;
+    u8 myLinkPlayerNumber = GetMultiplayerId();
+    u8 nLinkPlayers = GetLinkPlayerCount();
+    for (i = 0; i < nLinkPlayers; i++)
+    {
+        if (myLinkPlayerNumber != i)
+        {
+            StringCopy(gTVStringVarPtrs[j], gLinkPlayers[i].name);
+            j++;
+        }
+    }
+    return nLinkPlayers;
 }
 
-// Kept externally visible while SpawnLinkPartnerEventObject remains naked assembly.
-const u8 sLinkPartnerMovementTypes[] =
+void SpawnLinkPartnerObjectEvent(void)
 {
-    MOVEMENT_TYPE_FACE_UP,
-    MOVEMENT_TYPE_FACE_LEFT,
-    MOVEMENT_TYPE_FACE_DOWN,
-    MOVEMENT_TYPE_FACE_RIGHT,
-};
+    u8 j = 0;
+    s16 x = 0;
+    s16 y = 0;
+    u8 movementTypes[] = {
+        MOVEMENT_TYPE_FACE_UP,
+        MOVEMENT_TYPE_FACE_LEFT,
+        MOVEMENT_TYPE_FACE_DOWN,
+        MOVEMENT_TYPE_FACE_RIGHT
+    };
+    s8 coordOffsets[][2] = {
+        { 0,  1},
+        { 1,  0},
+        { 0, -1},
+        {-1,  0}
+    };
+    u8 myLinkPlayerNumber;
+    u8 playerFacingDirection;
+    u8 linkSpriteId;
+    u8 i;
 
-const s8 sLinkPartnerCoordOffsets[][2] =
-{
-    { 0,  1},
-    { 1,  0},
-    { 0, -1},
-    {-1,  0},
-};
-
-__attribute__((naked)) void SpawnLinkPartnerEventObject(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _0813835C\n\t"
-        "	add r0, sp, #8\n\t"
-        "	movs r2, #4\n\t"
-        "	bl memcpy\n\t"
-        "	add r4, sp, #0xc\n\t"
-        "	ldr r1, _08138360\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #8\n\t"
-        "	bl memcpy\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	bl GetPlayerFacingDirection\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08138380\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _08138364\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081383AC\n\t"
-        "	b _081383C0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813835C: .4byte sLinkPartnerMovementTypes\n\t"
-        "_08138360: .4byte sLinkPartnerCoordOffsets\n\t"
-        "_08138364:\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _0813836E\n\t"
-        "	cmp r1, #4\n\t"
-        "	beq _08138394\n\t"
-        "	b _081383C0\n\t"
-        "_0813836E:\n\t"
-        "	movs r7, #2\n\t"
-        "	ldr r0, _0813837C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	b _0813839C\n\t"
-        "	.align 2, 0\n\t"
-        "_0813837C: .4byte gSaveBlock1Ptr\n\t"
-        "_08138380:\n\t"
-        "	movs r7, #1\n\t"
-        "	ldr r0, _08138390\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	mov sb, r1\n\t"
-        "	ldrh r0, [r0, #2]\n\t"
-        "	subs r0, #1\n\t"
-        "	b _081383BA\n\t"
-        "	.align 2, 0\n\t"
-        "_08138390: .4byte gSaveBlock1Ptr\n\t"
-        "_08138394:\n\t"
-        "	ldr r0, _081383A8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "_0813839C:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	ldrh r1, [r1, #2]\n\t"
-        "	mov r8, r1\n\t"
-        "	b _081383C0\n\t"
-        "	.align 2, 0\n\t"
-        "_081383A8: .4byte gSaveBlock1Ptr\n\t"
-        "_081383AC:\n\t"
-        "	movs r7, #3\n\t"
-        "	ldr r0, _081383C4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	mov sb, r3\n\t"
-        "	ldrh r0, [r0, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "_081383BA:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "_081383C0:\n\t"
-        "	movs r6, #0\n\t"
-        "	b _08138480\n\t"
-        "	.align 2, 0\n\t"
-        "_081383C4: .4byte gSaveBlock1Ptr\n\t"
-        "_081383C8:\n\t"
-        "	cmp sl, r6\n\t"
-        "	beq _0813847A\n\t"
-        "	ldr r0, _081383E8\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	subs r1, r2, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r3, #1\n\t"
-        "	blt _081383FC\n\t"
-        "	cmp r3, #2\n\t"
-        "	ble _081383EC\n\t"
-        "	cmp r3, #3\n\t"
-        "	beq _081383F8\n\t"
-        "	b _081383FC\n\t"
-        "	.align 2, 0\n\t"
-        "_081383E8: .4byte gLinkPlayers\n\t"
-        "_081383EC:\n\t"
-        "	ldrb r0, [r1, #0x13]\n\t"
-        "	movs r5, #0xec\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813840C\n\t"
-        "	movs r5, #0xeb\n\t"
-        "	b _0813840C\n\t"
-        "_081383F8:\n\t"
-        "	ldrb r0, [r1, #0x13]\n\t"
-        "	b _08138404\n\t"
-        "_081383FC:\n\t"
-        "	subs r0, r2, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "_08138404:\n\t"
-        "	movs r5, #0x69\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813840C\n\t"
-        "	movs r5, #0x64\n\t"
-        "_0813840C:\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	adds r0, #8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r4, #0xf0\n\t"
-        "	subs r4, r4, r6\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r2, r7, #1\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	asrs r3, r3, #0x10\n\t"
-        "	mov ip, r3\n\t"
-        "	add r0, ip\n\t"
-        "	adds r3, r0, #7\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	asrs r3, r3, #0x10\n\t"
-        "	mov ip, r3\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r0, #0xd\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsb r2, [r0, r2]\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, #7\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	mov r3, ip\n\t"
-        "	bl SpawnSpecialObjectEventParameterized\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl LoadLinkPartnerEventObjectSpritePalette\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #4\n\t"
-        "	bne _0813847A\n\t"
-        "	movs r7, #0\n\t"
-        "_0813847A:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_08138480:\n\t"
-        "	ldr r0, _08138498\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r6, r0\n\t"
-        "	blo _081383C8\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08138498: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
+    myLinkPlayerNumber = GetMultiplayerId();
+    playerFacingDirection = GetPlayerFacingDirection();
+    switch (playerFacingDirection)
+    {
+    case DIR_WEST:
+        j = 2;
+        x = gSaveBlock1Ptr->pos.x - 1;
+        y = gSaveBlock1Ptr->pos.y;
+        break;
+    case DIR_NORTH:
+        j = 1;
+        x = gSaveBlock1Ptr->pos.x;
+        y = gSaveBlock1Ptr->pos.y - 1;
+        break;
+    case DIR_EAST:
+        x = gSaveBlock1Ptr->pos.x + 1;
+        y = gSaveBlock1Ptr->pos.y;
+        break;
+    case DIR_SOUTH:
+        j = 3;
+        x = gSaveBlock1Ptr->pos.x;
+        y = gSaveBlock1Ptr->pos.y + 1;
+    }
+    for (i = 0; i < gSpecialVar_0x8004; i++)
+    {
+        if (myLinkPlayerNumber != i)
+        {
+            switch ((u8)gLinkPlayers[i].version)
+            {
+            case VERSION_RUBY:
+            case VERSION_SAPPHIRE:
+                if (gLinkPlayers[i].gender == 0)
+                    linkSpriteId = OBJ_EVENT_GFX_LINK_RS_BRENDAN;
+                else
+                    linkSpriteId = OBJ_EVENT_GFX_LINK_RS_MAY;
+                break;
+            case VERSION_EMERALD:
+                if (gLinkPlayers[i].gender == 0)
+                    linkSpriteId = OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL;
+                else
+                    linkSpriteId = OBJ_EVENT_GFX_RIVAL_MAY_NORMAL;
+                break;
+            default:
+                if (gLinkPlayers[i].gender == 0)
+                    linkSpriteId = OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL;
+                else
+                    linkSpriteId = OBJ_EVENT_GFX_RIVAL_MAY_NORMAL;
+                break;
+            }
+            SpawnSpecialObjectEventParameterized(linkSpriteId, movementTypes[j], LOCALID_BERRY_BLENDER_PLAYER_END - i, coordOffsets[j][0] + x + MAP_OFFSET, coordOffsets[j][1] + y + MAP_OFFSET, 0);
+            LoadLinkPartnerObjectEventSpritePalette(linkSpriteId, LOCALID_BERRY_BLENDER_PLAYER_END - i, i);
+            j++;
+            if (j == MAX_LINK_PLAYERS)
+                j = 0;
+        }
+    }
 }
 
-__attribute__((naked)) void LoadLinkPartnerEventObjectSpritePalette(void)
+static void LoadLinkPartnerObjectEventSpritePalette(u8 graphicsId, u8 localEventId, u8 paletteNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r2, #0xa8\n\t"
-        "	lsls r2, r2, #0x15\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bls _081384C4\n\t"
-        "	cmp r4, #0x64\n\t"
-        "	beq _081384C4\n\t"
-        "	cmp r4, #0x69\n\t"
-        "	bne _08138556\n\t"
-        "_081384C4:\n\t"
-        "	ldr r0, _0813850C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	ldrb r2, [r0, #4]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl GetObjectEventIdByLocalIdAndMap\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x10\n\t"
-        "	beq _08138556\n\t"
-        "	ldr r1, _08138510\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _08138514\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r3, r5, #4\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	cmp r4, #0x69\n\t"
-        "	beq _08138548\n\t"
-        "	cmp r4, #0x69\n\t"
-        "	bgt _08138518\n\t"
-        "	cmp r4, #0x64\n\t"
-        "	beq _08138534\n\t"
-        "	b _08138556\n\t"
-        "	.align 2, 0\n\t"
-        "_0813850C: .4byte gSaveBlock1Ptr\n\t"
-        "_08138510: .4byte gObjectEvents\n\t"
-        "_08138514: .4byte gSprites\n\t"
-        "_08138518:\n\t"
-        "	cmp r4, #0xeb\n\t"
-        "	beq _08138522\n\t"
-        "	cmp r4, #0xec\n\t"
-        "	beq _0813852C\n\t"
-        "	b _08138556\n\t"
-        "_08138522:\n\t"
-        "	ldr r0, _08138528\n\t"
-        "	b _08138536\n\t"
-        "	.align 2, 0\n\t"
-        "_08138528: .4byte gObjectEventPal_RubySapphireBrendan\n\t"
-        "_0813852C:\n\t"
-        "	ldr r0, _08138530\n\t"
-        "	b _08138536\n\t"
-        "	.align 2, 0\n\t"
-        "_08138530: .4byte gObjectEventPal_RubySapphireMay\n\t"
-        "_08138534:\n\t"
-        "	ldr r0, _08138544\n\t"
-        "_08138536:\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	b _08138556\n\t"
-        "	.align 2, 0\n\t"
-        "_08138544: .4byte gObjectEventPal_Brendan\n\t"
-        "_08138548:\n\t"
-        "	ldr r0, _0813855C\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "_08138556:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813855C: .4byte gObjectEventPal_May\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 adjustedPaletteNum;
+    // Note: This temp var is necessary; paletteNum += 6 doesn't match.
+    adjustedPaletteNum = paletteNum + 6;
+    if (graphicsId == OBJ_EVENT_GFX_LINK_RS_BRENDAN ||
+        graphicsId == OBJ_EVENT_GFX_LINK_RS_MAY ||
+        graphicsId == OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL ||
+        graphicsId == OBJ_EVENT_GFX_RIVAL_MAY_NORMAL)
+    {
+        u8 obj = GetObjectEventIdByLocalIdAndMap(localEventId, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup);
+        if (obj != OBJECT_EVENTS_COUNT)
+        {
+            u8 spriteId = gObjectEvents[obj].spriteId;
+            struct Sprite *sprite = &gSprites[spriteId];
+            sprite->oam.paletteNum = adjustedPaletteNum;
+
+            switch (graphicsId)
+            {
+            case OBJ_EVENT_GFX_LINK_RS_BRENDAN:
+                LoadPalette(gObjectEventPal_RubySapphireBrendan, OBJ_PLTT_ID(adjustedPaletteNum), PLTT_SIZE_4BPP);
+                break;
+            case OBJ_EVENT_GFX_LINK_RS_MAY:
+                LoadPalette(gObjectEventPal_RubySapphireMay, OBJ_PLTT_ID(adjustedPaletteNum), PLTT_SIZE_4BPP);
+                break;
+            case OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL:
+                LoadPalette(gObjectEventPal_Brendan, OBJ_PLTT_ID(adjustedPaletteNum), PLTT_SIZE_4BPP);
+                break;
+            case OBJ_EVENT_GFX_RIVAL_MAY_NORMAL:
+                LoadPalette(gObjectEventPal_May, OBJ_PLTT_ID(adjustedPaletteNum), PLTT_SIZE_4BPP);
+                break;
+            }
+        }
+    }
 }
 
-// Kept externally visible while the two Mauville Gym routines remain naked assembly.
-const struct UCoords8 sMauvilleGymSwitchCoords[] =
+static const struct UCoords8 sMauvilleGymSwitchCoords[] =
 {
     { 0 + MAP_OFFSET, 15 + MAP_OFFSET},
     { 4 + MAP_OFFSET, 12 + MAP_OFFSET},
     { 3 + MAP_OFFSET,  9 + MAP_OFFSET},
-    { 8 + MAP_OFFSET,  9 + MAP_OFFSET},
+    { 8 + MAP_OFFSET,  9 + MAP_OFFSET}
 };
 
-__attribute__((naked)) void MauvilleGymPressSwitch(void)
+// Presses the stepped-on switch and raises the rest
+void MauvilleGymPressSwitch(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r5, _08138580\n\t"
-        "_08138566:\n\t"
-        "	ldr r0, _08138584\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0813858C\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	ldr r2, _08138588\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	b _0813859A\n\t"
-        "	.align 2, 0\n\t"
-        "_08138580: .4byte sMauvilleGymSwitchCoords\n\t"
-        "_08138584: .4byte gSpecialVar_0x8004\n\t"
-        "_08138588: .4byte SPECIAL_IsLastMonThatKnowsSurf\n\t"
-        "_0813858C:\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	ldr r2, _081385AC\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "_0813859A:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _08138566\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081385AC: .4byte SPECIAL_ResetHealLocationFromDewford\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    for (i = 0; i < ARRAY_COUNT(sMauvilleGymSwitchCoords); i++)
+    {
+        if (i == gSpecialVar_0x8004)
+            MapGridSetMetatileIdAt(sMauvilleGymSwitchCoords[i].x, sMauvilleGymSwitchCoords[i].y, METATILE_MauvilleGym_PressedSwitch);
+        else
+            MapGridSetMetatileIdAt(sMauvilleGymSwitchCoords[i].x, sMauvilleGymSwitchCoords[i].y, METATILE_MauvilleGym_RaisedSwitch);
+    }
 }
 
-__attribute__((naked)) void MauvilleGymSetDefaultBarriers(void)
+// Sets the gym barriers back to the default state; their alt state is handled by MauvilleCity_Gym_EventScript_SetAltBarriers
+void MauvilleGymSetDefaultBarriers(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r5, #0xc\n\t"
-        "_081385B4:\n\t"
-        "	movs r4, #7\n\t"
-        "	adds r6, r5, #1\n\t"
-        "_081385B8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	ldr r1, _081385D4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r0, #0x37\n\t"
-        "	bls _081385CA\n\t"
-        "	b _081387A4\n\t"
-        "_081385CA:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081385D8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081385D4: .4byte 0xFFFFFDE6\n\t"
-        "_081385D8: .4byte _081385DC\n\t"
-        "_081385DC:\n\t"
-        "	.4byte _08138762\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081386BC\n\t"
-        "	.4byte _081386C2\n\t"
-        "	.4byte _081386FC\n\t"
-        "	.4byte _08138704\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081386CC\n\t"
-        "	.4byte _081386D2\n\t"
-        "	.4byte _0813870C\n\t"
-        "	.4byte _08138714\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081386DC\n\t"
-        "	.4byte _081386E2\n\t"
-        "	.4byte _0813871C\n\t"
-        "	.4byte _08138724\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081386EC\n\t"
-        "	.4byte _081386F4\n\t"
-        "	.4byte _0813872C\n\t"
-        "	.4byte _08138734\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _0813873C\n\t"
-        "	.4byte _0813874C\n\t"
-        "	.4byte _0813875C\n\t"
-        "	.4byte _08138784\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _08138744\n\t"
-        "	.4byte _08138754\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _081387A4\n\t"
-        "	.4byte _0813879A\n\t"
-        "	.4byte _0813878C\n\t"
-        "_081386BC:\n\t"
-        "	movs r2, #0x8c\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	b _08138790\n\t"
-        "_081386C2:\n\t"
-        "	ldr r2, _081386C8\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_081386C8: .4byte 0x00000231\n\t"
-        "_081386CC:\n\t"
-        "	movs r2, #0x8e\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	b _08138790\n\t"
-        "_081386D2:\n\t"
-        "	ldr r2, _081386D8\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_081386D8: .4byte 0x00000239\n\t"
-        "_081386DC:\n\t"
-        "	movs r2, #0x88\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	b _08138790\n\t"
-        "_081386E2:\n\t"
-        "	ldr r2, _081386E8\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_081386E8: .4byte 0x00000221\n\t"
-        "_081386EC:\n\t"
-        "	ldr r2, _081386F0\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_081386F0: .4byte 0x00000E28\n\t"
-        "_081386F4:\n\t"
-        "	ldr r2, _081386F8\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_081386F8: .4byte 0x00000E29\n\t"
-        "_081386FC:\n\t"
-        "	ldr r2, _08138700\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138700: .4byte 0x00000232\n\t"
-        "_08138704:\n\t"
-        "	ldr r2, _08138708\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138708: .4byte 0x00000233\n\t"
-        "_0813870C:\n\t"
-        "	ldr r2, _08138710\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138710: .4byte 0x0000023A\n\t"
-        "_08138714:\n\t"
-        "	ldr r2, _08138718\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138718: .4byte 0x0000023B\n\t"
-        "_0813871C:\n\t"
-        "	ldr r2, _08138720\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138720: .4byte 0x00000222\n\t"
-        "_08138724:\n\t"
-        "	ldr r2, _08138728\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138728: .4byte 0x00000223\n\t"
-        "_0813872C:\n\t"
-        "	ldr r2, _08138730\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138730: .4byte 0x00000E2A\n\t"
-        "_08138734:\n\t"
-        "	ldr r2, _08138738\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138738: .4byte 0x00000E2B\n\t"
-        "_0813873C:\n\t"
-        "	ldr r2, _08138740\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138740: .4byte 0x00000E42\n\t"
-        "_08138744:\n\t"
-        "	ldr r2, _08138748\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138748: .4byte 0x0000021A\n\t"
-        "_0813874C:\n\t"
-        "	ldr r2, _08138750\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138750: .4byte 0x00000E43\n\t"
-        "_08138754:\n\t"
-        "	ldr r2, _08138758\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138758: .4byte 0x0000021A\n\t"
-        "_0813875C:\n\t"
-        "	movs r2, #0xe4\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	b _08138790\n\t"
-        "_08138762:\n\t"
-        "	subs r1, r5, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	movs r1, #0x90\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0813877C\n\t"
-        "	ldr r2, _08138778\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138778: .4byte 0x00000E48\n\t"
-        "_0813877C:\n\t"
-        "	ldr r2, _08138780\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138780: .4byte 0x00000E49\n\t"
-        "_08138784:\n\t"
-        "	ldr r2, _08138788\n\t"
-        "	b _08138790\n\t"
-        "	.align 2, 0\n\t"
-        "_08138788: .4byte 0x00000E41\n\t"
-        "_0813878C:\n\t"
-        "	movs r2, #0xe5\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "_08138790:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	b _081387A4\n\t"
-        "_0813879A:\n\t"
-        "	ldr r2, _081387BC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "_081387A4:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	bgt _081387AC\n\t"
-        "	b _081385B8\n\t"
-        "_081387AC:\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	cmp r5, #0x17\n\t"
-        "	bgt _081387B4\n\t"
-        "	b _081385B4\n\t"
-        "_081387B4:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081387BC: .4byte 0x00000251\n\t"
-        ".syntax divided\n\t"
-    );
+    int x, y;
+    // All switches/barriers are within these coord ranges
+    for (y = 5 + MAP_OFFSET; y < 17 + MAP_OFFSET; y++)
+    {
+        for (x = 0 + MAP_OFFSET; x < 9 + MAP_OFFSET; x++)
+        {
+            switch (MapGridGetMetatileIdAt(x, y))
+            {
+            case METATILE_MauvilleGym_GreenBeamH1_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH1_Off);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH2_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH2_Off);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH3_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH3_Off);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH4_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH4_Off);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH1_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH1_On);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH2_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH2_On);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH3_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH3_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH4_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH4_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_RedBeamH1_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH1_Off);
+                break;
+            case METATILE_MauvilleGym_RedBeamH2_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH2_Off);
+                break;
+            case METATILE_MauvilleGym_RedBeamH3_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH3_Off);
+                break;
+            case METATILE_MauvilleGym_RedBeamH4_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH4_Off);
+                break;
+            case METATILE_MauvilleGym_RedBeamH1_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH1_On);
+                break;
+            case METATILE_MauvilleGym_RedBeamH2_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH2_On);
+                break;
+            case METATILE_MauvilleGym_RedBeamH3_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH3_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_RedBeamH4_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH4_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_GreenBeamV1_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_PoleBottom_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_GreenBeamV2_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_FloorTile);
+                break;
+            case METATILE_MauvilleGym_RedBeamV1_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_PoleBottom_Off | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_RedBeamV2_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_FloorTile);
+                break;
+            case METATILE_MauvilleGym_PoleBottom_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamV1_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_FloorTile:
+                if (MapGridGetMetatileIdAt(x, y - 1) == METATILE_MauvilleGym_GreenBeamV1_On)
+                    MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamV2_On | MAPGRID_IMPASSABLE);
+                else
+                    MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamV2_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_PoleBottom_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamV1_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_PoleTop_Off:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_PoleTop_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_PoleTop_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_PoleTop_Off);
+                break;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void MauvilleGymDeactivatePuzzle(void)
+// Presses all switches and deactivates all beams.
+void MauvilleGymDeactivatePuzzle(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r4, _081387FC\n\t"
-        "	movs r5, #3\n\t"
-        "_081387C6:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	ldr r2, _08138800\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	adds r4, #4\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _081387C6\n\t"
-        "	movs r5, #0xc\n\t"
-        "_081387DA:\n\t"
-        "	movs r4, #7\n\t"
-        "	adds r6, r5, #1\n\t"
-        "_081387DE:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl MapGridGetMetatileIdAt\n\t"
-        "	ldr r1, _08138804\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	cmp r0, #0x30\n\t"
-        "	bls _081387F0\n\t"
-        "	b _0813893A\n\t"
-        "_081387F0:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08138808\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081387FC: .4byte sMauvilleGymSwitchCoords\n\t"
-        "_08138800: .4byte SPECIAL_IsLastMonThatKnowsSurf\n\t"
-        "_08138804: .4byte 0xFFFFFDE0\n\t"
-        "_08138808: .4byte _0813880C\n\t"
-        "_0813880C:\n\t"
-        "	.4byte _081388D0\n\t"
-        "	.4byte _081388D6\n\t"
-        "	.4byte _081388F0\n\t"
-        "	.4byte _081388F8\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _081388E0\n\t"
-        "	.4byte _081388E6\n\t"
-        "	.4byte _08138900\n\t"
-        "	.4byte _08138908\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _08138910\n\t"
-        "	.4byte _08138918\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _08138920\n\t"
-        "	.4byte _08138920\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _0813893A\n\t"
-        "	.4byte _08138930\n\t"
-        "_081388D0:\n\t"
-        "	movs r2, #0x8c\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	b _08138922\n\t"
-        "_081388D6:\n\t"
-        "	ldr r2, _081388DC\n\t"
-        "	b _08138922\n\t"
-        "	.align 2, 0\n\t"
-        "_081388DC: .4byte 0x00000231\n\t"
-        "_081388E0:\n\t"
-        "	movs r2, #0x8e\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	b _08138922\n\t"
-        "_081388E6:\n\t"
-        "	ldr r2, _081388EC\n\t"
-        "	b _08138922\n\t"
-        "	.align 2, 0\n\t"
-        "_081388EC: .4byte 0x00000239\n\t"
-        "_081388F0:\n\t"
-        "	ldr r2, _081388F4\n\t"
-        "	b _08138922\n\t"
-        "	.align 2, 0\n\t"
-        "_081388F4: .4byte 0x00000232\n\t"
-        "_081388F8:\n\t"
-        "	ldr r2, _081388FC\n\t"
-        "	b _08138922\n\t"
-        "	.align 2, 0\n\t"
-        "_081388FC: .4byte 0x00000233\n\t"
-        "_08138900:\n\t"
-        "	ldr r2, _08138904\n\t"
-        "	b _08138922\n\t"
-        "	.align 2, 0\n\t"
-        "_08138904: .4byte 0x0000023A\n\t"
-        "_08138908:\n\t"
-        "	ldr r2, _0813890C\n\t"
-        "	b _08138922\n\t"
-        "	.align 2, 0\n\t"
-        "_0813890C: .4byte 0x0000023B\n\t"
-        "_08138910:\n\t"
-        "	ldr r2, _08138914\n\t"
-        "	b _08138922\n\t"
-        "	.align 2, 0\n\t"
-        "_08138914: .4byte 0x00000E42\n\t"
-        "_08138918:\n\t"
-        "	ldr r2, _0813891C\n\t"
-        "	b _08138922\n\t"
-        "	.align 2, 0\n\t"
-        "_0813891C: .4byte 0x00000E43\n\t"
-        "_08138920:\n\t"
-        "	ldr r2, _0813892C\n\t"
-        "_08138922:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	b _0813893A\n\t"
-        "	.align 2, 0\n\t"
-        "_0813892C: .4byte 0x0000021A\n\t"
-        "_08138930:\n\t"
-        "	ldr r2, _08138950\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "_0813893A:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	bgt _08138942\n\t"
-        "	b _081387DE\n\t"
-        "_08138942:\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	cmp r5, #0x17\n\t"
-        "	bgt _0813894A\n\t"
-        "	b _081387DA\n\t"
-        "_0813894A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08138950: .4byte 0x00000251\n\t"
-        ".syntax divided\n\t"
-    );
+    int i, x, y;
+    const struct UCoords8 *switchCoords = sMauvilleGymSwitchCoords;
+    for (i = ARRAY_COUNT(sMauvilleGymSwitchCoords) - 1; i >= 0; i--)
+    {
+        MapGridSetMetatileIdAt(switchCoords->x, switchCoords->y, METATILE_MauvilleGym_PressedSwitch);
+        switchCoords++;
+    }
+    for (y = 5 + MAP_OFFSET; y < 17 + MAP_OFFSET; y++)
+    {
+        for (x = 0 + MAP_OFFSET; x < 9 + MAP_OFFSET; x++)
+        {
+            switch (MapGridGetMetatileIdAt(x, y))
+            {
+            case METATILE_MauvilleGym_GreenBeamH1_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH1_Off);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH2_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH2_Off);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH3_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH3_Off);
+                break;
+            case METATILE_MauvilleGym_GreenBeamH4_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_GreenBeamH4_Off);
+                break;
+            case METATILE_MauvilleGym_RedBeamH1_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH1_Off);
+                break;
+            case METATILE_MauvilleGym_RedBeamH2_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH2_Off);
+                break;
+            case METATILE_MauvilleGym_RedBeamH3_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH3_Off);
+                break;
+            case METATILE_MauvilleGym_RedBeamH4_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_RedBeamH4_Off);
+                break;
+            case METATILE_MauvilleGym_GreenBeamV1_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_PoleBottom_On | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_RedBeamV1_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_PoleBottom_Off | MAPGRID_IMPASSABLE);
+                break;
+            case METATILE_MauvilleGym_GreenBeamV2_On:
+            case METATILE_MauvilleGym_RedBeamV2_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_FloorTile);
+                break;
+            case METATILE_MauvilleGym_PoleTop_On:
+                MapGridSetMetatileIdAt(x, y, METATILE_MauvilleGym_PoleTop_Off);
+                break;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void PetalburgGymSlideOpenRoomDoors(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08138974\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _08138978\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0813897C\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08138974: .4byte sSlidingDoorNextFrameCounter\n\t"
-        "_08138978: .4byte sSlidingDoorFrame\n\t"
-        "_0813897C: .4byte Task_PetalburgGym + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
+static const bool8 sSlidingDoorNextFrameDelay[] = {0, 1, 1, 1, 1};
 
-// Kept externally visible while the Petalburg Gym door routines remain naked assembly.
-const bool8 sSlidingDoorNextFrameDelay[] = {0, 1, 1, 1, 1};
-
-const u16 sPetalburgGymSlidingDoorMetatiles[] =
-{
+static const u16 sPetalburgGymSlidingDoorMetatiles[] = {
     METATILE_PetalburgGym_SlidingDoor_Frame0,
     METATILE_PetalburgGym_SlidingDoor_Frame1,
     METATILE_PetalburgGym_SlidingDoor_Frame2,
@@ -1338,238 +792,100 @@ const u16 sPetalburgGymSlidingDoorMetatiles[] =
     METATILE_PetalburgGym_SlidingDoor_Frame4,
 };
 
-__attribute__((naked)) void Task_PetalburgGym(void)
+void PetalburgGymSlideOpenRoomDoors(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r0, _081389C8\n\t"
-        "	ldr r5, _081389CC\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r4, _081389D0\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _081389DC\n\t"
-        "	ldr r0, _081389D4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _081389D8\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl PetalburgGymFunc\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #5\n\t"
-        "	bne _081389E0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	b _081389E0\n\t"
-        "	.align 2, 0\n\t"
-        "_081389C8: .4byte sSlidingDoorNextFrameDelay\n\t"
-        "_081389CC: .4byte sSlidingDoorFrame\n\t"
-        "_081389D0: .4byte sSlidingDoorNextFrameCounter\n\t"
-        "_081389D4: .4byte gSpecialVar_0x8004\n\t"
-        "_081389D8: .4byte sPetalburgGymSlidingDoorMetatiles\n\t"
-        "_081389DC:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "_081389E0:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sSlidingDoorNextFrameCounter = 0;
+    sSlidingDoorFrame = 0;
+    PlaySE(SE_UNLOCK);
+    CreateTask(Task_PetalburgGymSlideOpenRoomDoors, 8);
 }
 
-__attribute__((naked)) void PetalburgGymFunc(void)
+static void Task_PetalburgGymSlideOpenRoomDoors(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r2, r1, #0x10\n\t"
-        "	movs r7, #0\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r0, #7\n\t"
-        "	bhi _08138AB0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08138A0C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08138A0C: .4byte _08138A10\n\t"
-        "_08138A10:\n\t"
-        "	.4byte _08138A30\n\t"
-        "	.4byte _08138A42\n\t"
-        "	.4byte _08138A54\n\t"
-        "	.4byte _08138A66\n\t"
-        "	.4byte _08138A74\n\t"
-        "	.4byte _08138A8A\n\t"
-        "	.4byte _08138A96\n\t"
-        "	.4byte _08138AA4\n\t"
-        "_08138A30:\n\t"
-        "	movs r7, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	add r1, sp, #8\n\t"
-        "	movs r0, #0x68\n\t"
-        "	b _08138A84\n\t"
-        "_08138A42:\n\t"
-        "	movs r7, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	add r1, sp, #8\n\t"
-        "	movs r0, #0x4e\n\t"
-        "	b _08138A84\n\t"
-        "_08138A54:\n\t"
-        "	movs r7, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	add r1, sp, #8\n\t"
-        "	movs r0, #0x5b\n\t"
-        "	b _08138A84\n\t"
-        "_08138A66:\n\t"
-        "	movs r7, #1\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	add r1, sp, #8\n\t"
-        "	movs r0, #0x27\n\t"
-        "	b _08138AAE\n\t"
-        "_08138A74:\n\t"
-        "	movs r7, #2\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	add r1, sp, #8\n\t"
-        "	movs r0, #0x34\n\t"
-        "_08138A84:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	b _08138AB0\n\t"
-        "_08138A8A:\n\t"
-        "	movs r7, #1\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r7, [r0]\n\t"
-        "	add r1, sp, #8\n\t"
-        "	movs r0, #0x41\n\t"
-        "	b _08138AAE\n\t"
-        "_08138A96:\n\t"
-        "	movs r7, #1\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	add r1, sp, #8\n\t"
-        "	movs r0, #0xd\n\t"
-        "	b _08138AAE\n\t"
-        "_08138AA4:\n\t"
-        "	movs r7, #1\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r7, [r0]\n\t"
-        "	add r1, sp, #8\n\t"
-        "	movs r0, #0x1a\n\t"
-        "_08138AAE:\n\t"
-        "	strh r0, [r1]\n\t"
-        "_08138AB0:\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r7\n\t"
-        "	bhs _08138B02\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	mov sb, r1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	mov r8, r1\n\t"
-        "_08138ACE:\n\t"
-        "	lsls r1, r6, #1\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r5, r3, r1\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #7\n\t"
-        "	add r4, sp, #8\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r1, #7\n\t"
-        "	mov r3, sb\n\t"
-        "	lsrs r2, r3, #0x10\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	ldrh r0, [r5]\n\t"
-        "	adds r0, #7\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r1, #8\n\t"
-        "	mov r3, r8\n\t"
-        "	lsrs r2, r3, #0x10\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, r7\n\t"
-        "	blo _08138ACE\n\t"
-        "_08138B02:\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sSlidingDoorNextFrameDelay[sSlidingDoorFrame] == sSlidingDoorNextFrameCounter)
+    {
+        PetalburgGymSetDoorMetatiles(gSpecialVar_0x8004, sPetalburgGymSlidingDoorMetatiles[sSlidingDoorFrame]);
+        sSlidingDoorNextFrameCounter = 0;
+        if ((++sSlidingDoorFrame) == ARRAY_COUNT(sPetalburgGymSlidingDoorMetatiles))
+        {
+            DestroyTask(taskId);
+            ScriptContext_Enable();
+        }
+    }
+    else
+    {
+        sSlidingDoorNextFrameCounter++;
+    }
 }
 
-__attribute__((naked)) void PetalburgGymUnlockRoomDoors(void)
+static void PetalburgGymSetDoorMetatiles(u8 roomNumber, u16 metatileId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08138B28\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r1, _08138B2C\n\t"
-        "	ldrh r1, [r1, #8]\n\t"
-        "	bl PetalburgGymFunc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08138B28: .4byte gSpecialVar_0x8004\n\t"
-        "_08138B2C: .4byte sPetalburgGymSlidingDoorMetatiles\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 doorCoordsX[4];
+    u16 doorCoordsY[4];
+    u8 i;
+    u8 nDoors = 0;
+    switch (roomNumber)
+    {
+    case 1:
+        nDoors = 2;
+        doorCoordsX[0] = 1;
+        doorCoordsX[1] = 7;
+        doorCoordsY[0] = 104;
+        doorCoordsY[1] = 104;
+        break;
+    case 2:
+        nDoors = 2;
+        doorCoordsX[0] = 1;
+        doorCoordsX[1] = 7;
+        doorCoordsY[0] = 78;
+        doorCoordsY[1] = 78;
+        break;
+    case 3:
+        nDoors = 2;
+        doorCoordsX[0] = 1;
+        doorCoordsX[1] = 7;
+        doorCoordsY[0] = 91;
+        doorCoordsY[1] = 91;
+        break;
+    case 4:
+        nDoors = 1;
+        doorCoordsX[0] = 7;
+        doorCoordsY[0] = 39;
+        break;
+    case 5:
+        nDoors = 2;
+        doorCoordsX[0] = 1;
+        doorCoordsX[1] = 7;
+        doorCoordsY[0] = 52;
+        doorCoordsY[1] = 52;
+        break;
+    case 6:
+        nDoors = 1;
+        doorCoordsX[0] = 1;
+        doorCoordsY[0] = 65;
+        break;
+    case 7:
+        nDoors = 1;
+        doorCoordsX[0] = 7;
+        doorCoordsY[0] = 13;
+        break;
+    case 8:
+        nDoors = 1;
+        doorCoordsX[0] = 1;
+        doorCoordsY[0] = 26;
+        break;
+    }
+    for (i = 0; i < nDoors; i++)
+    {
+        MapGridSetMetatileIdAt(doorCoordsX[i] + MAP_OFFSET, doorCoordsY[i] + MAP_OFFSET, metatileId | MAPGRID_IMPASSABLE);
+        MapGridSetMetatileIdAt(doorCoordsX[i] + MAP_OFFSET, doorCoordsY[i] + MAP_OFFSET + 1, (metatileId + METATILE_ROW_WIDTH) | MAPGRID_IMPASSABLE);
+    }
+    DrawWholeMapView();
+}
+
+void PetalburgGymUnlockRoomDoors(void)
+{
+    PetalburgGymSetDoorMetatiles(gSpecialVar_0x8004, sPetalburgGymSlidingDoorMetatiles[4]);
 }
 
 void ShowFieldMessageStringVar4(void)
@@ -1650,7 +966,7 @@ u8 GetLeadMonFriendshipScore(void)
     return FRIENDSHIP_NONE;
 }
 
-void CB2_FieldShowRegionMap(void)
+static void CB2_FieldShowRegionMap(void)
 {
     FieldInitRegionMap(CB2_ReturnToFieldContinueScriptPlayMapMusic);
 }
@@ -1660,6 +976,14 @@ void FieldShowRegionMap(void)
     SetMainCallback2(CB2_FieldShowRegionMap);
 }
 
+// Task data for Task_PCTurnOnEffect and Task_LotteryCornerComputerEffect
+#define tPaused       data[0] // Never set
+#define tTaskId       data[1]
+#define tFlickerCount data[2]
+#define tTimer        data[3]
+#define tIsScreenOn   data[4]
+
+// For this special, gSpecialVar_0x8004 is expected to be some PC_LOCATION_* value.
 void DoPCTurnOnEffect(void)
 {
     if (FuncIsActiveTask(Task_PCTurnOnEffect) != TRUE)
@@ -1673,14 +997,14 @@ void DoPCTurnOnEffect(void)
     }
 }
 
-void Task_PCTurnOnEffect(u8 taskId)
+static void Task_PCTurnOnEffect(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
     if (!task->tPaused)
         PCTurnOnEffect(task);
 }
 
-void PCTurnOnEffect(struct Task *task)
+static void PCTurnOnEffect(struct Task *task)
 {
     u8 playerDirection;
     s8 dx = 0;
@@ -1720,7 +1044,7 @@ void PCTurnOnEffect(struct Task *task)
     task->tTimer++;
 }
 
-void PCTurnOnEffect_SetMetatile(s16 isScreenOn, s8 dx, s8 dy)
+static void PCTurnOnEffect_SetMetatile(s16 isScreenOn, s8 dx, s8 dy)
 {
     u16 metatileId = 0;
     if (isScreenOn)
@@ -1746,13 +1070,13 @@ void PCTurnOnEffect_SetMetatile(s16 isScreenOn, s8 dx, s8 dy)
     MapGridSetMetatileIdAt(gSaveBlock1Ptr->pos.x + dx + MAP_OFFSET, gSaveBlock1Ptr->pos.y + dy + MAP_OFFSET, metatileId | MAPGRID_IMPASSABLE);
 }
 
+// For this special, gSpecialVar_0x8004 is expected to be some PC_LOCATION_* value.
 void DoPCTurnOffEffect(void)
 {
     PCTurnOffEffect();
 }
 
-
-void PCTurnOffEffect(void)
+static void PCTurnOffEffect(void)
 {
     s8 dx = 0;
     s8 dy = 0;
@@ -1800,14 +1124,14 @@ void DoLotteryCornerComputerEffect(void)
     }
 }
 
-void Task_LotteryCornerComputerEffect(u8 taskId)
+static void Task_LotteryCornerComputerEffect(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
     if (!task->tPaused)
         LotteryCornerComputerEffect(task);
 }
 
-void LotteryCornerComputerEffect(struct Task *task)
+static void LotteryCornerComputerEffect(struct Task *task)
 {
     if (task->tTimer == 6)
     {
@@ -1841,6 +1165,12 @@ void EndLotteryCornerComputerEffect(void)
     MapGridSetMetatileIdAt(11 + MAP_OFFSET, 2 + MAP_OFFSET, METATILE_Shop_Laptop2_Normal | MAPGRID_IMPASSABLE);
     DrawWholeMapView();
 }
+
+#undef tPaused
+#undef tTaskId
+#undef tFlickerCount
+#undef tTimer
+#undef tIsScreenOn
 
 void SetTrickHouseNuggetFlag(void)
 {
@@ -1919,56 +1249,22 @@ void IsGrassTypeInParty(void)
     gSpecialVar_Result = FALSE;
 }
 
-__attribute__((naked)) void SpawnCameraObject(void)
+void SpawnCameraObject(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _08139214\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	adds r3, #7\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	asrs r3, r3, #0x10\n\t"
-        "	ldrh r0, [r0, #2]\n\t"
-        "	adds r0, #7\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #8\n\t"
-        "	movs r2, #0x7f\n\t"
-        "	bl SpawnSpecialObjectEventParameterized\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _08139218\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	bl CameraObjectSetFollowedSpriteId\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08139214: .4byte gSaveBlock1Ptr\n\t"
-        "_08139218: .4byte gObjectEvents\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 obj = SpawnSpecialObjectEventParameterized(OBJ_EVENT_GFX_BOY_1,
+                                                  MOVEMENT_TYPE_FACE_DOWN,
+                                                  LOCALID_CAMERA,
+                                                  gSaveBlock1Ptr->pos.x + MAP_OFFSET,
+                                                  gSaveBlock1Ptr->pos.y + MAP_OFFSET,
+                                                  ELEVATION_DEFAULT);
+    gObjectEvents[obj].invisible = TRUE;
+    CameraObjectSetFollowedSpriteId(gObjectEvents[obj].spriteId);
 }
 
 void RemoveCameraObject(void)
 {
     CameraObjectSetFollowedSpriteId(GetPlayerAvatarSpriteId());
-    RemoveObjectEventByLocalIdAndMap(LOCALID_CAMERA, (u8)gSaveBlock1Ptr->location.mapNum, (u8)gSaveBlock1Ptr->location.mapGroup);
+    RemoveObjectEventByLocalIdAndMap(LOCALID_CAMERA, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup);
 }
 
 u8 GetPokeblockNameByMonNature(void)
@@ -1991,73 +1287,43 @@ void BufferEReaderTrainerName(void)
     GetEreaderTrainerName(gStringVar1);
 }
 
-// Kept externally visible while GetSlotMachineId remains naked assembly.
-const u8 sSlotMachineRandomSeeds[] =
+u16 GetSlotMachineId(void)
 {
-    12, 2, 4, 5, 1, 8, 7, 11, 3, 10, 9, 6,
-};
+    static const u8 sSlotMachineRandomSeeds[SLOT_MACHINE_COUNT] = {12, 2, 4, 5, 1, 8, 7, 11, 3, 10, 9, 6};
+    static const u8 sSlotMachineIds[SLOT_MACHINE_COUNT] = {
+        SLOT_MACHINE_UNLUCKIEST,
+        SLOT_MACHINE_UNLUCKIER,
+        SLOT_MACHINE_UNLUCKIER,
+        SLOT_MACHINE_UNLUCKY,
+        SLOT_MACHINE_UNLUCKY,
+        SLOT_MACHINE_UNLUCKY,
+        SLOT_MACHINE_LUCKY,
+        SLOT_MACHINE_LUCKY,
+        SLOT_MACHINE_LUCKY,
+        SLOT_MACHINE_LUCKIER,
+        SLOT_MACHINE_LUCKIER,
+        SLOT_MACHINE_LUCKIEST
+    };
+    static const u8 sSlotMachineServiceDayIds[SLOT_MACHINE_COUNT] = {
+        SLOT_MACHINE_LUCKY,
+        SLOT_MACHINE_LUCKY,
+        SLOT_MACHINE_LUCKY,
+        SLOT_MACHINE_LUCKY,
+        SLOT_MACHINE_LUCKY,
+        SLOT_MACHINE_LUCKY,
+        SLOT_MACHINE_LUCKIER,
+        SLOT_MACHINE_LUCKIER,
+        SLOT_MACHINE_LUCKIER,
+        SLOT_MACHINE_LUCKIER,
+        SLOT_MACHINE_LUCKIEST,
+        SLOT_MACHINE_LUCKIEST
+    };
 
-const u8 sSlotMachineIds[] =
-{
-    0, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5,
-};
+    u32 rnd = gSaveBlock1Ptr->dewfordTrends[0].trendiness + gSaveBlock1Ptr->dewfordTrends[0].rand + sSlotMachineRandomSeeds[gSpecialVar_0x8004];
+    if (IsPokeNewsActive(POKENEWS_GAME_CORNER))
+        return sSlotMachineServiceDayIds[rnd % SLOT_MACHINE_COUNT];
 
-const u8 sSlotMachineServiceDayIds[] =
-{
-    3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5,
-};
-
-__attribute__((naked)) void GetSlotMachineId(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _081392EC\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _081392F0\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r1, r1, #0x19\n\t"
-        "	ldr r0, _081392F4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsrs r1, r1, #0x19\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _081392F8\n\t"
-        "	ldr r0, _081392FC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl IsPokeNewsActive\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08139304\n\t"
-        "	ldr r4, _08139300\n\t"
-        "	b _08139306\n\t"
-        "	.align 2, 0\n\t"
-        "_081392EC: .4byte gSaveBlock1Ptr\n\t"
-        "_081392F0: .4byte 0x00002E68\n\t"
-        "_081392F4: .4byte 0x00002E6A\n\t"
-        "_081392F8: .4byte sSlotMachineRandomSeeds\n\t"
-        "_081392FC: .4byte gSpecialVar_0x8004\n\t"
-        "_08139300: .4byte sSlotMachineIds\n\t"
-        "_08139304:\n\t"
-        "	ldr r4, _08139318\n\t"
-        "_08139306:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08139318: .4byte sSlotMachineServiceDayIds\n\t"
-        ".syntax divided\n\t"
-    );
+    return sSlotMachineIds[rnd % SLOT_MACHINE_COUNT];
 }
 
 bool8 FoundAbandonedShipRoom1Key(void)
@@ -2155,60 +1421,18 @@ void SetShoalItemFlag(u16 unused)
     FlagSet(FLAG_SYS_SHOAL_ITEM);
 }
 
-__attribute__((naked)) void LoadWallyZigzagoon(void)
+void LoadWallyZigzagoon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	ldr r5, _08139544\n\t"
-        "	movs r1, #0x90\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #7\n\t"
-        "	movs r3, #0x20\n\t"
-        "	bl CreateMon\n\t"
-        "	movs r1, #1\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x2e\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	bl SetMonData\n\t"
-        "	add r1, sp, #0x10\n\t"
-        "	movs r0, #0x21\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xd\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	bl SetMonData\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	strh r4, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xe\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xf\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	add r2, sp, #0x10\n\t"
-        "	bl SetMonData\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08139544: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 monData;
+    CreateMon(&gPlayerParty[0], SPECIES_ZIGZAGOON, 7, USE_RANDOM_IVS, FALSE, 0, OT_ID_PLAYER_ID, 0);
+    monData = TRUE;
+    SetMonData(&gPlayerParty[0], MON_DATA_ABILITY_NUM, &monData);
+    monData = MOVE_TACKLE;
+    SetMonData(&gPlayerParty[0], MON_DATA_MOVE1, &monData);
+    monData = MOVE_NONE;
+    SetMonData(&gPlayerParty[0], MON_DATA_MOVE2, &monData);
+    SetMonData(&gPlayerParty[0], MON_DATA_MOVE3, &monData);
+    SetMonData(&gPlayerParty[0], MON_DATA_MOVE4, &monData);
 }
 
 bool8 IsStarterInParty(void)
@@ -2237,121 +1461,56 @@ bool8 IsPokerusInParty(void)
     return TRUE;
 }
 
-__attribute__((naked)) void ShakeCamera(void)
+// Task data for Task_ShakeCamera
+#define tHorizontalPan  data[0]
+#define tDelayCounter   data[1]
+#define tNumShakes      data[2]
+#define tDelay          data[3]
+#define tVerticalPan    data[4]
+
+void ShakeCamera(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08139614\n\t"
-        "	movs r1, #9\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _08139618\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _0813961C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	strh r2, [r1, #0xa]\n\t"
-        "	ldr r0, _08139620\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	ldr r0, _08139624\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1, #0xe]\n\t"
-        "	ldr r0, _08139628\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1, #0x10]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetCameraPanningCallback\n\t"
-        "	movs r0, #0xd6\n\t"
-        "	bl PlaySE\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08139614: .4byte sub_0813962C + 1\n\t"
-        "_08139618: .4byte gTasks\n\t"
-        "_0813961C: .4byte gSpecialVar_0x8005\n\t"
-        "_08139620: .4byte gSpecialVar_0x8006\n\t"
-        "_08139624: .4byte gSpecialVar_0x8007\n\t"
-        "_08139628: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId = CreateTask(Task_ShakeCamera, 9);
+    gTasks[taskId].tHorizontalPan = gSpecialVar_0x8005;
+    gTasks[taskId].tDelayCounter = 0;
+    gTasks[taskId].tNumShakes = gSpecialVar_0x8006;
+    gTasks[taskId].tDelay = gSpecialVar_0x8007;
+    gTasks[taskId].tVerticalPan = gSpecialVar_0x8004;
+    SetCameraPanningCallback(NULL);
+    PlaySE(SE_M_STRENGTH);
 }
 
-__attribute__((naked)) void sub_0813962C(void)
+static void Task_ShakeCamera(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0813968C\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r2, #6\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl __modsi3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08139684\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	bl SetCameraPanning\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08139684\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_08139690\n\t"
-        "	bl InstallCameraPanAheadCallback\n\t"
-        "_08139684:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813968C: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+
+    tDelayCounter++;
+    if (tDelayCounter % tDelay == 0)
+    {
+        tDelayCounter = 0;
+        tNumShakes--;
+        tHorizontalPan = -tHorizontalPan;
+        tVerticalPan = -tVerticalPan;
+        SetCameraPanning(tHorizontalPan, tVerticalPan);
+        if (tNumShakes == 0)
+        {
+            StopCameraShake(taskId);
+            InstallCameraPanAheadCallback();
+        }
+    }
 }
 
-__attribute__((naked)) void sub_08139690(void)
+static void StopCameraShake(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    DestroyTask(taskId);
+    ScriptContext_Enable();
 }
+
+#undef tHorizontalPan
+#undef tDelayCounter
+#undef tNumShakes
+#undef tDelay
+#undef tVerticalPan
 
 bool8 FoundBlackGlasses(void)
 {
@@ -2360,13 +1519,13 @@ bool8 FoundBlackGlasses(void)
 
 void SetRoute119Weather(void)
 {
-    if ((u8)IsMapTypeOutdoors((u8)GetLastUsedWarpMapType()) != TRUE)
+    if (IsMapTypeOutdoors(GetLastUsedWarpMapType()) != TRUE)
         SetSavedWeather(WEATHER_ROUTE119_CYCLE);
 }
 
 void SetRoute123Weather(void)
 {
-    if ((u8)IsMapTypeOutdoors((u8)GetLastUsedWarpMapType()) != TRUE)
+    if (IsMapTypeOutdoors(GetLastUsedWarpMapType()) != TRUE)
         SetSavedWeather(WEATHER_ROUTE123_CYCLE);
 }
 
@@ -2377,10 +1536,10 @@ u8 GetLeadMonIndex(void)
     for (i = 0; i < partyCount; i++)
     {
         if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) != SPECIES_EGG
-         && GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) != 0)
+         && GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG, NULL) != SPECIES_NONE)
             return i;
     }
-    return 0; // Shouldn't happen
+    return 0;
 }
 
 u16 ScriptGetPartyMonSpecies(void)
@@ -2389,7 +1548,11 @@ u16 ScriptGetPartyMonSpecies(void)
 }
 
 // Removed for Emerald
-void TryInitBattleTowerAwardManObjectEvent(void) {}
+void TryInitBattleTowerAwardManObjectEvent(void)
+{
+    //TryInitLocalObjectEvent(6);
+}
+
 u16 GetDaysUntilPacifidlogTMAvailable(void)
 {
     u16 tmReceivedDay = VarGet(VAR_PACIFIDLOG_TM_RECEIVED_DAY);
@@ -2451,68 +1614,24 @@ void BufferLottoTicketNumber(void)
     }
 }
 
-// JP-specific source-location diagnostics retained by GetMysteryGiftCardStat.
-const char sGetMysteryGiftCardStatAssertFile[12] = "scr_tool.c";
-const char sGetMysteryGiftCardStatAssertExpression[4] = "0";
-
-__attribute__((naked)) u16 GetMysteryGiftCardStat(void)
+u16 GetMysteryGiftCardStat(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081398E0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08139918\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081398E4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081398E0: .4byte gSpecialVar_Result\n\t"
-        "_081398E4: .4byte _081398E8\n\t"
-        "_081398E8:\n\t"
-        "	.4byte _081398FC\n\t"
-        "	.4byte _08139900\n\t"
-        "	.4byte _08139904\n\t"
-        "	.4byte _08139908\n\t"
-        "	.4byte _0813990C\n\t"
-        "_081398FC:\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0813990E\n\t"
-        "_08139900:\n\t"
-        "	movs r0, #4\n\t"
-        "	b _0813990E\n\t"
-        "_08139904:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0813990E\n\t"
-        "_08139908:\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0813990E\n\t"
-        "_0813990C:\n\t"
-        "	movs r0, #2\n\t"
-        "_0813990E:\n\t"
-        "	bl MysteryGift_GetCardStat\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _08139926\n\t"
-        "_08139918:\n\t"
-        "	ldr r0, _0813992C\n\t"
-        "	ldr r1, _08139930\n\t"
-        "	ldr r2, _08139934\n\t"
-        "	movs r3, #1\n\t"
-        "	bl AGBAssert\n\t"
-        "	movs r0, #0\n\t"
-        "_08139926:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0813992C: .4byte sGetMysteryGiftCardStatAssertFile\n\t"
-        "_08139930: .4byte 0x00000B14\n\t"
-        "_08139934: .4byte sGetMysteryGiftCardStatAssertExpression\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gSpecialVar_Result)
+    {
+    case GET_NUM_STAMPS:
+        return MysteryGift_GetCardStat(CARD_STAT_NUM_STAMPS);
+    case GET_MAX_STAMPS:
+        return MysteryGift_GetCardStat(CARD_STAT_MAX_STAMPS);
+    case GET_CARD_BATTLES_WON:
+        return MysteryGift_GetCardStat(CARD_STAT_BATTLES_WON);
+    case GET_CARD_BATTLES_LOST: // Never occurs
+        return MysteryGift_GetCardStat(CARD_STAT_BATTLES_LOST);
+    case GET_CARD_NUM_TRADES: // Never occurs
+        return MysteryGift_GetCardStat(CARD_STAT_NUM_TRADES);
+    default:
+        AGBAssert("scr_tool.c", 0xB14, "0", TRUE);
+        return 0;
+    }
 }
 
 bool8 BufferTMHMMoveName(void)
@@ -2540,37 +1659,13 @@ bool8 IsBadEggInParty(void)
     return FALSE;
 }
 
-__attribute__((naked)) bool8 InMultiPartnerRoom(void)
+bool8 InMultiPartnerRoom(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081399E0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	ldr r0, _081399E4\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081399EC\n\t"
-        "	ldr r0, _081399E8\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _081399EC\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081399EE\n\t"
-        "	.align 2, 0\n\t"
-        "_081399E0: .4byte gSaveBlock1Ptr\n\t"
-        "_081399E4: .4byte 0x00000F1A\n\t"
-        "_081399E8: .4byte 0x000040CE\n\t"
-        "_081399EC:\n\t"
-        "	movs r0, #0\n\t"
-        "_081399EE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_BATTLE_FRONTIER_BATTLE_TOWER_MULTI_PARTNER_ROOM)
+        && gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_BATTLE_FRONTIER_BATTLE_TOWER_MULTI_PARTNER_ROOM) &&
+        VarGet(VAR_FRONTIER_BATTLE_MODE) == FRONTIER_MODE_MULTIS)
+        return TRUE;
+    return FALSE;
 }
 
 void OffsetCameraForBattle(void)
@@ -2578,6 +1673,75 @@ void OffsetCameraForBattle(void)
     SetCameraPanningCallback(NULL);
     SetCameraPanning(8, 0);
 }
+
+static const struct WindowTemplate sWindowTemplate_ElevatorFloor =
+{
+    .bg = 0,
+    .tilemapLeft = 21,
+    .tilemapTop = 1,
+    .width = 8,
+    .height = 4,
+    .paletteNum = 15,
+    .baseBlock = 8,
+};
+
+static const u8 *const sDeptStoreFloorNames[] =
+{
+    [DEPT_STORE_FLOORNUM_B4F] = gText_B4F,
+    [DEPT_STORE_FLOORNUM_B3F] = gText_B3F,
+    [DEPT_STORE_FLOORNUM_B2F] = gText_B2F,
+    [DEPT_STORE_FLOORNUM_B1F] = gText_B1F,
+    [DEPT_STORE_FLOORNUM_1F] = gText_1F,
+    [DEPT_STORE_FLOORNUM_2F] = gText_2F,
+    [DEPT_STORE_FLOORNUM_3F] = gText_3F,
+    [DEPT_STORE_FLOORNUM_4F] = gText_4F,
+    [DEPT_STORE_FLOORNUM_5F] = gText_5F,
+    [DEPT_STORE_FLOORNUM_6F] = gText_6F,
+    [DEPT_STORE_FLOORNUM_7F] = gText_7F,
+    [DEPT_STORE_FLOORNUM_8F] = gText_8F,
+    [DEPT_STORE_FLOORNUM_9F] = gText_9F,
+    [DEPT_STORE_FLOORNUM_10F] = gText_10F,
+    [DEPT_STORE_FLOORNUM_11F] = gText_11F,
+    [DEPT_STORE_FLOORNUM_ROOFTOP] = gText_Rooftop
+};
+
+static const u16 sElevatorWindowTiles_Ascending[ELEVATOR_WINDOW_HEIGHT][ELEVATOR_LIGHT_STAGES] =
+{
+    {
+        METATILE_BattleFrontier_Elevator_Top0,
+        METATILE_BattleFrontier_Elevator_Top1,
+        METATILE_BattleFrontier_Elevator_Top2
+    },
+    {
+        METATILE_BattleFrontier_Elevator_Mid0,
+        METATILE_BattleFrontier_Elevator_Mid1,
+        METATILE_BattleFrontier_Elevator_Mid2
+    },
+    {
+        METATILE_BattleFrontier_Elevator_Bottom0,
+        METATILE_BattleFrontier_Elevator_Bottom1,
+        METATILE_BattleFrontier_Elevator_Bottom2
+    },
+};
+
+static const u16 sElevatorWindowTiles_Descending[ELEVATOR_WINDOW_HEIGHT][ELEVATOR_LIGHT_STAGES] =
+{
+    {
+        METATILE_BattleFrontier_Elevator_Top0,
+        METATILE_BattleFrontier_Elevator_Top2,
+        METATILE_BattleFrontier_Elevator_Top1
+    },
+    {
+        METATILE_BattleFrontier_Elevator_Mid0,
+        METATILE_BattleFrontier_Elevator_Mid2,
+        METATILE_BattleFrontier_Elevator_Mid1
+    },
+    {
+        METATILE_BattleFrontier_Elevator_Bottom0,
+        METATILE_BattleFrontier_Elevator_Bottom2,
+        METATILE_BattleFrontier_Elevator_Bottom1
+    },
+};
 
 void SetDeptStoreFloor(void)
 {
@@ -2644,257 +1808,91 @@ u16 GetDeptStoreDefaultFloorChoice(void)
     return sLilycoveDeptStore_DefaultFloorChoice;
 }
 
-// Kept externally visible while the Department Store elevator routines remain
-// byte-exact naked assembly.
-const struct WindowTemplate sWindowTemplate_ElevatorFloor =
-{
-    .bg = 0,
-    .tilemapLeft = 21,
-    .tilemapTop = 1,
-    .width = 8,
-    .height = 4,
-    .paletteNum = 15,
-    .baseBlock = 8,
-};
+// Task data for Task_MoveElevator
+#define tTimer       data[1]
+#define tMoveCounter data[2]
+#define tVerticalPan data[4]
+#define tTotalMoves  data[5]
+#define tDescending  data[6]
 
-const u8 *const sDeptStoreFloorNames[] =
-{
-    [DEPT_STORE_FLOORNUM_B4F] = gText_B4F,
-    [DEPT_STORE_FLOORNUM_B3F] = gText_B3F,
-    [DEPT_STORE_FLOORNUM_B2F] = gText_B2F,
-    [DEPT_STORE_FLOORNUM_B1F] = gText_B1F,
-    [DEPT_STORE_FLOORNUM_1F] = gText_1F,
-    [DEPT_STORE_FLOORNUM_2F] = gText_2F,
-    [DEPT_STORE_FLOORNUM_3F] = gText_3F,
-    [DEPT_STORE_FLOORNUM_4F] = gText_4F,
-    [DEPT_STORE_FLOORNUM_5F] = gText_5F,
-    [DEPT_STORE_FLOORNUM_6F] = gText_6F,
-    [DEPT_STORE_FLOORNUM_7F] = gText_7F,
-    [DEPT_STORE_FLOORNUM_8F] = gText_8F,
-    [DEPT_STORE_FLOORNUM_9F] = gText_9F,
-    [DEPT_STORE_FLOORNUM_10F] = gText_10F,
-    [DEPT_STORE_FLOORNUM_11F] = gText_11F,
-    [DEPT_STORE_FLOORNUM_ROOFTOP] = gText_Rooftop,
-};
+// The maximum considered difference between floors.
+// Elevator trips with a larger difference are treated the same
+// (i.e. traveling 9 floors and 200 floors would take the same amount of time).
+#define MAX_ELEVATOR_TRIP 9
 
-const u16 sElevatorWindowTiles_Ascending[ELEVATOR_WINDOW_HEIGHT][ELEVATOR_LIGHT_STAGES] =
+// gSpecialVar_0x8005 here is expected to be the current floor number, and
+// gSpecialVar_0x8006 is expected to be the destination floor number.
+void MoveElevator(void)
 {
-    {
-        METATILE_BattleFrontier_Elevator_Top0,
-        METATILE_BattleFrontier_Elevator_Top1,
-        METATILE_BattleFrontier_Elevator_Top2,
-    },
-    {
-        METATILE_BattleFrontier_Elevator_Mid0,
-        METATILE_BattleFrontier_Elevator_Mid1,
-        METATILE_BattleFrontier_Elevator_Mid2,
-    },
-    {
-        METATILE_BattleFrontier_Elevator_Bottom0,
-        METATILE_BattleFrontier_Elevator_Bottom1,
-        METATILE_BattleFrontier_Elevator_Bottom2,
-    },
-};
+    static const u8 sElevatorTripLength[MAX_ELEVATOR_TRIP] = { 8, 16, 24, 32, 38, 46, 52, 56, 57 };
 
-const u16 sElevatorWindowTiles_Descending[ELEVATOR_WINDOW_HEIGHT][ELEVATOR_LIGHT_STAGES] =
-{
-    {
-        METATILE_BattleFrontier_Elevator_Top0,
-        METATILE_BattleFrontier_Elevator_Top2,
-        METATILE_BattleFrontier_Elevator_Top1,
-    },
-    {
-        METATILE_BattleFrontier_Elevator_Mid0,
-        METATILE_BattleFrontier_Elevator_Mid2,
-        METATILE_BattleFrontier_Elevator_Mid1,
-    },
-    {
-        METATILE_BattleFrontier_Elevator_Bottom0,
-        METATILE_BattleFrontier_Elevator_Bottom2,
-        METATILE_BattleFrontier_Elevator_Bottom1,
-    },
-};
+    s16 *data = gTasks[CreateTask(Task_MoveElevator, 9)].data;
+    u16 floorDelta;
 
-const u8 sElevatorTripLength[] = { 8, 16, 24, 32, 38, 46, 52, 56, 57 };
-const u8 sElevatorLightCycles[] = { 3, 6, 9, 12, 15, 18, 21, 24, 27 };
+    tTimer = 0;
+    tMoveCounter = 0;
+    tVerticalPan = 1;
 
-__attribute__((naked)) void MoveElevator(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _08139B24\n\t"
-        "	movs r1, #9\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _08139B28\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	strh r3, [r4, #2]\n\t"
-        "	strh r3, [r4, #4]\n\t"
-        "	movs r6, #1\n\t"
-        "	strh r6, [r4, #8]\n\t"
-        "	ldr r0, _08139B2C\n\t"
-        "	ldr r1, _08139B30\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bls _08139B34\n\t"
-        "	subs r0, r2, r0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	strh r6, [r4, #0xc]\n\t"
-        "	b _08139B3C\n\t"
-        "	.align 2, 0\n\t"
-        "_08139B24: .4byte sub_08139B68 + 1\n\t"
-        "_08139B28: .4byte gTasks + 0x8\n\t"
-        "_08139B2C: .4byte gSpecialVar_0x8005\n\t"
-        "_08139B30: .4byte gSpecialVar_0x8006\n\t"
-        "_08139B34:\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	strh r3, [r4, #0xc]\n\t"
-        "_08139B3C:\n\t"
-        "	cmp r5, #8\n\t"
-        "	bls _08139B42\n\t"
-        "	movs r5, #8\n\t"
-        "_08139B42:\n\t"
-        "	ldr r0, _08139B64\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r4, #0xa]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetCameraPanningCallback\n\t"
-        "	ldrb r1, [r4, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_08139C68\n\t"
-        "	movs r0, #0x59\n\t"
-        "	bl PlaySE\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08139B64: .4byte sElevatorTripLength\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSpecialVar_0x8005 > gSpecialVar_0x8006)
+    {
+        floorDelta = gSpecialVar_0x8005 - gSpecialVar_0x8006;
+        tDescending = TRUE;
+    }
+    else
+    {
+        floorDelta = gSpecialVar_0x8006 - gSpecialVar_0x8005;
+        tDescending = FALSE;
+    }
+
+    if (floorDelta > MAX_ELEVATOR_TRIP - 1)
+        floorDelta = MAX_ELEVATOR_TRIP - 1;
+
+    tTotalMoves = sElevatorTripLength[floorDelta];
+
+    SetCameraPanningCallback(NULL);
+    MoveElevatorWindowLights(floorDelta, tDescending);
+    PlaySE(SE_ELEVATOR);
 }
 
-__attribute__((naked)) void sub_08139B68(void)
+static void Task_MoveElevator(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08139BD0\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08139BC8\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	ldrh r0, [r4, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetCameraPanning\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08139BC8\n\t"
-        "	movs r0, #0x49\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	bl InstallCameraPanAheadCallback\n\t"
-        "_08139BC8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08139BD0: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 *data = gTasks[taskId].data;
+    tTimer++;
+    if (tTimer % 3 == 0)
+    {
+        tTimer = 0;
+        tMoveCounter++;
+        tVerticalPan = -tVerticalPan;
+        SetCameraPanning(0, tVerticalPan);
+
+        if (tMoveCounter == tTotalMoves)
+        {
+            // Arrived at floor
+            PlaySE(SE_DING_DONG);
+            DestroyTask(taskId);
+            ScriptContext_Enable();
+            InstallCameraPanAheadCallback();
+        }
+    }
 }
 
-__attribute__((naked)) void ShowDeptStoreElevatorFloorSelect(void)
+#undef tTimer
+#undef tMoveCounter
+#undef tVerticalPan
+#undef tTotalMoves
+#undef tDescending
+
+void ShowDeptStoreElevatorFloorSelect(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r4, _08139C38\n\t"
-        "	ldr r0, _08139C3C\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r2, _08139C40\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r6, #0xff\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r2, _08139C44\n\t"
-        "	ldr r1, _08139C48\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0x13\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08139C38: .4byte sTutorMoveAndElevatorWindowId\n\t"
-        "_08139C3C: .4byte sWindowTemplate_ElevatorFloor\n\t"
-        "_08139C40: .4byte gText_ElevatorNowOn\n\t"
-        "_08139C44: .4byte sDeptStoreFloorNames\n\t"
-        "_08139C48: .4byte gSpecialVar_0x8005\n\t"
-        ".syntax divided\n\t"
-    );
+    sTutorMoveAndElevatorWindowId = AddWindow(&sWindowTemplate_ElevatorFloor);
+    SetStandardWindowBorderStyle(sTutorMoveAndElevatorWindowId, FALSE);
+
+    AddTextPrinterParameterized(sTutorMoveAndElevatorWindowId, FONT_NORMAL, gText_ElevatorNowOn, 0, 2, TEXT_SKIP_DRAW, NULL);
+
+    AddTextPrinterParameterized(sTutorMoveAndElevatorWindowId, FONT_NORMAL, sDeptStoreFloorNames[gSpecialVar_0x8005], 19, 16, TEXT_SKIP_DRAW, NULL);
+
+    PutWindowTilemap(sTutorMoveAndElevatorWindowId);
+    CopyWindowToVram(sTutorMoveAndElevatorWindowId, COPYWIN_FULL);
 }
 
 void CloseDeptStoreElevatorWindow(void)
@@ -2903,364 +1901,140 @@ void CloseDeptStoreElevatorWindow(void)
     RemoveWindow(sTutorMoveAndElevatorWindowId);
 }
 
-__attribute__((naked)) void sub_08139C68(void)
+// Task data for Task_MoveElevatorWindowLights
+#define tMoveCounter data[0]
+#define tTimer       data[1]
+#define tDescending  data[2]
+#define tTotalMoves  data[3]
+
+static void MoveElevatorWindowLights(u16 floorDelta, bool8 descending)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	ldr r4, _08139CB0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FuncIsActiveTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08139CA8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _08139CB4\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	strh r5, [r1, #0xc]\n\t"
-        "	ldr r0, _08139CB8\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r1, #0xe]\n\t"
-        "_08139CA8:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08139CB0: .4byte MoveElevatorWindowLights + 1\n\t"
-        "_08139CB4: .4byte gTasks\n\t"
-        "_08139CB8: .4byte sElevatorLightCycles\n\t"
-        ".syntax divided\n\t"
-    );
+    static const u8 sElevatorLightCycles[MAX_ELEVATOR_TRIP] = { 3, 6, 9, 12, 15, 18, 21, 24, 27 };
+
+    if (FuncIsActiveTask(Task_MoveElevatorWindowLights) != TRUE)
+    {
+        u8 taskId = CreateTask(Task_MoveElevatorWindowLights, 8);
+        gTasks[taskId].tMoveCounter = 0;
+        gTasks[taskId].tTimer = 0;
+        gTasks[taskId].tDescending = descending;
+        gTasks[taskId].tTotalMoves = sElevatorLightCycles[floorDelta];
+    }
 }
 
-__attribute__((naked)) void MoveElevatorWindowLights(void)
+static void Task_MoveElevatorWindowLights(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r0, [sp]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, [sp]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _08139D44\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r2, #2\n\t"
-        "	ldrsh r0, [r6, r2]\n\t"
-        "	cmp r0, #6\n\t"
-        "	bne _08139DB8\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08139D4C\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r2, _08139D48\n\t"
-        "	mov sl, r2\n\t"
-        "_08139CF6:\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r7, r1, #7\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	mov r8, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov sb, r0\n\t"
-        "_08139D06:\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0xf\n\t"
-        "	add r0, sb\n\t"
-        "	add r0, sl\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	orrs r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #2\n\t"
-        "	bls _08139D06\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #2\n\t"
-        "	bls _08139CF6\n\t"
-        "	b _08139D9E\n\t"
-        "	.align 2, 0\n\t"
-        "_08139D44: .4byte gTasks + 0x8\n\t"
-        "_08139D48: .4byte sElevatorWindowTiles_Ascending\n\t"
-        "_08139D4C:\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _08139DD0\n\t"
-        "	mov sl, r0\n\t"
-        "_08139D52:\n\t"
-        "	movs r5, #0\n\t"
-        "	adds r7, r1, #7\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	mov r8, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	mov sb, r0\n\t"
-        "_08139D62:\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	adds r4, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0xf\n\t"
-        "	add r0, sb\n\t"
-        "	add r0, sl\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	orrs r2, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #2\n\t"
-        "	bls _08139D62\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #2\n\t"
-        "	bls _08139D52\n\t"
-        "_08139D9E:\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r6, #2]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r6, r0]\n\t"
-        "	movs r2, #6\n\t"
-        "	ldrsh r0, [r6, r2]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08139DB8\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	bl DestroyTask\n\t"
-        "_08139DB8:\n\t"
-        "	ldrh r0, [r6, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6, #2]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08139DD0: .4byte sElevatorWindowTiles_Descending\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 x, y;
+    s16 *data = gTasks[taskId].data;
+
+    if (tTimer == 6)
+    {
+        tMoveCounter++;
+
+        if (!tDescending)
+        {
+            // Ascending
+            for (y = 0; y < ELEVATOR_WINDOW_HEIGHT; y++)
+            {
+                for (x = 0; x < ELEVATOR_WINDOW_WIDTH; x++)
+                    MapGridSetMetatileIdAt(x + MAP_OFFSET + 1, y + MAP_OFFSET, sElevatorWindowTiles_Ascending[y][tMoveCounter % ELEVATOR_LIGHT_STAGES] | MAPGRID_IMPASSABLE);
+            }
+        }
+        else
+        {
+            // Descending
+            for (y = 0; y < ELEVATOR_WINDOW_HEIGHT; y++)
+            {
+                for (x = 0; x < ELEVATOR_WINDOW_WIDTH; x++)
+                    MapGridSetMetatileIdAt(x + MAP_OFFSET + 1, y + MAP_OFFSET, sElevatorWindowTiles_Descending[y][tMoveCounter % ELEVATOR_LIGHT_STAGES] | MAPGRID_IMPASSABLE);
+            }
+        }
+        DrawWholeMapView();
+        tTimer = 0;
+        if (tMoveCounter == tTotalMoves)
+            DestroyTask(taskId);
+    }
+    tTimer++;
 }
 
-__attribute__((naked)) void BufferVarsForIVRater(void)
+#undef tMoveCounter
+#undef tTimer
+#undef tDescending
+#undef tTotalMoves
+
+void BufferVarsForIVRater(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	ldr r6, _08139E7C\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	movs r5, #0x64\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r4, _08139E80\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x27\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x28\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x29\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x2a\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x2b\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x2c\n\t"
-        "	bl GetMonData3\n\t"
-        "	str r0, [sp, #0x14]\n\t"
-        "	ldr r1, _08139E84\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r2, r1, #0\n\t"
-        "_08139E3C:\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	add r0, sp\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _08139E3C\n\t"
-        "	ldr r2, _08139E88\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r1, _08139E8C\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r4, #1\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "_08139E64:\n\t"
-        "	ldrh r0, [r6]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r5, r2, r0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhs _08139E90\n\t"
-        "	strh r4, [r6]\n\t"
-        "	b _08139EA8\n\t"
-        "	.align 2, 0\n\t"
-        "_08139E7C: .4byte gSpecialVar_0x8004\n\t"
-        "_08139E80: .4byte gPlayerParty\n\t"
-        "_08139E84: .4byte gSpecialVar_0x8005\n\t"
-        "_08139E88: .4byte gSpecialVar_0x8006\n\t"
-        "_08139E8C: .4byte gSpecialVar_0x8007\n\t"
-        "_08139E90:\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08139EAA\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08139EAA\n\t"
-        "	strh r4, [r6]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "_08139EA8:\n\t"
-        "	strh r0, [r7]\n\t"
-        "_08139EAA:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _08139E64\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u32 ivStorage[NUM_STATS];
+
+    ivStorage[STAT_HP] = GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_HP_IV);
+    ivStorage[STAT_ATK] = GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_ATK_IV);
+    ivStorage[STAT_DEF] = GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_DEF_IV);
+    ivStorage[STAT_SPEED] = GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_SPEED_IV);
+    ivStorage[STAT_SPATK] = GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_SPATK_IV);
+    ivStorage[STAT_SPDEF] = GetMonData(&gPlayerParty[gSpecialVar_0x8004], MON_DATA_SPDEF_IV);
+
+    gSpecialVar_0x8005 = 0;
+
+    for (i = 0; i < NUM_STATS; i++)
+        gSpecialVar_0x8005 += ivStorage[i];
+
+    gSpecialVar_0x8006 = 0;
+    gSpecialVar_0x8007 = ivStorage[STAT_HP];
+
+    for (i = 1; i < NUM_STATS; i++)
+    {
+        if (ivStorage[gSpecialVar_0x8006] < ivStorage[i])
+        {
+            gSpecialVar_0x8006 = i;
+            gSpecialVar_0x8007 = ivStorage[i];
+        }
+        else if (ivStorage[gSpecialVar_0x8006] == ivStorage[i])
+        {
+            u16 randomNumber = Random();
+            if (randomNumber & 1)
+            {
+                gSpecialVar_0x8006 = i;
+                gSpecialVar_0x8007 = ivStorage[i];
+            }
+        }
+    }
 }
 
-__attribute__((naked)) bool8 UsedPokemonCenterWarp(void)
+bool8 UsedPokemonCenterWarp(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08139EEC\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	ldr r2, _08139EF0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldr r1, _08139EF4\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08139F02\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "_08139EE0:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _08139EF8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08139F04\n\t"
-        "	.align 2, 0\n\t"
-        "_08139EEC: .4byte gLastUsedWarp\n\t"
-        "_08139EF0: .4byte sPokemonCenters_UsedWarp\n\t"
-        "_08139EF4: .4byte 0x0000FFFF\n\t"
-        "_08139EF8:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r2, #2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _08139EE0\n\t"
-        "_08139F02:\n\t"
-        "	movs r0, #0\n\t"
-        "_08139F04:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    static const u16 sPokemonCenters[] =
+    {
+        MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
+        MAP_DEWFORD_TOWN_POKEMON_CENTER_1F,
+        MAP_LAVARIDGE_TOWN_POKEMON_CENTER_1F,
+        MAP_FALLARBOR_TOWN_POKEMON_CENTER_1F,
+        MAP_VERDANTURF_TOWN_POKEMON_CENTER_1F,
+        MAP_PACIFIDLOG_TOWN_POKEMON_CENTER_1F,
+        MAP_PETALBURG_CITY_POKEMON_CENTER_1F,
+        MAP_SLATEPORT_CITY_POKEMON_CENTER_1F,
+        MAP_MAUVILLE_CITY_POKEMON_CENTER_1F,
+        MAP_RUSTBORO_CITY_POKEMON_CENTER_1F,
+        MAP_FORTREE_CITY_POKEMON_CENTER_1F,
+        MAP_LILYCOVE_CITY_POKEMON_CENTER_1F,
+        MAP_MOSSDEEP_CITY_POKEMON_CENTER_1F,
+        MAP_SOOTOPOLIS_CITY_POKEMON_CENTER_1F,
+        MAP_EVER_GRANDE_CITY_POKEMON_CENTER_1F,
+        MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F,
+        MAP_BATTLE_FRONTIER_POKEMON_CENTER_1F,
+        MAP_UNION_ROOM,
+        MAP_UNDEFINED
+    };
+
+    int i;
+    u16 map = (gLastUsedWarp.mapGroup << 8) + gLastUsedWarp.mapNum;
+
+    for (i = 0; sPokemonCenters[i] != MAP_UNDEFINED; i++)
+    {
+        if (sPokemonCenters[i] == map)
+            return TRUE;
+    }
+
+    return FALSE;
 }
 
 bool32 PlayerNotAtTrainerHillEntrance(void)
@@ -3275,3732 +2049,339 @@ void UpdateFrontierManiac(u16 daysSince)
 {
     u16 *var = GetVarPointer(VAR_FRONTIER_MANIAC_FACILITY);
     *var += daysSince;
-    *var %= 10;
+    *var %= FRONTIER_MANIAC_FACILITY_COUNT;
 }
 
-__attribute__((naked)) void ShowFrontierManiacMessage(void)
+void ShowFrontierManiacMessage(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _08139F7C\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #9\n\t"
-        "	bls _08139F70\n\t"
-        "	b _0813A076\n\t"
-        "_08139F70:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _08139F80\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	mov pc, r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08139F7C: .4byte 0x0000402F\n\t"
-        "_08139F80: .4byte _08139F84\n\t"
-        "_08139F84:\n\t"
-        "	.4byte _08139FAC\n\t"
-        "	.4byte _08139FAC\n\t"
-        "	.4byte _08139FAC\n\t"
-        "	.4byte _08139FAC\n\t"
-        "	.4byte _08139FD0\n\t"
-        "	.4byte _08139FF0\n\t"
-        "	.4byte _0813A008\n\t"
-        "	.4byte _0813A020\n\t"
-        "	.4byte _0813A038\n\t"
-        "	.4byte _0813A050\n\t"
-        "_08139FAC:\n\t"
-        "	ldr r0, _08139FC8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0xce\n\t"
-        "	lsls r3, r3, #4\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	adds r3, r1, r2\n\t"
-        "	ldr r1, _08139FCC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhs _0813A064\n\t"
-        "	b _0813A074\n\t"
-        "	.align 2, 0\n\t"
-        "_08139FC8: .4byte gSaveBlock2Ptr\n\t"
-        "_08139FCC: .4byte 0x00000CE2\n\t"
-        "_08139FD0:\n\t"
-        "	ldr r0, _08139FE8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _08139FEC\n\t"
-        "	adds r2, r0, r3\n\t"
-        "	adds r3, #2\n\t"
-        "_08139FDA:\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldrh r3, [r1]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bhs _0813A064\n\t"
-        "	b _0813A074\n\t"
-        "	.align 2, 0\n\t"
-        "_08139FE8: .4byte gSaveBlock2Ptr\n\t"
-        "_08139FEC: .4byte 0x00000D0C\n\t"
-        "_08139FF0:\n\t"
-        "	ldr r0, _08139FFC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0813A000\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r3, _0813A004\n\t"
-        "	b _08139FDA\n\t"
-        "	.align 2, 0\n\t"
-        "_08139FFC: .4byte gSaveBlock2Ptr\n\t"
-        "_0813A000: .4byte 0x00000DE2\n\t"
-        "_0813A004: .4byte 0x00000DE4\n\t"
-        "_0813A008:\n\t"
-        "	ldr r0, _0813A014\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0813A018\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r3, _0813A01C\n\t"
-        "	b _08139FDA\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A014: .4byte gSaveBlock2Ptr\n\t"
-        "_0813A018: .4byte 0x00000DC8\n\t"
-        "_0813A01C: .4byte 0x00000DCA\n\t"
-        "_0813A020:\n\t"
-        "	ldr r0, _0813A02C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0813A030\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r3, _0813A034\n\t"
-        "	b _08139FDA\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A02C: .4byte gSaveBlock2Ptr\n\t"
-        "_0813A030: .4byte 0x00000DDA\n\t"
-        "_0813A034: .4byte 0x00000DDC\n\t"
-        "_0813A038:\n\t"
-        "	ldr r0, _0813A044\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0813A048\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r3, _0813A04C\n\t"
-        "	b _08139FDA\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A044: .4byte gSaveBlock2Ptr\n\t"
-        "_0813A048: .4byte 0x00000E04\n\t"
-        "_0813A04C: .4byte 0x00000E06\n\t"
-        "_0813A050:\n\t"
-        "	ldr r0, _0813A068\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0813A06C\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r3, _0813A070\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldrh r3, [r1]\n\t"
-        "	cmp r0, r3\n\t"
-        "	blo _0813A074\n\t"
-        "_0813A064:\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	b _0813A076\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A068: .4byte gSaveBlock2Ptr\n\t"
-        "_0813A06C: .4byte 0x00000E1A\n\t"
-        "_0813A070: .4byte 0x00000E1C\n\t"
-        "_0813A074:\n\t"
-        "	ldrh r4, [r1]\n\t"
-        "_0813A076:\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r5, _0813A0B4\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r7, _0813A0B8\n\t"
-        "	cmp r1, r4\n\t"
-        "	bhs _0813A09E\n\t"
-        "	adds r1, r3, #0\n\t"
-        "_0813A08A:\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #1\n\t"
-        "	bhi _0813A09E\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r4\n\t"
-        "	blo _0813A08A\n\t"
-        "_0813A09E:\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A0B4: .4byte sFrontierManiacStreakThresholds\n\t"
-        "_0813A0B8: .4byte sFrontierManiacMessages\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferBattleTowerElevatorFloors(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _0813A0F8\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r0, _0813A0FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0813A100\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r4, r0, #0x1e\n\t"
-        "	cmp r5, #2\n\t"
-        "	bne _0813A114\n\t"
-        "	movs r0, #0xa9\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813A114\n\t"
-        "	ldr r1, _0813A104\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _0813A108\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0813A14C\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A0F8: .4byte 0x000040CE\n\t"
-        "_0813A0FC: .4byte gSaveBlock2Ptr\n\t"
-        "_0813A100: .4byte 0x00000CA9\n\t"
-        "_0813A104: .4byte gSpecialVar_0x8005\n\t"
-        "_0813A108: .4byte gSpecialVar_0x8006\n\t"
-        "_0813A10C:\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r6]\n\t"
-        "	adds r0, r3, #5\n\t"
-        "	b _0813A14A\n\t"
-        "_0813A114:\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r6, _0813A154\n\t"
-        "	ldr r7, _0813A158\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	ldr r4, _0813A15C\n\t"
-        "	ldr r0, _0813A160\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0xce\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "_0813A130:\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhi _0813A10C\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #8\n\t"
-        "	bls _0813A130\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r6]\n\t"
-        "	movs r0, #0xc\n\t"
-        "_0813A14A:\n\t"
-        "	strh r0, [r7]\n\t"
-        "_0813A14C:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A154: .4byte gSpecialVar_0x8005\n\t"
-        "_0813A158: .4byte gSpecialVar_0x8006\n\t"
-        "_0813A15C: .4byte sBattleTowerStreakThresholds\n\t"
-        "_0813A160: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowScrollableMultichoice(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0813A194\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0813A198\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	ldr r1, _0813A19C\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	strh r0, [r3, #0x1e]\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0xc\n\t"
-        "	bls _0813A18A\n\t"
-        "	b _0813A302\n\t"
-        "_0813A18A:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0813A1A0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A194: .4byte sub_0813A318 + 1\n\t"
-        "_0813A198: .4byte gTasks\n\t"
-        "_0813A19C: .4byte gSpecialVar_0x8004\n\t"
-        "_0813A1A0: .4byte _0813A1A4\n\t"
-        "_0813A1A4:\n\t"
-        "	.4byte _0813A1D8\n\t"
-        "	.4byte _0813A1E6\n\t"
-        "	.4byte _0813A1FE\n\t"
-        "	.4byte _0813A212\n\t"
-        "	.4byte _0813A22C\n\t"
-        "	.4byte _0813A244\n\t"
-        "	.4byte _0813A25E\n\t"
-        "	.4byte _0813A278\n\t"
-        "	.4byte _0813A296\n\t"
-        "	.4byte _0813A2B0\n\t"
-        "	.4byte _0813A2B0\n\t"
-        "	.4byte _0813A2CA\n\t"
-        "	.4byte _0813A2E4\n\t"
-        "_0813A1D8:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	b _0813A2F8\n\t"
-        "_0813A1E6:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #5\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r0, #8\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #9\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	b _0813A2FA\n\t"
-        "_0813A1FE:\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r1, #0xc\n\t"
-        "	strh r1, [r3, #0xa]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #7\n\t"
-        "	b _0813A28C\n\t"
-        "_0813A212:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	b _0813A2FA\n\t"
-        "_0813A22C:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	b _0813A2FA\n\t"
-        "_0813A244:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	b _0813A2FA\n\t"
-        "_0813A25E:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	b _0813A2FA\n\t"
-        "_0813A278:\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r1, #0xc\n\t"
-        "	strh r1, [r3, #0xa]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #0xe\n\t"
-        "_0813A28C:\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	strh r1, [r3, #0x12]\n\t"
-        "	strh r2, [r3, #0x14]\n\t"
-        "	strh r4, [r3, #0x26]\n\t"
-        "	b _0813A30E\n\t"
-        "_0813A296:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	b _0813A2FA\n\t"
-        "_0813A2B0:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r0, #0xb\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	b _0813A2FA\n\t"
-        "_0813A2CA:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	movs r0, #0x13\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "	movs r0, #0xc\n\t"
-        "	b _0813A2FA\n\t"
-        "_0813A2E4:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r0, #6\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	movs r0, #7\n\t"
-        "	strh r0, [r3, #0xa]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strh r0, [r3, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3, #0xe]\n\t"
-        "	movs r0, #0xc\n\t"
-        "_0813A2F8:\n\t"
-        "	strh r0, [r3, #0x10]\n\t"
-        "_0813A2FA:\n\t"
-        "	strh r0, [r3, #0x12]\n\t"
-        "	strh r1, [r3, #0x14]\n\t"
-        "	strh r4, [r3, #0x26]\n\t"
-        "	b _0813A30E\n\t"
-        "_0813A302:\n\t"
-        "	ldr r1, _0813A314\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0813A30E:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A314: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A318(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x20\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0813A410\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	ldr r1, _0813A414\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _0813A418\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldrh r0, [r5, #0x1e]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_0813AAAC\n\t"
-        "	ldrb r0, [r5, #0x1e]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_0813AD2C\n\t"
-        "	ldrb r2, [r5, #0xc]\n\t"
-        "	ldrb r3, [r5, #0xe]\n\t"
-        "	ldrb r0, [r5, #0x10]\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldrb r0, [r5, #0x12]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #0x5c\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	add r0, sp, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateWindowTemplate\n\t"
-        "	ldr r0, [sp, #0x10]\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	str r1, [sp, #0x1c]\n\t"
-        "	add r0, sp, #0x18\n\t"
-        "	bl AddWindow\n\t"
-        "	movs r4, #0\n\t"
-        "	strh r0, [r5, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	ldr r6, _0813A41C\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r6]\n\t"
-        "	ldr r0, _0813A420\n\t"
-        "	strh r4, [r0]\n\t"
-        "	bl sub_0813A434\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bge _0813A3CE\n\t"
-        "	mov ip, r6\n\t"
-        "	ldr r6, _0813A424\n\t"
-        "	ldr r4, _0813A428\n\t"
-        "_0813A3A8:\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	lsls r2, r3, #3\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r0, [r2]\n\t"
-        "	str r3, [r2, #4]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r3, r0\n\t"
-        "	blt _0813A3A8\n\t"
-        "_0813A3CE:\n\t"
-        "	ldr r4, _0813A42C\n\t"
-        "	ldrh r0, [r5, #0xa]\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	ldrh r0, [r5, #8]\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	ldrh r0, [r5, #0x22]\n\t"
-        "	strb r0, [r4, #0x10]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl sub_0813A69C\n\t"
-        "	ldrh r1, [r5, #0x16]\n\t"
-        "	ldrh r2, [r5, #0x18]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x24]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r1, _0813A410\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0813A430\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #0x20\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A410: .4byte gTasks\n\t"
-        "_0813A414: .4byte sScrollableMultichoice_ScrollOffset\n\t"
-        "_0813A418: .4byte sScrollableMultichoice_ItemSpriteId\n\t"
-        "_0813A41C: .4byte sScrollableMultichoice_ListMenuItem\n\t"
-        "_0813A420: .4byte sFrontierExchangeCorner_NeverRead\n\t"
-        "_0813A424: .4byte sScrollableMultichoiceOptions\n\t"
-        "_0813A428: .4byte gSpecialVar_0x8004\n\t"
-        "_0813A42C: .4byte gScrollableMultichoice_ListMenuTemplate\n\t"
-        "_0813A430: .4byte sub_0813A4F4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A434(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0813A468\n\t"
-        "	ldr r0, _0813A46C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _0813A470\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	strh r0, [r1, #0xe]\n\t"
-        "	strb r2, [r1, #0x10]\n\t"
-        "	strb r2, [r1, #0x11]\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1, #0x12]\n\t"
-        "	strb r2, [r1, #0x13]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	strb r0, [r1, #0x14]\n\t"
-        "	movs r0, #0x31\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x16]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1, #0x17]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A468: .4byte gScrollableMultichoice_ListMenuTemplate\n\t"
-        "_0813A46C: .4byte sScrollableMultichoice_ListMenuItem\n\t"
-        "_0813A470: .4byte sub_0813A474 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A474(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0813A4E4\n\t"
-        "	bl FindTaskIdByFunc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0813A4DC\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0813A4E8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	ldr r1, _0813A4EC\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, sp\n\t"
-        "	bl ListMenuGetCurrentItemArrayId\n\t"
-        "	ldrh r0, [r4, #0x1e]\n\t"
-        "	ldr r5, _0813A4F0\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	bl sub_0813AC90\n\t"
-        "	ldrh r0, [r4, #0x1e]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl sub_0813AAAC\n\t"
-        "	ldrb r0, [r4, #0x1e]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl sub_0813AD6C\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r5]\n\t"
-        "_0813A4DC:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A4E4: .4byte sub_0813A4F4 + 1\n\t"
-        "_0813A4E8: .4byte gTasks\n\t"
-        "_0813A4EC: .4byte sScrollableMultichoice_ScrollOffset\n\t"
-        "_0813A4F0: .4byte sFrontierExchangeCorner_NeverRead\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A4F4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0813A520\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	ldrh r0, [r6, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0813A524\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0813A538\n\t"
-        "	b _0813A56E\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A520: .4byte gTasks\n\t"
-        "_0813A524:\n\t"
-        "	ldr r1, _0813A534\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	b _0813A554\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A534: .4byte gSpecialVar_Result\n\t"
-        "_0813A538:\n\t"
-        "	ldr r0, _0813A55C\n\t"
-        "	strh r4, [r0]\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r1, #0x14\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813A554\n\t"
-        "	movs r1, #0xa\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0813A560\n\t"
-        "_0813A554:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_0813A578\n\t"
-        "	b _0813A56E\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A55C: .4byte gSpecialVar_Result\n\t"
-        "_0813A560:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_0813A740\n\t"
-        "	ldr r0, _0813A574\n\t"
-        "	str r0, [r6]\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "_0813A56E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A574: .4byte sub_0813A608 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A578(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0813A600\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, sp\n\t"
-        "	bl ListMenuGetCurrentItemArrayId\n\t"
-        "	ldrh r0, [r4, #0x1e]\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl sub_0813AC90\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_0813A740\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldr r0, _0813A604\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl RemoveWindow\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A600: .4byte gTasks\n\t"
-        "_0813A604: .4byte sScrollableMultichoice_ListMenuItem\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A608(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0813A630\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0x14\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0813A62C\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0813A62C\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "	ldr r0, _0813A634\n\t"
-        "	str r0, [r1]\n\t"
-        "_0813A62C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A630: .4byte gTasks\n\t"
-        "_0813A634: .4byte sub_0813A66C + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ScrollableMultichoice_TryReturnToList(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0813A650\n\t"
-        "	bl FindTaskIdByFunc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xff\n\t"
-        "	bne _0813A654\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	b _0813A664\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A650: .4byte sub_0813A608 + 1\n\t"
-        "_0813A654:\n\t"
-        "	ldr r0, _0813A668\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #0x14]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x14]\n\t"
-        "_0813A664:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A668: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A66C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl LockPlayerFieldControls\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0813A69C\n\t"
-        "	ldr r1, _0813A694\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0813A698\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A694: .4byte gTasks\n\t"
-        "_0813A698: .4byte sub_0813A4F4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A69C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _0813A734\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	mov r1, sp\n\t"
-        "	ldr r0, _0813A738\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	movs r2, #0xa\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0813A72C\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r3, #0x10\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	lsrs r0, r1, #0x1f\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r1, r1, #1\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, #0xc\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r0, [r4, r5]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	strb r1, [r2, #1]\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsrs r0, r1, #0x1f\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	asrs r1, r1, #1\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, #0xc\n\t"
-        "	movs r5, #0xc\n\t"
-        "	ldrsh r0, [r4, r5]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r1, [r2, #4]\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0x12\n\t"
-        "	ldrsh r0, [r4, r2]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, #0xa\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r3, [r0, #6]\n\t"
-        "	mov r2, sp\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	ldrh r1, [r4, #8]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strh r0, [r2, #8]\n\t"
-        "	ldr r1, _0813A73C\n\t"
-        "	mov r0, sp\n\t"
-        "	bl AddScrollIndicatorArrowPair\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0x20]\n\t"
-        "_0813A72C:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A734: .4byte gTasks\n\t"
-        "_0813A738: .4byte sScrollableMultichoice_ScrollArrowsTemplate\n\t"
-        "_0813A73C: .4byte sScrollableMultichoice_ScrollOffset\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A740(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _0813A76C\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r2, r0]\n\t"
-        "	movs r3, #0xa\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0813A766\n\t"
-        "	ldrh r0, [r2, #0x20]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "_0813A766:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A76C: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-// Removed for Emerald (replaced by ShowScrollableMultichoice)
-void ShowGlassWorkshopMenu(void)
-{
-}
-void SetBattleTowerLinkPlayerGfx(void)
-{
-    u8 i;
-    for (i = 0; i < 2; i++)
+    static const u8 *const sFrontierManiacMessages[][FRONTIER_MANIAC_MESSAGE_COUNT] =
     {
-        if (gLinkPlayers[i].gender == MALE)
-            VarSet(VAR_OBJ_GFX_ID_F - i, OBJ_EVENT_GFX_BRENDAN_NORMAL);
+        [FRONTIER_MANIAC_TOWER_SINGLES] =
+        {
+            BattleFrontier_Lounge2_Text_SalonMaidenIsThere,
+            BattleFrontier_Lounge2_Text_SalonMaidenSilverMons,
+            BattleFrontier_Lounge2_Text_SalonMaidenGoldMons
+        },
+        [FRONTIER_MANIAC_TOWER_DOUBLES] =
+        {
+            BattleFrontier_Lounge2_Text_DoubleBattleAdvice1,
+            BattleFrontier_Lounge2_Text_DoubleBattleAdvice2,
+            BattleFrontier_Lounge2_Text_DoubleBattleAdvice3
+        },
+        [FRONTIER_MANIAC_TOWER_MULTIS] =
+        {
+            BattleFrontier_Lounge2_Text_MultiBattleAdvice,
+            BattleFrontier_Lounge2_Text_MultiBattleAdvice,
+            BattleFrontier_Lounge2_Text_MultiBattleAdvice
+        },
+        [FRONTIER_MANIAC_TOWER_LINK] =
+        {
+            BattleFrontier_Lounge2_Text_LinkMultiBattleAdvice,
+            BattleFrontier_Lounge2_Text_LinkMultiBattleAdvice,
+            BattleFrontier_Lounge2_Text_LinkMultiBattleAdvice
+        },
+        [FRONTIER_MANIAC_DOME] =
+        {
+            BattleFrontier_Lounge2_Text_DomeAceIsThere,
+            BattleFrontier_Lounge2_Text_DomeAceSilverMons,
+            BattleFrontier_Lounge2_Text_DomeAceGoldMons
+        },
+        [FRONTIER_MANIAC_FACTORY] =
+        {
+            BattleFrontier_Lounge2_Text_FactoryHeadIsThere,
+            BattleFrontier_Lounge2_Text_FactoryHeadSilverMons,
+            BattleFrontier_Lounge2_Text_FactoryHeadGoldMons
+        },
+        [FRONTIER_MANIAC_PALACE] =
+        {
+            BattleFrontier_Lounge2_Text_PalaceMavenIsThere,
+            BattleFrontier_Lounge2_Text_PalaceMavenSilverMons,
+            BattleFrontier_Lounge2_Text_PalaceMavenGoldMons
+        },
+        [FRONTIER_MANIAC_ARENA] =
+        {
+            BattleFrontier_Lounge2_Text_ArenaTycoonIsThere,
+            BattleFrontier_Lounge2_Text_ArenaTycoonSilverMons,
+            BattleFrontier_Lounge2_Text_ArenaTycoonGoldMons
+        },
+        [FRONTIER_MANIAC_PIKE] =
+        {
+            BattleFrontier_Lounge2_Text_PikeQueenIsThere,
+            BattleFrontier_Lounge2_Text_PikeQueenSilverMons,
+            BattleFrontier_Lounge2_Text_PikeQueenGoldMons
+        },
+        [FRONTIER_MANIAC_PYRAMID] =
+        {
+            BattleFrontier_Lounge2_Text_PyramidKingIsThere,
+            BattleFrontier_Lounge2_Text_PyramidKingSilverMons,
+            BattleFrontier_Lounge2_Text_PyramidKingGoldMons
+        },
+    };
+
+    static const u8 sFrontierManiacStreakThresholds[][FRONTIER_MANIAC_MESSAGE_COUNT - 1] =
+    {
+        [FRONTIER_MANIAC_TOWER_SINGLES] = { 21, 56 },
+        [FRONTIER_MANIAC_TOWER_DOUBLES] = { 21, 35 },
+        [FRONTIER_MANIAC_TOWER_MULTIS]  = { 255, 255 },
+        [FRONTIER_MANIAC_TOWER_LINK]    = { 255, 255 },
+        [FRONTIER_MANIAC_DOME]          = { 2, 4 },
+        [FRONTIER_MANIAC_FACTORY]       = { 7, 21 },
+        [FRONTIER_MANIAC_PALACE]        = { 7, 21 },
+        [FRONTIER_MANIAC_ARENA]         = { 14, 28 },
+        [FRONTIER_MANIAC_PIKE]          = { 13, 112 }, //BUG: 112 (0x70) is probably a mistake; the Pike Queen is battled twice well before that
+        [FRONTIER_MANIAC_PYRAMID]       = { 7, 56 }
+    };
+
+    u8 i;
+    u16 winStreak = 0;
+    u16 facility = VarGet(VAR_FRONTIER_MANIAC_FACILITY);
+
+    switch (facility)
+    {
+    case FRONTIER_MANIAC_TOWER_SINGLES:
+    case FRONTIER_MANIAC_TOWER_DOUBLES:
+    case FRONTIER_MANIAC_TOWER_MULTIS:
+    case FRONTIER_MANIAC_TOWER_LINK:
+        if (gSaveBlock2Ptr->frontier.towerWinStreaks[facility][FRONTIER_LVL_50]
+            >= gSaveBlock2Ptr->frontier.towerWinStreaks[facility][FRONTIER_LVL_OPEN])
+            winStreak = gSaveBlock2Ptr->frontier.towerWinStreaks[facility][FRONTIER_LVL_50];
         else
-            VarSet(VAR_OBJ_GFX_ID_F - i, OBJ_EVENT_GFX_RIVAL_MAY_NORMAL);
-    }
-}
-
-__attribute__((naked)) void ShowNatureGirlMessage(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0813A7F0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _0813A7CE\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0813A7CE:\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _0813A7F4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetNature\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _0813A7F8\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A7F0: .4byte gSpecialVar_0x8004\n\t"
-        "_0813A7F4: .4byte gPlayerParty\n\t"
-        "_0813A7F8: .4byte sNatureGirlMessages\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void UpdateFrontierGambler(u16 daysSince)
-{
-    u16 *var = GetVarPointer(VAR_FRONTIER_GAMBLER_CHALLENGE);
-    *var += daysSince;
-    *var %= 12;
-}
-
-__attribute__((naked)) void ShowFrontierGamblerLookingMessage(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0813A850\n\t"
-        "	bl VarGet\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	ldr r1, _0813A854\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	ldr r0, _0813A858\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl VarSet\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A850: .4byte 0x00004030\n\t"
-        "_0813A854: .4byte sFrontierGamblerLookingMessages\n\t"
-        "_0813A858: .4byte 0x00004031\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowFrontierGamblerGoMessage(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0813A878\n\t"
-        "	ldr r0, _0813A87C\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xe\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl ShowFieldMessage\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A878: .4byte sFrontierGamblerGoMessages\n\t"
-        "_0813A87C: .4byte 0x00004031\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813A880(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _0813A8DC\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	ldr r0, _0813A8E0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _0813A8E4\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r4, _0813A8E8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0813A8F8\n\t"
-        "	ldr r1, _0813A8EC\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r5, #8\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0813A8F8\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813A8F0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl VarSet\n\t"
-        "	b _0813A8F8\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A8DC: .4byte 0x000040CE\n\t"
-        "_0813A8E0: .4byte 0x00004031\n\t"
-        "_0813A8E4: .4byte 0x000040CF\n\t"
-        "_0813A8E8: .4byte 0x00004033\n\t"
-        "_0813A8EC: .4byte sFrontierChallenges\n\t"
-        "_0813A8F0:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl VarSet\n\t"
-        "_0813A8F8:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ShowBattlePointsWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r5, _0813A974\n\t"
-        "	ldr r0, _0813A978\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r5]\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	ldr r2, _0813A97C\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	mov r8, r1\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0x38\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldr r6, _0813A980\n\t"
-        "	ldr r0, _0813A984\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0813A988\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	str r4, [sp]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	movs r3, #0x18\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A974: .4byte sBattlePointsWindowId\n\t"
-        "_0813A978: .4byte sBattlePoints_WindowTemplate\n\t"
-        "_0813A97C: .4byte gText_BP\n\t"
-        "_0813A980: .4byte gStringVar1\n\t"
-        "_0813A984: .4byte gSaveBlock2Ptr\n\t"
-        "_0813A988: .4byte 0x00000EB8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void UpdateBattlePointsWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r4, _0813A9C4\n\t"
-        "	ldr r0, _0813A9C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0813A9CC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #4\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _0813A9D0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0x18\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813A9C4: .4byte gStringVar1\n\t"
-        "_0813A9C8: .4byte gSaveBlock2Ptr\n\t"
-        "_0813A9CC: .4byte 0x00000EB8\n\t"
-        "_0813A9D0: .4byte sBattlePointsWindowId\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void CloseBattlePointsWindow(void)
-{
-    ClearStdWindowAndFrameToTransparent(sBattlePointsWindowId, TRUE);
-    RemoveWindow(sBattlePointsWindowId);
-}
-
-void TakeFrontierBattlePoints(void)
-{
-    if (gSaveBlock2Ptr->frontier.battlePoints < gSpecialVar_0x8004)
-        gSaveBlock2Ptr->frontier.battlePoints = 0;
-    else
-        gSaveBlock2Ptr->frontier.battlePoints -= gSpecialVar_0x8004;
-}
-
-void GiveFrontierBattlePoints(void)
-{
-    if (gSaveBlock2Ptr->frontier.battlePoints + gSpecialVar_0x8004 > MAX_BATTLE_FRONTIER_POINTS)
-        gSaveBlock2Ptr->frontier.battlePoints = MAX_BATTLE_FRONTIER_POINTS;
-    else
-        gSaveBlock2Ptr->frontier.battlePoints = gSaveBlock2Ptr->frontier.battlePoints + gSpecialVar_0x8004;
-}
-
-u16 GetFrontierBattlePoints(void)
-{
-    return gSaveBlock2Ptr->frontier.battlePoints;
-}
-
-__attribute__((naked)) void ShowFrontierExchangeCornerItemIconWindow(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0813AA88\n\t"
-        "	ldr r0, _0813AA8C\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AA88: .4byte sFrontierExchangeCorner_ItemIconWindowId\n\t"
-        "_0813AA8C: .4byte sFrontierExchangeCorner_ItemIconWindowTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void CloseFrontierExchangeCornerItemIconWindow(void)
-{
-    ClearStdWindowAndFrameToTransparent(sFrontierExchangeCorner_ItemIconWindowId, TRUE);
-    RemoveWindow(sFrontierExchangeCorner_ItemIconWindowId);
-}
-
-__attribute__((naked)) void sub_0813AAAC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r1, _0813AAE8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _0813AAC4\n\t"
-        "	b _0813AC0E\n\t"
-        "_0813AAC4:\n\t"
-        "	movs r0, #0xb0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	cmp r4, #4\n\t"
-        "	beq _0813AB34\n\t"
-        "	cmp r4, #4\n\t"
-        "	bgt _0813AAEC\n\t"
-        "	cmp r4, #3\n\t"
-        "	beq _0813AAF6\n\t"
-        "	b _0813AC0E\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AAE8: .4byte 0xFFFD0000\n\t"
-        "_0813AAEC:\n\t"
-        "	cmp r4, #5\n\t"
-        "	beq _0813ABA8\n\t"
-        "	cmp r4, #6\n\t"
-        "	beq _0813ABE0\n\t"
-        "	b _0813AC0E\n\t"
-        "_0813AAF6:\n\t"
-        "	ldr r1, _0813AB28\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	ldr r1, _0813AB2C\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r5, [r1]\n\t"
-        "	ldr r0, _0813AB30\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _0813AB64\n\t"
-        "	b _0813AB78\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AB28: .4byte sFrontierExchangeCorner_Decor1Descriptions\n\t"
-        "_0813AB2C: .4byte sFrontierExchangeCorner_Decor1\n\t"
-        "_0813AB30: .4byte 0x0000FFFF\n\t"
-        "_0813AB34:\n\t"
-        "	ldr r1, _0813AB6C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	ldr r1, _0813AB70\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r5, [r1]\n\t"
-        "	ldr r0, _0813AB74\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _0813AB78\n\t"
-        "_0813AB64:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	bl sub_0813AC20\n\t"
-        "	b _0813AC0E\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AB6C: .4byte sFrontierExchangeCorner_Decor2Descriptions\n\t"
-        "_0813AB70: .4byte sFrontierExchangeCorner_Decor2\n\t"
-        "_0813AB74: .4byte 0x0000FFFF\n\t"
-        "_0813AB78:\n\t"
-        "	ldr r4, _0813ABA0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	movs r1, #0x21\n\t"
-        "	movs r2, #0x58\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddDecorationIconObject\n\t"
-        "	ldr r1, _0813ABA4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0813AC0E\n\t"
-        "	.align 2, 0\n\t"
-        "_0813ABA0: .4byte 0x0000157C\n\t"
-        "_0813ABA4: .4byte sScrollableMultichoice_ItemSpriteId\n\t"
-        "_0813ABA8:\n\t"
-        "	ldr r1, _0813ABD8\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	ldr r1, _0813ABDC\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl sub_0813AC20\n\t"
-        "	b _0813AC0E\n\t"
-        "	.align 2, 0\n\t"
-        "_0813ABD8: .4byte sFrontierExchangeCorner_VitaminsDescriptions\n\t"
-        "_0813ABDC: .4byte sFrontierExchangeCorner_Vitamins\n\t"
-        "_0813ABE0:\n\t"
-        "	ldr r1, _0813AC18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #3\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized2\n\t"
-        "	ldr r1, _0813AC1C\n\t"
-        "	lsls r0, r5, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl sub_0813AC20\n\t"
-        "_0813AC0E:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AC18: .4byte sFrontierExchangeCorner_HoldItemsDescriptions\n\t"
-        "_0813AC1C: .4byte sFrontierExchangeCorner_HoldItems\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813AC20(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	ldr r4, _0813AC84\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl AddItemIconSprite\n\t"
-        "	ldr r4, _0813AC88\n\t"
-        "	strb r0, [r4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	beq _0813AC7E\n\t"
-        "	ldr r3, _0813AC8C\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0x24\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0x5c\n\t"
-        "	strh r1, [r0, #0x22]\n\t"
-        "_0813AC7E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AC84: .4byte 0x0000157C\n\t"
-        "_0813AC88: .4byte sScrollableMultichoice_ItemSpriteId\n\t"
-        "_0813AC8C: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813AC90(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r2, _0813ACC0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0x40\n\t"
-        "	beq _0813ACBC\n\t"
-        "	cmp r1, #6\n\t"
-        "	bgt _0813ACB6\n\t"
-        "	cmp r1, #3\n\t"
-        "	blt _0813ACB6\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0813ACC4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySpriteAndFreeResources\n\t"
-        "_0813ACB6:\n\t"
-        "	ldr r1, _0813ACC0\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0813ACBC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813ACC0: .4byte sScrollableMultichoice_ItemSpriteId\n\t"
-        "_0813ACC4: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BufferBattleFrontierTutorMoveName(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0813ACEC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813AD00\n\t"
-        "	ldr r0, _0813ACF0\n\t"
-        "	ldr r2, _0813ACF4\n\t"
-        "	ldr r1, _0813ACF8\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _0813ACFC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	b _0813AD18\n\t"
-        "	.align 2, 0\n\t"
-        "_0813ACEC: .4byte gSpecialVar_0x8005\n\t"
-        "_0813ACF0: .4byte gStringVar1\n\t"
-        "_0813ACF4: .4byte sBattleFrontier_TutorMoves2\n\t"
-        "_0813ACF8: .4byte gSpecialVar_0x8004\n\t"
-        "_0813ACFC: .4byte gMoveNames\n\t"
-        "_0813AD00:\n\t"
-        "	ldr r0, _0813AD1C\n\t"
-        "	ldr r2, _0813AD20\n\t"
-        "	ldr r1, _0813AD24\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r2, _0813AD28\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "_0813AD18:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AD1C: .4byte gStringVar1\n\t"
-        "_0813AD20: .4byte sBattleFrontier_TutorMoves1\n\t"
-        "_0813AD24: .4byte gSpecialVar_0x8004\n\t"
-        "_0813AD28: .4byte gMoveNames\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813AD2C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r1, #0xf7\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _0813AD5C\n\t"
-        "	ldr r4, _0813AD64\n\t"
-        "	ldr r0, _0813AD68\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl sub_0813AD6C\n\t"
-        "_0813AD5C:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AD64: .4byte sTutorMoveAndElevatorWindowId\n\t"
-        "_0813AD68: .4byte sBattleFrontierTutor_WindowTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813AD6C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r1, #0xf7\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _0813ADE4\n\t"
-        "	ldr r4, _0813ADC0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r1, #0x50\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0x30\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	cmp r6, #0xa\n\t"
-        "	bne _0813ADC8\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r2, _0813ADC4\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	b _0813ADE4\n\t"
-        "	.align 2, 0\n\t"
-        "_0813ADC0: .4byte sTutorMoveAndElevatorWindowId\n\t"
-        "_0813ADC4: .4byte sBattleFrontier_TutorMoveDescriptions2\n\t"
-        "_0813ADC8:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	ldr r2, _0813ADEC\n\t"
-        "	lsls r1, r7, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "_0813ADE4:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813ADEC: .4byte sBattleFrontier_TutorMoveDescriptions1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void CloseBattleFrontierTutorWindow(void)
-{
-    ClearStdWindowAndFrameToTransparent(sTutorMoveAndElevatorWindowId, TRUE);
-    RemoveWindow(sTutorMoveAndElevatorWindowId);
-}
-
-__attribute__((naked)) void ScrollableMultichoice_RedrawPersistentMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	ldr r0, _0813AED8\n\t"
-        "	bl FindTaskIdByFunc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	beq _0813AEC8\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0813AEDC\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	ldrh r0, [r6, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r4, sp\n\t"
-        "	adds r4, #0x16\n\t"
-        "	add r1, sp, #0x14\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	ldrh r0, [r6, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	movs r5, #0\n\t"
-        "	mov sb, r4\n\t"
-        "	ldr r0, _0813AEE0\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r4, #0\n\t"
-        "_0813AE56:\n\t"
-        "	ldrh r0, [r6, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	add r1, sp, #0x14\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	ldr r1, _0813AEE4\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	add r2, r8\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	lsls r1, r5, #0x1c\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r7, #0xff\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	str r4, [sp, #8]\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	str r4, [sp, #0x10]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0xa\n\t"
-        "	bl AddTextPrinterParameterized5\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #5\n\t"
-        "	bls _0813AE56\n\t"
-        "	ldrh r0, [r6, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0813AEE8\n\t"
-        "	mov r3, sb\n\t"
-        "	ldrh r1, [r3]\n\t"
-        "	lsls r1, r1, #0x1c\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r7, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldrh r0, [r6, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldrh r0, [r6, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_0813AEC8:\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AED8: .4byte sub_0813A608 + 1\n\t"
-        "_0813AEDC: .4byte gTasks\n\t"
-        "_0813AEE0: .4byte sScrollableMultichoiceOptions\n\t"
-        "_0813AEE4: .4byte gSpecialVar_0x8004\n\t"
-        "_0813AEE8: .4byte gText_SelectorArrow\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetBattleFrontierTutorMoveIndex(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r0, _0813AF30\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _0813AF34\n\t"
-        "	bl VarGet\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	ldr r0, _0813AF38\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0813AF50\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r3, _0813AF3C\n\t"
-        "	ldr r0, _0813AF40\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "_0813AF1A:\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0813AF44\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x1d\n\t"
-        "	bls _0813AF1A\n\t"
-        "	b _0813AF70\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AF30: .4byte gSpecialVar_0x8005\n\t"
-        "_0813AF34: .4byte 0x0000400E\n\t"
-        "_0813AF38: .4byte 0x0000400D\n\t"
-        "_0813AF3C: .4byte gTutorMoves\n\t"
-        "_0813AF40: .4byte sBattleFrontier_TutorMoves2\n\t"
-        "_0813AF44:\n\t"
-        "	ldr r0, _0813AF4C\n\t"
-        "	strh r2, [r0]\n\t"
-        "	b _0813AF70\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AF4C: .4byte gSpecialVar_0x8005\n\t"
-        "_0813AF50:\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r3, _0813AF78\n\t"
-        "	ldr r0, _0813AF7C\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "_0813AF5C:\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0813AF44\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x1d\n\t"
-        "	bls _0813AF5C\n\t"
-        "_0813AF70:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AF78: .4byte gTutorMoves\n\t"
-        "_0813AF7C: .4byte sBattleFrontier_TutorMoves1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ScrollableMultichoice_ClosePersistentMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0813AFF4\n\t"
-        "	bl FindTaskIdByFunc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0xff\n\t"
-        "	beq _0813AFEE\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0813AFF8\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrh r0, [r4, #0x24]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldr r0, _0813AFFC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldrh r0, [r4, #0x22]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl RemoveWindow\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0813AFEE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813AFF4: .4byte sub_0813A608 + 1\n\t"
-        "_0813AFF8: .4byte gTasks\n\t"
-        "_0813AFFC: .4byte sScrollableMultichoice_ListMenuItem\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void DoDeoxysRockInteraction(void)
-{
-    CreateTask(Task_DeoxysRockInteraction, 8);
-}
-
-__attribute__((naked)) void Task_DeoxysRockInteraction(u8 taskId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _0813B034\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0813B03C\n\t"
-        "	ldr r1, _0813B038\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0813B0A2\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B034: .4byte 0x000008D4\n\t"
-        "_0813B038: .4byte gSpecialVar_Result\n\t"
-        "_0813B03C:\n\t"
-        "	ldr r0, _0813B084\n\t"
-        "	mov r8, r0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r4, _0813B088\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _0813B094\n\t"
-        "	ldr r0, _0813B08C\n\t"
-        "	subs r1, r5, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, r6\n\t"
-        "	bhs _0813B094\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ChangeDeoxysRockLevel\n\t"
-        "	mov r0, r8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r1, _0813B090\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0813B0A8\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B084: .4byte 0x00004035\n\t"
-        "_0813B088: .4byte 0x00004034\n\t"
-        "_0813B08C: .4byte sStoneMaxStepCounts\n\t"
-        "_0813B090: .4byte gSpecialVar_Result\n\t"
-        "_0813B094:\n\t"
-        "	cmp r5, #0xa\n\t"
-        "	bne _0813B0B8\n\t"
-        "	ldr r0, _0813B0B0\n\t"
-        "	bl FlagSet\n\t"
-        "	ldr r1, _0813B0B4\n\t"
-        "	movs r0, #2\n\t"
-        "_0813B0A2:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "_0813B0A8:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	b _0813B0DA\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B0B0: .4byte 0x000008D4\n\t"
-        "_0813B0B4: .4byte gSpecialVar_Result\n\t"
-        "_0813B0B8:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl ChangeDeoxysRockLevel\n\t"
-        "	ldr r0, _0813B0E4\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r1, _0813B0E8\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0813B0DA:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B0E4: .4byte 0x00004035\n\t"
-        "_0813B0E8: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ChangeDeoxysRockLevel(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r0, r4, #5\n\t"
-        "	ldr r1, _0813B120\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _0813B124\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	ldrb r2, [r0, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r3, sp\n\t"
-        "	bl TryGetObjectEventIdByLocalIdAndMap\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0813B128\n\t"
-        "	movs r0, #0xc4\n\t"
-        "	bl PlaySE\n\t"
-        "	b _0813B130\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B120: .4byte sDeoxysRockPalettes\n\t"
-        "_0813B124: .4byte gSaveBlock1Ptr\n\t"
-        "_0813B128:\n\t"
-        "	movs r0, #0x82\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	bl PlaySE\n\t"
-        "_0813B130:\n\t"
-        "	ldr r0, _0813B164\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r3, _0813B168\n\t"
-        "	movs r0, #1\n\t"
-        "	str r0, [r3]\n\t"
-        "	movs r0, #0x3a\n\t"
-        "	str r0, [r3, #4]\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	str r0, [r3, #8]\n\t"
-        "	ldr r0, _0813B16C\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	str r1, [r3, #0xc]\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	str r0, [r3, #0x10]\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0813B170\n\t"
-        "	movs r0, #0x3c\n\t"
-        "	b _0813B172\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B164: .4byte WaitForDeoxysRockMovement + 1\n\t"
-        "_0813B168: .4byte gFieldEffectArguments\n\t"
-        "_0813B16C: .4byte sDeoxysRockCoords\n\t"
-        "_0813B170:\n\t"
-        "	movs r0, #5\n\t"
-        "_0813B172:\n\t"
-        "	str r0, [r3, #0x14]\n\t"
-        "	movs r0, #0x42\n\t"
-        "	bl FieldEffectStart\n\t"
-        "	ldr r0, _0813B194\n\t"
-        "	adds r1, r5, r0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetObjEventTemplateCoords\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B194: .4byte sDeoxysRockCoords\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void WaitForDeoxysRockMovement(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #0x42\n\t"
-        "	bl FieldEffectActiveListContains\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B1B4\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0813B1B4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void IncrementBirthIslandRockStepCount(void)
-{
-    u16 stepCount = VarGet(VAR_DEOXYS_ROCK_STEP_COUNT);
-    if (gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_BIRTH_ISLAND_EXTERIOR) && gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_BIRTH_ISLAND_EXTERIOR))
-    {
-        if (++stepCount > 99)
-            VarSet(VAR_DEOXYS_ROCK_STEP_COUNT, 0);
+            winStreak = gSaveBlock2Ptr->frontier.towerWinStreaks[facility][FRONTIER_LVL_OPEN];
+        break;
+    case FRONTIER_MANIAC_DOME:
+        if (gSaveBlock2Ptr->frontier.domeWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_50]
+            >= gSaveBlock2Ptr->frontier.domeWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_OPEN])
+            winStreak = gSaveBlock2Ptr->frontier.domeWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_50];
         else
-            VarSet(VAR_DEOXYS_ROCK_STEP_COUNT, stepCount);
-    }
-}
-
-__attribute__((naked)) void SetDeoxysRockPalette(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0813B234\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x13\n\t"
-        "	ldr r1, _0813B238\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	movs r2, #8\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x13\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B234: .4byte 0x00004035\n\t"
-        "_0813B238: .4byte sDeoxysRockPalettes\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void SetPCBoxToSendMon(u8 boxId)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0813B244\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B244: .4byte sPCBoxToSendMon\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u16 GetPCBoxToSendMon(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0813B250\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B250: .4byte sPCBoxToSendMon\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 ShouldShowBoxWasFullMessage(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0813B288\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B290\n\t"
-        "	bl StorageGetCurrentBox\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0813B28C\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0813B290\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl FlagSet\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0813B292\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B288: .4byte 0x000008D7\n\t"
-        "_0813B28C: .4byte 0x00004036\n\t"
-        "_0813B290:\n\t"
-        "	movs r0, #0\n\t"
-        "_0813B292:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) bool8 IsDestinationBoxFull(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _0813B2F0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl SetPCBoxToSendMon\n\t"
-        "	bl StorageGetCurrentBox\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "_0813B2B0:\n\t"
-        "	movs r5, #0\n\t"
-        "	lsls r6, r4, #0x18\n\t"
-        "	lsls r7, r4, #0x10\n\t"
-        "_0813B2B6:\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsrs r0, r6, #0x18\n\t"
-        "	bl GetBoxedMonPtr\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetBoxMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B2F8\n\t"
-        "	bl GetPCBoxToSendMon\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _0813B2DE\n\t"
-        "	ldr r0, _0813B2F4\n\t"
-        "	bl FlagClear\n\t"
-        "_0813B2DE:\n\t"
-        "	ldr r0, _0813B2F0\n\t"
-        "	lsrs r1, r7, #0x10\n\t"
-        "	bl VarSet\n\t"
-        "	bl ShouldShowBoxWasFullMessage\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _0813B314\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B2F0: .4byte 0x00004036\n\t"
-        "_0813B2F4: .4byte 0x000008D7\n\t"
-        "_0813B2F8:\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0x1d\n\t"
-        "	ble _0813B2B6\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #0xe\n\t"
-        "	bne _0813B306\n\t"
-        "	movs r4, #0\n\t"
-        "_0813B306:\n\t"
-        "	bl StorageGetCurrentBox\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0813B2B0\n\t"
-        "	movs r0, #0\n\t"
-        "_0813B314:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CreateAbnormalWeatherEvent(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _0813B35C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	movs r0, #0xdf\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0813B378\n\t"
-        "	ldr r0, _0813B360\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0813B368\n\t"
-        "	ldr r0, _0813B364\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r4, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #9\n\t"
-        "	bl VarSet\n\t"
-        "	b _0813B3A2\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B35C: .4byte 0x00004038\n\t"
-        "_0813B360: .4byte SPECIAL_ChooseItemsToTossFromPyramidBag\n\t"
-        "_0813B364: .4byte 0x00004037\n\t"
-        "_0813B368:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r4, r0\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0813B38C\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "_0813B378:\n\t"
-        "	ldr r0, _0813B388\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r4, r1\n\t"
-        "	adds r1, r4, #1\n\t"
-        "	bl VarSet\n\t"
-        "	b _0813B3A2\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B388: .4byte 0x00004037\n\t"
-        "_0813B38C:\n\t"
-        "	bl Random\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _0813B3A8\n\t"
-        "	movs r1, #7\n\t"
-        "	ands r4, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #9\n\t"
-        "	bl VarSet\n\t"
-        "_0813B3A2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B3A8: .4byte 0x00004037\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-bool32 GetAbnormalWeatherMapNameAndType(void)
-{
-    u16 abnormalWeather = VarGet(VAR_ABNORMAL_WEATHER_LOCATION);
-
-    GetMapName(gStringVar1, sAbnormalWeatherMapNumbers[abnormalWeather - 1], 0);
-
-    if (abnormalWeather < MARINE_CAVE_LOCATIONS_START)
-        return FALSE;
-    else
-        return TRUE;
-}
-
-__attribute__((naked)) bool8 AbnormalWeatherHasExpired(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r5, _0813B438\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _0813B43C\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _0813B4B4\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, _0813B440\n\t"
-        "	cmp r4, r0\n\t"
-        "	bls _0813B4AC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl VarSet\n\t"
-        "	ldr r0, _0813B444\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0x18\n\t"
-        "	bne _0813B44C\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	cmp r0, #0x69\n\t"
-        "	bgt _0813B44C\n\t"
-        "	cmp r0, #0x65\n\t"
-        "	blt _0813B44C\n\t"
-        "	ldr r0, _0813B448\n\t"
-        "	movs r1, #1\n\t"
-        "	b _0813B4B0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B438: .4byte 0x00004038\n\t"
-        "_0813B43C: .4byte 0x00004037\n\t"
-        "_0813B440: .4byte 0x000003E7\n\t"
-        "_0813B444: .4byte gSaveBlock1Ptr\n\t"
-        "_0813B448: .4byte 0x00004039\n\t"
-        "_0813B44C:\n\t"
-        "	ldr r0, _0813B474\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0813B47C\n\t"
-        "	movs r0, #5\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r0, #0x34\n\t"
-        "	beq _0813B46E\n\t"
-        "	cmp r0, #0x34\n\t"
-        "	blt _0813B47C\n\t"
-        "	cmp r0, #0x38\n\t"
-        "	bgt _0813B47C\n\t"
-        "	cmp r0, #0x36\n\t"
-        "	blt _0813B47C\n\t"
-        "_0813B46E:\n\t"
-        "	ldr r0, _0813B478\n\t"
-        "	movs r1, #1\n\t"
-        "	b _0813B4B0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B474: .4byte gSaveBlock1Ptr\n\t"
-        "_0813B478: .4byte 0x00004039\n\t"
-        "_0813B47C:\n\t"
-        "	ldr r3, [r3]\n\t"
-        "	movs r2, #5\n\t"
-        "	ldrsb r2, [r3, r2]\n\t"
-        "	ldr r1, _0813B49C\n\t"
-        "	subs r0, r6, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _0813B4A0\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrsb r0, [r3, r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B4A0\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0813B4B6\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B49C: .4byte sAbnormalWeatherMapNumbers_Expired\n\t"
-        "_0813B4A0:\n\t"
-        "	ldr r0, _0813B4A8\n\t"
-        "	movs r1, #0\n\t"
-        "	b _0813B4B0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B4A8: .4byte 0x00004037\n\t"
-        "_0813B4AC:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "_0813B4B0:\n\t"
-        "	bl VarSet\n\t"
-        "_0813B4B4:\n\t"
-        "	movs r0, #0\n\t"
-        "_0813B4B6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void Unused_SetWeatherSunny(void)
-{
-    SetCurrentAndNextWeather(WEATHER_SUNNY);
-}
-
-u32 GetMartEmployeeObjectEventId(void)
-{
-    u8 i;
-    for (i = 0; i < 12; i++)
-    {
-        if (gSaveBlock1Ptr->location.mapGroup == sPokeMarts[i][0])
-        {
-            if (gSaveBlock1Ptr->location.mapNum == sPokeMarts[i][1])
-                return sPokeMarts[i][2];
-        }
-    }
-    return 1;
-}
-
-bool32 IsTrainerRegistered(void)
-{
-    int index = GetRematchIdxByTrainerIdx(gSpecialVar_0x8004);
-    if (index >= 0)
-    {
-        if (FlagGet(TRAINER_REGISTERED_FLAGS_START + index) == TRUE)
-            return TRUE;
-    }
-    return FALSE;
-}
-
-bool32 ShouldDistributeEonTicket(void)
-{
-    if (!VarGet(VAR_DISTRIBUTE_EON_TICKET))
-        return FALSE;
-
-    return TRUE;
-}
-
-__attribute__((naked)) void BattleTowerReconnectLink(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0813B590\n\t"
-        "	ldr r1, _0813B594\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _0813B598\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B58A\n\t"
-        "	ldr r0, _0813B59C\n\t"
-        "	movs r1, #5\n\t"
-        "	bl CreateTask\n\t"
-        "_0813B58A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B590: .4byte sBattleTowerMultiBattleTypeFlags\n\t"
-        "_0813B594: .4byte gBattleTypeFlags\n\t"
-        "_0813B598: .4byte gReceivedRemoteLinkPlayers\n\t"
-        "_0813B59C: .4byte Task_ReconnectWithLinkPlayers + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void LinkRetireStatusWithBattleTowerPartner(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0813B5B0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl CreateTask\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B5B0: .4byte sub_0813B5B4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0813B5B4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _0813B5D8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bls _0813B5CE\n\t"
-        "	b _0813B7FE\n\t"
-        "_0813B5CE:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0813B5DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B5D8: .4byte gTasks\n\t"
-        "_0813B5DC: .4byte _0813B5E0\n\t"
-        "_0813B5E0:\n\t"
-        "	.4byte _0813B608\n\t"
-        "	.4byte _0813B61C\n\t"
-        "	.4byte _0813B64C\n\t"
-        "	.4byte _0813B6EC\n\t"
-        "	.4byte _0813B71C\n\t"
-        "	.4byte _0813B760\n\t"
-        "	.4byte _0813B79C\n\t"
-        "	.4byte _0813B7AA\n\t"
-        "	.4byte _0813B7BC\n\t"
-        "	.4byte _0813B7E0\n\t"
-        "_0813B608:\n\t"
-        "	ldr r0, _0813B618\n\t"
-        "	bl FuncIsActiveTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813B616\n\t"
-        "	b _0813B7FE\n\t"
-        "_0813B616:\n\t"
-        "	b _0813B7C8\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B618: .4byte Task_ReconnectWithLinkPlayers + 1\n\t"
-        "_0813B61C:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0813B62A\n\t"
-        "	b _0813B7FE\n\t"
-        "_0813B62A:\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B636\n\t"
-        "	b _0813B7C8\n\t"
-        "_0813B636:\n\t"
-        "	bl BitmaskAllOtherLinkPlayers\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0813B648\n\t"
-        "	movs r2, #2\n\t"
-        "	bl SendBlock\n\t"
-        "	b _0813B740\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B648: .4byte gSpecialVar_0x8004\n\t"
-        "_0813B64C:\n\t"
-        "	bl GetBlockReceivedStatus\n\t"
-        "	movs r1, #2\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0813B65A\n\t"
-        "	b _0813B7FE\n\t"
-        "_0813B65A:\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813B666\n\t"
-        "	b _0813B7C8\n\t"
-        "_0813B666:\n\t"
-        "	ldr r5, _0813B690\n\t"
-        "	ldr r0, _0813B694\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r5]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ResetBlockReceivedFlag\n\t"
-        "	ldr r0, _0813B698\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0813B6A0\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0813B6A0\n\t"
-        "	ldr r0, _0813B69C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _0813B7C8\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B690: .4byte gSpecialVar_0x8005\n\t"
-        "_0813B694: .4byte gBlockRecvBuffer\n\t"
-        "_0813B698: .4byte gSpecialVar_0x8004\n\t"
-        "_0813B69C: .4byte gSpecialVar_Result\n\t"
-        "_0813B6A0:\n\t"
-        "	ldr r0, _0813B6B8\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0813B6C4\n\t"
-        "	ldr r0, _0813B6BC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0813B6C4\n\t"
-        "	ldr r1, _0813B6C0\n\t"
-        "	movs r0, #2\n\t"
-        "	b _0813B6E4\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B6B8: .4byte gSpecialVar_0x8004\n\t"
-        "_0813B6BC: .4byte gSpecialVar_0x8005\n\t"
-        "_0813B6C0: .4byte gSpecialVar_Result\n\t"
-        "_0813B6C4:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0813B6E0\n\t"
-        "	ldr r0, _0813B6D8\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B6E0\n\t"
-        "	ldr r1, _0813B6DC\n\t"
-        "	movs r0, #3\n\t"
-        "	b _0813B6E4\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B6D8: .4byte gSpecialVar_0x8005\n\t"
-        "_0813B6DC: .4byte gSpecialVar_Result\n\t"
-        "_0813B6E0:\n\t"
-        "	ldr r1, _0813B6E8\n\t"
-        "	movs r0, #0\n\t"
-        "_0813B6E4:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _0813B7C8\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B6E8: .4byte gSpecialVar_Result\n\t"
-        "_0813B6EC:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0813B6FA\n\t"
-        "	b _0813B7FE\n\t"
-        "_0813B6FA:\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B7C8\n\t"
-        "	bl BitmaskAllOtherLinkPlayers\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0813B718\n\t"
-        "	movs r2, #2\n\t"
-        "	bl SendBlock\n\t"
-        "	b _0813B740\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B718: .4byte gSpecialVar_Result\n\t"
-        "_0813B71C:\n\t"
-        "	bl GetBlockReceivedStatus\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0813B7FE\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0813B7C8\n\t"
-        "	ldr r1, _0813B754\n\t"
-        "	ldr r0, _0813B758\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBlockReceivedFlag\n\t"
-        "_0813B740:\n\t"
-        "	ldr r1, _0813B75C\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	adds r1, #1\n\t"
-        "	strh r1, [r0, #8]\n\t"
-        "	b _0813B7FE\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B754: .4byte gSpecialVar_Result\n\t"
-        "_0813B758: .4byte gBlockRecvBuffer\n\t"
-        "_0813B75C: .4byte gTasks\n\t"
-        "_0813B760:\n\t"
-        "	bl GetMultiplayerId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B784\n\t"
-        "	ldr r0, _0813B77C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0813B7C8\n\t"
-        "	ldr r0, _0813B780\n\t"
-        "	bl ShowFieldAutoScrollMessage\n\t"
-        "	b _0813B7C8\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B77C: .4byte gSpecialVar_Result\n\t"
-        "_0813B780: .4byte 0x08226D61\n\t"
-        "_0813B784:\n\t"
-        "	ldr r0, _0813B794\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _0813B7C8\n\t"
-        "	ldr r0, _0813B798\n\t"
-        "	bl ShowFieldAutoScrollMessage\n\t"
-        "	b _0813B7C8\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B794: .4byte gSpecialVar_Result\n\t"
-        "_0813B798: .4byte 0x08226D61\n\t"
-        "_0813B79C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl IsTextPrinterActive\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B7FE\n\t"
-        "	b _0813B7C8\n\t"
-        "_0813B7AA:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0813B7FE\n\t"
-        "	bl SetLinkStandbyCallback\n\t"
-        "	b _0813B7C8\n\t"
-        "_0813B7BC:\n\t"
-        "	bl IsLinkTaskFinished\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0813B7FE\n\t"
-        "_0813B7C8:\n\t"
-        "	ldr r0, _0813B7DC\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	b _0813B7FE\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B7DC: .4byte gTasks\n\t"
-        "_0813B7E0:\n\t"
-        "	ldr r0, _0813B804\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B7EC\n\t"
-        "	bl SetCloseLinkCallback\n\t"
-        "_0813B7EC:\n\t"
-        "	ldr r0, _0813B808\n\t"
-        "	ldr r1, _0813B80C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r0]\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0813B7FE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B804: .4byte gWirelessCommType\n\t"
-        "_0813B808: .4byte gBattleTypeFlags\n\t"
-        "_0813B80C: .4byte sBattleTowerMultiBattleTypeFlags\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Script_DoRayquazaScene(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0813B828\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B830\n\t"
-        "	ldr r2, _0813B82C\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DoRayquazaScene\n\t"
-        "	b _0813B83A\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B828: .4byte gSpecialVar_0x8004\n\t"
-        "_0813B82C: .4byte CB2_ReturnToFieldContinueScriptPlayMapMusic + 1\n\t"
-        "_0813B830:\n\t"
-        "	ldr r2, _0813B840\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DoRayquazaScene\n\t"
-        "_0813B83A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B840: .4byte CB2_ReturnToFieldContinueScriptPlayMapMusic + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void LoopWingFlapSE(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0813B858\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	movs r0, #0x9d\n\t"
-        "	bl PlaySE\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B858: .4byte Task_LoopWingFlapSE + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_LoopWingFlapSE(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0813B8AC\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	ldr r0, _0813B8B0\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0813B890\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	movs r0, #0x9d\n\t"
-        "	bl PlaySE\n\t"
-        "_0813B890:\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	ldr r0, _0813B8B4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0813B8A4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0813B8A4:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B8AC: .4byte gTasks + 0x8\n\t"
-        "_0813B8B0: .4byte gSpecialVar_0x8005\n\t"
-        "_0813B8B4: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CloseBattlePikeCurtain(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0813B8E0\n\t"
-        "	movs r1, #8\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0813B8E4\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	strh r0, [r1, #0xc]\n\t"
-        "	strh r2, [r1, #0xe]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B8E0: .4byte Task_CloseBattlePikeCurtain + 1\n\t"
-        "_0813B8E4: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_CloseBattlePikeCurtain(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sb\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0813B994\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r0, #6\n\t"
-        "	ldrsh r1, [r5, r0]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r1, #6\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0813B986\n\t"
-        "	movs r6, #0\n\t"
-        "_0813B922:\n\t"
-        "	movs r4, #0\n\t"
-        "	lsls r3, r6, #3\n\t"
-        "	mov sl, r3\n\t"
-        "	adds r7, r6, #1\n\t"
-        "	mov r8, r7\n\t"
-        "_0813B92C:\n\t"
-        "	ldr r0, _0813B998\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, #6\n\t"
-        "	movs r3, #2\n\t"
-        "	ldrsh r1, [r1, r3]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	adds r1, #4\n\t"
-        "	ldr r7, _0813B99C\n\t"
-        "	adds r2, r4, r7\n\t"
-        "	add r2, sl\n\t"
-        "	movs r7, #6\n\t"
-        "	ldrsh r3, [r5, r7]\n\t"
-        "	lsls r3, r3, #5\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	bl MapGridSetMetatileIdAt\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _0813B92C\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _0813B922\n\t"
-        "	bl DrawWholeMapView\n\t"
-        "	ldrh r0, [r5, #6]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r5, #6]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _0813B986\n\t"
-        "	mov r0, sb\n\t"
-        "	bl DestroyTask\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "_0813B986:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B994: .4byte gTasks + 0x8\n\t"
-        "_0813B998: .4byte gSaveBlock1Ptr\n\t"
-        "_0813B99C: .4byte SPECIAL_GetBattlePyramidHint\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetBattlePyramidHint(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _0813B9D0\n\t"
-        "	ldr r0, _0813B9D4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #7\n\t"
-        "	bl __udivsi3\n\t"
-        "	strh r0, [r5]\n\t"
-        "	ldrh r4, [r5]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x14\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	subs r4, r4, r1\n\t"
-        "	strh r4, [r5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0813B9D0: .4byte gSpecialVar_Result\n\t"
-        "_0813B9D4: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void ResetHealLocationFromDewford(void)
-{
-    if (gSaveBlock1Ptr->lastHealLocation.mapGroup == MAP_GROUP(MAP_DEWFORD_TOWN) && gSaveBlock1Ptr->lastHealLocation.mapNum == MAP_NUM(MAP_DEWFORD_TOWN))
-        SetLastHealLocationWarp(HEAL_LOCATION_PETALBURG_CITY);
-}
-
-__attribute__((naked)) bool8 InPokemonCenter()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0813BA28\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #4\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	ldr r2, _0813BA2C\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldr r1, _0813BA30\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0813BA3E\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "_0813BA1E:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _0813BA34\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0813BA40\n\t"
-        "	.align 2, 0\n\t"
-        "_0813BA28: .4byte gSaveBlock1Ptr\n\t"
-        "_0813BA2C: .4byte sPokemonCenters_CurrentMap\n\t"
-        "_0813BA30: .4byte 0x0000FFFF\n\t"
-        "_0813BA34:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r2, #2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _0813BA1E\n\t"
-        "_0813BA3E:\n\t"
-        "	movs r0, #0\n\t"
-        "_0813BA40:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void ResetFanClub(void)
-{
-    gSaveBlock1Ptr->vars[VAR_FANCLUB_FAN_COUNTER - VARS_START] = 0;
-    gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] = 0;
-}
-
-void TryLoseFansFromPlayTimeAfterLinkBattle(void)
-{
-    if (DidPlayerGetFirstFans())
-    {
-        TryLoseFansFromPlayTime();
-        gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] = gSaveBlock2Ptr->playTimeHours;
-    }
-}
-
-void UpdateTrainerFanClubGameClear(void)
-{
-    if (!GET_TRAINER_FAN_CLUB_FLAG(FANCLUB_GOT_FIRST_FANS))
-    {
-        SetPlayerGotFirstFans();
-        sub_0813BDBC();
-        gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] = gSaveBlock2Ptr->playTimeHours;
-        FlagClear(FLAG_HIDE_FANCLUB_OLD_LADY);
-        FlagClear(FLAG_HIDE_FANCLUB_BOY);
-        FlagClear(FLAG_HIDE_FANCLUB_LITTLE_BOY);
-        FlagClear(FLAG_HIDE_FANCLUB_LADY);
-        FlagClear(FLAG_HIDE_LILYCOVE_FAN_CLUB_INTERVIEWER);
-        VarSet(VAR_LILYCOVE_FAN_CLUB_STATE, 1);
-    }
-}
-
-u8 TryGainNewFanFromCounter(u8 incrementId)
-{
-    if (VarGet(VAR_LILYCOVE_FAN_CLUB_STATE) == 2)
-    {
-        if (GET_TRAINER_FAN_CLUB_COUNTER + sFanClubCounterIncrements[incrementId] > 19)
-        {
-            if (GetNumFansOfPlayerInTrainerFanClub() < 3)
-            {
-                sub_0813BBAC();
-                CLEAR_TRAINER_FAN_CLUB_COUNTER;
-            }
-            else
-            {
-                SET_TRAINER_FAN_CLUB_COUNTER(20);
-            }
-        }
+            winStreak = gSaveBlock2Ptr->frontier.domeWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_OPEN];
+        break;
+    case FRONTIER_MANIAC_FACTORY:
+        if (gSaveBlock2Ptr->frontier.factoryWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_50]
+            >= gSaveBlock2Ptr->frontier.factoryWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_OPEN])
+            winStreak = gSaveBlock2Ptr->frontier.factoryWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_50];
         else
-        {
-            INCR_TRAINER_FAN_CLUB_COUNTER(sFanClubCounterIncrements[incrementId]);
-        }
+            winStreak = gSaveBlock2Ptr->frontier.factoryWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_OPEN];
+        break;
+    case FRONTIER_MANIAC_PALACE:
+        if (gSaveBlock2Ptr->frontier.palaceWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_50]
+            >= gSaveBlock2Ptr->frontier.palaceWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_OPEN])
+            winStreak = gSaveBlock2Ptr->frontier.palaceWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_50];
+        else
+            winStreak = gSaveBlock2Ptr->frontier.palaceWinStreaks[FRONTIER_MODE_SINGLES][FRONTIER_LVL_OPEN];
+        break;
+    case FRONTIER_MANIAC_ARENA:
+        if (gSaveBlock2Ptr->frontier.arenaWinStreaks[FRONTIER_LVL_50]
+            >= gSaveBlock2Ptr->frontier.arenaWinStreaks[FRONTIER_LVL_OPEN])
+            winStreak = gSaveBlock2Ptr->frontier.arenaWinStreaks[FRONTIER_LVL_50];
+        else
+            winStreak = gSaveBlock2Ptr->frontier.arenaWinStreaks[FRONTIER_LVL_OPEN];
+        break;
+    case FRONTIER_MANIAC_PIKE:
+        if (gSaveBlock2Ptr->frontier.pikeWinStreaks[FRONTIER_LVL_50]
+            >= gSaveBlock2Ptr->frontier.pikeWinStreaks[FRONTIER_LVL_OPEN])
+            winStreak = gSaveBlock2Ptr->frontier.pikeWinStreaks[FRONTIER_LVL_50];
+        else
+            winStreak = gSaveBlock2Ptr->frontier.pikeWinStreaks[FRONTIER_LVL_OPEN];
+        break;
+    case FRONTIER_MANIAC_PYRAMID:
+        if (gSaveBlock2Ptr->frontier.pyramidWinStreaks[FRONTIER_LVL_50]
+            >= gSaveBlock2Ptr->frontier.pyramidWinStreaks[FRONTIER_LVL_OPEN])
+            winStreak = gSaveBlock2Ptr->frontier.pyramidWinStreaks[FRONTIER_LVL_50];
+        else
+            winStreak = gSaveBlock2Ptr->frontier.pyramidWinStreaks[FRONTIER_LVL_OPEN];
+        break;
     }
 
-    return GET_TRAINER_FAN_CLUB_COUNTER;
+    for (i = 0; i < FRONTIER_MANIAC_MESSAGE_COUNT - 1 && sFrontierManiacStreakThresholds[facility][i] < winStreak; i++);
+
+    ShowFieldMessage(sFrontierManiacMessages[facility][i]);
 }
 
-u16 sub_0813BBAC(void)
+// gSpecialVar_0x8005 and 0x8006 here are used by MoveElevator
+void BufferBattleTowerElevatorFloors(void)
 {
+    static const u16 sBattleTowerStreakThresholds[] = {
+        7, 14, 21, 28, 35, 49, 63, 77, 91, 0
+    };
+
     u8 i;
-    u8 idx = 0;
+    u16 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+    u8 lvlMode = gSaveBlock2Ptr->frontier.lvlMode;
 
-    for (i = 0; i < ARRAY_COUNT(sFanClubGainOrder); i++)
+    if (battleMode == FRONTIER_MODE_MULTIS && !FlagGet(FLAG_CHOSEN_MULTI_BATTLE_NPC_PARTNER))
     {
-        if (!GET_TRAINER_FAN_CLUB_FLAG(sFanClubGainOrder[i]))
-        {
-            idx = i;
-            if (Random() & 1)
-            {
-                SET_TRAINER_FAN_CLUB_FLAG(sFanClubGainOrder[idx]);
-                return idx;
-            }
-        }
+        gSpecialVar_0x8005 = 5;
+        gSpecialVar_0x8006 = 4;
+        return;
     }
-    SET_TRAINER_FAN_CLUB_FLAG(sFanClubGainOrder[idx]);
-    return idx;
-}
 
-u16 sub_0813BC38(void)
-{
-    u8 i;
-    u8 idx = 0;
-
-    if (GetNumFansOfPlayerInTrainerFanClub() == 1)
-        return 0;
-
-    for (i = 0; i < ARRAY_COUNT(sFanClubLossOrder); i++)
+    for (i = 0; i < ARRAY_COUNT(sBattleTowerStreakThresholds) - 1; i++)
     {
-        if (GET_TRAINER_FAN_CLUB_FLAG(sFanClubLossOrder[i]))
+        if (sBattleTowerStreakThresholds[i] > gSaveBlock2Ptr->frontier.towerWinStreaks[battleMode][lvlMode])
         {
-            idx = i;
-            if (Random() & 1)
-            {
-                FLIP_TRAINER_FAN_CLUB_FLAG(sFanClubLossOrder[idx]);
-                return idx;
-            }
+            gSpecialVar_0x8005 = 4;
+            gSpecialVar_0x8006 = i + 5;
+            return;
         }
     }
 
-    if (GET_TRAINER_FAN_CLUB_FLAG(sFanClubLossOrder[idx]))
-        FLIP_TRAINER_FAN_CLUB_FLAG(sFanClubLossOrder[idx]);
-
-    return idx;
+    gSpecialVar_0x8005 = 4;
+    gSpecialVar_0x8006 = 12;
 }
 
-u16 GetNumFansOfPlayerInTrainerFanClub(void)
+// Scrollable Multichoice task data defines
+#define tMaxItemsOnScreen    data[0]
+#define tNumItems            data[1]
+#define tLeft                data[2]
+#define tTop                 data[3]
+#define tWidth               data[4]
+#define tHeight              data[5]
+#define tKeepOpenAfterSelect data[6]
+#define tScrollOffset        data[7]
+#define tSelectedRow         data[8]
+#define tScrollMultiId       data[11]
+#define tScrollArrowId       data[12]
+#define tWindowId            data[13]
+#define tListTaskId          data[14]
+#define tTaskId              data[15]
+// data[9] and [10] unused
+
+void ShowScrollableMultichoice(void)
 {
-    u8 i;
-    u8 numFans = 0;
+    u8 taskId = CreateTask(Task_ShowScrollableMultichoice, 8);
+    struct Task *task = &gTasks[taskId];
+    task->tScrollMultiId = gSpecialVar_0x8004;
 
-    for (i = 0; i < NUM_TRAINER_FAN_CLUB_MEMBERS; i++)
-    {
-        if (GET_TRAINER_FAN_CLUB_FLAG(i + FANCLUB_MEMBER1))
-            numFans++;
-    }
-
-    return numFans;
-}
-
-void TryLoseFansFromPlayTime(void)
-{
-    u8 i = 0;
-    if (gSaveBlock2Ptr->playTimeHours < 999)
-    {
-        while (TRUE)
-        {
-            if (GetNumFansOfPlayerInTrainerFanClub() < 5)
-            {
-                gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] = gSaveBlock2Ptr->playTimeHours;
-                break;
-            }
-            else if (i == NUM_TRAINER_FAN_CLUB_MEMBERS)
-            {
-                break;
-            }
-            else if (gSaveBlock2Ptr->playTimeHours - gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] < 12)
-            {
-                return;
-            }
-            sub_0813BC38();
-            gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] += 12;
-            i++;
-        }
-    }
-}
-
-bool8 IsFanClubMemberFanOfPlayer(void)
-{
-    return GET_TRAINER_FAN_CLUB_FLAG(gSpecialVar_0x8004);
-}
-
-void sub_0813BDBC(void)
-{
-    SET_TRAINER_FAN_CLUB_FLAG(FANCLUB_MEMBER6);
-    SET_TRAINER_FAN_CLUB_FLAG(FANCLUB_MEMBER1);
-    SET_TRAINER_FAN_CLUB_FLAG(FANCLUB_MEMBER3);
-}
-
-void BufferFanClubTrainerName(void)
-{
-    u8 whichLinkTrainer = 0;
-    u8 whichNPCTrainer = 0;
     switch (gSpecialVar_0x8004)
     {
-    case FANCLUB_MEMBER1:
+    case SCROLL_MULTI_NONE:
+        task->tMaxItemsOnScreen = 1;
+        task->tNumItems = 1;
+        task->tLeft = 1;
+        task->tTop = 1;
+        task->tWidth = 1;
+        task->tHeight = 1;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
         break;
-    case FANCLUB_MEMBER2:
+    case SCROLL_MULTI_GLASS_WORKSHOP_VENDOR:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN - 1;
+        task->tNumItems = 8;
+        task->tLeft = 1;
+        task->tTop = 1;
+        task->tWidth = 9;
+        task->tHeight = 10;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
         break;
-    case FANCLUB_MEMBER3:
-        whichLinkTrainer = 0;
-        whichNPCTrainer = 3;
+    case SCROLL_MULTI_POKEMON_FAN_CLUB_RATER:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 12;
+        task->tLeft = 1;
+        task->tTop = 1;
+        task->tWidth = 7;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
         break;
-    case FANCLUB_MEMBER4:
-        whichLinkTrainer = 0;
-        whichNPCTrainer = 1;
+    case SCROLL_MULTI_BF_EXCHANGE_CORNER_DECOR_VENDOR_1:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 11;
+        task->tLeft = 14;
+        task->tTop = 1;
+        task->tWidth = 15;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
         break;
-    case FANCLUB_MEMBER5:
-        whichLinkTrainer = 1;
-        whichNPCTrainer = 0;
+    case SCROLL_MULTI_BF_EXCHANGE_CORNER_DECOR_VENDOR_2:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 6;
+        task->tLeft = 14;
+        task->tTop = 1;
+        task->tWidth = 15;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
         break;
-    case FANCLUB_MEMBER6:
-        whichLinkTrainer = 0;
-        whichNPCTrainer = 4;
+    case SCROLL_MULTI_BF_EXCHANGE_CORNER_VITAMIN_VENDOR:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 7;
+        task->tLeft = 14;
+        task->tTop = 1;
+        task->tWidth = 15;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
         break;
-    case FANCLUB_MEMBER7:
-        whichLinkTrainer = 1;
-        whichNPCTrainer = 5;
+    case SCROLL_MULTI_BF_EXCHANGE_CORNER_HOLD_ITEM_VENDOR:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 10;
+        task->tLeft = 14;
+        task->tTop = 1;
+        task->tWidth = 15;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
         break;
-    case FANCLUB_MEMBER8:
+    case SCROLL_MULTI_BERRY_POWDER_VENDOR:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 12;
+        task->tLeft = 15;
+        task->tTop = 1;
+        task->tWidth = 14;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
+        break;
+    case SCROLL_MULTI_BF_RECEPTIONIST:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 10;
+        task->tLeft = 17;
+        task->tTop = 1;
+        task->tWidth = 11;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
+        break;
+    case SCROLL_MULTI_BF_MOVE_TUTOR_1:
+    case SCROLL_MULTI_BF_MOVE_TUTOR_2:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 11;
+        task->tLeft = 15;
+        task->tTop = 1;
+        task->tWidth = 14;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
+        break;
+    case SCROLL_MULTI_SS_TIDAL_DESTINATION:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 7;
+        task->tLeft = 19;
+        task->tTop = 1;
+        task->tWidth = 10;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
+        break;
+    case SCROLL_MULTI_BATTLE_TENT_RULES:
+        task->tMaxItemsOnScreen = MAX_SCROLL_MULTI_ON_SCREEN;
+        task->tNumItems = 7;
+        task->tLeft = 17;
+        task->tTop = 1;
+        task->tWidth = 12;
+        task->tHeight = 12;
+        task->tKeepOpenAfterSelect = FALSE;
+        task->tTaskId = taskId;
+        break;
+    default:
+        gSpecialVar_Result = MULTI_B_PRESSED;
+        DestroyTask(taskId);
         break;
     }
-    sub_0813BE68(&gSaveBlock1Ptr->linkBattleRecords, whichLinkTrainer, whichNPCTrainer);
 }
 
-void sub_0813BE68(struct LinkBattleRecords *linkRecords, u8 whichLinkTrainer, u8 whichNPCTrainer)
-{
-    struct LinkBattleRecord *record = &linkRecords->entries[whichLinkTrainer];
-    if (record->name[0] == EOS)
-    {
-        switch (whichNPCTrainer)
-        {
-        case 0:
-            StringCopy(gStringVar1, gText_Wallace);
-            break;
-        case 1:
-            StringCopy(gStringVar1, gText_Steven);
-            break;
-        case 2:
-            StringCopy(gStringVar1, gText_Brawly);
-            break;
-        case 3:
-            StringCopy(gStringVar1, gText_Winona);
-            break;
-        case 4:
-            StringCopy(gStringVar1, gText_Phoebe);
-            break;
-        case 5:
-            StringCopy(gStringVar1, gText_Glacia);
-            break;
-        default:
-            StringCopy(gStringVar1, gText_Wallace);
-            break;
-        }
-    }
-    else
-    {
-        StringCopyN(gStringVar1, record->name, PLAYER_NAME_LENGTH);
-        gStringVar1[PLAYER_NAME_LENGTH] = EOS;
-    }
-}
-
-void UpdateTrainerFansAfterLinkBattle(void)
-{
-    if (VarGet(VAR_LILYCOVE_FAN_CLUB_STATE) == 2)
-    {
-        TryLoseFansFromPlayTimeAfterLinkBattle();
-        if (gBattleOutcome == B_OUTCOME_WON)
-            sub_0813BBAC();
-        else
-            sub_0813BC38();
-    }
-}
-
-bool8 DidPlayerGetFirstFans(void)
-{
-    return GET_TRAINER_FAN_CLUB_FLAG(FANCLUB_GOT_FIRST_FANS);
-}
-
-void SetPlayerGotFirstFans(void)
-{
-    SET_TRAINER_FAN_CLUB_FLAG(FANCLUB_GOT_FIRST_FANS);
-}
-
-u8 Script_TryGainNewFanFromCounter(void)
-{
-    return TryGainNewFanFromCounter(gSpecialVar_0x8004);
-}
-
-static const u16 sPokemonCenters_UsedWarp[] ALIGNED(2) =
-{
-    MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
-    MAP_DEWFORD_TOWN_POKEMON_CENTER_1F,
-    MAP_LAVARIDGE_TOWN_POKEMON_CENTER_1F,
-    MAP_FALLARBOR_TOWN_POKEMON_CENTER_1F,
-    MAP_VERDANTURF_TOWN_POKEMON_CENTER_1F,
-    MAP_PACIFIDLOG_TOWN_POKEMON_CENTER_1F,
-    MAP_PETALBURG_CITY_POKEMON_CENTER_1F,
-    MAP_SLATEPORT_CITY_POKEMON_CENTER_1F,
-    MAP_MAUVILLE_CITY_POKEMON_CENTER_1F,
-    MAP_RUSTBORO_CITY_POKEMON_CENTER_1F,
-    MAP_FORTREE_CITY_POKEMON_CENTER_1F,
-    MAP_LILYCOVE_CITY_POKEMON_CENTER_1F,
-    MAP_MOSSDEEP_CITY_POKEMON_CENTER_1F,
-    MAP_SOOTOPOLIS_CITY_POKEMON_CENTER_1F,
-    MAP_EVER_GRANDE_CITY_POKEMON_CENTER_1F,
-    MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F,
-    MAP_BATTLE_FRONTIER_POKEMON_CENTER_1F,
-    MAP_UNION_ROOM,
-    MAP_UNDEFINED,
-};
-
-static const u8 *const sFrontierManiacMessages[][FRONTIER_MANIAC_MESSAGE_COUNT] =
-{
-    [FRONTIER_MANIAC_TOWER_SINGLES] =
-    {
-        BattleFrontier_Lounge2_Text_SalonMaidenIsThere,
-        BattleFrontier_Lounge2_Text_SalonMaidenSilverMons,
-        BattleFrontier_Lounge2_Text_SalonMaidenGoldMons
-    },
-    [FRONTIER_MANIAC_TOWER_DOUBLES] =
-    {
-        BattleFrontier_Lounge2_Text_DoubleBattleAdvice1,
-        BattleFrontier_Lounge2_Text_DoubleBattleAdvice2,
-        BattleFrontier_Lounge2_Text_DoubleBattleAdvice3
-    },
-    [FRONTIER_MANIAC_TOWER_MULTIS] =
-    {
-        BattleFrontier_Lounge2_Text_MultiBattleAdvice,
-        BattleFrontier_Lounge2_Text_MultiBattleAdvice,
-        BattleFrontier_Lounge2_Text_MultiBattleAdvice
-    },
-    [FRONTIER_MANIAC_TOWER_LINK] =
-    {
-        BattleFrontier_Lounge2_Text_LinkMultiBattleAdvice,
-        BattleFrontier_Lounge2_Text_LinkMultiBattleAdvice,
-        BattleFrontier_Lounge2_Text_LinkMultiBattleAdvice
-    },
-    [FRONTIER_MANIAC_DOME] =
-    {
-        BattleFrontier_Lounge2_Text_DomeAceIsThere,
-        BattleFrontier_Lounge2_Text_DomeAceSilverMons,
-        BattleFrontier_Lounge2_Text_DomeAceGoldMons
-    },
-    [FRONTIER_MANIAC_FACTORY] =
-    {
-        BattleFrontier_Lounge2_Text_FactoryHeadIsThere,
-        BattleFrontier_Lounge2_Text_FactoryHeadSilverMons,
-        BattleFrontier_Lounge2_Text_FactoryHeadGoldMons
-    },
-    [FRONTIER_MANIAC_PALACE] =
-    {
-        BattleFrontier_Lounge2_Text_PalaceMavenIsThere,
-        BattleFrontier_Lounge2_Text_PalaceMavenSilverMons,
-        BattleFrontier_Lounge2_Text_PalaceMavenGoldMons
-    },
-    [FRONTIER_MANIAC_ARENA] =
-    {
-        BattleFrontier_Lounge2_Text_ArenaTycoonIsThere,
-        BattleFrontier_Lounge2_Text_ArenaTycoonSilverMons,
-        BattleFrontier_Lounge2_Text_ArenaTycoonGoldMons
-    },
-    [FRONTIER_MANIAC_PIKE] =
-    {
-        BattleFrontier_Lounge2_Text_PikeQueenIsThere,
-        BattleFrontier_Lounge2_Text_PikeQueenSilverMons,
-        BattleFrontier_Lounge2_Text_PikeQueenGoldMons
-    },
-    [FRONTIER_MANIAC_PYRAMID] =
-    {
-        BattleFrontier_Lounge2_Text_PyramidKingIsThere,
-        BattleFrontier_Lounge2_Text_PyramidKingSilverMons,
-        BattleFrontier_Lounge2_Text_PyramidKingGoldMons
-    },
-};
-static const u8 sFrontierManiacStreakThresholds[][FRONTIER_MANIAC_MESSAGE_COUNT - 1] =
-{
-    [FRONTIER_MANIAC_TOWER_SINGLES] = { 21, 56 },
-    [FRONTIER_MANIAC_TOWER_DOUBLES] = { 21, 35 },
-    [FRONTIER_MANIAC_TOWER_MULTIS]  = { 255, 255 },
-    [FRONTIER_MANIAC_TOWER_LINK]    = { 255, 255 },
-    [FRONTIER_MANIAC_DOME]          = { 2, 4 },
-    [FRONTIER_MANIAC_FACTORY]       = { 7, 21 },
-    [FRONTIER_MANIAC_PALACE]        = { 7, 21 },
-    [FRONTIER_MANIAC_ARENA]         = { 14, 28 },
-    [FRONTIER_MANIAC_PIKE]          = { 13, 112 }, //BUG: 112 (0x70) is probably a mistake; the Pike Queen is battled twice well before that
-    [FRONTIER_MANIAC_PYRAMID]       = { 7, 56 }
-};
-static const u16 sBattleTowerStreakThresholds[] = {
-    7, 14, 21, 28, 35, 49, 63, 77, 91, 0
-};
 static const u8 *const sScrollableMultichoiceOptions[][MAX_SCROLL_MULTI_LENGTH] =
 {
     [SCROLL_MULTI_NONE] =
@@ -7156,114 +2537,503 @@ static const u8 *const sScrollableMultichoiceOptions[][MAX_SCROLL_MULTI_LENGTH] 
         gText_Cancel2
     }
 };
-static const struct ScrollArrowsTemplate sScrollableMultichoice_ScrollArrowsTemplate = {
-    .firstArrowType = SCROLL_ARROW_UP,
-    .firstX = 0,
-    .firstY = 0,
-    .secondArrowType = SCROLL_ARROW_DOWN,
-    .secondX = 0,
-    .secondY = 0,
-    .fullyUpThreshold = 0,
-    .fullyDownThreshold = 0,
-    .tileTag = GFXTAG_MULTICHOICE_SCROLL_ARROWS,
-    .palTag = PALTAG_MULTICHOICE_SCROLL_ARROWS,
-    .palNum = 0
-};
-static const u8 *const sNatureGirlMessages[NUM_NATURES] = {
-    [NATURE_HARDY]   = BattleFrontier_Lounge5_Text_NatureGirlHardy,
-    [NATURE_LONELY]  = BattleFrontier_Lounge5_Text_NatureGirlLonely,
-    [NATURE_BRAVE]   = BattleFrontier_Lounge5_Text_NatureGirlBrave,
-    [NATURE_ADAMANT] = BattleFrontier_Lounge5_Text_NatureGirlAdamant,
-    [NATURE_NAUGHTY] = BattleFrontier_Lounge5_Text_NatureGirlNaughty,
-    [NATURE_BOLD]    = BattleFrontier_Lounge5_Text_NatureGirlBold,
-    [NATURE_DOCILE]  = BattleFrontier_Lounge5_Text_NatureGirlDocileNaiveQuietQuirky,
-    [NATURE_RELAXED] = BattleFrontier_Lounge5_Text_NatureGirlRelaxed,
-    [NATURE_IMPISH]  = BattleFrontier_Lounge5_Text_NatureGirlImpish,
-    [NATURE_LAX]     = BattleFrontier_Lounge5_Text_NatureGirlLax,
-    [NATURE_TIMID]   = BattleFrontier_Lounge5_Text_NatureGirlTimid,
-    [NATURE_HASTY]   = BattleFrontier_Lounge5_Text_NatureGirlHasty,
-    [NATURE_SERIOUS] = BattleFrontier_Lounge5_Text_NatureGirlSerious,
-    [NATURE_JOLLY]   = BattleFrontier_Lounge5_Text_NatureGirlJolly,
-    [NATURE_NAIVE]   = BattleFrontier_Lounge5_Text_NatureGirlDocileNaiveQuietQuirky,
-    [NATURE_MODEST]  = BattleFrontier_Lounge5_Text_NatureGirlModest,
-    [NATURE_MILD]    = BattleFrontier_Lounge5_Text_NatureGirlMild,
-    [NATURE_QUIET]   = BattleFrontier_Lounge5_Text_NatureGirlDocileNaiveQuietQuirky,
-    [NATURE_BASHFUL] = BattleFrontier_Lounge5_Text_NatureGirlBashful,
-    [NATURE_RASH]    = BattleFrontier_Lounge5_Text_NatureGirlRash,
-    [NATURE_CALM]    = BattleFrontier_Lounge5_Text_NatureGirlCalm,
-    [NATURE_GENTLE]  = BattleFrontier_Lounge5_Text_NatureGirlGentle,
-    [NATURE_SASSY]   = BattleFrontier_Lounge5_Text_NatureGirlSassy,
-    [NATURE_CAREFUL] = BattleFrontier_Lounge5_Text_NatureGirlCareful,
-    [NATURE_QUIRKY]  = BattleFrontier_Lounge5_Text_NatureGirlDocileNaiveQuietQuirky,
-};
-static const u8 *const sFrontierGamblerLookingMessages[] =
-{
-    BattleFrontier_Lounge3_Text_ChallengeBattleTowerSingle,
-    BattleFrontier_Lounge3_Text_ChallengeBattleTowerDouble,
-    BattleFrontier_Lounge3_Text_ChallengeBattleTowerMulti,
-    BattleFrontier_Lounge3_Text_ChallengeBattleDomeSingle,
-    BattleFrontier_Lounge3_Text_ChallengeBattleDomeDouble,
-    BattleFrontier_Lounge3_Text_ChallengeBattleFactorySingle,
-    BattleFrontier_Lounge3_Text_ChallengeBattleFactoryDouble,
-    BattleFrontier_Lounge3_Text_ChallengeBattlePalaceSingle,
-    BattleFrontier_Lounge3_Text_ChallengeBattlePalaceDouble,
-    BattleFrontier_Lounge3_Text_ChallengeBattleArena,
-    BattleFrontier_Lounge3_Text_ChallengeBattlePike,
-    BattleFrontier_Lounge3_Text_ChallengeBattlePyramid,
-};
-static const u8 *const sFrontierGamblerGoMessages[] =
-{
-    BattleFrontier_Lounge3_Text_GetToBattleTowerSingle,
-    BattleFrontier_Lounge3_Text_GetToBattleTowerDouble,
-    BattleFrontier_Lounge3_Text_GetToBattleTowerMulti,
-    BattleFrontier_Lounge3_Text_GetToBattleDomeSingle,
-    BattleFrontier_Lounge3_Text_GetToBattleDomeDouble,
-    BattleFrontier_Lounge3_Text_GetToBattleFactorySingle,
-    BattleFrontier_Lounge3_Text_GetToBattleFactoryDouble,
-    BattleFrontier_Lounge3_Text_GetToBattlePalaceSingle,
-    BattleFrontier_Lounge3_Text_GetToBattlePalaceDouble,
-    BattleFrontier_Lounge3_Text_GetToBattleArena,
-    BattleFrontier_Lounge3_Text_GetToBattlePike,
-    BattleFrontier_Lounge3_Text_GetToBattlePyramid,
-};
-static const u16 sFrontierChallenges[] =
-{
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_TOWER,   FRONTIER_MODE_SINGLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_TOWER,   FRONTIER_MODE_DOUBLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_TOWER,   FRONTIER_MODE_MULTIS),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_DOME,    FRONTIER_MODE_SINGLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_DOME,    FRONTIER_MODE_DOUBLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_FACTORY, FRONTIER_MODE_SINGLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_FACTORY, FRONTIER_MODE_DOUBLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_PALACE,  FRONTIER_MODE_SINGLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_PALACE,  FRONTIER_MODE_DOUBLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_ARENA,   FRONTIER_MODE_SINGLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_PIKE,    FRONTIER_MODE_SINGLES),
-    FRONTIER_CHALLENGE(FRONTIER_FACILITY_PYRAMID, FRONTIER_MODE_SINGLES)
-};
-static const struct WindowTemplate sBattlePoints_WindowTemplate =
-{
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 1,
-    .width = 9,
-    .height = 2,
-    .paletteNum = 15,
-    .baseBlock = 8,
-};
 
-static const struct WindowTemplate sFrontierExchangeCorner_ItemIconWindowTemplate =
+static void Task_ShowScrollableMultichoice(u8 taskId)
 {
-    .bg = 0,
-    .tilemapLeft = 2,
-    .tilemapTop = 9,
-    .width = 4,
-    .height = 4,
-    .paletteNum = 15,
-    .baseBlock = 26,
-};
+    u8 i;
+    struct WindowTemplate template;
+    struct Task *task = &gTasks[taskId];
 
-#include "data/battle_frontier/battle_frontier_exchange_corner.h"
+    LockPlayerFieldControls();
+    sScrollableMultichoice_ScrollOffset = 0;
+    sScrollableMultichoice_ItemSpriteId = MAX_SPRITES;
+    FillFrontierExchangeCornerWindowAndItemIcon(task->tScrollMultiId, 0);
+    ShowBattleFrontierTutorWindow(task->tScrollMultiId, 0);
+    template = CreateWindowTemplate(0, task->tLeft, task->tTop, task->tWidth, task->tHeight, 0xF, 0x5C);
+    task->tWindowId = AddWindow(&template);
+    SetStandardWindowBorderStyle(task->tWindowId, FALSE);
+
+    sScrollableMultichoice_ListMenuItem = AllocZeroed(task->tNumItems * sizeof(struct ListMenuItem));
+    sFrontierExchangeCorner_NeverRead = 0;
+    InitScrollableMultichoice();
+
+    for (i = 0; i < task->tNumItems; i++)
+    {
+        sScrollableMultichoice_ListMenuItem[i].name = sScrollableMultichoiceOptions[gSpecialVar_0x8004][i];
+        sScrollableMultichoice_ListMenuItem[i].id = i;
+    }
+
+    gScrollableMultichoice_ListMenuTemplate.totalItems = task->tNumItems;
+    gScrollableMultichoice_ListMenuTemplate.maxShowed = task->tMaxItemsOnScreen;
+    gScrollableMultichoice_ListMenuTemplate.windowId = task->tWindowId;
+
+    ScrollableMultichoice_UpdateScrollArrows(taskId);
+    task->tListTaskId = ListMenuInit(&gScrollableMultichoice_ListMenuTemplate, task->tScrollOffset, task->tSelectedRow);
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].func = ScrollableMultichoice_ProcessInput;
+}
+
+static void InitScrollableMultichoice(void)
+{
+    gScrollableMultichoice_ListMenuTemplate.items = sScrollableMultichoice_ListMenuItem;
+    gScrollableMultichoice_ListMenuTemplate.moveCursorFunc = ScrollableMultichoice_MoveCursor;
+    gScrollableMultichoice_ListMenuTemplate.itemPrintFunc = NULL;
+    gScrollableMultichoice_ListMenuTemplate.totalItems = 1;
+    gScrollableMultichoice_ListMenuTemplate.maxShowed = 1;
+    gScrollableMultichoice_ListMenuTemplate.windowId = 0;
+    gScrollableMultichoice_ListMenuTemplate.header_X = 0;
+    gScrollableMultichoice_ListMenuTemplate.item_X = 8;
+    gScrollableMultichoice_ListMenuTemplate.cursor_X = 0;
+    gScrollableMultichoice_ListMenuTemplate.upText_Y = 0;
+    gScrollableMultichoice_ListMenuTemplate.cursorPal = 2;
+    gScrollableMultichoice_ListMenuTemplate.fillValue = 1;
+    gScrollableMultichoice_ListMenuTemplate.cursorShadowPal = 3;
+    gScrollableMultichoice_ListMenuTemplate.lettersSpacing = 0;
+    gScrollableMultichoice_ListMenuTemplate.itemVerticalPadding = 0;
+    gScrollableMultichoice_ListMenuTemplate.scrollMultiple = LIST_NO_MULTIPLE_SCROLL;
+    gScrollableMultichoice_ListMenuTemplate.fontId = FONT_NORMAL;
+    gScrollableMultichoice_ListMenuTemplate.cursorKind = CURSOR_BLACK_ARROW;
+}
+
+static void ScrollableMultichoice_MoveCursor(s32 itemIndex, bool8 onInit, struct ListMenu *list)
+{
+    u8 taskId;
+    PlaySE(SE_SELECT);
+    taskId = FindTaskIdByFunc(ScrollableMultichoice_ProcessInput);
+    if (taskId != TASK_NONE)
+    {
+        u16 selection;
+        struct Task *task = &gTasks[taskId];
+        ListMenuGetScrollAndRow(task->tListTaskId, &selection, NULL);
+        sScrollableMultichoice_ScrollOffset = selection;
+        ListMenuGetCurrentItemArrayId(task->tListTaskId, &selection);
+        HideFrontierExchangeCornerItemIcon(task->tScrollMultiId, sFrontierExchangeCorner_NeverRead);
+        FillFrontierExchangeCornerWindowAndItemIcon(task->tScrollMultiId, selection);
+        ShowBattleFrontierTutorMoveDescription(task->tScrollMultiId, selection);
+        sFrontierExchangeCorner_NeverRead = selection;
+    }
+}
+
+static void ScrollableMultichoice_ProcessInput(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+    s32 input = ListMenu_ProcessInput(task->tListTaskId);
+
+    switch (input)
+    {
+    case LIST_NOTHING_CHOSEN:
+        break;
+    case LIST_CANCEL:
+        gSpecialVar_Result = MULTI_B_PRESSED;
+        PlaySE(SE_SELECT);
+        CloseScrollableMultichoice(taskId);
+        break;
+    default:
+        gSpecialVar_Result = input;
+        PlaySE(SE_SELECT);
+        if (!task->tKeepOpenAfterSelect)
+        {
+            CloseScrollableMultichoice(taskId);
+        }
+        else if (input == task->tNumItems - 1)
+        {
+            // Selected option was the last one (Exit)
+            CloseScrollableMultichoice(taskId);
+        }
+        else
+        {
+            // Handle selection while keeping the menu open
+            ScrollableMultichoice_RemoveScrollArrows(taskId);
+            task->func = Task_ScrollableMultichoice_WaitReturnToList;
+            ScriptContext_Enable();
+        }
+        break;
+    }
+}
+
+static void CloseScrollableMultichoice(u8 taskId)
+{
+    u16 selection;
+    struct Task *task = &gTasks[taskId];
+    ListMenuGetCurrentItemArrayId(task->tListTaskId, &selection);
+    HideFrontierExchangeCornerItemIcon(task->tScrollMultiId, selection);
+    ScrollableMultichoice_RemoveScrollArrows(taskId);
+    DestroyListMenuTask(task->tListTaskId, NULL, NULL);
+    Free(sScrollableMultichoice_ListMenuItem);
+    ClearStdWindowAndFrameToTransparent(task->tWindowId, TRUE);
+    FillWindowPixelBuffer(task->tWindowId, PIXEL_FILL(0));
+    CopyWindowToVram(task->tWindowId, COPYWIN_GFX);
+    RemoveWindow(task->tWindowId);
+    DestroyTask(taskId);
+    ScriptContext_Enable();
+}
+
+// Never run, tKeepOpenAfterSelect is FALSE for all scrollable multichoices.
+static void Task_ScrollableMultichoice_WaitReturnToList(u8 taskId)
+{
+    switch (gTasks[taskId].tKeepOpenAfterSelect)
+    {
+    case 1:
+    default:
+        break;
+    case 2:
+        gTasks[taskId].tKeepOpenAfterSelect = 1;
+        gTasks[taskId].func = Task_ScrollableMultichoice_ReturnToList;
+        break;
+    }
+}
+
+// Never called
+void ScrollableMultichoice_TryReturnToList(void)
+{
+    u8 taskId = FindTaskIdByFunc(Task_ScrollableMultichoice_WaitReturnToList);
+    if (taskId == TASK_NONE)
+        ScriptContext_Enable();
+    else
+        gTasks[taskId].tKeepOpenAfterSelect++; // Return to list
+}
+
+static void Task_ScrollableMultichoice_ReturnToList(u8 taskId)
+{
+    LockPlayerFieldControls();
+    ScrollableMultichoice_UpdateScrollArrows(taskId);
+    gTasks[taskId].func = ScrollableMultichoice_ProcessInput;
+}
+
+static void ScrollableMultichoice_UpdateScrollArrows(u8 taskId)
+{
+    static const struct ScrollArrowsTemplate sScrollableMultichoice_ScrollArrowsTemplate = {
+        .firstArrowType = SCROLL_ARROW_UP,
+        .firstX = 0,
+        .firstY = 0,
+        .secondArrowType = SCROLL_ARROW_DOWN,
+        .secondX = 0,
+        .secondY = 0,
+        .fullyUpThreshold = 0,
+        .fullyDownThreshold = 0,
+        .tileTag = GFXTAG_MULTICHOICE_SCROLL_ARROWS,
+        .palTag = PALTAG_MULTICHOICE_SCROLL_ARROWS,
+        .palNum = 0
+    };
+
+    struct Task *task = &gTasks[taskId];
+    struct ScrollArrowsTemplate template = sScrollableMultichoice_ScrollArrowsTemplate;
+    if (task->tMaxItemsOnScreen != task->tNumItems)
+    {
+        template.firstX = (task->tWidth / 2) * 8 + 12 + (task->tLeft - 1) * 8;
+        template.firstY = 8;
+        template.secondX = (task->tWidth / 2) * 8 + 12 + (task->tLeft - 1) * 8;
+        template.secondY = task->tHeight * 8 + 10;
+        template.fullyUpThreshold = 0;
+        template.fullyDownThreshold = task->tNumItems - task->tMaxItemsOnScreen;
+        task->tScrollArrowId = AddScrollIndicatorArrowPair(&template, &sScrollableMultichoice_ScrollOffset);
+    }
+}
+
+static void ScrollableMultichoice_RemoveScrollArrows(u8 taskId)
+{
+    struct Task *task = &gTasks[taskId];
+    if (task->tMaxItemsOnScreen != task->tNumItems)
+        RemoveScrollIndicatorArrowPair(task->tScrollArrowId);
+}
+
+// Removed for Emerald (replaced by ShowScrollableMultichoice)
+void ShowGlassWorkshopMenu(void)
+{
+
+}
+
+void SetBattleTowerLinkPlayerGfx(void)
+{
+    u8 i;
+    for (i = 0; i < 2; i++)
+    {
+        if (gLinkPlayers[i].gender == MALE)
+            VarSet(VAR_OBJ_GFX_ID_F - i, OBJ_EVENT_GFX_BRENDAN_NORMAL);
+        else
+            VarSet(VAR_OBJ_GFX_ID_F - i, OBJ_EVENT_GFX_RIVAL_MAY_NORMAL);
+    }
+}
+
+void ShowNatureGirlMessage(void)
+{
+    static const u8 *const sNatureGirlMessages[NUM_NATURES] = {
+        [NATURE_HARDY]   = BattleFrontier_Lounge5_Text_NatureGirlHardy,
+        [NATURE_LONELY]  = BattleFrontier_Lounge5_Text_NatureGirlLonely,
+        [NATURE_BRAVE]   = BattleFrontier_Lounge5_Text_NatureGirlBrave,
+        [NATURE_ADAMANT] = BattleFrontier_Lounge5_Text_NatureGirlAdamant,
+        [NATURE_NAUGHTY] = BattleFrontier_Lounge5_Text_NatureGirlNaughty,
+        [NATURE_BOLD]    = BattleFrontier_Lounge5_Text_NatureGirlBold,
+        [NATURE_DOCILE]  = BattleFrontier_Lounge5_Text_NatureGirlDocileNaiveQuietQuirky,
+        [NATURE_RELAXED] = BattleFrontier_Lounge5_Text_NatureGirlRelaxed,
+        [NATURE_IMPISH]  = BattleFrontier_Lounge5_Text_NatureGirlImpish,
+        [NATURE_LAX]     = BattleFrontier_Lounge5_Text_NatureGirlLax,
+        [NATURE_TIMID]   = BattleFrontier_Lounge5_Text_NatureGirlTimid,
+        [NATURE_HASTY]   = BattleFrontier_Lounge5_Text_NatureGirlHasty,
+        [NATURE_SERIOUS] = BattleFrontier_Lounge5_Text_NatureGirlSerious,
+        [NATURE_JOLLY]   = BattleFrontier_Lounge5_Text_NatureGirlJolly,
+        [NATURE_NAIVE]   = BattleFrontier_Lounge5_Text_NatureGirlDocileNaiveQuietQuirky,
+        [NATURE_MODEST]  = BattleFrontier_Lounge5_Text_NatureGirlModest,
+        [NATURE_MILD]    = BattleFrontier_Lounge5_Text_NatureGirlMild,
+        [NATURE_QUIET]   = BattleFrontier_Lounge5_Text_NatureGirlDocileNaiveQuietQuirky,
+        [NATURE_BASHFUL] = BattleFrontier_Lounge5_Text_NatureGirlBashful,
+        [NATURE_RASH]    = BattleFrontier_Lounge5_Text_NatureGirlRash,
+        [NATURE_CALM]    = BattleFrontier_Lounge5_Text_NatureGirlCalm,
+        [NATURE_GENTLE]  = BattleFrontier_Lounge5_Text_NatureGirlGentle,
+        [NATURE_SASSY]   = BattleFrontier_Lounge5_Text_NatureGirlSassy,
+        [NATURE_CAREFUL] = BattleFrontier_Lounge5_Text_NatureGirlCareful,
+        [NATURE_QUIRKY]  = BattleFrontier_Lounge5_Text_NatureGirlDocileNaiveQuietQuirky,
+    };
+
+    u8 nature;
+
+    if (gSpecialVar_0x8004 >= PARTY_SIZE)
+        gSpecialVar_0x8004 = 0;
+
+    nature = GetNature(&gPlayerParty[gSpecialVar_0x8004]);
+    ShowFieldMessage(sNatureGirlMessages[nature]);
+}
+
+void UpdateFrontierGambler(u16 daysSince)
+{
+    u16 *var = GetVarPointer(VAR_FRONTIER_GAMBLER_CHALLENGE);
+    *var += daysSince;
+    *var %= FRONTIER_GAMBLER_CHALLENGE_COUNT;
+}
+
+void ShowFrontierGamblerLookingMessage(void)
+{
+    static const u8 *const sFrontierGamblerLookingMessages[] =
+    {
+        BattleFrontier_Lounge3_Text_ChallengeBattleTowerSingle,
+        BattleFrontier_Lounge3_Text_ChallengeBattleTowerDouble,
+        BattleFrontier_Lounge3_Text_ChallengeBattleTowerMulti,
+        BattleFrontier_Lounge3_Text_ChallengeBattleDomeSingle,
+        BattleFrontier_Lounge3_Text_ChallengeBattleDomeDouble,
+        BattleFrontier_Lounge3_Text_ChallengeBattleFactorySingle,
+        BattleFrontier_Lounge3_Text_ChallengeBattleFactoryDouble,
+        BattleFrontier_Lounge3_Text_ChallengeBattlePalaceSingle,
+        BattleFrontier_Lounge3_Text_ChallengeBattlePalaceDouble,
+        BattleFrontier_Lounge3_Text_ChallengeBattleArena,
+        BattleFrontier_Lounge3_Text_ChallengeBattlePike,
+        BattleFrontier_Lounge3_Text_ChallengeBattlePyramid,
+    };
+
+    u16 challenge = VarGet(VAR_FRONTIER_GAMBLER_CHALLENGE);
+    ShowFieldMessage(sFrontierGamblerLookingMessages[challenge]);
+    VarSet(VAR_FRONTIER_GAMBLER_SET_CHALLENGE, challenge);
+}
+
+void ShowFrontierGamblerGoMessage(void)
+{
+    static const u8 *const sFrontierGamblerGoMessages[] =
+    {
+        BattleFrontier_Lounge3_Text_GetToBattleTowerSingle,
+        BattleFrontier_Lounge3_Text_GetToBattleTowerDouble,
+        BattleFrontier_Lounge3_Text_GetToBattleTowerMulti,
+        BattleFrontier_Lounge3_Text_GetToBattleDomeSingle,
+        BattleFrontier_Lounge3_Text_GetToBattleDomeDouble,
+        BattleFrontier_Lounge3_Text_GetToBattleFactorySingle,
+        BattleFrontier_Lounge3_Text_GetToBattleFactoryDouble,
+        BattleFrontier_Lounge3_Text_GetToBattlePalaceSingle,
+        BattleFrontier_Lounge3_Text_GetToBattlePalaceDouble,
+        BattleFrontier_Lounge3_Text_GetToBattleArena,
+        BattleFrontier_Lounge3_Text_GetToBattlePike,
+        BattleFrontier_Lounge3_Text_GetToBattlePyramid,
+    };
+
+    ShowFieldMessage(sFrontierGamblerGoMessages[VarGet(VAR_FRONTIER_GAMBLER_SET_CHALLENGE)]);
+}
+
+void FrontierGamblerSetWonOrLost(bool8 won)
+{
+    static const u16 sFrontierChallenges[] =
+    {
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_TOWER,   FRONTIER_MODE_SINGLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_TOWER,   FRONTIER_MODE_DOUBLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_TOWER,   FRONTIER_MODE_MULTIS),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_DOME,    FRONTIER_MODE_SINGLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_DOME,    FRONTIER_MODE_DOUBLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_FACTORY, FRONTIER_MODE_SINGLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_FACTORY, FRONTIER_MODE_DOUBLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_PALACE,  FRONTIER_MODE_SINGLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_PALACE,  FRONTIER_MODE_DOUBLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_ARENA,   FRONTIER_MODE_SINGLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_PIKE,    FRONTIER_MODE_SINGLES),
+        FRONTIER_CHALLENGE(FRONTIER_FACILITY_PYRAMID, FRONTIER_MODE_SINGLES)
+    };
+
+    u16 battleMode = VarGet(VAR_FRONTIER_BATTLE_MODE);
+    u16 challenge = VarGet(VAR_FRONTIER_GAMBLER_SET_CHALLENGE);
+    u16 frontierFacilityId = VarGet(VAR_FRONTIER_FACILITY);
+
+    if (VarGet(VAR_FRONTIER_GAMBLER_STATE) == FRONTIER_GAMBLER_PLACED_BET)
+    {
+        if (sFrontierChallenges[challenge] ==  FRONTIER_CHALLENGE(frontierFacilityId, battleMode))
+        {
+            if (won)
+                VarSet(VAR_FRONTIER_GAMBLER_STATE, FRONTIER_GAMBLER_WON);
+            else
+                VarSet(VAR_FRONTIER_GAMBLER_STATE, FRONTIER_GAMBLER_LOST);
+        }
+    }
+}
+
+void ShowBattlePointsWindow(void)
+{
+    static const struct WindowTemplate sBattlePoints_WindowTemplate =
+    {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 1,
+        .width = 9,
+        .height = 2,
+        .paletteNum = 15,
+        .baseBlock = 8,
+    };
+
+    sBattlePointsWindowId = AddWindow(&sBattlePoints_WindowTemplate);
+    SetStandardWindowBorderStyle(sBattlePointsWindowId, FALSE);
+    AddTextPrinterParameterized(sBattlePointsWindowId, FONT_NORMAL, gText_BP, 56, 0, TEXT_SKIP_DRAW, NULL);
+    ConvertIntToDecimalStringN(gStringVar1, gSaveBlock2Ptr->frontier.battlePoints, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sBattlePointsWindowId, FONT_NORMAL, gStringVar1, 24, 0, TEXT_SKIP_DRAW, NULL);
+    CopyWindowToVram(sBattlePointsWindowId, COPYWIN_GFX);
+}
+
+void UpdateBattlePointsWindow(void)
+{
+    ConvertIntToDecimalStringN(gStringVar1, gSaveBlock2Ptr->frontier.battlePoints, STR_CONV_MODE_LEADING_ZEROS, 4);
+    AddTextPrinterParameterized(sBattlePointsWindowId, FONT_NORMAL, gStringVar1, 24, 0, 0, NULL);
+}
+
+void CloseBattlePointsWindow(void)
+{
+    ClearStdWindowAndFrameToTransparent(sBattlePointsWindowId, TRUE);
+    RemoveWindow(sBattlePointsWindowId);
+}
+
+void TakeFrontierBattlePoints(void)
+{
+    if (gSaveBlock2Ptr->frontier.battlePoints < gSpecialVar_0x8004)
+        gSaveBlock2Ptr->frontier.battlePoints = 0;
+    else
+        gSaveBlock2Ptr->frontier.battlePoints -= gSpecialVar_0x8004;
+}
+
+void GiveFrontierBattlePoints(void)
+{
+    if (gSaveBlock2Ptr->frontier.battlePoints + gSpecialVar_0x8004 > MAX_BATTLE_FRONTIER_POINTS)
+        gSaveBlock2Ptr->frontier.battlePoints = MAX_BATTLE_FRONTIER_POINTS;
+    else
+        gSaveBlock2Ptr->frontier.battlePoints = gSaveBlock2Ptr->frontier.battlePoints + gSpecialVar_0x8004;
+}
+
+u16 GetFrontierBattlePoints(void)
+{
+    return gSaveBlock2Ptr->frontier.battlePoints;
+}
+
+void ShowFrontierExchangeCornerItemIconWindow(void)
+{
+    static const struct WindowTemplate sFrontierExchangeCorner_ItemIconWindowTemplate =
+    {
+        .bg = 0,
+        .tilemapLeft = 2,
+        .tilemapTop = 9,
+        .width = 4,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 26,
+    };
+
+    sFrontierExchangeCorner_ItemIconWindowId = AddWindow(&sFrontierExchangeCorner_ItemIconWindowTemplate);
+    SetStandardWindowBorderStyle(sFrontierExchangeCorner_ItemIconWindowId, FALSE);
+    CopyWindowToVram(sFrontierExchangeCorner_ItemIconWindowId, COPYWIN_GFX);
+}
+
+void CloseFrontierExchangeCornerItemIconWindow(void)
+{
+    ClearStdWindowAndFrameToTransparent(sFrontierExchangeCorner_ItemIconWindowId, TRUE);
+    RemoveWindow(sFrontierExchangeCorner_ItemIconWindowId);
+}
+
+static void FillFrontierExchangeCornerWindowAndItemIcon(u16 menu, u16 selection)
+{
+    #include "data/battle_frontier/battle_frontier_exchange_corner.h"
+
+    if (menu >= SCROLL_MULTI_BF_EXCHANGE_CORNER_DECOR_VENDOR_1 && menu <= SCROLL_MULTI_BF_EXCHANGE_CORNER_HOLD_ITEM_VENDOR)
+    {
+        FillWindowPixelRect(0, PIXEL_FILL(1), 0, 0, 176, 32);
+        switch (menu)
+        {
+        case SCROLL_MULTI_BF_EXCHANGE_CORNER_DECOR_VENDOR_1:
+            AddTextPrinterParameterized2(0, FONT_NORMAL, sFrontierExchangeCorner_Decor1Descriptions[selection], 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+            if (sFrontierExchangeCorner_Decor1[selection] == ITEM_LIST_END)
+            {
+                ShowFrontierExchangeCornerItemIcon(sFrontierExchangeCorner_Decor1[selection]);
+            }
+            else
+            {
+                FreeSpriteTilesByTag(TAG_ITEM_ICON);
+                FreeSpritePaletteByTag(TAG_ITEM_ICON);
+                sScrollableMultichoice_ItemSpriteId = AddDecorationIconObject(sFrontierExchangeCorner_Decor1[selection], 33, 88, 0, TAG_ITEM_ICON, TAG_ITEM_ICON);
+            }
+            break;
+        case SCROLL_MULTI_BF_EXCHANGE_CORNER_DECOR_VENDOR_2:
+            AddTextPrinterParameterized2(0, FONT_NORMAL, sFrontierExchangeCorner_Decor2Descriptions[selection], 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+            if (sFrontierExchangeCorner_Decor2[selection] == ITEM_LIST_END)
+            {
+                ShowFrontierExchangeCornerItemIcon(sFrontierExchangeCorner_Decor2[selection]);
+            }
+            else
+            {
+                FreeSpriteTilesByTag(TAG_ITEM_ICON);
+                FreeSpritePaletteByTag(TAG_ITEM_ICON);
+                sScrollableMultichoice_ItemSpriteId = AddDecorationIconObject(sFrontierExchangeCorner_Decor2[selection], 33, 88, 0, TAG_ITEM_ICON, TAG_ITEM_ICON);
+            }
+            break;
+        case SCROLL_MULTI_BF_EXCHANGE_CORNER_VITAMIN_VENDOR:
+            AddTextPrinterParameterized2(0, FONT_NORMAL, sFrontierExchangeCorner_VitaminsDescriptions[selection], 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+            ShowFrontierExchangeCornerItemIcon(sFrontierExchangeCorner_Vitamins[selection]);
+            break;
+        case SCROLL_MULTI_BF_EXCHANGE_CORNER_HOLD_ITEM_VENDOR:
+            AddTextPrinterParameterized2(0, FONT_NORMAL, sFrontierExchangeCorner_HoldItemsDescriptions[selection], 0, NULL, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY);
+            ShowFrontierExchangeCornerItemIcon(sFrontierExchangeCorner_HoldItems[selection]);
+            break;
+        }
+    }
+}
+
+static void ShowFrontierExchangeCornerItemIcon(u16 item)
+{
+    FreeSpriteTilesByTag(TAG_ITEM_ICON);
+    FreeSpritePaletteByTag(TAG_ITEM_ICON);
+    sScrollableMultichoice_ItemSpriteId = AddItemIconSprite(TAG_ITEM_ICON, TAG_ITEM_ICON, item);
+
+    if (sScrollableMultichoice_ItemSpriteId != MAX_SPRITES)
+    {
+        gSprites[sScrollableMultichoice_ItemSpriteId].oam.priority = 0;
+        gSprites[sScrollableMultichoice_ItemSpriteId].x = 36;
+        gSprites[sScrollableMultichoice_ItemSpriteId].y = 92;
+    }
+}
+
+static void HideFrontierExchangeCornerItemIcon(u16 menu, u16 unused)
+{
+    if (sScrollableMultichoice_ItemSpriteId != MAX_SPRITES)
+    {
+        switch (menu)
+        {
+        case SCROLL_MULTI_BF_EXCHANGE_CORNER_DECOR_VENDOR_1:
+        case SCROLL_MULTI_BF_EXCHANGE_CORNER_DECOR_VENDOR_2:
+        case SCROLL_MULTI_BF_EXCHANGE_CORNER_VITAMIN_VENDOR:
+        case SCROLL_MULTI_BF_EXCHANGE_CORNER_HOLD_ITEM_VENDOR:
+            DestroySpriteAndFreeResources(&gSprites[sScrollableMultichoice_ItemSpriteId]);
+            break;
+        }
+        sScrollableMultichoice_ItemSpriteId = MAX_SPRITES;
+    }
+}
 
 static const u16 sBattleFrontier_TutorMoves1[] =
 {
@@ -7278,6 +3048,7 @@ static const u16 sBattleFrontier_TutorMoves1[] =
     MOVE_THUNDER_WAVE,
     MOVE_SWORDS_DANCE
 };
+
 static const u16 sBattleFrontier_TutorMoves2[] =
 {
     MOVE_DEFENSE_CURL,
@@ -7291,45 +3062,185 @@ static const u16 sBattleFrontier_TutorMoves2[] =
     MOVE_THUNDER_PUNCH,
     MOVE_FIRE_PUNCH
 };
-static const struct WindowTemplate sBattleFrontierTutor_WindowTemplate =
+
+void BufferBattleFrontierTutorMoveName(void)
 {
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 7,
-    .width = 10,
-    .height = 6,
-    .paletteNum = 15,
-    .baseBlock = 32,
-};
-static const u8 *const sBattleFrontier_TutorMoveDescriptions1[] =
+    if (gSpecialVar_0x8005 != 0)
+        StringCopy(gStringVar1, gMoveNames[sBattleFrontier_TutorMoves2[gSpecialVar_0x8004]]);
+    else
+        StringCopy(gStringVar1, gMoveNames[sBattleFrontier_TutorMoves1[gSpecialVar_0x8004]]);
+}
+
+static void ShowBattleFrontierTutorWindow(u8 menu, u16 selection)
 {
-    BattleFrontier_Lounge7_Text_SoftboiledDesc,
-    BattleFrontier_Lounge7_Text_SeismicTossDesc,
-    BattleFrontier_Lounge7_Text_DreamEaterDesc,
-    BattleFrontier_Lounge7_Text_MegaPunchDesc,
-    BattleFrontier_Lounge7_Text_MegaKickDesc,
-    BattleFrontier_Lounge7_Text_BodySlamDesc,
-    BattleFrontier_Lounge7_Text_RockSlideDesc,
-    BattleFrontier_Lounge7_Text_CounterDesc,
-    BattleFrontier_Lounge7_Text_ThunderWaveDesc,
-    BattleFrontier_Lounge7_Text_SwordsDanceDesc,
-    gText_Cancel2,
-};
-static const u8 *const sBattleFrontier_TutorMoveDescriptions2[] =
+    static const struct WindowTemplate sBattleFrontierTutor_WindowTemplate =
+    {
+        .bg = 0,
+        .tilemapLeft = 1,
+        .tilemapTop = 7,
+        .width = 10,
+        .height = 6,
+        .paletteNum = 15,
+        .baseBlock = 32,
+    };
+
+    if (menu == SCROLL_MULTI_BF_MOVE_TUTOR_1 || menu == SCROLL_MULTI_BF_MOVE_TUTOR_2)
+    {
+        sTutorMoveAndElevatorWindowId = AddWindow(&sBattleFrontierTutor_WindowTemplate);
+        SetStandardWindowBorderStyle(sTutorMoveAndElevatorWindowId, FALSE);
+        ShowBattleFrontierTutorMoveDescription(menu, selection);
+    }
+}
+
+static void ShowBattleFrontierTutorMoveDescription(u8 menu, u16 selection)
 {
-    BattleFrontier_Lounge7_Text_DefenseCurlDesc,
-    BattleFrontier_Lounge7_Text_SnoreDesc,
-    BattleFrontier_Lounge7_Text_MudSlapDesc,
-    BattleFrontier_Lounge7_Text_SwiftDesc,
-    BattleFrontier_Lounge7_Text_IcyWindDesc,
-    BattleFrontier_Lounge7_Text_EndureDesc,
-    BattleFrontier_Lounge7_Text_PsychUpDesc,
-    BattleFrontier_Lounge7_Text_IcePunchDesc,
-    BattleFrontier_Lounge7_Text_ThunderPunchDesc,
-    BattleFrontier_Lounge7_Text_FirePunchDesc,
-    gText_Cancel2,
-};
+    static const u8 *const sBattleFrontier_TutorMoveDescriptions1[] =
+    {
+        BattleFrontier_Lounge7_Text_SoftboiledDesc,
+        BattleFrontier_Lounge7_Text_SeismicTossDesc,
+        BattleFrontier_Lounge7_Text_DreamEaterDesc,
+        BattleFrontier_Lounge7_Text_MegaPunchDesc,
+        BattleFrontier_Lounge7_Text_MegaKickDesc,
+        BattleFrontier_Lounge7_Text_BodySlamDesc,
+        BattleFrontier_Lounge7_Text_RockSlideDesc,
+        BattleFrontier_Lounge7_Text_CounterDesc,
+        BattleFrontier_Lounge7_Text_ThunderWaveDesc,
+        BattleFrontier_Lounge7_Text_SwordsDanceDesc,
+        gText_Cancel2,
+    };
+
+    static const u8 *const sBattleFrontier_TutorMoveDescriptions2[] =
+    {
+        BattleFrontier_Lounge7_Text_DefenseCurlDesc,
+        BattleFrontier_Lounge7_Text_SnoreDesc,
+        BattleFrontier_Lounge7_Text_MudSlapDesc,
+        BattleFrontier_Lounge7_Text_SwiftDesc,
+        BattleFrontier_Lounge7_Text_IcyWindDesc,
+        BattleFrontier_Lounge7_Text_EndureDesc,
+        BattleFrontier_Lounge7_Text_PsychUpDesc,
+        BattleFrontier_Lounge7_Text_IcePunchDesc,
+        BattleFrontier_Lounge7_Text_ThunderPunchDesc,
+        BattleFrontier_Lounge7_Text_FirePunchDesc,
+        gText_Cancel2,
+    };
+
+    if (menu == SCROLL_MULTI_BF_MOVE_TUTOR_1 || menu == SCROLL_MULTI_BF_MOVE_TUTOR_2)
+    {
+        FillWindowPixelRect(sTutorMoveAndElevatorWindowId, PIXEL_FILL(1), 0, 0, 80, 48);
+        if (menu == SCROLL_MULTI_BF_MOVE_TUTOR_2)
+            AddTextPrinterParameterized(sTutorMoveAndElevatorWindowId, FONT_NORMAL, sBattleFrontier_TutorMoveDescriptions2[selection], 0, 2, 0, NULL);
+        else
+            AddTextPrinterParameterized(sTutorMoveAndElevatorWindowId, FONT_NORMAL, sBattleFrontier_TutorMoveDescriptions1[selection], 0, 2, 0, NULL);
+    }
+}
+
+void CloseBattleFrontierTutorWindow(void)
+{
+    ClearStdWindowAndFrameToTransparent(sTutorMoveAndElevatorWindowId, TRUE);
+    RemoveWindow(sTutorMoveAndElevatorWindowId);
+}
+
+// Never called
+void ScrollableMultichoice_RedrawPersistentMenu(void)
+{
+    u16 scrollOffset, selectedRow;
+    u8 i;
+    u8 taskId = FindTaskIdByFunc(Task_ScrollableMultichoice_WaitReturnToList);
+    if (taskId != TASK_NONE)
+    {
+        struct Task *task = &gTasks[taskId];
+        ListMenuGetScrollAndRow(task->tListTaskId, &scrollOffset, &selectedRow);
+        SetStandardWindowBorderStyle(task->tWindowId, FALSE);
+
+        for (i = 0; i < MAX_SCROLL_MULTI_ON_SCREEN; i++)
+            AddTextPrinterParameterized5(task->tWindowId, FONT_NORMAL, sScrollableMultichoiceOptions[gSpecialVar_0x8004][scrollOffset + i], 10, i * 16, TEXT_SKIP_DRAW, NULL, 0, 0);
+
+        AddTextPrinterParameterized(task->tWindowId, FONT_NORMAL, gText_SelectorArrow, 0, selectedRow * 16, TEXT_SKIP_DRAW, NULL);
+        PutWindowTilemap(task->tWindowId);
+        CopyWindowToVram(task->tWindowId, COPYWIN_FULL);
+    }
+}
+
+void GetBattleFrontierTutorMoveIndex(void)
+{
+    u8 i;
+    u16 moveTutor = 0;
+    u16 moveIndex = 0;
+    gSpecialVar_0x8005 = 0;
+
+    moveTutor = VarGet(VAR_TEMP_FRONTIER_TUTOR_ID);
+    moveIndex = VarGet(VAR_TEMP_FRONTIER_TUTOR_SELECTION);
+
+    if (moveTutor != 0)
+    {
+        i = 0;
+        do
+        {
+            if (gTutorMoves[i] == sBattleFrontier_TutorMoves2[moveIndex])
+            {
+                gSpecialVar_0x8005 = i;
+                break;
+            }
+            i++;
+        } while (i < TUTOR_MOVE_COUNT);
+    }
+    else
+    {
+        i = 0;
+        do
+        {
+            if (gTutorMoves[i] == sBattleFrontier_TutorMoves1[moveIndex])
+            {
+                gSpecialVar_0x8005 = i;
+                break;
+            }
+            i++;
+        } while (i < TUTOR_MOVE_COUNT);
+    }
+}
+
+// Never called
+// Close a scrollable multichoice that stays open after selection
+void ScrollableMultichoice_ClosePersistentMenu(void)
+{
+    u8 taskId = FindTaskIdByFunc(Task_ScrollableMultichoice_WaitReturnToList);
+    if (taskId != TASK_NONE)
+    {
+        struct Task *task = &gTasks[taskId];
+        DestroyListMenuTask(task->tListTaskId, NULL, NULL);
+        Free(sScrollableMultichoice_ListMenuItem);
+        ClearStdWindowAndFrameToTransparent(task->tWindowId, TRUE);
+        FillWindowPixelBuffer(task->tWindowId, PIXEL_FILL(0));
+        ClearWindowTilemap(task->tWindowId);
+        CopyWindowToVram(task->tWindowId, COPYWIN_GFX);
+        RemoveWindow(task->tWindowId);
+        DestroyTask(taskId);
+    }
+}
+
+// Undefine Scrollable Multichoice task data macros
+#undef tMaxItemsOnScreen
+#undef tNumItems
+#undef tLeft
+#undef tTop
+#undef tWidth
+#undef tHeight
+#undef tKeepOpenAfterSelect
+#undef tScrollOffset
+#undef tSelectedRow
+#undef tScrollMultiId
+#undef tScrollArrowId
+#undef tWindowId
+#undef tListTaskId
+#undef tTaskId
+
 #define DEOXYS_ROCK_LEVELS 11
+#define ROCK_PAL_ID 10
+
+void DoDeoxysRockInteraction(void)
+{
+    CreateTask(Task_DeoxysRockInteraction, 8);
+}
 
 static const u16 sDeoxysRockPalettes[DEOXYS_ROCK_LEVELS][16] = {
     INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_1.pal", ".gbapal"),
@@ -7344,6 +3255,7 @@ static const u16 sDeoxysRockPalettes[DEOXYS_ROCK_LEVELS][16] = {
     INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_10.pal", ".gbapal"),
     INCGFX_U16("graphics/field_effects/palettes/deoxys_rock_11.pal", ".gbapal"),
 };
+
 static const u8 sDeoxysRockCoords[DEOXYS_ROCK_LEVELS][2] = {
     { 15, 12 },
     { 11, 14 },
@@ -7357,8 +3269,183 @@ static const u8 sDeoxysRockCoords[DEOXYS_ROCK_LEVELS][2] = {
     { 15, 15 },
     { 15, 10 },
 };
-static const u8 sStoneMaxStepCounts[DEOXYS_ROCK_LEVELS - 1] = { 4, 8, 8, 8, 4, 4, 4, 6, 3, 3 };
-static const u8 sAbnormalWeatherMapNumbers[] = {
+
+static void Task_DeoxysRockInteraction(u8 taskId)
+{
+    static const u8 sStoneMaxStepCounts[DEOXYS_ROCK_LEVELS - 1] = { 4, 8, 8, 8, 4, 4, 4, 6, 3, 3 };
+
+    if (FlagGet(FLAG_DEOXYS_ROCK_COMPLETE) == TRUE)
+    {
+        gSpecialVar_Result = DEOXYS_ROCK_COMPLETE;
+        ScriptContext_Enable();
+        DestroyTask(taskId);
+    }
+    else
+    {
+        u16 rockLevel = VarGet(VAR_DEOXYS_ROCK_LEVEL);
+        u16 stepCount = VarGet(VAR_DEOXYS_ROCK_STEP_COUNT);
+
+        VarSet(VAR_DEOXYS_ROCK_STEP_COUNT, 0);
+        if (rockLevel != 0 && sStoneMaxStepCounts[rockLevel - 1] < stepCount)
+        {
+            // Player failed to take the shortest path to the stone, so it resets.
+            ChangeDeoxysRockLevel(0);
+            VarSet(VAR_DEOXYS_ROCK_LEVEL, 0);
+            gSpecialVar_Result = DEOXYS_ROCK_FAILED;
+            DestroyTask(taskId);
+        }
+        else if (rockLevel == DEOXYS_ROCK_LEVELS - 1)
+        {
+            FlagSet(FLAG_DEOXYS_ROCK_COMPLETE);
+            gSpecialVar_Result = DEOXYS_ROCK_SOLVED;
+            ScriptContext_Enable();
+            DestroyTask(taskId);
+        }
+        else
+        {
+            rockLevel++;
+            ChangeDeoxysRockLevel(rockLevel);
+            VarSet(VAR_DEOXYS_ROCK_LEVEL, rockLevel);
+            gSpecialVar_Result = DEOXYS_ROCK_PROGRESSED;
+            DestroyTask(taskId);
+        }
+    }
+}
+
+static void ChangeDeoxysRockLevel(u8 rockLevel)
+{
+    u8 objectEventId;
+    LoadPalette(&sDeoxysRockPalettes[rockLevel], OBJ_PLTT_ID(ROCK_PAL_ID), PLTT_SIZEOF(4));
+    TryGetObjectEventIdByLocalIdAndMap(LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK, gSaveBlock1Ptr->location.mapNum, gSaveBlock1Ptr->location.mapGroup, &objectEventId);
+
+    if (rockLevel == 0)
+        PlaySE(SE_M_CONFUSE_RAY); // Failure sound
+    else
+        PlaySE(SE_RG_DEOXYS_MOVE); // Success sound
+
+    CreateTask(WaitForDeoxysRockMovement, 8);
+    gFieldEffectArguments[0] = LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK;
+    gFieldEffectArguments[1] = MAP_NUM(MAP_BIRTH_ISLAND_EXTERIOR);
+    gFieldEffectArguments[2] = MAP_GROUP(MAP_BIRTH_ISLAND_EXTERIOR);
+    gFieldEffectArguments[3] = sDeoxysRockCoords[rockLevel][0];
+    gFieldEffectArguments[4] = sDeoxysRockCoords[rockLevel][1];
+
+    // Set number of movement steps.
+    // Resetting for failure is slow, successful movement is fast.
+    if (rockLevel == 0)
+        gFieldEffectArguments[5] = 60;
+    else
+        gFieldEffectArguments[5] = 5;
+
+    FieldEffectStart(FLDEFF_MOVE_DEOXYS_ROCK);
+    SetObjEventTemplateCoords(LOCALID_BIRTH_ISLAND_EXTERIOR_ROCK, sDeoxysRockCoords[rockLevel][0], sDeoxysRockCoords[rockLevel][1]);
+}
+
+static void WaitForDeoxysRockMovement(u8 taskId)
+{
+    if (FieldEffectActiveListContains(FLDEFF_MOVE_DEOXYS_ROCK) == FALSE)
+    {
+        ScriptContext_Enable();
+        DestroyTask(taskId);
+    }
+}
+
+void IncrementBirthIslandRockStepCount(void)
+{
+    u16 stepCount = VarGet(VAR_DEOXYS_ROCK_STEP_COUNT);
+    if (gSaveBlock1Ptr->location.mapNum == MAP_NUM(MAP_BIRTH_ISLAND_EXTERIOR) && gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_BIRTH_ISLAND_EXTERIOR))
+    {
+        if (++stepCount > 99)
+            VarSet(VAR_DEOXYS_ROCK_STEP_COUNT, 0);
+        else
+            VarSet(VAR_DEOXYS_ROCK_STEP_COUNT, stepCount);
+    }
+}
+
+void SetDeoxysRockPalette(void)
+{
+    LoadPalette(&sDeoxysRockPalettes[(u8)VarGet(VAR_DEOXYS_ROCK_LEVEL)], OBJ_PLTT_ID(ROCK_PAL_ID), PLTT_SIZEOF(4));
+    BlendPalettes(1 << (ROCK_PAL_ID + 16), 16, 0);
+}
+
+void SetPCBoxToSendMon(u8 boxId)
+{
+    sPCBoxToSendMon = boxId;
+}
+
+u16 GetPCBoxToSendMon(void)
+{
+    return sPCBoxToSendMon;
+}
+
+bool8 ShouldShowBoxWasFullMessage(void)
+{
+    if (!FlagGet(FLAG_SHOWN_BOX_WAS_FULL_MESSAGE))
+    {
+        if (StorageGetCurrentBox() != VarGet(VAR_PC_BOX_TO_SEND_MON))
+        {
+            FlagSet(FLAG_SHOWN_BOX_WAS_FULL_MESSAGE);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+bool8 IsDestinationBoxFull(void)
+{
+    int box;
+    int i;
+    SetPCBoxToSendMon(VarGet(VAR_PC_BOX_TO_SEND_MON));
+    box = StorageGetCurrentBox();
+    do
+    {
+        for (i = 0; i < IN_BOX_COUNT; i++)
+        {
+            if (GetBoxMonData(GetBoxedMonPtr(box, i), MON_DATA_SPECIES, 0) == SPECIES_NONE)
+            {
+                if (GetPCBoxToSendMon() != box)
+                    FlagClear(FLAG_SHOWN_BOX_WAS_FULL_MESSAGE);
+                VarSet(VAR_PC_BOX_TO_SEND_MON, box);
+                return ShouldShowBoxWasFullMessage();
+            }
+        }
+
+        if (++box == TOTAL_BOXES_COUNT)
+            box = 0;
+    } while (box != StorageGetCurrentBox());
+    return FALSE;
+}
+
+void CreateAbnormalWeatherEvent(void)
+{
+    u16 randomValue = Random();
+    VarSet(VAR_ABNORMAL_WEATHER_STEP_COUNTER, 0);
+
+    if (FlagGet(FLAG_DEFEATED_KYOGRE) == TRUE)
+    {
+        VarSet(VAR_ABNORMAL_WEATHER_LOCATION, (randomValue % TERRA_CAVE_LOCATIONS) + TERRA_CAVE_LOCATIONS_START);
+    }
+    else if (FlagGet(FLAG_DEFEATED_GROUDON) == TRUE)
+    {
+        VarSet(VAR_ABNORMAL_WEATHER_LOCATION, (randomValue % MARINE_CAVE_LOCATIONS) + MARINE_CAVE_LOCATIONS_START);
+    }
+    else if ((randomValue & 1) == 0)
+    {
+        randomValue = Random();
+        VarSet(VAR_ABNORMAL_WEATHER_LOCATION, (randomValue % TERRA_CAVE_LOCATIONS) + TERRA_CAVE_LOCATIONS_START);
+    }
+    else
+    {
+        randomValue = Random();
+        VarSet(VAR_ABNORMAL_WEATHER_LOCATION, (randomValue % MARINE_CAVE_LOCATIONS) + MARINE_CAVE_LOCATIONS_START);
+    }
+}
+
+// Saves the map name for the current abnormal weather location in gStringVar1, then
+// returns TRUE if the weather is for Kyogre, and FALSE if it's for Groudon.
+bool32 GetAbnormalWeatherMapNameAndType(void)
+{
+    static const u8 sAbnormalWeatherMapNumbers[] = {
         MAP_NUM(MAP_ROUTE114),
         MAP_NUM(MAP_ROUTE114),
         MAP_NUM(MAP_ROUTE115),
@@ -7376,7 +3463,21 @@ static const u8 sAbnormalWeatherMapNumbers[] = {
         MAP_NUM(MAP_ROUTE129),
         MAP_NUM(MAP_ROUTE129)
     };
-static const u8 sAbnormalWeatherMapNumbers_Expired[] =
+
+    u16 abnormalWeather = VarGet(VAR_ABNORMAL_WEATHER_LOCATION);
+
+    GetMapName(gStringVar1, sAbnormalWeatherMapNumbers[abnormalWeather - 1], 0);
+
+    if (abnormalWeather < MARINE_CAVE_LOCATIONS_START)
+        return FALSE;
+    else
+        return TRUE;
+}
+
+bool8 AbnormalWeatherHasExpired(void)
+{
+    // Duplicate array.
+    static const u8 sAbnormalWeatherMapNumbers[] =
     {
         MAP_NUM(MAP_ROUTE114),
         MAP_NUM(MAP_ROUTE114),
@@ -7395,7 +3496,74 @@ static const u8 sAbnormalWeatherMapNumbers_Expired[] =
         MAP_NUM(MAP_ROUTE129),
         MAP_NUM(MAP_ROUTE129)
     };
-static const u8 sPokeMarts[][3] =
+
+    u16 steps = VarGet(VAR_ABNORMAL_WEATHER_STEP_COUNTER);
+    u16 abnormalWeather = VarGet(VAR_ABNORMAL_WEATHER_LOCATION);
+
+    if (abnormalWeather == ABNORMAL_WEATHER_NONE)
+        return FALSE;
+
+    if (++steps > 999)
+    {
+        VarSet(VAR_ABNORMAL_WEATHER_STEP_COUNTER, 0);
+        if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_UNDERWATER_MARINE_CAVE))
+        {
+            switch (gSaveBlock1Ptr->location.mapNum)
+            {
+            case MAP_NUM(MAP_UNDERWATER_MARINE_CAVE):
+            case MAP_NUM(MAP_MARINE_CAVE_ENTRANCE):
+            case MAP_NUM(MAP_MARINE_CAVE_END):
+            case MAP_NUM(MAP_TERRA_CAVE_ENTRANCE):
+            case MAP_NUM(MAP_TERRA_CAVE_END):
+                VarSet(VAR_SHOULD_END_ABNORMAL_WEATHER, 1);
+                return FALSE;
+            default:
+                break;
+            }
+        }
+
+        if (gSaveBlock1Ptr->location.mapGroup == MAP_GROUP(MAP_UNDERWATER_ROUTE127))
+        {
+            switch (gSaveBlock1Ptr->location.mapNum)
+            {
+            case MAP_NUM(MAP_UNDERWATER_ROUTE127):
+            case MAP_NUM(MAP_UNDERWATER_ROUTE129):
+            case MAP_NUM(MAP_UNDERWATER_ROUTE105):
+            case MAP_NUM(MAP_UNDERWATER_ROUTE125):
+                VarSet(VAR_SHOULD_END_ABNORMAL_WEATHER, 1);
+                return FALSE;
+            default:
+                break;
+            }
+        }
+
+        if (gSaveBlock1Ptr->location.mapNum == sAbnormalWeatherMapNumbers[abnormalWeather - 1] &&
+            gSaveBlock1Ptr->location.mapGroup == 0)
+        {
+            return TRUE;
+        }
+        else
+        {
+            VarSet(VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_NONE);
+            return FALSE;
+        }
+    }
+    else
+    {
+        VarSet(VAR_ABNORMAL_WEATHER_STEP_COUNTER, steps);
+        return FALSE;
+    }
+}
+
+void Unused_SetWeatherSunny(void)
+{
+    SetCurrentAndNextWeather(WEATHER_SUNNY);
+}
+
+// All mart employees have a local id of 1, so function always returns 1
+u32 GetMartEmployeeObjectEventId(void)
+{
+    static const u8 sPokeMarts[][3] =
     {
         { MAP_GROUP(MAP_OLDALE_TOWN_MART),     MAP_NUM(MAP_OLDALE_TOWN_MART),     LOCALID_OLDALE_MART_CLERK },
         { MAP_GROUP(MAP_LAVARIDGE_TOWN_MART),  MAP_NUM(MAP_LAVARIDGE_TOWN_MART),  LOCALID_LAVARIDGE_MART_CLERK },
@@ -7411,60 +3579,667 @@ static const u8 sPokeMarts[][3] =
         { MAP_GROUP(MAP_BATTLE_FRONTIER_MART), MAP_NUM(MAP_BATTLE_FRONTIER_MART), LOCALID_FRONTIER_MART_CLERK },
     };
 
-static const u16 sPokemonCenters_CurrentMap[] ALIGNED(2) =
-{
-    MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
-    MAP_DEWFORD_TOWN_POKEMON_CENTER_1F,
-    MAP_LAVARIDGE_TOWN_POKEMON_CENTER_1F,
-    MAP_FALLARBOR_TOWN_POKEMON_CENTER_1F,
-    MAP_VERDANTURF_TOWN_POKEMON_CENTER_1F,
-    MAP_PACIFIDLOG_TOWN_POKEMON_CENTER_1F,
-    MAP_PETALBURG_CITY_POKEMON_CENTER_1F,
-    MAP_SLATEPORT_CITY_POKEMON_CENTER_1F,
-    MAP_MAUVILLE_CITY_POKEMON_CENTER_1F,
-    MAP_RUSTBORO_CITY_POKEMON_CENTER_1F,
-    MAP_FORTREE_CITY_POKEMON_CENTER_1F,
-    MAP_LILYCOVE_CITY_POKEMON_CENTER_1F,
-    MAP_MOSSDEEP_CITY_POKEMON_CENTER_1F,
-    MAP_SOOTOPOLIS_CITY_POKEMON_CENTER_1F,
-    MAP_EVER_GRANDE_CITY_POKEMON_CENTER_1F,
-    MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F,
-    MAP_BATTLE_FRONTIER_POKEMON_CENTER_1F,
-    MAP_BATTLE_COLOSSEUM_2P,
-    MAP_TRADE_CENTER,
-    MAP_RECORD_CORNER,
-    MAP_BATTLE_COLOSSEUM_4P,
-    MAP_UNDEFINED,
-};
+    u8 i;
+    for (i = 0; i < ARRAY_COUNT(sPokeMarts); i++)
+    {
+        if (gSaveBlock1Ptr->location.mapGroup == sPokeMarts[i][0])
+        {
+            if (gSaveBlock1Ptr->location.mapNum == sPokeMarts[i][1])
+                return sPokeMarts[i][2];
+        }
+    }
+    return 1;
+}
 
-const u8 sFanClubCounterIncrements[4] =
+bool32 IsTrainerRegistered(void)
 {
-    [FANCOUNTER_DEFEATED_DRAKE]    = 2,
-    [FANCOUNTER_BATTLED_AT_BASE]   = 1,
-    [FANCOUNTER_FINISHED_CONTEST]  = 2,
-    [FANCOUNTER_USED_BATTLE_TOWER] = 1,
-};
+    int index = GetRematchIdxByTrainerIdx(gSpecialVar_0x8004);
+    if (index >= 0)
+    {
+        if (FlagGet(TRAINER_REGISTERED_FLAGS_START + index) == TRUE)
+            return TRUE;
+    }
+    return FALSE;
+}
 
-const u8 sFanClubGainOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] =
+// Always returns FALSE
+bool32 ShouldDistributeEonTicket(void)
 {
-    FANCLUB_MEMBER1,
-    FANCLUB_MEMBER2,
-    FANCLUB_MEMBER3,
-    FANCLUB_MEMBER4,
-    FANCLUB_MEMBER5,
-    FANCLUB_MEMBER6,
-    FANCLUB_MEMBER7,
-    FANCLUB_MEMBER8,
-};
+    if (!VarGet(VAR_DISTRIBUTE_EON_TICKET))
+        return FALSE;
 
-const u8 sFanClubLossOrder[NUM_TRAINER_FAN_CLUB_MEMBERS] =
+    return TRUE;
+}
+
+#define tState data[0]
+
+void BattleTowerReconnectLink(void)
 {
-    FANCLUB_MEMBER1,
-    FANCLUB_MEMBER6,
-    FANCLUB_MEMBER7,
-    FANCLUB_MEMBER4,
-    FANCLUB_MEMBER3,
-    FANCLUB_MEMBER5,
-    FANCLUB_MEMBER8,
-    FANCLUB_MEMBER2,
-};
+    // Save battle type, restored at end
+    // of Task_LinkRetireStatusWithBattleTowerPartner
+    sBattleTowerMultiBattleTypeFlags = gBattleTypeFlags;
+    gBattleTypeFlags = 0;
+
+    if (!gReceivedRemoteLinkPlayers)
+        CreateTask(Task_ReconnectWithLinkPlayers, 5);
+}
+
+void LinkRetireStatusWithBattleTowerPartner(void)
+{
+    CreateTask(Task_LinkRetireStatusWithBattleTowerPartner, 5);
+}
+
+// Communicate with a Battle Tower link partner to tell them
+// whether or not the player chose to continue or retire,
+// and determine what the partner chose to do
+// gSpecialVar_0x8004: Player's choice
+// gSpecialVar_0x8005: Partner's choice (read from gBlockRecvBuffer[1][0])
+static void Task_LinkRetireStatusWithBattleTowerPartner(u8 taskId)
+{
+    switch (gTasks[taskId].tState)
+    {
+    case 0:
+        if (!FuncIsActiveTask(Task_ReconnectWithLinkPlayers))
+            gTasks[taskId].tState++;
+        break;
+    case 1:
+        if (IsLinkTaskFinished() == TRUE)
+        {
+            if (GetMultiplayerId() == 0)
+            {
+                // Player is link leader, skip sending data
+                gTasks[taskId].tState++;
+            }
+            else
+            {
+                // Send value of gSpecialVar_0x8004 to leader
+                // Will either be BATTLE_TOWER_LINK_CONTINUE or BATTLE_TOWER_LINK_RETIRE
+                SendBlock(BitmaskAllOtherLinkPlayers(), &gSpecialVar_0x8004, sizeof(gSpecialVar_0x8004));
+                gTasks[taskId].tState++;
+            }
+        }
+        break;
+    case 2:
+        if (GetBlockReceivedStatus() & 2)
+        {
+            if (GetMultiplayerId() == 0)
+            {
+                // Player is leader, read partner's choice
+                // and determine if play should continue
+                gSpecialVar_0x8005 = gBlockRecvBuffer[1][0];
+                ResetBlockReceivedFlag(1);
+
+                if (gSpecialVar_0x8004 == BATTLE_TOWER_LINK_RETIRE
+                 && gSpecialVar_0x8005 == BATTLE_TOWER_LINK_RETIRE)
+                    gSpecialVar_Result = BATTLE_TOWER_LINKSTAT_BOTH_RETIRE;
+                else if (gSpecialVar_0x8004 == BATTLE_TOWER_LINK_CONTINUE
+                      && gSpecialVar_0x8005 == BATTLE_TOWER_LINK_RETIRE)
+                    gSpecialVar_Result = BATTLE_TOWER_LINKSTAT_MEMBER_RETIRE;
+                else if (gSpecialVar_0x8004 == BATTLE_TOWER_LINK_RETIRE
+                      && gSpecialVar_0x8005 == BATTLE_TOWER_LINK_CONTINUE)
+                    gSpecialVar_Result = BATTLE_TOWER_LINKSTAT_LEADER_RETIRE;
+                else
+                    gSpecialVar_Result = BATTLE_TOWER_LINKSTAT_CONTINUE;
+            }
+            gTasks[taskId].tState++;
+        }
+        break;
+    case 3:
+        if (IsLinkTaskFinished() == TRUE)
+        {
+            if (GetMultiplayerId() != 0)
+            {
+                // Player is not link leader, wait for leader's response
+                gTasks[taskId].tState++;
+            }
+            else
+            {
+                // Send whether or not play should continue
+                SendBlock(BitmaskAllOtherLinkPlayers(), &gSpecialVar_Result, sizeof(gSpecialVar_Result));
+                gTasks[taskId].tState++;
+            }
+        }
+        break;
+    case 4:
+        if (GetBlockReceivedStatus() & 1)
+        {
+            if (GetMultiplayerId() != 0)
+            {
+                // Player is not link leader, read leader's response
+                gSpecialVar_Result = gBlockRecvBuffer[0][0];
+                ResetBlockReceivedFlag(0);
+                gTasks[taskId].tState++;
+            }
+            else
+            {
+                gTasks[taskId].tState++;
+            }
+        }
+        break;
+    case 5:
+        // Print message if partner chose to retire (and player didn't)
+        if (GetMultiplayerId() == 0)
+        {
+            if (gSpecialVar_Result == BATTLE_TOWER_LINKSTAT_MEMBER_RETIRE)
+                ShowFieldAutoScrollMessage(gText_YourPartnerHasRetired);
+        }
+        else
+        {
+            if (gSpecialVar_Result == BATTLE_TOWER_LINKSTAT_LEADER_RETIRE)
+                ShowFieldAutoScrollMessage(gText_YourPartnerHasRetired);
+        }
+        gTasks[taskId].tState++;
+        break;
+    case 6:
+        if (!IsTextPrinterActive(0))
+            gTasks[taskId].tState++;
+        break;
+    case 7:
+        if (IsLinkTaskFinished() == TRUE)
+        {
+            SetLinkStandbyCallback();
+            gTasks[taskId].tState++;
+        }
+        break;
+    case 8:
+        if (IsLinkTaskFinished() == TRUE)
+            gTasks[taskId].tState++;
+        break;
+    case 9:
+        if (gWirelessCommType == 0)
+            SetCloseLinkCallback();
+
+        gBattleTypeFlags = sBattleTowerMultiBattleTypeFlags;
+        ScriptContext_Enable();
+        DestroyTask(taskId);
+        break;
+    }
+}
+
+#undef tState
+
+void Script_DoRayquazaScene(void)
+{
+    if (!gSpecialVar_0x8004)
+    {
+        // Groudon/Kyogre fight scene
+        DoRayquazaScene(0, TRUE, CB2_ReturnToFieldContinueScriptPlayMapMusic);
+    }
+    else
+    {
+        // Rayquaza arrives scene
+        DoRayquazaScene(1, FALSE, CB2_ReturnToFieldContinueScriptPlayMapMusic);
+    }
+}
+
+#define playCount data[0]
+#define delay     data[1]
+
+void LoopWingFlapSE(void)
+{
+    CreateTask(Task_LoopWingFlapSE, 8);
+    PlaySE(SE_M_WING_ATTACK);
+}
+
+static void Task_LoopWingFlapSE(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    delay++;
+    if (delay == gSpecialVar_0x8005)
+    {
+        playCount++;
+        delay = 0;
+        PlaySE(SE_M_WING_ATTACK);
+    }
+
+    if (playCount == gSpecialVar_0x8004 - 1)
+        DestroyTask(taskId);
+}
+
+#undef playCount
+#undef delay
+
+#define CURTAIN_HEIGHT 4
+#define CURTAIN_WIDTH 3
+#define tFrameTimer   data
+#define tCurrentFrame data[3]
+
+void CloseBattlePikeCurtain(void)
+{
+    u8 taskId = CreateTask(Task_CloseBattlePikeCurtain, 8);
+    gTasks[taskId].tFrameTimer[0] = 4;
+    gTasks[taskId].tFrameTimer[1] = 4;
+    gTasks[taskId].tFrameTimer[2] = 4;
+    gTasks[taskId].tCurrentFrame = 0;
+}
+
+static void Task_CloseBattlePikeCurtain(u8 taskId)
+{
+    u8 x, y;
+    s16 *data = gTasks[taskId].data;
+
+    tFrameTimer[tCurrentFrame]--;
+    if (tFrameTimer[tCurrentFrame] == 0)
+    {
+        for (y = 0; y < CURTAIN_HEIGHT; y++)
+        {
+            for (x = 0; x < CURTAIN_WIDTH; x++)
+            {
+                MapGridSetMetatileIdAt(gSaveBlock1Ptr->pos.x + x + MAP_OFFSET - 1,
+                                       gSaveBlock1Ptr->pos.y + y + MAP_OFFSET - 3,
+                                       (x + METATILE_BattlePike_CurtainFrames_Start) + (y * METATILE_ROW_WIDTH) + (tCurrentFrame * CURTAIN_HEIGHT * METATILE_ROW_WIDTH));
+            }
+        }
+        DrawWholeMapView();
+        tCurrentFrame++;
+        if (tCurrentFrame == 3)
+        {
+            DestroyTask(taskId);
+            ScriptContext_Enable();
+        }
+    }
+}
+
+#undef CURTAIN_HEIGHT
+#undef CURTAIN_WIDTH
+#undef tFrameTimer
+#undef tCurrentFrame
+
+void GetBattlePyramidHint(void)
+{
+    // gSpecialVar_0x8004 here is expected to be the current Battle Pyramid win streak.
+    gSpecialVar_Result = gSpecialVar_0x8004 / FRONTIER_STAGES_PER_CHALLENGE;
+    gSpecialVar_Result -= (gSpecialVar_Result / TOTAL_PYRAMID_ROUNDS) * TOTAL_PYRAMID_ROUNDS;
+}
+
+// Used to avoid a potential softlock if the player respawns on Dewford with no way off
+void ResetHealLocationFromDewford(void)
+{
+    if (gSaveBlock1Ptr->lastHealLocation.mapGroup == MAP_GROUP(MAP_DEWFORD_TOWN) && gSaveBlock1Ptr->lastHealLocation.mapNum == MAP_NUM(MAP_DEWFORD_TOWN))
+        SetLastHealLocationWarp(HEAL_LOCATION_PETALBURG_CITY);
+}
+
+bool8 InPokemonCenter(void)
+{
+    static const u16 sPokemonCenters[] =
+    {
+        MAP_OLDALE_TOWN_POKEMON_CENTER_1F,
+        MAP_DEWFORD_TOWN_POKEMON_CENTER_1F,
+        MAP_LAVARIDGE_TOWN_POKEMON_CENTER_1F,
+        MAP_FALLARBOR_TOWN_POKEMON_CENTER_1F,
+        MAP_VERDANTURF_TOWN_POKEMON_CENTER_1F,
+        MAP_PACIFIDLOG_TOWN_POKEMON_CENTER_1F,
+        MAP_PETALBURG_CITY_POKEMON_CENTER_1F,
+        MAP_SLATEPORT_CITY_POKEMON_CENTER_1F,
+        MAP_MAUVILLE_CITY_POKEMON_CENTER_1F,
+        MAP_RUSTBORO_CITY_POKEMON_CENTER_1F,
+        MAP_FORTREE_CITY_POKEMON_CENTER_1F,
+        MAP_LILYCOVE_CITY_POKEMON_CENTER_1F,
+        MAP_MOSSDEEP_CITY_POKEMON_CENTER_1F,
+        MAP_SOOTOPOLIS_CITY_POKEMON_CENTER_1F,
+        MAP_EVER_GRANDE_CITY_POKEMON_CENTER_1F,
+        MAP_EVER_GRANDE_CITY_POKEMON_LEAGUE_1F,
+        MAP_BATTLE_FRONTIER_POKEMON_CENTER_1F,
+        MAP_BATTLE_COLOSSEUM_2P,
+        MAP_TRADE_CENTER,
+        MAP_RECORD_CORNER,
+        MAP_BATTLE_COLOSSEUM_4P,
+        MAP_UNDEFINED
+    };
+
+    int i;
+    u16 map = (gSaveBlock1Ptr->location.mapGroup << 8) + gSaveBlock1Ptr->location.mapNum;
+
+    for (i = 0; sPokemonCenters[i] != MAP_UNDEFINED; i++)
+    {
+        if (sPokemonCenters[i] == map)
+            return TRUE;
+    }
+    return FALSE;
+}
+
+/*  Summary of the Lilycove Trainer Fan Club, because it's a little messy
+
+    ## The Fan Club room itself
+    There are initially 4 members of the Fan Club (+ an interviewer), none of whom are fans of the player
+    After becoming the champion there will be 8 members of the Fan Club, 3 of whom are automatically fans of the player
+    After this point, if a club member is a fan of the player they will sit at the front table and comment on the player
+    If they are not fans of the player, they will sit at the far table and can make comments about a different trainer (see BufferFanClubTrainerName)
+
+    ## Gaining/losing fans
+    After every link battle the player will gain a fan if they won, or lose a fan if they lost
+    If the player has at least 3 fans, this is the only way to gain fans
+    If the player has fewer than 3 fans, they may also gain fans by completing certain tasks enough times (see TryGainNewFanFromCounter)
+    If the player has at least 5 fans, they can lose a fan every 12 real-time hours, or more often if the timer variable is reset (see TryLoseFansFromPlayTime)
+    If the player has only 1 fan left it cannot be lost
+
+    ## Variables
+    VAR_FANCLUB_FAN_COUNTER, a bitfield for tracking the fans
+      Bits  1-7: Counter for when to add new fans
+      Bit     8: Flag set after receiving the initial 3 fans
+      Bits 9-16: Flags for each of the 8 club members, set to 1 when theyre a fan of the player and 0 when theyre not
+
+    VAR_FANCLUB_LOSE_FAN_TIMER, a timer for when to lose fans
+      Compared against playTimeHours. When theyre equal, a fan is ready to be lost
+      For every fan thats lost this way 12 hours are added to the timer
+
+    VAR_LILYCOVE_FAN_CLUB_STATE
+      0: Player is not the champion yet
+      1: Player is the champion, ready to meet their initial fans
+      2: Player has met their initial fans
+*/
+
+#define FANCLUB_BITFIELD (gSaveBlock1Ptr->vars[VAR_FANCLUB_FAN_COUNTER - VARS_START])
+#define FANCLUB_COUNTER    0x007F
+
+#define GET_TRAINER_FAN_CLUB_FLAG(flag)  (FANCLUB_BITFIELD >> (flag) & 1)
+#define SET_TRAINER_FAN_CLUB_FLAG(flag)  (FANCLUB_BITFIELD |= 1 << (flag))
+#define FLIP_TRAINER_FAN_CLUB_FLAG(flag) (FANCLUB_BITFIELD ^= 1 << (flag))
+
+#define GET_TRAINER_FAN_CLUB_COUNTER         (FANCLUB_BITFIELD & FANCLUB_COUNTER)
+#define SET_TRAINER_FAN_CLUB_COUNTER(count)  (FANCLUB_BITFIELD = (FANCLUB_BITFIELD & ~FANCLUB_COUNTER) | (count))
+#define INCR_TRAINER_FAN_CLUB_COUNTER(count) (FANCLUB_BITFIELD += (count))
+#define CLEAR_TRAINER_FAN_CLUB_COUNTER       (FANCLUB_BITFIELD &= ~FANCLUB_COUNTER)
+
+void ResetFanClub(void)
+{
+    gSaveBlock1Ptr->vars[VAR_FANCLUB_FAN_COUNTER - VARS_START] = 0;
+    gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] = 0;
+}
+
+void TryLoseFansFromPlayTimeAfterLinkBattle(void)
+{
+    if (DidPlayerGetFirstFans())
+    {
+        TryLoseFansFromPlayTime();
+        gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] = gSaveBlock2Ptr->playTimeHours;
+    }
+}
+
+void UpdateTrainerFanClubGameClear(void)
+{
+    if (!GET_TRAINER_FAN_CLUB_FLAG(FANCLUB_GOT_FIRST_FANS))
+    {
+        SetPlayerGotFirstFans();
+        SetInitialFansOfPlayer();
+        gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] = gSaveBlock2Ptr->playTimeHours;
+        FlagClear(FLAG_HIDE_FANCLUB_OLD_LADY);
+        FlagClear(FLAG_HIDE_FANCLUB_BOY);
+        FlagClear(FLAG_HIDE_FANCLUB_LITTLE_BOY);
+        FlagClear(FLAG_HIDE_FANCLUB_LADY);
+        FlagClear(FLAG_HIDE_LILYCOVE_FAN_CLUB_INTERVIEWER);
+        VarSet(VAR_LILYCOVE_FAN_CLUB_STATE, 1);
+    }
+}
+
+// If the player has < 3 fans, gain a new fan whenever the counter reaches 20+
+// Defeating Drake or participating in a Contest increments the counter by 2
+// Participating at Battle Tower or in a Secret Base battle increments the counter by 1
+u8 TryGainNewFanFromCounter(u8 incrementId)
+{
+    static const u8 sCounterIncrements[] =
+    {
+        [FANCOUNTER_DEFEATED_DRAKE]    = 2,
+        [FANCOUNTER_BATTLED_AT_BASE]   = 1,
+        [FANCOUNTER_FINISHED_CONTEST]  = 2,
+        [FANCOUNTER_USED_BATTLE_TOWER] = 1
+    };
+
+    if (VarGet(VAR_LILYCOVE_FAN_CLUB_STATE) == 2)
+    {
+        if (GET_TRAINER_FAN_CLUB_COUNTER + sCounterIncrements[incrementId] > 19)
+        {
+            if (GetNumFansOfPlayerInTrainerFanClub() < 3)
+            {
+                PlayerGainRandomTrainerFan();
+                CLEAR_TRAINER_FAN_CLUB_COUNTER;
+            }
+            else
+            {
+                SET_TRAINER_FAN_CLUB_COUNTER(20);
+            }
+        }
+        else
+        {
+            INCR_TRAINER_FAN_CLUB_COUNTER(sCounterIncrements[incrementId]);
+        }
+    }
+
+    return GET_TRAINER_FAN_CLUB_COUNTER;
+}
+
+
+// Loop through the fan club members, and if theyre not a fan of the player there is a 50% chance for them to become a fan
+// Stops when a fan is gained
+// If no new fan was gained while looping, the last non-fan in the list becomes a fan
+// If all the members are already fans of the player then this redundantly sets the first fan in the list to be a fan
+static u16 PlayerGainRandomTrainerFan(void)
+{
+    static const u8 sFanClubMemberIds[NUM_TRAINER_FAN_CLUB_MEMBERS] =
+    {
+        FANCLUB_MEMBER1,
+        FANCLUB_MEMBER2,
+        FANCLUB_MEMBER3,
+        FANCLUB_MEMBER4,
+        FANCLUB_MEMBER5,
+        FANCLUB_MEMBER6,
+        FANCLUB_MEMBER7,
+        FANCLUB_MEMBER8
+    };
+
+    u8 i;
+    u8 idx = 0;
+
+    for (i = 0; i < ARRAY_COUNT(sFanClubMemberIds); i++)
+    {
+        if (!GET_TRAINER_FAN_CLUB_FLAG(sFanClubMemberIds[i]))
+        {
+            idx = i;
+            if (Random() & 1)
+            {
+                SET_TRAINER_FAN_CLUB_FLAG(sFanClubMemberIds[idx]);
+                return idx;
+            }
+        }
+    }
+    SET_TRAINER_FAN_CLUB_FLAG(sFanClubMemberIds[idx]);
+    return idx;
+}
+
+// Loops through the fan club members, and if theyre a fan of the player there is a 50% chance for them to stop being a fan
+// Stops if a fan is removed, or if the player has only one fan left
+// If no fan was lost while looping, the last current fan in the list will stop being a fan
+static u16 PlayerLoseRandomTrainerFan(void)
+{
+    static const u8 sFanClubMemberIds[NUM_TRAINER_FAN_CLUB_MEMBERS] =
+    {
+        FANCLUB_MEMBER1,
+        FANCLUB_MEMBER6,
+        FANCLUB_MEMBER7,
+        FANCLUB_MEMBER4,
+        FANCLUB_MEMBER3,
+        FANCLUB_MEMBER5,
+        FANCLUB_MEMBER8,
+        FANCLUB_MEMBER2
+    };
+
+    u8 i;
+    u8 idx = 0;
+
+    if (GetNumFansOfPlayerInTrainerFanClub() == 1)
+        return 0;
+
+    for (i = 0; i < ARRAY_COUNT(sFanClubMemberIds); i++)
+    {
+        if (GET_TRAINER_FAN_CLUB_FLAG(sFanClubMemberIds[i]))
+        {
+            idx = i;
+            if (Random() & 1)
+            {
+                FLIP_TRAINER_FAN_CLUB_FLAG(sFanClubMemberIds[idx]);
+                return idx;
+            }
+        }
+    }
+
+    if (GET_TRAINER_FAN_CLUB_FLAG(sFanClubMemberIds[idx]))
+        FLIP_TRAINER_FAN_CLUB_FLAG(sFanClubMemberIds[idx]);
+
+    return idx;
+}
+
+u16 GetNumFansOfPlayerInTrainerFanClub(void)
+{
+    u8 i;
+    u8 numFans = 0;
+
+    for (i = 0; i < NUM_TRAINER_FAN_CLUB_MEMBERS; i++)
+    {
+        if (GET_TRAINER_FAN_CLUB_FLAG(i + FANCLUB_MEMBER1))
+            numFans++;
+    }
+
+    return numFans;
+}
+
+// If the player has > 5 fans in the Trainer Fan Club, then lose 1 fan for every 12 hours since the last fan loss / timer reset
+void TryLoseFansFromPlayTime(void)
+{
+    u8 i = 0;
+    if (gSaveBlock2Ptr->playTimeHours < 999)
+    {
+        while (TRUE)
+        {
+            if (GetNumFansOfPlayerInTrainerFanClub() < 5)
+            {
+                gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] = gSaveBlock2Ptr->playTimeHours;
+                break;
+            }
+            else if (i == NUM_TRAINER_FAN_CLUB_MEMBERS)
+            {
+                break;
+            }
+            else if (gSaveBlock2Ptr->playTimeHours - gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] < 12)
+            {
+                return;
+            }
+            PlayerLoseRandomTrainerFan();
+            gSaveBlock1Ptr->vars[VAR_FANCLUB_LOSE_FAN_TIMER - VARS_START] += 12;
+            i++;
+        }
+    }
+}
+
+bool8 IsFanClubMemberFanOfPlayer(void)
+{
+    return GET_TRAINER_FAN_CLUB_FLAG(gSpecialVar_0x8004);
+}
+
+static void SetInitialFansOfPlayer(void)
+{
+    SET_TRAINER_FAN_CLUB_FLAG(FANCLUB_MEMBER6);
+    SET_TRAINER_FAN_CLUB_FLAG(FANCLUB_MEMBER1);
+    SET_TRAINER_FAN_CLUB_FLAG(FANCLUB_MEMBER3);
+}
+
+void BufferFanClubTrainerName(void)
+{
+    u8 whichLinkTrainer = 0;
+    u8 whichNPCTrainer = 0;
+    switch (gSpecialVar_0x8004)
+    {
+    case FANCLUB_MEMBER1:
+        break;
+    case FANCLUB_MEMBER2:
+        break;
+    case FANCLUB_MEMBER3:
+        whichLinkTrainer = 0;
+        whichNPCTrainer = 3;
+        break;
+    case FANCLUB_MEMBER4:
+        whichLinkTrainer = 0;
+        whichNPCTrainer = 1;
+        break;
+    case FANCLUB_MEMBER5:
+        whichLinkTrainer = 1;
+        whichNPCTrainer = 0;
+        break;
+    case FANCLUB_MEMBER6:
+        whichLinkTrainer = 0;
+        whichNPCTrainer = 4;
+        break;
+    case FANCLUB_MEMBER7:
+        whichLinkTrainer = 1;
+        whichNPCTrainer = 5;
+        break;
+    case FANCLUB_MEMBER8:
+        break;
+    }
+    BufferFanClubTrainerName_(&gSaveBlock1Ptr->linkBattleRecords, whichLinkTrainer, whichNPCTrainer);
+}
+
+static void BufferFanClubTrainerName_(struct LinkBattleRecords *linkRecords, u8 whichLinkTrainer, u8 whichNPCTrainer)
+{
+    struct LinkBattleRecord *record = &linkRecords->entries[whichLinkTrainer];
+    if (record->name[0] == EOS)
+    {
+        switch (whichNPCTrainer)
+        {
+        case 0:
+            StringCopy(gStringVar1, gText_Wallace);
+            break;
+        case 1:
+            StringCopy(gStringVar1, gText_Steven);
+            break;
+        case 2:
+            StringCopy(gStringVar1, gText_Brawly);
+            break;
+        case 3:
+            StringCopy(gStringVar1, gText_Winona);
+            break;
+        case 4:
+            StringCopy(gStringVar1, gText_Phoebe);
+            break;
+        case 5:
+            StringCopy(gStringVar1, gText_Glacia);
+            break;
+        default:
+            StringCopy(gStringVar1, gText_Wallace);
+            break;
+        }
+    }
+    else
+    {
+        StringCopyN(gStringVar1, record->name, PLAYER_NAME_LENGTH);
+        gStringVar1[PLAYER_NAME_LENGTH] = EOS;
+    }
+}
+
+void UpdateTrainerFansAfterLinkBattle(void)
+{
+    if (VarGet(VAR_LILYCOVE_FAN_CLUB_STATE) == 2)
+    {
+        TryLoseFansFromPlayTimeAfterLinkBattle();
+        if (gBattleOutcome == B_OUTCOME_WON)
+            PlayerGainRandomTrainerFan();
+        else
+            PlayerLoseRandomTrainerFan();
+    }
+}
+
+static bool8 DidPlayerGetFirstFans(void)
+{
+    return GET_TRAINER_FAN_CLUB_FLAG(FANCLUB_GOT_FIRST_FANS);
+}
+
+void SetPlayerGotFirstFans(void)
+{
+    SET_TRAINER_FAN_CLUB_FLAG(FANCLUB_GOT_FIRST_FANS);
+}
+
+// return value is always ignored
+u8 Script_TryGainNewFanFromCounter(void)
+{
+    return TryGainNewFanFromCounter(gSpecialVar_0x8004);
+}
