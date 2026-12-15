@@ -4,8 +4,6 @@
 #include "contest.h"
 #include "contest_effect.h"
 
-extern const bool8 gComboStarterLookupTable[];
-
 static void ContestEffect_HighlyAppealing(void);
 static void ContestEffect_UserMoreEasilyStartled(void);
 static void ContestEffect_GreatAppealButNoMoreMoves(void);
@@ -57,7 +55,6 @@ static void JamContestant(u8, u8);
 static s16 RoundTowardsZero(s16);
 static s16 RoundUp(s16);
 
-
 #include "data/contest_moves.h"
 
 bool8 AreMovesContestCombo(u16 lastMove, u16 nextMove)
@@ -80,10 +77,9 @@ bool8 AreMovesContestCombo(u16 lastMove, u16 nextMove)
         return FALSE;
 }
 
-// Makes the next turn's order more easily scrambled.
-static void ContestEffect_MakeScramblingTurnOrderEasier(void)
+// A highly appealing move.
+static void ContestEffect_HighlyAppealing(void)
 {
-    // dummied out?
 }
 
 // After this move, the user is more easily startled.
@@ -838,9 +834,10 @@ static void ContestEffect_NextAppealLater(void)
     }
 }
 
-// A highly appealing move.
-static void ContestEffect_HighlyAppealing(void)
+// Makes the next turn's order more easily scrambled.
+static void ContestEffect_MakeScramblingTurnOrderEasier(void)
 {
+    // dummied out?
 }
 
 // Scrambles the order of appeals on the next turn.

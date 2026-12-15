@@ -3197,8 +3197,7 @@ const bool8 gComboStarterLookupTable[] =
 
 void (*const gContestEffectFuncs[])(void) =
 {
-    // JP ROM swaps this entry and CONTEST_EFFECT_HIGHLY_APPEALING (slot 42).
-    ContestEffect_MakeScramblingTurnOrderEasier,
+    ContestEffect_HighlyAppealing,
     ContestEffect_UserMoreEasilyStartled,
     ContestEffect_GreatAppealButNoMoreMoves,
     ContestEffect_RepetitionNotBoring,
@@ -3240,7 +3239,7 @@ void (*const gContestEffectFuncs[])(void) =
     ContestEffect_BetterWithGoodCondition,
     ContestEffect_NextAppealEarlier,
     ContestEffect_NextAppealLater,
-    ContestEffect_HighlyAppealing,
+    ContestEffect_MakeScramblingTurnOrderEasier,
     ContestEffect_ScrambleNextTurnOrder,
     ContestEffect_ExciteAudienceInAnyContest,
     ContestEffect_BadlyStartleMonsWithGoodAppeals,
