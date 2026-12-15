@@ -763,7 +763,6 @@ static const struct MenuAction MultichoiceList_FallarborTentRules[] =
     {gText_Cancel2},
 };
 
-
 static const struct MenuAction MultichoiceList_Exit[] =
 {
     {gText_Cancel2},
@@ -892,10 +891,10 @@ static const struct MultichoiceListStruct sMultichoiceLists[] =
     [MULTI_FALLARBOR_TENT_RULES]       = MULTICHOICE(MultichoiceList_FallarborTentRules),
 };
 
-
 // Standard strings used by script commands and TV reports.
 
-const u8 *const gStdStrings[] = {
+const u8 *const gStdStrings[] =
+{
     [STDSTRING_COOL] = gText_Cool,
     [STDSTRING_BEAUTY] = gText_Beauty,
     [STDSTRING_CUTE] = gText_Cute,
@@ -927,7 +926,6 @@ const u8 *const gStdStrings[] = {
     [STDSTRING_BATTLE_PIKE] = gText_BattlePike,
     [STDSTRING_BATTLE_PYRAMID] = gText_BattlePyramid,
 };
-
 
 // Link-service menus used by cable, wireless, and S.S. Tidal script commands.
 

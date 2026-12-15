@@ -20,29 +20,21 @@
 
 #include "data/script_menu.h"
 
-
 static EWRAM_DATA u8 sProcessInputDelay = 0;
 static u8 sLilycoveSSTidalSelections[SSTIDAL_SELECTION_COUNT];
 
-
-// The JP menu APIs retain explicit spacing parameters.
-void sub_081988CC(u8 windowId, u8 fontId, u8 left, u8 top, u8 lineHeight, u8 count, const struct MenuAction *actions, u8 letterSpacing, u8 lineSpacing);
-void sub_08198DA4(u8 windowId, u8 fontId, u8 left, u8 top, u8 optionWidth, u8 rowHeight, u8 columns, u8 rows, const struct MenuAction *actions);
-u8 sub_081990E4(u8 windowId, u8 fontId, u8 left, u8 top, u8 optionWidth, u8 columns, u8 rows, u8 cursorPos);
-s8 Menu_ProcessInputGridLayout(void);
-
-void Task_HandleMultichoiceInput(u8 taskId);
-void Task_HandleYesNoInput(u8 taskId);
-void Task_HandleMultichoiceGridInput(u8 taskId);
-void Task_PokemonPicWindow(u8 taskId);
-void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress, u8 cursorPos);
-void InitMultichoiceCheckWrap(bool8 ignoreBPress, u8 count, u8 windowId, u8 multichoiceId);
-void DrawLinkServicesMultichoiceMenu(u8 multichoiceId);
-void CreatePCMultichoice(void);
-void CreateLilycoveSSTidalMultichoice(void);
-bool8 IsPicboxClosed(void);
-void CreateStartMenuForPokenavTutorial(void);
-void InitMultichoiceNoWrap(bool8 ignoreBPress, u8 unusedCount, u8 windowId, u8 multichoiceId);
+static void Task_HandleMultichoiceInput(u8 taskId);
+static void Task_HandleYesNoInput(u8 taskId);
+static void Task_HandleMultichoiceGridInput(u8 taskId);
+static void Task_PokemonPicWindow(u8 taskId);
+static void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress, u8 cursorPos);
+static void InitMultichoiceCheckWrap(bool8 ignoreBPress, u8 count, u8 windowId, u8 multichoiceId);
+static void DrawLinkServicesMultichoiceMenu(u8 multichoiceId);
+static void CreatePCMultichoice(void);
+static void CreateLilycoveSSTidalMultichoice(void);
+static bool8 IsPicboxClosed(void);
+static void CreateStartMenuForPokenavTutorial(void);
+static void InitMultichoiceNoWrap(bool8 ignoreBPress, u8 unusedCount, u8 windowId, u8 multichoiceId);
 
 #define tLeft data[0]
 #define tTop data[1]
@@ -81,7 +73,7 @@ bool8 ScriptMenu_MultichoiceWithDefault(u8 left, u8 top, u8 multichoiceId, bool8
     }
 }
 
-u16 GetLengthWithExpandedPlayerName(const u8 *str)
+static u16 GetLengthWithExpandedPlayerName(const u8 *str)
 {
     u16 length = 0;
 
@@ -106,7 +98,7 @@ u16 GetLengthWithExpandedPlayerName(const u8 *str)
     return length;
 }
 
-u8 GetMaxMultichoiceWidth(const struct MenuAction *actions, u8 count)
+static u8 GetMaxMultichoiceWidth(const struct MenuAction *actions, u8 count)
 {
     // JP measures characters after expanding PLAYER, not US pixel widths.
     u16 i;
@@ -122,7 +114,7 @@ u8 GetMaxMultichoiceWidth(const struct MenuAction *actions, u8 count)
     return width;
 }
 
-void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress, u8 cursorPos)
+static void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress, u8 cursorPos)
 {
     u8 count = sMultichoiceLists[multichoiceId].count;
     const struct MenuAction *actions = sMultichoiceLists[multichoiceId].list;
@@ -134,13 +126,13 @@ void DrawMultichoiceMenu(u8 left, u8 top, u8 multichoiceId, bool8 ignoreBPress, 
     windowId = CreateWindowFromRect(left, top, width, count * 2);
 
     SetStandardWindowBorderStyle(windowId, FALSE);
-    sub_081988CC(windowId, FONT_NORMAL, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH), 2, 16, count, actions, 0, 0);
+    PrintMenuActionTextsWithSpacing(windowId, FONT_NORMAL, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH), 2, 16, count, actions, 0, 0);
     InitMenuNormal(windowId, FONT_NORMAL, 0, 2, 16, count, cursorPos);
     ScheduleBgCopyTilemapToVram(0);
     InitMultichoiceCheckWrap(ignoreBPress, count, windowId, multichoiceId);
 }
 
-void InitMultichoiceCheckWrap(bool8 ignoreBPress, u8 count, u8 windowId, u8 multichoiceId)
+static void InitMultichoiceCheckWrap(bool8 ignoreBPress, u8 count, u8 windowId, u8 multichoiceId)
 {
     u8 i;
     u8 taskId;
@@ -169,7 +161,7 @@ void InitMultichoiceCheckWrap(bool8 ignoreBPress, u8 count, u8 windowId, u8 mult
     DrawLinkServicesMultichoiceMenu(multichoiceId);
 }
 
-void Task_HandleMultichoiceInput(u8 taskId)
+static void Task_HandleMultichoiceInput(u8 taskId)
 {
     s8 selection;
     s16 *data = gTasks[taskId].data;
@@ -238,7 +230,7 @@ bool8 IsScriptActive(void)
         return TRUE;
 }
 
-void Task_HandleYesNoInput(u8 taskId)
+static void Task_HandleYesNoInput(u8 taskId)
 {
     if (gTasks[taskId].tRight < 5)
     {
@@ -282,17 +274,17 @@ bool8 ScriptMenu_MultichoiceGrid(u8 left, u8 top, u8 multichoiceId, bool8 ignore
         gTasks[taskId].tIgnoreBPress = ignoreBPress;
         gTasks[taskId].tWindowId = CreateWindowFromRect(left, top, width * columnCount, rowCount * 2);
         SetStandardWindowBorderStyle(gTasks[taskId].tWindowId, FALSE);
-        sub_08198DA4(gTasks[taskId].tWindowId, FONT_NORMAL, 8, 2, width * 8, 16, columnCount, rowCount, sMultichoiceLists[multichoiceId].list);
-        sub_081990E4(gTasks[taskId].tWindowId, FONT_NORMAL, 0, 2, width * 8, columnCount, rowCount, 0);
+        PrintMenuActionGridText(gTasks[taskId].tWindowId, FONT_NORMAL, 8, 2, width * 8, 16, columnCount, rowCount, sMultichoiceLists[multichoiceId].list);
+        InitMenuGridDefaultCursorHeight(gTasks[taskId].tWindowId, FONT_NORMAL, 0, 2, width * 8, columnCount, rowCount, 0);
         CopyWindowToVram(gTasks[taskId].tWindowId, COPYWIN_FULL);
         return TRUE;
     }
 }
 
-void Task_HandleMultichoiceGridInput(u8 taskId)
+static void Task_HandleMultichoiceGridInput(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
-    s8 selection = Menu_ProcessInputGridLayout();
+    s8 selection = Menu_ProcessGridInput();
 
     switch (selection)
     {
@@ -328,7 +320,7 @@ bool16 ScriptMenu_CreatePCMultichoice(void)
     }
 }
 
-void CreatePCMultichoice(void)
+static void CreatePCMultichoice(void)
 {
     u8 x = GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH) + 1;
     u16 playerNameLength;
@@ -391,7 +383,7 @@ bool8 ScriptMenu_CreateLilycoveSSTidalMultichoice(void)
     }
 }
 
-void CreateLilycoveSSTidalMultichoice(void)
+static void CreateLilycoveSSTidalMultichoice(void)
 {
     u8 width = 0;
     u8 selectionCount = 0;
@@ -540,7 +532,7 @@ void GetLilycoveSSTidalSelection(void)
 #define tWindowY data[4]
 #define tWindowId data[5]
 
-void Task_PokemonPicWindow(u8 taskId)
+static void Task_PokemonPicWindow(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
@@ -598,7 +590,7 @@ bool8 (*ScriptMenu_HidePokemonPic(void))(void)
     return IsPicboxClosed;
 }
 
-bool8 IsPicboxClosed(void)
+static bool8 IsPicboxClosed(void)
 {
     if (FindTaskIdByFunc(Task_PokemonPicWindow) == TASK_NONE)
         return TRUE;
@@ -623,7 +615,7 @@ void ClearToTransparentAndRemoveWindow(u8 windowId)
     RemoveWindow(windowId);
 }
 
-void DrawLinkServicesMultichoiceMenu(u8 multichoiceId)
+static void DrawLinkServicesMultichoiceMenu(u8 multichoiceId)
 {
     switch (multichoiceId)
     {
@@ -668,7 +660,7 @@ bool16 ScriptMenu_CreateStartMenuForPokenavTutorial(void)
     }
 }
 
-void CreateStartMenuForPokenavTutorial(void)
+static void CreateStartMenuForPokenavTutorial(void)
 {
     u8 x = GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH) + 1;
     u8 windowId;
@@ -693,7 +685,7 @@ void CreateStartMenuForPokenavTutorial(void)
     CopyWindowToVram(windowId, COPYWIN_FULL);
 }
 
-void InitMultichoiceNoWrap(bool8 ignoreBPress, u8 unusedCount, u8 windowId, u8 multichoiceId)
+static void InitMultichoiceNoWrap(bool8 ignoreBPress, u8 unusedCount, u8 windowId, u8 multichoiceId)
 {
     u8 taskId;
     sProcessInputDelay = 2;

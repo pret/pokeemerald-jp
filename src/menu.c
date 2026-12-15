@@ -3889,7 +3889,7 @@ __attribute__((naked)) void PrintMenuActionTextsAtPos(u8 windowId, u8 fontId, u8
     );
 }
 
-__attribute__((naked)) void sub_081988CC(void)
+__attribute__((naked)) void PrintMenuActionTextsWithSpacing(u8 windowId, u8 fontId, u8 left, u8 top, u8 lineHeight, u8 itemCount, const struct MenuAction *menuActions, u8 letterSpacing, u8 lineSpacing)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4532,7 +4532,7 @@ __attribute__((naked)) void EraseYesNoWindow(void)
     );
 }
 
-__attribute__((naked)) void sub_08198DA4(void)
+__attribute__((naked)) void PrintMenuActionGridText(u8 windowId, u8 fontId, u8 left, u8 top, u8 width, u8 height, u8 columns, u8 rows, const struct MenuAction *menuActions)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -4684,7 +4684,7 @@ __attribute__((naked)) void sub_08198E64(void)
         "	mov r0, sb\n\t"
         "	mov r1, r8\n\t"
         "	movs r3, #0\n\t"
-        "	bl sub_08198DA4\n\t"
+        "	bl PrintMenuActionGridText\n\t"
         "	add sp, #0x18\n\t"
         "	pop {r3, r4}\n\t"
         "	mov r8, r3\n\t"
@@ -4983,7 +4983,7 @@ __attribute__((naked)) void sub_08199068(void)
     );
 }
 
-__attribute__((naked)) void sub_081990E4(void)
+__attribute__((naked)) u8 InitMenuGridDefaultCursorHeight(u8 windowId, u8 fontId, u8 left, u8 top, u8 width, u8 columns, u8 rows, u8 cursorPos)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5454,7 +5454,7 @@ __attribute__((naked)) void sub_081993A0(void)
     );
 }
 
-__attribute__((naked)) void Menu_ProcessInputGridLayout(void)
+__attribute__((naked)) s8 Menu_ProcessGridInput(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
