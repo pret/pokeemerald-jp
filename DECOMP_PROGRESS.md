@@ -20,6 +20,12 @@
 - 完整清理后以 16 路并行编译，`make compare` 通过。生成 ROM 与 JP 基准逐字节相同，SHA-1 为 `d7cf8f156ba9c455d164e1ea780a6bf1945465c2`。
 - 518 张地图的 79 批历史记录共有 13,144 条地址区间记录。当前 ELF 符号、加载内容、JP ROM 与记录的摘要逐项吻合。旧记录涉及 28 个已移除的路径，部分批次缺少现用头文件和脚本虚拟机依赖。候选记录已按现行路径与构建规则试验，源码差异的语义审阅仍未完成。
 
+## 启动与 COMMON 布局复核（2026-12-15）
+
+- `main.o` 与 `malloc.o` 的代码连续覆盖 `[0x080003A4, 0x08000C48)`，只读数据覆盖 `[0x0829BDA4, 0x0829BEAC)`。启动日期、14 个中断入口及分配器的日版诊断数据均保持原位。
+- `main.c` 和 `field_camera.c` 的 12 个 COMMON 变量由 `ramscrgen` 按大小生成对齐。移除重复对齐后，两个对象中供生成器读取的 `common_data` 合计减少 34 字节零填充。最终 RAM 占用不变，`gMain`、`gIntrTable`、`gFieldCamera` 仍位于 `0x03002360`、`0x030027B0`、`0x03005B30`。
+- 完整重建后，`memory.ld`、`sym_common.ld`、`sym_bss.ld`、`sym_ewram.ld` 与调整前逐字节一致。ROM 比对通过，未新增 C 还原函数。
+
 ## 地图脚本顺序复核（2026-12-15）
 
 - JP 命令表覆盖 `[0x081DABAC, 0x081DAF30)`，225 个操作码的名称与处理函数依次对应 US 的前 225 项。逐项核对了 JP ROM 中的 Thumb 指针和 ELF 函数地址。移除只在 US 有分发表入口的 `buffercontestname` 和 `bufferitemnameplural` 两个报错宏。电视节目仍使用独立的 C 函数 `BufferContestName`。

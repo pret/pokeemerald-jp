@@ -32,59 +32,58 @@ static void SerialIntr(void);
 static void IntrDummy(void);
 
 const u8 gGameVersion = GAME_VERSION;
-const u8 gGameLanguage = GAME_LANGUAGE;
-const char BuildDateTime[] ALIGNED(4) = "2004 06 30 18:43";
+
+const u8 gGameLanguage = GAME_LANGUAGE; // Japanese
+
+const char BuildDateTime[] = "2004 06 30 18:43";
 
 const IntrFunc gIntrTableTemplate[] =
 {
-    VCountIntr,
-    SerialIntr,
-    Timer3Intr,
-    HBlankIntr,
-    VBlankIntr,
-    IntrDummy,
-    IntrDummy,
-    IntrDummy,
-    IntrDummy,
-    IntrDummy,
-    IntrDummy,
-    IntrDummy,
-    IntrDummy,
-    IntrDummy,
+    VCountIntr, // V-count interrupt
+    SerialIntr, // Serial interrupt
+    Timer3Intr, // Timer 3 interrupt
+    HBlankIntr, // H-blank interrupt
+    VBlankIntr, // V-blank interrupt
+    IntrDummy,  // Timer 0 interrupt
+    IntrDummy,  // Timer 1 interrupt
+    IntrDummy,  // Timer 2 interrupt
+    IntrDummy,  // DMA 0 interrupt
+    IntrDummy,  // DMA 1 interrupt
+    IntrDummy,  // DMA 2 interrupt
+    IntrDummy,  // DMA 3 interrupt
+    IntrDummy,  // Key interrupt
+    IntrDummy,  // Game Pak interrupt
 };
 
-#define INTR_COUNT ((int)(sizeof(gIntrTableTemplate) / sizeof(IntrFunc)))
+#define INTR_COUNT ((int)(sizeof(gIntrTableTemplate)/sizeof(IntrFunc)))
 
 static u16 sUnusedVar; // Never read
 
-// Match the original COMMON ABI alignment without linker-owned variable slots.
-COMMON_DATA ALIGNED(4) u16 gKeyRepeatStartDelay = 0;
-COMMON_DATA ALIGNED(4) bool8 gLinkTransferringData = 0;
-COMMON_DATA ALIGNED(16) struct Main gMain = {0};
-COMMON_DATA ALIGNED(4) u16 gKeyRepeatContinueDelay = 0;
-COMMON_DATA ALIGNED(4) bool8 gSoftResetDisabled = 0;
-COMMON_DATA ALIGNED(16) IntrFunc gIntrTable[INTR_COUNT] = {0};
-COMMON_DATA ALIGNED(4) u8 gLinkVSyncDisabled = 0;
-COMMON_DATA ALIGNED(16) u32 IntrMain_Buffer[0x200] = {0};
-COMMON_DATA ALIGNED(4) s8 gPcmDmaCounter = 0;
+COMMON_DATA u16 gKeyRepeatStartDelay = 0;
+COMMON_DATA bool8 gLinkTransferringData = 0;
+COMMON_DATA struct Main gMain = {0};
+COMMON_DATA u16 gKeyRepeatContinueDelay = 0;
+COMMON_DATA bool8 gSoftResetDisabled = 0;
+COMMON_DATA IntrFunc gIntrTable[INTR_COUNT] = {0};
+COMMON_DATA u8 gLinkVSyncDisabled = 0;
+COMMON_DATA u32 IntrMain_Buffer[0x200] = {0};
+COMMON_DATA s8 gPcmDmaCounter = 0;
 
 static EWRAM_DATA u16 sTrainerId = 0;
 
-
 // JP startup keeps these objects in fixed NOLOAD RAM slots.
-typedef char MainRuntimeSize_sUnusedVar[(sizeof(sUnusedVar) == 0x2) ? 1 : -1];
-typedef char MainRuntimeSize_gKeyRepeatStartDelay[(sizeof(gKeyRepeatStartDelay) == 0x2) ? 1 : -1];
-typedef char MainRuntimeSize_gLinkTransferringData[(sizeof(gLinkTransferringData) == 0x1) ? 1 : -1];
-typedef char MainRuntimeSize_gMain[(sizeof(gMain) == 0x43c) ? 1 : -1];
-typedef char MainRuntimeSize_gKeyRepeatContinueDelay[(sizeof(gKeyRepeatContinueDelay) == 0x2) ? 1 : -1];
-typedef char MainRuntimeSize_gSoftResetDisabled[(sizeof(gSoftResetDisabled) == 0x1) ? 1 : -1];
-typedef char MainRuntimeSize_gIntrTable[(sizeof(gIntrTable) == 0x38) ? 1 : -1];
-typedef char MainRuntimeSize_gLinkVSyncDisabled[(sizeof(gLinkVSyncDisabled) == 0x1) ? 1 : -1];
-typedef char MainRuntimeSize_IntrMain_Buffer[(sizeof(IntrMain_Buffer) == 0x800) ? 1 : -1];
-typedef char MainRuntimeSize_gPcmDmaCounter[(sizeof(gPcmDmaCounter) == 0x1) ? 1 : -1];
-typedef char MainRuntimeSize_sTrainerId[(sizeof(sTrainerId) == 0x2) ? 1 : -1];
-typedef char MainStateJpOffset[((u32)&((struct Main *)0)->state == 0x438) ? 1 : -1];
-
+STATIC_ASSERT(sizeof(sUnusedVar) == 0x2, MainRuntimeSize_sUnusedVar);
+STATIC_ASSERT(sizeof(gKeyRepeatStartDelay) == 0x2, MainRuntimeSize_gKeyRepeatStartDelay);
+STATIC_ASSERT(sizeof(gLinkTransferringData) == 0x1, MainRuntimeSize_gLinkTransferringData);
+STATIC_ASSERT(sizeof(gMain) == 0x43c, MainRuntimeSize_gMain);
+STATIC_ASSERT(sizeof(gKeyRepeatContinueDelay) == 0x2, MainRuntimeSize_gKeyRepeatContinueDelay);
+STATIC_ASSERT(sizeof(gSoftResetDisabled) == 0x1, MainRuntimeSize_gSoftResetDisabled);
+STATIC_ASSERT(sizeof(gIntrTable) == 0x38, MainRuntimeSize_gIntrTable);
+STATIC_ASSERT(sizeof(gLinkVSyncDisabled) == 0x1, MainRuntimeSize_gLinkVSyncDisabled);
+STATIC_ASSERT(sizeof(IntrMain_Buffer) == 0x800, MainRuntimeSize_IntrMain_Buffer);
+STATIC_ASSERT(sizeof(gPcmDmaCounter) == 0x1, MainRuntimeSize_gPcmDmaCounter);
+STATIC_ASSERT(sizeof(sTrainerId) == 0x2, MainRuntimeSize_sTrainerId);
+STATIC_ASSERT(offsetof(struct Main, state) == 0x438, MainStateJpOffset);
 
 static void UpdateLinkAndCallCallbacks(void);
 static void InitMainCallbacks(void);

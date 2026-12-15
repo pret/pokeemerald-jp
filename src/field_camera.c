@@ -39,9 +39,9 @@ static s16 sVerticalCameraPan;
 static bool8 sBikeCameraPanFlag;
 static void (*sFieldCameraPanningCallback)(void);
 
-COMMON_DATA ALIGNED(16) struct CameraObject gFieldCamera = {0};
-COMMON_DATA ALIGNED(4) u16 gTotalCameraPixelOffsetY = 0;
-COMMON_DATA ALIGNED(4) u16 gTotalCameraPixelOffsetX = 0;
+COMMON_DATA struct CameraObject gFieldCamera = {0};
+COMMON_DATA u16 gTotalCameraPixelOffsetY = 0;
+COMMON_DATA u16 gTotalCameraPixelOffsetX = 0;
 
 static void ResetCameraOffset(struct FieldCameraOffset *cameraOffset)
 {

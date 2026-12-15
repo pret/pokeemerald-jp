@@ -2,13 +2,13 @@
 #include "malloc.h"
 
 // Preserve the original JP diagnostic path and assertion expressions.
-static const char sMallocAssertFile[] ALIGNED(4) = "../gflib/malloc.c";
-static const char sMallocAssertAlloc[] ALIGNED(4) = "0";
-static const char sMallocAssertPNull[] ALIGNED(4) = "p != NULL";
-static const char sMallocAssertMagic[] ALIGNED(4) = "pos->magic_number == MALLOC_SYSTEM_ID";
-static const char sMallocAssertFlag[] ALIGNED(4) = "pos->flag == TRUE";
-static const char sMallocAssertNextMagic[] ALIGNED(4) = "pos->next->magic_number == MALLOC_SYSTEM_ID";
-static const char sMallocAssertPrevMagic[] ALIGNED(4) = "pos->prev->magic_number == MALLOC_SYSTEM_ID";
+static const char sMallocAssertFile[] = "../gflib/malloc.c";
+static const char sMallocAssertAlloc[] = "0";
+static const char sMallocAssertPNull[] = "p != NULL";
+static const char sMallocAssertMagic[] = "pos->magic_number == MALLOC_SYSTEM_ID";
+static const char sMallocAssertFlag[] = "pos->flag == TRUE";
+static const char sMallocAssertNextMagic[] = "pos->next->magic_number == MALLOC_SYSTEM_ID";
+static const char sMallocAssertPrevMagic[] = "pos->prev->magic_number == MALLOC_SYSTEM_ID";
 
 static void *sHeapStart;
 static u32 sHeapSize;
@@ -16,7 +16,7 @@ static u32 sHeapSize;
 ALIGNED(4) EWRAM_DATA u8 gHeap[HEAP_SIZE] = {0};
 
 // The JP startup heap occupies this fixed NOLOAD EWRAM range.
-typedef char HeapJpSize[(sizeof(gHeap) == 0x1C000) ? 1 : -1];
+STATIC_ASSERT(sizeof(gHeap) == 0x1C000, HeapJpSize);
 
 #define MALLOC_SYSTEM_ID 0xA3A3
 
