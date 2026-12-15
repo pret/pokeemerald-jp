@@ -1,9 +1,7 @@
-@ SeafloorCavern_Room9 scripts (JP map g24 m36 @ 0x082189FD)
-
 SeafloorCavern_Room9_MapScripts::
 	.byte 0
 
-SeafloorCavern_Room9_EventScript_ArchieAwakenKyogre:: @ 0x082189FE
+SeafloorCavern_Room9_EventScript_ArchieAwakenKyogre::
 	lockall
 	setvar VAR_0x8004, LOCALID_SEAFLOOR_CAVERN_ARCHIE
 	setvar VAR_0x8005, LOCALID_SEAFLOOR_CAVERN_MAXIE
@@ -29,23 +27,23 @@ SeafloorCavern_Room9_EventScript_ArchieAwakenKyogre:: @ 0x082189FE
 	special Script_FadeOutMapMusic
 	msgbox SeafloorCavern_Room9_Text_RedOrbShinesByItself, MSGBOX_DEFAULT
 	special WaitWeather
-	setvar VAR_RESULT, 0x1
+	setvar VAR_RESULT, 1
 	playse SE_M_DETECT
 	dofieldeffectsparkle 16, 42, 0
 	waitfieldeffect FLDEFF_SPARKLE
 	closemessage
-	setvar VAR_RESULT, 0x0
+	setvar VAR_RESULT, 0
 	playfanfare MUS_AWAKEN_LEGEND
 	playse SE_ORB
 	special DoOrbEffect
 	applymovement VAR_0x8004, Common_Movement_WalkInPlaceFasterUp
 	applymovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterUp
-	waitmovement 0x0
-	delay 0x96
+	waitmovement 0
+	delay 150
 	removeobject LOCALID_SEAFLOOR_CAVERN_KYOGRE_SLEEPING
 	addobject LOCALID_SEAFLOOR_CAVERN_KYOGRE
 	waitstate
-	delay 0x3C
+	delay 60
 	applywaitmovement LOCALID_SEAFLOOR_CAVERN_KYOGRE, SeafloorCavern_Room9_Movement_KyogreApproach
 	special FadeOutOrbEffect
 	setvar VAR_0x8004, 1  @ vertical pan
@@ -56,14 +54,14 @@ SeafloorCavern_Room9_EventScript_ArchieAwakenKyogre:: @ 0x082189FE
 	waitstate
 	applywaitmovement LOCALID_SEAFLOOR_CAVERN_KYOGRE, SeafloorCavern_Room9_Movement_KyogreExit
 	removeobject LOCALID_SEAFLOOR_CAVERN_KYOGRE
-	delay 0x4
+	delay 4
 	setvar VAR_0x8004, 2  @ vertical pan
 	setvar VAR_0x8005, 2  @ horizontal pan
 	setvar VAR_0x8006, 8  @ num shakes
 	setvar VAR_0x8007, 5  @ shake delay
 	special ShakeCamera
 	waitstate
-	delay 0x1E
+	delay 30
 	setvar VAR_0x8004, LOCALID_SEAFLOOR_CAVERN_ARCHIE
 	setvar VAR_0x8005, LOCALID_SEAFLOOR_CAVERN_MAXIE
 	setvar VAR_0x8006, LOCALID_SEAFLOOR_CAVERN_GRUNT_1
@@ -77,7 +75,7 @@ SeafloorCavern_Room9_EventScript_ArchieAwakenKyogre:: @ 0x082189FE
 	msgbox SeafloorCavern_Room9_Text_ArchieWhatRainingTooHard, MSGBOX_DEFAULT
 	closemessage
 	playse SE_PC_OFF
-	delay 0x14
+	delay 20
 	applywaitmovement VAR_0x8004, Common_Movement_WalkInPlaceFasterDown
 	msgbox SeafloorCavern_Room9_Text_ArchieWhyDidKyogreDisappear, MSGBOX_DEFAULT
 	closemessage
@@ -87,7 +85,7 @@ SeafloorCavern_Room9_EventScript_ArchieAwakenKyogre:: @ 0x082189FE
 	applymovement VAR_0x8007, SeafloorCavern_Room9_Movement_MagmaGruntArrive
 	applymovement VAR_0x8006, SeafloorCavern_Room9_Movement_MagmaGruntArrive
 	applymovement VAR_0x8005, SeafloorCavern_Room9_Movement_MaxieArrive
-	waitmovement 0x0
+	waitmovement 0
 	applywaitmovement VAR_0x8004, Common_Movement_WalkInPlaceFasterLeft
 	msgbox SeafloorCavern_Room9_Text_MaxieWhatHaveYouWrought, MSGBOX_DEFAULT
 	playse SE_PIN
@@ -98,10 +96,10 @@ SeafloorCavern_Room9_EventScript_ArchieAwakenKyogre:: @ 0x082189FE
 	closemessage
 	applymovement VAR_0x8005, SeafloorCavern_Room9_Movement_MaxieExit
 	applymovement VAR_0x8004, SeafloorCavern_Room9_Movement_ArchieExit
-	waitmovement 0x0
+	waitmovement 0
 	msgbox SeafloorCavern_Room9_Text_MaxieComeOnPlayer, MSGBOX_DEFAULT
-	setvar VAR_ROUTE128_STATE, 0x1
-	setvar VAR_SOOTOPOLIS_CITY_STATE, 0x1
+	setvar VAR_ROUTE128_STATE, 1
+	setvar VAR_SOOTOPOLIS_CITY_STATE, 1
 	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_STEVEN
 	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_ARCHIE
 	clearflag FLAG_HIDE_SOOTOPOLIS_CITY_MAXIE
@@ -115,8 +113,8 @@ SeafloorCavern_Room9_EventScript_ArchieAwakenKyogre:: @ 0x082189FE
 	setflag FLAG_SYS_WEATHER_CTRL
 	setflag FLAG_KYOGRE_ESCAPED_SEAFLOOR_CAVERN
 	setflag FLAG_HIDE_MOSSDEEP_CITY_STEVENS_HOUSE_STEVEN
-	setvar VAR_STEVENS_HOUSE_STATE, 0x2
-	setvar VAR_SEAFLOOR_CAVERN_STATE, 0x1
+	setvar VAR_STEVENS_HOUSE_STATE, 2
+	setvar VAR_SEAFLOOR_CAVERN_STATE, 1
 	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_ARCHIE
 	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_MAXIE
 	setflag FLAG_HIDE_SEAFLOOR_CAVERN_ROOM_9_MAGMA_GRUNTS
@@ -203,32 +201,32 @@ SeafloorCavern_Room9_Movement_Delay32:
 	delay_16
 	step_end
 
-SeafloorCavern_Room9_Text_ArchieHoldItRightThere: @ 0x08218C94
+SeafloorCavern_Room9_Text_ArchieHoldItRightThere:
 	.string "アオギリ“⋯⋯まつんだ！$"
 
-SeafloorCavern_Room9_Text_ArchieSoItWasYou: @ 0x08218CA1
+SeafloorCavern_Room9_Text_ArchieSoItWasYou:
 	.string "アオギリ“ふふふ⋯⋯\n"
 	.string "やはり　おまえ　だったか$"
 
-SeafloorCavern_Room9_Text_ArchieBeholdKyogre: @ 0x08218CB9
+SeafloorCavern_Room9_Text_ArchieBeholdKyogre:
 	.string "アオギリ“どうだ　みてみろ！\p"
 	.string "ちょう　こだいポケモン　カイオーガが\n"
 	.string "しずかに　ねむる　うつくしい　すがたを！\p"
 	.string "おれは　この　ひが　くるのを\n"
 	.string "ながい　あいだ　まっていた⋯⋯$"
 
-SeafloorCavern_Room9_Text_ArchieYouMustDisappear: @ 0x08218D0F
+SeafloorCavern_Room9_Text_ArchieYouMustDisappear:
 	.string "アオギリ“それにしても　まさか\n"
 	.string "ここまで　くいついて　くるとはな！\p"
 	.string "だが　それも　もう　おわり\n"
 	.string "おれの　もくてき　たっせいの　ため\l"
 	.string "おまえには　ここで　きえてもらう！$"
 
-SeafloorCavern_Room9_Text_ArchieDefeat: @ 0x08218D63
+SeafloorCavern_Room9_Text_ArchieDefeat:
 	.string "なにっ！？\n"
 	.string "おまえ　ごときに　おれが⋯⋯？$"
 
-SeafloorCavern_Room9_Text_ArchieWithThisRedOrb: @ 0x08218D79
+SeafloorCavern_Room9_Text_ArchieWithThisRedOrb:
 	.string "アオギリ“フフフ⋯⋯\p"
 	.string "さすが　というべきか⋯⋯\n"
 	.string "おまえの　その　ちからは　みとめよう！\p"
@@ -237,21 +235,21 @@ SeafloorCavern_Room9_Text_ArchieWithThisRedOrb: @ 0x08218D79
 	.string "この　べにいろのたまが　あれば\n"
 	.string "カイオーガを⋯⋯$"
 
-SeafloorCavern_Room9_Text_RedOrbShinesByItself: @ 0x08218DD1
+SeafloorCavern_Room9_Text_RedOrbShinesByItself:
 	.string "べにいろのたまが⋯⋯\n"
 	.string "かってに　かがやき　はじめた⋯⋯！？$"
 
-SeafloorCavern_Room9_Text_ArchieWhereDidKyogreGo: @ 0x08218DEF
+SeafloorCavern_Room9_Text_ArchieWhereDidKyogreGo:
 	.string "アオギリ“⋯⋯！？\p"
 	.string "おれは　なにも　していないのに\n"
 	.string "なぜ　べにいろのたまが⋯⋯？\p"
 	.string "カイオーガは　どこへ　きえた？$"
 
-SeafloorCavern_Room9_Text_ArchieAMessageFromOutside: @ 0x08218E28
+SeafloorCavern_Room9_Text_ArchieAMessageFromOutside:
 	.string "アオギリ“そとに　いる\n"
 	.string "だんいん　からの　れんらくか$"
 
-SeafloorCavern_Room9_Text_ArchieWhatRainingTooHard: @ 0x08218E43
+SeafloorCavern_Room9_Text_ArchieWhatRainingTooHard:
 	.string "アオギリ“どうした⋯⋯？\p"
 	.string "ふうむ⋯⋯\n"
 	.string "おおあめが　ふっている⋯⋯\p"
@@ -265,7 +263,7 @@ SeafloorCavern_Room9_Text_ArchieWhatRainingTooHard: @ 0x08218E43
 	.string "そんな　ばかな⋯⋯\n"
 	.string "とにかく　ようすを　みているんだ！$"
 
-SeafloorCavern_Room9_Text_ArchieWhyDidKyogreDisappear: @ 0x08218EEB
+SeafloorCavern_Room9_Text_ArchieWhyDidKyogreDisappear:
 	.string "アオギリ“おかしい⋯⋯\p"
 	.string "べにいろのたまで　カイオーガが　めざめる\n"
 	.string "そして　コントロール　できるはず⋯⋯\p"
@@ -273,7 +271,7 @@ SeafloorCavern_Room9_Text_ArchieWhyDidKyogreDisappear: @ 0x08218EEB
 	.string "カイオーガは　いなくなった！？\p"
 	.string "なぜなんだ！？$"
 
-SeafloorCavern_Room9_Text_MaxieWhatHaveYouWrought: @ 0x08218F44
+SeafloorCavern_Room9_Text_MaxieWhatHaveYouWrought:
 	.string "マツブサ“なんてことだ⋯⋯\p"
 	.string "アオギリよ⋯⋯　おまえらも\n"
 	.string "カイオーガを　めざめさせて　しまったな！\p"
@@ -283,7 +281,7 @@ SeafloorCavern_Room9_Text_MaxieWhatHaveYouWrought: @ 0x08218F44
 	.string "すべての　だいちは\n"
 	.string "みずの　そこに　しずむぞ⋯⋯$"
 
-SeafloorCavern_Room9_Text_ArchieDontGetAllHighAndMighty: @ 0x08218FB7
+SeafloorCavern_Room9_Text_ArchieDontGetAllHighAndMighty:
 	.string "アオギリ“な　なんだと！？\n"
 	.string "かってな　ことを　いわないでくれ！\p"
 	.string "おまえら　マグマだんこそ　グラードンを\n"
@@ -292,13 +290,13 @@ SeafloorCavern_Room9_Text_ArchieDontGetAllHighAndMighty: @ 0x08218FB7
 	.string "カイオーガを　コントロール　できるはず⋯⋯\p"
 	.string "できる　はず　なんだ⋯⋯$"
 
-SeafloorCavern_Room9_Text_MaxieWeDontHaveTimeToArgue: @ 0x08219035
+SeafloorCavern_Room9_Text_MaxieWeDontHaveTimeToArgue:
 	.string "マツブサ“とにかく　いまは　ここで\n"
 	.string "いいあらそいを　している　ひまはない！\p"
 	.string "そとに　でて　たしかめると　いい！\n"
 	.string "めのまえに　ひろがっているのが\l"
 	.string "われわれの　のぞんだ　せかいか　どうか！$"
 
-SeafloorCavern_Room9_Text_MaxieComeOnPlayer: @ 0x08219092
+SeafloorCavern_Room9_Text_MaxieComeOnPlayer:
 	.string "マツブサ“{PLAYER}⋯⋯　おまえも\n"
 	.string "はやく　そとに　でるんだ！$"

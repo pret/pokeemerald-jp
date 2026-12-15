@@ -1,21 +1,19 @@
-@ MeteorFalls_1F_1R scripts (JP map g24 m0 @ 0x08212B54)
-
 MeteorFalls_1F_1R_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, MeteorFalls_1F_1R_OnLoad
 	.byte 0
 
-MeteorFalls_1F_1R_OnLoad:: @ 0x08212B5A
+MeteorFalls_1F_1R_OnLoad:
 	call_if_set FLAG_SYS_GAME_CLEAR, MeteorFalls_1F_1R_EventScript_OpenStevensCave
 	end
 
-MeteorFalls_1F_1R_EventScript_OpenStevensCave:: @ 0x08212B64
+MeteorFalls_1F_1R_EventScript_OpenStevensCave::
 	setmetatile 4, 1, METATILE_MeteorFalls_CaveEntrance_Top, TRUE
 	setmetatile 3, 2, METATILE_MeteorFalls_CaveEntrance_Left, TRUE
 	setmetatile 4, 2, METATILE_MeteorFalls_CaveEntrance_Bottom, FALSE
 	setmetatile 5, 2, METATILE_MeteorFalls_CaveEntrance_Right, TRUE
 	return
 
-MeteorFalls_1F_1R_EventScript_MagmaStealsMeteoriteScene:: @ 0x08212B89
+MeteorFalls_1F_1R_EventScript_MagmaStealsMeteoriteScene::
 	lockall
 	playbgm MUS_ENCOUNTER_MAGMA, FALSE
 	applywaitmovement LOCALID_PLAYER, Common_Movement_FaceDown
@@ -211,7 +209,7 @@ MeteorFalls_1F_1R_Movement_PushPlayerOutOfWay:
 	face_right
 	step_end
 
-MeteorFalls_1F_1R_EventScript_ProfCozmo:: @ 0x08212D4F
+MeteorFalls_1F_1R_EventScript_ProfCozmo::
 	lock
 	faceplayer
 	goto_if_set FLAG_MET_PROF_COZMO, MeteorFalls_1F_1R_EventScript_MetCozmo
@@ -220,28 +218,28 @@ MeteorFalls_1F_1R_EventScript_ProfCozmo:: @ 0x08212D4F
 	release
 	end
 
-MeteorFalls_1F_1R_EventScript_MetCozmo:: @ 0x08212D67
+MeteorFalls_1F_1R_EventScript_MetCozmo::
 	msgbox MeteorFalls_1F_1R_Text_WhatsTeamMagmaDoingAtMtChimney, MSGBOX_DEFAULT
 	release
 	end
 
-MeteorFalls_1F_1R_Text_WithThisMeteorite: @ 0x08212D71
+MeteorFalls_1F_1R_Text_WithThisMeteorite:
 	.string "ウヒョヒョ⋯⋯！\p"
 	.string "この　いんせきが　あれば\n"
 	.string "えんとつやまの　アイツが⋯⋯$"
 
-MeteorFalls_1F_1R_Text_DontExpectMercyFromMagma: @ 0x08212D96
+MeteorFalls_1F_1R_Text_DontExpectMercyFromMagma:
 	.string "ウヒョ？\p"
 	.string "だれだか　しらないが\n"
 	.string "マグマだんの　ジャマを　するきなら\l"
 	.string "ようしゃ　しないぜ！$"
 
-MeteorFalls_1F_1R_Text_HoldItRightThereMagma: @ 0x08212DC3
+MeteorFalls_1F_1R_Text_HoldItRightThereMagma:
 	.string "まてっ！　マグマだん！\p"
 	.string "せかいを　おまえらの　おもいどおりに\n"
 	.string "できるなんて　おおまちがいだ！$"
 
-MeteorFalls_1F_1R_Text_BeSeeingYouTeamAqua: @ 0x08212DF2
+MeteorFalls_1F_1R_Text_BeSeeingYouTeamAqua:
 	.string "ウヒョヒョ⋯⋯！\n"
 	.string "アクアだん　まで　やってきたのかよ！\p"
 	.string "いちいち　あいてを　してやるのも\n"
@@ -252,7 +250,7 @@ MeteorFalls_1F_1R_Text_BeSeeingYouTeamAqua: @ 0x08212DF2
 	.string "ウヒョヒョ！\n"
 	.string "あばよ！　まぬけな　アクアだん！$"
 
-MeteorFalls_1F_1R_Text_ArchieSeenYouBefore: @ 0x08212E68
+MeteorFalls_1F_1R_Text_ArchieSeenYouBefore:
 	.string "アオギリ“おまえとは　たしか⋯⋯\n"
 	.string "カイナの　はくぶつかんでも　あったが\p"
 	.string "そうか　{PLAYER}と　いうのか\p"
@@ -267,21 +265,21 @@ MeteorFalls_1F_1R_Text_ArchieSeenYouBefore: @ 0x08212E68
 	.string "うみを　あいする　われわれ　アクアだんの\n"
 	.string "しゅくてき　なのだよ！$"
 
-MeteorFalls_1F_1R_Text_BossWeShouldChaseMagma: @ 0x08212F20
+MeteorFalls_1F_1R_Text_BossWeShouldChaseMagma:
 	.string "アオギリさま\n"
 	.string "マグマだんを　おいかけないと⋯⋯$"
 
-MeteorFalls_1F_1R_Text_ArchieYesNoTellingWhatMagmaWillDo: @ 0x08212F38
+MeteorFalls_1F_1R_Text_ArchieYesNoTellingWhatMagmaWillDo:
 	.string "アオギリ“そうだな！\p"
 	.string "マグマだんの　やつら　えんとつやまで\n"
 	.string "なにを　しでかすか　わからない！$"
 
-MeteorFalls_1F_1R_Text_ArchieFarewell: @ 0x08212F67
+MeteorFalls_1F_1R_Text_ArchieFarewell:
 	.string "アオギリ“{PLAYER}⋯⋯　おまえも\n"
 	.string "マグマだんには　ようじん　するんだな\p"
 	.string "では　さらばだ！$"
 
-MeteorFalls_1F_1R_Text_MeetProfCozmo: @ 0x08212F92
+MeteorFalls_1F_1R_Text_MeetProfCozmo:
 	.string "ぼく　ソライシ⋯⋯\p"
 	.string "マグマだんに　たのまれて\n"
 	.string "ここまで　あんない　してきたんだけど\l"
@@ -295,7 +293,7 @@ MeteorFalls_1F_1R_Text_MeetProfCozmo: @ 0x08212F92
 	.string "えんとつやまで\l"
 	.string "なにする　つもり　なんだろう⋯⋯？$"
 
-MeteorFalls_1F_1R_Text_WhatsTeamMagmaDoingAtMtChimney: @ 0x0821303C
+MeteorFalls_1F_1R_Text_WhatsTeamMagmaDoingAtMtChimney:
 	.string "ソライシ“それにしても　マグマだんは\n"
 	.string "いんせき　なんか　もっていって\l"
 	.string "えんとつやまで\l"

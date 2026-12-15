@@ -1,17 +1,15 @@
-@ SeafloorCavern_Entrance scripts (JP map g24 m27 @ 0x0821844E)
-
 SeafloorCavern_Entrance_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, SeafloorCavern_Entrance_OnResume
 	.byte 0
 
-SeafloorCavern_Entrance_OnResume:: @ 0x08218454
+SeafloorCavern_Entrance_OnResume:
 	setdivewarp MAP_UNDERWATER_SEAFLOOR_CAVERN, 6, 5
 	setescapewarp MAP_UNDERWATER_SEAFLOOR_CAVERN, 6, 5
 	end
 
-SeafloorCavern_Entrance_EventScript_Grunt:: @ 0x08218465
+SeafloorCavern_Entrance_EventScript_Grunt::
 	lockall
-	goto_if_eq VAR_HAS_TALKED_TO_SEAFLOOR_CAVERN_ENTRANCE_GRUNT, 0x1, SeafloorCavern_Entrance_EventScript_GruntSpeechShort
+	goto_if_eq VAR_HAS_TALKED_TO_SEAFLOOR_CAVERN_ENTRANCE_GRUNT, 1, SeafloorCavern_Entrance_EventScript_GruntSpeechShort
 	waitse
 	playse SE_PIN
 	applywaitmovement LOCALID_SEAFLOOR_CAVERN_ENTRANCE_GRUNT, Common_Movement_ExclamationMark
@@ -21,7 +19,7 @@ SeafloorCavern_Entrance_EventScript_Grunt:: @ 0x08218465
 	call_if_eq VAR_FACING, DIR_EAST, SeafloorCavern_Entrance_EventScript_GruntFacePlayerEast
 	call_if_eq VAR_FACING, DIR_NORTH, SeafloorCavern_Entrance_EventScript_GruntFacePlayerNorth
 	delay 30
-	setvar VAR_HAS_TALKED_TO_SEAFLOOR_CAVERN_ENTRANCE_GRUNT, 0x1
+	setvar VAR_HAS_TALKED_TO_SEAFLOOR_CAVERN_ENTRANCE_GRUNT, 1
 	copyobjectxytoperm LOCALID_SEAFLOOR_CAVERN_ENTRANCE_GRUNT
 	msgbox SeafloorCavern_Entrance_Text_HearMagmaNearMossdeep, MSGBOX_DEFAULT
 	closemessage
@@ -29,7 +27,7 @@ SeafloorCavern_Entrance_EventScript_Grunt:: @ 0x08218465
 	releaseall
 	end
 
-SeafloorCavern_Entrance_EventScript_GruntSpeechShort:: @ 0x082184CD
+SeafloorCavern_Entrance_EventScript_GruntSpeechShort::
 	call_if_eq VAR_FACING, DIR_WEST, SeafloorCavern_Entrance_EventScript_GruntFacePlayerWest
 	call_if_eq VAR_FACING, DIR_EAST, SeafloorCavern_Entrance_EventScript_GruntFacePlayerEast
 	call_if_eq VAR_FACING, DIR_NORTH, SeafloorCavern_Entrance_EventScript_GruntFacePlayerNorth
@@ -39,19 +37,19 @@ SeafloorCavern_Entrance_EventScript_GruntSpeechShort:: @ 0x082184CD
 	releaseall
 	end
 
-SeafloorCavern_Entrance_EventScript_GruntFacePlayerEast:: @ 0x08218503
+SeafloorCavern_Entrance_EventScript_GruntFacePlayerEast::
 	applywaitmovement LOCALID_SEAFLOOR_CAVERN_ENTRANCE_GRUNT, Common_Movement_WalkInPlaceFasterLeft
 	return
 
-SeafloorCavern_Entrance_EventScript_GruntFacePlayerWest:: @ 0x0821850E
+SeafloorCavern_Entrance_EventScript_GruntFacePlayerWest::
 	applywaitmovement LOCALID_SEAFLOOR_CAVERN_ENTRANCE_GRUNT, Common_Movement_WalkInPlaceFasterRight
 	return
 
-SeafloorCavern_Entrance_EventScript_GruntFacePlayerNorth:: @ 0x08218519
+SeafloorCavern_Entrance_EventScript_GruntFacePlayerNorth::
 	applywaitmovement LOCALID_SEAFLOOR_CAVERN_ENTRANCE_GRUNT, Common_Movement_WalkInPlaceFasterDown
 	return
 
-SeafloorCavern_Entrance_Text_HearMagmaNearMossdeep: @ 0x08218524
+SeafloorCavern_Entrance_Text_HearMagmaNearMossdeep:
 	.string "あーーーーーっ！\n"
 	.string "みおぼえの　ある　そのかおは！\p"
 	.string "こんな　ところまで　きたって　ことは\n"
@@ -65,7 +63,7 @@ SeafloorCavern_Entrance_Text_HearMagmaNearMossdeep: @ 0x08218524
 	.string "あいつら⋯⋯\n"
 	.string "ほんっとーーに　うみが　にあわねえぜ！$"
 
-SeafloorCavern_Entrance_Text_HearMagmaNearMossdeepShort: @ 0x082185E0
+SeafloorCavern_Entrance_Text_HearMagmaNearMossdeepShort:
 	.string "おまえ　ごときが　アクアだんに\n"
 	.string "はむかおう　だなんて\l"
 	.string "100おくまんねん　はえーんだよ！\p"

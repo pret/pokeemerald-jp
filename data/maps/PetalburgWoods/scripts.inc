@@ -1,9 +1,7 @@
-@ PetalburgWoods scripts (JP map g24 m11 @ 0x08214278)
-
 PetalburgWoods_MapScripts::
 	.byte 0
 
-PetalburgWoods_EventScript_DevonResearcherLeft:: @ 0x08214279
+PetalburgWoods_EventScript_DevonResearcherLeft::
 	lockall
 	call PetalburgWoods_EventScript_DevonResearcherIntro
 	applywaitmovement LOCALID_PETALBURG_WOODS_DEVON_EMPLOYEE, PetalburgWoods_Movement_DevonResearcherApproachPlayerLeft
@@ -31,7 +29,7 @@ PetalburgWoods_EventScript_DevonResearcherLeft:: @ 0x08214279
 	goto PetalburgWoods_EventScript_RemoveDevonResearcher
 	end
 
-PetalburgWoods_EventScript_DevonResearcherRight:: @ 0x0821431B
+PetalburgWoods_EventScript_DevonResearcherRight::
 	lockall
 	call PetalburgWoods_EventScript_DevonResearcherIntro
 	applywaitmovement LOCALID_PETALBURG_WOODS_DEVON_EMPLOYEE, PetalburgWoods_Movement_DevonResearcherApproachPlayerRight
@@ -59,13 +57,13 @@ PetalburgWoods_EventScript_DevonResearcherRight:: @ 0x0821431B
 	goto PetalburgWoods_EventScript_RemoveDevonResearcher
 	end
 
-PetalburgWoods_EventScript_DevonResearcherIntro:: @ 0x082143C6
+PetalburgWoods_EventScript_DevonResearcherIntro::
 	applywaitmovement LOCALID_PETALBURG_WOODS_DEVON_EMPLOYEE, PetalburgWoods_Movement_DevonResearcherLookAround
 	msgbox PetalburgWoods_Text_NotAOneToBeFound, MSGBOX_DEFAULT
 	closemessage
 	return
 
-PetalburgWoods_EventScript_DevonResearcherPostBattle:: @ 0x082143DA
+PetalburgWoods_EventScript_DevonResearcherPostBattle::
 	msgbox PetalburgWoods_Text_YouveGotSomeNerve, MSGBOX_DEFAULT
 	closemessage
 	applywaitmovement LOCALID_PETALBURG_WOODS_GRUNT, PetalburgWoods_Movement_AquaRunAway
@@ -77,21 +75,21 @@ PetalburgWoods_EventScript_DevonResearcherPostBattle:: @ 0x082143DA
 	goto PetalburgWoods_EventScript_DevonResearcherFinish
 	end
 
-PetalburgWoods_EventScript_BagFull:: @ 0x0821441F
+PetalburgWoods_EventScript_BagFull::
 	msgbox PetalburgWoods_Text_YoureLoadedWithItems, MSGBOX_DEFAULT
 	goto PetalburgWoods_EventScript_DevonResearcherFinish
 	end
 
-PetalburgWoods_EventScript_DevonResearcherFinish:: @ 0x0821442D
+PetalburgWoods_EventScript_DevonResearcherFinish::
 	msgbox PetalburgWoods_Text_TeamAquaAfterSomethingInRustboro, MSGBOX_DEFAULT
 	applywaitmovement LOCALID_PETALBURG_WOODS_DEVON_EMPLOYEE, PetalburgWoods_Movement_DevonResearcherStartExit
 	msgbox PetalburgWoods_Text_ICantBeWastingTime, MSGBOX_DEFAULT
 	closemessage
 	return
 
-PetalburgWoods_EventScript_RemoveDevonResearcher:: @ 0x08214449
+PetalburgWoods_EventScript_RemoveDevonResearcher::
 	removeobject LOCALID_PETALBURG_WOODS_DEVON_EMPLOYEE
-	setvar VAR_PETALBURG_WOODS_STATE, 0x1
+	setvar VAR_PETALBURG_WOODS_STATE, 1
 	releaseall
 	end
 
@@ -220,15 +218,15 @@ PetalburgWoods_Movement_AquaApproachPlayer:
 	walk_down
 	step_end
 
-PetalburgWoods_EventScript_Boy1:: @ 0x082144B2
+PetalburgWoods_EventScript_Boy1::
 	msgbox PetalburgWoods_Text_StayOutOfTallGrass, MSGBOX_NPC
 	end
 
-PetalburgWoods_EventScript_Boy2:: @ 0x082144BB
+PetalburgWoods_EventScript_Boy2::
 	msgbox PetalburgWoods_Text_HiddenItemsExplanation, MSGBOX_NPC
 	end
 
-PetalburgWoods_EventScript_Girl:: @ 0x082144C4
+PetalburgWoods_EventScript_Girl::
 	lock
 	faceplayer
 	goto_if_set FLAG_RECEIVED_MIRACLE_SEED, PetalburgWoods_EventScript_ExplainMiracleSeed
@@ -239,99 +237,99 @@ PetalburgWoods_EventScript_Girl:: @ 0x082144C4
 	release
 	end
 
-PetalburgWoods_EventScript_ExplainMiracleSeed:: @ 0x082144F3
+PetalburgWoods_EventScript_ExplainMiracleSeed::
 	msgbox PetalburgWoods_Text_MiracleSeedExplanation, MSGBOX_DEFAULT
 	release
 	end
 
-PetalburgWoods_EventScript_Sign1:: @ 0x082144FD
+PetalburgWoods_EventScript_Sign1::
 	msgbox PetalburgWoods_Text_TrainerTipsExperience, MSGBOX_SIGN
 	end
 
-PetalburgWoods_EventScript_Sign2:: @ 0x08214506
+PetalburgWoods_EventScript_Sign2::
 	msgbox PetalburgWoods_Text_TrainerTipsPP, MSGBOX_SIGN
 	end
 
-PetalburgWoods_EventScript_Lyle:: @ 0x0821450F
+PetalburgWoods_EventScript_Lyle::
 	trainerbattle_single TRAINER_LYLE, PetalburgWoods_Text_GoBugPokemonTeam, PetalburgWoods_Text_ICouldntWin
 	msgbox PetalburgWoods_Text_ImOutOfPokeBalls, MSGBOX_AUTOCLOSE
 	end
 
-PetalburgWoods_EventScript_James:: @ 0x08214526
+PetalburgWoods_EventScript_James::
 	trainerbattle_single TRAINER_JAMES_1, PetalburgWoods_Text_InstantlyPopularWithBugPokemon, PetalburgWoods_Text_CantBePopularIfILose, PetalburgWoods_EventScript_TryRegisterJames
 	specialvar VAR_RESULT, ShouldTryRematchBattle
 	goto_if_eq VAR_RESULT, TRUE, PetalburgWoods_EventScript_JamesRematch
 	setvar VAR_0x8004, TRAINER_JAMES_1
 	specialvar VAR_RESULT, IsTrainerRegistered
-	goto_if_eq VAR_RESULT, 0x0, PetalburgWoods_EventScript_TryRegisterJames2
+	goto_if_eq VAR_RESULT, FALSE, PetalburgWoods_EventScript_TryRegisterJames2
 	msgbox PetalburgWoods_Text_PeopleRespectYou, MSGBOX_DEFAULT
 	release
 	end
 
-PetalburgWoods_EventScript_TryRegisterJames:: @ 0x08214567
+PetalburgWoods_EventScript_TryRegisterJames::
 	special PlayerFaceTrainerAfterBattle
 	waitmovement 0
 	goto_if_set FLAG_HAS_MATCH_CALL, PetalburgWoods_EventScript_RegisterJames
 	release
 	end
 
-PetalburgWoods_EventScript_RegisterJames:: @ 0x08214578
+PetalburgWoods_EventScript_RegisterJames::
 	msgbox PetalburgWoods_Text_IWantRematch1, MSGBOX_DEFAULT
 	register_matchcall TRAINER_JAMES_1
 	release
 	end
 
-PetalburgWoods_EventScript_TryRegisterJames2:: @ 0x08214591
+PetalburgWoods_EventScript_TryRegisterJames2::
 	goto_if_set FLAG_HAS_MATCH_CALL, PetalburgWoods_EventScript_RegisterJames2
 	msgbox PetalburgWoods_Text_PeopleRespectYou, MSGBOX_DEFAULT
 	release
 	end
 
-PetalburgWoods_EventScript_RegisterJames2:: @ 0x082145A4
+PetalburgWoods_EventScript_RegisterJames2::
 	msgbox PetalburgWoods_Text_IWantRematch2, MSGBOX_DEFAULT
 	register_matchcall TRAINER_JAMES_1
 	release
 	end
 
-PetalburgWoods_EventScript_JamesRematch:: @ 0x082145BD
+PetalburgWoods_EventScript_JamesRematch::
 	trainerbattle_rematch TRAINER_JAMES_1, PetalburgWoods_Text_MyPokemonHaveGrown, PetalburgWoods_Text_CantBePopularIfLose
 	msgbox PetalburgWoods_Text_IveBeenTrainingHard, MSGBOX_AUTOCLOSE
 	end
 
-PetalburgWoods_Text_NotAOneToBeFound: @ 0x082145D4
+PetalburgWoods_Text_NotAOneToBeFound:
 	.string "うーん\n"
 	.string "いないなあ⋯⋯$"
 
-PetalburgWoods_Text_HaveYouSeenShroomish: @ 0x082145E0
+PetalburgWoods_Text_HaveYouSeenShroomish:
 	.string "ねえ　きみきみ　このあたりで\n"
 	.string "キノココって　ポケモン　みなかった？\p"
 	.string "おじさん　あの　ポケモン　すき　なのよね$"
 
-PetalburgWoods_Text_IWasGoingToAmbushYou: @ 0x08214617
+PetalburgWoods_Text_IWasGoingToAmbushYou:
 	.string "まちぶせ　していたのに\n"
 	.string "いつまでも　トウカのもりで　うろうろと⋯⋯\p"
 	.string "まちくたびれたから　きてやったぞ！$"
 
-PetalburgWoods_Text_HandOverThosePapers: @ 0x0821464B
+PetalburgWoods_Text_HandOverThosePapers:
 	.string "やい！　デボンの　けんきゅういん！\p"
 	.string "その　しょるいを　こっちに　よこしやがれ！$"
 
-PetalburgWoods_Text_YouHaveToHelpMe: @ 0x08214673
+PetalburgWoods_Text_YouHaveToHelpMe:
 	.string "ひやー！\p"
 	.string "きみ　ポケモントレーナー　だよね\n"
 	.string "おじさんを　たすけてよぉ$"
 
-PetalburgWoods_Text_NoOneCrossesTeamAqua: @ 0x08214696
+PetalburgWoods_Text_NoOneCrossesTeamAqua:
 	.string "⋯⋯ん？　なんだ　おまえ？\n"
 	.string "そいつを　かばおう　ってのか？\p"
 	.string "アクアだんの　じゃまを　する　やつは\n"
 	.string "こどもでも　ようしゃ　しねえ！\l"
 	.string "しょうぶ　しやがれ！$"
 
-PetalburgWoods_Text_YoureKiddingMe: @ 0x082146E2
+PetalburgWoods_Text_YoureKiddingMe:
 	.string "⋯⋯つ　つよい　じゃねーか！$"
 
-PetalburgWoods_Text_YouveGotSomeNerve: @ 0x082146F1
+PetalburgWoods_Text_YouveGotSomeNerve:
 	.string "むむむ⋯⋯　アクアだんの\n"
 	.string "じゃまを　するとは　なんて　やつ！\l"
 	.string "もう　いっかい　しょうぶ　しろ！\p"
@@ -341,7 +339,7 @@ PetalburgWoods_Text_YouveGotSomeNerve: @ 0x082146F1
 	.string "ねらっている　ものが　あるからな！\p"
 	.string "きょうは　これぐらいに　しといてやらぁ！$"
 
-PetalburgWoods_Text_ThatWasAwfullyClose: @ 0x08214780
+PetalburgWoods_Text_ThatWasAwfullyClose:
 	.string "⋯⋯ふぅ\n"
 	.string "あぶない　ところ　だった！\p"
 	.string "きみの　おかげで　だいじな　しょるいを\n"
@@ -349,80 +347,80 @@ PetalburgWoods_Text_ThatWasAwfullyClose: @ 0x08214780
 	.string "⋯⋯そうだ！　おれいに\n"
 	.string "スーパーボールを　あげちゃおう！$"
 
-PetalburgWoods_Text_TeamAquaAfterSomethingInRustboro: @ 0x082147D2
+PetalburgWoods_Text_TeamAquaAfterSomethingInRustboro:
 	.string "⋯⋯そういえば　さっき　アクアだんは\n"
 	.string "‘カナズミにも　ねらっている　ものがある’\l"
 	.string "とか　いってたよね⋯⋯？$"
 
-PetalburgWoods_Text_ICantBeWastingTime: @ 0x08214808
+PetalburgWoods_Text_ICantBeWastingTime:
 	.string "たいへんだ！！\n"
 	.string "こうしちゃ　いられない！$"
 
-PetalburgWoods_Text_YoureLoadedWithItems: @ 0x0821481D
+PetalburgWoods_Text_YoureLoadedWithItems:
 	.string "どうぐ　いっぱいで\n"
 	.string "スーパーボール　あげられないね$"
 
-PetalburgWoods_Text_GoBugPokemonTeam: @ 0x08214837
+PetalburgWoods_Text_GoBugPokemonTeam:
 	.string "ポケモン　いっぱい　つかまえた！\p"
 	.string "そら　いけ！\n"
 	.string "ぼくの　むしポケモン　チーム！$"
 
-PetalburgWoods_Text_ICouldntWin: @ 0x0821485F
+PetalburgWoods_Text_ICouldntWin:
 	.string "こんなに　ポケモン　いるのに\n"
 	.string "かてなかったのか⋯⋯$"
 
-PetalburgWoods_Text_ImOutOfPokeBalls: @ 0x08214879
+PetalburgWoods_Text_ImOutOfPokeBalls:
 	.string "たくさん　ポケモン　つかまえたら\n"
 	.string "モンスターボール　なくなっちゃったよ$"
 
-PetalburgWoods_Text_InstantlyPopularWithBugPokemon: @ 0x0821489D
+PetalburgWoods_Text_InstantlyPopularWithBugPokemon:
 	.string "むしポケモンを　がっこうに　もっていくと\n"
 	.string "それだけで　にんきもの　だろ！？$"
 
-PetalburgWoods_Text_CantBePopularIfILose: @ 0x082148C3
+PetalburgWoods_Text_CantBePopularIfILose:
 	.string "まけると　にんきものに　なれないや$"
 
-PetalburgWoods_Text_PeopleRespectYou: @ 0x082148D5
+PetalburgWoods_Text_PeopleRespectYou:
 	.string "でかい　むしポケモン　もってると\n"
 	.string "それだけで　そんけー　されるだろ！？$"
 
-PetalburgWoods_Text_IWantRematch1: @ 0x082148F9
+PetalburgWoods_Text_IWantRematch1:
 	.string "むしポケモン　そだったら　また　しょうぶだ！\n"
 	.string "ポケナビに　とうろく　するぞ$"
 
-PetalburgWoods_Text_IWantRematch2: @ 0x0821491F
+PetalburgWoods_Text_IWantRematch2:
 	.string "むしポケモン　そだったら　また　しょうぶだ！\n"
 	.string "ポケナビに　とうろく　するぞ$"
 
-PetalburgWoods_Text_MyPokemonHaveGrown: @ 0x08214945
+PetalburgWoods_Text_MyPokemonHaveGrown:
 	.string "ぼくの　むしポケモン　そだったぞ！\n"
 	.string "これで　また　にんきもの　だぜ！$"
 
-PetalburgWoods_Text_CantBePopularIfLose: @ 0x08214968
+PetalburgWoods_Text_CantBePopularIfLose:
 	.string "まけると　にんきものに　なれないや$"
 
-PetalburgWoods_Text_IveBeenTrainingHard: @ 0x0821497A
+PetalburgWoods_Text_IveBeenTrainingHard:
 	.string "つよい　ポケモン　もってると\n"
 	.string "にんきものに　なれるだろ？\l"
 	.string "だから　がんばって　そだててるのさ！$"
 
-PetalburgWoods_Text_StayOutOfTallGrass: @ 0x082149AA
+PetalburgWoods_Text_StayOutOfTallGrass:
 	.string "よお！　おまえの　ポケモン　げんき？\p"
 	.string "てもちの　ポケモンが　よわっていて\n"
 	.string "たたかわせたく　ないときは　なるべく\l"
 	.string "くさむらを　よけて　あるくと　いいよ！$"
 
-PetalburgWoods_Text_HiddenItemsExplanation: @ 0x082149F6
+PetalburgWoods_Text_HiddenItemsExplanation:
 	.string "みえて　いなくても\n"
 	.string "どうぐが　おちてることが　あるから\l"
 	.string "あしもとを　しらべて　いるんだ！$"
 
-PetalburgWoods_Text_TryUsingThisItem: @ 0x08214A23
+PetalburgWoods_Text_TryUsingThisItem:
 	.string "それって　カナズミの　ジムバッジ！\p"
 	.string "あなた　トレーナーなのね\n"
 	.string "この　どうぐ　つかってみたら　どうかしら？$"
 
-PetalburgWoods_Text_MiracleSeedExplanation: @ 0x08214A58
+PetalburgWoods_Text_MiracleSeedExplanation:
 	.string "きせきのタネを\n"
 	.string "ポケモンに　もたせてあげると　くさタイプの\l"
 	.string "わざの　いりょくが　あがるのよ\p"
@@ -430,7 +428,7 @@ PetalburgWoods_Text_MiracleSeedExplanation: @ 0x08214A58
 	.string "ポケモンに　もたせると　べんりな\l"
 	.string "どうぐが　あるらしいわね$"
 
-PetalburgWoods_Text_TrainerTipsExperience: @ 0x08214AB1
+PetalburgWoods_Text_TrainerTipsExperience:
 	.string "おとくな　けいじばん！！\p"
 	.string "しょうぶの　とき\n"
 	.string "いちど　でも　かおをだした　ポケモンは\l"
@@ -439,7 +437,7 @@ PetalburgWoods_Text_TrainerTipsExperience: @ 0x08214AB1
 	.string "しょうぶのとき　すぐに　こうたい！\l"
 	.string "これで　よわい　ポケモンも　そだちます！$"
 
-PetalburgWoods_Text_TrainerTipsPP: @ 0x08214B26
+PetalburgWoods_Text_TrainerTipsPP:
 	.string "おとくな　けいじばん！！\p"
 	.string "ポケモンには　ヒットポイントの　ほかに\n"
 	.string "わざを　くりだす　ちからの　もと\l"

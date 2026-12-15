@@ -1,9 +1,7 @@
-@ GraniteCave_StevensRoom scripts (JP map g24 m10 @ 0x08214027)
-
 GraniteCave_StevensRoom_MapScripts::
 	.byte 0
 
-GraniteCave_StevensRoom_EventScript_Steven:: @ 0x08214028
+GraniteCave_StevensRoom_EventScript_Steven::
 	lock
 	faceplayer
 	msgbox GraniteCave_StevensRoom_Text_ImStevenLetterForMe, MSGBOX_DEFAULT
@@ -33,23 +31,23 @@ GraniteCave_StevensRoom_EventScript_Steven:: @ 0x08214028
 	release
 	end
 
-GraniteCave_StevensRoom_EventScript_StevenExitNorth:: @ 0x082140BA
+GraniteCave_StevensRoom_EventScript_StevenExitNorth::
 	applywaitmovement LOCALID_GRANITE_CAVE_STEVEN, GraniteCave_StevensRoom_Movement_StevenExit
 	return
 
-GraniteCave_StevensRoom_EventScript_StevenExitWestEast:: @ 0x082140C5
+GraniteCave_StevensRoom_EventScript_StevenExitWestEast::
 	applymovement LOCALID_PLAYER, GraniteCave_StevensRoom_Movement_PlayerTurnTowardExit
 	applymovement LOCALID_GRANITE_CAVE_STEVEN, GraniteCave_StevensRoom_Movement_StevenExit
 	waitmovement 0
 	return
 
-GraniteCave_StevensRoom_EventScript_StevenExitSouth:: @ 0x082140D7
+GraniteCave_StevensRoom_EventScript_StevenExitSouth::
 	applymovement LOCALID_PLAYER, GraniteCave_StevensRoom_Movement_PlayerTurnTowardExit
 	applymovement LOCALID_GRANITE_CAVE_STEVEN, GraniteCave_StevensRoom_Movement_StevenExitSouth
 	waitmovement 0
 	return
 
-GraniteCave_StevensRoom_EventScript_BagFull:: @ 0x082140E9
+GraniteCave_StevensRoom_EventScript_BagFull::
 	msgbox GraniteCave_StevensRoom_Text_OhBagIsFull, MSGBOX_DEFAULT
 	return
 
@@ -80,14 +78,14 @@ GraniteCave_StevensRoom_Movement_StevenExitSouth:
 	delay_8
 	step_end
 
-GraniteCave_StevensRoom_Text_ImStevenLetterForMe: @ 0x08214107
+GraniteCave_StevensRoom_Text_ImStevenLetterForMe:
 	.string "ボクの　なまえは　ダイゴ\p"
 	.string "めずらしい　いしに　きょうみが　あって\n"
 	.string "あちこち　たび　してるんだよ\p"
 	.string "えっ？\n"
 	.string "ボクに　てがみ⋯⋯？$"
 
-GraniteCave_StevensRoom_Text_ThankYouTakeThis: @ 0x08214146
+GraniteCave_StevensRoom_Text_ThankYouTakeThis:
 	.string "ダイゴ“うん　ありがとう\p"
 	.string "わざわざ　とどけて　くれたんだ\n"
 	.string "なにか　おれいを　させてもらうよ\p"
@@ -96,7 +94,7 @@ GraniteCave_StevensRoom_Text_ThankYouTakeThis: @ 0x08214146
 	.string "はがねのつばさ　といって\n"
 	.string "ボクの　おきにいりの　わざ　だから$"
 
-GraniteCave_StevensRoom_Text_CouldBecomeChampionLetsRegister: @ 0x082141A7
+GraniteCave_StevensRoom_Text_CouldBecomeChampionLetsRegister:
 	.string "ダイゴ“きみの　ポケモン\n"
 	.string "なかなか　いい　かんじ　だね\p"
 	.string "しゅぎょうを　つづければ\n"
@@ -109,14 +107,14 @@ GraniteCave_StevensRoom_Text_CouldBecomeChampionLetsRegister: @ 0x082141A7
 	.string "なまえを　とうろく　しておこう！\p"
 	.string "⋯⋯　⋯⋯　⋯⋯$"
 
-GraniteCave_StevensRoom_Text_RegisteredSteven: @ 0x08214235
+GraniteCave_StevensRoom_Text_RegisteredSteven:
 	.string "ダイゴを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-GraniteCave_StevensRoom_Text_IveGotToHurryAlong: @ 0x08214249
+GraniteCave_StevensRoom_Text_IveGotToHurryAlong:
 	.string "⋯⋯じゃあ\n"
 	.string "ボクは　さきを　いそぐから$"
 
-GraniteCave_StevensRoom_Text_OhBagIsFull: @ 0x0821425D
+GraniteCave_StevensRoom_Text_OhBagIsFull:
 	.string "バッグが　いっぱい　なのか⋯⋯\n"
 	.string "じゃあ　しかたないね$"

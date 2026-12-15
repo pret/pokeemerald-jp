@@ -1,9 +1,7 @@
-@ MtPyre_1F scripts (JP map g24 m15 @ 0x08216119)
-
 MtPyre_1F_MapScripts::
 	.byte 0
 
-MtPyre_1F_EventScript_CleanseTagWoman:: @ 0x0821611A
+MtPyre_1F_EventScript_CleanseTagWoman::
 	lock
 	faceplayer
 	goto_if_set FLAG_RECEIVED_CLEANSE_TAG, MtPyre_1F_EventScript_ReceivedCleanseTag
@@ -14,35 +12,35 @@ MtPyre_1F_EventScript_CleanseTagWoman:: @ 0x0821611A
 	release
 	end
 
-MtPyre_1F_EventScript_ReceivedCleanseTag:: @ 0x08216149
+MtPyre_1F_EventScript_ReceivedCleanseTag::
 	msgbox MtPyre_1F_Text_ExplainCleanseTag, MSGBOX_DEFAULT
 	release
 	end
 
-MtPyre_1F_EventScript_PokefanF:: @ 0x08216153
+MtPyre_1F_EventScript_PokefanF::
 	msgbox MtPyre_1F_Text_ComeToPayRespects, MSGBOX_NPC
 	end
 
-MtPyre_1F_EventScript_Man:: @ 0x0821615C
+MtPyre_1F_EventScript_Man::
 	msgbox MtPyre_1F_Text_RestingPlaceOfZigzagoon, MSGBOX_NPC
 	end
 
-MtPyre_1F_Text_TakeThisForYourOwnGood: @ 0x08216165
+MtPyre_1F_Text_TakeThisForYourOwnGood:
 	.string "この　おくりびやま　には\n"
 	.string "いろんな　ものが　さまよっておる⋯⋯\p"
 	.string "なにが　おきるか　わからん\n"
 	.string "ねんのため　これを　もっていきなされ$"
 
-MtPyre_1F_Text_ExplainCleanseTag: @ 0x082161A6
+MtPyre_1F_Text_ExplainCleanseTag:
 	.string "きよめのおふだ　をな\n"
 	.string "ポケモンに　もたせて　おく\p"
 	.string "すると　やせいの　ポケモンが\n"
 	.string "あんまり　とびだして　こなくなるぞよ$"
 
-MtPyre_1F_Text_ComeToPayRespects: @ 0x082161E1
+MtPyre_1F_Text_ComeToPayRespects:
 	.string "あなたも　おはか　まいりに　きたの？\n"
 	.string "ずいぶんと　ポケモン　おもい　なのね$"
 
-MtPyre_1F_Text_RestingPlaceOfZigzagoon: @ 0x08216207
+MtPyre_1F_Text_RestingPlaceOfZigzagoon:
 	.string "ここには　ぼくが　たいせつに　していた\n"
 	.string "ジグザグマが　やすらかに　ねむってる⋯⋯$"

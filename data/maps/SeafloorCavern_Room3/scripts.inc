@@ -1,19 +1,17 @@
-@ SeafloorCavern_Room3 scripts (JP map g24 m30 @ 0x0821873E)
-
 SeafloorCavern_Room3_MapScripts::
 	.byte 0
 
-SeafloorCavern_Room3_EventScript_Shelly:: @ 0x0821873F
+SeafloorCavern_Room3_EventScript_Shelly::
 	trainerbattle_single TRAINER_SHELLY_SEAFLOOR_CAVERN, SeafloorCavern_Room3_Text_ShellyIntro, SeafloorCavern_Room3_Text_ShellyDefeat
 	msgbox SeafloorCavern_Room3_Text_ShellyPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-SeafloorCavern_Room3_EventScript_Grunt5:: @ 0x08218756
+SeafloorCavern_Room3_EventScript_Grunt5::
 	trainerbattle_single TRAINER_GRUNT_SEAFLOOR_CAVERN_5, SeafloorCavern_Room3_Text_Grunt5Intro, SeafloorCavern_Room3_Text_Grunt5Defeat
 	msgbox SeafloorCavern_Room3_Text_Grunt5PostBattle, MSGBOX_AUTOCLOSE
 	end
 
-SeafloorCavern_Room3_Text_ShellyIntro: @ 0x0821876D
+SeafloorCavern_Room3_Text_ShellyIntro:
 	.string "オーッホッホ！\p"
 	.string "せんすいていも　ないのに\n"
 	.string "よく　ここまで　おいかけて　きたわね！\l"
@@ -25,11 +23,11 @@ SeafloorCavern_Room3_Text_ShellyIntro: @ 0x0821876D
 	.string "ちょっと　いたい　おもい　させちゃうから\n"
 	.string "かくご　しなさーい！！$"
 
-SeafloorCavern_Room3_Text_ShellyDefeat: @ 0x082187F9
+SeafloorCavern_Room3_Text_ShellyDefeat:
 	.string "オーッホッホ！\p"
 	.string "いったーい！$"
 
-SeafloorCavern_Room3_Text_ShellyPostBattle: @ 0x08218808
+SeafloorCavern_Room3_Text_ShellyPostBattle:
 	.string "オーッホッホ！\p"
 	.string "あなた　そんなに　つよいんだもの\n"
 	.string "アクアだんの　なかま　じゃなくて\l"
@@ -38,7 +36,7 @@ SeafloorCavern_Room3_Text_ShellyPostBattle: @ 0x08218808
 	.string "すばらしい　せかいを\l"
 	.string "いっしょに　たのしむことが　できたのに$"
 
-SeafloorCavern_Room3_Text_Grunt5Intro: @ 0x0821886E
+SeafloorCavern_Room3_Text_Grunt5Intro:
 	.string "オレたちの　やぼうの　ために\n"
 	.string "ポケモンは　ひつような　ものだが\p"
 	.string "ポケモンの　ちからを　かりて\n"
@@ -46,10 +44,10 @@ SeafloorCavern_Room3_Text_Grunt5Intro: @ 0x0821886E
 	.string "こんな　ところまで　ジャマしに　くる！\p"
 	.string "よのなか　うまく　いかない　もんだ！$"
 
-SeafloorCavern_Room3_Text_Grunt5Defeat: @ 0x082188D1
+SeafloorCavern_Room3_Text_Grunt5Defeat:
 	.string "ぐはっ！$"
 
-SeafloorCavern_Room3_Text_Grunt5PostBattle: @ 0x082188D6
+SeafloorCavern_Room3_Text_Grunt5PostBattle:
 	.string "オレたちが　あたまの　あがらない\n"
 	.string "あの　リーダーに\p"
 	.string "よくも　まあ　おまえの　ような\n"

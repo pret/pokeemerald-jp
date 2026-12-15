@@ -1,25 +1,23 @@
-@ RusturfTunnel scripts (JP map g24 m4 @ 0x082135F0)
-
 RusturfTunnel_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, RusturfTunnel_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, RusturfTunnel_OnFrame
 	.byte 0
 
-RusturfTunnel_OnFrame:: @ 0x082135FB
+RusturfTunnel_OnFrame:
 	map_script_2 VAR_RUSTURF_TUNNEL_STATE, 4, RusturfTunnel_EventScript_ClearTunnelScene
 	map_script_2 VAR_RUSTURF_TUNNEL_STATE, 5, RusturfTunnel_EventScript_ClearTunnelScene
 	.2byte 0
 
-RusturfTunnel_OnTransition:: @ 0x0821360D
+RusturfTunnel_OnTransition:
 	call_if_eq VAR_RUSTURF_TUNNEL_STATE, 2, RusturfTunnel_EventScript_SetAquaGruntAndPeekoPos
 	end
 
-RusturfTunnel_EventScript_SetAquaGruntAndPeekoPos:: @ 0x08213619
+RusturfTunnel_EventScript_SetAquaGruntAndPeekoPos::
 	setobjectxyperm LOCALID_RUSTURF_TUNNEL_PEEKO, 13, 4
 	setobjectxyperm LOCALID_RUSTURF_TUNNEL_GRUNT, 13, 5
 	return
 
-RusturfTunnel_EventScript_Wanda:: @ 0x08213628
+RusturfTunnel_EventScript_Wanda::
 	lock
 	faceplayer
 	msgbox RusturfTunnel_Text_BoyfriendOnOtherSideOfRock, MSGBOX_DEFAULT
@@ -28,7 +26,7 @@ RusturfTunnel_EventScript_Wanda:: @ 0x08213628
 	release
 	end
 
-RusturfTunnel_EventScript_WandasBoyfriend:: @ 0x0821363F
+RusturfTunnel_EventScript_WandasBoyfriend::
 	lock
 	faceplayer
 	goto_if_set FLAG_TEMP_1, RusturfTunnel_EventScript_AlreadySpokenTo
@@ -39,14 +37,14 @@ RusturfTunnel_EventScript_WandasBoyfriend:: @ 0x0821363F
 	release
 	end
 
-RusturfTunnel_EventScript_AlreadySpokenTo:: @ 0x08213662
+RusturfTunnel_EventScript_AlreadySpokenTo::
 	msgbox RusturfTunnel_Text_ToGetToVerdanturf, MSGBOX_DEFAULT
 	closemessage
 	applywaitmovement VAR_LAST_TALKED, Common_Movement_FaceOriginalDirection
 	release
 	end
 
-RusturfTunnel_EventScript_ClearTunnelScene:: @ 0x08213677
+RusturfTunnel_EventScript_ClearTunnelScene::
 	lockall
 	call_if_eq VAR_TEMP_1, 1, RusturfTunnel_EventScript_FaceWandasBoyfriend1
 	call_if_eq VAR_TEMP_1, 2, RusturfTunnel_EventScript_FaceWandasBoyfriend2
@@ -71,57 +69,57 @@ RusturfTunnel_EventScript_ClearTunnelScene:: @ 0x08213677
 	releaseall
 	end
 
-RusturfTunnel_EventScript_BoyfriendApproachWanda1:: @ 0x08213726
+RusturfTunnel_EventScript_BoyfriendApproachWanda1::
 	applymovement LOCALID_PLAYER, RusturfTunnel_Movement_PlayerWatchBoyfriend1
 	applymovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, RusturfTunnel_Movement_BoyfriendApproachWanda1
 	waitmovement 0
 	return
 
-RusturfTunnel_EventScript_BoyfriendApproachWanda2:: @ 0x08213738
+RusturfTunnel_EventScript_BoyfriendApproachWanda2::
 	applymovement LOCALID_PLAYER, RusturfTunnel_Movement_PlayerWatchBoyfriend
 	applymovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, RusturfTunnel_Movement_BoyfriendApproachWanda
 	waitmovement 0
 	applywaitmovement LOCALID_RUSTURF_TUNNEL_WANDA, Common_Movement_WalkInPlaceFasterDown
 	return
 
-RusturfTunnel_EventScript_BoyfriendApproachWanda3:: @ 0x08213754
+RusturfTunnel_EventScript_BoyfriendApproachWanda3::
 	applymovement LOCALID_PLAYER, RusturfTunnel_Movement_PlayerWatchBoyfriend
 	applymovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, RusturfTunnel_Movement_BoyfriendApproachWanda
 	waitmovement 0
 	applywaitmovement LOCALID_RUSTURF_TUNNEL_WANDA, Common_Movement_WalkInPlaceFasterDown
 	return
 
-RusturfTunnel_EventScript_FaceWandasBoyfriend1:: @ 0x08213770
+RusturfTunnel_EventScript_FaceWandasBoyfriend1::
 	applywaitmovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, Common_Movement_WalkInPlaceFasterUp
 	applywaitmovement LOCALID_PLAYER, Common_Movement_WalkInPlaceFasterDown
 	return
 
-RusturfTunnel_EventScript_FaceWandasBoyfriend2:: @ 0x08213785
+RusturfTunnel_EventScript_FaceWandasBoyfriend2::
 	applywaitmovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, RusturfTunnel_Movement_BoyfriendFaceRight
 	return
 
-RusturfTunnel_EventScript_FaceWandasBoyfriend3:: @ 0x08213790
+RusturfTunnel_EventScript_FaceWandasBoyfriend3::
 	return
 
-RusturfTunnel_EventScript_WandasBoyfriendApproachPlayer:: @ 0x08213791
+RusturfTunnel_EventScript_WandasBoyfriendApproachPlayer::
 	closemessage
 	applywaitmovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, RusturfTunnel_Movement_WandasBoyfriendApproachPlayer
 	return
 
-RusturfTunnel_EventScript_WandaAndBoyfriendExit1:: @ 0x0821379D
+RusturfTunnel_EventScript_WandaAndBoyfriendExit1::
 	applymovement LOCALID_RUSTURF_TUNNEL_WANDA, RusturfTunnel_Movement_WandaExit1
 	applymovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, RusturfTunnel_Movement_WandasBoyfriendExit1
 	waitmovement 0
 	return
 
-RusturfTunnel_EventScript_WandaAndBoyfriendExit:: @ 0x082137AF
+RusturfTunnel_EventScript_WandaAndBoyfriendExit::
 	applymovement LOCALID_PLAYER, RusturfTunnel_Movement_PlayerWatchWandaExit
 	applymovement LOCALID_RUSTURF_TUNNEL_WANDA, RusturfTunnel_Movement_WandaExit
 	applymovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, RusturfTunnel_Movement_WandasBoyfriendExit
 	waitmovement 0
 	return
 
-RusturfTunnel_EventScript_WandasBoyfriendNotice:: @ 0x082137C8
+RusturfTunnel_EventScript_WandasBoyfriendNotice::
 	playse SE_PIN
 	applywaitmovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, Common_Movement_ExclamationMark
 	applywaitmovement LOCALID_RUSTURF_TUNNEL_WANDAS_BF, Common_Movement_Delay48
@@ -245,19 +243,19 @@ RusturfTunnel_Movement_BoyfriendApproachWanda:
 	walk_in_place_faster_up
 	step_end
 
-RusturfTunnel_EventScript_TunnelBlockagePos1:: @ 0x0821383A
+RusturfTunnel_EventScript_TunnelBlockagePos1::
 	setvar VAR_TEMP_1, 1
 	end
 
-RusturfTunnel_EventScript_TunnelBlockagePos2:: @ 0x08213840
+RusturfTunnel_EventScript_TunnelBlockagePos2::
 	setvar VAR_TEMP_1, 2
 	end
 
-RusturfTunnel_EventScript_TunnelBlockagePos3:: @ 0x08213846
+RusturfTunnel_EventScript_TunnelBlockagePos3::
 	setvar VAR_TEMP_1, 3
 	end
 
-RusturfTunnel_EventScript_AquaGruntBackUp:: @ 0x0821384C
+RusturfTunnel_EventScript_AquaGruntBackUp::
 	lockall
 	msgbox RusturfTunnel_Text_ComeAndGetSome, MSGBOX_DEFAULT
 	closemessage
@@ -276,7 +274,7 @@ RusturfTunnel_Movement_GruntAndPeekoBackUp:
 	unlock_facing_direction
 	step_end
 
-RusturfTunnel_EventScript_Peeko:: @ 0x08213878
+RusturfTunnel_EventScript_Peeko::
 	lock
 	faceplayer
 	waitse
@@ -286,7 +284,7 @@ RusturfTunnel_EventScript_Peeko:: @ 0x08213878
 	release
 	end
 
-RusturfTunnel_EventScript_Grunt:: @ 0x0821388B
+RusturfTunnel_EventScript_Grunt::
 	lock
 	faceplayer
 	playbgm MUS_ENCOUNTER_AQUA, FALSE
@@ -401,19 +399,19 @@ RusturfTunnel_Movement_PeekoExit:
 	walk_left
 	step_end
 
-RusturfTunnel_EventScript_Mike:: @ 0x0821397A
+RusturfTunnel_EventScript_Mike::
 	trainerbattle_single TRAINER_MIKE_2, RusturfTunnel_Text_MikeIntro, RusturfTunnel_Text_MikeDefeat
 	msgbox RusturfTunnel_Text_MikePostBattle, MSGBOX_AUTOCLOSE
 	end
 
-RusturfTunnel_Text_ComeAndGetSome: @ 0x08213991
+RusturfTunnel_Text_ComeAndGetSome:
 	.string "くるのか？\n"
 	.string "くるなら　こいよ！$"
 
-RusturfTunnel_Text_Peeko: @ 0x082139A1
+RusturfTunnel_Text_Peeko:
 	.string "ピーコちゃん“ピ　ピひょー！$"
 
-RusturfTunnel_Text_GruntIntro: @ 0x082139B0
+RusturfTunnel_Text_GruntIntro:
 	.string "えーい　くっそー！\p"
 	.string "うばった　ポケモンは\n"
 	.string "なんの　やくにも　たたないし\p"
@@ -422,11 +420,11 @@ RusturfTunnel_Text_GruntIntro: @ 0x082139B0
 	.string "やい！　おまえ！\n"
 	.string "おれと　しょうぶ　するんだな！？$"
 
-RusturfTunnel_Text_GruntDefeat: @ 0x08213A18
+RusturfTunnel_Text_GruntDefeat:
 	.string "む　むぐぐー！\n"
 	.string "おれの　あくじも　いきどまりかっ！$"
 
-RusturfTunnel_Text_GruntTakePackage: @ 0x08213A32
+RusturfTunnel_Text_GruntTakePackage:
 	.string "おかしいなあ⋯⋯\p"
 	.string "リーダーの　はなしでは　なにかの　にもつを\n"
 	.string "デボンから　ぬすんでくる　っていう\l"
@@ -434,10 +432,10 @@ RusturfTunnel_Text_GruntTakePackage: @ 0x08213A32
 	.string "ちぇっ！\n"
 	.string "こんなもん　かえして　やらあ！$"
 
-RusturfTunnel_Text_PeekoGladToSeeYouSafe: @ 0x08213A8C
+RusturfTunnel_Text_PeekoGladToSeeYouSafe:
 	.string "ピーコちゃん！　ぶじで　よかった！$"
 
-RusturfTunnel_Text_ThankYouLetsGoHomePeeko: @ 0x08213A9E
+RusturfTunnel_Text_ThankYouLetsGoHomePeeko:
 	.string "あんたは　ピーコちゃんの\n"
 	.string "いのちの　おんじん　じゃよ！\p"
 	.string "わしは　ハギと　いうのじゃが\n"
@@ -454,7 +452,7 @@ RusturfTunnel_Text_ThankYouLetsGoHomePeeko: @ 0x08213A9E
 	.string "わしらの　おうちに　かえろうな！\p"
 	.string "ピーコちゃん“ピひょーっ！！$"
 
-RusturfTunnel_Text_WhyCantTheyKeepDigging: @ 0x08213B76
+RusturfTunnel_Text_WhyCantTheyKeepDigging:
 	.string "⋯⋯\p"
 	.string "どうして　これいじょう　ほれない⋯⋯\n"
 	.string "この　いわが　かたすぎるのか？\p"
@@ -465,30 +463,30 @@ RusturfTunnel_Text_WhyCantTheyKeepDigging: @ 0x08213B76
 	.string "それなのに⋯⋯\n"
 	.string "おれは　どうすれば　いいんだ⋯⋯$"
 
-RusturfTunnel_Text_ToGetToVerdanturf: @ 0x08213C05
+RusturfTunnel_Text_ToGetToVerdanturf:
 	.string "カナズミから　シダケに　いこうと　すると\n"
 	.string "ムロから　カイナと　キンセツを　とおって\l"
 	.string "いかなきゃ　ならないんだ⋯⋯$"
 
-RusturfTunnel_Text_YouShatteredBoulderTakeHM: @ 0x08213C3E
+RusturfTunnel_Text_YouShatteredBoulderTakeHM:
 	.string "なんと！　きみが　この　いわを\n"
 	.string "くだいて　くれたんだね\p"
 	.string "かんしゃの　しるし　として\n"
 	.string "この　ひでんマシンを　うけとってくれ$"
 
-RusturfTunnel_Text_ExplainStrength: @ 0x08213C7B
+RusturfTunnel_Text_ExplainStrength:
 	.string "そいつには　かいりきが　はいっている\n"
 	.string "ちからもちの　ポケモンに　おぼえさせれば\l"
 	.string "おおきな　いわを　うごかせるよ$"
 
-RusturfTunnel_Text_WandaReunion: @ 0x08213CB3
+RusturfTunnel_Text_WandaReunion:
 	.string "ミチルさん！\n"
 	.string "これから　いつでも　あえます！\p"
 	.string "ミチル“よかった⋯⋯　です\p"
 	.string "さあ　わたしの　いえで\n"
 	.string "ゆっくり　やすんで　ください$"
 
-RusturfTunnel_Text_BoyfriendOnOtherSideOfRock: @ 0x08213CF3
+RusturfTunnel_Text_BoyfriendOnOtherSideOfRock:
 	.string "この　いわの　むこうに⋯⋯\n"
 	.string "わたしの　かれが　いるの\p"
 	.string "かれ⋯⋯　わたしに　あうため　だけに\n"
@@ -496,16 +494,16 @@ RusturfTunnel_Text_BoyfriendOnOtherSideOfRock: @ 0x08213CF3
 	.string "みんなの　ために\n"
 	.string "てを　きずつけながらも　がんばってるの$"
 
-RusturfTunnel_Text_MikeIntro: @ 0x08213D51
+RusturfTunnel_Text_MikeIntro:
 	.string "おとこが　やまに　いるから　やまおとこ！\p"
 	.string "なのに　ポケモンが　やまに　いても\n"
 	.string "やまポケモンと　いわないのは　なぜだ？$"
 
-RusturfTunnel_Text_MikeDefeat: @ 0x08213D8C
+RusturfTunnel_Text_MikeDefeat:
 	.string "ポケモン⋯⋯\n"
 	.string "ちから　つきた⋯⋯$"
 
-RusturfTunnel_Text_MikePostBattle: @ 0x08213D9D
+RusturfTunnel_Text_MikePostBattle:
 	.string "ここって　ポケモンを　まもるため\n"
 	.string "かいはつ　こうじを　やめたんだろ？\l"
 	.string "それって　いい　はなし　だよな$"
