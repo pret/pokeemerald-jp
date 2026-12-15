@@ -1,5 +1,3 @@
-@ Route119 scripts (JP map g0 m34 @ 0x081ECCE5)
-
 Route119_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, Route119_OnResume
 	map_script MAP_SCRIPT_ON_TRANSITION, Route119_OnTransition
@@ -469,7 +467,7 @@ Route119_EventScript_ScottWonAtFortreeGymCall::
 	releaseall
 	end
 
-Route119_Text_MayIntro: @ 0x081ED2BE
+Route119_Text_MayIntro:
 	.string "ハルカ“{PLAYER}{KUN}！\n"
 	.string "どこに　いたのよ？　さがしたわ！\p"
 	.string "どれくらい　つよく　なったのか\n"
@@ -477,18 +475,18 @@ Route119_Text_MayIntro: @ 0x081ED2BE
 	.string "ポケモンの　じゅんびは⋯⋯\n"
 	.string "いいに　きまってるよね！　それっ！$"
 
-Route119_Text_MayDefeat: @ 0x081ED318
+Route119_Text_MayDefeat:
 	.string "あっちゃー！\n"
 	.string "{PLAYER}{KUN}　つよい　じゃない！\p"
 	.string "ポケモン　そだってなくて\n"
 	.string "こまってるかも　って　しんぱい　してたのに$"
 
-Route119_Text_MayPresentForYou: @ 0x081ED351
+Route119_Text_MayPresentForYou:
 	.string "ハルカ“ぜんぜん　だいじょうぶ！\n"
 	.string "その　ちょうしで　がんばってね！\p"
 	.string "これは　あたし　からの　プレゼントよ！$"
 
-Route119_Text_MayExplainFly: @ 0x081ED387
+Route119_Text_MayExplainFly:
 	.string "ハルカ“そらをとぶを　つかえば\n"
 	.string "いちど　いった　まちなら　いっしゅんで\l"
 	.string "とんでいく　ことが　できるの！\p"
@@ -502,7 +500,7 @@ Route119_Text_MayExplainFly: @ 0x081ED387
 	.string "じゃあ\n"
 	.string "また　どこかで　あおうね！$"
 
-Route119_Text_BrendanIntro: @ 0x081ED441
+Route119_Text_BrendanIntro:
 	.string "ユウキ“{PLAYER}！\n"
 	.string "ここで　ポケモン　さがしてたのか？\p"
 	.string "どれくらい　つよく　なったか\n"
@@ -510,16 +508,16 @@ Route119_Text_BrendanIntro: @ 0x081ED441
 	.string "さあ！\n"
 	.string "しょうぶ　しょうぶ　だぜ！$"
 
-Route119_Text_BrendanDefeat: @ 0x081ED485
+Route119_Text_BrendanDefeat:
 	.string "ふうん⋯⋯\n"
 	.string "けっこう　つよく　なってるんだな$"
 
-Route119_Text_BrendanIllGiveYouThis: @ 0x081ED49C
+Route119_Text_BrendanIllGiveYouThis:
 	.string "ユウキ“それなら　どこで　ポケモン\n"
 	.string "さがしても　だいじょうぶ　だな\p"
 	.string "これ　やるから　つかってみろよ！$"
 
-Route119_Text_BrendanExplainFly: @ 0x081ED4CF
+Route119_Text_BrendanExplainFly:
 	.string "ユウキ“そらをとぶを　つかえば\n"
 	.string "いちど　いった　まちなら\l"
 	.string "いっしゅんで　とんでいける\p"
@@ -527,7 +525,7 @@ Route119_Text_BrendanExplainFly: @ 0x081ED4CF
 	.string "ジムバッジが　ひつよう　だけど⋯⋯\p"
 	.string "じゃ　オレ　さきにいくよ$"
 
-Route119_Text_ScottWayToGoBeSeeingYou: @ 0x081ED524
+Route119_Text_ScottWayToGoBeSeeingYou:
 	.string "エニシダ“うふふ！\n"
 	.string "やるねえ　{PLAYER}{KUN}⋯⋯！\p"
 	.string "いま　じてんしゃに　のった　トレーナーと\n"
@@ -542,7 +540,7 @@ Route119_Text_ScottWayToGoBeSeeingYou: @ 0x081ED524
 	.string "ジムせんも　きたい　してるよ！\n"
 	.string "じゃ　また　あおうね！$"
 
-Route119_Text_ScottYouWonAtFortreeGym: @ 0x081ED5EB
+Route119_Text_ScottYouWonAtFortreeGym:
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯　ピッ！\p"
 	.string "エニシダ“やあどうも\n"
@@ -558,17 +556,17 @@ Route119_Text_ScottYouWonAtFortreeGym: @ 0x081ED5EB
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯　ツー$"
 
-Route119_Text_StayAwayFromWeatherInstitute: @ 0x081ED6B1
+Route119_Text_StayAwayFromWeatherInstitute:
 	.string "オレたち　ここで　みはりを　しているのさ\p"
 	.string "おい　おまえ！　あぶないから\n"
 	.string "てんき　けんきゅうじょ　には　ちかづくなよ$"
 
-Route119_Text_DontGoNearWeatherInstitute: @ 0x081ED6EB
+Route119_Text_DontGoNearWeatherInstitute:
 	.string "みはりって　いがいと　ヒマだなあ⋯⋯\p"
 	.string "おい　おまえ！　おねがいだから\n"
 	.string "てんき　けんきゅうじょ　には　ちかづくなよ$"
 
-Route119_Text_ThoughtFlyByCatchingBirdMons: @ 0x081ED724
+Route119_Text_ThoughtFlyByCatchingBirdMons:
 	.string "とりポケモンを　たくさん　あつめて\n"
 	.string "それに　つかまれば\l"
 	.string "そらを　とべると　おもって　いたんだ\p"
@@ -576,25 +574,25 @@ Route119_Text_ThoughtFlyByCatchingBirdMons: @ 0x081ED724
 	.string "ひでんわざが　あるんだってね！？\p"
 	.string "もっと　はやく　しりたかったよ⋯⋯$"
 
-Route119_Text_TallGrassSnaresBikeTires: @ 0x081ED788
+Route119_Text_TallGrassSnaresBikeTires:
 	.string "まいったぜ⋯⋯\p"
 	.string "ながい　くさが　タイヤに　からまるから\n"
 	.string "じてんしゃに　のれないよ⋯⋯$"
 
-Route119_Text_CanYourMonMakeSecretBase: @ 0x081ED7B3
+Route119_Text_CanYourMonMakeSecretBase:
 	.string "きみの　ポケモン\n"
 	.string "ひみつのちから　つかって\l"
 	.string "おおきな　くさの　かたまりに\l"
 	.string "ひみつきちを　つくれるかい？$"
 
-Route119_Text_RouteSignFortree: @ 0x081ED7E7
+Route119_Text_RouteSignFortree:
 	.string "ここは　119ばん　どうろ\n"
 	.string "{RIGHT_ARROW}　ヒワマキシティ$"
 
-Route119_Text_WeatherInstitute: @ 0x081ED801
+Route119_Text_WeatherInstitute:
 	.string "‘てんき　けんきゅうじょ’$"
 
-Route119_Text_TrainerTipsDecoration: @ 0x081ED80F
+Route119_Text_TrainerTipsDecoration:
 	.string "おとくな　けいじばん！！\p"
 	.string "ひみつきち　には　グッズを\n"
 	.string "16こ　まで　おけます！\p"

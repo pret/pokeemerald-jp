@@ -1,5 +1,3 @@
-@ Route106 scripts (JP map g0 m21 @ 0x081E83CA)
-
 Route106_MapScripts::
 	.byte 0
 
@@ -43,7 +41,7 @@ Route106_EventScript_Ned::
 	msgbox Route106_Text_NedPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route106_Text_TrainerTips: @ 0x081E847B
+Route106_Text_TrainerTips:
 	.string "おとくな　けいじばん！！\p"
 	.string "ポケモンを　うまく　つりあげる　コツは\n"
 	.string "ビックリ　したら　Aボタン！$"

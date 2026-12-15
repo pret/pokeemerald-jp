@@ -1,5 +1,3 @@
-@ Route126 scripts (JP map g0 m41 @ 0x081EEAFA)
-
 Route126_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route126_OnTransition
 	.byte 0

@@ -1,5 +1,3 @@
-@ Route127 scripts (JP map g0 m42 @ 0x081EEC0D)
-
 Route127_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route127_OnTransition
 	map_script MAP_SCRIPT_ON_LOAD, Route127_OnLoad

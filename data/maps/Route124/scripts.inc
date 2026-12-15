@@ -1,5 +1,3 @@
-@ Route124 scripts (JP map g0 m39 @ 0x081EE79F)
-
 Route124_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route124_OnTransition
 	.byte 0
@@ -101,5 +99,5 @@ Route124_EventScript_Isabella::
 	msgbox Route124_Text_IsabellaPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route124_Text_HuntersHouse: @ 0x081EE96C
+Route124_Text_HuntersHouse:
 	.string "‘トレジャーハンターの　こや’$"

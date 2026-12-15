@@ -1,5 +1,3 @@
-@ Route107 scripts (JP map g0 m22 @ 0x081E84AB)
-
 Route107_MapScripts::
 	.byte 0
 

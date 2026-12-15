@@ -1,12 +1,10 @@
-@ Route116 scripts (JP map g0 m31 @ 0x081EBAB5)
-
 Route116_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route116_OnTransition
 	map_script MAP_SCRIPT_ON_LOAD, Route116_OnLoad
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, Route116_OnFrame
 	.byte 0
 
-Route116_OnTransition::
+Route116_OnTransition:
 	call_if_set FLAG_RECOVERED_DEVON_GOODS, Route116_EventScript_SetWandasBoyfriendPos
 	call_if_eq VAR_SHOULD_END_ABNORMAL_WEATHER, 1, AbnormalWeather_EventScript_HideMapNamePopup
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_116_NORTH, AbnormalWeather_StartGroudonWeather
@@ -17,12 +15,12 @@ Route116_EventScript_SetWandasBoyfriendPos::
 	setobjectxyperm LOCALID_ROUTE116_WANDAS_BF, 38, 10
 	return
 
-Route116_OnLoad::
+Route116_OnLoad:
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_116_NORTH, AbnormalWeather_EventScript_PlaceTilesRoute116North
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_116_SOUTH, AbnormalWeather_EventScript_PlaceTilesRoute116South
 	end
 
-Route116_OnFrame::
+Route116_OnFrame:
 	map_script_2 VAR_SHOULD_END_ABNORMAL_WEATHER, 1, AbnormalWeather_EventScript_EndEventAndCleanup_1
 	.2byte 0
 
@@ -346,7 +344,7 @@ Route116_EventScript_Johnson::
 	msgbox Route116_Text_JohnsonPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route116_Text_ScoundrelMadeOffWithPeeko: @ 0x081EBF46
+Route116_Text_ScoundrelMadeOffWithPeeko:
 	.string "あああ　なんという　ことだ！\p"
 	.string "ピーコちゃんと　さんぽを　していたら\n"
 	.string "いきなり　おかしな　やつが　やってきて\p"
@@ -354,11 +352,11 @@ Route116_Text_ScoundrelMadeOffWithPeeko: @ 0x081EBF46
 	.string "うばわれて　しまったのじゃ！\p"
 	.string "うおー！　ピーコちゃーん！$"
 
-Route116_Text_WantToDigTunnel: @ 0x081EBFAA
+Route116_Text_WantToDigTunnel:
 	.string "ぬぉー！！\p"
 	.string "トンネル　ほりてー！！$"
 
-Route116_Text_DiggingTunnelWhenGoonOrderedMeOut: @ 0x081EBFBC
+Route116_Text_DiggingTunnelWhenGoonOrderedMeOut:
 	.string "ぬぉー！！\n"
 	.string "なんて　ことだ！？\p"
 	.string "どうぐも　なにも　つかわずに\n"
@@ -372,12 +370,12 @@ Route116_Text_DiggingTunnelWhenGoonOrderedMeOut: @ 0x081EBFBC
 	.string "へんに　さわぎを　おこされると\n"
 	.string "ポケモンが　おびえないか　しんぱいだ！$"
 
-Route116_Text_GoonHightailedItOutOfTunnel: @ 0x081EC06B
+Route116_Text_GoonHightailedItOutOfTunnel:
 	.string "ぬぉー！！\p"
 	.string "へんな　おとこが　とびだしていった！\n"
 	.string "これで　トンネルを　ほれるよ！$"
 
-Route116_Text_ThankYouTokenOfAppreciation: @ 0x081EC094
+Route116_Text_ThankYouTokenOfAppreciation:
 	.string "ああっ！\n"
 	.string "きみは！！\p"
 	.string "トウカのもりで　たすけてくれた　だけでなく\n"
@@ -397,67 +395,67 @@ Route116_Text_ThankYouTokenOfAppreciation: @ 0x081EC094
 	.string "かんしゃの　きもちとして\n"
 	.string "トレーナーさんにも　プレゼント　なのよね！$"
 
-Route116_Text_NewBallAvailableAtMart: @ 0x081EC1A8
+Route116_Text_NewBallAvailableAtMart:
 	.string "あたらしい　モンスターボールは\n"
 	.string "カナズミの　フレンドリィ　ショップで\l"
 	.string "うってますからね！\p"
 	.string "ぜひ　つかって　みてください！\n"
 	.string "ではでは⋯⋯$"
 
-Route116_Text_BagIsJamPacked: @ 0x081EC1EC
+Route116_Text_BagIsJamPacked:
 	.string "どうぐ　いっぱいで\n"
 	.string "リピートボール　あげられないね$"
 
-Route116_Text_TokenOfAppreciation: @ 0x081EC206
+Route116_Text_TokenOfAppreciation:
 	.string "にもつを　とどけてくれた　ことへの\n"
 	.string "かんしゃの　きもちとして\l"
 	.string "トレーナーさん　にも　あたらしい\l"
 	.string "モンスターボールを　プレゼント　なのよね！$"
 
-Route116_Text_CanYouHelpMeFindGlasses: @ 0x081EC24C
+Route116_Text_CanYouHelpMeFindGlasses:
 	.string "メガネを　おとしたんだ⋯⋯\n"
 	.string "きみも　さがすの　てつだってよ$"
 
-Route116_Text_MayISeeThoseGlasses: @ 0x081EC26A
+Route116_Text_MayISeeThoseGlasses:
 	.string "その　メガネ⋯⋯？\n"
 	.string "ちょっと　みせてよ！$"
 
-Route116_Text_NotWhatImLookingForMaybeTheyArentHere: @ 0x081EC27F
+Route116_Text_NotWhatImLookingForMaybeTheyArentHere:
 	.string "うーむ⋯⋯\n"
 	.string "これは　くろいメガネ　だね\l"
 	.string "ぼくが　さがしているのと　ちがうなあ⋯⋯\p"
 	.string "ここには　ぼくの　メガネ　ないのかなあ$"
 
-Route116_Text_CantFindGlassesNotHere: @ 0x081EC2BC
+Route116_Text_CantFindGlassesNotHere:
 	.string "うーむ⋯⋯\n"
 	.string "どうにも　メガネが　みつからないんだ\l"
 	.string "ここには　ぼくの　メガネ　ないのかなあ$"
 
-Route116_Text_NotWhatImLookingFor: @ 0x081EC2E9
+Route116_Text_NotWhatImLookingFor:
 	.string "うーむ⋯⋯\n"
 	.string "これは　くろいメガネ　だね\l"
 	.string "ぼくが　さがしているのと　ちがうなあ⋯⋯$"
 
-Route116_Text_RouteSignRustboro: @ 0x081EC312
+Route116_Text_RouteSignRustboro:
 	.string "ここは　116ばん　どうろ\n"
 	.string "{LEFT_ARROW}　カナズミシティ$"
 
-Route116_Text_RusturfTunnelSign: @ 0x081EC32C
+Route116_Text_RusturfTunnelSign:
 	.string "カナズミと　シダケを　むすぶ\n"
 	.string "‘カナシダ　トンネル’\p"
 	.string "かいつう　こうじは　ちゅうしに　なりました$"
 
-Route116_Text_TunnelersRestHouse: @ 0x081EC35D
+Route116_Text_TunnelersRestHouse:
 	.string "トンネルこうじ　さぎょういん　つめしょ$"
 
-Route116_Text_TrainerTipsBToStopEvolution: @ 0x081EC371
+Route116_Text_TrainerTipsBToStopEvolution:
 	.string "おとくな　けいじばん！\p"
 	.string "ポケモンが　しんか　しそうなとき\n"
 	.string "Bボタンを　おすと\l"
 	.string "びっくりして　しんかを　やめます！\p"
 	.string "これを　しんかキャンセルと　いいます$"
 
-Route116_Text_TrainerTipsBagHasPockets: @ 0x081EC3BD
+Route116_Text_TrainerTipsBagHasPockets:
 	.string "おとくな　けいじばん！！\p"
 	.string "バッグには　いくつかの　ポケットが　あり\n"
 	.string "いれる　どうぐの　しゅるい　によって\l"

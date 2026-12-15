@@ -1,5 +1,3 @@
-@ Route134 scripts (JP map g0 m49 @ 0x081EF674)
-
 Route134_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, Route134_OnResume
 	.byte 0

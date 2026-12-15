@@ -1,5 +1,3 @@
-@ Route121 scripts (JP map g0 m36 @ 0x081EE0D9)
-
 Route121_MapScripts::
 	.byte 0
 
@@ -169,20 +167,20 @@ Route121_EventScript_RematchCristin::
 	msgbox Route121_Text_CristinPostRematch, MSGBOX_AUTOCLOSE
 	end
 
-Route121_Text_OkayMoveOutToMtPyre: @ 0x081EE337
+Route121_Text_OkayMoveOutToMtPyre:
 	.string "よし！\n"
 	.string "おれたちも　おくりびやまに　むかうぞ！$"
 
-Route121_Text_AheadLoomsMtPyre: @ 0x081EE34F
+Route121_Text_AheadLoomsMtPyre:
 	.string "このさきに　あるのは　おくりびやま⋯⋯\p"
 	.string "じゅみょうを　おえた　ポケモンたちの\n"
 	.string "たましいが　まつられる　ところ⋯⋯$"
 
-Route121_Text_MtPyrePierSign: @ 0x081EE388
+Route121_Text_MtPyrePierSign:
 	.string "おくりびやま　さんばし\p"
 	.string "⋯⋯ながい　あいだ　つかわれて　いないのか\n"
 	.string "もじが　きえそうに　なっている$"
 
-Route121_Text_SafariZoneSign: @ 0x081EE3BA
+Route121_Text_SafariZoneSign:
 	.string "めずらしい　ポケモン　たくさん！\n"
 	.string "‘サファリゾーン’$"

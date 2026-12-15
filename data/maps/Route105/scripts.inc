@@ -1,5 +1,3 @@
-@ Route105 scripts (JP map g0 m20 @ 0x081E819E)
-
 Route105_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, Route105_OnLoad
 	map_script MAP_SCRIPT_ON_TRANSITION, Route105_OnTransition
@@ -78,7 +76,7 @@ Route105_EventScript_AndresRematch::
 	msgbox Route105_Text_AndresRematchPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route104_Text_DadPokenavCall: @ 0x081E82F9
+Route104_Text_DadPokenavCall:
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯　ピッ！\p"
 	.string "パパ“おお　{PLAYER}か！\p"
@@ -93,6 +91,6 @@ Route104_Text_DadPokenavCall: @ 0x081E82F9
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
 	.string "⋯⋯　⋯⋯　⋯⋯　ツー$"
 
-Route104_Text_RegisteredDadInPokenav: @ 0x081E83B3
+Route104_Text_RegisteredDadInPokenav:
 	.string "パパ　センリを\n"
 	.string "ポケナビに　とうろく　した！$"

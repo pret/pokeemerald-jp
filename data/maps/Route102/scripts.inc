@@ -1,5 +1,3 @@
-@ Route102 scripts (JP map g0 m17 @ 0x081E6824)
-
 Route102_MapScripts::
 	.byte 0
 
@@ -75,7 +73,7 @@ Route102_EventScript_Allen::
 	msgbox Route102_Text_AllenPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route102_Text_WatchMeCatchPokemon: @ 0x081E693C
+Route102_Text_WatchMeCatchPokemon:
 	.string "ミツル“{PLAYER}さん⋯⋯\n"
 	.string "ポケモンって　こういう　くさむらに\l"
 	.string "いたり　するんでしょ⋯⋯？\p"
@@ -83,28 +81,28 @@ Route102_Text_WatchMeCatchPokemon: @ 0x081E693C
 	.string "そこで　みてて　くださいね⋯⋯\p"
 	.string "⋯⋯うわっ！！$"
 
-Route102_Text_WallyIDidIt: @ 0x081E6992
+Route102_Text_WallyIDidIt:
 	.string "ミツル“やった⋯⋯　ぼくの⋯⋯\n"
 	.string "ぼくの　ポケモンだ⋯⋯！！$"
 
-Route102_Text_LetsGoBack: @ 0x081E69B0
+Route102_Text_LetsGoBack:
 	.string "{PLAYER}さん　ありがとう！\n"
 	.string "ジムに　もどろうよ！$"
 
-Route102_Text_ImNotVeryTall: @ 0x081E69C7
+Route102_Text_ImNotVeryTall:
 	.string "ぼく⋯⋯　せが　ひくいから\n"
 	.string "くさむらを　あるくと　もぐっちゃうんだ\p"
 	.string "ハッパが　はなの　あなに　はいって\n"
 	.string "ふぁ　ふぁ　ふぁ　ふぁ⋯⋯\p"
 	.string "ぶわっくしょーん！$"
 
-Route102_Text_CatchWholeBunchOfPokemon: @ 0x081E6A13
+Route102_Text_CatchWholeBunchOfPokemon:
 	.string "ポケモン　たくさん　つかまえよーっと！$"
 
-Route102_Text_RouteSignOldale: @ 0x081E6A27
+Route102_Text_RouteSignOldale:
 	.string "ここは　102ばん　どうろ\n"
 	.string "{RIGHT_ARROW}　コトキタウン$"
 
-Route102_Text_RouteSignPetalburg: @ 0x081E6A40
+Route102_Text_RouteSignPetalburg:
 	.string "ここは　102ばん　どうろ\n"
 	.string "{LEFT_ARROW}　トウカシティ$"

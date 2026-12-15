@@ -1,5 +1,3 @@
-@ Route111 scripts (JP map g0 m26 @ 0x081EA14D)
-
 Route111_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, Route111_OnLoad
 	map_script MAP_SCRIPT_ON_TRANSITION, Route111_OnTransition
@@ -7,17 +5,17 @@ Route111_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, Route111_OnFrame
 	.byte 0
 
-Route111_OnLoad:: @ 0x081EA162
+Route111_OnLoad:
 	call_if_unset FLAG_REGI_DOORS_OPENED, Route111_EventScript_CloseDesertRuins
 	call_if_eq VAR_MIRAGE_TOWER_STATE, 1, Route111_EventScript_ShowTemporaryMirageTower
 	end
 
-Route111_EventScript_CloseDesertRuins:: @ 0x081EA177
+Route111_EventScript_CloseDesertRuins::
 	setmetatile 29, 86, METATILE_General_RockWall_RockBase, TRUE
 	setmetatile 29, 87, METATILE_General_RockWall_SandBase, TRUE
 	return
 
-Route111_EventScript_ShowTemporaryMirageTower:: @ 0x081EA18A
+Route111_EventScript_ShowTemporaryMirageTower::
 	setmetatile 18, 53, METATILE_Mauville_MirageTower_Tile0, FALSE
 	setmetatile 19, 53, METATILE_Mauville_MirageTower_Tile1, FALSE
 	setmetatile 20, 53, METATILE_Mauville_MirageTower_Tile2, FALSE
@@ -38,7 +36,7 @@ Route111_EventScript_ShowTemporaryMirageTower:: @ 0x081EA18A
 	setmetatile 20, 58, METATILE_Mauville_MirageTower_Tile11, FALSE
 	return
 
-Route111_OnTransition:: @ 0x081EA22D
+Route111_OnTransition:
 	setvar VAR_TRAINER_HILL_IS_ACTIVE, 0
 	special SetMirageTowerVisibility
 	call_if_unset FLAG_MIRAGE_TOWER_VISIBLE, Route111_EventScript_SetLayoutNoMirageTower
@@ -49,21 +47,21 @@ Route111_OnTransition:: @ 0x081EA22D
 	goto_if_not_defeated TRAINER_VICKY, Route111_EventScript_SetWinstratesNotDefeated
 	end
 
-Route111_EventScript_SetFallingPlayerGfx:: @ 0x081EA268
+Route111_EventScript_SetFallingPlayerGfx::
 	checkplayergender
 	goto_if_eq VAR_RESULT, MALE, Route111_EventScript_SetFallingPlayerGfxMale
 	goto_if_eq VAR_RESULT, FEMALE, Route111_EventScript_SetFallingPlayerGfxFemale
 	return
 
-Route111_EventScript_SetFallingPlayerGfxMale:: @ 0x081EA280
+Route111_EventScript_SetFallingPlayerGfxMale::
 	setvar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL
 	return
 
-Route111_EventScript_SetFallingPlayerGfxFemale:: @ 0x081EA286
+Route111_EventScript_SetFallingPlayerGfxFemale::
 	setvar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_RIVAL_MAY_NORMAL
 	return
 
-Route111_EventScript_CheckSetSandstorm:: @ 0x081EA28C
+Route111_EventScript_CheckSetSandstorm::
 	getplayerxy VAR_TEMP_0, VAR_TEMP_1
 	goto_if_lt VAR_TEMP_1, 34, Route111_EventScript_EndCheckSetSandstorm
 	goto_if_gt VAR_TEMP_1, 107, Route111_EventScript_EndCheckSetSandstorm
@@ -71,13 +69,13 @@ Route111_EventScript_CheckSetSandstorm:: @ 0x081EA28C
 	goto_if_gt VAR_TEMP_0, 2000, Route111_EventScript_EndCheckSetSandstorm
 	goto_if_lt VAR_TEMP_0, 8, Route111_EventScript_EndCheckSetSandstorm
 
-Route111_EventScript_SetSandstorm:: @ 0x081EA2C8
+Route111_EventScript_SetSandstorm::
 	setweather WEATHER_SANDSTORM
 
-Route111_EventScript_EndCheckSetSandstorm:: @ 0x081EA2CB
+Route111_EventScript_EndCheckSetSandstorm::
 	return
 
-Route111_EventScript_SetWinstratesNotDefeated:: @ 0x081EA2CC
+Route111_EventScript_SetWinstratesNotDefeated::
 	clearflag FLAG_HIDE_ROUTE_111_VICTOR_WINSTRATE
 	setflag FLAG_HIDE_ROUTE_111_VICTORIA_WINSTRATE
 	setflag FLAG_HIDE_ROUTE_111_VIVI_WINSTRATE
@@ -87,27 +85,27 @@ Route111_EventScript_SetWinstratesNotDefeated:: @ 0x081EA2CC
 	cleartrainerflag TRAINER_VIVI
 	end
 
-Route111_EventScript_SetLayoutNoMirageTower:: @ 0x081EA2E2
+Route111_EventScript_SetLayoutNoMirageTower::
 	setmaplayoutindex LAYOUT_ROUTE111_NO_MIRAGE_TOWER
 	return
 
-Route111_EventScript_SetMirageTowerGone:: @ 0x081EA2E6
+Route111_EventScript_SetMirageTowerGone::
 	setvar VAR_MIRAGE_TOWER_STATE, 3
 	return
 
-Route111_OnWarp:: @ 0x081EA2EC
+Route111_OnWarp:
 	map_script_2 VAR_MIRAGE_TOWER_STATE, 1, Route111_EventScript_HidePlayerForMirageTower
 	.2byte 0
 
-Route111_EventScript_HidePlayerForMirageTower:: @ 0x081EA2F6
+Route111_EventScript_HidePlayerForMirageTower::
 	hideobjectat LOCALID_PLAYER, MAP_LITTLEROOT_TOWN
 	end
 
-Route111_OnFrame:: @ 0x081EA2FC
+Route111_OnFrame:
 	map_script_2 VAR_MIRAGE_TOWER_STATE, 1, Route111_EventScript_MirageTowerDisappear
 	.2byte 0
 
-Route111_EventScript_MirageTowerDisappear:: @ 0x081EA306
+Route111_EventScript_MirageTowerDisappear::
 	lockall
 	special StartMirageTowerShake
 	delay 24
@@ -128,12 +126,12 @@ Route111_EventScript_MirageTowerDisappear:: @ 0x081EA306
 	releaseall
 	end
 
-Route111_EventScript_RootFossilDisappeared:: @ 0x081EA34D
+Route111_EventScript_RootFossilDisappeared::
 	msgbox Route111_Text_RootFossilDisappeared, MSGBOX_DEFAULT
 	releaseall
 	end
 
-Route111_Movement_PlayerFall:
+Route111_Movement_PlayerFall::
 	lock_anim
 	walk_fast_down
 	walk_fast_down
@@ -143,7 +141,7 @@ Route111_Movement_PlayerFall:
 	walk_fast_down
 	step_end
 
-Route111_EventScript_Girl:: @ 0x081EA35F
+Route111_EventScript_Girl::
 	lock
 	faceplayer
 	dotimebasedevents
@@ -157,43 +155,43 @@ Route111_EventScript_Girl:: @ 0x081EA35F
 	release
 	end
 
-Route111_EventScript_ReceivedBerry:: @ 0x081EA39A
+Route111_EventScript_ReceivedBerry::
 	msgbox Route111_Text_WhatColorBerriesToLookForToday, MSGBOX_DEFAULT
 	release
 	end
 
-Route111_EventScript_ViciousSandstormTriggerUp:: @ 0x081EA3A4
+Route111_EventScript_ViciousSandstormTriggerUp::
 	lockall
 	setvar VAR_0x8004, 0
 	goto Route111_EventScript_ViciousSandstormTrigger
 	end
 
-Route111_EventScript_ViciousSandstormTriggerDown:: @ 0x081EA3B0
+Route111_EventScript_ViciousSandstormTriggerDown::
 	lockall
 	setvar VAR_0x8004, 1
 	goto Route111_EventScript_ViciousSandstormTrigger
 	end
 
-Route111_EventScript_ViciousSandstormTriggerLeft:: @ 0x081EA3BC
+Route111_EventScript_ViciousSandstormTriggerLeft::
 	lockall
 	setvar VAR_0x8004, 2
 	goto Route111_EventScript_ViciousSandstormTrigger
 	end
 
-Route111_EventScript_ViciousSandstormTriggerRight:: @ 0x081EA3C8
+Route111_EventScript_ViciousSandstormTriggerRight::
 	lockall
 	setvar VAR_0x8004, 3
 	goto Route111_EventScript_ViciousSandstormTrigger
 	end
 
-Route111_EventScript_ViciousSandstormTrigger:: @ 0x081EA3D4
+Route111_EventScript_ViciousSandstormTrigger::
 	checkitem ITEM_GO_GOGGLES
 	goto_if_eq VAR_RESULT, FALSE, Route111_EventScript_PreventRouteAccess
 	setvar VAR_TEMP_3, 1
 	releaseall
 	end
 
-Route111_EventScript_PreventRouteAccess:: @ 0x081EA3EB
+Route111_EventScript_PreventRouteAccess::
 	msgbox gText_SandstormIsVicious, MSGBOX_DEFAULT
 	closemessage
 	call_if_eq VAR_0x8004, 0, Route111_EventScript_PushUpFromRoute
@@ -203,19 +201,19 @@ Route111_EventScript_PreventRouteAccess:: @ 0x081EA3EB
 	releaseall
 	end
 
-Route111_EventScript_PushUpFromRoute:: @ 0x081EA422
+Route111_EventScript_PushUpFromRoute::
 	applywaitmovement LOCALID_PLAYER, Route111_Movement_PushUpFromRoute
 	return
 
-Route111_EventScript_PushDownFromRoute:: @ 0x081EA42D
+Route111_EventScript_PushDownFromRoute::
 	applywaitmovement LOCALID_PLAYER, Route111_Movement_PushDownFromRoute
 	return
 
-Route111_EventScript_PushLeftFromRoute:: @ 0x081EA438
+Route111_EventScript_PushLeftFromRoute::
 	applywaitmovement LOCALID_PLAYER, Route111_Movement_PushLeftFromRoute
 	return
 
-Route111_EventScript_PushRightFromRoute:: @ 0x081EA443
+Route111_EventScript_PushRightFromRoute::
 	applywaitmovement LOCALID_PLAYER, Route111_Movement_PushRightFromRoute
 	return
 
@@ -235,20 +233,20 @@ Route111_Movement_PushRightFromRoute:
 	walk_right
 	step_end
 
-Route111_EventScript_SunTrigger:: @ 0x081EA456
+Route111_EventScript_SunTrigger::
 	setweather WEATHER_SUNNY
 	fadenewbgm MUS_ROUTE110
 	doweather
 	setvar VAR_TEMP_3, 0
 	end
 
-Route111_EventScript_SandstormTrigger:: @ 0x081EA463
+Route111_EventScript_SandstormTrigger::
 	setweather WEATHER_SANDSTORM
 	fadenewbgm MUS_DESERT
 	doweather
 	end
 
-Route111_EventScript_Victor:: @ 0x081EA46B
+Route111_EventScript_Victor::
 	lock
 	faceplayer
 	setflag FLAG_LANDMARK_WINSTRATE_FAMILY
@@ -258,7 +256,7 @@ Route111_EventScript_Victor:: @ 0x081EA46B
 	release
 	end
 
-Route111_EventScript_BattleWinstrates:: @ 0x081EA48D
+Route111_EventScript_BattleWinstrates::
 	msgbox Route111_Text_VictorIntro, MSGBOX_DEFAULT
 	trainerbattle_no_intro TRAINER_VICTOR, Route111_Text_VictorDefeat
 	applywaitmovement LOCALID_ROUTE111_VICTOR, Common_Movement_WalkInPlaceFasterUp
@@ -313,12 +311,12 @@ Route111_EventScript_BattleWinstrates:: @ 0x081EA48D
 	release
 	end
 
-Route111_EventScript_OpenWinstrateDoor:: @ 0x081EA5E2
+Route111_EventScript_OpenWinstrateDoor::
 	opendoor 13, 113
 	waitdooranim
 	return
 
-Route111_EventScript_CloseWinstrateDoor:: @ 0x081EA5E9
+Route111_EventScript_CloseWinstrateDoor::
 	closedoor 13, 113
 	waitdooranim
 	return
@@ -338,39 +336,39 @@ Route111_Movement_WaitForNextWinstrate:
 	delay_16
 	step_end
 
-Route111_EventScript_RouteSignMauville:: @ 0x081EA5F9
+Route111_EventScript_RouteSignMauville::
 	msgbox Route111_Text_RouteSignMauville, MSGBOX_SIGN
 	end
 
-Route111_EventScript_WinstrateHouseSign:: @ 0x081EA602
+Route111_EventScript_WinstrateHouseSign::
 	msgbox Route111_Text_WinstrateHouseSign, MSGBOX_SIGN
 	end
 
-Route111_EventScript_RouteSign112:: @ 0x081EA60B
+Route111_EventScript_RouteSign112::
 	msgbox Route111_Text_RouteSign112, MSGBOX_SIGN
 	end
 
-Route111_EventScript_RouteSign113:: @ 0x081EA614
+Route111_EventScript_RouteSign113::
 	msgbox Route111_Text_RouteSign113, MSGBOX_SIGN
 	end
 
-Route111_EventScript_OldLadysRestStopSign:: @ 0x081EA61D
+Route111_EventScript_OldLadysRestStopSign::
 	msgbox Route111_Text_OldLadysRestStopSign, MSGBOX_SIGN
 	end
 
-Route111_EventScript_TrainerTipsSpAtkSpDef:: @ 0x081EA626
+Route111_EventScript_TrainerTipsSpAtkSpDef::
 	msgbox Route111_Text_TrainerTipsSpAtkSpDef, MSGBOX_SIGN
 	end
 
-Route111_EventScript_Man1:: @ 0x081EA62F
+Route111_EventScript_Man1::
 	msgbox Route111_Text_ToughToKeepWinningUpTheRanks, MSGBOX_NPC
 	end
 
-Route111_EventScript_Man2:: @ 0x081EA638
+Route111_EventScript_Man2::
 	msgbox Route111_Text_WinstrateFamilyDestroyedMe, MSGBOX_NPC
 	end
 
-Route111_EventScript_Hiker:: @ 0x081EA641
+Route111_EventScript_Hiker::
 	lock
 	faceplayer
 	goto_if_eq VAR_MIRAGE_TOWER_STATE, 3, Route111_EventScript_HikerMirageTowerGone
@@ -380,22 +378,22 @@ Route111_EventScript_Hiker:: @ 0x081EA641
 	release
 	end
 
-Route111_EventScript_HikerMirageTowerGone:: @ 0x081EA66C
+Route111_EventScript_HikerMirageTowerGone::
 	msgbox Route111_Text_MirageTowerHasntBeenSeenSince, MSGBOX_DEFAULT
 	release
 	end
 
-Route111_EventScript_HikerMirageTowerDisintegrated:: @ 0x081EA676
+Route111_EventScript_HikerMirageTowerDisintegrated::
 	msgbox Route111_Text_ThatWasShockingSandRainedDown, MSGBOX_DEFAULT
 	release
 	end
 
-Route111_EventScript_HikerMirageTowerVisible:: @ 0x081EA680
+Route111_EventScript_HikerMirageTowerVisible::
 	msgbox Route111_Text_MirageTowerClearlyVisible, MSGBOX_DEFAULT
 	release
 	end
 
-Route111_EventScript_RockSmashTipFatMan:: @ 0x081EA68A
+Route111_EventScript_RockSmashTipFatMan::
 	lockall
 	applywaitmovement LOCALID_ROUTE111_ROCK_SMASH_MAN, Common_Movement_FacePlayer
 	msgbox Route111_Text_MauvilleUncleToldMeToTakeRockSmash, MSGBOX_DEFAULT
@@ -404,27 +402,27 @@ Route111_EventScript_RockSmashTipFatMan:: @ 0x081EA68A
 	releaseall
 	end
 
-Route111_EventScript_Drew:: @ 0x081EA6AA
+Route111_EventScript_Drew::
 	trainerbattle_single TRAINER_DREW, Route111_Text_DrewIntro, Route111_Text_DrewDefeat
 	msgbox Route111_Text_DrewPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Heidi:: @ 0x081EA6C1
+Route111_EventScript_Heidi::
 	trainerbattle_single TRAINER_HEIDI, Route111_Text_HeidiIntro, Route111_Text_HeidiDefeat
 	msgbox Route111_Text_HeidiPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Beau:: @ 0x081EA6D8
+Route111_EventScript_Beau::
 	trainerbattle_single TRAINER_BEAU, Route111_Text_BeauIntro, Route111_Text_BeauDefeat
 	msgbox Route111_Text_BeauPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Becky:: @ 0x081EA6EF
+Route111_EventScript_Becky::
 	trainerbattle_single TRAINER_BECKY, Route111_Text_BeckyIntro, Route111_Text_BeckyDefeat
 	msgbox Route111_Text_BeckyPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Dusty:: @ 0x081EA706
+Route111_EventScript_Dusty::
 	trainerbattle_single TRAINER_DUSTY_1, Route111_Text_DustyIntro, Route111_Text_DustyDefeat, Route111_EventScript_RegisterDusty
 	specialvar VAR_RESULT, ShouldTryRematchBattle
 	goto_if_eq VAR_RESULT, TRUE, Route111_EventScript_RematchDusty
@@ -432,7 +430,7 @@ Route111_EventScript_Dusty:: @ 0x081EA706
 	release
 	end
 
-Route111_EventScript_RegisterDusty:: @ 0x081EA732
+Route111_EventScript_RegisterDusty::
 	special PlayerFaceTrainerAfterBattle
 	waitmovement 0
 	msgbox Route111_Text_DustyRegister, MSGBOX_DEFAULT
@@ -440,27 +438,27 @@ Route111_EventScript_RegisterDusty:: @ 0x081EA732
 	release
 	end
 
-Route111_EventScript_RematchDusty:: @ 0x081EA751
+Route111_EventScript_RematchDusty::
 	trainerbattle_rematch TRAINER_DUSTY_1, Route111_Text_DustyRematchIntro, Route111_Text_DustyRematchDefeat
 	msgbox Route111_Text_DustyPostRematch, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Travis:: @ 0x081EA768
+Route111_EventScript_Travis::
 	trainerbattle_single TRAINER_TRAVIS, Route111_Text_TravisIntro, Route111_Text_TravisDefeat
 	msgbox Route111_Text_TravisPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Irene:: @ 0x081EA77F
+Route111_EventScript_Irene::
 	trainerbattle_single TRAINER_IRENE, Route111_Text_IreneIntro, Route111_Text_IreneDefeat
 	msgbox Route111_Text_IrenePostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Daisuke:: @ 0x081EA796
+Route111_EventScript_Daisuke::
 	trainerbattle_single TRAINER_DAISUKE, Route111_Text_DaisukeIntro, Route111_Text_DaisukeDefeat
 	msgbox Route111_Text_DaisukePostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Wilton:: @ 0x081EA7AD
+Route111_EventScript_Wilton::
 	trainerbattle_single TRAINER_WILTON_1, Route111_Text_WiltonIntro, Route111_Text_WiltonDefeat, Route111_EventScript_RegisterWilton
 	specialvar VAR_RESULT, ShouldTryRematchBattle
 	goto_if_eq VAR_RESULT, TRUE, Route111_EventScript_RematchWilton
@@ -468,7 +466,7 @@ Route111_EventScript_Wilton:: @ 0x081EA7AD
 	release
 	end
 
-Route111_EventScript_RegisterWilton:: @ 0x081EA7D9
+Route111_EventScript_RegisterWilton::
 	special PlayerFaceTrainerAfterBattle
 	waitmovement 0
 	msgbox Route111_Text_WiltonRegister, MSGBOX_DEFAULT
@@ -476,12 +474,12 @@ Route111_EventScript_RegisterWilton:: @ 0x081EA7D9
 	release
 	end
 
-Route111_EventScript_RematchWilton:: @ 0x081EA7F8
+Route111_EventScript_RematchWilton::
 	trainerbattle_rematch TRAINER_WILTON_1, Route111_Text_WiltonRematchIntro, Route111_Text_WiltonRematchDefeat
 	msgbox Route111_Text_WiltonPostRematch, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Brooke:: @ 0x081EA80F
+Route111_EventScript_Brooke::
 	trainerbattle_single TRAINER_BROOKE_1, Route111_Text_BrookeIntro, Route111_Text_BrookeDefeat, Route111_EventScript_RegisterBrooke
 	specialvar VAR_RESULT, ShouldTryRematchBattle
 	goto_if_eq VAR_RESULT, TRUE, Route111_EventScript_RematchBrooke
@@ -489,7 +487,7 @@ Route111_EventScript_Brooke:: @ 0x081EA80F
 	release
 	end
 
-Route111_EventScript_RegisterBrooke:: @ 0x081EA83B
+Route111_EventScript_RegisterBrooke::
 	special PlayerFaceTrainerAfterBattle
 	waitmovement 0
 	msgbox Route111_Text_BrookeRegister, MSGBOX_DEFAULT
@@ -497,144 +495,144 @@ Route111_EventScript_RegisterBrooke:: @ 0x081EA83B
 	release
 	end
 
-Route111_EventScript_RematchBrooke:: @ 0x081EA85A
+Route111_EventScript_RematchBrooke::
 	trainerbattle_rematch TRAINER_BROOKE_1, Route111_Text_BrookeRematchIntro, Route111_Text_BrookeRematchDefeat
 	msgbox Route111_Text_BrookePostRematch, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Hayden:: @ 0x081EA871
+Route111_EventScript_Hayden::
 	trainerbattle_single TRAINER_HAYDEN, Route111_Text_HaydenIntro, Route111_Text_HaydenDefeat
 	msgbox Route111_Text_HaydenPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Bianca:: @ 0x081EA888
+Route111_EventScript_Bianca::
 	trainerbattle_single TRAINER_BIANCA, Route111_Text_BiancaIntro, Route111_Text_BiancaDefeat
 	msgbox Route111_Text_BiancaPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Tyron:: @ 0x081EA89F
+Route111_EventScript_Tyron::
 	trainerbattle_single TRAINER_TYRON, Route111_Text_TyronIntro, Route111_Text_TyronDefeat
 	msgbox Route111_Text_TyronPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Celina:: @ 0x081EA8B6
+Route111_EventScript_Celina::
 	trainerbattle_single TRAINER_CELINA, Route111_Text_CelinaIntro, Route111_Text_CelinaDefeat
 	msgbox Route111_Text_CelinaPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Celia:: @ 0x081EA8CD
+Route111_EventScript_Celia::
 	trainerbattle_single TRAINER_CELIA, Route111_Text_CeliaIntro, Route111_Text_CeliaDefeat
 	msgbox Route111_Text_CeliaPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Bryan:: @ 0x081EA8E4
+Route111_EventScript_Bryan::
 	trainerbattle_single TRAINER_BRYAN, Route111_Text_BryanIntro, Route111_Text_BryanDefeat
 	msgbox Route111_Text_BryanPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_Branden:: @ 0x081EA8FB
+Route111_EventScript_Branden::
 	trainerbattle_single TRAINER_BRANDEN, Route111_Text_BrandenIntro, Route111_Text_BrandenDefeat
 	msgbox Route111_Text_BrandenPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route111_EventScript_TrainerHillSign:: @ 0x081EA912
+Route111_EventScript_TrainerHillSign::
 	msgbox Route111_Text_TrainerHillSign, MSGBOX_SIGN
 	end
 
-Route111_Text_BattleOurFamily: @ 0x081EA91B
+Route111_Text_BattleOurFamily:
 	.string "きみ！　たびの　とちゅう　だろうけれど\p"
 	.string "どうだ？　ここは　ひとつ\n"
 	.string "わたしたち　かぞく　4にんと\l"
 	.string "ポケモン　しょうぶを　してみないか？$"
 
-Route111_Text_IsThatSo: @ 0x081EA95E
+Route111_Text_IsThatSo:
 	.string "あっそ！\n"
 	.string "きが　むいたら　また　おいで！$"
 
-Route111_Text_VictorIntro: @ 0x081EA973
+Route111_Text_VictorIntro:
 	.string "いい　どきょうだ！　きにいったぞ！$"
 
-Route111_Text_VictorDefeat: @ 0x081EA985
+Route111_Text_VictorDefeat:
 	.string "たはーっ！\n"
 	.string "おもっていたより　つよいんだね　きみは！$"
 
-Route111_Text_VictorPostBattle: @ 0x081EA9A0
+Route111_Text_VictorPostBattle:
 	.string "おーい！\n"
 	.string "なかなか　つよい　トレーナーが　いたぞー！$"
 
-Route111_Text_VictoriaIntro: @ 0x081EA9BB
+Route111_Text_VictoriaIntro:
 	.string "あれま！　いがいに　わかいのね！\p"
 	.string "うちの　しゅじんに　かってしまう　とは\n"
 	.string "なんと　すごうでの　トレーナー　なの！\p"
 	.string "じゃあ　こんどは　わたしと　しょうぶよ！$"
 
-Route111_Text_VictoriaDefeat: @ 0x081EAA09
+Route111_Text_VictoriaDefeat:
 	.string "んまーっ！\n"
 	.string "あなたって　なんて　つよいのかしら！$"
 
-Route111_Text_VictoriaPostBattle: @ 0x081EAA22
+Route111_Text_VictoriaPostBattle:
 	.string "つよいわよー！\n"
 	.string "このひと　すっごく　つよいわよー！$"
 
-Route111_Text_ViviIntro: @ 0x081EAA3C
+Route111_Text_ViviIntro:
 	.string "ママより　つよいなんて　すごーい！\p"
 	.string "でも　あたし　だって　つよいんだから！\n"
 	.string "ほんと　なんだってば！$"
 
-Route111_Text_ViviDefeat: @ 0x081EAA6E
+Route111_Text_ViviDefeat:
 	.string "えっ　もしかして　まけちゃった⋯⋯$"
 
-Route111_Text_ViviPostBattle: @ 0x081EAA80
+Route111_Text_ViviPostBattle:
 	.string "くやしい⋯⋯\p"
 	.string "⋯⋯　ぐっすん！　おばあちゃーん！！$"
 
-Route111_Text_VickyIntro: @ 0x081EAA9A
+Route111_Text_VickyIntro:
 	.string "こらーっ！\n"
 	.string "わしの　かわいい　まごに　なにすんじゃ！\p"
 	.string "こうなったら　わしが　おまえさんを\n"
 	.string "メタメタに　してやるから　かくごせぇ！$"
 
-Route111_Text_VickyDefeat: @ 0x081EAADB
+Route111_Text_VickyDefeat:
 	.string "フガッ！　つよいのう⋯⋯\n"
 	.string "まごの　いうことは　ほんとう　じゃった$"
 
-Route111_Text_VickyPostBattle: @ 0x081EAAFC
+Route111_Text_VickyPostBattle:
 	.string "あんた⋯⋯　いそぎのたびで　ないのなら\n"
 	.string "うちに　よっていって　おくれ⋯⋯$"
 
-Route111_Text_ToughToKeepWinningUpTheRanks: @ 0x081EAB21
+Route111_Text_ToughToKeepWinningUpTheRanks:
 	.string "もっと　ポケモン　きたえないと\n"
 	.string "かちぬくのは　きびしそうだ\p"
 	.string "いままでの　ジムリーダーより\n"
 	.string "はるかに　つよいと　きくからな\l"
 	.string "ポケモンリーグにいる　してんのうは！$"
 
-Route111_Text_WinstrateFamilyDestroyedMe: @ 0x081EAB71
+Route111_Text_WinstrateFamilyDestroyedMe:
 	.string "カチヌキいっかに　いどんだけれど\n"
 	.string "4にん　つづけての　ポケモンしょうぶは\l"
 	.string "きびしいよな⋯⋯　ボロまけ　したよ$"
 
-Route111_Text_RouteSignMauville: @ 0x081EABA8
+Route111_Text_RouteSignMauville:
 	.string "ここは　111ばん　どうろ\n"
 	.string "{DOWN_ARROW}　キンセツシティ$"
 
-Route111_Text_WinstrateHouseSign: @ 0x081EABC2
+Route111_Text_WinstrateHouseSign:
 	.string "われら　かぞくの　こころは　ひとつ\n"
 	.string "‘カチヌキ　ファミリーの　いえ’$"
 
-Route111_Text_RouteSign112: @ 0x081EABE5
+Route111_Text_RouteSign112:
 	.string "ここは　111ばん　どうろ\n"
 	.string "{LEFT_ARROW}　112ばん　どうろ$"
 
-Route111_Text_RouteSign113: @ 0x081EAC01
+Route111_Text_RouteSign113:
 	.string "ここは　111ばん　どうろ\n"
 	.string "{LEFT_ARROW}　113ばん　どうろ$"
 
-Route111_Text_OldLadysRestStopSign: @ 0x081EAC1D
+Route111_Text_OldLadysRestStopSign:
 	.string "‘ケンコーばあさんの　いえ’\n"
 	.string "つかれたと　おもうなら　よってらっしゃい！$"
 
-Route111_Text_TrainerTipsSpAtkSpDef: @ 0x081EAC42
+Route111_Text_TrainerTipsSpAtkSpDef:
 	.string "おとくな　けいじばん！！\p"
 	.string "ポケモンの　つよさを　あらわす　ことばで\n"
 	.string "とくこう　とは\l"
@@ -642,7 +640,7 @@ Route111_Text_TrainerTipsSpAtkSpDef: @ 0x081EAC42
 	.string "とくぼう　とは\n"
 	.string "とくしゅ　ぼうぎょりょく　のこと　です！$"
 
-Route111_Text_ShouldBeMirageTowerAroundHere: @ 0x081EAC9B
+Route111_Text_ShouldBeMirageTowerAroundHere:
 	.string "この　あたりに　すなで　できた\n"
 	.string "とうが　たっている　はず　なんだが\p"
 	.string "どうしたわけか\n"
@@ -650,7 +648,7 @@ Route111_Text_ShouldBeMirageTowerAroundHere: @ 0x081EAC9B
 	.string "だから　わたしは　それを\n"
 	.string "げんえいのとう　と　よんでいる⋯⋯$"
 
-Route111_Text_MirageTowerClearlyVisible: @ 0x081EACF8
+Route111_Text_MirageTowerClearlyVisible:
 	.string "みえるぞ！　すなのとう　が！\n"
 	.string "げんえい　と　よばれた　すなのとうが\n"
 	.string "はっきりと　みえる！\p"
@@ -659,27 +657,27 @@ Route111_Text_MirageTowerClearlyVisible: @ 0x081EACF8
 	.string "うーん　はいって　みたいが\n"
 	.string "こわくて　ゆうきが　でん！$"
 
-Route111_Text_ThatWasShockingSandRainedDown: @ 0x081EAD65
+Route111_Text_ThatWasShockingSandRainedDown:
 	.string "はー　びっくりした⋯⋯\p"
 	.string "いきなり　すなが　そらから\n"
 	.string "バラバラと　ふって　きたんじゃ\p"
 	.string "で　なかは　どうじゃった？\n"
 	.string "やはり　すなの　オバケ　とか　でたか？$"
 
-Route111_Text_MirageTowerHasntBeenSeenSince: @ 0x081EADB1
+Route111_Text_MirageTowerHasntBeenSeenSince:
 	.string "あれから\n"
 	.string "すなのとう　は　みえなく　なった\p"
 	.string "やはり　げんえいのとう　だったのか⋯⋯$"
 
-Route111_Text_ClawFossilDisappeared: @ 0x081EADDB
+Route111_Text_ClawFossilDisappeared:
 	.string "ツメのかせきは\n"
 	.string "すなに　もぐって　しまった⋯⋯$"
 
-Route111_Text_RootFossilDisappeared: @ 0x081EADF3
+Route111_Text_RootFossilDisappeared:
 	.string "ねっこのかせきは\n"
 	.string "すなに　もぐって　しまった⋯⋯$"
 
-Route111_Text_MauvilleUncleToldMeToTakeRockSmash: @ 0x081EAE0C
+Route111_Text_MauvilleUncleToldMeToTakeRockSmash:
 	.string "しまった！\p"
 	.string "111ばんどうろに　いくなら\n"
 	.string "いわくだきを　もっていけ　って\l"
@@ -687,6 +685,6 @@ Route111_Text_MauvilleUncleToldMeToTakeRockSmash: @ 0x081EAE0C
 	.string "おじさん？　サイクルショップの\n"
 	.string "むかいがわの　いえに　すんでるよ$"
 
-Route111_Text_TrainerHillSign: @ 0x081EAE67
+Route111_Text_TrainerHillSign:
 	.string "{RIGHT_ARROW}　トレーナーヒル　いりぐち\n"
 	.string "かけあがれ！　あつき　トレーナーたち！$"

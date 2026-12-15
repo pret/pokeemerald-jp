@@ -1,5 +1,3 @@
-@ Route130 scripts (JP map g0 m45 @ 0x081EF38F)
-
 Route130_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route130_OnTransition
 	.byte 0

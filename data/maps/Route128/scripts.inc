@@ -1,5 +1,3 @@
-@ Route128 scripts (JP map g0 m43 @ 0x081EED6C)
-
 Route128_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route128_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, Route128_OnFrame
@@ -233,17 +231,17 @@ Route128_EventScript_Carlee::
 	msgbox Route128_Text_CarleePostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route128_Text_ArchieWhatHappened: @ 0x081EF029
+Route128_Text_ArchieWhatHappened:
 	.string "アオギリ“なんだ⋯⋯\n"
 	.string "この　ひどい　ありさまは⋯⋯？\p"
 	.string "おれは⋯⋯\n"
 	.string "とんでもない　まちがいを⋯⋯$"
 
-Route128_Text_ArchieIOnlyWanted: @ 0x081EF059
+Route128_Text_ArchieIOnlyWanted:
 	.string "おれは⋯⋯\n"
 	.string "ただ⋯⋯$"
 
-Route128_Text_MaxieDoYouUnderstandNow: @ 0x081EF064
+Route128_Text_MaxieDoYouUnderstandNow:
 	.string "マツブサ“わかったか　アオギリ！\p"
 	.string "おまえの⋯⋯\n"
 	.string "いや　われわれの　したことが\l"
@@ -252,7 +250,7 @@ Route128_Text_MaxieDoYouUnderstandNow: @ 0x081EF064
 	.string "これいじょう　ひどく　ならぬうちに\l"
 	.string "なんとか　しないとな！$"
 
-Route128_Text_MaxieResposibilityFallsToArchieAndMe: @ 0x081EF0C6
+Route128_Text_MaxieResposibilityFallsToArchieAndMe:
 	.string "マツブサ“{PLAYER}　なにも　いうな\p"
 	.string "わたしに　アオギリを　せめる\n"
 	.string "しかくが　ないことは　わかっている⋯⋯\p"
@@ -264,17 +262,17 @@ Route128_Text_MaxieResposibilityFallsToArchieAndMe: @ 0x081EF0C6
 	.string "この　あとしまつを　つけるのは\n"
 	.string "わたしと　アオギリの　やくめ⋯⋯　か⋯⋯$"
 
-Route128_Text_MaxieThisDefiesBelief: @ 0x081EF171
+Route128_Text_MaxieThisDefiesBelief:
 	.string "マツブサ“それにしても⋯⋯\p"
 	.string "ちょう　こだいポケモン⋯⋯\n"
 	.string "なんという　パワーだ\l"
 	.string "すべての　バランスが　くずれたぞ⋯⋯$"
 
-Route128_Text_StevenWhatIsHappening: @ 0x081EF1AB
+Route128_Text_StevenWhatIsHappening:
 	.string "ダイゴ“{PLAYER}{KUN}！\n"
 	.string "これは　いったい⋯⋯？$"
 
-Route128_Text_StevenWholeWorldWillDrown: @ 0x081EF1C1
+Route128_Text_StevenWholeWorldWillDrown:
 	.string "⋯⋯ひどいな\p"
 	.string "さっきは　はげしい　ひでり　だったのに\n"
 	.string "また　おおあめが　ふりはじめている\p"
@@ -288,7 +286,7 @@ Route128_Text_StevenWholeWorldWillDrown: @ 0x081EF1C1
 	.string "ここで　あれこれ　かんがえるより\n"
 	.string "ルネに　いけば　わかるか⋯⋯$"
 
-Route128_Text_StevenImGoingToSootopolis: @ 0x081EF277
+Route128_Text_StevenImGoingToSootopolis:
 	.string "{PLAYER}{KUN}⋯⋯\n"
 	.string "きみが　なにを　する　つもりか\l"
 	.string "わからないけど　ムリだけは　するなよ\p"

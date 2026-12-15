@@ -1,5 +1,3 @@
-@ Route108 scripts (JP map g0 m23 @ 0x081E85A0)
-
 Route108_MapScripts::
 	.byte 0
 

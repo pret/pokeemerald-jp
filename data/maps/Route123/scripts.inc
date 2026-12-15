@@ -1,5 +1,3 @@
-@ Route123 scripts (JP map g0 m38 @ 0x081EE3D6)
-
 Route123_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route123_OnTransition
 	.byte 0
@@ -172,31 +170,31 @@ Route123_EventScript_RematchFernando::
 	msgbox Route123_Text_FernandoPostRematch, MSGBOX_AUTOCLOSE
 	end
 
-Route123_Text_LoveGrassMonsHaveAny: @ 0x081EE6AD
+Route123_Text_LoveGrassMonsHaveAny:
 	.string "あたし　くさタイプの　ポケモン\n"
 	.string "だいすき　なの！\p"
 	.string "あなたは　くさタイプの　ポケモン\n"
 	.string "もって　いないの⋯⋯？$"
 
-Route123_Text_YouLikeGrassMonsTooHaveThis: @ 0x081EE6E3
+Route123_Text_YouLikeGrassMonsTooHaveThis:
 	.string "あら！？\p"
 	.string "あなたも　くさタイプの　ポケモンが\n"
 	.string "だいすき　なのね！\p"
 	.string "うれしいから　これ　あげちゃう！\n"
 	.string "ともだちの　しるし　よ！$"
 
-Route123_Text_CheckTreesWithMyGrassMon: @ 0x081EE722
+Route123_Text_CheckTreesWithMyGrassMon:
 	.string "くさポケモンと　いっしょに\n"
 	.string "きの　ようすを　みてまわってるの\l"
 	.string "いってみれば　きの　おいしゃさんね$"
 
-Route123_Text_RouteSign: @ 0x081EE753
+Route123_Text_RouteSign:
 	.string "{RIGHT_ARROW}　123ばん　どうろ\n"
 	.string "{LEFT_ARROW}　118ばん　どうろ$"
 
-Route123_Text_RouteSignMtPyre: @ 0x081EE76F
+Route123_Text_RouteSignMtPyre:
 	.string "{UP_ARROW}⋯⋯　おくりびやま\n"
 	.string "こころ　よわきもの　ちかよる　べからず$"
 
-Route123_Text_BerryMastersHouse: @ 0x081EE790
+Route123_Text_BerryMastersHouse:
 	.string "‘きのみ　めいじんの　いえ’$"

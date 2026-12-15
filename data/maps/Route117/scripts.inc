@@ -1,10 +1,8 @@
-@ Route117 scripts (JP map g0 m32 @ 0x081EC423)
-
 Route117_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route117_OnTransition
 	.byte 0
 
-Route117_OnTransition::
+Route117_OnTransition:
 	call Route117_EventScript_TryMoveDayCareMan
 	end
 
@@ -181,28 +179,28 @@ Route117_EventScript_Aisha::
 	msgbox Route117_Text_AishaPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route117_Text_DayCarePokemonHadNewMove: @ 0x081EC722
+Route117_Text_DayCarePokemonHadNewMove:
 	.string "そだてやに　ポケモン　あずけていたの\p"
 	.string "そしたら　あたしの　ポケモン\n"
 	.string "いつのまにか　しらない　わざ　おぼえていて\l"
 	.string "わたしが　とまどっちゃった！$"
 
-Route117_Text_ArentTheseFlowersPretty: @ 0x081EC769
+Route117_Text_ArentTheseFlowersPretty:
 	.string "どお？\n"
 	.string "きれいに　ならんだ　この　はな！\p"
 	.string "ぜーんぶ　わたしが　うえたのよ！$"
 
-Route117_Text_AirIsTastyHere: @ 0x081EC78F
+Route117_Text_AirIsTastyHere:
 	.string "くうきが　うまーい！$"
 
-Route117_Text_RouteSignVerdanturf: @ 0x081EC79A
+Route117_Text_RouteSignVerdanturf:
 	.string "ここは　117ばん　どうろ\n"
 	.string "{LEFT_ARROW}　シダケタウン$"
 
-Route117_Text_RouteSignMauville: @ 0x081EC7B3
+Route117_Text_RouteSignMauville:
 	.string "ここは　117ばん　どうろ\n"
 	.string "{RIGHT_ARROW}　キンセツシティ$"
 
-Route117_Text_DayCareSign: @ 0x081EC7CD
+Route117_Text_DayCareSign:
 	.string "‘ポケモン　そだてや’\n"
 	.string "あなたの　ポケモン　そだてます$"

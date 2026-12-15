@@ -1,23 +1,21 @@
-@ Route115 scripts (JP map g0 m30 @ 0x081EB804)
-
 Route115_MapScripts::
 	map_script MAP_SCRIPT_ON_LOAD, Route115_OnLoad
 	map_script MAP_SCRIPT_ON_TRANSITION, Route115_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, Route115_OnFrame
 	.byte 0
 
-Route115_OnLoad::
+Route115_OnLoad:
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_115_WEST, AbnormalWeather_EventScript_PlaceTilesRoute115West
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_115_EAST, AbnormalWeather_EventScript_PlaceTilesRoute115East
 	end
 
-Route115_OnTransition::
+Route115_OnTransition:
 	call_if_eq VAR_SHOULD_END_ABNORMAL_WEATHER, 1, AbnormalWeather_EventScript_HideMapNamePopup
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_115_WEST, AbnormalWeather_StartGroudonWeather
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_115_EAST, AbnormalWeather_StartGroudonWeather
 	end
 
-Route115_OnFrame::
+Route115_OnFrame:
 	map_script_2 VAR_SHOULD_END_ABNORMAL_WEATHER, 1, AbnormalWeather_EventScript_EndEventAndCleanup_1
 	.2byte 0
 
@@ -131,16 +129,16 @@ Route115_EventScript_Marlene::
 	msgbox Route115_Text_MarlenePostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route115_Text_NeverKnowWhenCavePokemonWillAppear: @ 0x081EBA39
+Route115_Text_NeverKnowWhenCavePokemonWillAppear:
 	.string "どうくつの　なかって\n"
 	.string "くさむらの　ある　どうろと　ちがって\l"
 	.string "いつ　ポケモンが　とびだして　くるのか\l"
 	.string "わからないから　ドキドキ　しちゃうわ$"
 
-Route115_Text_RouteSignRustboro: @ 0x081EBA7E
+Route115_Text_RouteSignRustboro:
 	.string "ここは　115ばん　どうろ\n"
 	.string "{DOWN_ARROW}　カナズミシティ$"
 
-Route115_Text_MeteorFallsSign: @ 0x081EBA98
+Route115_Text_MeteorFallsSign:
 	.string "ここは　りゅうせいのたき\n"
 	.string "とおりぬけると　ハジツゲタウン$"

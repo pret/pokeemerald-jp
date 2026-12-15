@@ -1,23 +1,21 @@
-@ Route114 scripts (JP map g0 m29 @ 0x081EB474)
-
 Route114_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route114_OnTransition
 	map_script MAP_SCRIPT_ON_LOAD, Route114_OnLoad
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, Route114_OnFrame
 	.byte 0
 
-Route114_OnTransition::
+Route114_OnTransition:
 	call_if_eq VAR_SHOULD_END_ABNORMAL_WEATHER, 1, AbnormalWeather_EventScript_HideMapNamePopup
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_114_NORTH, AbnormalWeather_StartGroudonWeather
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_114_SOUTH, AbnormalWeather_StartGroudonWeather
 	end
 
-Route114_OnLoad::
+Route114_OnLoad:
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_114_NORTH, AbnormalWeather_EventScript_PlaceTilesRoute114North
 	call_if_eq VAR_ABNORMAL_WEATHER_LOCATION, ABNORMAL_WEATHER_ROUTE_114_SOUTH, AbnormalWeather_EventScript_PlaceTilesRoute114South
 	end
 
-Route114_OnFrame::
+Route114_OnFrame:
 	map_script_2 VAR_SHOULD_END_ABNORMAL_WEATHER, 1, AbnormalWeather_EventScript_EndEventAndCleanup_1
 	.2byte 0
 
@@ -178,26 +176,26 @@ Route114_EventScript_Kai::
 	msgbox Route114_Text_KaiPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route114_Text_AllMyMonDoesIsRoarTakeThis: @ 0x081EB74E
+Route114_Text_AllMyMonDoesIsRoarTakeThis:
 	.string "わたしの　ポケモン　ほえてばかりで\n"
 	.string "みんなが　にげてしまって⋯⋯\p"
 	.string "あなた　よかったら\n"
 	.string "この　わざマシン　もらってください$"
 
-Route114_Text_ExplainRoar: @ 0x081EB78B
+Route114_Text_ExplainRoar:
 	.string "わざマシン05の　なかみは　ほえる　です\n"
 	.string "ほえると　ポケモンも　にげだすのです$"
 
-Route114_Text_Poochyena: @ 0x081EB7B3
+Route114_Text_Poochyena:
 	.string "ばうっ！！　ばばうっ！！$"
 
-Route114_Text_MeteorFallsSign: @ 0x081EB7C0
+Route114_Text_MeteorFallsSign:
 	.string "ここは　りゅうせいのたき\n"
 	.string "とおりぬけると　カナズミシティ$"
 
-Route114_Text_FossilManiacsHouseSign: @ 0x081EB7DD
+Route114_Text_FossilManiacsHouseSign:
 	.string "‘かせきマニアの　いえ’\n"
 	.string "めずらしい　かせき　ください！$"
 
-Route114_Text_LanettesHouse: @ 0x081EB7FA
+Route114_Text_LanettesHouse:
 	.string "‘マユミの　いえ’$"

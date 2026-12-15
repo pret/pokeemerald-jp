@@ -1,10 +1,8 @@
-@ Route112 scripts (JP map g0 m27 @ 0x081EAE8C)
-
 Route112_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route112_OnTransition
 	.byte 0
 
-Route112_OnTransition::
+Route112_OnTransition:
 	clearflag FLAG_FORCE_MIRAGE_TOWER_VISIBLE
 	setvar VAR_JAGGED_PASS_ASH_WEATHER, 0
 	end
@@ -100,36 +98,36 @@ Route112_EventScript_Shayla::
 	msgbox Route112_Text_ShaylaPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route112_Text_LeaderGoingToAwakenThing: @ 0x081EB023
+Route112_Text_LeaderGoingToAwakenThing:
 	.string "なあ　おい　リーダーは　ほんとうに\n"
 	.string "アイツを　めざめさせる　つもりか？$"
 
-Route112_Text_YeahWeNeedMeteorite: @ 0x081EB047
+Route112_Text_YeahWeNeedMeteorite:
 	.string "そうらしいな⋯⋯　だが　そのためには\n"
 	.string "いんせきが　ひつよう　なんだってよ$"
 
-Route112_Text_OhThatsWhyCrewWentToFallarbor: @ 0x081EB06C
+Route112_Text_OhThatsWhyCrewWentToFallarbor:
 	.string "ははーん　それで　さっき\n"
 	.string "なかまが　ハジツゲに　むかったのか$"
 
-Route112_Text_CantLetAnyonePassUntilTheyreBack: @ 0x081EB08B
+Route112_Text_CantLetAnyonePassUntilTheyreBack:
 	.string "ああ　かれらが　もどってくる　までは\n"
 	.string "だれも　ここを　とおすな！　ってよ$"
 
-Route112_Text_NotEasyToGetBackToLavaridge: @ 0x081EB0B0
+Route112_Text_NotEasyToGetBackToLavaridge:
 	.string "うーむ⋯⋯　キンセツに　いきたいのだが⋯⋯\n"
 	.string "この　だんさを　おりてしまうと\l"
 	.string "フエンに　もどるのは　たいへん　だよな⋯⋯$"
 
-Route112_Text_MtChimneyCableCarSign: @ 0x081EB0EC
+Route112_Text_MtChimneyCableCarSign:
 	.string "‘えんとつやま　ロープウェイ　のりば’\n"
 	.string "{UP_ARROW}　このさき　すぐ！$"
 
-Route112_Text_MtChimneySign: @ 0x081EB10D
+Route112_Text_MtChimneySign:
 	.string "‘えんとつやま’\p"
 	.string "フエンタウンや　ちょうじょう　へは\n"
 	.string "ロープウェイを　ごりよう　ください$"
 
-Route112_Text_RouteSignLavaridge: @ 0x081EB13A
+Route112_Text_RouteSignLavaridge:
 	.string "ここは　112ばん　どうろ\n"
 	.string "{LEFT_ARROW}　フエンタウン$"

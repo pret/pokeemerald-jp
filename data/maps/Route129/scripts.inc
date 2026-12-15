@@ -1,5 +1,3 @@
-@ Route129 scripts (JP map g0 m44 @ 0x081EF2B4)
-
 Route129_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route129_OnTransition
 	map_script MAP_SCRIPT_ON_LOAD, Route129_OnLoad

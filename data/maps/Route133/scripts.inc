@@ -1,5 +1,3 @@
-@ Route133 scripts (JP map g0 m48 @ 0x081EF5D2)
-
 Route133_MapScripts::
 	.byte 0
 

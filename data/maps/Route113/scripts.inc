@@ -1,15 +1,13 @@
-@ Route113 scripts (JP map g0 m28 @ 0x081EB153)
-
 Route113_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, Route113_OnResume
 	map_script MAP_SCRIPT_ON_TRANSITION, Route113_OnTransition
 	.byte 0
 
-Route113_OnResume::
+Route113_OnResume:
 	setstepcallback STEP_CB_ASH
 	end
 
-Route113_OnTransition::
+Route113_OnTransition:
 	clearflag FLAG_FORCE_MIRAGE_TOWER_VISIBLE
 	call Route113_EventScript_CheckSetAshWeather
 	end
@@ -135,32 +133,32 @@ Route113_EventScript_Wyatt::
 	msgbox Route113_Text_WyattPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route113_Text_AshCanBeFashionedIntoGlass: @ 0x081EB35B
+Route113_Text_AshCanBeFashionedIntoGlass:
 	.string "ワハハ！！\n"
 	.string "いまの　かがくりょくは　すごいですぞ！\p"
 	.string "なんと　この　かざんばいを\n"
 	.string "ガラスに　かえることが　できるのです！$"
 
-Route113_Text_FunWalkingThroughAsh: @ 0x081EB397
+Route113_Text_FunWalkingThroughAsh:
 	.string "かざんばい　つもった　くさむらの　うえ\n"
 	.string "あるくと　どこを　とおったか　わかるから\l"
 	.string "たのしく　なっちゃう！$"
 
-Route113_Text_RouteSign111: @ 0x081EB3CC
+Route113_Text_RouteSign111:
 	.string "ここは　113ばん　どうろ\n"
 	.string "{RIGHT_ARROW}　111ばん　どうろ$"
 
-Route113_Text_RouteSignFallarbor: @ 0x081EB3E8
+Route113_Text_RouteSignFallarbor:
 	.string "ここは　113ばん　どうろ\n"
 	.string "{LEFT_ARROW}　ハジツゲタウン$"
 
-Route113_Text_TrainerTipsRegisterKeyItems: @ 0x081EB402
+Route113_Text_TrainerTipsRegisterKeyItems:
 	.string "おとくな　けいじばん！！\p"
 	.string "バッグの　たいせつなものに　いれた\n"
 	.string "どうぐを　とうろく　しておくと\l"
 	.string "セレクトボタンを　おすだけで\l"
 	.string "つかえるように　なって　べんり　です！$"
 
-Route113_Text_GlassWorkshopSign: @ 0x081EB454
+Route113_Text_GlassWorkshopSign:
 	.string "‘ガラスざいくの　おみせ’\n"
 	.string "かざんばい　から　ガラスの　どうぐ$"

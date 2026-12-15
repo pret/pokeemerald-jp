@@ -1,5 +1,3 @@
-@ Route125 scripts (JP map g0 m40 @ 0x081EE97C)
-
 Route125_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route125_OnTransition
 	map_script MAP_SCRIPT_ON_LOAD, Route125_OnLoad

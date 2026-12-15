@@ -1,5 +1,3 @@
-@ Route104 scripts (JP map g0 m19 @ 0x081E712E)
-
 Route104_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, Route104_OnFrame
 	map_script MAP_SCRIPT_ON_TRANSITION, Route104_OnTransition
@@ -983,76 +981,76 @@ Route104_EventScript_Darian::
 	msgbox Route104_Text_DarianPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route104_Text_BrineyLivesInSeasideCottage: @ 0x081E7AE8
+Route104_Text_BrineyLivesInSeasideCottage:
 	.string "その　はまべの　こやには\n"
 	.string "ハギろうじん　という　ひとが　すんでるの！\p"
 	.string "むかしは　どんな　あらなみも　おそれない\n"
 	.string "すごうでの　ふなのり　だった　らしいわ！$"
 
-Route104_Text_WhatsItLikeAtBottomOfSea: @ 0x081E7B35
+Route104_Text_WhatsItLikeAtBottomOfSea:
 	.string "うみ　かぁ⋯⋯\p"
 	.string "うみのそこ　って　いったい\n"
 	.string "どんな　ふうに　なってるのかな？$"
 
-Route104_Text_ThrowBallAtWeakenedPokemon: @ 0x081E7B5C
+Route104_Text_ThrowBallAtWeakenedPokemon:
 	.string "モンスターボールを　なげるときは\n"
 	.string "ポケモンの　わざで\l"
 	.string "どくや　やけどに　したり\l"
 	.string "ねむらせると　つかまえ　やすいよ！$"
 
-Route104_Text_OnlyThrowBallAtWildPokemon: @ 0x081E7B96
+Route104_Text_OnlyThrowBallAtWildPokemon:
 	.string "ひとの　ポケモンを　とったら　どろぼうよ\p"
 	.string "モンスターボールは\n"
 	.string "やせいの　ポケモンにだけ　なげましょうね！$"
 
-Route104_Text_ImNotATrainer: @ 0x081E7BCB
+Route104_Text_ImNotATrainer:
 	.string "わたし　トレーナーじゃ　ないわよ\p"
 	.string "でも　トレーナーどうし　しせんが　あうのは\n"
 	.string "しょうぶしようって　サイン　なのよね！\p"
 	.string "もし　たたかいたく　なかったら\n"
 	.string "しせんを　あわさなければ　いいのよね！$"
 
-Route104_Text_LikeFillingMouthWithSeedsTakeThis: @ 0x081E7C2A
+Route104_Text_LikeFillingMouthWithSeedsTakeThis:
 	.string "くちのなかに　タネを　いっぱい　いれて\n"
 	.string "それを　プププッ！　とふきだすのが　すき！\p"
 	.string "おまえも　これを　やるから　つかえよ！\p"
 	.string "ポケモンに　つかうとさ\n"
 	.string "タネを　とばす　わざを　おぼえるから！$"
 
-Route104_Text_TMsAreOneTimeUse: @ 0x081E7C88
+Route104_Text_TMsAreOneTimeUse:
 	.string "ひとこと　アドバイスな！\p"
 	.string "わざマシンは　つかいすて！\n"
 	.string "つかうと　なくなるから\l"
 	.string "よく　かんがえてから　つかえよな！$"
 
-Route104_Text_DontNeedThisTakeIt: @ 0x081E7CC1
+Route104_Text_DontNeedThisTakeIt:
 	.string "この　フラワーショップ　ちかごろ\n"
 	.string "うえきも　うって　くれるのよ！\p"
 	.string "うれしくて　たくさん　かっちゃったから\n"
 	.string "あたしの　しろいハーブは　もう　いらないわ\l"
 	.string "あなた　もらってよ！$"
 
-Route104_Text_FlowerShopSellingSaplings: @ 0x081E7D17
+Route104_Text_FlowerShopSellingSaplings:
 	.string "この　フラワーショップ　ちかごろ\n"
 	.string "うえきも　うって　くれるのよ！\p"
 	.string "うれしくて　たくさん　かっちゃった！\n"
 	.string "どこに　かざろうかしら？$"
 
-Route104_Text_MrBrineysCottage: @ 0x081E7D58
+Route104_Text_MrBrineysCottage:
 	.string "‘ハギろうじんの　こや’$"
 
-Route104_Text_RouteSignPetalburg: @ 0x081E7D65
+Route104_Text_RouteSignPetalburg:
 	.string "ここは　104ばん　どうろ\n"
 	.string "{RIGHT_ARROW}　トウカシティ$"
 
-Route104_Text_RouteSignRustboro: @ 0x081E7D7E
+Route104_Text_RouteSignRustboro:
 	.string "ここは　104ばん　どうろ\n"
 	.string "{UP_ARROW}　カナズミシティ$"
 
-Route104_Text_PrettyPetalFlowShop: @ 0x081E7D98
+Route104_Text_PrettyPetalFlowShop:
 	.string "‘フラワーショップ　サン·トウカ’$"
 
-Route104_Text_TrainerTipsDoubleBattles: @ 0x081E7DAA
+Route104_Text_TrainerTipsDoubleBattles:
 	.string "おとくな　けいじばん！！\p"
 	.string "ホウエンちほう　には\n"
 	.string "ダブルバトルと　いって　2たい2の\l"
@@ -1063,7 +1061,7 @@ Route104_Text_TrainerTipsDoubleBattles: @ 0x081E7DAA
 	.string "ポケモンが　とびだして　たたかうので\l"
 	.string "リストの　ならびには　ようちゅうい！$"
 
-Route104_Text_MayWeShouldRegister: @ 0x081E7E3B
+Route104_Text_MayWeShouldRegister:
 	.string "ハルカ“あっ　{PLAYER}{KUN}！\p"
 	.string "デボンコーポレーションで　ポケナビに\n"
 	.string "エントリーコールを　つけて　もらったのね！\p"
@@ -1071,38 +1069,38 @@ Route104_Text_MayWeShouldRegister: @ 0x081E7E3B
 	.string "おたがいに　よびだせる　ように\l"
 	.string "なまえを　とうろく　しておこうよ！$"
 
-Route104_Text_RegisteredMay: @ 0x081E7E9E
+Route104_Text_RegisteredMay:
 	.string "{PLAYER}は　ハルカを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-Route104_Text_MayHowsYourPokedex: @ 0x081E7EB6
+Route104_Text_MayHowsYourPokedex:
 	.string "ハルカ“ところで　{PLAYER}{KUN}の\n"
 	.string "ポケモンずかんの　ちょうしは　どう？$"
 
-Route104_Text_MayMinesDecentLetsBattle: @ 0x081E7ED8
+Route104_Text_MayMinesDecentLetsBattle:
 	.string "あたしは　かなり　いい　かんじ！\n"
 	.string "どう？　ちょっと　しょうぶ　してみる？$"
 
-Route104_Text_MayHaventRaisedPokemon: @ 0x081E7EFD
+Route104_Text_MayHaventRaisedPokemon:
 	.string "ハルカ“えー　なんでよー\n"
 	.string "あんまり　ポケモン　つかまえたり\l"
 	.string "そだてたり　してないのかな？\p"
 	.string "それじゃあ　トレーナーとして\n"
 	.string "まだまだ　ね！$"
 
-Route104_Text_MayLetsBattle: @ 0x081E7F41
+Route104_Text_MayLetsBattle:
 	.string "ハルカ“どう？　あたしと　ここで\n"
 	.string "ちょっと　しょうぶ　してみる？$"
 
-Route104_Text_MayIntro: @ 0x081E7F62
+Route104_Text_MayIntro:
 	.string "ハルカ“トレーナーに　なった　ばかりの\n"
 	.string "{PLAYER}{KUN}には　まけないよ！$"
 
-Route104_Text_MayDefeat: @ 0x081E7F84
+Route104_Text_MayDefeat:
 	.string "うわあ⋯⋯\n"
 	.string "もう　こんなに　つよいなんて⋯⋯$"
 
-Route104_Text_MayPostBattle: @ 0x081E7F9B
+Route104_Text_MayPostBattle:
 	.string "ハルカ“けっこう　ポケモンの　あつかい\n"
 	.string "うまく　なってきた　みたいね！\p"
 	.string "でも　たたかわせる　だけじゃなくて\n"
@@ -1110,7 +1108,7 @@ Route104_Text_MayPostBattle: @ 0x081E7F9B
 	.string "ポケモンと　なかよくする　っていうのも\l"
 	.string "だいじなこと　なのよ！$"
 
-Route104_Text_BrendanWeShouldRegister: @ 0x081E8001
+Route104_Text_BrendanWeShouldRegister:
 	.string "ユウキ“おっ　{PLAYER}！\p"
 	.string "デボンコーポレーションで　ポケナビに\n"
 	.string "エントリーコールを　つけて　もらったな！\p"
@@ -1118,37 +1116,37 @@ Route104_Text_BrendanWeShouldRegister: @ 0x081E8001
 	.string "おたがいに　よびだせる　ように\l"
 	.string "なまえを　とうろく　しておこうよ！$"
 
-Route104_Text_RegisteredBrendan: @ 0x081E805F
+Route104_Text_RegisteredBrendan:
 	.string "{PLAYER}は　ユウキを\n"
 	.string "ポケナビに　とうろく　した！$"
 
-Route104_Text_BrendanHowsYourPokedex: @ 0x081E8077
+Route104_Text_BrendanHowsYourPokedex:
 	.string "ユウキ“ところで　{PLAYER}の\n"
 	.string "ポケモンずかんは　どう？\l"
 	.string "ちょっとは　ページ　うまったか？$"
 
-Route104_Text_BrendanDoingGreatLetsBattle: @ 0x081E80A2
+Route104_Text_BrendanDoingGreatLetsBattle:
 	.string "オレは　すごいよ！\n"
 	.string "どうだ　ポケモン　しょうぶで\l"
 	.string "そのせいかを　ためして　やろうか？$"
 
-Route104_Text_BrendanNoConfidence: @ 0x081E80CD
+Route104_Text_BrendanNoConfidence:
 	.string "ユウキ“なんだよ\n"
 	.string "もってる　ポケモンに　じしんが　ないのか？$"
 
-Route104_Text_BrendanLetsBattle: @ 0x081E80EC
+Route104_Text_BrendanLetsBattle:
 	.string "ユウキ“どうだい　オレと　ここで\n"
 	.string "しょうぶ　してみるか？$"
 
-Route104_Text_BrendanIntro: @ 0x081E8109
+Route104_Text_BrendanIntro:
 	.string "ユウキ“トレーナーに　なりたて　だって\n"
 	.string "てかげんは　しないからな！$"
 
-Route104_Text_BrendanDefeat: @ 0x081E812B
+Route104_Text_BrendanDefeat:
 	.string "へえ⋯⋯\n"
 	.string "なかなか　やるじゃないか$"
 
-Route104_Text_BrendanPostBattle: @ 0x081E813D
+Route104_Text_BrendanPostBattle:
 	.string "ユウキ“けっこう　ポケモンの　あつかい\n"
 	.string "うまく　なってきたな！\p"
 	.string "でも　たたかわせる　だけじゃなくて\n"

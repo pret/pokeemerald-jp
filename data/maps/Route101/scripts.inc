@@ -1,5 +1,3 @@
-@ Route101 scripts (JP map g0 m16 @ 0x081E64B6)
-
 Route101_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route101_OnTransition
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, Route101_OnFrame

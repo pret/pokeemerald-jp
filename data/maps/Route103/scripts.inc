@@ -1,5 +1,3 @@
-@ Route103 scripts (JP map g0 m18 @ 0x081E6A59)
-
 Route103_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, Route103_OnTransition
 	map_script MAP_SCRIPT_ON_LOAD, Route103_OnLoad
@@ -278,11 +276,11 @@ Route103_EventScript_Isabelle::
 	msgbox Route103_Text_IsabellePostBattle, MSGBOX_AUTOCLOSE
 	end
 
-Route103_Text_MayRoute103Pokemon: @ 0x081E6E71
+Route103_Text_MayRoute103Pokemon:
 	.string "ハルカ“えーと　103ばん　どうろに　いる\n"
 	.string "ポケモンは　あれと　あれね⋯⋯$"
 
-Route103_Text_MayLetsBattle: @ 0x081E6E97
+Route103_Text_MayLetsBattle:
 	.string "あら　{PLAYER}{KUN}！\p"
 	.string "⋯⋯そうか！　おとうさん　から\n"
 	.string "ポケモンを　プレゼントして　もらったのね！\p"
@@ -291,11 +289,11 @@ Route103_Text_MayLetsBattle: @ 0x081E6E97
 	.string "トレーナーって　どんな　ものか\n"
 	.string "あたしが　おしえて　あげるから！$"
 
-Route103_Text_MayDefeated: @ 0x081E6F03
+Route103_Text_MayDefeated:
 	.string "うわっ！　すごい　すごい！\n"
 	.string "{PLAYER}{KUN}　つよい　じゃない！$"
 
-Route103_Text_MayTimeToHeadBack: @ 0x081E6F20
+Route103_Text_MayTimeToHeadBack:
 	.string "ハルカ“あたし　おとうさんが\n"
 	.string "あなたの　ことを　ちゅうもく　するのも\l"
 	.string "わかるような　きが　する！\p"
@@ -306,11 +304,11 @@ Route103_Text_MayTimeToHeadBack: @ 0x081E6F20
 	.string "じゃあ\n"
 	.string "けんきゅうじょに　かえろっか！$"
 
-Route103_Text_BrendanRoute103Pokemon: @ 0x081E6FA8
+Route103_Text_BrendanRoute103Pokemon:
 	.string "ユウキ“そうか　あいつと　あいつが\n"
 	.string "103ばん　どうろに　いる　ポケモンか⋯⋯$"
 
-Route103_Text_BrendanLetsBattle: @ 0x081E6FD0
+Route103_Text_BrendanLetsBattle:
 	.string "おや？　{PLAYER}！\p"
 	.string "⋯⋯そうか　とうさん　から\n"
 	.string "ポケモンを　もらったのか\p"
@@ -319,11 +317,11 @@ Route103_Text_BrendanLetsBattle: @ 0x081E6FD0
 	.string "トレーナーって　どんな　ものか\n"
 	.string "オレが　おしえてやるよ！$"
 
-Route103_Text_BrendanDefeated: @ 0x081E702A
+Route103_Text_BrendanDefeated:
 	.string "ふうん\n"
 	.string "{PLAYER}って　つよいんだね$"
 
-Route103_Text_BrendanTimeToHeadBack: @ 0x081E703A
+Route103_Text_BrendanTimeToHeadBack:
 	.string "ユウキ“とうさんが\n"
 	.string "{PLAYER}の　ことを　ちゅうもく　するのも\l"
 	.string "わかったような　きが　する⋯⋯\p"
@@ -334,15 +332,15 @@ Route103_Text_BrendanTimeToHeadBack: @ 0x081E703A
 	.string "じゃ\n"
 	.string "けんきゅうじょに　もどろうか$"
 
-Route103_Text_ShouldHaveBroughtPotion: @ 0x081E70B5
+Route103_Text_ShouldHaveBroughtPotion:
 	.string "ぼくの　ポケモン　もう　へろへろ⋯⋯\n"
 	.string "キズぐすり　もってくれば　よかった⋯⋯$"
 
-Route103_Text_ShortcutToOldale: @ 0x081E70DC
+Route103_Text_ShortcutToOldale:
 	.string "ここから　うみを　わたっていけば\n"
 	.string "コトキタウンまで　ちかみちが　できるぞ！\p"
 	.string "ふふふ　おとくな　じょうほう　だろ？$"
 
-Route103_Text_RouteSign: @ 0x081E7115
+Route103_Text_RouteSign:
 	.string "ここは　103ばん　どうろ\n"
 	.string "{DOWN_ARROW}　コトキタウン$"
