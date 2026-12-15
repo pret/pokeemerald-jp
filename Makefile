@@ -168,6 +168,7 @@ compare: $(ROM)
 clean: clean-tools clean-generated
 	@$(MAKE) clean -C libagbsyscall
 	rm -rf build $(ROM) $(ELF) $(MAP)
+	rm -f $(MID_SRCS:.mid=.s)
 	rm -f $(JP_DIRECT_SOUND_ASSETS)
 	rm -f $(foreach dir,$(patsubst %/,%,$(GFX_DIRS)),$(dir)/*.4bpp $(dir)/*.gbapal)
 	rm -f data/tilesets/secondary/sootopolis/anim/stormy_water/*.4bpp

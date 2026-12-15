@@ -1,7 +1,7 @@
 CRY_SUBDIR := sound/direct_sound_samples/cries
 CRY_BIN_DIR := $(CRY_SUBDIR)
 SOUND_BIN_DIR := sound
-MID_ASM_DIR := $(MID_BUILDDIR)
+MID_ASM_DIR := $(MID_SUBDIR)
 
 # Keep the JP-only versions of sound effects as editable M4A assembly.
 $(SONG_BUILDDIR)/%.o: $(SONG_SUBDIR)/%.s sound/MPlayDef.s audio_rules.mk Makefile
@@ -35,7 +35,6 @@ MID_CFG_PATH := $(MID_SUBDIR)/midi.cfg
 # $1: Source path no extension, $2 Options
 define MID_RULE
 $(MID_ASM_DIR)/$1.s: $(MID_SUBDIR)/$1.mid $(MID_CFG_PATH) audio_rules.mk $(MID) | tools
-	@mkdir -p $$(dir $$@)
 	$(MID) $$< $$@ $2
 endef
 #                            source path,                             remaining text (options)
