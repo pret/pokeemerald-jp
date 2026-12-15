@@ -54,20 +54,9 @@ struct FallAnim_Fossil
     u16 disintegrateIdx;
 };
 
-EWRAM_DATA static u8 *sMirageTowerGfxBuffer = NULL;
-EWRAM_DATA static u8 *sMirageTowerTilemapBuffer = NULL;
-EWRAM_DATA static struct FallAnim_Fossil *sFallingFossil = NULL;
-EWRAM_DATA static struct FallAnim_Tower *sFallingTower = NULL;
-EWRAM_DATA static struct BgRegOffsets *sBgShakeOffsets = NULL;
-EWRAM_DATA static struct MirageTowerPulseBlend *sMirageTowerPulseBlend = NULL;
-static u16 sDebug_DisintegrationData[8];
-
 #define TAG_CEILING_CRUMBLE 4000
 
-// JP sMirageTower_Gfx is 0x920 bytes (73 tiles).
-// so their sizes cannot be taken with sizeof.
-#define MIRAGE_TOWER_GFX_LENGTH 2336
-#define FOSSIL_GFX_LENGTH 0x80
+#define MIRAGE_TOWER_GFX_LENGTH (sizeof(sMirageTower_Gfx))
 #define FOSSIL_DISINTEGRATE_LENGTH 0x100
 
 static void PlayerDescendMirageTower(u8);
@@ -80,8 +69,8 @@ static void SpriteCB_CeilingCrumble(struct Sprite *);
 static void DoMirageTowerDisintegration(u8);
 static void InitMirageTowerShake(u8);
 static void Task_FossilFallAndSink(u8);
-void SpriteCB_FallingFossil(struct Sprite *);
-void UpdateDisintegrationEffect(u8 *, u16, u8, u8, bool8);
+static void SpriteCB_FallingFossil(struct Sprite *);
+static void UpdateDisintegrationEffect(u8 *, u16, u8, u8, u8);
 
 static const ALIGNED(2) u8 sMirageTower_Gfx[] = INCGFX_U8("graphics/misc/mirage_tower.png", ".4bpp", "-num_tiles 73 -Wnum_tiles");
 static const u16 sMirageTowerTilemap[] = INCBIN_U16("graphics/misc/mirage_tower.bin");
@@ -259,6 +248,16 @@ static const struct SpriteTemplate sSpriteTemplate_CeilingCrumbleLarge =
     .callback = SpriteCB_CeilingCrumble
 };
 
+EWRAM_DATA static u8 *sMirageTowerGfxBuffer = NULL;
+EWRAM_DATA static u8 *sMirageTowerTilemapBuffer = NULL;
+EWRAM_DATA static struct FallAnim_Fossil *sFallingFossil = NULL;
+EWRAM_DATA static struct FallAnim_Tower *sFallingTower = NULL;
+EWRAM_DATA static struct BgRegOffsets *sBgShakeOffsets = NULL;
+EWRAM_DATA static struct MirageTowerPulseBlend *sMirageTowerPulseBlend = NULL;
+
+// Holds data about the disintegration effect for Mirage Tower / the unchosen fossil.
+// Never read, presumably for debugging
+static u16 sDebug_DisintegrationData[8];
 
 bool8 IsMirageTowerVisible(void)
 {
@@ -450,7 +449,7 @@ static void CreateCeilingCrumbleSprites(void)
     u8 i;
     u8 spriteId;
 
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < ARRAY_COUNT(sCeilingCrumblePositions); i++)
     {
         spriteId = CreateSprite(&sSpriteTemplate_CeilingCrumbleLarge, sCeilingCrumblePositions[i][0] + 120, sCeilingCrumblePositions[i][1], 8);
         gSprites[spriteId].oam.priority = 0;
@@ -460,7 +459,7 @@ static void CreateCeilingCrumbleSprites(void)
         gSprites[spriteId].oam.paletteNum = PALSLOT_PLAYER;
         gSprites[spriteId].sIndex = i;
     }
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < ARRAY_COUNT(sCeilingCrumblePositions); i++)
     {
         spriteId = CreateSprite(&sSpriteTemplate_CeilingCrumbleSmall, sCeilingCrumblePositions[i][0] + 115, sCeilingCrumblePositions[i][1] - 3, 8);
         gSprites[spriteId].oam.priority = 0;
@@ -486,7 +485,7 @@ static void SpriteCB_CeilingCrumble(struct Sprite *sprite)
 static void SetInvisibleMirageTowerMetatiles(void)
 {
     u8 i;
-    for (i = 0; i < 18; i++)
+    for (i = 0; i < ARRAY_COUNT(sInvisibleMirageTowerMetatiles); i++)
         MapGridSetMetatileIdAt(sInvisibleMirageTowerMetatiles[i].x + MAP_OFFSET,
                                sInvisibleMirageTowerMetatiles[i].y + MAP_OFFSET,
                                sInvisibleMirageTowerMetatiles[i].metatileId);
@@ -555,7 +554,7 @@ static void InitMirageTowerShake(u8 taskId)
         break;
     case 3:
         SetBgTilemapBuffer(0, sMirageTowerTilemapBuffer);
-        CopyToBgTilemapBufferRect_ChangePalette(0, sMirageTowerTilemap, 12, 29, 6, 12, 17);
+        CopyToBgTilemapBufferRect_ChangePalette(0, &sMirageTowerTilemap, 12, 29, 6, 12, 17);
         CopyBgTilemapBufferToVram(0);
         gTasks[taskId].tState++;
         break;
@@ -678,19 +677,19 @@ static void Task_FossilFallAndSink(u8 taskId)
     {
     case 1:
         sFallingFossil = AllocZeroed(sizeof(*sFallingFossil));
-        sFallingFossil->frameImageTiles = AllocZeroed(FOSSIL_GFX_LENGTH);
+        sFallingFossil->frameImageTiles = AllocZeroed(sizeof(sFossil_Gfx));
         sFallingFossil->frameImage = AllocZeroed(sizeof(*sFallingFossil->frameImage));
         sFallingFossil->disintegrateRand = AllocZeroed(FOSSIL_DISINTEGRATE_LENGTH * sizeof(u16));
         sFallingFossil->disintegrateIdx = 0;
         break;
     case 2:
         buffer = sFallingFossil->frameImageTiles;
-        for (i = 0; i < FOSSIL_GFX_LENGTH; i++, buffer++)
+        for (i = 0; i < sizeof(sFossil_Gfx); i++, buffer++)
             *buffer = sFossil_Gfx[i];
         break;
     case 3:
         sFallingFossil->frameImage->data = sFallingFossil->frameImageTiles;
-        sFallingFossil->frameImage->size = FOSSIL_GFX_LENGTH;
+        sFallingFossil->frameImage->size = sizeof(sFossil_Gfx);
         break;
     case 4:
         {
@@ -722,7 +721,7 @@ static void Task_FossilFallAndSink(u8 taskId)
         if (gSprites[sFallingFossil->spriteId].callback != SpriteCallbackDummy)
             return;
         DestroySprite(&gSprites[sFallingFossil->spriteId]);
-        FREE_AND_SET_NULL(sFallingFossil->disintegrateRand);
+        FREE_AND_SET_NULL(sFallingFossil->disintegrateRand);;
         FREE_AND_SET_NULL(sFallingFossil->frameImage);
         FREE_AND_SET_NULL(sFallingFossil->frameImageTiles);
         FREE_AND_SET_NULL(sFallingFossil);
@@ -734,16 +733,17 @@ static void Task_FossilFallAndSink(u8 taskId)
     gTasks[taskId].tState++;
 }
 
-void SpriteCB_FallingFossil(struct Sprite *sprite)
+static void SpriteCB_FallingFossil(struct Sprite *sprite)
 {
     if (sFallingFossil->disintegrateIdx >= FOSSIL_DISINTEGRATE_LENGTH)
     {
+        // End animation
         sprite->callback = SpriteCallbackDummy;
     }
     else if (sprite->y >= 96)
     {
+        // Fossil has reached the ground, update disintegration animation
         u8 i;
-
         for (i = 0; i < 2; i++)
             UpdateDisintegrationEffect(sFallingFossil->frameImageTiles, sFallingFossil->disintegrateRand[sFallingFossil->disintegrateIdx++], 0, 16, 0);
 
@@ -751,21 +751,22 @@ void SpriteCB_FallingFossil(struct Sprite *sprite)
     }
     else
     {
+        // Fossil is still falling
         sprite->y++;
     }
 }
 
-void UpdateDisintegrationEffect(u8 *dest, u16 counter, u8 bits, u8 size, bool8 mask)
+static void UpdateDisintegrationEffect(u8 *tiles, u16 randId, u8 c, u8 size, u8 offset)
 {
     u8 heightTiles, height, widthTiles, width;
     u16 var, baseOffset;
     u8 col, row;
     u8 flag, tileMask;
 
-    height = counter / size;
+    height = randId / size;
     sDebug_DisintegrationData[0] = height;
 
-    width = counter % size;
+    width = randId % size;
     sDebug_DisintegrationData[1] = width;
 
     row = height & 7;
@@ -785,7 +786,7 @@ void UpdateDisintegrationEffect(u8 *dest, u16 counter, u8 bits, u8 size, bool8 m
     baseOffset /= 2;
     sDebug_DisintegrationData[7] = var + ((row * 8) + col);
 
-    flag = ((counter % 2) ^ 1);
-    tileMask = (bits << (flag << 2)) | 15 << (((flag ^ 1) << 2));
-    dest[baseOffset + (mask * 32)] &= tileMask;
+    flag = ((randId % 2) ^ 1);
+    tileMask = (c << (flag << 2)) | 15 << (((flag ^ 1) << 2));
+    tiles[baseOffset + (offset * 32)] &= tileMask;
 }
