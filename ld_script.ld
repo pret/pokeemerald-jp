@@ -13,7 +13,6 @@ __gfx_load_address = 0x8c00000;
 
 SECTIONS {
 
-    /* JP retains the EWRAM initializers in ROM even though startup clears RAM. */
     ewram 0x2000000 : AT(0x8e00000)
     ALIGN(4)
     {
@@ -556,7 +555,7 @@ SECTIONS {
         src/tv.o(.rodata);
         src/contest_util.o(.rodata);
         src/script_pokemon_util.o(.rodata);
-        src/pokemon_size_record.o(.rodata);
+        src/pokemon_size_record.o(.rodata)
         src/give_gift_ribbon_to_party.o(.rodata);
         src/fldeff_misc.o(.rodata);
         src/field_special_scene.o(.rodata);
