@@ -19,7 +19,7 @@ endif
 all: preproc$(EXE)
 	@:
 
-preproc$(EXE): $(SRCS) $(HEADERS) Makefile
+preproc$(EXE): $(SRCS) $(HEADERS)
 	$(CXX) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS)
 
 clean:

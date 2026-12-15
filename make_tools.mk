@@ -18,12 +18,7 @@ tools: $(TOOLDIRS)
 $(TOOLDIRS):
 	@$(MAKE) -C $@
 
-# Let outputs depend on executable timestamps without duplicating submake recipes.
-define host_tool
-$(TOOLS_DIR)/$(1)/$(1): $(TOOLS_DIR)/$(1)
-	@test -x $$@
-endef
-$(foreach name,$(TOOL_NAMES),$(eval $(call host_tool,$(name))))
+$(foreach tool,$(TOOLDIRS),$(eval $(tool)/$(notdir $(tool))$(EXE): $(tool)))
 
 clean-tools:
-	@set -e; $(foreach tooldir,$(TOOLDIRS),$(MAKE) clean -C $(tooldir);)
+	@$(foreach tooldir,$(TOOLDIRS),$(MAKE) clean -C $(tooldir);)

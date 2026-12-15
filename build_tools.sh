@@ -1,4 +1,8 @@
 #!/bin/sh
 
-# Compatibility entry point for older checkouts and build instructions.
-exec make -f make_tools.mk tools CXX="${1:-g++}"
+echo "This script is deprecated. Next time, run \"make tools\" instead."
+for dname in tools/*; do
+  if [ -f ${dname}/Makefile ]; then
+    make -C ${dname} CXX=${1:-g++} --no-print-directory || exit $?
+  fi
+done

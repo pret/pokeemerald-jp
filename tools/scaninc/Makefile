@@ -17,7 +17,7 @@ endif
 all: scaninc$(EXE)
 	@:
 
-scaninc$(EXE): $(SRCS) $(HEADERS) Makefile
+scaninc$(EXE): $(SRCS) $(HEADERS)
 	$(CXX) $(CXXFLAGS) $(SRCS) -o $@ $(LDFLAGS)
 
 clean:

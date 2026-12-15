@@ -5,7 +5,7 @@
 // use the release configuration by default.
 #define NDEBUG
 
-#define ENGLISH
+#define JAPANESE
 
 #ifdef ENGLISH
 #define UNITS_IMPERIAL

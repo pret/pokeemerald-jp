@@ -11,14 +11,10 @@ at the end is mandatory and uses the same build the players use.
 
 ## 1. Build environment
 
-Set up once per machine (see [INSTALL.md](INSTALL.md)):
+Follow [INSTALL.md](INSTALL.md) to install agbcc and the required tools.
+Then run the following commands from the project root:
 
-	sh setup.sh
-
-If the environment is already prepared, skip setup and use the toolchain
-directly:
-
-	make -j$(nproc)
+	make -j16
 	make compare
 
 The authoritative tools for verification are:
@@ -26,8 +22,55 @@ The authoritative tools for verification are:
 * `make all` - builds the ROM from sources
 * `make compare` - `sha1sum -c rom_jp.sha1`, must print `OK`
 
-These two are the *only* acceptance test.  Do not rely on checking a
-single object or a single ROM range instead of the full build.
+Check symbol ownership, references and generated dependencies separately.
+A matching ROM alone cannot establish that the source layout is correct.
+
+### Data structure
+
+The JP script-data span `[0x081DABAC, 0x0828D2F8)` uses the same eight
+assembly owners and linker order as pokeemerald:
+
+* `data/event_scripts.s`
+* `data/battle_anim_scripts.s`
+* `data/battle_scripts_1.s`
+* `data/field_effect_scripts.s`
+* `data/battle_scripts_2.s`
+* `data/battle_ai_scripts.s`
+* `data/contest_ai_scripts.s`
+* `data/mystery_event_script_cmd_table.s`
+
+`data/script_cmd_table.inc` and `data/specials.inc` define the JP script
+command and Special tables. The build allocates each table once. The
+same definitions provide command constants to the script macros.
+These are reviewed source tables, not outputs to regenerate during a
+normal build.
+
+Map scripts and local text live in `data/maps/<Map>/scripts.inc`.
+Shared scripts and text use `data/scripts/` and `data/text/`. The
+explicit includes preserve JP physical order even when it differs
+from US. Map JSON is the source for generated event, header and
+connection includes. Edit the JSON and templates. Run `make generated`
+to regenerate maps, layouts, constants and data headers without building
+the ROM. A normal build generates them before dependency scanning.
+`make clean-generated` removes these derived files.
+
+Assembly text uses `tools/preproc` and `charmap.txt` to reproduce the
+original game encoding. C text uses `_` or `__` according to the
+object's actual terminator and padding bytes. Preserve JP control
+sequences and line/page breaks; use the corresponding US text and
+callers to select semantic names, never to replace JP bytes blindly.
+Editable graphics use PNG/palette/tilemap inputs and the existing
+`gbagfx`/`INCGFX` build chain.
+
+Conversion requires both confirmed ownership and byte equality.
+Keep unidentified ranges explicit until their references and data types
+are known.
+See [DECOMP_PROGRESS.md](DECOMP_PROGRESS.md) for current coverage and
+remaining raw ranges; an existing file does not prove semantic review.
+
+The linker places the EWRAM image at `0x08E00000` in ROM. The separate
+block at `0x08F00000` comes from `src/unused_tail.c`. Its original purpose
+is unknown.
 
 ## 2. Choosing a compilation unit
 
@@ -61,12 +104,11 @@ For each function in the target asm file:
 
 ### Special cases
 
-* **libc/newlib functions**: use the agbcc archive for the unchanged
-  memory, string and malloc lock routines listed in `ld_script.ld`.
-  Keep the JP implementations under `src/libc/` for the other members.
-  Check every relocation, including initialized data and RAM references,
-  before moving another member. In particular, the archive's `_sbrk`
-  uses an unresolved `end` where the JP literal is `0x088BA568`.
+* **libc/newlib functions**: the build copies the agbcc `libc.a` into
+  the object directory and replaces only `syscalls.o` with the object
+  from `src/libc/arm/syscalls.c`. The archive's `_sbrk` refers to an
+  unresolved `end`. The JP implementation uses `mus_end` at `0x088BA568`.
+  Verify relocations and initialized data before changing the archive.
 * **Flash / RTC / library-style calls** (`agb_flash*`, `siirtc`): they
   came from official libraries and match pokeemerald's split sources
   almost byte-for-byte; port them early.
@@ -93,7 +135,7 @@ asset generation rules consistent with the corresponding US module.
 Verify the complete batch with a clean build:
 
 	make clean
-	make -j$(nproc)
+	make -j16
 	make compare
 
 `make compare` must print `pokeemerald_jp.gba: OK`.  If it fails:
@@ -117,8 +159,7 @@ Push JP changes only to `origin` on `dev`.
 * When a JP function cannot be matched to US by address, match by mask
   bytes / behavior / surrounding call graph, and keep the JP name until
   a US equivalent is confirmed.
-* `pokeemerald.sym` generation: use the map and check the actual source
-  for anything the symbol table cannot express.
+* Use `pokeemerald_jp.map` and the source to verify symbol ownership.
 * Pure binary data extracted from the ROM must not be committed; only
   commit once it is split into real decompiled parts (`.bpp`, palettes,
   structs, etc.).

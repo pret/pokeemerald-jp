@@ -107,12 +107,25 @@ all: $(LIB)
 clean:
 	rm -f $(LIB) $(ASM_OBJS)
 
-$(LIB): $(ASM_OBJS) Makefile
-	@set -e; tmp="$@.tmp.$$$$.a"; \
-		trap 'rm -f "$$tmp"' 0; \
-		rm -f "$$tmp"; \
-		$(AR) $(ARFLAGS) "$$tmp" $(ASM_OBJS); \
-		mv -f "$$tmp" "$@"
+$(LIB): $(ASM_OBJS)
+	$(AR) $(ARFLAGS) $@ $^
 
-$(ASM_OBJS): libagbsyscall.s ../constants/gba_constants.inc ../asm/macros/function.inc Makefile
+$(ASM_OBJS): libagbsyscall.s ../constants/gba_constants.inc ../asm/macros/function.inc
 	$(AS) $(ASFLAGS) --defsym L_$(*F)=1 -o $@ $<
+# Optional C replacements for the JP NONMATCHING build.
+ifdef C_OBJ_DIR
+SHELL := bash -o pipefail
+CC1 := ../tools/agbcc/bin/agbcc$(EXE)
+CPPFLAGS := -I ../include -I ../tools/agbcc/include -I ../tools/agbcc -nostdinc -undef -std=gnu89 -DMODERN=0 -DNONMATCHING
+C_SYSCALLS := $(shell awk '/^#ifdef L_/ {print substr($$2, 3)}' libagbsyscall.c)
+C_OBJS := $(addprefix $(C_OBJ_DIR)/,$(addsuffix .o,$(C_SYSCALLS)))
+
+all: $(C_OBJ_DIR)/$(LIB)
+
+$(C_OBJ_DIR)/$(LIB): $(C_OBJS)
+	$(AR) $(ARFLAGS) $@ $^
+
+$(C_OBJS): $(C_OBJ_DIR)/%.o: libagbsyscall.c Makefile ../include/gba/types.h ../include/gba/multiboot.h ../include/gba/syscall.h $(CC1)
+	@mkdir -p $(C_OBJ_DIR)
+	@$(CPP) $(CPPFLAGS) -DL_$* $< | $(CC1) $(AGBCC_FLAGS) -o - - | cat - <(echo -e ".text\n\t.align\t2, 0") | $(AS) $(ASFLAGS) --defsym MODERN=0 -o $@ -
+endif
