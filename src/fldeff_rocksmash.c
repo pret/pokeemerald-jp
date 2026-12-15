@@ -27,9 +27,6 @@ static void Task_DoFieldMove_RunFunc(u8 taskId);
 static void FieldCallback_RockSmash(void);
 static void FieldMove_RockSmash(void);
 
-// JP names for the pokeemerald equivalents (ScriptContext_SetupScript,
-// ScriptContext_Enable).
-
 bool8 CheckObjectGraphicsInFrontOfPlayer(u8 graphicsId)
 {
     u8 objEventId;
@@ -66,11 +63,13 @@ static void Task_DoFieldMove_Init(u8 taskId)
     {
         if (gMapHeader.mapType == MAP_TYPE_UNDERWATER)
         {
+            // Skip field move pose underwater
             FieldEffectStart(FLDEFF_FIELD_MOVE_SHOW_MON_INIT);
             gTasks[taskId].func = Task_DoFieldMove_WaitForMon;
         }
         else
         {
+            // Do field move pose
             SetPlayerAvatarFieldMove();
             ObjectEventSetHeldMovement(&gObjectEvents[objEventId], MOVEMENT_ACTION_START_ANIM_IN_DIRECTION);
             gTasks[taskId].func = Task_DoFieldMove_ShowMonAfterPose;
@@ -109,6 +108,7 @@ static void Task_DoFieldMove_WaitForMon(u8 taskId)
 
 static void Task_DoFieldMove_RunFunc(u8 taskId)
 {
+    // The function for the field move to do is stored in halves across data[8] and data[9]
     void (*fieldMoveFunc)(void) = (void (*)(void))(((u16)gTasks[taskId].data[8] << 16) | (u16)gTasks[taskId].data[9]);
 
     fieldMoveFunc();
@@ -116,8 +116,12 @@ static void Task_DoFieldMove_RunFunc(u8 taskId)
     DestroyTask(taskId);
 }
 
+// Called when Rock Smash is used from the party menu
+// For interacting with a smashable rock in the field, see EventScript_RockSmash
 bool8 SetUpFieldMove_RockSmash(void)
 {
+    // In Ruby and Sapphire, Regirock's tomb is opened by using Strength. In Emerald,
+    // it is opened by using Rock Smash.
     if (ShouldDoBrailleRegirockEffect())
     {
         gSpecialVar_Result = GetCursorSelectionMonId();
@@ -153,6 +157,7 @@ bool8 FldEff_UseRockSmash(void)
     return FALSE;
 }
 
+// The actual rock smashing is handled by EventScript_SmashRock, so this function does very little
 static void FieldMove_RockSmash(void)
 {
     PlaySE(SE_M_ROCK_THROW);
