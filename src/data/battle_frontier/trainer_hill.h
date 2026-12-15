@@ -10,7 +10,7 @@
 
 static const struct TrainerHillChallenge sChallenge_JPDefault = {
     .numTrainers = NUM_TRAINER_HILL_TRAINERS_JP,
-    .unused1 = 1,
+    .challengeId = 1,
     .numFloors = NUM_TRAINER_HILL_FLOORS_JP,
     .checksum = 0x0
 };

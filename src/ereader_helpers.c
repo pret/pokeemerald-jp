@@ -388,9 +388,9 @@ static const char sEReaderToolFileName[] = "cereader_tool.c";
 static const char sEReaderTrainerHillDummyAssert[] = "ttdata->dummy == 0\0";
 static const char sEReaderTrainerHillIdAssert[] = "ttdata->id == 0";
 
-static u8 GetTrainerHillUnkVal(void)
+static u8 GetNextTrainerHillChallengeId(void)
 {
-    return (gSaveBlock1Ptr->trainerHill.unused + 1) % 256;
+    return (gSaveBlock1Ptr->trainerHill.challengeId + 1) % 256;
 }
 
 // JP 0x081D2F28: JP checksum is at offset 0x26C of the trainer record.
@@ -453,7 +453,7 @@ static bool32 TryWriteTrainerHill_Internal(struct EReaderTrainerHillSet *hillSet
 
     memset(challenge, 0, SECTOR_SIZE);
     challenge->numTrainers = hillSet->numTrainers;
-    challenge->unused1 = GetTrainerHillUnkVal();
+    challenge->challengeId = GetNextTrainerHillChallengeId();
     challenge->numFloors = (hillSet->numTrainers + 1) / HILL_TRAINERS_PER_FLOOR;
 
     for (i = 0; i < hillSet->numTrainers; i++)

@@ -1,12 +1,27 @@
 #include "global.h"
 #include "malloc.h"
+#include "battle.h"
 #include "battle_tower.h"
+#include "battle_setup.h"
 #include "ereader_helpers.h"
+#include "event_data.h"
+#include "event_scripts.h"
 #include "event_object_movement.h"
+#include "fieldmap.h"
+#include "field_message_box.h"
 #include "item.h"
+#include "main.h"
+#include "menu.h"
+#include "overworld.h"
+#include "palette.h"
+#include "pokemon.h"
+#include "script.h"
+#include "string_util.h"
 #include "strings.h"
 #include "text.h"
 #include "trainer_hill.h"
+#include "window.h"
+#include "util.h"
 #include "constants/battle_ai.h"
 #include "constants/event_object_movement.h"
 #include "constants/event_objects.h"
@@ -17,19 +32,25 @@
 #include "constants/trainer_hill.h"
 #include "constants/trainer_types.h"
 
-#define ASM_VALUE_(value) #value
-#define ASM_VALUE(value) ASM_VALUE_(value)
+#define HILL_MAX_TIME 215999 // 60 * 60 * 60 - 1
+
+struct FloorTrainers
+{
+    u8 name[HILL_TRAINERS_PER_FLOOR][PLAYER_NAME_LENGTH + 1];
+    u8 facilityClass[HILL_TRAINERS_PER_FLOOR];
+    u8 padding[2];
+};
 
 static EWRAM_DATA struct {
     u8 floorId;
     struct TrainerHillChallenge challenge;
     struct TrainerHillFloor floors[NUM_TRAINER_HILL_FLOORS];
 } *sHillData = NULL;
+
 static EWRAM_DATA struct FloorTrainers *sFloorTrainers = NULL;
 EWRAM_DATA u32 *gTrainerHillVBlankCounter = NULL;
 
-#include "data/battle_frontier/trainer_hill.h"
-
+// This file's functions.
 static void TrainerHillStartChallenge(void);
 static void GetOwnerState(void);
 static void GiveChallengePrize(void);
@@ -47,6 +68,16 @@ static void GetGameSaved(void);
 static void SetGameSaved(void);
 static void ClearGameSaved(void);
 static void GetChallengeWon(void);
+static void SetUpDataStruct(void);
+static void FreeDataStruct(void);
+static void ResetTrainerHillRecordIfChallengeChanged(void);
+static void SetTimerValue(u32 *dst, u32 val);
+static u32 GetTimerValue(u32 *src);
+static void SetTrainerHillMonLevel(struct Pokemon *mon, u8 level);
+static u16 GetPrizeItemId(void);
+
+// const data
+#include "data/battle_frontier/trainer_hill.h"
 
 struct
 {
@@ -233,278 +264,69 @@ static const u8 sTrainerPartySlots[HILL_TRAINERS_PER_FLOOR][PARTY_SIZE / 2] =
     {3, 4, 5},
 };
 
-__attribute__((naked)) void CallTrainerHillFunction(void)
+void CallTrainerHillFunction(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	ldr r1, _081D4B34\n\t"
-        "	ldr r0, _081D4B38\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4B34: .4byte sHillFunctions\n\t"
-        "_081D4B38: .4byte gSpecialVar_0x8004\n\t"
-        ".syntax divided\n\t"
-    );
+    SetUpDataStruct();
+    sHillFunctions[gSpecialVar_0x8004]();
+    FreeDataStruct();
 }
 
-__attribute__((naked)) void ResetTrainerHillResults(void)
+void ResetTrainerHillResults(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081D4B70\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r3, _081D4B74\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _081D4B78\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081D4B7C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4B70: .4byte gSaveBlock2Ptr\n\t"
-        "_081D4B74: .4byte 0x00000EF9\n\t"
-        "_081D4B78: .4byte gSaveBlock1Ptr\n\t"
-        "_081D4B7C: .4byte 0x00003D68\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock2Ptr->frontier.savedGame = 0;
+    gSaveBlock2Ptr->frontier.unk_EF9 = 0;
+    gSaveBlock1Ptr->trainerHill.bestTime = 0;
 }
 
-static __attribute__((naked)) u8 UNUSED GetFloorId(void)
+static u8 GetFloorId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _081D4B8C\n\t"
-        "	ldrb r0, [r0, #0x12]\n\t"
-        "	adds r0, #0x61\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4B8C: .4byte gMapHeader\n\t"
-        ".syntax divided\n\t"
-    );
+    return gMapHeader.mapLayoutId - LAYOUT_TRAINER_HILL_1F;
 }
 
-__attribute__((naked)) u8 GetTrainerHillOpponentClass(u16 trainerId)
+u8 GetTrainerHillOpponentClass(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _081D4BAC\n\t"
-        "	ldr r1, _081D4BB0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, #0x10\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4BAC: .4byte gFacilityClassToTrainerClass\n\t"
-        "_081D4BB0: .4byte sFloorTrainers\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 id = trainerId - 1;
+
+    return gFacilityClassToTrainerClass[sFloorTrainers->facilityClass[id]];
 }
 
-__attribute__((naked)) void GetTrainerHillTrainerName(u8 *dst, u16 trainerId)
+void GetTrainerHillTrainerName(u8 *dst, u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	movs r0, #0xff\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _081D4BE0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsrs r1, r1, #0x15\n\t"
-        "	adds r2, r1, r0\n\t"
-        "_081D4BCA:\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r3, #1\n\t"
-        "	cmp r3, #7\n\t"
-        "	ble _081D4BCA\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4BE0: .4byte sFloorTrainers\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u8 id = trainerId - 1;
+
+    for (i = 0; i < PLAYER_NAME_LENGTH + 1; i++)
+        dst[i] = sFloorTrainers->name[id][i];
 }
 
-__attribute__((naked)) u8 GetTrainerHillTrainerFrontSpriteId(u16 trainerId)
+u8 GetTrainerHillTrainerFrontSpriteId(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	subs r4, #1\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _081D4C28\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	ldrb r4, [r3, #0x18]\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	ldr r0, _081D4C2C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4C28: .4byte sHillData\n\t"
-        "_081D4C2C: .4byte gFacilityClassToPicIndex\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 id, facilityClass;
+
+    SetUpDataStruct();
+    id = trainerId - 1;
+    facilityClass = sHillData->floors[sHillData->floorId].trainers[id].facilityClass;
+    FreeDataStruct();
+
+    return gFacilityClassToPicIndex[facilityClass];
 }
 
-__attribute__((naked)) void InitTrainerHillBattleStruct(void)
+void InitTrainerHillBattleStruct(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	ldr r4, _081D4CE0\n\t"
-        "	movs r0, #0x14\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _081D4CE4\n\t"
-        "	mov sl, r0\n\t"
-        "_081D4C4E:\n\t"
-        "	movs r5, #0\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov ip, r0\n\t"
-        "	lsls r7, r6, #3\n\t"
-        "_081D4C64:\n\t"
-        "	ldr r1, _081D4CE0\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	adds r0, r5, r7\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r3, r5, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	adds r2, #0x10\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	strb r0, [r4]\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #7\n\t"
-        "	ble _081D4C64\n\t"
-        "	ldr r0, _081D4CE0\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	adds r4, #0x10\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	ldrb r0, [r3, #0x18]\n\t"
-        "	strb r0, [r4]\n\t"
-        "	mov r6, sb\n\t"
-        "	cmp r6, #1\n\t"
-        "	ble _081D4C4E\n\t"
-        "	ldr r1, _081D4CE8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r1, _081D4CEC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl SetTrainerHillVBlankCounter\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4CE0: .4byte sFloorTrainers\n\t"
-        "_081D4CE4: .4byte sHillData\n\t"
-        "_081D4CE8: .4byte gSaveBlock1Ptr\n\t"
-        "_081D4CEC: .4byte 0x00003D64\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i, j;
+
+    SetUpDataStruct();
+    sFloorTrainers = AllocZeroed(sizeof(*sFloorTrainers));
+
+    for (i = 0; i < HILL_TRAINERS_PER_FLOOR; i++)
+    {
+        for (j = 0; j < PLAYER_NAME_LENGTH + 1; j++)
+            sFloorTrainers->name[i][j] = sHillData->floors[sHillData->floorId].trainers[i].name[j];
+
+        sFloorTrainers->facilityClass[i] = sHillData->floors[sHillData->floorId].trainers[i].facilityClass;
+    }
+    SetTrainerHillVBlankCounter(&gSaveBlock1Ptr->trainerHill.timer);
+    FreeDataStruct();
 }
 
 void FreeTrainerHillBattleStruct(void)
@@ -512,902 +334,257 @@ void FreeTrainerHillBattleStruct(void)
     TRY_FREE_AND_SET_NULL(sFloorTrainers);
 }
 
-static __attribute__((naked)) void UNUSED SetUpDataStruct(void)
+static void SetUpDataStruct(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081D4D38\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D4D54\n\t"
-        "	ldr r0, _081D4D3C\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r1, _081D4D40\n\t"
-        "	ldrb r1, [r1, #0x12]\n\t"
-        "	adds r1, #0x61\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl ReadTrainerHillAndValidate\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081D4D44\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #4\n\t"
-        "	bl TryReadTrainerHill\n\t"
-        "	b _081D4D54\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4D38: .4byte sHillData\n\t"
-        "_081D4D3C: .4byte 0x00000ECC\n\t"
-        "_081D4D40: .4byte gMapHeader\n\t"
-        "_081D4D44:\n\t"
-        "	ldr r0, _081D4D5C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldr r2, _081D4D60\n\t"
-        "	bl CpuSet\n\t"
-        "	bl ResetTrainerHillRecordIfChallengeChanged\n\t"
-        "_081D4D54:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4D5C: .4byte sChallenge_JPDefault\n\t"
-        "_081D4D60: .4byte 0x040003B2\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sHillData == NULL)
+    {
+        sHillData = AllocZeroed(sizeof(*sHillData));
+        sHillData->floorId = gMapHeader.mapLayoutId - LAYOUT_TRAINER_HILL_1F;
+
+        if (ReadTrainerHillAndValidate() == TRUE)
+        {
+            TryReadTrainerHill((struct EReaderTrainerHillSet *)&sHillData->challenge);
+        }
+        else
+        {
+            CpuCopy32(&sChallenge_JPDefault, &sHillData->challenge, sizeof(sHillData->challenge) + sizeof(sHillData->floors));
+            ResetTrainerHillRecordIfChallengeChanged();
+        }
+    }
 }
 
-static void UNUSED FreeDataStruct(void)
+static void FreeDataStruct(void)
 {
     TRY_FREE_AND_SET_NULL(sHillData);
 }
 
-__attribute__((naked)) void CopyTrainerHillTrainerText(u8 which, u16 trainerId)
+void CopyTrainerHillTrainerText(u8 which, u16 localId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	bl GetFloorId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	subs r4, #1\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	cmp r5, #3\n\t"
-        "	beq _081D4DE4\n\t"
-        "	cmp r5, #3\n\t"
-        "	bgt _081D4DAE\n\t"
-        "	cmp r5, #2\n\t"
-        "	beq _081D4DB8\n\t"
-        "	b _081D4E60\n\t"
-        "_081D4DAE:\n\t"
-        "	cmp r6, #4\n\t"
-        "	beq _081D4E10\n\t"
-        "	cmp r6, #5\n\t"
-        "	beq _081D4E3C\n\t"
-        "	b _081D4E60\n\t"
-        "_081D4DB8:\n\t"
-        "	ldr r1, _081D4DE0\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x10\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "	b _081D4E60\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4DE0: .4byte sHillData\n\t"
-        "_081D4DE4:\n\t"
-        "	ldr r1, _081D4E0C\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x1c\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "	b _081D4E60\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4E0C: .4byte sHillData\n\t"
-        "_081D4E10:\n\t"
-        "	ldr r1, _081D4E38\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x28\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "	b _081D4E60\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4E38: .4byte sHillData\n\t"
-        "_081D4E3C:\n\t"
-        "	ldr r1, _081D4E6C\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x34\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "_081D4E60:\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4E6C: .4byte sHillData\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 id, floorId;
+
+    SetUpDataStruct();
+    floorId = GetFloorId();
+    id = localId - 1;
+
+    switch (which)
+    {
+    case TRAINER_HILL_TEXT_INTRO:
+        FrontierSpeechToString(sHillData->floors[floorId].trainers[id].speechBefore);
+        break;
+    case TRAINER_HILL_TEXT_PLAYER_LOST:
+        FrontierSpeechToString(sHillData->floors[floorId].trainers[id].speechWin);
+        break;
+    case TRAINER_HILL_TEXT_PLAYER_WON:
+        FrontierSpeechToString(sHillData->floors[floorId].trainers[id].speechLose);
+        break;
+    case TRAINER_HILL_TEXT_AFTER:
+        FrontierSpeechToString(sHillData->floors[floorId].trainers[id].speechAfter);
+        break;
+    }
+
+    FreeDataStruct();
 }
 
-static __attribute__((naked)) void TrainerHillStartChallenge(void)
+static void TrainerHillStartChallenge(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	bl ResetTrainerHillRecordIfChallengeChanged\n\t"
-        "	bl ReadTrainerHillAndValidate\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D4E98\n\t"
-        "	ldr r3, _081D4E90\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r0, _081D4E94\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	orrs r0, r2\n\t"
-        "	b _081D4EA8\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4E90: .4byte gSaveBlock1Ptr\n\t"
-        "_081D4E94: .4byte 0x00003D6E\n\t"
-        "_081D4E98:\n\t"
-        "	ldr r3, _081D4F14\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r0, _081D4F18\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x21\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "_081D4EA8:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _081D4F1C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r5, #0\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r4, _081D4F20\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl SetTrainerHillVBlankCounter\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r3, _081D4F18\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _081D4F24\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xee\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r0, _081D4F28\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4F14: .4byte gSaveBlock1Ptr\n\t"
-        "_081D4F18: .4byte 0x00003D6E\n\t"
-        "_081D4F1C: .4byte 0x00003D6C\n\t"
-        "_081D4F20: .4byte 0x00003D64\n\t"
-        "_081D4F24: .4byte gSaveBlock2Ptr\n\t"
-        "_081D4F28: .4byte gBattleOutcome\n\t"
-        ".syntax divided\n\t"
-    );
+    ResetTrainerHillRecordIfChallengeChanged();
+    if (!ReadTrainerHillAndValidate())
+        gSaveBlock1Ptr->trainerHill.field_3D6E_0f = 1;
+    else
+        gSaveBlock1Ptr->trainerHill.field_3D6E_0f = 0;
+
+    gSaveBlock1Ptr->trainerHill.unk_3D6C = 0;
+    SetTrainerHillVBlankCounter(&gSaveBlock1Ptr->trainerHill.timer);
+    gSaveBlock1Ptr->trainerHill.timer = 0;
+    gSaveBlock1Ptr->trainerHill.spokeToOwner = 0;
+    gSaveBlock1Ptr->trainerHill.checkedFinalTime = 0;
+    gSaveBlock1Ptr->trainerHill.maybeECardScanDuringChallenge = 0;
+    gSaveBlock2Ptr->frontier.trainerFlags = 0;
+    gBattleOutcome = 0;
+    gSaveBlock1Ptr->trainerHill.receivedPrize = 0;
 }
 
-static __attribute__((naked)) void GetOwnerState(void)
+static void GetOwnerState(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ClearTrainerHillVBlankCounter\n\t"
-        "	ldr r3, _081D4F6C\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r3]\n\t"
-        "	ldr r0, _081D4F70\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081D4F74\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D4F4E\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r3]\n\t"
-        "_081D4F4E:\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _081D4F5E\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r3]\n\t"
-        "_081D4F5E:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4F6C: .4byte gSpecialVar_Result\n\t"
-        "_081D4F70: .4byte gSaveBlock1Ptr\n\t"
-        "_081D4F74: .4byte 0x00003D6E\n\t"
-        ".syntax divided\n\t"
-    );
+    ClearTrainerHillVBlankCounter();
+    gSpecialVar_Result = 0;
+    if (gSaveBlock1Ptr->trainerHill.spokeToOwner)
+        gSpecialVar_Result++;
+    if (gSaveBlock1Ptr->trainerHill.receivedPrize && gSaveBlock1Ptr->trainerHill.checkedFinalTime)
+        gSpecialVar_Result++;
+
+    gSaveBlock1Ptr->trainerHill.spokeToOwner = TRUE;
 }
 
-static __attribute__((naked)) void GiveChallengePrize(void)
+static void GiveChallengePrize(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	bl GetPrizeItemId\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	ldr r0, _081D4FB0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #6]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _081D4FA6\n\t"
-        "	ldr r0, _081D4FB4\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r7, _081D4FB8\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r6, #1\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	ands r4, r0\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _081D4FC0\n\t"
-        "_081D4FA6:\n\t"
-        "	ldr r1, _081D4FBC\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _081D5014\n\t"
-        "	.align 2, 0\n\t"
-        "_081D4FB0: .4byte sHillData\n\t"
-        "_081D4FB4: .4byte gSaveBlock1Ptr\n\t"
-        "_081D4FB8: .4byte 0x00003D6E\n\t"
-        "_081D4FBC: .4byte gSpecialVar_Result\n\t"
-        "_081D4FC0:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddBagItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081D5010\n\t"
-        "	ldr r1, _081D5000\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CopyItemName\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _081D5004\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081D5008\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _081D500C\n\t"
-        "	strh r4, [r0]\n\t"
-        "	b _081D5014\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5000: .4byte gStringVar2\n\t"
-        "_081D5004: .4byte gSaveBlock2Ptr\n\t"
-        "_081D5008: .4byte 0x00000EF9\n\t"
-        "_081D500C: .4byte gSpecialVar_Result\n\t"
-        "_081D5010:\n\t"
-        "	ldr r0, _081D5020\n\t"
-        "	strh r6, [r0]\n\t"
-        "_081D5014:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5020: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 itemId = GetPrizeItemId();
+
+    if (sHillData->challenge.numFloors != NUM_TRAINER_HILL_FLOORS || gSaveBlock1Ptr->trainerHill.receivedPrize)
+    {
+        gSpecialVar_Result = 2;
+    }
+    else if (AddBagItem(itemId, 1) == TRUE)
+    {
+        CopyItemName(itemId, gStringVar2);
+        gSaveBlock1Ptr->trainerHill.receivedPrize = TRUE;
+        gSaveBlock2Ptr->frontier.unk_EF9 = 0;
+        gSpecialVar_Result = 0;
+    }
+    else
+    {
+        gSpecialVar_Result = 1;
+    }
 }
 
-static __attribute__((naked)) void CheckFinalTime(void)
+static void CheckFinalTime(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _081D5044\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r1, _081D5048\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r3, #2\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _081D5050\n\t"
-        "	ldr r0, _081D504C\n\t"
-        "	strh r3, [r0]\n\t"
-        "	b _081D5086\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5044: .4byte gSaveBlock1Ptr\n\t"
-        "_081D5048: .4byte 0x00003D6E\n\t"
-        "_081D504C: .4byte gSpecialVar_Result\n\t"
-        "_081D5050:\n\t"
-        "	ldr r3, _081D5074\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	bl GetTimerValue\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r3, _081D5078\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bls _081D5080\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	bl SetTimerValue\n\t"
-        "	ldr r0, _081D507C\n\t"
-        "	strh r4, [r0]\n\t"
-        "	b _081D5086\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5074: .4byte 0x00003D68\n\t"
-        "_081D5078: .4byte 0x00003D64\n\t"
-        "_081D507C: .4byte gSpecialVar_Result\n\t"
-        "_081D5080:\n\t"
-        "	ldr r1, _081D509C\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081D5086:\n\t"
-        "	ldr r0, _081D50A0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081D50A4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #2\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D509C: .4byte gSpecialVar_Result\n\t"
-        "_081D50A0: .4byte gSaveBlock1Ptr\n\t"
-        "_081D50A4: .4byte 0x00003D6E\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->trainerHill.checkedFinalTime)
+    {
+        gSpecialVar_Result = 2;
+    }
+    else if (GetTimerValue(&gSaveBlock1Ptr->trainerHill.bestTime) > gSaveBlock1Ptr->trainerHill.timer)
+    {
+        SetTimerValue(&gSaveBlock1Ptr->trainerHill.bestTime, gSaveBlock1Ptr->trainerHill.timer);
+        gSpecialVar_Result = 0;
+    }
+    else
+    {
+        gSpecialVar_Result = 1;
+    }
+
+    gSaveBlock1Ptr->trainerHill.checkedFinalTime = TRUE;
 }
 
-static __attribute__((naked)) void TrainerHillResumeTimer(void)
+static void TrainerHillResumeTimer(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081D50D0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _081D50D4\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D50E6\n\t"
-        "	ldr r0, _081D50D8\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, _081D50DC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bls _081D50E0\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r2]\n\t"
-        "	b _081D50E6\n\t"
-        "	.align 2, 0\n\t"
-        "_081D50D0: .4byte gSaveBlock1Ptr\n\t"
-        "_081D50D4: .4byte 0x00003D6E\n\t"
-        "_081D50D8: .4byte 0x00003D64\n\t"
-        "_081D50DC: .4byte 0x00034BBE\n\t"
-        "_081D50E0:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl SetTrainerHillVBlankCounter\n\t"
-        "_081D50E6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gSaveBlock1Ptr->trainerHill.spokeToOwner)
+    {
+        if (gSaveBlock1Ptr->trainerHill.timer >= HILL_MAX_TIME)
+            gSaveBlock1Ptr->trainerHill.timer = HILL_MAX_TIME;
+        else
+            SetTrainerHillVBlankCounter(&gSaveBlock1Ptr->trainerHill.timer);
+    }
 }
 
-static __attribute__((naked)) void TrainerHillSetPlayerLost(void)
+static void TrainerHillSetPlayerLost(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _081D5100\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081D5104\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #8\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5100: .4byte gSaveBlock1Ptr\n\t"
-        "_081D5104: .4byte 0x00003D6E\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock1Ptr->trainerHill.hasLost = TRUE;
 }
 
-static __attribute__((naked)) void TrainerHillGetChallengeStatus(void)
+static void TrainerHillGetChallengeStatus(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081D512C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081D5130\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D5138\n\t"
-        "	movs r0, #9\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, _081D5134\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081D5158\n\t"
-        "	.align 2, 0\n\t"
-        "_081D512C: .4byte gSaveBlock1Ptr\n\t"
-        "_081D5130: .4byte 0x00003D6E\n\t"
-        "_081D5134: .4byte gSpecialVar_Result\n\t"
-        "_081D5138:\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D5154\n\t"
-        "	movs r0, #0x11\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, _081D5150\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081D5158\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5150: .4byte gSpecialVar_Result\n\t"
-        "_081D5154:\n\t"
-        "	ldr r1, _081D5160\n\t"
-        "	movs r0, #2\n\t"
-        "_081D5158:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5160: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->trainerHill.hasLost)
+    {
+        // The player lost their last match.
+        gSaveBlock1Ptr->trainerHill.hasLost = FALSE;
+        gSpecialVar_Result = TRAINER_HILL_PLAYER_STATUS_LOST;
+    }
+    else if (gSaveBlock1Ptr->trainerHill.maybeECardScanDuringChallenge)
+    {
+        gSaveBlock1Ptr->trainerHill.maybeECardScanDuringChallenge = 0;
+        gSpecialVar_Result = TRAINER_HILL_PLAYER_STATUS_ECARD_SCANNED;
+    }
+    else
+    {
+        // Continue playing.
+        gSpecialVar_Result = TRAINER_HILL_PLAYER_STATUS_NORMAL;
+    }
 }
 
-static __attribute__((naked)) void BufferChallengeTime(void)
+static void BufferChallengeTime(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _081D51D8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081D51DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r7, [r0]\n\t"
-        "	ldr r0, _081D51E0\n\t"
-        "	cmp r7, r0\n\t"
-        "	ble _081D5178\n\t"
-        "	ldr r7, _081D51E4\n\t"
-        "_081D5178:\n\t"
-        "	movs r4, #0xe1\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0x3c\n\t"
-        "	bl __modsi3\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r0, #0xa8\n\t"
-        "	muls r0, r7, r0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _081D51E8\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _081D51EC\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _081D51F0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #2\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D51D8: .4byte gSaveBlock1Ptr\n\t"
-        "_081D51DC: .4byte 0x00003D64\n\t"
-        "_081D51E0: .4byte 0x00034BBE\n\t"
-        "_081D51E4: .4byte 0x00034BBF\n\t"
-        "_081D51E8: .4byte gStringVar1\n\t"
-        "_081D51EC: .4byte gStringVar2\n\t"
-        "_081D51F0: .4byte gStringVar3\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 total, minutes, secondsWhole, secondsFraction;
+
+    total = gSaveBlock1Ptr->trainerHill.timer;
+    if (total >= HILL_MAX_TIME)
+        total = HILL_MAX_TIME;
+
+    minutes = total / (60 * 60);
+    total %= (60 * 60);
+    secondsWhole = total / 60;
+    total %= 60;
+    secondsFraction = (total * 168) / 100;
+
+    ConvertIntToDecimalStringN(gStringVar1, minutes, STR_CONV_MODE_RIGHT_ALIGN, 2);
+    ConvertIntToDecimalStringN(gStringVar2, secondsWhole, STR_CONV_MODE_RIGHT_ALIGN, 2);
+    ConvertIntToDecimalStringN(gStringVar3, secondsFraction, STR_CONV_MODE_LEADING_ZEROS, 2);
 }
 
-static __attribute__((naked)) void GetAllFloorsUsed(void)
+static void GetAllFloorsUsed(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	ldr r0, _081D5218\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r1, #6]\n\t"
-        "	cmp r0, #4\n\t"
-        "	beq _081D5224\n\t"
-        "	ldr r0, _081D521C\n\t"
-        "	ldrb r1, [r1, #6]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #1\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r1, _081D5220\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081D5228\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5218: .4byte sHillData\n\t"
-        "_081D521C: .4byte gStringVar1\n\t"
-        "_081D5220: .4byte gSpecialVar_Result\n\t"
-        "_081D5224:\n\t"
-        "	ldr r1, _081D5234\n\t"
-        "	movs r0, #1\n\t"
-        "_081D5228:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5234: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    SetUpDataStruct();
+    if (sHillData->challenge.numFloors != NUM_TRAINER_HILL_FLOORS)
+    {
+        ConvertIntToDecimalStringN(gStringVar1, sHillData->challenge.numFloors, STR_CONV_MODE_LEFT_ALIGN, 1);
+        gSpecialVar_Result = FALSE;
+    }
+    else
+    {
+        gSpecialVar_Result = TRUE;
+    }
+
+    FreeDataStruct();
 }
 
-static __attribute__((naked)) void GetInEReaderMode(void)
+static void GetInEReaderMode(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	ldr r0, _081D5260\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	movs r0, #0xcf\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081D526C\n\t"
-        "	ldr r0, _081D5264\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _081D526C\n\t"
-        "	ldr r0, _081D5268\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _081D52E2\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5260: .4byte gMapHeader\n\t"
-        "_081D5264: .4byte 0x000040D6\n\t"
-        "_081D5268: .4byte gSpecialVar_Result\n\t"
-        "_081D526C:\n\t"
-        "	ldr r4, _081D52C4\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r0, _081D52C8\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	ldr r0, _081D52CC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081D5296\n\t"
-        "	ldr r1, _081D52D0\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D52DC\n\t"
-        "	bl ReadTrainerHillAndValidate\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D52DC\n\t"
-        "_081D5296:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _081D52D0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, _081D52D4\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _081D52D8\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	movs r0, #0xcf\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081D52E2\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #9\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r1, #6\n\t"
-        "	strh r1, [r0, #2]\n\t"
-        "	b _081D52E2\n\t"
-        "	.align 2, 0\n\t"
-        "_081D52C4: .4byte gSaveBlock1Ptr\n\t"
-        "_081D52C8: .4byte 0x00003D6D\n\t"
-        "_081D52CC: .4byte sHillData\n\t"
-        "_081D52D0: .4byte 0x00003D6E\n\t"
-        "_081D52D4: .4byte gSpecialVar_Result\n\t"
-        "_081D52D8: .4byte gMapHeader\n\t"
-        "_081D52DC:\n\t"
-        "	ldr r1, _081D52EC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081D52E2:\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D52EC: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    SetUpDataStruct();
+    if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_ENTRANCE && !VarGet(VAR_TRAINER_HILL_IS_ACTIVE))
+    {
+        gSpecialVar_Result = FALSE;
+    }
+    else if (gSaveBlock1Ptr->trainerHill.challengeId != sHillData->challenge.challengeId
+          || (!gSaveBlock1Ptr->trainerHill.field_3D6E_0f && !ReadTrainerHillAndValidate()))
+    {
+        gSaveBlock1Ptr->trainerHill.maybeECardScanDuringChallenge = TRUE;
+        gSpecialVar_Result = TRUE;
+        if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_ENTRANCE)
+        {
+            gSaveBlock1Ptr->pos.x = 9;
+            gSaveBlock1Ptr->pos.y = 6;
+        }
+    }
+    else
+    {
+        gSpecialVar_Result = FALSE;
+    }
+    FreeDataStruct();
 }
 
-__attribute__((naked)) bool8 InTrainerHillChallenge(void)
+bool8 InTrainerHillChallenge(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081D5320\n\t"
-        "	bl VarGet\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D531A\n\t"
-        "	ldr r0, _081D5324\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081D5328\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D531A\n\t"
-        "	bl GetCurrentTrainerHillMapId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D532C\n\t"
-        "_081D531A:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081D532E\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5320: .4byte 0x000040D6\n\t"
-        "_081D5324: .4byte gSaveBlock1Ptr\n\t"
-        "_081D5328: .4byte 0x00003D6E\n\t"
-        "_081D532C:\n\t"
-        "	movs r0, #1\n\t"
-        "_081D532E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (VarGet(VAR_TRAINER_HILL_IS_ACTIVE) == 0)
+        return FALSE;
+    else if (gSaveBlock1Ptr->trainerHill.spokeToOwner)
+        return FALSE;
+    else if (GetCurrentTrainerHillMapId() != 0)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-static __attribute__((naked)) void IsTrainerHillChallengeActive(void)
+static void IsTrainerHillChallengeActive(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InTrainerHillChallenge\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _081D534C\n\t"
-        "	ldr r0, _081D5348\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _081D5352\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5348: .4byte gSpecialVar_Result\n\t"
-        "_081D534C:\n\t"
-        "	ldr r1, _081D5358\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081D5352:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5358: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!InTrainerHillChallenge())
+        gSpecialVar_Result = FALSE;
+    else
+        gSpecialVar_Result = TRUE;
 }
 
 static void UNUSED TrainerHillDummy_Unused(void)
 {
 }
 
-static __attribute__((naked)) void UNUSED ResetTrainerHillRecordIfChallengeChanged(void)
+static void ResetTrainerHillRecordIfChallengeChanged(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081D53AC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081D53B0\n\t"
-        "	adds r2, r0, r1\n\t"
-        "	ldr r0, _081D53B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _081D53A6\n\t"
-        "	strb r1, [r2]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _081D53B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _081D53BC\n\t"
-        "	bl SetTimerValue\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _081D53C0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _081D53C4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081D53C8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081D53A6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D53AC: .4byte gSaveBlock1Ptr\n\t"
-        "_081D53B0: .4byte 0x00003D6D\n\t"
-        "_081D53B4: .4byte sHillData\n\t"
-        "_081D53B8: .4byte 0x00003D68\n\t"
-        "_081D53BC: .4byte 0x00034BBF\n\t"
-        "_081D53C0: .4byte 0x00003D6E\n\t"
-        "_081D53C4: .4byte gSaveBlock2Ptr\n\t"
-        "_081D53C8: .4byte 0x00000EF9\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->trainerHill.challengeId != sHillData->challenge.challengeId)
+    {
+        gSaveBlock1Ptr->trainerHill.challengeId = sHillData->challenge.challengeId;
+        SetTimerValue(&gSaveBlock1Ptr->trainerHill.bestTime, HILL_MAX_TIME);
+        gSaveBlock1Ptr->trainerHill.receivedPrize = FALSE;
+        gSaveBlock2Ptr->frontier.unk_EF9 = 0;
+    }
 }
 
 __attribute__((naked)) void PrintOnTrainerHillRecordsWindow(void)
@@ -1779,1388 +956,443 @@ __attribute__((naked)) void PrintOnTrainerHillRecordsWindow(void)
     );
 }
 
-static u32 UNUSED GetTimerValue(u32 *src)
+static u32 GetTimerValue(u32 *src)
 {
     return *src;
 }
 
-static void UNUSED SetTimerValue(u32 *dst, u32 val)
+static void SetTimerValue(u32 *dst, u32 val)
 {
     *dst = val;
 }
 
-__attribute__((naked)) void LoadTrainerHillObjectEventTemplates(void)
+void LoadTrainerHillObjectEventTemplates(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _081D5818\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xc7\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	bl LoadTrainerHillFloorObjectEventScripts\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D5806\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r4, _081D581C\n\t"
-        "	ldr r3, _081D5820\n\t"
-        "	ldr r0, _081D5824\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_081D571E:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r7, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r7, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #1\n\t"
-        "	bls _081D571E\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, _081D5818\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r2, #0xc7\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _081D5828\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "	bl GetFloorId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r3, _081D582C\n\t"
-        "	mov sl, r3\n\t"
-        "_081D575C:\n\t"
-        "	lsls r4, r7, #1\n\t"
-        "	mov r8, r4\n\t"
-        "	adds r5, r4, r7\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	ldr r0, _081D5830\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	ldm r0!, {r2, r3, r4}\n\t"
-        "	stm r1!, {r2, r3, r4}\n\t"
-        "	adds r6, r7, #1\n\t"
-        "	strb r6, [r5]\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r4, r2, #4\n\t"
-        "	subs r4, r4, r2\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	subs r4, r4, r2\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1, #0x18]\n\t"
-        "	bl FacilityClassToGraphicsId\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	mov r0, sl\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	adds r0, r7, r4\n\t"
-        "	movs r2, #0xee\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r0, r2\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r0, #5\n\t"
-        "	strh r0, [r5, #6]\n\t"
-        "	lsls r1, r7, #0x1a\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	ldr r2, _081D5834\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	asrs r0, r1\n\t"
-        "	movs r3, #0xf\n\t"
-        "	ands r0, r3\n\t"
-        "	adds r0, #7\n\t"
-        "	strb r0, [r5, #9]\n\t"
-        "	mov r2, sl\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r3, _081D5838\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	asrs r0, r1\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r0, r1\n\t"
-        "	strh r0, [r5, #0xe]\n\t"
-        "	ldr r0, _081D583C\n\t"
-        "	str r0, [r5, #0x10]\n\t"
-        "	ldr r0, _081D581C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, _081D5820\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	add r0, r8\n\t"
-        "	strh r6, [r0]\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r7, r6, #0x18\n\t"
-        "	cmp r7, #1\n\t"
-        "	bls _081D575C\n\t"
-        "	bl FreeDataStruct\n\t"
-        "_081D5806:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5818: .4byte gSaveBlock1Ptr\n\t"
-        "_081D581C: .4byte gSaveBlock2Ptr\n\t"
-        "_081D5820: .4byte 0x00000CB4\n\t"
-        "_081D5824: .4byte 0x0000FFFF\n\t"
-        "_081D5828: .4byte 0x05000180\n\t"
-        "_081D582C: .4byte sHillData\n\t"
-        "_081D5830: .4byte sTrainerObjectEventTemplate\n\t"
-        "_081D5834: .4byte 0x000003BA\n\t"
-        "_081D5838: .4byte 0x000003BB\n\t"
-        "_081D583C: .4byte TrainerHill_EventScript_TrainerBattle\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, floorId;
+    struct ObjectEventTemplate *eventTemplates = gSaveBlock1Ptr->objectEventTemplates;
+
+    if (!LoadTrainerHillFloorObjectEventScripts())
+        return;
+
+    SetUpDataStruct();
+    for (i = 0; i < HILL_TRAINERS_PER_FLOOR; i++)
+        gSaveBlock2Ptr->frontier.trainerIds[i] = 0xFFFF;
+    CpuFill32(0, gSaveBlock1Ptr->objectEventTemplates, sizeof(gSaveBlock1Ptr->objectEventTemplates));
+
+    floorId = GetFloorId();
+    for (i = 0; i < HILL_TRAINERS_PER_FLOOR; i++)
+    {
+        u8 bits;
+
+        eventTemplates[i] = sTrainerObjectEventTemplate;
+        eventTemplates[i].localId = i + 1;
+        eventTemplates[i].graphicsId = FacilityClassToGraphicsId(sHillData->floors[floorId].trainers[i].facilityClass);
+        eventTemplates[i].x = sHillData->floors[floorId].map.trainerCoords[i] & 0xF;
+        eventTemplates[i].y = ((sHillData->floors[floorId].map.trainerCoords[i] >> 4) & 0xF) + HILL_FLOOR_HEIGHT_MARGIN;
+        bits = i << 2;
+        eventTemplates[i].movementType = ((sHillData->floors[floorId].map.trainerDirections >> bits) & 0xF) + MOVEMENT_TYPE_FACE_UP;
+        eventTemplates[i].trainerRange_berryTreeId = (sHillData->floors[floorId].map.trainerRanges >> bits) & 0xF;
+        eventTemplates[i].script = TrainerHill_EventScript_TrainerBattle;
+        gSaveBlock2Ptr->frontier.trainerIds[i] = i + 1;
+    }
+
+    FreeDataStruct();
 }
 
-__attribute__((naked)) bool32 LoadTrainerHillFloorObjectEventScripts(void)
+bool32 LoadTrainerHillFloorObjectEventScripts(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	movs r5, #1\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	ldr r4, _081D589C\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r0, _081D58A0\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	ldr r0, _081D58A4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081D5874\n\t"
-        "	ldr r1, _081D58A8\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D588E\n\t"
-        "	bl ReadTrainerHillAndValidate\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D588E\n\t"
-        "_081D5874:\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r0, #0xc7\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _081D58AC\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "	bl ClearAllObjectEvents\n\t"
-        "	movs r5, #0\n\t"
-        "_081D588E:\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D589C: .4byte gSaveBlock1Ptr\n\t"
-        "_081D58A0: .4byte 0x00003D6D\n\t"
-        "_081D58A4: .4byte sHillData\n\t"
-        "_081D58A8: .4byte 0x00003D6E\n\t"
-        "_081D58AC: .4byte 0x05000180\n\t"
-        ".syntax divided\n\t"
-    );
+    bool32 result = TRUE;
+    SetUpDataStruct();
+    if (gSaveBlock1Ptr->trainerHill.challengeId != sHillData->challenge.challengeId
+     || (!gSaveBlock1Ptr->trainerHill.field_3D6E_0f && !ReadTrainerHillAndValidate()))
+    {
+        CpuFill32(0, gSaveBlock1Ptr->objectEventTemplates, sizeof(gSaveBlock1Ptr->objectEventTemplates));
+        ClearAllObjectEvents();
+        result = FALSE;
+    }
+    FreeDataStruct();
+    return result;
 }
 
-static __attribute__((naked)) u16 UNUSED GetMapDataForFloor(u8 floorId, u32 x, u32 y, u32 floorWidth)
+static u16 GetMapDataForFloor(u8 floorId, u32 x, u32 y, u32 floorWidth) // floorWidth is always 16
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r4, _081D5908\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	mov ip, r4\n\t"
-        "	lsls r4, r2, #1\n\t"
-        "	lsls r5, r0, #4\n\t"
-        "	subs r5, r5, r0\n\t"
-        "	lsls r5, r5, #2\n\t"
-        "	subs r5, r5, r0\n\t"
-        "	lsls r5, r5, #4\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	movs r0, #0xe6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, ip\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r4, #0xf\n\t"
-        "	subs r4, r4, r1\n\t"
-        "	asrs r0, r4\n\t"
-        "	movs r4, #1\n\t"
-        "	ands r0, r4\n\t"
-        "	muls r2, r3, r2\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	movs r1, #0xa6\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, ip\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	movs r2, #0xc0\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	lsls r0, r0, #0xa\n\t"
-        "	orrs r0, r2\n\t"
-        "	orrs r1, r3\n\t"
-        "	orrs r0, r1\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5908: .4byte sHillData\n\t"
-        ".syntax divided\n\t"
-    );
+    bool8 impassable;
+    u16 metatileId;
+    u16 elevation;
+
+    impassable = (sHillData->floors[floorId].map.collisionData[y] >> (15 - x) & 1);
+    metatileId = sHillData->floors[floorId].map.metatileData[floorWidth * y + x] + NUM_METATILES_IN_PRIMARY;
+    elevation = PACK_ELEVATION(ELEVATION_DEFAULT);
+
+    return PACK_COLLISION(impassable) | elevation | PACK_METATILE(metatileId);
 }
 
-__attribute__((naked)) void GenerateTrainerHillFloorLayout(u16 *mapArg)
+void GenerateTrainerHillFloorLayout(u16 *mapArg)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	bl GetCurrentTrainerHillMapId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #6\n\t"
-        "	bne _081D592A\n\t"
-        "	bl InitMapFromSavedGame\n\t"
-        "	b _081D59FC\n\t"
-        "_081D592A:\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	ldr r0, _081D5964\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r0, _081D5968\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	ldr r0, _081D596C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081D5958\n\t"
-        "	ldr r1, _081D5970\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D5974\n\t"
-        "	bl ReadTrainerHillAndValidate\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081D5974\n\t"
-        "_081D5958:\n\t"
-        "	bl RunOnLoadMapScript\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	b _081D59FC\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5964: .4byte gSaveBlock1Ptr\n\t"
-        "_081D5968: .4byte 0x00003D6D\n\t"
-        "_081D596C: .4byte sHillData\n\t"
-        "_081D5970: .4byte 0x00003D6E\n\t"
-        "_081D5974:\n\t"
-        "	mov r0, sb\n\t"
-        "	cmp r0, #5\n\t"
-        "	bne _081D5984\n\t"
-        "	bl InitMapFromSavedGame\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	b _081D59FC\n\t"
-        "_081D5984:\n\t"
-        "	bl GetFloorId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, _081D5A08\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r1, _081D5A0C\n\t"
-        "	str r4, [r1, #8]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0x23\n\t"
-        "	str r0, [r1, #4]\n\t"
-        "	movs r1, #0xe0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r3, r4, r1\n\t"
-        "	movs r6, #4\n\t"
-        "_081D59A8:\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	adds r4, #0x20\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	movs r5, #0xf\n\t"
-        "_081D59B0:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r1, #2\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bge _081D59B0\n\t"
-        "	adds r3, #0x3e\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	subs r6, #1\n\t"
-        "	cmp r6, #0\n\t"
-        "	bge _081D59A8\n\t"
-        "	movs r6, #0\n\t"
-        "_081D59CA:\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r0, #0x3e\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r7, r6, #1\n\t"
-        "	adds r4, r3, #0\n\t"
-        "_081D59D6:\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl GetMapDataForFloor\n\t"
-        "	strh r0, [r4]\n\t"
-        "	adds r4, #2\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #0xf\n\t"
-        "	ble _081D59D6\n\t"
-        "	mov r3, r8\n\t"
-        "	adds r6, r7, #0\n\t"
-        "	cmp r6, #0xf\n\t"
-        "	ble _081D59CA\n\t"
-        "	bl RunOnLoadMapScript\n\t"
-        "	bl FreeDataStruct\n\t"
-        "_081D59FC:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5A08: .4byte gMapHeader\n\t"
-        "_081D5A0C: .4byte gBackupMapLayout\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 y, x;
+    const u16 *src;
+    u16 *dst;
+    u8 mapId = GetCurrentTrainerHillMapId();
+
+    if (mapId == TRAINER_HILL_ENTRANCE)
+    {
+        InitMapFromSavedGame();
+        return;
+    }
+
+    SetUpDataStruct();
+    if (gSaveBlock1Ptr->trainerHill.challengeId != sHillData->challenge.challengeId
+     || (!gSaveBlock1Ptr->trainerHill.field_3D6E_0f && !ReadTrainerHillAndValidate()))
+    {
+        RunOnLoadMapScript();
+        FreeDataStruct();
+        return;
+    }
+    if (mapId == TRAINER_HILL_ROOF)
+    {
+        InitMapFromSavedGame();
+        FreeDataStruct();
+        return;
+    }
+
+    mapId = GetFloorId();
+    src = gMapHeader.mapLayout->map;
+    gBackupMapLayout.map = mapArg;
+    // Dimensions include border area loaded beyond map
+    gBackupMapLayout.width = HILL_FLOOR_WIDTH + 15;
+    gBackupMapLayout.height = HILL_FLOOR_HEIGHT + 14;
+    dst = mapArg + 224;
+
+    // First 5 rows of the map (Entrance / Exit) are always the same
+    for (y = 0; y < HILL_FLOOR_HEIGHT_MARGIN; y++)
+    {
+        for (x = 0; x < HILL_FLOOR_WIDTH; x++)
+            dst[x] = src[x];
+        dst += 31;
+        src += 16;
+    }
+
+    // Load the 16x16 floor-specific layout
+    for (y = 0; y < HILL_FLOOR_HEIGHT_MAIN; y++)
+    {
+        for (x = 0; x < HILL_FLOOR_WIDTH; x++)
+            dst[x] = GetMapDataForFloor(mapId, x, y, HILL_FLOOR_WIDTH);
+        dst += 31;
+    }
+
+    RunOnLoadMapScript();
+    FreeDataStruct();
 }
 
-__attribute__((naked)) bool32 InTrainerHill(void)
+bool32 InTrainerHill(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _081D5A30\n\t"
-        "	ldr r2, _081D5A34\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldrh r1, [r1, #0x12]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _081D5A28\n\t"
-        "	movs r1, #1\n\t"
-        "_081D5A28:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5A30: .4byte gMapHeader\n\t"
-        "_081D5A34: .4byte 0xFFFFFE61\n\t"
-        ".syntax divided\n\t"
-    );
+    bool32 ret;
+
+    if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_1F
+        || gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_2F
+        || gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_3F
+        || gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_4F)
+        ret = TRUE;
+    else
+        ret = FALSE;
+
+    return ret;
 }
 
-__attribute__((naked)) u8 GetCurrentTrainerHillMapId(void)
+u8 GetCurrentTrainerHillMapId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081D5A48\n\t"
-        "	ldrh r2, [r0, #0x12]\n\t"
-        "	ldr r0, _081D5A4C\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _081D5A50\n\t"
-        "	movs r1, #1\n\t"
-        "	b _081D5A94\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5A48: .4byte gMapHeader\n\t"
-        "_081D5A4C: .4byte " ASM_VALUE(LAYOUT_TRAINER_HILL_1F) "\n\t"
-        "_081D5A50:\n\t"
-        "	movs r0, #0xd0\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _081D5A5C\n\t"
-        "	movs r1, #2\n\t"
-        "	b _081D5A94\n\t"
-        "_081D5A5C:\n\t"
-        "	ldr r0, _081D5A68\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _081D5A6C\n\t"
-        "	movs r1, #3\n\t"
-        "	b _081D5A94\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5A68: .4byte " ASM_VALUE(LAYOUT_TRAINER_HILL_3F) "\n\t"
-        "_081D5A6C:\n\t"
-        "	movs r0, #0xd1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _081D5A78\n\t"
-        "	movs r1, #4\n\t"
-        "	b _081D5A94\n\t"
-        "_081D5A78:\n\t"
-        "	ldr r0, _081D5A84\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _081D5A88\n\t"
-        "	movs r1, #5\n\t"
-        "	b _081D5A94\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5A84: .4byte " ASM_VALUE(LAYOUT_TRAINER_HILL_ROOF) "\n\t"
-        "_081D5A88:\n\t"
-        "	movs r0, #0xcf\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _081D5A94\n\t"
-        "	movs r1, #6\n\t"
-        "_081D5A94:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 mapId;
+
+    if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_1F)
+        mapId = TRAINER_HILL_1F;
+    else if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_2F)
+        mapId = TRAINER_HILL_2F;
+    else if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_3F)
+        mapId = TRAINER_HILL_3F;
+    else if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_4F)
+        mapId = TRAINER_HILL_4F;
+    else if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_ROOF)
+        mapId = TRAINER_HILL_ROOF;
+    else if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_ENTRANCE)
+        mapId = TRAINER_HILL_ENTRANCE;
+    else
+        mapId = 0;
+
+    return mapId;
 }
 
-static __attribute__((naked)) bool32 UNUSED OnTrainerHillRoof(void)
+static bool32 UNUSED OnTrainerHillRoof(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081D5AB4\n\t"
-        "	ldrh r1, [r0, #0x12]\n\t"
-        "	ldr r0, _081D5AB8\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081D5AAC\n\t"
-        "	movs r2, #1\n\t"
-        "_081D5AAC:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5AB4: .4byte gMapHeader\n\t"
-        "_081D5AB8: .4byte " ASM_VALUE(LAYOUT_TRAINER_HILL_ROOF) "\n\t"
-        ".syntax divided\n\t"
-    );
+    bool32 onRoof;
+
+    if (gMapHeader.mapLayoutId == LAYOUT_TRAINER_HILL_ROOF)
+        onRoof = TRUE;
+    else
+        onRoof = FALSE;
+
+    return onRoof;
 }
 
-__attribute__((naked)) const struct WarpEvent* SetWarpDestinationTrainerHill4F(void)
+const struct WarpEvent* SetWarpDestinationTrainerHill4F(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #0x40\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r0, #8\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    const struct MapHeader *header = Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(MAP_TRAINER_HILL_4F), MAP_NUM(MAP_TRAINER_HILL_4F));
+
+    return &header->events->warps[1];
 }
 
-__attribute__((naked)) const struct WarpEvent* SetWarpDestinationTrainerHillFinalFloor(u8 warpEventId)
+const struct WarpEvent* SetWarpDestinationTrainerHillFinalFloor(u8 warpEventId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081D5AE8\n\t"
-        "	ldr r0, _081D5AE4\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r0, #8\n\t"
-        "	b _081D5B12\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5AE4: .4byte gMapHeader\n\t"
-        "_081D5AE8:\n\t"
-        "	bl GetNumFloorsInTrainerHillChallenge\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r1, #0xff\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _081D5AFE\n\t"
-        "	movs r2, #4\n\t"
-        "_081D5AFE:\n\t"
-        "	ldr r1, _081D5B18\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl Overworld_GetMapHeaderByGroupAndId\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "_081D5B12:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5B18: .4byte sNextFloorMapNum\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 numFloors;
+    const struct MapHeader *header;
+
+    if (warpEventId == 1)
+        return &gMapHeader.events->warps[1];
+
+    numFloors = GetNumFloorsInTrainerHillChallenge();
+    if (numFloors == 0 || numFloors > NUM_TRAINER_HILL_FLOORS)
+        numFloors = NUM_TRAINER_HILL_FLOORS;
+
+    header = Overworld_GetMapHeaderByGroupAndId(MAP_GROUP(MAP_TRAINER_HILL_4F), sNextFloorMapNum[numFloors - 1]);
+    return &header->events->warps[0];
 }
 
-__attribute__((naked)) u16 LocalIdToHillTrainerId(u8 localId)
+u16 LocalIdToHillTrainerId(u8 localId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _081D5B30\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _081D5B34\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5B30: .4byte gSaveBlock2Ptr\n\t"
-        "_081D5B34: .4byte 0x00000CB2\n\t"
-        ".syntax divided\n\t"
-    );
+    return gSaveBlock2Ptr->frontier.trainerIds[localId - 1];
 }
 
-__attribute__((naked)) bool8 GetHillTrainerFlag(u8 objectEventId)
+bool8 GetHillTrainerFlag(u8 objectEventId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl GetFloorId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	ldr r2, _081D5B78\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	adds r0, #0xff\n\t"
-        "	ldrb r1, [r1, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _081D5B7C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	movs r2, #0xee\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _081D5B80\n\t"
-        "	lsrs r0, r0, #0x16\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ands r0, r1\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5B78: .4byte gObjectEvents\n\t"
-        "_081D5B7C: .4byte gSaveBlock2Ptr\n\t"
-        "_081D5B80: .4byte gBitTable\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 trainerIndexStart = GetFloorId() * HILL_TRAINERS_PER_FLOOR;
+    u8 bitId = gObjectEvents[objectEventId].localId - 1 + trainerIndexStart;
+
+    return gSaveBlock2Ptr->frontier.trainerFlags & gBitTable[bitId];
 }
 
-__attribute__((naked)) void SetHillTrainerFlag(void)
+void SetHillTrainerFlag(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	bl GetFloorId\n\t"
-        "	lsls r0, r0, #0x19\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _081D5BCC\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r6, _081D5BD0\n\t"
-        "	ldr r1, _081D5BD4\n\t"
-        "	mov ip, r1\n\t"
-        "	adds r5, r6, #0\n\t"
-        "_081D5BA0:\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	ldr r7, _081D5BD8\n\t"
-        "	adds r1, r2, r7\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081D5BDC\n\t"
-        "	movs r7, #0xee\n\t"
-        "	lsls r7, r7, #4\n\t"
-        "	adds r2, r2, r7\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, ip\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _081D5BE6\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5BCC: .4byte gTrainerBattleOpponent_A\n\t"
-        "_081D5BD0: .4byte gSaveBlock2Ptr\n\t"
-        "_081D5BD4: .4byte gBitTable\n\t"
-        "_081D5BD8: .4byte 0x00000CB4\n\t"
-        "_081D5BDC:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #1\n\t"
-        "	bls _081D5BA0\n\t"
-        "_081D5BE6:\n\t"
-        "	ldr r0, _081D5C24\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D5C3E\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r5, _081D5C28\n\t"
-        "	ldr r0, _081D5C2C\n\t"
-        "	mov r8, r0\n\t"
-        "_081D5BFC:\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	ldr r7, _081D5C30\n\t"
-        "	adds r1, r2, r7\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081D5C34\n\t"
-        "	movs r7, #0xee\n\t"
-        "	lsls r7, r7, #4\n\t"
-        "	adds r2, r2, r7\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _081D5C3E\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5C24: .4byte gBattleTypeFlags\n\t"
-        "_081D5C28: .4byte gTrainerBattleOpponent_B\n\t"
-        "_081D5C2C: .4byte gBitTable\n\t"
-        "_081D5C30: .4byte 0x00000CB4\n\t"
-        "_081D5C34:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #1\n\t"
-        "	bls _081D5BFC\n\t"
-        "_081D5C3E:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 trainerIndexStart = GetFloorId() * HILL_TRAINERS_PER_FLOOR;
+
+    for (i = 0; i < HILL_TRAINERS_PER_FLOOR; i++)
+    {
+        if (gSaveBlock2Ptr->frontier.trainerIds[i] == gTrainerBattleOpponent_A)
+        {
+            gSaveBlock2Ptr->frontier.trainerFlags |= gBitTable[trainerIndexStart + i];
+            break;
+        }
+    }
+
+    if (gBattleTypeFlags & BATTLE_TYPE_TWO_OPPONENTS)
+    {
+        for (i = 0; i < HILL_TRAINERS_PER_FLOOR; i++)
+        {
+            if (gSaveBlock2Ptr->frontier.trainerIds[i] == gTrainerBattleOpponent_B)
+            {
+                gSaveBlock2Ptr->frontier.trainerFlags |= gBitTable[trainerIndexStart + i];
+                break;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) const u8 *GetTrainerHillTrainerScript(void)
+const u8 *GetTrainerHillTrainerScript(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr	r0, .LGetTrainerHillTrainerScript\n\t"
-        "	bx	lr\n\t"
-        ".LGetTrainerHillTrainerScriptPad:\n\t"
-        "	.align	2, 0\n\t"
-        ".LGetTrainerHillTrainerScript:\n\t"
-        "	.word	TrainerHill_EventScript_TrainerBattle\n\t"
-        ".syntax divided\n\t"
-    );
+    return TrainerHill_EventScript_TrainerBattle;
 }
 
-static __attribute__((naked)) void ShowTrainerHillPostBattleText(void)
+static void ShowTrainerHillPostBattleText(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081D5C64\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #5\n\t"
-        "	bl CopyTrainerHillTrainerText\n\t"
-        "	bl ShowFieldMessageFromBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5C64: .4byte gSpecialVar_LastTalked\n\t"
-        ".syntax divided\n\t"
-    );
+    CopyTrainerHillTrainerText(TRAINER_HILL_TEXT_AFTER, gSpecialVar_LastTalked);
+    ShowFieldMessageFromBuffer();
 }
 
-static __attribute__((naked)) void UNUSED CreateNPCTrainerHillParty(u16 trainerId, u8 firstMonId)
+static void CreateNPCTrainerHillParty(u16 trainerId, u8 firstMonId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov sb, r1\n\t"
-        "	subs r1, r0, #1\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _081D5D06\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	bl GetHighestLevelInPlayerParty\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	bl GetFloorId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r5, sb\n\t"
-        "	adds r0, r5, #3\n\t"
-        "	cmp r5, r0\n\t"
-        "	bge _081D5D02\n\t"
-        "	ldr r1, _081D5D14\n\t"
-        "	lsls r0, r6, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r7, r0, r1\n\t"
-        "_081D5CB2:\n\t"
-        "	ldrb r2, [r7]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	muls r4, r0, r4\n\t"
-        "	ldr r0, _081D5D18\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	mov r1, r8\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0xc\n\t"
-        "	ldr r3, _081D5D1C\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x2c\n\t"
-        "	muls r0, r2, r0\n\t"
-        "	adds r0, #0x3c\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CreateBattleTowerMon\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	mov r1, sl\n\t"
-        "	bl SetTrainerHillMonLevel\n\t"
-        "	adds r5, #1\n\t"
-        "	adds r7, #1\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #3\n\t"
-        "	cmp r5, r0\n\t"
-        "	blt _081D5CB2\n\t"
-        "_081D5D02:\n\t"
-        "	bl FreeDataStruct\n\t"
-        "_081D5D06:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5D14: .4byte sTrainerPartySlots\n\t"
-        "_081D5D18: .4byte gEnemyParty\n\t"
-        "_081D5D1C: .4byte sHillData\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 trId, level;
+    s32 i, floorId, partySlot;
+
+    if (trainerId == 0 || trainerId > HILL_TRAINERS_PER_FLOOR)
+        return;
+
+    trId = trainerId - 1;
+    SetUpDataStruct();
+    level = GetHighestLevelInPlayerParty();
+    floorId = GetFloorId();
+    for (i = firstMonId, partySlot = 0; i < firstMonId + PARTY_SIZE / 2; i++, partySlot++)
+    {
+        u8 id = sTrainerPartySlots[trId][partySlot];
+        struct Pokemon *mon = &gEnemyParty[i];
+
+        CreateBattleTowerMon(mon, &sHillData->floors[floorId].trainers[trId].mons[id]);
+        SetTrainerHillMonLevel(mon, level);
+    }
+
+    FreeDataStruct();
 }
 
-__attribute__((naked)) void FillHillTrainerParty(void)
+void FillHillTrainerParty(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ZeroEnemyPartyMons\n\t"
-        "	ldr r0, _081D5D34\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateNPCTrainerHillParty\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5D34: .4byte gTrainerBattleOpponent_A\n\t"
-        ".syntax divided\n\t"
-    );
+    ZeroEnemyPartyMons();
+    CreateNPCTrainerHillParty(gTrainerBattleOpponent_A, 0);
 }
 
-__attribute__((naked)) void FillHillTrainersParties(void)
+void FillHillTrainersParties(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ZeroEnemyPartyMons\n\t"
-        "	ldr r0, _081D5D58\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateNPCTrainerHillParty\n\t"
-        "	ldr r0, _081D5D5C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CreateNPCTrainerHillParty\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5D58: .4byte gTrainerBattleOpponent_A\n\t"
-        "_081D5D5C: .4byte gTrainerBattleOpponent_B\n\t"
-        ".syntax divided\n\t"
-    );
+    ZeroEnemyPartyMons();
+    CreateNPCTrainerHillParty(gTrainerBattleOpponent_A, 0);
+    CreateNPCTrainerHillParty(gTrainerBattleOpponent_B, PARTY_SIZE / 2);
 }
 
-__attribute__((naked)) u32 GetTrainerHillAIFlags(void)
+u32 GetTrainerHillAIFlags(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	movs r0, #7\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
+    return (AI_SCRIPT_CHECK_BAD_MOVE | AI_SCRIPT_TRY_TO_FAINT | AI_SCRIPT_CHECK_VIABILITY);
 }
 
-__attribute__((naked)) u8 GetTrainerEncounterMusicIdInTrainerHill(u16 trainerId)
+u8 GetTrainerEncounterMusicIdInTrainerHill(u16 trainerId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	subs r4, #1\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _081D5DB0\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	ldrb r4, [r3, #0x18]\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _081D5DB4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r3, [r4]\n\t"
-        "	ldr r1, _081D5DB8\n\t"
-        "_081D5DA4:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _081D5DBC\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	b _081D5DC6\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5DB0: .4byte sHillData\n\t"
-        "_081D5DB4: .4byte gFacilityClassToTrainerClass\n\t"
-        "_081D5DB8: .4byte sTrainerClassesAndMusic\n\t"
-        "_081D5DBC:\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #0x35\n\t"
-        "	bls _081D5DA4\n\t"
-        "	movs r0, #0\n\t"
-        "_081D5DC6:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u8 trId, facilityClass;
+
+    SetUpDataStruct();
+    trId = trainerId - 1;
+    facilityClass = sHillData->floors[sHillData->floorId].trainers[trId].facilityClass;
+    FreeDataStruct();
+
+    for (i = 0; i < ARRAY_COUNT(sTrainerClassesAndMusic); i++)
+    {
+        if (sTrainerClassesAndMusic[i].trainerClass == gFacilityClassToTrainerClass[facilityClass])
+            return sTrainerClassesAndMusic[i].musicId;
+    }
+
+    return 0;
 }
 
-static __attribute__((naked)) void UNUSED SetTrainerHillMonLevel(struct Pokemon *mon, u8 level)
+static void SetTrainerHillMonLevel(struct Pokemon *mon, u8 level)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb\n\t"
-        "	movs r2, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r5, _081D5E28\n\t"
-        "	mov r1, sp\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	ldr r3, _081D5E2C\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldrb r1, [r1, #0x13]\n\t"
-        "	movs r0, #0xca\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	add r2, sp, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x19\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x38\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CalculateMonStats\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5E28: .4byte gExperienceTables\n\t"
-        "_081D5E2C: .4byte gSpeciesInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 species = GetMonData(mon, MON_DATA_SPECIES, NULL);
+    u32 exp = gExperienceTables[gSpeciesInfo[species].growthRate][level];
+
+    SetMonData(mon, MON_DATA_EXP, &exp);
+    SetMonData(mon, MON_DATA_LEVEL, &level);
+    CalculateMonStats(mon);
 }
 
-__attribute__((naked)) u8 GetNumFloorsInTrainerHillChallenge(void)
+u8 GetNumFloorsInTrainerHillChallenge(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl SetUpDataStruct\n\t"
-        "	ldr r0, _081D5E48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r4, [r0, #6]\n\t"
-        "	bl FreeDataStruct\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5E48: .4byte sHillData\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 floors;
+
+    SetUpDataStruct();
+    floors = sHillData->challenge.numFloors;
+    FreeDataStruct();
+
+    return floors;
 }
 
-static __attribute__((naked)) void SetAllTrainerFlags(void)
+static void SetAllTrainerFlags(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _081D5E5C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xee\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5E5C: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock2Ptr->frontier.trainerFlags = 0xFF;
 }
 
-__attribute__((naked)) void TryLoadTrainerHillEReaderPalette(void)
+void TryLoadTrainerHillEReaderPalette(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl OnTrainerHillEReaderChallengeFloor\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081D5E74\n\t"
-        "	ldr r0, _081D5E78\n\t"
-        "	movs r1, #0x70\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "_081D5E74:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5E78: .4byte sEReader_Pal\n\t"
-        ".syntax divided\n\t"
-    );
+    if (OnTrainerHillEReaderChallengeFloor() == TRUE)
+        LoadPalette(sEReader_Pal, BG_PLTT_ID(7), PLTT_SIZE_4BPP);
 }
 
-static __attribute__((naked)) void GetGameSaved(void)
+static void GetGameSaved(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _081D5E90\n\t"
-        "	ldr r0, _081D5E94\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081D5E98\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsrs r0, r0, #7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5E90: .4byte gSpecialVar_Result\n\t"
-        "_081D5E94: .4byte gSaveBlock2Ptr\n\t"
-        "_081D5E98: .4byte 0x00000EF9\n\t"
-        ".syntax divided\n\t"
-    );
+    gSpecialVar_Result = gSaveBlock2Ptr->frontier.savedGame;
 }
 
-static __attribute__((naked)) void SetGameSaved(void)
+static void SetGameSaved(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _081D5EB0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081D5EB4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5EB0: .4byte gSaveBlock2Ptr\n\t"
-        "_081D5EB4: .4byte 0x00000EF9\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock2Ptr->frontier.savedGame = TRUE;
 }
 
-static __attribute__((naked)) void ClearGameSaved(void)
+static void ClearGameSaved(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _081D5ECC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _081D5ED0\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5ECC: .4byte gSaveBlock2Ptr\n\t"
-        "_081D5ED0: .4byte 0x00000EF9\n\t"
-        ".syntax divided\n\t"
-    );
+    gSaveBlock2Ptr->frontier.savedGame = FALSE;
 }
 
-__attribute__((naked)) bool32 OnTrainerHillEReaderChallengeFloor(void)
+bool32 OnTrainerHillEReaderChallengeFloor(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl InTrainerHillChallenge\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D5F00\n\t"
-        "	bl GetCurrentTrainerHillMapId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #6\n\t"
-        "	beq _081D5F00\n\t"
-        "	bl GetInEReaderMode\n\t"
-        "	ldr r0, _081D5EFC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D5F00\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081D5F02\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5EFC: .4byte gSpecialVar_Result\n\t"
-        "_081D5F00:\n\t"
-        "	movs r0, #0\n\t"
-        "_081D5F02:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!InTrainerHillChallenge() || GetCurrentTrainerHillMapId() == TRAINER_HILL_ENTRANCE)
+        return FALSE;
+
+    GetInEReaderMode();
+    if (gSpecialVar_Result == FALSE)
+        return FALSE;
+    else
+        return TRUE;
 }
 
-static __attribute__((naked)) void GetChallengeWon(void)
+static void GetChallengeWon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _081D5F24\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081D5F28\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D5F30\n\t"
-        "	ldr r1, _081D5F2C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081D5F34\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5F24: .4byte gSaveBlock1Ptr\n\t"
-        "_081D5F28: .4byte 0x00003D6E\n\t"
-        "_081D5F2C: .4byte gSpecialVar_Result\n\t"
-        "_081D5F30:\n\t"
-        "	ldr r1, _081D5F3C\n\t"
-        "	movs r0, #1\n\t"
-        "_081D5F34:\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5F3C: .4byte gSpecialVar_Result\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSaveBlock1Ptr->trainerHill.hasLost)
+        gSpecialVar_Result = FALSE;
+    else
+        gSpecialVar_Result = TRUE;
 }
 
-static __attribute__((naked)) u8 UNUSED GetPrizeListId(bool8 allowTMs)
+static u8 GetPrizeListId(bool8 allowTMs)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _081D5F94\n\t"
-        "	ldr r6, [r0]\n\t"
-        "	movs r5, #0x1f\n\t"
-        "_081D5F50:\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	subs r1, r1, r4\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r1, r6, r1\n\t"
-        "	ldrb r2, [r1, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	eors r3, r0\n\t"
-        "	ldrb r1, [r1, #0xd]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	eors r3, r0\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _081D5F50\n\t"
-        "	movs r1, #5\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _081D5F82\n\t"
-        "	movs r1, #0xa\n\t"
-        "_081D5F82:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5F94: .4byte sHillData\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 prizeListId, i, modBy;
+
+    // The initial selection depends on the trainer numbers for the completed challenge.
+    prizeListId = 0;
+    for (i = 0; i < NUM_TRAINER_HILL_FLOORS; i++)
+    {
+        prizeListId ^= sHillData->floors[i].trainerNum1 & 0x1F;
+        prizeListId ^= sHillData->floors[i].trainerNum2 & 0x1F;
+    }
+
+    // The 2nd half of the lists in both sets of lists all have a TM as the "grand prize", while the 1st half do not,
+    // so taking the mod of the (total / 2) ensures that a prize list without a TM will be used.
+    if (allowTMs)
+        modBy = NUM_TRAINER_HILL_PRIZE_LISTS;
+    else
+        modBy = NUM_TRAINER_HILL_PRIZE_LISTS / 2;
+
+    prizeListId %= modBy;
+    return prizeListId;
 }
 
-static __attribute__((naked)) u16 UNUSED GetPrizeItemId(void)
+static u16 GetPrizeItemId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r0, _081D5FF0\n\t"
-        "	ldr r4, [r0]\n\t"
-        "_081D5FA2:\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	ldrb r1, [r0, #0xc]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	adds r3, r1, r0\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _081D5FA2\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _081D5FC8\n\t"
-        "	adds r0, #0xff\n\t"
-        "_081D5FC8:\n\t"
-        "	asrs r4, r0, #8\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	subs r4, r4, r0\n\t"
-        "	ldr r0, _081D5FF4\n\t"
-        "	bl FlagGet\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081D5FF8\n\t"
-        "	ldr r0, _081D5FF0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #8\n\t"
-        "	bne _081D5FF8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _081D5FFA\n\t"
-        "	.align 2, 0\n\t"
-        "_081D5FF0: .4byte sHillData\n\t"
-        "_081D5FF4: .4byte 0x00000864\n\t"
-        "_081D5FF8:\n\t"
-        "	movs r0, #0\n\t"
-        "_081D5FFA:\n\t"
-        "	bl GetPrizeListId\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r1, _081D6050\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r0, _081D6054\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081D6058\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xe1\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	bl __divsi3\n\t"
-        "	movs r1, #0\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	ble _081D6042\n\t"
-        "	movs r1, #1\n\t"
-        "	cmp r0, #0xc\n\t"
-        "	ble _081D6042\n\t"
-        "	movs r1, #2\n\t"
-        "	cmp r0, #0xd\n\t"
-        "	ble _081D6042\n\t"
-        "	movs r1, #3\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	ble _081D6042\n\t"
-        "	movs r1, #5\n\t"
-        "	cmp r0, #0x11\n\t"
-        "	bgt _081D6042\n\t"
-        "	movs r1, #4\n\t"
-        "_081D6042:\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081D6050: .4byte sPrizeListSets\n\t"
-        "_081D6054: .4byte gSaveBlock1Ptr\n\t"
-        "_081D6058: .4byte 0x00003D64\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    const u16 *prizeList;
+    s32 trainerNumSum = 0, prizeListSetId, minutes, id;
+
+    for (i = 0; i < NUM_TRAINER_HILL_FLOORS; i++)
+    {
+        trainerNumSum += sHillData->floors[i].trainerNum1;
+        trainerNumSum += sHillData->floors[i].trainerNum2;
+    }
+    prizeListSetId = trainerNumSum / 256;
+    prizeListSetId %= (int)ARRAY_COUNT(sPrizeListSets);
+
+    if (FlagGet(FLAG_SYS_GAME_CLEAR) && sHillData->challenge.numTrainers == NUM_TRAINER_HILL_TRAINERS)
+        i = GetPrizeListId(TRUE);
+    else
+        i = GetPrizeListId(FALSE);
+
+    prizeList = sPrizeListSets[prizeListSetId][i];
+
+    minutes = (signed)(gSaveBlock1Ptr->trainerHill.timer) / (60 * 60);
+    if (minutes < 12)
+        id = 0; // Depends on list
+    else if (minutes < 13)
+        id = 1; // ITEM_ETHER
+    else if (minutes < 14)
+        id = 2; // ITEM_MAX_POTION
+    else if (minutes < 16)
+        id = 3; // ITEM_REVIVE
+    else if (minutes < 18)
+        id = 4; // ITEM_FLUFFY_TAIL
+    else
+        id = 5; // ITEM_GREAT_BALL
+
+    return prizeList[id];
 }
 
