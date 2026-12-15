@@ -13,7 +13,7 @@ __gfx_load_address = 0x8c00000;
 
 SECTIONS {
 
-    ewram 0x2000000 : AT(0x8e00000)
+    ewram 0x2000000 (NOLOAD) :
     ALIGN(4)
     {
         INCLUDE "sym_ewram.ld"
@@ -23,11 +23,6 @@ SECTIONS {
         *libc.a:locale.o(.data);
         *libc.a:mallocr.o(.data);
     } > EWRAM
-
-    unused_rom_data 0x8f00000 :
-    {
-        src/ewram/lib.o(.rodata);
-    }
 
     iwram 0x3000000 (NOLOAD) :
     ALIGN(4)
@@ -1263,6 +1258,16 @@ SECTIONS {
     ALIGN(4)
     {
         src/graphics.o(.rodata);
+    } > ROM =0
+
+    unused_gfx_data 0x8e00000 :
+    {
+        src/graphics_unused.o(.rodata);
+    } > ROM =0
+
+    unused_rom_data 0x8f00000 :
+    {
+        src/unused_rom_data.o(.rodata);
     } > ROM =0
 
     extra :
