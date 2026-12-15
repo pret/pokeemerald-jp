@@ -37,6 +37,7 @@ struct PokedexEntry
 extern const struct PokedexEntry gPokedexEntries[];
 
 void ResetPokedex(void);
+const u8 *GetPokedexCategoryName(u16 dexNum);
 u16 GetPokedexHeightWeight(u16 dexNum, u8 data);
 u16 GetNationalPokedexCount(u8 caseID);
 u16 GetHoennPokedexCount(u8 caseID);

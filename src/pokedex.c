@@ -1,21 +1,54 @@
 #include "global.h"
-#include "palette.h"
-#include "task.h"
 #include "battle_main.h"
 #include "bg.h"
+#include "data.h"
+#include "decompress.h"
+#include "event_data.h"
+#include "gpu_regs.h"
 #include "graphics.h"
+#include "international_string_util.h"
+#include "main.h"
+#include "malloc.h"
+#include "menu.h"
+#include "m4a.h"
+#include "overworld.h"
+#include "palette.h"
 #include "pokedex.h"
+#include "pokedex_area_screen.h"
+#include "pokedex_cry_screen.h"
+#include "scanline_effect.h"
+#include "sound.h"
 #include "sprite.h"
+#include "string_util.h"
 #include "strings.h"
+#include "task.h"
+#include "text_window.h"
+#include "trainer_pokemon_sprites.h"
+#include "trig.h"
 #include "window.h"
+#include "constants/rgb.h"
+#include "constants/songs.h"
 
+enum
+{
+    PAGE_MAIN,
+    PAGE_INFO,
+    PAGE_SEARCH,
+    PAGE_SEARCH_RESULTS,
+    PAGE_UNK,
+    PAGE_AREA,
+    PAGE_CRY,
+    PAGE_SIZE
+};
 
-static void SpriteCB_SeenOwnInfo(struct Sprite *sprite);
-static void SpriteCB_Scrollbar(struct Sprite *sprite);
-static void SpriteCB_ScrollArrow(struct Sprite *sprite);
-static void SpriteCB_DexListInterfaceText(struct Sprite *sprite);
-static void SpriteCB_RotatingPokeBall(struct Sprite *sprite);
-static void SpriteCB_DexListStartMenuCursor(struct Sprite *sprite);
+enum
+{
+    AREA_SCREEN,
+    CRY_SCREEN,
+    SIZE_SCREEN,
+    CANCEL_SCREEN,
+    SCREEN_COUNT
+};
 
 enum
 {
@@ -26,7 +59,7 @@ enum
     SEARCH_ORDER,
     SEARCH_MODE,
     SEARCH_OK,
-    SEARCH_COUNT,
+    SEARCH_COUNT
 };
 
 enum
@@ -34,7 +67,17 @@ enum
     SEARCH_TOPBAR_SEARCH,
     SEARCH_TOPBAR_SHIFT,
     SEARCH_TOPBAR_CANCEL,
-    SEARCH_TOPBAR_COUNT,
+    SEARCH_TOPBAR_COUNT
+};
+
+enum
+{
+   ORDER_NUMERICAL,
+   ORDER_ALPHABETICAL,
+   ORDER_HEAVIEST,
+   ORDER_LIGHTEST,
+   ORDER_TALLEST,
+   ORDER_SMALLEST
 };
 
 enum
@@ -50,15 +93,36 @@ enum
     NAME_YZ,
 };
 
-enum
-{
-   ORDER_NUMERICAL,
-   ORDER_ALPHABETICAL,
-   ORDER_HEAVIEST,
-   ORDER_LIGHTEST,
-   ORDER_TALLEST,
-   ORDER_SMALLEST
+enum {
+    WIN_INFO,
+    WIN_FOOTPRINT,
+    WIN_CRY_WAVE,
+    WIN_VU_METER,
 };
+
+// For scrolling search parameter
+#define MAX_SEARCH_PARAM_ON_SCREEN   6
+#define MAX_SEARCH_PARAM_CURSOR_POS  (MAX_SEARCH_PARAM_ON_SCREEN - 1)
+
+#define MAX_MONS_ON_SCREEN 4
+
+#define LIST_SCROLL_STEP         16
+
+#define POKEBALL_ROTATION_TOP    64
+#define POKEBALL_ROTATION_BOTTOM (POKEBALL_ROTATION_TOP - 16)
+
+// Coordinates of the Pokémon sprite on its page (info/cry screens)
+#define MON_PAGE_X 48
+#define MON_PAGE_Y 56
+
+static EWRAM_DATA struct PokedexView *sPokedexView = NULL;
+static EWRAM_DATA u16 sLastSelectedPokemon = 0;
+static EWRAM_DATA u8 sPokeBallRotation = 0;
+static EWRAM_DATA struct PokedexListItem *sPokedexListItem = NULL;
+
+// This is written to, but never read.
+COMMON_DATA u8 gUnusedPokedexU8 = 0;
+COMMON_DATA void (*gPokedexVBlankCB)(void) = NULL;
 
 struct SearchOptionText
 {
@@ -93,16 +157,150 @@ struct SearchMenuItem
     u8 selectionBgWidth;
 };
 
+struct PokedexListItem
+{
+    u16 dexNum;
+    u16 seen:1;
+    u16 owned:1;
+};
+
+struct PokedexView
+{
+    struct PokedexListItem pokedexList[NATIONAL_DEX_COUNT + 1];
+    u16 pokemonListCount;
+    u16 selectedPokemon;
+    u16 selectedPokemonBackup;
+    u16 dexMode;
+    u16 dexModeBackup;
+    u16 dexOrder;
+    u16 dexOrderBackup;
+    u16 seenCount;
+    u16 ownCount;
+    u16 monSpriteIds[MAX_MONS_ON_SCREEN];
+    u16 selectedMonSpriteId;
+    u16 pokeBallRotationStep;
+    u16 pokeBallRotationBackup;
+    u8 pokeBallRotation;
+    u8 initialVOffset;
+    u8 scrollTimer;
+    u8 scrollDirection;
+    s16 listVOffset;
+    s16 listMovingVOffset;
+    u16 scrollMonIncrement;
+    u16 maxScrollTimer;
+    u16 scrollSpeed;
+    u16 unkArr1[4]; // Cleared, never read
+    u8 filler[8];
+    u8 currentPage;
+    u8 currentPageBackup;
+    bool8 isSearchResults:1;
+    u8 selectedScreen;
+    u8 screenSwitchState;
+    u8 menuIsOpen;
+    u16 menuCursorPos;
+    s16 menuY;     //Menu Y position (inverted because we use REG_BG0VOFS for this)
+    u8 unkArr2[8]; // Cleared, never read
+    u8 unkArr3[8]; // Cleared, never read
+};
+
+// this file's functions
+static void CB2_Pokedex(void);
+static void Task_OpenPokedexMainPage(u8);
+static void Task_HandlePokedexInput(u8);
+static void Task_WaitForScroll(u8);
+static void Task_HandlePokedexStartMenuInput(u8);
+static void Task_OpenInfoScreenAfterMonMovement(u8);
+static void Task_WaitForExitInfoScreen(u8);
+static void Task_WaitForExitSearch(u8);
+static void Task_ClosePokedex(u8);
+static void Task_OpenSearchResults(u8);
+static void Task_HandleSearchResultsInput(u8);
+static void Task_WaitForSearchResultsScroll(u8);
+static void Task_HandleSearchResultsStartMenuInput(u8);
+static void Task_OpenSearchResultsInfoScreenAfterMonMovement(u8);
+static void Task_WaitForExitSearchResultsInfoScreen(u8);
+static void Task_ReturnToPokedexFromSearchResults(u8);
+static void Task_ClosePokedexFromSearchResultsStartMenu(u8);
+static bool8 LoadPokedexListPage(u8);
+static void LoadPokedexBgPalette(bool8);
+static void FreeWindowAndBgBuffers(void);
+static void CreatePokedexList(u8, u8);
+static void CreateMonDexNum(u16, u8, u8, u16);
+static void CreateCaughtBall(u16, u8, u8, u16);
+static u8 CreateMonName(u16, u8, u8);
+static void ClearMonListEntry(u8 x, u8 y, u16 unused);
+static void CreateMonSpritesAtPos(u16, u16);
+static bool8 UpdateDexListScroll(u8, u8, u8);
+static u16 TryDoPokedexScroll(u16, u16);
+static void UpdateSelectedMonSpriteId(void);
+static bool8 TryDoInfoScreenScroll(void);
+static u8 ClearMonSprites(void);
+static u16 GetPokemonSpriteToDisplay(u16);
+static u32 CreatePokedexMonSprite(u16, s16, s16);
+static void CreateInterfaceSprites(u8);
+static void SpriteCB_MoveMonForInfoScreen(struct Sprite *sprite);
+static void SpriteCB_Scrollbar(struct Sprite *sprite);
+static void SpriteCB_ScrollArrow(struct Sprite *sprite);
+static void SpriteCB_DexListInterfaceText(struct Sprite *sprite);
+static void SpriteCB_RotatingPokeBall(struct Sprite *sprite);
+static void SpriteCB_SeenOwnInfo(struct Sprite *sprite);
+static void SpriteCB_DexListStartMenuCursor(struct Sprite *sprite);
+static void SpriteCB_PokedexListMonSprite(struct Sprite *sprite);
+static u8 LoadInfoScreen(struct PokedexListItem *, u8 monSpriteId);
+static bool8 IsInfoScreenScrolling(u8);
+static u8 StartInfoScreenScroll(struct PokedexListItem *, u8);
+static void Task_LoadInfoScreen(u8);
+static void Task_HandleInfoScreenInput(u8);
+static void Task_SwitchScreensFromInfoScreen(u8);
+static void Task_LoadInfoScreenWaitForFade(u8);
+static void Task_ExitInfoScreen(u8);
+static void Task_LoadAreaScreen(u8);
+static void Task_WaitForAreaScreenInput(u8 taskId);
+static void Task_SwitchScreensFromAreaScreen(u8);
+static void Task_LoadCryScreen(u8);
+static void Task_HandleCryScreenInput(u8);
+static void Task_SwitchScreensFromCryScreen(u8);
+static void LoadPlayArrowPalette(bool8);
+static void Task_LoadSizeScreen(u8);
+static void Task_HandleSizeScreenInput(u8);
+static void Task_SwitchScreensFromSizeScreen(u8);
+static void LoadScreenSelectBarMain(u16);
+static void LoadScreenSelectBarSubmenu(u16);
+static void HighlightScreenSelectBarItem(u8, u16);
+static void HighlightSubmenuScreenSelectBarItem(u8, u16);
+static void Task_DisplayCaughtMonDexPage(u8);
+static void Task_HandleCaughtMonPageInput(u8);
+static void Task_ExitCaughtMonPage(u8);
+static void SpriteCB_SlideCaughtMonToCenter(struct Sprite *sprite);
+static void ResetOtherVideoRegisters(u16);
+static u8 PrintCryScreenSpeciesName(u8, u16, u8, u8);
+static void PrintDecimalNum(u8 windowId, u16 num, u8 left, u8 top);
+static void DrawFootprint(u8 windowId, u16 dexNum);
+static u16 CreateSizeScreenTrainerPic(u16, s16, s16, s8);
+static u16 GetNextPosition(u8, u16, u16, u16);
+static u8 LoadSearchMenu(void);
+static void Task_LoadSearchMenu(u8);
+static void Task_SwitchToSearchMenuTopBar(u8);
+static void Task_HandleSearchTopBarInput(u8);
+static void Task_SwitchToSearchMenu(u8);
+static void Task_HandleSearchMenuInput(u8);
+static void Task_StartPokedexSearch(u8);
+static void Task_WaitAndCompleteSearch(u8);
+static void Task_SearchCompleteWaitForInput(u8);
+static void Task_SelectSearchMenuItem(u8);
+static void Task_HandleSearchParameterInput(u8);
+static void Task_ExitSearch(u8);
+static void Task_ExitSearchWaitForFade(u8);
+static void HighlightSelectedSearchTopBarItem(u8);
+static void HighlightSelectedSearchMenuItem(u8, u8);
+static void PrintSelectedSearchParameters(u8);
+static void DrawOrEraseSearchParameterBox(bool8);
+static void PrintSearchParameterText(u8);
+static u8 GetSearchModeSelection(u8 taskId, u8 option);
+static void SetDefaultSearchModeAndOrder(u8);
+static void CreateSearchParameterScrollArrows(u8);
+
 #define TAG_DEX_INTERFACE 4096
-
-static EWRAM_DATA struct PokedexView *sPokedexView = NULL;
-static EWRAM_DATA u16 sLastSelectedPokemon = 0;
-static EWRAM_DATA u8 sPokeBallRotation = 0;
-static EWRAM_DATA struct PokedexListItem *sPokedexListItem = NULL;
-
-// This is written to, but never read.
-COMMON_DATA u8 gUnusedPokedexU8 = 0;
-COMMON_DATA void (*gPokedexVBlankCB)(void) = NULL;
 
 const u16 gPokedexBgHoenn_Pal[] = INCGFX_U16("graphics/pokedex/bg_hoenn.pal", ".gbapal");
 const u16 gPokedexSearchResults_Pal[] = INCGFX_U16("graphics/pokedex/search_results_bg.pal", ".gbapal");
@@ -664,11 +862,7 @@ static const u8 sCaughtBall_Gfx[] = INCGFX_U8("graphics/pokedex/caught_ball.png"
 #include "data/pokemon/pokedex_text.h"
 #include "data/pokemon/pokedex_entries.h"
 
-static const u16 ALIGNED(4) sSizeScreenSilhouette_Pal[] =
-{
-    0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
-};
+static const u16 sSizeScreenSilhouette_Pal[] = INCGFX_U16("graphics/pokedex/size_silhouette.pal", ".gbapal");
 
 static const struct BgTemplate sInfoScreen_BgTemplate[] =
 {
@@ -798,8 +992,6 @@ static const struct WindowTemplate sNewEntryInfoScreen_WindowTemplates[] =
 
 #include "data/pokemon_graphics/footprint_table.h"
 
-// JP search-menu tiles differ from the English source image; retain the
-// byte-exact JP stream while sharing pokeemerald's final resource names.
 const u16 gPokedexSearchMenu_Pal[] = INCGFX_U16("graphics/pokedex/search_menu.pal", ".gbapal");
 const u32 gPokedexSearchMenu_Gfx[] = INCGFX_U32("graphics/pokedex/search_menu.png", ".4bpp.lz");
 const u32 gPokedexSearchMenuNational_Tilemap[] = INCGFX_U32("graphics/pokedex/search_menu_national.bin", ".lz");
@@ -1303,3925 +1495,952 @@ static const struct WindowTemplate sSearchMenu_WindowTemplate[] =
     DUMMY_WIN_TEMPLATE
 };
 
-__attribute__((naked)) void ResetPokedex()
+// .text
+
+void ResetPokedex(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _080BAA78\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r1, _080BAA7C\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _080BAA80\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r4, _080BAA84\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r2, [r0, #0x19]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #0x18]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #0x1a]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r2, [r0, #0x1b]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	str r1, [r0, #0x1c]\n\t"
-        "	str r1, [r0, #0x20]\n\t"
-        "	str r1, [r0, #0x24]\n\t"
-        "	bl DisableNationalPokedex\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r3, _080BAA88\n\t"
-        "	ldr r6, _080BAA8C\n\t"
-        "	ldr r5, _080BAA90\n\t"
-        "_080BAA48:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x28\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0x33\n\t"
-        "	bls _080BAA48\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAA78: .4byte sLastSelectedPokemon\n\t"
-        "_080BAA7C: .4byte sPokeBallRotation\n\t"
-        "_080BAA80: .4byte gUnusedPokedexU8\n\t"
-        "_080BAA84: .4byte gSaveBlock2Ptr\n\t"
-        "_080BAA88: .4byte gSaveBlock1Ptr\n\t"
-        "_080BAA8C: .4byte 0x00000988\n\t"
-        "_080BAA90: .4byte 0x00003B24\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    sLastSelectedPokemon = 0;
+    sPokeBallRotation = POKEBALL_ROTATION_TOP;
+    gUnusedPokedexU8 = 0;
+    gSaveBlock2Ptr->pokedex.mode = DEX_MODE_HOENN;
+    gSaveBlock2Ptr->pokedex.order = 0;
+    gSaveBlock2Ptr->pokedex.nationalMagic = 0;
+    gSaveBlock2Ptr->pokedex.unknown2 = 0;
+    gSaveBlock2Ptr->pokedex.unownPersonality = 0;
+    gSaveBlock2Ptr->pokedex.spindaPersonality = 0;
+    gSaveBlock2Ptr->pokedex.unknown3 = 0;
+    DisableNationalPokedex();
+    for (i = 0; i < NUM_DEX_FLAG_BYTES; i++)
+    {
+        gSaveBlock2Ptr->pokedex.owned[i] = 0;
+        gSaveBlock2Ptr->pokedex.seen[i] = 0;
+        gSaveBlock1Ptr->seen1[i] = 0;
+        gSaveBlock1Ptr->seen2[i] = 0;
+    }
 }
 
-__attribute__((naked)) void ResetPokedexScrollPositions()
+void ResetPokedexScrollPositions(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _080BAAA4\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080BAAA8\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAAA4: .4byte sLastSelectedPokemon\n\t"
-        "_080BAAA8: .4byte sPokeBallRotation\n\t"
-        ".syntax divided\n\t"
-    );
+    sLastSelectedPokemon = 0;
+    sPokeBallRotation = POKEBALL_ROTATION_TOP;
 }
 
-__attribute__((naked)) void VBlankCB_Pokedex(void)
+static void VBlankCB_Pokedex(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
 }
 
-__attribute__((naked)) void ResetPokedexView(void)
+static void ResetPokedexView(struct PokedexView *pokedexView)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _080BAC34\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	mov ip, r1\n\t"
-        "	movs r6, #3\n\t"
-        "	rsbs r6, r6, #0\n\t"
-        "	ldr r5, _080BAC38\n\t"
-        "_080BAAD6:\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	orrs r0, r7\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrb r2, [r1, #2]\n\t"
-        "	mov r0, ip\n\t"
-        "	ands r0, r2\n\t"
-        "	ands r0, r6\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, r5\n\t"
-        "	bls _080BAAD6\n\t"
-        "	movs r2, #0xc1\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _080BAC3C\n\t"
-        "	adds r3, r4, r0\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #3\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r1, _080BAC40\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r3, _080BAC44\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _080BAC48\n\t"
-        "	adds r2, r4, r0\n\t"
-        "	ldr r1, _080BAC34\n\t"
-        "	adds r5, r1, #0\n\t"
-        "_080BAB52:\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	orrs r1, r5\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _080BAB52\n\t"
-        "	movs r2, #0xc5\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r3, _080BAC4C\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r3, #1\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	movs r2, #0xc6\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r3, #3\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _080BAC50\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	movs r2, #0\n\t"
-        "_080BABB8:\n\t"
-        "	lsls r0, r3, #1\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _080BABB8\n\t"
-        "	ldr r1, _080BAC54\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r2, _080BAC58\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _080BAC5C\n\t"
-        "	adds r3, r4, r0\n\t"
-        "	ldrb r2, [r3]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r2, _080BAC60\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r3, _080BAC64\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, #2\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r2, #3\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r0, _080BAC68\n\t"
-        "	adds r1, r4, r0\n\t"
-        "	movs r2, #0\n\t"
-        "_080BAC0A:\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #7\n\t"
-        "	bls _080BAC0A\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r2, _080BAC6C\n\t"
-        "	adds r1, r4, r2\n\t"
-        "	movs r2, #0\n\t"
-        "_080BAC20:\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #7\n\t"
-        "	bls _080BAC20\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAC34: .4byte 0x0000FFFF\n\t"
-        "_080BAC38: .4byte 0x181\n\t"
-        "_080BAC3C: .4byte 0x0000060A\n\t"
-        "_080BAC40: .4byte 0x0000060C\n\t"
-        "_080BAC44: .4byte 0x0000060E\n\t"
-        "_080BAC48: .4byte 0x0000061E\n\t"
-        "_080BAC4C: .4byte 0x0000062A\n\t"
-        "_080BAC50: .4byte 0x0000063A\n\t"
-        "_080BAC54: .4byte 0x0000064A\n\t"
-        "_080BAC58: .4byte 0x0000064B\n\t"
-        "_080BAC5C: .4byte 0x0000064C\n\t"
-        "_080BAC60: .4byte 0x0000064D\n\t"
-        "_080BAC64: .4byte 0x0000064E\n\t"
-        "_080BAC68: .4byte 0x00000654\n\t"
-        "_080BAC6C: .4byte 0x0000065C\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    for (i = 0; i < NATIONAL_DEX_COUNT; i++)
+    {
+        pokedexView->pokedexList[i].dexNum = 0xFFFF;
+        pokedexView->pokedexList[i].seen = FALSE;
+        pokedexView->pokedexList[i].owned = FALSE;
+    }
+    pokedexView->pokedexList[NATIONAL_DEX_COUNT].dexNum = 0;
+    pokedexView->pokedexList[NATIONAL_DEX_COUNT].seen = FALSE;
+    pokedexView->pokedexList[NATIONAL_DEX_COUNT].owned = FALSE;
+    pokedexView->pokemonListCount = 0;
+    pokedexView->selectedPokemon = 0;
+    pokedexView->selectedPokemonBackup = 0;
+    pokedexView->dexMode = DEX_MODE_HOENN;
+    pokedexView->dexModeBackup = DEX_MODE_HOENN;
+    pokedexView->dexOrder = ORDER_NUMERICAL;
+    pokedexView->dexOrderBackup = ORDER_NUMERICAL;
+    pokedexView->seenCount = 0;
+    pokedexView->ownCount = 0;
+    for (i = 0; i < MAX_MONS_ON_SCREEN; i++)
+        pokedexView->monSpriteIds[i] = 0xFFFF;
+    pokedexView->pokeBallRotationStep = 0;
+    pokedexView->pokeBallRotationBackup = 0;
+    pokedexView->pokeBallRotation = 0;
+    pokedexView->initialVOffset = 0;
+    pokedexView->scrollTimer = 0;
+    pokedexView->scrollDirection = 0;
+    pokedexView->listVOffset = 0;
+    pokedexView->listMovingVOffset = 0;
+    pokedexView->scrollMonIncrement = 0;
+    pokedexView->maxScrollTimer = 0;
+    pokedexView->scrollSpeed = 0;
+    for (i = 0; i < ARRAY_COUNT(pokedexView->unkArr1); i++)
+        pokedexView->unkArr1[i] = 0;
+    pokedexView->currentPage = PAGE_MAIN;
+    pokedexView->currentPageBackup = PAGE_MAIN;
+    pokedexView->isSearchResults = FALSE;
+    pokedexView->selectedScreen = AREA_SCREEN;
+    pokedexView->screenSwitchState = 0;
+    pokedexView->menuIsOpen = 0;
+    pokedexView->menuCursorPos = 0;
+    pokedexView->menuY = 0;
+    for (i = 0; i < ARRAY_COUNT(pokedexView->unkArr2); i++)
+        pokedexView->unkArr2[i] = 0;
+    for (i = 0; i < ARRAY_COUNT(pokedexView->unkArr3); i++)
+        pokedexView->unkArr3[i] = 0;
 }
 
-__attribute__((naked)) void CB2_OpenPokedex(void)
+void CB2_OpenPokedex(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _080BAD2C\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080BAD38\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _080BAC94\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080BAD64\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _080BAC94\n\t"
-        "	b _080BAE58\n\t"
-        "_080BAC94:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080BFF08\n\t"
-        "	movs r3, #0xc0\n\t"
-        "	lsls r3, r3, #0x13\n\t"
-        "	movs r4, #0xc0\n\t"
-        "	lsls r4, r4, #9\n\t"
-        "	add r2, sp, #4\n\t"
-        "	mov r8, r2\n\t"
-        "	mov r2, sp\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r1, _080BAD30\n\t"
-        "	movs r5, #0x80\n\t"
-        "	lsls r5, r5, #5\n\t"
-        "	ldr r7, _080BAD34\n\t"
-        "	movs r0, #0x81\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov ip, r0\n\t"
-        "_080BACBE:\n\t"
-        "	strh r6, [r2]\n\t"
-        "	mov r0, sp\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r3, [r1, #4]\n\t"
-        "	str r7, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	adds r3, r3, r5\n\t"
-        "	subs r4, r4, r5\n\t"
-        "	cmp r4, r5\n\t"
-        "	bhi _080BACBE\n\t"
-        "	strh r6, [r2]\n\t"
-        "	mov r2, sp\n\t"
-        "	str r2, [r1]\n\t"
-        "	str r3, [r1, #4]\n\t"
-        "	lsrs r0, r4, #1\n\t"
-        "	mov r3, ip\n\t"
-        "	orrs r0, r3\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	ldr r0, [r1, #8]\n\t"
-        "	movs r0, #0xe0\n\t"
-        "	lsls r0, r0, #0x13\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	movs r4, #0\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	ldr r2, _080BAD30\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [r2]\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "	lsrs r0, r3, #2\n\t"
-        "	movs r1, #0x85\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r2, #8]\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	movs r1, #0xa0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r4, [r0]\n\t"
-        "	str r0, [r2]\n\t"
-        "	str r1, [r2, #4]\n\t"
-        "	lsrs r3, r3, #1\n\t"
-        "	movs r0, #0x81\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r3, r0\n\t"
-        "	str r3, [r2, #8]\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	ldr r0, _080BAD2C\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080BAE88\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAD2C: .4byte gMain\n\t"
-        "_080BAD30: .4byte 0x040000D4\n\t"
-        "_080BAD34: .4byte 0x81000800\n\t"
-        "_080BAD38:\n\t"
-        "	bl ScanlineEffect_Stop\n\t"
-        "	bl ResetTasks\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r1, _080BAD60\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl ResetAllPicSprites\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _080BAE88\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAD60: .4byte gReservedSpritePaletteCount\n\t"
-        "_080BAD64:\n\t"
-        "	ldr r4, _080BADE4\n\t"
-        "	ldr r0, _080BADE8\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	bl ResetPokedexView\n\t"
-        "	ldr r0, _080BADEC\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r5, _080BADF0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #0x19]\n\t"
-        "	ldr r3, _080BADF4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080BAD9A\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080BADF4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080BAD9A:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r2, [r0, #0x18]\n\t"
-        "	ldr r3, _080BADF8\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _080BADFC\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	subs r3, #8\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _080BAE00\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _080BAE04\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r3, #0x3f\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BAE0C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetHoennPokedexCount\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080BAE08\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetHoennPokedexCount\n\t"
-        "	b _080BAE20\n\t"
-        "	.align 2, 0\n\t"
-        "_080BADE4: .4byte sPokedexView\n\t"
-        "_080BADE8: .4byte 0x00000664\n\t"
-        "_080BADEC: .4byte sub_080BAEC8 + 1\n\t"
-        "_080BADF0: .4byte gSaveBlock2Ptr\n\t"
-        "_080BADF4: .4byte 0x00000612\n\t"
-        "_080BADF8: .4byte 0x00000616\n\t"
-        "_080BADFC: .4byte sLastSelectedPokemon\n\t"
-        "_080BAE00: .4byte sPokeBallRotation\n\t"
-        "_080BAE04: .4byte 0x0000062C\n\t"
-        "_080BAE08: .4byte 0x0000061A\n\t"
-        "_080BAE0C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetNationalPokedexCount\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _080BAE44\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetNationalPokedexCount\n\t"
-        "_080BAE20:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r3, _080BAE48\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080BAE4C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BAE50\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080BAE54\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080BAE88\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAE44: .4byte 0x0000061A\n\t"
-        "_080BAE48: .4byte 0x0000061C\n\t"
-        "_080BAE4C: .4byte sPokedexView\n\t"
-        "_080BAE50: .4byte 0x0000062D\n\t"
-        "_080BAE54: .4byte gMain\n\t"
-        "_080BAE58:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl EnableInterrupts\n\t"
-        "	ldr r0, _080BAE94\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r0, _080BAE98\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r0, _080BAE9C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _080BAEA0\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _080BAEA4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl sub_080BC010\n\t"
-        "	ldr r0, _080BAEA8\n\t"
-        "	ldr r1, _080BAEAC\n\t"
-        "	movs r2, #0x80\n\t"
-        "	bl m4aMPlayVolumeControl\n\t"
-        "_080BAE88:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAE94: .4byte VBlankCB_Pokedex + 1\n\t"
-        "_080BAE98: .4byte CB2_Pokedex + 1\n\t"
-        "_080BAE9C: .4byte sPokedexView\n\t"
-        "_080BAEA0: .4byte 0x00000612\n\t"
-        "_080BAEA4: .4byte 0x00000616\n\t"
-        "_080BAEA8: .4byte gMPlayInfo_BGM\n\t"
-        "_080BAEAC: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gMain.state)
+    {
+    case 0:
+    default:
+        SetVBlankCallback(NULL);
+        ResetOtherVideoRegisters(0);
+        DmaClearLarge16(3, (void *)VRAM, VRAM_SIZE, 0x1000);
+        DmaClear32(3, OAM, OAM_SIZE);
+        DmaClear16(3, PLTT, PLTT_SIZE);
+        gMain.state = 1;
+        break;
+    case 1:
+        ScanlineEffect_Stop();
+        ResetTasks();
+        ResetSpriteData();
+        ResetPaletteFade();
+        FreeAllSpritePalettes();
+        gReservedSpritePaletteCount = 8;
+        ResetAllPicSprites();
+        gMain.state++;
+        break;
+    case 2:
+        sPokedexView = AllocZeroed(sizeof(struct PokedexView));
+        ResetPokedexView(sPokedexView);
+        CreateTask(Task_OpenPokedexMainPage, 0);
+        sPokedexView->dexMode = gSaveBlock2Ptr->pokedex.mode;
+        if (!IsNationalPokedexEnabled())
+            sPokedexView->dexMode = DEX_MODE_HOENN;
+        sPokedexView->dexOrder = gSaveBlock2Ptr->pokedex.order;
+        sPokedexView->selectedPokemon = sLastSelectedPokemon;
+        sPokedexView->pokeBallRotation = sPokeBallRotation;
+        sPokedexView->selectedScreen = AREA_SCREEN;
+        if (!IsNationalPokedexEnabled())
+        {
+            sPokedexView->seenCount = GetHoennPokedexCount(FLAG_GET_SEEN);
+            sPokedexView->ownCount = GetHoennPokedexCount(FLAG_GET_CAUGHT);
+        }
+        else
+        {
+            sPokedexView->seenCount = GetNationalPokedexCount(FLAG_GET_SEEN);
+            sPokedexView->ownCount = GetNationalPokedexCount(FLAG_GET_CAUGHT);
+        }
+        sPokedexView->initialVOffset = 8;
+        gMain.state++;
+        break;
+    case 3:
+        EnableInterrupts(1);
+        SetVBlankCallback(VBlankCB_Pokedex);
+        SetMainCallback2(CB2_Pokedex);
+        CreatePokedexList(sPokedexView->dexMode, sPokedexView->dexOrder);
+        m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 0x80);
+        break;
+    }
 }
 
-__attribute__((naked)) void CB2_Pokedex(void)
+static void CB2_Pokedex(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl RunTasks\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    RunTasks();
+    AnimateSprites();
+    BuildOamBuffer();
+    UpdatePaletteFade();
 }
 
-__attribute__((naked)) void sub_080BAEC8(void)
+void Task_OpenPokedexMainPage(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080BAF00\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080BAF04\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080BBC50\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BAEFA\n\t"
-        "	ldr r0, _080BAF08\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080BAF0C\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BAEFA:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAF00: .4byte sPokedexView\n\t"
-        "_080BAF04: .4byte 0x0000064C\n\t"
-        "_080BAF08: .4byte gTasks\n\t"
-        "_080BAF0C: .4byte sub_080BAF10 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sPokedexView->isSearchResults = FALSE;
+    if (LoadPokedexListPage(PAGE_MAIN))
+        gTasks[taskId].func = Task_HandlePokedexInput;
 }
 
-__attribute__((naked)) void sub_080BAF10(void)
+#define tLoadScreenTaskId data[0]
+
+static void Task_HandlePokedexInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r7, _080BAF44\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r4, _080BAF48\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r3, [r7]\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r2, [r1, r4]\n\t"
-        "	mov r8, r2\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080BAF4C\n\t"
-        "	subs r0, #8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _080BB142\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAF44: .4byte sPokedexView\n\t"
-        "_080BAF48: .4byte 0x00000652\n\t"
-        "_080BAF4C:\n\t"
-        "	ldr r2, _080BAFC4\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	mov sb, r0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BAFE0\n\t"
-        "	ldr r1, _080BAFC8\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BAFE0\n\t"
-        "	bl sub_080BD070\n\t"
-        "	ldr r4, _080BAFCC\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r5, _080BAFD0\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	lsrs r1, r1, #4\n\t"
-        "	adds r1, #0x10\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r0, r1\n\t"
-        "	mvns r0, r0\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, #0x1c\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _080BAFD4\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r1, _080BAFD8\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BAFDC\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #0x15\n\t"
-        "	b _080BB0B2\n\t"
-        "	.align 2, 0\n\t"
-        "_080BAFC4: .4byte gMain\n\t"
-        "_080BAFC8: .4byte 0x0000060E\n\t"
-        "_080BAFCC: .4byte gSprites\n\t"
-        "_080BAFD0: .4byte 0x00000626\n\t"
-        "_080BAFD4: .4byte sub_080BDC10 + 1\n\t"
-        "_080BAFD8: .4byte gTasks\n\t"
-        "_080BAFDC: .4byte sub_080BB330 + 1\n\t"
-        "_080BAFE0:\n\t"
-        "	ldrh r2, [r2, #0x2e]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080BB038\n\t"
-        "	ldr r3, _080BB024\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r4, _080BB028\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _080BB02C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	movs r1, #0xca\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r1, _080BB030\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB034\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BB142\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB024: .4byte sPokedexView\n\t"
-        "_080BB028: .4byte 0x00000652\n\t"
-        "_080BB02C: .4byte 0x0000064F\n\t"
-        "_080BB030: .4byte gTasks\n\t"
-        "_080BB034: .4byte sub_080BB1B4 + 1\n\t"
-        "_080BB038:\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080BB0DC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	bl sub_080C07B4\n\t"
-        "	ldr r1, _080BB0BC\n\t"
-        "	lsls r3, r6, #2\n\t"
-        "	adds r3, r3, r6\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	ldr r1, _080BB0C0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r4, _080BB0C4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _080BB0C8\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	subs r4, #0x24\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldr r2, _080BB0CC\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	subs r4, #0x1a\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldr r2, _080BB0D0\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	adds r4, #4\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldr r2, _080BB0D4\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r4, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080BB0D8\n\t"
-        "	str r0, [r3]\n\t"
-        "	movs r0, #2\n\t"
-        "_080BB0B2:\n\t"
-        "	bl PlaySE\n\t"
-        "	bl sub_080BBFCC\n\t"
-        "	b _080BB142\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB0BC: .4byte gTasks\n\t"
-        "_080BB0C0: .4byte sPokedexView\n\t"
-        "_080BB0C4: .4byte 0x0000064E\n\t"
-        "_080BB0C8: .4byte 0x0000062C\n\t"
-        "_080BB0CC: .4byte 0x0000060E\n\t"
-        "_080BB0D0: .4byte 0x00000612\n\t"
-        "_080BB0D4: .4byte 0x00000616\n\t"
-        "_080BB0D8: .4byte sub_080BB458 + 1\n\t"
-        "_080BB0DC:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB114\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _080BB10C\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB110\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BB142\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB10C: .4byte gTasks\n\t"
-        "_080BB110: .4byte sub_080BB524 + 1\n\t"
-        "_080BB114:\n\t"
-        "	ldr r5, _080BB150\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080BB154\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	bl sub_080BCE3C\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r0, _080BB158\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB142\n\t"
-        "	ldr r0, _080BB15C\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080BB160\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BB142:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB150: .4byte sPokedexView\n\t"
-        "_080BB154: .4byte 0x0000060E\n\t"
-        "_080BB158: .4byte 0x0000062E\n\t"
-        "_080BB15C: .4byte gTasks\n\t"
-        "_080BB160: .4byte sub_080BB164 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_BG0VOFS, sPokedexView->menuY);
+
+    if (sPokedexView->menuY)
+    {
+        sPokedexView->menuY -= 8;
+    }
+    else
+    {
+        if (JOY_NEW(A_BUTTON) && sPokedexView->pokedexList[sPokedexView->selectedPokemon].seen)
+        {
+            UpdateSelectedMonSpriteId();
+            BeginNormalPaletteFade(~(1 << (gSprites[sPokedexView->selectedMonSpriteId].oam.paletteNum + 16)), 0, 0, 0x10, RGB_BLACK);
+            gSprites[sPokedexView->selectedMonSpriteId].callback = SpriteCB_MoveMonForInfoScreen;
+            gTasks[taskId].func = Task_OpenInfoScreenAfterMonMovement;
+            PlaySE(SE_PIN);
+            FreeWindowAndBgBuffers();
+        }
+        else if (JOY_NEW(START_BUTTON))
+        {
+            sPokedexView->menuY = 0;
+            sPokedexView->menuIsOpen = TRUE;
+            sPokedexView->menuCursorPos = 0;
+            gTasks[taskId].func = Task_HandlePokedexStartMenuInput;
+            PlaySE(SE_SELECT);
+        }
+        else if (JOY_NEW(SELECT_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].tLoadScreenTaskId = LoadSearchMenu();
+            sPokedexView->screenSwitchState = 0;
+            sPokedexView->pokeBallRotationBackup = sPokedexView->pokeBallRotation;
+            sPokedexView->selectedPokemonBackup = sPokedexView->selectedPokemon;
+            sPokedexView->dexModeBackup = sPokedexView->dexMode;
+            sPokedexView->dexOrderBackup = sPokedexView->dexOrder;
+            gTasks[taskId].func = Task_WaitForExitSearch;
+            PlaySE(SE_PC_LOGIN);
+            FreeWindowAndBgBuffers();
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].func = Task_ClosePokedex;
+            PlaySE(SE_PC_OFF);
+        }
+        else
+        {
+            //Handle D-pad
+            sPokedexView->selectedPokemon = TryDoPokedexScroll(sPokedexView->selectedPokemon, 0xE);
+            if (sPokedexView->scrollTimer)
+                gTasks[taskId].func = Task_WaitForScroll;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BB164(void)
+static void Task_WaitForScroll(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080BB1A0\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _080BB1A4\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r3, _080BB1A8\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	bl sub_080BCBA4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB198\n\t"
-        "	ldr r0, _080BB1AC\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080BB1B0\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BB198:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB1A0: .4byte sPokedexView\n\t"
-        "_080BB1A4: .4byte 0x0000062F\n\t"
-        "_080BB1A8: .4byte 0x00000634\n\t"
-        "_080BB1AC: .4byte gTasks\n\t"
-        "_080BB1B0: .4byte sub_080BAF10 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (UpdateDexListScroll(sPokedexView->scrollDirection, sPokedexView->scrollMonIncrement, sPokedexView->maxScrollTimer))
+        gTasks[taskId].func = Task_HandlePokedexInput;
 }
 
-__attribute__((naked)) void sub_080BB1B4(void)
+static void Task_HandlePokedexStartMenuInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r6, _080BB1E4\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r4, _080BB1E8\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r0, [r1, r4]\n\t"
-        "	cmp r0, #0x50\n\t"
-        "	beq _080BB1EC\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _080BB324\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB1E4: .4byte sPokedexView\n\t"
-        "_080BB1E8: .4byte 0x00000652\n\t"
-        "_080BB1EC:\n\t"
-        "	ldr r5, _080BB214\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB294\n\t"
-        "	movs r2, #0xca\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080BB218\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _080BB25C\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080BB230\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080BB270\n\t"
-        "	b _080BB25C\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB214: .4byte gMain\n\t"
-        "_080BB218:\n\t"
-        "	ldr r4, _080BB228\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r0, _080BB22C\n\t"
-        "	adds r1, r3, r0\n\t"
-        "	movs r0, #0x40\n\t"
-        "	b _080BB248\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB228: .4byte 0x0000060E\n\t"
-        "_080BB22C: .4byte 0x0000062C\n\t"
-        "_080BB230:\n\t"
-        "	ldr r1, _080BB264\n\t"
-        "	adds r2, r3, r1\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	subs r0, #1\n\t"
-        "	ldr r4, _080BB268\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldr r2, _080BB26C\n\t"
-        "	adds r1, r3, r2\n\t"
-        "_080BB248:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl sub_080BD1E0\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	bl CreateInitialPokemonSprites\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "_080BB25C:\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r5, #0x2e]\n\t"
-        "	b _080BB294\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB264: .4byte 0x0000060C\n\t"
-        "_080BB268: .4byte 0x0000060E\n\t"
-        "_080BB26C: .4byte 0x0000062C\n\t"
-        "_080BB270:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _080BB2BC\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB2C0\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "_080BB294:\n\t"
-        "	ldr r2, _080BB2C4\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB2D4\n\t"
-        "	ldr r0, _080BB2C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _080BB2CC\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080BB2BC\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB2D0\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _080BB2F2\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB2BC: .4byte gTasks\n\t"
-        "_080BB2C0: .4byte sub_080BB524 + 1\n\t"
-        "_080BB2C4: .4byte gMain\n\t"
-        "_080BB2C8: .4byte sPokedexView\n\t"
-        "_080BB2CC: .4byte 0x0000064F\n\t"
-        "_080BB2D0: .4byte sub_080BAF10 + 1\n\t"
-        "_080BB2D4:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB300\n\t"
-        "	ldr r0, _080BB2FC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r4, #0xca\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB300\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BB2F2:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BB324\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB2FC: .4byte sPokedexView\n\t"
-        "_080BB300:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB324\n\t"
-        "	ldr r0, _080BB32C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0xca\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _080BB324\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_080BB324:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB32C: .4byte sPokedexView\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_BG0VOFS, sPokedexView->menuY);
+
+    //If menu is not open, slide it up, on screen
+    if (sPokedexView->menuY != 80)
+    {
+        sPokedexView->menuY += 8;
+    }
+    else
+    {
+        if (JOY_NEW(A_BUTTON))
+        {
+            switch (sPokedexView->menuCursorPos)
+            {
+            case 0: //BACK TO LIST
+            default:
+                gMain.newKeys |= START_BUTTON;  //Exit menu
+                break;
+            case 1: //LIST TOP
+                sPokedexView->selectedPokemon = 0;
+                sPokedexView->pokeBallRotation = POKEBALL_ROTATION_TOP;
+                ClearMonSprites();
+                CreateMonSpritesAtPos(sPokedexView->selectedPokemon, 0xE);
+                gMain.newKeys |= START_BUTTON;  //Exit menu
+                break;
+            case 2: //LIST BOTTOM
+                sPokedexView->selectedPokemon = sPokedexView->pokemonListCount - 1;
+                sPokedexView->pokeBallRotation = sPokedexView->pokemonListCount * 16 + POKEBALL_ROTATION_BOTTOM;
+                ClearMonSprites();
+                CreateMonSpritesAtPos(sPokedexView->selectedPokemon, 0xE);
+                gMain.newKeys |= START_BUTTON;  //Exit menu
+                break;
+            case 3: //CLOSE POKéDEX
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+                gTasks[taskId].func = Task_ClosePokedex;
+                PlaySE(SE_PC_OFF);
+                break;
+            }
+        }
+
+        //Exit menu when Start or B is pressed
+        if (JOY_NEW(START_BUTTON | B_BUTTON))
+        {
+            sPokedexView->menuIsOpen = FALSE;
+            gTasks[taskId].func = Task_HandlePokedexInput;
+            PlaySE(SE_SELECT);
+        }
+        else if (JOY_REPEAT(DPAD_UP) && sPokedexView->menuCursorPos != 0)
+        {
+            sPokedexView->menuCursorPos--;
+            PlaySE(SE_SELECT);
+        }
+        else if (JOY_REPEAT(DPAD_DOWN) && sPokedexView->menuCursorPos < 3)
+        {
+            sPokedexView->menuCursorPos++;
+            PlaySE(SE_SELECT);
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BB330(void)
+// Opening the info screen from list view. Pokémon sprite is moving to its new position, wait for it to arrive
+static void Task_OpenInfoScreenAfterMonMovement(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r2, _080BB394\n\t"
-        "	ldr r5, _080BB398\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r6, _080BB39C\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	movs r2, #0x20\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0x30\n\t"
-        "	bne _080BB38E\n\t"
-        "	movs r2, #0x22\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0x38\n\t"
-        "	bne _080BB38E\n\t"
-        "	ldr r1, _080BB3A0\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _080BB3A4\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	subs r2, #0x3d\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl sub_080BE0C0\n\t"
-        "	ldr r2, _080BB3A8\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldr r0, _080BB3AC\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BB38E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB394: .4byte gSprites\n\t"
-        "_080BB398: .4byte sPokedexView\n\t"
-        "_080BB39C: .4byte 0x00000626\n\t"
-        "_080BB3A0: .4byte 0x0000064A\n\t"
-        "_080BB3A4: .4byte 0x0000064B\n\t"
-        "_080BB3A8: .4byte gTasks\n\t"
-        "_080BB3AC: .4byte sub_080BB3B0 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSprites[sPokedexView->selectedMonSpriteId].x == MON_PAGE_X && gSprites[sPokedexView->selectedMonSpriteId].y == MON_PAGE_Y)
+    {
+        sPokedexView->currentPageBackup = sPokedexView->currentPage;
+        gTasks[taskId].tLoadScreenTaskId = LoadInfoScreen(&sPokedexView->pokedexList[sPokedexView->selectedPokemon], sPokedexView->selectedMonSpriteId);
+        gTasks[taskId].func = Task_WaitForExitInfoScreen;
+    }
 }
 
-__attribute__((naked)) void sub_080BB3B0(void)
+static void Task_WaitForExitInfoScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080BB40C\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB41C\n\t"
-        "	ldr r5, _080BB410\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080BB414\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080BB438\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	bl sub_080BE168\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BB438\n\t"
-        "	bl sub_080BD0D0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB438\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080BB418\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r4, #8]\n\t"
-        "	bl sub_080BE19C\n\t"
-        "	b _080BB438\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB40C: .4byte gTasks\n\t"
-        "_080BB410: .4byte sPokedexView\n\t"
-        "_080BB414: .4byte 0x0000064A\n\t"
-        "_080BB418: .4byte 0x0000060E\n\t"
-        "_080BB41C:\n\t"
-        "	ldr r2, _080BB440\n\t"
-        "	ldr r0, _080BB444\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _080BB448\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r2, _080BB44C\n\t"
-        "	ldr r0, _080BB450\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, _080BB454\n\t"
-        "	str r0, [r4]\n\t"
-        "_080BB438:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB440: .4byte sLastSelectedPokemon\n\t"
-        "_080BB444: .4byte sPokedexView\n\t"
-        "_080BB448: .4byte 0x0000060E\n\t"
-        "_080BB44C: .4byte sPokeBallRotation\n\t"
-        "_080BB450: .4byte 0x0000062C\n\t"
-        "_080BB454: .4byte sub_080BAEC8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTasks[gTasks[taskId].tLoadScreenTaskId].isActive)
+    {
+        // While active, handle scroll input
+        if (sPokedexView->currentPage == PAGE_INFO && !IsInfoScreenScrolling(gTasks[taskId].tLoadScreenTaskId) && TryDoInfoScreenScroll())
+            StartInfoScreenScroll(&sPokedexView->pokedexList[sPokedexView->selectedPokemon], gTasks[taskId].tLoadScreenTaskId);
+    }
+    else
+    {
+        // Exiting, back to list view
+        sLastSelectedPokemon = sPokedexView->selectedPokemon;
+        sPokeBallRotation = sPokedexView->pokeBallRotation;
+        gTasks[taskId].func = Task_OpenPokedexMainPage;
+    }
 }
 
-__attribute__((naked)) void sub_080BB458(void)
+static void Task_WaitForExitSearch(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080BB4A0\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r6, r1, r2\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r6, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r4, [r0, #4]\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _080BB506\n\t"
-        "	bl sub_080BD1E0\n\t"
-        "	ldr r5, _080BB4A4\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r1, _080BB4A8\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB4B8\n\t"
-        "	ldr r3, _080BB4AC\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	strh r4, [r0]\n\t"
-        "	ldr r0, _080BB4B0\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _080BB4B4\n\t"
-        "	b _080BB504\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB4A0: .4byte gTasks\n\t"
-        "_080BB4A4: .4byte sPokedexView\n\t"
-        "_080BB4A8: .4byte 0x0000064E\n\t"
-        "_080BB4AC: .4byte 0x0000060E\n\t"
-        "_080BB4B0: .4byte 0x0000062C\n\t"
-        "_080BB4B4: .4byte sub_080BB5AC + 1\n\t"
-        "_080BB4B8:\n\t"
-        "	ldr r1, _080BB50C\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r3, _080BB510\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	movs r2, #0xc2\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	subs r3, #0x1e\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r2, _080BB514\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080BB4F2\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080BB518\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080BB4F2:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r3, #0xc3\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r2, _080BB51C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _080BB520\n\t"
-        "_080BB504:\n\t"
-        "	str r0, [r6]\n\t"
-        "_080BB506:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB50C: .4byte 0x0000062A\n\t"
-        "_080BB510: .4byte 0x0000062C\n\t"
-        "_080BB514: .4byte 0x00000614\n\t"
-        "_080BB518: .4byte 0x00000612\n\t"
-        "_080BB51C: .4byte 0x00000616\n\t"
-        "_080BB520: .4byte sub_080BAEC8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gTasks[gTasks[taskId].tLoadScreenTaskId].isActive)
+    {
+        ClearMonSprites();
+
+        // Search produced results
+        if (sPokedexView->screenSwitchState != 0)
+        {
+            sPokedexView->selectedPokemon = 0;
+            sPokedexView->pokeBallRotation = POKEBALL_ROTATION_TOP;
+            gTasks[taskId].func = Task_OpenSearchResults;
+        }
+        // Search didn't produce results
+        else
+        {
+            sPokedexView->pokeBallRotation = sPokedexView->pokeBallRotationBackup;
+            sPokedexView->selectedPokemon = sPokedexView->selectedPokemonBackup;
+            sPokedexView->dexMode = sPokedexView->dexModeBackup;
+            if (!IsNationalPokedexEnabled())
+                sPokedexView->dexMode = DEX_MODE_HOENN;
+            sPokedexView->dexOrder = sPokedexView->dexOrderBackup;
+            gTasks[taskId].func = Task_OpenPokedexMainPage;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BB524(void)
+static void Task_ClosePokedex(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r0, _080BB58C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BB586\n\t"
-        "	ldr r4, _080BB590\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r5, _080BB594\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _080BB598\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	strb r1, [r0, #0x19]\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080BB554\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	strb r1, [r0, #0x19]\n\t"
-        "_080BB554:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080BB59C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strb r0, [r1, #0x18]\n\t"
-        "	bl sub_080BD1E0\n\t"
-        "	bl sub_080BBFCC\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	ldr r0, _080BB5A0\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r0, _080BB5A4\n\t"
-        "	ldr r1, _080BB5A8\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	bl m4aMPlayVolumeControl\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	bl Free\n\t"
-        "_080BB586:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB58C: .4byte gPaletteFade\n\t"
-        "_080BB590: .4byte gSaveBlock2Ptr\n\t"
-        "_080BB594: .4byte sPokedexView\n\t"
-        "_080BB598: .4byte 0x00000612\n\t"
-        "_080BB59C: .4byte 0x00000616\n\t"
-        "_080BB5A0: .4byte CB2_ReturnToFieldWithOpenMenu + 1\n\t"
-        "_080BB5A4: .4byte gMPlayInfo_BGM\n\t"
-        "_080BB5A8: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        gSaveBlock2Ptr->pokedex.mode = sPokedexView->dexMode;
+        if (!IsNationalPokedexEnabled())
+            gSaveBlock2Ptr->pokedex.mode = DEX_MODE_HOENN;
+        gSaveBlock2Ptr->pokedex.order = sPokedexView->dexOrder;
+        ClearMonSprites();
+        FreeWindowAndBgBuffers();
+        DestroyTask(taskId);
+        SetMainCallback2(CB2_ReturnToFieldWithOpenMenu);
+        m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 0x100);
+        Free(sPokedexView);
+    }
 }
 
-__attribute__((naked)) void sub_080BB5AC(void)
+static void Task_OpenSearchResults(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080BB5E4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080BB5E8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl sub_080BBC50\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB5DC\n\t"
-        "	ldr r0, _080BB5EC\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080BB5F0\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BB5DC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB5E4: .4byte sPokedexView\n\t"
-        "_080BB5E8: .4byte 0x0000064C\n\t"
-        "_080BB5EC: .4byte gTasks\n\t"
-        "_080BB5F0: .4byte sub_080BB5F4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sPokedexView->isSearchResults = TRUE;
+    if (LoadPokedexListPage(PAGE_SEARCH_RESULTS))
+        gTasks[taskId].func = Task_HandleSearchResultsInput;
 }
 
-__attribute__((naked)) void sub_080BB5F4(void)
+static void Task_HandleSearchResultsInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r5, _080BB620\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080BB624\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r4, [r1, r2]\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080BB628\n\t"
-        "	subs r0, #8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _080BB7C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB620: .4byte sPokedexView\n\t"
-        "_080BB624: .4byte 0x00000652\n\t"
-        "_080BB628:\n\t"
-        "	ldr r2, _080BB690\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r7, #1\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB6AC\n\t"
-        "	ldr r1, _080BB694\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB6AC\n\t"
-        "	bl sub_080BD070\n\t"
-        "	ldr r3, _080BB698\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080BB69C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r2, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r1, [r0, #5]\n\t"
-        "	lsrs r1, r1, #4\n\t"
-        "	adds r1, #0x10\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	lsls r0, r1\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldr r1, _080BB6A0\n\t"
-        "	str r1, [r2]\n\t"
-        "	mvns r0, r0\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _080BB6A4\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB6A8\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #0x15\n\t"
-        "	b _080BB746\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB690: .4byte gMain\n\t"
-        "_080BB694: .4byte 0x0000060E\n\t"
-        "_080BB698: .4byte gSprites\n\t"
-        "_080BB69C: .4byte 0x00000626\n\t"
-        "_080BB6A0: .4byte sub_080BDC10 + 1\n\t"
-        "_080BB6A4: .4byte gTasks\n\t"
-        "_080BB6A8: .4byte sub_080BBA10 + 1\n\t"
-        "_080BB6AC:\n\t"
-        "	ldrh r2, [r2, #0x2e]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080BB704\n\t"
-        "	ldr r3, _080BB6F0\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r2, _080BB6F4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _080BB6F8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	movs r1, #0xca\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r1, _080BB6FC\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB700\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BB7C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB6F0: .4byte sPokedexView\n\t"
-        "_080BB6F4: .4byte 0x00000652\n\t"
-        "_080BB6F8: .4byte 0x0000064F\n\t"
-        "_080BB6FC: .4byte gTasks\n\t"
-        "_080BB700: .4byte HandleButtonPress_StartMenu + 1\n\t"
-        "_080BB704:\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080BB760\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	bl sub_080C07B4\n\t"
-        "	ldr r2, _080BB750\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldr r0, _080BB754\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _080BB758\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, _080BB75C\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "_080BB746:\n\t"
-        "	bl PlaySE\n\t"
-        "	bl sub_080BBFCC\n\t"
-        "	b _080BB7C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB750: .4byte gTasks\n\t"
-        "_080BB754: .4byte sPokedexView\n\t"
-        "_080BB758: .4byte 0x0000064E\n\t"
-        "_080BB75C: .4byte sub_080BB458 + 1\n\t"
-        "_080BB760:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB798\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _080BB790\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB794\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BB7C6\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB790: .4byte gTasks\n\t"
-        "_080BB794: .4byte sub_080BBB18 + 1\n\t"
-        "_080BB798:\n\t"
-        "	ldr r5, _080BB7D0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080BB7D4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	bl sub_080BCE3C\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	strh r0, [r4]\n\t"
-        "	ldr r0, _080BB7D8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB7C6\n\t"
-        "	ldr r0, _080BB7DC\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080BB7E0\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BB7C6:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB7D0: .4byte sPokedexView\n\t"
-        "_080BB7D4: .4byte 0x0000060E\n\t"
-        "_080BB7D8: .4byte 0x0000062E\n\t"
-        "_080BB7DC: .4byte gTasks\n\t"
-        "_080BB7E0: .4byte sub_080BB7E4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_BG0VOFS, sPokedexView->menuY);
+
+    if (sPokedexView->menuY)
+    {
+        sPokedexView->menuY -= 8;
+    }
+    else
+    {
+        if (JOY_NEW(A_BUTTON) && sPokedexView->pokedexList[sPokedexView->selectedPokemon].seen)
+        {
+            u32 a;
+
+            UpdateSelectedMonSpriteId();
+            a = (1 << (gSprites[sPokedexView->selectedMonSpriteId].oam.paletteNum + 16));
+            gSprites[sPokedexView->selectedMonSpriteId].callback = SpriteCB_MoveMonForInfoScreen;
+            BeginNormalPaletteFade(~a, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].func = Task_OpenSearchResultsInfoScreenAfterMonMovement;
+            PlaySE(SE_PIN);
+            FreeWindowAndBgBuffers();
+        }
+        else if (JOY_NEW(START_BUTTON))
+        {
+            sPokedexView->menuY = 0;
+            sPokedexView->menuIsOpen = TRUE;
+            sPokedexView->menuCursorPos = 0;
+            gTasks[taskId].func = Task_HandleSearchResultsStartMenuInput;
+            PlaySE(SE_SELECT);
+        }
+        else if (JOY_NEW(SELECT_BUTTON))
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].tLoadScreenTaskId = LoadSearchMenu();
+            sPokedexView->screenSwitchState = 0;
+            gTasks[taskId].func = Task_WaitForExitSearch;
+            PlaySE(SE_PC_LOGIN);
+            FreeWindowAndBgBuffers();
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].func = Task_ReturnToPokedexFromSearchResults;
+            PlaySE(SE_PC_OFF);
+        }
+        else
+        {
+            //Handle D-pad
+            sPokedexView->selectedPokemon = TryDoPokedexScroll(sPokedexView->selectedPokemon, 0xE);
+            if (sPokedexView->scrollTimer)
+                gTasks[taskId].func = Task_WaitForSearchResultsScroll;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BB7E4(void)
+static void Task_WaitForSearchResultsScroll(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080BB820\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _080BB824\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r3, _080BB828\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r3, #2\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	bl sub_080BCBA4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB818\n\t"
-        "	ldr r0, _080BB82C\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080BB830\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BB818:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB820: .4byte sPokedexView\n\t"
-        "_080BB824: .4byte 0x0000062F\n\t"
-        "_080BB828: .4byte 0x00000634\n\t"
-        "_080BB82C: .4byte gTasks\n\t"
-        "_080BB830: .4byte sub_080BB5F4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (UpdateDexListScroll(sPokedexView->scrollDirection, sPokedexView->scrollMonIncrement, sPokedexView->maxScrollTimer))
+        gTasks[taskId].func = Task_HandleSearchResultsInput;
 }
 
-__attribute__((naked)) void HandleButtonPress_StartMenu(void)
+static void Task_HandleSearchResultsStartMenuInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r5, _080BB864\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _080BB868\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	movs r0, #0x12\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r5, [r5]\n\t"
-        "	adds r1, r5, r4\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #0x60\n\t"
-        "	beq _080BB86C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r1]\n\t"
-        "	b _080BBA04\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB864: .4byte sPokedexView\n\t"
-        "_080BB868: .4byte 0x00000652\n\t"
-        "_080BB86C:\n\t"
-        "	ldr r0, _080BB890\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BB87A\n\t"
-        "	b _080BB974\n\t"
-        "_080BB87A:\n\t"
-        "	movs r1, #0xca\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r5, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080BB8FE\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080BB894\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB890: .4byte gMain\n\t"
-        "_080BB894: .4byte _080BB898\n\t"
-        "_080BB898:\n\t"
-        "	.4byte _080BB8FE\n\t"
-        "	.4byte _080BB8AC\n\t"
-        "	.4byte _080BB8D0\n\t"
-        "	.4byte _080BB920\n\t"
-        "	.4byte _080BB950\n\t"
-        "_080BB8AC:\n\t"
-        "	ldr r5, _080BB8C4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r4, _080BB8C8\n\t"
-        "	adds r2, r1, r4\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2]\n\t"
-        "	ldr r2, _080BB8CC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #0x40\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080BB8EE\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB8C4: .4byte sPokedexView\n\t"
-        "_080BB8C8: .4byte 0x0000060E\n\t"
-        "_080BB8CC: .4byte 0x0000062C\n\t"
-        "_080BB8D0:\n\t"
-        "	ldr r5, _080BB90C\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r0, _080BB910\n\t"
-        "	adds r3, r2, r0\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	subs r0, #1\n\t"
-        "	ldr r4, _080BB914\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, #0x30\n\t"
-        "	ldr r1, _080BB918\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080BB8EE:\n\t"
-        "	bl sub_080BD1E0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	bl CreateInitialPokemonSprites\n\t"
-        "_080BB8FE:\n\t"
-        "	ldr r2, _080BB91C\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #8\n\t"
-        "	orrs r0, r1\n\t"
-        "	strh r0, [r2, #0x2e]\n\t"
-        "	b _080BB974\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB90C: .4byte sPokedexView\n\t"
-        "_080BB910: .4byte 0x0000060C\n\t"
-        "_080BB914: .4byte 0x0000060E\n\t"
-        "_080BB918: .4byte 0x0000062C\n\t"
-        "_080BB91C: .4byte gMain\n\t"
-        "_080BB920:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _080BB948\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB94C\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #0x34\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BB974\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB948: .4byte gTasks\n\t"
-        "_080BB94C: .4byte sub_080BBB18 + 1\n\t"
-        "_080BB950:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _080BB99C\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB9A0\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "_080BB974:\n\t"
-        "	ldr r2, _080BB9A4\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB9B4\n\t"
-        "	ldr r0, _080BB9A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _080BB9AC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080BB99C\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BB9B0\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _080BB9D2\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB99C: .4byte gTasks\n\t"
-        "_080BB9A0: .4byte sub_080BBBB8 + 1\n\t"
-        "_080BB9A4: .4byte gMain\n\t"
-        "_080BB9A8: .4byte sPokedexView\n\t"
-        "_080BB9AC: .4byte 0x0000064F\n\t"
-        "_080BB9B0: .4byte sub_080BB5F4 + 1\n\t"
-        "_080BB9B4:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB9E0\n\t"
-        "	ldr r0, _080BB9DC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0xca\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BB9E0\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BB9D2:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BBA04\n\t"
-        "	.align 2, 0\n\t"
-        "_080BB9DC: .4byte sPokedexView\n\t"
-        "_080BB9E0:\n\t"
-        "	ldrh r1, [r2, #0x30]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BBA04\n\t"
-        "	ldr r0, _080BBA0C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r2, #0xca\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _080BBA04\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_080BBA04:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBA0C: .4byte sPokedexView\n\t"
-        ".syntax divided\n\t"
-    );
+    SetGpuReg(REG_OFFSET_BG0VOFS, sPokedexView->menuY);
+
+    if (sPokedexView->menuY != 96)
+    {
+        sPokedexView->menuY += 8;
+    }
+    else
+    {
+        if (JOY_NEW(A_BUTTON))
+        {
+            switch (sPokedexView->menuCursorPos)
+            {
+            case 0: //BACK TO LIST
+            default:
+                gMain.newKeys |= START_BUTTON;
+                break;
+            case 1: //LIST TOP
+                sPokedexView->selectedPokemon = 0;
+                sPokedexView->pokeBallRotation = POKEBALL_ROTATION_TOP;
+                ClearMonSprites();
+                CreateMonSpritesAtPos(sPokedexView->selectedPokemon, 0xE);
+                gMain.newKeys |= START_BUTTON;
+                break;
+            case 2: //LIST BOTTOM
+                sPokedexView->selectedPokemon = sPokedexView->pokemonListCount - 1;
+                sPokedexView->pokeBallRotation = sPokedexView->pokemonListCount * 16 + POKEBALL_ROTATION_BOTTOM;
+                ClearMonSprites();
+                CreateMonSpritesAtPos(sPokedexView->selectedPokemon, 0xE);
+                gMain.newKeys |= START_BUTTON;
+                break;
+            case 3: //BACK TO POKéDEX
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+                gTasks[taskId].func = Task_ReturnToPokedexFromSearchResults;
+                PlaySE(SE_TRUCK_DOOR);
+                break;
+            case 4: //CLOSE POKéDEX
+                BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+                gTasks[taskId].func = Task_ClosePokedexFromSearchResultsStartMenu;
+                PlaySE(SE_PC_OFF);
+                break;
+            }
+        }
+
+        //Exit menu when Start or B is pressed
+        if (JOY_NEW(START_BUTTON | B_BUTTON))
+        {
+            sPokedexView->menuIsOpen = FALSE;
+            gTasks[taskId].func = Task_HandleSearchResultsInput;
+            PlaySE(SE_SELECT);
+        }
+        else if (JOY_REPEAT(DPAD_UP) && sPokedexView->menuCursorPos)
+        {
+            sPokedexView->menuCursorPos--;
+            PlaySE(SE_SELECT);
+        }
+        else if (JOY_REPEAT(DPAD_DOWN) && sPokedexView->menuCursorPos < 4)
+        {
+            sPokedexView->menuCursorPos++;
+            PlaySE(SE_SELECT);
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BBA10(void)
+static void Task_OpenSearchResultsInfoScreenAfterMonMovement(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r2, _080BBA7C\n\t"
-        "	ldr r5, _080BBA80\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldr r4, _080BBA84\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	movs r2, #0x20\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0x30\n\t"
-        "	bne _080BBA76\n\t"
-        "	movs r2, #0x22\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0x38\n\t"
-        "	bne _080BBA76\n\t"
-        "	ldr r1, _080BBA88\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _080BBA8C\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	subs r2, #0x3d\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl sub_080BE0C0\n\t"
-        "	ldr r2, _080BBA90\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r1, #8]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r2, _080BBA94\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r0, _080BBA98\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BBA76:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBA7C: .4byte gSprites\n\t"
-        "_080BBA80: .4byte sPokedexView\n\t"
-        "_080BBA84: .4byte 0x00000626\n\t"
-        "_080BBA88: .4byte 0x0000064A\n\t"
-        "_080BBA8C: .4byte 0x0000064B\n\t"
-        "_080BBA90: .4byte gTasks\n\t"
-        "_080BBA94: .4byte 0x0000FFFF\n\t"
-        "_080BBA98: .4byte sub_080BBA9C + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gSprites[sPokedexView->selectedMonSpriteId].x == MON_PAGE_X && gSprites[sPokedexView->selectedMonSpriteId].y == MON_PAGE_Y)
+    {
+        sPokedexView->currentPageBackup = sPokedexView->currentPage;
+        gTasks[taskId].tLoadScreenTaskId = LoadInfoScreen(&sPokedexView->pokedexList[sPokedexView->selectedPokemon], sPokedexView->selectedMonSpriteId);
+        sPokedexView->selectedMonSpriteId = -1;
+        gTasks[taskId].func = Task_WaitForExitSearchResultsInfoScreen;
+    }
 }
 
-__attribute__((naked)) void sub_080BBA9C(void)
+static void Task_WaitForExitSearchResultsInfoScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080BBAF8\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BBB08\n\t"
-        "	ldr r5, _080BBAFC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080BBB00\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080BBB0C\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	bl sub_080BE168\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BBB0C\n\t"
-        "	bl sub_080BD0D0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BBB0C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080BBB04\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r4, #8]\n\t"
-        "	bl sub_080BE19C\n\t"
-        "	b _080BBB0C\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBAF8: .4byte gTasks\n\t"
-        "_080BBAFC: .4byte sPokedexView\n\t"
-        "_080BBB00: .4byte 0x0000064A\n\t"
-        "_080BBB04: .4byte 0x0000060E\n\t"
-        "_080BBB08:\n\t"
-        "	ldr r0, _080BBB14\n\t"
-        "	str r0, [r4]\n\t"
-        "_080BBB0C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBB14: .4byte sub_080BB5AC + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTasks[gTasks[taskId].tLoadScreenTaskId].isActive)
+    {
+        // While active, handle scroll input
+        if (sPokedexView->currentPage == PAGE_INFO && !IsInfoScreenScrolling(gTasks[taskId].tLoadScreenTaskId) && TryDoInfoScreenScroll())
+            StartInfoScreenScroll(&sPokedexView->pokedexList[sPokedexView->selectedPokemon], gTasks[taskId].tLoadScreenTaskId);
+    }
+    else
+    {
+        // Exiting, back to search results
+        gTasks[taskId].func = Task_OpenSearchResults;
+    }
 }
 
-__attribute__((naked)) void sub_080BBB18(void)
+static void Task_ReturnToPokedexFromSearchResults(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080BBB94\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BBB8C\n\t"
-        "	ldr r4, _080BBB98\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080BBB9C\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r3, _080BBBA0\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	subs r2, #0x1a\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	subs r3, #0x1e\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r2, _080BBBA4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080BBB66\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080BBBA8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080BBB66:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r3, #0xc3\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r2, _080BBBAC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _080BBBB0\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BBBB4\n\t"
-        "	str r1, [r0]\n\t"
-        "	bl sub_080BD1E0\n\t"
-        "	bl sub_080BBFCC\n\t"
-        "_080BBB8C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBB94: .4byte gPaletteFade\n\t"
-        "_080BBB98: .4byte sPokedexView\n\t"
-        "_080BBB9C: .4byte 0x0000062A\n\t"
-        "_080BBBA0: .4byte 0x0000062C\n\t"
-        "_080BBBA4: .4byte 0x00000614\n\t"
-        "_080BBBA8: .4byte 0x00000612\n\t"
-        "_080BBBAC: .4byte 0x00000616\n\t"
-        "_080BBBB0: .4byte gTasks\n\t"
-        "_080BBBB4: .4byte sub_080BAEC8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        sPokedexView->pokeBallRotation = sPokedexView->pokeBallRotationBackup;
+        sPokedexView->selectedPokemon = sPokedexView->selectedPokemonBackup;
+        sPokedexView->dexMode = sPokedexView->dexModeBackup;
+        if (!IsNationalPokedexEnabled())
+            sPokedexView->dexMode = DEX_MODE_HOENN;
+        sPokedexView->dexOrder = sPokedexView->dexOrderBackup;
+        gTasks[taskId].func = Task_OpenPokedexMainPage;
+        ClearMonSprites();
+        FreeWindowAndBgBuffers();
+    }
 }
 
-__attribute__((naked)) void sub_080BBBB8(void)
+static void Task_ClosePokedexFromSearchResultsStartMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080BBC2C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BBC24\n\t"
-        "	ldr r4, _080BBC30\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080BBC34\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r3, _080BBC38\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	subs r2, #0x1a\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	subs r3, #0x1e\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r2, _080BBC3C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080BBC06\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080BBC40\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080BBC06:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r3, #0xc3\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r2, _080BBC44\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _080BBC48\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BBC4C\n\t"
-        "	str r1, [r0]\n\t"
-        "_080BBC24:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBC2C: .4byte gPaletteFade\n\t"
-        "_080BBC30: .4byte sPokedexView\n\t"
-        "_080BBC34: .4byte 0x0000062A\n\t"
-        "_080BBC38: .4byte 0x0000062C\n\t"
-        "_080BBC3C: .4byte 0x00000614\n\t"
-        "_080BBC40: .4byte 0x00000612\n\t"
-        "_080BBC44: .4byte 0x00000616\n\t"
-        "_080BBC48: .4byte gTasks\n\t"
-        "_080BBC4C: .4byte sub_080BB524 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        sPokedexView->pokeBallRotation = sPokedexView->pokeBallRotationBackup;
+        sPokedexView->selectedPokemon = sPokedexView->selectedPokemonBackup;
+        sPokedexView->dexMode = sPokedexView->dexModeBackup;
+        if (!IsNationalPokedexEnabled())
+            sPokedexView->dexMode = DEX_MODE_HOENN;
+        sPokedexView->dexOrder = sPokedexView->dexOrderBackup;
+        gTasks[taskId].func = Task_ClosePokedex;
+    }
 }
 
-__attribute__((naked)) void sub_080BBC50(void)
+#undef tLoadScreenTaskId
+
+// For loading main pokedex page or Pokédex search results
+static bool8 LoadPokedexListPage(u8 page)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r1, _080BBC74\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	cmp r0, #6\n\t"
-        "	bhi _080BBC98\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080BBC78\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBC74: .4byte gMain\n\t"
-        "_080BBC78: .4byte _080BBC7C\n\t"
-        "_080BBC7C:\n\t"
-        "	.4byte _080BBC98\n\t"
-        "	.4byte _080BBE08\n\t"
-        "	.4byte _080BBE38\n\t"
-        "	.4byte _080BBE40\n\t"
-        "	.4byte _080BBEA4\n\t"
-        "	.4byte _080BBECC\n\t"
-        "	.4byte _080BBF54\n\t"
-        "_080BBC98:\n\t"
-        "	ldr r0, _080BBD58\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _080BBCAA\n\t"
-        "	b _080BBF74\n\t"
-        "_080BBCAA:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r4, _080BBD5C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080BBD60\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080BFF08\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080BBD64\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080BBD68\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #3\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, _080BBD6C\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	str r6, [sp]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	ldr r1, _080BBD70\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	ldr r1, _080BBD74\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BBD7C\n\t"
-        "	ldr r1, _080BBD78\n\t"
-        "	movs r3, #0xa0\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	b _080BBD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBD58: .4byte gPaletteFade\n\t"
-        "_080BBD5C: .4byte sPokedexView\n\t"
-        "_080BBD60: .4byte 0x0000064A\n\t"
-        "_080BBD64: .4byte 0x0000062D\n\t"
-        "_080BBD68: .4byte sPokedex_BgTemplate\n\t"
-        "_080BBD6C: .4byte gPokedexMenu_Gfx\n\t"
-        "_080BBD70: .4byte gPokedexList_Tilemap\n\t"
-        "_080BBD74: .4byte gPokedexListUnderlay_Tilemap\n\t"
-        "_080BBD78: .4byte gPokedexStartMenuMain_Tilemap\n\t"
-        "_080BBD7C:\n\t"
-        "	ldr r1, _080BBDA4\n\t"
-        "	movs r3, #0xa0\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "_080BBD8A:\n\t"
-        "	bl ResetPaletteFade\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BBDB0\n\t"
-        "	ldr r3, _080BBDA8\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r0, _080BBDAC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	b _080BBDBE\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBDA4: .4byte gPokedexStartMenuSearchResults_Tilemap\n\t"
-        "_080BBDA8: .4byte sPokedexView\n\t"
-        "_080BBDAC: .4byte 0x0000064C\n\t"
-        "_080BBDB0:\n\t"
-        "	ldr r3, _080BBDF8\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r2, _080BBDFC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	orrs r0, r2\n\t"
-        "_080BBDBE:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _080BBDFC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	bl LoadPokedexBgPalette\n\t"
-        "	ldr r0, _080BBE00\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	ldr r0, _080BBE04\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080BBF74\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBDF8: .4byte sPokedexView\n\t"
-        "_080BBDFC: .4byte 0x0000064C\n\t"
-        "_080BBE00: .4byte sPokemonList_WindowTemplate\n\t"
-        "_080BBE04: .4byte gMain\n\t"
-        "_080BBE08:\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r1, _080BBE2C\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _080BBE30\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _080BBE34\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl CreateInterfaceSprites\n\t"
-        "	b _080BBF34\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBE2C: .4byte gReservedSpritePaletteCount\n\t"
-        "_080BBE30: .4byte sInterfaceSpriteSheet\n\t"
-        "_080BBE34: .4byte sInterfaceSpritePalette\n\t"
-        "_080BBE38:\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	b _080BBF3C\n\t"
-        "_080BBE40:\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BBE58\n\t"
-        "	ldr r0, _080BBE94\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _080BBE98\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl sub_080BC010\n\t"
-        "_080BBE58:\n\t"
-        "	ldr r4, _080BBE94\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080BBE9C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0xe\n\t"
-        "	bl CreateInitialPokemonSprites\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _080BBEA0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _080BBF34\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBE94: .4byte sPokedexView\n\t"
-        "_080BBE98: .4byte 0x00000612\n\t"
-        "_080BBE9C: .4byte 0x0000060E\n\t"
-        "_080BBEA0: .4byte 0x0000064F\n\t"
-        "_080BBEA4:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080BBEC4\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r1, _080BBEC8\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _080BBF3C\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBEC4: .4byte VBlankCB_Pokedex + 1\n\t"
-        "_080BBEC8: .4byte gMain\n\t"
-        "_080BBECC:\n\t"
-        "	ldr r1, _080BBF44\n\t"
-        "	movs r0, #0x48\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080BBF48\n\t"
-        "	movs r0, #0x4a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x40\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x44\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x42\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x46\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _080BBF4C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "_080BBF34:\n\t"
-        "	ldr r1, _080BBF50\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_080BBF3C:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080BBF74\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBF44: .4byte 0x00003F3F\n\t"
-        "_080BBF48: .4byte 0x00001D3F\n\t"
-        "_080BBF4C: .4byte 0x00009040\n\t"
-        "_080BBF50: .4byte gMain\n\t"
-        "_080BBF54:\n\t"
-        "	ldr r0, _080BBF70\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080BBF74\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080BBF76\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBF70: .4byte gPaletteFade\n\t"
-        "_080BBF74:\n\t"
-        "	movs r0, #0\n\t"
-        "_080BBF76:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gMain.state)
+    {
+    case 0:
+    default:
+        if (gPaletteFade.active)
+            return 0;
+        SetVBlankCallback(NULL);
+        sPokedexView->currentPage = page;
+        ResetOtherVideoRegisters(0);
+        SetGpuReg(REG_OFFSET_BG2VOFS, sPokedexView->initialVOffset);
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sPokedex_BgTemplate, ARRAY_COUNT(sPokedex_BgTemplate));
+        SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE));
+        SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE));
+        SetBgTilemapBuffer(1, AllocZeroed(BG_SCREEN_SIZE));
+        SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE));
+        DecompressAndLoadBgGfxUsingHeap(3, gPokedexMenu_Gfx, 0x2000, 0, 0);
+        CopyToBgTilemapBuffer(1, gPokedexList_Tilemap, 0, 0);
+        CopyToBgTilemapBuffer(3, gPokedexListUnderlay_Tilemap, 0, 0);
+        if (page == PAGE_MAIN)
+            CopyToBgTilemapBuffer(0, gPokedexStartMenuMain_Tilemap, 0, 0x280);
+        else
+            CopyToBgTilemapBuffer(0, gPokedexStartMenuSearchResults_Tilemap, 0, 0x280);
+        ResetPaletteFade();
+        if (page == PAGE_MAIN)
+            sPokedexView->isSearchResults = FALSE;
+        else
+            sPokedexView->isSearchResults = TRUE;
+        LoadPokedexBgPalette(sPokedexView->isSearchResults);
+        InitWindows(sPokemonList_WindowTemplate);
+        DeactivateAllTextPrinters();
+        PutWindowTilemap(0);
+        CopyWindowToVram(0, COPYWIN_FULL);
+        gMain.state = 1;
+        break;
+    case 1:
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        gReservedSpritePaletteCount = 8;
+        LoadCompressedSpriteSheet(&sInterfaceSpriteSheet[0]);
+        LoadSpritePalettes(sInterfaceSpritePalette);
+        CreateInterfaceSprites(page);
+        gMain.state++;
+        break;
+    case 2:
+        gMain.state++;
+        break;
+    case 3:
+        if (page == PAGE_MAIN)
+            CreatePokedexList(sPokedexView->dexMode, sPokedexView->dexOrder);
+        CreateMonSpritesAtPos(sPokedexView->selectedPokemon, 0xE);
+        sPokedexView->menuIsOpen = FALSE;
+        sPokedexView->menuY = 0;
+        CopyBgTilemapBufferToVram(0);
+        CopyBgTilemapBufferToVram(1);
+        CopyBgTilemapBufferToVram(2);
+        CopyBgTilemapBufferToVram(3);
+        gMain.state++;
+        break;
+    case 4:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0x10, 0, RGB_BLACK);
+        SetVBlankCallback(VBlankCB_Pokedex);
+        gMain.state++;
+        break;
+    case 5:
+        SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_ALL | WININ_WIN1_ALL);
+        SetGpuReg(REG_OFFSET_WINOUT, WINOUT_WIN01_ALL | WINOUT_WINOBJ_BG0 | WINOUT_WINOBJ_BG2 | WINOUT_WINOBJ_BG3 | WINOUT_WINOBJ_OBJ);
+        SetGpuReg(REG_OFFSET_WIN0H, 0);
+        SetGpuReg(REG_OFFSET_WIN0V, 0);
+        SetGpuReg(REG_OFFSET_WIN1H, 0);
+        SetGpuReg(REG_OFFSET_WIN1V, 0);
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON | DISPCNT_OBJWIN_ON);
+        ShowBg(0);
+        ShowBg(1);
+        ShowBg(2);
+        ShowBg(3);
+        gMain.state++;
+        break;
+    case 6:
+        if (!gPaletteFade.active)
+        {
+            gMain.state = 0;
+            return TRUE;
+        }
+        break;
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void LoadPokedexBgPalette(void)
+static void LoadPokedexBgPalette(bool8 isSearchResults)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080BBF94\n\t"
-        "	ldr r0, _080BBF90\n\t"
-        "	b _080BBF9E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBF90: .4byte gPokedexSearchResults_Pal + 2\n\t"
-        "_080BBF94:\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BBFAC\n\t"
-        "	ldr r0, _080BBFA8\n\t"
-        "_080BBF9E:\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xbe\n\t"
-        "	bl LoadPalette\n\t"
-        "	b _080BBFB6\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBFA8: .4byte gPokedexBgHoenn_Pal + 2\n\t"
-        "_080BBFAC:\n\t"
-        "	ldr r0, _080BBFC8\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0xbe\n\t"
-        "	bl LoadPalette\n\t"
-        "_080BBFB6:\n\t"
-        "	bl GetOverworldTextboxPalettePtr\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BBFC8: .4byte gPokedexBgNational_Pal + 2\n\t"
-        ".syntax divided\n\t"
-    );
+    if (isSearchResults == TRUE)
+        LoadPalette(gPokedexSearchResults_Pal + 1, BG_PLTT_ID(0) + 1, PLTT_SIZEOF(6 * 16 - 1));
+    else if (!IsNationalPokedexEnabled())
+        LoadPalette(gPokedexBgHoenn_Pal + 1, BG_PLTT_ID(0) + 1, PLTT_SIZEOF(6 * 16 - 1));
+    else
+        LoadPalette(gPokedexBgNational_Pal + 1, BG_PLTT_ID(0) + 1, PLTT_SIZEOF(6 * 16 - 1));
+    LoadPalette(GetOverworldTextboxPalettePtr(), BG_PLTT_ID(15), PLTT_SIZE_4BPP);
 }
 
-__attribute__((naked)) void sub_080BBFCC(void)
+static void FreeWindowAndBgBuffers(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BBFE0\n\t"
-        "	bl Free\n\t"
-        "_080BBFE0:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BBFEE\n\t"
-        "	bl Free\n\t"
-        "_080BBFEE:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BBFFC\n\t"
-        "	bl Free\n\t"
-        "_080BBFFC:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC00A\n\t"
-        "	bl Free\n\t"
-        "_080BC00A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    void *tilemapBuffer;
+
+    FreeAllWindowBuffers();
+    tilemapBuffer = GetBgTilemapBuffer(0);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
+    tilemapBuffer = GetBgTilemapBuffer(1);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
+    tilemapBuffer = GetBgTilemapBuffer(2);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
+    tilemapBuffer = GetBgTilemapBuffer(3);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
 }
 
-__attribute__((naked)) void sub_080BC010(void)
+static void CreatePokedexList(u8 dexMode, u8 order)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	ldr r0, _080BC044\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BC048\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r5, #0\n\t"
-        "	strh r5, [r0]\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080BC038\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _080BC04C\n\t"
-        "_080BC038:\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0xca\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	b _080BC068\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC044: .4byte sPokedexView\n\t"
-        "_080BC048: .4byte 0x0000060C\n\t"
-        "_080BC04C:\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC060\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0xc1\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	strh r1, [r0]\n\t"
-        "	strh r5, [r0, #2]\n\t"
-        "	b _080BC068\n\t"
-        "_080BC060:\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0xca\n\t"
-        "	strh r1, [r0]\n\t"
-        "	strh r4, [r0, #2]\n\t"
-        "_080BC068:\n\t"
-        "	cmp r6, #5\n\t"
-        "	bls _080BC06E\n\t"
-        "	b _080BC4F0\n\t"
-        "_080BC06E:\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	ldr r1, _080BC078\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC078: .4byte _080BC07C\n\t"
-        "_080BC07C:\n\t"
-        "	.4byte _080BC094\n\t"
-        "	.4byte _080BC208\n\t"
-        "	.4byte _080BC2B4\n\t"
-        "	.4byte _080BC344\n\t"
-        "	.4byte _080BC3DC\n\t"
-        "	.4byte _080BC46C\n\t"
-        "_080BC094:\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC13C\n\t"
-        "	movs r4, #0\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	blt _080BC0A8\n\t"
-        "	b _080BC4F0\n\t"
-        "_080BC0A8:\n\t"
-        "	mov r5, sp\n\t"
-        "	ldr r2, _080BC134\n\t"
-        "	mov r8, r2\n\t"
-        "	movs r3, #1\n\t"
-        "	mov sb, r3\n\t"
-        "_080BC0B2:\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	adds r7, r4, #1\n\t"
-        "	mov sl, r7\n\t"
-        "	lsls r0, r7, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl HoennToNationalOrder\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	mov r3, sb\n\t"
-        "	ands r3, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r7, #2\n\t"
-        "	rsbs r7, r7, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	mov r2, sb\n\t"
-        "	ands r2, r0\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	subs r7, #1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r3, #2]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC126\n\t"
-        "	ldr r2, _080BC138\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	mov r3, sl\n\t"
-        "	strh r3, [r0]\n\t"
-        "_080BC126:\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	ldrh r7, [r5]\n\t"
-        "	cmp r0, r7\n\t"
-        "	blt _080BC0B2\n\t"
-        "	b _080BC4F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC134: .4byte sPokedexView\n\t"
-        "_080BC138: .4byte 0x0000060C\n\t"
-        "_080BC13C:\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	mov sl, r5\n\t"
-        "	mov r0, sp\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r4, r0\n\t"
-        "	blt _080BC14C\n\t"
-        "	b _080BC4F0\n\t"
-        "_080BC14C:\n\t"
-        "	mov r6, sp\n\t"
-        "	ldr r0, _080BC200\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r1, #1\n\t"
-        "	mov sb, r1\n\t"
-        "_080BC156:\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r0, r4, #0x10\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r6, #4]\n\t"
-        "	ldrh r0, [r6, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC172\n\t"
-        "	movs r2, #1\n\t"
-        "	mov sl, r2\n\t"
-        "_080BC172:\n\t"
-        "	mov r3, sl\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080BC1EE\n\t"
-        "	mov r4, r8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r0, r5, #0x10\n\t"
-        "	asrs r5, r0, #0x10\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r6, #4]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrh r0, [r6, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	mov r3, sb\n\t"
-        "	ands r3, r0\n\t"
-        "	mov ip, r3\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r3, #2\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	mov r1, ip\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldrh r0, [r6, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	mov r2, sb\n\t"
-        "	ands r2, r0\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	mov ip, r2\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	movs r2, #3\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	mov r1, ip\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3, #2]\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	adds r4, r2, r4\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC1E8\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	ldr r4, _080BC204\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080BC1E8:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_080BC1EE:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	ldrh r2, [r6]\n\t"
-        "	cmp r0, r2\n\t"
-        "	blt _080BC156\n\t"
-        "	b _080BC4F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC200: .4byte sPokedexView\n\t"
-        "_080BC204: .4byte 0x0000060C\n\t"
-        "_080BC208:\n\t"
-        "	movs r4, #0\n\t"
-        "	mov r5, sp\n\t"
-        "	ldr r3, _080BC2A8\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r6, _080BC2AC\n\t"
-        "	movs r7, #1\n\t"
-        "	mov sb, r7\n\t"
-        "_080BC216:\n\t"
-        "	ldr r1, _080BC2B0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r0, r4, #0xf\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	bl NationalToHoennOrder\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhi _080BC294\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC294\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	adds r3, r2, r6\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	mov r4, sb\n\t"
-        "	orrs r0, r4\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	adds r1, r3, r6\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	mov r2, sb\n\t"
-        "	ands r2, r0\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	movs r4, #3\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r3, #2]\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BC294:\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #9\n\t"
-        "	adds r1, r7, r2\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	movs r0, #0xcd\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _080BC216\n\t"
-        "	b _080BC4F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC2A8: .4byte sPokedexView\n\t"
-        "_080BC2AC: .4byte 0x0000060C\n\t"
-        "_080BC2B0: .4byte gPokedexOrder_Alphabetical\n\t"
-        "_080BC2B4:\n\t"
-        "	ldr r4, _080BC330\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	mov r5, sp\n\t"
-        "	ldr r7, _080BC334\n\t"
-        "	ldr r6, _080BC338\n\t"
-        "_080BC2BE:\n\t"
-        "	ldr r1, _080BC33C\n\t"
-        "	asrs r0, r0, #0xf\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	bl NationalToHoennOrder\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r3, [r5]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bhi _080BC31E\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC31E\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	adds r3, r2, r6\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r1, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BC31E:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	ldr r4, _080BC340\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080BC2BE\n\t"
-        "	b _080BC4F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC330: .4byte 0x181\n\t"
-        "_080BC334: .4byte sPokedexView\n\t"
-        "_080BC338: .4byte 0x0000060C\n\t"
-        "_080BC33C: .4byte gPokedexOrder_Weight\n\t"
-        "_080BC340: .4byte 0xFFFF0000\n\t"
-        "_080BC344:\n\t"
-        "	movs r4, #0\n\t"
-        "	mov r5, sp\n\t"
-        "	ldr r7, _080BC3CC\n\t"
-        "	mov r8, r7\n\t"
-        "	ldr r6, _080BC3D0\n\t"
-        "	ldr r0, _080BC3D4\n\t"
-        "	mov sb, r0\n\t"
-        "_080BC352:\n\t"
-        "	ldr r1, _080BC3D8\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r0, r4, #0xf\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	bl NationalToHoennOrder\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhi _080BC3BA\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC3BA\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	adds r3, r2, r6\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	mov r4, r8\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r1, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BC3BA:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, sb\n\t"
-        "	ble _080BC352\n\t"
-        "	b _080BC4F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC3CC: .4byte sPokedexView\n\t"
-        "_080BC3D0: .4byte 0x0000060C\n\t"
-        "_080BC3D4: .4byte 0x181\n\t"
-        "_080BC3D8: .4byte gPokedexOrder_Weight\n\t"
-        "_080BC3DC:\n\t"
-        "	ldr r4, _080BC458\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	mov r5, sp\n\t"
-        "	ldr r7, _080BC45C\n\t"
-        "	ldr r6, _080BC460\n\t"
-        "_080BC3E6:\n\t"
-        "	ldr r1, _080BC464\n\t"
-        "	asrs r0, r0, #0xf\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	bl NationalToHoennOrder\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r2, [r5]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhi _080BC446\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC446\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	adds r3, r2, r6\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r1, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BC446:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	ldr r3, _080BC468\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080BC3E6\n\t"
-        "	b _080BC4F0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC458: .4byte 0x181\n\t"
-        "_080BC45C: .4byte sPokedexView\n\t"
-        "_080BC460: .4byte 0x0000060C\n\t"
-        "_080BC464: .4byte gPokedexOrder_Height\n\t"
-        "_080BC468: .4byte 0xFFFF0000\n\t"
-        "_080BC46C:\n\t"
-        "	movs r4, #0\n\t"
-        "	mov r5, sp\n\t"
-        "	ldr r7, _080BC554\n\t"
-        "	mov r8, r7\n\t"
-        "	ldr r6, _080BC558\n\t"
-        "	ldr r0, _080BC55C\n\t"
-        "	mov sb, r0\n\t"
-        "_080BC47A:\n\t"
-        "	ldr r1, _080BC560\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r0, r4, #0xf\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r5, #4]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	bl NationalToHoennOrder\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r7, r4, #0\n\t"
-        "	ldrh r1, [r5]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bhi _080BC4E2\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC4E2\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	adds r3, r2, r6\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrh r0, [r3]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	mov r4, r8\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	movs r1, #2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #2]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BC4E2:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #9\n\t"
-        "	adds r0, r7, r1\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, sb\n\t"
-        "	ble _080BC47A\n\t"
-        "_080BC4F0:\n\t"
-        "	ldr r1, _080BC554\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _080BC558\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	lsls r3, r4, #0x10\n\t"
-        "	asrs r0, r3, #0x10\n\t"
-        "	ldr r2, _080BC55C\n\t"
-        "	cmp r0, r2\n\t"
-        "	bgt _080BC544\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	movs r4, #2\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	mov sb, r4\n\t"
-        "	movs r7, #3\n\t"
-        "	rsbs r7, r7, #0\n\t"
-        "	mov r8, r7\n\t"
-        "	adds r7, r2, #0\n\t"
-        "	ldr r0, _080BC564\n\t"
-        "	adds r6, r0, #0\n\t"
-        "_080BC518:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	asrs r3, r3, #0x10\n\t"
-        "	lsls r4, r3, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	orrs r0, r6\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldrb r2, [r1, #2]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1, #2]\n\t"
-        "	mov r0, r8\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #2]\n\t"
-        "	adds r3, #1\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	asrs r0, r3, #0x10\n\t"
-        "	cmp r0, r7\n\t"
-        "	ble _080BC518\n\t"
-        "_080BC544:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC554: .4byte sPokedexView\n\t"
-        "_080BC558: .4byte 0x0000060C\n\t"
-        "_080BC55C: .4byte 0x181\n\t"
-        "_080BC560: .4byte gPokedexOrder_Height\n\t"
-        "_080BC564: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 vars[3]; //I have no idea why three regular variables are stored in an array, but whatever.
+#define temp_dexCount   vars[0]
+#define temp_isHoennDex vars[1]
+#define temp_dexNum     vars[2]
+    s16 i;
+
+    sPokedexView->pokemonListCount = 0;
+
+    switch (dexMode)
+    {
+    default:
+    case DEX_MODE_HOENN:
+        temp_dexCount = HOENN_DEX_COUNT;
+        temp_isHoennDex = TRUE;
+        break;
+    case DEX_MODE_NATIONAL:
+        if (IsNationalPokedexEnabled())
+        {
+            temp_dexCount = NATIONAL_DEX_COUNT;
+            temp_isHoennDex = FALSE;
+        }
+        else
+        {
+            temp_dexCount = HOENN_DEX_COUNT;
+            temp_isHoennDex = TRUE;
+        }
+        break;
+    }
+
+    switch (order)
+    {
+    case ORDER_NUMERICAL:
+        if (temp_isHoennDex)
+        {
+            for (i = 0; i < temp_dexCount; i++)
+            {
+                temp_dexNum = HoennToNationalOrder(i + 1);
+                sPokedexView->pokedexList[i].dexNum = temp_dexNum;
+                sPokedexView->pokedexList[i].seen = GetSetPokedexFlag(temp_dexNum, FLAG_GET_SEEN);
+                sPokedexView->pokedexList[i].owned = GetSetPokedexFlag(temp_dexNum, FLAG_GET_CAUGHT);
+                if (sPokedexView->pokedexList[i].seen)
+                    sPokedexView->pokemonListCount = i + 1;
+            }
+        }
+        else
+        {
+            s16 r5, r10;
+            for (i = 0, r5 = 0, r10 = 0; i < temp_dexCount; i++)
+            {
+                temp_dexNum = i + 1;
+                if (GetSetPokedexFlag(temp_dexNum, FLAG_GET_SEEN))
+                    r10 = 1;
+                if (r10)
+                {
+                    sPokedexView->pokedexList[r5].dexNum = temp_dexNum;
+                    sPokedexView->pokedexList[r5].seen = GetSetPokedexFlag(temp_dexNum, FLAG_GET_SEEN);
+                    sPokedexView->pokedexList[r5].owned = GetSetPokedexFlag(temp_dexNum, FLAG_GET_CAUGHT);
+                    if (sPokedexView->pokedexList[r5].seen)
+                        sPokedexView->pokemonListCount = r5 + 1;
+                    r5++;
+                }
+            }
+        }
+        break;
+    case ORDER_ALPHABETICAL:
+        for (i = 0; i < NUM_SPECIES - 1; i++)
+        {
+            temp_dexNum = gPokedexOrder_Alphabetical[i];
+
+            if (NationalToHoennOrder(temp_dexNum) <= temp_dexCount && GetSetPokedexFlag(temp_dexNum, FLAG_GET_SEEN))
+            {
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].dexNum = temp_dexNum;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].seen = TRUE;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].owned = GetSetPokedexFlag(temp_dexNum, FLAG_GET_CAUGHT);
+                sPokedexView->pokemonListCount++;
+            }
+        }
+        break;
+    case ORDER_HEAVIEST:
+        for (i = NATIONAL_DEX_COUNT - 1; i >= 0; i--)
+        {
+            temp_dexNum = gPokedexOrder_Weight[i];
+
+            if (NationalToHoennOrder(temp_dexNum) <= temp_dexCount && GetSetPokedexFlag(temp_dexNum, FLAG_GET_CAUGHT))
+            {
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].dexNum = temp_dexNum;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].seen = TRUE;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].owned = TRUE;
+                sPokedexView->pokemonListCount++;
+            }
+        }
+        break;
+    case ORDER_LIGHTEST:
+        for (i = 0; i < NATIONAL_DEX_COUNT; i++)
+        {
+            temp_dexNum = gPokedexOrder_Weight[i];
+
+            if (NationalToHoennOrder(temp_dexNum) <= temp_dexCount && GetSetPokedexFlag(temp_dexNum, FLAG_GET_CAUGHT))
+            {
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].dexNum = temp_dexNum;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].seen = TRUE;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].owned = TRUE;
+                sPokedexView->pokemonListCount++;
+            }
+        }
+        break;
+    case ORDER_TALLEST:
+        for (i = NATIONAL_DEX_COUNT - 1; i >= 0; i--)
+        {
+            temp_dexNum = gPokedexOrder_Height[i];
+
+            if (NationalToHoennOrder(temp_dexNum) <= temp_dexCount && GetSetPokedexFlag(temp_dexNum, FLAG_GET_CAUGHT))
+            {
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].dexNum = temp_dexNum;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].seen = TRUE;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].owned = TRUE;
+                sPokedexView->pokemonListCount++;
+            }
+        }
+        break;
+    case ORDER_SMALLEST:
+        for (i = 0; i < NATIONAL_DEX_COUNT; i++)
+        {
+            temp_dexNum = gPokedexOrder_Height[i];
+
+            if (NationalToHoennOrder(temp_dexNum) <= temp_dexCount && GetSetPokedexFlag(temp_dexNum, FLAG_GET_CAUGHT))
+            {
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].dexNum = temp_dexNum;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].seen = TRUE;
+                sPokedexView->pokedexList[sPokedexView->pokemonListCount].owned = TRUE;
+                sPokedexView->pokemonListCount++;
+            }
+        }
+        break;
+    }
+
+    for (i = sPokedexView->pokemonListCount; i < NATIONAL_DEX_COUNT; i++)
+    {
+        sPokedexView->pokedexList[i].dexNum = 0xFFFF;
+        sPokedexView->pokedexList[i].seen = FALSE;
+        sPokedexView->pokedexList[i].owned = FALSE;
+    }
 }
 
-__attribute__((naked)) void PrintMonDexNumAndName(void)
+static void PrintMonDexNumAndName(u8 windowId, u8 fontId, const u8 *str, u8 left, u8 top)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0x18\n\t"
-        "	mov r8, r3\n\t"
-        "	ldr r3, [sp, #0x2c]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	add r4, sp, #0x14\n\t"
-        "	movs r6, #0\n\t"
-        "	strb r6, [r4]\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	movs r4, #0xf\n\t"
-        "	strb r4, [r5, #1]\n\t"
-        "	movs r4, #3\n\t"
-        "	strb r4, [r5, #2]\n\t"
-        "	mov r4, r8\n\t"
-        "	lsls r4, r4, #0x1b\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	mov r8, r4\n\t"
-        "	lsrs r3, r3, #0x15\n\t"
-        "	adds r3, #2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r6, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r4, #1\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	str r4, [sp, #0xc]\n\t"
-        "	str r2, [sp, #0x10]\n\t"
-        "	mov r2, r8\n\t"
-        "	bl AddTextPrinterParameterized4\n\t"
-        "	add sp, #0x18\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 color[3];
+
+    color[0] = TEXT_COLOR_TRANSPARENT;
+    color[1] = TEXT_DYNAMIC_COLOR_6;
+    color[2] = TEXT_COLOR_LIGHT_GRAY;
+    AddTextPrinterParameterized4(windowId, fontId, left * 8, (top * 8) + 2, 0, 0, color, TEXT_SKIP_DRAW, str);
 }
 
-__attribute__((naked)) void CreateMonListEntry(void)
+// u16 ignored is passed but never used
+static void CreateMonListEntry(u8 position, u16 b, u16 ignored)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r7, r2, #0x10\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080BC6B8\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _080BC5E4\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _080BC5E4\n\t"
-        "	b _080BC7B0\n\t"
-        "_080BC5E4:\n\t"
-        "	subs r0, r1, #5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sb, r0\n\t"
-        "_080BC5EE:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r1, _080BC620\n\t"
-        "	cmp r5, r1\n\t"
-        "	bhi _080BC60E\n\t"
-        "	ldr r2, _080BC624\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	mov r3, sl\n\t"
-        "	asrs r6, r3, #0xe\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _080BC628\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080BC62C\n\t"
-        "_080BC60E:\n\t"
-        "	mov r2, sb\n\t"
-        "	lsls r1, r2, #0x19\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r0, #0x11\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl sub_080BCA2C\n\t"
-        "	b _080BC6A0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC620: .4byte 0x181\n\t"
-        "_080BC624: .4byte sPokedexView\n\t"
-        "_080BC628: .4byte 0x0000FFFF\n\t"
-        "_080BC62C:\n\t"
-        "	mov r3, sb\n\t"
-        "	lsls r0, r3, #0x19\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #0x11\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl sub_080BCA2C\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC67E\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x12\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateMonDexNum\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	movs r1, #0x11\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateCaughtBall\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x17\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl sub_080BC978\n\t"
-        "	b _080BC6A0\n\t"
-        "_080BC67E:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x12\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateMonDexNum\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateCaughtBall\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x17\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl sub_080BC978\n\t"
-        "_080BC6A0:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	add r0, sl\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	mov r0, sb\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov sb, r0\n\t"
-        "	cmp r0, #0xa\n\t"
-        "	bls _080BC5EE\n\t"
-        "	b _080BC87A\n\t"
-        "_080BC6B8:\n\t"
-        "	subs r0, r1, #5\n\t"
-        "	lsls r1, r0, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	ldr r0, _080BC6E8\n\t"
-        "	ldr r2, _080BC6EC\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhi _080BC6D6\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	asrs r4, r1, #0xe\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r0, _080BC6F0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080BC6F4\n\t"
-        "_080BC6D6:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	movs r1, #0xc6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	lsls r1, r1, #0x19\n\t"
-        "	b _080BC7EE\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC6E8: .4byte 0x181\n\t"
-        "_080BC6EC: .4byte sPokedexView\n\t"
-        "_080BC6F0: .4byte 0x0000FFFF\n\t"
-        "_080BC6F4:\n\t"
-        "	movs r1, #0xc6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	lsls r1, r1, #0x19\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r0, #0x11\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl sub_080BCA2C\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC764\n\t"
-        "	movs r3, #0xc6\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r2, [r0, r1]\n\t"
-        "	lsls r2, r2, #0x19\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x12\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateMonDexNum\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	movs r2, #0xc6\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r1, r3]\n\t"
-        "	lsls r2, r2, #0x19\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r1, #0x11\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateCaughtBall\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r2, #0xc6\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r1, r3]\n\t"
-        "	lsls r2, r2, #0x19\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	b _080BC7A8\n\t"
-        "_080BC764:\n\t"
-        "	movs r2, #0xc6\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	lsls r2, r2, #0x19\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x12\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateMonDexNum\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0xc6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	lsls r2, r2, #0x19\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateCaughtBall\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	movs r1, #0xc6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r2, [r0, r3]\n\t"
-        "	lsls r2, r2, #0x19\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "_080BC7A8:\n\t"
-        "	movs r1, #0x17\n\t"
-        "	bl sub_080BC978\n\t"
-        "	b _080BC87A\n\t"
-        "_080BC7B0:\n\t"
-        "	adds r0, r1, #5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _080BC7FC\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	movs r2, #0xc6\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r0, #0xa\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, #0xf\n\t"
-        "	bls _080BC7D6\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	subs r0, #0x10\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "_080BC7D6:\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	ldr r0, _080BC800\n\t"
-        "	cmp r5, r0\n\t"
-        "	bhi _080BC7EC\n\t"
-        "	asrs r6, r1, #0xe\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	ldr r0, _080BC804\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080BC808\n\t"
-        "_080BC7EC:\n\t"
-        "	lsls r1, r2, #0x19\n\t"
-        "_080BC7EE:\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r0, #0x11\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl sub_080BCA2C\n\t"
-        "	b _080BC87A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC7FC: .4byte sPokedexView\n\t"
-        "_080BC800: .4byte 0x181\n\t"
-        "_080BC804: .4byte 0x0000FFFF\n\t"
-        "_080BC808:\n\t"
-        "	lsls r0, r2, #0x19\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #0x11\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	bl sub_080BCA2C\n\t"
-        "	mov r3, r8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC858\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x12\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateMonDexNum\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	movs r1, #0x11\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateCaughtBall\n\t"
-        "	mov r2, r8\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x17\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl sub_080BC978\n\t"
-        "	b _080BC87A\n\t"
-        "_080BC858:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x12\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateMonDexNum\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl CreateCaughtBall\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x17\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl sub_080BC978\n\t"
-        "_080BC87A:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 entryNum;
+    u16 i;
+    u16 vOffset;
+
+    switch (position)
+    {
+    case 0: // Initial
+    default:
+        entryNum = b - 5;
+        for (i = 0; i <= 10; i++)
+        {
+            if (entryNum < 0 || entryNum >= NATIONAL_DEX_COUNT || sPokedexView->pokedexList[entryNum].dexNum == 0xFFFF)
+            {
+                ClearMonListEntry(17, i * 2, ignored);
+            }
+            else
+            {
+                ClearMonListEntry(17, i * 2, ignored);
+                if (sPokedexView->pokedexList[entryNum].seen)
+                {
+                    CreateMonDexNum(entryNum, 0x12, i * 2, ignored);
+                    CreateCaughtBall(sPokedexView->pokedexList[entryNum].owned, 0x11, i * 2, ignored);
+                    CreateMonName(sPokedexView->pokedexList[entryNum].dexNum, 0x17, i * 2);
+                }
+                else
+                {
+                    CreateMonDexNum(entryNum, 0x12, i * 2, ignored);
+                    CreateCaughtBall(FALSE, 0x11, i * 2, ignored);
+                    CreateMonName(0, 0x17, i * 2);
+                }
+            }
+            entryNum++;
+        }
+        break;
+    case 1: // Up
+        entryNum = b - 5;
+        if (entryNum < 0 || entryNum >= NATIONAL_DEX_COUNT || sPokedexView->pokedexList[entryNum].dexNum == 0xFFFF)
+        {
+            ClearMonListEntry(17, sPokedexView->listVOffset * 2, ignored);
+        }
+        else
+        {
+            ClearMonListEntry(17, sPokedexView->listVOffset * 2, ignored);
+            if (sPokedexView->pokedexList[entryNum].seen)
+            {
+                CreateMonDexNum(entryNum, 18, sPokedexView->listVOffset * 2, ignored);
+                CreateCaughtBall(sPokedexView->pokedexList[entryNum].owned, 0x11, sPokedexView->listVOffset * 2, ignored);
+                CreateMonName(sPokedexView->pokedexList[entryNum].dexNum, 0x17, sPokedexView->listVOffset * 2);
+            }
+            else
+            {
+                CreateMonDexNum(entryNum, 18, sPokedexView->listVOffset * 2, ignored);
+                CreateCaughtBall(FALSE, 17, sPokedexView->listVOffset * 2, ignored);
+                CreateMonName(0, 0x17, sPokedexView->listVOffset * 2);
+            }
+        }
+        break;
+    case 2: // Down
+        entryNum = b + 5;
+        vOffset = sPokedexView->listVOffset + 10;
+        if (vOffset >= LIST_SCROLL_STEP)
+            vOffset -= LIST_SCROLL_STEP;
+        if (entryNum < 0 || entryNum >= NATIONAL_DEX_COUNT || sPokedexView->pokedexList[entryNum].dexNum == 0xFFFF)
+        {
+            ClearMonListEntry(17, vOffset * 2, ignored);
+        }
+        else
+        {
+            ClearMonListEntry(17, vOffset * 2, ignored);
+            if (sPokedexView->pokedexList[entryNum].seen)
+            {
+                CreateMonDexNum(entryNum, 18, vOffset * 2, ignored);
+                CreateCaughtBall(sPokedexView->pokedexList[entryNum].owned, 0x11, vOffset * 2, ignored);
+                CreateMonName(sPokedexView->pokedexList[entryNum].dexNum, 0x17, vOffset * 2);
+            }
+            else
+            {
+                CreateMonDexNum(entryNum, 18, vOffset * 2, ignored);
+                CreateCaughtBall(FALSE, 0x11, vOffset * 2, ignored);
+                CreateMonName(0, 0x17, vOffset * 2);
+            }
+        }
+        break;
+    }
+    CopyWindowToVram(0, COPYWIN_GFX);
 }
 
-__attribute__((naked)) void CreateMonDexNum(void)
+static void CreateMonDexNum(u16 entryNum, u8 left, u8 top, u16 unused)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r7, r2, #0x18\n\t"
-        "	ldr r1, _080BC924\n\t"
-        "	add r0, sp, #4\n\t"
-        "	movs r2, #6\n\t"
-        "	bl memcpy\n\t"
-        "	ldr r0, _080BC928\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	ldrh r6, [r4]\n\t"
-        "	ldr r1, _080BC92C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BC8D0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl NationalToHoennOrder\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "_080BC8D0:\n\t"
-        "	add r4, sp, #4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r0, #0xa1\n\t"
-        "	strb r0, [r4, #2]\n\t"
-        "	add r5, sp, #4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r0, #0xa1\n\t"
-        "	strb r0, [r5, #3]\n\t"
-        "	add r5, sp, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, #0xa1\n\t"
-        "	strb r0, [r5, #4]\n\t"
-        "	str r7, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	add r2, sp, #4\n\t"
-        "	mov r3, r8\n\t"
-        "	bl PrintMonDexNumAndName\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC924: .4byte sText_No000\n\t"
-        "_080BC928: .4byte sPokedexView\n\t"
-        "_080BC92C: .4byte 0x00000612\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 text[6];
+    u16 dexNum;
+
+    memcpy(text, sText_No000, ARRAY_COUNT(text));
+    dexNum = sPokedexView->pokedexList[entryNum].dexNum;
+    if (sPokedexView->dexMode == DEX_MODE_HOENN)
+        dexNum = NationalToHoennOrder(dexNum);
+    text[2] = CHAR_0 + dexNum / 100;
+    text[3] = CHAR_0 + (dexNum % 100) / 10;
+    text[4] = CHAR_0 + (dexNum % 100) % 10;
+    PrintMonDexNumAndName(0, FONT_NORMAL, text, left, top);
 }
 
-__attribute__((naked)) void CreateCaughtBall(void)
+static void CreateCaughtBall(bool16 owned, u8 x, u8 y, u16 unused)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r4, r2, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BC95C\n\t"
-        "	ldr r1, _080BC958\n\t"
-        "	lsls r2, r3, #3\n\t"
-        "	lsls r3, r4, #3\n\t"
-        "	movs r0, #8\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl BlitBitmapToWindow\n\t"
-        "	b _080BC970\n\t"
-        "	.align 2, 0\n\t"
-        "_080BC958: .4byte sCaughtBall_Gfx\n\t"
-        "_080BC95C:\n\t"
-        "	lsls r2, r3, #3\n\t"
-        "	lsls r3, r4, #3\n\t"
-        "	movs r0, #8\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "_080BC970:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (owned)
+        BlitBitmapToWindow(0, sCaughtBall_Gfx, x * 8, y * 8, 8, 16);
+    else
+        FillWindowPixelRect(0, PIXEL_FILL(0), x * 8, y * 8, 8, 16);
 }
 
-__attribute__((naked)) void sub_080BC978(void)
+__attribute__((naked)) static u8 CreateMonName(u16 num, u8 left, u8 top)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -5321,2855 +2540,720 @@ __attribute__((naked)) void sub_080BC978(void)
     );
 }
 
-__attribute__((naked)) void sub_080BCA2C(void)
+static void ClearMonListEntry(u8 x, u8 y, u16 unused)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r2, r2, #0x15\n\t"
-        "	lsrs r3, r3, #0x15\n\t"
-        "	movs r0, #0x60\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillWindowPixelRect(0, PIXEL_FILL(0), x * 8, y * 8, 0x60, 16);
 }
 
-__attribute__((naked)) void CreateInitialPokemonSprites(void)
+// u16 ignored is passed but never used
+static void CreateMonSpritesAtPos(u16 selectedMon, u16 ignored)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov r8, r1\n\t"
-        "	ldr r2, _080BCB7C\n\t"
-        "	ldrb r0, [r2, #8]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldr r7, _080BCB80\n\t"
-        "	adds r5, r7, #0\n\t"
-        "	ldr r4, _080BCB84\n\t"
-        "	ldr r0, _080BCB88\n\t"
-        "	adds r3, r0, #0\n\t"
-        "_080BCA7A:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r0, r2, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	orrs r0, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #3\n\t"
-        "	bls _080BCA7A\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _080BCB8C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BCB88\n\t"
-        "	strh r1, [r0]\n\t"
-        "	subs r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetPokemonSpriteToDisplay\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r4, _080BCB88\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _080BCAD4\n\t"
-        "	movs r1, #0x60\n\t"
-        "	movs r2, #0x50\n\t"
-        "	bl sub_080BD26C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r3, _080BCB90\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r2, _080BCB94\n\t"
-        "	str r2, [r1]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, _080BCB98\n\t"
-        "	strh r1, [r0, #0x38]\n\t"
-        "_080BCAD4:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetPokemonSpriteToDisplay\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _080BCB06\n\t"
-        "	movs r1, #0x60\n\t"
-        "	movs r2, #0x50\n\t"
-        "	bl sub_080BD26C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r3, _080BCB90\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r2, _080BCB94\n\t"
-        "	str r2, [r1]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x38]\n\t"
-        "_080BCB06:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetPokemonSpriteToDisplay\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _080BCB3C\n\t"
-        "	movs r1, #0x60\n\t"
-        "	movs r2, #0x50\n\t"
-        "	bl sub_080BD26C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r3, _080BCB90\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r2, _080BCB94\n\t"
-        "	str r2, [r1]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0x20\n\t"
-        "	strh r1, [r0, #0x38]\n\t"
-        "_080BCB3C:\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	bl CreateMonListEntry\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r2, _080BCB9C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	movs r2, #0xc6\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldr r1, _080BCBA0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "	ldr r2, _080BCB7C\n\t"
-        "	ldrb r1, [r2, #8]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCB7C: .4byte gPaletteFade\n\t"
-        "_080BCB80: .4byte sPokedexView\n\t"
-        "_080BCB84: .4byte 0x0000061E\n\t"
-        "_080BCB88: .4byte 0x0000FFFF\n\t"
-        "_080BCB8C: .4byte 0x00000626\n\t"
-        "_080BCB90: .4byte gSprites\n\t"
-        "_080BCB94: .4byte sub_080BDC80 + 1\n\t"
-        "_080BCB98: .4byte 0x0000FFE0\n\t"
-        "_080BCB9C: .4byte 0x0000062D\n\t"
-        "_080BCBA0: .4byte 0x00000632\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u16 dexNum;
+    u8 spriteId;
+
+    gPaletteFade.bufferTransferDisabled = TRUE;
+
+    for (i = 0; i < MAX_MONS_ON_SCREEN; i++)
+        sPokedexView->monSpriteIds[i] = 0xFFFF;
+    sPokedexView->selectedMonSpriteId = 0xFFFF;
+
+    // Create top mon sprite
+    dexNum = GetPokemonSpriteToDisplay(selectedMon - 1);
+    if (dexNum != 0xFFFF)
+    {
+        spriteId = CreatePokedexMonSprite(dexNum, 0x60, 0x50);
+        gSprites[spriteId].callback = SpriteCB_PokedexListMonSprite;
+        gSprites[spriteId].data[5] = -32;
+    }
+
+    // Create mid mon sprite
+    dexNum = GetPokemonSpriteToDisplay(selectedMon);
+    if (dexNum != 0xFFFF)
+    {
+        spriteId = CreatePokedexMonSprite(dexNum, 0x60, 0x50);
+        gSprites[spriteId].callback = SpriteCB_PokedexListMonSprite;
+        gSprites[spriteId].data[5] = 0;
+    }
+
+    // Create bottom mon sprite
+    dexNum = GetPokemonSpriteToDisplay(selectedMon + 1);
+    if (dexNum != 0xFFFF)
+    {
+        spriteId = CreatePokedexMonSprite(dexNum, 0x60, 0x50);
+        gSprites[spriteId].callback = SpriteCB_PokedexListMonSprite;
+        gSprites[spriteId].data[5] = 32;
+    }
+
+    CreateMonListEntry(0, selectedMon, ignored);
+    SetGpuReg(REG_OFFSET_BG2VOFS, sPokedexView->initialVOffset);
+
+    sPokedexView->listVOffset = 0;
+    sPokedexView->listMovingVOffset = 0;
+
+    gPaletteFade.bufferTransferDisabled = FALSE;
 }
 
-__attribute__((naked)) void sub_080BCBA4(void)
+static bool8 UpdateDexListScroll(u8 direction, u8 monMoveIncrement, u8 scrollTimerMax)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	ldr r0, _080BCBD8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r3, _080BCBDC\n\t"
-        "	adds r2, r1, r3\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _080BCBC8\n\t"
-        "	b _080BCD18\n\t"
-        "_080BCBC8:\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _080BCBE0\n\t"
-        "	cmp r4, #2\n\t"
-        "	beq _080BCC7C\n\t"
-        "	b _080BCCF8\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCBD8: .4byte sPokedexView\n\t"
-        "_080BCBDC: .4byte 0x0000062E\n\t"
-        "_080BCBE0:\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r4, _080BCC60\n\t"
-        "	mov ip, r4\n\t"
-        "	ldr r0, _080BCC64\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r2, r7, #0\n\t"
-        "_080BCBEC:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	ldr r4, _080BCC68\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, ip\n\t"
-        "	beq _080BCC0A\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, r8\n\t"
-        "	ldrh r0, [r1, #0x38]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r0, [r1, #0x38]\n\t"
-        "_080BCC0A:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _080BCBEC\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	ldr r1, _080BCC6C\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, r6, r0\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r3, _080BCC70\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldr r1, _080BCC74\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r4, _080BCC78\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	movs r1, #0xc5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _080BCCF8\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCC60: .4byte 0x0000FFFF\n\t"
-        "_080BCC64: .4byte gSprites\n\t"
-        "_080BCC68: .4byte 0x0000061E\n\t"
-        "_080BCC6C: .4byte 0x0000062E\n\t"
-        "_080BCC70: .4byte 0x0000062D\n\t"
-        "_080BCC74: .4byte 0x00000632\n\t"
-        "_080BCC78: .4byte 0x0000062C\n\t"
-        "_080BCC7C:\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r2, _080BCCFC\n\t"
-        "	mov ip, r2\n\t"
-        "	ldr r4, _080BCD00\n\t"
-        "	mov r8, r4\n\t"
-        "	adds r2, r7, #0\n\t"
-        "_080BCC88:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	ldr r4, _080BCD04\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, ip\n\t"
-        "	beq _080BCCA6\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, r8\n\t"
-        "	ldrh r0, [r1, #0x38]\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	strh r0, [r1, #0x38]\n\t"
-        "_080BCCA6:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #3\n\t"
-        "	bls _080BCC88\n\t"
-        "	ldr r4, [r7]\n\t"
-        "	ldr r1, _080BCD08\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, r6, r0\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r3, _080BCD0C\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldr r1, _080BCD10\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r4, r3]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r4, _080BCD14\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	movs r2, #0xc5\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080BCCF8:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080BCD38\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCCFC: .4byte 0x0000FFFF\n\t"
-        "_080BCD00: .4byte gSprites\n\t"
-        "_080BCD04: .4byte 0x0000061E\n\t"
-        "_080BCD08: .4byte 0x0000062E\n\t"
-        "_080BCD0C: .4byte 0x0000062D\n\t"
-        "_080BCD10: .4byte 0x00000632\n\t"
-        "_080BCD14: .4byte 0x0000062C\n\t"
-        "_080BCD18:\n\t"
-        "	ldr r4, _080BCD44\n\t"
-        "	adds r2, r1, r4\n\t"
-        "	movs r3, #0xc6\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #1\n\t"
-        "_080BCD38:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCD44: .4byte 0x0000062D\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u8 step;
+
+    if (sPokedexView->scrollTimer)
+    {
+        sPokedexView->scrollTimer--;
+        switch (direction)
+        {
+        case 1: // Up
+            for (i = 0; i < MAX_MONS_ON_SCREEN; i++)
+            {
+                if (sPokedexView->monSpriteIds[i] != 0xFFFF)
+                    gSprites[sPokedexView->monSpriteIds[i]].data[5] += monMoveIncrement;
+            }
+            step = LIST_SCROLL_STEP * (scrollTimerMax - sPokedexView->scrollTimer) / scrollTimerMax;
+            SetGpuReg(REG_OFFSET_BG2VOFS, sPokedexView->initialVOffset + sPokedexView->listMovingVOffset * LIST_SCROLL_STEP - step);
+            sPokedexView->pokeBallRotation -= sPokedexView->pokeBallRotationStep;
+            break;
+        case 2: // Down
+            for (i = 0; i < MAX_MONS_ON_SCREEN; i++)
+            {
+                if (sPokedexView->monSpriteIds[i] != 0xFFFF)
+                    gSprites[sPokedexView->monSpriteIds[i]].data[5] -= monMoveIncrement;
+            }
+            step = LIST_SCROLL_STEP * (scrollTimerMax - sPokedexView->scrollTimer) / scrollTimerMax;
+            SetGpuReg(REG_OFFSET_BG2VOFS, sPokedexView->initialVOffset + sPokedexView->listMovingVOffset * LIST_SCROLL_STEP + step);
+            sPokedexView->pokeBallRotation += sPokedexView->pokeBallRotationStep;
+            break;
+        }
+        return FALSE;
+    }
+    else
+    {
+        SetGpuReg(REG_OFFSET_BG2VOFS, sPokedexView->initialVOffset + sPokedexView->listVOffset * LIST_SCROLL_STEP);
+        return TRUE;
+    }
 }
 
-__attribute__((naked)) void CreateNewPokemonSprite(void)
+static void CreateScrollingPokemonSprite(u8 direction, u16 selectedMon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r3, r1, #0x10\n\t"
-        "	ldr r4, _080BCD70\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r5, #0xc6\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	ldr r6, _080BCD74\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	strh r1, [r0]\n\t"
-        "	cmp r2, #1\n\t"
-        "	beq _080BCD78\n\t"
-        "	cmp r2, #2\n\t"
-        "	beq _080BCDD8\n\t"
-        "	b _080BCE34\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCD70: .4byte sPokedexView\n\t"
-        "_080BCD74: .4byte 0x00000632\n\t"
-        "_080BCD78:\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetPokemonSpriteToDisplay\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _080BCDC4\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080BCDB2\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #0x60\n\t"
-        "	movs r2, #0x50\n\t"
-        "	bl sub_080BD26C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r3, _080BCDC8\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r2, _080BCDCC\n\t"
-        "	str r2, [r1]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, _080BCDD0\n\t"
-        "	strh r1, [r0, #0x38]\n\t"
-        "_080BCDB2:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _080BCDD4\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	b _080BCE32\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCDC4: .4byte 0x0000FFFF\n\t"
-        "_080BCDC8: .4byte gSprites\n\t"
-        "_080BCDCC: .4byte sub_080BDC80 + 1\n\t"
-        "_080BCDD0: .4byte 0x0000FFC0\n\t"
-        "_080BCDD4:\n\t"
-        "	movs r0, #0xf\n\t"
-        "	b _080BCE32\n\t"
-        "_080BCDD8:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl GetPokemonSpriteToDisplay\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r0, _080BCE24\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080BCE12\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #0x60\n\t"
-        "	movs r2, #0x50\n\t"
-        "	bl sub_080BD26C\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r3, _080BCE28\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldr r2, _080BCE2C\n\t"
-        "	str r2, [r1]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #0x40\n\t"
-        "	strh r1, [r0, #0x38]\n\t"
-        "_080BCE12:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldrsh r0, [r1, r6]\n\t"
-        "	cmp r0, #0xe\n\t"
-        "	bgt _080BCE30\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	b _080BCE32\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCE24: .4byte 0x0000FFFF\n\t"
-        "_080BCE28: .4byte gSprites\n\t"
-        "_080BCE2C: .4byte sub_080BDC80 + 1\n\t"
-        "_080BCE30:\n\t"
-        "	movs r0, #0\n\t"
-        "_080BCE32:\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BCE34:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 dexNum;
+    u8 spriteId;
+
+    sPokedexView->listMovingVOffset = sPokedexView->listVOffset;
+    switch (direction)
+    {
+    case 1: // up
+        dexNum = GetPokemonSpriteToDisplay(selectedMon - 1);
+        if (dexNum != 0xFFFF)
+        {
+            spriteId = CreatePokedexMonSprite(dexNum, 0x60, 0x50);
+            gSprites[spriteId].callback = SpriteCB_PokedexListMonSprite;
+            gSprites[spriteId].data[5] = -64;
+        }
+        if (sPokedexView->listVOffset > 0)
+            sPokedexView->listVOffset--;
+        else
+            sPokedexView->listVOffset = LIST_SCROLL_STEP - 1;
+        break;
+    case 2: // down
+        dexNum = GetPokemonSpriteToDisplay(selectedMon + 1);
+        if (dexNum != 0xFFFF)
+        {
+            spriteId = CreatePokedexMonSprite(dexNum, 0x60, 0x50);
+            gSprites[spriteId].callback = SpriteCB_PokedexListMonSprite;
+            gSprites[spriteId].data[5] = 64;
+        }
+        if (sPokedexView->listVOffset < LIST_SCROLL_STEP - 1)
+            sPokedexView->listVOffset++;
+        else
+            sPokedexView->listVOffset = 0;
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080BCE3C(void)
+// u16 ignored is passed but never used
+static u16 TryDoPokedexScroll(u16 selectedMon, u16 ignored)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r7, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r4, r1, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	mov sl, r0\n\t"
-        "	ldr r2, _080BCE90\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BCE9C\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _080BCE9C\n\t"
-        "	movs r1, #1\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r0, _080BCE94\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _080BCE98\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	subs r3, #1\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C0364\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl CreateNewPokemonSprite\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080BCED4\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCE90: .4byte gMain\n\t"
-        "_080BCE94: .4byte sPokedexView\n\t"
-        "_080BCE98: .4byte 0x0000060C\n\t"
-        "_080BCE9C:\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BCEEC\n\t"
-        "	ldr r0, _080BCEE4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _080BCEE8\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r7, r0\n\t"
-        "	bge _080BCEEC\n\t"
-        "	movs r1, #2\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r3, r0, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C0364\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl CreateNewPokemonSprite\n\t"
-        "	movs r0, #2\n\t"
-        "_080BCED4:\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl CreateMonListEntry\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BCFBA\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCEE4: .4byte sPokedexView\n\t"
-        "_080BCEE8: .4byte 0x0000060C\n\t"
-        "_080BCEEC:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BCF54\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _080BCF54\n\t"
-        "	adds r6, r7, #0\n\t"
-        "	movs r4, #0\n\t"
-        "_080BCEFE:\n\t"
-        "	ldr r5, _080BCF48\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080BCF4C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	subs r3, #1\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C0364\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #6\n\t"
-        "	bls _080BCEFE\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r3, _080BCF50\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl sub_080BD1E0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0xe\n\t"
-        "	bl CreateInitialPokemonSprites\n\t"
-        "	movs r0, #0x6d\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BCFBA\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCF48: .4byte sPokedexView\n\t"
-        "_080BCF4C: .4byte 0x0000060C\n\t"
-        "_080BCF50: .4byte 0x0000062C\n\t"
-        "_080BCF54:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BCFBA\n\t"
-        "	ldr r0, _080BCFD0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _080BCFD4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r7, r0\n\t"
-        "	bge _080BCFBA\n\t"
-        "	adds r6, r7, #0\n\t"
-        "	movs r4, #0\n\t"
-        "_080BCF72:\n\t"
-        "	ldr r5, _080BCFD0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080BCFD4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	subs r3, #1\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C0364\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #6\n\t"
-        "	bls _080BCF72\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r2, _080BCFD8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	subs r0, r7, r6\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bl sub_080BD1E0\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	movs r1, #0xe\n\t"
-        "	bl CreateInitialPokemonSprites\n\t"
-        "	movs r0, #0x6d\n\t"
-        "	bl PlaySE\n\t"
-        "_080BCFBA:\n\t"
-        "	mov r0, sl\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BCFDC\n\t"
-        "	ldr r0, _080BCFD0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xc7\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r2, sl\n\t"
-        "	strh r2, [r0]\n\t"
-        "	b _080BD042\n\t"
-        "	.align 2, 0\n\t"
-        "_080BCFD0: .4byte sPokedexView\n\t"
-        "_080BCFD4: .4byte 0x0000060C\n\t"
-        "_080BCFD8: .4byte 0x0000062C\n\t"
-        "_080BCFDC:\n\t"
-        "	ldr r1, _080BD054\n\t"
-        "	ldr r6, _080BD058\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	movs r3, #0xc7\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	mov sb, r3\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsrs r0, r0, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r5, [r1]\n\t"
-        "	ldr r1, _080BD05C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	ldr r0, _080BD060\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	strb r3, [r2]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r2, _080BD064\n\t"
-        "	mov r8, r2\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	strh r3, [r0]\n\t"
-        "	ldr r4, _080BD068\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	strh r5, [r0]\n\t"
-        "	ldr r3, _080BD06C\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	mov r0, sl\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	lsrs r5, r5, #1\n\t"
-        "	movs r1, #0xc5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	strh r5, [r0]\n\t"
-        "	adds r3, r2, r3\n\t"
-        "	ldrb r0, [r3]\n\t"
-        "	adds r4, r2, r4\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	add r2, r8\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	bl sub_080BCBA4\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	mov r2, sb\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	bhi _080BD042\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BD042:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD054: .4byte sScrollMonIncrements\n\t"
-        "_080BD058: .4byte sPokedexView\n\t"
-        "_080BD05C: .4byte sScrollTimers\n\t"
-        "_080BD060: .4byte 0x0000062E\n\t"
-        "_080BD064: .4byte 0x00000636\n\t"
-        "_080BD068: .4byte 0x00000634\n\t"
-        "_080BD06C: .4byte 0x0000062F\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 scrollTimer;
+    u8 scrollMonIncrement;
+    u8 i;
+    u16 startingPos;
+    u8 scrollDir = 0;
+
+    if (JOY_HELD(DPAD_UP) && (selectedMon > 0))
+    {
+        scrollDir = 1;
+        selectedMon = GetNextPosition(1, selectedMon, 0, sPokedexView->pokemonListCount - 1);
+        CreateScrollingPokemonSprite(1, selectedMon);
+        CreateMonListEntry(1, selectedMon, ignored);
+        PlaySE(SE_DEX_SCROLL);
+    }
+    else if (JOY_HELD(DPAD_DOWN) && (selectedMon < sPokedexView->pokemonListCount - 1))
+    {
+        scrollDir = 2;
+        selectedMon = GetNextPosition(0, selectedMon, 0, sPokedexView->pokemonListCount - 1);
+        CreateScrollingPokemonSprite(2, selectedMon);
+        CreateMonListEntry(2, selectedMon, ignored);
+        PlaySE(SE_DEX_SCROLL);
+    }
+    else if (JOY_NEW(DPAD_LEFT) && (selectedMon > 0))
+    {
+        startingPos = selectedMon;
+
+        for (i = 0; i < 7; i++)
+            selectedMon = GetNextPosition(1, selectedMon, 0, sPokedexView->pokemonListCount - 1);
+        sPokedexView->pokeBallRotation += 16 * (selectedMon - startingPos);
+        ClearMonSprites();
+        CreateMonSpritesAtPos(selectedMon, 0xE);
+        PlaySE(SE_DEX_PAGE);
+    }
+    else if (JOY_NEW(DPAD_RIGHT) && (selectedMon < sPokedexView->pokemonListCount - 1))
+    {
+        startingPos = selectedMon;
+        for (i = 0; i < 7; i++)
+            selectedMon = GetNextPosition(0, selectedMon, 0, sPokedexView->pokemonListCount - 1);
+        sPokedexView->pokeBallRotation += 16 * (selectedMon - startingPos);
+        ClearMonSprites();
+        CreateMonSpritesAtPos(selectedMon, 0xE);
+        PlaySE(SE_DEX_PAGE);
+    }
+
+    if (scrollDir == 0)
+    {
+        // Left/right input just snaps up/down, no scrolling
+        sPokedexView->scrollSpeed = 0;
+        return selectedMon;
+    }
+
+    scrollMonIncrement = sScrollMonIncrements[sPokedexView->scrollSpeed / 4];
+    scrollTimer = sScrollTimers[sPokedexView->scrollSpeed / 4];
+    sPokedexView->scrollTimer = scrollTimer;
+    sPokedexView->maxScrollTimer = scrollTimer;
+    sPokedexView->scrollMonIncrement = scrollMonIncrement;
+    sPokedexView->scrollDirection = scrollDir;
+    sPokedexView->pokeBallRotationStep = scrollMonIncrement / 2;
+    UpdateDexListScroll(sPokedexView->scrollDirection, sPokedexView->scrollMonIncrement, sPokedexView->maxScrollTimer);
+    if (sPokedexView->scrollSpeed < 12)
+        sPokedexView->scrollSpeed++;
+    return selectedMon;
 }
 
-__attribute__((naked)) void sub_080BD070(void)
+static void UpdateSelectedMonSpriteId(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _080BD0BC\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r6, _080BD0C0\n\t"
-        "	ldr r5, _080BD0C4\n\t"
-        "_080BD07C:\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	ldr r2, _080BD0C8\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r6\n\t"
-        "	movs r7, #0x24\n\t"
-        "	ldrsh r0, [r1, r7]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BD0AC\n\t"
-        "	movs r7, #0x26\n\t"
-        "	ldrsh r0, [r1, r7]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BD0AC\n\t"
-        "	cmp r2, r5\n\t"
-        "	beq _080BD0AC\n\t"
-        "	ldr r1, _080BD0CC\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	strh r2, [r0]\n\t"
-        "_080BD0AC:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _080BD07C\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD0BC: .4byte sPokedexView\n\t"
-        "_080BD0C0: .4byte gSprites\n\t"
-        "_080BD0C4: .4byte 0x0000FFFF\n\t"
-        "_080BD0C8: .4byte 0x0000061E\n\t"
-        "_080BD0CC: .4byte 0x00000626\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    for (i = 0; i < MAX_MONS_ON_SCREEN; i++)
+    {
+        u16 spriteId = sPokedexView->monSpriteIds[i];
+
+        if (gSprites[spriteId].x2 == 0 && gSprites[spriteId].y2 == 0 && spriteId != 0xFFFF)
+            sPokedexView->selectedMonSpriteId = spriteId;
+    }
 }
 
-__attribute__((naked)) void sub_080BD0D0(void)
+static bool8 TryDoInfoScreenScroll(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r3, _080BD130\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _080BD134\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r4, [r0]\n\t"
-        "	ldr r2, _080BD138\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BD158\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080BD158\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r5, r3, #0\n\t"
-        "_080BD0F0:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080BD13C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	subs r3, #1\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r0, #1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C0364\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BD140\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080BD0F0\n\t"
-        "_080BD11E:\n\t"
-        "	ldr r0, _080BD130\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080BD134\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, r4\n\t"
-        "	bne _080BD144\n\t"
-        "	b _080BD1D8\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD130: .4byte sPokedexView\n\t"
-        "_080BD134: .4byte 0x0000060E\n\t"
-        "_080BD138: .4byte gMain\n\t"
-        "_080BD13C: .4byte 0x0000060C\n\t"
-        "_080BD140:\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	b _080BD11E\n\t"
-        "_080BD144:\n\t"
-        "	strh r4, [r2]\n\t"
-        "	ldr r0, _080BD150\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #0x10\n\t"
-        "	b _080BD1C0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD150: .4byte 0x0000062C\n\t"
-        "_080BD154:\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	b _080BD1A8\n\t"
-        "_080BD158:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BD1D8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, _080BD1C8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bge _080BD1D8\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "_080BD176:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	subs r3, #1\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C0364\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BD154\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	blt _080BD176\n\t"
-        "_080BD1A8:\n\t"
-        "	ldr r0, _080BD1CC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080BD1D0\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, r4\n\t"
-        "	beq _080BD1D8\n\t"
-        "	strh r4, [r2]\n\t"
-        "	ldr r0, _080BD1D4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #0x10\n\t"
-        "_080BD1C0:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080BD1DA\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD1C8: .4byte 0x0000060C\n\t"
-        "_080BD1CC: .4byte sPokedexView\n\t"
-        "_080BD1D0: .4byte 0x0000060E\n\t"
-        "_080BD1D4: .4byte 0x0000062C\n\t"
-        "_080BD1D8:\n\t"
-        "	movs r0, #0\n\t"
-        "_080BD1DA:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 nextPokemon;
+    u16 selectedPokemon = sPokedexView->selectedPokemon;
+
+    if (JOY_NEW(DPAD_UP) && selectedPokemon)
+    {
+        nextPokemon = selectedPokemon;
+        while (nextPokemon != 0)
+        {
+            nextPokemon = GetNextPosition(1, nextPokemon, 0, sPokedexView->pokemonListCount - 1);
+
+            if (sPokedexView->pokedexList[nextPokemon].seen)
+            {
+                selectedPokemon = nextPokemon;
+                break;
+            }
+        }
+
+        if (sPokedexView->selectedPokemon == selectedPokemon)
+        {
+            return FALSE;
+        }
+        else
+        {
+            sPokedexView->selectedPokemon = selectedPokemon;
+            sPokedexView->pokeBallRotation -= 16;
+            return TRUE;
+        }
+    }
+    else if (JOY_NEW(DPAD_DOWN) && selectedPokemon < sPokedexView->pokemonListCount - 1)
+    {
+        nextPokemon = selectedPokemon;
+        while (nextPokemon < sPokedexView->pokemonListCount - 1)
+        {
+            nextPokemon = GetNextPosition(0, nextPokemon, 0, sPokedexView->pokemonListCount - 1);
+
+            if (sPokedexView->pokedexList[nextPokemon].seen)
+            {
+                selectedPokemon = nextPokemon;
+                break;
+            }
+        }
+
+        if (sPokedexView->selectedPokemon == selectedPokemon)
+        {
+            return FALSE;
+        }
+        else
+        {
+            sPokedexView->selectedPokemon = selectedPokemon;
+            sPokedexView->pokeBallRotation += 16;
+            return TRUE;
+        }
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void sub_080BD1E0(void)
+static u8 ClearMonSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _080BD220\n\t"
-        "	ldr r7, _080BD224\n\t"
-        "_080BD1E8:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsls r4, r5, #1\n\t"
-        "	ldr r1, _080BD228\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, r7\n\t"
-        "	beq _080BD20C\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r0, _080BD228\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "_080BD20C:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #3\n\t"
-        "	bls _080BD1E8\n\t"
-        "	movs r0, #0\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD220: .4byte sPokedexView\n\t"
-        "_080BD224: .4byte 0x0000FFFF\n\t"
-        "_080BD228: .4byte 0x0000061E\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    for (i = 0; i < MAX_MONS_ON_SCREEN; i++)
+    {
+        if (sPokedexView->monSpriteIds[i] != 0xFFFF)
+        {
+            FreeAndDestroyMonPicSprite(sPokedexView->monSpriteIds[i]);
+            sPokedexView->monSpriteIds[i] = 0xFFFF;
+        }
+    }
+    return FALSE;
 }
 
-__attribute__((naked)) void GetPokemonSpriteToDisplay(void)
+static u16 GetPokemonSpriteToDisplay(u16 species)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	ldr r0, _080BD24C\n\t"
-        "	cmp r2, r0\n\t"
-        "	bhi _080BD248\n\t"
-        "	ldr r0, _080BD250\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r2, r1, r0\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	ldr r0, _080BD254\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080BD258\n\t"
-        "_080BD248:\n\t"
-        "	ldr r0, _080BD254\n\t"
-        "	b _080BD266\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD24C: .4byte 0x181\n\t"
-        "_080BD250: .4byte sPokedexView\n\t"
-        "_080BD254: .4byte 0x0000FFFF\n\t"
-        "_080BD258:\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BD264\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080BD266\n\t"
-        "_080BD264:\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "_080BD266:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (species >= NATIONAL_DEX_COUNT || sPokedexView->pokedexList[species].dexNum == 0xFFFF)
+        return 0xFFFF;
+    else if (sPokedexView->pokedexList[species].seen)
+        return sPokedexView->pokedexList[species].dexNum;
+    else
+        return 0;
 }
 
-__attribute__((naked)) void sub_080BD26C(void)
+static u32 CreatePokedexMonSprite(u16 num, s16 x, s16 y)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _080BD2F0\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r3, _080BD2F4\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "_080BD288:\n\t"
-        "	mov r4, sb\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	lsls r7, r6, #1\n\t"
-        "	ldr r4, _080BD2F8\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, r3\n\t"
-        "	bne _080BD300\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	mov r0, r8\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl CreateMonSpriteFromNationalDexNumber\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r0, _080BD2FC\n\t"
-        "	lsls r4, r5, #4\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r1, [r4, #1]\n\t"
-        "	movs r2, #4\n\t"
-        "	rsbs r2, r2, #0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r4, #1]\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	movs r1, #0xc\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	strh r6, [r4, #0x30]\n\t"
-        "	mov r0, r8\n\t"
-        "	bl NationalPokedexNumToSpecies\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	mov r4, sb\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080BD2F8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	strh r5, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	b _080BD30C\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD2F0: .4byte sPokedexView\n\t"
-        "_080BD2F4: .4byte 0x0000FFFF\n\t"
-        "_080BD2F8: .4byte 0x0000061E\n\t"
-        "_080BD2FC: .4byte gSprites\n\t"
-        "_080BD300:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #3\n\t"
-        "	bls _080BD288\n\t"
-        "	ldr r0, _080BD318\n\t"
-        "_080BD30C:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD318: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < MAX_MONS_ON_SCREEN; i++)
+    {
+        if (sPokedexView->monSpriteIds[i] == 0xFFFF)
+        {
+            u8 spriteId = CreateMonSpriteFromNationalDexNumber(num, x, y, i);
+
+            gSprites[spriteId].oam.affineMode = ST_OAM_AFFINE_NORMAL;
+            gSprites[spriteId].oam.priority = 3;
+            gSprites[spriteId].data[0] = 0;
+            gSprites[spriteId].data[1] = i;
+            gSprites[spriteId].data[2] = NationalPokedexNumToSpecies(num);
+            sPokedexView->monSpriteIds[i] = spriteId;
+            return spriteId;
+        }
+    }
+    return 0xFFFF;
 }
 
-__attribute__((naked)) void CreateInterfaceSprites(void)
+#define sIsDownArrow data[1]
+
+static void CreateInterfaceSprites(u8 page)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r4, _080BD4E8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb8\n\t"
-        "	movs r2, #4\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r1, _080BD4EC\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xb8\n\t"
-        "	movs r2, #0x9c\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0x30]\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #2\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _080BD4F0\n\t"
-        "	movs r1, #0xe4\n\t"
-        "	movs r2, #0x14\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	ldr r5, _080BD4F4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0x78\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0x78\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #3\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0x90\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r4, r7, #4\n\t"
-        "	adds r4, r4, r7\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	add r4, sl\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #0x80\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r1, sb\n\t"
-        "	strh r1, [r4, #0x32]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0x90\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r6, _080BD4F8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r1, r7, #4\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, sl\n\t"
-        "	ldrb r2, [r1, #1]\n\t"
-        "	movs r4, #4\n\t"
-        "	rsbs r4, r4, #0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	movs r5, #1\n\t"
-        "	orrs r0, r5\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	ldrb r2, [r1, #3]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	movs r2, #0x3c\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1, #0x30]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #2\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r1, r7, #4\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	add r1, sl\n\t"
-        "	ldrb r0, [r1, #1]\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r5\n\t"
-        "	strb r4, [r1, #1]\n\t"
-        "	ldrb r0, [r1, #3]\n\t"
-        "	movs r2, #0x3e\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	mov r0, sb\n\t"
-        "	strh r0, [r1, #0x30]\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080BD46C\n\t"
-        "	b _080BDBB4\n\t"
-        "_080BD46C:\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BD476\n\t"
-        "	b _080BD6EC\n\t"
-        "_080BD476:\n\t"
-        "	ldr r4, _080BD4FC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #0x28\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #0x48\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _080BD500\n\t"
-        "	movs r1, #0x18\n\t"
-        "	movs r2, #0x30\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BD504\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BD508\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080BD50C\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	b _080BD518\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD4E8: .4byte sScrollArrowSpriteTemplate\n\t"
-        "_080BD4EC: .4byte gSprites\n\t"
-        "_080BD4F0: .4byte sScrollBarSpriteTemplate\n\t"
-        "_080BD4F4: .4byte sInterfaceTextSpriteTemplate\n\t"
-        "_080BD4F8: .4byte sRotatingPokeBallSpriteTemplate\n\t"
-        "_080BD4FC: .4byte sSeenOwnTextSpriteTemplate\n\t"
-        "_080BD500: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD504: .4byte sPokedexView\n\t"
-        "_080BD508: .4byte 0x0000061A\n\t"
-        "_080BD50C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BD518:\n\t"
-        "	ldr r0, _080BD564\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #0x30\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BD568\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BD56C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BD550\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BD574\n\t"
-        "_080BD550:\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080BD570\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _080BD588\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD564: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD568: .4byte sPokedexView\n\t"
-        "_080BD56C: .4byte 0x0000061A\n\t"
-        "_080BD570: .4byte gSprites\n\t"
-        "_080BD574:\n\t"
-        "	ldr r1, _080BD60C\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BD588:\n\t"
-        "	ldr r6, _080BD610\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0x30\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r5, _080BD614\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080BD618\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _080BD60C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x18\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080BD61C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080BD620\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	b _080BD62C\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD60C: .4byte gSprites\n\t"
-        "_080BD610: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD614: .4byte sPokedexView\n\t"
-        "_080BD618: .4byte 0x0000061A\n\t"
-        "_080BD61C: .4byte 0x0000061C\n\t"
-        "_080BD620:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BD62C:\n\t"
-        "	ldr r0, _080BD678\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BD67C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BD680\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BD664\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BD688\n\t"
-        "_080BD664:\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080BD684\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _080BD69C\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD678: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD67C: .4byte sPokedexView\n\t"
-        "_080BD680: .4byte 0x0000061C\n\t"
-        "_080BD684: .4byte gSprites\n\t"
-        "_080BD688:\n\t"
-        "	ldr r1, _080BD6DC\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BD69C:\n\t"
-        "	ldr r0, _080BD6E0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BD6E4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BD6E8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _080BD6DC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _080BDB82\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD6DC: .4byte gSprites\n\t"
-        "_080BD6E0: .4byte sHoennDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD6E4: .4byte sPokedexView\n\t"
-        "_080BD6E8: .4byte 0x0000061C\n\t"
-        "_080BD6EC:\n\t"
-        "	ldr r4, _080BD7B8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #0x28\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #0x4c\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	ldr r4, _080BD7BC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0x2d\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0x37\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0x51\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0x5b\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetHoennPokedexCount\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _080BD7C0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0x2d\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov r1, sl\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080BD7C4\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	b _080BD7D0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD7B8: .4byte sSeenOwnTextSpriteTemplate\n\t"
-        "_080BD7BC: .4byte sHoennNationalTextSpriteTemplate\n\t"
-        "_080BD7C0: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD7C4:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BD7D0:\n\t"
-        "	ldr r0, _080BD814\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0x2d\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BD800\n\t"
-        "	mov r1, r8\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080BD81C\n\t"
-        "_080BD800:\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080BD818\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _080BD830\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD814: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD818: .4byte gSprites\n\t"
-        "_080BD81C:\n\t"
-        "	ldr r1, _080BD8AC\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BD830:\n\t"
-        "	ldr r5, _080BD8B0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x38\n\t"
-        "	movs r2, #0x2d\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _080BD8AC\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0x37\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BD8B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BD8B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080BD8BC\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	b _080BD8C8\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD8AC: .4byte gSprites\n\t"
-        "_080BD8B0: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD8B4: .4byte sPokedexView\n\t"
-        "_080BD8B8: .4byte 0x0000061A\n\t"
-        "_080BD8BC:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BD8C8:\n\t"
-        "	ldr r0, _080BD914\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0x37\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BD918\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BD91C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BD900\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BD924\n\t"
-        "_080BD900:\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080BD920\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _080BD938\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD914: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD918: .4byte sPokedexView\n\t"
-        "_080BD91C: .4byte 0x0000061A\n\t"
-        "_080BD920: .4byte gSprites\n\t"
-        "_080BD924:\n\t"
-        "	ldr r1, _080BD9C0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BD938:\n\t"
-        "	ldr r5, _080BD9C4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x38\n\t"
-        "	movs r2, #0x37\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BD9C8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BD9CC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _080BD9C0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetHoennPokedexCount\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0x51\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080BD9D0\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r8, r1\n\t"
-        "	b _080BD9DC\n\t"
-        "	.align 2, 0\n\t"
-        "_080BD9C0: .4byte gSprites\n\t"
-        "_080BD9C4: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BD9C8: .4byte sPokedexView\n\t"
-        "_080BD9CC: .4byte 0x0000061A\n\t"
-        "_080BD9D0:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BD9DC:\n\t"
-        "	ldr r0, _080BDA20\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0x51\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BDA0C\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDA28\n\t"
-        "_080BDA0C:\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080BDA24\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _080BDA3C\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDA20: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BDA24: .4byte gSprites\n\t"
-        "_080BDA28:\n\t"
-        "	ldr r1, _080BDAB8\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BDA3C:\n\t"
-        "	ldr r5, _080BDABC\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x38\n\t"
-        "	movs r2, #0x51\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r4, _080BDAB8\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x28\n\t"
-        "	movs r2, #0x5b\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BDAC0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BDAC4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080BDAC8\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r8, r0\n\t"
-        "	b _080BDAD4\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDAB8: .4byte gSprites\n\t"
-        "_080BDABC: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BDAC0: .4byte sPokedexView\n\t"
-        "_080BDAC4: .4byte 0x0000061C\n\t"
-        "_080BDAC8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BDAD4:\n\t"
-        "	ldr r0, _080BDB20\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0x5b\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BDB24\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BDB28\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BDB0C\n\t"
-        "	mov r0, r8\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDB30\n\t"
-        "_080BDB0C:\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080BDB2C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _080BDB44\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDB20: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BDB24: .4byte sPokedexView\n\t"
-        "_080BDB28: .4byte 0x0000061C\n\t"
-        "_080BDB2C: .4byte gSprites\n\t"
-        "_080BDB30:\n\t"
-        "	ldr r1, _080BDBA0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BDB44:\n\t"
-        "	ldr r0, _080BDBA4\n\t"
-        "	movs r1, #0x38\n\t"
-        "	movs r2, #0x5b\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r0, _080BDBA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BDBAC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r2, _080BDBA0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_080BDB82:\n\t"
-        "	ldr r0, _080BDBB0\n\t"
-        "	movs r1, #0x90\n\t"
-        "	movs r2, #0x60\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	ldr r1, _080BDBA0\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _080BDBCC\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDBA0: .4byte gSprites\n\t"
-        "_080BDBA4: .4byte sNationalDexSeenOwnNumberSpriteTemplate\n\t"
-        "_080BDBA8: .4byte sPokedexView\n\t"
-        "_080BDBAC: .4byte 0x0000061C\n\t"
-        "_080BDBB0: .4byte sDexListStartMenuCursorSpriteTemplate\n\t"
-        "_080BDBB4:\n\t"
-        "	ldr r0, _080BDBE4\n\t"
-        "	movs r1, #0x90\n\t"
-        "	movs r2, #0x50\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r0, r7, #4\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, sl\n\t"
-        "_080BDBCC:\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDBE4: .4byte sDexListStartMenuCursorSpriteTemplate\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+    u16 digitNum;
+
+    // Scroll arrows
+    spriteId = CreateSprite(&sScrollArrowSpriteTemplate, 184, 4, 0);
+    gSprites[spriteId].sIsDownArrow = FALSE;
+    spriteId = CreateSprite(&sScrollArrowSpriteTemplate, 184, DISPLAY_HEIGHT - 4, 0);
+    gSprites[spriteId].sIsDownArrow = TRUE;
+    gSprites[spriteId].vFlip = TRUE;
+
+    CreateSprite(&sScrollBarSpriteTemplate, 228, 20, 0);
+    // Start button
+    CreateSprite(&sInterfaceTextSpriteTemplate, 16, 120, 0);
+    // Menu text
+    spriteId = CreateSprite(&sInterfaceTextSpriteTemplate, 48, 120, 0);
+    StartSpriteAnim(&gSprites[spriteId], 3);
+    // Select button
+    spriteId = CreateSprite(&sInterfaceTextSpriteTemplate, 16, DISPLAY_HEIGHT - 16, 0);
+    StartSpriteAnim(&gSprites[spriteId], 2);
+    gSprites[spriteId].data[2] = 0x80;
+    // Search text
+    spriteId = CreateSprite(&sInterfaceTextSpriteTemplate, 48, DISPLAY_HEIGHT - 16, 0);
+    StartSpriteAnim(&gSprites[spriteId], 1);
+
+    spriteId = CreateSprite(&sRotatingPokeBallSpriteTemplate, 0, DISPLAY_HEIGHT / 2, 2);
+    gSprites[spriteId].oam.affineMode = ST_OAM_AFFINE_NORMAL;
+    gSprites[spriteId].oam.matrixNum = 30;
+    gSprites[spriteId].data[0] = 30;
+    gSprites[spriteId].data[1] = 0;
+
+    spriteId = CreateSprite(&sRotatingPokeBallSpriteTemplate, 0, DISPLAY_HEIGHT / 2, 2);
+    gSprites[spriteId].oam.affineMode = ST_OAM_AFFINE_NORMAL;
+    gSprites[spriteId].oam.matrixNum = 31;
+    gSprites[spriteId].data[0] = 31;
+    gSprites[spriteId].data[1] = 128;
+
+    if (page == PAGE_MAIN)
+    {
+        bool32 drawNextDigit;
+
+        if (!IsNationalPokedexEnabled())
+        {
+            // Seen text
+            CreateSprite(&sSeenOwnTextSpriteTemplate, 32, 40, 1);
+            // Own text
+            spriteId = CreateSprite(&sSeenOwnTextSpriteTemplate, 32, 72, 1);
+            StartSpriteAnim(&gSprites[spriteId], 1);
+
+            // Seen value - 100s
+            drawNextDigit = FALSE;
+            spriteId = CreateSprite(&sHoennDexSeenOwnNumberSpriteTemplate, 24, 48, 1);
+            digitNum = sPokedexView->seenCount / 100;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+            if (digitNum != 0)
+                drawNextDigit = TRUE;
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // Seen value - 10s
+            spriteId = CreateSprite(&sHoennDexSeenOwnNumberSpriteTemplate, 32, 48, 1);
+            digitNum = (sPokedexView->seenCount % 100) / 10;
+            if (digitNum != 0 || drawNextDigit)
+                StartSpriteAnim(&gSprites[spriteId], digitNum);
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // Seen value - 1s
+            spriteId = CreateSprite(&sHoennDexSeenOwnNumberSpriteTemplate, 40, 48, 1);
+            digitNum = (sPokedexView->seenCount % 100) % 10;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+
+            // Owned value - 100s
+            drawNextDigit = FALSE;
+            spriteId = CreateSprite(&sHoennDexSeenOwnNumberSpriteTemplate, 24, 80, 1);
+            digitNum = sPokedexView->ownCount / 100;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+            if (digitNum != 0)
+                drawNextDigit = TRUE;
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // Owned value - 10s
+            spriteId = CreateSprite(&sHoennDexSeenOwnNumberSpriteTemplate, 32, 80, 1);
+            digitNum = (sPokedexView->ownCount % 100) / 10;
+            if (digitNum != 0 || drawNextDigit)
+                StartSpriteAnim(&gSprites[spriteId], digitNum);
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // Owned value - 1s
+            spriteId = CreateSprite(&sHoennDexSeenOwnNumberSpriteTemplate, 40, 80, 1);
+            digitNum = (sPokedexView->ownCount % 100) % 10;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+        }
+        else
+        {
+            u16 seenOwnedCount;
+
+            // Seen text
+            CreateSprite(&sSeenOwnTextSpriteTemplate, 32, 40, 1);
+            // Own text
+            spriteId = CreateSprite(&sSeenOwnTextSpriteTemplate, 32, 76, 1);
+            StartSpriteAnim(&gSprites[spriteId], 1);
+
+            // Hoenn text (seen)
+            CreateSprite(&sHoennNationalTextSpriteTemplate, 17, 45, 1);
+
+            // National text (seen)
+            spriteId = CreateSprite(&sHoennNationalTextSpriteTemplate, 17, 55, 1);
+            StartSpriteAnim(&gSprites[spriteId], 1);
+
+            // Hoenn text (own)
+            CreateSprite(&sHoennNationalTextSpriteTemplate, 17, 81, 1);
+
+            // National text (own)
+            spriteId = CreateSprite(&sHoennNationalTextSpriteTemplate, 17, 91, 1);
+            StartSpriteAnim(&gSprites[spriteId], 1);
+
+            // Hoenn seen value - 100s
+            seenOwnedCount = GetHoennPokedexCount(FLAG_GET_SEEN);
+            drawNextDigit = FALSE;
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 40, 45, 1);
+            digitNum = seenOwnedCount / 100;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+            if (digitNum != 0)
+                drawNextDigit = TRUE;
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // Hoenn seen value - 10s
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 48, 45, 1);
+            digitNum = (seenOwnedCount % 100) / 10;
+            if (digitNum != 0 || drawNextDigit)
+                StartSpriteAnim(&gSprites[spriteId], digitNum);
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // Hoenn seen value - 1s
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 56, 45, 1);
+            digitNum = (seenOwnedCount % 100) % 10;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+
+            // National seen value - 100s
+            drawNextDigit = FALSE;
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 40, 55, 1);
+            digitNum = sPokedexView->seenCount / 100;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+            if (digitNum != 0)
+                drawNextDigit = TRUE;
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // National seen value - 10s
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 48, 55, 1);
+            digitNum = (sPokedexView->seenCount % 100) / 10;
+            if (digitNum != 0 || drawNextDigit)
+                StartSpriteAnim(&gSprites[spriteId], digitNum);
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // National seen value - 1s
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 56, 55, 1);
+            digitNum = (sPokedexView->seenCount % 100) % 10;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+
+            seenOwnedCount = GetHoennPokedexCount(FLAG_GET_CAUGHT);
+
+            // Hoenn owned value - 100s
+            drawNextDigit = FALSE;
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 40, 81, 1);
+            digitNum = seenOwnedCount / 100;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+            if (digitNum != 0)
+                drawNextDigit = TRUE;
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // Hoenn owned value - 10s
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 48, 81, 1);
+            digitNum = (seenOwnedCount % 100) / 10;
+            if (digitNum != 0 || drawNextDigit)
+                StartSpriteAnim(&gSprites[spriteId], digitNum);
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // Hoenn owned value - 1s
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 56, 81, 1);
+            digitNum = (seenOwnedCount % 100) % 10;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+
+            // National owned value - 100s
+            drawNextDigit = FALSE;
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 40, 91, 1);
+            digitNum = sPokedexView->ownCount / 100;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+            if (digitNum != 0)
+                drawNextDigit = TRUE;
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // National owned value  - 10s
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 48, 91, 1);
+            digitNum = (sPokedexView->ownCount % 100) / 10;
+            if (digitNum != 0 || drawNextDigit)
+                StartSpriteAnim(&gSprites[spriteId], digitNum);
+            else
+                gSprites[spriteId].invisible = TRUE;
+
+            // National owned value - 1s
+            spriteId = CreateSprite(&sNationalDexSeenOwnNumberSpriteTemplate, 56, 91, 1);
+            digitNum = (sPokedexView->ownCount % 100) % 10;
+            StartSpriteAnim(&gSprites[spriteId], digitNum);
+        }
+        spriteId = CreateSprite(&sDexListStartMenuCursorSpriteTemplate, 144, 96, 1);
+        gSprites[spriteId].invisible = TRUE;
+    }
+    else // PAGE_SEARCH_RESULTS
+    {
+        spriteId = CreateSprite(&sDexListStartMenuCursorSpriteTemplate, 144, 80, 1);
+        gSprites[spriteId].invisible = TRUE;
+    }
 }
 
-void nullsub_38(void) {}
-static __attribute__((naked)) void SpriteCB_SeenOwnInfo(struct Sprite *sprite)
+static void SpriteCB_EndMoveMonForInfoScreen(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _080BDC08\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _080BDC0C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDC04\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "_080BDC04:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDC08: .4byte sPokedexView\n\t"
-        "_080BDC0C: .4byte 0x0000064A\n\t"
-        ".syntax divided\n\t"
-    );
+    // Once mon is done moving there's nothing left to do
 }
 
-__attribute__((naked)) void sub_080BDC10(void)
+static void SpriteCB_SeenOwnInfo(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrb r1, [r2, #5]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #5]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	movs r0, #4\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r2, #0x24]\n\t"
-        "	strh r0, [r2, #0x26]\n\t"
-        "	ldr r1, [r2, #0x20]\n\t"
-        "	ldr r0, _080BDC70\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _080BDC74\n\t"
-        "	ldrh r1, [r2, #0x20]\n\t"
-        "	movs r3, #0x20\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0x30\n\t"
-        "	ble _080BDC44\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "_080BDC44:\n\t"
-        "	ldrh r1, [r2, #0x20]\n\t"
-        "	movs r3, #0x20\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0x2f\n\t"
-        "	bgt _080BDC52\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "_080BDC52:\n\t"
-        "	ldrh r1, [r2, #0x22]\n\t"
-        "	movs r3, #0x22\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0x38\n\t"
-        "	ble _080BDC60\n\t"
-        "	subs r0, r1, #1\n\t"
-        "	strh r0, [r2, #0x22]\n\t"
-        "_080BDC60:\n\t"
-        "	ldrh r1, [r2, #0x22]\n\t"
-        "	movs r3, #0x22\n\t"
-        "	ldrsh r0, [r2, r3]\n\t"
-        "	cmp r0, #0x37\n\t"
-        "	bgt _080BDC78\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r2, #0x22]\n\t"
-        "	b _080BDC78\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDC70: .4byte 0x00380030\n\t"
-        "_080BDC74:\n\t"
-        "	ldr r0, _080BDC7C\n\t"
-        "	str r0, [r2, #0x1c]\n\t"
-        "_080BDC78:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDC7C: .4byte nullsub_38 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sPokedexView->currentPage != PAGE_MAIN)
+        DestroySprite(sprite);
 }
 
-__attribute__((naked)) void sub_080BDC80(void)
+void SpriteCB_MoveMonForInfoScreen(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r7, _080BDCB4\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r2, _080BDCB8\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDCC0\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080BDCC0\n\t"
-        "	lsls r5, r6, #1\n\t"
-        "	ldr r4, _080BDCBC\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	b _080BDD8C\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDCB4: .4byte sPokedexView\n\t"
-        "_080BDCB8: .4byte 0x0000064A\n\t"
-        "_080BDCBC: .4byte 0x0000061E\n\t"
-        "_080BDCC0:\n\t"
-        "	ldr r2, _080BDD4C\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r0, r3]\n\t"
-        "	movs r0, #0x4c\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080BDCD8\n\t"
-        "	adds r0, #0xff\n\t"
-        "_080BDCD8:\n\t"
-        "	asrs r0, r0, #8\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	movs r1, #0x38\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	adds r0, #0x40\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #9\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _080BDD50\n\t"
-        "	cmp r2, r0\n\t"
-        "	bls _080BDCFC\n\t"
-        "	adds r2, r0, #0\n\t"
-        "_080BDCFC:\n\t"
-        "	ldrh r0, [r4, #0x30]\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	adds r1, r6, #1\n\t"
-        "	movs r0, #0x1f\n\t"
-        "	ands r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldrb r2, [r4, #3]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #3]\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x7e\n\t"
-        "	bhi _080BDD54\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r0\n\t"
-        "	strb r1, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x2e]\n\t"
-        "	b _080BDD60\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDD4C: .4byte gSineTable\n\t"
-        "_080BDD50: .4byte 0x0000FFFF\n\t"
-        "_080BDD54:\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080BDD60:\n\t"
-        "	ldrh r0, [r4, #0x38]\n\t"
-        "	adds r0, #0x3f\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x7e\n\t"
-        "	bls _080BDD90\n\t"
-        "	movs r3, #0x2e\n\t"
-        "	ldrsh r0, [r4, r3]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDD90\n\t"
-        "	ldr r5, _080BDD98\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r6, r6, #1\n\t"
-        "	ldr r4, _080BDD9C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	adds r0, r0, r6\n\t"
-        "_080BDD8C:\n\t"
-        "	ldr r1, _080BDDA0\n\t"
-        "	strh r1, [r0]\n\t"
-        "_080BDD90:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDD98: .4byte sPokedexView\n\t"
-        "_080BDD9C: .4byte 0x0000061E\n\t"
-        "_080BDDA0: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    sprite->oam.priority = 0;
+    sprite->oam.affineMode = ST_OAM_AFFINE_OFF;
+    sprite->x2 = 0;
+    sprite->y2 = 0;
+    if (sprite->x != MON_PAGE_X || sprite->y != MON_PAGE_Y)
+    {
+        if (sprite->x > MON_PAGE_X)
+            sprite->x--;
+        if (sprite->x < MON_PAGE_X)
+            sprite->x++;
+
+        if (sprite->y > MON_PAGE_Y)
+            sprite->y--;
+        if (sprite->y < MON_PAGE_Y)
+            sprite->y++;
+    }
+    else
+    {
+        sprite->callback = SpriteCB_EndMoveMonForInfoScreen;
+    }
 }
 
-static __attribute__((naked)) void SpriteCB_Scrollbar(struct Sprite *sprite)
+static void SpriteCB_PokedexListMonSprite(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r1, _080BDDC4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _080BDDC8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDDCC\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080BDDCC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	b _080BDDE8\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDDC4: .4byte sPokedexView\n\t"
-        "_080BDDC8: .4byte 0x0000064A\n\t"
-        "_080BDDCC:\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, _080BDDF0\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrh r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _080BDDF4\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrh r1, [r2]\n\t"
-        "	subs r1, #1\n\t"
-        "	bl __divsi3\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "_080BDDE8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDDF0: .4byte 0x0000060E\n\t"
-        "_080BDDF4: .4byte 0x0000060C\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 monId = sprite->data[1];
+
+    if (sPokedexView->currentPage != PAGE_MAIN && sPokedexView->currentPage != PAGE_SEARCH_RESULTS)
+    {
+        FreeAndDestroyMonPicSprite(sPokedexView->monSpriteIds[monId]);
+        sPokedexView->monSpriteIds[monId] = 0xFFFF;
+    }
+    else
+    {
+        u32 var;
+        sprite->y2 = gSineTable[(u8)sprite->data[5]] * 76 / 256;
+        var = SAFE_DIV(0x10000, gSineTable[sprite->data[5] + 64]);
+        if (var > 0xFFFF)
+            var = 0xFFFF;
+        SetOamMatrix(sprite->data[1] + 1, 0x100, 0, 0, var);
+        sprite->oam.matrixNum = monId + 1;
+
+        if (sprite->data[5] > -64 && sprite->data[5] < 64)
+        {
+            sprite->invisible = FALSE;
+            sprite->data[0] = 1;
+        }
+        else
+        {
+            sprite->invisible = TRUE;
+        }
+
+        if ((sprite->data[5] <= -64 || sprite->data[5] >= 64) && sprite->data[0] != 0)
+        {
+            FreeAndDestroyMonPicSprite(sPokedexView->monSpriteIds[monId]);
+            sPokedexView->monSpriteIds[monId] = 0xFFFF;
+        }
+    }
 }
 
-static __attribute__((naked)) void SpriteCB_ScrollArrow(struct Sprite *sprite)
+static void SpriteCB_Scrollbar(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r1, _080BDE18\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _080BDE1C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDE20\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080BDE20\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	b _080BDEF0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDE18: .4byte sPokedexView\n\t"
-        "_080BDE1C: .4byte 0x0000064A\n\t"
-        "_080BDE20:\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r3, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDE62\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _080BDE48\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	subs r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080BDE4C\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	b _080BDE58\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDE48: .4byte 0x0000060E\n\t"
-        "_080BDE4C:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "_080BDE58:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r1, [r3, #0x32]\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	b _080BDE98\n\t"
-        "_080BDE62:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080BDE7C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BDE80\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	b _080BDE8C\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDE7C: .4byte 0x0000060E\n\t"
-        "_080BDE80:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #5\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r1, r2\n\t"
-        "_080BDE8C:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r1, [r3, #0x32]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "_080BDE98:\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	ldr r1, _080BDEE0\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080BDEAC\n\t"
-        "	adds r0, #0x3f\n\t"
-        "_080BDEAC:\n\t"
-        "	asrs r0, r0, #6\n\t"
-        "	strh r0, [r3, #0x26]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r3, #0x32]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r3, _080BDEE4\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BDEE8\n\t"
-        "	adds r3, #3\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BDEE8\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BDEE8\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	b _080BDEEE\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDEE0: .4byte gSineTable\n\t"
-        "_080BDEE4: .4byte 0x0000064F\n\t"
-        "_080BDEE8:\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "_080BDEEE:\n\t"
-        "	strb r0, [r2]\n\t"
-        "_080BDEF0:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sPokedexView->currentPage != PAGE_MAIN && sPokedexView->currentPage != PAGE_SEARCH_RESULTS)
+        DestroySprite(sprite);
+    else
+        sprite->y2 = sPokedexView->selectedPokemon * 120 / (sPokedexView->pokemonListCount - 1);
 }
 
-static __attribute__((naked)) void SpriteCB_DexListInterfaceText(struct Sprite *sprite)
+static void SpriteCB_ScrollArrow(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _080BDF18\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _080BDF1C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDF14\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080BDF14\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "_080BDF14:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDF18: .4byte sPokedexView\n\t"
-        "_080BDF1C: .4byte 0x0000064A\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sPokedexView->currentPage != PAGE_MAIN && sPokedexView->currentPage != PAGE_SEARCH_RESULTS)
+    {
+        DestroySprite(sprite);
+    }
+    else
+    {
+        u8 r0;
+
+        if (sprite->sIsDownArrow)
+        {
+            if (sPokedexView->selectedPokemon == sPokedexView->pokemonListCount - 1)
+                sprite->invisible = TRUE;
+            else
+                sprite->invisible = FALSE;
+            r0 = sprite->data[2];
+        }
+        else
+        {
+            if (sPokedexView->selectedPokemon == 0)
+                sprite->invisible = TRUE;
+            else
+                sprite->invisible = FALSE;
+            r0 = sprite->data[2] - 128;
+        }
+        sprite->y2 = gSineTable[r0] / 64;
+        sprite->data[2] = sprite->data[2] + 8;
+        if (sPokedexView->menuIsOpen == FALSE && sPokedexView->menuY == 0 && sprite->invisible == FALSE)
+            sprite->invisible = FALSE;
+        else
+            sprite->invisible = TRUE;
+    }
 }
 
-static __attribute__((naked)) void SpriteCB_RotatingPokeBall(struct Sprite *sprite)
+static void SpriteCB_DexListInterfaceText(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r1, _080BDF44\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _080BDF48\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BDF4C\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080BDF4C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	b _080BDFC4\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDF44: .4byte sPokedexView\n\t"
-        "_080BDF48: .4byte 0x0000064A\n\t"
-        "_080BDF4C:\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r5, _080BDFCC\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldrh r0, [r6, #0x30]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	ldr r4, _080BDFD0\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	adds r1, #0x40\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r0, [r6, #0x2e]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r2, r3, #0x10\n\t"
-        "	rsbs r3, r3, #0\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	str r1, [sp]\n\t"
-        "	bl SetOamMatrix\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r0, [r6, #0x30]\n\t"
-        "	adds r0, #0x40\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrh r3, [r1]\n\t"
-        "	adds r0, #0x40\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r1, [r0, r2]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080BDFAC\n\t"
-        "	adds r0, #0xff\n\t"
-        "_080BDFAC:\n\t"
-        "	asrs r0, r0, #8\n\t"
-        "	strh r0, [r6, #0x24]\n\t"
-        "	lsls r1, r3, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080BDFC0\n\t"
-        "	adds r0, #0xff\n\t"
-        "_080BDFC0:\n\t"
-        "	asrs r0, r0, #8\n\t"
-        "	strh r0, [r6, #0x26]\n\t"
-        "_080BDFC4:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDFCC: .4byte 0x0000062C\n\t"
-        "_080BDFD0: .4byte gSineTable\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sPokedexView->currentPage != PAGE_MAIN && sPokedexView->currentPage != PAGE_SEARCH_RESULTS)
+        DestroySprite(sprite);
 }
 
-static __attribute__((naked)) void SpriteCB_DexListStartMenuCursor(struct Sprite *sprite)
+static void SpriteCB_RotatingPokeBall(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r1, _080BDFF4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _080BDFF8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080BDFFC\n\t"
-        "	cmp r2, #3\n\t"
-        "	beq _080BDFFC\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	b _080BE074\n\t"
-        "	.align 2, 0\n\t"
-        "_080BDFF4: .4byte sPokedexView\n\t"
-        "_080BDFF8: .4byte 0x0000064A\n\t"
-        "_080BDFFC:\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	ldr r1, _080BE05C\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0x60\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BE00C\n\t"
-        "	movs r1, #0x50\n\t"
-        "_080BE00C:\n\t"
-        "	ldr r2, _080BE060\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BE068\n\t"
-        "	adds r2, #3\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _080BE068\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r1, #0xca\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	strh r0, [r3, #0x26]\n\t"
-        "	ldr r1, _080BE064\n\t"
-        "	ldrh r2, [r3, #0x32]\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080BE050\n\t"
-        "	adds r0, #0x3f\n\t"
-        "_080BE050:\n\t"
-        "	asrs r0, r0, #6\n\t"
-        "	strh r0, [r3, #0x24]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r3, #0x32]\n\t"
-        "	b _080BE074\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE05C: .4byte 0x0000064A\n\t"
-        "_080BE060: .4byte 0x0000064F\n\t"
-        "_080BE064: .4byte gSineTable\n\t"
-        "_080BE068:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080BE074:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sPokedexView->currentPage != PAGE_MAIN && sPokedexView->currentPage != PAGE_SEARCH_RESULTS)
+    {
+        DestroySprite(sprite);
+    }
+    else
+    {
+        u8 val;
+        s16 r3;
+        s16 r0;
+
+        val = sPokedexView->pokeBallRotation + sprite->data[1];
+        r3 = gSineTable[val];
+        r0 = gSineTable[val + 64];
+        SetOamMatrix(sprite->data[0], r0, r3, -r3, r0);
+
+        val = sPokedexView->pokeBallRotation + (sprite->data[1] + 64);
+        r3 = gSineTable[val];
+        r0 = gSineTable[val + 64];
+        sprite->x2 = r0 * 40 / 256;
+        sprite->y2 = r3 * 40 / 256;
+    }
 }
 
-__attribute__((naked)) void sub_080BE07C(void)
+static void SpriteCB_DexListStartMenuCursor(struct Sprite *sprite)
+{
+    if (sPokedexView->currentPage != PAGE_MAIN && sPokedexView->currentPage != PAGE_SEARCH_RESULTS)
+    {
+        DestroySprite(sprite);
+    }
+    else
+    {
+        u16 r1 = sPokedexView->currentPage == PAGE_MAIN ? 80 : 96;
+
+        if (sPokedexView->menuIsOpen && sPokedexView->menuY == r1)
+        {
+            sprite->invisible = FALSE;
+            sprite->y2 = sPokedexView->menuCursorPos * 16;
+            sprite->x2 = gSineTable[(u8)sprite->data[2]] / 64;
+            sprite->data[2] += 8;
+        }
+        else
+        {
+            sprite->invisible = TRUE;
+        }
+    }
+}
+
+__attribute__((naked)) static void PrintInfoScreenText(const u8 *str, u8 left, u8 top)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -8210,144 +3294,56 @@ __attribute__((naked)) void sub_080BE07C(void)
     );
 }
 
-__attribute__((naked)) void sub_080BE0C0(void)
+#define tScrolling       data[0]
+#define tMonSpriteDone   data[1]
+#define tBgLoaded        data[2]
+#define tSkipCry         data[3]
+#define tMonSpriteId     data[4]
+#define tTrainerSpriteId data[5]
+
+static u8 LoadInfoScreen(struct PokedexListItem *item, u8 monSpriteId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r4, r1, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r1, _080BE154\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _080BE158\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r1, _080BE15C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r0, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	strh r1, [r0, #0xa]\n\t"
-        "	strh r2, [r0, #0xc]\n\t"
-        "	strh r2, [r0, #0xe]\n\t"
-        "	strh r4, [r0, #0x10]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strh r1, [r0, #0x12]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080BE160\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #3\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r0, _080BE164\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE154: .4byte sPokedexListItem\n\t"
-        "_080BE158: .4byte sub_080BE1C8 + 1\n\t"
-        "_080BE15C: .4byte gTasks\n\t"
-        "_080BE160: .4byte sInfoScreen_BgTemplate\n\t"
-        "_080BE164: .4byte sInfoScreen_WindowTemplates\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId;
+
+    sPokedexListItem = item;
+    taskId = CreateTask(Task_LoadInfoScreen, 0);
+    gTasks[taskId].tScrolling = FALSE;
+    gTasks[taskId].tMonSpriteDone = TRUE; // Already has sprite from list view
+    gTasks[taskId].tBgLoaded = FALSE;
+    gTasks[taskId].tSkipCry = FALSE;
+    gTasks[taskId].tMonSpriteId = monSpriteId;
+    gTasks[taskId].tTrainerSpriteId = SPRITE_NONE;
+    ResetBgsAndClearDma3BusyFlags(0);
+    InitBgsFromTemplates(0, sInfoScreen_BgTemplate, ARRAY_COUNT(sInfoScreen_BgTemplate));
+    SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE));
+    SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE));
+    SetBgTilemapBuffer(1, AllocZeroed(BG_SCREEN_SIZE));
+    SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE));
+    InitWindows(sInfoScreen_WindowTemplates);
+    DeactivateAllTextPrinters();
+
+    return taskId;
 }
 
-__attribute__((naked)) void sub_080BE168(void)
+static bool8 IsInfoScreenScrolling(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080BE18C\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #8\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BE194\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r0, _080BE190\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080BE194\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080BE196\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE18C: .4byte gTasks\n\t"
-        "_080BE190: .4byte sub_080BE678 + 1\n\t"
-        "_080BE194:\n\t"
-        "	movs r0, #1\n\t"
-        "_080BE196:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gTasks[taskId].tScrolling && gTasks[taskId].func == Task_HandleInfoScreenInput)
+        return FALSE;
+    else
+        return TRUE;
 }
 
-__attribute__((naked)) void sub_080BE19C(void)
+static u8 StartInfoScreenScroll(struct PokedexListItem *item, u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _080BE1C0\n\t"
-        "	str r2, [r1]\n\t"
-        "	ldr r2, _080BE1C4\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r3, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	strh r2, [r1, #8]\n\t"
-        "	strh r3, [r1, #0xa]\n\t"
-        "	strh r3, [r1, #0xc]\n\t"
-        "	strh r3, [r1, #0xe]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE1C0: .4byte sPokedexListItem\n\t"
-        "_080BE1C4: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    sPokedexListItem = item;
+    gTasks[taskId].tScrolling = TRUE;
+    gTasks[taskId].tMonSpriteDone = FALSE;
+    gTasks[taskId].tBgLoaded = FALSE;
+    gTasks[taskId].tSkipCry = FALSE;
+    return taskId;
 }
 
-__attribute__((naked)) void sub_080BE1C8(void)
+__attribute__((naked)) static void Task_LoadInfoScreen(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -8426,7 +3422,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	orrs r2, r0\n\t"
         "_080BE26E:\n\t"
         "	adds r0, r2, #0\n\t"
-        "	bl sub_080BFF08\n\t"
+        "	bl ResetOtherVideoRegisters\n\t"
         "	movs r2, #0x87\n\t"
         "	lsls r2, r2, #3\n\t"
         "	adds r0, r5, r2\n\t"
@@ -8463,7 +3459,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	ldr r0, [r0]\n\t"
         "	ldrh r1, [r0]\n\t"
         "	movs r0, #1\n\t"
-        "	bl sub_080C0288\n\t"
+        "	bl DrawFootprint\n\t"
         "	movs r0, #1\n\t"
         "	movs r1, #2\n\t"
         "	bl CopyWindowToVram\n\t"
@@ -8479,14 +3475,14 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "_080BE2F0: .4byte gMain\n\t"
         "_080BE2F4:\n\t"
         "	movs r0, #0xd\n\t"
-        "	bl sub_080BF598\n\t"
+        "	bl LoadScreenSelectBarMain\n\t"
         "	ldr r4, _080BE324\n\t"
         "	ldr r0, [r4]\n\t"
         "	ldr r1, _080BE328\n\t"
         "	adds r0, r0, r1\n\t"
         "	ldrb r0, [r0]\n\t"
         "	movs r1, #0xd\n\t"
-        "	bl sub_080BF5C8\n\t"
+        "	bl HighlightScreenSelectBarItem\n\t"
         "	ldr r0, [r4]\n\t"
         "	ldr r2, _080BE32C\n\t"
         "	adds r0, r0, r2\n\t"
@@ -8527,7 +3523,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	movs r0, #0\n\t"
         "	movs r2, #0xd\n\t"
         "	movs r3, #3\n\t"
-        "	bl sub_080C0020\n\t"
+        "	bl UnusedPrintNum\n\t"
         "	b _080BE384\n\t"
         "	.align 2, 0\n\t"
         "_080BE368: .4byte sPokedexView\n\t"
@@ -8540,7 +3536,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	movs r0, #0\n\t"
         "	movs r2, #0xd\n\t"
         "	movs r3, #3\n\t"
-        "	bl sub_080C0020\n\t"
+        "	bl UnusedPrintNum\n\t"
         "_080BE384:\n\t"
         "	ldr r5, _080BE420\n\t"
         "	ldr r0, [r5]\n\t"
@@ -8548,7 +3544,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	movs r0, #0\n\t"
         "	movs r2, #0x11\n\t"
         "	movs r3, #3\n\t"
-        "	bl sub_080C00A0\n\t"
+        "	bl PrintCryScreenSpeciesName\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldrb r1, [r0, #2]\n\t"
         "	movs r0, #2\n\t"
@@ -8558,15 +3554,15 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	ldr r0, _080BE424\n\t"
         "	movs r1, #0xd\n\t"
         "	movs r2, #5\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BE428\n\t"
         "	movs r1, #0x10\n\t"
         "	movs r2, #7\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BE42C\n\t"
         "	movs r1, #0x10\n\t"
         "	movs r2, #9\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldrh r0, [r0]\n\t"
         "	lsls r1, r0, #3\n\t"
@@ -8577,7 +3573,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	movs r0, #0\n\t"
         "	movs r2, #0xd\n\t"
         "	movs r3, #5\n\t"
-        "	bl sub_080C0150\n\t"
+        "	bl UnusedPrintMonName\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldrh r1, [r0]\n\t"
         "	lsls r0, r1, #3\n\t"
@@ -8588,7 +3584,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	movs r0, #0\n\t"
         "	movs r2, #0x10\n\t"
         "	movs r3, #7\n\t"
-        "	bl sub_080C01C8\n\t"
+        "	bl PrintDecimalNum\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldrh r1, [r0]\n\t"
         "	lsls r0, r1, #3\n\t"
@@ -8599,7 +3595,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	movs r0, #0\n\t"
         "	movs r2, #0x10\n\t"
         "	movs r3, #9\n\t"
-        "	bl sub_080C01C8\n\t"
+        "	bl PrintDecimalNum\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldrh r1, [r0]\n\t"
         "	lsls r0, r1, #3\n\t"
@@ -8610,7 +3606,7 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	ldr r0, [r0]\n\t"
         "	movs r1, #3\n\t"
         "	movs r2, #0xd\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	b _080BE466\n\t"
         "	.align 2, 0\n\t"
         "_080BE420: .4byte sPokedexListItem\n\t"
@@ -8622,19 +3618,19 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	ldr r0, _080BE484\n\t"
         "	movs r1, #0xd\n\t"
         "	movs r2, #5\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BE488\n\t"
         "	movs r1, #0x10\n\t"
         "	movs r2, #7\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BE48C\n\t"
         "	movs r1, #0x10\n\t"
         "	movs r2, #9\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BE490\n\t"
         "	movs r1, #3\n\t"
         "	movs r2, #0xd\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BE494\n\t"
         "	movs r1, #0x31\n\t"
         "	movs r2, #0x1e\n\t"
@@ -8852,622 +3848,202 @@ __attribute__((naked)) void sub_080BE1C8(void)
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
         "_080BE62C: .4byte gTasks\n\t"
-        "_080BE630: .4byte sub_080BE678 + 1\n\t"
+        "_080BE630: .4byte Task_HandleInfoScreenInput + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080BE634(void)
+static void FreeInfoScreenWindowAndBgBuffers(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BE648\n\t"
-        "	bl Free\n\t"
-        "_080BE648:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BE656\n\t"
-        "	bl Free\n\t"
-        "_080BE656:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BE664\n\t"
-        "	bl Free\n\t"
-        "_080BE664:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BE672\n\t"
-        "	bl Free\n\t"
-        "_080BE672:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    void *tilemapBuffer;
+
+    FreeAllWindowBuffers();
+    tilemapBuffer = GetBgTilemapBuffer(0);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
+    tilemapBuffer = GetBgTilemapBuffer(1);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
+    tilemapBuffer = GetBgTilemapBuffer(2);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
+    tilemapBuffer = GetBgTilemapBuffer(3);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
 }
 
-__attribute__((naked)) void sub_080BE678(void)
+static void Task_HandleInfoScreenInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080BE6B0\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r2\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r5, [r4, r0]\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080BE6B8\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080BE6B4\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r0, #0x6c\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BE83E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE6B0: .4byte gTasks\n\t"
-        "_080BE6B4: .4byte sub_080BE8BC + 1\n\t"
-        "_080BE6B8:\n\t"
-        "	ldr r1, _080BE6D0\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080BE6D4\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r5, [sp]\n\t"
-        "	b _080BE792\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE6D0: .4byte gMain\n\t"
-        "_080BE6D4:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BE7AC\n\t"
-        "	ldr r5, _080BE6F4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080BE6F8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080BE724\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _080BE6FC\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080BE706\n\t"
-        "	b _080BE83E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE6F4: .4byte sPokedexView\n\t"
-        "_080BE6F8: .4byte 0x0000064D\n\t"
-        "_080BE6FC:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080BE744\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _080BE78C\n\t"
-        "	b _080BE83E\n\t"
-        "_080BE706:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r3, _080BE720\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #1\n\t"
-        "	b _080BE774\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE720: .4byte 0x0000064E\n\t"
-        "_080BE724:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _080BE740\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	b _080BE774\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE740: .4byte 0x0000064E\n\t"
-        "_080BE744:\n\t"
-        "	ldr r0, _080BE758\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _080BE75C\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BE83E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE758: .4byte sPokedexListItem\n\t"
-        "_080BE75C:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r3, _080BE784\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	movs r1, #3\n\t"
-        "_080BE774:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _080BE788\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r0, #0x15\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BE83E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE784: .4byte 0x0000064E\n\t"
-        "_080BE788: .4byte sub_080BE854 + 1\n\t"
-        "_080BE78C:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "_080BE792:\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080BE7A8\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BE83E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE7A8: .4byte sub_080BE8F4 + 1\n\t"
-        "_080BE7AC:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BE7C8\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BE7FC\n\t"
-        "	ldr r0, _080BE7F0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080BE7FC\n\t"
-        "_080BE7C8:\n\t"
-        "	ldr r3, _080BE7F4\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r4, _080BE7F8\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BE7FC\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0xd\n\t"
-        "	bl sub_080BF5C8\n\t"
-        "	movs r0, #0x6d\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BE83E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE7F0: .4byte gSaveBlock2Ptr\n\t"
-        "_080BE7F4: .4byte sPokedexView\n\t"
-        "_080BE7F8: .4byte 0x0000064D\n\t"
-        "_080BE7FC:\n\t"
-        "	ldrh r1, [r1, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BE81A\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BE83E\n\t"
-        "	ldr r0, _080BE848\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080BE83E\n\t"
-        "_080BE81A:\n\t"
-        "	ldr r2, _080BE84C\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r3, _080BE850\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _080BE83E\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0xd\n\t"
-        "	bl sub_080BF5C8\n\t"
-        "	movs r0, #0x6d\n\t"
-        "	bl PlaySE\n\t"
-        "_080BE83E:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE848: .4byte gSaveBlock2Ptr\n\t"
-        "_080BE84C: .4byte sPokedexView\n\t"
-        "_080BE850: .4byte 0x0000064D\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTasks[taskId].tScrolling)
+    {
+        // Scroll up/down
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        gTasks[taskId].func = Task_LoadInfoScreenWaitForFade;
+        PlaySE(SE_DEX_SCROLL);
+        return;
+    }
+    if (JOY_NEW(B_BUTTON))
+    {
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        gTasks[taskId].func = Task_ExitInfoScreen;
+        PlaySE(SE_PC_OFF);
+        return;
+    }
+    if (JOY_NEW(A_BUTTON))
+    {
+        switch (sPokedexView->selectedScreen)
+        {
+        case AREA_SCREEN:
+            BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 0, 16, RGB_BLACK);
+            sPokedexView->screenSwitchState = 1;
+            gTasks[taskId].func = Task_SwitchScreensFromInfoScreen;
+            PlaySE(SE_PIN);
+            break;
+        case CRY_SCREEN:
+            BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 0, 0x10, RGB_BLACK);
+            sPokedexView->screenSwitchState = 2;
+            gTasks[taskId].func = Task_SwitchScreensFromInfoScreen;
+            PlaySE(SE_PIN);
+            break;
+        case SIZE_SCREEN:
+            if (!sPokedexListItem->owned)
+            {
+                PlaySE(SE_FAILURE);
+            }
+            else
+            {
+                BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 0, 0x10, RGB_BLACK);
+                sPokedexView->screenSwitchState = 3;
+                gTasks[taskId].func = Task_SwitchScreensFromInfoScreen;
+                PlaySE(SE_PIN);
+            }
+            break;
+        case CANCEL_SCREEN:
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 0x10, RGB_BLACK);
+            gTasks[taskId].func = Task_ExitInfoScreen;
+            PlaySE(SE_PC_OFF);
+            break;
+        }
+        return;
+    }
+    if ((JOY_NEW(DPAD_LEFT)
+     || (JOY_NEW(L_BUTTON) && gSaveBlock2Ptr->optionsButtonMode == OPTIONS_BUTTON_MODE_LR))
+     && sPokedexView->selectedScreen > 0)
+    {
+        sPokedexView->selectedScreen--;
+        HighlightScreenSelectBarItem(sPokedexView->selectedScreen, 0xD);
+        PlaySE(SE_DEX_PAGE);
+        return;
+    }
+    if ((JOY_NEW(DPAD_RIGHT)
+     || (JOY_NEW(R_BUTTON) && gSaveBlock2Ptr->optionsButtonMode == OPTIONS_BUTTON_MODE_LR))
+     && sPokedexView->selectedScreen < CANCEL_SCREEN)
+    {
+        sPokedexView->selectedScreen++;
+        HighlightScreenSelectBarItem(sPokedexView->selectedScreen, 0xD);
+        PlaySE(SE_DEX_PAGE);
+        return;
+    }
 }
 
-__attribute__((naked)) void sub_080BE854(void)
+static void Task_SwitchScreensFromInfoScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _080BE890\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BE8B0\n\t"
-        "	ldr r1, _080BE894\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #0x10]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r0, _080BE898\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BE89C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080BE8A4\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _080BE88C\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080BE8AC\n\t"
-        "_080BE88C:\n\t"
-        "	ldr r0, _080BE8A0\n\t"
-        "	b _080BE8AE\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE890: .4byte gPaletteFade\n\t"
-        "_080BE894: .4byte gTasks\n\t"
-        "_080BE898: .4byte sPokedexView\n\t"
-        "_080BE89C: .4byte 0x0000064E\n\t"
-        "_080BE8A0: .4byte sub_080BE930 + 1\n\t"
-        "_080BE8A4:\n\t"
-        "	ldr r0, _080BE8A8\n\t"
-        "	b _080BE8AE\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE8A8: .4byte sub_080BEAD4 + 1\n\t"
-        "_080BE8AC:\n\t"
-        "	ldr r0, _080BE8B8\n\t"
-        "_080BE8AE:\n\t"
-        "	str r0, [r4]\n\t"
-        "_080BE8B0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE8B8: .4byte sub_080BF0C8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        FreeAndDestroyMonPicSprite(gTasks[taskId].tMonSpriteId);
+        switch (sPokedexView->screenSwitchState)
+        {
+        case 1:
+        default:
+            gTasks[taskId].func = Task_LoadAreaScreen;
+            break;
+        case 2:
+            gTasks[taskId].func = Task_LoadCryScreen;
+            break;
+        case 3:
+            gTasks[taskId].func = Task_LoadSizeScreen;
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BE8BC(void)
+static void Task_LoadInfoScreenWaitForFade(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _080BE8E8\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BE8E2\n\t"
-        "	ldr r0, _080BE8EC\n\t"
-        "	lsls r4, r2, #2\n\t"
-        "	adds r4, r4, r2\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrh r0, [r4, #0x10]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r0, _080BE8F0\n\t"
-        "	str r0, [r4]\n\t"
-        "_080BE8E2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE8E8: .4byte gPaletteFade\n\t"
-        "_080BE8EC: .4byte gTasks\n\t"
-        "_080BE8F0: .4byte sub_080BE1C8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        FreeAndDestroyMonPicSprite(gTasks[taskId].tMonSpriteId);
+        gTasks[taskId].func = Task_LoadInfoScreen;
+    }
 }
 
-__attribute__((naked)) void sub_080BE8F4(void)
+static void Task_ExitInfoScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080BE928\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BE920\n\t"
-        "	ldr r0, _080BE92C\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #0x10]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	bl sub_080BE634\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080BE920:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE928: .4byte gPaletteFade\n\t"
-        "_080BE92C: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        FreeAndDestroyMonPicSprite(gTasks[taskId].tMonSpriteId);
+        FreeInfoScreenWindowAndBgBuffers();
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void sub_080BE930(void)
+static void Task_LoadAreaScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r2, _080BE98C\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r7, r2, r0\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080BE9A4\n\t"
-        "	cmp r0, #1\n\t"
-        "	ble _080BE94C\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080BE9E0\n\t"
-        "_080BE94C:\n\t"
-        "	ldr r0, _080BE990\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BEA1A\n\t"
-        "	ldr r4, _080BE994\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080BE998\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #5\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080BE99C\n\t"
-        "	ldr r0, [r2, #0xc]\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	bl sub_080BFF08\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _080BE9A0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r5, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r7]\n\t"
-        "	b _080BEA1A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE98C: .4byte gMain\n\t"
-        "_080BE990: .4byte gPaletteFade\n\t"
-        "_080BE994: .4byte sPokedexView\n\t"
-        "_080BE998: .4byte 0x0000064A\n\t"
-        "_080BE99C: .4byte gPokedexVBlankCB\n\t"
-        "_080BE9A0: .4byte 0x0000064D\n\t"
-        "_080BE9A4:\n\t"
-        "	movs r0, #0xd\n\t"
-        "	bl sub_080BF5B0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0xd\n\t"
-        "	bl sub_080BF638\n\t"
-        "	ldr r0, _080BE9D8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BE9DC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1f\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	bl LoadPokedexBgPalette\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	movs r0, #0xa\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r7]\n\t"
-        "	b _080BEA1A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BE9D8: .4byte sPokedexView\n\t"
-        "_080BE9DC: .4byte 0x0000064C\n\t"
-        "_080BE9E0:\n\t"
-        "	ldr r0, _080BEA20\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl NationalPokedexNumToSpecies\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldr r5, _080BEA24\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r4, _080BEA28\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	bl ShowPokedexAreaScreen\n\t"
-        "	ldr r0, _080BEA2C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	strb r1, [r7]\n\t"
-        "	ldr r1, _080BEA30\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BEA34\n\t"
-        "	str r1, [r0]\n\t"
-        "_080BEA1A:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BEA20: .4byte sPokedexListItem\n\t"
-        "_080BEA24: .4byte sPokedexView\n\t"
-        "_080BEA28: .4byte 0x0000064E\n\t"
-        "_080BEA2C: .4byte gPokedexVBlankCB\n\t"
-        "_080BEA30: .4byte gTasks\n\t"
-        "_080BEA34: .4byte sub_080BEA38 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (gMain.state)
+    {
+    case 0:
+    default:
+        if (!gPaletteFade.active)
+        {
+            sPokedexView->currentPage = PAGE_AREA;
+            gPokedexVBlankCB = gMain.vblankCallback;
+            SetVBlankCallback(NULL);
+            ResetOtherVideoRegisters(DISPCNT_BG1_ON);
+            sPokedexView->selectedScreen = AREA_SCREEN;
+            gMain.state = 1;
+        }
+        break;
+    case 1:
+        LoadScreenSelectBarSubmenu(0xD);
+        HighlightSubmenuScreenSelectBarItem(0, 0xD);
+        LoadPokedexBgPalette(sPokedexView->isSearchResults);
+        SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(0) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(13) | BGCNT_16COLOR | BGCNT_TXT256x256);
+        gMain.state++;
+        break;
+    case 2:
+        ShowPokedexAreaScreen(NationalPokedexNumToSpecies(sPokedexListItem->dexNum), &sPokedexView->screenSwitchState);
+        SetVBlankCallback(gPokedexVBlankCB);
+        sPokedexView->screenSwitchState = 0;
+        gMain.state = 0;
+        gTasks[taskId].func = Task_WaitForAreaScreenInput;
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080BEA38(void)
+static void Task_WaitForAreaScreenInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _080BEA60\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BEA64\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BEA5A\n\t"
-        "	ldr r0, _080BEA68\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080BEA6C\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BEA5A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BEA60: .4byte sPokedexView\n\t"
-        "_080BEA64: .4byte 0x0000064E\n\t"
-        "_080BEA68: .4byte gTasks\n\t"
-        "_080BEA6C: .4byte sub_080BEA70 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+// See Task_HandlePokedexAreaScreenInput() in pokedex_area_screen.c
+    if (sPokedexView->screenSwitchState != 0)
+        gTasks[taskId].func = Task_SwitchScreensFromAreaScreen;
 }
 
-__attribute__((naked)) void sub_080BEA70(void)
+static void Task_SwitchScreensFromAreaScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _080BEAA4\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BEAC6\n\t"
-        "	ldr r0, _080BEAA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BEAAC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080BEA94\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080BEAB8\n\t"
-        "_080BEA94:\n\t"
-        "	ldr r0, _080BEAB0\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080BEAB4\n\t"
-        "	b _080BEAC4\n\t"
-        "	.align 2, 0\n\t"
-        "_080BEAA4: .4byte gPaletteFade\n\t"
-        "_080BEAA8: .4byte sPokedexView\n\t"
-        "_080BEAAC: .4byte 0x0000064E\n\t"
-        "_080BEAB0: .4byte gTasks\n\t"
-        "_080BEAB4: .4byte sub_080BE1C8 + 1\n\t"
-        "_080BEAB8:\n\t"
-        "	ldr r0, _080BEACC\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080BEAD0\n\t"
-        "_080BEAC4:\n\t"
-        "	str r0, [r1]\n\t"
-        "_080BEAC6:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BEACC: .4byte gTasks\n\t"
-        "_080BEAD0: .4byte sub_080BEAD4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        switch (sPokedexView->screenSwitchState)
+        {
+        case 1:
+        default:
+            gTasks[taskId].func = Task_LoadInfoScreen;
+            break;
+        case 2:
+            gTasks[taskId].func = Task_LoadCryScreen;
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BEAD4(void)
+__attribute__((naked)) static void Task_LoadCryScreen(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -9528,7 +4104,7 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "	bl SetVBlankCallback\n\t"
         "	movs r0, #0x80\n\t"
         "	lsls r0, r0, #2\n\t"
-        "	bl sub_080BFF08\n\t"
+        "	bl ResetOtherVideoRegisters\n\t"
         "	ldr r0, [r5]\n\t"
         "	ldr r1, _080BEB90\n\t"
         "	adds r0, r0, r1\n\t"
@@ -9581,10 +4157,10 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "_080BEBE0: .4byte gMain\n\t"
         "_080BEBE4:\n\t"
         "	movs r0, #0xd\n\t"
-        "	bl sub_080BF5B0\n\t"
+        "	bl LoadScreenSelectBarSubmenu\n\t"
         "	movs r0, #1\n\t"
         "	movs r1, #0xd\n\t"
-        "	bl sub_080BF638\n\t"
+        "	bl HighlightSubmenuScreenSelectBarItem\n\t"
         "	ldr r0, _080BEC08\n\t"
         "	ldr r0, [r0]\n\t"
         "	ldr r4, _080BEC0C\n\t"
@@ -9613,7 +4189,7 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "	movs r0, #0\n\t"
         "	movs r2, #0xb\n\t"
         "	movs r3, #4\n\t"
-        "	bl sub_080C00A0\n\t"
+        "	bl PrintCryScreenSpeciesName\n\t"
         "	adds r1, r0, #0\n\t"
         "	lsls r1, r1, #0x18\n\t"
         "	ldr r0, _080BEC60\n\t"
@@ -9622,11 +4198,11 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "	adds r1, r1, r3\n\t"
         "	lsrs r1, r1, #0x18\n\t"
         "	movs r2, #4\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BEC64\n\t"
         "	movs r1, #0xb\n\t"
         "	movs r2, #6\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r1, _080BEC68\n\t"
         "	movs r4, #0x87\n\t"
         "	lsls r4, r4, #3\n\t"
@@ -9861,311 +4437,101 @@ __attribute__((naked)) void sub_080BEAD4(void)
         "_080BEE58: .4byte sPokedexView\n\t"
         "_080BEE5C: .4byte 0x0000064E\n\t"
         "_080BEE60: .4byte gTasks\n\t"
-        "_080BEE64: .4byte sub_080BEE68 + 1\n\t"
+        "_080BEE64: .4byte Task_HandleCryScreenInput + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080BEE68(void)
+static void Task_HandleCryScreenInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	bl UpdateCryWaveformWindow\n\t"
-        "	bl IsCryPlaying\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BEE88\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_080BF098\n\t"
-        "	b _080BEE8E\n\t"
-        "_080BEE88:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080BF098\n\t"
-        "_080BEE8E:\n\t"
-        "	ldr r1, _080BEEB8\n\t"
-        "	ldrh r2, [r1, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r2\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BEEC0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_080BF098\n\t"
-        "	ldr r0, _080BEEBC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl NationalPokedexNumToSpecies\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl CryScreenPlayButton\n\t"
-        "	b _080BF00E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BEEB8: .4byte gMain\n\t"
-        "_080BEEBC: .4byte sPokedexListItem\n\t"
-        "_080BEEC0:\n\t"
-        "	ldr r0, _080BEF18\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080BEED2\n\t"
-        "	b _080BF00E\n\t"
-        "_080BEED2:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _080BEF30\n\t"
-        "	movs r0, #0x15\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080BEF1C\n\t"
-        "	bl m4aMPlayContinue\n\t"
-        "	ldr r0, _080BEF20\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BEF24\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080BEF28\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BEF2C\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BF00E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BEF18: .4byte gPaletteFade\n\t"
-        "_080BEF1C: .4byte gMPlayInfo_BGM\n\t"
-        "_080BEF20: .4byte sPokedexView\n\t"
-        "_080BEF24: .4byte 0x0000064E\n\t"
-        "_080BEF28: .4byte gTasks\n\t"
-        "_080BEF2C: .4byte sub_080BF02C + 1\n\t"
-        "_080BEF30:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BEF4C\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BEF9C\n\t"
-        "	ldr r0, _080BEF84\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080BEF9C\n\t"
-        "_080BEF4C:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r3, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080BEF88\n\t"
-        "	bl m4aMPlayContinue\n\t"
-        "	ldr r0, _080BEF8C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BEF90\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080BEF94\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BEF98\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #0x6d\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BF00E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BEF84: .4byte gSaveBlock2Ptr\n\t"
-        "_080BEF88: .4byte gMPlayInfo_BGM\n\t"
-        "_080BEF8C: .4byte sPokedexView\n\t"
-        "_080BEF90: .4byte 0x0000064E\n\t"
-        "_080BEF94: .4byte gTasks\n\t"
-        "_080BEF98: .4byte sub_080BF02C + 1\n\t"
-        "_080BEF9C:\n\t"
-        "	ldrh r1, [r5, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BEFBA\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BF00E\n\t"
-        "	ldr r0, _080BEFD0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080BF00E\n\t"
-        "_080BEFBA:\n\t"
-        "	ldr r0, _080BEFD4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BEFD8\n\t"
-        "	movs r0, #0x20\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BF00E\n\t"
-        "	.align 2, 0\n\t"
-        "_080BEFD0: .4byte gSaveBlock2Ptr\n\t"
-        "_080BEFD4: .4byte sPokedexListItem\n\t"
-        "_080BEFD8:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080BF018\n\t"
-        "	bl m4aMPlayContinue\n\t"
-        "	ldr r0, _080BF01C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BF020\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080BF024\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BF028\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #0x6d\n\t"
-        "	bl PlaySE\n\t"
-        "_080BF00E:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF018: .4byte gMPlayInfo_BGM\n\t"
-        "_080BF01C: .4byte sPokedexView\n\t"
-        "_080BF020: .4byte 0x0000064E\n\t"
-        "_080BF024: .4byte gTasks\n\t"
-        "_080BF028: .4byte sub_080BF02C + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    UpdateCryWaveformWindow(2);
+
+    if (IsCryPlaying())
+        LoadPlayArrowPalette(TRUE);
+    else
+        LoadPlayArrowPalette(FALSE);
+
+    if (JOY_NEW(A_BUTTON))
+    {
+        LoadPlayArrowPalette(TRUE);
+        CryScreenPlayButton(NationalPokedexNumToSpecies(sPokedexListItem->dexNum));
+        return;
+    }
+    else if (!gPaletteFade.active)
+    {
+        if (JOY_NEW(B_BUTTON))
+        {
+            BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 0, 0x10, RGB_BLACK);
+            m4aMPlayContinue(&gMPlayInfo_BGM);
+            sPokedexView->screenSwitchState = 1;
+            gTasks[taskId].func = Task_SwitchScreensFromCryScreen;
+            PlaySE(SE_PC_OFF);
+            return;
+        }
+        if (JOY_NEW(DPAD_LEFT)
+         || (JOY_NEW(L_BUTTON) && gSaveBlock2Ptr->optionsButtonMode == OPTIONS_BUTTON_MODE_LR))
+        {
+            BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 0, 0x10, RGB_BLACK);
+            m4aMPlayContinue(&gMPlayInfo_BGM);
+            sPokedexView->screenSwitchState = 2;
+            gTasks[taskId].func = Task_SwitchScreensFromCryScreen;
+            PlaySE(SE_DEX_PAGE);
+            return;
+        }
+        if (JOY_NEW(DPAD_RIGHT)
+         || (JOY_NEW(R_BUTTON) && gSaveBlock2Ptr->optionsButtonMode == OPTIONS_BUTTON_MODE_LR))
+        {
+            if (!sPokedexListItem->owned)
+            {
+                PlaySE(SE_FAILURE);
+            }
+            else
+            {
+                BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 0, 0x10, RGB_BLACK);
+                m4aMPlayContinue(&gMPlayInfo_BGM);
+                sPokedexView->screenSwitchState = 3;
+                gTasks[taskId].func = Task_SwitchScreensFromCryScreen;
+                PlaySE(SE_DEX_PAGE);
+            }
+            return;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BF02C(void)
+static void Task_SwitchScreensFromCryScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080BF06C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BF08C\n\t"
-        "	bl FreeCryScreen\n\t"
-        "	ldr r1, _080BF070\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #0x10]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldr r0, _080BF074\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BF078\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080BF080\n\t"
-        "	cmp r0, #2\n\t"
-        "	ble _080BF068\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _080BF088\n\t"
-        "_080BF068:\n\t"
-        "	ldr r0, _080BF07C\n\t"
-        "	b _080BF08A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF06C: .4byte gPaletteFade\n\t"
-        "_080BF070: .4byte gTasks\n\t"
-        "_080BF074: .4byte sPokedexView\n\t"
-        "_080BF078: .4byte 0x0000064E\n\t"
-        "_080BF07C: .4byte sub_080BE1C8 + 1\n\t"
-        "_080BF080:\n\t"
-        "	ldr r0, _080BF084\n\t"
-        "	b _080BF08A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF084: .4byte sub_080BE930 + 1\n\t"
-        "_080BF088:\n\t"
-        "	ldr r0, _080BF094\n\t"
-        "_080BF08A:\n\t"
-        "	str r0, [r4]\n\t"
-        "_080BF08C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF094: .4byte sub_080BF0C8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        FreeCryScreen();
+        FreeAndDestroyMonPicSprite(gTasks[taskId].tMonSpriteId);
+        switch (sPokedexView->screenSwitchState)
+        {
+        default:
+        case 1:
+            gTasks[taskId].func = Task_LoadInfoScreen;
+            break;
+        case 2:
+            gTasks[taskId].func = Task_LoadAreaScreen;
+            break;
+        case 3:
+            gTasks[taskId].func = Task_LoadSizeScreen;
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BF098(void)
+static void LoadPlayArrowPalette(bool8 cryPlaying)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BF0AC\n\t"
-        "	ldr r1, _080BF0A8\n\t"
-        "	b _080BF0AE\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF0A8: .4byte 0x00000392\n\t"
-        "_080BF0AC:\n\t"
-        "	ldr r1, _080BF0C4\n\t"
-        "_080BF0AE:\n\t"
-        "	mov r0, sp\n\t"
-        "	strh r1, [r0]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x5d\n\t"
-        "	movs r2, #2\n\t"
-        "	bl LoadPalette\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF0C4: .4byte 0x000002AF\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 color;
+
+    if (cryPlaying)
+        color = RGB(18, 28, 0);
+    else
+        color = RGB(15, 21, 0);
+    LoadPalette(&color, BG_PLTT_ID(5) + 13, PLTT_SIZEOF(1));
 }
 
-__attribute__((naked)) void sub_080BF0C8(void)
+__attribute__((naked)) static void Task_LoadSizeScreen(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -10222,7 +4588,7 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "	bl SetVBlankCallback\n\t"
         "	movs r0, #0x80\n\t"
         "	lsls r0, r0, #2\n\t"
-        "	bl sub_080BFF08\n\t"
+        "	bl ResetOtherVideoRegisters\n\t"
         "	ldr r0, [r4]\n\t"
         "	ldr r2, _080BF170\n\t"
         "	adds r0, r0, r2\n\t"
@@ -10265,10 +4631,10 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "_080BF1A8: .4byte gPokedexSizeScreen_Tilemap\n\t"
         "_080BF1AC:\n\t"
         "	movs r0, #0xd\n\t"
-        "	bl sub_080BF5B0\n\t"
+        "	bl LoadScreenSelectBarSubmenu\n\t"
         "	movs r0, #2\n\t"
         "	movs r1, #0xd\n\t"
-        "	bl sub_080BF638\n\t"
+        "	bl HighlightSubmenuScreenSelectBarItem\n\t"
         "	ldr r0, _080BF1D0\n\t"
         "	ldr r0, [r0]\n\t"
         "	ldr r1, _080BF1D4\n\t"
@@ -10288,20 +4654,20 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "	movs r0, #0\n\t"
         "	movs r2, #4\n\t"
         "	movs r3, #0xf\n\t"
-        "	bl sub_080C00A0\n\t"
+        "	bl PrintCryScreenSpeciesName\n\t"
         "	ldr r0, _080BF218\n\t"
         "	movs r1, #9\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BF21C\n\t"
         "	ldr r0, [r0]\n\t"
         "	movs r1, #0xb\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BF220\n\t"
         "	movs r1, #0x10\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r1, _080BF224\n\t"
         "	movs r0, #0x87\n\t"
         "	lsls r0, r0, #3\n\t"
@@ -10326,7 +4692,7 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "	movs r1, #0x98\n\t"
         "	movs r2, #0x38\n\t"
         "	movs r3, #0\n\t"
-        "	bl sub_080C0450\n\t"
+        "	bl CreateSizeScreenTrainerPic\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r6, r0, #0x18\n\t"
         "	ldr r0, _080BF2D0\n\t"
@@ -10571,375 +4937,144 @@ __attribute__((naked)) void sub_080BF0C8(void)
         "_080BF45C: .4byte sPokedexView\n\t"
         "_080BF460: .4byte 0x0000064E\n\t"
         "_080BF464: .4byte gTasks\n\t"
-        "_080BF468: .4byte sub_080BF46C + 1\n\t"
+        "_080BF468: .4byte Task_HandleSizeScreenInput + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080BF46C(void)
+static void Task_HandleSizeScreenInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	ldr r0, _080BF4B8\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080BF4CC\n\t"
-        "	movs r0, #0x15\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080BF4BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BF4C0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080BF4C4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BF4C8\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080BF518\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF4B8: .4byte gMain\n\t"
-        "_080BF4BC: .4byte sPokedexView\n\t"
-        "_080BF4C0: .4byte 0x0000064E\n\t"
-        "_080BF4C4: .4byte gTasks\n\t"
-        "_080BF4C8: .4byte sub_080BF534 + 1\n\t"
-        "_080BF4CC:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BF4E8\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BF518\n\t"
-        "	ldr r0, _080BF520\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _080BF518\n\t"
-        "_080BF4E8:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _080BF524\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BF528\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, _080BF52C\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080BF530\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #0x6d\n\t"
-        "	bl PlaySE\n\t"
-        "_080BF518:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF520: .4byte gSaveBlock2Ptr\n\t"
-        "_080BF524: .4byte sPokedexView\n\t"
-        "_080BF528: .4byte 0x0000064E\n\t"
-        "_080BF52C: .4byte gTasks\n\t"
-        "_080BF530: .4byte sub_080BF534 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(B_BUTTON))
+    {
+        BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 0, 0x10, RGB_BLACK);
+        sPokedexView->screenSwitchState = 1;
+        gTasks[taskId].func = Task_SwitchScreensFromSizeScreen;
+        PlaySE(SE_PC_OFF);
+    }
+    else if (JOY_NEW(DPAD_LEFT)
+     || (JOY_NEW(L_BUTTON) && gSaveBlock2Ptr->optionsButtonMode == OPTIONS_BUTTON_MODE_LR))
+    {
+        BeginNormalPaletteFade(PALETTES_ALL & ~(0x14), 0, 0, 0x10, RGB_BLACK);
+        sPokedexView->screenSwitchState = 2;
+        gTasks[taskId].func = Task_SwitchScreensFromSizeScreen;
+        PlaySE(SE_DEX_PAGE);
+    }
 }
 
-__attribute__((naked)) void sub_080BF534(void)
+static void Task_SwitchScreensFromSizeScreen(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _080BF574\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BF58C\n\t"
-        "	ldr r1, _080BF578\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrh r0, [r4, #0x10]\n\t"
-        "	bl FreeAndDestroyMonPicSprite\n\t"
-        "	ldrh r0, [r4, #0x12]\n\t"
-        "	bl FreeAndDestroyTrainerPicSprite\n\t"
-        "	ldr r0, _080BF57C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080BF580\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080BF56E\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _080BF588\n\t"
-        "_080BF56E:\n\t"
-        "	ldr r0, _080BF584\n\t"
-        "	b _080BF58A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF574: .4byte gPaletteFade\n\t"
-        "_080BF578: .4byte gTasks\n\t"
-        "_080BF57C: .4byte sPokedexView\n\t"
-        "_080BF580: .4byte 0x0000064E\n\t"
-        "_080BF584: .4byte sub_080BE1C8 + 1\n\t"
-        "_080BF588:\n\t"
-        "	ldr r0, _080BF594\n\t"
-        "_080BF58A:\n\t"
-        "	str r0, [r4]\n\t"
-        "_080BF58C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF594: .4byte sub_080BEAD4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        FreeAndDestroyMonPicSprite(gTasks[taskId].tMonSpriteId);
+        FreeAndDestroyTrainerPicSprite(gTasks[taskId].tTrainerSpriteId);
+        switch (sPokedexView->screenSwitchState)
+        {
+        default:
+        case 1:
+            gTasks[taskId].func = Task_LoadInfoScreen;
+            break;
+        case 2:
+            gTasks[taskId].func = Task_LoadCryScreen;
+            break;
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080BF598(void)
+#undef tScrolling
+#undef tMonSpriteDone
+#undef tBgLoaded
+#undef tSkipCry
+#undef tMonSpriteId
+#undef tTrainerSpriteId
+
+static void LoadScreenSelectBarMain(u16 unused)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _080BF5AC\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF5AC: .4byte gPokedexScreenSelectBarMain_Tilemap\n\t"
-        ".syntax divided\n\t"
-    );
+    CopyToBgTilemapBuffer(1, gPokedexScreenSelectBarMain_Tilemap, 0, 0);
 }
 
-__attribute__((naked)) void sub_080BF5B0(void)
+static void LoadScreenSelectBarSubmenu(u16 unused)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _080BF5C4\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF5C4: .4byte gPokedexScreenSelectBarSubmenu_Tilemap\n\t"
-        ".syntax divided\n\t"
-    );
+    CopyToBgTilemapBuffer(1, gPokedexScreenSelectBarSubmenu_Tilemap, 0, 0);
 }
 
-__attribute__((naked)) void sub_080BF5C8(void)
+static void HighlightScreenSelectBarItem(u8 selectedScreen, u16 unused)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_080BF5DE:\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #7\n\t"
-        "	cmp r1, r8\n\t"
-        "	bne _080BF5F4\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "_080BF5F4:\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r6, r1, #1\n\t"
-        "	ldr r4, _080BF634\n\t"
-        "_080BF5FA:\n\t"
-        "	adds r1, r5, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ands r0, r4\n\t"
-        "	orrs r0, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r1, #0x40\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ands r0, r4\n\t"
-        "	orrs r0, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #6\n\t"
-        "	bls _080BF5FA\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #3\n\t"
-        "	bls _080BF5DE\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF634: .4byte 0x00000FFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j;
+    u16 *ptr = GetBgTilemapBuffer(1);
+
+    for (i = 0; i < SCREEN_COUNT; i++)
+    {
+        u8 row = (i * 7) + 1;
+        u16 newPalette;
+
+        do
+        {
+            newPalette = 0x4000;
+            if (i == selectedScreen)
+                newPalette = 0x2000;
+        } while (0);
+
+        for (j = 0; j < 7; j++)
+        {
+            ptr[row + j] = (ptr[row + j] % 0x1000) | newPalette;
+            ptr[row + j + 0x20] = (ptr[row + j + 0x20] % 0x1000) | newPalette;
+        }
+    }
+    CopyBgTilemapBufferToVram(1);
 }
 
-__attribute__((naked)) void sub_080BF638(void)
+static void HighlightSubmenuScreenSelectBarItem(u8 a, u16 b)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_080BF64E:\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r1, r8\n\t"
-        "	beq _080BF660\n\t"
-        "	cmp r1, #3\n\t"
-        "	bne _080BF666\n\t"
-        "_080BF660:\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	b _080BF66A\n\t"
-        "_080BF666:\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #7\n\t"
-        "_080BF66A:\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r5, r1, #1\n\t"
-        "	ldr r4, _080BF6AC\n\t"
-        "_080BF670:\n\t"
-        "	adds r1, r6, r2\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ands r0, r4\n\t"
-        "	orrs r0, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r1, #0x40\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ands r0, r4\n\t"
-        "	orrs r0, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #6\n\t"
-        "	bls _080BF670\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #3\n\t"
-        "	bls _080BF64E\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF6AC: .4byte 0x00000FFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+    u8 j;
+    u16 *ptr = GetBgTilemapBuffer(1);
+
+    for (i = 0; i < 4; i++)
+    {
+        u8 row = i * 7 + 1;
+        u32 newPalette;
+
+        do
+        {
+            if (i == a || i == 3)
+                newPalette = 0x2000;
+            else
+                newPalette = 0x4000;
+        } while (0);
+
+        for (j = 0; j < 7; j++)
+        {
+            ptr[row + j] = (ptr[row + j] % 0x1000) | newPalette;
+            ptr[row + j + 0x20] = (ptr[row + j + 0x20] % 0x1000) | newPalette;
+        }
+    }
+    CopyBgTilemapBufferToVram(1);
 }
 
-__attribute__((naked)) u8 DisplayCaughtMonDexPage(u16 dexNum, u32 otId, u32 personality)
+#define tState         data[0]
+#define tDexNum        data[1]
+#define tPalTimer      data[2]
+#define tMonSpriteId   data[3]
+#define tOtIdLo        data[12]
+#define tOtIdHi        data[13]
+#define tPersonalityLo data[14]
+#define tPersonalityHi data[15]
+
+u8 DisplayCaughtMonDexPage(u16 dexNum, u32 otId, u32 personality)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	ldr r0, _080BF6EC\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080BF6F0\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r1, #8]\n\t"
-        "	strh r4, [r1, #0xa]\n\t"
-        "	strh r5, [r1, #0x20]\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	strh r5, [r1, #0x22]\n\t"
-        "	strh r6, [r1, #0x24]\n\t"
-        "	lsrs r6, r6, #0x10\n\t"
-        "	strh r6, [r1, #0x26]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080BF6EC: .4byte sub_080BF6F4 + 1\n\t"
-        "_080BF6F0: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 taskId = CreateTask(Task_DisplayCaughtMonDexPage, 0);
+
+    gTasks[taskId].tState = 0;
+    gTasks[taskId].tDexNum = dexNum;
+    gTasks[taskId].tOtIdLo = otId;
+    gTasks[taskId].tOtIdHi = otId >> 16;
+    gTasks[taskId].tPersonalityLo = personality;
+    gTasks[taskId].tPersonalityHi = personality >> 16;
+    return taskId;
 }
 
-__attribute__((naked)) void sub_080BF6F4(void)
+__attribute__((naked)) static void Task_DisplayCaughtMonDexPage(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -10991,7 +5126,7 @@ __attribute__((naked)) void sub_080BF6F4(void)
         "	bl SetVBlankCallback\n\t"
         "	movs r0, #0x80\n\t"
         "	lsls r0, r0, #1\n\t"
-        "	bl sub_080BFF08\n\t"
+        "	bl ResetOtherVideoRegisters\n\t"
         "	movs r0, #0\n\t"
         "	bl ResetBgsAndClearDma3BusyFlags\n\t"
         "	ldr r1, _080BF7BC\n\t"
@@ -11056,7 +5191,7 @@ __attribute__((naked)) void sub_080BF6F4(void)
         "	adds r4, r4, r0\n\t"
         "	ldrh r1, [r4, #0xa]\n\t"
         "	movs r0, #1\n\t"
-        "	bl sub_080C0288\n\t"
+        "	bl DrawFootprint\n\t"
         "	movs r0, #1\n\t"
         "	movs r1, #2\n\t"
         "	bl CopyWindowToVram\n\t"
@@ -11081,7 +5216,7 @@ __attribute__((naked)) void sub_080BF6F4(void)
         "	ldr r0, _080BF868\n\t"
         "	movs r1, #3\n\t"
         "	movs r2, #0\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	bl IsNationalPokedexEnabled\n\t"
         "	cmp r0, #0\n\t"
         "	bne _080BF86C\n\t"
@@ -11093,7 +5228,7 @@ __attribute__((naked)) void sub_080BF6F4(void)
         "	movs r0, #0\n\t"
         "	movs r2, #0xd\n\t"
         "	movs r3, #3\n\t"
-        "	bl sub_080C0020\n\t"
+        "	bl UnusedPrintNum\n\t"
         "	b _080BF878\n\t"
         "	.align 2, 0\n\t"
         "_080BF868: .4byte gText_PokedexRegistration\n\t"
@@ -11102,25 +5237,25 @@ __attribute__((naked)) void sub_080BF6F4(void)
         "	adds r1, r5, #0\n\t"
         "	movs r2, #0xd\n\t"
         "	movs r3, #3\n\t"
-        "	bl sub_080C0020\n\t"
+        "	bl UnusedPrintNum\n\t"
         "_080BF878:\n\t"
         "	movs r0, #0\n\t"
         "	adds r1, r5, #0\n\t"
         "	movs r2, #0x11\n\t"
         "	movs r3, #3\n\t"
-        "	bl sub_080C00A0\n\t"
+        "	bl PrintCryScreenSpeciesName\n\t"
         "	ldr r0, _080BF8F4\n\t"
         "	movs r1, #0xd\n\t"
         "	movs r2, #5\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BF8F8\n\t"
         "	movs r1, #0x10\n\t"
         "	movs r2, #7\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	ldr r0, _080BF8FC\n\t"
         "	movs r1, #0x10\n\t"
         "	movs r2, #9\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	lsls r4, r5, #3\n\t"
         "	subs r4, r4, r5\n\t"
         "	lsls r4, r4, #2\n\t"
@@ -11130,23 +5265,23 @@ __attribute__((naked)) void sub_080BF6F4(void)
         "	adds r1, r5, #0\n\t"
         "	movs r2, #0xd\n\t"
         "	movs r3, #5\n\t"
-        "	bl sub_080C0150\n\t"
+        "	bl UnusedPrintMonName\n\t"
         "	ldrh r1, [r5, #6]\n\t"
         "	movs r0, #0\n\t"
         "	movs r2, #0x10\n\t"
         "	movs r3, #7\n\t"
-        "	bl sub_080C01C8\n\t"
+        "	bl PrintDecimalNum\n\t"
         "	ldrh r1, [r5, #8]\n\t"
         "	movs r0, #0\n\t"
         "	movs r2, #0x10\n\t"
         "	movs r3, #9\n\t"
-        "	bl sub_080C01C8\n\t"
+        "	bl PrintDecimalNum\n\t"
         "	adds r6, #0xc\n\t"
         "	adds r4, r4, r6\n\t"
         "	ldr r0, [r4]\n\t"
         "	movs r1, #3\n\t"
         "	movs r2, #0xd\n\t"
-        "	bl sub_080BE07C\n\t"
+        "	bl PrintInfoScreenText\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #3\n\t"
         "	bl CopyWindowToVram\n\t"
@@ -11262,673 +5397,236 @@ __attribute__((naked)) void sub_080BF6F4(void)
         "	.align 2, 0\n\t"
         "_080BF9D8: .4byte gPaletteFade\n\t"
         "_080BF9DC: .4byte gTasks\n\t"
-        "_080BF9E0: .4byte sub_080BF9E4 + 1\n\t"
+        "_080BF9E0: .4byte Task_HandleCaughtMonPageInput + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080BF9E4(void)
+static void Task_HandleCaughtMonPageInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080BFA2C\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BFA44\n\t"
-        "	ldr r0, _080BFA30\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r3, _080BFA34\n\t"
-        "	ldr r0, _080BFA38\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xe\n\t"
-        "	ldrsh r2, [r1, r0]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r3, #0x1c\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r2, _080BFA3C\n\t"
-        "	str r2, [r0]\n\t"
-        "	ldr r0, _080BFA40\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _080BFA7A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFA2C: .4byte gMain\n\t"
-        "_080BFA30: .4byte 0x0000FFFF\n\t"
-        "_080BFA34: .4byte gSprites\n\t"
-        "_080BFA38: .4byte gTasks\n\t"
-        "_080BFA3C: .4byte sub_080BFB28 + 1\n\t"
-        "_080BFA40: .4byte blockset_load_palette_to_gpu + 1\n\t"
-        "_080BFA44:\n\t"
-        "	ldr r1, _080BFA68\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #0xc]\n\t"
-        "	adds r1, #1\n\t"
-        "	strh r1, [r0, #0xc]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r1, r0\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080BFA70\n\t"
-        "	ldr r0, _080BFA6C\n\t"
-        "	movs r1, #0x31\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl LoadPalette\n\t"
-        "	b _080BFA7A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFA68: .4byte gTasks\n\t"
-        "_080BFA6C: .4byte gPokedexBgHoenn_Pal + 2\n\t"
-        "_080BFA70:\n\t"
-        "	ldr r0, _080BFA84\n\t"
-        "	movs r1, #0x31\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl LoadPalette\n\t"
-        "_080BFA7A:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFA84: .4byte gPokedexBgHoenn_Pal + 0x62\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        BeginNormalPaletteFade(PALETTES_BG, 0, 0, 16, RGB_BLACK);
+        gSprites[gTasks[taskId].tMonSpriteId].callback = SpriteCB_SlideCaughtMonToCenter;
+        gTasks[taskId].func = Task_ExitCaughtMonPage;
+    }
+    // Flicker caught screen color
+    else if (++gTasks[taskId].tPalTimer & 16)
+    {
+        LoadPalette(gPokedexBgHoenn_Pal + 1, BG_PLTT_ID(3) + 1, PLTT_SIZEOF(7));
+    }
+    else
+    {
+        LoadPalette(gPokedexBgHoenn_Pal + 49, BG_PLTT_ID(3) + 1, PLTT_SIZEOF(7));
+    }
 }
 
-__attribute__((naked)) void blockset_load_palette_to_gpu(void)
+static void Task_ExitCaughtMonPage(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r0, _080BFB1C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BFB16\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	movs r0, #2\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BFAB6\n\t"
-        "	bl Free\n\t"
-        "_080BFAB6:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BFAC4\n\t"
-        "	bl Free\n\t"
-        "_080BFAC4:\n\t"
-        "	ldr r0, _080BFB20\n\t"
-        "	lsls r4, r6, #2\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrh r0, [r4, #0xa]\n\t"
-        "	bl NationalPokedexNumToSpecies\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	ldrh r1, [r4, #0x22]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	ldrh r2, [r4, #0x20]\n\t"
-        "	orrs r1, r2\n\t"
-        "	ldrh r2, [r4, #0x26]\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	ldrh r3, [r4, #0x24]\n\t"
-        "	orrs r2, r3\n\t"
-        "	ldr r5, _080BFB24\n\t"
-        "	movs r3, #0xe\n\t"
-        "	ldrsh r4, [r4, r3]\n\t"
-        "	lsls r3, r4, #4\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r3, r3, r5\n\t"
-        "	ldrb r4, [r3, #5]\n\t"
-        "	lsrs r4, r4, #4\n\t"
-        "	bl GetMonSpritePalFromSpeciesAndPersonality\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	orrs r4, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadCompressedPalette\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080BFB16:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFB1C: .4byte gPaletteFade\n\t"
-        "_080BFB20: .4byte gTasks\n\t"
-        "_080BFB24: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        u16 species;
+        u32 otId;
+        u32 personality;
+        u8 paletteNum;
+        const u32 *lzPaletteData;
+        void *buffer;
+
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);
+        FreeAllWindowBuffers();
+        buffer = GetBgTilemapBuffer(2);
+        if (buffer)
+            Free(buffer);
+        buffer = GetBgTilemapBuffer(3);
+        if (buffer)
+            Free(buffer);
+
+        species = NationalPokedexNumToSpecies(gTasks[taskId].tDexNum);
+        otId = ((u16)gTasks[taskId].tOtIdHi << 16) | (u16)gTasks[taskId].tOtIdLo;
+        personality = ((u16)gTasks[taskId].tPersonalityHi << 16) | (u16)gTasks[taskId].tPersonalityLo;
+        paletteNum = gSprites[gTasks[taskId].tMonSpriteId].oam.paletteNum;
+        lzPaletteData = GetMonSpritePalFromSpeciesAndPersonality(species, otId, personality);
+        LoadCompressedPalette(lzPaletteData, OBJ_PLTT_ID(paletteNum), PLTT_SIZE_4BPP);
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void sub_080BFB28(void)
+static void SpriteCB_SlideCaughtMonToCenter(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldrh r2, [r1, #0x20]\n\t"
-        "	movs r3, #0x20\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #0x77\n\t"
-        "	bgt _080BFB3A\n\t"
-        "	adds r0, r2, #2\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "_080BFB3A:\n\t"
-        "	ldrh r2, [r1, #0x20]\n\t"
-        "	movs r3, #0x20\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #0x78\n\t"
-        "	ble _080BFB48\n\t"
-        "	subs r0, r2, #2\n\t"
-        "	strh r0, [r1, #0x20]\n\t"
-        "_080BFB48:\n\t"
-        "	ldrh r2, [r1, #0x22]\n\t"
-        "	movs r3, #0x22\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #0x4f\n\t"
-        "	bgt _080BFB56\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "_080BFB56:\n\t"
-        "	ldrh r2, [r1, #0x22]\n\t"
-        "	movs r3, #0x22\n\t"
-        "	ldrsh r0, [r1, r3]\n\t"
-        "	cmp r0, #0x50\n\t"
-        "	ble _080BFB64\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strh r0, [r1, #0x22]\n\t"
-        "_080BFB64:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->x < DISPLAY_WIDTH / 2)
+        sprite->x += 2;
+    if (sprite->x > DISPLAY_WIDTH / 2)
+        sprite->x -= 2;
+
+    if (sprite->y < DISPLAY_HEIGHT / 2)
+        sprite->y += 1;
+    if (sprite->y > DISPLAY_HEIGHT / 2)
+        sprite->y -= 1;
 }
 
-__attribute__((naked)) void sub_080BFB68(void)
+#undef tState
+#undef tDexNum
+#undef tPalTimer
+#undef tMonSpriteId
+#undef tOtIdLo
+#undef tOtIdHi
+#undef tPersonalityLo
+#undef tPersonalityHi
+
+const u8 *GetPokedexCategoryName(u16 dexNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080BFB7C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFB7C: .4byte gPokedexEntries\n\t"
-        ".syntax divided\n\t"
-    );
+    return gPokedexEntries[dexNum].categoryName;
 }
 
-__attribute__((naked)) u16 GetPokedexHeightWeight(u16 dexNum, u8 data)
+u16 GetPokedexHeightWeight(u16 dexNum, u8 data)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _080BFB96\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _080BFBA8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _080BFBB4\n\t"
-        "_080BFB96:\n\t"
-        "	ldr r0, _080BFBA4\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #6]\n\t"
-        "	b _080BFBB4\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFBA4: .4byte gPokedexEntries\n\t"
-        "_080BFBA8:\n\t"
-        "	ldr r0, _080BFBB8\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	subs r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "_080BFBB4:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFBB8: .4byte gPokedexEntries\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (data)
+    {
+    case 0:  // height
+        return gPokedexEntries[dexNum].height;
+    case 1:  // weight
+        return gPokedexEntries[dexNum].weight;
+    default:
+        return 1;
+    }
 }
 
-__attribute__((naked)) s8 GetSetPokedexFlag(u16 nationalDexNo, u8 caseID)
+s8 GetSetPokedexFlag(u16 nationalDexNo, u8 caseID)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r2, r1, #0x18\n\t"
-        "	adds r3, r2, #0\n\t"
-        "	ldr r1, _080BFBF0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x13\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	movs r0, #7\n\t"
-        "	ands r1, r0\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	lsls r0, r1\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r2, #1\n\t"
-        "	beq _080BFC54\n\t"
-        "	cmp r2, #1\n\t"
-        "	bgt _080BFBF4\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080BFC02\n\t"
-        "	b _080BFD40\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFBF0: .4byte 0xFFFF0000\n\t"
-        "_080BFBF4:\n\t"
-        "	cmp r3, #2\n\t"
-        "	bne _080BFBFA\n\t"
-        "	b _080BFCF4\n\t"
-        "_080BFBFA:\n\t"
-        "	cmp r3, #3\n\t"
-        "	bne _080BFC00\n\t"
-        "	b _080BFD30\n\t"
-        "_080BFC00:\n\t"
-        "	b _080BFD40\n\t"
-        "_080BFC02:\n\t"
-        "	ldr r1, _080BFC44\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ands r2, r5\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080BFC16\n\t"
-        "	b _080BFD40\n\t"
-        "_080BFC16:\n\t"
-        "	ldr r0, _080BFC48\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	ldr r6, _080BFC4C\n\t"
-        "	adds r1, r3, r6\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ands r1, r5\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	cmp r2, r1\n\t"
-        "	bne _080BFC38\n\t"
-        "	ldr r1, _080BFC50\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _080BFC96\n\t"
-        "_080BFC38:\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r1, #0x5c\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mvns r3, r5\n\t"
-        "	b _080BFCC2\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFC44: .4byte gSaveBlock2Ptr\n\t"
-        "_080BFC48: .4byte gSaveBlock1Ptr\n\t"
-        "_080BFC4C: .4byte 0x00000988\n\t"
-        "_080BFC50: .4byte 0x00003B24\n\t"
-        "_080BFC54:\n\t"
-        "	ldr r1, _080BFC9C\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x28\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ands r2, r5\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080BFD40\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ands r0, r5\n\t"
-        "	ldr r6, _080BFCA0\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080BFCAC\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r3, _080BFCA4\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080BFCAC\n\t"
-        "	ldr r3, _080BFCA8\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r2, r0\n\t"
-        "	bne _080BFCAC\n\t"
-        "_080BFC96:\n\t"
-        "	movs r6, #1\n\t"
-        "	b _080BFD40\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFC9C: .4byte gSaveBlock2Ptr\n\t"
-        "_080BFCA0: .4byte gSaveBlock1Ptr\n\t"
-        "_080BFCA4: .4byte 0x00000988\n\t"
-        "_080BFCA8: .4byte 0x00003B24\n\t"
-        "_080BFCAC:\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r1, #0x28\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mvns r3, r5\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r1, #0x5c\n\t"
-        "	adds r1, r1, r4\n\t"
-        "_080BFCC2:\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r0, _080BFCEC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _080BFCF0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ands r3, r1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	movs r6, #0\n\t"
-        "	b _080BFD40\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFCEC: .4byte 0x00000988\n\t"
-        "_080BFCF0: .4byte 0x00003B24\n\t"
-        "_080BFCF4:\n\t"
-        "	ldr r0, _080BFD20\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x5c\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r3, _080BFD24\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r0, _080BFD28\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r3, _080BFD2C\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	b _080BFD36\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFD20: .4byte gSaveBlock2Ptr\n\t"
-        "_080BFD24: .4byte gSaveBlock1Ptr\n\t"
-        "_080BFD28: .4byte 0x00000988\n\t"
-        "_080BFD2C: .4byte 0x00003B24\n\t"
-        "_080BFD30:\n\t"
-        "	ldr r0, _080BFD48\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x28\n\t"
-        "_080BFD36:\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080BFD40:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFD48: .4byte gSaveBlock2Ptr\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 index;
+    u8 bit;
+    u8 mask;
+    s8 retVal;
+
+    nationalDexNo--;
+    index = nationalDexNo / 8;
+    bit = nationalDexNo % 8;
+    mask = 1 << bit;
+    retVal = 0;
+    switch (caseID)
+    {
+    case FLAG_GET_SEEN:
+        if (gSaveBlock2Ptr->pokedex.seen[index] & mask)
+        {
+            if ((gSaveBlock2Ptr->pokedex.seen[index] & mask) == (gSaveBlock1Ptr->seen1[index] & mask)
+             && (gSaveBlock2Ptr->pokedex.seen[index] & mask) == (gSaveBlock1Ptr->seen2[index] & mask))
+                retVal = 1;
+            else
+            {
+                gSaveBlock2Ptr->pokedex.seen[index] &= ~mask;
+                gSaveBlock1Ptr->seen1[index] &= ~mask;
+                gSaveBlock1Ptr->seen2[index] &= ~mask;
+                retVal = 0;
+            }
+        }
+        break;
+    case FLAG_GET_CAUGHT:
+        if (gSaveBlock2Ptr->pokedex.owned[index] & mask)
+        {
+            if ((gSaveBlock2Ptr->pokedex.owned[index] & mask) == (gSaveBlock2Ptr->pokedex.seen[index] & mask)
+             && (gSaveBlock2Ptr->pokedex.owned[index] & mask) == (gSaveBlock1Ptr->seen1[index] & mask)
+             && (gSaveBlock2Ptr->pokedex.owned[index] & mask) == (gSaveBlock1Ptr->seen2[index] & mask))
+                retVal = 1;
+            else
+            {
+                gSaveBlock2Ptr->pokedex.owned[index] &= ~mask;
+                gSaveBlock2Ptr->pokedex.seen[index] &= ~mask;
+                gSaveBlock1Ptr->seen1[index] &= ~mask;
+                gSaveBlock1Ptr->seen2[index] &= ~mask;
+                retVal = 0;
+            }
+        }
+        break;
+    case FLAG_SET_SEEN:
+        gSaveBlock2Ptr->pokedex.seen[index] |= mask;
+        gSaveBlock1Ptr->seen1[index] |= mask;
+        gSaveBlock1Ptr->seen2[index] |= mask;
+        break;
+    case FLAG_SET_CAUGHT:
+        gSaveBlock2Ptr->pokedex.owned[index] |= mask;
+        break;
+    }
+    return retVal;
 }
 
-__attribute__((naked)) u16 GetNationalPokedexCount(u8 caseID)
+u16 GetNationalPokedexCount(u8 caseID)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldr r7, _080BFD64\n\t"
-        "_080BFD58:\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _080BFD68\n\t"
-        "	cmp r6, #1\n\t"
-        "	beq _080BFD72\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	b _080BFD8A\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFD64: .4byte 0x181\n\t"
-        "_080BFD68:\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	b _080BFD7A\n\t"
-        "_080BFD72:\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "_080BFD7A:\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BFD8A\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_080BFD8A:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, r7\n\t"
-        "	bls _080BFD58\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 count = 0;
+    u16 i;
+
+    for (i = 0; i < NATIONAL_DEX_COUNT; i++)
+    {
+        switch (caseID)
+        {
+        case FLAG_GET_SEEN:
+            if (GetSetPokedexFlag(i + 1, FLAG_GET_SEEN))
+                count++;
+            break;
+        case FLAG_GET_CAUGHT:
+            if (GetSetPokedexFlag(i + 1, FLAG_GET_CAUGHT))
+                count++;
+            break;
+        }
+    }
+    return count;
 }
 
-__attribute__((naked)) u16 GetHoennPokedexCount(u8 caseID)
+u16 GetHoennPokedexCount(u8 caseID)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r0, #0\n\t"
-        "_080BFDA6:\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _080BFDB2\n\t"
-        "	cmp r6, #1\n\t"
-        "	beq _080BFDC4\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	b _080BFDE4\n\t"
-        "_080BFDB2:\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl HoennToNationalOrder\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	b _080BFDD4\n\t"
-        "_080BFDC4:\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	bl HoennToNationalOrder\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "_080BFDD4:\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BFDE4\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_080BFDE4:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xc9\n\t"
-        "	bls _080BFDA6\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 count = 0;
+    u16 i;
+
+    for (i = 0; i < HOENN_DEX_COUNT; i++)
+    {
+        switch (caseID)
+        {
+        case FLAG_GET_SEEN:
+            if (GetSetPokedexFlag(HoennToNationalOrder(i + 1), FLAG_GET_SEEN))
+                count++;
+            break;
+        case FLAG_GET_CAUGHT:
+            if (GetSetPokedexFlag(HoennToNationalOrder(i + 1), FLAG_GET_CAUGHT))
+                count++;
+            break;
+        }
+    }
+    return count;
 }
 
-__attribute__((naked)) void sub_080BFDF4(void)
+u16 GetKantoPokedexCount(u8 caseID)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r0, #0\n\t"
-        "_080BFDFE:\n\t"
-        "	cmp r6, #0\n\t"
-        "	beq _080BFE0A\n\t"
-        "	cmp r6, #1\n\t"
-        "	beq _080BFE14\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	b _080BFE2C\n\t"
-        "_080BFE0A:\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	b _080BFE1C\n\t"
-        "_080BFE14:\n\t"
-        "	adds r4, r0, #1\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "_080BFE1C:\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BFE2C\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_080BFE2C:\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x96\n\t"
-        "	bls _080BFDFE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 count = 0;
+    u16 i;
+
+    for (i = 0; i < KANTO_DEX_COUNT; i++)
+    {
+        switch (caseID)
+        {
+        case FLAG_GET_SEEN:
+            if (GetSetPokedexFlag(i + 1, FLAG_GET_SEEN))
+                count++;
+            break;
+        case FLAG_GET_CAUGHT:
+            if (GetSetPokedexFlag(i + 1, FLAG_GET_CAUGHT))
+                count++;
+            break;
+        }
+    }
+    return count;
 }
 
-__attribute__((naked)) bool16 HasAllHoennMons()
+bool16 HasAllHoennMons(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #0\n\t"
-        "_080BFE40:\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl HoennToNationalOrder\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BFE60\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080BFE68\n\t"
-        "_080BFE60:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	cmp r0, #0xc7\n\t"
-        "	bls _080BFE40\n\t"
-        "	movs r0, #1\n\t"
-        "_080BFE68:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    u16 i;
 
+    // -2 excludes Jirachi and Deoxys
+    for (i = 0; i < HOENN_DEX_COUNT - 2; i++)
+    {
+        if (!GetSetPokedexFlag(HoennToNationalOrder(i + 1), FLAG_GET_CAUGHT))
+            return FALSE;
+    }
+    return TRUE;
+}
 
 bool8 HasAllKantoMons(void)
 {
@@ -11943,174 +5641,73 @@ bool8 HasAllKantoMons(void)
     return TRUE;
 }
 
-
-__attribute__((naked)) bool16 HasAllMons()
+bool16 HasAllMons(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r0, #0\n\t"
-        "_080BFEA0:\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BFEEE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	cmp r0, #0x95\n\t"
-        "	bls _080BFEA0\n\t"
-        "	movs r0, #0x97\n\t"
-        "_080BFEBC:\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080BFEEE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	cmp r0, #0xf7\n\t"
-        "	bls _080BFEBC\n\t"
-        "	movs r0, #0xfb\n\t"
-        "	ldr r5, _080BFEF4\n\t"
-        "_080BFEDA:\n\t"
-        "	adds r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetSetPokedexFlag\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BFEF8\n\t"
-        "_080BFEEE:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080BFF00\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFEF4: .4byte 0x17F\n\t"
-        "_080BFEF8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	cmp r0, r5\n\t"
-        "	bls _080BFEDA\n\t"
-        "	movs r0, #1\n\t"
-        "_080BFF00:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    // -1 excludes Mew
+    for (i = 0; i < KANTO_DEX_COUNT - 1; i++)
+    {
+        if (!GetSetPokedexFlag(i + 1, FLAG_GET_CAUGHT))
+            return FALSE;
+    }
+
+    // -3 excludes Lugia, Ho-Oh, and Celebi
+    for (i = KANTO_DEX_COUNT; i < JOHTO_DEX_COUNT - 3; i++)
+    {
+        if (!GetSetPokedexFlag(i + 1, FLAG_GET_CAUGHT))
+            return FALSE;
+    }
+
+    // -2 excludes Jirachi and Deoxys
+    for (i = JOHTO_DEX_COUNT; i < NATIONAL_DEX_COUNT - 2; i++)
+    {
+        if (!GetSetPokedexFlag(i + 1, FLAG_GET_CAUGHT))
+            return FALSE;
+    }
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_080BFF08(void)
+static void ResetOtherVideoRegisters(u16 regBits)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BFF3A\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ClearGpuRegBits\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x12\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "_080BFF3A:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BFF64\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ClearGpuRegBits\n\t"
-        "	movs r0, #0xa\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x14\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x16\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "_080BFF64:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BFF8E\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ClearGpuRegBits\n\t"
-        "	movs r0, #0xc\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1a\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "_080BFF8E:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080BFFB8\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ClearGpuRegBits\n\t"
-        "	movs r0, #0xe\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x1e\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "_080BFFB8:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	ands r5, r1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _080BFFD6\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ClearGpuRegBits\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	ldr r1, _080BFFDC\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "_080BFFD6:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080BFFDC: .4byte gReservedSpritePaletteCount\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!(regBits & DISPCNT_BG0_ON))
+    {
+        ClearGpuRegBits(0, DISPCNT_BG0_ON);
+        SetGpuReg(REG_OFFSET_BG0CNT, 0);
+        SetGpuReg(REG_OFFSET_BG0HOFS, 0);
+        SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+    }
+    if (!(regBits & DISPCNT_BG1_ON))
+    {
+        ClearGpuRegBits(0, DISPCNT_BG1_ON);
+        SetGpuReg(REG_OFFSET_BG1CNT, 0);
+        SetGpuReg(REG_OFFSET_BG1HOFS, 0);
+        SetGpuReg(REG_OFFSET_BG1VOFS, 0);
+    }
+    if (!(regBits & DISPCNT_BG2_ON))
+    {
+        ClearGpuRegBits(0, DISPCNT_BG2_ON);
+        SetGpuReg(REG_OFFSET_BG2CNT, 0);
+        SetGpuReg(REG_OFFSET_BG2HOFS, 0);
+        SetGpuReg(REG_OFFSET_BG2VOFS, 0);
+    }
+    if (!(regBits & DISPCNT_BG3_ON))
+    {
+        ClearGpuRegBits(0, DISPCNT_BG3_ON);
+        SetGpuReg(REG_OFFSET_BG3CNT, 0);
+        SetGpuReg(REG_OFFSET_BG3HOFS, 0);
+        SetGpuReg(REG_OFFSET_BG3VOFS, 0);
+    }
+    if (!(regBits & DISPCNT_OBJ_ON))
+    {
+        ClearGpuRegBits(0, DISPCNT_OBJ_ON);
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        gReservedSpritePaletteCount = 8;
+    }
 }
 
-__attribute__((naked)) void sub_080BFFE0(void)
+__attribute__((naked)) static void PrintInfoSubMenuText(u8 windowId, const u8 *str, u8 left, u8 top)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -12149,245 +5746,62 @@ __attribute__((naked)) void sub_080BFFE0(void)
     );
 }
 
-__attribute__((naked)) void sub_080C0020(void)
+static void UNUSED UnusedPrintNum(u8 windowId, u16 num, u8 left, u8 top)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	mov r8, r2\n\t"
-        "	mov sb, r3\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r0, #0xa1\n\t"
-        "	strb r0, [r5]\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0x64\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	adds r0, #0xa1\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	mov r5, sp\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __umodsi3\n\t"
-        "	adds r0, #0xa1\n\t"
-        "	strb r0, [r5, #2]\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	mov r3, sb\n\t"
-        "	bl sub_080BFFE0\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 str[4];
+
+    str[0] = CHAR_0 + num / 100;
+    str[1] = CHAR_0 + (num % 100) / 10;
+    str[2] = CHAR_0 + (num % 100) % 10;
+    str[3] = EOS;
+    PrintInfoSubMenuText(windowId, str, left, top);
 }
 
-__attribute__((naked)) void sub_080C00A0(void)
+static u8 PrintCryScreenSpeciesName(u8 windowId, u16 num, u8 left, u8 top)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r5, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r7, r3, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r2, #0xff\n\t"
-        "_080C00C2:\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0xa\n\t"
-        "	bls _080C00C2\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl NationalPokedexNumToSpecies\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080C0120\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r1, _080C011C\n\t"
-        "	lsls r3, r5, #1\n\t"
-        "	adds r0, r3, r5\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080C0134\n\t"
-        "	adds r6, r1, #0\n\t"
-        "_080C00F6:\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r2, r0, r4\n\t"
-        "	adds r1, r3, r5\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r1, r4, r1\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _080C0134\n\t"
-        "	cmp r4, #9\n\t"
-        "	bls _080C00F6\n\t"
-        "	b _080C0134\n\t"
-        "	.align 2, 0\n\t"
-        "_080C011C: .4byte gSpeciesNames\n\t"
-        "_080C0120:\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r1, #0xae\n\t"
-        "_080C0124:\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _080C0124\n\t"
-        "_080C0134:\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r1, sp\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r3, r7, #0\n\t"
-        "	bl sub_080BFFE0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 str[POKEMON_NAME_STORAGE_LENGTH + 1];
+    u8 i;
+
+    for (i = 0; i < ARRAY_COUNT(str); i++)
+        str[i] = EOS;
+    num = NationalPokedexNumToSpecies(num);
+    switch (num)
+    {
+    default:
+        for (i = 0; gSpeciesNames[num][i] != EOS && i < POKEMON_NAME_STORAGE_LENGTH; i++)
+            str[i] = gSpeciesNames[num][i];
+        break;
+    case 0:
+        for (i = 0; i < 5; i++)
+            str[i] = CHAR_HYPHEN;
+        break;
+    }
+    PrintInfoSubMenuText(windowId, str, left, top);
+    return i;
 }
 
-__attribute__((naked)) void sub_080C0150(void)
+static void UNUSED UnusedPrintMonName(u8 windowId, const u8 *name, u8 left, u8 top)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov ip, r2\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r5, r3, #0x18\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #0\n\t"
-        "_080C0168:\n\t"
-        "	mov r3, sp\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #4\n\t"
-        "	bls _080C0168\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0192\n\t"
-        "_080C0180:\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0192\n\t"
-        "	cmp r3, #4\n\t"
-        "	bls _080C0180\n\t"
-        "_080C0192:\n\t"
-        "	movs r2, #0\n\t"
-        "	cmp r2, r3\n\t"
-        "	bhs _080C01B0\n\t"
-        "_080C0198:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	subs r0, r0, r3\n\t"
-        "	mov r7, sp\n\t"
-        "	adds r1, r7, r0\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, r3\n\t"
-        "	blo _080C0198\n\t"
-        "_080C01B0:\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl sub_080BFFE0\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 str[POKEMON_NAME_LENGTH];
+    u8 i;
+    u8 nameLength;
+
+    for (i = 0; i < ARRAY_COUNT(str); i++)
+        str[i] = CHAR_SPACE;
+    for (nameLength = 0; name[nameLength] != CHAR_SPACE && nameLength < ARRAY_COUNT(str); nameLength++)
+        ;
+    for (i = 0; i < nameLength; i++)
+        str[ARRAY_COUNT(str) - nameLength + i] = name[i];
+#ifdef UBFIX
+    str[ARRAY_COUNT(str) - 1] = EOS;
+#else
+    str[ARRAY_COUNT(str)] = EOS;
+#endif
+    PrintInfoSubMenuText(windowId, str, left, top);
 }
 
-__attribute__((naked)) void sub_080C01C8(void)
+// Unused in the English version, used to print height/weight in versions which use metric system.
+__attribute__((naked)) static void PrintDecimalNum(u8 windowId, u16 num, u8 left, u8 top)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -12476,7 +5890,7 @@ __attribute__((naked)) void sub_080C01C8(void)
         "	mov r0, r8\n\t"
         "	adds r2, r7, #0\n\t"
         "	adds r3, r6, #0\n\t"
-        "	bl sub_080BFFE0\n\t"
+        "	bl PrintInfoSubMenuText\n\t"
         "	add sp, #8\n\t"
         "	pop {r3}\n\t"
         "	mov r8, r3\n\t"
@@ -12487,315 +5901,106 @@ __attribute__((naked)) void sub_080C01C8(void)
     );
 }
 
-__attribute__((naked)) void sub_080C0288(void)
+// The footprints are drawn on WIN_FOOTPRINT, which uses BG palette 15 (loaded with graphics/text_window/message_box.gbapal)
+// The footprint pixels are stored as 1BPP, and set to the below color index in this palette when converted to 4BPP.
+#define FOOTPRINT_COLOR_IDX  2
+
+#define NUM_FOOTPRINT_TILES  4
+
+static void DrawFootprint(u8 windowId, u16 dexNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x80\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r4, _080C0314\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl NationalPokedexNumToSpecies\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xe\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov ip, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r7, #2\n\t"
-        "_080C02B2:\n\t"
-        "	mov r2, ip\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r6, r1, #1\n\t"
-        "_080C02BC:\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	asrs r1, r2\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r1, r0\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	asrs r1, r0, #0x1f\n\t"
-        "	ands r1, r7\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	lsls r0, r2\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C02DC\n\t"
-        "	movs r0, #0x20\n\t"
-        "	orrs r1, r0\n\t"
-        "_080C02DC:\n\t"
-        "	mov r2, sp\n\t"
-        "	adds r0, r2, r5\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _080C02BC\n\t"
-        "	lsls r0, r6, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0x1f\n\t"
-        "	bls _080C02B2\n\t"
-        "	mov r0, r8\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r2, #0x80\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToWindowPixelBuffer\n\t"
-        "	add sp, #0x80\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0314: .4byte gMonFootprintTable\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 footprint4bpp[TILE_SIZE_4BPP * NUM_FOOTPRINT_TILES];
+    const u8 *footprintGfx = gMonFootprintTable[NationalPokedexNumToSpecies(dexNum)];
+    u16 tileIdx = 0;
+    u16 i, j;
+
+    for (i = 0; i < TILE_SIZE_1BPP * NUM_FOOTPRINT_TILES; i++)
+    {
+        u8 footprint1bpp = footprintGfx[i];
+
+        // Convert the 8 pixels in the above 1BPP byte to 4BPP.
+        // Each iteration creates one 4BPP byte (2 pixels),
+        // so we need 4 iterations to do all 8 pixels.
+        for (j = 0; j < 4; j++)
+        {
+            u8 tile = 0;
+            if (footprint1bpp & (1 << (2 * j)))
+                tile |= FOOTPRINT_COLOR_IDX; // Set pixel
+            if (footprint1bpp & (2 << (2 * j)))
+                tile |= FOOTPRINT_COLOR_IDX << 4; // Set pixel
+            footprint4bpp[tileIdx] = tile;
+            tileIdx++;
+        }
+    }
+    CopyToWindowPixelBuffer(windowId, footprint4bpp, sizeof(footprint4bpp), 0);
 }
 
-__attribute__((naked)) void sub_080C0318(void)
+// Ruby/Sapphire function.
+static void UNUSED RS_DrawFootprint(u16 offset, u16 tileNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsrs r0, r0, #5\n\t"
-        "	ldr r2, _080C0354\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	movs r4, #0xf0\n\t"
-        "	lsls r4, r4, #8\n\t"
-        "	adds r2, r1, r4\n\t"
-        "	strh r2, [r3]\n\t"
-        "	ldr r2, _080C0358\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r2, r1, r4\n\t"
-        "	strh r2, [r3]\n\t"
-        "	ldr r2, _080C035C\n\t"
-        "	adds r3, r0, r2\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r2, r1, r4\n\t"
-        "	strh r2, [r3]\n\t"
-        "	ldr r2, _080C0360\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r4, #1\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	strh r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0354: .4byte 0x06000232\n\t"
-        "_080C0358: .4byte 0x06000234\n\t"
-        "_080C035C: .4byte 0x06000272\n\t"
-        "_080C0360: .4byte 0x06000274\n\t"
-        ".syntax divided\n\t"
-    );
+    *(u16 *)(VRAM + offset * 0x800 + 0x232) = 0xF000 + tileNum + 0;
+    *(u16 *)(VRAM + offset * 0x800 + 0x234) = 0xF000 + tileNum + 1;
+    *(u16 *)(VRAM + offset * 0x800 + 0x272) = 0xF000 + tileNum + 2;
+    *(u16 *)(VRAM + offset * 0x800 + 0x274) = 0xF000 + tileNum + 3;
 }
 
-__attribute__((naked)) void sub_080C0364(void)
+static u16 GetNextPosition(u8 direction, u16 position, u16 min, u16 max)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r5, r4, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r0, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r2, r2, #0x10\n\t"
-        "	lsls r3, r3, #0x10\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _080C0390\n\t"
-        "	cmp r4, #1\n\t"
-        "	bgt _080C0386\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080C0398\n\t"
-        "	b _080C03B8\n\t"
-        "_080C0386:\n\t"
-        "	cmp r5, #2\n\t"
-        "	beq _080C03AA\n\t"
-        "	cmp r5, #3\n\t"
-        "	beq _080C039E\n\t"
-        "	b _080C03B8\n\t"
-        "_080C0390:\n\t"
-        "	cmp r0, r2\n\t"
-        "	bls _080C03B8\n\t"
-        "	subs r0, #1\n\t"
-        "	b _080C03B0\n\t"
-        "_080C0398:\n\t"
-        "	cmp r0, r3\n\t"
-        "	bhs _080C03B8\n\t"
-        "	b _080C03AE\n\t"
-        "_080C039E:\n\t"
-        "	cmp r0, r2\n\t"
-        "	bls _080C03A6\n\t"
-        "	subs r0, #1\n\t"
-        "	b _080C03B0\n\t"
-        "_080C03A6:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	b _080C03B8\n\t"
-        "_080C03AA:\n\t"
-        "	cmp r0, r3\n\t"
-        "	bhs _080C03B6\n\t"
-        "_080C03AE:\n\t"
-        "	adds r0, #1\n\t"
-        "_080C03B0:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	b _080C03B8\n\t"
-        "_080C03B6:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "_080C03B8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (direction)
+    {
+    case 1: // Up/Left
+        if (position > min)
+            position--;
+        break;
+    case 0: // Down/Right
+        if (position < max)
+            position++;
+        break;
+    case 3: // Up/Left with loop (unused)
+        if (position > min)
+            position--;
+        else
+            position = max;
+        break;
+    case 2: // Down/Right with loop (unused)
+        if (position < max)
+            position++;
+        else
+            position = min;
+        break;
+    }
+    return position;
 }
 
-__attribute__((naked)) void sub_080C03C0(void)
+// Unown and Spinda use the personality of the first seen individual of that species
+// All others use personality 0
+static u32 GetPokedexMonPersonality(u16 species)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0xc9\n\t"
-        "	beq _080C03E0\n\t"
-        "	movs r0, #0x9a\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080C03EC\n\t"
-        "	ldr r0, _080C03DC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0x20]\n\t"
-        "	b _080C03EE\n\t"
-        "	.align 2, 0\n\t"
-        "_080C03DC: .4byte gSaveBlock2Ptr\n\t"
-        "_080C03E0:\n\t"
-        "	ldr r0, _080C03E8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0x1c]\n\t"
-        "	b _080C03EE\n\t"
-        "	.align 2, 0\n\t"
-        "_080C03E8: .4byte gSaveBlock2Ptr\n\t"
-        "_080C03EC:\n\t"
-        "	movs r0, #0\n\t"
-        "_080C03EE:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (species == SPECIES_UNOWN || species == SPECIES_SPINDA)
+    {
+        if (species == SPECIES_UNOWN)
+            return gSaveBlock2Ptr->pokedex.unownPersonality;
+        else
+            return gSaveBlock2Ptr->pokedex.spindaPersonality;
+    }
+    else
+    {
+        return 0;
+    }
 }
 
-__attribute__((naked)) u16 CreateMonSpriteFromNationalDexNumber(u16 nationalNum, s16 x, s16 y, u16 paletteSlot)
+u16 CreateMonSpriteFromNationalDexNumber(u16 nationalNum, s16 x, s16 y, u16 paletteSlot)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	lsrs r4, r4, #0x10\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	lsrs r6, r6, #0x10\n\t"
-        "	bl NationalPokedexNumToSpecies\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	str r1, [sp, #0x10]\n\t"
-        "	bl sub_080C03C0\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	str r4, [sp]\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	asrs r5, r5, #0x10\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	ldr r0, _080C044C\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #8\n\t"
-        "	movs r3, #1\n\t"
-        "	bl CreateMonPicSprite_HandleDeoxys\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C044C: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    nationalNum = NationalPokedexNumToSpecies(nationalNum);
+    return CreateMonPicSprite_HandleDeoxys(nationalNum, SHINY_ODDS, GetPokedexMonPersonality(nationalNum), TRUE, x, y, paletteSlot, TAG_NONE);
 }
 
-__attribute__((naked)) void sub_080C0450(void)
+static u16 CreateSizeScreenTrainerPic(u16 species, s16 x, s16 y, s8 paletteSlot)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	asrs r4, r4, #0x10\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	asrs r5, r5, #0x10\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	str r3, [sp]\n\t"
-        "	ldr r1, _080C0484\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	bl CreateTrainerPicSprite\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0484: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    return CreateTrainerPicSprite(species, TRUE, x, y, paletteSlot, TAG_NONE);
 }
 
-__attribute__((naked)) void sub_080C0488(void)
+__attribute__((naked)) static int DoPokedexSearch(u8 dexMode, u8 order, u8 abcGroup, u8 bodyColor, u8 type1, u8 type2)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -12822,7 +6027,7 @@ __attribute__((naked)) void sub_080C0488(void)
         "	lsls r5, r5, #0x18\n\t"
         "	lsrs r5, r5, #0x18\n\t"
         "	mov sl, r5\n\t"
-        "	bl sub_080BC010\n\t"
+        "	bl CreatePokedexList\n\t"
         "	movs r5, #0\n\t"
         "	movs r6, #0\n\t"
         "	ldr r4, _080C069C\n\t"
@@ -13220,25 +6425,12 @@ __attribute__((naked)) void sub_080C0488(void)
     );
 }
 
-__attribute__((naked)) void sub_080C07B4(void)
+static u8 LoadSearchMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C07C8\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C07C8: .4byte sub_080C0850 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    return CreateTask(Task_LoadSearchMenu, 0);
 }
 
-__attribute__((naked)) void sub_080C07CC(void)
+__attribute__((naked)) static void PrintSearchText(const u8 *str, u32 x, u32 y)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -13279,7 +6471,7 @@ __attribute__((naked)) void sub_080C07CC(void)
     );
 }
 
-__attribute__((naked)) void sub_080C0810(void)
+__attribute__((naked)) static void ClearSearchMenuRect(u32 x, u32 y, u32 width, u32 height)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -13318,509 +6510,181 @@ __attribute__((naked)) void sub_080C0810(void)
     );
 }
 
-__attribute__((naked)) void sub_080C0850(void)
+// Search task data
+#define tTopBarItem             data[0]
+#define tMenuItem               data[1]
+#define tCursorPos_Mode         data[2]
+#define tScrollOffset_Mode      data[3]
+#define tCursorPos_Order        data[4]
+#define tScrollOffset_Order     data[5]
+#define tCursorPos_Name         data[6]
+#define tScrollOffset_Name      data[7]
+#define tCursorPos_Color        data[8]
+#define tScrollOffset_Color     data[9]
+#define tCursorPos_TypeLeft     data[10]
+#define tScrollOffset_TypeLeft  data[11]
+#define tCursorPos_TypeRight    data[12]
+#define tScrollOffset_TypeRight data[13]
+#define tCursorPos              data[14]
+#define tScrollOffset           data[15]
+
+static void Task_LoadSearchMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _080C0874\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _080C0890\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C0878\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0874: .4byte gMain\n\t"
-        "_080C0878: .4byte _080C087C\n\t"
-        "_080C087C:\n\t"
-        "	.4byte _080C0890\n\t"
-        "	.4byte _080C0984\n\t"
-        "	.4byte _080C09F0\n\t"
-        "	.4byte _080C0A10\n\t"
-        "	.4byte _080C0A60\n\t"
-        "_080C0890:\n\t"
-        "	ldr r0, _080C0938\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _080C08A2\n\t"
-        "	b _080C0A86\n\t"
-        "_080C08A2:\n\t"
-        "	ldr r0, _080C093C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _080C0940\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080BFF08\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _080C0944\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	movs r4, #0x80\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #3\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #2\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl AllocZeroed\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r0, _080C0948\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r1, _080C094C\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #6\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r3, #0\n\t"
-        "	bl DecompressAndLoadBgGfxUsingHeap\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C0954\n\t"
-        "	ldr r1, _080C0950\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "	b _080C0960\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0938: .4byte gPaletteFade\n\t"
-        "_080C093C: .4byte sPokedexView\n\t"
-        "_080C0940: .4byte 0x0000064A\n\t"
-        "_080C0944: .4byte sSearchMenu_BgTemplate\n\t"
-        "_080C0948: .4byte sSearchMenu_WindowTemplate\n\t"
-        "_080C094C: .4byte gPokedexSearchMenu_Gfx\n\t"
-        "_080C0950: .4byte gPokedexSearchMenuHoenn_Tilemap\n\t"
-        "_080C0954:\n\t"
-        "	ldr r1, _080C0978\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CopyToBgTilemapBuffer\n\t"
-        "_080C0960:\n\t"
-        "	ldr r0, _080C097C\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0x7e\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _080C0980\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _080C0A86\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0978: .4byte gPokedexSearchMenuNational_Tilemap\n\t"
-        "_080C097C: .4byte gPokedexSearchMenu_Pal + 2\n\t"
-        "_080C0980: .4byte gMain\n\t"
-        "_080C0984:\n\t"
-        "	ldr r0, _080C09E4\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	ldr r0, _080C09E8\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080C1C38\n\t"
-        "	movs r1, #0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r2, r0, #3\n\t"
-        "	ldr r5, _080C09EC\n\t"
-        "	movs r3, #0\n\t"
-        "_080C09A2:\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	bls _080C09A2\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080C1A5C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_080C1684\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080C175C\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _080C0A4A\n\t"
-        "	.align 2, 0\n\t"
-        "_080C09E4: .4byte sInterfaceSpriteSheet\n\t"
-        "_080C09E8: .4byte sInterfaceSpritePalette\n\t"
-        "_080C09EC: .4byte gTasks + 0x8\n\t"
-        "_080C09F0:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _080C0A0C\n\t"
-        "	movs r2, #0x87\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	b _080C0A52\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0A0C: .4byte gMain\n\t"
-        "_080C0A10:\n\t"
-        "	movs r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x52\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #5\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r0, #0\n\t"
-        "	bl HideBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "_080C0A4A:\n\t"
-        "	ldr r1, _080C0A5C\n\t"
-        "	movs r0, #0x87\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_080C0A52:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _080C0A86\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0A5C: .4byte gMain\n\t"
-        "_080C0A60:\n\t"
-        "	ldr r0, _080C0A90\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080C0A86\n\t"
-        "	ldr r1, _080C0A94\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080C0A98\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r1, #0x87\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	strb r2, [r0]\n\t"
-        "_080C0A86:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0A90: .4byte gPaletteFade\n\t"
-        "_080C0A94: .4byte gTasks\n\t"
-        "_080C0A98: .4byte sub_080C0AE0 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    switch (gMain.state)
+    {
+    default:
+    case 0:
+        if (!gPaletteFade.active)
+        {
+            sPokedexView->currentPage = PAGE_SEARCH;
+            ResetOtherVideoRegisters(0);
+            ResetBgsAndClearDma3BusyFlags(0);
+            InitBgsFromTemplates(0, sSearchMenu_BgTemplate, ARRAY_COUNT(sSearchMenu_BgTemplate));
+            SetBgTilemapBuffer(3, AllocZeroed(BG_SCREEN_SIZE));
+            SetBgTilemapBuffer(2, AllocZeroed(BG_SCREEN_SIZE));
+            SetBgTilemapBuffer(1, AllocZeroed(BG_SCREEN_SIZE));
+            SetBgTilemapBuffer(0, AllocZeroed(BG_SCREEN_SIZE));
+            InitWindows(sSearchMenu_WindowTemplate);
+            DeactivateAllTextPrinters();
+            PutWindowTilemap(0);
+            DecompressAndLoadBgGfxUsingHeap(3, gPokedexSearchMenu_Gfx, 0x2000, 0, 0);
+
+            if (!IsNationalPokedexEnabled())
+                CopyToBgTilemapBuffer(3, gPokedexSearchMenuHoenn_Tilemap, 0, 0);
+            else
+                CopyToBgTilemapBuffer(3, gPokedexSearchMenuNational_Tilemap, 0, 0);
+            LoadPalette(gPokedexSearchMenu_Pal + 1, BG_PLTT_ID(0) + 1, PLTT_SIZEOF(4 * 16 - 1));
+            gMain.state = 1;
+        }
+        break;
+    case 1:
+        LoadCompressedSpriteSheet(sInterfaceSpriteSheet);
+        LoadSpritePalettes(sInterfaceSpritePalette);
+        CreateSearchParameterScrollArrows(taskId);
+        for (i = 0; i < NUM_TASK_DATA; i++)
+            gTasks[taskId].data[i] = 0;
+        SetDefaultSearchModeAndOrder(taskId);
+        HighlightSelectedSearchTopBarItem(SEARCH_TOPBAR_SEARCH);
+        PrintSelectedSearchParameters(taskId);
+        CopyWindowToVram(0, COPYWIN_FULL);
+        CopyBgTilemapBufferToVram(1);
+        CopyBgTilemapBufferToVram(2);
+        CopyBgTilemapBufferToVram(3);
+        gMain.state++;
+        break;
+    case 2:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        gMain.state++;
+        break;
+    case 3:
+        SetGpuReg(REG_OFFSET_BLDCNT, 0);
+        SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+        SetGpuReg(REG_OFFSET_BLDY, 0);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON);
+        HideBg(0);
+        ShowBg(1);
+        ShowBg(2);
+        ShowBg(3);
+        gMain.state++;
+        break;
+    case 4:
+        if (!gPaletteFade.active)
+        {
+            gTasks[taskId].func = Task_SwitchToSearchMenuTopBar;
+            gMain.state = 0;
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080C0A9C(void)
+static void FreeSearchWindowAndBgBuffers(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	movs r0, #0\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0AB0\n\t"
-        "	bl Free\n\t"
-        "_080C0AB0:\n\t"
-        "	movs r0, #1\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0ABE\n\t"
-        "	bl Free\n\t"
-        "_080C0ABE:\n\t"
-        "	movs r0, #2\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0ACC\n\t"
-        "	bl Free\n\t"
-        "_080C0ACC:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0ADA\n\t"
-        "	bl Free\n\t"
-        "_080C0ADA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    void *tilemapBuffer;
+
+    FreeAllWindowBuffers();
+    tilemapBuffer = GetBgTilemapBuffer(0);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
+    tilemapBuffer = GetBgTilemapBuffer(1);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
+    tilemapBuffer = GetBgTilemapBuffer(2);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
+    tilemapBuffer = GetBgTilemapBuffer(3);
+    if (tilemapBuffer)
+        Free(tilemapBuffer);
 }
 
-__attribute__((naked)) void sub_080C0AE0(void)
+static void Task_SwitchToSearchMenuTopBar(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _080C0B18\n\t"
-        "	lsls r5, r4, #2\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	ldrb r0, [r5, #8]\n\t"
-        "	bl sub_080C1684\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080C175C\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	ldr r0, _080C0B1C\n\t"
-        "	str r0, [r5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0B18: .4byte gTasks\n\t"
-        "_080C0B1C: .4byte sub_080C0B20 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    HighlightSelectedSearchTopBarItem(gTasks[taskId].tTopBarItem);
+    PrintSelectedSearchParameters(taskId);
+    CopyWindowToVram(0, COPYWIN_GFX);
+    CopyBgTilemapBufferToVram(3);
+    gTasks[taskId].func = Task_HandleSearchTopBarInput;
 }
 
-__attribute__((naked)) void sub_080C0B20(void)
+static void Task_HandleSearchTopBarInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r0, _080C0B48\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0B54\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080C0B4C\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080C0B50\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _080C0C2C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0B48: .4byte gMain\n\t"
-        "_080C0B4C: .4byte gTasks\n\t"
-        "_080C0B50: .4byte sub_080C137C + 1\n\t"
-        "_080C0B54:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0BB0\n\t"
-        "	ldr r1, _080C0B78\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrsh r4, [r5, r0]\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _080C0B8C\n\t"
-        "	cmp r4, #1\n\t"
-        "	bgt _080C0B7C\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _080C0B82\n\t"
-        "	b _080C0C2C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0B78: .4byte gTasks\n\t"
-        "_080C0B7C:\n\t"
-        "	cmp r4, #2\n\t"
-        "	beq _080C0BA0\n\t"
-        "	b _080C0C2C\n\t"
-        "_080C0B82:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	bl PlaySE\n\t"
-        "	strh r4, [r5, #0xa]\n\t"
-        "	b _080C0B96\n\t"
-        "_080C0B8C:\n\t"
-        "	movs r0, #0x15\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #4\n\t"
-        "	strh r0, [r5, #0xa]\n\t"
-        "_080C0B96:\n\t"
-        "	ldr r0, _080C0B9C\n\t"
-        "	str r0, [r5]\n\t"
-        "	b _080C0C2C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0B9C: .4byte sub_080C0C3C + 1\n\t"
-        "_080C0BA0:\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _080C0BAC\n\t"
-        "	str r0, [r5]\n\t"
-        "	b _080C0C2C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0BAC: .4byte sub_080C137C + 1\n\t"
-        "_080C0BB0:\n\t"
-        "	movs r0, #0x20\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0BEC\n\t"
-        "	ldr r0, _080C0C34\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _080C0BEC\n\t"
-        "	movs r0, #0x6d\n\t"
-        "	bl PlaySE\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080C1684\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "_080C0BEC:\n\t"
-        "	ldr r0, _080C0C38\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #0x10\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C0C2C\n\t"
-        "	ldr r0, _080C0C34\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	movs r1, #8\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080C0C2C\n\t"
-        "	movs r0, #0x6d\n\t"
-        "	bl PlaySE\n\t"
-        "	ldrh r0, [r4, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080C1684\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "_080C0C2C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0C34: .4byte gTasks\n\t"
-        "_080C0C38: .4byte gMain\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(B_BUTTON))
+    {
+        PlaySE(SE_PC_OFF);
+        gTasks[taskId].func = Task_ExitSearch;
+        return;
+    }
+    if (JOY_NEW(A_BUTTON))
+    {
+        switch (gTasks[taskId].tTopBarItem)
+        {
+        case SEARCH_TOPBAR_SEARCH:
+            PlaySE(SE_PIN);
+            gTasks[taskId].tMenuItem = SEARCH_NAME;
+            gTasks[taskId].func = Task_SwitchToSearchMenu;
+            break;
+        case SEARCH_TOPBAR_SHIFT:
+            PlaySE(SE_PIN);
+            gTasks[taskId].tMenuItem = SEARCH_ORDER;
+            gTasks[taskId].func = Task_SwitchToSearchMenu;
+            break;
+        case SEARCH_TOPBAR_CANCEL:
+            PlaySE(SE_PC_OFF);
+            gTasks[taskId].func = Task_ExitSearch;
+            break;
+        }
+        return;
+    }
+    if (JOY_NEW(DPAD_LEFT) && gTasks[taskId].tTopBarItem > SEARCH_TOPBAR_SEARCH)
+    {
+        PlaySE(SE_DEX_PAGE);
+        gTasks[taskId].tTopBarItem--;
+        HighlightSelectedSearchTopBarItem(gTasks[taskId].tTopBarItem);
+        CopyWindowToVram(0, COPYWIN_GFX);
+        CopyBgTilemapBufferToVram(3);
+    }
+    if (JOY_NEW(DPAD_RIGHT) && gTasks[taskId].tTopBarItem < SEARCH_TOPBAR_CANCEL)
+    {
+        PlaySE(SE_DEX_PAGE);
+        gTasks[taskId].tTopBarItem++;
+        HighlightSelectedSearchTopBarItem(gTasks[taskId].tTopBarItem);
+        CopyWindowToVram(0, COPYWIN_GFX);
+        CopyBgTilemapBufferToVram(3);
+    }
 }
 
-__attribute__((naked)) void sub_080C0C3C(void)
+static void Task_SwitchToSearchMenu(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _080C0C74\n\t"
-        "	lsls r5, r4, #2\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	ldrb r0, [r5, #8]\n\t"
-        "	ldrb r1, [r5, #0xa]\n\t"
-        "	bl sub_080C16B8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_080C175C\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #3\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	ldr r0, _080C0C78\n\t"
-        "	str r0, [r5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0C74: .4byte gTasks\n\t"
-        "_080C0C78: .4byte sub_080C0C7C + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    HighlightSelectedSearchMenuItem(gTasks[taskId].tTopBarItem, gTasks[taskId].tMenuItem);
+    PrintSelectedSearchParameters(taskId);
+    CopyWindowToVram(0, COPYWIN_GFX);
+    CopyBgTilemapBufferToVram(3);
+    gTasks[taskId].func = Task_HandleSearchMenuInput;
 }
 
-__attribute__((naked)) void sub_080C0C7C(void)
+// Input for main search menu
+__attribute__((naked)) static void Task_HandleSearchMenuInput(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -13864,7 +6728,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	movs r0, #0x17\n\t"
         "	bl PlaySE\n\t"
         "	adds r0, r5, #0\n\t"
-        "	bl sub_080C1A5C\n\t"
+        "	bl SetDefaultSearchModeAndOrder\n\t"
         "	ldr r0, _080C0CF4\n\t"
         "	lsls r1, r5, #2\n\t"
         "	adds r1, r1, r5\n\t"
@@ -13878,7 +6742,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "_080C0CEC: .4byte sSearchMovementMap_SearchHoennDex\n\t"
         "_080C0CF0: .4byte gMain\n\t"
         "_080C0CF4: .4byte gTasks\n\t"
-        "_080C0CF8: .4byte sub_080C0AE0 + 1\n\t"
+        "_080C0CF8: .4byte Task_SwitchToSearchMenuTopBar + 1\n\t"
         "_080C0CFC:\n\t"
         "	movs r0, #1\n\t"
         "	ands r0, r1\n\t"
@@ -13914,7 +6778,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	strh r3, [r1]\n\t"
         "	adds r0, r5, #0\n\t"
         "	movs r1, #5\n\t"
-        "	bl sub_080C19BC\n\t"
+        "	bl GetSearchModeSelection\n\t"
         "	ldr r4, _080C0DA0\n\t"
         "	ldr r1, [r4]\n\t"
         "	strb r0, [r1, #0x19]\n\t"
@@ -13933,7 +6797,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	strh r1, [r0]\n\t"
         "	adds r0, r5, #0\n\t"
         "	movs r1, #4\n\t"
-        "	bl sub_080C19BC\n\t"
+        "	bl GetSearchModeSelection\n\t"
         "	ldr r1, [r4]\n\t"
         "	strb r0, [r1, #0x18]\n\t"
         "	ldr r0, [r7]\n\t"
@@ -13956,17 +6820,17 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "_080C0D9C: .4byte sLastSelectedPokemon\n\t"
         "_080C0DA0: .4byte gSaveBlock2Ptr\n\t"
         "_080C0DA4: .4byte 0x00000614\n\t"
-        "_080C0DA8: .4byte sub_080C137C + 1\n\t"
+        "_080C0DA8: .4byte Task_ExitSearch + 1\n\t"
         "_080C0DAC:\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #0xe\n\t"
         "	movs r2, #0x1d\n\t"
         "	movs r3, #0x13\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	ldr r0, _080C0DD8\n\t"
         "	movs r1, #2\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	ldr r0, _080C0DDC\n\t"
         "	str r0, [r6]\n\t"
         "	movs r0, #0x70\n\t"
@@ -13977,7 +6841,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	b _080C0F14\n\t"
         "	.align 2, 0\n\t"
         "_080C0DD8: .4byte gText_SearchingPleaseWait\n\t"
-        "_080C0DDC: .4byte sub_080C0F24 + 1\n\t"
+        "_080C0DDC: .4byte Task_StartPokedexSearch + 1\n\t"
         "_080C0DE0:\n\t"
         "	movs r0, #0x15\n\t"
         "	bl PlaySE\n\t"
@@ -13985,7 +6849,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	str r0, [r6]\n\t"
         "	b _080C0F14\n\t"
         "	.align 2, 0\n\t"
-        "_080C0DEC: .4byte sub_080C1104 + 1\n\t"
+        "_080C0DEC: .4byte Task_SelectSearchMenuItem + 1\n\t"
         "_080C0DF0:\n\t"
         "	movs r0, #0x20\n\t"
         "	ands r0, r1\n\t"
@@ -14012,7 +6876,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	ldrb r1, [r0]\n\t"
         "	strh r1, [r4, #0xa]\n\t"
         "	ldrb r0, [r4, #8]\n\t"
-        "	bl sub_080C16B8\n\t"
+        "	bl HighlightSelectedSearchMenuItem\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #2\n\t"
         "	bl CopyWindowToVram\n\t"
@@ -14046,7 +6910,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	ldrb r1, [r0, #1]\n\t"
         "	strh r1, [r4, #0xa]\n\t"
         "	ldrb r0, [r4, #8]\n\t"
-        "	bl sub_080C16B8\n\t"
+        "	bl HighlightSelectedSearchMenuItem\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #2\n\t"
         "	bl CopyWindowToVram\n\t"
@@ -14080,7 +6944,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	ldrb r1, [r0, #2]\n\t"
         "	strh r1, [r4, #0xa]\n\t"
         "	ldrb r0, [r4, #8]\n\t"
-        "	bl sub_080C16B8\n\t"
+        "	bl HighlightSelectedSearchMenuItem\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #2\n\t"
         "	bl CopyWindowToVram\n\t"
@@ -14114,7 +6978,7 @@ __attribute__((naked)) void sub_080C0C7C(void)
         "	ldrb r1, [r0, #3]\n\t"
         "	strh r1, [r4, #0xa]\n\t"
         "	ldrb r0, [r4, #8]\n\t"
-        "	bl sub_080C16B8\n\t"
+        "	bl HighlightSelectedSearchMenuItem\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #2\n\t"
         "	bl CopyWindowToVram\n\t"
@@ -14131,90 +6995,20 @@ __attribute__((naked)) void sub_080C0C7C(void)
     );
 }
 
-__attribute__((naked)) void sub_080C0F24(void)
+static void Task_StartPokedexSearch(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sl\n\t"
-        "	mov r5, sb\n\t"
-        "	mov r4, r8\n\t"
-        "	push {r4, r5, r6}\n\t"
-        "	sub sp, #8\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl sub_080C19BC\n\t"
-        "	mov sl, r0\n\t"
-        "	mov r0, sl\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl sub_080C19BC\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r0, sb\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_080C19BC\n\t"
-        "	mov r8, r0\n\t"
-        "	mov r0, r8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_080C19BC\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl sub_080C19BC\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl sub_080C19BC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sl\n\t"
-        "	mov r1, sb\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl sub_080C0488\n\t"
-        "	ldr r1, _080C0FC4\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080C0FC8\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C0FC4: .4byte gTasks\n\t"
-        "_080C0FC8: .4byte sub_080C0FCC + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 dexMode = GetSearchModeSelection(taskId, SEARCH_MODE);
+    u8 order = GetSearchModeSelection(taskId, SEARCH_ORDER);
+    u8 abcGroup = GetSearchModeSelection(taskId, SEARCH_NAME);
+    u8 bodyColor = GetSearchModeSelection(taskId, SEARCH_COLOR);
+    u8 type1 = GetSearchModeSelection(taskId, SEARCH_TYPE_LEFT);
+    u8 type2 = GetSearchModeSelection(taskId, SEARCH_TYPE_RIGHT);
+
+    DoPokedexSearch(dexMode, order, abcGroup, bodyColor, type1, type2);
+    gTasks[taskId].func = Task_WaitAndCompleteSearch;
 }
 
-__attribute__((naked)) void sub_080C0FCC(void)
+__attribute__((naked)) static void Task_WaitAndCompleteSearch(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -14238,11 +7032,11 @@ __attribute__((naked)) void sub_080C0FCC(void)
         "	movs r1, #0xe\n\t"
         "	movs r2, #0x1d\n\t"
         "	movs r3, #0x13\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	ldr r0, _080C1010\n\t"
         "	movs r1, #2\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	b _080C1030\n\t"
         "	.align 2, 0\n\t"
         "_080C1008: .4byte sPokedexView\n\t"
@@ -14255,11 +7049,11 @@ __attribute__((naked)) void sub_080C0FCC(void)
         "	movs r1, #0xe\n\t"
         "	movs r2, #0x1d\n\t"
         "	movs r3, #0x13\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	ldr r0, _080C104C\n\t"
         "	movs r1, #2\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "_080C1030:\n\t"
         "	ldr r0, _080C1050\n\t"
         "	lsls r1, r4, #2\n\t"
@@ -14278,95 +7072,33 @@ __attribute__((naked)) void sub_080C0FCC(void)
         "	.align 2, 0\n\t"
         "_080C104C: .4byte gText_NoMatchingPkmnWereFound\n\t"
         "_080C1050: .4byte gTasks\n\t"
-        "_080C1054: .4byte sub_080C1058 + 1\n\t"
+        "_080C1054: .4byte Task_SearchCompleteWaitForInput + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080C1058(void)
+static void Task_SearchCompleteWaitForInput(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	ldr r0, _080C10C0\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C10F4\n\t"
-        "	ldr r5, _080C10C4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r3, _080C10C8\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C10E0\n\t"
-        "	ldr r0, _080C10CC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #5\n\t"
-        "	bl sub_080C19BC\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _080C10D0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #4\n\t"
-        "	bl sub_080C19BC\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _080C10D4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r1, _080C10D8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080C10DC\n\t"
-        "	str r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	bl PlaySE\n\t"
-        "	b _080C10F4\n\t"
-        "	.align 2, 0\n\t"
-        "_080C10C0: .4byte gMain\n\t"
-        "_080C10C4: .4byte sPokedexView\n\t"
-        "_080C10C8: .4byte 0x0000060C\n\t"
-        "_080C10CC: .4byte 0x0000064E\n\t"
-        "_080C10D0: .4byte 0x00000612\n\t"
-        "_080C10D4: .4byte 0x00000616\n\t"
-        "_080C10D8: .4byte gTasks\n\t"
-        "_080C10DC: .4byte sub_080C137C + 1\n\t"
-        "_080C10E0:\n\t"
-        "	ldr r0, _080C10FC\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _080C1100\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #0x17\n\t"
-        "	bl PlaySE\n\t"
-        "_080C10F4:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C10FC: .4byte gTasks\n\t"
-        "_080C1100: .4byte sub_080C0C3C + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (JOY_NEW(A_BUTTON))
+    {
+        if (sPokedexView->pokemonListCount != 0)
+        {
+            // Return to dex list and show search results
+            sPokedexView->screenSwitchState = 1;
+            sPokedexView->dexMode = GetSearchModeSelection(taskId, SEARCH_MODE);
+            sPokedexView->dexOrder = GetSearchModeSelection(taskId, SEARCH_ORDER);
+            gTasks[taskId].func = Task_ExitSearch;
+            PlaySE(SE_PC_OFF);
+        }
+        else
+        {
+            gTasks[taskId].func = Task_SwitchToSearchMenu;
+            PlaySE(SE_BALL);
+        }
+    }
 }
 
-__attribute__((naked)) void sub_080C1104(void)
+__attribute__((naked)) static void Task_SelectSearchMenuItem(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -14375,7 +7107,7 @@ __attribute__((naked)) void sub_080C1104(void)
         "	lsls r5, r5, #0x18\n\t"
         "	lsrs r5, r5, #0x18\n\t"
         "	movs r0, #0\n\t"
-        "	bl sub_080C1838\n\t"
+        "	bl DrawOrEraseSearchParameterBox\n\t"
         "	ldr r2, _080C116C\n\t"
         "	lsls r1, r5, #2\n\t"
         "	adds r1, r1, r5\n\t"
@@ -14398,7 +7130,7 @@ __attribute__((naked)) void sub_080C1104(void)
         "	ldrh r0, [r1]\n\t"
         "	strh r0, [r6, #0x26]\n\t"
         "	adds r0, r5, #0\n\t"
-        "	bl sub_080C1918\n\t"
+        "	bl PrintSearchParameterText\n\t"
         "	ldr r0, _080C1174\n\t"
         "	ldrh r2, [r4]\n\t"
         "	lsls r2, r2, #1\n\t"
@@ -14406,7 +7138,7 @@ __attribute__((naked)) void sub_080C1104(void)
         "	lsls r2, r2, #0x18\n\t"
         "	lsrs r2, r2, #0x18\n\t"
         "	movs r1, #0x12\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	ldr r0, _080C1178\n\t"
         "	str r0, [r6]\n\t"
         "	movs r0, #0\n\t"
@@ -14421,12 +7153,13 @@ __attribute__((naked)) void sub_080C1104(void)
         "_080C116C: .4byte gTasks\n\t"
         "_080C1170: .4byte sSearchOptions\n\t"
         "_080C1174: .4byte gText_SelectorArrow\n\t"
-        "_080C1178: .4byte sub_080C117C + 1\n\t"
+        "_080C1178: .4byte Task_HandleSearchParameterInput + 1\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void sub_080C117C(void)
+// Input for scrolling parameter box in right column
+__attribute__((naked)) static void Task_HandleSearchParameterInput(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -14471,9 +7204,9 @@ __attribute__((naked)) void sub_080C117C(void)
         "	movs r1, #1\n\t"
         "	movs r2, #0x1c\n\t"
         "	movs r3, #0xc\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	movs r0, #1\n\t"
-        "	bl sub_080C1838\n\t"
+        "	bl DrawOrEraseSearchParameterBox\n\t"
         "	b _080C1210\n\t"
         "	.align 2, 0\n\t"
         "_080C11DC: .4byte gTasks\n\t"
@@ -14490,9 +7223,9 @@ __attribute__((naked)) void sub_080C117C(void)
         "	movs r1, #1\n\t"
         "	movs r2, #0x1c\n\t"
         "	movs r3, #0xc\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	movs r0, #1\n\t"
-        "	bl sub_080C1838\n\t"
+        "	bl DrawOrEraseSearchParameterBox\n\t"
         "	ldrh r0, [r5, #0x24]\n\t"
         "	strh r0, [r4]\n\t"
         "	ldrh r0, [r5, #0x26]\n\t"
@@ -14507,7 +7240,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	bl CopyBgTilemapBufferToVram\n\t"
         "	b _080C136C\n\t"
         "	.align 2, 0\n\t"
-        "_080C1224: .4byte sub_080C0C3C + 1\n\t"
+        "_080C1224: .4byte Task_SwitchToSearchMenu + 1\n\t"
         "_080C1228:\n\t"
         "	movs r3, #0\n\t"
         "	mov r0, ip\n\t"
@@ -14529,7 +7262,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	lsrs r3, r3, #0x18\n\t"
         "	movs r0, #0x12\n\t"
         "	movs r2, #0x12\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	ldrh r0, [r4]\n\t"
         "	subs r0, #1\n\t"
         "	strh r0, [r4]\n\t"
@@ -14540,7 +7273,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	lsls r2, r2, #0x18\n\t"
         "	lsrs r2, r2, #0x18\n\t"
         "	movs r1, #0x12\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	b _080C129C\n\t"
         "	.align 2, 0\n\t"
         "_080C1270: .4byte gText_SelectorArrow\n\t"
@@ -14551,7 +7284,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	subs r0, #1\n\t"
         "	strh r0, [r6]\n\t"
         "	adds r0, r7, #0\n\t"
-        "	bl sub_080C1918\n\t"
+        "	bl PrintSearchParameterText\n\t"
         "	ldr r0, _080C12CC\n\t"
         "	ldrh r2, [r4]\n\t"
         "	lsls r2, r2, #1\n\t"
@@ -14559,7 +7292,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	lsls r2, r2, #0x18\n\t"
         "	lsrs r2, r2, #0x18\n\t"
         "	movs r1, #0x12\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	movs r3, #1\n\t"
         "_080C1298:\n\t"
         "	cmp r3, #0\n\t"
@@ -14571,7 +7304,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	movs r1, #0xe\n\t"
         "	movs r2, #0x1d\n\t"
         "	movs r3, #0x13\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	ldrh r0, [r4]\n\t"
         "	ldrh r1, [r6]\n\t"
         "	adds r0, r0, r1\n\t"
@@ -14580,7 +7313,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	ldr r0, [r0]\n\t"
         "	movs r1, #2\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #2\n\t"
         "	bl CopyWindowToVram\n\t"
@@ -14607,7 +7340,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	lsrs r3, r3, #0x18\n\t"
         "	movs r0, #0x12\n\t"
         "	movs r2, #0x12\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	ldrh r0, [r4]\n\t"
         "	adds r0, #1\n\t"
         "	strh r0, [r4]\n\t"
@@ -14618,7 +7351,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	lsls r2, r2, #0x18\n\t"
         "	lsrs r2, r2, #0x18\n\t"
         "	movs r1, #0x12\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	b _080C133E\n\t"
         "	.align 2, 0\n\t"
         "_080C1314: .4byte gText_SelectorArrow\n\t"
@@ -14632,11 +7365,11 @@ __attribute__((naked)) void sub_080C117C(void)
         "	adds r0, r1, #1\n\t"
         "	strh r0, [r6]\n\t"
         "	adds r0, r7, #0\n\t"
-        "	bl sub_080C1918\n\t"
+        "	bl PrintSearchParameterText\n\t"
         "	ldr r0, _080C1378\n\t"
         "	movs r1, #0x12\n\t"
         "	movs r2, #0xb\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	movs r3, #1\n\t"
         "_080C133A:\n\t"
         "	cmp r3, #0\n\t"
@@ -14648,7 +7381,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	movs r1, #0xe\n\t"
         "	movs r2, #0x1d\n\t"
         "	movs r3, #0x13\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	ldrh r0, [r4]\n\t"
         "	ldrh r1, [r6]\n\t"
         "	adds r0, r0, r1\n\t"
@@ -14657,7 +7390,7 @@ __attribute__((naked)) void sub_080C117C(void)
         "	ldr r0, [r0]\n\t"
         "	movs r1, #2\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #2\n\t"
         "	bl CopyWindowToVram\n\t"
@@ -14673,400 +7406,133 @@ __attribute__((naked)) void sub_080C117C(void)
     );
 }
 
-__attribute__((naked)) void sub_080C137C(void)
+static void Task_ExitSearch(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, _080C13AC\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _080C13B0\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C13AC: .4byte gTasks\n\t"
-        "_080C13B0: .4byte sub_080C13B4 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+    gTasks[taskId].func = Task_ExitSearchWaitForFade;
 }
 
-__attribute__((naked)) void sub_080C13B4(void)
+static void Task_ExitSearchWaitForFade(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _080C13D8\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C13D0\n\t"
-        "	bl sub_080C0A9C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_080C13D0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C13D8: .4byte gPaletteFade\n\t"
-        ".syntax divided\n\t"
-    );
+    if (!gPaletteFade.active)
+    {
+        FreeSearchWindowAndBgBuffers();
+        DestroyTask(taskId);
+    }
 }
 
-__attribute__((naked)) void sub_080C13DC(void)
+void SetSearchRectHighlight(u8 flags, u8 x, u8 y, u8 width)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #3\n\t"
-        "	bl GetBgTilemapBuffer\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	cmp r3, r4\n\t"
-        "	bhs _080C1430\n\t"
-        "	lsls r0, r5, #6\n\t"
-        "	adds r7, r0, r2\n\t"
-        "	ldr r5, _080C143C\n\t"
-        "	lsls r2, r6, #0xc\n\t"
-        "_080C140C:\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ands r0, r5\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r1, #0x40\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ands r0, r5\n\t"
-        "	orrs r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, r4\n\t"
-        "	blo _080C140C\n\t"
-        "_080C1430:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C143C: .4byte 0x00000FFF\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 temp; //should be a pointer, but does not match as one
+    u32 ptr = (u32)GetBgTilemapBuffer(3); //same as above
+
+    for (i = 0; i < width; i++)
+    {
+        temp = *(u16 *)(ptr + (y + 0) * 64 + (x + i) * 2);
+        temp &= 0x0fff;
+        temp |= (flags << 12);
+        *(u16 *)(ptr + (y + 0) * 64 + (x + i) * 2) = temp;
+
+        temp = *(u16 *)(ptr + (y + 1) * 64 + (x + i) * 2);
+        temp &= 0x0fff;
+        temp |= (flags << 12);
+        *(u16 *)(ptr + (y + 1) * 64 + (x + i) * 2) = temp;
+    }
 }
 
-__attribute__((naked)) void sub_080C1440(void)
+#define SEARCH_BG_SEARCH                SEARCH_TOPBAR_SEARCH
+#define SEARCH_BG_SHIFT                 SEARCH_TOPBAR_SHIFT
+#define SEARCH_BG_CANCEL                SEARCH_TOPBAR_CANCEL
+#define SEARCH_BG_NAME                  (SEARCH_NAME + SEARCH_TOPBAR_COUNT)
+#define SEARCH_BG_COLOR                 (SEARCH_COLOR + SEARCH_TOPBAR_COUNT)
+#define SEARCH_BG_TYPE_SELECTION_LEFT   (SEARCH_TYPE_LEFT + SEARCH_TOPBAR_COUNT)
+#define SEARCH_BG_TYPE_SELECTION_RIGHT  (SEARCH_TYPE_RIGHT + SEARCH_TOPBAR_COUNT)
+#define SEARCH_BG_ORDER                 (SEARCH_ORDER + SEARCH_TOPBAR_COUNT)
+#define SEARCH_BG_MODE                  (SEARCH_MODE + SEARCH_TOPBAR_COUNT)
+#define SEARCH_BG_OK                    (SEARCH_OK + SEARCH_TOPBAR_COUNT)
+#define SEARCH_BG_TYPE_TITLE            (SEARCH_COUNT + SEARCH_TOPBAR_COUNT)
+
+static void DrawSearchMenuItemBgHighlight(u8 searchBg, bool8 unselected, bool8 disabled)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r5, r0\n\t"
-        "	ands r2, r0\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	orrs r5, r2\n\t"
-        "	cmp r4, #0xa\n\t"
-        "	bhi _080C152C\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	ldr r1, _080C1468\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1468: .4byte _080C146C\n\t"
-        "_080C146C:\n\t"
-        "	.4byte _080C1498\n\t"
-        "	.4byte _080C1498\n\t"
-        "	.4byte _080C1498\n\t"
-        "	.4byte _080C14A8\n\t"
-        "	.4byte _080C14A8\n\t"
-        "	.4byte _080C14C0\n\t"
-        "	.4byte _080C14C0\n\t"
-        "	.4byte _080C14A8\n\t"
-        "	.4byte _080C14A8\n\t"
-        "	.4byte _080C14E8\n\t"
-        "	.4byte _080C14D8\n\t"
-        "_080C1498:\n\t"
-        "	ldr r1, _080C14A4\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	b _080C1506\n\t"
-        "	.align 2, 0\n\t"
-        "_080C14A4: .4byte sSearchMenuTopBarItems\n\t"
-        "_080C14A8:\n\t"
-        "	ldr r2, _080C14D4\n\t"
-        "	subs r1, r4, #3\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	ldrb r3, [r0, #6]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080C13DC\n\t"
-        "_080C14C0:\n\t"
-        "	ldr r2, _080C14D4\n\t"
-        "	subs r1, r4, #3\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	ldrb r2, [r0, #8]\n\t"
-        "	ldrb r3, [r0, #9]\n\t"
-        "	b _080C1508\n\t"
-        "	.align 2, 0\n\t"
-        "_080C14D4: .4byte sSearchMenuItems\n\t"
-        "_080C14D8:\n\t"
-        "	ldr r0, _080C14E4\n\t"
-        "	ldrb r1, [r0, #0x1c]\n\t"
-        "	ldrb r2, [r0, #0x1d]\n\t"
-        "	ldrb r3, [r0, #0x1e]\n\t"
-        "	b _080C1508\n\t"
-        "	.align 2, 0\n\t"
-        "_080C14E4: .4byte sSearchMenuItems\n\t"
-        "_080C14E8:\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _080C1514\n\t"
-        "	ldr r2, _080C1510\n\t"
-        "	subs r1, r4, #3\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	subs r2, #2\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "_080C1506:\n\t"
-        "	ldrb r3, [r0, #6]\n\t"
-        "_080C1508:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080C13DC\n\t"
-        "	b _080C152C\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1510: .4byte sSearchMenuItems\n\t"
-        "_080C1514:\n\t"
-        "	ldr r2, _080C1534\n\t"
-        "	subs r1, r4, #3\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	ldrb r3, [r0, #6]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_080C13DC\n\t"
-        "_080C152C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1534: .4byte sSearchMenuItems\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 highlightFlags = (unselected & 1) | ((disabled & 1) << 1);
+
+    switch (searchBg)
+    {
+    case SEARCH_BG_SEARCH:
+    case SEARCH_BG_SHIFT:
+    case SEARCH_BG_CANCEL:
+        SetSearchRectHighlight(highlightFlags, sSearchMenuTopBarItems[searchBg].highlightX, sSearchMenuTopBarItems[searchBg].highlightY, sSearchMenuTopBarItems[searchBg].highlightWidth);
+        break;
+    case SEARCH_BG_NAME:
+    case SEARCH_BG_COLOR:
+    case SEARCH_BG_ORDER:
+    case SEARCH_BG_MODE:
+        SetSearchRectHighlight(highlightFlags, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].titleBgX, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].titleBgY, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].titleBgWidth);
+        // fall through, draw selectionBg for above
+    case SEARCH_BG_TYPE_SELECTION_LEFT:
+    case SEARCH_BG_TYPE_SELECTION_RIGHT:
+        SetSearchRectHighlight(highlightFlags, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].selectionBgX, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].selectionBgY, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].selectionBgWidth);
+        break;
+    case SEARCH_BG_TYPE_TITLE:
+        SetSearchRectHighlight(highlightFlags, sSearchMenuItems[SEARCH_TYPE_LEFT].titleBgX, sSearchMenuItems[SEARCH_TYPE_LEFT].titleBgY, sSearchMenuItems[SEARCH_TYPE_LEFT].titleBgWidth);
+        break;
+    case SEARCH_BG_OK:
+        if (!IsNationalPokedexEnabled())
+            SetSearchRectHighlight(highlightFlags, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].titleBgX, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].titleBgY - 2, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].titleBgWidth);
+        else
+            SetSearchRectHighlight(highlightFlags, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].titleBgX, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].titleBgY, sSearchMenuItems[searchBg - SEARCH_TOPBAR_COUNT].titleBgWidth);
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080C1538(void)
+static void SetInitialSearchMenuBgHighlights(u8 topBarItem)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C15A2\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _080C154E\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1554\n\t"
-        "	b _080C1680\n\t"
-        "_080C154E:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _080C1612\n\t"
-        "	b _080C1680\n\t"
-        "_080C1554:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #0xa\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	b _080C15EE\n\t"
-        "_080C15A2:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #0xa\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "_080C15EE:\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #9\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	b _080C1680\n\t"
-        "_080C1612:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #4\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #0xa\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #5\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #7\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #8\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "	movs r0, #9\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #1\n\t"
-        "	bl sub_080C1440\n\t"
-        "_080C1680:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (topBarItem)
+    {
+    case SEARCH_TOPBAR_SEARCH:
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_SEARCH, FALSE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_SHIFT, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_CANCEL, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_NAME, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_COLOR, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_TYPE_TITLE, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_TYPE_SELECTION_LEFT, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_TYPE_SELECTION_RIGHT, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_ORDER, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_MODE, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_OK, TRUE, FALSE);
+        break;
+    case SEARCH_TOPBAR_SHIFT:
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_SEARCH, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_SHIFT, FALSE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_CANCEL, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_NAME, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_COLOR, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_TYPE_TITLE, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_TYPE_SELECTION_LEFT, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_TYPE_SELECTION_RIGHT, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_ORDER, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_MODE, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_OK, TRUE, FALSE);
+        break;
+    case SEARCH_TOPBAR_CANCEL:
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_SEARCH, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_SHIFT, TRUE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_CANCEL, FALSE, FALSE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_NAME, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_COLOR, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_TYPE_TITLE, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_TYPE_SELECTION_LEFT, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_TYPE_SELECTION_RIGHT, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_ORDER, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_MODE, TRUE, TRUE);
+        DrawSearchMenuItemBgHighlight(SEARCH_BG_OK, TRUE, TRUE);
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_080C1684(void)
+__attribute__((naked)) static void HighlightSelectedSearchTopBarItem(u8 topBarItem)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -15075,19 +7541,19 @@ __attribute__((naked)) void sub_080C1684(void)
         "	lsls r4, r4, #0x18\n\t"
         "	lsrs r4, r4, #0x18\n\t"
         "	adds r0, r4, #0\n\t"
-        "	bl sub_080C1538\n\t"
+        "	bl SetInitialSearchMenuBgHighlights\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #0xe\n\t"
         "	movs r2, #0x1d\n\t"
         "	movs r3, #0x13\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	ldr r0, _080C16B4\n\t"
         "	lsls r4, r4, #3\n\t"
         "	adds r4, r4, r0\n\t"
         "	ldr r0, [r4]\n\t"
         "	movs r1, #2\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
@@ -15097,7 +7563,7 @@ __attribute__((naked)) void sub_080C1684(void)
     );
 }
 
-__attribute__((naked)) void sub_080C16B8(void)
+__attribute__((naked)) static void HighlightSelectedSearchMenuItem(u8 topBarItem, u8 menuItem)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -15106,7 +7572,7 @@ __attribute__((naked)) void sub_080C16B8(void)
         "	lsrs r0, r0, #0x18\n\t"
         "	lsls r1, r1, #0x18\n\t"
         "	lsrs r4, r1, #0x18\n\t"
-        "	bl sub_080C1538\n\t"
+        "	bl SetInitialSearchMenuBgHighlights\n\t"
         "	cmp r4, #6\n\t"
         "	bhi _080C1732\n\t"
         "	lsls r0, r4, #2\n\t"
@@ -15134,14 +7600,14 @@ __attribute__((naked)) void sub_080C16B8(void)
         "	movs r0, #0xa\n\t"
         "	movs r1, #0\n\t"
         "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
+        "	bl DrawSearchMenuItemBgHighlight\n\t"
         "	movs r0, #5\n\t"
         "	b _080C171E\n\t"
         "_080C170A:\n\t"
         "	movs r0, #0xa\n\t"
         "	movs r1, #0\n\t"
         "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
+        "	bl DrawSearchMenuItemBgHighlight\n\t"
         "	movs r0, #6\n\t"
         "	b _080C171E\n\t"
         "_080C1718:\n\t"
@@ -15152,19 +7618,19 @@ __attribute__((naked)) void sub_080C16B8(void)
         "_080C171E:\n\t"
         "	movs r1, #0\n\t"
         "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
+        "	bl DrawSearchMenuItemBgHighlight\n\t"
         "	b _080C1732\n\t"
         "_080C1728:\n\t"
         "	movs r0, #9\n\t"
         "	movs r1, #0\n\t"
         "	movs r2, #0\n\t"
-        "	bl sub_080C1440\n\t"
+        "	bl DrawSearchMenuItemBgHighlight\n\t"
         "_080C1732:\n\t"
         "	movs r0, #0\n\t"
         "	movs r1, #0xe\n\t"
         "	movs r2, #0x1d\n\t"
         "	movs r3, #0x13\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	ldr r0, _080C1758\n\t"
         "	lsls r1, r4, #1\n\t"
         "	adds r1, r1, r4\n\t"
@@ -15173,7 +7639,7 @@ __attribute__((naked)) void sub_080C16B8(void)
         "	ldr r0, [r1]\n\t"
         "	movs r1, #2\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
@@ -15183,113 +7649,36 @@ __attribute__((naked)) void sub_080C16B8(void)
     );
 }
 
-__attribute__((naked)) void sub_080C175C(void)
+// Prints the currently selected search parameters in the search menu selection boxes
+static void PrintSelectedSearchParameters(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #6\n\t"
-        "	movs r1, #2\n\t"
-        "	movs r2, #0xf\n\t"
-        "	movs r3, #0xb\n\t"
-        "	bl sub_080C0810\n\t"
-        "	ldr r1, _080C1820\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrh r0, [r5, #0x16]\n\t"
-        "	ldrh r1, [r5, #0x14]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _080C1824\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #2\n\t"
-        "	bl sub_080C07CC\n\t"
-        "	ldrh r0, [r5, #0x1a]\n\t"
-        "	ldrh r1, [r5, #0x18]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _080C1828\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #4\n\t"
-        "	bl sub_080C07CC\n\t"
-        "	ldrh r0, [r5, #0x1e]\n\t"
-        "	ldrh r1, [r5, #0x1c]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r4, _080C182C\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r4, #4\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #6\n\t"
-        "	bl sub_080C07CC\n\t"
-        "	ldrh r0, [r5, #0x22]\n\t"
-        "	ldrh r1, [r5, #0x20]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xc\n\t"
-        "	movs r2, #6\n\t"
-        "	bl sub_080C07CC\n\t"
-        "	ldrh r0, [r5, #0x12]\n\t"
-        "	ldrh r1, [r5, #0x10]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _080C1830\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #8\n\t"
-        "	bl sub_080C07CC\n\t"
-        "	bl IsNationalPokedexEnabled\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C181A\n\t"
-        "	ldrh r0, [r5, #0xe]\n\t"
-        "	ldrh r5, [r5, #0xc]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _080C1834\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #6\n\t"
-        "	movs r2, #0xa\n\t"
-        "	bl sub_080C07CC\n\t"
-        "_080C181A:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1820: .4byte gTasks\n\t"
-        "_080C1824: .4byte sDexSearchNameOptions\n\t"
-        "_080C1828: .4byte sDexSearchColorOptions\n\t"
-        "_080C182C: .4byte sDexSearchTypeOptions\n\t"
-        "_080C1830: .4byte sDexOrderOptions\n\t"
-        "_080C1834: .4byte sDexModeOptions\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 searchParamId;
+
+    ClearSearchMenuRect(6, 2, 15, 11);
+
+    searchParamId = gTasks[taskId].tCursorPos_Name + gTasks[taskId].tScrollOffset_Name;
+    PrintSearchText(sDexSearchNameOptions[searchParamId].title, 6, 2);
+
+    searchParamId = gTasks[taskId].tCursorPos_Color + gTasks[taskId].tScrollOffset_Color;
+    PrintSearchText(sDexSearchColorOptions[searchParamId].title, 6, 4);
+
+    searchParamId = gTasks[taskId].tCursorPos_TypeLeft + gTasks[taskId].tScrollOffset_TypeLeft;
+    PrintSearchText(sDexSearchTypeOptions[searchParamId].title, 6, 6);
+
+    searchParamId = gTasks[taskId].tCursorPos_TypeRight + gTasks[taskId].tScrollOffset_TypeRight;
+    PrintSearchText(sDexSearchTypeOptions[searchParamId].title, 12, 6);
+
+    searchParamId = gTasks[taskId].tCursorPos_Order + gTasks[taskId].tScrollOffset_Order;
+    PrintSearchText(sDexOrderOptions[searchParamId].title, 6, 8);
+
+    if (IsNationalPokedexEnabled())
+    {
+        searchParamId = gTasks[taskId].tCursorPos_Mode + gTasks[taskId].tScrollOffset_Mode;
+        PrintSearchText(sDexModeOptions[searchParamId].title, 6, 10);
+    }
 }
 
-__attribute__((naked)) void sub_080C1838(void)
+__attribute__((naked)) static void DrawOrEraseSearchParameterBox(bool8 erase)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -15409,7 +7798,9 @@ __attribute__((naked)) void sub_080C1838(void)
     );
 }
 
-__attribute__((naked)) void sub_080C1918(void)
+// Prints the currently viewable search parameter titles in the right-hand text box
+// and the currently selected search parameter description in the bottom text box
+__attribute__((naked)) static void PrintSearchParameterText(u8 taskId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -15442,7 +7833,7 @@ __attribute__((naked)) void sub_080C1918(void)
         "	movs r1, #1\n\t"
         "	movs r2, #0x1c\n\t"
         "	movs r3, #0xc\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	movs r5, #0\n\t"
         "	ldrh r4, [r7]\n\t"
         "	b _080C1986\n\t"
@@ -15457,7 +7848,7 @@ __attribute__((naked)) void sub_080C1918(void)
         "	lsls r2, r2, #0x18\n\t"
         "	lsrs r2, r2, #0x18\n\t"
         "	movs r1, #0x13\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	adds r0, r5, #1\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	lsrs r5, r0, #0x10\n\t"
@@ -15477,7 +7868,7 @@ __attribute__((naked)) void sub_080C1918(void)
         "	movs r1, #0xe\n\t"
         "	movs r2, #0x1d\n\t"
         "	movs r3, #0x13\n\t"
-        "	bl sub_080C0810\n\t"
+        "	bl ClearSearchMenuRect\n\t"
         "	mov r1, r8\n\t"
         "	ldrh r0, [r1]\n\t"
         "	ldrh r1, [r7]\n\t"
@@ -15487,7 +7878,7 @@ __attribute__((naked)) void sub_080C1918(void)
         "	ldr r0, [r0]\n\t"
         "	movs r1, #2\n\t"
         "	movs r2, #0xf\n\t"
-        "	bl sub_080C07CC\n\t"
+        "	bl PrintSearchText\n\t"
         "	pop {r3}\n\t"
         "	mov r8, r3\n\t"
         "	pop {r4, r5, r6, r7}\n\t"
@@ -15497,436 +7888,148 @@ __attribute__((naked)) void sub_080C1918(void)
     );
 }
 
-__attribute__((naked)) void sub_080C19BC(void)
+static u8 GetSearchModeSelection(u8 taskId, u8 option)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _080C19FC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _080C1A00\n\t"
-        "	lsls r0, r3, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0, #4]\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	adds r2, r1, r2\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	cmp r3, #5\n\t"
-        "	bhi _080C1A20\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	ldr r1, _080C1A04\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C19FC: .4byte gTasks + 0x8\n\t"
-        "_080C1A00: .4byte sSearchOptions\n\t"
-        "_080C1A04: .4byte _080C1A08\n\t"
-        "_080C1A08:\n\t"
-        "	.4byte _080C1A34\n\t"
-        "	.4byte _080C1A3E\n\t"
-        "	.4byte _080C1A4E\n\t"
-        "	.4byte _080C1A4E\n\t"
-        "	.4byte _080C1A2C\n\t"
-        "	.4byte _080C1A24\n\t"
-        "_080C1A20:\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C1A54\n\t"
-        "_080C1A24:\n\t"
-        "	ldr r0, _080C1A28\n\t"
-        "	b _080C1A50\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1A28: .4byte sPokedexModes\n\t"
-        "_080C1A2C:\n\t"
-        "	ldr r0, _080C1A30\n\t"
-        "	b _080C1A50\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1A30: .4byte sOrderOptions\n\t"
-        "_080C1A34:\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _080C1A42\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _080C1A54\n\t"
-        "_080C1A3E:\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _080C1A46\n\t"
-        "_080C1A42:\n\t"
-        "	movs r0, #0xff\n\t"
-        "	b _080C1A54\n\t"
-        "_080C1A46:\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	b _080C1A54\n\t"
-        "_080C1A4E:\n\t"
-        "	ldr r0, _080C1A58\n\t"
-        "_080C1A50:\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_080C1A54:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1A58: .4byte sDexSearchTypeIds\n\t"
-        ".syntax divided\n\t"
-    );
+    const u16 *cursorPos = &gTasks[taskId].data[sSearchOptions[option].taskDataCursorPos];
+    const u16 *scrollOffset = &gTasks[taskId].data[sSearchOptions[option].taskDataScrollOffset];
+    u16 id = *cursorPos + *scrollOffset;
+
+    switch (option)
+    {
+    default:
+        return 0;
+    case SEARCH_MODE:
+        return sPokedexModes[id];
+    case SEARCH_ORDER:
+        return sOrderOptions[id];
+    case SEARCH_NAME:
+        if (id == 0)
+            return 0xFF;
+        else
+            return id;
+    case SEARCH_COLOR:
+        if (id == 0)
+            return 0xFF;
+        else
+            return id - 1;
+    case SEARCH_TYPE_LEFT:
+    case SEARCH_TYPE_RIGHT:
+        return sDexSearchTypeIds[id];
+    }
 }
 
-__attribute__((naked)) void sub_080C1A5C(void)
+static void SetDefaultSearchModeAndOrder(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r1, _080C1A7C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _080C1A80\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1A76\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _080C1A84\n\t"
-        "_080C1A76:\n\t"
-        "	movs r3, #0\n\t"
-        "	b _080C1A86\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1A7C: .4byte sPokedexView\n\t"
-        "_080C1A80: .4byte 0x00000614\n\t"
-        "_080C1A84:\n\t"
-        "	movs r3, #1\n\t"
-        "_080C1A86:\n\t"
-        "	ldr r1, _080C1AAC\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r3, [r0, #0xc]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	movs r3, #0xc3\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r0, #5\n\t"
-        "	bhi _080C1ACC\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080C1AB0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1AAC: .4byte gTasks\n\t"
-        "_080C1AB0: .4byte _080C1AB4\n\t"
-        "_080C1AB4:\n\t"
-        "	.4byte _080C1ACC\n\t"
-        "	.4byte _080C1AD0\n\t"
-        "	.4byte _080C1AD4\n\t"
-        "	.4byte _080C1AD8\n\t"
-        "	.4byte _080C1ADC\n\t"
-        "	.4byte _080C1AE0\n\t"
-        "_080C1ACC:\n\t"
-        "	movs r3, #0\n\t"
-        "	b _080C1AE2\n\t"
-        "_080C1AD0:\n\t"
-        "	movs r3, #1\n\t"
-        "	b _080C1AE2\n\t"
-        "_080C1AD4:\n\t"
-        "	movs r3, #2\n\t"
-        "	b _080C1AE2\n\t"
-        "_080C1AD8:\n\t"
-        "	movs r3, #3\n\t"
-        "	b _080C1AE2\n\t"
-        "_080C1ADC:\n\t"
-        "	movs r3, #4\n\t"
-        "	b _080C1AE2\n\t"
-        "_080C1AE0:\n\t"
-        "	movs r3, #5\n\t"
-        "_080C1AE2:\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	strh r3, [r0, #0x10]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 selected;
+
+    switch (sPokedexView->dexModeBackup)
+    {
+    default:
+    case DEX_MODE_HOENN:
+        selected = DEX_MODE_HOENN;
+        break;
+    case DEX_MODE_NATIONAL:
+        selected = DEX_MODE_NATIONAL;
+        break;
+    }
+    gTasks[taskId].tCursorPos_Mode = selected;
+
+    switch (sPokedexView->dexOrderBackup)
+    {
+    default:
+    case ORDER_NUMERICAL:
+        selected = ORDER_NUMERICAL;
+        break;
+    case ORDER_ALPHABETICAL:
+        selected = ORDER_ALPHABETICAL;
+        break;
+    case ORDER_HEAVIEST:
+        selected = ORDER_HEAVIEST;
+        break;
+    case ORDER_LIGHTEST:
+        selected = ORDER_LIGHTEST;
+        break;
+    case ORDER_TALLEST:
+        selected = ORDER_TALLEST;
+        break;
+    case ORDER_SMALLEST:
+        selected = ORDER_SMALLEST;
+        break;
+    }
+    gTasks[taskId].tCursorPos_Order = selected;
 }
 
-__attribute__((naked)) void sub_080C1AF0(void)
+static bool8 SearchParamCantScrollUp(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _080C1B28\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r0, _080C1B2C\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r2, #6]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _080C1B30\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1B30\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C1B32\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1B28: .4byte gTasks\n\t"
-        "_080C1B2C: .4byte sSearchOptions\n\t"
-        "_080C1B30:\n\t"
-        "	movs r0, #1\n\t"
-        "_080C1B32:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 menuItem = gTasks[taskId].tMenuItem;
+    const u16 *scrollOffset = &gTasks[taskId].data[sSearchOptions[menuItem].taskDataScrollOffset];
+    u16 lastOption = sSearchOptions[menuItem].numOptions - 1;
+
+    if (lastOption > MAX_SEARCH_PARAM_CURSOR_POS && *scrollOffset != 0)
+        return FALSE;
+    else
+        return TRUE;
 }
 
-__attribute__((naked)) void sub_080C1B38(void)
+static bool8 SearchParamCantScrollDown(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, _080C1B74\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r2, [r0, #0xa]\n\t"
-        "	adds r3, #8\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	ldr r0, _080C1B78\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r0, [r2, #5]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r2, #6]\n\t"
-        "	subs r0, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _080C1B7C\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	subs r0, #5\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _080C1B7C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _080C1B7E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1B74: .4byte gTasks\n\t"
-        "_080C1B78: .4byte sSearchOptions\n\t"
-        "_080C1B7C:\n\t"
-        "	movs r0, #1\n\t"
-        "_080C1B7E:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 menuItem = gTasks[taskId].tMenuItem;
+    const u16 *scrollOffset = &gTasks[taskId].data[sSearchOptions[menuItem].taskDataScrollOffset];
+    u16 lastOption = sSearchOptions[menuItem].numOptions - 1;
+
+    if (lastOption > MAX_SEARCH_PARAM_CURSOR_POS && *scrollOffset < lastOption - MAX_SEARCH_PARAM_CURSOR_POS)
+        return FALSE;
+    else
+        return TRUE;
 }
 
-__attribute__((naked)) void sub_080C1B84(void)
+#define sTaskId      data[0]
+
+static void SpriteCB_SearchParameterScrollArrow(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r2, _080C1BC4\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	ldrsh r1, [r4, r0]\n\t"
-        "	lsls r0, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080C1BC8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _080C1C24\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1BCC\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080C1B38\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1BE8\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	b _080C1BF4\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1BC4: .4byte gTasks\n\t"
-        "_080C1BC8: .4byte sub_080C117C + 1\n\t"
-        "_080C1BCC:\n\t"
-        "	ldrh r0, [r4, #0x2e]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_080C1AF0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C1BE8\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	b _080C1BF4\n\t"
-        "_080C1BE8:\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	adds r2, #0x3e\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #5\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r1\n\t"
-        "_080C1BF4:\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrh r2, [r4, #0x32]\n\t"
-        "	movs r1, #0x30\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	lsls r0, r0, #7\n\t"
-        "	adds r0, r2, r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _080C1C20\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _080C1C12\n\t"
-        "	adds r0, #0x7f\n\t"
-        "_080C1C12:\n\t"
-        "	asrs r0, r0, #7\n\t"
-        "	strh r0, [r4, #0x26]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	strh r0, [r4, #0x32]\n\t"
-        "	b _080C1C30\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1C20: .4byte gSineTable\n\t"
-        "_080C1C24:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x3e\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r2, #4\n\t"
-        "	orrs r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "_080C1C30:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (gTasks[sprite->sTaskId].func == Task_HandleSearchParameterInput)
+    {
+        u8 val;
+
+        if (sprite->sIsDownArrow)
+        {
+            if (SearchParamCantScrollDown(sprite->sTaskId))
+                sprite->invisible = TRUE;
+            else
+                sprite->invisible = FALSE;
+        }
+        else
+        {
+            if (SearchParamCantScrollUp(sprite->sTaskId))
+                sprite->invisible = TRUE;
+            else
+                sprite->invisible = FALSE;
+        }
+        val = sprite->data[2] + sprite->sIsDownArrow * 128;
+        sprite->y2 = gSineTable[val] / 128;
+        sprite->data[2] += 8;
+    }
+    else
+    {
+        sprite->invisible = TRUE;
+    }
 }
 
-__attribute__((naked)) void sub_080C1C38(void)
+static void CreateSearchParameterScrollArrows(u8 taskId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	ldr r6, _080C1CB0\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0xb8\n\t"
-        "	movs r2, #4\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r4, _080C1CB4\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r5, [r0, #0x2e]\n\t"
-        "	strh r2, [r0, #0x30]\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	mov sb, r0\n\t"
-        "	add r1, sb\n\t"
-        "	ldr r0, _080C1CB8\n\t"
-        "	mov r8, r0\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0xb8\n\t"
-        "	movs r2, #0x6c\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r4, r1, r4\n\t"
-        "	strh r5, [r4, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r4, #0x30]\n\t"
-        "	adds r4, #0x3f\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r2, #2\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r4]\n\t"
-        "	add r1, sb\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080C1CB0: .4byte sScrollArrowSpriteTemplate\n\t"
-        "_080C1CB4: .4byte gSprites\n\t"
-        "_080C1CB8: .4byte sub_080C1B84 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+
+    spriteId = CreateSprite(&sScrollArrowSpriteTemplate, 184, 4, 0);
+    gSprites[spriteId].sTaskId = taskId;
+    gSprites[spriteId].sIsDownArrow = FALSE;
+    gSprites[spriteId].callback = SpriteCB_SearchParameterScrollArrow;
+
+    spriteId = CreateSprite(&sScrollArrowSpriteTemplate, 184, 108, 0);
+    gSprites[spriteId].sTaskId = taskId;
+    gSprites[spriteId].sIsDownArrow = TRUE;
+    gSprites[spriteId].vFlip = TRUE;
+    gSprites[spriteId].callback = SpriteCB_SearchParameterScrollArrow;
 }
+
+#undef sTaskId
+#undef sIsDownArrow

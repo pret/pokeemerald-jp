@@ -45,7 +45,6 @@ static const u32 sStarterCircle_Gfx[] = INCGFX_U32("graphics/starter_choose/star
 // This IWRAM slot is owned by the JP IWRAM layout rather than this ROM-data
 // owner.
 static u16 sStarterLabelWindowId;
-extern const u8 *sub_080BFB68(u16 nationalDexNum);
 extern const u8 gText_Pokemon4[];
 
 static void CB2_StarterChoose(void);
@@ -596,7 +595,7 @@ void CreateStarterPokemonLabel(u8 selection)
     u8 labelBottom;
 
     species = GetStarterPokemon(selection);
-    categoryName = sub_080BFB68(SpeciesToNationalPokedexNum(species));
+    categoryName = GetPokedexCategoryName(SpeciesToNationalPokedexNum(species));
 
     for (i = 0, count = 0; categoryName[i] != '\0' && i <= 4; i++, count++)
         categoryText[count] = categoryName[i];
