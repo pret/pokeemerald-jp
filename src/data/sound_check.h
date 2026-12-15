@@ -104,7 +104,7 @@ static const u8 sText_Playing[] = _("さいせいちゆう⋯");
 
 static const u8 sText_Reverse[] = _("はんてん⋯⋯⋯⋯");
 
-static const u8 sText_Stereo[11] = _("ステレオ⋯⋯⋯⋯");
+static const u8 sText_Stereo[] = _("ステレオ⋯⋯⋯⋯");
 
 static const struct SoundCheckParameterRange sDriverParameterRanges[] =
 {
