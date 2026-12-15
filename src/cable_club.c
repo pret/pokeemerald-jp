@@ -34,11 +34,9 @@
 #include "constants/songs.h"
 #include "constants/trainers.h"
 
-// JP places the link-count text in this native data unit.
 const u8 gText_NumPlayerLink[] = _("{STR_VAR_1}にん　せつぞく");
 
-static const struct WindowTemplate sWindowTemplate_LinkPlayerCount =
-{
+static const struct WindowTemplate sWindowTemplate_LinkPlayerCount = {
     .bg = 0,
     .tilemapLeft = 16,
     .tilemapTop = 11,
@@ -49,13 +47,13 @@ static const struct WindowTemplate sWindowTemplate_LinkPlayerCount =
 };
 
 // JP stores fixed-width names here; US stores pointers to shared strings.
-static const u8 sTrainerCardColorNames[][5] =
-{
+static const u8 sTrainerCardColorNames[][5] = {
     _("ブロンズ"),
     _("カッパー"),
     _("シルバー"),
-    _("ゴールド"),
+    _("ゴールド")
 };
+
 static void Task_LinkupStart(u8 taskId);
 static void Task_LinkupAwaitConnection(u8 taskId);
 static void Task_LinkupConfirmWhenReady(u8 taskId);

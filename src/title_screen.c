@@ -14,6 +14,7 @@
 #include "reset_rtc_screen.h"
 #include "berry_fix_program.h"
 #include "sound.h"
+#include "sprite.h"
 #include "task.h"
 #include "scanline_effect.h"
 #include "gpu_regs.h"
@@ -42,8 +43,8 @@ enum {
 
 static void MainCB2(void);
 static void Task_TitleScreenPhase1(u8);
-static void Task_TitleScreenPhase3(u8);
 static void Task_TitleScreenPhase2(u8);
+static void Task_TitleScreenPhase3(u8);
 static void CB2_GoToMainMenu(void);
 static void CB2_GoToClearSaveDataScreen(void);
 static void CB2_GoToResetRtcScreen(void);
@@ -57,26 +58,29 @@ static void SpriteCB_PressStartCopyrightBanner(struct Sprite *sprite);
 static void SpriteCB_PokemonLogoShine(struct Sprite *sprite);
 
 // const rom data
-const u16 gTitleScreenPressStartPal[] = INCGFX_U16("graphics/title_screen/press_start.png", ".gbapal");
-const u32 gTitleScreenPressStartGfx[] = INCGFX_U32("graphics/title_screen/press_start.png", ".4bpp.lz", "-mwidth 4 -mheight 1 -num_tiles 48 -Wnum_tiles");
+const u16 gTitleScreenPressStartPal[]      = INCGFX_U16("graphics/title_screen/press_start.png", ".gbapal");
+const u32 gTitleScreenPressStartGfx[]      = INCGFX_U32("graphics/title_screen/press_start.png", ".4bpp.lz", "-mwidth 4 -mheight 1 -num_tiles 48 -Wnum_tiles");
 
 // JP retains an alternate affine logo tilemap at this position.
 static const u32 sUnusedPokemonLogoTilemap[] = INCGFX_U32("graphics/title_screen/unused_pokemon_logo.bin", ".lz");
 
 const u32 gTitleScreenPokemonLogoTilemap[] = INCGFX_U32("graphics/title_screen/pokemon_logo.bin", ".lz");
-const u16 gTitleScreenBgPalettes[] = INCBIN_U16("graphics/title_screen/pokemon_logo.gbapal",
+const u16 gTitleScreenBgPalettes[]         = INCBIN_U16("graphics/title_screen/pokemon_logo.gbapal",
                                                         "graphics/title_screen/rayquaza_and_clouds.gbapal");
-const u32 gTitleScreenPokemonLogoGfx[] = INCGFX_U32("graphics/title_screen/pokemon_logo.png", ".8bpp.lz");
-const u32 gTitleScreenEmeraldVersionGfx[] = INCGFX_U32("graphics/title_screen/emerald_version.png", ".8bpp.lz", "-mwidth 8 -mheight 4");
+const u32 gTitleScreenPokemonLogoGfx[]     = INCGFX_U32("graphics/title_screen/pokemon_logo.png", ".8bpp.lz");
+const u32 gTitleScreenEmeraldVersionGfx[]  = INCGFX_U32("graphics/title_screen/emerald_version.png", ".8bpp.lz", "-mwidth 8 -mheight 4");
 
 static const u16 sUnusedUnknownPal[] = INCGFX_U16("graphics/title_screen/unused.pal", ".gbapal");
+
 static const u32 sTitleScreenRayquazaGfx[] = INCGFX_U32("graphics/title_screen/rayquaza.png", ".4bpp.lz");
 static const u32 sTitleScreenRayquazaTilemap[] = INCGFX_U32("graphics/title_screen/rayquaza.bin", ".lz");
 static const u32 sTitleScreenLogoShineGfx[] = INCGFX_U32("graphics/title_screen/logo_shine.png", ".4bpp.lz");
 static const u32 sTitleScreenCloudsGfx[] = INCGFX_U32("graphics/title_screen/clouds.png", ".4bpp.lz");
 
-const u32 gTitleScreenCloudsTilemap[] = INCGFX_U32("graphics/title_screen/clouds.bin", ".lz");
+const u32 gTitleScreenCloudsTilemap[]      = INCGFX_U32("graphics/title_screen/clouds.bin", ".lz");
 
+// Used to blend "Emerald Version" as it passes over over the Pokémon banner.
+// Also used by the intro to blend the Game Freak name/logo in and out as they appear and disappear
 const u16 gTitleScreenAlphaBlend[64] =
 {
     BLDALPHA_BLEND(16, 0),
@@ -111,7 +115,7 @@ const u16 gTitleScreenAlphaBlend[64] =
     BLDALPHA_BLEND(2, 16),
     BLDALPHA_BLEND(1, 16),
     BLDALPHA_BLEND(0, 16),
-    [32 ... 63] = BLDALPHA_BLEND(0, 16),
+    [32 ... 63] = BLDALPHA_BLEND(0, 16)
 };
 
 static const struct OamData sVersionBannerLeftOamData =
@@ -197,7 +201,7 @@ static const struct CompressedSpriteSheet sSpriteSheet_EmeraldVersion[] =
     {
         .data = gTitleScreenEmeraldVersionGfx,
         .size = 0x1000,
-        .tag = TAG_VERSION,
+        .tag = TAG_VERSION
     },
     {},
 };
@@ -224,55 +228,46 @@ static const union AnimCmd sAnim_PressStart_0[] =
     ANIMCMD_FRAME(1, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PressStart_1[] =
 {
     ANIMCMD_FRAME(5, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PressStart_2[] =
 {
     ANIMCMD_FRAME(9, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PressStart_3[] =
 {
     ANIMCMD_FRAME(13, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_PressStart_4[] =
 {
     ANIMCMD_FRAME(17, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_Copyright_0[] =
 {
     ANIMCMD_FRAME(21, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_Copyright_1[] =
 {
     ANIMCMD_FRAME(25, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_Copyright_2[] =
 {
     ANIMCMD_FRAME(29, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_Copyright_3[] =
 {
     ANIMCMD_FRAME(33, 4),
     ANIMCMD_END,
 };
-
 static const union AnimCmd sAnim_Copyright_4[] =
 {
     ANIMCMD_FRAME(37, 4),
@@ -314,7 +309,7 @@ static const struct CompressedSpriteSheet sSpriteSheet_PressStart[] =
     {
         .data = gTitleScreenPressStartGfx,
         .size = 0x520,
-        .tag = TAG_PRESS_START_COPYRIGHT,
+        .tag = TAG_PRESS_START_COPYRIGHT
     },
     {},
 };
@@ -323,7 +318,7 @@ static const struct SpritePalette sSpritePalette_PressStart[] =
 {
     {
         .data = gTitleScreenPressStartPal,
-        .tag = TAG_PRESS_START_COPYRIGHT,
+        .tag = TAG_PRESS_START_COPYRIGHT
     },
     {},
 };
@@ -372,7 +367,7 @@ static const struct CompressedSpriteSheet sPokemonLogoShineSpriteSheet[] =
     {
         .data = sTitleScreenLogoShineGfx,
         .size = 0x800,
-        .tag = TAG_LOGO_SHINE,
+        .tag = TAG_LOGO_SHINE
     },
     {},
 };
@@ -732,12 +727,12 @@ static void Task_TitleScreenPhase1(u8 taskId)
         SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(16, 0));
         SetGpuReg(REG_OFFSET_BLDY, 0);
 
-        // Create left side of version banner (JP positions it at x=162).
+        // Create left side of version banner
         spriteId = CreateSprite(&sVersionBannerLeftSpriteTemplate, VERSION_BANNER_LEFT_X, VERSION_BANNER_Y, 0);
         gSprites[spriteId].sAlphaBlendIdx = ARRAY_COUNT(gTitleScreenAlphaBlend);
         gSprites[spriteId].sParentTaskId = taskId;
 
-        // Create right side of version banner (JP positions it at x=210).
+        // Create right side of version banner
         spriteId = CreateSprite(&sVersionBannerRightSpriteTemplate, VERSION_BANNER_RIGHT_X, VERSION_BANNER_Y, 0);
         gSprites[spriteId].sParentTaskId = taskId;
 
@@ -990,9 +985,3 @@ static void UpdateLegendaryMarkingColor(u8 frameNum)
         LoadPalette(&color, BG_PLTT_ID(14) + 15, sizeof(color));
    }
 }
-
-#undef tCounter
-#undef tSkipToNext
-#undef tBg2X
-#undef tBg2Y
-#undef tBg1Y
