@@ -9,11 +9,15 @@
 #include "constants/event_object_movement.h"
 #include "constants/event_objects.h"
 #include "constants/items.h"
+#include "constants/layouts.h"
 #include "constants/moves.h"
 #include "constants/trainers.h"
 #include "constants/trainer_types.h"
 #include "constants/tms_hms.h"
 #include "constants/trainer_hill.h"
+
+#define ASM_VALUE_(value) #value
+#define ASM_VALUE(value) ASM_VALUE_(value)
 
 static EWRAM_DATA struct {
     u8 floorId;
@@ -25,23 +29,23 @@ EWRAM_DATA u32 *gTrainerHillVBlankCounter = NULL;
 
 #include "data/battle_frontier/trainer_hill.h"
 
-void TrainerHillStartChallenge(void);
-void sub_081D4F2C(void);
-void sub_081D4F78(void);
-void sub_081D5024(void);
-void TrainerHillResumeTimer(void);
-void TrainerHillSetPlayerLost(void);
-void TrainerHillGetChallengeStatus(void);
-void sub_081D5164(void);
-void sub_081D51F4(void);
-void sub_081D5238(void);
-void sub_081D5334(void);
-void sub_081D5C50(void);
-void sub_081D5E4C(void);
-void sub_081D5E7C(void);
-void sub_081D5E9C(void);
-void nullsub_2(void);
-void sub_081D5F08(void);
+static void TrainerHillStartChallenge(void);
+static void GetOwnerState(void);
+static void GiveChallengePrize(void);
+static void CheckFinalTime(void);
+static void TrainerHillResumeTimer(void);
+static void TrainerHillSetPlayerLost(void);
+static void TrainerHillGetChallengeStatus(void);
+static void BufferChallengeTime(void);
+static void GetAllFloorsUsed(void);
+static void GetInEReaderMode(void);
+static void IsTrainerHillChallengeActive(void);
+static void ShowTrainerHillPostBattleText(void);
+static void SetAllTrainerFlags(void);
+static void GetGameSaved(void);
+static void SetGameSaved(void);
+static void ClearGameSaved(void);
+static void GetChallengeWon(void);
 
 struct
 {
@@ -184,23 +188,23 @@ static const u8 *const sFloorStrings[] =
 // JP has 17 dispatch entries and no TRAINER_HILL_FUNC_SET_MODE slot.
 static void (*const sHillFunctions[])(void) =
 {
-    TrainerHillStartChallenge,
-    sub_081D4F2C,
-    sub_081D4F78,
-    sub_081D5024,
-    TrainerHillResumeTimer,
-    TrainerHillSetPlayerLost,
-    TrainerHillGetChallengeStatus,
-    sub_081D5164,
-    sub_081D51F4,
-    sub_081D5238,
-    sub_081D5334,
-    sub_081D5C50,
-    sub_081D5E4C,
-    sub_081D5E7C,
-    sub_081D5E9C,
-    nullsub_2,
-    sub_081D5F08,
+    [TRAINER_HILL_FUNC_START]                 = TrainerHillStartChallenge,
+    [TRAINER_HILL_FUNC_GET_OWNER_STATE]       = GetOwnerState,
+    [TRAINER_HILL_FUNC_GIVE_PRIZE]            = GiveChallengePrize,
+    [TRAINER_HILL_FUNC_CHECK_FINAL_TIME]      = CheckFinalTime,
+    [TRAINER_HILL_FUNC_RESUME_TIMER]          = TrainerHillResumeTimer,
+    [TRAINER_HILL_FUNC_SET_LOST]              = TrainerHillSetPlayerLost,
+    [TRAINER_HILL_FUNC_GET_CHALLENGE_STATUS]  = TrainerHillGetChallengeStatus,
+    [TRAINER_HILL_FUNC_GET_CHALLENGE_TIME]    = BufferChallengeTime,
+    [TRAINER_HILL_FUNC_GET_ALL_FLOORS_USED]   = GetAllFloorsUsed,
+    [TRAINER_HILL_FUNC_GET_IN_EREADER_MODE]   = GetInEReaderMode,
+    [TRAINER_HILL_FUNC_IN_CHALLENGE]          = IsTrainerHillChallengeActive,
+    [TRAINER_HILL_FUNC_POST_BATTLE_TEXT]      = ShowTrainerHillPostBattleText,
+    [TRAINER_HILL_FUNC_SET_ALL_TRAINER_FLAGS] = SetAllTrainerFlags,
+    [TRAINER_HILL_FUNC_GET_GAME_SAVED]        = GetGameSaved,
+    [TRAINER_HILL_FUNC_SET_GAME_SAVED]        = SetGameSaved,
+    [TRAINER_HILL_FUNC_CLEAR_GAME_SAVED]      = ClearGameSaved,
+    [TRAINER_HILL_FUNC_GET_WON]               = GetChallengeWon,
 };
 
 static const u8 sText_TimeRecordEmpty[] = _("ーーーーーーーーー");
@@ -230,9 +234,7 @@ static const u8 sTrainerPartySlots[HILL_TRAINERS_PER_FLOOR][PARTY_SIZE / 2] =
     {3, 4, 5},
 };
 
-static const u8 sTrainerHillUiTailPadding[2] = {0};
-
-__attribute__((naked)) void CallTrainerHillFunction()
+__attribute__((naked)) void CallTrainerHillFunction(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -255,7 +257,7 @@ __attribute__((naked)) void CallTrainerHillFunction()
     );
 }
 
-__attribute__((naked)) void ResetTrainerHillResults()
+__attribute__((naked)) void ResetTrainerHillResults(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -293,7 +295,7 @@ __attribute__((naked)) void ResetTrainerHillResults()
     );
 }
 
-__attribute__((naked)) void GetFloorId(void)
+static __attribute__((naked)) u8 UNUSED GetFloorId(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -408,7 +410,7 @@ __attribute__((naked)) u8 GetTrainerHillTrainerFrontSpriteId(u16 trainerId)
     );
 }
 
-__attribute__((naked)) void InitTrainerHillBattleStruct()
+__attribute__((naked)) void InitTrainerHillBattleStruct(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -511,7 +513,7 @@ void FreeTrainerHillBattleStruct(void)
     TRY_FREE_AND_SET_NULL(sFloorTrainers);
 }
 
-__attribute__((naked)) void SetUpDataStruct(void)
+static __attribute__((naked)) void UNUSED SetUpDataStruct(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -544,7 +546,7 @@ __attribute__((naked)) void SetUpDataStruct(void)
         "	adds r1, #4\n\t"
         "	ldr r2, _081D4D60\n\t"
         "	bl CpuSet\n\t"
-        "	bl sub_081D5360\n\t"
+        "	bl ResetTrainerHillRecordIfChallengeChanged\n\t"
         "_081D4D54:\n\t"
         "	pop {r4}\n\t"
         "	pop {r0}\n\t"
@@ -684,12 +686,12 @@ __attribute__((naked)) void CopyTrainerHillTrainerText(u8 which, u16 trainerId)
     );
 }
 
-__attribute__((naked)) void TrainerHillStartChallenge(void)
+static __attribute__((naked)) void TrainerHillStartChallenge(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
         "	push {r4, r5, r6, lr}\n\t"
-        "	bl sub_081D5360\n\t"
+        "	bl ResetTrainerHillRecordIfChallengeChanged\n\t"
         "	bl ReadTrainerHillAndValidate\n\t"
         "	cmp r0, #0\n\t"
         "	bne _081D4E98\n\t"
@@ -778,7 +780,7 @@ __attribute__((naked)) void TrainerHillStartChallenge(void)
     );
 }
 
-__attribute__((naked)) void sub_081D4F2C(void)
+static __attribute__((naked)) void GetOwnerState(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -822,14 +824,14 @@ __attribute__((naked)) void sub_081D4F2C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D4F78(void)
+static __attribute__((naked)) void GiveChallengePrize(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
         "	push {r4, r5, r6, r7, lr}\n\t"
         "	mov r7, r8\n\t"
         "	push {r7}\n\t"
-        "	bl sub_081D5F98\n\t"
+        "	bl GetPrizeItemId\n\t"
         "	lsls r0, r0, #0x10\n\t"
         "	lsrs r5, r0, #0x10\n\t"
         "	ldr r0, _081D4FB0\n\t"
@@ -908,7 +910,7 @@ __attribute__((naked)) void sub_081D4F78(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5024(void)
+static __attribute__((naked)) void CheckFinalTime(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -976,7 +978,7 @@ __attribute__((naked)) void sub_081D5024(void)
     );
 }
 
-__attribute__((naked)) void TrainerHillResumeTimer(void)
+static __attribute__((naked)) void TrainerHillResumeTimer(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1015,7 +1017,7 @@ __attribute__((naked)) void TrainerHillResumeTimer(void)
     );
 }
 
-__attribute__((naked)) void TrainerHillSetPlayerLost(void)
+static __attribute__((naked)) void TrainerHillSetPlayerLost(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1035,7 +1037,7 @@ __attribute__((naked)) void TrainerHillSetPlayerLost(void)
     );
 }
 
-__attribute__((naked)) void TrainerHillGetChallengeStatus(void)
+static __attribute__((naked)) void TrainerHillGetChallengeStatus(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1087,7 +1089,7 @@ __attribute__((naked)) void TrainerHillGetChallengeStatus(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5164(void)
+static __attribute__((naked)) void BufferChallengeTime(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1154,7 +1156,7 @@ __attribute__((naked)) void sub_081D5164(void)
     );
 }
 
-__attribute__((naked)) void sub_081D51F4(void)
+static __attribute__((naked)) void GetAllFloorsUsed(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1191,7 +1193,7 @@ __attribute__((naked)) void sub_081D51F4(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5238(void)
+static __attribute__((naked)) void GetInEReaderMode(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1282,7 +1284,7 @@ __attribute__((naked)) void sub_081D5238(void)
     );
 }
 
-__attribute__((naked)) bool8 InTrainerHillChallenge()
+__attribute__((naked)) bool8 InTrainerHillChallenge(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1322,7 +1324,7 @@ __attribute__((naked)) bool8 InTrainerHillChallenge()
     );
 }
 
-__attribute__((naked)) void sub_081D5334(void)
+static __attribute__((naked)) void IsTrainerHillChallengeActive(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1350,8 +1352,11 @@ __attribute__((naked)) void sub_081D5334(void)
     );
 }
 
-void nullsub_129(void) {}
-__attribute__((naked)) void sub_081D5360(void)
+static void UNUSED TrainerHillDummy_Unused(void)
+{
+}
+
+static __attribute__((naked)) void UNUSED ResetTrainerHillRecordIfChallengeChanged(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1406,7 +1411,7 @@ __attribute__((naked)) void sub_081D5360(void)
     );
 }
 
-__attribute__((naked)) void PrintOnTrainerHillRecordsWindow()
+__attribute__((naked)) void PrintOnTrainerHillRecordsWindow(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1430,7 +1435,7 @@ __attribute__((naked)) void PrintOnTrainerHillRecordsWindow()
         "	movs r2, #0\n\t"
         "	movs r3, #0\n\t"
         "	bl FillWindowPixelRect\n\t"
-        "	bl sub_081D5360\n\t"
+        "	bl ResetTrainerHillRecordIfChallengeChanged\n\t"
         "	ldr r7, _081D5564\n\t"
         "	str r7, [sp]\n\t"
         "	movs r0, #0\n\t"
@@ -1775,12 +1780,12 @@ __attribute__((naked)) void PrintOnTrainerHillRecordsWindow()
     );
 }
 
-u32 GetTimerValue(u32 *src)
+static u32 UNUSED GetTimerValue(u32 *src)
 {
     return *src;
 }
 
-void SetTimerValue(u32 *dst, u32 val)
+static void UNUSED SetTimerValue(u32 *dst, u32 val)
 {
     *dst = val;
 }
@@ -2005,7 +2010,7 @@ __attribute__((naked)) bool32 LoadTrainerHillFloorObjectEventScripts(void)
     );
 }
 
-__attribute__((naked)) void sub_081D58B0(void)
+static __attribute__((naked)) u16 UNUSED GetMapDataForFloor(u8 floorId, u32 x, u32 y, u32 floorWidth)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2162,7 +2167,7 @@ __attribute__((naked)) void GenerateTrainerHillFloorLayout(u16 *mapArg)
         "	adds r1, r5, #0\n\t"
         "	adds r2, r6, #0\n\t"
         "	movs r3, #0x10\n\t"
-        "	bl sub_081D58B0\n\t"
+        "	bl GetMapDataForFloor\n\t"
         "	strh r0, [r4]\n\t"
         "	adds r4, #2\n\t"
         "	adds r5, #1\n\t"
@@ -2188,7 +2193,7 @@ __attribute__((naked)) void GenerateTrainerHillFloorLayout(u16 *mapArg)
     );
 }
 
-__attribute__((naked)) bool32 InTrainerHill()
+__attribute__((naked)) bool32 InTrainerHill(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2215,7 +2220,7 @@ __attribute__((naked)) bool32 InTrainerHill()
     );
 }
 
-__attribute__((naked)) u8 GetCurrentTrainerHillMapId()
+__attribute__((naked)) u8 GetCurrentTrainerHillMapId(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2229,7 +2234,7 @@ __attribute__((naked)) u8 GetCurrentTrainerHillMapId()
         "	b _081D5A94\n\t"
         "	.align 2, 0\n\t"
         "_081D5A48: .4byte gMapHeader\n\t"
-        "_081D5A4C: .4byte SPECIAL_RunUnionRoom\n\t"
+        "_081D5A4C: .4byte " ASM_VALUE(LAYOUT_TRAINER_HILL_1F) "\n\t"
         "_081D5A50:\n\t"
         "	movs r0, #0xd0\n\t"
         "	lsls r0, r0, #1\n\t"
@@ -2244,7 +2249,7 @@ __attribute__((naked)) u8 GetCurrentTrainerHillMapId()
         "	movs r1, #3\n\t"
         "	b _081D5A94\n\t"
         "	.align 2, 0\n\t"
-        "_081D5A68: .4byte SPECIAL_InitUnionRoom\n\t"
+        "_081D5A68: .4byte " ASM_VALUE(LAYOUT_TRAINER_HILL_3F) "\n\t"
         "_081D5A6C:\n\t"
         "	movs r0, #0xd1\n\t"
         "	lsls r0, r0, #1\n\t"
@@ -2259,7 +2264,7 @@ __attribute__((naked)) u8 GetCurrentTrainerHillMapId()
         "	movs r1, #5\n\t"
         "	b _081D5A94\n\t"
         "	.align 2, 0\n\t"
-        "_081D5A84: .4byte SPECIAL_WonderNews_GetRewardInfo\n\t"
+        "_081D5A84: .4byte " ASM_VALUE(LAYOUT_TRAINER_HILL_ROOF) "\n\t"
         "_081D5A88:\n\t"
         "	movs r0, #0xcf\n\t"
         "	lsls r0, r0, #1\n\t"
@@ -2276,7 +2281,7 @@ __attribute__((naked)) u8 GetCurrentTrainerHillMapId()
     );
 }
 
-__attribute__((naked)) void sub_081D5A9C(void)
+static __attribute__((naked)) bool32 UNUSED OnTrainerHillRoof(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2294,7 +2299,7 @@ __attribute__((naked)) void sub_081D5A9C(void)
         "	bx r1\n\t"
         "	.align 2, 0\n\t"
         "_081D5AB4: .4byte gMapHeader\n\t"
-        "_081D5AB8: .4byte SPECIAL_WonderNews_GetRewardInfo\n\t"
+        "_081D5AB8: .4byte " ASM_VALUE(LAYOUT_TRAINER_HILL_ROOF) "\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -2424,7 +2429,7 @@ __attribute__((naked)) bool8 GetHillTrainerFlag(u8 objectEventId)
     );
 }
 
-__attribute__((naked)) void SetHillTrainerFlag()
+__attribute__((naked)) void SetHillTrainerFlag(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2542,7 +2547,7 @@ __attribute__((naked)) const u8 *GetTrainerHillTrainerScript(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5C50(void)
+static __attribute__((naked)) void ShowTrainerHillPostBattleText(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2560,7 +2565,7 @@ __attribute__((naked)) void sub_081D5C50(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5C68(void)
+static __attribute__((naked)) void UNUSED CreateNPCTrainerHillParty(u16 trainerId, u8 firstMonId)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2630,7 +2635,7 @@ __attribute__((naked)) void sub_081D5C68(void)
         "	bl CreateBattleTowerMon\n\t"
         "	adds r0, r4, #0\n\t"
         "	mov r1, sl\n\t"
-        "	bl sub_081D5DCC\n\t"
+        "	bl SetTrainerHillMonLevel\n\t"
         "	adds r5, #1\n\t"
         "	adds r7, #1\n\t"
         "	mov r0, sb\n\t"
@@ -2655,7 +2660,7 @@ __attribute__((naked)) void sub_081D5C68(void)
     );
 }
 
-__attribute__((naked)) void FillHillTrainerParty()
+__attribute__((naked)) void FillHillTrainerParty(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2664,7 +2669,7 @@ __attribute__((naked)) void FillHillTrainerParty()
         "	ldr r0, _081D5D34\n\t"
         "	ldrh r0, [r0]\n\t"
         "	movs r1, #0\n\t"
-        "	bl sub_081D5C68\n\t"
+        "	bl CreateNPCTrainerHillParty\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -2673,7 +2678,7 @@ __attribute__((naked)) void FillHillTrainerParty()
     );
 }
 
-__attribute__((naked)) void FillHillTrainersParties()
+__attribute__((naked)) void FillHillTrainersParties(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2682,11 +2687,11 @@ __attribute__((naked)) void FillHillTrainersParties()
         "	ldr r0, _081D5D58\n\t"
         "	ldrh r0, [r0]\n\t"
         "	movs r1, #0\n\t"
-        "	bl sub_081D5C68\n\t"
+        "	bl CreateNPCTrainerHillParty\n\t"
         "	ldr r0, _081D5D5C\n\t"
         "	ldrh r0, [r0]\n\t"
         "	movs r1, #3\n\t"
-        "	bl sub_081D5C68\n\t"
+        "	bl CreateNPCTrainerHillParty\n\t"
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
@@ -2696,7 +2701,7 @@ __attribute__((naked)) void FillHillTrainersParties()
     );
 }
 
-__attribute__((naked)) void sub_081D5D60(void)
+__attribute__((naked)) u32 GetTrainerHillAIFlags(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2764,7 +2769,7 @@ __attribute__((naked)) u8 GetTrainerEncounterMusicIdInTrainerHill(u16 trainerId)
     );
 }
 
-__attribute__((naked)) void sub_081D5DCC(void)
+static __attribute__((naked)) void UNUSED SetTrainerHillMonLevel(struct Pokemon *mon, u8 level)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2837,7 +2842,7 @@ __attribute__((naked)) u8 GetNumFloorsInTrainerHillChallenge(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5E4C(void)
+static __attribute__((naked)) void SetAllTrainerFlags(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2876,7 +2881,7 @@ __attribute__((naked)) void TryLoadTrainerHillEReaderPalette(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5E7C(void)
+static __attribute__((naked)) void GetGameSaved(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2897,7 +2902,7 @@ __attribute__((naked)) void sub_081D5E7C(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5E9C(void)
+static __attribute__((naked)) void SetGameSaved(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2917,7 +2922,7 @@ __attribute__((naked)) void sub_081D5E9C(void)
     );
 }
 
-__attribute__((naked)) void nullsub_2(void)
+static __attribute__((naked)) void ClearGameSaved(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2937,7 +2942,7 @@ __attribute__((naked)) void nullsub_2(void)
     );
 }
 
-__attribute__((naked)) bool32 OnTrainerHillEReaderChallengeFloor()
+__attribute__((naked)) bool32 OnTrainerHillEReaderChallengeFloor(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2951,7 +2956,7 @@ __attribute__((naked)) bool32 OnTrainerHillEReaderChallengeFloor()
         "	lsrs r0, r0, #0x18\n\t"
         "	cmp r0, #6\n\t"
         "	beq _081D5F00\n\t"
-        "	bl sub_081D5238\n\t"
+        "	bl GetInEReaderMode\n\t"
         "	ldr r0, _081D5EFC\n\t"
         "	ldrh r0, [r0]\n\t"
         "	cmp r0, #0\n\t"
@@ -2970,7 +2975,7 @@ __attribute__((naked)) bool32 OnTrainerHillEReaderChallengeFloor()
     );
 }
 
-__attribute__((naked)) void sub_081D5F08(void)
+static __attribute__((naked)) void GetChallengeWon(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3004,7 +3009,7 @@ __attribute__((naked)) void sub_081D5F08(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5F40(void)
+static __attribute__((naked)) u8 UNUSED GetPrizeListId(bool8 allowTMs)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3057,7 +3062,7 @@ __attribute__((naked)) void sub_081D5F40(void)
     );
 }
 
-__attribute__((naked)) void sub_081D5F98(void)
+static __attribute__((naked)) u16 UNUSED GetPrizeItemId(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3111,7 +3116,7 @@ __attribute__((naked)) void sub_081D5F98(void)
         "_081D5FF8:\n\t"
         "	movs r0, #0\n\t"
         "_081D5FFA:\n\t"
-        "	bl sub_081D5F40\n\t"
+        "	bl GetPrizeListId\n\t"
         "	lsls r0, r0, #0x18\n\t"
         "	lsrs r2, r0, #0x18\n\t"
         "	ldr r1, _081D6050\n\t"
