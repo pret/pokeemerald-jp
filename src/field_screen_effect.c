@@ -46,11 +46,10 @@ static void Task_WarpAndLoadMap(u8 taskId);
 static void Task_DoDoorWarp(u8 taskId);
 static void Task_EnableScriptAfterMusicFade(u8 taskId);
 
-
 // data[0] is used universally by tasks in this file as a state for switches
 #define tState       data[0]
 
-
+// Smaller flash level -> larger flash radius
 static const u16 sFlashLevelToRadius[] = { 200, 72, 64, 56, 48, 40, 32, 24, 0 };
 const s32 gMaxFlashLevel = ARRAY_COUNT(sFlashLevelToRadius) - 1;
 
@@ -58,9 +57,8 @@ static const struct ScanlineEffectParams sFlashEffectParams =
 {
     &REG_WIN0H,
     ((DMA_ENABLE | DMA_START_HBLANK | DMA_REPEAT | DMA_DEST_RELOAD) << 16) | 1,
-    1,
+    1
 };
-
 
 // code
 static void FillPalBufferWhite(void)

@@ -1,15 +1,37 @@
 #include "global.h"
-#include "field_weather.h"
-#include "constants/rgb.h"
 #include "constants/songs.h"
 #include "constants/weather.h"
-#include "gpu_regs.h"
+#include "constants/rgb.h"
+#include "util.h"
+#include "event_object_movement.h"
+#include "field_weather.h"
+#include "main.h"
+#include "menu.h"
 #include "palette.h"
+#include "random.h"
+#include "script.h"
+#include "start_menu.h"
 #include "sound.h"
+#include "sprite.h"
 #include "task.h"
 #include "trig.h"
-#include "util.h"
+#include "gpu_regs.h"
 
+#define DROUGHT_COLOR_INDEX(color) ((((color) >> 1) & 0xF) | (((color) >> 2) & 0xF0) | (((color) >> 3) & 0xF00))
+
+enum
+{
+    COLOR_MAP_NONE,
+    COLOR_MAP_DARK_CONTRAST,
+    COLOR_MAP_CONTRAST,
+};
+
+struct RGBColor
+{
+    u16 r:5;
+    u16 g:5;
+    u16 b:5;
+};
 
 struct WeatherCallbacks
 {
@@ -19,95 +41,64 @@ struct WeatherCallbacks
     bool8 (*finish)(void);
 };
 
-
-#define DROUGHT_COLOR_INDEX(color) ((((color) >> 1) & 0xF) | (((color) >> 2) & 0xF0) | (((color) >> 3) & 0xF00))
-
-struct RGBColor
-{
-    u16 r:5;
-    u16 g:5;
-    u16 b:5;
-};
+// This file's functions.
+static bool8 LightenSpritePaletteInFog(u8);
+static void BuildColorMaps(void);
+static void UpdateWeatherColorMap(void);
+static void ApplyColorMap(u8 startPalIndex, u8 numPalettes, s8 colorMapIndex);
+static void ApplyColorMapWithBlend(u8 startPalIndex, u8 numPalettes, s8 colorMapIndex, u8 blendCoeff, u16 blendColor);
+static void ApplyDroughtColorMapWithBlend(s8 colorMapIndex, u8 blendCoeff, u16 blendColor);
+static void ApplyFogBlend(u8 blendCoeff, u16 blendColor);
+static bool8 FadeInScreen_RainShowShade(void);
+static bool8 FadeInScreen_Drought(void);
+static bool8 FadeInScreen_FogHorizontal(void);
+static void FadeInScreenWithWeather(void);
+static void DoNothing(void);
+static void Task_WeatherInit(u8 taskId);
+static void Task_WeatherMain(u8 taskId);
+static void None_Init(void);
+static void None_Main(void);
+static u8 None_Finish(void);
 
 EWRAM_DATA struct Weather gWeather = {0};
 EWRAM_DATA static u8 ALIGNED(2) sFieldEffectPaletteColorMapTypes[32] = {0};
 
 static const u8 *sPaletteColorMapTypes;
 
-// Weather task and palette helpers.
-static void Task_WeatherInit(u8 taskId);
-static void Task_WeatherMain(u8 taskId);
-static void None_Init(void);
-static void None_Main(void);
-static bool8 None_Finish(void);
-static void BuildColorMaps(void);
-static void UpdateWeatherColorMap(void);
-static void FadeInScreenWithWeather(void);
-static bool8 FadeInScreen_RainShowShade(void);
-static bool8 FadeInScreen_Drought(void);
-static bool8 FadeInScreen_FogHorizontal(void);
-static void DoNothing(void);
-static void ApplyColorMap(u8 startPalIndex, u8 numPalettes, s8 colorMapIndex);
-static void ApplyColorMapWithBlend(u8 startPalIndex, u8 numPalettes, s8 colorMapIndex, u8 blendCoeff, u16 blendColor);
-static void ApplyDroughtColorMapWithBlend(s8 colorMapIndex, u8 blendCoeff, u16 blendColor);
-static void ApplyFogBlend(u8 blendCoeff, u16 blendColor);
-static void MarkFogSpritePalToLighten(u8 paletteIndex);
-static bool8 LightenSpritePaletteInFog(u8 paletteIndex);
-void ApplyWeatherColorMapIfIdle(s8 colorMapIndex);
-void ApplyWeatherColorMapIfIdle_Gradual(u8 colorMapIndex, u8 targetColorMapIndex, u8 colorMapStepDelay);
-void ApplyWeatherColorMapToPal(u8 paletteIndex);
-static bool8 IsFirstFrameOfWeatherFadeIn(void);
-static void SetDroughtColorMap(s8 colorMapIndex);
-void DroughtStateInit(void);
-void DroughtStateRun(void);
-static void SetFieldWeather(u8 weather);
-
-void Rain_InitVars(void);
-void Rain_InitAll(void);
-void Rain_Main(void);
-bool8 Rain_Finish(void);
-void Thunderstorm_InitVars(void);
-void Thunderstorm_InitAll(void);
-void Downpour_InitVars(void);
-void Downpour_InitAll(void);
-void FogHorizontal_InitVars(void);
-void FogHorizontal_InitAll(void);
-void FogHorizontal_Main(void);
-bool8 FogHorizontal_Finish(void);
-void FogDiagonal_InitVars(void);
-void FogDiagonal_InitAll(void);
-void FogDiagonal_Main(void);
-bool8 FogDiagonal_Finish(void);
-
 // The drought weather effect uses a precalculated color lookup table. Presumably this
 // is because the underlying color shift calculation is slow.
-static const u16 sDroughtWeatherColors[][0x1000] = INCBIN_U16(
-    "graphics/weather/drought/colors_0.bin",
-    "graphics/weather/drought/colors_1.bin",
-    "graphics/weather/drought/colors_2.bin",
-    "graphics/weather/drought/colors_3.bin",
-    "graphics/weather/drought/colors_4.bin",
-    "graphics/weather/drought/colors_5.bin");
+static const u16 sDroughtWeatherColors[][0x1000] = {
+    INCBIN_U16("graphics/weather/drought/colors_0.bin"),
+    INCBIN_U16("graphics/weather/drought/colors_1.bin"),
+    INCBIN_U16("graphics/weather/drought/colors_2.bin"),
+    INCBIN_U16("graphics/weather/drought/colors_3.bin"),
+    INCBIN_U16("graphics/weather/drought/colors_4.bin"),
+    INCBIN_U16("graphics/weather/drought/colors_5.bin"),
+};
 
+// This is a pointer to gWeather. All code in this file accesses gWeather directly,
+// while code in other field weather files accesses gWeather through this pointer.
+// This is likely the result of compiler optimization, since using the pointer in
+// this file produces the same result as accessing gWeather directly.
 struct Weather *const gWeatherPtr = &gWeather;
 
 static const struct WeatherCallbacks sWeatherFuncs[] =
 {
-    [WEATHER_NONE]               = {None_Init,              None_Main,      None_Init,             None_Finish},
-    [WEATHER_SUNNY_CLOUDS]       = {Clouds_InitVars,        Clouds_Main,        Clouds_InitAll,         Clouds_Finish},
-    [WEATHER_SUNNY]              = {Sunny_InitVars,         Sunny_Main,         Sunny_InitAll,          Sunny_Finish},
-    [WEATHER_RAIN]               = {Rain_InitVars,     Rain_Main,     Rain_InitAll,      Rain_Finish},
-    [WEATHER_SNOW]               = {Snow_InitVars,          Snow_Main,          Snow_InitAll,           Snow_Finish},
-    [WEATHER_RAIN_THUNDERSTORM]  = {Thunderstorm_InitVars,       Thunderstorm_Main,          Thunderstorm_InitAll,        Thunderstorm_Finish},
-    [WEATHER_FOG_HORIZONTAL]     = {FogHorizontal_InitVars,          FogHorizontal_Main,          FogHorizontal_InitAll,           FogHorizontal_Finish},
-    [WEATHER_VOLCANIC_ASH]       = {Ash_InitVars,           Ash_Main,           Ash_InitAll,            Ash_Finish},
-    [WEATHER_SANDSTORM]          = {Sandstorm_InitVars,     Sandstorm_Main,     Sandstorm_InitAll,      Sandstorm_Finish},
-    [WEATHER_FOG_DIAGONAL]       = {FogDiagonal_InitVars,          FogDiagonal_Main,          FogDiagonal_InitAll,           FogDiagonal_Finish},
-    [WEATHER_UNDERWATER]         = {FogHorizontal_InitVars,          FogHorizontal_Main,          FogHorizontal_InitAll,           FogHorizontal_Finish},
-    [WEATHER_SHADE]              = {Shade_InitVars,         Shade_Main,         Shade_InitAll,          Shade_Finish},
-    [WEATHER_DROUGHT]            = {Drought_InitVars,       Drought_Main,       Drought_InitAll,        Drought_Finish},
-    [WEATHER_DOWNPOUR]           = {Downpour_InitVars,     Thunderstorm_Main,          Downpour_InitAll,      Thunderstorm_Finish},
-    [WEATHER_UNDERWATER_BUBBLES] = {Bubbles_InitVars,       Bubbles_Main,       Bubbles_InitAll,        Bubbles_Finish},
+    [WEATHER_NONE]               = {None_Init,              None_Main,          None_Init,             None_Finish},
+    [WEATHER_SUNNY_CLOUDS]       = {Clouds_InitVars,        Clouds_Main,        Clouds_InitAll,        Clouds_Finish},
+    [WEATHER_SUNNY]              = {Sunny_InitVars,         Sunny_Main,         Sunny_InitAll,         Sunny_Finish},
+    [WEATHER_RAIN]               = {Rain_InitVars,          Rain_Main,          Rain_InitAll,          Rain_Finish},
+    [WEATHER_SNOW]               = {Snow_InitVars,          Snow_Main,          Snow_InitAll,          Snow_Finish},
+    [WEATHER_RAIN_THUNDERSTORM]  = {Thunderstorm_InitVars,  Thunderstorm_Main,  Thunderstorm_InitAll,  Thunderstorm_Finish},
+    [WEATHER_FOG_HORIZONTAL]     = {FogHorizontal_InitVars, FogHorizontal_Main, FogHorizontal_InitAll, FogHorizontal_Finish},
+    [WEATHER_VOLCANIC_ASH]       = {Ash_InitVars,           Ash_Main,           Ash_InitAll,           Ash_Finish},
+    [WEATHER_SANDSTORM]          = {Sandstorm_InitVars,     Sandstorm_Main,     Sandstorm_InitAll,     Sandstorm_Finish},
+    [WEATHER_FOG_DIAGONAL]       = {FogDiagonal_InitVars,   FogDiagonal_Main,   FogDiagonal_InitAll,   FogDiagonal_Finish},
+    [WEATHER_UNDERWATER]         = {FogHorizontal_InitVars, FogHorizontal_Main, FogHorizontal_InitAll, FogHorizontal_Finish},
+    [WEATHER_SHADE]              = {Shade_InitVars,         Shade_Main,         Shade_InitAll,         Shade_Finish},
+    [WEATHER_DROUGHT]            = {Drought_InitVars,       Drought_Main,       Drought_InitAll,       Drought_Finish},
+    [WEATHER_DOWNPOUR]           = {Downpour_InitVars,      Thunderstorm_Main,  Downpour_InitAll,      Thunderstorm_Finish},
+    [WEATHER_UNDERWATER_BUBBLES] = {Bubbles_InitVars,       Bubbles_Main,       Bubbles_InitAll,       Bubbles_Finish},
 };
 
 void (*const gWeatherPalStateFuncs[])(void) =
@@ -118,13 +109,8 @@ void (*const gWeatherPalStateFuncs[])(void) =
     [WEATHER_PAL_STATE_IDLE]              = DoNothing,
 };
 
-enum
-{
-    COLOR_MAP_NONE,
-    COLOR_MAP_DARK_CONTRAST,
-    COLOR_MAP_CONTRAST,
-};
-
+// This table specifies which of the color maps should be
+// applied to each of the background and sprite palettes.
 static const u8 ALIGNED(2) sBasePaletteColorMapTypes[32] =
 {
     // background palettes
@@ -238,8 +224,6 @@ static void Task_WeatherInit(u8 taskId)
     }
 }
 
-// The original None_Main label split off this task's epilogue and literal pool;
-// it was not an independently callable weather callback.
 static void Task_WeatherMain(u8 taskId)
 {
     if (gWeatherPtr->currWeather != gWeatherPtr->nextWeather)
@@ -263,21 +247,27 @@ static void Task_WeatherMain(u8 taskId)
     gWeatherPalStateFuncs[gWeatherPtr->palProcessingState]();
 }
 
-
 static void None_Init(void)
 {
     gWeatherPtr->targetColorMapIndex = 0;
     gWeatherPtr->colorMapStepDelay = 0;
 }
 
-static void None_Main(void) {}
+static void None_Main(void)
+{
+}
 
 static u8 None_Finish(void)
 {
     return 0;
 }
 
-
+// Builds two tables that contain color maps, used for directly transforming
+// palette colors in weather effects. The colors maps are a spectrum of
+// brightness + contrast mappings. By transitioning between the maps, weather
+// effects like lightning are created.
+// It's unclear why the two tables aren't declared as const arrays, since
+// this function always builds the same two tables.
 static void BuildColorMaps(void)
 {
     u16 i;
@@ -349,6 +339,8 @@ static void BuildColorMaps(void)
     }
 }
 
+// When the weather is changing, it gradually updates the palettes
+// towards the desired color map.
 static void UpdateWeatherColorMap(void)
 {
     if (gWeatherPtr->palProcessingState != WEATHER_PAL_STATE_SCREEN_FADING_OUT)
@@ -461,7 +453,9 @@ static bool8 FadeInScreen_FogHorizontal(void)
     return TRUE;
 }
 
-static void DoNothing(void) {}
+static void DoNothing(void)
+{ }
+
 static void ApplyColorMap(u8 startPalIndex, u8 numPalettes, s8 colorMapIndex)
 {
     u16 curPalIndex;
@@ -510,7 +504,7 @@ static void ApplyColorMap(u8 startPalIndex, u8 numPalettes, s8 colorMapIndex)
     }
     else if (colorMapIndex < 0)
     {
-        // A negative colorMapIndex value means that the blending will come from the special Drought weather's palette tables.
+        // A negative gammIndex value means that the blending will come from the special Drought weather's palette tables.
         colorMapIndex = -colorMapIndex - 1;
         palOffset = PLTT_ID(startPalIndex);
         numPalettes += startPalIndex;
@@ -856,7 +850,7 @@ void ApplyWeatherColorMapToPal(u8 paletteIndex)
     ApplyColorMap(paletteIndex, 1, gWeatherPtr->colorMapIndex);
 }
 
-static bool8 IsFirstFrameOfWeatherFadeIn(void)
+static bool8 UNUSED IsFirstFrameOfWeatherFadeIn(void)
 {
     if (gWeatherPtr->palProcessingState == WEATHER_PAL_STATE_SCREEN_FADING_IN)
         return gWeatherPtr->fadeInFirstFrame;
@@ -870,13 +864,11 @@ void LoadCustomWeatherSpritePalette(const u16 *palette)
     UpdateSpritePaletteWithWeather(gWeatherPtr->weatherPicSpritePalIndex);
 }
 
-
 static void LoadDroughtWeatherPalette(u8 *palsIndex, u8 *palsOffset)
 {
     *palsIndex = 0x20;
     *palsOffset = 0x20;
 }
-
 
 void ResetDroughtWeatherPaletteLoading(void)
 {
@@ -999,7 +991,8 @@ bool8 Weather_UpdateBlend(void)
     return FALSE;
 }
 
-static void SetFieldWeather(u8 weather)
+// Uses the same numbering scheme as the coord events
+static void UNUSED SetFieldWeather(u8 weather)
 {
     switch (weather)
     {
