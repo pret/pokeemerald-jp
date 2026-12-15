@@ -1254,280 +1254,74 @@ static void FreeQuestionData(void)
     FREE_AND_SET_NULL(gApprenticeQuestionData);
 }
 
-__attribute__((naked)) static void ApprenticeBufferString(void)
+static void ApprenticeBufferString(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r0, _081A0EEC\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _081A0F00\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _081A0EF0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081A0EF6\n\t"
-        "	b _081A10F2\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0EEC: .4byte gSpecialVar_0x8005\n\t"
-        "_081A0EF0:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _081A0F08\n\t"
-        "	b _081A10F2\n\t"
-        "_081A0EF6:\n\t"
-        "	ldr r5, _081A0EFC\n\t"
-        "	b _081A0F0A\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0EFC: .4byte gStringVar1\n\t"
-        "_081A0F00:\n\t"
-        "	ldr r5, _081A0F04\n\t"
-        "	b _081A0F0A\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0F04: .4byte gStringVar2\n\t"
-        "_081A0F08:\n\t"
-        "	ldr r5, _081A0F20\n\t"
-        "_081A0F0A:\n\t"
-        "	ldr r0, _081A0F24\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #9\n\t"
-        "	bls _081A0F14\n\t"
-        "	b _081A10F2\n\t"
-        "_081A0F14:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081A0F28\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0F20: .4byte gStringVar3\n\t"
-        "_081A0F24: .4byte gSpecialVar_0x8006\n\t"
-        "_081A0F28: .4byte _081A0F2C\n\t"
-        "_081A0F2C:\n\t"
-        "	.4byte _081A0F54\n\t"
-        "	.4byte _081A0F70\n\t"
-        "	.4byte _081A0F8C\n\t"
-        "	.4byte _081A0FA8\n\t"
-        "	.4byte _081A0FC0\n\t"
-        "	.4byte _081A0FD8\n\t"
-        "	.4byte _081A0FFC\n\t"
-        "	.4byte _081A106C\n\t"
-        "	.4byte _081A1048\n\t"
-        "	.4byte _081A108C\n\t"
-        "_081A0F54:\n\t"
-        "	ldr r0, _081A0F68\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _081A0F6C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _081A107C\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0F68: .4byte gApprenticeQuestionData\n\t"
-        "_081A0F6C: .4byte gSpeciesNames\n\t"
-        "_081A0F70:\n\t"
-        "	ldr r0, _081A0F84\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0, #2]\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _081A0F88\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _081A107C\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0F84: .4byte gApprenticeQuestionData\n\t"
-        "_081A0F88: .4byte gSpeciesNames\n\t"
-        "_081A0F8C:\n\t"
-        "	ldr r0, _081A0FA0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _081A0FA4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _081A107C\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0FA0: .4byte gApprenticeQuestionData\n\t"
-        "_081A0FA4: .4byte gSpeciesNames\n\t"
-        "_081A0FA8:\n\t"
-        "	ldr r0, _081A0FB8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #4]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _081A0FBC\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _081A107C\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0FB8: .4byte gApprenticeQuestionData\n\t"
-        "_081A0FBC: .4byte gMoveNames\n\t"
-        "_081A0FC0:\n\t"
-        "	ldr r0, _081A0FD0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrh r1, [r0, #6]\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	ldr r0, _081A0FD4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _081A107C\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0FD0: .4byte gApprenticeQuestionData\n\t"
-        "_081A0FD4: .4byte gMoveNames\n\t"
-        "_081A0FD8:\n\t"
-        "	ldr r0, _081A0FF8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xb1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	subs r0, #3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, #0xba\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	bl GetItemName\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	b _081A107C\n\t"
-        "	.align 2, 0\n\t"
-        "_081A0FF8: .4byte gSaveBlock2Ptr\n\t"
-        "_081A0FFC:\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r7, _081A1040\n\t"
-        "	ldr r6, _081A1044\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r4, #0xb0\n\t"
-        "_081A1008:\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r2, r0, r3\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081A102A\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #6\n\t"
-        "	bls _081A1008\n\t"
-        "_081A102A:\n\t"
-        "	cmp r3, #3\n\t"
-        "	bne _081A1034\n\t"
-        "	mov r1, sp\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "_081A1034:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	bl StringCopy\n\t"
-        "	b _081A10F2\n\t"
-        "	.align 2, 0\n\t"
-        "_081A1040: .4byte gSaveBlock2Ptr\n\t"
-        "_081A1044: .4byte gApprentices\n\t"
-        "_081A1048:\n\t"
-        "	ldr r0, _081A105C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0xb1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081A1064\n\t"
-        "	ldr r1, _081A1060\n\t"
-        "	b _081A107C\n\t"
-        "	.align 2, 0\n\t"
-        "_081A105C: .4byte gSaveBlock2Ptr\n\t"
-        "_081A1060: .4byte gText_Lv50\n\t"
-        "_081A1064:\n\t"
-        "	ldr r1, _081A1068\n\t"
-        "	b _081A107C\n\t"
-        "	.align 2, 0\n\t"
-        "_081A1068: .4byte gText_OpenLevel\n\t"
-        "_081A106C:\n\t"
-        "	ldr r0, _081A1084\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x82\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FrontierSpeechToString\n\t"
-        "	ldr r1, _081A1088\n\t"
-        "_081A107C:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	b _081A10F2\n\t"
-        "	.align 2, 0\n\t"
-        "_081A1084: .4byte gSaveBlock2Ptr\n\t"
-        "_081A1088: .4byte gStringVar4\n\t"
-        "_081A108C:\n\t"
-        "	ldr r0, _081A10C4\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0xb1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r4, r1, #0x18\n\t"
-        "	lsrs r1, r4, #0x1e\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	cmp r1, #2\n\t"
-        "	bhi _081A10C8\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xb4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xb2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1d\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	asrs r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	asrs r2, r0\n\t"
-        "	movs r0, #0xf\n\t"
-        "	ands r2, r0\n\t"
-        "	b _081A10CA\n\t"
-        "	.align 2, 0\n\t"
-        "_081A10C4: .4byte gSaveBlock2Ptr\n\t"
-        "_081A10C8:\n\t"
-        "	movs r2, #0\n\t"
-        "_081A10CA:\n\t"
-        "	ldr r3, _081A10FC\n\t"
-        "	lsls r2, r2, #1\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #0xb0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r3, #0xc\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	lsls r1, r0, #1\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	ldr r0, _081A1100\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringCopy\n\t"
-        "_081A10F2:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081A10FC: .4byte gApprentices\n\t"
-        "_081A1100: .4byte gSpeciesNames\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 *stringDst;
+    u8 text[16];
+    u8 i;
+    u32 speciesArrayId;
+
+    switch (gSpecialVar_0x8005)
+    {
+    case 0:
+        stringDst = gStringVar1;
+        break;
+    case 1:
+        stringDst = gStringVar2;
+        break;
+    case 2:
+        stringDst = gStringVar3;
+        break;
+    default:
+        return;
+    }
+
+    switch (gSpecialVar_0x8006)
+    {
+    case APPRENTICE_BUFF_SPECIES1:
+        StringCopy(stringDst, gSpeciesNames[gApprenticeQuestionData->speciesId]);
+        break;
+    case APPRENTICE_BUFF_SPECIES2:
+        StringCopy(stringDst, gSpeciesNames[gApprenticeQuestionData->altSpeciesId]);
+        break;
+    case APPRENTICE_BUFF_SPECIES3:
+        StringCopy(stringDst, gSpeciesNames[gApprenticeQuestionData->speciesId]);
+        break;
+    case APPRENTICE_BUFF_MOVE1:
+        StringCopy(stringDst, gMoveNames[gApprenticeQuestionData->move1]);
+        break;
+    case APPRENTICE_BUFF_MOVE2:
+        StringCopy(stringDst, gMoveNames[gApprenticeQuestionData->move2]);
+        break;
+    case APPRENTICE_BUFF_ITEM:
+        StringCopy(stringDst, GetItemName(PLAYER_APPRENTICE.questions[CURRENT_QUESTION_NUM].data));
+        break;
+    case APPRENTICE_BUFF_NAME:
+        for (i = 0; i < PLAYER_NAME_LENGTH; i++)
+        {
+            text[i] = gApprentices[PLAYER_APPRENTICE.id].name[i];
+            if (text[i] == EOS)
+                break;
+        }
+        if (i == 3)
+            text[3] = EOS;
+        StringCopy(stringDst, text);
+        break;
+    case APPRENTICE_BUFF_LEVEL:
+        if (PLAYER_APPRENTICE.lvlMode == APPRENTICE_LVL_MODE_50)
+            StringCopy(stringDst, gText_Lv50);
+        else // == APPRENTICE_LVL_MODE_OPEN
+            StringCopy(stringDst, gText_OpenLevel);
+        break;
+    case APPRENTICE_BUFF_WIN_SPEECH:
+        FrontierSpeechToString(gSaveBlock2Ptr->apprentices[0].speechWon);
+        StringCopy(stringDst, gStringVar4);
+        break;
+    case APPRENTICE_BUFF_LEAD_MON_SPECIES:
+        speciesArrayId = APPRENTICE_SPECIES_ID(PLAYER_APPRENTICE.leadMonId);
+        StringCopy(stringDst, gSpeciesNames[gApprentices[PLAYER_APPRENTICE.id].species[speciesArrayId]]);
+        break;
+    }
 }
 
 static void SetLeadApprenticeMon(void)
@@ -1540,182 +1334,42 @@ static void Script_ApprenticeOpenBagMenu(void)
     ApprenticeOpenBagMenu();
 }
 
-__attribute__((naked)) static void TrySetApprenticeHeldItem(void)
+static void TrySetApprenticeHeldItem(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	ldr r1, _081A1208\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xb1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r0, #2\n\t"
-        "	bhi _081A114E\n\t"
-        "	b _081A126E\n\t"
-        "_081A114E:\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xb8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	ldr r1, _081A120C\n\t"
-        "	mov ip, r1\n\t"
-        "	ldr r1, _081A1210\n\t"
-        "	mov r8, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081A1188\n\t"
-        "	adds r3, r7, #0\n\t"
-        "_081A1168:\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #8\n\t"
-        "	bhi _081A1188\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, #0xb8\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1e\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081A1168\n\t"
-        "_081A1188:\n\t"
-        "	movs r4, #0\n\t"
-        "	cmp r4, r5\n\t"
-        "	bhs _081A122E\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, #0xb1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	subs r0, #3\n\t"
-        "	cmp r4, r0\n\t"
-        "	bge _081A122E\n\t"
-        "	adds r6, r7, #0\n\t"
-        "	mov sb, r4\n\t"
-        "_081A11A2:\n\t"
-        "	ldr r3, [r6]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r2, r3, r0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0xb8\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #0x1e\n\t"
-        "	lsrs r0, r0, #0x1e\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081A1214\n\t"
-        "	lsrs r0, r1, #6\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081A1214\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0xba\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	mov r2, ip\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _081A1214\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0xb1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	subs r0, #3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, #0xb8\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	ands r1, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xb1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	subs r0, #3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r2, ip\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r1, #0xba\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r1, sb\n\t"
-        "	mov r0, r8\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _081A126E\n\t"
-        "	.align 2, 0\n\t"
-        "_081A1208: .4byte gSaveBlock2Ptr\n\t"
-        "_081A120C: .4byte gSpecialVar_0x8005\n\t"
-        "_081A1210: .4byte gSpecialVar_Result\n\t"
-        "_081A1214:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, r5\n\t"
-        "	bhs _081A122E\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #0xb1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	subs r0, #3\n\t"
-        "	cmp r4, r0\n\t"
-        "	blt _081A11A2\n\t"
-        "_081A122E:\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0xb1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	subs r0, #3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r2, #0xb8\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xb1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x1a\n\t"
-        "	lsrs r0, r0, #0x1c\n\t"
-        "	subs r0, #3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r2, ip\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r1, #0xba\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r0, [r1]\n\t"
-        "_081A126E:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, j;
+    u8 count;
+
+    if (PLAYER_APPRENTICE.questionsAnswered < NUM_WHICH_MON_QUESTIONS)
+        return;
+
+    count = 0;
+    for (j = 0; j < APPRENTICE_MAX_QUESTIONS; j++)
+    {
+        if (PLAYER_APPRENTICE.questions[j].questionId == QUESTION_ID_WIN_SPEECH)
+            break;
+        count++;
+    }
+
+    // Make sure the item hasn't already been suggested in previous questions
+    for (i = 0; i < count; i++)
+    {
+        if (i >= CURRENT_QUESTION_NUM)
+            break;
+        if (PLAYER_APPRENTICE.questions[i].questionId != QUESTION_ID_WHAT_ITEM ||
+            PLAYER_APPRENTICE.questions[i].suggestedChange == 0)
+            continue;
+        if (PLAYER_APPRENTICE.questions[i].data == gSpecialVar_0x8005)
+        {
+            PLAYER_APPRENTICE.questions[CURRENT_QUESTION_NUM].suggestedChange = FALSE;
+            PLAYER_APPRENTICE.questions[CURRENT_QUESTION_NUM].data = gSpecialVar_0x8005;
+            gSpecialVar_Result = FALSE;
+            return;
+        }
+    }
+
+    PLAYER_APPRENTICE.questions[CURRENT_QUESTION_NUM].suggestedChange = TRUE;
+    PLAYER_APPRENTICE.questions[CURRENT_QUESTION_NUM].data = gSpecialVar_0x8005;
+    gSpecialVar_Result = TRUE;
 }
 
 static void ShiftSavedApprentices(void)
