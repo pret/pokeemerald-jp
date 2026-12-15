@@ -17,18 +17,20 @@
 #include "constants/rgb.h"
 #include "constants/mystery_gift.h"
 
-#define TAG_STAMP_SHADOW 0x8000
-
 struct WonderGraphics
 {
     u8 titleTextPal:4;
     u8 bodyTextPal:4;
-    u8 footerTextPal:4;
-    u8 stampShadowPal:4;
+    u8 footerTextPal:4; // Card only
+    u8 stampShadowPal:4; // Card only
     const u32 *tiles;
     const u32 *map;
     const u16 *pal;
 };
+
+//======================
+//    Wonder Cards
+//======================
 
 enum {
     CARD_WIN_HEADER,
@@ -37,41 +39,43 @@ enum {
     CARD_WIN_COUNT
 };
 
+#define TAG_STAMP_SHADOW 0x8000
+
 struct CardStatTextData
 {
-    u8 width; // 0x00
-    u8 nameText[0x15]; // 0x01
-    u8 statText[4]; // 0x16
-    u8 pad[2]; // 0x1A
+    u8 width;
+    u8 statText[WONDER_CARD_FOOTER_LENGTH + 1];
+    u8 statNumberText[4];
 };
 
 struct WonderCardData
 {
-    struct WonderCard card; // 0x000
-    struct WonderCardMetadata cardMetadata; // 0x0A4
-    const struct WonderGraphics *gfx; // 0x0C8
-    u8 enterExitState; // 0x0CC
-    u8 statDisplayIndex; // 0x0CD
-    u16 windowIds[CARD_WIN_COUNT]; // 0x0CE
-    u8 monIconSpriteId; // 0x0D4
-    u8 stampSpriteIds[MAX_STAMP_CARD_STAMPS][2]; // 0x0D5: [i][0] shadow, [i][1] mon
-    u8 titleText[WONDER_CARD_TITLE_LENGTH + 1]; // 0x0E3
-    u8 subtitleText[WONDER_CARD_SUBTITLE_LENGTH + 1]; // 0x0F6
-    u8 idNumberText[7]; // 0x104
-    u8 bodyText[WONDER_CARD_BODY_TEXT_LINES][WONDER_CARD_BODY_LENGTH + 1]; // 0x10B
-    u8 footerLine1Text[WONDER_CARD_FOOTER_LENGTH + 1]; // 0x15F
-    u8 footerLine2Text[WONDER_CARD_FOOTER_LENGTH + 1]; // 0x174
-    u8 padding[3]; // 0x189
-    struct CardStatTextData statTextData[8]; // 0x18C
-    u8 bgTilemapBuffer[0x1000]; // 0x26C
+    /*0000*/ struct WonderCard card;
+    /*00A4*/ struct WonderCardMetadata cardMetadata;
+    /*00C8*/ const struct WonderGraphics *gfx;
+    /*00CC*/ u8 enterExitState;
+    /*00CD*/ u8 statFooterWidth;
+    /*00CE*/ u16 windowIds[CARD_WIN_COUNT];
+    /*00D4*/ u8 monIconSpriteId;
+    /*00D5*/ u8 stampSpriteIds[MAX_STAMP_CARD_STAMPS][2]; // 2 sprites each, 1 for the shadow and 1 for the Pokémon
+    /*00E3*/ u8 titleText[WONDER_CARD_TITLE_LENGTH + 1];
+    /*00F6*/ u8 subtitleText[WONDER_CARD_SUBTITLE_LENGTH + 1];
+    /*0104*/ u8 idNumberText[7];
+    /*010B*/ u8 bodyText[WONDER_CARD_BODY_TEXT_LINES][WONDER_CARD_BODY_LENGTH + 1];
+    /*015F*/ u8 footerLine1Text[WONDER_CARD_FOOTER_LENGTH + 1];
+    /*0174*/ u8 giftText[WONDER_CARD_FOOTER_LENGTH + 1];
+    /*018C*/ struct CardStatTextData statTextData[8];
+    /*026C*/ u8 bgTilemapBuffer[0x1000];
 };
 
-static EWRAM_DATA struct WonderCardData *sWonderCardData = NULL;
-extern const struct OamData gOamData_AffineOff_ObjNormal_32x16;
+EWRAM_DATA static struct WonderCardData *sWonderCardData = NULL;
+
 static void BufferCardText(void);
 static void DrawCardWindow(u8 whichWindow);
 static void CreateCardSprites(void);
 static void DestroyCardSprites(void);
+
+extern const struct OamData gOamData_AffineOff_ObjNormal_32x16;
 
 static const u8 sCard_TextColorTable[][3] = {
     {TEXT_COLOR_TRANSPARENT, TEXT_COLOR_DARK_GRAY, TEXT_COLOR_LIGHT_GRAY},
@@ -351,29 +355,29 @@ static void BufferCardText(void)
     switch (sWonderCardData->card.type)
     {
     case CARD_TYPE_GIFT:
-        memcpy(sWonderCardData->footerLine2Text, sWonderCardData->card.footerLine2Text, WONDER_CARD_FOOTER_LENGTH);
-        sWonderCardData->footerLine2Text[WONDER_CARD_FOOTER_LENGTH] |= EOS;
+        memcpy(sWonderCardData->giftText, sWonderCardData->card.footerLine2Text, WONDER_CARD_FOOTER_LENGTH);
+        sWonderCardData->giftText[WONDER_CARD_FOOTER_LENGTH] |= EOS;
         break;
     case CARD_TYPE_STAMP:
-        sWonderCardData->footerLine2Text[0] |= EOS;
+        sWonderCardData->giftText[0] |= EOS;
         break;
     case CARD_TYPE_LINK_STAT:
-        sWonderCardData->footerLine2Text[0] |= EOS;
+        sWonderCardData->giftText[0] |= EOS;
         stats[0] = sWonderCardData->cardMetadata.battlesWon < MAX_WONDER_CARD_STAT ? sWonderCardData->cardMetadata.battlesWon : MAX_WONDER_CARD_STAT;
         stats[1] = sWonderCardData->cardMetadata.battlesLost < MAX_WONDER_CARD_STAT ? sWonderCardData->cardMetadata.battlesLost : MAX_WONDER_CARD_STAT;
         stats[2] = sWonderCardData->cardMetadata.numTrades < MAX_WONDER_CARD_STAT ? sWonderCardData->cardMetadata.numTrades : MAX_WONDER_CARD_STAT;
 
         for (i = 0; i < ARRAY_COUNT(sWonderCardData->statTextData); i++)
         {
+            memset(sWonderCardData->statTextData[i].statNumberText, EOS, sizeof(sWonderCardData->statTextData[i].statNumberText));
             memset(sWonderCardData->statTextData[i].statText, EOS, sizeof(sWonderCardData->statTextData[i].statText));
-            memset(sWonderCardData->statTextData[i].nameText, EOS, sizeof(sWonderCardData->statTextData[i].nameText));
         }
 
         for (i = 0, charsUntilStat = 0; i < WONDER_CARD_FOOTER_LENGTH; i++)
         {
             if (sWonderCardData->card.footerLine2Text[i] != CHAR_DYNAMIC)
             {
-                sWonderCardData->statTextData[sWonderCardData->statDisplayIndex].nameText[charsUntilStat] = sWonderCardData->card.footerLine2Text[i];
+                sWonderCardData->statTextData[sWonderCardData->statFooterWidth].statText[charsUntilStat] = sWonderCardData->card.footerLine2Text[i];
                 charsUntilStat++;
             }
             else
@@ -385,14 +389,14 @@ static void BufferCardText(void)
                 }
                 else
                 {
-                    ConvertIntToDecimalStringN(sWonderCardData->statTextData[sWonderCardData->statDisplayIndex].statText, stats[id], STR_CONV_MODE_LEADING_ZEROS, 3);
-                    sWonderCardData->statTextData[sWonderCardData->statDisplayIndex].width = sWonderCardData->card.footerLine2Text[i + 2];
-                    if (sWonderCardData->statTextData[sWonderCardData->statDisplayIndex].width
+                    ConvertIntToDecimalStringN(sWonderCardData->statTextData[sWonderCardData->statFooterWidth].statNumberText, stats[id], STR_CONV_MODE_LEADING_ZEROS, 3);
+                    sWonderCardData->statTextData[sWonderCardData->statFooterWidth].width = sWonderCardData->card.footerLine2Text[i + 2];
+                    if (sWonderCardData->statTextData[sWonderCardData->statFooterWidth].width
                         > GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_LETTER_SPACING) + GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_MAX_LETTER_WIDTH))
-                        sWonderCardData->statTextData[sWonderCardData->statDisplayIndex].width
+                        sWonderCardData->statTextData[sWonderCardData->statFooterWidth].width
                             = GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_LETTER_SPACING) + GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_MAX_LETTER_WIDTH);
-                    sWonderCardData->statDisplayIndex++;
-                    if (sWonderCardData->statDisplayIndex > ARRAY_COUNT(sWonderCardData->statTextData) - 1)
+                    sWonderCardData->statFooterWidth++;
+                    if (sWonderCardData->statFooterWidth > ARRAY_COUNT(sWonderCardData->statTextData) - 1)
                         break;
                     charsUntilStat = 0;
                     i += 2;
@@ -437,23 +441,23 @@ static void DrawCardWindow(u8 whichWindow)
         AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 2, sCard_FooterTextOffsets[sWonderCardData->card.type], sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], i, sWonderCardData->footerLine1Text);
         if (sWonderCardData->card.type != CARD_TYPE_LINK_STAT)
         {
-            AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 2, sCard_FooterTextOffsets[sWonderCardData->card.type] + 0x10, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], i, sWonderCardData->footerLine2Text);
+            AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, 2, sCard_FooterTextOffsets[sWonderCardData->card.type] + 0x10, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], i, sWonderCardData->giftText);
         }
         else
         {
             u16 x = 0xDE;
             s32 xMinusGap;
 
-            for (i = sWonderCardData->statDisplayIndex; i >= 0; i--)
+            for (i = sWonderCardData->statFooterWidth; i >= 0; i--)
             {
-                if (sWonderCardData->statTextData[i].statText[0] != EOS)
+                if (sWonderCardData->statTextData[i].statNumberText[0] != EOS)
                 {
                     xMinusGap = x - 0x18;
                     x = xMinusGap - sWonderCardData->statTextData[i].width;
-                    AddTextPrinterParameterized3(windowId, FONT_SMALL, (u8)x, sCard_FooterTextOffsets[sWonderCardData->card.type] + 0x10, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], 0, sWonderCardData->statTextData[i].statText);
+                    AddTextPrinterParameterized3(windowId, FONT_SMALL, (u8)x, sCard_FooterTextOffsets[sWonderCardData->card.type] + 0x10, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], 0, sWonderCardData->statTextData[i].statNumberText);
                 }
-                x = x - (StringLength(sWonderCardData->statTextData[i].nameText) * ((u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_LETTER_SPACING) + (u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_MAX_LETTER_WIDTH)));
-                AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, (u8)x, sCard_FooterTextOffsets[sWonderCardData->card.type] + 0x10, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], 0, sWonderCardData->statTextData[i].nameText);
+                x = x - (StringLength(sWonderCardData->statTextData[i].statText) * ((u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_LETTER_SPACING) + (u8)GetFontAttribute(FONT_SHORT_COPY_1, FONTATTR_MAX_LETTER_WIDTH)));
+                AddTextPrinterParameterized3(windowId, FONT_SHORT_COPY_1, (u8)x, sCard_FooterTextOffsets[sWonderCardData->card.type] + 0x10, sCard_TextColorTable[sWonderCardData->gfx->footerTextPal], 0, sWonderCardData->statTextData[i].statText);
             }
         }
         break;
@@ -516,6 +520,10 @@ static void DestroyCardSprites(void)
     }
 }
 
+//======================
+//    Wonder News
+//======================
+
 enum {
     NEWS_WIN_TITLE,
     NEWS_WIN_BODY,
@@ -526,29 +534,27 @@ enum {
 
 struct WonderNewsData
 {
-    struct WonderNews news; // 0x000
-    const struct WonderGraphics *gfx; // 0x0E0
-    u8 arrowsRemoved:1; // 0x0E4 bit 0
-    u8 enterExitState:7; // 0x0E4 bits 1-7
-    u8 arrowTaskId; // 0x0E5
-    bool8 scrolling:1; // 0x0E6 bit 0
-    u8 scrollIncrement:7; // 0x0E6 bits 1-7
-    bool8 scrollingDown:1; // 0x0E7 bit 0
-    u8 scrollTotal:7; // 0x0E7 bits 1-7
-    u16 scrollEnd; // 0x0E8
-    u16 scrollOffset; // 0x0EA
-    u16 windowIds[NEWS_WIN_COUNT]; // 0x0EC
-    u16 unk_F0; // 0x0F0
-    u8 titleText[WONDER_NEWS_TEXT_LENGTH + 1]; // 0x0F2
-    u8 bodyText[WONDER_NEWS_BODY_TEXT_LINES][WONDER_NEWS_TEXT_LENGTH + 1]; // 0x107
-    u8 unk_1D9[3]; // 0x1D9
-    u8 unk_1DC[8]; // 0x1DC (scroll arrow template data)
-    u16 unk_1E4; // 0x1E4 (body line count beyond 7)
-    u8 unk_1E6[6]; // 0x1E6
-    u8 bgTilemapBuffer[0x1000]; // 0x1EC
+    /*0000*/ struct WonderNews news;
+    /*00E0*/ const struct WonderGraphics *gfx;
+    /*00E4*/ u8 arrowsRemoved:1;
+             u8 enterExitState:7;
+    /*00E5*/ u8 arrowTaskId;
+    /*00E6*/ bool8 scrolling:1;
+             u8 scrollIncrement:7;
+    /*00E7*/ bool8 scrollingDown:1;
+             u8 scrollTotal:7;
+    /*00E8*/ u16 scrollEnd;
+    /*00EA*/ u16 scrollOffset;
+    /*00EC*/ u16 windowIds[NEWS_WIN_COUNT];
+    /*00F0*/ u8 unused[2];
+    /*00F2*/ u8 titleText[WONDER_NEWS_TEXT_LENGTH + 1];
+    /*0107*/ u8 bodyText[WONDER_NEWS_BODY_TEXT_LINES][WONDER_NEWS_TEXT_LENGTH + 1];
+    /*01DC*/ struct ScrollArrowsTemplate arrowsTemplate;
+    /*01EC*/ u8 bgTilemapBuffer[0x1000];
 };
 
-static EWRAM_DATA struct WonderNewsData *sWonderNewsData = NULL;
+EWRAM_DATA static struct WonderNewsData *sWonderNewsData = NULL;
+
 static void BufferNewsText(void);
 static void DrawNewsWindows(void);
 static void UpdateNewsScroll(void);
@@ -703,7 +709,7 @@ s32 WonderNews_Enter(void)
         ShowBg(2);
         ShowBg(3);
         gPaletteFade.bufferTransferDisabled = FALSE;
-        sWonderNewsData->arrowTaskId = AddScrollIndicatorArrowPair((const struct ScrollArrowsTemplate *)&sWonderNewsData->unk_1DC, &sWonderNewsData->scrollOffset);
+        sWonderNewsData->arrowTaskId = AddScrollIndicatorArrowPair(&sWonderNewsData->arrowsTemplate, &sWonderNewsData->scrollOffset);
         BeginNormalPaletteFade(-1, 0, 0x10, 0, 0);
         UpdatePaletteFade();
         break;
@@ -799,7 +805,7 @@ void WonderNews_AddScrollIndicatorArrowPair(void)
 {
     if (sWonderNewsData->arrowsRemoved)
     {
-        sWonderNewsData->arrowTaskId = AddScrollIndicatorArrowPair((const struct ScrollArrowsTemplate *)&sWonderNewsData->unk_1DC, &sWonderNewsData->scrollOffset);
+        sWonderNewsData->arrowTaskId = AddScrollIndicatorArrowPair(&sWonderNewsData->arrowsTemplate, &sWonderNewsData->scrollOffset);
         sWonderNewsData->arrowsRemoved = FALSE;
     }
 }
@@ -860,8 +866,8 @@ static void BufferNewsText(void)
             sWonderNewsData->scrollEnd++;
     }
 
-    *(struct ScrollArrowsTemplate *)&sWonderNewsData->unk_1DC = sNews_ArrowsTemplate;
-    sWonderNewsData->unk_1E4 = sWonderNewsData->scrollEnd;
+    sWonderNewsData->arrowsTemplate = sNews_ArrowsTemplate;
+    sWonderNewsData->arrowsTemplate.fullyDownThreshold = sWonderNewsData->scrollEnd;
 }
 
 static void DrawNewsWindows(void)
