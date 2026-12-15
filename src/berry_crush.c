@@ -608,19 +608,16 @@ static const u8 sBg_Tilemap[] = INCGFX_U8("graphics/berry_crush/bg.bin", ".lz");
 
 const u32 gBerryCrush_TextWindows_Tilemap[] = INCGFX_U32("graphics/berry_crush/text_windows.bin", ".lz");
 
-
-static void SpriteCB_Impact(struct Sprite *sprite); // src/berry_crush.c
-
-// 0x82C7A08 - index into sPlayerCoords by (playerCount - 2) and player slot.
+// Takes the number of players - 2 and a player id and returns the
+// index into sPlayerCoords where that player should be seated
 static const u8 sPlayerIdToPosId[MAX_RFU_PLAYERS - 1][MAX_RFU_PLAYERS] =
 {
-    { 1, 3, 0, 0, 0 },
-    { 0, 1, 3, 0, 0 },
-    { 1, 3, 2, 4, 0 },
-    { 0, 1, 3, 2, 4 },
+    {1, 3},
+    {0, 1, 3},
+    {1, 3, 2, 4},
+    {0, 1, 3, 2, 4},
 };
 
-// 0x82C7A1C
 static const struct BerryCrushPlayerCoords sPlayerCoords[MAX_RFU_PLAYERS] =
 {
     {
@@ -667,59 +664,61 @@ static const struct BerryCrushPlayerCoords sPlayerCoords[MAX_RFU_PLAYERS] =
         .impactYOffset = 20,
         .berryXOffset = 16,
         .berryXDest = -8,
-    },
+    }
 };
 
-// 0x82C7A58
-static const s8 sImpactCoords[3][2] =
+
+static const s8 sImpactCoords[][2] =
 {
-    {  0,  0 },
-    { -1,  0 },
-    {  1,  1 },
+    { 0, 0},
+    {-1, 0},
+    { 1, 1},
 };
 
-// 0x82C7A5E
-static const s8 sSparkleCoords[11][2] =
+static const s8 sSparkleCoords[][2] =
 {
-    {   0,   0 },
-    { -16,  -4 },
-    {  16,  -4 },
-    {  -8,  -2 },
-    {   8,  -2 },
-    { -24,  -8 },
-    {  24,  -8 },
-    { -32, -12 },
-    {  32, -12 },
-    { -40, -16 },
-    {  40, -16 },
+    {  0,   0},
+    {-16,  -4},
+    { 16,  -4},
+    { -8,  -2},
+    {  8,  -2},
+    {-24,  -8},
+    { 24,  -8},
+    {-32, -12},
+    { 32, -12},
+    {-40, -16},
+    { 40, -16},
 };
 
-// 0x82C7A74 - JP pads the five berry tags with a 0 terminator.
-static const u16 sPlayerBerrySpriteTags[6] =
+static const u16 sPlayerBerrySpriteTags[MAX_RFU_PLAYERS] =
 {
-    5, 6, 7, 8, 9, 0
+    TAG_PLAYER1_BERRY,
+    TAG_PLAYER2_BERRY,
+    TAG_PLAYER3_BERRY,
+    TAG_PLAYER4_BERRY,
+    TAG_PLAYER5_BERRY
 };
 
-// 0x82C7A80
+// sTimerDigits_Gfx is part of this array but is (apparently) uncompressed
+// It gets cast to raw uncompressed data when used in sDigitObjTemplates
 static const struct CompressedSpriteSheet sSpriteSheets[] =
 {
-    { .data = sCrusherBase_Gfx, .size = 0x800, .tag = 1 }, // TAG_CRUSHER_BASE
-    { .data = sImpact_Gfx, .size = 0xE00, .tag = 2 }, // GFXTAG_IMPACT
-    { .data = sSparkle_Gfx, .size = 0x700, .tag = 3 }, // GFXTAG_SPARKLE
-    { .data = sTimerDigits_Gfx, .size = 0x2C0, .tag = 4 }, // TAG_TIMER_DIGITS
-    {},
+    { .data = sCrusherBase_Gfx, .size = 0x800, .tag = TAG_CRUSHER_BASE },
+    { .data = sImpact_Gfx,      .size = 0xE00, .tag = GFXTAG_IMPACT },
+    { .data = sSparkle_Gfx,     .size = 0x700, .tag = GFXTAG_SPARKLE },
+    { .data = sTimerDigits_Gfx, .size = 0x2C0, .tag = TAG_TIMER_DIGITS },
+    {}
 };
 
-// 0x82C7AA8
+
 static const struct SpritePalette sSpritePals[] =
 {
-    { .data = sCrusherBase_Pal, .tag = 1 }, // TAG_CRUSHER_BASE
-    { .data = sEffects_Pal, .tag = 2 }, // PALTAG_EFFECT
-    { .data = sTimerDigits_Pal, .tag = 4 }, // TAG_TIMER_DIGITS
-    {},
+    { .data = sCrusherBase_Pal, .tag = TAG_CRUSHER_BASE },
+    { .data = sEffects_Pal,     .tag = PALTAG_EFFECT }, // For the impact and sparkle effects
+    { .data = sTimerDigits_Pal, .tag = TAG_TIMER_DIGITS },
+    {}
 };
 
-// 0x82C7AC8 - animation scripts.
 static const union AnimCmd sAnim_CrusherBase[] =
 {
     ANIMCMD_FRAME(0, 0),
@@ -779,6 +778,7 @@ static const union AnimCmd sAnim_PlayerBerry[] =
     ANIMCMD_END
 };
 
+
 static const union AffineAnimCmd sAffineAnim_PlayerBerry_0[] =
 {
     AFFINEANIMCMD_FRAME(256, 256, 0, 0),
@@ -793,74 +793,94 @@ static const union AffineAnimCmd sAffineAnim_PlayerBerry_1[] =
     AFFINEANIMCMD_JUMP(1)
 };
 
-static const union AnimCmd *const sAnims_CrusherBase[] = { sAnim_CrusherBase };
-static const union AnimCmd *const sAnims_Impact[] = { sAnim_Impact_Small, sAnim_Impact_Big };
-static const union AnimCmd *const sAnims_Sparkle[] = { sAnim_Sparkle_Small, sAnim_Sparkle_Big };
-static const union AnimCmd *const sAnims_Timer[] = { sAnim_Timer };
-static const union AnimCmd *const sAnims_PlayerBerry[] = { sAnim_PlayerBerry };
-static const union AffineAnimCmd *const sAffineAnims_PlayerBerry[] = { sAffineAnim_PlayerBerry_0, sAffineAnim_PlayerBerry_1 };
+static const union AnimCmd *const sAnims_CrusherBase[] =
+{
+    sAnim_CrusherBase
+};
 
-// 0x82C7B98
+static const union AnimCmd *const sAnims_Impact[] =
+{
+    sAnim_Impact_Small,
+    sAnim_Impact_Big,
+};
+
+static const union AnimCmd *const sAnims_Sparkle[] =
+{
+    sAnim_Sparkle_Small,
+    sAnim_Sparkle_Big,
+};
+
+static const union AnimCmd *const sAnims_Timer[] =
+{
+    sAnim_Timer
+};
+
+static const union AnimCmd *const sAnims_PlayerBerry[] =
+{
+    sAnim_PlayerBerry
+};
+
+static const union AffineAnimCmd *const sAffineAnims_PlayerBerry[] =
+{
+    sAffineAnim_PlayerBerry_0,
+    sAffineAnim_PlayerBerry_1,
+};
+
 static const struct SpriteTemplate sSpriteTemplate_CrusherBase =
 {
-    .tileTag = 1, // TAG_CRUSHER_BASE
-    .paletteTag = 1, // TAG_CRUSHER_BASE
+    .tileTag = TAG_CRUSHER_BASE,
+    .paletteTag = TAG_CRUSHER_BASE,
     .oam = &gOamData_AffineOff_ObjNormal_64x64,
     .anims = sAnims_CrusherBase,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
-// 0x82C7BB0
 static const struct SpriteTemplate sSpriteTemplate_Impact =
 {
-    .tileTag = 2, // GFXTAG_IMPACT
-    .paletteTag = 2, // PALTAG_EFFECT
+    .tileTag = GFXTAG_IMPACT,
+    .paletteTag = PALTAG_EFFECT,
     .oam = &gOamData_AffineOff_ObjNormal_32x32,
     .anims = sAnims_Impact,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCB_Impact,
+    .callback = SpriteCB_Impact
 };
 
-// 0x82C7BC8
 static const struct SpriteTemplate sSpriteTemplate_Sparkle =
 {
-    .tileTag = 3, // GFXTAG_SPARKLE
-    .paletteTag = 2, // PALTAG_EFFECT
+    .tileTag = GFXTAG_SPARKLE,
+    .paletteTag = PALTAG_EFFECT,
     .oam = &gOamData_AffineOff_ObjNormal_16x16,
     .anims = sAnims_Sparkle,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
-// 0x82C7BE0
 static const struct SpriteTemplate sSpriteTemplate_Timer =
 {
-    .tileTag = 4, // TAG_TIMER_DIGITS
-    .paletteTag = 4, // TAG_TIMER_DIGITS
+    .tileTag = TAG_TIMER_DIGITS,
+    .paletteTag = TAG_TIMER_DIGITS,
     .oam = &gOamData_AffineOff_ObjNormal_8x16,
     .anims = sAnims_Timer,
     .images = NULL,
     .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
-// 0x82C7BF8
 static const struct SpriteTemplate sSpriteTemplate_PlayerBerry =
 {
-    .tileTag = 5, // TAG_PLAYER1_BERRY
-    .paletteTag = 5, // TAG_PLAYER1_BERRY
+    .tileTag = TAG_PLAYER1_BERRY,
+    .paletteTag = TAG_PLAYER1_BERRY,
     .oam = &gOamData_AffineDouble_ObjNormal_32x32,
     .anims = sAnims_PlayerBerry,
     .images = NULL,
     .affineAnims = sAffineAnims_PlayerBerry,
-    .callback = SpriteCallbackDummy,
+    .callback = SpriteCallbackDummy
 };
 
-// 0x82C7C10 - timer digit printers; the JP first entry keeps strConvMode = 1.
 static const struct DigitObjUtilTemplate sDigitObjTemplates[] =
 {
     { // Minutes

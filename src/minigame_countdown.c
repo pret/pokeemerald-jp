@@ -305,6 +305,10 @@ static void Task_StaticCountdown_Start(u8 taskId)
     gTasks[taskId].tState = STATE_RUN;
 }
 
+// Increment timer for progressing the countdown.
+// If the player is the link leader, increment a
+// separate timer and send it to group members for
+// them to read and use.
 static void Task_StaticCountdown_Run(u8 taskId)
 {
     u16 packet[RFU_PACKET_SIZE];
@@ -352,7 +356,8 @@ static void Task_StaticCountdown_Run(u8 taskId)
 #undef sInterval
 #undef sAnimNum
 #undef sTaskId
-
+#undef sId
+#undef sNumberSpriteId
 
 /*
     The countdown that actually gets used by
@@ -371,16 +376,6 @@ static void SpriteCB_Start(struct Sprite *sprite);
 static const u16 s321Start_Pal[] = INCGFX_U16("graphics/link/321start.png", ".gbapal");
 static const u32 s321Start_Gfx[] = INCGFX_U32("graphics/link/321start.png", ".4bpp.lz");
 
-static const struct CompressedSpriteSheet s321StartGfxSheet =
-{
-    s321Start_Gfx, 0xE00, 0,
-};
-
-static const struct SpritePalette s321StartPalette =
-{
-    s321Start_Pal, 0,
-};
-
 #define tState       data[0]
 #define tTilesTag    data[2]
 #define tPalTag      data[3]
@@ -389,8 +384,6 @@ static const struct SpritePalette s321StartPalette =
 #define tSubpriority data[6]
 #define tSpriteId1   data[7]
 #define tSpriteId2   data[8]
-#define tSpriteId3   data[9]
-
 #define tSpriteId3   data[9]
 
 void StartMinigameCountdown(u16 tilesTag, u16 palTag, s16 x, s16 y, u8 subpriority)
@@ -441,16 +434,6 @@ static void Task_MinigameCountdown(u8 taskId)
         break;
     }
 }
-
-#undef tState
-#undef tTilesTag
-#undef tPalTag
-#undef tX
-#undef tY
-#undef tSubpriority
-#undef tSpriteId1
-#undef tSpriteId2
-#undef tSpriteId3
 
 #define sState   data[0]
 #define sTimer   data[2]
@@ -557,8 +540,8 @@ static bool32 IsStartGraphicAnimRunning(u8 spriteId)
     return gSprites[spriteId].callback == SpriteCB_Start;
 }
 
-#define sState   data[0]
-#define sTimer   data[1]
+#define sState  data[0]
+#define sTimer  data[1]
 #define sYSpeed data[4]
 #define sY      data[5]
 
@@ -619,8 +602,8 @@ static void SpriteCB_Start(struct Sprite *sprite)
 
 static void Load321StartGfx(u16 tileTag, u16 palTag)
 {
-    struct CompressedSpriteSheet spriteSheet = s321StartGfxSheet;
-    struct SpritePalette spritePalette = s321StartPalette;
+    struct CompressedSpriteSheet spriteSheet = {s321Start_Gfx, 0xE00, 0};
+    struct SpritePalette spritePalette = {s321Start_Pal, 0};
 
     spriteSheet.tag = tileTag;
     spritePalette.tag = palTag;
@@ -741,31 +724,15 @@ static const union AffineAnimCmd *const sAffineAnimTable_Numbers[] =
     sAffineAnim_Numbers_Land     // Land after the jump
 };
 
-static const struct SpriteTemplate sSpriteTemplate_Number =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &sOamData_Numbers,
-    .anims = sAnimTable_Numbers,
-    .images = NULL,
-    .affineAnims = sAffineAnimTable_Numbers,
-    .callback = SpriteCallbackDummy,
-};
-
-static const struct SpriteTemplate sSpriteTemplate_Start =
-{
-    .tileTag = 0,
-    .paletteTag = 0,
-    .oam = &sOamData_Start,
-    .anims = sAnimTable_Start,
-    .images = NULL,
-    .affineAnims = gDummySpriteAffineAnimTable,
-    .callback = SpriteCallbackDummy,
-};
-
 static u8 CreateNumberSprite(u16 tileTag, u16 palTag, s16 x, s16 y, u8 subpriority)
 {
-    struct SpriteTemplate spriteTemplate = sSpriteTemplate_Number;
+    struct SpriteTemplate spriteTemplate =
+    {
+        .oam = &sOamData_Numbers,
+        .anims = sAnimTable_Numbers,
+        .affineAnims = sAffineAnimTable_Numbers,
+        .callback = SpriteCallbackDummy,
+    };
 
     spriteTemplate.tileTag = tileTag;
     spriteTemplate.paletteTag = palTag;
@@ -774,7 +741,13 @@ static u8 CreateNumberSprite(u16 tileTag, u16 palTag, s16 x, s16 y, u8 subpriori
 
 static void CreateStartSprite(u16 tileTag, u16 palTag, s16 x, s16 y, u8 subpriority, s16 *spriteId1, s16 *spriteId2)
 {
-    struct SpriteTemplate spriteTemplate = sSpriteTemplate_Start;
+    struct SpriteTemplate spriteTemplate =
+    {
+        .oam = &sOamData_Start,
+        .anims = sAnimTable_Start,
+        .affineAnims = gDummySpriteAffineAnimTable,
+        .callback = SpriteCallbackDummy,
+    };
 
     spriteTemplate.tileTag = tileTag;
     spriteTemplate.paletteTag = palTag;

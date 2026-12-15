@@ -422,93 +422,6 @@ static void Msg_SomeoneDroppedOut(void);
 static void StopGfxFuncs(void);
 static void GfxIdle(void);
 
-static const struct BgTemplate sBgTemplates_Duplicate[] ALIGNED(4) =
-{
-    { .bg = 0, .charBaseIndex = 0, .mapBaseIndex = 30, .screenSize = 0, .paletteMode = 0, .priority = 0, .baseTile = 0 },
-    { .bg = 1, .charBaseIndex = 2, .mapBaseIndex = 12, .screenSize = 1, .paletteMode = 0, .priority = 1, .baseTile = 0 },
-    { .bg = 2, .charBaseIndex = 2, .mapBaseIndex = 14, .screenSize = 1, .paletteMode = 0, .priority = 1, .baseTile = 0 },
-    { .bg = 3, .charBaseIndex = 3, .mapBaseIndex = 31, .screenSize = 0, .paletteMode = 0, .priority = 2, .baseTile = 0 },
-};
-
-static const struct WindowTemplate sWindowTemplate_Dummy_Duplicate ALIGNED(4) = DUMMY_WIN_TEMPLATE;
-
-static const struct WindowTemplate sWindowTemplates_Results_Duplicate[] ALIGNED(4) =
-{
-    {
-        .bg = 0,
-        .tilemapLeft = 1,
-        .tilemapTop = 1,
-        .width = 28,
-        .height = 3,
-        .paletteNum = 13,
-        .baseBlock = 0x13,
-    },
-    {
-        .bg = 0,
-        .tilemapLeft = 1,
-        .tilemapTop = 6,
-        .width = 28,
-        .height = 13,
-        .paletteNum = 13,
-        .baseBlock = 0x67,
-    },
-};
-
-static const struct WindowTemplate sWindowTemplate_Prize_Duplicate ALIGNED(4) =
-{
-    .bg = 0,
-    .tilemapLeft = 1,
-    .tilemapTop = 6,
-    .width = 28,
-    .height = 7,
-    .paletteNum = 13,
-    .baseBlock = 0x67,
-};
-
-static const struct WindowTemplate sWindowTemplates_PlayAgain_Duplicate[] ALIGNED(4) =
-{
-    { // WIN_PLAY_AGAIN
-        .bg = 0,
-        .tilemapLeft = 1,
-        .tilemapTop = 8,
-        .width = 19,
-        .height = 3,
-        .paletteNum = 13,
-        .baseBlock = 0x13,
-    },
-    { // WIN_YES_NO
-        .bg = 0,
-        .tilemapLeft = 22,
-        .tilemapTop = 7,
-        .width = 6,
-        .height = 4,
-        .paletteNum = 13,
-        .baseBlock = 0x4C,
-    },
-};
-
-static const struct WindowTemplate sWindowTemplate_DroppedOut_Duplicate ALIGNED(4) =
-{
-    .bg = 0,
-    .tilemapLeft = 4,
-    .tilemapTop = 6,
-    .width = 22,
-    .height = 5,
-    .paletteNum = 13,
-    .baseBlock = 0x13,
-};
-
-static const struct WindowTemplate sWindowTemplate_CommStandby_Duplicate ALIGNED(4) =
-{
-    .bg = 0,
-    .tilemapLeft = 5,
-    .tilemapTop = 8,
-    .width = 19,
-    .height = 3,
-    .paletteNum = 13,
-    .baseBlock = 0x13,
-};
-
 static const u8 sActiveColumnMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] =
 {
     { // 1 player (never used), columns 4-6.
@@ -597,14 +510,21 @@ static const u8 sDodrioNeighborMap[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3] =
     },
 };
 
-static ALIGNED(4) const u8 sPlayerIdAtColumn[MAX_RFU_PLAYERS][11] =
+#define x 9 // No player at this column. This may go out of bounds if this is returned
+
+// Takes the number of players and a column and returns the player id at that column.
+// Note that the assignment is somewhat arbitrary as players share neighboring columns.
+ALIGNED(4)
+static const u8 sPlayerIdAtColumn[MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] =
 {
-    {9, 9, 9, 9, 1, 1, 1, 9, 9, 9, 9},
-    {9, 9, 9, 0, 0, 1, 1, 0, 9, 9, 9},
-    {9, 9, 2, 2, 0, 0, 1, 1, 1, 9, 9},
-    {9, 3, 3, 0, 0, 1, 1, 2, 2, 3, 9},
-    {3, 3, 4, 4, 0, 0, 1, 1, 2, 2, 3},
+    {x, x, x, x, 1, 1, 1, x, x, x, x}, // 1 player
+    {x, x, x, 0, 0, 1, 1, 0, x, x, x}, // 2 players
+    {x, x, 2, 2, 0, 0, 1, 1, 1, x, x}, // 3 players
+    {x, 3, 3, 0, 0, 1, 1, 2, 2, 3, x}, // 4 players
+    {3, 3, 4, 4, 0, 0, 1, 1, 2, 2, 3}, // 5 players
 };
+
+#undef x
 
 // The Japanese version keeps column 6 instead of column 7 in the last row.
 static const u8 sUnsharedColumns[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS] =
@@ -2950,19 +2870,13 @@ static const struct WindowTemplate sWindowTemplates_Records =
     .baseBlock = 0x1,
 };
 
-static const u8 *const sRecordsTexts[] =
-{
-    gText_BerriesPicked,
-    gText_BestScore,
-    gText_BerriesInRowFivePlayers,
-};
+#define NUM_RECORD_TYPES 3
 
-static const u8 sRecordNumMaxDigits[3] = { 4, 7, 4 };
-
+static const u8 *const sRecordsTexts[NUM_RECORD_TYPES] = {gText_BerriesPicked, gText_BestScore, gText_BerriesInRowFivePlayers};
+static const u8 sRecordNumMaxDigits[NUM_RECORD_TYPES] = {4, 7, 4};
 ALIGNED(4)
-static const u16 sRecordTextYCoords[] = { 26, 42, 58 };
-
-static const u16 sRecordNumYCoords[] = { 26, 42, 72 };
+static const u8 sRecordTextYCoords[NUM_RECORD_TYPES][2] = {{26}, {42}, {58}};
+static const u8 sRecordNumYCoords[NUM_RECORD_TYPES][2] = {{26}, {42}, {72}};
 
 static void Task_ShowDodrioBerryPickingRecords(u8 taskId)
 {
@@ -3001,8 +2915,7 @@ static void Task_ShowDodrioBerryPickingRecords(u8 taskId)
 static void PrintRecordsText(u8 windowId)
 {
     s32 i, x, numWidth;
-    s32 recordNums[3];
-    const u16 *yp;
+    s32 recordNums[NUM_RECORD_TYPES];
 
     recordNums[0] = gSaveBlock2Ptr->berryPick.berriesPicked;
     recordNums[1] = gSaveBlock2Ptr->berryPick.bestScore;
@@ -3012,13 +2925,13 @@ static void PrintRecordsText(u8 windowId)
     DrawTextBorderOuter(windowId, 0x21D, 13);
     FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
     AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_BerryPickingRecords, 0, 2, TEXT_SKIP_DRAW, NULL);
-    for (i = 0; i < 3; i++)
+    for (i = 0; i < NUM_RECORD_TYPES; i++)
     {
         ConvertIntToDecimalStringN(gStringVar1, recordNums[i], STR_CONV_MODE_LEFT_ALIGN, sRecordNumMaxDigits[i]);
         numWidth = GetStringWidth(FONT_NORMAL, gStringVar1, -1);
-        AddTextPrinterParameterized(windowId, FONT_NORMAL, sRecordsTexts[i], 0, *(const u8 *)(yp = &sRecordTextYCoords[0], yp + i), TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(windowId, FONT_NORMAL, sRecordsTexts[i], 0, sRecordTextYCoords[i][0], TEXT_SKIP_DRAW, NULL);
         x = 160 - numWidth;
-        AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar1, x, *(const u8 *)(yp = &sRecordNumYCoords[0], yp + i), TEXT_SKIP_DRAW, NULL);
+        AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar1, x, sRecordNumYCoords[i][0], TEXT_SKIP_DRAW, NULL);
     }
     PutWindowTilemap(windowId);
 }
@@ -3559,7 +3472,9 @@ static const u8 sDodrioNeighborMap_Duplicate[MAX_RFU_PLAYERS][MAX_RFU_PLAYERS][3
     },
 };
 
-static ALIGNED(4) const u8 sPlayerIdAtColumn_Duplicate[MAX_RFU_PLAYERS][11] =
+// Unused duplicate of sPlayerIdAtColumn
+ALIGNED(4)
+static const u8 sPlayerIdAtColumn_Duplicate[MAX_RFU_PLAYERS][NUM_BERRY_COLUMNS] =
 {
     {9, 9, 9, 9, 1, 1, 1, 9, 9, 9, 9},
     {9, 9, 9, 0, 0, 1, 1, 0, 9, 9, 9},
@@ -4534,7 +4449,7 @@ struct
     {GFXFUNC_IDLE,               GfxIdle},
 };
 
-static const u8 sRankingOrder[] = { 0, 1, 2, 3, 4, 0, 0, 0 };
+static const u8 sRankingOrder[MAX_RFU_PLAYERS] = { 0, 1, 2, 3, 4 };
 
 static void SetGfxFuncById(u8 funcId)
 {
