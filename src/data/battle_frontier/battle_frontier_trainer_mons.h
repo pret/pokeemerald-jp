@@ -1,5 +1,3 @@
-// Battle Frontier trainer-mon lists, section-annotated for JP ROM placement.
-
 // Also used by early Pkmn Breeder, Collector, and Beauty trainers
 #define FRONTIER_MONS_YOUNGSTER_LASS_1 \
     FRONTIER_MON_SUNKERN,       \
