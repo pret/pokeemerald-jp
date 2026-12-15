@@ -2,51 +2,46 @@
 #include "item.h"
 #include "berry.h"
 #include "string_util.h"
-#include "strings.h"
+#include "text.h"
 #include "event_data.h"
 #include "malloc.h"
 #include "secret_base.h"
 #include "item_menu.h"
+#include "strings.h"
 #include "load_save.h"
 #include "item_use.h"
 #include "battle_pyramid.h"
 #include "battle_pyramid_bag.h"
 #include "constants/items.h"
+#include "constants/hold_effects.h"
+
+static bool8 CheckPyramidBagHasItem(u16 itemId, u16 count);
+static bool8 CheckPyramidBagHasSpace(u16 itemId, u16 count);
 
 EWRAM_DATA struct BagPocket gBagPockets[POCKETS_COUNT] = {0};
-
-u16 GetBagItemQuantity(u16 *quantity);
-void SetBagItemQuantity(u16 *quantity, u16 newValue);
-s32 FindFreePCItemSlot(void);
-bool8 CheckPyramidBagHasItem(u16 itemId, u16 count);
-bool8 CheckPyramidBagHasSpace(u16 itemId, u16 count);
 
 #include "data/text/item_descriptions.h"
 #include "data/items.h"
 
-u16 GetBagItemQuantity(u16 *quantity)
+static u16 GetBagItemQuantity(u16 *quantity)
 {
     return gSaveBlock2Ptr->encryptionKey ^ *quantity;
 }
 
-void SetBagItemQuantity(u16 *quantity, u16 newValue)
+static void SetBagItemQuantity(u16 *quantity, u16 newValue)
 {
-    *quantity = newValue ^ gSaveBlock2Ptr->encryptionKey;
+    *quantity =  newValue ^ gSaveBlock2Ptr->encryptionKey;
 }
 
-
-u16 GetPCItemQuantity(u16 *quantity)
+static u16 GetPCItemQuantity(u16 *quantity)
 {
     return *quantity;
 }
 
-
-
-void SetPCItemQuantity(u16 *quantity, u16 newValue)
+static void SetPCItemQuantity(u16 *quantity, u16 newValue)
 {
     *quantity = newValue;
 }
-
 
 void ApplyNewEncryptionKeyToBagItems(u32 newKey)
 {
@@ -58,7 +53,7 @@ void ApplyNewEncryptionKeyToBagItems(u32 newKey)
     }
 }
 
-void ApplyNewEncryptionKeyToBagItems_(u32 newKey)
+void ApplyNewEncryptionKeyToBagItems_(u32 newKey) // really GF?
 {
     ApplyNewEncryptionKeyToBagItems(newKey);
 }
@@ -426,7 +421,7 @@ void ClearItemSlots(struct ItemSlot *itemSlots, u8 itemCount)
     }
 }
 
-s32 FindFreePCItemSlot(void)
+static s32 FindFreePCItemSlot(void)
 {
     s8 i;
 
@@ -572,13 +567,11 @@ u16 BagGetQuantityByPocketPosition(u8 pocketId, u16 pocketPos)
     return GetBagItemQuantity(&gBagPockets[pocketId - 1].itemSlots[pocketPos].quantity);
 }
 
-
-void SwapItemSlots(struct ItemSlot *a, struct ItemSlot *b)
+static void SwapItemSlots(struct ItemSlot *a, struct ItemSlot *b)
 {
     struct ItemSlot temp;
     SWAP(*a, *b, temp);
 }
-
 
 void CompactItemsInBagPocket(struct BagPocket *bagPocket)
 {
@@ -664,7 +657,7 @@ u16 CountTotalItemQuantityInBag(u16 itemId)
     return ownedCount;
 }
 
-bool8 CheckPyramidBagHasItem(u16 itemId, u16 count)
+static bool8 CheckPyramidBagHasItem(u16 itemId, u16 count)
 {
     u8 i;
     u16 *items = gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode];
@@ -686,7 +679,7 @@ bool8 CheckPyramidBagHasItem(u16 itemId, u16 count)
     return FALSE;
 }
 
-bool8 CheckPyramidBagHasSpace(u16 itemId, u16 count)
+static bool8 CheckPyramidBagHasSpace(u16 itemId, u16 count)
 {
     u8 i;
     u16 *items = gSaveBlock2Ptr->frontier.pyramidBag.itemId[gSaveBlock2Ptr->frontier.lvlMode];
@@ -844,7 +837,7 @@ bool8 RemovePyramidBagItem(u16 itemId, u16 count)
     }
 }
 
-u16 SanitizeItemId(u16 itemId)
+static u16 SanitizeItemId(u16 itemId)
 {
     if (itemId >= ITEMS_COUNT)
         return ITEM_NONE;
@@ -852,12 +845,12 @@ u16 SanitizeItemId(u16 itemId)
         return itemId;
 }
 
-
 const u8 *GetItemName(u16 itemId)
 {
     return gItems[SanitizeItemId(itemId)].name;
 }
 
+// Unused
 u16 GetItemId(u16 itemId)
 {
     return gItems[SanitizeItemId(itemId)].itemId;
@@ -888,6 +881,7 @@ u8 GetItemImportance(u16 itemId)
     return gItems[SanitizeItemId(itemId)].importance;
 }
 
+// Unused
 u8 GetItemRegistrability(u16 itemId)
 {
     return gItems[SanitizeItemId(itemId)].registrability;

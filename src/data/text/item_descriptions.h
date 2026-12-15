@@ -1054,292 +1054,292 @@ static const u8 sDevonScopeDesc[] = _(
     "はんのうして　おとをだす\n"
     "デボンの　とくせいひん");
 
-static const u8 sItem289Desc[] = _(
+static const u8 sTM01Desc[] = _(
     "てきに　だいダメージを\n"
     "あたえるが　こうげきを\n"
     "うけると　ひるんでしまう");
 
-static const u8 sItem290Desc[] = _(
+static const u8 sTM02Desc[] = _(
     "ながく　するどい　ツメで\n"
     "てきを　ひっかけて\n"
     "こうげきする");
 
-static const u8 sItem291Desc[] = _(
+static const u8 sTM03Desc[] = _(
     "ちょうおんぱ　こうげきで\n"
     "てきを　こんらんさせる\n"
     "ことがある");
 
-static const u8 sItem292Desc[] = _(
+static const u8 sTM04Desc[] = _(
     "せいしんを　しゅうちゅう\n"
     "させて　とくこうと\n"
     "とくぼうを　あげる");
 
-static const u8 sItem293Desc[] = _(
+static const u8 sTM05Desc[] = _(
     "ほえて　てきを　にがす\n"
     "てきが　にげると\n"
     "せんとうは　おわる");
 
-static const u8 sItem294Desc[] = _(
+static const u8 sTM06Desc[] = _(
     "じょじょに　ダメージが\n"
     "ふえる　もうどくを\n"
     "てきに　あたえる");
 
-static const u8 sItem295Desc[] = _(
+static const u8 sTM07Desc[] = _(
     "あられを　ふらして\n"
     "こおりタイプ　いがいに\n"
     "ダメージを　あたえる");
 
-static const u8 sItem296Desc[] = _(
+static const u8 sTM08Desc[] = _(
     "からだを　きたえて\n"
     "こうげきと　ぼうぎょの\n"
     "ちからを　あげる");
 
-static const u8 sItem297Desc[] = _(
+static const u8 sTM09Desc[] = _(
     "タネを　2ー5かい\n"
     "れんぞくで　はっしゃして\n"
     "てきを　こうげきする");
 
-static const u8 sItem298Desc[] = _(
+static const u8 sTM10Desc[] = _(
     "ポケモンによって　てきに\n"
     "あたえる　ダメージの\n"
     "りょうが　へんかする");
 
-static const u8 sItem299Desc[] = _(
+static const u8 sTM11Desc[] = _(
     "5ターンの　あいだ\n"
     "ほのおタイプの\n"
     "わざのいりょくが　あがる");
 
-static const u8 sItem300Desc[] = _(
+static const u8 sTM12Desc[] = _(
     "あいてを　おこらせて\n"
     "こうげきわざ　しか\n"
     "だせない　ように　する");
 
-static const u8 sItem301Desc[] = _(
+static const u8 sTM13Desc[] = _(
     "れいきを　はっしゃして\n"
     "てきを　こうげきする\n"
     "こおらせる　ことがある");
 
-static const u8 sItem302Desc[] = _(
+static const u8 sTM14Desc[] = _(
     "ゆきを　つよいかぜに\n"
     "のせて　こうげきする\n"
     "こおらせる　ことがある");
 
-static const u8 sItem303Desc[] = _(
+static const u8 sTM15Desc[] = _(
     "ダメージは　おおきいが\n"
     "つかうと　つぎのターン\n"
     "うごけなく　なってしまう");
 
-static const u8 sItem304Desc[] = _(
+static const u8 sTM16Desc[] = _(
     "ひかりのかべを　つくり\n"
     "とくこうの　ダメージを\n"
     "よわめる");
 
-static const u8 sItem305Desc[] = _(
+static const u8 sTM17Desc[] = _(
     "そのターンの　こうげきを\n"
     "うけないが　れんぞくして\n"
     "だすと　しっぱいしやすい");
 
-static const u8 sItem306Desc[] = _(
+static const u8 sTM18Desc[] = _(
     "5ターンの　あいだ\n"
     "みずタイプの\n"
     "わざのいりょくが　あがる");
 
-static const u8 sItem307Desc[] = _(
+static const u8 sTM19Desc[] = _(
     "あたえた　ダメージの\n"
     "はんぶんの　たいりょくを\n"
     "かいふく　できる");
 
-static const u8 sItem308Desc[] = _(
+static const u8 sTM20Desc[] = _(
     "ふしぎな　ちからに\n"
     "まもられて　とくしゅ\n"
     "じょうたいに　ならない");
 
-static const u8 sItem309Desc[] = _(
+static const u8 sTM21Desc[] = _(
     "ポケモンが　なついて\n"
     "いないほど　あたえる\n"
     "ダメージが　あがる");
 
-static const u8 sItem310Desc[] = _(
+static const u8 sTM22Desc[] = _(
     "1ターンめで　ひかりを\n"
     "きゅうしゅうして　つぎの\n"
     "ターンに　こうげきする");
 
-static const u8 sItem311Desc[] = _(
+static const u8 sTM23Desc[] = _(
     "かたいシッポで　こうげき\n"
     "てきの　ぼうぎょを\n"
     "さげる　ことがある");
 
-static const u8 sItem312Desc[] = _(
+static const u8 sTM24Desc[] = _(
     "でんげきを　あびせる\n"
     "あたった　てきを\n"
     "まひさせる　ことがある");
 
-static const u8 sItem313Desc[] = _(
+static const u8 sTM25Desc[] = _(
     "かみなりを　おとす\n"
     "あたった　てきを\n"
     "まひさせる　ことがある");
 
-static const u8 sItem314Desc[] = _(
+static const u8 sTM26Desc[] = _(
     "じめんを　つよく　ゆらす\n"
     "とんでいる　てきいがいに\n"
     "だいダメージを　あたえる");
 
-static const u8 sItem315Desc[] = _(
+static const u8 sTM27Desc[] = _(
     "ポケモンが　なついて\n"
     "いるほど　あたえる\n"
     "ダメージが　あがる");
 
-static const u8 sItem316Desc[] = _(
+static const u8 sTM28Desc[] = _(
     "1ターンめで　じめんに\n"
     "もぐり　つぎのターンに\n"
     "てきを　こうげきする");
 
-static const u8 sItem317Desc[] = _(
+static const u8 sTM29Desc[] = _(
     "つよい　ねんりきを　だす\n"
     "てきの　とくぼうを\n"
     "さげる　ことがある");
 
-static const u8 sItem318Desc[] = _(
+static const u8 sTM30Desc[] = _(
     "くろいかたまりを　なげる\n"
     "てきの　とくぼうを\n"
     "さげる　ことがある");
 
-static const u8 sItem319Desc[] = _(
+static const u8 sTM31Desc[] = _(
     "ひかりのかべ　などを\n"
     "こわして　てきに　　\n"
     "ダメージを　あたえられる");
 
-static const u8 sItem320Desc[] = _(
+static const u8 sTM32Desc[] = _(
     "ぶんしんを　つくって\n"
     "てきを　まどわせて\n"
     "かいひりつを　あげる");
 
-static const u8 sItem321Desc[] = _(
+static const u8 sTM33Desc[] = _(
     "ひかりのかべを　つくり\n"
     "ぶつり　こうげきの\n"
     "ダメージを　よわめる");
 
-static const u8 sItem322Desc[] = _(
+static const u8 sTM34Desc[] = _(
     "ぜったいに　よけられない\n"
     "すばやさで　てきに\n"
     "でんげきを　あびせる");
 
-static const u8 sItem323Desc[] = _(
+static const u8 sTM35Desc[] = _(
     "ほのおを　まきちらす\n"
     "あたった　てきを\n"
     "やけどさせる　ことがある");
 
-static const u8 sItem324Desc[] = _(
+static const u8 sTM36Desc[] = _(
     "ヘドロを　なげつける\n"
     "あたった　てきに　どくを\n"
     "あたえることが　ある");
 
-static const u8 sItem325Desc[] = _(
+static const u8 sTM37Desc[] = _(
     "すなあらしを　おこして\n"
     "まいターン　てきに\n"
     "ダメージを　あたえる");
 
-static const u8 sItem326Desc[] = _(
+static const u8 sTM38Desc[] = _(
     "だいの　もじで　すべてを\n"
     "やきつくす　こうげき\n"
     "やけどさせる　ことがある");
 
-static const u8 sItem327Desc[] = _(
+static const u8 sTM39Desc[] = _(
     "いわで　てきの　うごきを\n"
     "ふうじて　こうげき\n"
     "すばやさを　さげられる");
 
-static const u8 sItem328Desc[] = _(
+static const u8 sTM40Desc[] = _(
     "すばやい　うごきで　\n"
     "ぜったいに　よけられない\n"
     "こうげきを　する");
 
-static const u8 sItem329Desc[] = _(
+static const u8 sTM41Desc[] = _(
     "てきが　おなじわざを\n"
     "れんぞくで　だせない\n"
     "ようにする");
 
-static const u8 sItem330Desc[] = _(
+static const u8 sTM42Desc[] = _(
     "どく　まひ　やけどのとき\n"
     "こうげきの　ちからを\n"
     "あげる　ことが　できる");
 
-static const u8 sItem331Desc[] = _(
+static const u8 sTM43Desc[] = _(
     "たたかう　ばしょに　より\n"
     "てきに　あたえる\n"
     "ついか　こうかが　かわる");
 
-static const u8 sItem332Desc[] = _(
+static const u8 sTM44Desc[] = _(
     "2ターンねむり　からだの\n"
     "いじょうと　たいりょくを\n"
     "ぜんかいふく　する");
 
-static const u8 sItem333Desc[] = _(
+static const u8 sTM45Desc[] = _(
     "オスなら　メスに\n"
     "メスなら　オスに\n"
     "わざが　だしにくくなる");
 
-static const u8 sItem334Desc[] = _(
+static const u8 sTM46Desc[] = _(
     "こうげきちゅうに　すきを\n"
     "みて　てきが　もっている\n"
     "どうぐを　ぬすむ");
 
-static const u8 sItem335Desc[] = _(
+static const u8 sTM47Desc[] = _(
     "かたいつばさを　おおきく\n"
     "ひろげて　そのまま\n"
     "てきに　たいあたりする");
 
-static const u8 sItem336Desc[] = _(
+static const u8 sTM48Desc[] = _(
     "わざを　だした　ターンに\n"
     "じぶんと　てきの\n"
     "とくせいを　いれかえる");
 
-static const u8 sItem337Desc[] = _(
+static const u8 sTM49Desc[] = _(
     "てきが　つかおうとした\n"
     "わざを　うばって\n"
     "じぶんに　つかう");
 
-static const u8 sItem338Desc[] = _(
+static const u8 sTM50Desc[] = _(
     "フルパワーで　こうげき\n"
     "できるが　とくこうが\n"
     "ガクッと　さがってしまう");
 
-static const u8 sItem339Desc[] = _(
+static const u8 sHM01Desc[] = _(
     "カマや　ツメなどの\n"
     "するどいもので　てきを\n"
     "きりつけて　こうげきする");
 
-static const u8 sItem340Desc[] = _(
+static const u8 sHM02Desc[] = _(
     "1ターンめで　そらへとび\n"
     "つぎの　ターンに　てきを\n"
     "こうげきする");
 
-static const u8 sItem341Desc[] = _(
+static const u8 sHM03Desc[] = _(
     "みずに　なみを　おこし\n"
     "それを　ものすごい\n"
     "ちからで　たたきつける");
 
-static const u8 sItem342Desc[] = _(
+static const u8 sHM04Desc[] = _(
     "ぜんしんに　ものすごい\n"
     "ちからを　ためこみ\n"
     "てきを　こうげきする");
 
-static const u8 sItem343Desc[] = _(
+static const u8 sHM05Desc[] = _(
     "つよい　ひかりで　めを\n"
     "くらませて　てきの\n"
     "めいちゅうりつを　さげる");
 
-static const u8 sItem344Desc[] = _(
+static const u8 sHM06Desc[] = _(
     "いわをもくだく　ちからで\n"
     "てきの　ぼうぎょを\n"
     "さげる　ことがある");
 
-static const u8 sItem345Desc[] = _(
+static const u8 sHM07Desc[] = _(
     "たきを　さかのぼるような\n"
     "いきおいで　てきに\n"
     "とっしんする");
 
-static const u8 sItem346Desc[] = _(
+static const u8 sHM08Desc[] = _(
     "1ターンめで　みずに　\n"
     "もぐり　つぎのターンで\n"
     "てきを　こうげきする");
