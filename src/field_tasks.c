@@ -18,9 +18,28 @@
 #include "task.h"
 #include "constants/field_tasks.h"
 #include "constants/items.h"
-#include "constants/metatile_labels.h"
 #include "constants/songs.h"
-#include "constants/vars.h"
+#include "constants/metatile_labels.h"
+
+/*  This file handles some persistent tasks that run in the overworld.
+ *  - Task_RunTimeBasedEvents: Periodically updates local time and RTC events. Also triggers ambient cries.
+ *  - Task_MuddySlope: Handles the metatile animation when the player steps on muddy slopes.
+ *  - Task_RunPerStepCallback: Calls one of the functions in sPerStepCallbacks, listed below...
+ *      . DummyPerStepCallback: Default, does nothing
+ *      . AshGrassPerStepCallback: Removes the ash from ash-covered grass that the player steps on.
+ *      . FortreeBridgePerStepCallback: Depresses Fortree log bridges that the player steps on.
+ *      . PacifidlogBridgePerStepCallback: Submerges Pacifidlog log bridges that the player steps on.
+ *      . SootopolisGymIcePerStepCallback: Cracks/breaks ice in Sootopolis Gym that the player steps on.
+ *      . EndTruckSequence: Sets the moving truck boxes to their final position when the truck sequence ends.
+ *      . SecretBasePerStepCallback: Records the decorations in a friend's secret base that the player steps on.
+ *      . CrackedFloorPerStepCallback: Breaks cracked floors that the player steps on.
+ *
+ *  NOTE: "PerStep" is perhaps misleading. One function in sPerStepCallbacks is called
+ *        every frame while in the overworld by Task_RunPerStepCallback regardless of
+ *        whether or not steps are being taken. However, nearly all of the functions in
+ *        the table check if the player has moved from their previous position before
+ *        doing anything else.
+ */
 
 struct PacifidlogMetatileOffsets
 {
@@ -37,7 +56,6 @@ static void SootopolisGymIcePerStepCallback(u8);
 static void CrackedFloorPerStepCallback(u8);
 static void Task_MuddySlope(u8);
 
-
 static const TaskFunc sPerStepCallbacks[] =
 {
     [STEP_CB_DUMMY]             = DummyPerStepCallback,
@@ -47,15 +65,22 @@ static const TaskFunc sPerStepCallbacks[] =
     [STEP_CB_SOOTOPOLIS_ICE]    = SootopolisGymIcePerStepCallback,
     [STEP_CB_TRUCK]             = EndTruckSequence,
     [STEP_CB_SECRET_BASE]       = SecretBasePerStepCallback,
-    [STEP_CB_CRACKED_FLOOR]     = CrackedFloorPerStepCallback,
+    [STEP_CB_CRACKED_FLOOR]     = CrackedFloorPerStepCallback
 };
 
+// Each array has 4 pairs of data, each pair representing two metatiles of a log and their relative position.
+// The 4 pairs are for:
+// 0: If the player is standing on the top of a vertical log
+// 1: If the player is standing on the bottom of a vertical log
+// 2: If the player is standing on the left of a horizontal log
+// 3: If the player is standing on the right of a horizontal log
+// i.e. the element with an offset of 0,0 is the one the player is standing on.
 static const struct PacifidlogMetatileOffsets sHalfSubmergedBridgeMetatileOffsets[] =
 {
     { 0,  0, METATILE_Pacifidlog_HalfSubmergedLogs_VerticalTop}, {0, 1, METATILE_Pacifidlog_HalfSubmergedLogs_VerticalBottom},
     { 0, -1, METATILE_Pacifidlog_HalfSubmergedLogs_VerticalTop}, {0, 0, METATILE_Pacifidlog_HalfSubmergedLogs_VerticalBottom},
     { 0,  0, METATILE_Pacifidlog_HalfSubmergedLogs_HorizontalLeft}, {1, 0, METATILE_Pacifidlog_HalfSubmergedLogs_HorizontalRight},
-    {-1,  0, METATILE_Pacifidlog_HalfSubmergedLogs_HorizontalLeft}, {0, 0, METATILE_Pacifidlog_HalfSubmergedLogs_HorizontalRight},
+    {-1,  0, METATILE_Pacifidlog_HalfSubmergedLogs_HorizontalLeft}, {0, 0, METATILE_Pacifidlog_HalfSubmergedLogs_HorizontalRight}
 };
 
 static const struct PacifidlogMetatileOffsets sFullySubmergedBridgeMetatileOffsets[] =
@@ -63,7 +88,7 @@ static const struct PacifidlogMetatileOffsets sFullySubmergedBridgeMetatileOffse
     { 0,  0, METATILE_Pacifidlog_SubmergedLogs_VerticalTop}, {0, 1, METATILE_Pacifidlog_SubmergedLogs_VerticalBottom},
     { 0, -1, METATILE_Pacifidlog_SubmergedLogs_VerticalTop}, {0, 0, METATILE_Pacifidlog_SubmergedLogs_VerticalBottom},
     { 0,  0, METATILE_Pacifidlog_SubmergedLogs_HorizontalLeft}, {1, 0, METATILE_Pacifidlog_SubmergedLogs_HorizontalRight},
-    {-1,  0, METATILE_Pacifidlog_SubmergedLogs_HorizontalLeft}, {0, 0, METATILE_Pacifidlog_SubmergedLogs_HorizontalRight},
+    {-1,  0, METATILE_Pacifidlog_SubmergedLogs_HorizontalLeft}, {0, 0, METATILE_Pacifidlog_SubmergedLogs_HorizontalRight}
 };
 
 static const struct PacifidlogMetatileOffsets sFloatingBridgeMetatileOffsets[] =
@@ -71,28 +96,42 @@ static const struct PacifidlogMetatileOffsets sFloatingBridgeMetatileOffsets[] =
     { 0,  0, METATILE_Pacifidlog_FloatingLogs_VerticalTop}, {0, 1, METATILE_Pacifidlog_FloatingLogs_VerticalBottom},
     { 0, -1, METATILE_Pacifidlog_FloatingLogs_VerticalTop}, {0, 0, METATILE_Pacifidlog_FloatingLogs_VerticalBottom},
     { 0,  0, METATILE_Pacifidlog_FloatingLogs_HorizontalLeft}, {1, 0, METATILE_Pacifidlog_FloatingLogs_HorizontalRight},
-    {-1,  0, METATILE_Pacifidlog_FloatingLogs_HorizontalLeft}, {0, 0, METATILE_Pacifidlog_FloatingLogs_HorizontalRight},
+    {-1,  0, METATILE_Pacifidlog_FloatingLogs_HorizontalLeft}, {0, 0, METATILE_Pacifidlog_FloatingLogs_HorizontalRight}
 };
 
+// Each element corresponds to a y coordinate row in the sootopolis gym 1F map.
+// The rows with ice each have a temp var used to track the ice steps. Each bit in the var
+// represents whether ice at that x coordinate (starting from the left edge) has been visited.
+// This method of tracking steps will break if the ice puzzle is more than 16 map spaces wide.
 static const u16 sSootopolisGymIceRowVars[] =
 {
-    0, 0, 0, 0, 0, 0,
-    VAR_TEMP_1, VAR_TEMP_2, VAR_TEMP_3, VAR_TEMP_4,
-    0, 0,
-    VAR_TEMP_5, VAR_TEMP_6, VAR_TEMP_7,
-    0, 0,
-    VAR_TEMP_8, VAR_TEMP_9, VAR_TEMP_A,
-    0, 0, 0, 0, 0, 0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    VAR_TEMP_1,
+    VAR_TEMP_2,
+    VAR_TEMP_3,
+    VAR_TEMP_4,
+    0,
+    0,
+    VAR_TEMP_5,
+    VAR_TEMP_6,
+    VAR_TEMP_7,
+    0,
+    0,
+    VAR_TEMP_8,
+    VAR_TEMP_9,
+    VAR_TEMP_A,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
 };
-
-static const u16 sMuddySlopeMetatiles[] =
-{
-    METATILE_General_MuddySlope_Frame0,
-    METATILE_General_MuddySlope_Frame3,
-    METATILE_General_MuddySlope_Frame2,
-    METATILE_General_MuddySlope_Frame1,
-};
-
 
 #define tCallbackId data[0]
 
@@ -129,6 +168,7 @@ static void RunTimeBasedEvents(s16 *data)
 static void Task_RunTimeBasedEvents(u8 taskId)
 {
     s16 *data = gTasks[taskId].data;
+
     if (!ArePlayerFieldControlsLocked())
     {
         RunTimeBasedEvents(data);
@@ -252,21 +292,25 @@ static bool32 ShouldRaisePacifidlogLogs(s16 newX, s16 newY, s16 oldX, s16 oldY)
 
     if (MetatileBehavior_IsPacifidlogVerticalLogTop(oldBehavior))
     {
+        // Still on same one if moved from top to bottom
         if (newY > oldY)
             return FALSE;
     }
     else if (MetatileBehavior_IsPacifidlogVerticalLogBottom(oldBehavior))
     {
+        // Still on same one if moved from bottom to top
         if (newY < oldY)
             return FALSE;
     }
     else if (MetatileBehavior_IsPacifidlogHorizontalLogLeft(oldBehavior))
     {
+        // Still on same one if moved from left to right
         if (newX > oldX)
             return FALSE;
     }
     else if (MetatileBehavior_IsPacifidlogHorizontalLogRight(oldBehavior))
     {
+        // Still on same one if moved from right to left
         if (newX < oldX)
             return FALSE;
     }
@@ -277,27 +321,35 @@ static bool32 ShouldRaisePacifidlogLogs(s16 newX, s16 newY, s16 oldX, s16 oldY)
 
 // Returns FALSE if player has moved from one end of a log to the other (log should remain submerged).
 // Otherwise it returns TRUE.
+// This is the effectively the same as ShouldRaisePacifidlogLogs, as it swaps both the conditions and which position's behavior to check.
+// In effect the previous function asks "was the player's previous position not the other end of a log they're standing on?"
+// while this function asks "is the player's current position not the other end of a log they were previously standing on?"
+// and with the same positions both questions always have the same answer.
 static bool32 ShouldSinkPacifidlogLogs(s16 newX, s16 newY, s16 oldX, s16 oldY)
 {
     u16 newBehavior = MapGridGetMetatileBehaviorAt(newX, newY);
 
     if (MetatileBehavior_IsPacifidlogVerticalLogTop(newBehavior))
     {
+        // Still on same one if moved from bottom to top
         if (newY < oldY)
             return FALSE;
     }
     else if (MetatileBehavior_IsPacifidlogVerticalLogBottom(newBehavior))
     {
+        // Still on same one if moved from top to bottom
         if (newY > oldY)
             return FALSE;
     }
     else if (MetatileBehavior_IsPacifidlogHorizontalLogLeft(newBehavior))
     {
+        // Still on same one if moved from right to left
         if (newX < oldX)
             return FALSE;
     }
     else if (MetatileBehavior_IsPacifidlogHorizontalLogRight(newBehavior))
     {
+        // Still on same one if moved from left to right
         if (newX > oldX)
             return FALSE;
     }
@@ -323,15 +375,22 @@ static void PacifidlogBridgePerStepCallback(u8 taskId)
         tPrevX = x;
         tPrevY = y;
 
+        // If player is already standing on a log when the callback
+        // is set then immediately set it to submerged
         TrySetLogBridgeFullySubmerged(x, y, TRUE);
         tState = 1;
         break;
     case 1:
+        // Skip if player hasn't moved
         if (x == tPrevX && y == tPrevY)
             return;
 
         if (ShouldRaisePacifidlogLogs(x, y, tPrevX, tPrevY))
         {
+            // Player's previous position is not the other end of a log
+            // they're standing on, try and set it half-submerged (rising to surface).
+            // The floating metatile is queued up by setting it but not drawing it,
+            // but this is pointless as state 2 will handle it in full anyway.
             TrySetLogBridgeHalfSubmerged(tPrevX, tPrevY, TRUE);
             TrySetLogBridgeFloating(tPrevX, tPrevY, FALSE);
             tToRaiseX = tPrevX;
@@ -341,12 +400,16 @@ static void PacifidlogBridgePerStepCallback(u8 taskId)
         }
         else
         {
+            // Player has moved but is still on the same log bridge section.
+            // Keep it submerged.
             tToRaiseX = -1;
             tToRaiseY = -1;
         }
 
         if (ShouldSinkPacifidlogLogs(x, y, tPrevX, tPrevY))
         {
+            // Player's current position is not the other end of a log
+            // they were previously standing on, try and set it half-submerged (sinking)
             TrySetLogBridgeHalfSubmerged(x, y, TRUE);
             tState = 2;
             tDelay = 8;
@@ -355,14 +418,18 @@ static void PacifidlogBridgePerStepCallback(u8 taskId)
         tPrevX = x;
         tPrevY = y;
 
+        // If player's new position is a log play the puddle SE
         if (MetatileBehavior_IsPacifidlogLog(MapGridGetMetatileBehaviorAt(x, y)))
             PlaySE(SE_PUDDLE);
         break;
     case 2:
         if (--tDelay == 0)
         {
+            // If player's current position is a log submerge it fully.
             TrySetLogBridgeFullySubmerged(x, y, TRUE);
 
+            // Player's previous position is not the other end of a log
+            // they're standing on, try to raise their previous position.
             if (tToRaiseX != -1 && tToRaiseY != -1)
                 TrySetLogBridgeFloating(tToRaiseX, tToRaiseY, TRUE);
 
@@ -436,6 +503,7 @@ static void FortreeBridgePerStepCallback(u8 taskId)
         tPrevX = x;
         tPrevY = y;
 
+        // If player is already on bridge when callback is set then lower it immediately.
         if (MetatileBehavior_IsFortreeBridge(MapGridGetMetatileBehaviorAt(x, y)))
         {
             TryLowerFortreeBridge(x, y);
@@ -447,12 +515,14 @@ static void FortreeBridgePerStepCallback(u8 taskId)
         prevX = tPrevX;
         prevY = tPrevY;
 
+        // Skip if player hasn't moved
         if (x == prevX && y == prevY)
             break;
 
         isFortreeBridgeCur = MetatileBehavior_IsFortreeBridge(MapGridGetMetatileBehaviorAt(x, y));
         isFortreeBridgePrev = MetatileBehavior_IsFortreeBridge(MapGridGetMetatileBehaviorAt(prevX, prevY));
 
+        // Make sure player isn't below bridge
         elevation = PlayerGetElevation();
         onBridgeElevation = FALSE;
         if ((u8)(elevation & 1) == 0)
@@ -461,15 +531,25 @@ static void FortreeBridgePerStepCallback(u8 taskId)
         if (onBridgeElevation && (isFortreeBridgeCur == TRUE || isFortreeBridgePrev == TRUE))
             PlaySE(SE_BRIDGE_WALK);
 
+        // Because this doesn't check for isFortreeBridgeCur, bridge sections aren't
+        // lowered when first stepping onto them from anything other than another bridge.
+    #ifdef BUGFIX
+        if (isFortreeBridgePrev || isFortreeBridgeCur)
+    #else
         if (isFortreeBridgePrev)
+    #endif
         {
+            // Raise old bridge
             TryRaiseFortreeBridge(prevX, prevY);
             CurrentMapDrawMetatileAt(prevX, prevY);
 
+            // Lower new bridge
             TryLowerFortreeBridge(x, y);
             CurrentMapDrawMetatileAt(x, y);
         }
 
+        // These should really be set below the !isFortreeBridgePrev conditional,
+        // but it doesn't matter because it's not read until case 2 anyway.
         tOldBridgeX = prevX;
         tOldBridgeY = prevY;
 
@@ -494,6 +574,7 @@ static void FortreeBridgePerStepCallback(u8 taskId)
         case 3:
             break;
         case 4:
+            // Bounce bridge section that player has stepped off of
             TryLowerFortreeBridge(prevX, prevY);
             CurrentMapDrawMetatileAt(prevX, prevY);
             TryRaiseFortreeBridge(prevX, prevY);
@@ -591,6 +672,7 @@ static void SootopolisGymIcePerStepCallback(u8 taskId)
         break;
     case 1:
         PlayerGetDestCoords(&x, &y);
+        // End if player hasn't moved
         if (x == tPrevX && y == tPrevY)
             return;
 
@@ -600,6 +682,7 @@ static void SootopolisGymIcePerStepCallback(u8 taskId)
         iceStepCount = GetVarPointer(VAR_ICE_STEP_COUNT);
         if (MetatileBehavior_IsThinIce(tileBehavior) == TRUE)
         {
+            // Thin ice, set it to cracked ice
             (*iceStepCount)++;
             tDelay = 4;
             tState = 2;
@@ -608,6 +691,7 @@ static void SootopolisGymIcePerStepCallback(u8 taskId)
         }
         else if (MetatileBehavior_IsCrackedIce(tileBehavior) == TRUE)
         {
+            // Cracked ice, set it to broken ice
             *iceStepCount = 0;
             tDelay = 4;
             tState = 3;
@@ -622,6 +706,7 @@ static void SootopolisGymIcePerStepCallback(u8 taskId)
         }
         else
         {
+            // Crack ice
             x = tIceX;
             y = tIceY;
             PlaySE(SE_ICE_CRACK);
@@ -638,6 +723,7 @@ static void SootopolisGymIcePerStepCallback(u8 taskId)
         }
         else
         {
+            // Break ice
             x = tIceX;
             y = tIceY;
             PlaySE(SE_ICE_BREAK);
@@ -666,6 +752,7 @@ static void AshGrassPerStepCallback(u8 taskId)
     s16 *data = gTasks[taskId].data;
     PlayerGetDestCoords(&x, &y);
 
+    // End if player hasn't moved
     if (x == tPrevX && y == tPrevY)
         return;
 
@@ -673,11 +760,13 @@ static void AshGrassPerStepCallback(u8 taskId)
     tPrevY = y;
     if (MetatileBehavior_IsAshGrass(MapGridGetMetatileBehaviorAt(x, y)))
     {
+        // Remove ash from grass
         if (MapGridGetMetatileIdAt(x, y) == METATILE_Fallarbor_AshGrass)
             StartAshFieldEffect(x, y, METATILE_Fallarbor_NormalGrass, 4);
         else
             StartAshFieldEffect(x, y, METATILE_Lavaridge_NormalGrass, 4);
 
+        // Try to gather ash
         if (CheckBagHasItem(ITEM_SOOT_SACK, 1))
         {
             ashGatherCount = GetVarPointer(VAR_ASH_GATHER_COUNT);
@@ -717,6 +806,7 @@ static void CrackedFloorPerStepCallback(u8 taskId)
     PlayerGetDestCoords(&x, &y);
     behavior = MapGridGetMetatileBehaviorAt(x, y);
 
+    // Update up to 2 previous cracked floor spaces
     if (tFloor1Delay != 0 && (--tFloor1Delay) == 0)
         SetCrackedFloorHoleMetatile(tFloor1X, tFloor1Y);
     if (tFloor2Delay != 0 && (--tFloor2Delay) == 0)
@@ -725,6 +815,7 @@ static void CrackedFloorPerStepCallback(u8 taskId)
     if (MetatileBehavior_IsCrackedFloorHole(behavior))
         VarSet(VAR_ICE_STEP_COUNT, 0); // this var does double duty
 
+    // End if player hasn't moved
     if (x == tPrevX && y == tPrevY)
         return;
 
@@ -763,8 +854,11 @@ static void CrackedFloorPerStepCallback(u8 taskId)
 #define tState data[1]
 #define tPrevX data[2]
 #define tPrevY data[3]
+// data[4] - data[15] are data about up to 4 individual animating muddy slope metatiles
+// They're divided into groups of 3, i.e data[4]-[6] track one metatile, data[7]-[9] another, and so on.
+// For each data triplet, the 1sst is the animation time, and the 2nd/3rd are the x/y coordinates.
 #define SLOPE_DATA_START 4
-#define SLOPE_DATA_END  (3 * SLOPE_DATA_SIZE + SLOPE_DATA_START)
+#define SLOPE_DATA_END  (3 * SLOPE_DATA_SIZE + SLOPE_DATA_START) // 13, which is the last slope data start point
 enum {
     SLOPE_TIME,
     SLOPE_X,
@@ -772,6 +866,13 @@ enum {
     SLOPE_DATA_SIZE
 };
 #define tSlopeAnimTime(i) data[(i) * SLOPE_DATA_SIZE + SLOPE_DATA_START + SLOPE_TIME]
+
+static const u16 sMuddySlopeMetatiles[] = {
+    METATILE_General_MuddySlope_Frame0,
+    METATILE_General_MuddySlope_Frame3,
+    METATILE_General_MuddySlope_Frame2,
+    METATILE_General_MuddySlope_Frame1
+};
 
 #define SLOPE_ANIM_TIME 32
 #define SLOPE_ANIM_STEP_TIME (SLOPE_ANIM_TIME / (int)ARRAY_COUNT(sMuddySlopeMetatiles))
@@ -810,6 +911,7 @@ static void Task_MuddySlope(u8 taskId)
         tSlopeAnimTime(3) = 0;
         break;
     case 1:
+        // Skip if player hasn't moved
         if (tPrevX == x && tPrevY == y)
             break;
 
