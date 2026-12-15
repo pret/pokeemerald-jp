@@ -372,7 +372,7 @@ static const struct ScrollArrowsTemplate sBagScrollArrowsTemplate = {
 
 static const u8 sRegisteredSelect_Gfx[] = INCGFX_U8("graphics/bag/select_button.png", ".4bpp");
 
-static const u8 sHmIcon_Gfx[] = INCGFX_U8("graphics/bag/hm_icon.png", ".4bpp");
+const u8 gBagMenuHMIcon_Gfx[] = INCGFX_U8("graphics/bag/hm.png", ".4bpp");
 
 enum {
     COLORID_NORMAL,
@@ -964,7 +964,7 @@ static void BagMenu_ItemPrintCallback(u8 windowId, u32 itemIndex, u8 y)
 
         // Draw HM icon
         if (itemId >= ITEM_HM01 && itemId <= ITEM_HM08)
-            BlitBitmapToWindow(windowId, sHmIcon_Gfx, 8, y - 2, 16, 16);
+            BlitBitmapToWindow(windowId, gBagMenuHMIcon_Gfx, 8, y - 2, 16, 16);
 
         if (gBagPosition.pocket == BERRIES_POCKET)
         {
