@@ -54,7 +54,7 @@ static const u8 sRegicePathCoords[][2] =
     {4,  22},
 };
 
-static void SealedChamberShakingEffect(u8);
+static void Task_SealedChamberShakingEffect(u8);
 static void DoBrailleRegirockEffect(void);
 static void DoBrailleRegisteelEffect(void);
 
@@ -116,7 +116,7 @@ void ShouldDoBrailleRegirockEffectOld(void)
 
 void DoSealedChamberShakingEffect_Long(void)
 {
-    u8 taskId = CreateTask(SealedChamberShakingEffect, 9);
+    u8 taskId = CreateTask(Task_SealedChamberShakingEffect, 9);
 
     gTasks[taskId].tDelayCounter = 0;
     gTasks[taskId].tShakeCounter = 0;
@@ -128,7 +128,7 @@ void DoSealedChamberShakingEffect_Long(void)
 
 void DoSealedChamberShakingEffect_Short(void)
 {
-    u8 taskId = CreateTask(SealedChamberShakingEffect, 9);
+    u8 taskId = CreateTask(Task_SealedChamberShakingEffect, 9);
 
     gTasks[taskId].tDelayCounter = 0;
     gTasks[taskId].tShakeCounter = 0;
@@ -138,7 +138,7 @@ void DoSealedChamberShakingEffect_Short(void)
     SetCameraPanningCallback(0);
 }
 
-void SealedChamberShakingEffect(u8 taskId)
+static void Task_SealedChamberShakingEffect(u8 taskId)
 {
     struct Task *task = &gTasks[taskId];
 
