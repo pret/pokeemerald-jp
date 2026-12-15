@@ -19,3377 +19,1641 @@ COMMON_DATA struct MusicPlayerInfo gMPlayInfo_SE2 = {0};
 COMMON_DATA u8 gMPlayMemAccArea[0x10] = {0};
 COMMON_DATA struct MusicPlayerInfo gMPlayInfo_SE3 = {0};
 
-__attribute__((naked)) u32 MidiKeyToFreq(struct WaveData *wav, u8 key, u8 fineAdjust)
+u32 MidiKeyToFreq(struct WaveData *wav, u8 key, u8 fineAdjust)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov ip, r0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r6, r1, #0x18\n\t"
-        "	lsls r7, r2, #0x18\n\t"
-        "	cmp r6, #0xb2\n\t"
-        "	bls _0828E568\n\t"
-        "	movs r6, #0xb2\n\t"
-        "	movs r7, #0xff\n\t"
-        "	lsls r7, r7, #0x18\n\t"
-        "_0828E568:\n\t"
-        "	ldr r3, _0828E5B0\n\t"
-        "	adds r0, r6, r3\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	ldr r4, _0828E5B4\n\t"
-        "	movs r2, #0xf\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsrs r1, r5, #4\n\t"
-        "	ldr r5, [r0]\n\t"
-        "	lsrs r5, r1\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsrs r1, r1, #4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsrs r0, r1\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r4, [r1, #4]\n\t"
-        "	subs r0, r0, r5\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	bl umul3232H32\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, r5, r1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl umul3232H32\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E5B0: .4byte gScaleTable\n\t"
-        "_0828E5B4: .4byte gFreqTable\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 val1;
+    u32 val2;
+    u32 fineAdjustShifted = fineAdjust << 24;
+
+    if (key > 178)
+    {
+        key = 178;
+        fineAdjustShifted = 255 << 24;
+    }
+
+    val1 = gScaleTable[key];
+    val1 = gFreqTable[val1 & 0xF] >> (val1 >> 4);
+
+    val2 = gScaleTable[key + 1];
+    val2 = gFreqTable[val2 & 0xF] >> (val2 >> 4);
+
+    return umul3232H32(wav->freq, val1 + umul3232H32(val2 - val1, fineAdjustShifted));
 }
 
-static __attribute__((naked)) void UNUSED UnusedDummyFunc(void)
+static void UNUSED UnusedDummyFunc(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
 }
 
-__attribute__((naked)) void MPlayContinue(struct MusicPlayerInfo *mplayInfo)
+void MPlayContinue(struct MusicPlayerInfo *mplayInfo)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r3, [r2, #0x34]\n\t"
-        "	ldr r0, _0828E5D0\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0828E5CE\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	ldr r1, _0828E5D4\n\t"
-        "	ands r0, r1\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "_0828E5CE:\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E5D0: .4byte 0x68736D53\n\t"
-        "_0828E5D4: .4byte 0x7FFFFFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    if (mplayInfo->ident == ID_NUMBER)
+    {
+        mplayInfo->ident++;
+        mplayInfo->status &= ~MUSICPLAYER_STATUS_PAUSE;
+        mplayInfo->ident = ID_NUMBER;
+    }
 }
 
-__attribute__((naked)) void MPlayFadeOut(struct MusicPlayerInfo *mplayInfo, u16 speed)
+void MPlayFadeOut(struct MusicPlayerInfo *mplayInfo, u16 speed)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r3, [r2, #0x34]\n\t"
-        "	ldr r0, _0828E5F4\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0828E5F0\n\t"
-        "	strh r1, [r2, #0x26]\n\t"
-        "	strh r1, [r2, #0x24]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	strh r0, [r2, #0x28]\n\t"
-        "_0828E5F0:\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E5F4: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    if (mplayInfo->ident == ID_NUMBER)
+    {
+        mplayInfo->ident++;
+        mplayInfo->fadeOC = speed;
+        mplayInfo->fadeOI = speed;
+        mplayInfo->fadeOV = (64 << FADE_VOL_SHIFT);
+        mplayInfo->ident = ID_NUMBER;
+    }
 }
 
-__attribute__((naked)) void m4aSoundInit(void)
+void m4aSoundInit(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _0828E678\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	ldr r1, _0828E67C\n\t"
-        "	ldr r2, _0828E680\n\t"
-        "	bl CpuSet\n\t"
-        "	ldr r0, _0828E684\n\t"
-        "	bl SoundInit\n\t"
-        "	ldr r0, _0828E688\n\t"
-        "	bl MPlayExtender\n\t"
-        "	ldr r0, _0828E68C\n\t"
-        "	bl m4aSoundMode\n\t"
-        "	ldr r0, _0828E690\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828E646\n\t"
-        "	ldr r6, _0828E694\n\t"
-        "	adds r5, r0, #0\n\t"
-        "_0828E62A:\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	ldr r1, [r6, #4]\n\t"
-        "	ldrb r2, [r6, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MPlayOpen\n\t"
-        "	ldrh r0, [r6, #0xa]\n\t"
-        "	strb r0, [r4, #0xb]\n\t"
-        "	ldr r0, _0828E698\n\t"
-        "	str r0, [r4, #0x18]\n\t"
-        "	adds r6, #0xc\n\t"
-        "	subs r5, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0828E62A\n\t"
-        "_0828E646:\n\t"
-        "	ldr r0, _0828E69C\n\t"
-        "	ldr r1, _0828E6A0\n\t"
-        "	movs r2, #0x34\n\t"
-        "	bl memcpy\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r6, #0\n\t"
-        "_0828E654:\n\t"
-        "	lsls r0, r5, #6\n\t"
-        "	ldr r1, _0828E6A4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r4, _0828E6A8\n\t"
-        "	adds r4, r6, r4\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	movs r2, #2\n\t"
-        "	bl MPlayOpen\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r4, #0x20]\n\t"
-        "	adds r6, #0xa0\n\t"
-        "	adds r5, #1\n\t"
-        "	cmp r5, #1\n\t"
-        "	ble _0828E654\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E678: .4byte SoundMainRAM\n\t"
-        "_0828E67C: .4byte SoundMainRAM_Buffer\n\t"
-        "_0828E680: .4byte 0x04000200\n\t"
-        "_0828E684: .4byte gSoundInfo\n\t"
-        "_0828E688: .4byte gCgbChans\n\t"
-        "_0828E68C: .4byte 0x0094C500\n\t"
-        "_0828E690: .4byte gNumMusicPlayers\n\t"
-        "_0828E694: .4byte gMPlayTable\n\t"
-        "_0828E698: .4byte gMPlayMemAccArea\n\t"
-        "_0828E69C: .4byte gPokemonCrySong\n\t"
-        "_0828E6A0: .4byte gPokemonCrySongTemplate\n\t"
-        "_0828E6A4: .4byte gPokemonCryMusicPlayers\n\t"
-        "_0828E6A8: .4byte gPokemonCryTracks\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    CpuCopy32((void *)((s32)SoundMainRAM & ~1), SoundMainRAM_Buffer, sizeof(SoundMainRAM_Buffer));
+
+    SoundInit(&gSoundInfo);
+    MPlayExtender(gCgbChans);
+    m4aSoundMode(SOUND_MODE_DA_BIT_8
+               | SOUND_MODE_FREQ_13379
+               | (12 << SOUND_MODE_MASVOL_SHIFT)
+               | (5 << SOUND_MODE_MAXCHN_SHIFT));
+
+    for (i = 0; i < NUM_MUSIC_PLAYERS; i++)
+    {
+        struct MusicPlayerInfo *mplayInfo = gMPlayTable[i].info;
+        MPlayOpen(mplayInfo, gMPlayTable[i].track, gMPlayTable[i].numTracks);
+        mplayInfo->unk_B = gMPlayTable[i].unk_A;
+        mplayInfo->memAccArea = gMPlayMemAccArea;
+    }
+
+    memcpy(&gPokemonCrySong, &gPokemonCrySongTemplate, sizeof(struct PokemonCrySong));
+
+    for (i = 0; i < MAX_POKEMON_CRIES; i++)
+    {
+        struct MusicPlayerInfo *mplayInfo = &gPokemonCryMusicPlayers[i];
+        struct MusicPlayerTrack *track = &gPokemonCryTracks[i * 2];
+        MPlayOpen(mplayInfo, track, 2);
+        track->chan = 0;
+    }
 }
 
-__attribute__((naked)) void m4aSoundMain(void)
+void m4aSoundMain(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl SoundMain\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    SoundMain();
 }
 
-__attribute__((naked)) void m4aSongNumStart(u16 n)
+void m4aSongNumStart(u16 n)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r2, _0828E6DC\n\t"
-        "	ldr r1, _0828E6E0\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r3, [r0, #4]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl MPlayStart\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E6DC: .4byte gMPlayTable\n\t"
-        "_0828E6E0: .4byte gSongTable\n\t"
-        ".syntax divided\n\t"
-    );
+    const struct MusicPlayer *mplayTable = gMPlayTable;
+    const struct Song *songTable = gSongTable;
+    const struct Song *song = &songTable[n];
+    const struct MusicPlayer *mplay = &mplayTable[song->ms];
+
+    MPlayStart(mplay->info, song->header);
 }
 
-__attribute__((naked)) void m4aSongNumStartOrChange(u16 n)
+void m4aSongNumStartOrChange(u16 n)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r2, _0828E710\n\t"
-        "	ldr r1, _0828E714\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r3, [r0, #4]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	cmp r3, r2\n\t"
-        "	beq _0828E718\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl MPlayStart\n\t"
-        "	b _0828E72C\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E710: .4byte gMPlayTable\n\t"
-        "_0828E714: .4byte gSongTable\n\t"
-        "_0828E718:\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828E724\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _0828E72C\n\t"
-        "_0828E724:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl MPlayStart\n\t"
-        "_0828E72C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    const struct MusicPlayer *mplayTable = gMPlayTable;
+    const struct Song *songTable = gSongTable;
+    const struct Song *song = &songTable[n];
+    const struct MusicPlayer *mplay = &mplayTable[song->ms];
+
+    if (mplay->info->songHeader != song->header)
+    {
+        MPlayStart(mplay->info, song->header);
+    }
+    else
+    {
+        if ((mplay->info->status & MUSICPLAYER_STATUS_TRACK) == 0
+         || (mplay->info->status & MUSICPLAYER_STATUS_PAUSE))
+        {
+            MPlayStart(mplay->info, song->header);
+        }
+    }
 }
 
-static __attribute__((naked)) void UNUSED m4aSongNumStartOrContinue(u16 n)
+static void UNUSED m4aSongNumStartOrContinue(u16 n)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r2, _0828E75C\n\t"
-        "	ldr r1, _0828E760\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r3, [r0, #4]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	cmp r3, r2\n\t"
-        "	beq _0828E764\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl MPlayStart\n\t"
-        "	b _0828E780\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E75C: .4byte gMPlayTable\n\t"
-        "_0828E760: .4byte gSongTable\n\t"
-        "_0828E764:\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	ldrh r0, [r1, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828E776\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl MPlayStart\n\t"
-        "	b _0828E780\n\t"
-        "_0828E776:\n\t"
-        "	cmp r2, #0\n\t"
-        "	bge _0828E780\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl MPlayContinue\n\t"
-        "_0828E780:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    const struct MusicPlayer *mplayTable = gMPlayTable;
+    const struct Song *songTable = gSongTable;
+    const struct Song *song = &songTable[n];
+    const struct MusicPlayer *mplay = &mplayTable[song->ms];
+
+    if (mplay->info->songHeader != song->header)
+        MPlayStart(mplay->info, song->header);
+    else if ((mplay->info->status & MUSICPLAYER_STATUS_TRACK) == 0)
+        MPlayStart(mplay->info, song->header);
+    else if (mplay->info->status & MUSICPLAYER_STATUS_PAUSE)
+        MPlayContinue(mplay->info);
 }
 
-__attribute__((naked)) void m4aSongNumStop(u16 n)
+void m4aSongNumStop(u16 n)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r2, _0828E7B0\n\t"
-        "	ldr r1, _0828E7B4\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r3, [r0, #4]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0828E7AA\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl m4aMPlayStop\n\t"
-        "_0828E7AA:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E7B0: .4byte gMPlayTable\n\t"
-        "_0828E7B4: .4byte gSongTable\n\t"
-        ".syntax divided\n\t"
-    );
+    const struct MusicPlayer *mplayTable = gMPlayTable;
+    const struct Song *songTable = gSongTable;
+    const struct Song *song = &songTable[n];
+    const struct MusicPlayer *mplay = &mplayTable[song->ms];
+
+    if (mplay->info->songHeader == song->header)
+        m4aMPlayStop(mplay->info);
 }
 
-static __attribute__((naked)) void UNUSED m4aSongNumContinue(u16 n)
+static void UNUSED m4aSongNumContinue(u16 n)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r2, _0828E7E4\n\t"
-        "	ldr r1, _0828E7E8\n\t"
-        "	lsrs r0, r0, #0xd\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r3, [r0, #4]\n\t"
-        "	lsls r1, r3, #1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0828E7DE\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	bl MPlayContinue\n\t"
-        "_0828E7DE:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E7E4: .4byte gMPlayTable\n\t"
-        "_0828E7E8: .4byte gSongTable\n\t"
-        ".syntax divided\n\t"
-    );
+    const struct MusicPlayer *mplayTable = gMPlayTable;
+    const struct Song *songTable = gSongTable;
+    const struct Song *song = &songTable[n];
+    const struct MusicPlayer *mplay = &mplayTable[song->ms];
+
+    if (mplay->info->songHeader == song->header)
+        MPlayContinue(mplay->info);
 }
 
-__attribute__((naked)) void m4aMPlayAllStop(void)
+void m4aMPlayAllStop(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0828E824\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828E80A\n\t"
-        "	ldr r5, _0828E828\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_0828E7FC:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	bl m4aMPlayStop\n\t"
-        "	adds r5, #0xc\n\t"
-        "	subs r4, #1\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0828E7FC\n\t"
-        "_0828E80A:\n\t"
-        "	ldr r5, _0828E82C\n\t"
-        "	movs r4, #1\n\t"
-        "_0828E80E:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl m4aMPlayStop\n\t"
-        "	adds r5, #0x40\n\t"
-        "	subs r4, #1\n\t"
-        "	cmp r4, #0\n\t"
-        "	bge _0828E80E\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E824: .4byte gNumMusicPlayers\n\t"
-        "_0828E828: .4byte gMPlayTable\n\t"
-        "_0828E82C: .4byte gPokemonCryMusicPlayers\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < NUM_MUSIC_PLAYERS; i++)
+        m4aMPlayStop(gMPlayTable[i].info);
+
+    for (i = 0; i < MAX_POKEMON_CRIES; i++)
+        m4aMPlayStop(&gPokemonCryMusicPlayers[i]);
 }
 
-__attribute__((naked)) void m4aMPlayContinue(struct MusicPlayerInfo *mplayInfo)
+void m4aMPlayContinue(struct MusicPlayerInfo *mplayInfo)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl MPlayContinue\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    MPlayContinue(mplayInfo);
 }
 
-__attribute__((naked)) void m4aMPlayAllContinue(void)
+void m4aMPlayAllContinue(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0828E874\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828E85A\n\t"
-        "	ldr r5, _0828E878\n\t"
-        "	adds r4, r0, #0\n\t"
-        "_0828E84C:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	bl MPlayContinue\n\t"
-        "	adds r5, #0xc\n\t"
-        "	subs r4, #1\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0828E84C\n\t"
-        "_0828E85A:\n\t"
-        "	ldr r5, _0828E87C\n\t"
-        "	movs r4, #1\n\t"
-        "_0828E85E:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl MPlayContinue\n\t"
-        "	adds r5, #0x40\n\t"
-        "	subs r4, #1\n\t"
-        "	cmp r4, #0\n\t"
-        "	bge _0828E85E\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E874: .4byte gNumMusicPlayers\n\t"
-        "_0828E878: .4byte gMPlayTable\n\t"
-        "_0828E87C: .4byte gPokemonCryMusicPlayers\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < NUM_MUSIC_PLAYERS; i++)
+        MPlayContinue(gMPlayTable[i].info);
+
+    for (i = 0; i < MAX_POKEMON_CRIES; i++)
+        MPlayContinue(&gPokemonCryMusicPlayers[i]);
 }
 
-__attribute__((naked)) void m4aMPlayFadeOut(struct MusicPlayerInfo *mplayInfo, u16 speed)
+void m4aMPlayFadeOut(struct MusicPlayerInfo *mplayInfo, u16 speed)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	bl MPlayFadeOut\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    MPlayFadeOut(mplayInfo, speed);
 }
 
-__attribute__((naked)) void m4aMPlayFadeOutTemporarily(struct MusicPlayerInfo *mplayInfo, u16 speed)
+void m4aMPlayFadeOutTemporarily(struct MusicPlayerInfo *mplayInfo, u16 speed)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r3, [r2, #0x34]\n\t"
-        "	ldr r0, _0828E8A8\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0828E8A6\n\t"
-        "	strh r1, [r2, #0x26]\n\t"
-        "	strh r1, [r2, #0x24]\n\t"
-        "	ldr r0, _0828E8AC\n\t"
-        "	strh r0, [r2, #0x28]\n\t"
-        "_0828E8A6:\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E8A8: .4byte 0x68736D53\n\t"
-        "_0828E8AC: .4byte 0x00000101\n\t"
-        ".syntax divided\n\t"
-    );
+    if (mplayInfo->ident == ID_NUMBER)
+    {
+        mplayInfo->ident++;
+        mplayInfo->fadeOC = speed;
+        mplayInfo->fadeOI = speed;
+        mplayInfo->fadeOV = (64 << FADE_VOL_SHIFT) | TEMPORARY_FADE;
+        mplayInfo->ident = ID_NUMBER;
+    }
 }
 
-__attribute__((naked)) void m4aMPlayFadeIn(struct MusicPlayerInfo *mplayInfo, u16 speed)
+void m4aMPlayFadeIn(struct MusicPlayerInfo *mplayInfo, u16 speed)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r3, [r2, #0x34]\n\t"
-        "	ldr r0, _0828E8D0\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0828E8CE\n\t"
-        "	strh r1, [r2, #0x26]\n\t"
-        "	strh r1, [r2, #0x24]\n\t"
-        "	movs r0, #2\n\t"
-        "	strh r0, [r2, #0x28]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	ldr r1, _0828E8D4\n\t"
-        "	ands r0, r1\n\t"
-        "	str r0, [r2, #4]\n\t"
-        "_0828E8CE:\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E8D0: .4byte 0x68736D53\n\t"
-        "_0828E8D4: .4byte 0x7FFFFFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    if (mplayInfo->ident == ID_NUMBER)
+    {
+        mplayInfo->ident++;
+        mplayInfo->fadeOC = speed;
+        mplayInfo->fadeOI = speed;
+        mplayInfo->fadeOV = (0 << FADE_VOL_SHIFT) | FADE_IN;
+        mplayInfo->status &= ~MUSICPLAYER_STATUS_PAUSE;
+        mplayInfo->ident = ID_NUMBER;
+    }
 }
 
-__attribute__((naked)) void m4aMPlayImmInit(struct MusicPlayerInfo *mplayInfo)
+void m4aMPlayImmInit(struct MusicPlayerInfo *mplayInfo)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldrb r5, [r0, #8]\n\t"
-        "	ldr r4, [r0, #0x2c]\n\t"
-        "	cmp r5, #0\n\t"
-        "	ble _0828E91A\n\t"
-        "	movs r7, #0x80\n\t"
-        "_0828E8E4:\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828E912\n\t"
-        "	movs r6, #0x40\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828E912\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Clear64byte\n\t"
-        "	strb r7, [r4]\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r4, #0xf]\n\t"
-        "	strb r6, [r4, #0x13]\n\t"
-        "	movs r0, #0x16\n\t"
-        "	strb r0, [r4, #0x19]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x24\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0828E912:\n\t"
-        "	subs r5, #1\n\t"
-        "	adds r4, #0x50\n\t"
-        "	cmp r5, #0\n\t"
-        "	bgt _0828E8E4\n\t"
-        "_0828E91A:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 trackCount = mplayInfo->trackCount;
+    struct MusicPlayerTrack *track = mplayInfo->tracks;
+
+    while (trackCount > 0)
+    {
+        if (track->flags & MPT_FLG_EXIST)
+        {
+            if (track->flags & MPT_FLG_START)
+            {
+                Clear64byte(track);
+                track->flags = MPT_FLG_EXIST;
+                track->bendRange = 2;
+                track->volX = 64;
+                track->lfoSpeed = 22;
+                track->tone.type = 1;
+            }
+        }
+
+        trackCount--;
+        track++;
+    }
 }
 
-__attribute__((naked)) void MPlayExtender(struct CgbChannel *cgbChans)
+void MPlayExtender(struct CgbChannel *cgbChans)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ldr r1, _0828E9E8\n\t"
-        "	movs r0, #0x8f\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r3, _0828E9EC\n\t"
-        "	movs r2, #0\n\t"
-        "	strh r2, [r3]\n\t"
-        "	ldr r0, _0828E9F0\n\t"
-        "	movs r1, #8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, #6\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, #0x10\n\t"
-        "	strb r1, [r0]\n\t"
-        "	subs r0, #0x14\n\t"
-        "	movs r1, #0x80\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, #8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, #0x10\n\t"
-        "	strb r1, [r0]\n\t"
-        "	subs r0, #0xd\n\t"
-        "	strb r2, [r0]\n\t"
-        "	movs r0, #0x77\n\t"
-        "	strb r0, [r3]\n\t"
-        "	ldr r0, _0828E9F4\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	ldr r6, [r4]\n\t"
-        "	ldr r0, _0828E9F8\n\t"
-        "	cmp r6, r0\n\t"
-        "	bne _0828E9E0\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r1, _0828E9FC\n\t"
-        "	ldr r0, _0828EA00\n\t"
-        "	str r0, [r1, #0x20]\n\t"
-        "	ldr r0, _0828EA04\n\t"
-        "	str r0, [r1, #0x44]\n\t"
-        "	ldr r0, _0828EA08\n\t"
-        "	str r0, [r1, #0x4c]\n\t"
-        "	ldr r0, _0828EA0C\n\t"
-        "	str r0, [r1, #0x70]\n\t"
-        "	ldr r0, _0828EA10\n\t"
-        "	str r0, [r1, #0x74]\n\t"
-        "	ldr r0, _0828EA14\n\t"
-        "	str r0, [r1, #0x78]\n\t"
-        "	ldr r0, _0828EA18\n\t"
-        "	str r0, [r1, #0x7c]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x80\n\t"
-        "	ldr r0, _0828EA1C\n\t"
-        "	str r0, [r2]\n\t"
-        "	adds r1, #0x84\n\t"
-        "	ldr r0, _0828EA20\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r5, [r4, #0x1c]\n\t"
-        "	ldr r0, _0828EA24\n\t"
-        "	str r0, [r4, #0x28]\n\t"
-        "	ldr r0, _0828EA28\n\t"
-        "	str r0, [r4, #0x2c]\n\t"
-        "	ldr r0, _0828EA2C\n\t"
-        "	str r0, [r4, #0x30]\n\t"
-        "	ldr r0, _0828EA30\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r0, [r4, #0xc]\n\t"
-        "	str r1, [sp]\n\t"
-        "	ldr r2, _0828EA34\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r5, #1]\n\t"
-        "	movs r0, #0x11\n\t"
-        "	strb r0, [r5, #0x1c]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r1, #0x41\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, #0x1b\n\t"
-        "	movs r0, #0x22\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, #0x25\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, #0x1b\n\t"
-        "	movs r0, #0x44\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, #0x24\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1, #1]\n\t"
-        "	movs r0, #0x88\n\t"
-        "	strb r0, [r1, #0x1c]\n\t"
-        "	str r6, [r4]\n\t"
-        "_0828E9E0:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828E9E8: .4byte 0x04000084\n\t"
-        "_0828E9EC: .4byte 0x04000080\n\t"
-        "_0828E9F0: .4byte 0x04000063\n\t"
-        "_0828E9F4: .4byte 0x03007FF0\n\t"
-        "_0828E9F8: .4byte 0x68736D53\n\t"
-        "_0828E9FC: .4byte gMPlayJumpTable\n\t"
-        "_0828EA00: .4byte ply_memacc\n\t"
-        "_0828EA04: .4byte ply_lfos\n\t"
-        "_0828EA08: .4byte ply_mod\n\t"
-        "_0828EA0C: .4byte ply_xcmd\n\t"
-        "_0828EA10: .4byte ply_endtie\n\t"
-        "_0828EA14: .4byte SampleFreqSet\n\t"
-        "_0828EA18: .4byte TrackStop\n\t"
-        "_0828EA1C: .4byte FadeOutBody\n\t"
-        "_0828EA20: .4byte TrkVolPitSet\n\t"
-        "_0828EA24: .4byte CgbSound\n\t"
-        "_0828EA28: .4byte CgbOscOff\n\t"
-        "_0828EA2C: .4byte MidiKeyToCgbFreq\n\t"
-        "_0828EA30: .4byte gMaxLines\n\t"
-        "_0828EA34: .4byte 0x05000040\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SoundInfo *soundInfo;
+    u32 ident;
+
+    REG_SOUNDCNT_X = SOUND_MASTER_ENABLE
+                   | SOUND_4_ON
+                   | SOUND_3_ON
+                   | SOUND_2_ON
+                   | SOUND_1_ON;
+    REG_SOUNDCNT_L = 0; // set master volume to zero
+    REG_NR12 = 0x8;
+    REG_NR22 = 0x8;
+    REG_NR42 = 0x8;
+    REG_NR14 = 0x80;
+    REG_NR24 = 0x80;
+    REG_NR44 = 0x80;
+    REG_NR30 = 0;
+    REG_NR50 = 0x77;
+
+    soundInfo = SOUND_INFO_PTR;
+
+    ident = soundInfo->ident;
+
+    if (ident != ID_NUMBER)
+        return;
+
+    soundInfo->ident++;
+
+#if __STDC_VERSION__ < 202311L
+    gMPlayJumpTable[8] = ply_memacc;
+    gMPlayJumpTable[17] = ply_lfos;
+    gMPlayJumpTable[19] = ply_mod;
+    gMPlayJumpTable[28] = ply_xcmd;
+    gMPlayJumpTable[29] = ply_endtie;
+    gMPlayJumpTable[30] = SampleFreqSet;
+    gMPlayJumpTable[31] = TrackStop;
+    gMPlayJumpTable[32] = FadeOutBody;
+    gMPlayJumpTable[33] = TrkVolPitSet;
+#else
+    gMPlayJumpTable[8] = (void (*)(...))ply_memacc;
+    gMPlayJumpTable[17] = (void (*)(...))ply_lfos;
+    gMPlayJumpTable[19] = (void (*)(...))ply_mod;
+    gMPlayJumpTable[28] = (void (*)(...))ply_xcmd;
+    gMPlayJumpTable[29] = (void (*)(...))ply_endtie;
+    gMPlayJumpTable[30] = (void (*)(...))SampleFreqSet;
+    gMPlayJumpTable[31] = (void (*)(...))TrackStop;
+    gMPlayJumpTable[32] = (void (*)(...))FadeOutBody;
+    gMPlayJumpTable[33] = (void (*)(...))TrkVolPitSet;
+#endif
+
+    soundInfo->cgbChans = cgbChans;
+    soundInfo->CgbSound = CgbSound;
+    soundInfo->CgbOscOff = CgbOscOff;
+    soundInfo->MidiKeyToCgbFreq = MidiKeyToCgbFreq;
+    soundInfo->maxLines = MAX_LINES;
+
+    CpuFill32(0, cgbChans, sizeof(struct CgbChannel) * 4);
+
+    cgbChans[0].type = 1;
+    cgbChans[0].panMask = 0x11;
+    cgbChans[1].type = 2;
+    cgbChans[1].panMask = 0x22;
+    cgbChans[2].type = 3;
+    cgbChans[2].panMask = 0x44;
+    cgbChans[3].type = 4;
+    cgbChans[3].panMask = 0x88;
+
+    soundInfo->ident = ident;
 }
 
-static __attribute__((naked)) void UNUSED MusicPlayerJumpTableCopy(void)
+static void UNUSED MusicPlayerJumpTableCopy(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	svc #0x2a\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
+    asm("swi 0x2A");
 }
 
-__attribute__((naked)) void ClearChain(void *x)
+void ClearChain(void *x)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0828EA4C\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl _call_via_r1\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828EA4C: .4byte gMPlayJumpTable + 0x88\n\t"
-        ".syntax divided\n\t"
-    );
+#if __STDC_VERSION__ < 202311L
+    void (*func)(void *) = *(&gMPlayJumpTable[34]);
+#else
+    void (*func)(...) = *(&gMPlayJumpTable[34]);
+#endif
+    func(x);
 }
 
-__attribute__((naked)) void Clear64byte(void *x)
+void Clear64byte(void *x)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0828EA60\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl _call_via_r1\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828EA60: .4byte gMPlayJumpTable + 0x8C\n\t"
-        ".syntax divided\n\t"
-    );
+#if __STDC_VERSION__ < 202311L
+    void (*func)(void *) = *(&gMPlayJumpTable[35]);
+#else
+    void (*func)(...) = *(&gMPlayJumpTable[35]);
+#endif
+    func(x);
 }
 
-__attribute__((naked)) void SoundInit(struct SoundInfo *soundInfo)
+void SoundInit(struct SoundInfo *soundInfo)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	str r3, [r5]\n\t"
-        "	ldr r1, _0828EB1C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EA80\n\t"
-        "	ldr r0, _0828EB20\n\t"
-        "	str r0, [r1]\n\t"
-        "_0828EA80:\n\t"
-        "	ldr r1, _0828EB24\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EA8E\n\t"
-        "	ldr r0, _0828EB20\n\t"
-        "	str r0, [r1]\n\t"
-        "_0828EA8E:\n\t"
-        "	ldr r0, _0828EB28\n\t"
-        "	movs r2, #0x80\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #0xc\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r1, _0828EB2C\n\t"
-        "	movs r0, #0x8f\n\t"
-        "	strh r0, [r1]\n\t"
-        "	subs r1, #2\n\t"
-        "	ldr r2, _0828EB30\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	ldr r2, _0828EB34\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r1, _0828EB38\n\t"
-        "	movs r2, #0xd4\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldr r0, _0828EB3C\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r1, #8\n\t"
-        "	movs r2, #0x98\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	adds r0, r5, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldr r0, _0828EB40\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _0828EB44\n\t"
-        "	str r5, [r0]\n\t"
-        "	str r3, [sp]\n\t"
-        "	ldr r2, _0828EB48\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl CpuSet\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r5, #6]\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r5, #7]\n\t"
-        "	ldr r0, _0828EB4C\n\t"
-        "	str r0, [r5, #0x38]\n\t"
-        "	ldr r0, _0828EB50\n\t"
-        "	str r0, [r5, #0x28]\n\t"
-        "	str r0, [r5, #0x2c]\n\t"
-        "	str r0, [r5, #0x30]\n\t"
-        "	str r0, [r5, #0x3c]\n\t"
-        "	ldr r4, _0828EB54\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MPlayJumpTableCopy\n\t"
-        "	str r4, [r5, #0x34]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0xb\n\t"
-        "	bl SampleFreqSet\n\t"
-        "	ldr r0, _0828EB58\n\t"
-        "	str r0, [r5]\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828EB1C: .4byte 0x040000C4\n\t"
-        "_0828EB20: .4byte 0x84400004\n\t"
-        "_0828EB24: .4byte 0x040000D0\n\t"
-        "_0828EB28: .4byte 0x040000C6\n\t"
-        "_0828EB2C: .4byte 0x04000084\n\t"
-        "_0828EB30: .4byte 0x0000A90E\n\t"
-        "_0828EB34: .4byte 0x04000089\n\t"
-        "_0828EB38: .4byte 0x040000BC\n\t"
-        "_0828EB3C: .4byte 0x040000A0\n\t"
-        "_0828EB40: .4byte 0x040000A4\n\t"
-        "_0828EB44: .4byte 0x03007FF0\n\t"
-        "_0828EB48: .4byte 0x050003EC\n\t"
-        "_0828EB4C: .4byte ply_note\n\t"
-        "_0828EB50: .4byte DummyFunc\n\t"
-        "_0828EB54: .4byte gMPlayJumpTable\n\t"
-        "_0828EB58: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    soundInfo->ident = 0;
+
+    if (REG_DMA1CNT & (DMA_REPEAT << 16))
+        REG_DMA1CNT = ((DMA_ENABLE | DMA_START_NOW | DMA_32BIT | DMA_SRC_INC | DMA_DEST_FIXED) << 16) | 4;
+
+    if (REG_DMA2CNT & (DMA_REPEAT << 16))
+        REG_DMA2CNT = ((DMA_ENABLE | DMA_START_NOW | DMA_32BIT | DMA_SRC_INC | DMA_DEST_FIXED) << 16) | 4;
+
+    REG_DMA1CNT_H = DMA_32BIT;
+    REG_DMA2CNT_H = DMA_32BIT;
+    REG_SOUNDCNT_X = SOUND_MASTER_ENABLE
+                   | SOUND_4_ON
+                   | SOUND_3_ON
+                   | SOUND_2_ON
+                   | SOUND_1_ON;
+    REG_SOUNDCNT_H = SOUND_B_FIFO_RESET | SOUND_B_TIMER_0 | SOUND_B_LEFT_OUTPUT
+                   | SOUND_A_FIFO_RESET | SOUND_A_TIMER_0 | SOUND_A_RIGHT_OUTPUT
+                   | SOUND_ALL_MIX_FULL;
+    REG_SOUNDBIAS_H = (REG_SOUNDBIAS_H & 0x3F) | 0x40;
+
+    REG_DMA1SAD = (s32)soundInfo->pcmBuffer;
+    REG_DMA1DAD = (s32)&REG_FIFO_A;
+    REG_DMA2SAD = (s32)soundInfo->pcmBuffer + PCM_DMA_BUF_SIZE;
+    REG_DMA2DAD = (s32)&REG_FIFO_B;
+
+    SOUND_INFO_PTR = soundInfo;
+    CpuFill32(0, soundInfo, sizeof(struct SoundInfo));
+
+    soundInfo->maxChans = 8;
+    soundInfo->masterVolume = 15;
+    soundInfo->plynote = ply_note;
+    soundInfo->CgbSound = DummyFunc;
+    soundInfo->CgbOscOff = (CgbOscOffFunc)DummyFunc;
+    soundInfo->MidiKeyToCgbFreq = (MidiKeyToCgbFreqFunc)DummyFunc;
+    soundInfo->ExtVolPit = (ExtVolPitFunc)DummyFunc;
+
+    MPlayJumpTableCopy(gMPlayJumpTable);
+
+    soundInfo->MPlayJumpTable = gMPlayJumpTable;
+
+    SampleFreqSet(SOUND_MODE_FREQ_13379);
+
+    soundInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void SampleFreqSet(u32 freq)
+void SampleFreqSet(u32 freq)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _0828EBDC\n\t"
-        "	ldr r4, [r0]\n\t"
-        "	movs r0, #0xf0\n\t"
-        "	lsls r0, r0, #0xc\n\t"
-        "	ands r0, r2\n\t"
-        "	lsrs r2, r0, #0x10\n\t"
-        "	movs r6, #0\n\t"
-        "	strb r2, [r4, #8]\n\t"
-        "	ldr r1, _0828EBE0\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r5, [r0]\n\t"
-        "	str r5, [r4, #0x10]\n\t"
-        "	movs r0, #0xc6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	strb r0, [r4, #0xb]\n\t"
-        "	ldr r0, _0828EBE4\n\t"
-        "	muls r0, r5, r0\n\t"
-        "	ldr r1, _0828EBE8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0828EBEC\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	str r1, [r4, #0x14]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x11\n\t"
-        "	bl __divsi3\n\t"
-        "	adds r0, #1\n\t"
-        "	asrs r0, r0, #1\n\t"
-        "	str r0, [r4, #0x18]\n\t"
-        "	ldr r0, _0828EBF0\n\t"
-        "	strh r6, [r0]\n\t"
-        "	ldr r4, _0828EBF4\n\t"
-        "	ldr r0, _0828EBF8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl __divsi3\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	strh r0, [r4]\n\t"
-        "	bl m4aSoundVSyncOn\n\t"
-        "	ldr r1, _0828EBFC\n\t"
-        "_0828EBC0:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0x9f\n\t"
-        "	beq _0828EBC0\n\t"
-        "	ldr r1, _0828EBFC\n\t"
-        "_0828EBC8:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0x9f\n\t"
-        "	bne _0828EBC8\n\t"
-        "	ldr r1, _0828EBF0\n\t"
-        "	movs r0, #0x80\n\t"
-        "	strh r0, [r1]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828EBDC: .4byte 0x03007FF0\n\t"
-        "_0828EBE0: .4byte gPcmSamplesPerVBlankTable\n\t"
-        "_0828EBE4: .4byte 0x00091D1B\n\t"
-        "_0828EBE8: .4byte 0x00001388\n\t"
-        "_0828EBEC: .4byte 0x00002710\n\t"
-        "_0828EBF0: .4byte 0x04000102\n\t"
-        "_0828EBF4: .4byte 0x04000100\n\t"
-        "_0828EBF8: .4byte 0x00044940\n\t"
-        "_0828EBFC: .4byte 0x04000006\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+
+    freq = (freq & 0xF0000) >> 16;
+    soundInfo->freq = freq;
+    soundInfo->pcmSamplesPerVBlank = gPcmSamplesPerVBlankTable[freq - 1];
+    soundInfo->pcmDmaPeriod = PCM_DMA_BUF_SIZE / soundInfo->pcmSamplesPerVBlank;
+
+    // LCD refresh rate 59.7275Hz
+    soundInfo->pcmFreq = (597275 * soundInfo->pcmSamplesPerVBlank + 5000) / 10000;
+
+    // CPU frequency 16.78Mhz
+    soundInfo->divFreq = (16777216 / soundInfo->pcmFreq + 1) >> 1;
+
+    // Turn off timer 0.
+    REG_TM0CNT_H = 0;
+
+    // cycles per LCD fresh 280896
+    REG_TM0CNT_L = -(280896 / soundInfo->pcmSamplesPerVBlank);
+
+    m4aSoundVSyncOn();
+
+    while (*(vu8 *)REG_ADDR_VCOUNT == 159)
+        ;
+
+    while (*(vu8 *)REG_ADDR_VCOUNT != 159)
+        ;
+
+    REG_TM0CNT_H = TIMER_ENABLE | TIMER_1CLK;
 }
 
-__attribute__((naked)) void m4aSoundMode(u32 mode)
+void m4aSoundMode(u32 mode)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	ldr r0, _0828EC8C\n\t"
-        "	ldr r5, [r0]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0828EC90\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0828EC86\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	str r0, [r5]\n\t"
-        "	movs r4, #0xff\n\t"
-        "	ands r4, r3\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0828EC22\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ands r4, r0\n\t"
-        "	strb r4, [r5, #5]\n\t"
-        "_0828EC22:\n\t"
-        "	movs r4, #0xf0\n\t"
-        "	lsls r4, r4, #4\n\t"
-        "	ands r4, r3\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0828EC42\n\t"
-        "	lsrs r0, r4, #8\n\t"
-        "	strb r0, [r5, #6]\n\t"
-        "	movs r4, #0xc\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "_0828EC38:\n\t"
-        "	strb r1, [r0]\n\t"
-        "	subs r4, #1\n\t"
-        "	adds r0, #0x40\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0828EC38\n\t"
-        "_0828EC42:\n\t"
-        "	movs r4, #0xf0\n\t"
-        "	lsls r4, r4, #8\n\t"
-        "	ands r4, r3\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0828EC50\n\t"
-        "	lsrs r0, r4, #0xc\n\t"
-        "	strb r0, [r5, #7]\n\t"
-        "_0828EC50:\n\t"
-        "	movs r4, #0xb0\n\t"
-        "	lsls r4, r4, #0x10\n\t"
-        "	ands r4, r3\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0828EC6E\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	lsls r0, r0, #0xe\n\t"
-        "	ands r0, r4\n\t"
-        "	lsrs r4, r0, #0xe\n\t"
-        "	ldr r2, _0828EC94\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r1\n\t"
-        "	orrs r0, r4\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0828EC6E:\n\t"
-        "	movs r4, #0xf0\n\t"
-        "	lsls r4, r4, #0xc\n\t"
-        "	ands r4, r3\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0828EC82\n\t"
-        "	bl m4aSoundVSyncOff\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl SampleFreqSet\n\t"
-        "_0828EC82:\n\t"
-        "	ldr r0, _0828EC90\n\t"
-        "	str r0, [r5]\n\t"
-        "_0828EC86:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828EC8C: .4byte 0x03007FF0\n\t"
-        "_0828EC90: .4byte 0x68736D53\n\t"
-        "_0828EC94: .4byte 0x04000089\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    u32 temp;
+
+    if (soundInfo->ident != ID_NUMBER)
+        return;
+
+    soundInfo->ident++;
+
+    temp = mode & (SOUND_MODE_REVERB_SET | SOUND_MODE_REVERB_VAL);
+
+    if (temp)
+        soundInfo->reverb = temp & SOUND_MODE_REVERB_VAL;
+
+    temp = mode & SOUND_MODE_MAXCHN;
+
+    if (temp)
+    {
+        struct SoundChannel *chan;
+
+        soundInfo->maxChans = temp >> SOUND_MODE_MAXCHN_SHIFT;
+
+        temp = MAX_DIRECTSOUND_CHANNELS;
+        chan = &soundInfo->chans[0];
+
+        while (temp != 0)
+        {
+            chan->statusFlags = 0;
+            temp--;
+            chan++;
+        }
+    }
+
+    temp = mode & SOUND_MODE_MASVOL;
+
+    if (temp)
+        soundInfo->masterVolume = temp >> SOUND_MODE_MASVOL_SHIFT;
+
+    temp = mode & SOUND_MODE_DA_BIT;
+
+    if (temp)
+    {
+        temp = (temp & 0x300000) >> 14;
+        REG_SOUNDBIAS_H = (REG_SOUNDBIAS_H & 0x3F) | temp;
+    }
+
+    temp = mode & SOUND_MODE_FREQ;
+
+    if (temp)
+    {
+        m4aSoundVSyncOff();
+        SampleFreqSet(temp);
+    }
+
+    soundInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void SoundClear(void)
+void SoundClear(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _0828ECE4\n\t"
-        "	ldr r6, [r0]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r0, _0828ECE8\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0828ECDE\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	str r0, [r6]\n\t"
-        "	movs r5, #0xc\n\t"
-        "	adds r4, r6, #0\n\t"
-        "	adds r4, #0x50\n\t"
-        "	movs r0, #0\n\t"
-        "_0828ECB2:\n\t"
-        "	strb r0, [r4]\n\t"
-        "	subs r5, #1\n\t"
-        "	adds r4, #0x40\n\t"
-        "	cmp r5, #0\n\t"
-        "	bgt _0828ECB2\n\t"
-        "	ldr r4, [r6, #0x1c]\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0828ECDA\n\t"
-        "	movs r5, #1\n\t"
-        "	movs r7, #0\n\t"
-        "_0828ECC6:\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, [r6, #0x2c]\n\t"
-        "	bl _call_via_r1\n\t"
-        "	strb r7, [r4]\n\t"
-        "	adds r5, #1\n\t"
-        "	adds r4, #0x40\n\t"
-        "	cmp r5, #4\n\t"
-        "	ble _0828ECC6\n\t"
-        "_0828ECDA:\n\t"
-        "	ldr r0, _0828ECE8\n\t"
-        "	str r0, [r6]\n\t"
-        "_0828ECDE:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828ECE4: .4byte 0x03007FF0\n\t"
-        "_0828ECE8: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    s32 i;
+    void *chan;
+
+    if (soundInfo->ident != ID_NUMBER)
+        return;
+
+    soundInfo->ident++;
+
+    i = MAX_DIRECTSOUND_CHANNELS;
+    chan = &soundInfo->chans[0];
+
+    while (i > 0)
+    {
+        ((struct SoundChannel *)chan)->statusFlags = 0;
+        i--;
+        chan = (void *)((s32)chan + sizeof(struct SoundChannel));
+    }
+
+    chan = soundInfo->cgbChans;
+
+    if (chan)
+    {
+        i = 1;
+
+        while (i <= 4)
+        {
+            soundInfo->CgbOscOff(i);
+            ((struct CgbChannel *)chan)->statusFlags = 0;
+            i++;
+            chan = (void *)((s32)chan + sizeof(struct CgbChannel));
+        }
+    }
+
+    soundInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void m4aSoundVSyncOff(void)
+void m4aSoundVSyncOff(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r0, _0828ED4C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	ldr r3, _0828ED50\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	cmp r0, #1\n\t"
-        "	bhi _0828ED44\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0xa\n\t"
-        "	str r0, [r2]\n\t"
-        "	ldr r1, _0828ED54\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #0x12\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828ED16\n\t"
-        "	ldr r0, _0828ED58\n\t"
-        "	str r0, [r1]\n\t"
-        "_0828ED16:\n\t"
-        "	ldr r1, _0828ED5C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828ED24\n\t"
-        "	ldr r0, _0828ED58\n\t"
-        "	str r0, [r1]\n\t"
-        "_0828ED24:\n\t"
-        "	ldr r0, _0828ED60\n\t"
-        "	movs r3, #0x80\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #0xc\n\t"
-        "	strh r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0xd4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r2, r0\n\t"
-        "	ldr r2, _0828ED64\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "_0828ED44:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828ED4C: .4byte 0x03007FF0\n\t"
-        "_0828ED50: .4byte 0x978C92AD\n\t"
-        "_0828ED54: .4byte 0x040000C4\n\t"
-        "_0828ED58: .4byte 0x84400004\n\t"
-        "_0828ED5C: .4byte 0x040000D0\n\t"
-        "_0828ED60: .4byte 0x040000C6\n\t"
-        "_0828ED64: .4byte 0x05000318\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+
+    if (soundInfo->ident >= ID_NUMBER && soundInfo->ident <= ID_NUMBER + 1)
+    {
+        soundInfo->ident += 10;
+
+        if (REG_DMA1CNT & (DMA_REPEAT << 16))
+            REG_DMA1CNT = ((DMA_ENABLE | DMA_START_NOW | DMA_32BIT | DMA_SRC_INC | DMA_DEST_FIXED) << 16) | 4;
+
+        if (REG_DMA2CNT & (DMA_REPEAT << 16))
+            REG_DMA2CNT = ((DMA_ENABLE | DMA_START_NOW | DMA_32BIT | DMA_SRC_INC | DMA_DEST_FIXED) << 16) | 4;
+
+        REG_DMA1CNT_H = DMA_32BIT;
+        REG_DMA2CNT_H = DMA_32BIT;
+
+        CpuFill32(0, soundInfo->pcmBuffer, sizeof(soundInfo->pcmBuffer));
+    }
 }
 
-__attribute__((naked)) void m4aSoundVSyncOn(void)
+void m4aSoundVSyncOn(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0828ED98\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	ldr r0, _0828ED9C\n\t"
-        "	cmp r3, r0\n\t"
-        "	beq _0828ED90\n\t"
-        "	ldr r0, _0828EDA0\n\t"
-        "	movs r4, #0xb6\n\t"
-        "	lsls r4, r4, #8\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	strh r1, [r0]\n\t"
-        "	adds r0, #0xc\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2, #4]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	subs r0, #0xa\n\t"
-        "	str r0, [r2]\n\t"
-        "_0828ED90:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828ED98: .4byte 0x03007FF0\n\t"
-        "_0828ED9C: .4byte 0x68736D53\n\t"
-        "_0828EDA0: .4byte 0x040000C6\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    u32 ident = soundInfo->ident;
+
+    if (ident == ID_NUMBER)
+        return;
+
+    REG_DMA1CNT_H = DMA_ENABLE | DMA_START_SPECIAL | DMA_32BIT | DMA_REPEAT;
+    REG_DMA2CNT_H = DMA_ENABLE | DMA_START_SPECIAL | DMA_32BIT | DMA_REPEAT;
+
+    soundInfo->pcmDmaCounter = 0;
+    soundInfo->ident = ident - 10;
 }
 
-__attribute__((naked)) void MPlayOpen(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *tracks, u8 trackCount)
+void MPlayOpen(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *tracks, u8 trackCount)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r7, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r4, r2, #0x18\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0828EE08\n\t"
-        "	cmp r4, #0x10\n\t"
-        "	bls _0828EDB8\n\t"
-        "	movs r4, #0x10\n\t"
-        "_0828EDB8:\n\t"
-        "	ldr r0, _0828EE10\n\t"
-        "	ldr r5, [r0]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r0, _0828EE14\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0828EE08\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	str r0, [r5]\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	bl Clear64byte\n\t"
-        "	str r6, [r7, #0x2c]\n\t"
-        "	strb r4, [r7, #8]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	str r0, [r7, #4]\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _0828EDEC\n\t"
-        "	movs r1, #0\n\t"
-        "_0828EDDE:\n\t"
-        "	strb r1, [r6]\n\t"
-        "	subs r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, #0x50\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _0828EDDE\n\t"
-        "_0828EDEC:\n\t"
-        "	ldr r0, [r5, #0x20]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EDFC\n\t"
-        "	str r0, [r7, #0x38]\n\t"
-        "	ldr r0, [r5, #0x24]\n\t"
-        "	str r0, [r7, #0x3c]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [r5, #0x20]\n\t"
-        "_0828EDFC:\n\t"
-        "	str r7, [r5, #0x24]\n\t"
-        "	ldr r0, _0828EE18\n\t"
-        "	str r0, [r5, #0x20]\n\t"
-        "	ldr r0, _0828EE14\n\t"
-        "	str r0, [r5]\n\t"
-        "	str r0, [r7, #0x34]\n\t"
-        "_0828EE08:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828EE10: .4byte 0x03007FF0\n\t"
-        "_0828EE14: .4byte 0x68736D53\n\t"
-        "_0828EE18: .4byte MPlayMain\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SoundInfo *soundInfo;
+
+    if (trackCount == 0)
+        return;
+
+    if (trackCount > MAX_MUSICPLAYER_TRACKS)
+        trackCount = MAX_MUSICPLAYER_TRACKS;
+
+    soundInfo = SOUND_INFO_PTR;
+
+    if (soundInfo->ident != ID_NUMBER)
+        return;
+
+    soundInfo->ident++;
+
+    Clear64byte(mplayInfo);
+
+    mplayInfo->tracks = tracks;
+    mplayInfo->trackCount = trackCount;
+    mplayInfo->status = MUSICPLAYER_STATUS_PAUSE;
+
+    while (trackCount != 0)
+    {
+        tracks->flags = 0;
+        trackCount--;
+        tracks++;
+    }
+
+    // append music player and MPlayMain to linked list
+
+    if (soundInfo->MPlayMainHead != NULL)
+    {
+        mplayInfo->MPlayMainNext = soundInfo->MPlayMainHead;
+        mplayInfo->musicPlayerNext = soundInfo->musicPlayerHead;
+        // NULL assignment semantically useless, but required for match
+        soundInfo->MPlayMainHead = NULL;
+    }
+
+    soundInfo->musicPlayerHead = mplayInfo;
+    soundInfo->MPlayMainHead = MPlayMain;
+    soundInfo->ident = ID_NUMBER;
+    mplayInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void MPlayStart(struct MusicPlayerInfo *mplayInfo, struct SongHeader *songHeader)
+void MPlayStart(struct MusicPlayerInfo *mplayInfo, struct SongHeader *songHeader)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	ldr r1, [r5, #0x34]\n\t"
-        "	ldr r0, _0828EEFC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0828EEF2\n\t"
-        "	ldrb r0, [r5, #0xb]\n\t"
-        "	ldrb r2, [r7, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EE5E\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EE48\n\t"
-        "	ldr r1, [r5, #0x2c]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828EE54\n\t"
-        "_0828EE48:\n\t"
-        "	ldr r1, [r5, #4]\n\t"
-        "	ldrh r0, [r5, #4]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EE5E\n\t"
-        "	cmp r1, #0\n\t"
-        "	blt _0828EE5E\n\t"
-        "_0828EE54:\n\t"
-        "	ldrb r0, [r7, #2]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrb r0, [r5, #9]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bhi _0828EEF2\n\t"
-        "_0828EE5E:\n\t"
-        "	ldr r0, [r5, #0x34]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r5, #0x34]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [r5, #4]\n\t"
-        "	str r7, [r5]\n\t"
-        "	ldr r0, [r7, #4]\n\t"
-        "	str r0, [r5, #0x30]\n\t"
-        "	strb r2, [r5, #9]\n\t"
-        "	str r1, [r5, #0xc]\n\t"
-        "	movs r0, #0x96\n\t"
-        "	strh r0, [r5, #0x1c]\n\t"
-        "	strh r0, [r5, #0x20]\n\t"
-        "	adds r0, #0x6a\n\t"
-        "	strh r0, [r5, #0x1e]\n\t"
-        "	strh r1, [r5, #0x22]\n\t"
-        "	strh r1, [r5, #0x24]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r4, [r5, #0x2c]\n\t"
-        "	ldrb r1, [r7]\n\t"
-        "	cmp r6, r1\n\t"
-        "	bge _0828EEBE\n\t"
-        "	ldrb r0, [r5, #8]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _0828EEDE\n\t"
-        "	mov r8, r6\n\t"
-        "_0828EE92:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl TrackStop\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [r4, #0x20]\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r4, #0x40]\n\t"
-        "	adds r6, #1\n\t"
-        "	adds r4, #0x50\n\t"
-        "	ldrb r0, [r7]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _0828EEBE\n\t"
-        "	ldrb r1, [r5, #8]\n\t"
-        "	cmp r6, r1\n\t"
-        "	blt _0828EE92\n\t"
-        "_0828EEBE:\n\t"
-        "	ldrb r0, [r5, #8]\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _0828EEDE\n\t"
-        "	movs r1, #0\n\t"
-        "	mov r8, r1\n\t"
-        "_0828EEC8:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl TrackStop\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r0, [r4]\n\t"
-        "	adds r6, #1\n\t"
-        "	adds r4, #0x50\n\t"
-        "	ldrb r1, [r5, #8]\n\t"
-        "	cmp r6, r1\n\t"
-        "	blt _0828EEC8\n\t"
-        "_0828EEDE:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ldrb r1, [r7, #3]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EEEE\n\t"
-        "	ldrb r0, [r7, #3]\n\t"
-        "	bl m4aSoundMode\n\t"
-        "_0828EEEE:\n\t"
-        "	ldr r0, _0828EEFC\n\t"
-        "	str r0, [r5, #0x34]\n\t"
-        "_0828EEF2:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828EEFC: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u8 unk_B;
+    struct MusicPlayerTrack *track;
+
+    if (mplayInfo->ident != ID_NUMBER)
+        return;
+
+    unk_B = mplayInfo->unk_B;
+
+    if (!unk_B
+        || ((!mplayInfo->songHeader || !(mplayInfo->tracks[0].flags & MPT_FLG_START))
+            && ((mplayInfo->status & MUSICPLAYER_STATUS_TRACK) == 0
+                || (mplayInfo->status & MUSICPLAYER_STATUS_PAUSE)))
+        || (mplayInfo->priority <= songHeader->priority))
+    {
+        mplayInfo->ident++;
+        mplayInfo->status = 0;
+        mplayInfo->songHeader = songHeader;
+        mplayInfo->tone = songHeader->tone;
+        mplayInfo->priority = songHeader->priority;
+        mplayInfo->clock = 0;
+        mplayInfo->tempoD = 150;
+        mplayInfo->tempoI = 150;
+        mplayInfo->tempoU = 0x100;
+        mplayInfo->tempoC = 0;
+        mplayInfo->fadeOI = 0;
+
+        i = 0;
+        track = mplayInfo->tracks;
+
+        while (i < songHeader->trackCount && i < mplayInfo->trackCount)
+        {
+            TrackStop(mplayInfo, track);
+            track->flags = MPT_FLG_EXIST | MPT_FLG_START;
+            track->chan = 0;
+            track->cmdPtr = songHeader->part[i];
+            i++;
+            track++;
+        }
+
+        while (i < mplayInfo->trackCount)
+        {
+            TrackStop(mplayInfo, track);
+            track->flags = 0;
+            i++;
+            track++;
+        }
+
+        if (songHeader->reverb & SOUND_MODE_REVERB_SET)
+            m4aSoundMode(songHeader->reverb);
+
+        mplayInfo->ident = ID_NUMBER;
+    }
 }
 
-__attribute__((naked)) void m4aMPlayStop(struct MusicPlayerInfo *mplayInfo)
+void m4aMPlayStop(struct MusicPlayerInfo *mplayInfo)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r1, [r6, #0x34]\n\t"
-        "	ldr r0, _0828EF3C\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0828EF36\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	str r0, [r6, #0x34]\n\t"
-        "	ldr r0, [r6, #4]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [r6, #4]\n\t"
-        "	ldrb r4, [r6, #8]\n\t"
-        "	ldr r5, [r6, #0x2c]\n\t"
-        "	cmp r4, #0\n\t"
-        "	ble _0828EF32\n\t"
-        "_0828EF22:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl TrackStop\n\t"
-        "	subs r4, #1\n\t"
-        "	adds r5, #0x50\n\t"
-        "	cmp r4, #0\n\t"
-        "	bgt _0828EF22\n\t"
-        "_0828EF32:\n\t"
-        "	ldr r0, _0828EF3C\n\t"
-        "	str r0, [r6, #0x34]\n\t"
-        "_0828EF36:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828EF3C: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    struct MusicPlayerTrack *track;
+
+    if (mplayInfo->ident != ID_NUMBER)
+        return;
+
+    mplayInfo->ident++;
+    mplayInfo->status |= MUSICPLAYER_STATUS_PAUSE;
+
+    i = mplayInfo->trackCount;
+    track = mplayInfo->tracks;
+
+    while (i > 0)
+    {
+        TrackStop(mplayInfo, track);
+        i--;
+        track++;
+    }
+
+    mplayInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void FadeOutBody(struct MusicPlayerInfo *mplayInfo)
+void FadeOutBody(struct MusicPlayerInfo *mplayInfo)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldrh r1, [r6, #0x24]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0828F002\n\t"
-        "	ldrh r0, [r6, #0x26]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r6, #0x26]\n\t"
-        "	ldr r3, _0828EF80\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _0828F002\n\t"
-        "	strh r1, [r6, #0x26]\n\t"
-        "	ldrh r1, [r6, #0x28]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EF84\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x10\n\t"
-        "	strh r0, [r6, #0x28]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bls _0828EFD6\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	strh r0, [r6, #0x28]\n\t"
-        "	strh r3, [r6, #0x24]\n\t"
-        "	b _0828EFD6\n\t"
-        "	.align 2, 0\n\t"
-        "_0828EF80: .4byte 0x0000FFFF\n\t"
-        "_0828EF84:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	subs r0, #0x10\n\t"
-        "	strh r0, [r6, #0x28]\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bgt _0828EFD6\n\t"
-        "	ldrb r5, [r6, #8]\n\t"
-        "	ldr r4, [r6, #0x2c]\n\t"
-        "	cmp r5, #0\n\t"
-        "	ble _0828EFB6\n\t"
-        "_0828EF9A:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	bl TrackStop\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrh r7, [r6, #0x28]\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828EFAE\n\t"
-        "	strb r0, [r4]\n\t"
-        "_0828EFAE:\n\t"
-        "	subs r5, #1\n\t"
-        "	adds r4, #0x50\n\t"
-        "	cmp r5, #0\n\t"
-        "	bgt _0828EF9A\n\t"
-        "_0828EFB6:\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrh r1, [r6, #0x28]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EFCA\n\t"
-        "	ldr r0, [r6, #4]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	orrs r0, r1\n\t"
-        "	b _0828EFCE\n\t"
-        "_0828EFCA:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "_0828EFCE:\n\t"
-        "	str r0, [r6, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r6, #0x24]\n\t"
-        "	b _0828F002\n\t"
-        "_0828EFD6:\n\t"
-        "	ldrb r5, [r6, #8]\n\t"
-        "	ldr r4, [r6, #0x2c]\n\t"
-        "	cmp r5, #0\n\t"
-        "	ble _0828F002\n\t"
-        "	movs r3, #0x80\n\t"
-        "	movs r7, #0\n\t"
-        "	movs r2, #3\n\t"
-        "_0828EFE4:\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828EFFA\n\t"
-        "	ldrh r7, [r6, #0x28]\n\t"
-        "	lsrs r0, r7, #2\n\t"
-        "	strb r0, [r4, #0x13]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r4]\n\t"
-        "_0828EFFA:\n\t"
-        "	subs r5, #1\n\t"
-        "	adds r4, #0x50\n\t"
-        "	cmp r5, #0\n\t"
-        "	bgt _0828EFE4\n\t"
-        "_0828F002:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    struct MusicPlayerTrack *track;
+    u16 fadeOV;
+
+    if (mplayInfo->fadeOI == 0)
+        return;
+    if (--mplayInfo->fadeOC != 0)
+        return;
+
+    mplayInfo->fadeOC = mplayInfo->fadeOI;
+
+    if (mplayInfo->fadeOV & FADE_IN)
+    {
+        if ((u16)(mplayInfo->fadeOV += (4 << FADE_VOL_SHIFT)) >= (64 << FADE_VOL_SHIFT))
+        {
+            mplayInfo->fadeOV = (64 << FADE_VOL_SHIFT);
+            mplayInfo->fadeOI = 0;
+        }
+    }
+    else
+    {
+        if ((s16)(mplayInfo->fadeOV -= (4 << FADE_VOL_SHIFT)) <= 0)
+        {
+            i = mplayInfo->trackCount;
+            track = mplayInfo->tracks;
+
+            while (i > 0)
+            {
+                u32 val;
+
+                TrackStop(mplayInfo, track);
+
+                val = TEMPORARY_FADE;
+                fadeOV = mplayInfo->fadeOV;
+                val &= fadeOV;
+
+                if (!val)
+                    track->flags = 0;
+
+                i--;
+                track++;
+            }
+
+            if (mplayInfo->fadeOV & TEMPORARY_FADE)
+                mplayInfo->status |= MUSICPLAYER_STATUS_PAUSE;
+            else
+                mplayInfo->status = MUSICPLAYER_STATUS_PAUSE;
+
+            mplayInfo->fadeOI = 0;
+            return;
+        }
+    }
+
+    i = mplayInfo->trackCount;
+    track = mplayInfo->tracks;
+
+    while (i > 0)
+    {
+        if (track->flags & MPT_FLG_EXIST)
+        {
+            fadeOV = mplayInfo->fadeOV;
+
+            track->volX = (fadeOV >> FADE_VOL_SHIFT);
+            track->flags |= MPT_FLG_VOLCHG;
+        }
+
+        i--;
+        track++;
+    }
 }
 
-__attribute__((naked)) void TrkVolPitSet(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void TrkVolPitSet(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F06C\n\t"
-        "	ldrb r3, [r2, #0x13]\n\t"
-        "	ldrb r1, [r2, #0x12]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	lsrs r3, r0, #5\n\t"
-        "	ldrb r4, [r2, #0x18]\n\t"
-        "	cmp r4, #1\n\t"
-        "	bne _0828F030\n\t"
-        "	movs r0, #0x16\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	adds r0, #0x80\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	lsrs r3, r0, #7\n\t"
-        "_0828F030:\n\t"
-        "	movs r0, #0x14\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	movs r1, #0x15\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	cmp r4, #2\n\t"
-        "	bne _0828F046\n\t"
-        "	movs r0, #0x16\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_0828F046:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _0828F052\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	b _0828F058\n\t"
-        "_0828F052:\n\t"
-        "	cmp r1, #0x7f\n\t"
-        "	ble _0828F058\n\t"
-        "	movs r1, #0x7f\n\t"
-        "_0828F058:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x80\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	lsrs r0, r0, #8\n\t"
-        "	strb r0, [r2, #0x10]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	lsrs r0, r0, #8\n\t"
-        "	strb r0, [r2, #0x11]\n\t"
-        "_0828F06C:\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F0B0\n\t"
-        "	movs r0, #0xe\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	ldrb r1, [r2, #0xf]\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	movs r1, #0xc\n\t"
-        "	ldrsb r1, [r2, r1]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	movs r0, #0xa\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xb\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r2, #0xd]\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrb r0, [r2, #0x18]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F0AA\n\t"
-        "	movs r0, #0x16\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "_0828F0AA:\n\t"
-        "	asrs r0, r1, #8\n\t"
-        "	strb r0, [r2, #8]\n\t"
-        "	strb r1, [r2, #9]\n\t"
-        "_0828F0B0:\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	ands r0, r3\n\t"
-        "	strb r0, [r2]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (track->flags & MPT_FLG_VOLSET)
+    {
+        s32 x;
+        s32 y;
+
+        x = (u32)(track->vol * track->volX) >> 5;
+
+        if (track->modT == 1)
+            x = (u32)(x * (track->modM + 128)) >> 7;
+
+        y = 2 * track->pan + track->panX;
+
+        if (track->modT == 2)
+            y += track->modM;
+
+        if (y < -128)
+            y = -128;
+        else if (y > 127)
+            y = 127;
+
+        track->volMR = (u32)((y + 128) * x) >> 8;
+        track->volML = (u32)((127 - y) * x) >> 8;
+    }
+
+    if (track->flags & MPT_FLG_PITSET)
+    {
+        s32 bend = track->bend * track->bendRange;
+        s32 x = (track->tune + bend)
+              * 4
+              + (track->keyShift << 8)
+              + (track->keyShiftX << 8)
+              + track->pitX;
+
+        if (track->modT == 0)
+            x += 16 * track->modM;
+
+        track->keyM = x >> 8;
+        track->pitM = x;
+    }
+
+    track->flags &= ~(MPT_FLG_PITSET | MPT_FLG_VOLSET);
 }
 
-__attribute__((naked)) u32 MidiKeyToCgbFreq(u8 chanNum, u8 key, u8 fineAdjust)
+u32 MidiKeyToCgbFreq(u8 chanNum, u8 key, u8 fineAdjust)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r5, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov ip, r2\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _0828F0F4\n\t"
-        "	cmp r5, #0x14\n\t"
-        "	bhi _0828F0D8\n\t"
-        "	movs r5, #0\n\t"
-        "	b _0828F0E6\n\t"
-        "_0828F0D8:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	subs r0, #0x15\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x3b\n\t"
-        "	bls _0828F0E6\n\t"
-        "	movs r5, #0x3b\n\t"
-        "_0828F0E6:\n\t"
-        "	ldr r0, _0828F0F0\n\t"
-        "	adds r0, r5, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	b _0828F156\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F0F0: .4byte gNoiseTable\n\t"
-        "_0828F0F4:\n\t"
-        "	cmp r5, #0x23\n\t"
-        "	bhi _0828F100\n\t"
-        "	movs r0, #0\n\t"
-        "	mov ip, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	b _0828F112\n\t"
-        "_0828F100:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	subs r0, #0x24\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0x82\n\t"
-        "	bls _0828F112\n\t"
-        "	movs r5, #0x82\n\t"
-        "	movs r1, #0xff\n\t"
-        "	mov ip, r1\n\t"
-        "_0828F112:\n\t"
-        "	ldr r3, _0828F15C\n\t"
-        "	adds r0, r5, r3\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	ldr r4, _0828F160\n\t"
-        "	movs r2, #0xf\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r7, #0\n\t"
-        "	ldrsh r1, [r0, r7]\n\t"
-        "	asrs r0, r6, #4\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	asrs r6, r0\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r0, [r0, r2]\n\t"
-        "	asrs r1, r1, #4\n\t"
-        "	asrs r0, r1\n\t"
-        "	subs r0, r0, r6\n\t"
-        "	mov r7, ip\n\t"
-        "	muls r7, r0, r7\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	asrs r0, r0, #8\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "_0828F156:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F15C: .4byte gCgbScaleTable\n\t"
-        "_0828F160: .4byte gCgbFreqTable\n\t"
-        ".syntax divided\n\t"
-    );
+    if (chanNum == 4)
+    {
+        if (key <= 20)
+        {
+            key = 0;
+        }
+        else
+        {
+            key -= 21;
+            if (key > 59)
+                key = 59;
+        }
+
+        return gNoiseTable[key];
+    }
+    else
+    {
+        s32 val1;
+        s32 val2;
+
+        if (key <= 35)
+        {
+            fineAdjust = 0;
+            key = 0;
+        }
+        else
+        {
+            key -= 36;
+            if (key > 130)
+            {
+                key = 130;
+                fineAdjust = 255;
+            }
+        }
+
+        val1 = gCgbScaleTable[key];
+        val1 = gCgbFreqTable[val1 & 0xF] >> (val1 >> 4);
+
+        val2 = gCgbScaleTable[key + 1];
+        val2 = gCgbFreqTable[val2 & 0xF] >> (val2 >> 4);
+
+        return val1 + ((fineAdjust * (val2 - val1)) >> 8) + 2048;
+    }
 }
 
-__attribute__((naked)) void CgbOscOff(u8 chanNum)
+void CgbOscOff(u8 chanNum)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _0828F18C\n\t"
-        "	cmp r0, #2\n\t"
-        "	bgt _0828F178\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0828F17E\n\t"
-        "	b _0828F1A0\n\t"
-        "_0828F178:\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _0828F194\n\t"
-        "	b _0828F1A0\n\t"
-        "_0828F17E:\n\t"
-        "	ldr r1, _0828F188\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, #2\n\t"
-        "	b _0828F1A8\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F188: .4byte 0x04000063\n\t"
-        "_0828F18C:\n\t"
-        "	ldr r1, _0828F190\n\t"
-        "	b _0828F1A2\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F190: .4byte 0x04000069\n\t"
-        "_0828F194:\n\t"
-        "	ldr r1, _0828F19C\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0828F1AA\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F19C: .4byte 0x04000070\n\t"
-        "_0828F1A0:\n\t"
-        "	ldr r1, _0828F1B0\n\t"
-        "_0828F1A2:\n\t"
-        "	movs r0, #8\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r1, #4\n\t"
-        "_0828F1A8:\n\t"
-        "	movs r0, #0x80\n\t"
-        "_0828F1AA:\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F1B0: .4byte 0x04000079\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (chanNum)
+    {
+    case 1:
+        REG_NR12 = 8;
+        REG_NR14 = 0x80;
+        break;
+    case 2:
+        REG_NR22 = 8;
+        REG_NR24 = 0x80;
+        break;
+    case 3:
+        REG_NR30 = 0;
+        break;
+    default:
+        REG_NR42 = 8;
+        REG_NR44 = 0x80;
+    }
 }
 
-__attribute__((naked)) void CgbModVol(struct CgbChannel *chan)
+static inline int CgbPan(struct CgbChannel *chan)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldr r0, _0828F1E4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r1, [r1, #9]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F1F4\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r1, r0, #0x18\n\t"
-        "	lsrs r4, r1, #0x18\n\t"
-        "	ldrb r3, [r2, #3]\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r4, r3\n\t"
-        "	blo _0828F1E8\n\t"
-        "	lsrs r0, r1, #0x19\n\t"
-        "	cmp r0, r3\n\t"
-        "	blo _0828F1F4\n\t"
-        "	movs r0, #0xf\n\t"
-        "	strb r0, [r2, #0x1b]\n\t"
-        "	b _0828F202\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F1E4: .4byte 0x03007FF0\n\t"
-        "_0828F1E8:\n\t"
-        "	lsrs r0, r0, #0x19\n\t"
-        "	cmp r0, r4\n\t"
-        "	blo _0828F1F4\n\t"
-        "	movs r0, #0xf0\n\t"
-        "	strb r0, [r2, #0x1b]\n\t"
-        "	b _0828F202\n\t"
-        "_0828F1F4:\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r2, #0x1b]\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	ldrb r3, [r2, #2]\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	b _0828F212\n\t"
-        "_0828F202:\n\t"
-        "	ldrb r1, [r2, #3]\n\t"
-        "	ldrb r3, [r2, #2]\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	lsrs r0, r0, #4\n\t"
-        "	strb r0, [r2, #0xa]\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bls _0828F214\n\t"
-        "	movs r0, #0xf\n\t"
-        "_0828F212:\n\t"
-        "	strb r0, [r2, #0xa]\n\t"
-        "_0828F214:\n\t"
-        "	ldrb r1, [r2, #6]\n\t"
-        "	ldrb r3, [r2, #0xa]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	muls r0, r3, r0\n\t"
-        "	adds r0, #0xf\n\t"
-        "	asrs r0, r0, #4\n\t"
-        "	strb r0, [r2, #0x19]\n\t"
-        "	ldrb r0, [r2, #0x1c]\n\t"
-        "	ldrb r1, [r2, #0x1b]\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #0x1b]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 rightVolume = chan->rightVolume;
+    u32 leftVolume = chan->leftVolume;
+
+    if ((rightVolume = (u8)rightVolume) >= (leftVolume = (u8)leftVolume))
+    {
+        if (rightVolume / 2 >= leftVolume)
+        {
+            chan->pan = 0x0F;
+            return 1;
+        }
+    }
+    else
+    {
+        if (leftVolume / 2 >= rightVolume)
+        {
+            chan->pan = 0xF0;
+            return 1;
+        }
+    }
+
+    return 0;
 }
 
-__attribute__((naked)) void CgbSound(void)
+void CgbModVol(struct CgbChannel *chan)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x1c\n\t"
-        "	ldr r0, _0828F250\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F254\n\t"
-        "	subs r0, #1\n\t"
-        "	ldr r1, [sp, #4]\n\t"
-        "	strb r0, [r1, #0xa]\n\t"
-        "	b _0828F25A\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F250: .4byte 0x03007FF0\n\t"
-        "_0828F254:\n\t"
-        "	movs r0, #0xe\n\t"
-        "	ldr r2, [sp, #4]\n\t"
-        "	strb r0, [r2, #0xa]\n\t"
-        "_0828F25A:\n\t"
-        "	movs r6, #1\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ldr r4, [r0, #0x1c]\n\t"
-        "_0828F260:\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	movs r0, #0xc7\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r2, r6, #1\n\t"
-        "	mov sl, r2\n\t"
-        "	movs r2, #0x40\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F276\n\t"
-        "	b _0828F660\n\t"
-        "_0828F276:\n\t"
-        "	cmp r6, #2\n\t"
-        "	beq _0828F2A8\n\t"
-        "	cmp r6, #2\n\t"
-        "	bgt _0828F284\n\t"
-        "	cmp r6, #1\n\t"
-        "	beq _0828F28A\n\t"
-        "	b _0828F2E0\n\t"
-        "_0828F284:\n\t"
-        "	cmp r6, #3\n\t"
-        "	beq _0828F2C0\n\t"
-        "	b _0828F2E0\n\t"
-        "_0828F28A:\n\t"
-        "	ldr r0, _0828F29C\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r7, _0828F2A0\n\t"
-        "	ldr r2, _0828F2A4\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r2, #2\n\t"
-        "	b _0828F2F0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F29C: .4byte 0x04000060\n\t"
-        "_0828F2A0: .4byte 0x04000062\n\t"
-        "_0828F2A4: .4byte 0x04000063\n\t"
-        "_0828F2A8:\n\t"
-        "	ldr r0, _0828F2B4\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r7, _0828F2B8\n\t"
-        "	ldr r2, _0828F2BC\n\t"
-        "	b _0828F2E8\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F2B4: .4byte 0x04000061\n\t"
-        "_0828F2B8: .4byte 0x04000068\n\t"
-        "_0828F2BC: .4byte 0x04000069\n\t"
-        "_0828F2C0:\n\t"
-        "	ldr r0, _0828F2D4\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r7, _0828F2D8\n\t"
-        "	ldr r2, _0828F2DC\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r2, #2\n\t"
-        "	b _0828F2F0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F2D4: .4byte 0x04000070\n\t"
-        "_0828F2D8: .4byte 0x04000072\n\t"
-        "_0828F2DC: .4byte 0x04000073\n\t"
-        "_0828F2E0:\n\t"
-        "	ldr r0, _0828F340\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r7, _0828F344\n\t"
-        "	ldr r2, _0828F348\n\t"
-        "_0828F2E8:\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	adds r0, #0xb\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r2, #4\n\t"
-        "_0828F2F0:\n\t"
-        "	str r2, [sp, #0x14]\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ldrb r0, [r0, #0xa]\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F3E6\n\t"
-        "	movs r3, #0x40\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r1, #0x40\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mov sb, r1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0828F40A\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r4]\n\t"
-        "	strb r0, [r4, #0x1d]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	str r3, [sp, #0x18]\n\t"
-        "	bl CgbModVol\n\t"
-        "	ldr r3, [sp, #0x18]\n\t"
-        "	cmp r6, #2\n\t"
-        "	beq _0828F358\n\t"
-        "	cmp r6, #2\n\t"
-        "	bgt _0828F34C\n\t"
-        "	cmp r6, #1\n\t"
-        "	beq _0828F352\n\t"
-        "	b _0828F3AC\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F340: .4byte 0x04000071\n\t"
-        "_0828F344: .4byte 0x04000078\n\t"
-        "_0828F348: .4byte 0x04000079\n\t"
-        "_0828F34C:\n\t"
-        "	cmp r6, #3\n\t"
-        "	beq _0828F364\n\t"
-        "	b _0828F3AC\n\t"
-        "_0828F352:\n\t"
-        "	ldrb r0, [r4, #0x1f]\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0828F358:\n\t"
-        "	ldr r0, [r4, #0x24]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	ldrb r1, [r4, #0x1e]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	strb r0, [r7]\n\t"
-        "	b _0828F3B8\n\t"
-        "_0828F364:\n\t"
-        "	ldr r1, [r4, #0x24]\n\t"
-        "	ldr r0, [r4, #0x28]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0828F38C\n\t"
-        "	ldr r2, [sp, #8]\n\t"
-        "	strb r3, [r2]\n\t"
-        "	ldr r1, _0828F3A0\n\t"
-        "	ldr r2, [r4, #0x24]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r1, #4\n\t"
-        "	ldr r0, [r2, #0xc]\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r2, [r4, #0x28]\n\t"
-        "_0828F38C:\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldrb r0, [r4, #0x1e]\n\t"
-        "	strb r0, [r7]\n\t"
-        "	ldrb r0, [r4, #0x1e]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F3A4\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	b _0828F3C6\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F3A0: .4byte 0x04000090\n\t"
-        "_0828F3A4:\n\t"
-        "	movs r1, #0x80\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r4, #0x1a]\n\t"
-        "	b _0828F3C8\n\t"
-        "_0828F3AC:\n\t"
-        "	ldrb r0, [r4, #0x1e]\n\t"
-        "	strb r0, [r7]\n\t"
-        "	ldr r0, [r4, #0x24]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0828F3B8:\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	adds r0, #8\n\t"
-        "	mov r8, r0\n\t"
-        "	ldrb r0, [r4, #0x1e]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F3C6\n\t"
-        "	movs r0, #0x40\n\t"
-        "_0828F3C6:\n\t"
-        "	strb r0, [r4, #0x1a]\n\t"
-        "_0828F3C8:\n\t"
-        "	ldrb r1, [r4, #4]\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r1, [r4, #0xb]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r1, r6, #1\n\t"
-        "	mov sl, r1\n\t"
-        "	movs r1, #0x40\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	mov sb, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F3E2\n\t"
-        "	b _0828F51E\n\t"
-        "_0828F3E2:\n\t"
-        "	strb r2, [r4, #9]\n\t"
-        "	b _0828F54C\n\t"
-        "_0828F3E6:\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F418\n\t"
-        "	ldrb r0, [r4, #0xd]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r4, #0xd]\n\t"
-        "	movs r2, #0xff\n\t"
-        "	ands r0, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	adds r1, r6, #1\n\t"
-        "	mov sl, r1\n\t"
-        "	movs r2, #0x40\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _0828F40A\n\t"
-        "	b _0828F55E\n\t"
-        "_0828F40A:\n\t"
-        "	lsls r0, r6, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl CgbOscOff\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _0828F65C\n\t"
-        "_0828F418:\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r2, r6, #1\n\t"
-        "	mov sl, r2\n\t"
-        "	movs r2, #0x40\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	mov sb, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F458\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F458\n\t"
-        "	movs r0, #0xfc\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r1, [r4, #7]\n\t"
-        "	strb r1, [r4, #0xb]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F48A\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r1, [r4, #0x1d]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0x1d]\n\t"
-        "	cmp r6, #3\n\t"
-        "	beq _0828F54C\n\t"
-        "	ldrb r2, [r4, #7]\n\t"
-        "	mov r8, r2\n\t"
-        "	b _0828F54C\n\t"
-        "_0828F458:\n\t"
-        "	ldrb r0, [r4, #0xb]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F54C\n\t"
-        "	cmp r6, #3\n\t"
-        "	bne _0828F46A\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r1, [r4, #0x1d]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0x1d]\n\t"
-        "_0828F46A:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl CgbModVol\n\t"
-        "	movs r0, #3\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F4BE\n\t"
-        "	ldrb r0, [r4, #9]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bgt _0828F4BA\n\t"
-        "_0828F48A:\n\t"
-        "	ldrb r2, [r4, #0xc]\n\t"
-        "	ldrb r1, [r4, #0xa]\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	adds r0, #0xff\n\t"
-        "	asrs r0, r0, #8\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F40A\n\t"
-        "	movs r0, #4\n\t"
-        "	ldrb r2, [r4]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r1, [r4, #0x1d]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0x1d]\n\t"
-        "	cmp r6, #3\n\t"
-        "	beq _0828F55E\n\t"
-        "	movs r2, #8\n\t"
-        "	mov r8, r2\n\t"
-        "	b _0828F55E\n\t"
-        "_0828F4BA:\n\t"
-        "	ldrb r0, [r4, #7]\n\t"
-        "	b _0828F54A\n\t"
-        "_0828F4BE:\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0828F4CA\n\t"
-        "_0828F4C2:\n\t"
-        "	ldrb r0, [r4, #0x19]\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "	movs r0, #7\n\t"
-        "	b _0828F54A\n\t"
-        "_0828F4CA:\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _0828F50E\n\t"
-        "	ldrb r0, [r4, #9]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldrb r2, [r4, #0x19]\n\t"
-        "	lsls r1, r2, #0x18\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _0828F50A\n\t"
-        "_0828F4E2:\n\t"
-        "	ldrb r0, [r4, #6]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F4F2\n\t"
-        "	movs r0, #0xfc\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	b _0828F48A\n\t"
-        "_0828F4F2:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r4]\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r2, [r4, #0x1d]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r4, #0x1d]\n\t"
-        "	cmp r6, #3\n\t"
-        "	beq _0828F4C2\n\t"
-        "	movs r0, #8\n\t"
-        "	mov r8, r0\n\t"
-        "	b _0828F4C2\n\t"
-        "_0828F50A:\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	b _0828F54A\n\t"
-        "_0828F50E:\n\t"
-        "	ldrb r0, [r4, #9]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "	movs r1, #0xff\n\t"
-        "	ands r0, r1\n\t"
-        "	ldrb r2, [r4, #0xa]\n\t"
-        "	cmp r0, r2\n\t"
-        "	blo _0828F548\n\t"
-        "_0828F51E:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	subs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r1, [r4, #5]\n\t"
-        "	strb r1, [r4, #0xb]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F4E2\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r1, [r4, #0x1d]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r4, #0x1d]\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "	cmp r6, #3\n\t"
-        "	beq _0828F54C\n\t"
-        "	ldrb r2, [r4, #5]\n\t"
-        "	mov r8, r2\n\t"
-        "	b _0828F54C\n\t"
-        "_0828F548:\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "_0828F54A:\n\t"
-        "	strb r0, [r4, #0xb]\n\t"
-        "_0828F54C:\n\t"
-        "	ldrb r0, [r4, #0xb]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r4, #0xb]\n\t"
-        "	ldr r0, [sp]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F55E\n\t"
-        "	subs r0, #1\n\t"
-        "	str r0, [sp]\n\t"
-        "	b _0828F458\n\t"
-        "_0828F55E:\n\t"
-        "	movs r0, #2\n\t"
-        "	ldrb r1, [r4, #0x1d]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F5D6\n\t"
-        "	cmp r6, #3\n\t"
-        "	bgt _0828F59E\n\t"
-        "	movs r0, #8\n\t"
-        "	ldrb r2, [r4, #1]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F59E\n\t"
-        "	ldr r0, _0828F588\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0x3f\n\t"
-        "	bgt _0828F590\n\t"
-        "	ldr r0, [r4, #0x20]\n\t"
-        "	adds r0, #2\n\t"
-        "	ldr r1, _0828F58C\n\t"
-        "	b _0828F59A\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F588: .4byte 0x04000089\n\t"
-        "_0828F58C: .4byte 0x000007FC\n\t"
-        "_0828F590:\n\t"
-        "	cmp r0, #0x7f\n\t"
-        "	bgt _0828F59E\n\t"
-        "	ldr r0, [r4, #0x20]\n\t"
-        "	adds r0, #1\n\t"
-        "	ldr r1, _0828F5AC\n\t"
-        "_0828F59A:\n\t"
-        "	ands r0, r1\n\t"
-        "	str r0, [r4, #0x20]\n\t"
-        "_0828F59E:\n\t"
-        "	cmp r6, #4\n\t"
-        "	beq _0828F5B0\n\t"
-        "	ldr r0, [r4, #0x20]\n\t"
-        "	ldr r1, [sp, #0x10]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0828F5BE\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F5AC: .4byte 0x000007FE\n\t"
-        "_0828F5B0:\n\t"
-        "	ldr r2, [sp, #0x10]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	movs r1, #8\n\t"
-        "	ands r1, r0\n\t"
-        "	ldr r0, [r4, #0x20]\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2]\n\t"
-        "_0828F5BE:\n\t"
-        "	movs r0, #0xc0\n\t"
-        "	ldrb r1, [r4, #0x1a]\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x21\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	strb r0, [r4, #0x1a]\n\t"
-        "	movs r2, #0xff\n\t"
-        "	ands r0, r2\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0828F5D6:\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r2, [r4, #0x1d]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F65C\n\t"
-        "	ldr r1, _0828F620\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldrb r2, [r4, #0x1c]\n\t"
-        "	bics r0, r2\n\t"
-        "	ldrb r2, [r4, #0x1b]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	cmp r6, #3\n\t"
-        "	bne _0828F628\n\t"
-        "	ldr r0, _0828F624\n\t"
-        "	ldrb r1, [r4, #9]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, [sp, #0xc]\n\t"
-        "	strb r0, [r2]\n\t"
-        "	movs r1, #0x80\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ldrb r2, [r4, #0x1a]\n\t"
-        "	ands r0, r2\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F65C\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldrb r0, [r4, #0x1a]\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #0x7f\n\t"
-        "	ldrb r2, [r4, #0x1a]\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r4, #0x1a]\n\t"
-        "	b _0828F65C\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F620: .4byte 0x04000081\n\t"
-        "_0828F624: .4byte gCgb3Vol\n\t"
-        "_0828F628:\n\t"
-        "	movs r0, #0xf\n\t"
-        "	mov r1, r8\n\t"
-        "	ands r1, r0\n\t"
-        "	mov r8, r1\n\t"
-        "	ldrb r2, [r4, #9]\n\t"
-        "	lsls r0, r2, #4\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r1, [sp, #0xc]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r2, #0x80\n\t"
-        "	ldrb r0, [r4, #0x1a]\n\t"
-        "	orrs r0, r2\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	strb r0, [r1]\n\t"
-        "	cmp r6, #1\n\t"
-        "	bne _0828F65C\n\t"
-        "	ldr r0, [sp, #8]\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	movs r0, #8\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F65C\n\t"
-        "	ldrb r0, [r4, #0x1a]\n\t"
-        "	orrs r0, r2\n\t"
-        "	ldr r1, [sp, #0x14]\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0828F65C:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r4, #0x1d]\n\t"
-        "_0828F660:\n\t"
-        "	mov r6, sl\n\t"
-        "	mov r4, sb\n\t"
-        "	cmp r6, #4\n\t"
-        "	bgt _0828F66A\n\t"
-        "	b _0828F260\n\t"
-        "_0828F66A:\n\t"
-        "	add sp, #0x1c\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+
+    if ((soundInfo->mode & 1) || !CgbPan(chan))
+    {
+        chan->pan = 0xFF;
+        chan->envelopeGoal = (u32)(chan->leftVolume + chan->rightVolume);
+        chan->envelopeGoal /= 16;
+    }
+    else
+    {
+        chan->envelopeGoal = (u32)(chan->leftVolume + chan->rightVolume);
+        chan->envelopeGoal /= 16;
+        if (chan->envelopeGoal > 15)
+            chan->envelopeGoal = 15;
+    }
+
+    chan->sustainGoal = (chan->envelopeGoal * chan->sustain + 15) >> 4;
+    chan->pan &= chan->panMask;
 }
 
-__attribute__((naked)) void m4aMPlayTempoControl(struct MusicPlayerInfo *mplayInfo, u16 tempo)
+void CgbSound(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	ldr r3, [r2, #0x34]\n\t"
-        "	ldr r0, _0828F6A0\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0828F698\n\t"
-        "	strh r1, [r2, #0x1e]\n\t"
-        "	ldrh r4, [r2, #0x1c]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	asrs r0, r0, #8\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "_0828F698:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F6A0: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 ch;
+    struct CgbChannel *channels;
+    s32 prevC15;
+    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+    vu8 *nrx0ptr;
+    vu8 *nrx1ptr;
+    vu8 *nrx2ptr;
+    vu8 *nrx3ptr;
+    vu8 *nrx4ptr;
+    s32 envelopeStepTimeAndDir;
+
+    // Most comparision operations that cast to s8 perform 'and' by 0xFF.
+    int mask = 0xff;
+
+    if (soundInfo->c15)
+        soundInfo->c15--;
+    else
+        soundInfo->c15 = 14;
+
+    for (ch = 1, channels = soundInfo->cgbChans; ch <= 4; ch++, channels++)
+    {
+        if (!(channels->statusFlags & SOUND_CHANNEL_SF_ON))
+            continue;
+
+        /* 1. determine hardware channel registers */
+        switch (ch)
+        {
+        case 1:
+            nrx0ptr = (vu8 *)(REG_ADDR_NR10);
+            nrx1ptr = (vu8 *)(REG_ADDR_NR11);
+            nrx2ptr = (vu8 *)(REG_ADDR_NR12);
+            nrx3ptr = (vu8 *)(REG_ADDR_NR13);
+            nrx4ptr = (vu8 *)(REG_ADDR_NR14);
+            break;
+        case 2:
+            nrx0ptr = (vu8 *)(REG_ADDR_NR10+1);
+            nrx1ptr = (vu8 *)(REG_ADDR_NR21);
+            nrx2ptr = (vu8 *)(REG_ADDR_NR22);
+            nrx3ptr = (vu8 *)(REG_ADDR_NR23);
+            nrx4ptr = (vu8 *)(REG_ADDR_NR24);
+            break;
+        case 3:
+            nrx0ptr = (vu8 *)(REG_ADDR_NR30);
+            nrx1ptr = (vu8 *)(REG_ADDR_NR31);
+            nrx2ptr = (vu8 *)(REG_ADDR_NR32);
+            nrx3ptr = (vu8 *)(REG_ADDR_NR33);
+            nrx4ptr = (vu8 *)(REG_ADDR_NR34);
+            break;
+        default:
+            nrx0ptr = (vu8 *)(REG_ADDR_NR30+1);
+            nrx1ptr = (vu8 *)(REG_ADDR_NR41);
+            nrx2ptr = (vu8 *)(REG_ADDR_NR42);
+            nrx3ptr = (vu8 *)(REG_ADDR_NR43);
+            nrx4ptr = (vu8 *)(REG_ADDR_NR44);
+            break;
+        }
+
+        prevC15 = soundInfo->c15;
+        envelopeStepTimeAndDir = *nrx2ptr;
+
+        /* 2. calculate envelope volume */
+        if (channels->statusFlags & SOUND_CHANNEL_SF_START)
+        {
+            if (!(channels->statusFlags & SOUND_CHANNEL_SF_STOP))
+            {
+                channels->statusFlags = SOUND_CHANNEL_SF_ENV_ATTACK;
+                channels->modify = CGB_CHANNEL_MO_PIT | CGB_CHANNEL_MO_VOL;
+                CgbModVol(channels);
+                switch (ch)
+                {
+                case 1:
+                    *nrx0ptr = channels->sweep;
+                    // fallthrough
+                case 2:
+                    *nrx1ptr = ((u32)channels->wavePointer << 6) + channels->length;
+                    goto init_env_step_time_dir;
+                case 3:
+                    if (channels->wavePointer != channels->currentPointer)
+                    {
+                        *nrx0ptr = 0x40;
+                        REG_WAVE_RAM0 = channels->wavePointer[0];
+                        REG_WAVE_RAM1 = channels->wavePointer[1];
+                        REG_WAVE_RAM2 = channels->wavePointer[2];
+                        REG_WAVE_RAM3 = channels->wavePointer[3];
+                        channels->currentPointer = channels->wavePointer;
+                    }
+                    *nrx0ptr = 0;
+                    *nrx1ptr = channels->length;
+                    if (channels->length)
+                        channels->n4 = 0xC0;
+                    else
+                        channels->n4 = 0x80;
+                    break;
+                default:
+                    *nrx1ptr = channels->length;
+                    *nrx3ptr = (u32)channels->wavePointer << 3;
+                init_env_step_time_dir:
+                    envelopeStepTimeAndDir = channels->attack + CGB_NRx2_ENV_DIR_INC;
+                    if (channels->length)
+                        channels->n4 = 0x40;
+                    else
+                        channels->n4 = 0x00;
+                    break;
+                }
+                channels->envelopeCounter = channels->attack;
+                if ((s8)(channels->attack & mask))
+                {
+                    channels->envelopeVolume = 0;
+                    goto envelope_step_complete;
+                }
+                else
+                {
+                    // skip attack phase if attack is instantaneous (=0)
+                    goto envelope_decay_start;
+                }
+            }
+            else
+            {
+                goto oscillator_off;
+            }
+        }
+        else if (channels->statusFlags & SOUND_CHANNEL_SF_IEC)
+        {
+            channels->pseudoEchoLength--;
+            if ((s8)(channels->pseudoEchoLength & mask) <= 0)
+            {
+            oscillator_off:
+                CgbOscOff(ch);
+                channels->statusFlags = 0;
+                goto channel_complete;
+            }
+            goto envelope_complete;
+        }
+        else if ((channels->statusFlags & SOUND_CHANNEL_SF_STOP) && (channels->statusFlags & SOUND_CHANNEL_SF_ENV))
+        {
+            channels->statusFlags &= ~SOUND_CHANNEL_SF_ENV;
+            channels->envelopeCounter = channels->release;
+            if ((s8)(channels->release & mask))
+            {
+                channels->modify |= CGB_CHANNEL_MO_VOL;
+                if (ch != 3)
+                    envelopeStepTimeAndDir = channels->release | CGB_NRx2_ENV_DIR_DEC;
+                goto envelope_step_complete;
+            }
+            else
+            {
+                goto envelope_pseudoecho_start;
+            }
+        }
+        else
+        {
+        envelope_step_repeat:
+            if (channels->envelopeCounter == 0)
+            {
+                if (ch == 3)
+                    channels->modify |= CGB_CHANNEL_MO_VOL;
+
+                CgbModVol(channels);
+                if ((channels->statusFlags & SOUND_CHANNEL_SF_ENV) == SOUND_CHANNEL_SF_ENV_RELEASE)
+                {
+                    channels->envelopeVolume--;
+                    if ((s8)(channels->envelopeVolume & mask) <= 0)
+                    {
+                    envelope_pseudoecho_start:
+                        channels->envelopeVolume = ((channels->envelopeGoal * channels->pseudoEchoVolume) + 0xFF) >> 8;
+                        if (channels->envelopeVolume)
+                        {
+                            channels->statusFlags |= SOUND_CHANNEL_SF_IEC;
+                            channels->modify |= CGB_CHANNEL_MO_VOL;
+                            if (ch != 3)
+                                envelopeStepTimeAndDir = 0 | CGB_NRx2_ENV_DIR_INC;
+                            goto envelope_complete;
+                        }
+                        else
+                        {
+                            goto oscillator_off;
+                        }
+                    }
+                    else
+                    {
+                        channels->envelopeCounter = channels->release;
+                    }
+                }
+                else if ((channels->statusFlags & SOUND_CHANNEL_SF_ENV) == SOUND_CHANNEL_SF_ENV_SUSTAIN)
+                {
+                envelope_sustain:
+                    channels->envelopeVolume = channels->sustainGoal;
+                    channels->envelopeCounter = 7;
+                }
+                else if ((channels->statusFlags & SOUND_CHANNEL_SF_ENV) == SOUND_CHANNEL_SF_ENV_DECAY)
+                {
+                    int envelopeVolume, sustainGoal;
+
+                    channels->envelopeVolume--;
+                    envelopeVolume = (s8)(channels->envelopeVolume & mask);
+                    sustainGoal = (s8)(channels->sustainGoal);
+                    if (envelopeVolume <= sustainGoal)
+                    {
+                    envelope_sustain_start:
+                        if (channels->sustain == 0)
+                        {
+                            channels->statusFlags &= ~SOUND_CHANNEL_SF_ENV;
+                            goto envelope_pseudoecho_start;
+                        }
+                        else
+                        {
+                            channels->statusFlags--;
+                            channels->modify |= CGB_CHANNEL_MO_VOL;
+                            if (ch != 3)
+                                envelopeStepTimeAndDir = 0 | CGB_NRx2_ENV_DIR_INC;
+                            goto envelope_sustain;
+                        }
+                    }
+                    else
+                    {
+                        channels->envelopeCounter = channels->decay;
+                    }
+                }
+                else
+                {
+                    channels->envelopeVolume++;
+                    if ((u8)(channels->envelopeVolume & mask) >= channels->envelopeGoal)
+                    {
+                    envelope_decay_start:
+                        channels->statusFlags--;
+                        channels->envelopeCounter = channels->decay;
+                        if ((u8)(channels->envelopeCounter & mask))
+                        {
+                            channels->modify |= CGB_CHANNEL_MO_VOL;
+                            channels->envelopeVolume = channels->envelopeGoal;
+                            if (ch != 3)
+                                envelopeStepTimeAndDir = channels->decay | CGB_NRx2_ENV_DIR_DEC;
+                        }
+                        else
+                        {
+                            goto envelope_sustain_start;
+                        }
+                    }
+                    else
+                    {
+                        channels->envelopeCounter = channels->attack;
+                    }
+                }
+            }
+        }
+
+    envelope_step_complete:
+        // every 15 frames, envelope calculation has to be done twice
+        // to keep up with the hardware envelope rate (1/64 s)
+        channels->envelopeCounter--;
+        if (prevC15 == 0)
+        {
+            prevC15--;
+            goto envelope_step_repeat;
+        }
+
+    envelope_complete:
+        /* 3. apply pitch to HW registers */
+        if (channels->modify & CGB_CHANNEL_MO_PIT)
+        {
+            if (ch < 4 && (channels->type & TONEDATA_TYPE_FIX))
+            {
+                int dac_pwm_rate = REG_SOUNDBIAS_H;
+
+                if (dac_pwm_rate < 0x40)        // if PWM rate = 32768 Hz
+                    channels->frequency = (channels->frequency + 2) & 0x7fc;
+                else if (dac_pwm_rate < 0x80)   // if PWM rate = 65536 Hz
+                    channels->frequency = (channels->frequency + 1) & 0x7fe;
+            }
+
+            if (ch != 4)
+                *nrx3ptr = channels->frequency;
+            else
+                *nrx3ptr = (*nrx3ptr & 0x08) | channels->frequency;
+            channels->n4 = (channels->n4 & 0xC0) + (*((u8 *)(&channels->frequency) + 1));
+            *nrx4ptr = (s8)(channels->n4 & mask);
+        }
+
+        /* 4. apply envelope & volume to HW registers */
+        if (channels->modify & CGB_CHANNEL_MO_VOL)
+        {
+            REG_NR51 = (REG_NR51 & ~channels->panMask) | channels->pan;
+            if (ch == 3)
+            {
+                *nrx2ptr = gCgb3Vol[channels->envelopeVolume];
+                if (channels->n4 & 0x80)
+                {
+                    *nrx0ptr = 0x80;
+                    *nrx4ptr = channels->n4;
+                    channels->n4 &= 0x7f;
+                }
+            }
+            else
+            {
+                u32 envMask = 0xF;
+                *nrx2ptr = (envelopeStepTimeAndDir & envMask) + (channels->envelopeVolume << 4);
+                *nrx4ptr = channels->n4 | 0x80;
+                if (ch == 1 && !(*nrx0ptr & 0x08))
+                    *nrx4ptr = channels->n4 | 0x80;
+            }
+        }
+
+    channel_complete:
+        channels->modify = 0;
+    }
 }
 
-__attribute__((naked)) void m4aMPlayVolumeControl(struct MusicPlayerInfo *mplayInfo, u16 trackBits, u16 volume)
+void m4aMPlayTempoControl(struct MusicPlayerInfo *mplayInfo, u16 tempo)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r7, r1, #0x10\n\t"
-        "	lsls r6, r2, #0x10\n\t"
-        "	ldr r3, [r4, #0x34]\n\t"
-        "	ldr r0, _0828F708\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0828F6FC\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	str r0, [r4, #0x34]\n\t"
-        "	ldrb r2, [r4, #8]\n\t"
-        "	ldr r1, [r4, #0x2c]\n\t"
-        "	movs r5, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	ble _0828F6F8\n\t"
-        "	movs r0, #0x80\n\t"
-        "	mov r8, r0\n\t"
-        "	lsrs r6, r6, #0x12\n\t"
-        "	movs r0, #3\n\t"
-        "	mov ip, r0\n\t"
-        "_0828F6D4:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F6EE\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	mov r0, r8\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F6EE\n\t"
-        "	strb r6, [r1, #0x13]\n\t"
-        "	mov r0, ip\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0828F6EE:\n\t"
-        "	subs r2, #1\n\t"
-        "	adds r1, #0x50\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bgt _0828F6D4\n\t"
-        "_0828F6F8:\n\t"
-        "	ldr r0, _0828F708\n\t"
-        "	str r0, [r4, #0x34]\n\t"
-        "_0828F6FC:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F708: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    if (mplayInfo->ident == ID_NUMBER)
+    {
+        mplayInfo->ident++;
+        mplayInfo->tempoU = tempo;
+        mplayInfo->tempoI = (mplayInfo->tempoD * mplayInfo->tempoU) >> 8;
+        mplayInfo->ident = ID_NUMBER;
+    }
 }
 
-__attribute__((naked)) void m4aMPlayPitchControl(struct MusicPlayerInfo *mplayInfo, u16 trackBits, s16 pitch)
+void m4aMPlayVolumeControl(struct MusicPlayerInfo *mplayInfo, u16 trackBits, u16 volume)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov ip, r1\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r6, r2, #0x10\n\t"
-        "	ldr r3, [r4, #0x34]\n\t"
-        "	ldr r0, _0828F77C\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0828F76E\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	str r0, [r4, #0x34]\n\t"
-        "	ldrb r2, [r4, #8]\n\t"
-        "	ldr r3, [r4, #0x2c]\n\t"
-        "	movs r5, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	ble _0828F76A\n\t"
-        "	movs r0, #0x80\n\t"
-        "	mov sb, r0\n\t"
-        "	lsls r0, r6, #0x10\n\t"
-        "	asrs r7, r0, #0x18\n\t"
-        "	movs r0, #0xc\n\t"
-        "	mov r8, r0\n\t"
-        "_0828F744:\n\t"
-        "	mov r0, ip\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F760\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	mov r0, sb\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F760\n\t"
-        "	strb r7, [r3, #0xb]\n\t"
-        "	strb r6, [r3, #0xd]\n\t"
-        "	mov r0, r8\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r3]\n\t"
-        "_0828F760:\n\t"
-        "	subs r2, #1\n\t"
-        "	adds r3, #0x50\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bgt _0828F744\n\t"
-        "_0828F76A:\n\t"
-        "	ldr r0, _0828F77C\n\t"
-        "	str r0, [r4, #0x34]\n\t"
-        "_0828F76E:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F77C: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u32 bit;
+    struct MusicPlayerTrack *track;
+
+    if (mplayInfo->ident != ID_NUMBER)
+        return;
+
+    mplayInfo->ident++;
+
+    i = mplayInfo->trackCount;
+    track = mplayInfo->tracks;
+    bit = 1;
+
+    while (i > 0)
+    {
+        if (trackBits & bit)
+        {
+            if (track->flags & MPT_FLG_EXIST)
+            {
+                track->volX = volume / 4;
+                track->flags |= MPT_FLG_VOLCHG;
+            }
+        }
+
+        i--;
+        track++;
+        bit <<= 1;
+    }
+
+    mplayInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void m4aMPlayPanpotControl(struct MusicPlayerInfo *mplayInfo, u16 trackBits, s8 pan)
+void m4aMPlayPitchControl(struct MusicPlayerInfo *mplayInfo, u16 trackBits, s16 pitch)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r7, r1, #0x10\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r6, r2, #0x18\n\t"
-        "	ldr r3, [r4, #0x34]\n\t"
-        "	ldr r0, _0828F7E4\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0828F7D8\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	str r0, [r4, #0x34]\n\t"
-        "	ldrb r2, [r4, #8]\n\t"
-        "	ldr r1, [r4, #0x2c]\n\t"
-        "	movs r5, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	ble _0828F7D4\n\t"
-        "	movs r0, #0x80\n\t"
-        "	mov r8, r0\n\t"
-        "	movs r0, #3\n\t"
-        "	mov ip, r0\n\t"
-        "_0828F7B0:\n\t"
-        "	adds r0, r7, #0\n\t"
-        "	ands r0, r5\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F7CA\n\t"
-        "	ldrb r3, [r1]\n\t"
-        "	mov r0, r8\n\t"
-        "	ands r0, r3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F7CA\n\t"
-        "	strb r6, [r1, #0x15]\n\t"
-        "	mov r0, ip\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0828F7CA:\n\t"
-        "	subs r2, #1\n\t"
-        "	adds r1, #0x50\n\t"
-        "	lsls r5, r5, #1\n\t"
-        "	cmp r2, #0\n\t"
-        "	bgt _0828F7B0\n\t"
-        "_0828F7D4:\n\t"
-        "	ldr r0, _0828F7E4\n\t"
-        "	str r0, [r4, #0x34]\n\t"
-        "_0828F7D8:\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F7E4: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u32 bit;
+    struct MusicPlayerTrack *track;
+
+    if (mplayInfo->ident != ID_NUMBER)
+        return;
+
+    mplayInfo->ident++;
+
+    i = mplayInfo->trackCount;
+    track = mplayInfo->tracks;
+    bit = 1;
+
+    while (i > 0)
+    {
+        if (trackBits & bit)
+        {
+            if (track->flags & MPT_FLG_EXIST)
+            {
+                track->keyShiftX = pitch >> 8;
+                track->pitX = pitch;
+                track->flags |= MPT_FLG_PITCHG;
+            }
+        }
+
+        i--;
+        track++;
+        bit <<= 1;
+    }
+
+    mplayInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void ClearModM(struct MusicPlayerTrack *track)
+void m4aMPlayPanpotControl(struct MusicPlayerInfo *mplayInfo, u16 trackBits, s8 pan)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1, #0x1a]\n\t"
-        "	strb r0, [r1, #0x16]\n\t"
-        "	ldrb r0, [r1, #0x18]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0828F7FC\n\t"
-        "	movs r0, #0xc\n\t"
-        "	b _0828F7FE\n\t"
-        "_0828F7FC:\n\t"
-        "	movs r0, #3\n\t"
-        "_0828F7FE:\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	orrs r0, r2\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u32 bit;
+    struct MusicPlayerTrack *track;
+
+    if (mplayInfo->ident != ID_NUMBER)
+        return;
+
+    mplayInfo->ident++;
+
+    i = mplayInfo->trackCount;
+    track = mplayInfo->tracks;
+    bit = 1;
+
+    while (i > 0)
+    {
+        if (trackBits & bit)
+        {
+            if (track->flags & MPT_FLG_EXIST)
+            {
+                track->panX = pan;
+                track->flags |= MPT_FLG_VOLCHG;
+            }
+        }
+
+        i--;
+        track++;
+        bit <<= 1;
+    }
+
+    mplayInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void m4aMPlayModDepthSet(struct MusicPlayerInfo *mplayInfo, u16 trackBits, u8 modDepth)
+void ClearModM(struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r1, [r6, #0x34]\n\t"
-        "	ldr r0, _0828F878\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0828F868\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	str r0, [r6, #0x34]\n\t"
-        "	ldrb r5, [r6, #8]\n\t"
-        "	ldr r4, [r6, #0x2c]\n\t"
-        "	movs r7, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	ble _0828F864\n\t"
-        "	mov sb, r8\n\t"
-        "_0828F838:\n\t"
-        "	mov r0, sl\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F85A\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F85A\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r0, [r4, #0x17]\n\t"
-        "	mov r1, sb\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0828F85A\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearModM\n\t"
-        "_0828F85A:\n\t"
-        "	subs r5, #1\n\t"
-        "	adds r4, #0x50\n\t"
-        "	lsls r7, r7, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bgt _0828F838\n\t"
-        "_0828F864:\n\t"
-        "	ldr r0, _0828F878\n\t"
-        "	str r0, [r6, #0x34]\n\t"
-        "_0828F868:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F878: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    track->lfoSpeedC = 0;
+    track->modM = 0;
+
+    if (track->modT == 0)
+        track->flags |= MPT_FLG_PITCHG;
+    else
+        track->flags |= MPT_FLG_VOLCHG;
 }
 
-__attribute__((naked)) void m4aMPlayLFOSpeedSet(struct MusicPlayerInfo *mplayInfo, u16 trackBits, u8 lfoSpeed)
+void m4aMPlayModDepthSet(struct MusicPlayerInfo *mplayInfo, u16 trackBits, u8 modDepth)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	mov sl, r1\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	mov r8, r2\n\t"
-        "	ldr r1, [r6, #0x34]\n\t"
-        "	ldr r0, _0828F8EC\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0828F8DC\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	str r0, [r6, #0x34]\n\t"
-        "	ldrb r5, [r6, #8]\n\t"
-        "	ldr r4, [r6, #0x2c]\n\t"
-        "	movs r7, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	ble _0828F8D8\n\t"
-        "	mov sb, r8\n\t"
-        "_0828F8AC:\n\t"
-        "	mov r0, sl\n\t"
-        "	ands r0, r7\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F8CE\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828F8CE\n\t"
-        "	mov r0, r8\n\t"
-        "	strb r0, [r4, #0x19]\n\t"
-        "	mov r1, sb\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0828F8CE\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ClearModM\n\t"
-        "_0828F8CE:\n\t"
-        "	subs r5, #1\n\t"
-        "	adds r4, #0x50\n\t"
-        "	lsls r7, r7, #1\n\t"
-        "	cmp r5, #0\n\t"
-        "	bgt _0828F8AC\n\t"
-        "_0828F8D8:\n\t"
-        "	ldr r0, _0828F8EC\n\t"
-        "	str r0, [r6, #0x34]\n\t"
-        "_0828F8DC:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F8EC: .4byte 0x68736D53\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u32 bit;
+    struct MusicPlayerTrack *track;
+
+    if (mplayInfo->ident != ID_NUMBER)
+        return;
+
+    mplayInfo->ident++;
+
+    i = mplayInfo->trackCount;
+    track = mplayInfo->tracks;
+    bit = 1;
+
+    while (i > 0)
+    {
+        if (trackBits & bit)
+        {
+            if (track->flags & MPT_FLG_EXIST)
+            {
+                track->mod = modDepth;
+
+                if (!track->mod)
+                    ClearModM(track);
+            }
+        }
+
+        i--;
+        track++;
+        bit <<= 1;
+    }
+
+    mplayInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void ply_memacc(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void m4aMPlayLFOSpeedSet(struct MusicPlayerInfo *mplayInfo, u16 trackBits, u8 lfoSpeed)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldr r1, [r6, #0x40]\n\t"
-        "	ldrb r5, [r1]\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	str r2, [r6, #0x40]\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	ldrb r1, [r1, #1]\n\t"
-        "	adds r3, r1, r0\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	str r0, [r6, #0x40]\n\t"
-        "	ldrb r2, [r2, #1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r6, #0x40]\n\t"
-        "	cmp r5, #0x11\n\t"
-        "	bls _0828F914\n\t"
-        "	b _0828FA42\n\t"
-        "_0828F914:\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	ldr r1, _0828F920\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828F920: .4byte .Lply_memacc_jump_table\n\t"
-        ".Lply_memacc_jump_table:\n\t"
-        "	.4byte _0828F96C\n\t"
-        "	.4byte _0828F970\n\t"
-        "	.4byte _0828F978\n\t"
-        "	.4byte _0828F980\n\t"
-        "	.4byte _0828F98A\n\t"
-        "	.4byte _0828F998\n\t"
-        "	.4byte _0828F9A6\n\t"
-        "	.4byte _0828F9AE\n\t"
-        "	.4byte _0828F9B6\n\t"
-        "	.4byte _0828F9BE\n\t"
-        "	.4byte _0828F9C6\n\t"
-        "	.4byte _0828F9CE\n\t"
-        "	.4byte _0828F9D6\n\t"
-        "	.4byte _0828F9E4\n\t"
-        "	.4byte _0828F9F2\n\t"
-        "	.4byte _0828FA00\n\t"
-        "	.4byte _0828FA0E\n\t"
-        "	.4byte _0828FA1C\n\t"
-        "_0828F96C:\n\t"
-        "	strb r2, [r3]\n\t"
-        "	b _0828FA42\n\t"
-        "_0828F970:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	strb r0, [r3]\n\t"
-        "	b _0828FA42\n\t"
-        "_0828F978:\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	subs r0, r1, r2\n\t"
-        "	strb r0, [r3]\n\t"
-        "	b _0828FA42\n\t"
-        "_0828F980:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strb r0, [r3]\n\t"
-        "	b _0828FA42\n\t"
-        "_0828F98A:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	strb r0, [r3]\n\t"
-        "	b _0828FA42\n\t"
-        "_0828F998:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, r1, r0\n\t"
-        "	strb r0, [r3]\n\t"
-        "	b _0828FA42\n\t"
-        "_0828F9A6:\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	cmp r3, r2\n\t"
-        "	beq _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828F9AE:\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	cmp r3, r2\n\t"
-        "	bne _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828F9B6:\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	cmp r3, r2\n\t"
-        "	bhi _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828F9BE:\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	cmp r3, r2\n\t"
-        "	bhs _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828F9C6:\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	cmp r3, r2\n\t"
-        "	bls _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828F9CE:\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	cmp r3, r2\n\t"
-        "	blo _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828F9D6:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	beq _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828F9E4:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bne _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828F9F2:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bhi _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828FA00:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bhs _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828FA0E:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bls _0828FA28\n\t"
-        "	b _0828FA3C\n\t"
-        "_0828FA1C:\n\t"
-        "	ldr r0, [r4, #0x18]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r3, [r3]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bhs _0828FA3C\n\t"
-        "_0828FA28:\n\t"
-        "	ldr r0, _0828FA38\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl _call_via_r2\n\t"
-        "	b _0828FA42\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FA38: .4byte gMPlayJumpTable + 0x4\n\t"
-        "_0828FA3C:\n\t"
-        "	ldr r0, [r6, #0x40]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r6, #0x40]\n\t"
-        "_0828FA42:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+    u32 bit;
+    struct MusicPlayerTrack *track;
+
+    if (mplayInfo->ident != ID_NUMBER)
+        return;
+
+    mplayInfo->ident++;
+
+    i = mplayInfo->trackCount;
+    track = mplayInfo->tracks;
+    bit = 1;
+
+    while (i > 0)
+    {
+        if (trackBits & bit)
+        {
+            if (track->flags & MPT_FLG_EXIST)
+            {
+                track->lfoSpeed = lfoSpeed;
+
+                if (!track->lfoSpeed)
+                    ClearModM(track);
+            }
+        }
+
+        i--;
+        track++;
+        bit <<= 1;
+    }
+
+    mplayInfo->ident = ID_NUMBER;
 }
 
-__attribute__((naked)) void ply_xcmd(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+#define MEMACC_COND_JUMP(cond) \
+if (cond)                      \
+    goto cond_true;            \
+else                           \
+    goto cond_false;           \
+
+void ply_memacc(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, [r1, #0x40]\n\t"
-        "	ldrb r3, [r2]\n\t"
-        "	adds r2, #1\n\t"
-        "	str r2, [r1, #0x40]\n\t"
-        "	ldr r2, _0828FA64\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r3, r3, r2\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	bl _call_via_r2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FA64: .4byte gXcmdTable\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 op;
+    u8 *addr;
+    u8 data;
+
+    op = *track->cmdPtr;
+    track->cmdPtr++;
+
+    addr = mplayInfo->memAccArea + *track->cmdPtr;
+    track->cmdPtr++;
+
+    data = *track->cmdPtr;
+    track->cmdPtr++;
+
+    switch (op)
+    {
+    case 0:
+        *addr = data;
+        return;
+    case 1:
+        *addr += data;
+        return;
+    case 2:
+        *addr -= data;
+        return;
+    case 3:
+        *addr = mplayInfo->memAccArea[data];
+        return;
+    case 4:
+        *addr += mplayInfo->memAccArea[data];
+        return;
+    case 5:
+        *addr -= mplayInfo->memAccArea[data];
+        return;
+    case 6:
+        MEMACC_COND_JUMP(*addr == data)
+        return;
+    case 7:
+        MEMACC_COND_JUMP(*addr != data)
+        return;
+    case 8:
+        MEMACC_COND_JUMP(*addr > data)
+        return;
+    case 9:
+        MEMACC_COND_JUMP(*addr >= data)
+        return;
+    case 10:
+        MEMACC_COND_JUMP(*addr <= data)
+        return;
+    case 11:
+        MEMACC_COND_JUMP(*addr < data)
+        return;
+    case 12:
+        MEMACC_COND_JUMP(*addr == mplayInfo->memAccArea[data])
+        return;
+    case 13:
+        MEMACC_COND_JUMP(*addr != mplayInfo->memAccArea[data])
+        return;
+    case 14:
+        MEMACC_COND_JUMP(*addr > mplayInfo->memAccArea[data])
+        return;
+    case 15:
+        MEMACC_COND_JUMP(*addr >= mplayInfo->memAccArea[data])
+        return;
+    case 16:
+        MEMACC_COND_JUMP(*addr <= mplayInfo->memAccArea[data])
+        return;
+    case 17:
+        MEMACC_COND_JUMP(*addr < mplayInfo->memAccArea[data])
+        return;
+    default:
+        return;
+    }
+
+cond_true:
+    {
+        // *& is required for matching
+        (*&gMPlayJumpTable[1])(mplayInfo, track);
+        return;
+    }
+
+cond_false:
+    track->cmdPtr += 4;
 }
 
-__attribute__((naked)) void ply_xxx(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xcmd(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r2, _0828FA78\n\t"
-        "	ldr r2, [r2]\n\t"
-        "	bl _call_via_r2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FA78: .4byte gMPlayJumpTable\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 n = *track->cmdPtr;
+    track->cmdPtr++;
+
+    gXcmdTable[n](mplayInfo, track);
 }
 
-__attribute__((naked)) void ply_xwave(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xxx(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, [r1, #0x40]\n\t"
-        "	ldr r0, _0828FAB4\n\t"
-        "	ands r4, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	orrs r4, r0\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r3, r0, #8\n\t"
-        "	ldr r0, _0828FAB8\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r3\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r3, r0, #0x10\n\t"
-        "	ldr r0, _0828FABC\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r3\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r3, r0, #0x18\n\t"
-        "	ldr r0, _0828FAC0\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r3\n\t"
-        "	str r4, [r1, #0x28]\n\t"
-        "	adds r2, #4\n\t"
-        "	str r2, [r1, #0x40]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FAB4: .4byte 0xFFFFFF00\n\t"
-        "_0828FAB8: .4byte 0xFFFF00FF\n\t"
-        "_0828FABC: .4byte 0xFF00FFFF\n\t"
-        "_0828FAC0: .4byte 0x00FFFFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    gMPlayJumpTable[0](mplayInfo, track);
 }
 
-__attribute__((naked)) void ply_xtype(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x24\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1, #0x40]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+#define READ_XCMD_BYTE(var, n)       \
+{                                    \
+    u32 byte = track->cmdPtr[(n)]; \
+    byte <<= n * 8;                  \
+    (var) &= ~(0xFF << (n * 8));     \
+    (var) |= byte;                   \
 }
 
-__attribute__((naked)) void ply_xatta(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xwave(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x2c\n\t"
-        "	strb r2, [r0]\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1, #0x40]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 wav;
+
+#ifdef UBFIX
+    wav = 0;
+#endif
+
+    READ_XCMD_BYTE(wav, 0) // UB: uninitialized variable
+    READ_XCMD_BYTE(wav, 1)
+    READ_XCMD_BYTE(wav, 2)
+    READ_XCMD_BYTE(wav, 3)
+
+    track->tone.wav = (struct WaveData *)wav;
+    track->cmdPtr += 4;
 }
 
-__attribute__((naked)) void ply_xdeca(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xtype(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x2d\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1, #0x40]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    track->tone.type = *track->cmdPtr;
+    track->cmdPtr++;
 }
 
-__attribute__((naked)) void ply_xsust(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xatta(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x2e\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1, #0x40]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    track->tone.attack = *track->cmdPtr;
+    track->cmdPtr++;
 }
 
-__attribute__((naked)) void ply_xrele(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xdeca(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x2f\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1, #0x40]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    track->tone.decay = *track->cmdPtr;
+    track->cmdPtr++;
 }
 
-__attribute__((naked)) void ply_xiecv(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xsust(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	strb r2, [r1, #0x1e]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1, #0x40]\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
+    track->tone.sustain = *track->cmdPtr;
+    track->cmdPtr++;
 }
 
-__attribute__((naked)) void ply_xiecl(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xrele(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	strb r2, [r1, #0x1f]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1, #0x40]\n\t"
-        "	bx lr\n\t"
-        ".syntax divided\n\t"
-    );
+    track->tone.release = *track->cmdPtr;
+    track->cmdPtr++;
 }
 
-__attribute__((naked)) void ply_xleng(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xiecv(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x26\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1, #0x40]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    track->pseudoEchoVolume = *track->cmdPtr;
+    track->cmdPtr++;
 }
 
-__attribute__((naked)) void ply_xswee(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xiecl(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	adds r2, #0x27\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldr r0, [r1, #0x40]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1, #0x40]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    track->pseudoEchoLength = *track->cmdPtr;
+    track->cmdPtr++;
 }
 
-__attribute__((naked)) void ply_xwait(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xleng(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r3, r1, #0\n\t"
-        "	ldr r4, [r3, #0x40]\n\t"
-        "	ldr r0, _0828FB98\n\t"
-        "	ands r2, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	orrs r2, r0\n\t"
-        "	ldrb r0, [r4, #1]\n\t"
-        "	lsls r1, r0, #8\n\t"
-        "	ldr r0, _0828FB9C\n\t"
-        "	ands r2, r0\n\t"
-        "	orrs r2, r1\n\t"
-        "	ldrh r1, [r3, #0x3a]\n\t"
-        "	lsls r0, r2, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	cmp r1, r0\n\t"
-        "	bhs _0828FBA0\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	strh r0, [r3, #0x3a]\n\t"
-        "	subs r0, r4, #2\n\t"
-        "	str r0, [r3, #0x40]\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r3, #1]\n\t"
-        "	b _0828FBA8\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FB98: .4byte 0xFFFFFF00\n\t"
-        "_0828FB9C: .4byte 0xFFFF00FF\n\t"
-        "_0828FBA0:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r3, #0x3a]\n\t"
-        "	adds r0, r4, #2\n\t"
-        "	str r0, [r3, #0x40]\n\t"
-        "_0828FBA8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    track->tone.length = *track->cmdPtr;
+    track->cmdPtr++;
 }
 
-__attribute__((naked)) void ply_xcmd_0D(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+void ply_xswee(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, [r1, #0x40]\n\t"
-        "	ldr r0, _0828FBE8\n\t"
-        "	ands r4, r0\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	orrs r4, r0\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r3, r0, #8\n\t"
-        "	ldr r0, _0828FBEC\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r3\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r3, r0, #0x10\n\t"
-        "	ldr r0, _0828FBF0\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r3\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r3, r0, #0x18\n\t"
-        "	ldr r0, _0828FBF4\n\t"
-        "	ands r4, r0\n\t"
-        "	orrs r4, r3\n\t"
-        "	str r4, [r1, #0x3c]\n\t"
-        "	adds r2, #4\n\t"
-        "	str r2, [r1, #0x40]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FBE8: .4byte 0xFFFFFF00\n\t"
-        "_0828FBEC: .4byte 0xFFFF00FF\n\t"
-        "_0828FBF0: .4byte 0xFF00FFFF\n\t"
-        "_0828FBF4: .4byte 0x00FFFFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    track->tone.pan_sweep = *track->cmdPtr;
+    track->cmdPtr++;
 }
 
-__attribute__((naked)) void DummyFunc(void)
+void ply_xwait(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u32 len;
+
+#ifdef UBFIX
+    len = 0;
+#endif
+
+    READ_XCMD_BYTE(len, 0) // UB: uninitialized variable
+    READ_XCMD_BYTE(len, 1)
+
+    if (track->timer < (u16)len)
+    {
+        track->timer++;
+        track->cmdPtr -= 2;
+        track->wait = 1;
+    }
+    else
+    {
+        track->timer = 0;
+        track->cmdPtr += 2;
+    }
+}
+
+void ply_xcmd_0D(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
+{
+    u32 unk;
+
+#ifdef UBFIX
+    unk = 0;
+#endif
+
+    READ_XCMD_BYTE(unk, 0) // UB: uninitialized variable
+    READ_XCMD_BYTE(unk, 1)
+    READ_XCMD_BYTE(unk, 2)
+    READ_XCMD_BYTE(unk, 3)
+
+    track->unk_3C = unk;
+    track->cmdPtr += 4;
+}
+
+void DummyFunc(void)
+{
 }
 
 struct MusicPlayerInfo *SetPokemonCryTone(struct ToneData *tone)
@@ -3428,7 +1692,7 @@ start_song:
 
     mplayInfo->ident = ID_NUMBER;
 
-    MPlayStart(mplayInfo, (void *)&gPokemonCrySongs[i]);
+    MPlayStart(mplayInfo, (struct SongHeader *)(&gPokemonCrySongs[i]));
 
     return mplayInfo;
 }
@@ -3440,61 +1704,26 @@ void SetPokemonCryVolume(u8 val)
 
 void SetPokemonCryPanpot(s8 val)
 {
-    register struct PokemonCrySong *song asm("r2") = &gPokemonCrySong;
-
-    song->panValue = (val + C_V) & 0x7F;
+    gPokemonCrySong.panValue = (val + C_V) & 0x7F;
 }
 
-// Kept naked: the direct US C form keeps the 0x38-byte extent but assigns the
-// tune delta and 0x80 intermediate to r1/r2, not the JP r1/r6/r2/r4 sequence.
-__attribute__((naked)) void SetPokemonCryPitch(s16 val)
+void SetPokemonCryPitch(s16 val)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r3, _0828FD2C\n\t"
-        "	ldrb r2, [r3, #0x19]\n\t"
-        "	ldrb r4, [r3, #0x12]\n\t"
-        "	subs r1, r2, r4\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	movs r6, #0x80\n\t"
-        "	lsls r6, r6, #0x10\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	asrs r2, r0, #0x18\n\t"
-        "	movs r5, #0x7f\n\t"
-        "	movs r4, #0x7f\n\t"
-        "	ands r2, r4\n\t"
-        "	movs r6, #0x2a\n\t"
-        "	strb r2, [r6, r3]\n\t"
-        "	asrs r0, r0, #0x11\n\t"
-        "	ands r0, r4\n\t"
-        "	strb r0, [r3, #0x12]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ands r1, r5\n\t"
-        "	strb r1, [r3, #0x19]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FD2C: .4byte gPokemonCrySong\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 b = val + 0x80;
+    u8 a = gPokemonCrySong.tuneValue2 - gPokemonCrySong.tuneValue;
+    gPokemonCrySong.tieKeyValue = (b >> 8) & 0x7F;
+    gPokemonCrySong.tuneValue = (b >> 1) & 0x7F;
+    gPokemonCrySong.tuneValue2 = (a + ((b >> 1) & 0x7F)) & 0x7F;
 }
 
 void SetPokemonCryLength(u16 val)
 {
-    register struct PokemonCrySong *song asm("r1") = &gPokemonCrySong;
-
-    song->length = val;
+    gPokemonCrySong.length = val;
 }
 
 void SetPokemonCryRelease(u8 val)
 {
-    register struct PokemonCrySong *song asm("r1") = &gPokemonCrySong;
-
-    song->releaseValue = val;
+    gPokemonCrySong.releaseValue = val;
 }
 
 void SetPokemonCryProgress(u32 val)
@@ -3502,106 +1731,50 @@ void SetPokemonCryProgress(u32 val)
     gPokemonCrySong.unkCmd0DParam = val;
 }
 
-// Kept naked: all direct C forms tested add a leaf-frame push/pop (0x1C bytes),
-// while the JP ROM has this r0/r1-only 0x18-byte Boolean test.
-__attribute__((naked)) bool32 IsPokemonCryPlaying(struct MusicPlayerInfo *mplayInfo)
+bool32 IsPokemonCryPlaying(struct MusicPlayerInfo *mplayInfo)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, [r0, #0x2c]\n\t"
-        "	ldr r0, [r1, #0x20]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828FD66\n\t"
-        "	ldr r0, [r0, #0x2c]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0828FD66\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0828FD68\n\t"
-        "_0828FD66:\n\t"
-        "	movs r0, #0\n\t"
-        "_0828FD68:\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct MusicPlayerTrack *track = mplayInfo->tracks;
+
+    if (track->chan && track->chan->track == track)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-// Kept naked: even with the ROM's r2 base binding, agbcc emits a saved-lr
-// frame and merges the two 0x03007490 literal paths (0x28, not JP's 0x2C).
-__attribute__((naked)) void SetPokemonCryChorus(s8 val)
+void SetPokemonCryChorus(s8 val)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828FD8C\n\t"
-        "	ldr r2, _0828FD88\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r2]\n\t"
-        "	ldrb r3, [r2, #0x12]\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	movs r1, #0x7f\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #0x19]\n\t"
-        "	b _0828FD92\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FD88: .4byte gPokemonCrySong\n\t"
-        "_0828FD8C:\n\t"
-        "	ldr r1, _0828FD94\n\t"
-        "	movs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0828FD92:\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FD94: .4byte gPokemonCrySong\n\t"
-        ".syntax divided\n\t"
-    );
+    if (val)
+    {
+        gPokemonCrySong.trackCount = 2;
+        gPokemonCrySong.tuneValue2 = (val + gPokemonCrySong.tuneValue) & 0x7F;
+    }
+    else
+    {
+        gPokemonCrySong.trackCount = 1;
+    }
 }
 
-// Kept naked: both direct and r2-bound C forms save lr and reorder the
-// SoundInfo mode loads, producing 0x44 bytes rather than this 0x40-byte JP body.
-__attribute__((naked)) void SetPokemonCryStereo(u32 val)
+void SetPokemonCryStereo(u32 val)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _0828FDB0\n\t"
-        "	ldr r2, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0828FDBC\n\t"
-        "	ldr r1, _0828FDB4\n\t"
-        "	ldr r3, _0828FDB8\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #0xfe\n\t"
-        "	ldrb r1, [r2, #9]\n\t"
-        "	ands r0, r1\n\t"
-        "	b _0828FDCA\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FDB0: .4byte 0x03007FF0\n\t"
-        "_0828FDB4: .4byte 0x04000082\n\t"
-        "_0828FDB8: .4byte 0x0000210E\n\t"
-        "_0828FDBC:\n\t"
-        "	ldr r1, _0828FDD0\n\t"
-        "	ldr r3, _0828FDD4\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	ldrb r1, [r2, #9]\n\t"
-        "	orrs r0, r1\n\t"
-        "_0828FDCA:\n\t"
-        "	strb r0, [r2, #9]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0828FDD0: .4byte 0x04000082\n\t"
-        "_0828FDD4: .4byte 0x00003302\n\t"
-        ".syntax divided\n\t"
-    );
+    struct SoundInfo *soundInfo = SOUND_INFO_PTR;
+
+    if (val)
+    {
+        REG_SOUNDCNT_H = SOUND_B_TIMER_0 | SOUND_B_LEFT_OUTPUT
+                       | SOUND_A_TIMER_0 | SOUND_A_RIGHT_OUTPUT
+                       | SOUND_ALL_MIX_FULL;
+        soundInfo->mode &= ~1;
+    }
+    else
+    {
+        REG_SOUNDCNT_H = SOUND_B_TIMER_0 | SOUND_B_LEFT_OUTPUT | SOUND_B_RIGHT_OUTPUT
+                       | SOUND_A_TIMER_0 | SOUND_A_LEFT_OUTPUT | SOUND_A_RIGHT_OUTPUT
+                       | SOUND_B_MIX_HALF | SOUND_A_MIX_HALF | SOUND_CGB_MIX_FULL;
+        soundInfo->mode |= 1;
+    }
 }
 
 void SetPokemonCryPriority(u8 val)
 {
-    register struct PokemonCrySong *song asm("r1") = &gPokemonCrySong;
-
-    song->priority = val;
+    gPokemonCrySong.priority = val;
 }
