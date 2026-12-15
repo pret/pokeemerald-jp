@@ -9,8 +9,6 @@
 #include "tv.h"
 #include "constants/heal_locations.h"
 
-extern bool8 gHasHallOfFameRecords;
-
 int GameClear(void)
 {
     int i;

@@ -10486,7 +10486,7 @@ src/fldeff_flash.c
 0813774c Task_EnterCaveTransition4 Task_EnterCaveTransition4
 src/post_battle_event_funcs.c
 081377a4 GameClear GameClear
-081378ec sp0C8_whiteout_maybe SetCB2WhiteOut
+081378ec SetCB2WhiteOut SetCB2WhiteOut
 src/time_events.c
 08137900 GetMirageRnd GetMirageRnd
 0813792c SetMirageRnd SetMirageRnd
