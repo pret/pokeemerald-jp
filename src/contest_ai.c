@@ -1,6346 +1,1785 @@
 #include "global.h"
+#include "battle.h"
+#include "contest.h"
+#include "random.h"
 #include "contest_ai.h"
-
-typedef void (*ContestAICmdFunc)(void);
-
-__attribute__((naked)) void ContestAI_ResetAI(u8 contestantAI)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	ldr r4, _08156258\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x44\n\t"
-        "	bl memset\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r3, #0x64\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_0815621A:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r0, #5\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #3\n\t"
-        "	ble _0815621A\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r0, #0x41\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r5, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r0, #0x40\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r1, _0815625C\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, #0x18\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r2, #0x14]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08156258: .4byte gContestResources\n\t"
-        "_0815625C: .4byte gContestMons\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) u8 ContestAI_GetActionToUse()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r1, _081562E8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081562A6\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_08156272:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r0, [r2, #0x14]\n\t"
-        "	movs r1, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08156286\n\t"
-        "	strb r5, [r2]\n\t"
-        "	bl ContestAI_DoAIProcessing\n\t"
-        "_08156286:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r0, [r1, #0x14]\n\t"
-        "	lsrs r0, r0, #1\n\t"
-        "	str r0, [r1, #0x14]\n\t"
-        "	ldrb r0, [r1, #0x10]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1, #0x10]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	strb r5, [r0, #4]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldr r0, [r0, #0x14]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08156272\n\t"
-        "_081562A6:\n\t"
-        "	movs r6, #3\n\t"
-        "_081562A8:\n\t"
-        "	bl Random\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	ands r5, r6\n\t"
-        "	ldr r4, _081562E8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	adds r0, r1, #5\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r3, [r0]\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrb r1, [r1, #5]\n\t"
-        "	cmp r3, r1\n\t"
-        "	blo _081562DA\n\t"
-        "	adds r1, r4, #0\n\t"
-        "_081562C6:\n\t"
-        "	adds r2, #1\n\t"
-        "	cmp r2, #3\n\t"
-        "	bgt _081562DA\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r0, #5\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r3, r0\n\t"
-        "	bhs _081562C6\n\t"
-        "_081562DA:\n\t"
-        "	cmp r2, #4\n\t"
-        "	bne _081562A8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_081562E8: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAI_DoAIProcessing(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r5, _08156344\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r4, r5, #0\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _081563DC\n\t"
-        "	adds r7, r5, #0\n\t"
-        "	ldr r6, _08156348\n\t"
-        "	ldr r0, _0815634C\n\t"
-        "	mov r8, r0\n\t"
-        "_08156308:\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08156362\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _081563D2\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081563D2\n\t"
-        "	ldr r1, _08156350\n\t"
-        "	ldrb r0, [r2, #0x10]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r6]\n\t"
-        "	ldrb r1, [r2, #4]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	add r1, r8\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08156354\n\t"
-        "	strh r0, [r2, #2]\n\t"
-        "	b _08156356\n\t"
-        "	.align 2, 0\n\t"
-        "_08156344: .4byte gContestResources\n\t"
-        "_08156348: .4byte gAIScriptPtr\n\t"
-        "_0815634C: .4byte gContestMons + 30\n\t"
-        "_08156350: .4byte gContestAI_ScriptsTable\n\t"
-        "_08156354:\n\t"
-        "	strh r1, [r2, #2]\n\t"
-        "_08156356:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _081563D2\n\t"
-        "_08156362:\n\t"
-        "	ldrh r1, [r2, #2]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08156380\n\t"
-        "	ldr r1, _0815637C\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	b _08156394\n\t"
-        "	.align 2, 0\n\t"
-        "_0815637C: .4byte sContestAICmdTable\n\t"
-        "_08156380:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	ldrb r2, [r2, #4]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldrb r1, [r2, #9]\n\t"
-        "	movs r0, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #9]\n\t"
-        "_08156394:\n\t"
-        "	ldr r2, _081563BC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r3, [r0, #0xc]\n\t"
-        "	ldrb r1, [r3, #9]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r4, r2, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081563D2\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	adds r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	strb r0, [r3, #4]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bhi _081563C0\n\t"
-        "	strb r2, [r1]\n\t"
-        "	b _081563C6\n\t"
-        "	.align 2, 0\n\t"
-        "_081563BC: .4byte gContestResources\n\t"
-        "_081563C0:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081563C6:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldrb r1, [r2, #9]\n\t"
-        "	movs r0, #0xfe\n\t"
-        "	ands r0, r1\n\t"
-        "	strb r0, [r2, #9]\n\t"
-        "_081563D2:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #2\n\t"
-        "	bne _08156308\n\t"
-        "_081563DC:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetContestantIdByTurn(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	ldr r3, _081563F8\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	b _08156408\n\t"
-        "	.align 2, 0\n\t"
-        "_081563F8: .4byte gContestResources\n\t"
-        "_081563FC:\n\t"
-        "	adds r1, #1\n\t"
-        "	cmp r1, #3\n\t"
-        "	bgt _0815640E\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "_08156408:\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, r2\n\t"
-        "	bne _081563FC\n\t"
-        "_0815640E:\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_score(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r3, _08156444\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r1, r0, #5\n\t"
-        "	ldrb r0, [r0, #4]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _08156448\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	ble _0815644C\n\t"
-        "	movs r4, #0xff\n\t"
-        "	b _08156452\n\t"
-        "	.align 2, 0\n\t"
-        "_08156444: .4byte gContestResources\n\t"
-        "_08156448: .4byte gAIScriptPtr\n\t"
-        "_0815644C:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08156452\n\t"
-        "	movs r4, #0\n\t"
-        "_08156452:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	adds r0, r1, #5\n\t"
-        "	ldrb r1, [r1, #4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [r2]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_turn(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08156484\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	strh r0, [r1, #0x18]\n\t"
-        "	ldr r1, _08156488\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08156484: .4byte gContestResources\n\t"
-        "_08156488: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_turn_less_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_turn\n\t"
-        "	ldr r0, _081564C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081564C4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _081564C8\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081564CC\n\t"
-        "	.align 2, 0\n\t"
-        "_081564C0: .4byte gContestResources\n\t"
-        "_081564C4: .4byte gAIScriptPtr\n\t"
-        "_081564C8:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081564CC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_turn_more_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_turn\n\t"
-        "	ldr r0, _08156504\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156508\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _0815650C\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156510\n\t"
-        "	.align 2, 0\n\t"
-        "_08156504: .4byte gContestResources\n\t"
-        "_08156508: .4byte gAIScriptPtr\n\t"
-        "_0815650C:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156510:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_turn_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_turn\n\t"
-        "	ldr r0, _08156548\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _0815654C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08156550\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156554\n\t"
-        "	.align 2, 0\n\t"
-        "_08156548: .4byte gContestResources\n\t"
-        "_0815654C: .4byte gAIScriptPtr\n\t"
-        "_08156550:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156554:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_turn_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_turn\n\t"
-        "	ldr r0, _0815658C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156590\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08156594\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156598\n\t"
-        "	.align 2, 0\n\t"
-        "_0815658C: .4byte gContestResources\n\t"
-        "_08156590: .4byte gAIScriptPtr\n\t"
-        "_08156594:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156598:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_excitement(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _081565B8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #0x13]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	strh r0, [r1, #0x18]\n\t"
-        "	ldr r1, _081565BC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081565B8: .4byte gContestResources\n\t"
-        "_081565BC: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_excitement_less_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_excitement\n\t"
-        "	ldr r0, _081565F4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081565F8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _081565FC\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156600\n\t"
-        "	.align 2, 0\n\t"
-        "_081565F4: .4byte gContestResources\n\t"
-        "_081565F8: .4byte gAIScriptPtr\n\t"
-        "_081565FC:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156600:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_excitement_more_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_excitement\n\t"
-        "	ldr r0, _08156638\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _0815663C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08156640\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156644\n\t"
-        "	.align 2, 0\n\t"
-        "_08156638: .4byte gContestResources\n\t"
-        "_0815663C: .4byte gAIScriptPtr\n\t"
-        "_08156640:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156644:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_excitement_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_excitement\n\t"
-        "	ldr r0, _0815667C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156680\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08156684\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156688\n\t"
-        "	.align 2, 0\n\t"
-        "_0815667C: .4byte gContestResources\n\t"
-        "_08156680: .4byte gAIScriptPtr\n\t"
-        "_08156684:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156688:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_excitement_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_excitement\n\t"
-        "	ldr r0, _081566C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081566C4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _081566C8\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081566CC\n\t"
-        "	.align 2, 0\n\t"
-        "_081566C0: .4byte gContestResources\n\t"
-        "_081566C4: .4byte gAIScriptPtr\n\t"
-        "_081566C8:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081566CC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_user_order(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _081566F0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x41\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r2, #0x18]\n\t"
-        "	ldr r1, _081566F4\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081566F0: .4byte gContestResources\n\t"
-        "_081566F4: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_order_less_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_user_order\n\t"
-        "	ldr r0, _0815672C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156730\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08156734\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156738\n\t"
-        "	.align 2, 0\n\t"
-        "_0815672C: .4byte gContestResources\n\t"
-        "_08156730: .4byte gAIScriptPtr\n\t"
-        "_08156734:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156738:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_order_more_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_user_order\n\t"
-        "	ldr r0, _08156770\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156774\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08156778\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _0815677C\n\t"
-        "	.align 2, 0\n\t"
-        "_08156770: .4byte gContestResources\n\t"
-        "_08156774: .4byte gAIScriptPtr\n\t"
-        "_08156778:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_0815677C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_order_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_user_order\n\t"
-        "	ldr r0, _081567B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081567B8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081567BC\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081567C0\n\t"
-        "	.align 2, 0\n\t"
-        "_081567B4: .4byte gContestResources\n\t"
-        "_081567B8: .4byte gAIScriptPtr\n\t"
-        "_081567BC:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081567C0:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_order_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_user_order\n\t"
-        "	ldr r0, _081567F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081567FC\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08156800\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156804\n\t"
-        "	.align 2, 0\n\t"
-        "_081567F8: .4byte gContestResources\n\t"
-        "_081567FC: .4byte gAIScriptPtr\n\t"
-        "_08156800:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156804:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_user_condition(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08156840\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, [r0, #0xc]\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x41\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #0xd]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	ldr r1, _08156844\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08156840: .4byte gContestResources\n\t"
-        "_08156844: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_condition_less_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_user_condition\n\t"
-        "	ldr r0, _0815687C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156880\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08156884\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156888\n\t"
-        "	.align 2, 0\n\t"
-        "_0815687C: .4byte gContestResources\n\t"
-        "_08156880: .4byte gAIScriptPtr\n\t"
-        "_08156884:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156888:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_condition_more_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_user_condition\n\t"
-        "	ldr r0, _081568C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081568C4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _081568C8\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081568CC\n\t"
-        "	.align 2, 0\n\t"
-        "_081568C0: .4byte gContestResources\n\t"
-        "_081568C4: .4byte gAIScriptPtr\n\t"
-        "_081568C8:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081568CC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_condition_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_user_condition\n\t"
-        "	ldr r0, _08156904\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156908\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _0815690C\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156910\n\t"
-        "	.align 2, 0\n\t"
-        "_08156904: .4byte gContestResources\n\t"
-        "_08156908: .4byte gAIScriptPtr\n\t"
-        "_0815690C:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156910:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_condition_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_user_condition\n\t"
-        "	ldr r0, _08156948\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _0815694C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08156950\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156954\n\t"
-        "	.align 2, 0\n\t"
-        "_08156948: .4byte gContestResources\n\t"
-        "_0815694C: .4byte gAIScriptPtr\n\t"
-        "_08156950:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156954:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_15(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _0815697C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, [r0, #0xc]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x41\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ldr r2, [r0, #4]\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	strh r0, [r3, #0x18]\n\t"
-        "	ldr r1, _08156980\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_0815697C: .4byte gContestResources\n\t"
-        "_08156980: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_1B(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl ContestAICmd_unk_15\n\t"
-        "	ldr r0, _081569C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _081569C4\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r5, #0x18\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _081569C8\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _081569CC\n\t"
-        "	.align 2, 0\n\t"
-        "_081569C0: .4byte gContestResources\n\t"
-        "_081569C4: .4byte gAIScriptPtr\n\t"
-        "_081569C8:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_081569CC:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_17(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl ContestAICmd_unk_15\n\t"
-        "	ldr r0, _08156A10\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08156A14\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r5, #0x18\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08156A18\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08156A1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08156A10: .4byte gContestResources\n\t"
-        "_08156A14: .4byte gAIScriptPtr\n\t"
-        "_08156A18:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_08156A1C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_18(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl ContestAICmd_unk_15\n\t"
-        "	ldr r0, _08156A60\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08156A64\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r5, #0x18\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08156A68\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08156A6C\n\t"
-        "	.align 2, 0\n\t"
-        "_08156A60: .4byte gContestResources\n\t"
-        "_08156A64: .4byte gAIScriptPtr\n\t"
-        "_08156A68:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_08156A6C:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_1E(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl ContestAICmd_unk_15\n\t"
-        "	ldr r0, _08156AB0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08156AB4\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r5, #0x18\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08156AB8\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08156ABC\n\t"
-        "	.align 2, 0\n\t"
-        "_08156AB0: .4byte gContestResources\n\t"
-        "_08156AB4: .4byte gAIScriptPtr\n\t"
-        "_08156AB8:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_08156ABC:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_1A(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08156AE4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r1, _08156AE8\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2, #0x18]\n\t"
-        "	ldr r1, _08156AEC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08156AE4: .4byte gContestResources\n\t"
-        "_08156AE8: .4byte gContestMonRound1Points\n\t"
-        "_08156AEC: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_16(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl ContestAICmd_unk_1A\n\t"
-        "	ldr r0, _08156B2C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08156B30\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r5, #0x18\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08156B34\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08156B38\n\t"
-        "	.align 2, 0\n\t"
-        "_08156B2C: .4byte gContestResources\n\t"
-        "_08156B30: .4byte gAIScriptPtr\n\t"
-        "_08156B34:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_08156B38:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_1C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl ContestAICmd_unk_1A\n\t"
-        "	ldr r0, _08156B7C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08156B80\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r5, #0x18\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08156B84\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08156B88\n\t"
-        "	.align 2, 0\n\t"
-        "_08156B7C: .4byte gContestResources\n\t"
-        "_08156B80: .4byte gAIScriptPtr\n\t"
-        "_08156B84:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_08156B88:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_1D(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl ContestAICmd_unk_1A\n\t"
-        "	ldr r0, _08156BCC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08156BD0\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r5, #0x18\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08156BD4\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08156BD8\n\t"
-        "	.align 2, 0\n\t"
-        "_08156BCC: .4byte gContestResources\n\t"
-        "_08156BD0: .4byte gAIScriptPtr\n\t"
-        "_08156BD4:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_08156BD8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_19(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl ContestAICmd_unk_1A\n\t"
-        "	ldr r0, _08156C1C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08156C20\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	movs r5, #0x18\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08156C24\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08156C28\n\t"
-        "	.align 2, 0\n\t"
-        "_08156C1C: .4byte gContestResources\n\t"
-        "_08156C20: .4byte gAIScriptPtr\n\t"
-        "_08156C24:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_08156C28:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_contest_type(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r0, _08156C48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r0, _08156C4C\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r1, #0x18]\n\t"
-        "	ldr r1, _08156C50\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08156C48: .4byte gContestResources\n\t"
-        "_08156C4C: .4byte gSpecialVar_ContestCategory\n\t"
-        "_08156C50: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_contest_type_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_contest_type\n\t"
-        "	ldr r0, _08156C88\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156C8C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08156C90\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156C94\n\t"
-        "	.align 2, 0\n\t"
-        "_08156C88: .4byte gContestResources\n\t"
-        "_08156C8C: .4byte gAIScriptPtr\n\t"
-        "_08156C90:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156C94:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_contest_type_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_contest_type\n\t"
-        "	ldr r0, _08156CCC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156CD0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08156CD4\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156CD8\n\t"
-        "	.align 2, 0\n\t"
-        "_08156CCC: .4byte gContestResources\n\t"
-        "_08156CD0: .4byte gAIScriptPtr\n\t"
-        "_08156CD4:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156CD8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_move_excitement(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, _08156D14\n\t"
-        "	ldr r4, _08156D18\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	bl Contest_GetMoveExcitement\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r1, [r1, #0xc]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	strh r0, [r1, #0x18]\n\t"
-        "	ldr r1, _08156D1C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08156D14: .4byte gContestMons\n\t"
-        "_08156D18: .4byte gContestResources\n\t"
-        "_08156D1C: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_move_excitement_less_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ContestAICmd_get_move_excitement\n\t"
-        "	ldr r0, _08156D54\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldr r3, _08156D58\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	movs r4, #0x18\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _08156D5C\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156D60\n\t"
-        "	.align 2, 0\n\t"
-        "_08156D54: .4byte gContestResources\n\t"
-        "_08156D58: .4byte gAIScriptPtr\n\t"
-        "_08156D5C:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156D60:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_move_excitement_greater_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ContestAICmd_get_move_excitement\n\t"
-        "	ldr r0, _08156D9C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldr r3, _08156DA0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	movs r4, #0x18\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _08156DA4\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156DA8\n\t"
-        "	.align 2, 0\n\t"
-        "_08156D9C: .4byte gContestResources\n\t"
-        "_08156DA0: .4byte gAIScriptPtr\n\t"
-        "_08156DA4:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156DA8:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_move_excitement_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ContestAICmd_get_move_excitement\n\t"
-        "	ldr r0, _08156DE4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldr r3, _08156DE8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	movs r4, #0x18\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08156DEC\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156DF0\n\t"
-        "	.align 2, 0\n\t"
-        "_08156DE4: .4byte gContestResources\n\t"
-        "_08156DE8: .4byte gAIScriptPtr\n\t"
-        "_08156DEC:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156DF0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_move_excitement_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl ContestAICmd_get_move_excitement\n\t"
-        "	ldr r0, _08156E2C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldr r3, _08156E30\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	movs r4, #0x18\n\t"
-        "	ldrsh r1, [r0, r4]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r2, r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08156E34\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156E38\n\t"
-        "	.align 2, 0\n\t"
-        "_08156E2C: .4byte gContestResources\n\t"
-        "_08156E30: .4byte gAIScriptPtr\n\t"
-        "_08156E34:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156E38:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_move_effect(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _08156E70\n\t"
-        "	ldr r0, _08156E74\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, [r0, #0xc]\n\t"
-        "	ldrb r1, [r3, #4]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r1, _08156E78\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r3, #0x18]\n\t"
-        "	ldr r1, _08156E7C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08156E70: .4byte gContestMons\n\t"
-        "_08156E74: .4byte gContestResources\n\t"
-        "_08156E78: .4byte gContestMoves\n\t"
-        "_08156E7C: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_move_effect_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_move_effect\n\t"
-        "	ldr r0, _08156EB4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156EB8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08156EBC\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156EC0\n\t"
-        "	.align 2, 0\n\t"
-        "_08156EB4: .4byte gContestResources\n\t"
-        "_08156EB8: .4byte gAIScriptPtr\n\t"
-        "_08156EBC:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156EC0:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_move_effect_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_move_effect\n\t"
-        "	ldr r0, _08156EF8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156EFC\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08156F00\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156F04\n\t"
-        "	.align 2, 0\n\t"
-        "_08156EF8: .4byte gContestResources\n\t"
-        "_08156EFC: .4byte gAIScriptPtr\n\t"
-        "_08156F00:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156F04:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_move_effect_type(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r2, _08156F40\n\t"
-        "	ldr r0, _08156F44\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, [r0, #0xc]\n\t"
-        "	ldrb r1, [r3, #4]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r2, _08156F48\n\t"
-        "	ldr r1, _08156F4C\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r3, #0x18]\n\t"
-        "	ldr r1, _08156F50\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08156F40: .4byte gContestMons\n\t"
-        "_08156F44: .4byte gContestResources\n\t"
-        "_08156F48: .4byte gContestEffects\n\t"
-        "_08156F4C: .4byte gContestMoves\n\t"
-        "_08156F50: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_move_effect_type_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_move_effect_type\n\t"
-        "	ldr r0, _08156F88\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156F8C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08156F90\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156F94\n\t"
-        "	.align 2, 0\n\t"
-        "_08156F88: .4byte gContestResources\n\t"
-        "_08156F8C: .4byte gAIScriptPtr\n\t"
-        "_08156F90:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156F94:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_move_effect_type_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_move_effect_type\n\t"
-        "	ldr r0, _08156FCC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08156FD0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08156FD4\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08156FD8\n\t"
-        "	.align 2, 0\n\t"
-        "_08156FCC: .4byte gContestResources\n\t"
-        "_08156FD0: .4byte gAIScriptPtr\n\t"
-        "_08156FD4:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08156FD8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_check_most_appealing_move(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r2, _0815703C\n\t"
-        "	ldr r5, _08157040\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x41\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r3, _08157044\n\t"
-        "	ldr r4, _08157048\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r7, [r0, #1]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _0815704C\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_08157010:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157026\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	cmp r7, r0\n\t"
-        "	blo _0815702E\n\t"
-        "_08157026:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _08157010\n\t"
-        "_0815702E:\n\t"
-        "	cmp r6, #4\n\t"
-        "	bne _08157050\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08157056\n\t"
-        "	.align 2, 0\n\t"
-        "_0815703C: .4byte gContestMons\n\t"
-        "_08157040: .4byte gContestResources\n\t"
-        "_08157044: .4byte gContestEffects\n\t"
-        "_08157048: .4byte gContestMoves\n\t"
-        "_0815704C: .4byte gAIScriptPtr\n\t"
-        "_08157050:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "_08157056:\n\t"
-        "	strh r0, [r1, #0x18]\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_most_appealing_move(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_most_appealing_move\n\t"
-        "	ldr r0, _08157098\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081570A0\n\t"
-        "	ldr r3, _0815709C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081570A8\n\t"
-        "	.align 2, 0\n\t"
-        "_08157098: .4byte gContestResources\n\t"
-        "_0815709C: .4byte gAIScriptPtr\n\t"
-        "_081570A0:\n\t"
-        "	ldr r1, _081570AC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_081570A8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081570AC: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_2F(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r2, _08157110\n\t"
-        "	ldr r5, _08157114\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x41\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r3, _08157118\n\t"
-        "	ldr r4, _0815711C\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r7, [r0, #2]\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _08157120\n\t"
-        "	mov ip, r0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "_081570E4:\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081570FA\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	cmp r7, r0\n\t"
-        "	blo _08157102\n\t"
-        "_081570FA:\n\t"
-        "	adds r1, #2\n\t"
-        "	adds r6, #1\n\t"
-        "	cmp r6, #3\n\t"
-        "	ble _081570E4\n\t"
-        "_08157102:\n\t"
-        "	cmp r6, #4\n\t"
-        "	bne _08157124\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _0815712A\n\t"
-        "	.align 2, 0\n\t"
-        "_08157110: .4byte gContestMons\n\t"
-        "_08157114: .4byte gContestResources\n\t"
-        "_08157118: .4byte gContestEffects\n\t"
-        "_0815711C: .4byte gContestMoves\n\t"
-        "_08157120: .4byte gAIScriptPtr\n\t"
-        "_08157124:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "_0815712A:\n\t"
-        "	strh r0, [r1, #0x18]\n\t"
-        "	mov r1, ip\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_30(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_2F\n\t"
-        "	ldr r0, _0815716C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157174\n\t"
-        "	ldr r3, _08157170\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _0815717C\n\t"
-        "	.align 2, 0\n\t"
-        "_0815716C: .4byte gContestResources\n\t"
-        "_08157170: .4byte gAIScriptPtr\n\t"
-        "_08157174:\n\t"
-        "	ldr r1, _08157180\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #5\n\t"
-        "	str r0, [r1]\n\t"
-        "_0815717C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157180: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_31(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, _081571CC\n\t"
-        "	ldr r0, _081571D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, [r0, #0xc]\n\t"
-        "	ldrb r1, [r4, #4]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r2, _081571D4\n\t"
-        "	ldr r1, _081571D8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	ldr r1, _081571DC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081571CC: .4byte gContestMons\n\t"
-        "_081571D0: .4byte gContestResources\n\t"
-        "_081571D4: .4byte gContestEffects\n\t"
-        "_081571D8: .4byte gContestMoves\n\t"
-        "_081571DC: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_32(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_31\n\t"
-        "	ldr r0, _08157214\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157218\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _0815721C\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157220\n\t"
-        "	.align 2, 0\n\t"
-        "_08157214: .4byte gContestResources\n\t"
-        "_08157218: .4byte gAIScriptPtr\n\t"
-        "_0815721C:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157220:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_used_combo_starter_more_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_31\n\t"
-        "	ldr r0, _08157258\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _0815725C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08157260\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157264\n\t"
-        "	.align 2, 0\n\t"
-        "_08157258: .4byte gContestResources\n\t"
-        "_0815725C: .4byte gAIScriptPtr\n\t"
-        "_08157260:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157264:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_used_combo_starter_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_31\n\t"
-        "	ldr r0, _0815729C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081572A0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081572A4\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081572A8\n\t"
-        "	.align 2, 0\n\t"
-        "_0815729C: .4byte gContestResources\n\t"
-        "_081572A0: .4byte gAIScriptPtr\n\t"
-        "_081572A4:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081572A8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_35(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_31\n\t"
-        "	ldr r0, _081572E0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081572E4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _081572E8\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081572EC\n\t"
-        "	.align 2, 0\n\t"
-        "_081572E0: .4byte gContestResources\n\t"
-        "_081572E4: .4byte gAIScriptPtr\n\t"
-        "_081572E8:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081572EC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_36(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r2, _08157338\n\t"
-        "	ldr r0, _0815733C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r4, [r0, #0xc]\n\t"
-        "	ldrb r1, [r4, #4]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r2, _08157340\n\t"
-        "	ldr r1, _08157344\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __udivsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	ldr r1, _08157348\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157338: .4byte gContestMons\n\t"
-        "_0815733C: .4byte gContestResources\n\t"
-        "_08157340: .4byte gContestEffects\n\t"
-        "_08157344: .4byte gContestMoves\n\t"
-        "_08157348: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_37(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_36\n\t"
-        "	ldr r0, _08157380\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157384\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08157388\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _0815738C\n\t"
-        "	.align 2, 0\n\t"
-        "_08157380: .4byte gContestResources\n\t"
-        "_08157384: .4byte gAIScriptPtr\n\t"
-        "_08157388:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_0815738C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_33(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_36\n\t"
-        "	ldr r0, _081573C4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081573C8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _081573CC\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081573D0\n\t"
-        "	.align 2, 0\n\t"
-        "_081573C4: .4byte gContestResources\n\t"
-        "_081573C8: .4byte gAIScriptPtr\n\t"
-        "_081573CC:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081573D0:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_34(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_36\n\t"
-        "	ldr r0, _08157408\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _0815740C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08157410\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157414\n\t"
-        "	.align 2, 0\n\t"
-        "_08157408: .4byte gContestResources\n\t"
-        "_0815740C: .4byte gAIScriptPtr\n\t"
-        "_08157410:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157414:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_3A(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_36\n\t"
-        "	ldr r0, _0815744C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157450\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08157454\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157458\n\t"
-        "	.align 2, 0\n\t"
-        "_0815744C: .4byte gContestResources\n\t"
-        "_08157450: .4byte gAIScriptPtr\n\t"
-        "_08157454:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157458:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_move_used_count(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r3, _0815748C\n\t"
-        "	ldr r5, _08157490\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	ldr r1, [r4, #0xc]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x41\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r1, r2, #6\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r3, #0x1e\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	ldr r1, [r4, #4]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r1, [r0, #8]\n\t"
-        "	cmp r3, r1\n\t"
-        "	beq _08157494\n\t"
-        "	movs r1, #0\n\t"
-        "	b _0815749C\n\t"
-        "	.align 2, 0\n\t"
-        "_0815748C: .4byte gContestMons\n\t"
-        "_08157490: .4byte gContestResources\n\t"
-        "_08157494:\n\t"
-        "	ldrb r0, [r0, #0xb]\n\t"
-        "	lsls r0, r0, #0x19\n\t"
-        "	lsrs r0, r0, #0x1d\n\t"
-        "	adds r1, r0, #1\n\t"
-        "_0815749C:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	strh r1, [r0, #0x18]\n\t"
-        "	ldr r1, _081574B0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081574B0: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_most_used_count_less_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_move_used_count\n\t"
-        "	ldr r0, _081574E8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081574EC\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _081574F0\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081574F4\n\t"
-        "	.align 2, 0\n\t"
-        "_081574E8: .4byte gContestResources\n\t"
-        "_081574EC: .4byte gAIScriptPtr\n\t"
-        "_081574F0:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081574F4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_most_used_count_more_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_move_used_count\n\t"
-        "	ldr r0, _0815752C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157530\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08157534\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157538\n\t"
-        "	.align 2, 0\n\t"
-        "_0815752C: .4byte gContestResources\n\t"
-        "_08157530: .4byte gAIScriptPtr\n\t"
-        "_08157534:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157538:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_most_used_count_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_move_used_count\n\t"
-        "	ldr r0, _08157570\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157574\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08157578\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _0815757C\n\t"
-        "	.align 2, 0\n\t"
-        "_08157570: .4byte gContestResources\n\t"
-        "_08157574: .4byte gAIScriptPtr\n\t"
-        "_08157578:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_0815757C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_most_used_count_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_move_used_count\n\t"
-        "	ldr r0, _081575B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081575B8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _081575BC\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081575C0\n\t"
-        "	.align 2, 0\n\t"
-        "_081575B4: .4byte gContestResources\n\t"
-        "_081575B8: .4byte gAIScriptPtr\n\t"
-        "_081575BC:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081575C0:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_check_combo_starter(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r2, _08157630\n\t"
-        "	ldr r0, _08157634\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r5, [r1]\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "_081575E6:\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	ldr r0, _08157634\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0815760E\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl AreMovesContestCombo\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _08157618\n\t"
-        "_0815760E:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _081575E6\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _0815761A\n\t"
-        "_08157618:\n\t"
-        "	movs r3, #1\n\t"
-        "_0815761A:\n\t"
-        "	ldr r0, _08157634\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	strh r3, [r0, #0x18]\n\t"
-        "	ldr r1, _08157638\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157630: .4byte gContestMons\n\t"
-        "_08157634: .4byte gContestResources\n\t"
-        "_08157638: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_combo_starter(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_combo_starter\n\t"
-        "	ldr r0, _0815766C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157674\n\t"
-        "	ldr r3, _08157670\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _0815767C\n\t"
-        "	.align 2, 0\n\t"
-        "_0815766C: .4byte gContestResources\n\t"
-        "_08157670: .4byte gAIScriptPtr\n\t"
-        "_08157674:\n\t"
-        "	ldr r1, _08157680\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_0815767C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157680: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_not_combo_starter(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_combo_starter\n\t"
-        "	ldr r0, _081576B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081576BC\n\t"
-        "	ldr r3, _081576B8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081576C4\n\t"
-        "	.align 2, 0\n\t"
-        "_081576B4: .4byte gContestResources\n\t"
-        "_081576B8: .4byte gAIScriptPtr\n\t"
-        "_081576BC:\n\t"
-        "	ldr r1, _081576C8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_081576C4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081576C8: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_check_combo_finisher(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r3, #0\n\t"
-        "	ldr r2, _08157738\n\t"
-        "	ldr r0, _0815773C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r2, #0x1e\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r5, [r1]\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r6, r2, #0\n\t"
-        "_081576EE:\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	ldr r0, _0815773C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157714\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl AreMovesContestCombo\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _0815771E\n\t"
-        "_08157714:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _081576EE\n\t"
-        "	cmp r3, #0\n\t"
-        "	beq _08157720\n\t"
-        "_0815771E:\n\t"
-        "	movs r3, #1\n\t"
-        "_08157720:\n\t"
-        "	ldr r0, _0815773C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	strh r3, [r0, #0x18]\n\t"
-        "	ldr r1, _08157740\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157738: .4byte gContestMons\n\t"
-        "_0815773C: .4byte gContestResources\n\t"
-        "_08157740: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_combo_finisher(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_combo_finisher\n\t"
-        "	ldr r0, _08157774\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0815777C\n\t"
-        "	ldr r3, _08157778\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157784\n\t"
-        "	.align 2, 0\n\t"
-        "_08157774: .4byte gContestResources\n\t"
-        "_08157778: .4byte gAIScriptPtr\n\t"
-        "_0815777C:\n\t"
-        "	ldr r1, _08157788\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157784:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157788: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_not_combo_finisher(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_combo_finisher\n\t"
-        "	ldr r0, _081577BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081577C4\n\t"
-        "	ldr r3, _081577C0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081577CC\n\t"
-        "	.align 2, 0\n\t"
-        "_081577BC: .4byte gContestResources\n\t"
-        "_081577C0: .4byte gAIScriptPtr\n\t"
-        "_081577C4:\n\t"
-        "	ldr r1, _081577D0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_081577CC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081577D0: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_check_would_finish_combo(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r3, _08157828\n\t"
-        "	ldr r6, _0815782C\n\t"
-        "	ldr r4, [r6]\n\t"
-        "	ldr r1, [r4, #0xc]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x41\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	lsls r1, r2, #6\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r3, #0x1e\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r3, [r0]\n\t"
-        "	ldr r1, [r4, #4]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	ldrh r0, [r1, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0815780C\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	bl AreMovesContestCombo\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_0815780C:\n\t"
-        "	cmp r5, #0\n\t"
-        "	beq _08157812\n\t"
-        "	movs r5, #1\n\t"
-        "_08157812:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	strh r5, [r0, #0x18]\n\t"
-        "	ldr r1, _08157830\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157828: .4byte gContestMons\n\t"
-        "_0815782C: .4byte gContestResources\n\t"
-        "_08157830: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_would_finish_combo(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_would_finish_combo\n\t"
-        "	ldr r0, _08157864\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0815786C\n\t"
-        "	ldr r3, _08157868\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157874\n\t"
-        "	.align 2, 0\n\t"
-        "_08157864: .4byte gContestResources\n\t"
-        "_08157868: .4byte gAIScriptPtr\n\t"
-        "_0815786C:\n\t"
-        "	ldr r1, _08157878\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157874:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157878: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_would_not_finish_combo(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_would_finish_combo\n\t"
-        "	ldr r0, _081578AC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081578B4\n\t"
-        "	ldr r3, _081578B0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081578BC\n\t"
-        "	.align 2, 0\n\t"
-        "_081578AC: .4byte gContestResources\n\t"
-        "_081578B0: .4byte gAIScriptPtr\n\t"
-        "_081578B4:\n\t"
-        "	ldr r1, _081578C0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_081578BC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081578C0: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_condition(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _08157900\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bl GetContestantIdByTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _08157904\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r5, [r1, #0xc]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r0, #0xd\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0x18]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157900: .4byte gAIScriptPtr\n\t"
-        "_08157904: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_condition_less_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_condition\n\t"
-        "	ldr r0, _0815793C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157940\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08157944\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157948\n\t"
-        "	.align 2, 0\n\t"
-        "_0815793C: .4byte gContestResources\n\t"
-        "_08157940: .4byte gAIScriptPtr\n\t"
-        "_08157944:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157948:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_condition_more_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_condition\n\t"
-        "	ldr r0, _08157980\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157984\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08157988\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _0815798C\n\t"
-        "	.align 2, 0\n\t"
-        "_08157980: .4byte gContestResources\n\t"
-        "_08157984: .4byte gAIScriptPtr\n\t"
-        "_08157988:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_0815798C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_condition_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_condition\n\t"
-        "	ldr r0, _081579C4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081579C8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081579CC\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081579D0\n\t"
-        "	.align 2, 0\n\t"
-        "_081579C4: .4byte gContestResources\n\t"
-        "_081579C8: .4byte gAIScriptPtr\n\t"
-        "_081579CC:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081579D0:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_condition_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_condition\n\t"
-        "	ldr r0, _08157A08\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157A0C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08157A10\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157A14\n\t"
-        "	.align 2, 0\n\t"
-        "_08157A08: .4byte gContestResources\n\t"
-        "_08157A0C: .4byte gAIScriptPtr\n\t"
-        "_08157A10:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157A14:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_used_combo_starter(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r5, _08157A68\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bl GetContestantIdByTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl IsContestantAllowedToCombo\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157A54\n\t"
-        "	ldr r2, _08157A6C\n\t"
-        "	ldr r0, _08157A70\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	lsls r0, r4, #3\n\t"
-        "	subs r0, r0, r4\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0, #8]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsrs r6, r0, #0x1f\n\t"
-        "_08157A54:\n\t"
-        "	ldr r0, _08157A70\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	strh r6, [r0, #0x18]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [r5]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157A68: .4byte gAIScriptPtr\n\t"
-        "_08157A6C: .4byte gContestMoves\n\t"
-        "_08157A70: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_used_combo_starter_less_than(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_used_combo_starter\n\t"
-        "	ldr r0, _08157AA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157AAC\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08157AB0\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157AB4\n\t"
-        "	.align 2, 0\n\t"
-        "_08157AA8: .4byte gContestResources\n\t"
-        "_08157AAC: .4byte gAIScriptPtr\n\t"
-        "_08157AB0:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157AB4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_38(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_used_combo_starter\n\t"
-        "	ldr r0, _08157AEC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157AF0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08157AF4\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157AF8\n\t"
-        "	.align 2, 0\n\t"
-        "_08157AEC: .4byte gContestResources\n\t"
-        "_08157AF0: .4byte gAIScriptPtr\n\t"
-        "_08157AF4:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157AF8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_39(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_used_combo_starter\n\t"
-        "	ldr r0, _08157B30\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157B34\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08157B38\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157B3C\n\t"
-        "	.align 2, 0\n\t"
-        "_08157B30: .4byte gContestResources\n\t"
-        "_08157B34: .4byte gAIScriptPtr\n\t"
-        "_08157B38:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157B3C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_used_combo_starter_not_eq(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_used_combo_starter\n\t"
-        "	ldr r0, _08157B74\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08157B78\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08157B7C\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157B80\n\t"
-        "	.align 2, 0\n\t"
-        "_08157B74: .4byte gContestResources\n\t"
-        "_08157B78: .4byte gAIScriptPtr\n\t"
-        "_08157B7C:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08157B80:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_check_can_participate(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08157BA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bl GetContestantIdByTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl Contest_IsMonsTurnDisabled\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157BB0\n\t"
-        "	ldr r0, _08157BAC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08157BB8\n\t"
-        "	.align 2, 0\n\t"
-        "_08157BA8: .4byte gAIScriptPtr\n\t"
-        "_08157BAC: .4byte gContestResources\n\t"
-        "_08157BB0:\n\t"
-        "	ldr r0, _08157BC8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	movs r0, #1\n\t"
-        "_08157BB8:\n\t"
-        "	strh r0, [r1, #0x18]\n\t"
-        "	ldr r1, _08157BCC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157BC8: .4byte gContestResources\n\t"
-        "_08157BCC: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_can_participate(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_can_participate\n\t"
-        "	ldr r0, _08157C00\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157C08\n\t"
-        "	ldr r3, _08157C04\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157C10\n\t"
-        "	.align 2, 0\n\t"
-        "_08157C00: .4byte gContestResources\n\t"
-        "_08157C04: .4byte gAIScriptPtr\n\t"
-        "_08157C08:\n\t"
-        "	ldr r1, _08157C14\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157C10:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157C14: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_cannot_participate(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_can_participate\n\t"
-        "	ldr r0, _08157C48\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08157C50\n\t"
-        "	ldr r3, _08157C4C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157C58\n\t"
-        "	.align 2, 0\n\t"
-        "_08157C48: .4byte gContestResources\n\t"
-        "_08157C4C: .4byte gAIScriptPtr\n\t"
-        "_08157C50:\n\t"
-        "	ldr r1, _08157C5C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157C58:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157C5C: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_get_val_812A188(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08157C94\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bl GetContestantIdByTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _08157C98\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, [r1, #0xc]\n\t"
-        "	ldr r2, [r1, #4]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1, #0x15]\n\t"
-        "	lsls r0, r0, #0x1c\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	strh r0, [r3, #0x18]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157C94: .4byte gAIScriptPtr\n\t"
-        "_08157C98: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_57(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_val_812A188\n\t"
-        "	ldr r0, _08157CCC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157CD4\n\t"
-        "	ldr r3, _08157CD0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157CDC\n\t"
-        "	.align 2, 0\n\t"
-        "_08157CCC: .4byte gContestResources\n\t"
-        "_08157CD0: .4byte gAIScriptPtr\n\t"
-        "_08157CD4:\n\t"
-        "	ldr r1, _08157CE0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157CDC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157CE0: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_contest_58(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_get_val_812A188\n\t"
-        "	ldr r0, _08157D14\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08157D1C\n\t"
-        "	ldr r3, _08157D18\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157D24\n\t"
-        "	.align 2, 0\n\t"
-        "_08157D14: .4byte gContestResources\n\t"
-        "_08157D18: .4byte gAIScriptPtr\n\t"
-        "_08157D1C:\n\t"
-        "	ldr r1, _08157D28\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157D24:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157D28: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_59(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _08157D70\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bl GetContestantIdByTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _08157D74\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r5, [r1, #0xc]\n\t"
-        "	ldr r3, [r1, #4]\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	subs r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrh r1, [r1, #4]\n\t"
-        "	ldrh r0, [r0, #4]\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	strh r1, [r5, #0x18]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157D70: .4byte gAIScriptPtr\n\t"
-        "_08157D74: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_5A(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_59\n\t"
-        "	ldr r0, _08157DA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08157DB0\n\t"
-        "	ldr r3, _08157DAC\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157DB8\n\t"
-        "	.align 2, 0\n\t"
-        "_08157DA8: .4byte gContestResources\n\t"
-        "_08157DAC: .4byte gAIScriptPtr\n\t"
-        "_08157DB0:\n\t"
-        "	ldr r1, _08157DBC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157DB8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157DBC: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_5B(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_59\n\t"
-        "	ldr r0, _08157DF0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _08157DF8\n\t"
-        "	ldr r3, _08157DF4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157E00\n\t"
-        "	.align 2, 0\n\t"
-        "_08157DF0: .4byte gContestResources\n\t"
-        "_08157DF4: .4byte gAIScriptPtr\n\t"
-        "_08157DF8:\n\t"
-        "	ldr r1, _08157E04\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157E00:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157E04: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_5C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_59\n\t"
-        "	ldr r0, _08157E38\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08157E40\n\t"
-        "	ldr r3, _08157E3C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157E48\n\t"
-        "	.align 2, 0\n\t"
-        "_08157E38: .4byte gContestResources\n\t"
-        "_08157E3C: .4byte gAIScriptPtr\n\t"
-        "_08157E40:\n\t"
-        "	ldr r1, _08157E4C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157E48:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157E4C: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_5D(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_59\n\t"
-        "	ldr r0, _08157E80\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157E88\n\t"
-        "	ldr r3, _08157E84\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157E90\n\t"
-        "	.align 2, 0\n\t"
-        "_08157E80: .4byte gContestResources\n\t"
-        "_08157E84: .4byte gAIScriptPtr\n\t"
-        "_08157E88:\n\t"
-        "	ldr r1, _08157E94\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157E90:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157E94: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_5E(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08157ED0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bl GetContestantIdByTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r1, _08157ED4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, [r1, #0xc]\n\t"
-        "	ldr r2, _08157ED8\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x41\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	strh r0, [r3, #0x18]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #2\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157ED0: .4byte gAIScriptPtr\n\t"
-        "_08157ED4: .4byte gContestResources\n\t"
-        "_08157ED8: .4byte gContestMonRound1Points\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_5F(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_5E\n\t"
-        "	ldr r0, _08157F0C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08157F14\n\t"
-        "	ldr r3, _08157F10\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157F1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08157F0C: .4byte gContestResources\n\t"
-        "_08157F10: .4byte gAIScriptPtr\n\t"
-        "_08157F14:\n\t"
-        "	ldr r1, _08157F20\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157F1C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157F20: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_60(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_5E\n\t"
-        "	ldr r0, _08157F54\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _08157F5C\n\t"
-        "	ldr r3, _08157F58\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157F64\n\t"
-        "	.align 2, 0\n\t"
-        "_08157F54: .4byte gContestResources\n\t"
-        "_08157F58: .4byte gAIScriptPtr\n\t"
-        "_08157F5C:\n\t"
-        "	ldr r1, _08157F68\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157F64:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157F68: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_61(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_5E\n\t"
-        "	ldr r0, _08157F9C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08157FA4\n\t"
-        "	ldr r3, _08157FA0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157FAC\n\t"
-        "	.align 2, 0\n\t"
-        "_08157F9C: .4byte gContestResources\n\t"
-        "_08157FA0: .4byte gAIScriptPtr\n\t"
-        "_08157FA4:\n\t"
-        "	ldr r1, _08157FB0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157FAC:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157FB0: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_62(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_5E\n\t"
-        "	ldr r0, _08157FE4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08157FEC\n\t"
-        "	ldr r3, _08157FE8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08157FF4\n\t"
-        "	.align 2, 0\n\t"
-        "_08157FE4: .4byte gContestResources\n\t"
-        "_08157FE8: .4byte gAIScriptPtr\n\t"
-        "_08157FEC:\n\t"
-        "	ldr r1, _08157FF8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08157FF4:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08157FF8: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_63(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _08158038\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bl GetContestantIdByTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldrb r2, [r3, #2]\n\t"
-        "	ldr r1, _0815803C\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r2, [r4, #0xc]\n\t"
-        "	ldr r1, _08158040\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r2, #0x18]\n\t"
-        "	adds r3, #3\n\t"
-        "	str r3, [r5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158038: .4byte gAIScriptPtr\n\t"
-        "_0815803C: .4byte gContestResources\n\t"
-        "_08158040: .4byte gContestMoves\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_64(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_63\n\t"
-        "	ldr r0, _08158078\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _0815807C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _08158080\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158084\n\t"
-        "	.align 2, 0\n\t"
-        "_08158078: .4byte gContestResources\n\t"
-        "_0815807C: .4byte gAIScriptPtr\n\t"
-        "_08158080:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08158084:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_65(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_63\n\t"
-        "	ldr r0, _081580BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081580C0\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _081580C4\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081580C8\n\t"
-        "	.align 2, 0\n\t"
-        "_081580BC: .4byte gContestResources\n\t"
-        "_081580C0: .4byte gAIScriptPtr\n\t"
-        "_081580C4:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081580C8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_66(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_63\n\t"
-        "	ldr r0, _08158100\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08158104\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08158108\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _0815810C\n\t"
-        "	.align 2, 0\n\t"
-        "_08158100: .4byte gContestResources\n\t"
-        "_08158104: .4byte gAIScriptPtr\n\t"
-        "_08158108:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_0815810C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_67(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_63\n\t"
-        "	ldr r0, _08158144\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08158148\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0815814C\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158150\n\t"
-        "	.align 2, 0\n\t"
-        "_08158144: .4byte gContestResources\n\t"
-        "_08158148: .4byte gAIScriptPtr\n\t"
-        "_0815814C:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08158150:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_68(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _08158188\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bl GetContestantIdByTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldrb r2, [r3, #2]\n\t"
-        "	ldr r1, _0815818C\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, #0x44\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, [r4, #0xc]\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsb r0, [r1, r0]\n\t"
-        "	strh r0, [r2, #0x18]\n\t"
-        "	adds r3, #3\n\t"
-        "	str r3, [r5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158188: .4byte gAIScriptPtr\n\t"
-        "_0815818C: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_69(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_68\n\t"
-        "	ldr r0, _081581C4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _081581C8\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _081581CC\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _081581D0\n\t"
-        "	.align 2, 0\n\t"
-        "_081581C4: .4byte gContestResources\n\t"
-        "_081581C8: .4byte gAIScriptPtr\n\t"
-        "_081581CC:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_081581D0:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_6A(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_68\n\t"
-        "	ldr r0, _08158208\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _0815820C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _08158210\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158214\n\t"
-        "	.align 2, 0\n\t"
-        "_08158208: .4byte gContestResources\n\t"
-        "_0815820C: .4byte gAIScriptPtr\n\t"
-        "_08158210:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08158214:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_6B(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_68\n\t"
-        "	ldr r0, _0815824C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08158250\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08158254\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158258\n\t"
-        "	.align 2, 0\n\t"
-        "_0815824C: .4byte gContestResources\n\t"
-        "_08158250: .4byte gAIScriptPtr\n\t"
-        "_08158254:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08158258:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_6C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_68\n\t"
-        "	ldr r0, _08158290\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08158294\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08158298\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _0815829C\n\t"
-        "	.align 2, 0\n\t"
-        "_08158290: .4byte gContestResources\n\t"
-        "_08158294: .4byte gAIScriptPtr\n\t"
-        "_08158298:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_0815829C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_6D(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _081582E4\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldrb r0, [r0, #1]\n\t"
-        "	bl GetContestantIdByTurn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	ldrb r2, [r3, #2]\n\t"
-        "	ldr r1, _081582E8\n\t"
-        "	ldr r4, [r1]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	lsrs r0, r0, #0x17\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r4, [r4, #0xc]\n\t"
-        "	ldr r2, _081582EC\n\t"
-        "	ldr r1, _081582F0\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	strh r0, [r4, #0x18]\n\t"
-        "	adds r3, #3\n\t"
-        "	str r3, [r5]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081582E4: .4byte gAIScriptPtr\n\t"
-        "_081582E8: .4byte gContestResources\n\t"
-        "_081582EC: .4byte gContestEffects\n\t"
-        "_081582F0: .4byte gContestMoves\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_6E(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_6D\n\t"
-        "	ldr r0, _08158328\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _0815832C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _08158330\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158334\n\t"
-        "	.align 2, 0\n\t"
-        "_08158328: .4byte gContestResources\n\t"
-        "_0815832C: .4byte gAIScriptPtr\n\t"
-        "_08158330:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08158334:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_6F(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_6D\n\t"
-        "	ldr r0, _0815836C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	ldr r3, _08158370\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08158374\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158378\n\t"
-        "	.align 2, 0\n\t"
-        "_0815836C: .4byte gContestResources\n\t"
-        "_08158370: .4byte gAIScriptPtr\n\t"
-        "_08158374:\n\t"
-        "	adds r0, r2, #5\n\t"
-        "	str r0, [r3]\n\t"
-        "_08158378:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_70(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081583A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, [r0, #0xc]\n\t"
-        "	ldr r4, _081583A4\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r3, #0x18]\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r2, #2\n\t"
-        "	str r2, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081583A0: .4byte gContestResources\n\t"
-        "_081583A4: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_71(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081583D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, [r0, #0xc]\n\t"
-        "	ldr r4, _081583D4\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r3, #0x1a\n\t"
-        "	adds r3, r3, r0\n\t"
-        "	ldrb r1, [r2, #2]\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	strh r1, [r3]\n\t"
-        "	adds r2, #4\n\t"
-        "	str r2, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081583D0: .4byte gContestResources\n\t"
-        "_081583D4: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_72(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08158408\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _0815840C\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, #0x1a\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r1, #2\n\t"
-        "	ldrsb r1, [r3, r1]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strh r1, [r2]\n\t"
-        "	adds r3, #4\n\t"
-        "	str r3, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158408: .4byte gContestResources\n\t"
-        "_0815840C: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_74(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _0815843C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08158440\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, #0x1a\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r3, #3\n\t"
-        "	str r3, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0815843C: .4byte gContestResources\n\t"
-        "_08158440: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_73(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08158470\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08158474\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, #0x1a\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r3, #3\n\t"
-        "	str r3, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158470: .4byte gContestResources\n\t"
-        "_08158474: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_75(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081584B4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r4, _081584B8\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r2, [r1, r0]\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	cmp r2, r1\n\t"
-        "	bge _081584BC\n\t"
-        "	ldrb r1, [r3, #4]\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #6]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #7]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _081584C2\n\t"
-        "	.align 2, 0\n\t"
-        "_081584B4: .4byte gContestResources\n\t"
-        "_081584B8: .4byte gAIScriptPtr\n\t"
-        "_081584BC:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	str r0, [r4]\n\t"
-        "_081584C2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_76(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08158504\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r4, _08158508\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r2, [r1, r0]\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	cmp r2, r1\n\t"
-        "	ble _0815850C\n\t"
-        "	ldrb r1, [r3, #4]\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #6]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #7]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08158512\n\t"
-        "	.align 2, 0\n\t"
-        "_08158504: .4byte gContestResources\n\t"
-        "_08158508: .4byte gAIScriptPtr\n\t"
-        "_0815850C:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	str r0, [r4]\n\t"
-        "_08158512:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_77(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _08158554\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r4, _08158558\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r2, [r1, r0]\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	cmp r2, r1\n\t"
-        "	bne _0815855C\n\t"
-        "	ldrb r1, [r3, #4]\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #6]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #7]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08158562\n\t"
-        "	.align 2, 0\n\t"
-        "_08158554: .4byte gContestResources\n\t"
-        "_08158558: .4byte gAIScriptPtr\n\t"
-        "_0815855C:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	str r0, [r4]\n\t"
-        "_08158562:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_78(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r0, _081585A4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r4, _081585A8\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r2, [r1, r0]\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	cmp r2, r1\n\t"
-        "	beq _081585AC\n\t"
-        "	ldrb r1, [r3, #4]\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #6]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #7]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _081585B2\n\t"
-        "	.align 2, 0\n\t"
-        "_081585A4: .4byte gContestResources\n\t"
-        "_081585A8: .4byte gAIScriptPtr\n\t"
-        "_081585AC:\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #8\n\t"
-        "	str r0, [r4]\n\t"
-        "_081585B2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_79(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _081585F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _081585FC\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, #0x1a\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r1, r0]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _08158600\n\t"
-        "	ldrb r1, [r3, #3]\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #6]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08158604\n\t"
-        "	.align 2, 0\n\t"
-        "_081585F8: .4byte gContestResources\n\t"
-        "_081585FC: .4byte gAIScriptPtr\n\t"
-        "_08158600:\n\t"
-        "	adds r0, r3, #7\n\t"
-        "	str r0, [r4]\n\t"
-        "_08158604:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_7A(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0815864C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _08158650\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, #0x1a\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r1, r0]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	cmp r1, r0\n\t"
-        "	ble _08158654\n\t"
-        "	ldrb r1, [r3, #3]\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #6]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08158658\n\t"
-        "	.align 2, 0\n\t"
-        "_0815864C: .4byte gContestResources\n\t"
-        "_08158650: .4byte gAIScriptPtr\n\t"
-        "_08158654:\n\t"
-        "	adds r0, r3, #7\n\t"
-        "	str r0, [r4]\n\t"
-        "_08158658:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_7B(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _081586A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _081586A4\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, #0x1a\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r1, r0]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081586A8\n\t"
-        "	ldrb r1, [r3, #3]\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #6]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _081586AC\n\t"
-        "	.align 2, 0\n\t"
-        "_081586A0: .4byte gContestResources\n\t"
-        "_081586A4: .4byte gAIScriptPtr\n\t"
-        "_081586A8:\n\t"
-        "	adds r0, r3, #7\n\t"
-        "	str r0, [r4]\n\t"
-        "_081586AC:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_7C(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _081586F4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldr r4, _081586F8\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r1, [r3, #1]\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r2, #0x1a\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	ldrb r0, [r3, #2]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r1, [r1, r0]\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r2, r5]\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _081586FC\n\t"
-        "	ldrb r1, [r3, #3]\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #6]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08158700\n\t"
-        "	.align 2, 0\n\t"
-        "_081586F4: .4byte gContestResources\n\t"
-        "_081586F8: .4byte gAIScriptPtr\n\t"
-        "_081586FC:\n\t"
-        "	adds r0, r3, #7\n\t"
-        "	str r0, [r4]\n\t"
-        "_08158700:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_random(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl Random\n\t"
-        "	movs r2, #0xff\n\t"
-        "	ands r2, r0\n\t"
-        "	ldr r0, _08158744\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r4, _08158748\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r1, r5]\n\t"
-        "	cmp r2, r0\n\t"
-        "	bge _0815874C\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _08158750\n\t"
-        "	.align 2, 0\n\t"
-        "_08158744: .4byte gContestResources\n\t"
-        "_08158748: .4byte gAIScriptPtr\n\t"
-        "_0815874C:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_08158750:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_7E(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	bl Random\n\t"
-        "	movs r2, #0xff\n\t"
-        "	ands r2, r0\n\t"
-        "	ldr r0, _08158794\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	ldr r4, _08158798\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldrb r0, [r3, #1]\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r1, #0x1a\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldrsh r0, [r1, r5]\n\t"
-        "	cmp r2, r0\n\t"
-        "	ble _0815879C\n\t"
-        "	ldrb r1, [r3, #2]\n\t"
-        "	ldrb r0, [r3, #3]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #4]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r3, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	b _081587A0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158794: .4byte gContestResources\n\t"
-        "_08158798: .4byte gAIScriptPtr\n\t"
-        "_0815879C:\n\t"
-        "	adds r0, r3, #6\n\t"
-        "	str r0, [r4]\n\t"
-        "_081587A0:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_jump(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r3, _081587C4\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_081587C4: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_call(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _081587F4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #5\n\t"
-        "	bl AIStackPushVar\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldrb r1, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #4]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081587F4: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_end(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl AIStackPop\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08158812\n\t"
-        "	ldr r0, _08158818\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, [r0, #0xc]\n\t"
-        "	ldrb r1, [r2, #9]\n\t"
-        "	movs r0, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	strb r0, [r2, #9]\n\t"
-        "_08158812:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158818: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AIStackPushVar(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r1, _08158840\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r3, [r1, #0xc]\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	adds r4, #0x40\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	adds r2, r1, #1\n\t"
-        "	strb r2, [r4]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x16\n\t"
-        "	adds r3, #0x20\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	str r0, [r3]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158840: .4byte gContestResources\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void AIStackPop(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r3, _0815885C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x40\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08158860\n\t"
-        "	movs r0, #0\n\t"
-        "	b _0815887C\n\t"
-        "	.align 2, 0\n\t"
-        "_0815885C: .4byte gContestResources\n\t"
-        "_08158860:\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r2, _08158880\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldr r1, [r0, #0xc]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	adds r0, #0x40\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, #0x20\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	str r0, [r2]\n\t"
-        "	movs r0, #1\n\t"
-        "_0815887C:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08158880: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_check_user_has_exciting_move(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r5, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r6, _081588B4\n\t"
-        "_0815888C:\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	ldr r0, _081588B8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081588BC\n\t"
-        "	bl Contest_GetMoveExcitement\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _081588BC\n\t"
-        "	movs r5, #1\n\t"
-        "	b _081588C2\n\t"
-        "	.align 2, 0\n\t"
-        "_081588B4: .4byte gContestMons + 30\n\t"
-        "_081588B8: .4byte gContestResources\n\t"
-        "_081588BC:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	ble _0815888C\n\t"
-        "_081588C2:\n\t"
-        "	ldr r0, _081588D8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	strh r5, [r0, #0x18]\n\t"
-        "	ldr r1, _081588DC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081588D8: .4byte gContestResources\n\t"
-        "_081588DC: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_has_exciting_move(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_user_has_exciting_move\n\t"
-        "	ldr r0, _08158910\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08158918\n\t"
-        "	ldr r3, _08158914\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158920\n\t"
-        "	.align 2, 0\n\t"
-        "_08158910: .4byte gContestResources\n\t"
-        "_08158914: .4byte gAIScriptPtr\n\t"
-        "_08158918:\n\t"
-        "	ldr r1, _08158924\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08158920:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158924: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_user_doesnt_have_exciting_move(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_check_user_has_exciting_move\n\t"
-        "	ldr r0, _08158958\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08158960\n\t"
-        "	ldr r3, _0815895C\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158968\n\t"
-        "	.align 2, 0\n\t"
-        "_08158958: .4byte gContestResources\n\t"
-        "_0815895C: .4byte gAIScriptPtr\n\t"
-        "_08158960:\n\t"
-        "	ldr r1, _0815896C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08158968:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0815896C: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_85(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r3, _0815899C\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	ldrb r5, [r0, #1]\n\t"
-        "	ldrb r0, [r0, #2]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r5, r0\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _081589A0\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r2, _081589A4\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	mov r1, ip\n\t"
-        "	adds r1, #0x1e\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	b _081589C4\n\t"
-        "	.align 2, 0\n\t"
-        "_0815899C: .4byte gAIScriptPtr\n\t"
-        "_081589A0: .4byte gContestMons\n\t"
-        "_081589A4: .4byte gContestResources\n\t"
-        "_081589A8:\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	bgt _081589CA\n\t"
-        "	lsls r1, r4, #1\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	adds r0, #0x41\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #6\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	mov r0, ip\n\t"
-        "	adds r0, #0x1e\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "_081589C4:\n\t"
-        "	cmp r0, r5\n\t"
-        "	bne _081589A8\n\t"
-        "	movs r6, #1\n\t"
-        "_081589CA:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	strh r6, [r0, #0x18]\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #3\n\t"
-        "	str r0, [r3]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_unk_86(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_85\n\t"
-        "	ldr r0, _08158A0C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08158A14\n\t"
-        "	ldr r3, _08158A10\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158A1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08158A0C: .4byte gContestResources\n\t"
-        "_08158A10: .4byte gAIScriptPtr\n\t"
-        "_08158A14:\n\t"
-        "	ldr r1, _08158A20\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08158A1C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158A20: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ContestAICmd_if_effect_in_user_moveset(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl ContestAICmd_unk_85\n\t"
-        "	ldr r0, _08158A54\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0, #0xc]\n\t"
-        "	movs r1, #0x18\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08158A5C\n\t"
-        "	ldr r3, _08158A58\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldrb r0, [r2, #1]\n\t"
-        "	lsls r0, r0, #8\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #2]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	orrs r1, r0\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	orrs r1, r0\n\t"
-        "	str r1, [r3]\n\t"
-        "	b _08158A64\n\t"
-        "	.align 2, 0\n\t"
-        "_08158A54: .4byte gContestResources\n\t"
-        "_08158A58: .4byte gAIScriptPtr\n\t"
-        "_08158A5C:\n\t"
-        "	ldr r1, _08158A68\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	str r0, [r1]\n\t"
-        "_08158A64:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08158A68: .4byte gAIScriptPtr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-// JP: command IDs 0x00-0x87 dispatch through this table in ContestAI_DoAIProcessing.
-const ContestAICmdFunc sContestAICmdTable[0x88] =
-{
-    [0x00] = ContestAICmd_score,
-    [0x01] = ContestAICmd_get_turn,
-    [0x02] = ContestAICmd_if_turn_less_than,
-    [0x03] = ContestAICmd_if_turn_more_than,
-    [0x04] = ContestAICmd_if_turn_eq,
-    [0x05] = ContestAICmd_if_turn_not_eq,
-    [0x06] = ContestAICmd_get_excitement,
-    [0x07] = ContestAICmd_if_excitement_less_than,
-    [0x08] = ContestAICmd_if_excitement_more_than,
-    [0x09] = ContestAICmd_if_excitement_eq,
-    [0x0A] = ContestAICmd_if_excitement_not_eq,
-    [0x0B] = ContestAICmd_get_user_order,
-    [0x0C] = ContestAICmd_if_user_order_less_than,
-    [0x0D] = ContestAICmd_if_user_order_more_than,
-    [0x0E] = ContestAICmd_if_user_order_eq,
-    [0x0F] = ContestAICmd_if_user_order_not_eq,
-    [0x10] = ContestAICmd_get_user_condition,
-    [0x11] = ContestAICmd_if_user_condition_less_than,
-    [0x12] = ContestAICmd_if_user_condition_more_than,
-    [0x13] = ContestAICmd_if_user_condition_eq,
-    [0x14] = ContestAICmd_if_user_condition_not_eq,
-    [0x15] = ContestAICmd_unk_15,
-    [0x16] = ContestAICmd_unk_1B,
-    [0x17] = ContestAICmd_unk_17,
-    [0x18] = ContestAICmd_unk_18,
-    [0x19] = ContestAICmd_unk_1E,
-    [0x1A] = ContestAICmd_unk_1A,
-    [0x1B] = ContestAICmd_unk_16,
-    [0x1C] = ContestAICmd_unk_1C,
-    [0x1D] = ContestAICmd_unk_1D,
-    [0x1E] = ContestAICmd_unk_19,
-    [0x1F] = ContestAICmd_get_contest_type,
-    [0x20] = ContestAICmd_if_contest_type_eq,
-    [0x21] = ContestAICmd_if_contest_type_not_eq,
-    [0x22] = ContestAICmd_get_move_excitement,
-    [0x23] = ContestAICmd_if_move_excitement_less_than,
-    [0x24] = ContestAICmd_if_move_excitement_greater_than,
-    [0x25] = ContestAICmd_if_move_excitement_eq,
-    [0x26] = ContestAICmd_if_move_excitement_not_eq,
-    [0x27] = ContestAICmd_get_move_effect,
-    [0x28] = ContestAICmd_if_move_effect_eq,
-    [0x29] = ContestAICmd_if_move_effect_not_eq,
-    [0x2A] = ContestAICmd_get_move_effect_type,
-    [0x2B] = ContestAICmd_if_move_effect_type_eq,
-    [0x2C] = ContestAICmd_if_move_effect_type_not_eq,
-    [0x2D] = ContestAICmd_check_most_appealing_move,
-    [0x2E] = ContestAICmd_if_most_appealing_move,
-    [0x2F] = ContestAICmd_unk_2F,
-    [0x30] = ContestAICmd_unk_30,
-    [0x31] = ContestAICmd_unk_31,
-    [0x32] = ContestAICmd_unk_32,
-    [0x33] = ContestAICmd_if_used_combo_starter_more_than,
-    [0x34] = ContestAICmd_if_used_combo_starter_eq,
-    [0x35] = ContestAICmd_unk_35,
-    [0x36] = ContestAICmd_unk_36,
-    [0x37] = ContestAICmd_unk_37,
-    [0x38] = ContestAICmd_unk_33,
-    [0x39] = ContestAICmd_unk_34,
-    [0x3A] = ContestAICmd_unk_3A,
-    [0x3B] = ContestAICmd_get_move_used_count,
-    [0x3C] = ContestAICmd_if_most_used_count_less_than,
-    [0x3D] = ContestAICmd_if_most_used_count_more_than,
-    [0x3E] = ContestAICmd_if_most_used_count_eq,
-    [0x3F] = ContestAICmd_if_most_used_count_not_eq,
-    [0x40] = ContestAICmd_check_combo_starter,
-    [0x41] = ContestAICmd_if_combo_starter,
-    [0x42] = ContestAICmd_if_not_combo_starter,
-    [0x43] = ContestAICmd_check_combo_finisher,
-    [0x44] = ContestAICmd_if_combo_finisher,
-    [0x45] = ContestAICmd_if_not_combo_finisher,
-    [0x46] = ContestAICmd_check_would_finish_combo,
-    [0x47] = ContestAICmd_if_would_finish_combo,
-    [0x48] = ContestAICmd_if_would_not_finish_combo,
-    [0x49] = ContestAICmd_get_condition,
-    [0x4A] = ContestAICmd_if_condition_less_than,
-    [0x4B] = ContestAICmd_if_condition_more_than,
-    [0x4C] = ContestAICmd_if_condition_eq,
-    [0x4D] = ContestAICmd_if_condition_not_eq,
-    [0x4E] = ContestAICmd_get_used_combo_starter,
-    [0x4F] = ContestAICmd_if_used_combo_starter_less_than,
-    [0x50] = ContestAICmd_unk_38,
-    [0x51] = ContestAICmd_unk_39,
-    [0x52] = ContestAICmd_if_used_combo_starter_not_eq,
-    [0x53] = ContestAICmd_check_can_participate,
-    [0x54] = ContestAICmd_if_can_participate,
-    [0x55] = ContestAICmd_if_cannot_participate,
-    [0x56] = ContestAICmd_get_val_812A188,
-    [0x57] = ContestAICmd_unk_57,
-    [0x58] = ContestAICmd_contest_58,
-    [0x59] = ContestAICmd_unk_59,
-    [0x5A] = ContestAICmd_unk_5A,
-    [0x5B] = ContestAICmd_unk_5B,
-    [0x5C] = ContestAICmd_unk_5C,
-    [0x5D] = ContestAICmd_unk_5D,
-    [0x5E] = ContestAICmd_unk_5E,
-    [0x5F] = ContestAICmd_unk_5F,
-    [0x60] = ContestAICmd_unk_60,
-    [0x61] = ContestAICmd_unk_61,
-    [0x62] = ContestAICmd_unk_62,
-    [0x63] = ContestAICmd_unk_63,
-    [0x64] = ContestAICmd_unk_64,
-    [0x65] = ContestAICmd_unk_65,
-    [0x66] = ContestAICmd_unk_66,
-    [0x67] = ContestAICmd_unk_67,
-    [0x68] = ContestAICmd_unk_68,
-    [0x69] = ContestAICmd_unk_69,
-    [0x6A] = ContestAICmd_unk_6A,
-    [0x6B] = ContestAICmd_unk_6B,
-    [0x6C] = ContestAICmd_unk_6C,
-    [0x6D] = ContestAICmd_unk_6D,
-    [0x6E] = ContestAICmd_unk_6E,
-    [0x6F] = ContestAICmd_unk_6F,
-    [0x70] = ContestAICmd_unk_70,
-    [0x71] = ContestAICmd_unk_71,
-    [0x72] = ContestAICmd_unk_72,
-    [0x73] = ContestAICmd_unk_74,
-    [0x74] = ContestAICmd_unk_73,
-    [0x75] = ContestAICmd_unk_75,
-    [0x76] = ContestAICmd_unk_76,
-    [0x77] = ContestAICmd_unk_77,
-    [0x78] = ContestAICmd_unk_78,
-    [0x79] = ContestAICmd_unk_79,
-    [0x7A] = ContestAICmd_unk_7A,
-    [0x7B] = ContestAICmd_unk_7B,
-    [0x7C] = ContestAICmd_unk_7C,
-    [0x7D] = ContestAICmd_if_random,
-    [0x7E] = ContestAICmd_unk_7E,
-    [0x7F] = ContestAICmd_jump,
-    [0x80] = ContestAICmd_call,
-    [0x81] = ContestAICmd_end,
-    [0x82] = ContestAICmd_check_user_has_exciting_move,
-    [0x83] = ContestAICmd_if_user_has_exciting_move,
-    [0x84] = ContestAICmd_if_user_doesnt_have_exciting_move,
-    [0x85] = ContestAICmd_unk_85,
-    [0x86] = ContestAICmd_unk_86,
-    [0x87] = ContestAICmd_if_effect_in_user_moveset,
+#include "contest_effect.h"
+#include "constants/moves.h"
+
+#define AI_ACTION_DONE (1 << 0)
+
+extern const u8 *gAIScriptPtr;
+extern const u8 *gContestAI_ScriptsTable[];
+
+static void ContestAICmd_score(void);
+static void ContestAICmd_get_appeal_num(void);
+static void ContestAICmd_if_appeal_num_less_than(void);
+static void ContestAICmd_if_appeal_num_more_than(void);
+static void ContestAICmd_if_appeal_num_eq(void);
+static void ContestAICmd_if_appeal_num_not_eq(void);
+static void ContestAICmd_get_excitement(void);
+static void ContestAICmd_if_excitement_less_than(void);
+static void ContestAICmd_if_excitement_more_than(void);
+static void ContestAICmd_if_excitement_eq(void);
+static void ContestAICmd_if_excitement_not_eq(void);
+static void ContestAICmd_get_user_order(void);
+static void ContestAICmd_if_user_order_less_than(void);
+static void ContestAICmd_if_user_order_more_than(void);
+static void ContestAICmd_if_user_order_eq(void);
+static void ContestAICmd_if_user_order_not_eq(void);
+static void ContestAICmd_get_user_condition(void);
+static void ContestAICmd_if_user_condition_less_than(void);
+static void ContestAICmd_if_user_condition_more_than(void);
+static void ContestAICmd_if_user_condition_eq(void);
+static void ContestAICmd_if_user_condition_not_eq(void);
+static void ContestAICmd_get_points(void);
+static void ContestAICmd_if_points_less_than(void);
+static void ContestAICmd_if_points_more_than(void);
+static void ContestAICmd_if_points_eq(void);
+static void ContestAICmd_if_points_not_eq(void);
+static void ContestAICmd_get_preliminary_points(void);
+static void ContestAICmd_if_preliminary_points_less_than(void);
+static void ContestAICmd_if_preliminary_points_more_than(void);
+static void ContestAICmd_if_preliminary_points_eq(void);
+static void ContestAICmd_if_preliminary_points_not_eq(void);
+static void ContestAICmd_get_contest_type(void);
+static void ContestAICmd_if_contest_type_eq(void);
+static void ContestAICmd_if_contest_type_not_eq(void);
+static void ContestAICmd_get_move_excitement(void);
+static void ContestAICmd_if_move_excitement_less_than(void);
+static void ContestAICmd_if_move_excitement_more_than(void);
+static void ContestAICmd_if_move_excitement_eq(void);
+static void ContestAICmd_if_move_excitement_not_eq(void);
+static void ContestAICmd_get_move_effect(void);
+static void ContestAICmd_if_move_effect_eq(void);
+static void ContestAICmd_if_move_effect_not_eq(void);
+static void ContestAICmd_get_move_effect_type(void);
+static void ContestAICmd_if_move_effect_type_eq(void);
+static void ContestAICmd_if_move_effect_type_not_eq(void);
+static void ContestAICmd_check_most_appealing_move(void);
+static void ContestAICmd_if_most_appealing_move(void);
+static void ContestAICmd_check_most_jamming_move(void);
+static void ContestAICmd_if_most_jamming_move(void);
+static void ContestAICmd_get_num_move_hearts(void);
+static void ContestAICmd_if_num_move_hearts_less_than(void);
+static void ContestAICmd_if_num_move_hearts_more_than(void);
+static void ContestAICmd_if_num_move_hearts_eq(void);
+static void ContestAICmd_if_num_move_hearts_not_eq(void);
+static void ContestAICmd_get_num_move_jam_hearts(void);
+static void ContestAICmd_if_num_move_jam_hearts_less_than(void);
+static void ContestAICmd_if_num_move_jam_hearts_more_than(void);
+static void ContestAICmd_if_num_move_jam_hearts_eq(void);
+static void ContestAICmd_if_num_move_jam_hearts_not_eq(void);
+static void ContestAICmd_get_move_used_count(void);
+static void ContestAICmd_if_most_used_count_less_than(void);
+static void ContestAICmd_if_most_used_count_more_than(void);
+static void ContestAICmd_if_most_used_count_eq(void);
+static void ContestAICmd_if_most_used_count_not_eq(void);
+static void ContestAICmd_check_combo_starter(void);
+static void ContestAICmd_if_combo_starter(void);
+static void ContestAICmd_if_not_combo_starter(void);
+static void ContestAICmd_check_combo_finisher(void);
+static void ContestAICmd_if_combo_finisher(void);
+static void ContestAICmd_if_not_combo_finisher(void);
+static void ContestAICmd_check_would_finish_combo(void);
+static void ContestAICmd_if_would_finish_combo(void);
+static void ContestAICmd_if_would_not_finish_combo(void);
+static void ContestAICmd_get_condition(void);
+static void ContestAICmd_if_condition_less_than(void);
+static void ContestAICmd_if_condition_more_than(void);
+static void ContestAICmd_if_condition_eq(void);
+static void ContestAICmd_if_condition_not_eq(void);
+static void ContestAICmd_get_used_combo_starter(void);
+static void ContestAICmd_if_used_combo_starter_less_than(void);
+static void ContestAICmd_if_used_combo_starter_more_than(void);
+static void ContestAICmd_if_used_combo_starter_eq(void);
+static void ContestAICmd_if_used_combo_starter_not_eq(void);
+static void ContestAICmd_check_can_participate(void);
+static void ContestAICmd_if_can_participate(void);
+static void ContestAICmd_if_cannot_participate(void);
+static void ContestAICmd_get_completed_combo(void);
+static void ContestAICmd_if_completed_combo(void);
+static void ContestAICmd_if_not_completed_combo(void);
+static void ContestAICmd_get_points_diff(void);
+static void ContestAICmd_if_points_more_than_mon(void);
+static void ContestAICmd_if_points_less_than_mon(void);
+static void ContestAICmd_if_points_eq_mon(void);
+static void ContestAICmd_if_points_not_eq_mon(void);
+static void ContestAICmd_get_preliminary_points_diff(void);
+static void ContestAICmd_if_preliminary_points_more_than_mon(void);
+static void ContestAICmd_if_preliminary_points_less_than_mon(void);
+static void ContestAICmd_if_preliminary_points_eq_mon(void);
+static void ContestAICmd_if_preliminary_points_not_eq_mon(void);
+static void ContestAICmd_get_used_moves_effect(void);
+static void ContestAICmd_if_used_moves_effect_less_than(void);
+static void ContestAICmd_if_used_moves_effect_more_than(void);
+static void ContestAICmd_if_used_moves_effect_eq(void);
+static void ContestAICmd_if_used_moves_effect_not_eq(void);
+static void ContestAICmd_get_used_moves_excitement(void);
+static void ContestAICmd_if_used_moves_excitement_less_than(void);
+static void ContestAICmd_if_used_moves_excitement_more_than(void);
+static void ContestAICmd_if_used_moves_excitement_eq(void);
+static void ContestAICmd_if_used_moves_excitement_not_eq(void);
+static void ContestAICmd_get_used_moves_effect_type(void);
+static void ContestAICmd_if_used_moves_effect_type_eq(void);
+static void ContestAICmd_if_used_moves_effect_type_not_eq(void);
+static void ContestAICmd_save_result(void);
+static void ContestAICmd_setvar(void);
+static void ContestAICmd_add(void);
+static void ContestAICmd_addvar(void);
+static void ContestAICmd_addvar_duplicate(void);
+static void ContestAICmd_if_less_than(void);
+static void ContestAICmd_if_greater_than(void);
+static void ContestAICmd_if_eq(void);
+static void ContestAICmd_if_not_eq(void);
+static void ContestAICmd_if_less_than_var(void);
+static void ContestAICmd_if_greater_than_var(void);
+static void ContestAICmd_if_eq_var(void);
+static void ContestAICmd_if_not_eq_var(void);
+static void ContestAICmd_if_random_less_than(void);
+static void ContestAICmd_if_random_greater_than(void);
+static void ContestAICmd_goto(void);
+static void ContestAICmd_call(void);
+static void ContestAICmd_end(void);
+static void ContestAICmd_check_user_has_exciting_move(void);
+static void ContestAICmd_if_user_has_exciting_move(void);
+static void ContestAICmd_if_user_doesnt_have_exciting_move(void);
+static void ContestAICmd_check_user_has_move(void);
+static void ContestAICmd_if_user_has_move(void);
+static void ContestAICmd_if_user_doesnt_have_move(void);
+
+typedef void (* ContestAICmdFunc)(void);
+
+static const ContestAICmdFunc sContestAICmdTable[] =
+{
+    ContestAICmd_score,                               // 0x00
+    ContestAICmd_get_appeal_num,                      // 0x01
+    ContestAICmd_if_appeal_num_less_than,             // 0x02
+    ContestAICmd_if_appeal_num_more_than,             // 0x03
+    ContestAICmd_if_appeal_num_eq,                    // 0x04
+    ContestAICmd_if_appeal_num_not_eq,                // 0x05
+    ContestAICmd_get_excitement,                      // 0x06
+    ContestAICmd_if_excitement_less_than,             // 0x07
+    ContestAICmd_if_excitement_more_than,             // 0x08
+    ContestAICmd_if_excitement_eq,                    // 0x09
+    ContestAICmd_if_excitement_not_eq,                // 0x0A
+    ContestAICmd_get_user_order,                      // 0x0B
+    ContestAICmd_if_user_order_less_than,             // 0x0C
+    ContestAICmd_if_user_order_more_than,             // 0x0D
+    ContestAICmd_if_user_order_eq,                    // 0x0E
+    ContestAICmd_if_user_order_not_eq,                // 0x0F
+    ContestAICmd_get_user_condition,                  // 0x10
+    ContestAICmd_if_user_condition_less_than,         // 0x11
+    ContestAICmd_if_user_condition_more_than,         // 0x12
+    ContestAICmd_if_user_condition_eq,                // 0x13
+    ContestAICmd_if_user_condition_not_eq,            // 0x14
+    ContestAICmd_get_points,                          // 0x15
+    ContestAICmd_if_points_less_than,                 // 0x16
+    ContestAICmd_if_points_more_than,                 // 0x17
+    ContestAICmd_if_points_eq,                        // 0x18
+    ContestAICmd_if_points_not_eq,                    // 0x19
+    ContestAICmd_get_preliminary_points,              // 0x1A
+    ContestAICmd_if_preliminary_points_less_than,     // 0x1B
+    ContestAICmd_if_preliminary_points_more_than,     // 0x1C
+    ContestAICmd_if_preliminary_points_eq,            // 0x1D
+    ContestAICmd_if_preliminary_points_not_eq,        // 0x1E
+    ContestAICmd_get_contest_type,                    // 0x1F
+    ContestAICmd_if_contest_type_eq,                  // 0x20
+    ContestAICmd_if_contest_type_not_eq,              // 0x21
+    ContestAICmd_get_move_excitement,                 // 0x22
+    ContestAICmd_if_move_excitement_less_than,        // 0x23
+    ContestAICmd_if_move_excitement_more_than,        // 0x24
+    ContestAICmd_if_move_excitement_eq,               // 0x25
+    ContestAICmd_if_move_excitement_not_eq,           // 0x26
+    ContestAICmd_get_move_effect,                     // 0x27
+    ContestAICmd_if_move_effect_eq,                   // 0x28
+    ContestAICmd_if_move_effect_not_eq,               // 0x29
+    ContestAICmd_get_move_effect_type,                // 0x2A
+    ContestAICmd_if_move_effect_type_eq,              // 0x2B
+    ContestAICmd_if_move_effect_type_not_eq,          // 0x2C
+    ContestAICmd_check_most_appealing_move,           // 0x2D
+    ContestAICmd_if_most_appealing_move,              // 0x2E
+    ContestAICmd_check_most_jamming_move,             // 0x2F
+    ContestAICmd_if_most_jamming_move,                // 0x30
+    ContestAICmd_get_num_move_hearts,                 // 0x31
+    ContestAICmd_if_num_move_hearts_less_than,        // 0x32
+    ContestAICmd_if_num_move_hearts_more_than,        // 0x33
+    ContestAICmd_if_num_move_hearts_eq,               // 0x34
+    ContestAICmd_if_num_move_hearts_not_eq,           // 0x35
+    ContestAICmd_get_num_move_jam_hearts,             // 0x36
+    ContestAICmd_if_num_move_jam_hearts_less_than,    // 0x37
+    ContestAICmd_if_num_move_jam_hearts_more_than,    // 0x38
+    ContestAICmd_if_num_move_jam_hearts_eq,           // 0x39
+    ContestAICmd_if_num_move_jam_hearts_not_eq,       // 0x3A
+    ContestAICmd_get_move_used_count,                 // 0x3B
+    ContestAICmd_if_most_used_count_less_than,        // 0x3C
+    ContestAICmd_if_most_used_count_more_than,        // 0x3D
+    ContestAICmd_if_most_used_count_eq,               // 0x3E
+    ContestAICmd_if_most_used_count_not_eq,           // 0x3F
+    ContestAICmd_check_combo_starter,                 // 0x40
+    ContestAICmd_if_combo_starter,                    // 0x41
+    ContestAICmd_if_not_combo_starter,                // 0x42
+    ContestAICmd_check_combo_finisher,                // 0x43
+    ContestAICmd_if_combo_finisher,                   // 0x44
+    ContestAICmd_if_not_combo_finisher,               // 0x45
+    ContestAICmd_check_would_finish_combo,            // 0x46
+    ContestAICmd_if_would_finish_combo,               // 0x47
+    ContestAICmd_if_would_not_finish_combo,           // 0x48
+    ContestAICmd_get_condition,                       // 0x49
+    ContestAICmd_if_condition_less_than,              // 0x4A
+    ContestAICmd_if_condition_more_than,              // 0x4B
+    ContestAICmd_if_condition_eq,                     // 0x4C
+    ContestAICmd_if_condition_not_eq,                 // 0x4D
+    ContestAICmd_get_used_combo_starter,              // 0x4E
+    ContestAICmd_if_used_combo_starter_less_than,     // 0x4F
+    ContestAICmd_if_used_combo_starter_more_than,     // 0x50
+    ContestAICmd_if_used_combo_starter_eq,            // 0x51
+    ContestAICmd_if_used_combo_starter_not_eq,        // 0x52
+    ContestAICmd_check_can_participate,               // 0x53
+    ContestAICmd_if_can_participate,                  // 0x54
+    ContestAICmd_if_cannot_participate,               // 0x55
+    ContestAICmd_get_completed_combo,                 // 0x56
+    ContestAICmd_if_completed_combo,                  // 0x57
+    ContestAICmd_if_not_completed_combo,              // 0x58
+    ContestAICmd_get_points_diff,                     // 0x59
+    ContestAICmd_if_points_more_than_mon,             // 0x5A
+    ContestAICmd_if_points_less_than_mon,             // 0x5B
+    ContestAICmd_if_points_eq_mon,                    // 0x5C
+    ContestAICmd_if_points_not_eq_mon,                // 0x5D
+    ContestAICmd_get_preliminary_points_diff,         // 0x5E
+    ContestAICmd_if_preliminary_points_more_than_mon, // 0x5F
+    ContestAICmd_if_preliminary_points_less_than_mon, // 0x60
+    ContestAICmd_if_preliminary_points_eq_mon,        // 0x61
+    ContestAICmd_if_preliminary_points_not_eq_mon,    // 0x62
+    ContestAICmd_get_used_moves_effect,               // 0x63
+    ContestAICmd_if_used_moves_effect_less_than,      // 0x64
+    ContestAICmd_if_used_moves_effect_more_than,      // 0x65
+    ContestAICmd_if_used_moves_effect_eq,             // 0x66
+    ContestAICmd_if_used_moves_effect_not_eq,         // 0x67
+    ContestAICmd_get_used_moves_excitement,           // 0x68
+    ContestAICmd_if_used_moves_excitement_less_than,  // 0x69
+    ContestAICmd_if_used_moves_excitement_more_than,  // 0x6A
+    ContestAICmd_if_used_moves_excitement_eq,         // 0x6B
+    ContestAICmd_if_used_moves_excitement_not_eq,     // 0x6C
+    ContestAICmd_get_used_moves_effect_type,          // 0x6D
+    ContestAICmd_if_used_moves_effect_type_eq,        // 0x6E
+    ContestAICmd_if_used_moves_effect_type_not_eq,    // 0x6F
+    ContestAICmd_save_result,                         // 0x70
+    ContestAICmd_setvar,                              // 0x71
+    ContestAICmd_add,                                 // 0x72
+    ContestAICmd_addvar,                              // 0x73
+    ContestAICmd_addvar_duplicate,                    // 0x74
+    ContestAICmd_if_less_than,                        // 0x75
+    ContestAICmd_if_greater_than,                     // 0x76
+    ContestAICmd_if_eq,                               // 0x77
+    ContestAICmd_if_not_eq,                           // 0x78
+    ContestAICmd_if_less_than_var,                    // 0x79
+    ContestAICmd_if_greater_than_var,                 // 0x7A
+    ContestAICmd_if_eq_var,                           // 0x7B
+    ContestAICmd_if_not_eq_var,                       // 0x7C
+    ContestAICmd_if_random_less_than,                 // 0x7D
+    ContestAICmd_if_random_greater_than,              // 0x7E
+    ContestAICmd_goto,                                // 0x7F
+    ContestAICmd_call,                                // 0x80
+    ContestAICmd_end,                                 // 0x81
+    ContestAICmd_check_user_has_exciting_move,        // 0x82
+    ContestAICmd_if_user_has_exciting_move,           // 0x83
+    ContestAICmd_if_user_doesnt_have_exciting_move,   // 0x84
+    ContestAICmd_check_user_has_move,                 // 0x85
+    ContestAICmd_if_user_has_move,                    // 0x86
+    ContestAICmd_if_user_doesnt_have_move,            // 0x87
 };
+
+static void ContestAI_DoAIProcessing(void);
+static bool8 GetContestantIdByTurn(u8);
+static void AIStackPushVar(const u8 *);
+static u8 AIStackPop(void);
+
+void ContestAI_ResetAI(u8 contestantAI)
+{
+    int i;
+    memset(&eContestAI, 0, sizeof(struct ContestAIInfo));
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+        eContestAI.moveScores[i] = 100;
+
+    eContestAI.contestantId = contestantAI;
+    eContestAI.stackSize = 0;
+    eContestAI.aiFlags = gContestMons[eContestAI.contestantId].aiFlags;
+}
+
+u8 ContestAI_GetActionToUse(void)
+{
+    while (eContestAI.aiFlags != 0)
+    {
+        if (eContestAI.aiFlags & 1)
+        {
+            eContestAI.aiState = CONTESTAI_SETTING_UP;
+            ContestAI_DoAIProcessing();
+        }
+        eContestAI.aiFlags >>= 1;
+        eContestAI.currentAIFlag++;
+        eContestAI.nextMoveIndex = 0;
+    }
+
+    while (1)
+    {
+        // Randomly choose a move index. If it's the move
+        // with the highest (or tied highest) score, return
+        u8 moveIndex = MOD(Random(), MAX_MON_MOVES);
+        u8 score = eContestAI.moveScores[moveIndex];
+        int i;
+        for (i = 0; i < MAX_MON_MOVES; i++)
+        {
+            if (score < eContestAI.moveScores[i])
+                break;
+        }
+        if (i == MAX_MON_MOVES)
+            return moveIndex;
+    }
+}
+
+static void ContestAI_DoAIProcessing(void)
+{
+    while (eContestAI.aiState != CONTESTAI_FINISHED)
+    {
+        switch(eContestAI.aiState)
+        {
+            case CONTESTAI_DO_NOT_PROCESS:
+                break;
+            case CONTESTAI_SETTING_UP:
+                gAIScriptPtr = gContestAI_ScriptsTable[eContestAI.currentAIFlag];
+
+                if (gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex] == MOVE_NONE)
+                    eContestAI.nextMove = MOVE_NONE; // don't process a move that doesn't exist.
+                else
+                    eContestAI.nextMove = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+                eContestAI.aiState++;
+                break;
+            case CONTESTAI_PROCESSING:
+                if (eContestAI.nextMove != MOVE_NONE)
+                {
+                    sContestAICmdTable[*gAIScriptPtr](); // run the command.
+                }
+                else
+                {
+                    eContestAI.moveScores[eContestAI.nextMoveIndex] = 0; // don't consider a move that doesn't exist.
+                    eContestAI.aiAction |= AI_ACTION_DONE;
+                }
+                if (eContestAI.aiAction & AI_ACTION_DONE)
+                {
+                    eContestAI.nextMoveIndex++;
+                    if (eContestAI.nextMoveIndex < MAX_MON_MOVES)
+                        eContestAI.aiState = 0;
+                    else
+                        // aiState = CONTESTAI_FINISHED
+                        eContestAI.aiState++;
+                    eContestAI.aiAction &= ~AI_ACTION_DONE;
+                }
+                break;
+        }
+    }
+}
+
+static u8 GetContestantIdByTurn(u8 turn)
+{
+    int i;
+
+    for (i = 0; i < CONTESTANT_COUNT; i++)
+        if (eContestAppealResults.turnOrder[i] == turn)
+            break;
+
+    return i;
+}
+
+static void ContestAICmd_score(void)
+{
+    s16 score = eContestAI.moveScores[eContestAI.nextMoveIndex] + (s8)gAIScriptPtr[1];
+
+    if (score > 255)
+        score = 255;
+    else if (score < 0)
+        score = 0;
+
+    eContestAI.moveScores[eContestAI.nextMoveIndex] = score;
+
+    gAIScriptPtr += 2;
+}
+
+static void ContestAICmd_get_appeal_num(void)
+{
+    eContestAI.scriptResult = eContest.appealNumber;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_appeal_num_less_than(void)
+{
+    ContestAICmd_get_appeal_num();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_appeal_num_more_than(void)
+{
+    ContestAICmd_get_appeal_num();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_appeal_num_eq(void)
+{
+    ContestAICmd_get_appeal_num();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_appeal_num_not_eq(void)
+{
+    ContestAICmd_get_appeal_num();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_excitement(void)
+{
+    eContestAI.scriptResult = eContest.applauseLevel;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_excitement_less_than(void)
+{
+    ContestAICmd_get_excitement();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_excitement_more_than(void)
+{
+    ContestAICmd_get_excitement();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_excitement_eq(void)
+{
+    ContestAICmd_get_excitement();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_excitement_not_eq(void)
+{
+    ContestAICmd_get_excitement();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_user_order(void)
+{
+    eContestAI.scriptResult = eContestAppealResults.turnOrder[eContestAI.contestantId];
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_user_order_less_than(void)
+{
+    ContestAICmd_get_user_order();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_user_order_more_than(void)
+{
+    ContestAICmd_get_user_order();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_user_order_eq(void)
+{
+    ContestAICmd_get_user_order();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_user_order_not_eq(void)
+{
+    ContestAICmd_get_user_order();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_user_condition(void)
+{
+    eContestAI.scriptResult = eContestantStatus[eContestAI.contestantId].condition / 10;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_user_condition_less_than(void)
+{
+    ContestAICmd_get_user_condition();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_user_condition_more_than(void)
+{
+    ContestAICmd_get_user_condition();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_user_condition_eq(void)
+{
+    ContestAICmd_get_user_condition();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_user_condition_not_eq(void)
+{
+    ContestAICmd_get_user_condition();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_points(void)
+{
+    eContestAI.scriptResult = eContestantStatus[eContestAI.contestantId].pointTotal;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_points_less_than(void)
+{
+    ContestAICmd_get_points();
+
+    if (eContestAI.scriptResult < (s16)T1_READ_16(gAIScriptPtr + 0))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_if_points_more_than(void)
+{
+    ContestAICmd_get_points();
+
+    if (eContestAI.scriptResult > (s16)T1_READ_16(gAIScriptPtr + 0))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_if_points_eq(void)
+{
+    ContestAICmd_get_points();
+
+    if (eContestAI.scriptResult == (s16)T1_READ_16(gAIScriptPtr + 0))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_if_points_not_eq(void)
+{
+    ContestAICmd_get_points();
+
+    if (eContestAI.scriptResult != (s16)T1_READ_16(gAIScriptPtr + 0))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_get_preliminary_points(void)
+{
+    eContestAI.scriptResult = gContestMonRound1Points[eContestAI.contestantId];
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_preliminary_points_less_than(void)
+{
+    ContestAICmd_get_preliminary_points();
+
+    if (eContestAI.scriptResult < (s16)T1_READ_16(gAIScriptPtr + 0))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_if_preliminary_points_more_than(void)
+{
+    ContestAICmd_get_preliminary_points();
+
+    if (eContestAI.scriptResult > (s16)T1_READ_16(gAIScriptPtr + 0))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_if_preliminary_points_eq(void)
+{
+    ContestAICmd_get_preliminary_points();
+
+    if (eContestAI.scriptResult == (s16)T1_READ_16(gAIScriptPtr + 0))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_if_preliminary_points_not_eq(void)
+{
+    ContestAICmd_get_preliminary_points();
+
+    if (eContestAI.scriptResult != (s16)T1_READ_16(gAIScriptPtr + 0))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_get_contest_type(void)
+{
+    eContestAI.scriptResult = gSpecialVar_ContestCategory;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_contest_type_eq(void)
+{
+    ContestAICmd_get_contest_type();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_contest_type_not_eq(void)
+{
+    ContestAICmd_get_contest_type();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_move_excitement(void)
+{
+    eContestAI.scriptResult = Contest_GetMoveExcitement(gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex]);
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_move_excitement_less_than(void)
+{
+    ContestAICmd_get_move_excitement();
+
+    if (eContestAI.scriptResult < (s8)gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_move_excitement_more_than(void)
+{
+    ContestAICmd_get_move_excitement();
+
+    if (eContestAI.scriptResult > (s8)gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_move_excitement_eq(void)
+{
+    ContestAICmd_get_move_excitement();
+
+    if (eContestAI.scriptResult == (s8)gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_move_excitement_not_eq(void)
+{
+    ContestAICmd_get_move_excitement();
+
+    if (eContestAI.scriptResult != (s8)gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_move_effect(void)
+{
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+
+    eContestAI.scriptResult = gContestMoves[move].effect;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_move_effect_eq(void)
+{
+    ContestAICmd_get_move_effect();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_move_effect_not_eq(void)
+{
+    ContestAICmd_get_move_effect();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_move_effect_type(void)
+{
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+
+    eContestAI.scriptResult = gContestEffects[gContestMoves[move].effect].effectType;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_move_effect_type_eq(void)
+{
+    ContestAICmd_get_move_effect_type();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_move_effect_type_not_eq(void)
+{
+    ContestAICmd_get_move_effect_type();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_check_most_appealing_move(void)
+{
+    int i;
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+    u8 appeal = gContestEffects[gContestMoves[move].effect].appeal;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        u16 newMove = gContestMons[eContestAI.contestantId].moves[i];
+        if (newMove != 0 && appeal < gContestEffects[gContestMoves[newMove].effect].appeal)
+            break;
+    }
+
+    if (i == MAX_MON_MOVES)
+        eContestAI.scriptResult = TRUE;
+    else
+        eContestAI.scriptResult = FALSE;
+
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_most_appealing_move(void)
+{
+    ContestAICmd_check_most_appealing_move();
+
+    if (eContestAI.scriptResult != FALSE)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_check_most_jamming_move(void)
+{
+    int i;
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+    u8 jam = gContestEffects[gContestMoves[move].effect].jam;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        u16 newMove = gContestMons[eContestAI.contestantId].moves[i];
+        if (newMove != MOVE_NONE && jam < gContestEffects[gContestMoves[newMove].effect].jam)
+            break;
+    }
+
+    if (i == MAX_MON_MOVES)
+        eContestAI.scriptResult = TRUE;
+    else
+        eContestAI.scriptResult = FALSE;
+
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_most_jamming_move(void)
+{
+    ContestAICmd_check_most_jamming_move();
+
+    if (eContestAI.scriptResult != FALSE)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_num_move_hearts(void)
+{
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+
+    eContestAI.scriptResult = gContestEffects[gContestMoves[move].effect].appeal / 10;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_num_move_hearts_less_than(void)
+{
+    ContestAICmd_get_num_move_hearts();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_num_move_hearts_more_than(void)
+{
+    ContestAICmd_get_num_move_hearts();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_num_move_hearts_eq(void)
+{
+    ContestAICmd_get_num_move_hearts();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_num_move_hearts_not_eq(void)
+{
+    ContestAICmd_get_num_move_hearts();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_num_move_jam_hearts(void)
+{
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+
+    eContestAI.scriptResult = gContestEffects[gContestMoves[move].effect].jam / 10;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_num_move_jam_hearts_less_than(void)
+{
+    ContestAICmd_get_num_move_jam_hearts();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_num_move_jam_hearts_more_than(void)
+{
+    ContestAICmd_get_num_move_jam_hearts();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_num_move_jam_hearts_eq(void)
+{
+    ContestAICmd_get_num_move_jam_hearts();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_num_move_jam_hearts_not_eq(void)
+{
+    ContestAICmd_get_num_move_jam_hearts();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_move_used_count(void)
+{
+    s16 result;
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+
+    if (move != eContestantStatus[eContestAI.contestantId].prevMove)
+        result = 0; // move is unique and not reused.
+    else
+        result = eContestantStatus[eContestAI.contestantId].moveRepeatCount + 1;
+
+    eContestAI.scriptResult = result;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_most_used_count_less_than(void)
+{
+    ContestAICmd_get_move_used_count();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_most_used_count_more_than(void)
+{
+    ContestAICmd_get_move_used_count();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_most_used_count_eq(void)
+{
+    ContestAICmd_get_move_used_count();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_most_used_count_not_eq(void)
+{
+    ContestAICmd_get_move_used_count();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_check_combo_starter(void)
+{
+    u8 result = 0;
+    int i;
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (gContestMons[eContestAI.contestantId].moves[i])
+        {
+            result = AreMovesContestCombo(move, gContestMons[eContestAI.contestantId].moves[i]);
+            if (result)
+            {
+                result = 1;
+                break;
+            }
+        }
+    }
+
+    if (result)
+        result = 1;
+
+    eContestAI.scriptResult = result;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_combo_starter(void)
+{
+    ContestAICmd_check_combo_starter();
+
+    if (eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_not_combo_starter(void)
+{
+    ContestAICmd_check_combo_starter();
+
+    if (!eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_check_combo_finisher(void)
+{
+    u8 result = 0;
+    int i;
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (gContestMons[eContestAI.contestantId].moves[i])
+        {
+            result = AreMovesContestCombo(gContestMons[eContestAI.contestantId].moves[i], move);
+            if (result)
+            {
+                result = 1;
+                break;
+            }
+        }
+    }
+
+    if (result)
+        result = 1;
+
+    eContestAI.scriptResult = result;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_combo_finisher(void)
+{
+    ContestAICmd_check_combo_finisher();
+
+    if (eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_not_combo_finisher(void)
+{
+    ContestAICmd_check_combo_finisher();
+
+    if (!eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_check_would_finish_combo(void)
+{
+    u8 result = 0;
+    u16 move = gContestMons[eContestAI.contestantId].moves[eContestAI.nextMoveIndex];
+
+    if (eContestantStatus[eContestAI.contestantId].prevMove)
+        result = AreMovesContestCombo(eContestantStatus[eContestAI.contestantId].prevMove, move);
+
+    if (result)
+        result = 1;
+
+    eContestAI.scriptResult = result;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_would_finish_combo(void)
+{
+    ContestAICmd_check_would_finish_combo();
+
+    if (eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_would_not_finish_combo(void)
+{
+    ContestAICmd_check_would_finish_combo();
+
+    if (!eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_get_condition(void)
+{
+    u8 contestant = GetContestantIdByTurn(gAIScriptPtr[1]);
+
+    eContestAI.scriptResult = eContestantStatus[contestant].condition / 10;
+    gAIScriptPtr += 2;
+}
+
+static void ContestAICmd_if_condition_less_than(void)
+{
+    ContestAICmd_get_condition();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_condition_more_than(void)
+{
+    ContestAICmd_get_condition();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_condition_eq(void)
+{
+    ContestAICmd_get_condition();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_condition_not_eq(void)
+{
+    ContestAICmd_get_condition();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_used_combo_starter(void)
+{
+    u16 result = FALSE;
+    u8 contestant = GetContestantIdByTurn(gAIScriptPtr[1]);
+
+    if (IsContestantAllowedToCombo(contestant))
+        result = gContestMoves[eContestantStatus[contestant].prevMove].comboStarterId ? TRUE : FALSE;
+
+    eContestAI.scriptResult = result;
+    gAIScriptPtr += 2;
+}
+
+static void ContestAICmd_if_used_combo_starter_less_than(void)
+{
+    ContestAICmd_get_used_combo_starter();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_combo_starter_more_than(void)
+{
+    ContestAICmd_get_used_combo_starter();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_combo_starter_eq(void)
+{
+    ContestAICmd_get_used_combo_starter();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_combo_starter_not_eq(void)
+{
+    ContestAICmd_get_used_combo_starter();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_check_can_participate(void)
+{
+    if (Contest_IsMonsTurnDisabled(GetContestantIdByTurn(gAIScriptPtr[1])))
+        eContestAI.scriptResult = FALSE;
+    else
+        eContestAI.scriptResult = TRUE;
+
+    gAIScriptPtr += 2;
+}
+
+static void ContestAICmd_if_can_participate(void)
+{
+    ContestAICmd_check_can_participate();
+
+    if (eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_cannot_participate(void)
+{
+    ContestAICmd_check_can_participate();
+
+    if (!eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_get_completed_combo(void)
+{
+    u8 contestant = GetContestantIdByTurn(gAIScriptPtr[1]);
+
+    eContestAI.scriptResult = eContestantStatus[contestant].completedComboFlag;
+    gAIScriptPtr += 2;
+}
+
+static void ContestAICmd_if_completed_combo(void)
+{
+    ContestAICmd_get_completed_combo();
+
+    if (eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_not_completed_combo(void)
+{
+    ContestAICmd_get_completed_combo();
+
+    if (!eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_get_points_diff(void)
+{
+    u8 contestant = GetContestantIdByTurn(gAIScriptPtr[1]);
+
+    eContestAI.scriptResult = eContestantStatus[contestant].pointTotal - eContestantStatus[eContestAI.contestantId].pointTotal;
+    gAIScriptPtr += 2;
+}
+
+static void ContestAICmd_if_points_more_than_mon(void)
+{
+    ContestAICmd_get_points_diff();
+
+    if (eContestAI.scriptResult < 0)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_points_less_than_mon(void)
+{
+    ContestAICmd_get_points_diff();
+
+    if (eContestAI.scriptResult > 0)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_points_eq_mon(void)
+{
+    ContestAICmd_get_points_diff();
+
+    if (eContestAI.scriptResult == 0)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_points_not_eq_mon(void)
+{
+    ContestAICmd_get_points_diff();
+
+    if (eContestAI.scriptResult != 0)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_get_preliminary_points_diff(void)
+{
+    u8 contestant = GetContestantIdByTurn(gAIScriptPtr[1]);
+
+    eContestAI.scriptResult = gContestMonRound1Points[contestant] - gContestMonRound1Points[eContestAI.contestantId];
+    gAIScriptPtr += 2;
+}
+
+static void ContestAICmd_if_preliminary_points_more_than_mon(void)
+{
+    ContestAICmd_get_preliminary_points_diff();
+
+    if (eContestAI.scriptResult < 0)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_preliminary_points_less_than_mon(void)
+{
+    ContestAICmd_get_preliminary_points_diff();
+
+    if (eContestAI.scriptResult > 0)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_preliminary_points_eq_mon(void)
+{
+    ContestAICmd_get_preliminary_points_diff();
+
+    if (eContestAI.scriptResult == 0)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_preliminary_points_not_eq_mon(void)
+{
+    ContestAICmd_get_preliminary_points_diff();
+
+    if (eContestAI.scriptResult != 0)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_get_used_moves_effect(void)
+{
+    u8 contestant = GetContestantIdByTurn(gAIScriptPtr[1]);
+    u8 round = gAIScriptPtr[2];
+    u16 move = eContest.moveHistory[round][contestant];
+
+    eContestAI.scriptResult = gContestMoves[move].effect;
+    gAIScriptPtr += 3;
+}
+
+static void ContestAICmd_if_used_moves_effect_less_than(void)
+{
+    ContestAICmd_get_used_moves_effect();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_moves_effect_more_than(void)
+{
+    ContestAICmd_get_used_moves_effect();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_moves_effect_eq(void)
+{
+    ContestAICmd_get_used_moves_effect();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_moves_effect_not_eq(void)
+{
+    ContestAICmd_get_used_moves_effect();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_used_moves_excitement(void)
+{
+    u8 contestant = GetContestantIdByTurn(gAIScriptPtr[1]);
+    u8 round = gAIScriptPtr[2];
+    s8 result = eContest.excitementHistory[round][contestant];
+
+    eContestAI.scriptResult = result;
+    gAIScriptPtr += 3;
+}
+
+static void ContestAICmd_if_used_moves_excitement_less_than(void)
+{
+    ContestAICmd_get_used_moves_excitement();
+
+    if (eContestAI.scriptResult < gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_moves_excitement_more_than(void)
+{
+    ContestAICmd_get_used_moves_excitement();
+
+    if (eContestAI.scriptResult > gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_moves_excitement_eq(void)
+{
+    ContestAICmd_get_used_moves_excitement();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_moves_excitement_not_eq(void)
+{
+    ContestAICmd_get_used_moves_excitement();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_get_used_moves_effect_type(void)
+{
+    u8 contestant = GetContestantIdByTurn(gAIScriptPtr[1]);
+    u8 round = gAIScriptPtr[2];
+    u16 move = eContest.moveHistory[round][contestant];
+
+    eContestAI.scriptResult = gContestEffects[gContestMoves[move].effect].effectType;
+    gAIScriptPtr += 3;
+}
+
+static void ContestAICmd_if_used_moves_effect_type_eq(void)
+{
+    ContestAICmd_get_used_moves_effect_type();
+
+    if (eContestAI.scriptResult == gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_if_used_moves_effect_type_not_eq(void)
+{
+    ContestAICmd_get_used_moves_effect_type();
+
+    if (eContestAI.scriptResult != gAIScriptPtr[0])
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+    else
+        gAIScriptPtr += 5;
+}
+
+static void ContestAICmd_save_result(void)
+{
+    eContestAI.vars[gAIScriptPtr[1]] = eContestAI.scriptResult;
+    gAIScriptPtr += 2;
+}
+
+static void ContestAICmd_setvar(void)
+{
+    eContestAI.vars[gAIScriptPtr[1]] = T1_READ_16(gAIScriptPtr + 2);
+    gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_add(void)
+{
+    // wtf? shouldn't T1_READ_16 work here? why the signed 8 load by gAIScriptPtr[2]?
+    eContestAI.vars[gAIScriptPtr[1]] += ((s8)gAIScriptPtr[2] | gAIScriptPtr[3] << 8);
+    gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_addvar(void)
+{
+    eContestAI.vars[gAIScriptPtr[1]] += eContestAI.vars[gAIScriptPtr[2]];
+    gAIScriptPtr += 3;
+}
+
+static void ContestAICmd_addvar_duplicate(void)
+{
+    eContestAI.vars[gAIScriptPtr[1]] += eContestAI.vars[gAIScriptPtr[2]];
+    gAIScriptPtr += 3;
+}
+
+static void ContestAICmd_if_less_than(void)
+{
+    if (eContestAI.vars[gAIScriptPtr[1]] < T1_READ_16(gAIScriptPtr + 2))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
+    else
+        gAIScriptPtr += 8;
+}
+
+static void ContestAICmd_if_greater_than(void)
+{
+    if (eContestAI.vars[gAIScriptPtr[1]] > T1_READ_16(gAIScriptPtr + 2))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
+    else
+        gAIScriptPtr += 8;
+}
+
+static void ContestAICmd_if_eq(void)
+{
+    if (eContestAI.vars[gAIScriptPtr[1]] == T1_READ_16(gAIScriptPtr + 2))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
+    else
+        gAIScriptPtr += 8;
+}
+
+static void ContestAICmd_if_not_eq(void)
+{
+    if (eContestAI.vars[gAIScriptPtr[1]] != T1_READ_16(gAIScriptPtr + 2))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 4);
+    else
+        gAIScriptPtr += 8;
+}
+
+static void ContestAICmd_if_less_than_var(void)
+{
+    if (eContestAI.vars[gAIScriptPtr[1]] < (eContestAI.vars[gAIScriptPtr[2]]))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
+    else
+        gAIScriptPtr += 7;
+}
+
+static void ContestAICmd_if_greater_than_var(void)
+{
+    if (eContestAI.vars[gAIScriptPtr[1]] > (eContestAI.vars[gAIScriptPtr[2]]))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
+    else
+        gAIScriptPtr += 7;
+}
+
+static void ContestAICmd_if_eq_var(void)
+{
+    if (eContestAI.vars[gAIScriptPtr[1]] == (eContestAI.vars[gAIScriptPtr[2]]))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
+    else
+        gAIScriptPtr += 7;
+}
+
+static void ContestAICmd_if_not_eq_var(void)
+{
+    if (eContestAI.vars[gAIScriptPtr[1]] != (eContestAI.vars[gAIScriptPtr[2]]))
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 3);
+    else
+        gAIScriptPtr += 7;
+}
+
+// UB: Should just be comparing to gAIScriptPtr[1] in the functions below
+// The values passed via gAIScriptPtr[1] range from 0-255
+// and vars is an s16[3], so this goes way out of bounds
+static void ContestAICmd_if_random_less_than(void)
+{
+#ifndef UBFIX
+    if ((Random() & 0xFF) < eContestAI.vars[gAIScriptPtr[1]])
+#else
+    if ((Random() & 0xFF) < gAIScriptPtr[1])
+#endif
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_if_random_greater_than(void)
+{
+#ifndef UBFIX
+    if (((Random()) & 0xFF) > eContestAI.vars[gAIScriptPtr[1]])
+#else
+    if (((Random()) & 0xFF) > gAIScriptPtr[1])
+#endif
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 2);
+    else
+        gAIScriptPtr += 6;
+}
+
+static void ContestAICmd_goto(void)
+{
+    gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+}
+
+static void ContestAICmd_call(void)
+{
+    AIStackPushVar(gAIScriptPtr + 5);
+    gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 1);
+}
+
+static void ContestAICmd_end(void)
+{
+    if (!AIStackPop())
+        eContestAI.aiAction |= AI_ACTION_DONE;
+}
+
+static void AIStackPushVar(const u8 *ptr)
+{
+    eContestAI.stack[eContestAI.stackSize++] = ptr;
+}
+
+static bool8 AIStackPop(void)
+{
+    if (eContestAI.stackSize != 0)
+    {
+        --eContestAI.stackSize;
+        gAIScriptPtr = eContestAI.stack[eContestAI.stackSize];
+        return TRUE;
+    }
+    else
+    {
+        return FALSE;
+    }
+}
+
+static void ContestAICmd_check_user_has_exciting_move(void)
+{
+    int result = 0;
+    int i;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (gContestMons[eContestAI.contestantId].moves[i])
+        {
+            if (Contest_GetMoveExcitement(gContestMons[eContestAI.contestantId].moves[i]) == 1)
+            {
+                result = 1;
+                break;
+            }
+        }
+    }
+
+    eContestAI.scriptResult = result;
+    gAIScriptPtr += 1;
+}
+
+static void ContestAICmd_if_user_has_exciting_move(void)
+{
+    ContestAICmd_check_user_has_exciting_move();
+
+    if (eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_user_doesnt_have_exciting_move(void)
+{
+    ContestAICmd_check_user_has_exciting_move();
+
+    if (!eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+// BUG: This is checking if the user has a specific move, but when it's used in the AI script
+//      they're checking for an effect. Checking for a specific effect would make more sense,
+//      but given that effects are normally read as a single byte and this reads 2 bytes, it
+//      seems reading a move was intended and the AI script is using it incorrectly.
+//      The fix below aligns the function with how it's used by the script, rather than the apparent
+//      intention of its usage
+
+static void ContestAICmd_check_user_has_move(void)
+{
+    int hasMove = FALSE;
+    int i;
+    u16 targetMove = T1_READ_16(gAIScriptPtr + 1);
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        #ifdef BUGFIX
+        u16 move = gContestMoves[gContestMons[eContestAI.contestantId].moves[i]].effect;
+        #else
+        u16 move = gContestMons[eContestAI.contestantId].moves[i];
+        #endif
+
+        if (move == targetMove)
+        {
+            hasMove = TRUE;
+            break;
+        }
+    }
+
+    eContestAI.scriptResult = hasMove;
+    gAIScriptPtr += 3;
+}
+
+static void ContestAICmd_if_user_has_move(void)
+{
+    ContestAICmd_check_user_has_move();
+
+    if (eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
+
+static void ContestAICmd_if_user_doesnt_have_move(void)
+{
+    ContestAICmd_check_user_has_move();
+
+    if (!eContestAI.scriptResult)
+        gAIScriptPtr = T1_READ_PTR(gAIScriptPtr + 0);
+    else
+        gAIScriptPtr += 4;
+}
