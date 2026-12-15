@@ -1,5 +1,7 @@
+// JP retains the invalid card stat assertion in GetMysteryGiftCardStat.
+#include "config.h"
+#undef NDEBUG
 #include "global.h"
-#include "gba/isagbprint.h"
 #include "malloc.h"
 #include "battle.h"
 #include "battle_tower.h"
@@ -1628,7 +1630,7 @@ u16 GetMysteryGiftCardStat(void)
     case GET_CARD_NUM_TRADES: // Never occurs
         return MysteryGift_GetCardStat(CARD_STAT_NUM_TRADES);
     default:
-        AGBAssert("scr_tool.c", 0xB14, "0", TRUE);
+        AGB_ASSERT_EX(0, "scr_tool.c", 2836);
         return 0;
     }
 }

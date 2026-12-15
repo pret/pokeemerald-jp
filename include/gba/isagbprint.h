@@ -2,6 +2,7 @@
 #define GUARD_GBA_ISAGBPRINT_H
 
 #include "gba/types.h"
+void AGBAssert(const char *pFile, int nLine, const char *pExpression, int nStopProgram);
 
 #ifdef NDEBUG
 #define DebugPrintf(pBuf, ...)
@@ -11,7 +12,6 @@
 #else
 
 void AGBPrintf(const char *pBuf, ...);
-void AGBAssert(const char *pFile, int nLine, const char *pExpression, int nStopProgram);
 void AGBPrintInit(void);
 
 #define DebugPrintf(pBuf, ...) AGBPrintf(pBuf, ## __VA_ARGS__)

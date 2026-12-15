@@ -1,5 +1,7 @@
+// JP retains the assertion for invalid Union Room spawn animations.
+#include "config.h"
+#undef NDEBUG
 #include "global.h"
-#include "gba/isagbprint.h"
 #include "malloc.h"
 #include "battle_pyramid.h"
 #include "berry.h"
@@ -4199,7 +4201,10 @@ bool8 CopyablePlayerMovement_WalkNormal(struct ObjectEvent *objectEvent, struct 
     s16 x, y;
     u8 direction;
 
-    if (ObjectEventIsFarawayIslandMew(objectEvent))
+    if (!ObjectEventIsFarawayIslandMew(objectEvent)) {
+        playerDirection = GetCopyDirection(gInitialMovementTypeFacingDirections[objectEvent->movementType], objectEvent->directionSequenceIndex, playerDirection);
+    }
+    else
     {
         direction = playerDirection;
         playerDirection = GetMewMoveDirection();
@@ -4214,11 +4219,6 @@ bool8 CopyablePlayerMovement_WalkNormal(struct ObjectEvent *objectEvent, struct 
             return TRUE;
         }
     }
-    else
-    {
-        playerDirection = GetCopyDirection(gInitialMovementTypeFacingDirections[objectEvent->movementType], objectEvent->directionSequenceIndex, playerDirection);
-    }
-
 
     ObjectEventMoveDestCoords(objectEvent, playerDirection, &x, &y);
     ObjectEventSetSingleMovement(objectEvent, sprite, GetWalkNormalMovementAction(playerDirection));
@@ -8700,10 +8700,6 @@ static void MoveUnionRoomObjectDown(struct Sprite *sprite)
     }
 }
 
-static const char sEventObjectMovementSourceFile[] ALIGNED(4) = "evobjmv.c";
-
-static const char sVirtualObjectAnimAssertExpression[] ALIGNED(4) = "0";
-
 static void VirtualObject_UpdateAnim(struct Sprite *sprite)
 {
     switch(sprite->sAnimNum)
@@ -8718,7 +8714,7 @@ static void VirtualObject_UpdateAnim(struct Sprite *sprite)
         break;
     default:
         sprite->sAnimNum = 0;
-        AGBAssert(sEventObjectMovementSourceFile, 0x3106, sVirtualObjectAnimAssertExpression, TRUE);
+        AGB_ASSERT_EX(0, "evobjmv.c", 12550);
         break;
     }
 }
