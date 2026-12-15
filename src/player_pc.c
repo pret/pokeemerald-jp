@@ -1,4104 +1,185 @@
 #include "global.h"
-#include "task.h"
-#include "constants/characters.h"
+#include "constants/songs.h"
+#include "bg.h"
+#include "decoration.h"
+#include "event_scripts.h"
+#include "event_object_movement.h"
+#include "field_screen_effect.h"
+#include "field_weather.h"
+#include "international_string_util.h"
+#include "item.h"
+#include "item_icon.h"
+#include "item_menu.h"
 #include "constants/items.h"
 #include "list_menu.h"
+#include "mail.h"
+#include "main.h"
+#include "malloc.h"
 #include "menu.h"
 #include "menu_helpers.h"
+#include "overworld.h"
+#include "palette.h"
+#include "party_menu.h"
 #include "player_pc.h"
+#include "script.h"
+#include "sound.h"
+#include "sprite.h"
+#include "string_util.h"
 #include "strings.h"
-#include "text.h"
+#include "task.h"
 #include "window.h"
+#include "menu_specialized.h"
 
-static EWRAM_DATA const u8 *sTopMenuOptionOrder = NULL;
-static EWRAM_DATA u8 sTopMenuNumOptions = 0;
-EWRAM_DATA struct PlayerPCItemPageStruct gPlayerPCItemPageInfo = {};
-static EWRAM_DATA struct ItemStorageMenu *sItemStorageMenu = NULL;
-
-__attribute__((naked)) void NewGameInitPCItems()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r0, _0816AC58\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x93\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x32\n\t"
-        "	bl ClearItemSlots\n\t"
-        "	ldr r1, _0816AC5C\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816AC50\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816AC50\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r6, r5, #2\n\t"
-        "_0816AC22:\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl AddPCItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816AC50\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816AC50\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816AC22\n\t"
-        "_0816AC50:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AC58: .4byte gSaveBlock1Ptr\n\t"
-        "_0816AC5C: .4byte sNewGamePCItems\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void BedroomPC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0816AC88\n\t"
-        "	ldr r0, _0816AC8C\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _0816AC90\n\t"
-        "	movs r0, #4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _0816AC94\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0816AC98\n\t"
-        "	ldr r2, _0816AC9C\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AC88: .4byte sTopMenuOptionOrder\n\t"
-        "_0816AC8C: .4byte sBedroomPC_OptionOrder\n\t"
-        "_0816AC90: .4byte sTopMenuNumOptions\n\t"
-        "_0816AC94: .4byte TaskDummy + 1\n\t"
-        "_0816AC98: .4byte gText_WhatWouldYouLike\n\t"
-        "_0816AC9C: .4byte InitPlayerPCMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PlayerPC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0816ACC8\n\t"
-        "	ldr r0, _0816ACCC\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _0816ACD0\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, _0816ACD4\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0816ACD8\n\t"
-        "	ldr r2, _0816ACDC\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816ACC8: .4byte sTopMenuOptionOrder\n\t"
-        "_0816ACCC: .4byte sPlayerPC_OptionOrder\n\t"
-        "_0816ACD0: .4byte sTopMenuNumOptions\n\t"
-        "_0816ACD4: .4byte TaskDummy + 1\n\t"
-        "_0816ACD8: .4byte gText_WhatWouldYouLike\n\t"
-        "_0816ACDC: .4byte InitPlayerPCMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitPlayerPCMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816AD04\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	ldr r0, _0816AD08\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bne _0816AD10\n\t"
-        "	ldr r0, _0816AD0C\n\t"
-        "	b _0816AD12\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AD04: .4byte gTasks + 0x8\n\t"
-        "_0816AD08: .4byte sTopMenuNumOptions\n\t"
-        "_0816AD0C: .4byte sWindowTemplates_MainMenus\n\t"
-        "_0816AD10:\n\t"
-        "	ldr r0, _0816AD98\n\t"
-        "_0816AD12:\n\t"
-        "	bl AddWindow\n\t"
-        "	strh r0, [r7, #8]\n\t"
-        "	ldrb r0, [r7, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrb r1, [r7, #8]\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r6, #0x10\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	ldr r5, _0816AD9C\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _0816ADA0\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r0, _0816ADA4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTexts\n\t"
-        "	ldrb r0, [r7, #8]\n\t"
-        "	str r6, [sp]\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r1, _0816ADA8\n\t"
-        "	mov r2, r8\n\t"
-        "	lsls r0, r2, #2\n\t"
-        "	add r0, r8\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816ADAC\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AD98: .4byte sWindowTemplates_MainMenus + 8\n\t"
-        "_0816AD9C: .4byte sTopMenuNumOptions\n\t"
-        "_0816ADA0: .4byte sPlayerPCMenuActions\n\t"
-        "_0816ADA4: .4byte sTopMenuOptionOrder\n\t"
-        "_0816ADA8: .4byte gTasks\n\t"
-        "_0816ADAC: .4byte PlayerPCProcessMenuInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PlayerPCProcessMenuInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816ADD0\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r0, _0816ADD4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _0816ADD8\n\t"
-        "	bl Menu_ProcessInput\n\t"
-        "	b _0816ADDC\n\t"
-        "	.align 2, 0\n\t"
-        "_0816ADD0: .4byte gTasks + 0x8\n\t"
-        "_0816ADD4: .4byte sTopMenuNumOptions\n\t"
-        "_0816ADD8:\n\t"
-        "	bl Menu_ProcessInputNoWrap\n\t"
-        "_0816ADDC:\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r5, r0, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r5, r0\n\t"
-        "	beq _0816AE64\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r5, r0\n\t"
-        "	bne _0816AE2C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r1, _0816AE24\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816AE28\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _0816AE64\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AE24: .4byte gTasks\n\t"
-        "_0816AE28: .4byte PlayerPC_TurnOff + 1\n\t"
-        "_0816AE2C:\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r0, _0816AE6C\n\t"
-        "	lsls r1, r6, #2\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _0816AE70\n\t"
-        "	ldr r0, _0816AE74\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [r1]\n\t"
-        "_0816AE64:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AE6C: .4byte gTasks\n\t"
-        "_0816AE70: .4byte sPlayerPCMenuActions\n\t"
-        "_0816AE74: .4byte sTopMenuOptionOrder\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ReshowPlayerPC(u8 var)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0816AE8C\n\t"
-        "	ldr r2, _0816AE90\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AE8C: .4byte gText_WhatWouldYouLike\n\t"
-        "_0816AE90: .4byte InitPlayerPCMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PlayerPC_ItemStorage(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl InitItemStorageMenu\n\t"
-        "	ldr r1, _0816AEB8\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816AEBC\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AEB8: .4byte gTasks\n\t"
-        "_0816AEBC: .4byte ItemStorageMenuProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PlayerPC_Mailbox(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	adds r6, r4, #0\n\t"
-        "	bl GetMailboxMailCount\n\t"
-        "	ldr r5, _0816AEE4\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r0, [r5, #5]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816AEF0\n\t"
-        "	ldr r1, _0816AEE8\n\t"
-        "	ldr r2, _0816AEEC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _0816AF42\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AEE4: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816AEE8: .4byte gText_NoMailHere\n\t"
-        "_0816AEEC: .4byte ReshowPlayerPC + 1\n\t"
-        "_0816AEF0:\n\t"
-        "	strh r1, [r5]\n\t"
-        "	strh r1, [r5, #2]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r5, #9]\n\t"
-        "	bl Mailbox_UpdateMailList\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ItemStorage_SetItemAndMailCount\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	bl MailboxMenu_Alloc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816AF38\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Mailbox_DrawMailboxMenu\n\t"
-        "	ldr r0, _0816AF30\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0816AF34\n\t"
-        "	str r0, [r1]\n\t"
-        "	b _0816AF42\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AF30: .4byte gTasks\n\t"
-        "_0816AF34: .4byte Mailbox_ProcessInput + 1\n\t"
-        "_0816AF38:\n\t"
-        "	ldr r1, _0816AF48\n\t"
-        "	ldr r2, _0816AF4C\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_0816AF42:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AF48: .4byte gText_NoMailHere\n\t"
-        "_0816AF4C: .4byte ReshowPlayerPC + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PlayerPC_Decoration(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl DoPlayerRoomDecorationMenu\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void PlayerPC_TurnOff(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0816AF80\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bne _0816AF98\n\t"
-        "	ldr r0, _0816AF84\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldrb r0, [r0, #8]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816AF8C\n\t"
-        "	ldr r0, _0816AF88\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	b _0816AF9C\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AF80: .4byte sTopMenuNumOptions\n\t"
-        "_0816AF84: .4byte gSaveBlock2Ptr\n\t"
-        "_0816AF88: .4byte LittlerootTown_BrendansHouse_2F_EventScript_TurnOffPlayerPC\n\t"
-        "_0816AF8C:\n\t"
-        "	ldr r0, _0816AF94\n\t"
-        "	bl ScriptContext_SetupScript\n\t"
-        "	b _0816AF9C\n\t"
-        "	.align 2, 0\n\t"
-        "_0816AF94: .4byte LittlerootTown_MaysHouse_2F_EventScript_TurnOffPlayerPC\n\t"
-        "_0816AF98:\n\t"
-        "	bl ScriptContext_Enable\n\t"
-        "_0816AF9C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void InitItemStorageMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0816B030\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, _0816B034\n\t"
-        "	bl AddWindow\n\t"
-        "	strh r0, [r4, #8]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0\n\t"
-        "	bl SetStandardWindowBorderStyle\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	mov r8, r1\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r6, #4\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	ldr r1, _0816B038\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTextsAtPos\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	mov r1, r8\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r0, _0816B03C\n\t"
-        "	lsls r5, r5, #2\n\t"
-        "	adds r5, r5, r0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	bl ItemStorageMenuPrint\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B030: .4byte gTasks + 0x8\n\t"
-        "_0816B034: .4byte sWindowTemplates_MainMenus + 0x10\n\t"
-        "_0816B038: .4byte sItemStorage_MenuActions\n\t"
-        "_0816B03C: .4byte sItemStorage_OptionDescriptions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorageMenuPrint(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawDialogueFrame\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorageMenuProcessInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	bl Menu_GetCursorPos\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	bl Menu_ProcessInput\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl Menu_GetCursorPos\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	asrs r4, r4, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0816B0BC\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0816B0D8\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0816B0B8\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "	b _0816B0E4\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B0B8: .4byte sItemStorage_MenuActions\n\t"
-        "_0816B0BC:\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	asrs r2, r0, #0x18\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0816B0E4\n\t"
-        "	ldr r0, _0816B0D4\n\t"
-        "	lsls r1, r2, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	bl ItemStorageMenuPrint\n\t"
-        "	b _0816B0E4\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B0D4: .4byte sItemStorage_OptionDescriptions\n\t"
-        "_0816B0D8:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ItemStorage_Exit\n\t"
-        "_0816B0E4:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_Deposit(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _0816B10C\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _0816B110\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B10C: .4byte gTasks\n\t"
-        "_0816B110: .4byte Task_ItemStorage_Deposit + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Task_ItemStorage_Deposit(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0816B13C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816B134\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	bl sub_081AA98C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0816B134:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B13C: .4byte gPaletteFade\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816B140(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0816B154\n\t"
-        "	ldr r1, _0816B158\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0816B15C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B154: .4byte gFieldCallback\n\t"
-        "_0816B158: .4byte Mailbox_DoRedrawMailboxMenuAfterReturn + 1\n\t"
-        "_0816B15C: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_DoRedrawMailboxMenuAfterReturn(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadMessageBoxAndBorderGfx\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl DrawDialogueFrame\n\t"
-        "	ldr r0, _0816B188\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	bl InitItemStorageMenu\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B188: .4byte ItemStorage_HandleReturnToProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_HandleReturnToProcessInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl IsWeatherNotFadingIn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816B1AC\n\t"
-        "	ldr r0, _0816B1B4\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0816B1B8\n\t"
-        "	str r0, [r1]\n\t"
-        "_0816B1AC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B1B4: .4byte gTasks\n\t"
-        "_0816B1B8: .4byte ItemStorageMenuProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_Withdraw(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0816B1E4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	bl CountUsedPCItemSlots\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816B1E8\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ItemStorage_WithdrawToss_Helper\n\t"
-        "	b _0816B1F8\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B1E4: .4byte gTasks + 0x8\n\t"
-        "_0816B1E8:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_0816B300\n\t"
-        "	ldr r1, _0816B200\n\t"
-        "	ldr r2, _0816B204\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_0816B1F8:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B200: .4byte gText_NoItems\n\t"
-        "_0816B204: .4byte PlayerPC_ItemStorage + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_Toss(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0816B230\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	bl CountUsedPCItemSlots\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816B234\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ItemStorage_WithdrawToss_Helper\n\t"
-        "	b _0816B244\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B230: .4byte gTasks + 0x8\n\t"
-        "_0816B234:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl sub_0816B300\n\t"
-        "	ldr r1, _0816B24C\n\t"
-        "	ldr r2, _0816B250\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "_0816B244:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B24C: .4byte gText_NoItems\n\t"
-        "_0816B250: .4byte PlayerPC_ItemStorage + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_WithdrawToss_Helper(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r5, r4, #2\n\t"
-        "	adds r5, r5, r4\n\t"
-        "	lsls r5, r5, #3\n\t"
-        "	ldr r6, _0816B2B8\n\t"
-        "	adds r0, r5, r6\n\t"
-        "	strh r1, [r0, #6]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0816B300\n\t"
-        "	ldr r1, _0816B2BC\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r1]\n\t"
-        "	strh r0, [r1, #2]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r1, #9]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ItemStorage_SetItemAndMailCount\n\t"
-        "	bl sub_0816BA54\n\t"
-        "	bl FreeAndReserveObjectSpritePalettes\n\t"
-        "	bl LoadListMenuSwapLineGfx\n\t"
-        "	ldr r0, _0816B2C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xcd\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #7\n\t"
-        "	bl CreateSwapLineSprites\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	subs r6, #8\n\t"
-        "	adds r5, r5, r6\n\t"
-        "	ldr r0, _0816B2C4\n\t"
-        "	str r0, [r5]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B2B8: .4byte gTasks + 0x8\n\t"
-        "_0816B2BC: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816B2C0: .4byte sItemStorageMenu\n\t"
-        "_0816B2C4: .4byte ItemStorage_ProcessWithdrawTossInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_Exit(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0816B300\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ReshowPlayerPC\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_SetItemAndMailCount(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r1, _0816B2F4\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _0816B2F8\n\t"
-        "	movs r0, #8\n\t"
-        "	b _0816B2FA\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B2F4: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816B2F8:\n\t"
-        "	adds r0, #1\n\t"
-        "_0816B2FA:\n\t"
-        "	strb r0, [r1, #4]\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816B300(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0816B330\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	ldrb r0, [r4, #8]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B330: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void GetMailboxMailCount(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r1, #6\n\t"
-        "	ldr r0, _0816B36C\n\t"
-        "	ldr r3, [r0]\n\t"
-        "	movs r4, #0xb0\n\t"
-        "	lsls r4, r4, #6\n\t"
-        "_0816B342:\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816B358\n\t"
-        "	adds r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "_0816B358:\n\t"
-        "	adds r0, r1, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0xf\n\t"
-        "	bls _0816B342\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B36C: .4byte gSaveBlock1Ptr\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_UpdateMailList(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x24\n\t"
-        "	movs r2, #6\n\t"
-        "_0816B37E:\n\t"
-        "	adds r1, r2, #1\n\t"
-        "	lsls r0, r1, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	bhi _0816B3F8\n\t"
-        "	ldr r0, _0816B414\n\t"
-        "	mov sl, r0\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	mov ip, r0\n\t"
-        "	ldr r6, _0816B418\n\t"
-        "_0816B398:\n\t"
-        "	mov r1, sl\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	mov sb, r1\n\t"
-        "	mov r2, sb\n\t"
-        "	add r2, ip\n\t"
-        "	movs r3, #0xb0\n\t"
-        "	lsls r3, r3, #6\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816B3EE\n\t"
-        "	adds r2, r2, r6\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	ldm r0!, {r3, r5, r7}\n\t"
-        "	stm r1!, {r3, r5, r7}\n\t"
-        "	ldm r0!, {r3, r5, r7}\n\t"
-        "	stm r1!, {r3, r5, r7}\n\t"
-        "	ldm r0!, {r3, r5, r7}\n\t"
-        "	stm r1!, {r3, r5, r7}\n\t"
-        "	lsls r3, r4, #3\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	mov r5, sb\n\t"
-        "	adds r0, r5, r3\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldm r0!, {r1, r5, r7}\n\t"
-        "	stm r2!, {r1, r5, r7}\n\t"
-        "	ldm r0!, {r1, r5, r7}\n\t"
-        "	stm r2!, {r1, r5, r7}\n\t"
-        "	ldm r0!, {r1, r5, r7}\n\t"
-        "	stm r2!, {r1, r5, r7}\n\t"
-        "	mov r7, sl\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	mov r0, sp\n\t"
-        "	ldm r0!, {r2, r3, r5}\n\t"
-        "	stm r1!, {r2, r3, r5}\n\t"
-        "	ldm r0!, {r2, r3, r7}\n\t"
-        "	stm r1!, {r2, r3, r7}\n\t"
-        "	ldm r0!, {r2, r5, r7}\n\t"
-        "	stm r1!, {r2, r5, r7}\n\t"
-        "_0816B3EE:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #0xf\n\t"
-        "	bls _0816B398\n\t"
-        "_0816B3F8:\n\t"
-        "	mov r3, r8\n\t"
-        "	lsls r0, r3, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0xe\n\t"
-        "	bls _0816B37E\n\t"
-        "	add sp, #0x24\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B414: .4byte gSaveBlock1Ptr\n\t"
-        "_0816B418: .4byte 0x00002BE0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_DrawMailboxMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r0, #0\n\t"
-        "	bl MailboxMenu_AddWindow\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	bl MailboxMenu_AddWindow\n\t"
-        "	ldr r2, _0816B47C\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r4, _0816B480\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MailboxMenu_CreateList\n\t"
-        "	ldr r2, _0816B484\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r1, #0x12]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl MailboxMenu_AddScrollArrows\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B47C: .4byte gText_Mailbox\n\t"
-        "_0816B480: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816B484: .4byte gTasks\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_ProcessInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, _0816B4DC\n\t"
-        "	mov sl, r0\n\t"
-        "	mov r4, sb\n\t"
-        "	add r4, sl\n\t"
-        "	ldr r0, _0816B4E0\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816B532\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	ldr r7, _0816B4E4\n\t"
-        "	subs r1, r7, #2\n\t"
-        "	mov r8, r1\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _0816B4E8\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bne _0816B4FE\n\t"
-        "	b _0816B532\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B4DC: .4byte gTasks + 0x8\n\t"
-        "_0816B4E0: .4byte gPaletteFade\n\t"
-        "_0816B4E4: .4byte gPlayerPCItemPageInfo + 2\n\t"
-        "_0816B4E8:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Mailbox_ReturnToPlayerPC\n\t"
-        "	b _0816B532\n\t"
-        "_0816B4FE:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	bl MailboxMenu_RemoveWindow\n\t"
-        "	movs r0, #1\n\t"
-        "	bl MailboxMenu_RemoveWindow\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	adds r1, r7, #0\n\t"
-        "	mov r2, r8\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	mov r1, r8\n\t"
-        "	ldrb r0, [r1, #9]\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	mov r0, sl\n\t"
-        "	subs r0, #8\n\t"
-        "	add r0, sb\n\t"
-        "	ldr r1, _0816B540\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816B532:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B540: .4byte Mailbox_PrintWhatToDoWithPlayerMailText + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_PrintWhatToDoWithPlayerMailText(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0816B588\n\t"
-        "	ldr r3, _0816B58C\n\t"
-        "	ldr r1, _0816B590\n\t"
-        "	ldrh r2, [r1]\n\t"
-        "	adds r2, #6\n\t"
-        "	ldrh r1, [r1, #2]\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	lsls r1, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _0816B594\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r5, _0816B598\n\t"
-        "	ldr r1, _0816B59C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	ldr r2, _0816B5A0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B588: .4byte gStringVar1\n\t"
-        "_0816B58C: .4byte gSaveBlock1Ptr\n\t"
-        "_0816B590: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816B594: .4byte 0x00002BF2\n\t"
-        "_0816B598: .4byte gStringVar4\n\t"
-        "_0816B59C: .4byte gText_WhatToDoWithVar1sMail\n\t"
-        "_0816B5A0: .4byte Mailbox_PrintMailOptions + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_ReturnToPlayerPC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0816B5E4\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl MailboxMenu_RemoveWindow\n\t"
-        "	movs r0, #1\n\t"
-        "	bl MailboxMenu_RemoveWindow\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	bl MailboxMenu_Free\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ReshowPlayerPC\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B5E4: .4byte gTasks + 0x8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_PrintMailOptions(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	bl MailboxMenu_AddWindow\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetFontAttribute\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	movs r0, #0x10\n\t"
-        "	mov r8, r0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r6, #4\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	ldr r0, _0816B660\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #2\n\t"
-        "	bl PrintMenuActionTextsAtPos\n\t"
-        "	mov r0, r8\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl InitMenuNormal\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r1, _0816B664\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816B668\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B660: .4byte gMailboxMailOptions\n\t"
-        "_0816B664: .4byte gTasks\n\t"
-        "_0816B668: .4byte Mailbox_MailOptionsProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_MailOptionsProcessInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	bl ProcessMenuInput_other\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r4, r0, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0816B6AE\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	bne _0816B698\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Mailbox_Cancel\n\t"
-        "	b _0816B6AE\n\t"
-        "_0816B698:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0816B6B4\n\t"
-        "	lsls r1, r4, #3\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl _call_via_r1\n\t"
-        "_0816B6AE:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B6B4: .4byte gMailboxMailOptions\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_DoMailRead(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	ldr r1, _0816B6DC\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816B6E0\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B6DC: .4byte gTasks\n\t"
-        "_0816B6E0: .4byte Mailbox_FadeAndReadMail + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_FadeAndReadMail(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0816B72C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816B726\n\t"
-        "	bl MailboxMenu_Free\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	ldr r2, _0816B730\n\t"
-        "	ldr r1, _0816B734\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	adds r0, #6\n\t"
-        "	ldrh r1, [r1, #2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r1, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r0, _0816B738\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816B73C\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ReadMail\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0816B726:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B72C: .4byte gPaletteFade\n\t"
-        "_0816B730: .4byte gSaveBlock1Ptr\n\t"
-        "_0816B734: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816B738: .4byte 0x00002BE0\n\t"
-        "_0816B73C: .4byte Mailbox_ReturnToFieldFromReadMail + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_ReturnToFieldFromReadMail(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0816B754\n\t"
-        "	ldr r1, _0816B758\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0816B75C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B754: .4byte gFieldCallback\n\t"
-        "_0816B758: .4byte pal_fill_for_maplights_or_black + 1\n\t"
-        "_0816B75C: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void pal_fill_for_maplights_or_black(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl LoadMessageBoxAndBorderGfx\n\t"
-        "	ldr r0, _0816B78C\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0816B790\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	bl MailboxMenu_Alloc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816B794\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Mailbox_DrawMailboxMenu\n\t"
-        "	b _0816B79A\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B78C: .4byte Mailbox_HandleReturnToProcessInput + 1\n\t"
-        "_0816B790: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816B794:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0816B79A:\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_HandleReturnToProcessInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl IsWeatherNotFadingIn\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816B7C4\n\t"
-        "	ldr r0, _0816B7CC\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0816B7D0\n\t"
-        "	str r0, [r1]\n\t"
-        "_0816B7C4:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B7CC: .4byte gTasks\n\t"
-        "_0816B7D0: .4byte Mailbox_ProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_MoveToBag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0816B7E8\n\t"
-        "	ldr r2, _0816B7EC\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B7E8: .4byte gText_MessageWillBeLost\n\t"
-        "_0816B7EC: .4byte Mailbox_DrawYesNoBeforeMove + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_DrawYesNoBeforeMove(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl DisplayYesNoMenuDefaultYes\n\t"
-        "	ldr r1, _0816B810\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816B814\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B810: .4byte gTasks\n\t"
-        "_0816B814: .4byte Mailbox_MoveToBagYesNoPrompt + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_MoveToBagYesNoPrompt(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl Menu_ProcessInputNoWrapClearOnChoose\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _0816B844\n\t"
-        "	cmp r0, r1\n\t"
-        "	ble _0816B850\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816B83C\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _0816B84A\n\t"
-        "	b _0816B850\n\t"
-        "_0816B83C:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Mailbox_DoMailMoveToBag\n\t"
-        "	b _0816B850\n\t"
-        "_0816B844:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_0816B84A:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Mailbox_CancelMoveToBag\n\t"
-        "_0816B850:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_DoMailMoveToBag(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r2, _0816B894\n\t"
-        "	ldr r4, _0816B898\n\t"
-        "	ldrh r1, [r4]\n\t"
-        "	adds r1, #6\n\t"
-        "	ldrh r0, [r4, #2]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r0, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0816B89C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	adds r5, r1, r0\n\t"
-        "	ldrh r0, [r5, #0x20]\n\t"
-        "	movs r1, #1\n\t"
-        "	bl AddBagItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816B8A8\n\t"
-        "	ldr r1, _0816B8A0\n\t"
-        "	ldr r2, _0816B8A4\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	b _0816B8DC\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B894: .4byte gSaveBlock1Ptr\n\t"
-        "_0816B898: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816B89C: .4byte 0x00002BE0\n\t"
-        "_0816B8A0: .4byte gText_BagIsFull\n\t"
-        "_0816B8A4: .4byte Mailbox_Cancel + 1\n\t"
-        "_0816B8A8:\n\t"
-        "	ldr r1, _0816B8E4\n\t"
-        "	ldr r2, _0816B8E8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ClearMail\n\t"
-        "	bl Mailbox_UpdateMailList\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r4, #5]\n\t"
-        "	ldrb r1, [r4, #5]\n\t"
-        "	ldrb r0, [r4, #4]\n\t"
-        "	ldrh r2, [r4, #2]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _0816B8D6\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0816B8D6\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strh r0, [r4, #2]\n\t"
-        "_0816B8D6:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ItemStorage_SetItemAndMailCount\n\t"
-        "_0816B8DC:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B8E4: .4byte gText_MailToBagMessageErased\n\t"
-        "_0816B8E8: .4byte Mailbox_Cancel + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-void Mailbox_CancelMoveToBag(u8 taskId)
-{
-    Mailbox_Cancel(taskId);
-}
-
-
-__attribute__((naked)) void Mailbox_Give(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816B914\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Mailbox_NoPokemonForMail\n\t"
-        "	b _0816B92A\n\t"
-        "_0816B914:\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FadeScreen\n\t"
-        "	ldr r0, _0816B930\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0816B934\n\t"
-        "	str r0, [r1]\n\t"
-        "_0816B92A:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B930: .4byte gTasks\n\t"
-        "_0816B934: .4byte Mailbox_DoGiveMailPokeMenu + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_DoGiveMailPokeMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0816B964\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816B95C\n\t"
-        "	bl MailboxMenu_Free\n\t"
-        "	bl CleanupOverworldWindowsAndTilemaps\n\t"
-        "	bl ChooseMonToGiveMailFromMailbox\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0816B95C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B964: .4byte gPaletteFade\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_ReturnToMailListAfterDeposit()
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0816B97C\n\t"
-        "	ldr r1, _0816B980\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r0, _0816B984\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B97C: .4byte gFieldCallback\n\t"
-        "_0816B980: .4byte Mailbox_UpdateMailListAfterDeposit + 1\n\t"
-        "_0816B984: .4byte CB2_ReturnToField + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_UpdateMailListAfterDeposit(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r0, _0816B9E0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl CreateTask\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r5, _0816B9E4\n\t"
-        "	ldrb r4, [r5, #5]\n\t"
-        "	bl GetMailboxMailCount\n\t"
-        "	strb r0, [r5, #5]\n\t"
-        "	bl Mailbox_UpdateMailList\n\t"
-        "	ldrb r0, [r5, #5]\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0816B9BE\n\t"
-        "	ldrb r1, [r5, #5]\n\t"
-        "	ldrb r0, [r5, #4]\n\t"
-        "	ldrh r2, [r5, #2]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _0816B9BE\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _0816B9BE\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	strh r0, [r5, #2]\n\t"
-        "_0816B9BE:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ItemStorage_SetItemAndMailCount\n\t"
-        "	bl LoadMessageBoxAndBorderGfx\n\t"
-        "	ldr r0, _0816B9E4\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	bl MailboxMenu_Alloc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816B9E8\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl Mailbox_DrawMailboxMenu\n\t"
-        "	b _0816B9EE\n\t"
-        "	.align 2, 0\n\t"
-        "_0816B9E0: .4byte Mailbox_HandleReturnToProcessInput + 1\n\t"
-        "_0816B9E4: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816B9E8:\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl DestroyTask\n\t"
-        "_0816B9EE:\n\t"
-        "	bl FadeInFromBlack\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_NoPokemonForMail(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0816BA0C\n\t"
-        "	ldr r2, _0816BA10\n\t"
-        "	bl DisplayItemMessageOnField\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BA0C: .4byte gText_NoPokemon\n\t"
-        "_0816BA10: .4byte Mailbox_Cancel + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void Mailbox_Cancel(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	bl MailboxMenu_RemoveWindow\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearDialogWindowAndFrame\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Mailbox_DrawMailboxMenu\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r1, _0816BA4C\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816BA50\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BA4C: .4byte gTasks\n\t"
-        "_0816BA50: .4byte Mailbox_ProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BA54(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0816BA8C\n\t"
-        "	movs r0, #0xce\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	movs r1, #0xcc\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #6\n\t"
-        "	bl memset\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0816BA90\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0816BA94\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #1\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BA8C: .4byte sItemStorageMenu\n\t"
-        "_0816BA90: .4byte 0x00000666\n\t"
-        "_0816BA94: .4byte 0x00000667\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BA98(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "_0816BA9C:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_0816BB04\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _0816BA9C\n\t"
-        "	ldr r0, _0816BAB8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl Free\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BAB8: .4byte sItemStorageMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BABC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _0816BAFC\n\t"
-        "	movs r3, #0xcc\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0816BAF4\n\t"
-        "	lsls r0, r2, #3\n\t"
-        "	ldr r1, _0816BB00\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl AddWindow\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	movs r2, #0x85\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl DrawStdFrameWithCustomTileAndPalette\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "_0816BAF4:\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BAFC: .4byte sItemStorageMenu\n\t"
-        "_0816BB00: .4byte sWindowTemplates_ItemStorage\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BB04(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r1, _0816BB40\n\t"
-        "	movs r2, #0xcc\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r4, r1, r0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0816BB38\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ClearStdWindowAndFrameToTransparent\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl RemoveWindow\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4]\n\t"
-        "_0816BB38:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BB40: .4byte sItemStorageMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_RefreshListMenu(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r6, #0\n\t"
-        "	ldr r0, _0816BBF0\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bge _0816BB98\n\t"
-        "	ldr r5, _0816BBF4\n\t"
-        "_0816BB54:\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	movs r0, #0xcc\n\t"
-        "	lsls r0, r0, #1\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _0816BBF8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r2, r6, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	movs r2, #0x93\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl CopyItemName_PlayerPC\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	str r4, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r6, [r0]\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _0816BBF0\n\t"
-        "	ldrb r0, [r0, #5]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	blt _0816BB54\n\t"
-        "_0816BB98:\n\t"
-        "	ldr r5, _0816BBF4\n\t"
-        "	lsls r4, r6, #1\n\t"
-        "	adds r4, r4, r6\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	movs r3, #0xcc\n\t"
-        "	lsls r3, r3, #1\n\t"
-        "	adds r4, r4, r3\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _0816BBFC\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r2, r6, #3\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	adds r4, r0, r4\n\t"
-        "	str r4, [r1]\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #2\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldr r4, _0816BC00\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	ldr r0, _0816BC04\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	ldm r0!, {r2, r3, r6}\n\t"
-        "	stm r1!, {r2, r3, r6}\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_0816BABC\n\t"
-        "	strb r0, [r4, #0x10]\n\t"
-        "	ldr r1, _0816BBF0\n\t"
-        "	ldrb r0, [r1, #5]\n\t"
-        "	strh r0, [r4, #0xc]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldrb r0, [r1, #4]\n\t"
-        "	strh r0, [r4, #0xe]\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BBF0: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816BBF4: .4byte sItemStorageMenu\n\t"
-        "_0816BBF8: .4byte gSaveBlock1Ptr\n\t"
-        "_0816BBFC: .4byte gText_Cancel2\n\t"
-        "_0816BC00: .4byte gMultiuseListMenuTemplate\n\t"
-        "_0816BC04: .4byte sListMenuTemplate_ItemStorage\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void CopyItemName_PlayerPC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl CopyItemName\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_MoveCursor(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _0816BC2E\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "_0816BC2E:\n\t"
-        "	ldr r0, _0816BC60\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816BC64\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0816BC78\n\t"
-        "	bl sub_0816BEFC\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0816BC6C\n\t"
-        "	ldr r0, _0816BC68\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x93\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl sub_0816BE94\n\t"
-        "	b _0816BC72\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BC60: .4byte sItemStorageMenu\n\t"
-        "_0816BC64: .4byte 0x00000666\n\t"
-        "_0816BC68: .4byte gSaveBlock1Ptr\n\t"
-        "_0816BC6C:\n\t"
-        "	ldr r0, _0816BC80\n\t"
-        "	bl sub_0816BE94\n\t"
-        "_0816BC72:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl sub_0816BD24\n\t"
-        "_0816BC78:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BC80: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void fish4_goto_x5_or_x6(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r4, r0\n\t"
-        "	beq _0816BD06\n\t"
-        "	ldr r0, _0816BCBC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816BCC0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	beq _0816BCCE\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _0816BCC4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0xff\n\t"
-        "	bl sub_0816BE14\n\t"
-        "	b _0816BCCE\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BCBC: .4byte sItemStorageMenu\n\t"
-        "_0816BCC0: .4byte 0x00000666\n\t"
-        "_0816BCC4:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0xff\n\t"
-        "	movs r2, #0xff\n\t"
-        "	bl sub_0816BE14\n\t"
-        "_0816BCCE:\n\t"
-        "	ldr r0, _0816BD10\n\t"
-        "	ldr r1, _0816BD14\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r2, _0816BD18\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r4, _0816BD1C\n\t"
-        "	ldr r1, _0816BD20\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	str r5, [sp]\n\t"
-        "	movs r0, #0xff\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0x50\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "_0816BD06:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BD10: .4byte gStringVar1\n\t"
-        "_0816BD14: .4byte gSaveBlock1Ptr\n\t"
-        "_0816BD18: .4byte 0x0000049A\n\t"
-        "_0816BD1C: .4byte gStringVar4\n\t"
-        "_0816BD20: .4byte gText_xVar1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BD24(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	ldr r0, _0816BD54\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _0816BD58\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0816BD60\n\t"
-        "	ldr r0, _0816BD5C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x93\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetItemDescription\n\t"
-        "	b _0816BD66\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BD54: .4byte sItemStorageMenu\n\t"
-        "_0816BD58: .4byte 0x00000661\n\t"
-        "_0816BD5C: .4byte gSaveBlock1Ptr\n\t"
-        "_0816BD60:\n\t"
-        "	ldr r0, _0816BD90\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "_0816BD66:\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BD90: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_StartScrollIndicator(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r4, _0816BDC8\n\t"
-        "	ldrb r0, [r4, #9]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0816BDC0\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	ldrb r1, [r4, #4]\n\t"
-        "	subs r0, r0, r1\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r0, _0816BDCC\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r4, #2\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0xb0\n\t"
-        "	movs r2, #0xc\n\t"
-        "	movs r3, #0x94\n\t"
-        "	bl AddScrollIndicatorArrowPairParameterized\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "_0816BDC0:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BDC8: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816BDCC: .4byte 0x000013F8\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_RemoveScrollIndicator(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _0816BDE8\n\t"
-        "	ldrb r0, [r4, #9]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0816BDE2\n\t"
-        "	bl RemoveScrollIndicatorArrowPair\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r4, #9]\n\t"
-        "_0816BDE2:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BDE8: .4byte gPlayerPCItemPageInfo\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BDEC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	bl ListMenuGetYCoordForPrintingArrowCursor\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r5, #0\n\t"
-        "	bl sub_0816BE14\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BE14(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0x14\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r2, r2, #0x18\n\t"
-        "	ldr r0, _0816BE60\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r3, #0xcc\n\t"
-        "	lsls r3, r3, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	cmp r1, #0xff\n\t"
-        "	bne _0816BE64\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	bl GetMenuCursorDimensionByFont\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	str r4, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl FillWindowPixelRect\n\t"
-        "	b _0816BE84\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BE60: .4byte sItemStorageMenu\n\t"
-        "_0816BE64:\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	ldr r0, _0816BE8C\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	ldr r0, _0816BE90\n\t"
-        "	str r0, [sp, #0x10]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl AddTextPrinterParameterized4\n\t"
-        "_0816BE84:\n\t"
-        "	add sp, #0x14\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BE8C: .4byte sSwapArrowTextColors\n\t"
-        "_0816BE90: .4byte gText_SelectorArrow2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BE94(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r0, _0816BEEC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816BEF0\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _0816BEE6\n\t"
-        "	ldr r4, _0816BEF4\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl AddItemIconSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	cmp r2, #0x40\n\t"
-        "	beq _0816BEE6\n\t"
-        "	strb r2, [r5]\n\t"
-        "	ldr r0, _0816BEF8\n\t"
-        "	lsls r1, r2, #4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r2, [r1, #5]\n\t"
-        "	movs r0, #0xd\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #5]\n\t"
-        "	movs r0, #0x18\n\t"
-        "	strh r0, [r1, #0x24]\n\t"
-        "	movs r0, #0x50\n\t"
-        "	strh r0, [r1, #0x26]\n\t"
-        "_0816BEE6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BEEC: .4byte sItemStorageMenu\n\t"
-        "_0816BEF0: .4byte 0x00000667\n\t"
-        "_0816BEF4: .4byte 0x000013F6\n\t"
-        "_0816BEF8: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BEFC(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r0, _0816BF34\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816BF38\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldrb r0, [r5]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _0816BF2E\n\t"
-        "	ldr r4, _0816BF3C\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	ldrb r1, [r5]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0816BF40\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySprite\n\t"
-        "	movs r0, #0xff\n\t"
-        "	strb r0, [r5]\n\t"
-        "_0816BF2E:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BF34: .4byte sItemStorageMenu\n\t"
-        "_0816BF38: .4byte 0x00000667\n\t"
-        "_0816BF3C: .4byte 0x000013F6\n\t"
-        "_0816BF40: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BF44(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	bl CompactPCItems\n\t"
-        "	ldr r0, _0816BF6C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x93\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, _0816BF70\n\t"
-        "	adds r3, r2, #1\n\t"
-        "	movs r1, #8\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0x32\n\t"
-        "	bl SetItemListPerPageCount\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BF6C: .4byte gSaveBlock1Ptr\n\t"
-        "_0816BF70: .4byte gPlayerPCItemPageInfo + 4\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816BF74(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0816BF88\n\t"
-        "	subs r1, r0, #2\n\t"
-        "	ldrb r2, [r1, #4]\n\t"
-        "	ldrb r3, [r1, #5]\n\t"
-        "	bl SetCursorWithinListBounds\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BF88: .4byte gPlayerPCItemPageInfo + 2\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_ProcessWithdrawTossInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816BFD4\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	movs r4, #0\n\t"
-        "_0816BFA0:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_0816BABC\n\t"
-        "	adds r4, #1\n\t"
-        "	cmp r4, #3\n\t"
-        "	bls _0816BFA0\n\t"
-        "	movs r0, #6\n\t"
-        "	ldrsh r3, [r6, r0]\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _0816BFE4\n\t"
-        "	ldr r0, _0816BFD8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816BFDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0816BFE0\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	str r3, [sp, #4]\n\t"
-        "	str r3, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	b _0816C002\n\t"
-        "	.align 2, 0\n\t"
-        "_0816BFD4: .4byte gTasks + 0x8\n\t"
-        "_0816BFD8: .4byte sItemStorageMenu\n\t"
-        "_0816BFDC: .4byte 0x00000663\n\t"
-        "_0816BFE0: .4byte gText_WithdrawItem\n\t"
-        "_0816BFE4:\n\t"
-        "	ldr r0, _0816C050\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816C054\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _0816C058\n\t"
-        "	movs r1, #2\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp, #4]\n\t"
-        "	str r1, [sp, #8]\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "_0816C002:\n\t"
-        "	ldr r0, _0816C050\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816C05C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	bl sub_0816BF44\n\t"
-        "	bl sub_0816BF74\n\t"
-        "	bl ItemStorage_RefreshListMenu\n\t"
-        "	ldr r0, _0816C060\n\t"
-        "	ldr r2, _0816C064\n\t"
-        "	ldrh r1, [r2, #2]\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r6, #0xa]\n\t"
-        "	bl ItemStorage_StartScrollIndicator\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r1, _0816C068\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816C06C\n\t"
-        "	str r1, [r0]\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C050: .4byte sItemStorageMenu\n\t"
-        "_0816C054: .4byte 0x00000663\n\t"
-        "_0816C058: .4byte gText_TossItem\n\t"
-        "_0816C05C: .4byte 0x00000662\n\t"
-        "_0816C060: .4byte gMultiuseListMenuTemplate\n\t"
-        "_0816C064: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816C068: .4byte gTasks\n\t"
-        "_0816C06C: .4byte ItemStorage_ProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_GetItemPcResponse(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	ldr r2, _0816C088\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	cmp r0, #8\n\t"
-        "	bhi _0816C0FC\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0816C08C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C088: .4byte 0xFFFF0009\n\t"
-        "_0816C08C: .4byte _0816C090\n\t"
-        "_0816C090:\n\t"
-        "	.4byte _0816C0F4\n\t"
-        "	.4byte _0816C0EC\n\t"
-        "	.4byte _0816C0E4\n\t"
-        "	.4byte _0816C0DC\n\t"
-        "	.4byte _0816C0D4\n\t"
-        "	.4byte _0816C0CC\n\t"
-        "	.4byte _0816C0C4\n\t"
-        "	.4byte _0816C0BC\n\t"
-        "	.4byte _0816C0B4\n\t"
-        "_0816C0B4:\n\t"
-        "	ldr r0, _0816C0B8\n\t"
-        "	b _0816C102\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C0B8: .4byte gText_GoBackPrevMenu\n\t"
-        "_0816C0BC:\n\t"
-        "	ldr r0, _0816C0C0\n\t"
-        "	b _0816C102\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C0C0: .4byte gText_WithdrawHowManyItems\n\t"
-        "_0816C0C4:\n\t"
-        "	ldr r0, _0816C0C8\n\t"
-        "	b _0816C102\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C0C8: .4byte gText_WithdrawXItems\n\t"
-        "_0816C0CC:\n\t"
-        "	ldr r0, _0816C0D0\n\t"
-        "	b _0816C102\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C0D0: .4byte gText_TossHowManyVar1s\n\t"
-        "_0816C0D4:\n\t"
-        "	ldr r0, _0816C0D8\n\t"
-        "	b _0816C102\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C0D8: .4byte gText_ThrewAwayVar2Var1s\n\t"
-        "_0816C0DC:\n\t"
-        "	ldr r0, _0816C0E0\n\t"
-        "	b _0816C102\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C0E0: .4byte gText_NoRoomInBag\n\t"
-        "_0816C0E4:\n\t"
-        "	ldr r0, _0816C0E8\n\t"
-        "	b _0816C102\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C0E8: .4byte gText_TooImportantToToss\n\t"
-        "_0816C0EC:\n\t"
-        "	ldr r0, _0816C0F0\n\t"
-        "	b _0816C102\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C0F0: .4byte gText_ConfirmTossItems\n\t"
-        "_0816C0F4:\n\t"
-        "	ldr r0, _0816C0F8\n\t"
-        "	b _0816C102\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C0F8: .4byte gText_MoveVar1Where\n\t"
-        "_0816C0FC:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl GetItemDescription\n\t"
-        "_0816C102:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_PrintItemPcResponse(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldr r0, _0816C148\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816C14C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r5, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r4, _0816C150\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C148: .4byte sItemStorageMenu\n\t"
-        "_0816C14C: .4byte 0x00000661\n\t"
-        "_0816C150: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_ProcessInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816C198\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r0, _0816C19C\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816C1A4\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	ldr r1, _0816C1A0\n\t"
-        "	subs r4, r1, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r4, #5]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _0816C1E6\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ItemStorage_ItemSwapChoosePrompt\n\t"
-        "	b _0816C1E6\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C198: .4byte gTasks + 0x8\n\t"
-        "_0816C19C: .4byte gMain\n\t"
-        "_0816C1A0: .4byte gPlayerPCItemPageInfo + 2\n\t"
-        "_0816C1A4:\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	ldr r1, _0816C1C8\n\t"
-        "	subs r2, r1, #2\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _0816C1CC\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bne _0816C1DA\n\t"
-        "	b _0816C1E6\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C1C8: .4byte gPlayerPCItemPageInfo + 2\n\t"
-        "_0816C1CC:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ItemStorage_GoBackToPlayerPCMenu_InitStorage\n\t"
-        "	b _0816C1E6\n\t"
-        "_0816C1DA:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ItemStorage_DoItemAction\n\t"
-        "_0816C1E6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_GoBackToPlayerPCMenu_InitStorage(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r4, r5, #2\n\t"
-        "	adds r4, r4, r5\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0816C23C\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	bl sub_0816BEFC\n\t"
-        "	bl ItemStorage_RemoveScrollIndicator\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	ldr r0, _0816C240\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xcd\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #7\n\t"
-        "	bl DestroySwapLineSprites\n\t"
-        "	bl sub_0816BA98\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl DrawDialogueFrame\n\t"
-        "	movs r1, #6\n\t"
-        "	ldrsh r0, [r4, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816C244\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl InitItemStorageMenu\n\t"
-        "	b _0816C24C\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C23C: .4byte gTasks + 0x8\n\t"
-        "_0816C240: .4byte sItemStorageMenu\n\t"
-        "_0816C244:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl InitItemStorageMenu\n\t"
-        "_0816C24C:\n\t"
-        "	ldr r0, _0816C260\n\t"
-        "	lsls r1, r5, #2\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _0816C264\n\t"
-        "	str r0, [r1]\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C260: .4byte gTasks\n\t"
-        "_0816C264: .4byte ItemStorageMenuProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_ItemSwapChoosePrompt(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r4, r0, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	ldr r0, _0816C2F4\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	add r1, r8\n\t"
-        "	mov sb, r1\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #1\n\t"
-        "	bl ListMenuSetUnkIndicatorsStructField\n\t"
-        "	ldr r6, _0816C2F8\n\t"
-        "	ldr r2, [r6]\n\t"
-        "	ldr r1, _0816C2FC\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	ldrb r1, [r1, #2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r5, _0816C300\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	strb r0, [r2]\n\t"
-        "	mov r1, sb\n\t"
-        "	ldrb r0, [r1, #0xa]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl sub_0816BDEC\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_0816C4A8\n\t"
-        "	ldr r0, _0816C304\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0x93\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	ldr r1, _0816C308\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _0816C30C\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	movs r1, #8\n\t"
-        "	rsbs r1, r1, #0\n\t"
-        "	add r8, r1\n\t"
-        "	add r4, r8\n\t"
-        "	ldr r0, _0816C310\n\t"
-        "	str r0, [r4]\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C2F4: .4byte gTasks + 0x8\n\t"
-        "_0816C2F8: .4byte sItemStorageMenu\n\t"
-        "_0816C2FC: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816C300: .4byte 0x00000666\n\t"
-        "_0816C304: .4byte gSaveBlock1Ptr\n\t"
-        "_0816C308: .4byte gStringVar1\n\t"
-        "_0816C30C: .4byte 0x0000FFF7\n\t"
-        "_0816C310: .4byte sub_0816C314 + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816C314(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816C33C\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	ldr r7, _0816C340\n\t"
-        "	ldrh r1, [r7, #0x2e]\n\t"
-        "	movs r0, #4\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816C348\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	ldr r1, _0816C344\n\t"
-        "	subs r2, r1, #2\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	b _0816C396\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C33C: .4byte gTasks + 0x8\n\t"
-        "_0816C340: .4byte gMain\n\t"
-        "_0816C344: .4byte gPlayerPCItemPageInfo + 2\n\t"
-        "_0816C348:\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	bl ListMenu_ProcessInput\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	ldrb r0, [r4, #0xa]\n\t"
-        "	ldr r1, _0816C384\n\t"
-        "	subs r4, r1, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl ListMenuGetScrollAndRow\n\t"
-        "	ldr r0, _0816C388\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xcd\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #7\n\t"
-        "	movs r2, #0\n\t"
-        "	bl SetSwapLineSpritesInvisibility\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl sub_0816C4A8\n\t"
-        "	movs r0, #2\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r6, r0\n\t"
-        "	beq _0816C38C\n\t"
-        "	adds r0, #1\n\t"
-        "	cmp r6, r0\n\t"
-        "	bne _0816C3AA\n\t"
-        "	b _0816C3B2\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C384: .4byte gPlayerPCItemPageInfo + 2\n\t"
-        "_0816C388: .4byte sItemStorageMenu\n\t"
-        "_0816C38C:\n\t"
-        "	ldrh r1, [r7, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816C3A0\n\t"
-        "_0816C396:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ItemStorage_DoItemSwap\n\t"
-        "	b _0816C3B2\n\t"
-        "_0816C3A0:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl ItemStorage_DoItemSwap\n\t"
-        "	b _0816C3B2\n\t"
-        "_0816C3AA:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl ItemStorage_DoItemSwap\n\t"
-        "_0816C3B2:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_DoItemSwap(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816C488\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r4, _0816C48C\n\t"
-        "	ldrh r0, [r4]\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r0, [r2, #0xa]\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _0816C422\n\t"
-        "	ldr r1, _0816C490\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _0816C494\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r2, r6\n\t"
-        "	beq _0816C43A\n\t"
-        "	subs r0, r6, #1\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _0816C422\n\t"
-        "	ldr r0, _0816C498\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0x93\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r2, r6, #0\n\t"
-        "	bl MoveItemSlotInList\n\t"
-        "	bl ItemStorage_RefreshListMenu\n\t"
-        "_0816C422:\n\t"
-        "	ldr r0, _0816C490\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _0816C494\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	cmp r1, r6\n\t"
-        "	bhs _0816C43A\n\t"
-        "	ldr r1, _0816C48C\n\t"
-        "	ldrh r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r1]\n\t"
-        "_0816C43A:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	movs r1, #0xcd\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #7\n\t"
-        "	movs r2, #1\n\t"
-        "	bl SetSwapLineSpritesInvisibility\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _0816C494\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _0816C49C\n\t"
-        "	ldr r2, _0816C48C\n\t"
-        "	ldrh r1, [r2, #2]\n\t"
-        "	ldrh r2, [r2]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r1, r8\n\t"
-        "	strh r0, [r1, #0xa]\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ScheduleBgCopyTilemapToVram\n\t"
-        "	ldr r1, _0816C4A0\n\t"
-        "	lsls r0, r7, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816C4A4\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C488: .4byte gTasks + 0x8\n\t"
-        "_0816C48C: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816C490: .4byte sItemStorageMenu\n\t"
-        "_0816C494: .4byte 0x00000666\n\t"
-        "_0816C498: .4byte gSaveBlock1Ptr\n\t"
-        "_0816C49C: .4byte gMultiuseListMenuTemplate\n\t"
-        "_0816C4A0: .4byte gTasks\n\t"
-        "_0816C4A4: .4byte ItemStorage_ProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816C4A8(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	ldr r0, _0816C4D0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	movs r1, #0xcd\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r3, r3, #4\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0xd\n\t"
-        "	adds r3, r3, r1\n\t"
-        "	lsrs r3, r3, #0x10\n\t"
-        "	movs r1, #7\n\t"
-        "	movs r2, #0x80\n\t"
-        "	bl UpdateSwapLineSpritesPos\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C4D0: .4byte sItemStorageMenu\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void sub_0816C4D4(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r6, r3, #0\n\t"
-        "	ldr r4, [sp, #0x20]\n\t"
-        "	ldr r3, [sp, #0x24]\n\t"
-        "	lsls r5, r5, #0x18\n\t"
-        "	lsrs r5, r5, #0x18\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	lsrs r1, r1, #0x10\n\t"
-        "	lsls r6, r6, #0x18\n\t"
-        "	lsrs r6, r6, #0x18\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	ldr r0, _0816C528\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _0816C52C\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r1, _0816C530\n\t"
-        "	bl StringExpandPlaceholders\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	mov r2, r8\n\t"
-        "	adds r3, r6, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C528: .4byte gStringVar1\n\t"
-        "_0816C52C: .4byte gStringVar4\n\t"
-        "_0816C530: .4byte gText_xVar1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_DoItemAction(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816C57C\n\t"
-        "	adds r6, r0, r1\n\t"
-        "	ldr r1, _0816C580\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	bl ItemStorage_RemoveScrollIndicator\n\t"
-        "	movs r0, #1\n\t"
-        "	strh r0, [r6, #4]\n\t"
-        "	movs r1, #6\n\t"
-        "	ldrsh r0, [r6, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816C5B0\n\t"
-        "	ldr r0, _0816C584\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _0816C588\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816C58C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ItemStorage_DoItemWithdraw\n\t"
-        "	b _0816C616\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C57C: .4byte gTasks + 0x8\n\t"
-        "_0816C580: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816C584: .4byte gSaveBlock1Ptr\n\t"
-        "_0816C588: .4byte 0x0000049A\n\t"
-        "_0816C58C:\n\t"
-        "	movs r2, #0x93\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _0816C5A8\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _0816C5AC\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	b _0816C5EC\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C5A8: .4byte gStringVar1\n\t"
-        "_0816C5AC: .4byte 0x0000FFFE\n\t"
-        "_0816C5B0:\n\t"
-        "	ldr r0, _0816C5CC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r2, _0816C5D0\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816C5D4\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl ItemStorage_DoItemToss\n\t"
-        "	b _0816C616\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C5CC: .4byte gSaveBlock1Ptr\n\t"
-        "_0816C5D0: .4byte 0x0000049A\n\t"
-        "_0816C5D4:\n\t"
-        "	movs r2, #0x93\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _0816C620\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _0816C624\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "_0816C5EC:\n\t"
-        "	movs r0, #4\n\t"
-        "	bl sub_0816BABC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r6, #4]\n\t"
-        "	movs r2, #2\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #3\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #8\n\t"
-        "	bl sub_0816C4D4\n\t"
-        "	ldr r1, _0816C628\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816C62C\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816C616:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C620: .4byte gStringVar1\n\t"
-        "_0816C624: .4byte 0x0000FFFC\n\t"
-        "_0816C628: .4byte gTasks\n\t"
-        "_0816C62C: .4byte ItemStorage_HandleQuantityRolling + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_HandleQuantityRolling(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	mov r8, r4\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816C68C\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r0, _0816C690\n\t"
-        "	ldrh r2, [r0, #2]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	adds r0, r5, #4\n\t"
-        "	ldr r7, _0816C694\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	lsrs r6, r2, #0xe\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldr r2, _0816C698\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	bl AdjustQuantityAccordingToDPadInput\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816C69C\n\t"
-        "	movs r0, #4\n\t"
-        "	bl sub_0816BABC\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	movs r2, #2\n\t"
-        "	str r2, [sp]\n\t"
-        "	movs r2, #3\n\t"
-        "	str r2, [sp, #4]\n\t"
-        "	movs r2, #2\n\t"
-        "	movs r3, #8\n\t"
-        "	bl sub_0816C4D4\n\t"
-        "	b _0816C6FE\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C68C: .4byte gTasks + 0x8\n\t"
-        "_0816C690: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816C694: .4byte gSaveBlock1Ptr\n\t"
-        "_0816C698: .4byte 0x0000049A\n\t"
-        "_0816C69C:\n\t"
-        "	ldr r0, _0816C6C4\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816C6D0\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #4\n\t"
-        "	bl sub_0816BB04\n\t"
-        "	movs r1, #6\n\t"
-        "	ldrsh r0, [r5, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816C6C8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ItemStorage_DoItemWithdraw\n\t"
-        "	b _0816C6FE\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C6C4: .4byte gMain\n\t"
-        "_0816C6C8:\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ItemStorage_DoItemToss\n\t"
-        "	b _0816C6FE\n\t"
-        "_0816C6D0:\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816C6FE\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #4\n\t"
-        "	bl sub_0816BB04\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	movs r2, #0x93\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	mov r0, r8\n\t"
-        "	bl ItemStorage_StartScrollIndicatorAndProcessInput\n\t"
-        "_0816C6FE:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_DoItemWithdraw(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	lsls r1, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r6, r1, #3\n\t"
-        "	ldr r0, _0816C780\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r4, r6, r0\n\t"
-        "	ldr r0, _0816C784\n\t"
-        "	ldrh r1, [r0, #2]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	ldr r7, _0816C788\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	lsrs r5, r1, #0xe\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0x93\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r4, #4]\n\t"
-        "	bl AddBagItem\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #1\n\t"
-        "	bne _0816C79C\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r2, #0x93\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _0816C78C\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _0816C790\n\t"
-        "	movs r2, #4\n\t"
-        "	ldrsh r1, [r4, r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _0816C794\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	mov r0, r8\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _0816C798\n\t"
-        "	b _0816C7B2\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C780: .4byte gTasks + 0x8\n\t"
-        "_0816C784: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816C788: .4byte gSaveBlock1Ptr\n\t"
-        "_0816C78C: .4byte gStringVar1\n\t"
-        "_0816C790: .4byte gStringVar2\n\t"
-        "_0816C794: .4byte 0x0000FFFD\n\t"
-        "_0816C798: .4byte ItemStorage_HandleRemoveItem + 1\n\t"
-        "_0816C79C:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r4, #4]\n\t"
-        "	ldr r0, _0816C7C0\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	mov r0, r8\n\t"
-        "	subs r0, #8\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldr r1, _0816C7C4\n\t"
-        "_0816C7B2:\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C7C0: .4byte 0x0000FFFA\n\t"
-        "_0816C7C4: .4byte ItemStorage_WaitPressHandleResumeProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_DoItemToss(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sb\n\t"
-        "	mov r6, r8\n\t"
-        "	push {r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	lsls r0, r5, #2\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r0, _0816C854\n\t"
-        "	mov sb, r0\n\t"
-        "	mov r7, r8\n\t"
-        "	add r7, sb\n\t"
-        "	ldr r0, _0816C858\n\t"
-        "	ldrh r1, [r0, #2]\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	ldr r6, _0816C85C\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	lsrs r4, r1, #0xe\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0x93\n\t"
-        "	lsls r1, r1, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	bl GetItemImportance\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816C874\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r2, #0x93\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldr r1, _0816C860\n\t"
-        "	bl CopyItemName\n\t"
-        "	ldr r0, _0816C864\n\t"
-        "	movs r2, #4\n\t"
-        "	ldrsh r1, [r7, r2]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #3\n\t"
-        "	bl ConvertIntToDecimalStringN\n\t"
-        "	ldr r0, _0816C868\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	ldr r1, _0816C86C\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0x85\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #0xe\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	ldr r0, _0816C870\n\t"
-        "	str r0, [sp, #0xc]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r2, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateYesNoMenuWithCallbacks\n\t"
-        "	b _0816C88C\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C854: .4byte gTasks + 0x8\n\t"
-        "_0816C858: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816C85C: .4byte gSaveBlock1Ptr\n\t"
-        "_0816C860: .4byte gStringVar1\n\t"
-        "_0816C864: .4byte gStringVar2\n\t"
-        "_0816C868: .4byte 0x0000FFF8\n\t"
-        "_0816C86C: .4byte sItemTossYesNoWindowTemplate\n\t"
-        "_0816C870: .4byte sItemTossYesNoFuncs\n\t"
-        "_0816C874:\n\t"
-        "	movs r0, #0\n\t"
-        "	strh r0, [r7, #4]\n\t"
-        "	ldr r0, _0816C89C\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	mov r0, sb\n\t"
-        "	subs r0, #8\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r1, _0816C8A0\n\t"
-        "	str r1, [r0]\n\t"
-        "_0816C88C:\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C89C: .4byte 0x0000FFF9\n\t"
-        "_0816C8A0: .4byte ItemStorage_WaitPressHandleResumeProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_ResumeInputFromYesToss(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0816C8CC\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	ldr r1, _0816C8D0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816C8D4\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C8CC: .4byte 0x0000FFFB\n\t"
-        "_0816C8D0: .4byte gTasks\n\t"
-        "_0816C8D4: .4byte ItemStorage_HandleRemoveItem + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_ResumeInputFromNoToss(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _0816C90C\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _0816C910\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #0x93\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ItemStorage_StartScrollIndicatorAndProcessInput\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C90C: .4byte gSaveBlock1Ptr\n\t"
-        "_0816C910: .4byte gPlayerPCItemPageInfo\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_HandleRemoveItem(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r1, _0816C974\n\t"
-        "	adds r5, r0, r1\n\t"
-        "	ldr r0, _0816C978\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816C96E\n\t"
-        "	ldr r4, _0816C97C\n\t"
-        "	ldrb r0, [r4, #2]\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldrh r1, [r5, #4]\n\t"
-        "	bl RemovePCItem\n\t"
-        "	ldrb r0, [r5, #0xa]\n\t"
-        "	adds r1, r4, #2\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl DestroyListMenuTask\n\t"
-        "	bl sub_0816BF44\n\t"
-        "	bl sub_0816BF74\n\t"
-        "	bl ItemStorage_RefreshListMenu\n\t"
-        "	ldr r0, _0816C980\n\t"
-        "	ldrh r1, [r4, #2]\n\t"
-        "	ldrh r2, [r4]\n\t"
-        "	bl ListMenuInit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strh r0, [r5, #0xa]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl ItemStorage_StartScrollIndicatorAndProcessInput\n\t"
-        "_0816C96E:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C974: .4byte gTasks + 0x8\n\t"
-        "_0816C978: .4byte gMain\n\t"
-        "_0816C97C: .4byte gPlayerPCItemPageInfo\n\t"
-        "_0816C980: .4byte gMultiuseListMenuTemplate\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_WaitPressHandleResumeProcessInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldr r0, _0816C9C4\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816C9BC\n\t"
-        "	ldr r0, _0816C9C8\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _0816C9CC\n\t"
-        "	ldrh r0, [r1, #2]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	movs r0, #0x93\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	bl ItemStorage_GetItemPcResponse\n\t"
-        "	bl ItemStorage_PrintItemPcResponse\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl ItemStorage_StartScrollIndicatorAndProcessInput\n\t"
-        "_0816C9BC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C9C4: .4byte gMain\n\t"
-        "_0816C9C8: .4byte gSaveBlock1Ptr\n\t"
-        "_0816C9CC: .4byte gPlayerPCItemPageInfo\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-__attribute__((naked)) void ItemStorage_StartScrollIndicatorAndProcessInput(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	bl ItemStorage_StartScrollIndicator\n\t"
-        "	ldr r1, _0816C9F0\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816C9F4\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816C9F0: .4byte gTasks\n\t"
-        "_0816C9F4: .4byte ItemStorage_ProcessInput + 1\n\t"
-        ".syntax divided\n\t"
-    );
-}
-
-enum
-{
+// Top level PC menu options
+enum {
     MENU_ITEMSTORAGE,
     MENU_MAILBOX,
     MENU_DECORATION,
-    MENU_TURNOFF,
+    MENU_TURNOFF
 };
 
-enum
-{
+// Item storage menu options
+enum {
     MENU_WITHDRAW,
     MENU_DEPOSIT,
     MENU_TOSS,
-    MENU_EXIT,
+    MENU_EXIT
 };
 
-enum
-{
+// Windows for the main menus (top level menu, and item storage menu)
+enum {
     WIN_MAIN_MENU,
     WIN_MAIN_MENU_BEDROOM,
     WIN_ITEM_STORAGE_MENU,
 };
 
-enum
-{
+// Windows for item storage (while viewing the PC's item inventory)
+enum {
     ITEMPC_WIN_LIST,
     ITEMPC_WIN_MESSAGE,
     ITEMPC_WIN_ICON,
     ITEMPC_WIN_TITLE,
     ITEMPC_WIN_QUANTITY,
-    ITEMPC_WIN_COUNT,
+    ITEMPC_WIN_YESNO,
+    ITEMPC_WIN_COUNT
 };
+ // When showing the main list, the first window to this window are drawn
+#define ITEMPC_WIN_LIST_END ITEMPC_WIN_TITLE
+
+// Message IDs for Item Storage
+enum {
+    MSG_SWITCH_WHICH_ITEM = 0xFFF7,
+    MSG_OKAY_TO_THROW_AWAY,
+    MSG_TOO_IMPORTANT,
+    MSG_NO_MORE_ROOM,
+    MSG_THREW_AWAY_ITEM,
+    MSG_HOW_MANY_TO_TOSS,
+    MSG_WITHDREW_ITEM,
+    MSG_HOW_MANY_TO_WITHDRAW,
+    MSG_GO_BACK_TO_PREV
+};
+
+#define TAG_ITEM_ICON    5110
+#define TAG_SCROLL_ARROW 5112
+
+// Item list ID for toSwapPos to indicate an item is not currently being swapped
+#define NOT_SWAPPING 0xFF
+
+#define SWAP_LINE_LENGTH 7
+
+struct ItemStorageMenu
+{
+    struct ListMenuItem listItems[PC_ITEMS_COUNT + 1];
+    u8 itemNames[PC_ITEMS_COUNT + 1][24]; // JP uses a 24-byte stride regardless of item name length.
+    u8 windowIds[ITEMPC_WIN_COUNT];
+    u8 toSwapPos;
+    u8 spriteId;
+    u8 swapLineSpriteIds[SWAP_LINE_LENGTH];
+};
+
+static void InitPlayerPCMenu(u8);
+static void PlayerPCProcessMenuInput(u8);
+static void InitItemStorageMenu(u8, u8);
+
+static u8 GetMailboxMailCount(void);
+static void Mailbox_CompactMailList(void);
+static void Mailbox_DrawMailboxMenu(u8);
+static void Mailbox_ProcessInput(u8);
+static void Mailbox_PrintWhatToDoWithPlayerMailText(u8);
+static void Mailbox_ReturnToPlayerPC(u8);
+static void Mailbox_PrintMailOptions(u8);
+static void Mailbox_MailOptionsProcessInput(u8);
+
+static void PlayerPC_ItemStorage(u8);
+static void PlayerPC_Mailbox(u8);
+static void PlayerPC_Decoration(u8);
+static void PlayerPC_TurnOff(u8);
+
+static void Mailbox_DoMailMoveToBag(u8);
+static void Mailbox_DoMailRead(u8);
+static void Mailbox_MoveToBag(u8);
+static void Mailbox_Give(u8);
+static void Mailbox_Cancel(u8);
+
+static void Mailbox_CancelMoveToBag(u8);
+static void Mailbox_HandleConfirmMoveToBag(u8);
+static void Mailbox_AskConfirmMoveToBag(u8);
+static void Mailbox_DoGiveMailPokeMenu(u8);
+static void Mailbox_NoPokemonForMail(u8);
+
+static void Mailbox_FadeAndReadMail(u8);
+static void Mailbox_ReturnToFieldFromReadMail(void);
+static void Mailbox_ReshowAfterMail(void);
+static void Mailbox_HandleReturnToProcessInput(u8);
+static void Mailbox_UpdateMailListAfterDeposit(void);
+
+static void ItemStorage_Withdraw(u8);
+static void ItemStorage_Deposit(u8);
+static void ItemStorage_Toss(u8);
+static void ItemStorage_Exit(u8);
+static void ItemStorage_TossItemYes(u8);
+static void ItemStorage_TossItemNo(u8);
+
+static void ItemStorageMenuPrint(const u8 *);
+static void ItemStorageMenuProcessInput(u8);
+static void SetPlayerPCListCount(u8);
+static void ItemStorage_HandleReturnToProcessInput(u8);
+
+static void ItemStorage_Enter(u8, bool8);
+static void ItemStorage_CreateListMenu(u8);
+static void ItemStorage_ProcessInput(u8);
+static void Task_ItemStorage_Deposit(u8);
+static void ItemStorage_ReshowAfterBagMenu(void);
+static void ItemStorage_DoItemWithdraw(u8);
+static void ItemStorage_DoItemToss(u8);
+static void ItemStorage_HandleQuantityRolling(u8);
+static void ItemStorage_ExitItemList(u8);
+static void ItemStorage_StartItemSwap(u8);
+static void ItemStorage_DoItemAction(u8);
+static void ItemStorage_FinishItemSwap(u8, bool8);
+static void ItemStorage_HandleRemoveItem(u8);
+static void ItemStorage_HandleErrorMessageInput(u8);
+static void ItemStorage_ReturnToListInput(u8);
+
+static const u8 *ItemStorage_GetMessage(u16);
+static void CopyItemName_PlayerPC(u8 *, u16);
+
+static void ItemStorage_Init(void);
+static void ItemStorage_DrawSwapArrow(u8, u8, u8);
+static void ItemStorage_RemoveWindow(u8);
+static void ItemStorage_UpdateSwapLinePos(u8);
+static void ItemStorage_ProcessItemSwapInput(u8);
+static void ItemStorage_EraseItemIcon(void);
+static void ItemStorage_DrawItemIcon(u16);
+static void ItemStorage_PrintDescription(s32);
+static void ItemStorage_EraseMainMenu(u8);
+static void ItemStorage_MoveCursor(s32, bool8, struct ListMenu *);
+static void ItemStorage_PrintMenuItem(u8, u32, u8);
+
+static EWRAM_DATA const u8 *sTopMenuOptionOrder = NULL;
+static EWRAM_DATA u8 sTopMenuNumOptions = 0;
+EWRAM_DATA struct PlayerPCItemPageStruct gPlayerPCItemPageInfo = {};
+static EWRAM_DATA struct ItemStorageMenu *sItemStorageMenu = NULL;
 
 static const u8 *const sItemStorage_OptionDescriptions[] =
 {
@@ -4110,10 +191,10 @@ static const u8 *const sItemStorage_OptionDescriptions[] =
 
 static const struct MenuAction sPlayerPCMenuActions[] =
 {
-    [MENU_ITEMSTORAGE] = {gText_ItemStorage, {(void (*)(u8))PlayerPC_ItemStorage}},
-    [MENU_MAILBOX]     = {gText_Mailbox,     {(void (*)(u8))PlayerPC_Mailbox}},
-    [MENU_DECORATION]  = {gText_Decoration,  {(void (*)(u8))PlayerPC_Decoration}},
-    [MENU_TURNOFF]     = {gText_TurnOff,     {(void (*)(u8))PlayerPC_TurnOff}},
+    [MENU_ITEMSTORAGE] = { gText_ItemStorage, {PlayerPC_ItemStorage} },
+    [MENU_MAILBOX]     = { gText_Mailbox,     {PlayerPC_Mailbox} },
+    [MENU_DECORATION]  = { gText_Decoration,  {PlayerPC_Decoration} },
+    [MENU_TURNOFF]     = { gText_TurnOff,     {PlayerPC_TurnOff} }
 };
 
 static const u8 sBedroomPC_OptionOrder[] =
@@ -4121,38 +202,38 @@ static const u8 sBedroomPC_OptionOrder[] =
     MENU_ITEMSTORAGE,
     MENU_MAILBOX,
     MENU_DECORATION,
-    MENU_TURNOFF,
+    MENU_TURNOFF
 };
+#define NUM_BEDROOM_PC_OPTIONS ARRAY_COUNT(sBedroomPC_OptionOrder)
 
 static const u8 sPlayerPC_OptionOrder[] =
 {
     MENU_ITEMSTORAGE,
     MENU_MAILBOX,
-    MENU_TURNOFF,
+    MENU_TURNOFF
 };
-
-static const u8 sPlayerPC_OptionOrderPadding = 0;
+#define NUM_PLAYER_PC_OPTIONS ARRAY_COUNT(sPlayerPC_OptionOrder)
 
 static const struct MenuAction sItemStorage_MenuActions[] =
 {
-    [MENU_WITHDRAW] = {gText_WithdrawItem, {(void (*)(u8))ItemStorage_Withdraw}},
-    [MENU_DEPOSIT]  = {gText_DepositItem,  {(void (*)(u8))ItemStorage_Deposit}},
-    [MENU_TOSS]     = {gText_TossItem,     {(void (*)(u8))ItemStorage_Toss}},
-    [MENU_EXIT]     = {gText_Cancel,       {(void (*)(u8))ItemStorage_Exit}},
+    [MENU_WITHDRAW] = { gText_WithdrawItem, {ItemStorage_Withdraw} },
+    [MENU_DEPOSIT]  = { gText_DepositItem,  {ItemStorage_Deposit} },
+    [MENU_TOSS]     = { gText_TossItem,     {ItemStorage_Toss} },
+    [MENU_EXIT]     = { gText_Cancel,       {ItemStorage_Exit} }
 };
 
-static const u16 sNewGamePCItems[][2] =
+static const struct ItemSlot sNewGamePCItems[] =
 {
-    {ITEM_POTION, 1},
-    {ITEM_NONE, 0},
+    { ITEM_POTION, 1 },
+    { ITEM_NONE, 0 }
 };
 
 const struct MenuAction gMailboxMailOptions[] =
 {
-    {gText_Read,      {(void (*)(u8))Mailbox_DoMailRead}},
-    {gText_MoveToBag, {(void (*)(u8))Mailbox_MoveToBag}},
-    {gText_Give2,     {(void (*)(u8))Mailbox_Give}},
-    {gText_Cancel2,   {(void (*)(u8))Mailbox_Cancel}}, // JP Cancel2 says やめる; retain the native text pointer.
+    { gText_Read,      {Mailbox_DoMailRead} },
+    { gText_MoveToBag, {Mailbox_MoveToBag} },
+    { gText_Give2,     {Mailbox_Give} },
+    { gText_Cancel2,   {Mailbox_Cancel} }
 };
 
 static const struct WindowTemplate sWindowTemplates_MainMenus[] =
@@ -4164,7 +245,7 @@ static const struct WindowTemplate sWindowTemplates_MainMenus[] =
         .width = 9,
         .height = 6,
         .paletteNum = 15,
-        .baseBlock = 1,
+        .baseBlock = 1
     },
     [WIN_MAIN_MENU_BEDROOM] = {
         .bg = 0,
@@ -4173,7 +254,7 @@ static const struct WindowTemplate sWindowTemplates_MainMenus[] =
         .width = 9,
         .height = 8,
         .paletteNum = 15,
-        .baseBlock = 1,
+        .baseBlock = 1
     },
     [WIN_ITEM_STORAGE_MENU] = {
         .bg = 0,
@@ -4182,21 +263,21 @@ static const struct WindowTemplate sWindowTemplates_MainMenus[] =
         .width = 10,
         .height = 8,
         .paletteNum = 15,
-        .baseBlock = 1,
-    },
+        .baseBlock = 1
+    }
 };
 
-static const struct YesNoFuncTable sItemTossYesNoFuncs =
+static const struct YesNoFuncTable ItemTossYesNoFuncs =
 {
-    (TaskFunc)ItemStorage_ResumeInputFromYesToss,
-    (TaskFunc)ItemStorage_ResumeInputFromNoToss,
+    ItemStorage_TossItemYes,
+    ItemStorage_TossItemNo
 };
 
 static const struct ListMenuTemplate sListMenuTemplate_ItemStorage =
 {
     .items = NULL,
-    .moveCursorFunc = (void (*)(s32, bool8, struct ListMenu *))ItemStorage_MoveCursor,
-    .itemPrintFunc = (void (*)(u8, u32, u8))fish4_goto_x5_or_x6,
+    .moveCursorFunc = ItemStorage_MoveCursor,
+    .itemPrintFunc = ItemStorage_PrintMenuItem,
     .totalItems = 0,
     .maxShowed = 0,
     .windowId = 0,
@@ -4210,7 +291,6 @@ static const struct ListMenuTemplate sListMenuTemplate_ItemStorage =
     .lettersSpacing = FALSE,
     .itemVerticalPadding = 0,
     .scrollMultiple = LIST_NO_MULTIPLE_SCROLL,
-    // The JP ROM uses font 1 here; FONT_NARROW is a US-only font ID.
     .fontId = FONT_NORMAL,
     .cursorKind = CURSOR_BLACK_ARROW,
 };
@@ -4224,7 +304,7 @@ static const struct WindowTemplate sWindowTemplates_ItemStorage[ITEMPC_WIN_COUNT
         .width = 14,
         .height = 18,
         .paletteNum = 15,
-        .baseBlock = 0x51,
+        .baseBlock = 0x51
     },
     [ITEMPC_WIN_MESSAGE] = {
         .bg = 0,
@@ -4233,7 +313,7 @@ static const struct WindowTemplate sWindowTemplates_ItemStorage[ITEMPC_WIN_COUNT
         .width = 12,
         .height = 6,
         .paletteNum = 15,
-        .baseBlock = 0x14D,
+        .baseBlock = 0x14D
     },
     [ITEMPC_WIN_ICON] = {
         .bg = 0,
@@ -4242,7 +322,7 @@ static const struct WindowTemplate sWindowTemplates_ItemStorage[ITEMPC_WIN_COUNT
         .width = 3,
         .height = 3,
         .paletteNum = 15,
-        .baseBlock = 0x1A7,
+        .baseBlock = 0x1A7
     },
     [ITEMPC_WIN_TITLE] = {
         .bg = 0,
@@ -4251,7 +331,7 @@ static const struct WindowTemplate sWindowTemplates_ItemStorage[ITEMPC_WIN_COUNT
         .width = 9,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x195,
+        .baseBlock = 0x195
     },
     [ITEMPC_WIN_QUANTITY] = {
         .bg = 0,
@@ -4260,26 +340,1150 @@ static const struct WindowTemplate sWindowTemplates_ItemStorage[ITEMPC_WIN_COUNT
         .width = 6,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x1B0,
+        .baseBlock = 0x1B0
     },
+    [ITEMPC_WIN_YESNO] = {
+        .bg = 0,
+        .tilemapLeft = 8,
+        .tilemapTop = 7,
+        .width = 5,
+        .height = 4,
+        .paletteNum = 15,
+        .baseBlock = 0x1BC
+    }
 };
 
-static const struct WindowTemplate sItemTossYesNoWindowTemplate =
+static const u8 sSwapArrowTextColors[] = {TEXT_COLOR_WHITE, TEXT_COLOR_LIGHT_GRAY, TEXT_COLOR_DARK_GRAY};
+
+#define PC_ITEM_ID  0
+#define PC_QUANTITY 1
+#define NEW_GAME_PC_ITEMS(i, type) (((const u16 *)sNewGamePCItems + (type))[(i) * 2])
+
+void NewGameInitPCItems(void)
 {
-    .bg = 0,
-    .tilemapLeft = 8,
-    .tilemapTop = 7,
-    .width = 5,
-    .height = 4,
-    .paletteNum = 15,
-    .baseBlock = 0x1BC,
-};
+    u8 i;
 
-static const u8 sSwapArrowTextColors[] =
+    for (i = 0, ClearItemSlots(gSaveBlock1Ptr->pcItems, PC_ITEMS_COUNT);
+         NEW_GAME_PC_ITEMS(i, PC_ITEM_ID) && NEW_GAME_PC_ITEMS(i, PC_QUANTITY)
+         && AddPCItem(NEW_GAME_PC_ITEMS(i, PC_ITEM_ID), NEW_GAME_PC_ITEMS(i, PC_QUANTITY)) == TRUE; i++)
+        ;
+}
+
+void BedroomPC(void)
 {
-    TEXT_COLOR_WHITE,
-    TEXT_COLOR_LIGHT_GRAY,
-    TEXT_COLOR_DARK_GRAY,
-};
+    sTopMenuOptionOrder = sBedroomPC_OptionOrder;
+    sTopMenuNumOptions = NUM_BEDROOM_PC_OPTIONS;
+    DisplayItemMessageOnField(CreateTask(TaskDummy, 0), gText_WhatWouldYouLike, InitPlayerPCMenu);
+}
 
-static const u8 sSwapArrowTextColorsPadding = 0;
+void PlayerPC(void)
+{
+    sTopMenuOptionOrder = sPlayerPC_OptionOrder;
+    sTopMenuNumOptions = NUM_PLAYER_PC_OPTIONS;
+    DisplayItemMessageOnField(CreateTask(TaskDummy, 0), gText_WhatWouldYouLike, InitPlayerPCMenu);
+}
+
+#define tUsedSlots  data[1]
+#define tQuantity   data[2]
+#define tInTossMenu data[3]
+#define tWindowId   data[4]
+#define tListTaskId data[5]
+
+static void InitPlayerPCMenu(u8 taskId)
+{
+    u16 *data;
+    data = gTasks[taskId].data;
+
+    if (sTopMenuNumOptions == NUM_PLAYER_PC_OPTIONS)
+        tWindowId = AddWindow(&sWindowTemplates_MainMenus[WIN_MAIN_MENU]);
+    else // Bedroom PC
+        tWindowId = AddWindow(&sWindowTemplates_MainMenus[WIN_MAIN_MENU_BEDROOM]);
+
+    SetStandardWindowBorderStyle(tWindowId, FALSE);
+    PrintMenuActionTexts(tWindowId, FONT_NORMAL, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH), 2, GetFontAttribute(FONT_NORMAL, FONTATTR_LETTER_SPACING), 16, sTopMenuNumOptions, sPlayerPCMenuActions, sTopMenuOptionOrder);
+    InitMenuNormal(tWindowId, FONT_NORMAL, 0, 2, 16, sTopMenuNumOptions, 0);
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].func = PlayerPCProcessMenuInput;
+}
+
+static void PlayerPCProcessMenuInput(u8 taskId)
+{
+    u16 *data;
+    s8 inputOptionId;
+
+    data = gTasks[taskId].data;
+    if (sTopMenuNumOptions > 3)
+        inputOptionId = Menu_ProcessInput();
+    else
+        inputOptionId = Menu_ProcessInputNoWrap();
+
+    switch (inputOptionId)
+    {
+    case MENU_NOTHING_CHOSEN:
+        break;
+    case MENU_B_PRESSED:
+        PlaySE(SE_SELECT);
+        ClearStdWindowAndFrameToTransparent(tWindowId, FALSE);
+        ClearWindowTilemap(tWindowId);
+        RemoveWindow(tWindowId);
+        ScheduleBgCopyTilemapToVram(0);
+        gTasks[taskId].func = PlayerPC_TurnOff;
+        break;
+    default:
+        ClearStdWindowAndFrameToTransparent(tWindowId, FALSE);
+        ClearWindowTilemap(tWindowId);
+        RemoveWindow(tWindowId);
+        ScheduleBgCopyTilemapToVram(0);
+        gTasks[taskId].func = sPlayerPCMenuActions[sTopMenuOptionOrder[inputOptionId]].func.void_u8;
+        break;
+    }
+}
+
+void ReshowPlayerPC(u8 var)
+{
+    DisplayItemMessageOnField(var, gText_WhatWouldYouLike, InitPlayerPCMenu);
+}
+
+static void PlayerPC_ItemStorage(u8 taskId)
+{
+    InitItemStorageMenu(taskId, MENU_WITHDRAW);
+    gTasks[taskId].func = ItemStorageMenuProcessInput;
+}
+
+static void PlayerPC_Mailbox(u8 taskId)
+{
+    gPlayerPCItemPageInfo.count = GetMailboxMailCount();
+
+    if (gPlayerPCItemPageInfo.count == 0)
+    {
+        // Mailbox cannot be opened if no mail is in PC
+        DisplayItemMessageOnField(taskId, gText_NoMailHere, ReshowPlayerPC);
+    }
+    else
+    {
+        gPlayerPCItemPageInfo.cursorPos = 0;
+        gPlayerPCItemPageInfo.itemsAbove = 0;
+        gPlayerPCItemPageInfo.scrollIndicatorTaskId = TASK_NONE;
+        Mailbox_CompactMailList();
+        SetPlayerPCListCount(taskId);
+        if (MailboxMenu_Alloc(gPlayerPCItemPageInfo.count) == TRUE)
+        {
+            ClearDialogWindowAndFrame(0, FALSE);
+            Mailbox_DrawMailboxMenu(taskId);
+            gTasks[taskId].func = Mailbox_ProcessInput;
+        }
+        else
+        {
+            // Alloc failed, exit Mailbox
+            DisplayItemMessageOnField(taskId, gText_NoMailHere, ReshowPlayerPC);
+        }
+    }
+}
+
+static void PlayerPC_Decoration(u8 taskId)
+{
+    DoPlayerRoomDecorationMenu(taskId);
+}
+
+static void PlayerPC_TurnOff(u8 taskId)
+{
+    if (sTopMenuNumOptions == NUM_BEDROOM_PC_OPTIONS) // Flimsy way to determine if Bedroom PC is in use
+    {
+        if (gSaveBlock2Ptr->playerGender == MALE)
+            ScriptContext_SetupScript(LittlerootTown_BrendansHouse_2F_EventScript_TurnOffPlayerPC);
+        else
+            ScriptContext_SetupScript(LittlerootTown_MaysHouse_2F_EventScript_TurnOffPlayerPC);
+    }
+    else
+    {
+        ScriptContext_Enable();
+    }
+    DestroyTask(taskId);
+}
+
+static void InitItemStorageMenu(u8 taskId, u8 var)
+{
+    u16 *data;
+
+    data = gTasks[taskId].data;
+    tWindowId = AddWindow(&sWindowTemplates_MainMenus[WIN_ITEM_STORAGE_MENU]);
+    SetStandardWindowBorderStyle(tWindowId, FALSE);
+    PrintMenuActionTextsAtPos(tWindowId, FONT_NORMAL, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH), 2, 16, ARRAY_COUNT(sItemStorage_MenuActions), sItemStorage_MenuActions);
+    InitMenuNormal(tWindowId, FONT_NORMAL, 0, 2, 16, ARRAY_COUNT(sItemStorage_MenuActions), var);
+    ScheduleBgCopyTilemapToVram(0);
+    ItemStorageMenuPrint(sItemStorage_OptionDescriptions[var]);
+}
+
+static void ItemStorageMenuPrint(const u8 *textPtr)
+{
+    DrawDialogueFrame(0, FALSE);
+    AddTextPrinterParameterized(0, FONT_NORMAL, textPtr, 0, 2, 0, NULL);
+}
+
+static void ItemStorageMenuProcessInput(u8 taskId)
+{
+    s8 oldPos, newPos;
+    s8 inputOptionId;
+
+    oldPos = Menu_GetCursorPos();
+    inputOptionId = Menu_ProcessInput();
+    newPos = Menu_GetCursorPos();
+    switch (inputOptionId)
+    {
+    case MENU_NOTHING_CHOSEN:
+        if (oldPos != newPos)
+            ItemStorageMenuPrint(sItemStorage_OptionDescriptions[newPos]);
+        break;
+    case MENU_B_PRESSED:
+        PlaySE(SE_SELECT);
+        ItemStorage_Exit(taskId);
+        break;
+    default:
+        PlaySE(SE_SELECT);
+        sItemStorage_MenuActions[inputOptionId].func.void_u8(taskId);
+        break;
+    }
+}
+
+static void ItemStorage_Deposit(u8 taskId)
+{
+    gTasks[taskId].func = Task_ItemStorage_Deposit;
+    FadeScreen(FADE_TO_BLACK, 0);
+}
+
+static void Task_ItemStorage_Deposit(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        CleanupOverworldWindowsAndTilemaps();
+        CB2_GoToItemDepositMenu();
+        DestroyTask(taskId);
+    }
+}
+
+void CB2_PlayerPCExitBagMenu(void)
+{
+    gFieldCallback = ItemStorage_ReshowAfterBagMenu;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+static void ItemStorage_ReshowAfterBagMenu(void)
+{
+    LoadMessageBoxAndBorderGfx();
+    DrawDialogueFrame(0, TRUE);
+    InitItemStorageMenu(CreateTask(ItemStorage_HandleReturnToProcessInput, 0), 1);
+    FadeInFromBlack();
+}
+
+static void ItemStorage_HandleReturnToProcessInput(u8 taskId)
+{
+    if (IsWeatherNotFadingIn() == TRUE)
+        gTasks[taskId].func = ItemStorageMenuProcessInput;
+}
+
+static void ItemStorage_Withdraw(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    tUsedSlots = CountUsedPCItemSlots();
+    if (tUsedSlots != 0)
+    {
+        ItemStorage_Enter(taskId, FALSE);
+    }
+    else
+    {
+        // Can't withdraw, no items in PC
+        ItemStorage_EraseMainMenu(taskId);
+        DisplayItemMessageOnField(taskId, gText_NoItems, PlayerPC_ItemStorage);
+    }
+
+}
+
+static void ItemStorage_Toss(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    tUsedSlots = CountUsedPCItemSlots();
+    if (tUsedSlots != 0)
+    {
+        ItemStorage_Enter(taskId, TRUE);
+    }
+    else
+    {
+        // Can't toss, no items in PC
+        ItemStorage_EraseMainMenu(taskId);
+        DisplayItemMessageOnField(taskId, gText_NoItems, PlayerPC_ItemStorage);
+    }
+}
+
+static void ItemStorage_Enter(u8 taskId, bool8 toss)
+{
+    u16 *data = gTasks[taskId].data;
+
+    tInTossMenu = toss;
+    ItemStorage_EraseMainMenu(taskId);
+    gPlayerPCItemPageInfo.cursorPos = 0;
+    gPlayerPCItemPageInfo.itemsAbove = 0;
+    gPlayerPCItemPageInfo.scrollIndicatorTaskId = TASK_NONE;
+    SetPlayerPCListCount(taskId);
+    ItemStorage_Init();
+    FreeAndReserveObjectSpritePalettes();
+    LoadListMenuSwapLineGfx();
+    CreateSwapLineSprites(sItemStorageMenu->swapLineSpriteIds, SWAP_LINE_LENGTH);
+    ClearDialogWindowAndFrame(0, FALSE);
+    gTasks[taskId].func = ItemStorage_CreateListMenu;
+}
+
+static void ItemStorage_Exit(u8 taskId)
+{
+    ItemStorage_EraseMainMenu(taskId);
+    ReshowPlayerPC(taskId);
+}
+
+// Used by Item Storage and the Mailbox
+static void SetPlayerPCListCount(u8 taskId)
+{
+    if (gPlayerPCItemPageInfo.count > 7)
+        gPlayerPCItemPageInfo.pageItems = 8;
+    else
+        gPlayerPCItemPageInfo.pageItems = gPlayerPCItemPageInfo.count + 1;
+}
+
+static void ItemStorage_EraseMainMenu(u8 taskId)
+{
+    u16 *data = gTasks[taskId].data;
+    ClearStdWindowAndFrameToTransparent(tWindowId, FALSE);
+    ClearWindowTilemap(tWindowId);
+    RemoveWindow(tWindowId);
+    ScheduleBgCopyTilemapToVram(0);
+}
+
+static u8 GetMailboxMailCount(void)
+{
+    u8 mailInPC, i;
+
+    // Count mail in PC (by first skipping over mail in party)
+    for (mailInPC = 0, i = PARTY_SIZE; i < MAIL_COUNT; i++)
+        if (gSaveBlock1Ptr->mail[i].itemId != ITEM_NONE)
+            mailInPC++;
+
+    return mailInPC;
+}
+
+static void Mailbox_CompactMailList(void)
+{
+    struct Mail temp;
+    u8 i, j;
+
+    for (i = PARTY_SIZE; i < MAIL_COUNT - 1; i++)
+    {
+        for (j = i + 1; j < MAIL_COUNT; j++)
+        {
+            if (gSaveBlock1Ptr->mail[i].itemId == ITEM_NONE)
+                SWAP(gSaveBlock1Ptr->mail[i], gSaveBlock1Ptr->mail[j], temp);
+        }
+    }
+}
+
+static void Mailbox_DrawMailboxMenu(u8 taskId)
+{
+    u8 windowId = MailboxMenu_AddWindow(MAILBOXWIN_TITLE);
+    MailboxMenu_AddWindow(MAILBOXWIN_LIST);
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, gText_Mailbox, 2, 2, 0, NULL);
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].tListTaskId = MailboxMenu_CreateList(&gPlayerPCItemPageInfo);
+    MailboxMenu_AddScrollArrows(&gPlayerPCItemPageInfo);
+}
+
+static void Mailbox_ProcessInput(u8 taskId)
+{
+    u16 *data = gTasks[taskId].data;
+
+    if (!gPaletteFade.active)
+    {
+        s32 inputOptionId = ListMenu_ProcessInput(tListTaskId);
+        ListMenuGetScrollAndRow(tListTaskId, &gPlayerPCItemPageInfo.itemsAbove, &gPlayerPCItemPageInfo.cursorPos);
+
+        switch (inputOptionId)
+        {
+        case LIST_NOTHING_CHOSEN:
+            break;
+        case LIST_CANCEL:
+            PlaySE(SE_SELECT);
+            RemoveScrollIndicatorArrowPair(gPlayerPCItemPageInfo.scrollIndicatorTaskId);
+            Mailbox_ReturnToPlayerPC(taskId);
+            break;
+        default:
+            // Selected mail, ask what to do with it
+            PlaySE(SE_SELECT);
+            MailboxMenu_RemoveWindow(MAILBOXWIN_TITLE);
+            MailboxMenu_RemoveWindow(MAILBOXWIN_LIST);
+            DestroyListMenuTask(tListTaskId, &gPlayerPCItemPageInfo.itemsAbove, &gPlayerPCItemPageInfo.cursorPos);
+            ScheduleBgCopyTilemapToVram(0);
+            RemoveScrollIndicatorArrowPair(gPlayerPCItemPageInfo.scrollIndicatorTaskId);
+            gTasks[taskId].func = Mailbox_PrintWhatToDoWithPlayerMailText;
+            break;
+        }
+    }
+}
+
+static void Mailbox_PrintWhatToDoWithPlayerMailText(u8 taskId)
+{
+    StringCopy(gStringVar1, gSaveBlock1Ptr->mail[gPlayerPCItemPageInfo.itemsAbove + PARTY_SIZE + gPlayerPCItemPageInfo.cursorPos].playerName);
+    StringExpandPlaceholders(gStringVar4, gText_WhatToDoWithVar1sMail);
+    DisplayItemMessageOnField(taskId, gStringVar4, Mailbox_PrintMailOptions);
+}
+
+static void Mailbox_ReturnToPlayerPC(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+
+    MailboxMenu_RemoveWindow(MAILBOXWIN_TITLE);
+    MailboxMenu_RemoveWindow(MAILBOXWIN_LIST);
+    DestroyListMenuTask(tListTaskId, NULL, NULL);
+    ScheduleBgCopyTilemapToVram(0);
+    MailboxMenu_Free();
+    ReshowPlayerPC(taskId);
+}
+
+static void Mailbox_PrintMailOptions(u8 taskId)
+{
+    u8 windowId = MailboxMenu_AddWindow(MAILBOXWIN_OPTIONS);
+    PrintMenuActionTextsAtPos(windowId, FONT_NORMAL, GetFontAttribute(FONT_NORMAL, FONTATTR_MAX_LETTER_WIDTH), 2, 16, ARRAY_COUNT(gMailboxMailOptions), gMailboxMailOptions);
+    InitMenuNormal(windowId, FONT_NORMAL, 0, 2, 16, ARRAY_COUNT(gMailboxMailOptions), 0);
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].func = Mailbox_MailOptionsProcessInput;
+}
+
+static void Mailbox_MailOptionsProcessInput(u8 taskId)
+{
+    s8 inputOptionId = ProcessMenuInput_other();
+
+    switch (inputOptionId)
+    {
+    case MENU_NOTHING_CHOSEN:
+        break;
+    case MENU_B_PRESSED:
+        PlaySE(SE_SELECT);
+        Mailbox_Cancel(taskId);
+        break;
+    default:
+        PlaySE(SE_SELECT);
+        gMailboxMailOptions[inputOptionId].func.void_u8(taskId);
+        break;
+    }
+}
+
+static void Mailbox_DoMailRead(u8 taskId)
+{
+    FadeScreen(FADE_TO_BLACK, 0);
+    gTasks[taskId].func = Mailbox_FadeAndReadMail;
+}
+
+static void Mailbox_FadeAndReadMail(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        MailboxMenu_Free();
+        CleanupOverworldWindowsAndTilemaps();
+        ReadMail(&gSaveBlock1Ptr->mail[gPlayerPCItemPageInfo.itemsAbove + PARTY_SIZE + gPlayerPCItemPageInfo.cursorPos], Mailbox_ReturnToFieldFromReadMail, TRUE);
+        DestroyTask(taskId);
+    }
+}
+
+static void Mailbox_ReturnToFieldFromReadMail(void)
+{
+    gFieldCallback = Mailbox_ReshowAfterMail;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+static void Mailbox_ReshowAfterMail(void)
+{
+    u8 taskId;
+
+    LoadMessageBoxAndBorderGfx();
+    taskId = CreateTask(Mailbox_HandleReturnToProcessInput, 0);
+    if (MailboxMenu_Alloc(gPlayerPCItemPageInfo.count) == TRUE)
+        Mailbox_DrawMailboxMenu(taskId);
+    else
+        DestroyTask(taskId);
+    FadeInFromBlack();
+}
+
+static void Mailbox_HandleReturnToProcessInput(u8 taskId)
+{
+    if (IsWeatherNotFadingIn() == TRUE)
+        gTasks[taskId].func = Mailbox_ProcessInput;
+}
+
+static void Mailbox_MoveToBag(u8 taskId)
+{
+    DisplayItemMessageOnField(taskId, gText_MessageWillBeLost, Mailbox_AskConfirmMoveToBag);
+}
+
+static void Mailbox_AskConfirmMoveToBag(u8 taskId)
+{
+    DisplayYesNoMenuDefaultYes();
+    gTasks[taskId].func = Mailbox_HandleConfirmMoveToBag;
+}
+
+static void Mailbox_HandleConfirmMoveToBag(u8 taskId)
+{
+    switch (Menu_ProcessInputNoWrapClearOnChoose())
+    {
+    case 0: // Yes
+        Mailbox_DoMailMoveToBag(taskId);
+        break;
+    case MENU_B_PRESSED:
+        PlaySE(SE_SELECT);
+    case 1: // No
+        Mailbox_CancelMoveToBag(taskId);
+        break;
+    case MENU_NOTHING_CHOSEN:
+    default:
+        break;
+    }
+}
+
+static void Mailbox_DoMailMoveToBag(u8 taskId)
+{
+    struct Mail *mail = &gSaveBlock1Ptr->mail[gPlayerPCItemPageInfo.itemsAbove + PARTY_SIZE + gPlayerPCItemPageInfo.cursorPos];
+    if (!AddBagItem(mail->itemId, 1))
+    {
+        DisplayItemMessageOnField(taskId, gText_BagIsFull, Mailbox_Cancel);
+    }
+    else
+    {
+        DisplayItemMessageOnField(taskId, gText_MailToBagMessageErased, Mailbox_Cancel);
+        ClearMail(mail);
+        Mailbox_CompactMailList();
+        gPlayerPCItemPageInfo.count--;
+        if (gPlayerPCItemPageInfo.count < (gPlayerPCItemPageInfo.pageItems + gPlayerPCItemPageInfo.itemsAbove) && gPlayerPCItemPageInfo.itemsAbove != 0)
+            gPlayerPCItemPageInfo.itemsAbove--;
+        SetPlayerPCListCount(taskId);
+    }
+}
+
+static void Mailbox_CancelMoveToBag(u8 taskId)
+{
+    Mailbox_Cancel(taskId);
+}
+
+static void Mailbox_Give(u8 taskId)
+{
+    if (CalculatePlayerPartyCount() == 0)
+    {
+        Mailbox_NoPokemonForMail(taskId);
+    }
+    else
+    {
+        FadeScreen(FADE_TO_BLACK, 0);
+        gTasks[taskId].func = Mailbox_DoGiveMailPokeMenu;
+    }
+}
+
+static void Mailbox_DoGiveMailPokeMenu(u8 taskId)
+{
+    if (!gPaletteFade.active)
+    {
+        MailboxMenu_Free();
+        CleanupOverworldWindowsAndTilemaps();
+        ChooseMonToGiveMailFromMailbox();
+        DestroyTask(taskId);
+    }
+}
+
+void Mailbox_ReturnToMailListAfterDeposit(void)
+{
+    gFieldCallback = Mailbox_UpdateMailListAfterDeposit;
+    SetMainCallback2(CB2_ReturnToField);
+}
+
+static void Mailbox_UpdateMailListAfterDeposit(void)
+{
+    u8 taskId;
+    u8 prevCount;
+    taskId = CreateTask(Mailbox_HandleReturnToProcessInput, 0);
+    prevCount = gPlayerPCItemPageInfo.count;
+    gPlayerPCItemPageInfo.count = GetMailboxMailCount();
+    Mailbox_CompactMailList();
+    if (prevCount != gPlayerPCItemPageInfo.count && (gPlayerPCItemPageInfo.count < (gPlayerPCItemPageInfo.pageItems + gPlayerPCItemPageInfo.itemsAbove))
+       && gPlayerPCItemPageInfo.itemsAbove != 0)
+        gPlayerPCItemPageInfo.itemsAbove--;
+    SetPlayerPCListCount(taskId);
+    LoadMessageBoxAndBorderGfx();
+    if (MailboxMenu_Alloc(gPlayerPCItemPageInfo.count) == TRUE)
+        Mailbox_DrawMailboxMenu(taskId);
+    else
+        DestroyTask(taskId);
+    FadeInFromBlack();
+}
+
+static void Mailbox_NoPokemonForMail(u8 taskId)
+{
+    DisplayItemMessageOnField(taskId, gText_NoPokemon, Mailbox_Cancel);
+}
+
+static void Mailbox_Cancel(u8 taskId)
+{
+    MailboxMenu_RemoveWindow(MAILBOXWIN_OPTIONS);
+    ClearDialogWindowAndFrame(0, FALSE);
+    Mailbox_DrawMailboxMenu(taskId);
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].func = Mailbox_ProcessInput;
+}
+
+static void ItemStorage_Init(void)
+{
+    sItemStorageMenu = AllocZeroed(sizeof(*sItemStorageMenu));
+    memset(sItemStorageMenu->windowIds, WINDOW_NONE, ITEMPC_WIN_COUNT);
+    sItemStorageMenu->toSwapPos = NOT_SWAPPING;
+    sItemStorageMenu->spriteId = SPRITE_NONE;
+}
+
+static void ItemStorage_Free(void)
+{
+    u32 i;
+    for (i = 0; i < ITEMPC_WIN_COUNT; i++)
+        ItemStorage_RemoveWindow(i);
+    Free(sItemStorageMenu);
+}
+
+static u8 ItemStorage_AddWindow(u8 i)
+{
+    u8 *windowIdLoc = &sItemStorageMenu->windowIds[i];
+    if (*windowIdLoc == WINDOW_NONE)
+    {
+        *windowIdLoc = AddWindow(&sWindowTemplates_ItemStorage[i]);
+        DrawStdFrameWithCustomTileAndPalette(*windowIdLoc, FALSE, 0x214, 0xE);
+        ScheduleBgCopyTilemapToVram(0);
+    }
+    return *windowIdLoc;
+}
+
+static void ItemStorage_RemoveWindow(u8 i)
+{
+    u8 *windowIdLoc = &sItemStorageMenu->windowIds[i];
+    if (*windowIdLoc != WINDOW_NONE)
+    {
+        ClearStdWindowAndFrameToTransparent(*windowIdLoc, FALSE);
+        ClearWindowTilemap(*windowIdLoc);
+        ScheduleBgCopyTilemapToVram(0);
+        RemoveWindow(*windowIdLoc);
+        *windowIdLoc = WINDOW_NONE;
+    }
+}
+
+void ItemStorage_RefreshListMenu(void)
+{
+    u16 i;
+
+    // Copy item names for all entries but the last (which is Cancel)
+    for(i = 0; i < gPlayerPCItemPageInfo.count - 1; i++)
+    {
+        CopyItemName_PlayerPC(&sItemStorageMenu->itemNames[i][0], gSaveBlock1Ptr->pcItems[i].itemId);
+        sItemStorageMenu->listItems[i].name = &sItemStorageMenu->itemNames[i][0];
+        sItemStorageMenu->listItems[i].id = i;
+    }
+
+    // Set up Cancel entry
+    StringCopy(&sItemStorageMenu->itemNames[i][0], gText_Cancel2);
+    sItemStorageMenu->listItems[i].name = &sItemStorageMenu->itemNames[i][0];
+    sItemStorageMenu->listItems[i].id = LIST_CANCEL;
+
+    // Set list menu data
+    gMultiuseListMenuTemplate = sListMenuTemplate_ItemStorage;
+    gMultiuseListMenuTemplate.windowId = ItemStorage_AddWindow(ITEMPC_WIN_LIST);
+    gMultiuseListMenuTemplate.totalItems = gPlayerPCItemPageInfo.count;
+    gMultiuseListMenuTemplate.items = sItemStorageMenu->listItems;
+    gMultiuseListMenuTemplate.maxShowed = gPlayerPCItemPageInfo.pageItems;
+}
+
+void CopyItemName_PlayerPC(u8 *string, u16 itemId)
+{
+    CopyItemName(itemId, string);
+}
+
+static void ItemStorage_MoveCursor(s32 id, bool8 onInit, struct ListMenu *list)
+{
+    if (onInit != TRUE)
+        PlaySE(SE_SELECT);
+    if (sItemStorageMenu->toSwapPos == NOT_SWAPPING)
+    {
+        ItemStorage_EraseItemIcon();
+        if (id != LIST_CANCEL)
+            ItemStorage_DrawItemIcon(gSaveBlock1Ptr->pcItems[id].itemId);
+        else
+            ItemStorage_DrawItemIcon(ITEM_LIST_END);
+        ItemStorage_PrintDescription(id);
+    }
+}
+
+static void ItemStorage_PrintMenuItem(u8 windowId, u32 id, u8 yOffset)
+{
+    if (id != LIST_CANCEL)
+    {
+        if (sItemStorageMenu->toSwapPos != NOT_SWAPPING)
+        {
+            if (sItemStorageMenu->toSwapPos == (u8)id)
+                ItemStorage_DrawSwapArrow(yOffset, 0, TEXT_SKIP_DRAW);
+            else
+                ItemStorage_DrawSwapArrow(yOffset, 0xFF, TEXT_SKIP_DRAW);
+        }
+        ConvertIntToDecimalStringN(gStringVar1, gSaveBlock1Ptr->pcItems[id].quantity, STR_CONV_MODE_RIGHT_ALIGN, 3);
+        StringExpandPlaceholders(gStringVar4, gText_xVar1);
+        AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar4, 80, yOffset, TEXT_SKIP_DRAW, NULL);
+    }
+}
+
+static void ItemStorage_PrintDescription(s32 id)
+{
+    const u8 *description;
+    u8 windowId = sItemStorageMenu->windowIds[ITEMPC_WIN_MESSAGE];
+
+    // Get item description (or Cancel text)
+    if (id != LIST_CANCEL)
+        description = (u8 *)GetItemDescription(gSaveBlock1Ptr->pcItems[id].itemId);
+    else
+        description = ItemStorage_GetMessage(MSG_GO_BACK_TO_PREV);
+
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, description, 0, 2, 0, NULL);
+}
+
+static void ItemStorage_AddScrollIndicator(void)
+{
+    if (gPlayerPCItemPageInfo.scrollIndicatorTaskId == TASK_NONE)
+        gPlayerPCItemPageInfo.scrollIndicatorTaskId = AddScrollIndicatorArrowPairParameterized(SCROLL_ARROW_UP, 176, 12, 148,
+                                                                                                gPlayerPCItemPageInfo.count - gPlayerPCItemPageInfo.pageItems,
+                                                                                                TAG_SCROLL_ARROW,
+                                                                                                TAG_SCROLL_ARROW,
+                                                                                                &gPlayerPCItemPageInfo.itemsAbove);
+}
+
+static void ItemStorage_RemoveScrollIndicator(void)
+{
+    if (gPlayerPCItemPageInfo.scrollIndicatorTaskId != TASK_NONE)
+    {
+        RemoveScrollIndicatorArrowPair(gPlayerPCItemPageInfo.scrollIndicatorTaskId);
+        gPlayerPCItemPageInfo.scrollIndicatorTaskId = TASK_NONE;
+    }
+}
+
+static void ItemStorage_SetSwapArrow(u8 listTaskId, u8 b, u8 speed)
+{
+    ItemStorage_DrawSwapArrow(ListMenuGetYCoordForPrintingArrowCursor(listTaskId), b, speed);
+}
+
+static void ItemStorage_DrawSwapArrow(u8 y, u8 b, u8 speed)
+{
+    u8 windowId = sItemStorageMenu->windowIds[ITEMPC_WIN_LIST];
+    if (b == 0xFF)
+        FillWindowPixelRect(windowId, PIXEL_FILL(1), 0, y, GetMenuCursorDimensionByFont(FONT_NORMAL, 0), GetMenuCursorDimensionByFont(FONT_NORMAL, 1));
+    else
+        AddTextPrinterParameterized4(windowId, FONT_NORMAL, 0, y, 0, 0, sSwapArrowTextColors, speed, gText_SelectorArrow2);
+}
+
+static void ItemStorage_DrawItemIcon(u16 itemId)
+{
+    u8 spriteId;
+    u8 *spriteIdLoc = &sItemStorageMenu->spriteId;
+
+    if (*spriteIdLoc == SPRITE_NONE)
+    {
+        FreeSpriteTilesByTag(TAG_ITEM_ICON);
+        FreeSpritePaletteByTag(TAG_ITEM_ICON);
+        spriteId = AddItemIconSprite(TAG_ITEM_ICON, TAG_ITEM_ICON, itemId);
+        if (spriteId != MAX_SPRITES)
+        {
+            *spriteIdLoc = spriteId;
+            gSprites[spriteId].oam.priority = 0;
+            gSprites[spriteId].x2 = 24;
+            gSprites[spriteId].y2 = 80;
+        }
+    }
+}
+
+static void ItemStorage_EraseItemIcon(void)
+{
+    u8 *spriteIdLoc = &sItemStorageMenu->spriteId;
+    if (*spriteIdLoc != SPRITE_NONE)
+    {
+        FreeSpriteTilesByTag(TAG_ITEM_ICON);
+        FreeSpritePaletteByTag(TAG_ITEM_ICON);
+        DestroySprite(&gSprites[*spriteIdLoc]);
+        *spriteIdLoc = SPRITE_NONE;
+    }
+}
+
+static void ItemStorage_CompactList(void)
+{
+    CompactPCItems();
+    SetItemListPerPageCount(gSaveBlock1Ptr->pcItems, PC_ITEMS_COUNT, &gPlayerPCItemPageInfo.pageItems, &gPlayerPCItemPageInfo.count, 8);
+}
+
+static void ItemStorage_CompactCursor(void)
+{
+    SetCursorWithinListBounds(&gPlayerPCItemPageInfo.itemsAbove, &gPlayerPCItemPageInfo.cursorPos, gPlayerPCItemPageInfo.pageItems, gPlayerPCItemPageInfo.count);
+}
+
+static void ItemStorage_CreateListMenu(u8 taskId)
+{
+    s16 *data;
+    u32 i;
+
+    data = gTasks[taskId].data;
+    for (i = 0; i <= ITEMPC_WIN_LIST_END; i++)
+        ItemStorage_AddWindow(i);
+    if (!tInTossMenu)
+        AddTextPrinterParameterized(sItemStorageMenu->windowIds[ITEMPC_WIN_TITLE], FONT_NORMAL, gText_WithdrawItem, 0, 2, 0, NULL);
+    else
+        AddTextPrinterParameterized(sItemStorageMenu->windowIds[ITEMPC_WIN_TITLE], FONT_NORMAL, gText_TossItem, 0, 2, 0, NULL);
+    CopyWindowToVram(sItemStorageMenu->windowIds[ITEMPC_WIN_ICON], COPYWIN_GFX);
+    ItemStorage_CompactList();
+    ItemStorage_CompactCursor();
+    ItemStorage_RefreshListMenu();
+    tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, gPlayerPCItemPageInfo.itemsAbove, gPlayerPCItemPageInfo.cursorPos);
+    ItemStorage_AddScrollIndicator();
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].func = ItemStorage_ProcessInput;
+}
+
+static const u8 *ItemStorage_GetMessage(u16 itemId)
+{
+    const u8 *string;
+
+    switch(itemId)
+    {
+    case MSG_GO_BACK_TO_PREV:
+        string = gText_GoBackPrevMenu;
+        break;
+    case MSG_HOW_MANY_TO_WITHDRAW:
+        string = gText_WithdrawHowManyItems;
+        break;
+    case MSG_WITHDREW_ITEM:
+        string = gText_WithdrawXItems;
+        break;
+    case MSG_HOW_MANY_TO_TOSS:
+        string = gText_TossHowManyVar1s;
+        break;
+    case MSG_THREW_AWAY_ITEM:
+        string = gText_ThrewAwayVar2Var1s;
+        break;
+    case MSG_NO_MORE_ROOM:
+        string = gText_NoRoomInBag;
+        break;
+    case MSG_TOO_IMPORTANT:
+        string = gText_TooImportantToToss;
+        break;
+    case MSG_OKAY_TO_THROW_AWAY:
+        string = gText_ConfirmTossItems;
+        break;
+    case MSG_SWITCH_WHICH_ITEM:
+        string = gText_MoveVar1Where;
+        break;
+    default:
+        string = GetItemDescription(itemId);
+        break;
+    }
+    return string;
+}
+
+static void ItemStorage_PrintMessage(const u8 *string)
+{
+    u8 windowId = sItemStorageMenu->windowIds[ITEMPC_WIN_MESSAGE];
+    FillWindowPixelBuffer(windowId, PIXEL_FILL(1));
+    StringExpandPlaceholders(gStringVar4, string);
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar4, 0, 2, 0, NULL);
+}
+
+// Process input while on the item storage's item list
+static void ItemStorage_ProcessInput(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (JOY_NEW(SELECT_BUTTON))
+    {
+        // 'Select' starts input for swapping items if not on Cancel
+        ListMenuGetScrollAndRow(tListTaskId, &gPlayerPCItemPageInfo.itemsAbove, &gPlayerPCItemPageInfo.cursorPos);
+        if (gPlayerPCItemPageInfo.itemsAbove + gPlayerPCItemPageInfo.cursorPos != gPlayerPCItemPageInfo.count - 1)
+        {
+            PlaySE(SE_SELECT);
+            ItemStorage_StartItemSwap(taskId);
+        }
+    }
+    else
+    {
+        s32 id = ListMenu_ProcessInput(tListTaskId);
+        ListMenuGetScrollAndRow(tListTaskId, &gPlayerPCItemPageInfo.itemsAbove, &gPlayerPCItemPageInfo.cursorPos);
+        switch (id)
+        {
+        case LIST_NOTHING_CHOSEN:
+            break;
+        case LIST_CANCEL:
+            PlaySE(SE_SELECT);
+            ItemStorage_ExitItemList(taskId);
+            break;
+        default:
+            PlaySE(SE_SELECT);
+            ItemStorage_DoItemAction(taskId);
+            break;
+        }
+    }
+}
+
+static void ItemStorage_ExitItemList(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    ItemStorage_EraseItemIcon();
+    ItemStorage_RemoveScrollIndicator();
+    DestroyListMenuTask(tListTaskId, NULL, NULL);
+    DestroySwapLineSprites(sItemStorageMenu->swapLineSpriteIds, SWAP_LINE_LENGTH);
+    ItemStorage_Free();
+
+    DrawDialogueFrame(0, FALSE);
+
+    // Select Withdraw/Toss by default depending on which was just exited
+    if (!tInTossMenu)
+        InitItemStorageMenu(taskId, MENU_WITHDRAW);
+    else
+        InitItemStorageMenu(taskId, MENU_TOSS);
+    gTasks[taskId].func = ItemStorageMenuProcessInput;
+}
+
+static void ItemStorage_StartItemSwap(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    ListMenuSetTemplateField(tListTaskId, LISTFIELD_CURSORKIND, CURSOR_INVISIBLE);
+    sItemStorageMenu->toSwapPos = gPlayerPCItemPageInfo.itemsAbove + gPlayerPCItemPageInfo.cursorPos;
+    ItemStorage_SetSwapArrow(tListTaskId, 0, 0);
+    ItemStorage_UpdateSwapLinePos(sItemStorageMenu->toSwapPos);
+    CopyItemName(gSaveBlock1Ptr->pcItems[sItemStorageMenu->toSwapPos].itemId, gStringVar1);
+    ItemStorage_PrintMessage(ItemStorage_GetMessage(MSG_SWITCH_WHICH_ITEM));
+    gTasks[taskId].func = ItemStorage_ProcessItemSwapInput;
+}
+
+static void ItemStorage_ProcessItemSwapInput(u8 taskId)
+{
+    s16 *data;
+    s32 id;
+
+    data = gTasks[taskId].data;
+    if (JOY_NEW(SELECT_BUTTON))
+    {
+        ListMenuGetScrollAndRow(tListTaskId, &gPlayerPCItemPageInfo.itemsAbove, &gPlayerPCItemPageInfo.cursorPos);
+        ItemStorage_FinishItemSwap(taskId, FALSE);
+        return;
+    }
+    id = ListMenu_ProcessInput(tListTaskId);
+    ListMenuGetScrollAndRow(tListTaskId, &gPlayerPCItemPageInfo.itemsAbove, &gPlayerPCItemPageInfo.cursorPos);
+    SetSwapLineSpritesInvisibility(sItemStorageMenu->swapLineSpriteIds, SWAP_LINE_LENGTH, FALSE);
+    ItemStorage_UpdateSwapLinePos(gPlayerPCItemPageInfo.cursorPos);
+    switch (id)
+    {
+    case LIST_NOTHING_CHOSEN:
+        break;
+    case LIST_CANCEL:
+        if (JOY_NEW(A_BUTTON))
+            ItemStorage_FinishItemSwap(taskId, FALSE);
+        else
+            ItemStorage_FinishItemSwap(taskId, TRUE);
+        break;
+    default:
+        ItemStorage_FinishItemSwap(taskId, FALSE);
+        break;
+    }
+}
+
+static void ItemStorage_FinishItemSwap(u8 taskId, bool8 canceled)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 newPos = gPlayerPCItemPageInfo.itemsAbove + gPlayerPCItemPageInfo.cursorPos;
+    PlaySE(SE_SELECT);
+    DestroyListMenuTask(tListTaskId, &gPlayerPCItemPageInfo.itemsAbove, &gPlayerPCItemPageInfo.cursorPos);
+
+    if (!canceled && sItemStorageMenu->toSwapPos != newPos && sItemStorageMenu->toSwapPos != newPos - 1)
+    {
+        MoveItemSlotInList(gSaveBlock1Ptr->pcItems, sItemStorageMenu->toSwapPos, newPos);
+        ItemStorage_RefreshListMenu();
+    }
+    if (sItemStorageMenu->toSwapPos < newPos)
+        gPlayerPCItemPageInfo.cursorPos--;
+
+    SetSwapLineSpritesInvisibility(sItemStorageMenu->swapLineSpriteIds, SWAP_LINE_LENGTH, TRUE);
+    sItemStorageMenu->toSwapPos = NOT_SWAPPING;
+    tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, gPlayerPCItemPageInfo.itemsAbove, gPlayerPCItemPageInfo.cursorPos);
+    ScheduleBgCopyTilemapToVram(0);
+    gTasks[taskId].func = ItemStorage_ProcessInput;
+}
+
+static void ItemStorage_UpdateSwapLinePos(u8 y)
+{
+    UpdateSwapLineSpritesPos(sItemStorageMenu->swapLineSpriteIds, SWAP_LINE_LENGTH, 128, (y+1) * 16);
+}
+
+static void ItemStorage_PrintItemQuantity(u8 windowId, u16 value, u32 mode, u8 x, u8 y, u8 n)
+{
+    ConvertIntToDecimalStringN(gStringVar1, value, mode, n);
+    StringExpandPlaceholders(gStringVar4, gText_xVar1);
+    AddTextPrinterParameterized(windowId, FONT_NORMAL, gStringVar4, x, y, 0, NULL);
+}
+
+// Start an item Withdraw/Toss
+static void ItemStorage_DoItemAction(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 pos = gPlayerPCItemPageInfo.cursorPos + gPlayerPCItemPageInfo.itemsAbove;
+    ItemStorage_RemoveScrollIndicator();
+    tQuantity = 1;
+
+    if (!tInTossMenu)
+    {
+        if (gSaveBlock1Ptr->pcItems[pos].quantity == 1)
+        {
+            // Withdrawing 1 item, do it automatically
+            ItemStorage_DoItemWithdraw(taskId);
+            return;
+        }
+
+        // Withdrawing multiple items, show "how many" message
+        CopyItemName(gSaveBlock1Ptr->pcItems[pos].itemId, gStringVar1);
+        ItemStorage_PrintMessage(ItemStorage_GetMessage(MSG_HOW_MANY_TO_WITHDRAW));
+    }
+    else
+    {
+        if (gSaveBlock1Ptr->pcItems[pos].quantity == 1)
+        {
+            // Tossing 1 item, do it automatically
+            ItemStorage_DoItemToss(taskId);
+            return;
+        }
+
+        // Tossing multiple items, show "how many" message
+        CopyItemName(gSaveBlock1Ptr->pcItems[pos].itemId, gStringVar1);
+        ItemStorage_PrintMessage(ItemStorage_GetMessage(MSG_HOW_MANY_TO_TOSS));
+    }
+
+    // Set up "how many" prompt
+    ItemStorage_PrintItemQuantity(ItemStorage_AddWindow(ITEMPC_WIN_QUANTITY), tQuantity, STR_CONV_MODE_LEADING_ZEROS, 8, 2, 3);
+    gTasks[taskId].func = ItemStorage_HandleQuantityRolling;
+}
+
+static void ItemStorage_HandleQuantityRolling(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 pos = gPlayerPCItemPageInfo.cursorPos + gPlayerPCItemPageInfo.itemsAbove;
+
+    if (AdjustQuantityAccordingToDPadInput(&tQuantity, gSaveBlock1Ptr->pcItems[pos].quantity) == TRUE)
+    {
+        ItemStorage_PrintItemQuantity(ItemStorage_AddWindow(ITEMPC_WIN_QUANTITY), tQuantity, STR_CONV_MODE_LEADING_ZEROS, 8, 2, 3);
+    }
+    else
+    {
+        if (JOY_NEW(A_BUTTON))
+        {
+            // Quantity confirmed, perform action
+            PlaySE(SE_SELECT);
+            ItemStorage_RemoveWindow(ITEMPC_WIN_QUANTITY);
+            if (!tInTossMenu)
+                ItemStorage_DoItemWithdraw(taskId);
+            else
+                ItemStorage_DoItemToss(taskId);
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            // Canceled action
+            PlaySE(SE_SELECT);
+            ItemStorage_RemoveWindow(ITEMPC_WIN_QUANTITY);
+            ItemStorage_PrintMessage(ItemStorage_GetMessage(gSaveBlock1Ptr->pcItems[pos].itemId));
+            ItemStorage_ReturnToListInput(taskId);
+        }
+    }
+}
+
+static void ItemStorage_DoItemWithdraw(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 pos = gPlayerPCItemPageInfo.cursorPos + gPlayerPCItemPageInfo.itemsAbove;
+
+    if (AddBagItem(gSaveBlock1Ptr->pcItems[pos].itemId, tQuantity) == TRUE)
+    {
+        // Item withdrawn
+        CopyItemName(gSaveBlock1Ptr->pcItems[pos].itemId, gStringVar1);
+        ConvertIntToDecimalStringN(gStringVar2, tQuantity, STR_CONV_MODE_LEFT_ALIGN, 3);
+        ItemStorage_PrintMessage(ItemStorage_GetMessage(MSG_WITHDREW_ITEM));
+        gTasks[taskId].func = ItemStorage_HandleRemoveItem;
+    }
+    else
+    {
+        // No room to withdraw items
+        tQuantity = 0;
+        ItemStorage_PrintMessage(ItemStorage_GetMessage(MSG_NO_MORE_ROOM));
+        gTasks[taskId].func = ItemStorage_HandleErrorMessageInput;
+    }
+}
+
+static void ItemStorage_DoItemToss(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    u16 pos = gPlayerPCItemPageInfo.cursorPos + gPlayerPCItemPageInfo.itemsAbove;
+
+    if (!GetItemImportance(gSaveBlock1Ptr->pcItems[pos].itemId))
+    {
+        // Show toss confirmation prompt
+        CopyItemName(gSaveBlock1Ptr->pcItems[pos].itemId, gStringVar1);
+        ConvertIntToDecimalStringN(gStringVar2, tQuantity, STR_CONV_MODE_LEFT_ALIGN, 3);
+        ItemStorage_PrintMessage(ItemStorage_GetMessage(MSG_OKAY_TO_THROW_AWAY));
+        CreateYesNoMenuWithCallbacks(taskId, &sWindowTemplates_ItemStorage[ITEMPC_WIN_YESNO], 1, 0, 2, 0x214, 0xE, &ItemTossYesNoFuncs);
+    }
+    else
+    {
+        // Can't toss important items
+        tQuantity = 0;
+        ItemStorage_PrintMessage(ItemStorage_GetMessage(MSG_TOO_IMPORTANT));
+        gTasks[taskId].func = ItemStorage_HandleErrorMessageInput;
+    }
+}
+
+static void ItemStorage_TossItemYes(u8 taskId)
+{
+    ItemStorage_PrintMessage(ItemStorage_GetMessage(MSG_THREW_AWAY_ITEM));
+    gTasks[taskId].func = ItemStorage_HandleRemoveItem;
+}
+
+static void ItemStorage_TossItemNo(u8 taskId)
+{
+    ItemStorage_PrintMessage(ItemStorage_GetMessage(gSaveBlock1Ptr->pcItems[gPlayerPCItemPageInfo.itemsAbove + gPlayerPCItemPageInfo.cursorPos].itemId));
+    ItemStorage_ReturnToListInput(taskId);
+}
+
+// Remove item from PC (was either Tossed or Withdrawn)
+static void ItemStorage_HandleRemoveItem(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        RemovePCItem(gPlayerPCItemPageInfo.cursorPos + gPlayerPCItemPageInfo.itemsAbove, tQuantity);
+        DestroyListMenuTask(tListTaskId, &gPlayerPCItemPageInfo.itemsAbove, &gPlayerPCItemPageInfo.cursorPos);
+        ItemStorage_CompactList();
+        ItemStorage_CompactCursor();
+        ItemStorage_RefreshListMenu();
+        tListTaskId = ListMenuInit(&gMultiuseListMenuTemplate, gPlayerPCItemPageInfo.itemsAbove, gPlayerPCItemPageInfo.cursorPos);
+        ItemStorage_ReturnToListInput(taskId);
+    }
+}
+
+static void ItemStorage_HandleErrorMessageInput(u8 taskId)
+{
+    s16 *data = gTasks[taskId].data;
+    if (JOY_NEW(A_BUTTON | B_BUTTON))
+    {
+        ItemStorage_PrintMessage(ItemStorage_GetMessage(gSaveBlock1Ptr->pcItems[gPlayerPCItemPageInfo.itemsAbove + gPlayerPCItemPageInfo.cursorPos].itemId));
+        ItemStorage_ReturnToListInput(taskId);
+    }
+}
+
+static void ItemStorage_ReturnToListInput(u8 taskId)
+{
+    ItemStorage_AddScrollIndicator();
+    gTasks[taskId].func = ItemStorage_ProcessInput;
+}

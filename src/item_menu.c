@@ -139,7 +139,7 @@ __attribute__((naked)) void CB2_GoToSellMenu()
     );
 }
 
-__attribute__((naked)) void sub_081AA98C(void)
+__attribute__((naked)) void CB2_GoToItemDepositMenu(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -151,7 +151,7 @@ __attribute__((naked)) void sub_081AA98C(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_081AA99C: .4byte sub_0816B140 + 1\n\t"
+        "_081AA99C: .4byte CB2_PlayerPCExitBagMenu + 1\n\t"
         ".syntax divided\n\t"
     );
 }
@@ -3209,7 +3209,7 @@ __attribute__((naked)) void BagMenu_SwapItems(void)
         "	ldrb r0, [r6]\n\t"
         "	movs r1, #0x10\n\t"
         "	movs r2, #1\n\t"
-        "	bl ListMenuSetUnkIndicatorsStructField\n\t"
+        "	bl ListMenuSetTemplateField\n\t"
         "	ldr r3, _081AC168\n\t"
         "	ldrb r0, [r3, #5]\n\t"
         "	lsls r0, r0, #1\n\t"

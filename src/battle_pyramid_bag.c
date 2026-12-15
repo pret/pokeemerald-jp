@@ -3625,7 +3625,7 @@ __attribute__((naked)) void Task_BeginItemSwap(void)
         "	ldrb r0, [r1]\n\t"
         "	movs r1, #0x10\n\t"
         "	movs r2, #1\n\t"
-        "	bl ListMenuSetUnkIndicatorsStructField\n\t"
+        "	bl ListMenuSetTemplateField\n\t"
         "	ldr r0, _081C60AC\n\t"
         "	ldr r3, [r0]\n\t"
         "	mov r0, r8\n\t"

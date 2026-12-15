@@ -725,7 +725,7 @@ u32 ListMenuGetUnkIndicatorsStructFields(u8 taskId, u8 field)
     }
 }
 
-void ListMenuSetUnkIndicatorsStructField(u8 taskId, u8 field, u32 value)
+void ListMenuSetTemplateField(u8 taskId, u8 field, s32 value)
 {
     struct ListMenu *list = (void *) gTasks[taskId].data;
 
