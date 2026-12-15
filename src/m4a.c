@@ -1,5 +1,6 @@
 #include "global.h"
 #include "gba/m4a_internal.h"
+extern const u8 gCgb3Vol[];
 
 #define BSS_CODE __attribute__((section(".bss.code")))
 
@@ -18,7 +19,7 @@ COMMON_DATA struct MusicPlayerInfo gMPlayInfo_SE2 = {0};
 COMMON_DATA u8 gMPlayMemAccArea[0x10] = {0};
 COMMON_DATA struct MusicPlayerInfo gMPlayInfo_SE3 = {0};
 
-__attribute__((naked)) void MidiKeyToFreq(void)
+__attribute__((naked)) u32 MidiKeyToFreq(struct WaveData *wav, u8 key, u8 fineAdjust)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -74,7 +75,7 @@ __attribute__((naked)) void MidiKeyToFreq(void)
     );
 }
 
-__attribute__((naked)) void UnusedDummyFunc(void)
+static __attribute__((naked)) void UNUSED UnusedDummyFunc(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -201,7 +202,7 @@ __attribute__((naked)) void m4aSoundInit(void)
         "_0828E684: .4byte gSoundInfo\n\t"
         "_0828E688: .4byte gCgbChans\n\t"
         "_0828E68C: .4byte 0x0094C500\n\t"
-        "_0828E690: .4byte 0x00000004\n\t"
+        "_0828E690: .4byte gNumMusicPlayers\n\t"
         "_0828E694: .4byte gMPlayTable\n\t"
         "_0828E698: .4byte gMPlayMemAccArea\n\t"
         "_0828E69C: .4byte gPokemonCrySong\n\t"
@@ -225,7 +226,7 @@ __attribute__((naked)) void m4aSoundMain(void)
     );
 }
 
-__attribute__((naked)) void m4aSongNumStart(void)
+__attribute__((naked)) void m4aSongNumStart(u16 n)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -253,7 +254,7 @@ __attribute__((naked)) void m4aSongNumStart(void)
     );
 }
 
-__attribute__((naked)) void m4aSongNumStartOrChange(void)
+__attribute__((naked)) void m4aSongNumStartOrChange(u16 n)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -298,7 +299,7 @@ __attribute__((naked)) void m4aSongNumStartOrChange(void)
     );
 }
 
-__attribute__((naked)) void m4aSongNumStartOrContinue(void)
+static __attribute__((naked)) void UNUSED m4aSongNumStartOrContinue(u16 n)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -346,7 +347,7 @@ __attribute__((naked)) void m4aSongNumStartOrContinue(void)
     );
 }
 
-__attribute__((naked)) void m4aSongNumStop(void)
+__attribute__((naked)) void m4aSongNumStop(u16 n)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -378,7 +379,7 @@ __attribute__((naked)) void m4aSongNumStop(void)
     );
 }
 
-__attribute__((naked)) void m4aSongNumContinue(void)
+static __attribute__((naked)) void UNUSED m4aSongNumContinue(u16 n)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -443,14 +444,14 @@ __attribute__((naked)) void m4aMPlayAllStop(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0828E824: .4byte 0x00000004\n\t"
+        "_0828E824: .4byte gNumMusicPlayers\n\t"
         "_0828E828: .4byte gMPlayTable\n\t"
         "_0828E82C: .4byte gPokemonCryMusicPlayers\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void m4aMPlayContinue(void)
+__attribute__((naked)) void m4aMPlayContinue(struct MusicPlayerInfo *mplayInfo)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -496,14 +497,14 @@ __attribute__((naked)) void m4aMPlayAllContinue(void)
         "	pop {r0}\n\t"
         "	bx r0\n\t"
         "	.align 2, 0\n\t"
-        "_0828E874: .4byte 0x00000004\n\t"
+        "_0828E874: .4byte gNumMusicPlayers\n\t"
         "_0828E878: .4byte gMPlayTable\n\t"
         "_0828E87C: .4byte gPokemonCryMusicPlayers\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void m4aMPlayFadeOut(void)
+__attribute__((naked)) void m4aMPlayFadeOut(struct MusicPlayerInfo *mplayInfo, u16 speed)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -518,7 +519,7 @@ __attribute__((naked)) void m4aMPlayFadeOut(void)
     );
 }
 
-__attribute__((naked)) void m4aMPlayFadeOutTemporarily(void)
+__attribute__((naked)) void m4aMPlayFadeOutTemporarily(struct MusicPlayerInfo *mplayInfo, u16 speed)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -542,7 +543,7 @@ __attribute__((naked)) void m4aMPlayFadeOutTemporarily(void)
     );
 }
 
-__attribute__((naked)) void m4aMPlayFadeIn(void)
+__attribute__((naked)) void m4aMPlayFadeIn(struct MusicPlayerInfo *mplayInfo, u16 speed)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -570,7 +571,7 @@ __attribute__((naked)) void m4aMPlayFadeIn(void)
     );
 }
 
-__attribute__((naked)) void m4aMPlayImmInit(void)
+__attribute__((naked)) void m4aMPlayImmInit(struct MusicPlayerInfo *mplayInfo)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -739,13 +740,13 @@ __attribute__((naked)) void MPlayExtender(struct CgbChannel *cgbChans)
         "_0828EA24: .4byte CgbSound\n\t"
         "_0828EA28: .4byte CgbOscOff\n\t"
         "_0828EA2C: .4byte MidiKeyToCgbFreq\n\t"
-        "_0828EA30: .4byte 0x00000000\n\t"
+        "_0828EA30: .4byte gMaxLines\n\t"
         "_0828EA34: .4byte 0x05000040\n\t"
         ".syntax divided\n\t"
     );
 }
 
-__attribute__((naked)) void MusicPlayerJumpTableCopy(void)
+static __attribute__((naked)) void UNUSED MusicPlayerJumpTableCopy(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -771,7 +772,7 @@ __attribute__((naked)) void ClearChain(void *x)
     );
 }
 
-__attribute__((naked)) void Clear64byte(void *addr)
+__attribute__((naked)) void Clear64byte(void *x)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1681,7 +1682,7 @@ __attribute__((naked)) void TrkVolPitSet(struct MusicPlayerInfo *mplayInfo, stru
     );
 }
 
-__attribute__((naked)) u32 MidiKeyToCgbFreq(u8 arg0, u8 arg1, u8 arg2)
+__attribute__((naked)) u32 MidiKeyToCgbFreq(u8 chanNum, u8 key, u8 fineAdjust)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -1777,7 +1778,7 @@ __attribute__((naked)) u32 MidiKeyToCgbFreq(u8 arg0, u8 arg1, u8 arg2)
     );
 }
 
-__attribute__((naked)) void CgbOscOff(u8 arg0)
+__attribute__((naked)) void CgbOscOff(u8 chanNum)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2882,7 +2883,7 @@ __attribute__((naked)) void m4aMPlayLFOSpeedSet(struct MusicPlayerInfo *mplayInf
     );
 }
 
-__attribute__((naked)) void ply_memacc(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_memacc(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3064,7 +3065,7 @@ __attribute__((naked)) void ply_memacc(struct MusicPlayerInfo *arg0, struct Musi
     );
 }
 
-__attribute__((naked)) void ply_xcmd(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xcmd(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3086,7 +3087,7 @@ __attribute__((naked)) void ply_xcmd(struct MusicPlayerInfo *arg0, struct MusicP
     );
 }
 
-__attribute__((naked)) void ply_xxx(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xxx(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3102,7 +3103,7 @@ __attribute__((naked)) void ply_xxx(struct MusicPlayerInfo *arg0, struct MusicPl
     );
 }
 
-__attribute__((naked)) void ply_xwave(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xwave(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3142,7 +3143,7 @@ __attribute__((naked)) void ply_xwave(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xtype(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xtype(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3160,7 +3161,7 @@ __attribute__((naked)) void ply_xtype(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xatta(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xatta(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3178,7 +3179,7 @@ __attribute__((naked)) void ply_xatta(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xdeca(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xdeca(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3196,7 +3197,7 @@ __attribute__((naked)) void ply_xdeca(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xsust(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xsust(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3214,7 +3215,7 @@ __attribute__((naked)) void ply_xsust(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xrele(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xrele(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3232,7 +3233,7 @@ __attribute__((naked)) void ply_xrele(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xiecv(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xiecv(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3246,7 +3247,7 @@ __attribute__((naked)) void ply_xiecv(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xiecl(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xiecl(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3260,7 +3261,7 @@ __attribute__((naked)) void ply_xiecl(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xleng(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xleng(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3278,7 +3279,7 @@ __attribute__((naked)) void ply_xleng(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xswee(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xswee(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3296,7 +3297,7 @@ __attribute__((naked)) void ply_xswee(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xwait(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xwait(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3341,7 +3342,7 @@ __attribute__((naked)) void ply_xwait(struct MusicPlayerInfo *arg0, struct Music
     );
 }
 
-__attribute__((naked)) void ply_xcmd_0D(struct MusicPlayerInfo *arg0, struct MusicPlayerTrack *arg1)
+__attribute__((naked)) void ply_xcmd_0D(struct MusicPlayerInfo *mplayInfo, struct MusicPlayerTrack *track)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
