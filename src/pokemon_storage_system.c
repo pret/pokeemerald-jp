@@ -1938,37 +1938,10 @@ static void ChooseBoxMenu_MoveRight(void)
     ChooseBoxMenu_PrintInfo();
 }
 
-// The JP wraparound decrement uses a different register allocation.
-static __attribute__((naked)) void ChooseBoxMenu_MoveLeft(void)
+static void ChooseBoxMenu_MoveLeft(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _080C7488\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0x91\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _080C748C\n\t"
-        "	subs r1, r0, #1\n\t"
-        "	b _080C748E\n\t"
-        "	.align 2, 0\n\t"
-        "_080C7488: .4byte sChooseBoxMenu\n\t"
-        "_080C748C:\n\t"
-        "	movs r1, #0xd\n\t"
-        "_080C748E:\n\t"
-        "	movs r3, #0x91\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl ChooseBoxMenu_PrintInfo\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sChooseBoxMenu->curBox = (sChooseBoxMenu->curBox == 0 ? TOTAL_BOXES_COUNT - 1 : sChooseBoxMenu->curBox - 1);
+    ChooseBoxMenu_PrintInfo();
 }
 
 static void ChooseBoxMenu_PrintInfo(void)
@@ -9140,160 +9113,46 @@ static void SetItemIconAffineAnim(u8 id, u8 animNum)
 #define sState      data[0]
 #define sCursorArea data[6]
 #define sCursorPos  data[7]
-static __attribute__((naked)) void SetItemIconCallback(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos)
+static void SetItemIconCallback(u8 id, u8 callbackId, u8 cursorArea, u8 cursorPos)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r0, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x18\n\t"
-        "	lsrs r5, r2, #0x18\n\t"
-        "	lsls r3, r3, #0x18\n\t"
-        "	lsrs r3, r3, #0x18\n\t"
-        "	cmp r4, #2\n\t"
-        "	bls _080D0EBC\n\t"
-        "	b _080D0FCE\n\t"
-        "_080D0EBC:\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _080D0EC2\n\t"
-        "	b _080D0FCE\n\t"
-        "_080D0EC2:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _080D0ECC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D0ECC: .4byte _080D0ED0\n\t"
-        "_080D0ED0: @ jump table\n\t"
-        "	.4byte _080D0EF0 @ case 0\n\t"
-        "	.4byte _080D0F14 @ case 1\n\t"
-        "	.4byte _080D0F38 @ case 2\n\t"
-        "	.4byte _080D0F64 @ case 3\n\t"
-        "	.4byte _080D0F90 @ case 4\n\t"
-        "	.4byte _080D0FCE @ case 5\n\t"
-        "	.4byte _080D0FCE @ case 6\n\t"
-        "	.4byte _080D0FBC @ case 7\n\t"
-        "_080D0EF0:\n\t"
-        "	ldr r0, _080D0F08\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	ldr r2, _080D0F0C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	strh r4, [r1, #0x2e]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080D0F10\n\t"
-        "	b _080D0FCC\n\t"
-        "	.align 2, 0\n\t"
-        "_080D0F08: .4byte sStorage\n\t"
-        "_080D0F0C: .4byte 0x00002204\n\t"
-        "_080D0F10: .4byte SpriteCB_ItemIcon_WaitAnim + 1\n\t"
-        "_080D0F14:\n\t"
-        "	ldr r0, _080D0F2C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	ldr r2, _080D0F30\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r2, #0x2e]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080D0F34\n\t"
-        "	b _080D0FCC\n\t"
-        "	.align 2, 0\n\t"
-        "_080D0F2C: .4byte sStorage\n\t"
-        "_080D0F30: .4byte 0x00002204\n\t"
-        "_080D0F34: .4byte SpriteCB_ItemIcon_ToHand + 1\n\t"
-        "_080D0F38:\n\t"
-        "	ldr r0, _080D0F58\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	ldr r2, _080D0F5C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r2, #0x2e]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	strh r5, [r1, #0x3a]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	strh r3, [r1, #0x3c]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080D0F60\n\t"
-        "	b _080D0FCC\n\t"
-        "	.align 2, 0\n\t"
-        "_080D0F58: .4byte sStorage\n\t"
-        "_080D0F5C: .4byte 0x00002204\n\t"
-        "_080D0F60: .4byte SpriteCB_ItemIcon_ToMon + 1\n\t"
-        "_080D0F64:\n\t"
-        "	ldr r0, _080D0F84\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	ldr r2, _080D0F88\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r2, #0x2e]\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r1, _080D0F8C\n\t"
-        "	str r1, [r2, #0x1c]\n\t"
-        "	strh r5, [r2, #0x3a]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	strh r3, [r0, #0x3c]\n\t"
-        "	b _080D0FCE\n\t"
-        "	.align 2, 0\n\t"
-        "_080D0F84: .4byte sStorage\n\t"
-        "_080D0F88: .4byte 0x00002204\n\t"
-        "_080D0F8C: .4byte SpriteCB_ItemIcon_SwapToHand + 1\n\t"
-        "_080D0F90:\n\t"
-        "	ldr r0, _080D0FB0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	ldr r2, _080D0FB4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	strh r1, [r2, #0x2e]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	strh r5, [r1, #0x3a]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	strh r3, [r1, #0x3c]\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080D0FB8\n\t"
-        "	b _080D0FCC\n\t"
-        "	.align 2, 0\n\t"
-        "_080D0FB0: .4byte sStorage\n\t"
-        "_080D0FB4: .4byte 0x00002204\n\t"
-        "_080D0FB8: .4byte SpriteCB_ItemIcon_SwapToMon + 1\n\t"
-        "_080D0FBC:\n\t"
-        "	ldr r0, _080D0FD4\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	lsls r1, r4, #4\n\t"
-        "	ldr r2, _080D0FD8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _080D0FDC\n\t"
-        "_080D0FCC:\n\t"
-        "	str r0, [r1, #0x1c]\n\t"
-        "_080D0FCE:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_080D0FD4: .4byte sStorage\n\t"
-        "_080D0FD8: .4byte 0x00002204\n\t"
-        "_080D0FDC: .4byte SpriteCB_ItemIcon_HideParty + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (id >= MAX_ITEM_ICONS)
+        return;
+
+    switch (callbackId)
+    {
+    case ITEM_CB_WAIT_ANIM:
+        sStorage->itemIcons[id].sprite->sItemIconId = id;
+        sStorage->itemIcons[id].sprite->callback = SpriteCB_ItemIcon_WaitAnim;
+        break;
+    case ITEM_CB_TO_HAND:
+        sStorage->itemIcons[id].sprite->sState = 0;
+        sStorage->itemIcons[id].sprite->callback = SpriteCB_ItemIcon_ToHand;
+        break;
+    case ITEM_CB_TO_MON:
+        sStorage->itemIcons[id].sprite->sState = 0;
+        sStorage->itemIcons[id].sprite->sCursorArea = cursorArea;
+        sStorage->itemIcons[id].sprite->sCursorPos = cursorPos;
+        sStorage->itemIcons[id].sprite->callback = SpriteCB_ItemIcon_ToMon;
+        break;
+    case ITEM_CB_SWAP_TO_HAND:
+        sStorage->itemIcons[id].sprite->sState = 0;
+        sStorage->itemIcons[id].sprite->callback = SpriteCB_ItemIcon_SwapToHand;
+        sStorage->itemIcons[id].sprite->sCursorArea = cursorArea;
+        sStorage->itemIcons[id].sprite->sCursorPos = cursorPos;
+        break;
+    case ITEM_CB_SWAP_TO_MON:
+        sStorage->itemIcons[id].sprite->sState = 0;
+        sStorage->itemIcons[id].sprite->sCursorArea = cursorArea;
+        sStorage->itemIcons[id].sprite->sCursorPos = cursorPos;
+        sStorage->itemIcons[id].sprite->callback = SpriteCB_ItemIcon_SwapToMon;
+        break;
+    case ITEM_CB_HIDE_PARTY:
+        // If cursor is on a Pokémon with a held item and
+        // the player closes the party menu, have the held
+        // item follow the Pokémon as the menu slides out
+        sStorage->itemIcons[id].sprite->callback = SpriteCB_ItemIcon_HideParty;
+        break;
+    }
 }
 
 static void SetItemIconActive(u8 id, bool8 active)
