@@ -818,71 +818,21 @@ void UpdatePyramidBagCursorPos(void)
     }
 }
 
-// agbcc merges the two scroll-limit checks in C. JP checks before and after each step.
-static __attribute__((naked)) void InitPyramidBagScroll(void)
+static void InitPyramidBagScroll(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	ldr r0, _081C5284\n\t"
-        "	ldrh r1, [r0, #6]\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	cmp r1, #4\n\t"
-        "	bls _081C527C\n\t"
-        "	movs r4, #0\n\t"
-        "	ldrh r0, [r5, #6]\n\t"
-        "	subs r0, #4\n\t"
-        "	cmp r4, r0\n\t"
-        "	bgt _081C527C\n\t"
-        "	ldrh r2, [r5, #8]\n\t"
-        "	ldr r6, _081C5288\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r3, _081C528C\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldr r7, _081C5290\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r2, r0\n\t"
-        "	beq _081C527C\n\t"
-        "	adds r3, r5, #0\n\t"
-        "_081C524C:\n\t"
-        "	ldrh r0, [r3, #6]\n\t"
-        "	subs r0, #1\n\t"
-        "	strh r0, [r3, #6]\n\t"
-        "	ldrh r0, [r3, #8]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r3, #8]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	ldrh r0, [r3, #6]\n\t"
-        "	subs r0, #4\n\t"
-        "	cmp r4, r0\n\t"
-        "	bgt _081C527C\n\t"
-        "	ldrh r2, [r5, #8]\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	ldr r7, _081C528C\n\t"
-        "	adds r0, r1, r7\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r0, _081C5290\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r2, r1\n\t"
-        "	bne _081C524C\n\t"
-        "_081C527C:\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081C5284: .4byte gPyramidBagMenuState\n\t"
-        "_081C5288: .4byte gPyramidBagMenu\n\t"
-        "_081C528C: .4byte 0x00000822\n\t"
-        "_081C5290: .4byte 0x00000821\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    if (gPyramidBagMenuState.cursorPosition > 4)
+    {
+        for (i = 0; i <= gPyramidBagMenuState.cursorPosition - 4; i++)
+        {
+            if (gPyramidBagMenuState.scrollPosition + gPyramidBagMenu->listMenuMaxShown == gPyramidBagMenu->listMenuCount)
+                break;
+
+            gPyramidBagMenuState.cursorPosition--;
+            gPyramidBagMenuState.scrollPosition++;
+        }
+    }
 }
 
 static void PrintSelectorArrow(u8 listMenuTaskId, u8 colorId)
