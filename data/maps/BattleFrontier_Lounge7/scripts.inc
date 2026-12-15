@@ -1,9 +1,7 @@
-@ BattleFrontier_Lounge7 scripts (JP map g26 m49 @ 0x08239778)
-
 BattleFrontier_Lounge7_MapScripts::
 	.byte 0
 
-BattleFrontier_Lounge7_EventScript_LeftMoveTutor:: @ 0x08239779
+BattleFrontier_Lounge7_EventScript_LeftMoveTutor::
 	lock
 	faceplayer
 	setvar VAR_TEMP_C, SCROLL_MULTI_BF_MOVE_TUTOR_1
@@ -13,12 +11,12 @@ BattleFrontier_Lounge7_EventScript_LeftMoveTutor:: @ 0x08239779
 	goto BattleFrontier_Lounge7_EventScript_ChooseLeftTutorMove
 	end
 
-BattleFrontier_Lounge7_EventScript_AlreadyMetLeftTutor:: @ 0x0823979A
+BattleFrontier_Lounge7_EventScript_AlreadyMetLeftTutor::
 	msgbox BattleFrontier_Lounge7_Text_LeftTutorWelcomeBack, MSGBOX_DEFAULT
 	goto BattleFrontier_Lounge7_EventScript_ChooseLeftTutorMove
 	end
 
-BattleFrontier_Lounge7_EventScript_ChooseLeftTutorMove:: @ 0x082397A8
+BattleFrontier_Lounge7_EventScript_ChooseLeftTutorMove::
 	message BattleFrontier_Lounge7_Text_TeachWhichMove
 	waitmessage
 	special ShowBattlePointsWindow
@@ -42,7 +40,7 @@ BattleFrontier_Lounge7_EventScript_ChooseLeftTutorMove:: @ 0x082397A8
 	case MULTI_B_PRESSED, BattleFrontier_Lounge7_EventScript_ExitTutorMoveSelect
 	end
 
-BattleFrontier_Lounge7_EventScript_ChooseNewLeftTutorMove:: @ 0x0823984E
+BattleFrontier_Lounge7_EventScript_ChooseNewLeftTutorMove::
 	message BattleFrontier_Lounge7_Text_TeachWhichMove
 	waitmessage
 	setvar VAR_TEMP_FRONTIER_TUTOR_ID, 0
@@ -64,57 +62,57 @@ BattleFrontier_Lounge7_EventScript_ChooseNewLeftTutorMove:: @ 0x0823984E
 	case MULTI_B_PRESSED, BattleFrontier_Lounge7_EventScript_ExitTutorMoveSelect
 	end
 
-BattleFrontier_Lounge7_EventScript_Softboiled:: @ 0x082398F1
+BattleFrontier_Lounge7_EventScript_Softboiled::
 	setvar VAR_0x8008, 16
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_SeismicToss:: @ 0x082398FC
+BattleFrontier_Lounge7_EventScript_SeismicToss::
 	setvar VAR_0x8008, 24
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_DreamEater:: @ 0x08239907
+BattleFrontier_Lounge7_EventScript_DreamEater::
 	setvar VAR_0x8008, 24
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_MegaPunch:: @ 0x08239912
+BattleFrontier_Lounge7_EventScript_MegaPunch::
 	setvar VAR_0x8008, 24
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_MegaKick:: @ 0x0823991D
+BattleFrontier_Lounge7_EventScript_MegaKick::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_BodySlam:: @ 0x08239928
+BattleFrontier_Lounge7_EventScript_BodySlam::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_RockSlide:: @ 0x08239933
+BattleFrontier_Lounge7_EventScript_RockSlide::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_Counter:: @ 0x0823993E
+BattleFrontier_Lounge7_EventScript_Counter::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_ThunderWave:: @ 0x08239949
+BattleFrontier_Lounge7_EventScript_ThunderWave::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_SwordsDance:: @ 0x08239954
+BattleFrontier_Lounge7_EventScript_SwordsDance::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_RightMoveTutor:: @ 0x0823995F
+BattleFrontier_Lounge7_EventScript_RightMoveTutor::
 	lock
 	faceplayer
 	setvar VAR_TEMP_C, SCROLL_MULTI_BF_MOVE_TUTOR_2
@@ -124,12 +122,12 @@ BattleFrontier_Lounge7_EventScript_RightMoveTutor:: @ 0x0823995F
 	goto BattleFrontier_Lounge7_EventScript_ChooseRightTutorMove
 	end
 
-BattleFrontier_Lounge7_EventScript_AlreadyMetRightTutor:: @ 0x08239980
+BattleFrontier_Lounge7_EventScript_AlreadyMetRightTutor::
 	msgbox BattleFrontier_Lounge7_Text_RightTutorWelcomeBack, MSGBOX_DEFAULT
 	goto BattleFrontier_Lounge7_EventScript_ChooseRightTutorMove
 	end
 
-BattleFrontier_Lounge7_EventScript_ChooseRightTutorMove:: @ 0x0823998E
+BattleFrontier_Lounge7_EventScript_ChooseRightTutorMove::
 	message BattleFrontier_Lounge7_Text_TeachWhichMove
 	waitmessage
 	special ShowBattlePointsWindow
@@ -152,7 +150,7 @@ BattleFrontier_Lounge7_EventScript_ChooseRightTutorMove:: @ 0x0823998E
 	case MULTI_B_PRESSED, BattleFrontier_Lounge7_EventScript_ExitTutorMoveSelect
 	end
 
-BattleFrontier_Lounge7_EventScript_ChooseNewRightTutorMove:: @ 0x08239A34
+BattleFrontier_Lounge7_EventScript_ChooseNewRightTutorMove::
 	message BattleFrontier_Lounge7_Text_TeachWhichMove
 	waitmessage
 	setvar VAR_TEMP_FRONTIER_TUTOR_ID, 1
@@ -174,69 +172,69 @@ BattleFrontier_Lounge7_EventScript_ChooseNewRightTutorMove:: @ 0x08239A34
 	case MULTI_B_PRESSED, BattleFrontier_Lounge7_EventScript_ExitTutorMoveSelect
 	end
 
-BattleFrontier_Lounge7_EventScript_DefenseCurl:: @ 0x08239AD7
+BattleFrontier_Lounge7_EventScript_DefenseCurl::
 	setvar VAR_0x8008, 16
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_Snore:: @ 0x08239AE2
+BattleFrontier_Lounge7_EventScript_Snore::
 	setvar VAR_0x8008, 24
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_MudSlap:: @ 0x08239AED
+BattleFrontier_Lounge7_EventScript_MudSlap::
 	setvar VAR_0x8008, 24
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_Swift:: @ 0x08239AF8
+BattleFrontier_Lounge7_EventScript_Swift::
 	setvar VAR_0x8008, 24
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_IcyWind:: @ 0x08239B03
+BattleFrontier_Lounge7_EventScript_IcyWind::
 	setvar VAR_0x8008, 24
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_Endure:: @ 0x08239B0E
+BattleFrontier_Lounge7_EventScript_Endure::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_PsychUp:: @ 0x08239B19
+BattleFrontier_Lounge7_EventScript_PsychUp::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_IcePunch:: @ 0x08239B24
+BattleFrontier_Lounge7_EventScript_IcePunch::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_ThunderPunch:: @ 0x08239B2F
+BattleFrontier_Lounge7_EventScript_ThunderPunch::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_FirePunch:: @ 0x08239B3A
+BattleFrontier_Lounge7_EventScript_FirePunch::
 	setvar VAR_0x8008, 48
 	goto BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection
 	end
 
-BattleFrontier_Lounge7_EventScript_ExitTutorMoveSelect:: @ 0x08239B45
+BattleFrontier_Lounge7_EventScript_ExitTutorMoveSelect::
 	special CloseBattleFrontierTutorWindow
 	special CloseBattlePointsWindow
 	msgbox BattleFrontier_Lounge7_Text_YouDontWantTo, MSGBOX_DEFAULT
 	release
 	end
 
-BattleFrontier_Lounge7_EventScript_CancelChooseMon:: @ 0x08239B55
+BattleFrontier_Lounge7_EventScript_CancelChooseMon::
 	msgbox BattleFrontier_Lounge7_Text_YouDontWantTo, MSGBOX_DEFAULT
 	release
 	end
 
-BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection:: @ 0x08239B5F
+BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection::
 	copyvar VAR_0x8004, VAR_TEMP_FRONTIER_TUTOR_SELECTION
 	copyvar VAR_0x8005, VAR_TEMP_FRONTIER_TUTOR_ID
 	special BufferBattleFrontierTutorMoveName
@@ -250,7 +248,7 @@ BattleFrontier_Lounge7_EventScript_ConfirmMoveSelection:: @ 0x08239B5F
 	goto BattleFrontier_Lounge7_EventScript_ChooseNewMove
 	end
 
-BattleFrontier_Lounge7_EventScript_TeachTutorMove:: @ 0x08239BA6
+BattleFrontier_Lounge7_EventScript_TeachTutorMove::
 	msgbox BattleFrontier_Lounge7_Text_TeachMoveToWhichMon, MSGBOX_DEFAULT
 	special GetBattleFrontierTutorMoveIndex
 	fadescreen FADE_TO_BLACK
@@ -264,16 +262,16 @@ BattleFrontier_Lounge7_EventScript_TeachTutorMove:: @ 0x08239BA6
 	release
 	end
 
-BattleFrontier_Lounge7_EventScript_ChooseNewMove:: @ 0x08239BDA
+BattleFrontier_Lounge7_EventScript_ChooseNewMove::
 	goto_if_eq VAR_TEMP_FRONTIER_TUTOR_ID, 0, BattleFrontier_Lounge7_EventScript_ChooseNewLeftTutorMove
 	goto BattleFrontier_Lounge7_EventScript_ChooseNewRightTutorMove
 	end
 
-BattleFrontier_Lounge7_EventScript_Sailor:: @ 0x08239BEB
+BattleFrontier_Lounge7_EventScript_Sailor::
 	msgbox BattleFrontier_Lounge7_Text_ThinkLadiesDontGetAlong, MSGBOX_NPC
 	end
 
-BattleFrontier_Lounge7_EventScript_Gentleman:: @ 0x08239BF4
+BattleFrontier_Lounge7_EventScript_Gentleman::
 	msgbox BattleFrontier_Lounge7_Text_LadiesWereStrongAndBeautiful, MSGBOX_NPC
 	end
 

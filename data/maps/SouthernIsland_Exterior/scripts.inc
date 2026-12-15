@@ -28,11 +28,11 @@ SouthernIsland_Exterior_EventScript_AsYouLike::
 	release
 	end
 
-Ferry_EventScript_DepartIslandSouth:
+Ferry_EventScript_DepartIslandSouth::
 	applywaitmovement LOCALID_PLAYER, Ferry_Movement_DepartIslandBoardSouth
 	return
 
-Ferry_EventScript_DepartIslandWest:
+Ferry_EventScript_DepartIslandWest::
 	applywaitmovement LOCALID_PLAYER, Ferry_Movement_DepartIslandBoardWest
 	return
 

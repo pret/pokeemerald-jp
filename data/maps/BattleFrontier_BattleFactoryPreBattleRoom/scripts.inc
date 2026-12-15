@@ -1,11 +1,9 @@
-@ BattleFrontier_BattleFactoryPreBattleRoom scripts (JP map g26 m32 @ 0x08231CA8)
-
 BattleFrontier_BattleFactoryPreBattleRoom_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, BattleFrontier_BattleFactoryPreBattleRoom_OnFrame
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, BattleFrontier_BattleFactoryPreBattleRoom_OnWarp
 	.byte 0
 
-BattleFrontier_BattleFactoryPreBattleRoom_OnWarp::
+BattleFrontier_BattleFactoryPreBattleRoom_OnWarp:
 	map_script_2 VAR_TEMP_1, 0, BattleFrontier_BattleFactoryPreBattleRoom_EventScript_SetUpObjects
 	.2byte 0
 
@@ -18,7 +16,7 @@ BattleFrontier_BattleFactoryPreBattleRoom_EventScript_TurnPlayerNorth::
 	turnobject LOCALID_PLAYER, DIR_NORTH
 	end
 
-BattleFrontier_BattleFactoryPreBattleRoom_OnFrame::
+BattleFrontier_BattleFactoryPreBattleRoom_OnFrame:
 	map_script_2 VAR_TEMP_0, 0, BattleFrontier_BattleFactoryPreBattleRoom_EventScript_EnterRoom
 	.2byte 0
 
@@ -385,7 +383,7 @@ BattleFrontier_BattleFactoryPreBattleRoom_EventScript_WalkToBattleRoomLvOpen::
 	applymovement LOCALID_PLAYER, BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerWalkToBattleRoomLvOpen
 	return
 
-BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerEnterRoom::
+BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerEnterRoom:
 	walk_up
 	walk_up
 	walk_up
@@ -393,7 +391,7 @@ BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerEnterRoom::
 	walk_up
 	step_end
 
-BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerWalkToBattleRoomLv50::
+BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerWalkToBattleRoomLv50:
 	walk_up
 	walk_left
 	walk_left
@@ -401,7 +399,7 @@ BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerWalkToBattleRoomLv50::
 	walk_up
 	step_end
 
-BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerWalkToBattleRoomLvOpen::
+BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerWalkToBattleRoomLvOpen:
 	walk_up
 	walk_right
 	walk_right
@@ -409,7 +407,7 @@ BattleFrontier_BattleFactoryPreBattleRoom_Movement_PlayerWalkToBattleRoomLvOpen:
 	walk_up
 	step_end
 
-BattleFrontier_BattleFactoryPreBattleRoom_Movement_AttendantEnterRoom::
+BattleFrontier_BattleFactoryPreBattleRoom_Movement_AttendantEnterRoom:
 	walk_up
 	walk_up
 	walk_up
@@ -418,7 +416,7 @@ BattleFrontier_BattleFactoryPreBattleRoom_Movement_AttendantEnterRoom::
 	face_down
 	step_end
 
-BattleFrontier_BattleFactoryPreBattleRoom_Movement_GuideWalkToBattleRoomLv50::
+BattleFrontier_BattleFactoryPreBattleRoom_Movement_GuideWalkToBattleRoomLv50:
 	walk_left
 	walk_left
 	walk_up
@@ -426,7 +424,7 @@ BattleFrontier_BattleFactoryPreBattleRoom_Movement_GuideWalkToBattleRoomLv50::
 	set_invisible
 	step_end
 
-BattleFrontier_BattleFactoryPreBattleRoom_Movement_GuideWalkToBattleRoomLvOpen::
+BattleFrontier_BattleFactoryPreBattleRoom_Movement_GuideWalkToBattleRoomLvOpen:
 	walk_right
 	walk_right
 	walk_up
@@ -434,202 +432,202 @@ BattleFrontier_BattleFactoryPreBattleRoom_Movement_GuideWalkToBattleRoomLvOpen::
 	set_invisible
 	step_end
 
-BattleFrontier_BattleFactoryPreBattleRoom_Movement_AttendantMoveToReceiveCall::
+BattleFrontier_BattleFactoryPreBattleRoom_Movement_AttendantMoveToReceiveCall:
 	walk_left
 	walk_left
 	walk_left
 	step_end
 
-BattleFrontier_BattleFactoryPreBattleRoom_Movement_AttendantReturnToPlayer::
+BattleFrontier_BattleFactoryPreBattleRoom_Movement_AttendantReturnToPlayer:
 	walk_right
 	walk_right
 	walk_right
 	face_down
 	step_end
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_HoldMonsChooseFromSelection: @ 0x082323B3
+BattleFrontier_BattleFactoryPreBattleRoom_Text_HoldMonsChooseFromSelection:
 	.string "では　まず　おきゃくさまの\n"
 	.string "ポケモンを　おあずかりして\l"
 	.string "ポケモンレンタルを　おこないます！\l"
 	.string "よーく　かんがえて　えらんで　くださいよ！！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_LetUsRestoreMons: @ 0x082323F8
+BattleFrontier_BattleFactoryPreBattleRoom_Text_LetUsRestoreMons:
 	.string "おつかれさま　です！\n"
 	.string "ポケモンを　かいふく　しましょう！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor2ndOpponent: @ 0x08232415
+BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor2ndOpponent:
 	.string "つぎは　2せんめ　ですよ！\n"
 	.string "じゅんびは　よろしい　ですか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor3rdOpponent: @ 0x08232433
+BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor3rdOpponent:
 	.string "つぎは　3せんめ　ですよ！\n"
 	.string "じゅんびは　よろしい　ですか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor4thOpponent: @ 0x08232451
+BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor4thOpponent:
 	.string "つぎは　4せんめ　ですよ！\n"
 	.string "じゅんびは　よろしい　ですか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor5thOpponent: @ 0x0823246F
+BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor5thOpponent:
 	.string "つぎは　5せんめ　ですよ！\n"
 	.string "じゅんびは　よろしい　ですか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor6thOpponent: @ 0x0823248D
+BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor6thOpponent:
 	.string "つぎは　6せんめ　ですよ！\n"
 	.string "じゅんびは　よろしい　ですか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor7thOpponent: @ 0x082324AB
+BattleFrontier_BattleFactoryPreBattleRoom_Text_ReadyFor7thOpponent:
 	.string "いよいよ　7せんめ　ですよ！\n"
 	.string "じゅんびは　よろしい　ですか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_SaveAndQuitGame: @ 0x082324CA
+BattleFrontier_BattleFactoryPreBattleRoom_Text_SaveAndQuitGame:
 	.string "レポートを　かいて\n"
 	.string "しゅうりょう　なさいますか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_RetireFromChallenge: @ 0x082324E3
+BattleFrontier_BattleFactoryPreBattleRoom_Text_RetireFromChallenge:
 	.string "バトルトレードの　ちょうせんを\n"
 	.string "ちゅうし　されますか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_InvestigatedUpcomingOpponent: @ 0x082324FF
+BattleFrontier_BattleFactoryPreBattleRoom_Text_InvestigatedUpcomingOpponent:
 	.string "さあさあ！\n"
 	.string "こんかいの　たいせんあいて　ですが\l"
 	.string "わたしの　ちょうさ　では⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInNormalType: @ 0x08232526
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInNormalType:
 	.string "どうやら　ノーマルタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInFireType: @ 0x08232541
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInFireType:
 	.string "どうやら　ほのおタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInWaterType: @ 0x0823255B
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInWaterType:
 	.string "どうやら　みずタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInElectricType: @ 0x08232574
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInElectricType:
 	.string "どうやら　でんきタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInGrassType: @ 0x0823258E
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInGrassType:
 	.string "どうやら　くさタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInIceType: @ 0x082325A7
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInIceType:
 	.string "どうやら　こおりタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInFightingType: @ 0x082325C1
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInFightingType:
 	.string "どうやら　かくとうタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInPoisonType: @ 0x082325DC
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInPoisonType:
 	.string "どうやら　どくタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInGroundType: @ 0x082325F5
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInGroundType:
 	.string "どうやら　じめんタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInFlyingType: @ 0x0823260F
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInFlyingType:
 	.string "どうやら　ひこうタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInPsychicType: @ 0x08232629
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInPsychicType:
 	.string "どうやら　エスパータイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInBugType: @ 0x08232644
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInBugType:
 	.string "どうやら　むしタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInRockType: @ 0x0823265D
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInRockType:
 	.string "どうやら　いわタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInGhostType: @ 0x08232676
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInGhostType:
 	.string "どうやら　ゴーストタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInDragonType: @ 0x08232691
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInDragonType:
 	.string "どうやら　ドラゴンタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInDarkType: @ 0x082326AC
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInDarkType:
 	.string "どうやら　あくタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInSteelType: @ 0x082326C5
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerSkilledInSteelType:
 	.string "どうやら　はがねタイプを\n"
 	.string "とくいと　して　いて⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerHasNoClearFavorite: @ 0x082326DF
+BattleFrontier_BattleFactoryPreBattleRoom_Text_TrainerHasNoClearFavorite:
 	.string "どうやら　ポケモンの　タイプには\n"
 	.string "とくに　こだわりが　ないようで⋯⋯$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleSlowAndSteady: @ 0x08232702
+BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleSlowAndSteady:
 	.string "“じっくり　じわじわ”とした　バトルを\n"
 	.string "こころがけている　ようですよ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleEndurance: @ 0x08232726
+BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleEndurance:
 	.string "“まだまだ　これから！”な　バトルを\n"
 	.string "こころがけている　ようですよ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleHighRisk: @ 0x08232749
+BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleHighRisk:
 	.string "“けんこん　いってき”の　バトルを\n"
 	.string "こころがけている　ようですよ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleDependsOnFlow: @ 0x0823276B
+BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleDependsOnFlow:
 	.string "“くもゆき　しだい”の　バトルを\n"
 	.string "こころがけている　かたの　ようですよ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleTotalPreparation: @ 0x08232790
+BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleTotalPreparation:
 	.string "“じゅんび　ばんたん”の　バトルを\n"
 	.string "こころがけている　ようですよ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleWeakenFoe: @ 0x082327B2
+BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleWeakenFoe:
 	.string "“まずは　よわらせて⋯”という　バトルを\n"
 	.string "こころがけている　ようですよ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleFlexible: @ 0x082327D7
+BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleFlexible:
 	.string "“りんきおうへん”な　バトルを\n"
 	.string "こころがけている　ようですよ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleImpossibleToPredict: @ 0x082327F7
+BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleImpossibleToPredict:
 	.string "“よそく　ふかのう”な　バトルを\n"
 	.string "こころがけている　ようですよ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleUnrestrained: @ 0x08232818
+BattleFrontier_BattleFactoryPreBattleRoom_Text_StyleUnrestrained:
 	.string "“じゆう　ほんぽう”な　バトルを\n"
 	.string "こころがけている　ようですよ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_LikeToSwapMon: @ 0x08232839
+BattleFrontier_BattleFactoryPreBattleRoom_Text_LikeToSwapMon:
 	.string "では　バトルを　はじめる　まえに\n"
 	.string "ポケモンの　こうかんを　おこないますか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_YourSwapIsComplete: @ 0x0823285F
+BattleFrontier_BattleFactoryPreBattleRoom_Text_YourSwapIsComplete:
 	.string "おつかれさまです！\n"
 	.string "ポケモンこうかん　かんりょう　ですね！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_RightThisWay: @ 0x0823287D
+BattleFrontier_BattleFactoryPreBattleRoom_Text_RightThisWay:
 	.string "それでは　おくに　どうぞ！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_SavingDataPleaseWait: @ 0x0823288B
+BattleFrontier_BattleFactoryPreBattleRoom_Text_SavingDataPleaseWait:
 	.string "ただいま　レポートを　かいて　います⋯⋯\n"
 	.string "しょうしょう　おまちください$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_RecordLatestBattle: @ 0x082328AF
+BattleFrontier_BattleFactoryPreBattleRoom_Text_RecordLatestBattle:
 	.string "さきほどの　たたかいを\n"
 	.string "フロンティアパスに　きろく　しますか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_WaitFewMoments: @ 0x082328CF
+BattleFrontier_BattleFactoryPreBattleRoom_Text_WaitFewMoments:
 	.string "もうしわけ　ありません！\n"
 	.string "しょうしょう　おまちください！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_UnderstoodSirWillDo: @ 0x082328EC
+BattleFrontier_BattleFactoryPreBattleRoom_Text_UnderstoodSirWillDo:
 	.string "⋯⋯　えっ　⋯⋯　？　⋯⋯ひぃっ！\n"
 	.string "わっかりましたっ！！　りょうかいです！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_MessageFromHeadComeRightNow: @ 0x08232912
+BattleFrontier_BattleFactoryPreBattleRoom_Text_MessageFromHeadComeRightNow:
 	.string "やはは⋯⋯　おまたせ　しました！\p"
 	.string "このしせつの　しょちょうで　ある\n"
 	.string "ファクトリーヘッドからの　でんごんが\l"
@@ -637,11 +635,11 @@ BattleFrontier_BattleFactoryPreBattleRoom_Text_MessageFromHeadComeRightNow: @ 0x
 	.string "“やるぞっ！　いますぐ　こいっ！”\n"
 	.string "との　ことです！$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_PreparedToFaceHead: @ 0x08232973
+BattleFrontier_BattleFactoryPreBattleRoom_Text_PreparedToFaceHead:
 	.string "ファクトリーヘッドが　およびです！\n"
 	.string "かくごは　よろしい　ですか？$"
 
-BattleFrontier_BattleFactoryPreBattleRoom_Text_CantTellAnythingAboutHead: @ 0x08232994
+BattleFrontier_BattleFactoryPreBattleRoom_Text_CantTellAnythingAboutHead:
 	.string "もうしわけ　ありませんが\n"
 	.string "ファクトリーヘッドに　ついての\l"
 	.string "じょうほうは　おおしえ　できません！$"

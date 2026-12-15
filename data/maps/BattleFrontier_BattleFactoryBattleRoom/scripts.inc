@@ -1,5 +1,3 @@
-@ BattleFrontier_BattleFactoryBattleRoom scripts (JP map g26 m33 @ 0x082329C4)
-
 @ On this map the player will automatically walk into the room, but the camera is supposed to remain still.
 @ To do this GF sets the player (LOCALID_PLAYER) invisible and creates a fake player object (LOCALID_FACTORY_BATTLE_PLAYER).
 @ The graphics of this fake player object are represented with VAR_OBJ_GFX_ID_F.
@@ -11,7 +9,7 @@ BattleFrontier_BattleFactoryBattleRoom_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, BattleFrontier_BattleFactoryBattleRoom_OnFrame
 	.byte 0
 
-BattleFrontier_BattleFactoryBattleRoom_OnTransition::
+BattleFrontier_BattleFactoryBattleRoom_OnTransition:
 	frontier_settrainers
 	checkplayergender
 	call_if_eq VAR_RESULT, MALE, BattleFrontier_BattleFactoryBattleRoom_EventScript_SetPlayerGfxMale
@@ -26,7 +24,7 @@ BattleFrontier_BattleFactoryBattleRoom_EventScript_SetUpFactoryHeadObj::
 	setobjectxyperm LOCALID_FACTORY_BATTLE_OPPONENT, 7, 9
 	end
 
-BattleFrontier_BattleFactoryBattleRoom_OnWarp::
+BattleFrontier_BattleFactoryBattleRoom_OnWarp:
 	map_script_2 VAR_TEMP_1, 0, BattleFrontier_BattleFactoryBattleRoom_EventScript_HideObjects
 	.2byte 0
 
@@ -46,7 +44,7 @@ BattleFrontier_BattleFactoryBattleRoom_EventScript_SetPlayerGfxFemale::
 	setvar VAR_OBJ_GFX_ID_F, OBJ_EVENT_GFX_RIVAL_MAY_NORMAL
 	return
 
-BattleFrontier_BattleFactoryBattleRoom_OnFrame::
+BattleFrontier_BattleFactoryBattleRoom_OnFrame:
 	map_script_2 VAR_TEMP_0, 0, BattleFrontier_BattleFactoryBattleRoom_EventScript_EnterRoom
 	.2byte 0
 
@@ -189,7 +187,7 @@ BattleFrontier_BattleFactoryBattleRoom_EventScript_DefeatedNoland::
 	goto BattleFrontier_BattleFactoryBattleRoom_EventScript_WarpToLobbyWon
 	end
 
-BattleFrontier_BattleFactoryBattleRoom_Movement_PlayerEnterRoom::
+BattleFrontier_BattleFactoryBattleRoom_Movement_PlayerEnterRoom:
 	walk_up
 	walk_up
 	walk_up
@@ -198,11 +196,11 @@ BattleFrontier_BattleFactoryBattleRoom_Movement_PlayerEnterRoom::
 	face_right
 	step_end
 
-BattleFrontier_BattleFactoryBattleRoom_Movement_PlayerApproachNoland::
+BattleFrontier_BattleFactoryBattleRoom_Movement_PlayerApproachNoland:
 	walk_right
 	step_end
 
-BattleFrontier_BattleFactoryBattleRoom_Movement_OpponentEnter::
+BattleFrontier_BattleFactoryBattleRoom_Movement_OpponentEnter:
 	walk_down
 	walk_down
 	walk_down
@@ -211,7 +209,7 @@ BattleFrontier_BattleFactoryBattleRoom_Movement_OpponentEnter::
 	face_left
 	step_end
 
-BattleFrontier_BattleFactoryBattleRoom_Movement_NolandMoveToBattle::
+BattleFrontier_BattleFactoryBattleRoom_Movement_NolandMoveToBattle:
 	walk_up
 	walk_up
 	walk_up
@@ -240,10 +238,10 @@ BattleFrontier_BattleFactoryBattleRoom_EventScript_ScientistsFaceBattle::
 	waitmovement 0
 	return
 
-BattleFrontier_BattleFactoryBattleRoom_Text_GetAMoveOn: @ 0x08232DFB
+BattleFrontier_BattleFactoryBattleRoom_Text_GetAMoveOn:
 	.string "ほらほら！　はやく　きなっ！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_NolandImFactoryHead: @ 0x08232E0A
+BattleFrontier_BattleFactoryBattleRoom_Text_NolandImFactoryHead:
 	.string "おれの　なまえは　ダツラ！\n"
 	.string "いちおう　ここの　せきにんしゃで\l"
 	.string "ファクトリーヘッド　ってのを　やってる！\p"
@@ -260,25 +258,25 @@ BattleFrontier_BattleFactoryBattleRoom_Text_NolandImFactoryHead: @ 0x08232E0A
 	.string "おれも　おめえと　おんなじ　じょうけん！\n"
 	.string "レンタルポケモンで　たたかう！！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_ShakeOutKnowledgeBringItOn: @ 0x08232F10
+BattleFrontier_BattleFactoryBattleRoom_Text_ShakeOutKnowledgeBringItOn:
 	.string "ありったけの　ちしき　ふりしぼって\n"
 	.string "かかって　こいやっ！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_NolandLetsSeeFrontierPass: @ 0x08232F2D
+BattleFrontier_BattleFactoryBattleRoom_Text_NolandLetsSeeFrontierPass:
 	.string "ダツラ“イイぜ！\n"
 	.string "フロンティアパス　かしな！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_ReceivedKnowledgeSymbol: @ 0x08232F44
+BattleFrontier_BattleFactoryBattleRoom_Text_ReceivedKnowledgeSymbol:
 	.string "フロンティアパスに\n"
 	.string "ノウレッジシンボルが　きざまれた！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_NextTimeNoHoldsBarred: @ 0x08232F60
+BattleFrontier_BattleFactoryBattleRoom_Text_NextTimeNoHoldsBarred:
 	.string "へっ⋯⋯　おもしれぇじゃ　ねえか⋯⋯\p"
 	.string "つぎに　あうときゃー\n"
 	.string "おれも　マジで　いく　からな！\p"
 	.string "しっかり　べんきょう　しとけよ！！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_HarderLookThanLastTime: @ 0x08232FA0
+BattleFrontier_BattleFactoryBattleRoom_Text_HarderLookThanLastTime:
 	.string "ダツラ“オース！　どうよー？　ちょうしはー？\n"
 	.string "しっかり　べんきょう　してるか？\p"
 	.string "⋯⋯　お？\p"
@@ -287,19 +285,19 @@ BattleFrontier_BattleFactoryBattleRoom_Text_HarderLookThanLastTime: @ 0x08232FA0
 	.string "こりゃ　たのしみ　だねー！\n"
 	.string "ワクワクして　きたぜ！　おい！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_AllRightBringItOn: @ 0x08233012
+BattleFrontier_BattleFactoryBattleRoom_Text_AllRightBringItOn:
 	.string "よっしゃ！！　バチッと　こい！！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_OutOfMyLeagueLetsSeePass: @ 0x08233023
+BattleFrontier_BattleFactoryBattleRoom_Text_OutOfMyLeagueLetsSeePass:
 	.string "ダツラ“なんだよ！　おめえー！！\n"
 	.string "すっげぇ　ことに　なってんじゃ　ねぇかよ！\p"
 	.string "ったく　フロンティアパス　よこしな！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_KnowledgeSymbolTookGoldenShine: @ 0x0823305D
+BattleFrontier_BattleFactoryBattleRoom_Text_KnowledgeSymbolTookGoldenShine:
 	.string "ノウレッジシンボルが\n"
 	.string "きんいろに　かがやいた！$"
 
-BattleFrontier_BattleFactoryBattleRoom_Text_LastTimeILoseToYou: @ 0x08233075
+BattleFrontier_BattleFactoryBattleRoom_Text_LastTimeILoseToYou:
 	.string "ちっくしょー！！\p"
 	.string "つぎは　ぜってぇに　まけねぇ　からな！\n"
 	.string "また　やろうぜっ！！$"

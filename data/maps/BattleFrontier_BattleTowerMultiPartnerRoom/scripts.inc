@@ -1,5 +1,3 @@
-@ BattleFrontier_BattleTowerMultiPartnerRoom scripts (JP map g26 m15 @ 0x08223475)
-
 BattleFrontier_BattleTowerMultiPartnerRoom_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, BattleFrontier_BattleTowerMultiPartnerRoom_OnResume
 	map_script MAP_SCRIPT_ON_TRANSITION, BattleFrontier_BattleTowerMultiPartnerRoom_OnTransition

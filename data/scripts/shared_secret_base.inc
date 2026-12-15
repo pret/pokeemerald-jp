@@ -1,6 +1,3 @@
-@ Shared Secret Base scripts (JP @ 0x0821D372).
-@ Their text is physically emitted later in data/scripts/secret_base.inc.
-
 SecretBase_MapScripts::
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, SecretBase_OnWarp
 	map_script MAP_SCRIPT_ON_TRANSITION, SecretBase_OnTransition
@@ -8,21 +5,21 @@ SecretBase_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, SecretBase_OnResume
 	.byte 0
 
-SecretBase_OnWarp::
+SecretBase_OnWarp:
 	map_script_2 VAR_SECRET_BASE_INITIALIZED, 0, SecretBase_EventScript_InitDecorations
 	.2byte 0
 
-SecretBase_OnTransition::
+SecretBase_OnTransition:
 	call SecretBase_EventScript_SetDecorationFlags
 	special SetSecretBaseOwnerGfxId
 	special InitSecretBaseVars
 	end
 
-SecretBase_OnFrame::
+SecretBase_OnFrame:
 	map_script_2 VAR_INIT_SECRET_BASE, 0, SecretBase_EventScript_FirstEntrance
 	.2byte 0
 
-SecretBase_OnResume::
+SecretBase_OnResume:
 	setstepcallback STEP_CB_SECRET_BASE
 	end
 
@@ -214,5 +211,5 @@ SecretBase_Text_IndentUseSecretPower::
 SecretBase_Text_DiscoveredSmallCavern::
 	.string "ちいさな　どうくつを　はっけん！$"
 
-SecretBase_Text_WantToMakeYourSecretBaseHere::
+SecretBase_Text_WantToMakeYourSecretBaseHere:
 	.string "ここに　ひみつきちを　つくりますか？$"

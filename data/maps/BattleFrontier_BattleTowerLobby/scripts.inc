@@ -908,152 +908,152 @@ BattleFrontier_BattleTowerLobby_EventScript_ExitRules::
 	end
 
 @ Unused
-BattleFrontier_BattleTowerLobby_Text_DirectYouToBattleRoom: @ 0x0822059B
+BattleFrontier_BattleTowerLobby_Text_DirectYouToBattleRoom:
 	.string "それでは　バトルルームへ\n"
 	.string "ごあんない　します！$"
 
-BattleFrontier_BattleTowerLobby_Text_DidntSaveBeforeQuitting: @ 0x082205B3
+BattleFrontier_BattleTowerLobby_Text_DidntSaveBeforeQuitting:
 	.string "おきゃくさま！\p"
 	.string "ぜんかい　ちゃんと　レポートを　かいて\n"
 	.string "しゅうりょう　しませんでしたね？\p"
 	.string "もうしわけ　ありませんが　そのばあい\n"
 	.string "ちょうせんは　むこうと　なります$"
 
-BattleFrontier_BattleTowerLobby_Text_CongratsBeatenSeven: @ 0x08220604
+BattleFrontier_BattleTowerLobby_Text_CongratsBeatenSeven:
 	.string "おめでとう　ございます！\n"
 	.string "みごと　7にんぬき　されましたね！\p"
 	.string "$"
 
-BattleFrontier_BattleTowerLobby_Text_EarnedFabulousPrize: @ 0x08220624
+BattleFrontier_BattleTowerLobby_Text_EarnedFabulousPrize:
 	.string "7にんぬきを　たっせい　されましたので\n"
 	.string "この　しょうひんを　さしあげます！\p"
 	.string "$"
 
-BattleFrontier_BattleTowerLobby_Text_ReceivedPrize: @ 0x0822064B
+BattleFrontier_BattleTowerLobby_Text_ReceivedPrize:
 	.string "{PLAYER}は\n"
 	.string "{STR_VAR_1}を　もらった！$"
 
-BattleFrontier_BattleTowerLobby_Text_BagFullMakeRoom: @ 0x08220659
+BattleFrontier_BattleTowerLobby_Text_BagFullMakeRoom:
 	.string "⋯あら　どうぐが　いっぱいですね\p"
 	.string "どうぐを　せいりしてから\n"
 	.string "またおこしください$"
 
-BattleFrontier_BattleTowerLobby_Text_ThankYouForPlaying: @ 0x08220681
+BattleFrontier_BattleTowerLobby_Text_ThankYouForPlaying:
 	.string "おつかれさまでした！\p"
 	.string "$"
 
-BattleFrontier_BattleTowerLobby_Text_RecordWillBeSaved: @ 0x0822068D
+BattleFrontier_BattleTowerLobby_Text_RecordWillBeSaved:
 	.string "せいせきを　レポートに　かきますので\n"
 	.string "おまちください$"
 
-BattleFrontier_BattleTowerLobby_Text_WeveBeenWaitingForYou: @ 0x082206A8
+BattleFrontier_BattleTowerLobby_Text_WeveBeenWaitingForYou:
 	.string "おまちしておりました！\p"
 	.string "$"
 
-BattleFrontier_BattleTowerLobby_Text_ProgressWillBeSaved: @ 0x082206B5
+BattleFrontier_BattleTowerLobby_Text_ProgressWillBeSaved:
 	.string "バトルルームに　ごあんないする　まえに\n"
 	.string "レポートを　かきますので　おまちください$"
 
-BattleFrontier_BattleTowerLobby_Text_AboutToFace50thTrainer: @ 0x082206DE
+BattleFrontier_BattleTowerLobby_Text_AboutToFace50thTrainer:
 	.string "いよいよ　つぎは　50にんめの\n"
 	.string "トレーナー　ですね！\p"
 	.string "これからは　7にんを　かちぬく　たびに\n"
 	.string "あなたの　ポケモンに　きねんリボンが\l"
 	.string "おくられますので　がんばって　くださいね！$"
 
-BattleFrontier_BattleTowerLobby_Text_HereAreSomeRibbons: @ 0x08220736
+BattleFrontier_BattleTowerLobby_Text_HereAreSomeRibbons:
 	.string "つよい　トレーナー　7にんを\n"
 	.string "かちぬいた　きねんの　リボンを　どうぞ！\p"
 	.string "{PLAYER}は　リボンを　もらった！$"
 
-BattleFrontier_BattleTowerLobby_Text_PutRibbonOnMons: @ 0x08220769
+BattleFrontier_BattleTowerLobby_Text_PutRibbonOnMons:
 	.string "{PLAYER}は　ポケモンに\n"
 	.string "リボンを　つけて　あげた！$"
 
-BattleFrontier_BattleTowerLobby_Text_DescribeFeelingsAboutBattleTower: @ 0x08220781
+BattleFrontier_BattleTowerLobby_Text_DescribeFeelingsAboutBattleTower:
 	.string "ねえねえ！\p"
 	.string "バトルタワーで　これから　しょうぶだ！\n"
 	.string "⋯⋯ってとき　とか\p"
 	.string "かったり　まけたり　したときって\n"
 	.string "どんな　きもち　なのか　おしえてよ！$"
 
-BattleFrontier_BattleTowerLobby_Text_FeelWhatWhenYouBegin: @ 0x082207C9
+BattleFrontier_BattleTowerLobby_Text_FeelWhatWhenYouBegin:
 	.string "じゃあ　さっそく\n"
 	.string "しょうぶに　いどむときの　きもちを⋯⋯$"
 
-BattleFrontier_BattleTowerLobby_Text_FeelWhatWhenYouveWon: @ 0x082207E6
+BattleFrontier_BattleTowerLobby_Text_FeelWhatWhenYouveWon:
 	.string "じゃあ　しょうぶに　かったときの\n"
 	.string "きもちを　きかせて　もらおうかなー$"
 
-BattleFrontier_BattleTowerLobby_Text_FeelWhatWhenYouveLost: @ 0x08220809
+BattleFrontier_BattleTowerLobby_Text_FeelWhatWhenYouveLost:
 	.string "しょうぶに　まけちゃったとき\n"
 	.string "どんな　きもちを　なるか　きかせて！$"
 
-BattleFrontier_BattleTowerLobby_Text_DontThinkMuchAboutIt: @ 0x0822082B
+BattleFrontier_BattleTowerLobby_Text_DontThinkMuchAboutIt:
 	.string "とくに　なにも　おもわないって　こと？\n"
 	.string "きみって　クールなんだね$"
 
-BattleFrontier_BattleTowerLobby_Text_ChangedYourMind: @ 0x0822084C
+BattleFrontier_BattleTowerLobby_Text_ChangedYourMind:
 	.string "あれ？　やっぱり　やめたの？\n"
 	.string "きみって　きまぐれ　なんだね$"
 
-BattleFrontier_BattleTowerLobby_Text_ThatsHowYouFeel: @ 0x0822086A
+BattleFrontier_BattleTowerLobby_Text_ThatsHowYouFeel:
 	.string "へえ　そんな　きぶんに　なるんだ！\n"
 	.string "なかなか　こせいてき　だね⋯⋯\p"
 	.string "どうも　ありがと！$"
 
-BattleFrontier_BattleTowerLobby_Text_WinsInRowRecorded: @ 0x08220896
+BattleFrontier_BattleTowerLobby_Text_WinsInRowRecorded:
 	.string "かちぬいた　トレーナーの　にんずうは\n"
 	.string "きろく　されて　いるのよ！\p"
 	.string "はずかしく　ない　たたかいを\n"
 	.string "しなきゃ⋯⋯！$"
 
-BattleFrontier_BattleTowerLobby_Text_CanLeaveUntilLossOrSevenWins: @ 0x082208CE
+BattleFrontier_BattleTowerLobby_Text_CanLeaveUntilLossOrSevenWins:
 	.string "いちど　バトルタワーに　はいれば\n"
 	.string "とちゅうで　まけちゃうか\l"
 	.string "7にん　かちぬくまでは\l"
 	.string "でられなく　なっちゃうんだ！\p"
 	.string "かくごして　チャレンジ　しないとね！$"
 
-BattleFrontier_BattleTowerLobby_Text_DoubleBattleRoomConstruction: @ 0x0822091A
+BattleFrontier_BattleTowerLobby_Text_DoubleBattleRoomConstruction:
 	.string "バトルタワー　ダブルバトルコーナーへ\n"
 	.string "ようこそ！\p"
 	.string "げんざい　バトルルームは　こうじちゅうです\n"
 	.string "かんせいまで　しばらく　おまちください$"
 
-BattleFrontier_BattleTowerLobby_Text_MultiBattleRoomConstruction: @ 0x0822095D
+BattleFrontier_BattleTowerLobby_Text_MultiBattleRoomConstruction:
 	.string "バトルタワー　マルチバトルコーナーへ\n"
 	.string "ようこそ！\p"
 	.string "げんざい　バトルルームは　こうじちゅうです\n"
 	.string "かんせいまで　しばらく　おまちください$"
 
-BattleFrontier_BattleTowerLobby_Text_LookForwardToAnotherChallenge: @ 0x082209A0
+BattleFrontier_BattleTowerLobby_Text_LookForwardToAnotherChallenge:
 	.string "またの　ちょうせんを\n"
 	.string "おまちして　おります！$"
 
-BattleFrontier_BattleTowerLobby_Text_WhichLevelMode: @ 0x082209B7
+BattleFrontier_BattleTowerLobby_Text_WhichLevelMode:
 	.string "バトルルームには\n"
 	.string "レベル50と　オープンレベルと　ありますが\l"
 	.string "どちらに　はいりますか？$"
 
-BattleFrontier_BattleTowerLobby_Text_PleaseSelectMons: @ 0x082209E3
+BattleFrontier_BattleTowerLobby_Text_PleaseSelectMons:
 	.string "では　さんかする　ポケモンを\n"
 	.string "おえらび　ください！$"
 
-BattleFrontier_BattleTowerLobby_Text_OkayToSaveBeforeEntering: @ 0x082209FD
+BattleFrontier_BattleTowerLobby_Text_OkayToSaveBeforeEntering:
 	.string "ごあんないする　まえに\n"
 	.string "レポートを　かきますが　よろしいですか？$"
 
-BattleFrontier_BattleTowerLobby_Text_ShowYouToBattleRoom: @ 0x08220A1E
+BattleFrontier_BattleTowerLobby_Text_ShowYouToBattleRoom:
 	.string "それでは　{STR_VAR_1}　バトルルームに\n"
 	.string "ごあんない　いたします！$"
 
-BattleFrontier_BattleTowerLobby_Text_RecordLastMatch: @ 0x08220A3B
+BattleFrontier_BattleTowerLobby_Text_RecordLastMatch:
 	.string "バトルタワーで\n"
 	.string "さいごに　おこなった　たたかいを\l"
 	.string "フロンティアパスに　きろく　しますか？$"
 
-BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50: @ 0x08220A68
+BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50:
 	.string "おきゃくさま！\p"
 	.string "さんかできる　ポケモンが　{STR_VAR_2}ひき　いません！\p"
 	.string "さんかする　ためには　レベルが　50いかで\n"
@@ -1065,7 +1065,7 @@ BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50: @ 0x08220A68
 	.string "じゅんびが　できましたら\n"
 	.string "また　おこし　ください$"
 
-BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpen: @ 0x08220B16
+BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpen:
 	.string "おきゃくさま！\p"
 	.string "さんかできる　ポケモンが　{STR_VAR_2}ひき　いません！\p"
 	.string "さんかする　ためには\n"
@@ -1077,7 +1077,7 @@ BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpen: @ 0x08220B16
 	.string "じゅんびが　できましたら\n"
 	.string "また　おこし　ください$"
 
-BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50Singles: @ 0x08220BB9
+BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50Singles:
 	.string "おきゃくさま！\p"
 	.string "さんかできる　ポケモンが　3ひき　いません！\p"
 	.string "さんかする　ためには　レベルが　50いかで\n"
@@ -1089,7 +1089,7 @@ BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50Singles: @ 0x08220BB9
 	.string "じゅんびが　できましたら\n"
 	.string "また　おこし　ください$"
 
-BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpenSingles: @ 0x08220C65
+BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpenSingles:
 	.string "おきゃくさま！\p"
 	.string "さんかできる　ポケモンが　3ひき　いません！\p"
 	.string "さんかする　ためには\n"
@@ -1101,7 +1101,7 @@ BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpenSingles: @ 0x08220C
 	.string "じゅんびが　できましたら\n"
 	.string "また　おこし　ください$"
 
-BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50Doubles: @ 0x08220D06
+BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50Doubles:
 	.string "おきゃくさま！\p"
 	.string "さんかできる　ポケモンが　4ひき　いません！\p"
 	.string "さんかする　ためには　レベルが　50いかで\n"
@@ -1113,7 +1113,7 @@ BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50Doubles: @ 0x08220D06
 	.string "じゅんびが　できましたら\n"
 	.string "また　おこし　ください$"
 
-BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpenDoubles: @ 0x08220DB2
+BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpenDoubles:
 	.string "おきゃくさま！\p"
 	.string "さんかできる　ポケモンが　4ひき　いません！\p"
 	.string "さんかする　ためには\n"
@@ -1125,7 +1125,7 @@ BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpenDoubles: @ 0x08220D
 	.string "じゅんびが　できましたら\n"
 	.string "また　おこし　ください$"
 
-BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50Multis: @ 0x08220E53
+BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50Multis:
 	.string "おきゃくさま！\p"
 	.string "さんかできる　ポケモンが　2ひき　いません！\p"
 	.string "さんかする　ためには　レベルが　50いかで\n"
@@ -1137,7 +1137,7 @@ BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLv50Multis: @ 0x08220E53
 	.string "じゅんびが　できましたら\n"
 	.string "また　おこし　ください$"
 
-BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpenMultis: @ 0x08220EFF
+BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpenMultis:
 	.string "おきゃくさま！\p"
 	.string "さんかできる　ポケモンが　2ひき　いません！\p"
 	.string "さんかする　ためには\n"
@@ -1149,17 +1149,17 @@ BattleFrontier_BattleTowerLobby_Text_NotEnoughValidMonsLvOpenMultis: @ 0x08220EF
 	.string "じゅんびが　できましたら\n"
 	.string "また　おこし　ください$"
 
-BattleFrontier_BattleTowerLobby_Text_WelcomSingleBattle: @ 0x08220FA0
+BattleFrontier_BattleTowerLobby_Text_WelcomSingleBattle:
 	.string "トレーナーの　さいのうを　はかる　ばしょ！\n"
 	.string "バトルタワーへ　ようこそ！\p"
 	.string "こちらでは　シングル　バトルルームの\n"
 	.string "ごあんないを　しております！$"
 
-BattleFrontier_BattleTowerLobby_Text_TakeSinglesChallenge: @ 0x08220FE6
+BattleFrontier_BattleTowerLobby_Text_TakeSinglesChallenge:
 	.string "シングル　バトルルームに\n"
 	.string "ちょうせん　されますか？$"
 
-BattleFrontier_BattleTowerLobby_Text_ExplainSinglesChallenge: @ 0x08221000
+BattleFrontier_BattleTowerLobby_Text_ExplainSinglesChallenge:
 	.string "バトルタワー　シングル　バトルルームは\n"
 	.string "3ひきの　ポケモンで\l"
 	.string "シングルバトルを　おこなう　しせつです！\p"
@@ -1177,21 +1177,21 @@ BattleFrontier_BattleTowerLobby_Text_ExplainSinglesChallenge: @ 0x08221000
 	.string "ちょうせんは　むこうに　なってしまうので\l"
 	.string "じゅうぶん　ちゅうい　してください！$"
 
-BattleFrontier_BattleTowerLobby_Text_SelectThreeMons: @ 0x08221126
+BattleFrontier_BattleTowerLobby_Text_SelectThreeMons:
 	.string "では　さんかする　ポケモンを\n"
 	.string "3ひき　おえらび　ください！$"
 
-BattleFrontier_BattleTowerLobby_Text_WelcomeDoubleBattle: @ 0x08221144
+BattleFrontier_BattleTowerLobby_Text_WelcomeDoubleBattle:
 	.string "トレーナーの　さいのうを　はかる　ばしょ！\n"
 	.string "バトルタワーへ　ようこそ！\p"
 	.string "こちらでは　ダブル　バトルルームの\n"
 	.string "ごあんないを　しております！$"
 
-BattleFrontier_BattleTowerLobby_Text_TakeDoublesChallenge: @ 0x08221189
+BattleFrontier_BattleTowerLobby_Text_TakeDoublesChallenge:
 	.string "ダブル　バトルルームに\n"
 	.string "ちょうせん　されますか？$"
 
-BattleFrontier_BattleTowerLobby_Text_ExplainDoublesChallenge: @ 0x082211A2
+BattleFrontier_BattleTowerLobby_Text_ExplainDoublesChallenge:
 	.string "バトルタワー　ダブル　バトルルームは\n"
 	.string "4ひきの　ポケモンで\l"
 	.string "ダブルバトルを　おこなう　しせつです！\p"
@@ -1209,21 +1209,21 @@ BattleFrontier_BattleTowerLobby_Text_ExplainDoublesChallenge: @ 0x082211A2
 	.string "ちょうせんは　むこうに　なってしまうので\l"
 	.string "じゅうぶん　ちゅうい　してください！$"
 
-BattleFrontier_BattleTowerLobby_Text_PleaseSelectFourMons: @ 0x082212C4
+BattleFrontier_BattleTowerLobby_Text_PleaseSelectFourMons:
 	.string "では　さんかする　ポケモンを\n"
 	.string "4ひき　おえらび　ください！$"
 
-BattleFrontier_BattleTowerLobby_Text_WelcomeMultiBattle: @ 0x082212E2
+BattleFrontier_BattleTowerLobby_Text_WelcomeMultiBattle:
 	.string "トレーナーの　さいのうを　はかる　ばしょ！\n"
 	.string "バトルタワーへ　ようこそ！\p"
 	.string "こちらでは　マルチ　バトルルームの\n"
 	.string "ごあんないを　しております！$"
 
-BattleFrontier_BattleTowerLobby_Text_TakeMultisChallenge: @ 0x08221327
+BattleFrontier_BattleTowerLobby_Text_TakeMultisChallenge:
 	.string "マルチ　バトルルームに\n"
 	.string "ちょうせん　されますか？$"
 
-BattleFrontier_BattleTowerLobby_Text_ExplainMultisChallenge: @ 0x08221340
+BattleFrontier_BattleTowerLobby_Text_ExplainMultisChallenge:
 	.string "マルチ　バトルルームは　タワーに　いる\n"
 	.string "トレーナーと　きょうりょくして\l"
 	.string "ポケモンを　2ひきずつ　もちより\l"
@@ -1246,22 +1246,22 @@ BattleFrontier_BattleTowerLobby_Text_ExplainMultisChallenge: @ 0x08221340
 	.string "ちょうせんは　むこうに　なってしまうので\l"
 	.string "じゅうぶん　ちゅうい　してください！$"
 
-BattleFrontier_BattleTowerLobby_Text_PleaseSelectTwoMons: @ 0x082214BC
+BattleFrontier_BattleTowerLobby_Text_PleaseSelectTwoMons:
 	.string "では　さんかする　ポケモンを\n"
 	.string "2ひき　おえらび　ください！$"
 
-BattleFrontier_BattleTowerLobby_Text_WelcomeLinkMultiBattle: @ 0x082214DA
+BattleFrontier_BattleTowerLobby_Text_WelcomeLinkMultiBattle:
 	.string "トレーナーの　さいのうを　はかる　ばしょ！\n"
 	.string "バトルタワーへ　ようこそ！\p"
 	.string "こちらでは\n"
 	.string "つうしんマルチ　バトルルームの\l"
 	.string "ごあんないを　しております！$"
 
-BattleFrontier_BattleTowerLobby_Text_TakeLinkMultisChallenge: @ 0x08221523
+BattleFrontier_BattleTowerLobby_Text_TakeLinkMultisChallenge:
 	.string "つうしんマルチ　バトルルームに\n"
 	.string "ちょうせん　されますか？$"
 
-BattleFrontier_BattleTowerLobby_Text_ExplainLinkMultisChallenge: @ 0x08221540
+BattleFrontier_BattleTowerLobby_Text_ExplainLinkMultisChallenge:
 	.string "つうしんマルチ　バトルルームは\n"
 	.string "ワイヤレスアダプタや　つうしんケーブルを\l"
 	.string "つないだ　ともだちと　ふたりで\l"
@@ -1283,11 +1283,11 @@ BattleFrontier_BattleTowerLobby_Text_ExplainLinkMultisChallenge: @ 0x08221540
 	.string "7かい　れんぞくで　たたかうことに　なるので\n"
 	.string "じゅうぶん　ちゅうい　してください！$"
 
-BattleFrontier_BattleTowerLobby_Text_PleaseSelectTwoMons2: @ 0x0822169F
+BattleFrontier_BattleTowerLobby_Text_PleaseSelectTwoMons2:
 	.string "では　さんかする　ポケモンを\n"
 	.string "2ひき　おえらび　ください！$"
 
-BattleFrontier_BattleTowerLobby_Text_ChoseSameMonAsFriend: @ 0x082216BD
+BattleFrontier_BattleTowerLobby_Text_ChoseSameMonAsFriend:
 	.string "ともだちと\n"
 	.string "おなじ　ポケモンを　えらんでいます！\p"
 	.string "ともだちの　ポケモンと\n"
@@ -1296,69 +1296,69 @@ BattleFrontier_BattleTowerLobby_Text_ChoseSameMonAsFriend: @ 0x082216BD
 	.string "さんかする　レベルを　あわせて\l"
 	.string "とうろくを　やりなおして　ください！$"
 
-BattleFrontier_BattleTowerLobby_Text_LinkMultiOnlyForTwoPlayers: @ 0x0822171D
+BattleFrontier_BattleTowerLobby_Text_LinkMultiOnlyForTwoPlayers:
 	.string "つうしんマルチ　バトルルームは\n"
 	.string "{STR_VAR_1}にん　では　ちょうせん　できません！$"
 
-BattleFrontier_BattleTowerLobby_Text_FriendAlsoSelectedMon: @ 0x08221742
+BattleFrontier_BattleTowerLobby_Text_FriendAlsoSelectedMon:
 	.string "ともだちも\n"
 	.string "{STR_VAR_1}を　えらんでいます！$"
 
-BattleFrontier_BattleTowerLobby_Text_FriendAlsoSelectedMons: @ 0x08221755
+BattleFrontier_BattleTowerLobby_Text_FriendAlsoSelectedMons:
 	.string "ともだちも\n"
 	.string "{STR_VAR_1}と　{STR_VAR_2}を\l"
 	.string "えらんでいます！$"
 
-BattleFrontier_BattleTowerLobby_Text_FriendChoseDifferentLvlMode: @ 0x0822176C
+BattleFrontier_BattleTowerLobby_Text_FriendChoseDifferentLvlMode:
 	.string "ともだちと\n"
 	.string "えらんだ　レベルが　ちがいます！$"
 
-BattleFrontier_BattleTowerLobby_Text_FriendChoseDifferentLvlModeSameMon: @ 0x08221783
+BattleFrontier_BattleTowerLobby_Text_FriendChoseDifferentLvlModeSameMon:
 	.string "ともだちと\n"
 	.string "えらんだ　レベルが　ちがいます！\p"
 	.string "ともだちも\n"
 	.string "{STR_VAR_1}を　えらんでいます！$"
 
-BattleFrontier_BattleTowerLobby_Text_FriendChoseDifferentLvlModeSameMons: @ 0x082217AD
+BattleFrontier_BattleTowerLobby_Text_FriendChoseDifferentLvlModeSameMons:
 	.string "ともだちと\n"
 	.string "えらんだ　レベルが　ちがいます！\p"
 	.string "ともだちも\n"
 	.string "{STR_VAR_1}と　{STR_VAR_2}を\l"
 	.string "えらんでいます$"
 
-BattleFrontier_BattleTowerLobby_Text_ChooseDifferentMonsMatchLvlMode: @ 0x082217DA
+BattleFrontier_BattleTowerLobby_Text_ChooseDifferentMonsMatchLvlMode:
 	.string "ともだちの　ポケモンと\n"
 	.string "ちがう　しゅるいの　ポケモンを\l"
 	.string "2ひき　えらび\l"
 	.string "さんかする　レベルを　あわせて\l"
 	.string "とうろくを　やりなおして　ください！$"
 
-BattleFrontier_BattleTowerLobby_Text_SaveGameBeforeShowingIn: @ 0x08221821
+BattleFrontier_BattleTowerLobby_Text_SaveGameBeforeShowingIn:
 	.string "ごあんないする　まえに　レポートを　かきます\n"
 	.string "しばらく　おまちください！$"
 
-BattleFrontier_BattleTowerLobby_Text_CongratsDefeatedMaiden: @ 0x08221846
+BattleFrontier_BattleTowerLobby_Text_CongratsDefeatedMaiden:
 	.string "おめでとう　ございます！\n"
 	.string "タワータイクーンを　たおし\l"
 	.string "みごと　7にんぬき　されましたね！$"
 
-BattleFrontier_BattleTowerLobby_Text_AwardYouTheseBattlePoints: @ 0x08221873
+BattleFrontier_BattleTowerLobby_Text_AwardYouTheseBattlePoints:
 	.string "おきゃくさまの\n"
 	.string "かぎりない　さいのうを　たたえ\l"
 	.string "バトルポイントを　しんてい　します！$"
 
-BattleFrontier_Text_ObtainedXBattlePoints: @ 0x0822189E
+BattleFrontier_Text_ObtainedXBattlePoints:
 	.string "{PLAYER}は　バトルポイントを\n"
 	.string "{STR_VAR_1}　BP　てにいれた！$"
 
-BattleFrontier_BattleTowerLobby_Text_RulesAreListed: @ 0x082218B8
+BattleFrontier_BattleTowerLobby_Text_RulesAreListed:
 	.string "バトルタワーの\n"
 	.string "ルールが　かかれている！$"
 
-BattleFrontier_BattleTowerLobby_Text_ReadWhichHeading: @ 0x082218CD
+BattleFrontier_BattleTowerLobby_Text_ReadWhichHeading:
 	.string "どの　せつめいを　よみますか？$"
 
-BattleFrontier_BattleTowerLobby_Text_ExplainTowerRules: @ 0x082218DD
+BattleFrontier_BattleTowerLobby_Text_ExplainTowerRules:
 	.string "バトルタワーは\n"
 	.string "シングルバトル　ダブルバトル　マルチバトル\l"
 	.string "つうしんマルチバトル　というように\l"
@@ -1370,14 +1370,14 @@ BattleFrontier_BattleTowerLobby_Text_ExplainTowerRules: @ 0x082218DD
 	.string "ちょうせん　したい　たたかいの　うけつけに\n"
 	.string "はなしかけて　いどみましょう$"
 
-BattleFrontier_BattleTowerLobby_Text_ExplainMonRules: @ 0x0822197A
+BattleFrontier_BattleTowerLobby_Text_ExplainMonRules:
 	.string "ちょうせんする　バトルルーム　ごとに\n"
 	.string "つれていく　ポケモンの　かずが　かわります\p"
 	.string "シングルでは　3ひき\n"
 	.string "ダブルでは　4ひき\l"
 	.string "マルチでは　2ひき　と　なっています$"
 
-BattleFrontier_BattleTowerLobby_Text_ExplainSalonRules: @ 0x082219CB
+BattleFrontier_BattleTowerLobby_Text_ExplainSalonRules:
 	.string "バトルサロンは　マルチバトルで\n"
 	.string "タッグを　くむ　あいてを　さがす　へやです\p"
 	.string "トレーナーの　ポケモンや　わざなどを　みて\n"
@@ -1385,7 +1385,7 @@ BattleFrontier_BattleTowerLobby_Text_ExplainSalonRules: @ 0x082219CB
 	.string "また　タッグを　くむ　あいては\n"
 	.string "7れんしょう　ごとに　えらび　なおします$"
 
-BattleFrontier_BattleTowerLobby_Text_ExplainMultiLinkRules: @ 0x08221A3E
+BattleFrontier_BattleTowerLobby_Text_ExplainMultiLinkRules:
 	.string "つうしんマルチ　では\n"
 	.string "ワイヤレスアダプタや　つうしんケーブルを\l"
 	.string "つないだ　ともだちと　ふたりで\l"
