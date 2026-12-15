@@ -5,7 +5,6 @@
 #include "sound.h"
 #include "task.h"
 #include "constants/battle_anim.h"
-#include "constants/sound.h"
 
 static void SoundTask_FireBlast_Step1(u8 taskId);
 static void SoundTask_FireBlast_Step2(u8 taskId);
@@ -279,6 +278,7 @@ void SoundTask_WaitForCry(u8 taskId)
             DestroyAnimVisualTask(taskId);
     }
 }
+
 
 #define tSpecies data[1]
 #define tPan     data[2]
