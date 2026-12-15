@@ -118,11 +118,11 @@ static const struct WindowTemplate sRibbonsMonListWindowTemplate =
 };
 
 // Ribbons mon list texts.
-const u8 gText_RibbonsMonListCount[] = _("　　　/{DYNAMIC 0}");
-const u8 sText_RibbonsMonListItemMale[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW 5 1 6}♂{COLOR_HIGHLIGHT_SHADOW 2 1 3}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
-const u8 sText_RibbonsMonListItemFemale[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW 7 1 8}♀{COLOR_HIGHLIGHT_SHADOW 2 1 3}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
+static const u8 sText_RibbonsMonListCount[] = _("　　　/{DYNAMIC 0}");
+static const u8 sText_RibbonsMonListItemMale[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW LIGHT_RED WHITE GREEN}♂{COLOR_HIGHLIGHT_SHADOW DARK_GRAY WHITE LIGHT_GRAY}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
+static const u8 sText_RibbonsMonListItemFemale[] = _("{DYNAMIC 0}　{COLOR_HIGHLIGHT_SHADOW LIGHT_GREEN WHITE BLUE}♀{COLOR_HIGHLIGHT_SHADOW DARK_GRAY WHITE LIGHT_GRAY}/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ");
 // JP text carries its own $ and trailing full-width spaces (no auto terminator).
-const u8 sText_RibbonsMonListItemUnknown[] = __("{DYNAMIC 0}　　/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ$　　");
+static const u8 sText_RibbonsMonListItemUnknown[] = __("{DYNAMIC 0}　　/{LV_2}{DYNAMIC 1}　{DYNAMIC 2}こ$　　");
 
 bool32 PokenavCallback_Init_MonRibbonList(void)
 {
@@ -663,7 +663,7 @@ static void DrawListIndexNumber(struct Pokenav_RibbonsMonMenu *menu)
     ConvertIntToDecimalStringN(gStringVar1, listCount, STR_CONV_MODE_RIGHT_ALIGN, 3);
     DynamicPlaceholderTextUtil_Reset();
     DynamicPlaceholderTextUtil_SetPlaceholderPtr(0, gStringVar1);
-    DynamicPlaceholderTextUtil_ExpandPlaceholders(gStringVar2, gText_RibbonsMonListCount);
+    DynamicPlaceholderTextUtil_ExpandPlaceholders(gStringVar2, sText_RibbonsMonListCount);
     AddTextPrinterParameterized(menu->winid, FONT_NORMAL, gStringVar2, 0, 2, TEXT_SKIP_DRAW, NULL);
     CopyWindowToVram(menu->winid, COPYWIN_MAP);
     AddRibbonsMonListWindow(menu);
