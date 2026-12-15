@@ -470,8 +470,7 @@ BattleFrontier_ReceptionGate_Text_HoldItemsInfo:
 	.string "もたせて　おくように　してください$"
 
 BattleFrontier_ReceptionGate_Text_YourGuideToFrontierPass:
-	.string "こちらでは　フロンティアパスの\n"
-	.string "せつめいを　いたします！$"
+	.string "こちらでは　フロンティアパスの\nせつめいを　いたします！$"
 
 BattleFrontier_ReceptionGate_Text_LearnAboutWhich1:
 	.string "どの　せつめいが　ききたいですか？$"

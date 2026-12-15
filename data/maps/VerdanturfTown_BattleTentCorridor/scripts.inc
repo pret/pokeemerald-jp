@@ -39,6 +39,8 @@ VerdanturfTown_BattleTentCorridor_Movement_AttendantEnterDoor:
 	set_invisible
 	step_end
 
+@ Leftover text from when this was a Contest Hall in R/S
+@ Unused
 VerdanturfTown_ContestHall_Text_WhichContestYouEntering:
 	.string "きみ　なにコンテストに　でるの？\n"
 	.string "ひとつ　アドバイス　してあげるよ！\p"
@@ -47,6 +49,7 @@ VerdanturfTown_ContestHall_Text_WhichContestYouEntering:
 	.string "みられてる　わけじゃ　ないみたいなんだ\p"
 	.string "そだてかたを　くふう　したほうが　いいよ！$"
 
+@ Unused
 VerdanturfTown_ContestHall_Text_RaisedMonToBeCute:
 	.string "ポケモンが　かわいく　なるように\n"
 	.string "そだてて　いたんだけど\p"
@@ -54,6 +57,7 @@ VerdanturfTown_ContestHall_Text_RaisedMonToBeCute:
 	.string "きそう　ことが　できるのね！\p"
 	.string "だいじに　そだてて　よかった⋯⋯$"
 
+@ Unused
 VerdanturfTown_ContestHall_Text_MyMonRules:
 	.string "おれの　ポケモン⋯⋯\p"
 	.string "そりゃあ　もう　かっこよくて\n"
@@ -62,6 +66,7 @@ VerdanturfTown_ContestHall_Text_MyMonRules:
 	.string "こうなったら　ぜんぶの　コンテストで\n"
 	.string "かたっぱし　から　ゆうしょう　ねらうか！$"
 
+@ Unused
 VerdanturfTown_ContestHall_Text_NormalRankStage:
 	.string "ポケモン　コンテスト\n"
 	.string "ノーマルランク　ステージ！$"

@@ -11,8 +11,7 @@ LilycoveCity_DepartmentStore_1F_Text_LotteryCornerDrawTicket:
 	.string "ポケモンくじを　ひかれますか？$"
 
 LilycoveCity_DepartmentStore_1F_Text_ComeBackTomorrow:
-	.string "また　あした　いこう\n"
-	.string "おこし　ください$"
+	.string "また　あした　いこう\nおこし　ください$"
 
 LilycoveCity_DepartmentStore_1F_Text_PleaseVisitAgain:
 	.string "それでは　また　おこし　ください$"

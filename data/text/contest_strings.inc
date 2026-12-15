@@ -277,8 +277,7 @@ gText_FollowedAnotherMonsLead::
 	.string "ほかの　ポケモンに　つられた！$"
 
 gText_ButItMessedUp::
-	.string "しかし　しっぱいして\n"
-	.string "しまった！$"
+	.string "しかし　しっぱいして\nしまった！$"
 
 gText_WentBetterThanUsual::
 	.string "いつもより　うまく　いった！$"

@@ -509,8 +509,7 @@ BattleFrontier_BattleArenaLobby_Text_OrderOfMonsImportant:
 	.string "いいチームに　なると　おもうわ！$"
 
 BattleFrontier_BattleArenaLobby_Text_RulesAreListed:
-	.string "かちぬきチームバトルの\n"
-	.string "ルールが　かかれている！$"
+	.string "かちぬきチームバトルの\nルールが　かかれている！$"
 
 BattleFrontier_BattleArenaLobby_Text_ReadWhichHeading:
 	.string "どの　せつめいを　よみますか？$"

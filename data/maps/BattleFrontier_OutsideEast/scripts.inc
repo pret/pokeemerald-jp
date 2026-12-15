@@ -384,8 +384,7 @@ BattleFrontier_OutsideEast_Text_LikeToHaveNameRecordedHere:
 	.string "はやく　なりたい　っスよ！$"
 
 BattleFrontier_OutsideEast_Text_CanDoAnythingWithYou:
-	.string "もし　きみが　そばに　いてくれたら\n"
-	.string "ぼくは　なんだって　できるのさ⋯⋯$"
+	.string "もし　きみが　そばに　いてくれたら\nぼくは　なんだって　できるのさ⋯⋯$"
 
 BattleFrontier_OutsideEast_Text_PowerOfOurLoveWillOvercome:
 	.string "ぁあん　やっぱ　ダーリンは　ス　テ　キ！\p"

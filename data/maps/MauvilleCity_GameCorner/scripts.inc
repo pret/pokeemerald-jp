@@ -32,6 +32,7 @@ MauvilleCity_GameCorner_EventScript_ChooseCoinsDefault50::
 	goto MauvilleCity_GameCorner_EventScript_CancelBuyCoins
 	end
 
+@ Unused
 MauvilleCity_GameCorner_EventScript_ChooseCoinsDefault500::
 	multichoicedefault 15, 0, MULTI_GAME_CORNER_COINS, 1, FALSE
 	switch VAR_RESULT
@@ -445,7 +446,7 @@ MauvilleCity_GameCorner_EventScript_PokefanM::
 MauvilleCity_GameCorner_EventScript_TryGive20Coins::
 	goto_if_set FLAG_RECEIVED_20_COINS, MauvilleCity_GameCorner_EventScript_PokefanMNormal
 	checkcoins VAR_TEMP_1
-	goto_if_ge VAR_TEMP_1, 1, MauvilleCity_GameCorner_EventScript_PokefanMNormal
+	goto_if_ge VAR_TEMP_1, 1, MauvilleCity_GameCorner_EventScript_PokefanMNormal @ Only give 20 coins if player has no coins
 	setflag FLAG_RECEIVED_20_COINS
 	addcoins 20
 	msgbox MauvilleCity_GameCorner_Text_LuckOnlyLastSoLongTakeCoins, MSGBOX_DEFAULT
@@ -625,8 +626,7 @@ MauvilleCity_GameCorner_EventScript_NoCoinCase::
 	end
 
 MauvilleCity_GameCorner_Text_ThisIsMauvilleGameCorner:
-	.string "いらっしゃいませ！\n"
-	.string "キンセツ　ゲームコーナー　です！$"
+	.string "いらっしゃいませ！\nキンセツ　ゲームコーナー　です！$"
 
 MauvilleCity_GameCorner_Text_NeedCoinCaseForCoins:
 	.string "ゲームよう　コイン　ですね？\p"
@@ -673,6 +673,7 @@ MauvilleCity_GameCorner_Text_SendToYourHomePC:
 MauvilleCity_GameCorner_Text_NotEnoughCoins:
 	.string "コインが　たりませんね$"
 
+@ Unused
 MauvilleCity_GameCorner_Text_NoRoomForPlacingDecor:
 	.string "{STR_VAR_1}　を\n"
 	.string "いれる　ばしょが　いっぱいですよ$"
@@ -682,12 +683,12 @@ MauvilleCity_GameCorner_Text_OhIsThatSo:
 	.string "コイン　ためて　きてくださいね！$"
 
 MauvilleCity_GameCorner_Text_SoYourChoiceIsX:
-	.string "{STR_VAR_1}で\n"
-	.string "いいですね？$"
+	.string "{STR_VAR_1}で\nいいですね？$"
 
 MauvilleCity_GameCorner_Text_HereYouGo:
 	.string "はい　どうぞ！$"
 
+@ Unused
 MauvilleCity_GameCorner_Text_CantCarryAnyMore:
 	.string "それいじょう　もてない　ですよ$"
 

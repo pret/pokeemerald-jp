@@ -1011,16 +1011,15 @@
 	.byte \winnerId
 	.endm
 
-	@ Displays the given string as braille text in a standard message box. The string should use the .braille directive
-	@ to convert text to braille, and be preceded by brailleformat. The brailleformat data is skipped over (in RS, these
-	@ bytes determined the box's size and position, but in Emerald these are calculated automatically).
+	@ Displays the given string as braille text in a standard message box.
+	@ Precede the .braille directive with brailleformat to set the window bounds and text position.
 	.macro braillemessage text:req
 	.byte SCR_OP_BRAILLEMESSAGE
 	.4byte \text
 	.endm
 
 	@ Formatting for the braille window, to be put at the start of a pointer used by braillemessage.
-	@ These are from RS and are ignored in Emerald (see ScrCmd_braillemessage, and comment above)
+	@ ScrCmd_braillemessage uses all six coordinates in the Japanese version.
 	.macro brailleformat winLeft:req, winTop:req, winRight:req, winBottom:req, textLeft:req, textTop:req
 	.byte \winLeft
 	.byte \winTop

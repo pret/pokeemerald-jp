@@ -483,12 +483,10 @@ BattleFrontier_BattleArenaBattleRoom_Text_SetKOTourneyBegin:
 	.string "はじめーーー！！$"
 
 BattleFrontier_BattleArenaBattleRoom_Text_WinnerIsPlayer:
-	.string "しんぱん“しょうしゃーーー！\n"
-	.string "{PLAYER}！！$"
+	.string "しんぱん“しょうしゃーーー！\n{PLAYER}！！$"
 
 BattleFrontier_BattleArenaBattleRoom_Text_WinnerIsOpponent:
-	.string "しんぱん“しょうしゃーーー！\n"
-	.string "{STR_VAR_1}！！$"
+	.string "しんぱん“しょうしゃーーー！\n{STR_VAR_1}！！$"
 
 BattleFrontier_BattleArenaBattleRoom_Text_MonsWillBeRestored:
 	.string "ポケモンの　たいりょくを\n"

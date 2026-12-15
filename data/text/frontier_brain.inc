@@ -20,8 +20,7 @@ gText_TuckerDefeatSilver::
 	.string "クッ⋯⋯　なんて　こと⋯⋯$"
 
 gText_TuckerWonGold::
-	.string "ドームスーパースターの\n"
-	.string "なまえは　かざりじゃ　ないっ！！$"
+	.string "ドームスーパースターの\nなまえは　かざりじゃ　ないっ！！$"
 
 gText_TuckerDefeatGold::
 	.string "アッハッハッ！！　ステキっ！！$"

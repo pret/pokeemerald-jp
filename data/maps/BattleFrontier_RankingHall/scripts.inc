@@ -115,8 +115,7 @@ BattleFrontier_RankingHall_Text_PalaceArenaPyramidRecords:
 	.string "バトルピラミッド　の　きろくは　こちら$"
 
 BattleFrontier_RankingHall_Text_IsYourNameOnThisList:
-	.string "ねえ　きみの　なまえ\n"
-	.string "ここに　のってるの？$"
+	.string "ねえ　きみの　なまえ\nここに　のってるの？$"
 
 BattleFrontier_RankingHall_Text_WowThatsSuper:
 	.string "へー　すごいね！\n"

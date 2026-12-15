@@ -1565,8 +1565,7 @@ LilycoveCity_ContestLobby_Text_ParticipateAnotherTime:
 
 @ Unused
 LilycoveCity_ContestLobby_Text_EnterContest2:
-	.string "コンテストに\n"
-	.string "さんか　しますか?$"
+	.string "コンテストに\nさんか　しますか?$"
 
 @ Unused
 LilycoveCity_ContestLobby_Text_Explain4PlayerContest:
@@ -1633,8 +1632,7 @@ LilycoveCity_ContestLobby_Text_WhichTopic2:
 	.string "どの　せつめいを　ききますか?$"
 
 LilycoveCity_ContestLobby_Text_EnterContest3:
-	.string "コンテストに\n"
-	.string "さんか　しますか?$"
+	.string "コンテストに\nさんか　しますか?$"
 
 LilycoveCity_ContestLobby_Text_EnterWhichContest3:
 	.string "どの　コンテストに　さんか　しますか?$"

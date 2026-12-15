@@ -66,5 +66,4 @@ Route110_TrickHousePuzzle4_Text_PaulaDefeat:
 	.string "ああっ！$"
 
 Route110_TrickHousePuzzle4_Text_PaulaPostBattle:
-	.string "さいごまで　いった\n"
-	.string "ひとって　いるのかしらね？$"
+	.string "さいごまで　いった\nひとって　いるのかしらね？$"

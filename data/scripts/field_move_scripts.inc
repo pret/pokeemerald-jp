@@ -50,8 +50,7 @@ Text_WantToCut:
 	.string "いあいぎりで　きりますか？$"
 
 Text_MonUsedFieldMove:
-	.string "{STR_VAR_1}　は\n"
-	.string "{STR_VAR_2}を　つかった！$"
+	.string "{STR_VAR_1}　は\n{STR_VAR_2}を　つかった！$"
 
 Text_CantCut:
 	.string "このきは　なんだか\n"
@@ -286,5 +285,4 @@ EventScript_FailSweetScent::
 	end
 
 Text_FailSweetScent:
-	.string "ここには\n"
-	.string "なにも　いないようだ⋯⋯$"
+	.string "ここには\nなにも　いないようだ⋯⋯$"

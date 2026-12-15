@@ -13,8 +13,7 @@ TVSecretBaseSecrets_Text_WhatWillPlayerDoNext1::
 	.string "{STR_VAR_2}さんは　つぎに⋯⋯$"
 
 TVSecretBaseSecrets_Text_WhatWillPlayerDoNext2::
-	.string "この　あと\n"
-	.string "{STR_VAR_2}さんは⋯⋯$"
+	.string "この　あと\n{STR_VAR_2}さんは⋯⋯$"
 
 TVSecretBaseSecrets_Text_TookXStepsBeforeLeaving::
 	.string "⋯⋯と　いうような　かんじで\n"

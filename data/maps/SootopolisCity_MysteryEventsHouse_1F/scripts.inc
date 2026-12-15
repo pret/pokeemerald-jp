@@ -193,6 +193,7 @@ SootopolisCity_MysteryEventsHouse_1F_Text_SaveProgressBeforeBattle:
 SootopolisCity_MysteryEventsHouse_1F_Text_HopeToSeeGoodMatch:
 	.string "よい　しょうぶを　きたい　しておるぞ！$"
 
+@ Unused
 SootopolisCity_MysteryEventsHouse_1F_Text_StrVar1Tie:
 	.string "{STR_VAR_1}$"
 
@@ -204,6 +205,7 @@ SootopolisCity_MysteryEventsHouse_1F_Text_BrilliantStandoff:
 	.string "おたがい　いっぽも　ゆずらぬ\n"
 	.string "すばらしい　しょうぶ　じゃったぞ！$"
 
+@ Unused
 SootopolisCity_MysteryEventsHouse_1F_Text_StrVar1Won:
 	.string "{STR_VAR_1}$"
 
@@ -212,6 +214,7 @@ SootopolisCity_MysteryEventsHouse_1F_Text_ThatWasSuperlative:
 	.string "まるで　わしの　わかい　ころを\n"
 	.string "みている　ようじゃわい！$"
 
+@ Unused
 SootopolisCity_MysteryEventsHouse_1F_Text_StrVar1Lost:
 	.string "{STR_VAR_1}$"
 

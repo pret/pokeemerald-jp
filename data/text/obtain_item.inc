@@ -9,8 +9,7 @@ gText_PutItemInPocket::
 	.string "{STR_VAR_3}ポケットに　しまった！$"
 
 gText_PlayerFoundOneItem::
-	.string "{PLAYER}は　{STR_VAR_2}を\n"
-	.string "みつけた！$"
+	.string "{PLAYER}は　{STR_VAR_2}を\nみつけた！$"
 
 gText_TooBadBagIsFull::
 	.string "ざんねん！\n"

@@ -126,8 +126,7 @@ BravoTrainerBattleTower_Text_None4::
 	.string "なし$"
 
 BravoTrainerBattleTower_Text_Response::
-	.string "その　ことばは\n"
-	.string "‘{STR_VAR_1}！'$"
+	.string "その　ことばは\n‘{STR_VAR_1}！'$"
 
 BravoTrainerBattleTower_Text_ResponseSatisfied::
 	.string "‘{STR_VAR_1}！'\n"

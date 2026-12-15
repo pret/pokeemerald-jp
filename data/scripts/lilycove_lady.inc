@@ -631,6 +631,7 @@ LilycoveCity_PokemonCenter_1F_Text_YouGotItRightYouveWonPersonsPrize:
 	.string "{STR_VAR_1}さん　からの\l"
 	.string "ごほうびが　ありまーす！$"
 
+@ Unused
 LilycoveCity_PokemonCenter_1F_Text_XReceivedOneY:
 	.string "{STR_VAR_1}は\n"
 	.string "{STR_VAR_2}を　もらった！$"
@@ -679,6 +680,7 @@ LilycoveCity_PokemonCenter_1F_Text_WriteYourQuiz:
 LilycoveCity_PokemonCenter_1F_Text_QuitWritingQuizQuestion:
 	.string "クイズの　もんだい　つくるの　やめる？$"
 
+@ Unused
 LilycoveCity_PokemonCenter_1F_Text_QuitWritingQuizAnswer:
 	.string "クイズの　こたえ　きめるの　やめる？$"
 

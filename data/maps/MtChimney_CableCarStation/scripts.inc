@@ -41,7 +41,7 @@ MtChimney_CableCarStation_EventScript_RideCableCar::
 	applymovement LOCALID_MT_CHIMNEY_CABLE_CAR_ATTENDANT, MtChimney_CableCarStation_Movement_LeadPlayerToCableCar
 	applymovement LOCALID_PLAYER, MtChimney_CableCarStation_Movement_BoardCableCar
 	waitmovement 0
-	setvar VAR_0x8004, TRUE
+	setvar VAR_0x8004, TRUE  @ Going down
 	setvar VAR_CABLE_CAR_STATION_STATE, 2
 	incrementgamestat GAME_STAT_RODE_CABLE_CAR
 	special CableCarWarp
@@ -91,5 +91,4 @@ MtChimney_CableCarStation_Text_StepThisWay:
 	.string "では　こちらに　どうぞ！$"
 
 MtChimney_CableCarStation_Text_RideAnotherTime:
-	.string "またの　ごりようを\n"
-	.string "よろしく　おねがい　しまーす！$"
+	.string "またの　ごりようを\nよろしく　おねがい　しまーす！$"

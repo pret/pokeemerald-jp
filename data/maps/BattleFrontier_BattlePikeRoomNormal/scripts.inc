@@ -630,23 +630,30 @@ BattleFrontier_BattlePikeRoomNormal_Text_WillRestoreOneMon:
 BattleFrontier_BattlePikeRoomNormal_Text_BestOfLuckFarewell:
 	.string "それでは　ごきげんよう⋯⋯$"
 
+@ Seems there was a planned room type where the player could choose to battle and would be healed if they won
+@ Possibly replaced/superseded by the hard battle room, which is the same but the battle isnt optional
+@ Unused
 BattleFrontier_BattlePikeRoomNormal_Text_CareForBattleWillRestoreMons:
 	.string "きみ⋯⋯\p"
 	.string "わたしと　バトルしないかね？\n"
 	.string "かてば　ポケモンを　かいふくして　あげよう$"
 
+@ Unused
 BattleFrontier_BattlePikeRoomNormal_Text_NowShallWe:
 	.string "よろしい⋯⋯\n"
 	.string "⋯⋯それでは　いくぞ！$"
 
+@ Unused
 BattleFrontier_BattlePikeRoomNormal_Text_HowUnsportingOfYou:
 	.string "そうか⋯　ざんねんだな⋯⋯$"
 
+@ Unused
 BattleFrontier_BattlePikeRoomNormal_Text_WillRestoreMonsAsPromised:
 	.string "すばらしい⋯⋯\p"
 	.string "やくそくどおり　ポケモンを\n"
 	.string "かいふくしよう⋯⋯$"
 
+@ Unused
 BattleFrontier_BattlePikeRoomNormal_Text_BestOfLuckFarewell2:
 	.string "それでは　ごきげんよう⋯⋯$"
 
@@ -787,6 +794,7 @@ BattleFrontier_BattlePikeRoomNormal_Text_ChoseRoomHealTwo:
 	.string "おきゃくさまは　ポケモンを　2ひき\l"
 	.string "かいふくして　さしあげましょう⋯⋯$"
 
+@ Unused
 BattleFrontier_BattlePikeRoomNormal_Text_WillRestoreAllMons:
 	.string "ようこそ　いらっしゃい　ました⋯⋯\p"
 	.string "うふふ⋯⋯\n"
@@ -796,8 +804,7 @@ BattleFrontier_BattlePikeRoomNormal_Text_WillRestoreAllMons:
 	.string "かいふくして　さしあげましょう⋯⋯$"
 
 BattleFrontier_BattlePikeRoomNormal_Text_ShallFetchOurMaster:
-	.string "では　わたくしどもの　あるじを\n"
-	.string "よんで　まいり　ますね⋯⋯$"
+	.string "では　わたくしどもの　あるじを\nよんで　まいり　ますね⋯⋯$"
 
 BattleFrontier_BattlePikeRoomNormal_Text_WillRestoreTwoMons:
 	.string "おお　きみは　ツイてるぞ！\p"

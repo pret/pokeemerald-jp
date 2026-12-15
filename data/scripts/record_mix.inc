@@ -1,5 +1,4 @@
 @ Seems this was superseded by the Record Center, and the below scripts are now unused
-@ The JP text entries remain in their later physical owner.
 EventScript_MixRecordsPrompt::
 	lock
 	faceplayer

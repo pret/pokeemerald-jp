@@ -1479,27 +1479,28 @@ bool8 ScrCmd_braillemessage(struct ScriptContext *ctx)
 {
     u8 *ptr = (u8 *)ScriptReadWord(ctx);
     struct WindowTemplate winTemplate;
-    u8 x1, y1, x2, y2, x3, y3;
-    u8 xWindow, yWindow, width, height, xText, yText;
+    u8 winLeft, winTop, winRight, winBottom, textLeft, textTop;
+    u8 width, height;
+    u8 xWindow, yWindow, xText, yText;
 
     // JP build positions the window/text from the six bytes of the
     // brailleformat macro directly; the US build ignores them.
-    x1 = ptr[0];
-    y1 = ptr[1];
-    x2 = ptr[2];
-    y2 = ptr[3];
-    x3 = ptr[4];
-    y3 = ptr[5];
+    winLeft = ptr[0];
+    winTop = ptr[1];
+    winRight = ptr[2];
+    winBottom = ptr[3];
+    textLeft = ptr[4];
+    textTop = ptr[5];
     StringExpandPlaceholders(gStringVar4, ptr + 6);
 
-    xWindow = x1 + 1;
-    yWindow = y1 + 1;
-    width = x2 - x1 - 1;
-    height = y2 - y1 - 1;
-    xText = (x3 - x1 - 1) * 8;
-    yText = (y3 - y1 - 1) * 8;
+    xWindow = winLeft + 1;
+    yWindow = winTop + 1;
+    width = winRight - winLeft - 1;
+    height = winBottom - winTop - 1;
+    xText = (textLeft - winLeft - 1) * 8;
+    yText = (textTop - winTop - 1) * 8;
 
-    winTemplate = CreateWindowTemplate(0, xWindow, yWindow, width, height, 0xF, 1);
+    winTemplate = CreateWindowTemplate(0, xWindow, yWindow, width, height, 0xF, 0x1);
     sBrailleWindowId = AddWindow(&winTemplate);
     LoadUserWindowBorderGfx(sBrailleWindowId, 0x214, BG_PLTT_ID(14));
     DrawStdWindowFrame(sBrailleWindowId, FALSE);

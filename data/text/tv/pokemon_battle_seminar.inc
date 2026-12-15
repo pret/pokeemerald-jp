@@ -25,8 +25,7 @@ gTVThePokemonBattleSeminarText04::
 	.string "⋯⋯を　おぼえていました$"
 
 gTVThePokemonBattleSeminarText05::
-	.string "‘{STR_VAR_2}'\n"
-	.string "⋯⋯を　おぼえていました$"
+	.string "‘{STR_VAR_2}'\n⋯⋯を　おぼえていました$"
 
 gTVThePokemonBattleSeminarText06::
 	.string "この　なかで　いちばん　よいのは\n"

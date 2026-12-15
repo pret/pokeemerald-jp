@@ -59,8 +59,7 @@ CableClub_Text_PleaseEnter:
 	.string "それでは　へやへ　どうぞ$"
 
 CableClub_Text_DirectYouToYourRoom:
-	.string "それでは\n"
-	.string "へやに　ごあんないします$"
+	.string "それでは\nへやに　ごあんないします$"
 
 Text_SomeoneIsNotReadyToLink:
 	.string "おともだちの　じゅんびが\n"
@@ -145,16 +144,14 @@ CableClub_Text_NotSetUpForFarAwayRegion:
 	.string "いまは　できません⋯$"
 
 CableClub_Text_OtherTrainerNotReady:
-	.string "あいての　じゅんびが\n"
-	.string "できていません$"
+	.string "あいての　じゅんびが\nできていません$"
 
 CableClub_Text_YouHaveAMonThatCantBeTaken:
 	.string "てもちに　つれていけない\n"
 	.string "ポケモンが　います$"
 
 RecordCorner_Text_TakeSeatAndWait:
-	.string "しょていの　いちに　ついて\n"
-	.string "おまち　ください$"
+	.string "しょていの　いちに　ついて\nおまち　ください$"
 
 RecordCorner_Text_PlayerSentOverOneX:
 	.string "{STR_VAR_1}さんから\n"

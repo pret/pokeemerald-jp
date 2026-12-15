@@ -318,8 +318,7 @@ Route103_Text_BrendanLetsBattle:
 	.string "オレが　おしえてやるよ！$"
 
 Route103_Text_BrendanDefeated:
-	.string "ふうん\n"
-	.string "{PLAYER}って　つよいんだね$"
+	.string "ふうん\n{PLAYER}って　つよいんだね$"
 
 Route103_Text_BrendanTimeToHeadBack:
 	.string "ユウキ“とうさんが\n"

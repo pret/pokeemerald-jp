@@ -107,8 +107,7 @@ Route110_TrickHousePuzzle2_Text_WroteSecretCodeLockOpened:
 	.string "かぎの　はずれる　おとがした！$"
 
 Route110_TrickHousePuzzle2_Text_TedIntro:
-	.string "どの　スイッチで\n"
-	.string "どの　あなが　ふさがるんだ？$"
+	.string "どの　スイッチで\nどの　あなが　ふさがるんだ？$"
 
 Route110_TrickHousePuzzle2_Text_TedDefeat:
 	.string "しょうぶ　してたら\n"
@@ -123,8 +122,7 @@ Route110_TrickHousePuzzle2_Text_PaulIntro:
 	.string "2どめの　チャレンジだね！$"
 
 Route110_TrickHousePuzzle2_Text_PaulDefeat:
-	.string "ポケモンしょうぶも\n"
-	.string "そんなに　つよいの？$"
+	.string "ポケモンしょうぶも\nそんなに　つよいの？$"
 
 Route110_TrickHousePuzzle2_Text_PaulPostBattle:
 	.string "カラクリだいおうが　ひとりで\n"
@@ -135,8 +133,7 @@ Route110_TrickHousePuzzle2_Text_GeorgiaIntro:
 	.string "しかけを　けんきゅうしてるの！$"
 
 Route110_TrickHousePuzzle2_Text_GeorgiaDefeat:
-	.string "ポケモンしょうぶは\n"
-	.string "けんきゅう　ぶそく　だったわーっ！$"
+	.string "ポケモンしょうぶは\nけんきゅう　ぶそく　だったわーっ！$"
 
 Route110_TrickHousePuzzle2_Text_GeorgiaPostBattle:
 	.string "あなた　つよいのね⋯\n"

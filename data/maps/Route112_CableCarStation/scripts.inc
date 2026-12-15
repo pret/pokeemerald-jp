@@ -42,7 +42,7 @@ Route112_CableCarStation_EventScript_RideCableCar::
 	applymovement LOCALID_ROUTE112_CABLE_CAR_ATTENDANT, Route112_CableCarStation_Movement_LeadPlayerToCableCar
 	applymovement LOCALID_PLAYER, Route112_CableCarStation_Movement_BoardCableCar
 	waitmovement 0
-	setvar VAR_0x8004, FALSE
+	setvar VAR_0x8004, FALSE  @ Going up
 	setvar VAR_CABLE_CAR_STATION_STATE, 1
 	incrementgamestat GAME_STAT_RODE_CABLE_CAR
 	special CableCarWarp
@@ -92,5 +92,4 @@ Route112_CableCarStation_Text_StepThisWay:
 	.string "では　こちらに　どうぞ！$"
 
 Route112_CableCarStation_Text_RideAnotherTime:
-	.string "またの　ごりようを\n"
-	.string "よろしく　おねがい　しまーす！$"
+	.string "またの　ごりようを\nよろしく　おねがい　しまーす！$"

@@ -30,8 +30,7 @@ Roulette_Text_NotEnoughCoins::
 	.string "コインが　たりません$"
 
 Roulette_Text_SpecialRateTable::
-	.string "ほんじつ　このだいでは\n"
-	.string "レート　アップ　じっしちゅう！$"
+	.string "ほんじつ　このだいでは\nレート　アップ　じっしちゅう！$"
 
 Roulette_Text_ControlsInstruction::
 	.string "ベットする　わくを　じゅうじボタンで　えらんで\n"
@@ -47,8 +46,7 @@ Roulette_Text_NothingDoing::
 	.string "はずれー$"
 
 Roulette_Text_YouveWonXCoins::
-	.string "おめでとう　ございます！\n"
-	.string "コイン　{STR_VAR_1}まい　はいります！$"
+	.string "おめでとう　ございます！\nコイン　{STR_VAR_1}まい　はいります！$"
 
 Roulette_Text_NoCoinsLeft::
 	.string "コインが　なくなりました$"
@@ -57,8 +55,7 @@ Roulette_Text_KeepPlaying::
 	.string "つづけて　あそびますか？$"
 
 Roulette_Text_BoardWillBeCleared::
-	.string "だいの　うえの　たまを\n"
-	.string "クリア　します$"
+	.string "だいの　うえの　たまを\nクリア　します$"
 
 @ Unused
 Roulette_Text_YouDontHaveACoinCase::

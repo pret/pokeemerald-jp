@@ -17,8 +17,7 @@ gTVTrainerFanClubText01::
 	.string "かっこいい　ところ！！$"
 
 gTVTrainerFanClubText02::
-	.string "ファン“はしる　すがたが\n"
-	.string "かわいい　ところ！！$"
+	.string "ファン“はしる　すがたが\nかわいい　ところ！！$"
 
 gTVTrainerFanClubText03::
 	.string "ファン“ポケモンバトルで\n"

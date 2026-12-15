@@ -3,6 +3,20 @@ LittlerootTown_ProfessorBirchsLab_MapScripts::
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, LittlerootTown_ProfessorBirchsLab_OnWarp
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, LittlerootTown_ProfessorBirchsLab_OnFrame
 	.byte 0
+	@ State descriptions for VAR_DEX_UPGRADE_JOHTO_STARTER_STATE
+	@ 1: Beat Elite Four, Dex upgrade ready
+	@ 2: Received National Dex
+	@ 3: Left lab after receiving National Dex
+	@ 4: Entered lab after catching all Hoenn mons
+	@ 5: Birch told player to choose Johto starter
+	@ 6: Chose Johto starter
+
+	@ State descriptions for VAR_BIRCH_LAB_STATE
+	@ 1: Never occurs
+	@ 2: Chose starter
+	@ 3: Received starter in lab
+	@ 4: Defeated rival on Route 103
+	@ 5: Received pokedex
 
 LittlerootTown_ProfessorBirchsLab_OnTransition:
 	call Common_EventScript_SetupRivalGfxId
@@ -87,6 +101,8 @@ LittlerootTown_ProfessorBirchsLab_OnFrame:
 	map_script_2 VAR_DEX_UPGRADE_JOHTO_STARTER_STATE, 4, LittlerootTown_ProfessorBirchsLab_EventScript_ChooseJohtoStarter
 	.2byte 0
 
+@ The starter is technically given prior to this on Route 101 by special ChooseStarter
+@ This is just where the game tells you its yours and lets you nickname it
 LittlerootTown_ProfessorBirchsLab_EventScript_GiveStarterEvent::
 	lockall
 	bufferleadmonspeciesname STR_VAR_1
@@ -713,8 +729,7 @@ LittlerootTown_ProfessorBirchsLab_Text_HeardYouBeatRivalTakePokedex:
 	.string "この　ポケモンずかんを　あげよう！$"
 
 LittlerootTown_ProfessorBirchsLab_Text_ReceivedPokedex:
-	.string "{PLAYER}は\n"
-	.string "ポケモンずかんを　もらった！$"
+	.string "{PLAYER}は\nポケモンずかんを　もらった！$"
 
 LittlerootTown_ProfessorBirchsLab_Text_ExplainPokedex:
 	.string "オダマキ“その　ポケモンずかんは\n"
@@ -784,8 +799,7 @@ LittlerootTown_ProfessorBirchsLab_Text_PCUsedForResearch:
 	.string "⋯⋯　さわるのは　やめておこう$"
 
 LittlerootTown_ProfessorBirchsLab_Text_CrammedWithBooksOnPokemon:
-	.string "ポケモンに　ついて　かかれた\n"
-	.string "ほんが　いっぱい　ある！$"
+	.string "ポケモンに　ついて　かかれた\nほんが　いっぱい　ある！$"
 
 LittlerootTown_ProfessorBirchsLab_Text_BookTooHardToRead:
 	.string "むずかしそうな　ほんが　おいてある！$"
@@ -890,6 +904,7 @@ LittlerootTown_ProfessorBirchsLab_Text_TakeYourTimeAllInvaluable:
 	.string "きめると　いいよ\l"
 	.string "どれも　きちょうな　ポケモン　だからね$"
 
+@ Unused
 LittlerootTown_ProfessorBirchsLab_Text_PickedFinePokemon:
 	.string "オダマキ“なるほど！\n"
 	.string "いい　ポケモンを　えらんだね！$"
@@ -898,6 +913,7 @@ LittlerootTown_ProfessorBirchsLab_Text_ReceivedJohtoStarter:
 	.string "{PLAYER}は　オダマキはかせ　から\n"
 	.string "{STR_VAR_1}を　もらった！$"
 
+@ Unused
 LittlerootTown_ProfessorBirchsLab_Text_NicknameJohtoStarter:
 	.string "もらった　{STR_VAR_1}に\n"
 	.string "ニックネームを　つけますか？$"
@@ -913,6 +929,7 @@ LittlerootTown_ProfessorBirchsLab_Text_BetterLeaveOthersAlone:
 	.string "やくそくの　1ひきは　もう　もらったから\n"
 	.string "のこりには　さわらないで　おこう！$"
 
+@ Unused
 LittlerootTown_ProfessorBirchsLab_Text_DontHaveAnyRoomForPokemon:
 	.string "おや？　それいじょう\n"
 	.string "ポケモンを　もてない　みたいだな$"

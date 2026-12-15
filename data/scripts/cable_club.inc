@@ -42,7 +42,7 @@ CableClub_EventScript_DistributeEonTicket::
 	release
 	end
 
-@ Unused.
+@ Unused?
 CableClub_EventScript_MysteryGiftThankYou2::
 	msgbox gText_ThankYouForAccessingMysteryGift, MSGBOX_DEFAULT
 	release
@@ -439,17 +439,17 @@ CableClub_EventScript_CheckPartyTradeRequirements::
 	goto_if_lt VAR_RESULT, 2, CableClub_EventScript_NeedTwoMonsToTrade
 	specialvar VAR_RESULT, DoesPartyHaveEnigmaBerry
 	goto_if_eq VAR_RESULT, TRUE, CableClub_EventScript_CantTradeEnigmaBerry
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	return
 
 CableClub_EventScript_NeedTwoMonsToTrade::
 	msgbox CableClub_Text_NeedTwoMonsToTrade, MSGBOX_DEFAULT
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	return
 
 CableClub_EventScript_CantTradeEnigmaBerry::
 	msgbox CableClub_Text_CantTradeEnigmaBerry, MSGBOX_DEFAULT
-	setvar VAR_RESULT, FALSE
+	setvar VAR_RESULT, 0
 	return
 
 CableClub_EventScript_RecordCorner::
@@ -565,7 +565,7 @@ Movement_AttendantFaceDown:
 	face_down
 	step_end
 
-@ Unused.
+@ Unused
 Movement_AttendantFaceRight:
 	face_right
 	step_end
@@ -579,7 +579,7 @@ Movement_PlayerExitLinkRoom:
 	walk_down
 	step_end
 
-@ Unused.
+@ Functionally unused
 Movement_PlayerApproachLinkRoomRight:
 	walk_right
 	walk_up
@@ -596,7 +596,7 @@ Movement_PlayerEnterLinkRoom:
 	walk_up
 	step_end
 
-@ Unused.
+@ Unused
 Movement_PlayerFaceAttendantLeft:
 	face_left
 	step_end
@@ -676,13 +676,13 @@ EventScript_TradeCenter_Chair1::
 	special PlayerEnteredTradeSeat
 	end
 
-@ Never used
+/* Never used */
 EventScript_TradeCenter_Chair2::
 	setvar VAR_0x8005, 2
 	special PlayerEnteredTradeSeat
 	end
 
-@ Never used
+/* Never used */
 EventScript_TradeCenter_Chair3::
 	setvar VAR_0x8005, 3
 	special PlayerEnteredTradeSeat
@@ -853,7 +853,7 @@ CableClub_EventScript_CheckPartyUnionRoomRequirements::
 	goto_if_lt VAR_RESULT, 2, CableClub_EventScript_NeedTwoMonsForUnionRoom
 	specialvar VAR_RESULT, DoesPartyHaveEnigmaBerry
 	goto_if_eq VAR_RESULT, TRUE, CableClub_EventScript_NoEnigmaBerryInUnionRoom
-	setvar VAR_RESULT, TRUE
+	setvar VAR_RESULT, 1
 	return
 
 CableClub_EventScript_NeedTwoMonsForUnionRoom::
@@ -889,7 +889,7 @@ CableClub_EventScript_DontAskAboutLinking::
 CableClub_EventScript_DirectCornerAttendant::
 	lock
 	faceplayer
-	setvar VAR_FRONTIER_FACILITY, FACILITY_MULTI_OR_EREADER
+	setvar VAR_FRONTIER_FACILITY, FACILITY_MULTI_OR_EREADER  @ Set preemptively for multi battles, ignored otherwise
 	goto_if_unset FLAG_SYS_POKEDEX_GET, CableClub_EventScript_WirelessClubAdjustements
 	specialvar VAR_RESULT, IsBadEggInParty
 	goto_if_eq VAR_RESULT, TRUE, CableClub_EventScript_AbortLinkPlayerHasBadEgg
@@ -949,7 +949,7 @@ CableClub_EventScript_WirelessTrade::
 	msgbox CableClub_Text_TradePokemon, MSGBOX_YESNO
 	goto_if_eq VAR_RESULT, NO, CableClub_EventScript_AbortLink
 	call CableClub_EventScript_CheckPartyTradeRequirements
-	goto_if_eq VAR_RESULT, FALSE, CableClub_EventScript_AbortLink
+	goto_if_eq VAR_RESULT, 0, CableClub_EventScript_AbortLink
 	setvar VAR_0x8004, LINK_GROUP_TRADE
 	goto CableClub_EventScript_SaveAndChooseLinkLeader
 	end
@@ -1017,7 +1017,7 @@ CableClub_EventScript_NeedBerryForBerryCrush::
 
 CableClub_EventScript_SaveAndChooseLinkLeader::
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, CableClub_EventScript_AbortLink
+	goto_if_eq VAR_RESULT, 0, CableClub_EventScript_AbortLink
 	switch VAR_0x8004
 	case LINK_GROUP_TRADE, CableClub_EventScript_ChooseLinkLeaderFrom2
 	case LINK_GROUP_SINGLE_BATTLE, CableClub_EventScript_ChooseLinkLeaderFrom2
@@ -1245,7 +1245,7 @@ MossdeepCity_GameCorner_1F_EventScript_PlayPokemonJump::
 	special ChooseMonForWirelessMinigame
 	goto_if_ge VAR_0x8004, PARTY_SIZE, MossdeepCity_GameCorner_1F_EventScript_AbortMinigame
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, MossdeepCity_GameCorner_1F_EventScript_AbortMinigame
+	goto_if_eq VAR_RESULT, 0, MossdeepCity_GameCorner_1F_EventScript_AbortMinigame
 	setvar VAR_0x8004, LINK_GROUP_POKEMON_JUMP
 	goto MossdeepCity_GameCorner_1F_EventScript_ChooseLinkLeader
 	end
@@ -1260,7 +1260,7 @@ MossdeepCity_GameCorner_1F_EventScript_PlayDodrioBerryPicking::
 	special ChooseMonForWirelessMinigame
 	goto_if_ge VAR_0x8004, PARTY_SIZE, MossdeepCity_GameCorner_1F_EventScript_AbortMinigame
 	call Common_EventScript_SaveGame
-	goto_if_eq VAR_RESULT, FALSE, MossdeepCity_GameCorner_1F_EventScript_AbortMinigame
+	goto_if_eq VAR_RESULT, 0, MossdeepCity_GameCorner_1F_EventScript_AbortMinigame
 	setvar VAR_0x8004, LINK_GROUP_BERRY_PICKING
 	goto MossdeepCity_GameCorner_1F_EventScript_ChooseLinkLeader
 	end

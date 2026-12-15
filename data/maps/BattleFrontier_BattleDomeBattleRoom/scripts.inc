@@ -914,8 +914,7 @@ BattleFrontier_BattleDomeBattleRoom_Movement_RefereeExit:
 	step_end
 
 BattleFrontier_BattleDomeBattleRoom_Text_PlayerHasEnteredDome:
-	.string "{PLAYER}さんの\n"
-	.string "にゅうじょう　です！$"
+	.string "{PLAYER}さんの\nにゅうじょう　です！$"
 
 BattleFrontier_BattleDomeBattleRoom_Text_PlayerVersusTrainer:
 	.string "{STR_VAR_1}せん！\p"

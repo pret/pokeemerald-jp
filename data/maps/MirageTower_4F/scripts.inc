@@ -63,8 +63,7 @@ MirageTower_4F_Text_TakeRootFossil:
 	.string "ねっこのカセキを　とりますか？$"
 
 MirageTower_4F_Text_LeftRootFossilAlone:
-	.string "{PLAYER}は　ねっこのカセキを\n"
-	.string "そのままに　しておいた$"
+	.string "{PLAYER}は　ねっこのカセキを\nそのままに　しておいた$"
 
 MirageTower_4F_Text_TakeClawFossil:
 	.string "ツメのカセキを　みつけた！\p"
@@ -73,5 +72,4 @@ MirageTower_4F_Text_TakeClawFossil:
 	.string "ツメのカセキを　とりますか？$"
 
 MirageTower_4F_Text_LeaveClawFossilAlone:
-	.string "{PLAYER}は　ツメのカセキを\n"
-	.string "そのままに　しておいた$"
+	.string "{PLAYER}は　ツメのカセキを\nそのままに　しておいた$"

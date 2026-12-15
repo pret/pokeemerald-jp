@@ -214,8 +214,7 @@ RustboroCity_DevonCorp_3F_Text_MrStoneWantYouToHaveThis:
 	.string "きみに　こいつを　プレゼントしよう！$"
 
 RustboroCity_DevonCorp_3F_Text_ReceivedPokenav:
-	.string "{PLAYER}は\n"
-	.string "ポケナビを　てにいれた！$"
+	.string "{PLAYER}は\nポケナビを　てにいれた！$"
 
 RustboroCity_DevonCorp_3F_Text_MrStoneExplainPokenavRestUp:
 	.string "ツワブキ“そいつは⋯⋯\p"

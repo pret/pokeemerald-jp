@@ -15,6 +15,7 @@ Route111_EventScript_CloseDesertRuins::
 	setmetatile 29, 87, METATILE_General_RockWall_SandBase, TRUE
 	return
 
+@ Show Mirage Tower just prior to disintegration. Mirage Tower is otherwise handled by the map layout
 Route111_EventScript_ShowTemporaryMirageTower::
 	setmetatile 18, 53, METATILE_Mauville_MirageTower_Tile0, FALSE
 	setmetatile 19, 53, METATILE_Mauville_MirageTower_Tile1, FALSE
@@ -131,6 +132,7 @@ Route111_EventScript_RootFossilDisappeared::
 	releaseall
 	end
 
+@ Unused
 Route111_Movement_PlayerFall::
 	lock_anim
 	walk_fast_down
@@ -160,6 +162,7 @@ Route111_EventScript_ReceivedBerry::
 	release
 	end
 
+@ Unused
 Route111_EventScript_ViciousSandstormTriggerUp::
 	lockall
 	setvar VAR_0x8004, 0
@@ -178,6 +181,7 @@ Route111_EventScript_ViciousSandstormTriggerLeft::
 	goto Route111_EventScript_ViciousSandstormTrigger
 	end
 
+@ Unused
 Route111_EventScript_ViciousSandstormTriggerRight::
 	lockall
 	setvar VAR_0x8004, 3

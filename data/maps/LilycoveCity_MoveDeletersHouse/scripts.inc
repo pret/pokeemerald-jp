@@ -75,8 +75,7 @@ LilycoveCity_MoveDeletersHouse_Text_WhichMonShouldForget:
 	.string "どの　ポケモンに　するんじゃ？$"
 
 LilycoveCity_MoveDeletersHouse_Text_WhichMoveShouldBeForgotten:
-	.string "どの　わざを\n"
-	.string "わすれ　させるんじゃ？$"
+	.string "どの　わざを\nわすれ　させるんじゃ？$"
 
 LilycoveCity_MoveDeletersHouse_Text_MonOnlyKnowsOneMove:
 	.string "{STR_VAR_1}は　わざを　1つしか\n"

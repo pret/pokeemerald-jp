@@ -136,6 +136,7 @@ MossdeepCity_StevensHouse_EventScript_Letter::
 	releaseall
 	end
 
+@ Unused, leftover from RS
 MossdeepCity_StevensHouse_EventScript_DiveItemBall::
 	finditem ITEM_HM_DIVE
 	setflag FLAG_RECEIVED_HM_DIVE
@@ -174,9 +175,9 @@ MossdeepCity_StevensHouse_Text_TakeBallContainingBeldum:
 	.string "モンスターボールを　もって　いきますか？$"
 
 MossdeepCity_StevensHouse_Text_ObtainedBeldum:
-	.string "{PLAYER}は\n"
-	.string "ダンバルを　てにいれた！$"
+	.string "{PLAYER}は\nダンバルを　てにいれた！$"
 
+@ Unused
 MossdeepCity_StevensHouse_Text_NoSpaceForAnotherMon:
 	.string "これいじょう　ポケモンを　もてない！$"
 

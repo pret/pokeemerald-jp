@@ -42,8 +42,7 @@ AbandonedShip_Rooms_1F_Text_ThaliaIntro:
 	.string "キミも　ものずきね！$"
 
 AbandonedShip_Rooms_1F_Text_ThaliaDefeat:
-	.string "ものずき　だけじゃ　なくて\n"
-	.string "つよいのか⋯⋯$"
+	.string "ものずき　だけじゃ　なくて\nつよいのか⋯⋯$"
 
 AbandonedShip_Rooms_1F_Text_ThaliaPostBattle:
 	.string "となりのへやの　おじさん\n"
@@ -71,8 +70,7 @@ AbandonedShip_Rooms_1F_Text_DemetriusIntro:
 	.string "みつかった⋯⋯　って　あれ？$"
 
 AbandonedShip_Rooms_1F_Text_DemetriusDefeat:
-	.string "なんだ\n"
-	.string "かあちゃん　じゃ　なかったのか$"
+	.string "なんだ\nかあちゃん　じゃ　なかったのか$"
 
 AbandonedShip_Rooms_1F_Text_DemetriusPostBattle:
 	.string "かあちゃんに　しかられて\n"

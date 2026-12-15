@@ -112,8 +112,7 @@ GraniteCave_StevensRoom_Text_RegisteredSteven:
 	.string "ポケナビに　とうろく　した！$"
 
 GraniteCave_StevensRoom_Text_IveGotToHurryAlong:
-	.string "⋯⋯じゃあ\n"
-	.string "ボクは　さきを　いそぐから$"
+	.string "⋯⋯じゃあ\nボクは　さきを　いそぐから$"
 
 GraniteCave_StevensRoom_Text_OhBagIsFull:
 	.string "バッグが　いっぱい　なのか⋯⋯\n"

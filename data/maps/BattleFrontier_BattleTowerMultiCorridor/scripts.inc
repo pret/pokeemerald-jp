@@ -104,7 +104,7 @@ BattleFrontier_BattleTowerMultiCorridor_EventScript_WarpToMultiBattleRoom::
 	waitstate
 	return
 
-@ Unnecessary duplicate of the above.
+@ Unnecessary duplicate of the above
 BattleFrontier_BattleTowerMultiCorridor_EventScript_WarpToLinkMultiBattleRoom::
 	warp MAP_BATTLE_FRONTIER_BATTLE_TOWER_MULTI_BATTLE_ROOM, 4, 5
 	waitstate

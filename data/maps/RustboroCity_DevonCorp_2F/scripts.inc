@@ -67,6 +67,7 @@ RustboroCity_DevonCorp_2F_EventScript_FossilScientist::
 	release
 	end
 
+@ This whole section has needless duplication and could be condensed considerably
 RustboroCity_DevonCorp_2F_EventScript_NoticeRootFossil::
 	closemessage
 	playse SE_PIN
@@ -353,6 +354,7 @@ RustboroCity_DevonCorp_2F_Text_ReceivedMonFromResearcher:
 	.string "{PLAYER}は　デボンの　けんきゅういんから\n"
 	.string "{STR_VAR_2}を　うけとった！$"
 
+@ Unused
 RustboroCity_DevonCorp_2F_Text_TooManyPokemon:
 	.string "あー　ポケモン　いっぱいで\n"
 	.string "もてないですね$"

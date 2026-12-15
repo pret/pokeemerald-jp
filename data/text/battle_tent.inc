@@ -91,8 +91,7 @@ FallarborTown_BattleTentLobby_Text_BeatThreeTrainers:
 	.string "おみごとで　ございました！$"
 
 FallarborTown_BattleTentLobby_Text_WaitWhileSaveGame:
-	.string "レポートを　かきますので\n"
-	.string "おまちくだされ！$"
+	.string "レポートを　かきますので\nおまちくだされ！$"
 
 FallarborTown_BattleTentLobby_Text_PresentYouWithPrize:
 	.string "3にんぬきを　たっせい　されましたので\n"
@@ -316,8 +315,7 @@ SlateportCity_BattleTentLobby_Text_DidntSaveBeforeQuitting:
 
 @ Unused
 SlateportCity_BattleTentLobby_Text_ReturnPersonalMons:
-	.string "おきゃくさまの　ポケモンを\n"
-	.string "おかえしします！$"
+	.string "おきゃくさまの　ポケモンを\nおかえしします！$"
 
 @ Unused
 SlateportCity_BattleTentLobby_Text_ReceivedPrize:

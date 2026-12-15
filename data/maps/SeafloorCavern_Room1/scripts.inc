@@ -27,8 +27,7 @@ SeafloorCavern_Room1_Text_Grunt2Intro:
 	.string "からだの　あちこちが　いたい　じゃねーか！$"
 
 SeafloorCavern_Room1_Text_Grunt2Defeat:
-	.string "まけたら\n"
-	.string "いたい　じゃねーか！$"
+	.string "まけたら\nいたい　じゃねーか！$"
 
 SeafloorCavern_Room1_Text_Grunt2PostBattle:
 	.string "うばった　せんすいていの　のりごこち\n"

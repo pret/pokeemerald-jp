@@ -12,8 +12,7 @@ BerryBlender_Text_MadeOldTimerSad:
 	.string "おじさん　さみしい⋯$"
 
 BerryBlender_Text_KnowHowToMakePokeblocks:
-	.string "じゃあ　ポロックの　つくりかたは\n"
-	.string "もう　しってるかい？$"
+	.string "じゃあ　ポロックの　つくりかたは\nもう　しってるかい？$"
 
 BerryBlender_Text_LetsBerryBlender:
 	.string "じゃあ　はじめるぞ！\p"
@@ -194,8 +193,7 @@ BerryBlender_Text_Player1Arrived:
 	.string "{STR_VAR_1}さんが　きました$"
 
 BerryBlender_Text_Player1And2Arrived:
-	.string "{STR_VAR_1}さんと　{STR_VAR_2}さんが\n"
-	.string "きました$"
+	.string "{STR_VAR_1}さんと　{STR_VAR_2}さんが\nきました$"
 
 BerryBlender_Text_AllPlayersArrived:
 	.string "{STR_VAR_1}さん　{STR_VAR_2}さん\n"

@@ -749,8 +749,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_Apprentice16Reject::
 	.string "わるい　じょうだん　では　ないのかね？$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_LassIntro::
-	.string "わたし\n"
-	.string "ミニスカート　{STR_VAR_1}！$"
+	.string "わたし\nミニスカート　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_LassMon1::
 	.string "わたしはね⋯⋯\n"
@@ -862,8 +861,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_FishermanAccept::
 	.string "いまから　とうろくを　するからな！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_FishermanReject::
-	.string "きみと　わしの　あいしょうは\n"
-	.string "バッチリ　だったのにな⋯⋯$"
+	.string "きみと　わしの　あいしょうは\nバッチリ　だったのにな⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_LadyIntro::
 	.string "わたくし\n"
@@ -891,8 +889,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_LadyReject::
 	.string "きっと　こうかい　しますわよ$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CyclingTriathleteFIntro::
-	.string "わたし\n"
-	.string "トライアスリート　{STR_VAR_1}！$"
+	.string "わたし\nトライアスリート　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CyclingTriathleteFMon1::
 	.string "わたしはね⋯⋯\n"
@@ -1057,8 +1054,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_HexManiacAccept::
 	.string "うけつけで　とうろくを　してきます⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_HexManiacReject::
-	.string "あなたと　タッグを\n"
-	.string "くみたかったです⋯⋯$"
+	.string "あなたと　タッグを\nくみたかったです⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_PkmnBreederMIntro::
 	.string "やあ！\p"
@@ -1134,8 +1130,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_RunningTriathleteMReject::
 	.string "いっしょに　たたかいたかったよ⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_BattleGirlIntro::
-	.string "わたし\n"
-	.string "バトルガール　{STR_VAR_1}！$"
+	.string "わたし\nバトルガール　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_BattleGirlMon1::
 	.string "わたし\n"
@@ -1157,8 +1152,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_BattleGirlReject::
 	.string "くめると　おもったのに⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CyclingTriathleteMIntro::
-	.string "オレ\n"
-	.string "トライアスリート　{STR_VAR_1}！$"
+	.string "オレ\nトライアスリート　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CyclingTriathleteMMon1::
 	.string "オレ\n"
@@ -1319,8 +1313,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_ExpertFReject::
 	.string "タッグを　くみたいものですね⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_DragonTamerIntro::
-	.string "オレは\n"
-	.string "ドラゴンつかい　{STR_VAR_1}！$"
+	.string "オレは\nドラゴンつかい　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_DragonTamerMon1::
 	.string "オレの　きたえあげた　ポケモンは\n"
@@ -1340,8 +1333,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_DragonTamerReject::
 	.string "そうそう　いないぜ！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_BirdKeeperIntro::
-	.string "ぼくは\n"
-	.string "とりつかい　{STR_VAR_1}！$"
+	.string "ぼくは\nとりつかい　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_BirdKeeperMon1::
 	.string "ぼくの　ポケモンは\n"
@@ -1361,8 +1353,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_BirdKeeperReject::
 	.string "ほんとに　つよいのに　ざんねんだよ！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_NinjaBoyIntro::
-	.string "ぼく\n"
-	.string "にんじゃごっこ　{STR_VAR_1}！$"
+	.string "ぼく\nにんじゃごっこ　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_NinjaBoyMon1::
 	.string "ぼくの　もっている　ポケモンは\n"
@@ -1558,8 +1549,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_RuinManiacReject::
 	.string "わしの　ポケモン　つよいと　おもうぞ⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CoolTrainerMIntro::
-	.string "ぼく\n"
-	.string "エリートトレーナー　{STR_VAR_1}！$"
+	.string "ぼく\nエリートトレーナー　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CoolTrainerMMon1::
 	.string "ぼくの　つれている　ポケモンは\n"
@@ -1579,8 +1569,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_CoolTrainerMReject::
 	.string "おもったんだけどな⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CoolTrainerFIntro::
-	.string "わたしは\n"
-	.string "エリートトレーナー　{STR_VAR_1}！$"
+	.string "わたしは\nエリートトレーナー　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CoolTrainerFMon1::
 	.string "わたしの　そだてた　ポケモンは\n"
@@ -1642,8 +1631,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_KindlerReject::
 	.string "タッグを　くんでくれよな！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CamperIntro::
-	.string "ぼくは\n"
-	.string "キャンプボーイ　{STR_VAR_1}！$"
+	.string "ぼくは\nキャンプボーイ　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_CamperMon1::
 	.string "ぼくの　そだてた　ポケモンは\n"
@@ -1684,8 +1672,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_PicnickerReject::
 	.string "タッグを　くんでくださいね$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_PsychicMIntro::
-	.string "ぼくは\n"
-	.string "サイキッカー　{STR_VAR_1}！$"
+	.string "ぼくは\nサイキッカー　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_PsychicMMon1::
 	.string "ぼくの　そだてた　ポケモンは\n"
@@ -1709,8 +1696,7 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_PsychicFIntro::
 	.string "サイキッカー　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_PsychicFMon1::
-	.string "わたしが　つれている　ポケモンは\n"
-	.string "{STR_VAR_1}を　つかう　{STR_VAR_2}と⋯⋯$"
+	.string "わたしが　つれている　ポケモンは\n{STR_VAR_1}を　つかう　{STR_VAR_2}と⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_PsychicFMon2Ask::
 	.string "{STR_VAR_1}を　つかう　{STR_VAR_2}よ！\p"
@@ -1726,12 +1712,10 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_PsychicFReject::
 	.string "タッグを　くみたいわね！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_SchoolKidFIntro::
-	.string "わたし\n"
-	.string "じゅくがえり　{STR_VAR_1}です！$"
+	.string "わたし\nじゅくがえり　{STR_VAR_1}です！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_SchoolKidFMon1::
-	.string "わたしの　つれている　ポケモンは\n"
-	.string "{STR_VAR_1}を　つかう　{STR_VAR_2}と⋯⋯$"
+	.string "わたしの　つれている　ポケモンは\n{STR_VAR_1}を　つかう　{STR_VAR_2}と⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_SchoolKidFMon2Ask::
 	.string "{STR_VAR_1}を　つかう　{STR_VAR_2}です！\p"
@@ -1791,12 +1775,10 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_PokefanFReject::
 	.string "さいこうなのに　ざんねんです⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_SwimmerFIntro::
-	.string "わたし\n"
-	.string "ビキニのおねえさん　{STR_VAR_1}！$"
+	.string "わたし\nビキニのおねえさん　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_SwimmerFMon1::
-	.string "わたしの　そだてた　ポケモンは\n"
-	.string "{STR_VAR_1}を　もった　{STR_VAR_2}と⋯⋯$"
+	.string "わたしの　そだてた　ポケモンは\n{STR_VAR_1}を　もった　{STR_VAR_2}と⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_SwimmerFMon2Ask::
 	.string "{STR_VAR_1}を　もった　{STR_VAR_2}よっ\p"
@@ -1833,12 +1815,10 @@ BattleFrontier_BattleTowerMultiPartnerRoom_Text_SwimmingTriathleteMReject::
 	.string "タッグを　くんでくれよな！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_SwimmingTriathleteFIntro::
-	.string "わたし\n"
-	.string "トライアスリート　{STR_VAR_1}！$"
+	.string "わたし\nトライアスリート　{STR_VAR_1}！$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_SwimmingTriathleteFMon1::
-	.string "わたしの　そだてた　ポケモンは\n"
-	.string "{STR_VAR_1}を　つかう　{STR_VAR_2}と⋯⋯$"
+	.string "わたしの　そだてた　ポケモンは\n{STR_VAR_1}を　つかう　{STR_VAR_2}と⋯⋯$"
 
 BattleFrontier_BattleTowerMultiPartnerRoom_Text_SwimmingTriathleteFMon2Ask::
 	.string "{STR_VAR_1}を　つかう　{STR_VAR_2}よ\p"

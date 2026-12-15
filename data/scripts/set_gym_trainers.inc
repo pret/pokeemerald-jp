@@ -1,5 +1,4 @@
 Common_EventScript_SetGymTrainers::
-	@ The JP byte stream uses an explicit gym-selector dispatch.
 	switch VAR_0x8008
 	case 1, RustboroCity_Gym_SetGymTrainers
 	case 2, DewfordTown_Gym_SetGymTrainers

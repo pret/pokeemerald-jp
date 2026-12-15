@@ -65,6 +65,7 @@ MtPyre_Summit_EventScript_ArchieFacePlayer0::
 	applywaitmovement LOCALID_MT_PYRE_SUMMIT_ARCHIE, MtPyre_Summit_Movement_ArchieFacePlayer0
 	return
 
+@ Archie is already facing player
 MtPyre_Summit_EventScript_ArchieFacePlayer1::
 	return
 

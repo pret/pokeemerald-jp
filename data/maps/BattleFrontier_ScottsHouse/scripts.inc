@@ -243,8 +243,7 @@ BattleFrontier_ScottsHouse_Text_ExplainBattlePoints:
 	.string "すきなように　かつようして　くれ！$"
 
 BattleFrontier_ScottsHouse_Text_ExpectingGreatThings:
-	.string "きみの　かつやく\n"
-	.string "おおいに　きたい　しているからね！$"
+	.string "きみの　かつやく\nおおいに　きたい　しているからね！$"
 
 BattleFrontier_ScottsHouse_Text_WhyIGoSeekingTrainers:
 	.string "エニシダ“どの　トレーナーにも\n"

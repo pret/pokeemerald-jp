@@ -39,24 +39,29 @@ FallarborTown_BattleTentCorridor_Movement_AttendantEnterDoor:
 	set_invisible
 	step_end
 
+@ Leftover text from when this was a Contest Hall in R/S
+@ Unused
 FallarborTown_ContestHall_Text_DoAllRightInPreliminary:
 	.string "1じ　しんさでは　いいセン　いくけど\n"
 	.string "なぜか　アピールで　かてないんだ⋯⋯\p"
 	.string "じぶんの　ポケモンばっかり　みてると\n"
 	.string "かてないって　ことかなあ$"
 
+@ Unused
 FallarborTown_ContestHall_Text_MonAllTheseRibbons:
 	.string "みて！　わたしの　ポケモン\n"
 	.string "こんなに　リボンが　いっぱい！\p"
 	.string "あなたの　ポケモンは　リボン　もらった？\n"
 	.string "もらって　いれば　ポケナビで　みられるわよ！$"
 
+@ Unused
 FallarborTown_ContestHall_Text_CantWinEverywhere:
 	.string "ジムリーダーにも　かてない⋯⋯\p"
 	.string "コンテストでも　かてない⋯⋯\p"
 	.string "あっちのまち　こっちのまちを\n"
 	.string "いったり　きたり　だよ⋯⋯$"
 
+@ Unused
 FallarborTown_ContestHall_Text_SuperRankStage:
 	.string "ポケモン　コンテスト\n"
 	.string "スーパーランク　ステージ！$"

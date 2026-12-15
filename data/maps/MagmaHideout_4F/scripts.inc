@@ -130,8 +130,7 @@ MagmaHideout_4F_Text_Grunt11Defeat:
 	.string "うしなって　いたら　かてないな⋯⋯$"
 
 MagmaHideout_4F_Text_Grunt11PostBattle:
-	.string "そういえば　グラードンには\n"
-	.string "シッポなんて　あるんだろうか⋯⋯？$"
+	.string "そういえば　グラードンには\nシッポなんて　あるんだろうか⋯⋯？$"
 
 MagmaHideout_4F_Text_Grunt12Intro:
 	.string "ふはは　もうすぐ！　もうすぐだ！\n"

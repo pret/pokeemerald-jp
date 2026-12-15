@@ -15,7 +15,6 @@ EventScript_PCMainMenu::
 	end
 
 EventScript_AccessPC::
-	@ The JP byte stream uses an explicit menu-result dispatch.
 	switch VAR_RESULT
 	case 0, EventScript_AccessPokemonStorage
 	case 1, EventScript_AccessPlayersPC

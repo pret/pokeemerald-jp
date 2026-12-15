@@ -2,6 +2,7 @@ SlateportCity_BattleTentCorridor_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, SlateportCity_BattleTentCorridor_OnFrame
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, SlateportCity_BattleTentCorridor_OnWarp
 	.byte 0
+	@ This is Slateport Tent's version of the Battle Factory Pre-Battle Room
 
 SlateportCity_BattleTentCorridor_OnWarp:
 	map_script_2 VAR_TEMP_1, 0, SlateportCity_BattleTentCorridor_EventScript_SetUpObjects
@@ -151,6 +152,8 @@ SlateportCity_BattleTentCorridor_Movement_AttendantExit:
 	set_invisible
 	step_end
 
+@ Leftover text from when this was a Contest Hall in R/S
+@ Unused
 SlateportCity_ContestHall_Text_AdviceForContests:
 	.string "コンテストの　ナイスな　じょうほう\n"
 	.string "おしえて　やるよ！\p"
@@ -161,6 +164,7 @@ SlateportCity_ContestHall_Text_AdviceForContests:
 	.string "ゆうりな　アピールが　できるよ！\p"
 	.string "ただ　じゃまされちゃう　ときも　あるけどね$"
 
+@ Unused
 SlateportCity_ContestHall_Text_MyPapaIsContestJudge:
 	.string "ぼくの　おとうさん　コンテストの\n"
 	.string "しんさいんを　やって　いるんだ！\p"
@@ -168,6 +172,7 @@ SlateportCity_ContestHall_Text_MyPapaIsContestJudge:
 	.string "コンテストの　しんさいん　と\l"
 	.string "ジムリーダーと　どっちに　なろうかな？$"
 
+@ Unused
 SlateportCity_ContestHall_Text_ImLikeMajorlyCheesed:
 	.string "どうして　おれの　ポケモンが\n"
 	.string "ゆうしょう　できなかったのか\l"
@@ -178,6 +183,7 @@ SlateportCity_ContestHall_Text_ImLikeMajorlyCheesed:
 	.string "おい　おまえ！\n"
 	.string "だまって　これを　うけとれよぉ！$"
 
+@ Unused
 SlateportCity_ContestHall_Text_ExplainTorment:
 	.string "わざマシン41は　いちゃもん！\p"
 	.string "あいてによぉ　おなじ　わざを　つづけて\n"
@@ -185,6 +191,7 @@ SlateportCity_ContestHall_Text_ExplainTorment:
 	.string "いっとくけどなぁ\n"
 	.string "おれは　いちゃもん　つけてねぇぞ！$"
 
+@ Unused
 SlateportCity_ContestHall_Text_MCStepUpTakePartInContest:
 	.string "しかい“あら！　なかなか　すてきな\n"
 	.string "ポケモンを　つれて　いますね！\p"
@@ -193,6 +200,7 @@ SlateportCity_ContestHall_Text_MCStepUpTakePartInContest:
 	.string "きっと　いいセン　いきますよ！\n"
 	.string "わたしの　みる　めは　たしかですよ！$"
 
+@ Unused
 SlateportCity_ContestHall_Text_JudgeWouldntDoToMissContest:
 	.string "しんさいん“やあ　こんにちは！\n"
 	.string "きみも　トレーナーの　ようだね！\p"
@@ -201,16 +209,19 @@ SlateportCity_ContestHall_Text_JudgeWouldntDoToMissContest:
 	.string "コンテストパスを　シダケタウンで　もらって\n"
 	.string "いますぐ　エントリーだ！$"
 
+@ Unused
 SlateportCity_ContestHall_Text_ItsAppealTime:
 	.string "これから　いよいよ　アピールタイム！\n"
 	.string "どの　わざから　みせようかな？$"
 
+@ Unused
 SlateportCity_ContestHall_Text_DidntPayAttentionToAppeal:
 	.string "オレの　ポケモンの　アピール\n"
 	.string "あんまり　みて　もらえなかった⋯⋯\p"
 	.string "フッ⋯⋯　あの　しんさいん\n"
 	.string "みる　めが　ないな！$"
 
+@ Unused
 SlateportCity_ContestHall_Text_RewardWithSageAdvice:
 	.string "おっ！　こんな　ところまで　あがってきて\n"
 	.string "キミ　けんきゅう　ねっしんだね！\l"
@@ -221,33 +232,39 @@ SlateportCity_ContestHall_Text_RewardWithSageAdvice:
 	.string "アピールしてた　ポケモンには⋯⋯\p"
 	.string "いいことが　あるかもな！$"
 
+@ Unused
 SlateportCity_ContestHall_Text_MoreFreakedOutThanMon:
 	.string "だ　だめだぁ！　ポケモンより\n"
 	.string "じぶんの　ほうが　きんちょう　してる！\l"
 	.string "ブルブル⋯⋯　ドキドキ⋯$"
 
+@ Unused
 SlateportCity_ContestHall_Text_BattleAndContestAlike:
 	.string "ポケモンしょうぶも　コンテストも\n"
 	.string "ちがう　ようで　にて　いるよね！\p"
 	.string "だいじに　そだてた　ポケモンを\n"
 	.string "しんらいして　がんばる　ところがさ！$"
 
+@ Unused
 SlateportCity_ContestHall_Text_MonLooksOnTopOfGame:
 	.string "あの　ポケモン　ちょうし　よさそうだろ！\p"
 	.string "2じしんさで　ちょうしが　よくなった\n"
 	.string "ポケモンは　あまり　きんちょうしないで\l"
 	.string "アピール　できる　ように　なるみたいだな$"
 
+@ Unused
 SlateportCity_ContestHall_Text_MyMonBetterThanThatLot:
 	.string "なんだあー　このぐらい　なら\n"
 	.string "おれの　ポケモンの　ほうが\l"
 	.string "だんぜん　うえ　だね！$"
 
+@ Unused
 SlateportCity_ContestHall_Text_GetUrgeToMoveWithMon:
 	.string "げんきな　アピールを　みていると\n"
 	.string "いっしょに　からだを\l"
 	.string "うごかしたく　なって　こないか？$"
 
+@ Unused
 SlateportCity_ContestHall_Text_HyperRankStage:
 	.string "ポケモン　コンテスト\n"
 	.string "ハイパーランク　ステージ！$"

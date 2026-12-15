@@ -321,8 +321,7 @@ LavaridgeTown_Text_HopeYoullWalkPlentyWithEgg:
 	.string "たーっぷり　あるいて　おくれ！$"
 
 LavaridgeTown_Text_ReceivedTheEgg:
-	.string "{PLAYER}は\n"
-	.string "タマゴを　もらった！$"
+	.string "{PLAYER}は\nタマゴを　もらった！$"
 
 LavaridgeTown_Text_NoRoomForThisEgg:
 	.string "あれ？　ポケモン　いっぱいで\n"

@@ -658,6 +658,7 @@ EventScript_SetBrineyLocation_Route109::
 	.include "data/scripts/record_mix.inc"
 	.include "data/scripts/pc.inc"
 
+@ scripts/notices.inc? signs.inc? See comment about text/notices.inc
 Common_EventScript_ShowPokemartSign::
 	msgbox gText_PokemartSign, MSGBOX_SIGN
 	end
@@ -747,6 +748,7 @@ Common_EventScript_StopBrineysBoatMusic::
 
 	.include "data/scripts/prof_birch.inc"
 
+@ Below could be split as ferry.inc aside from the Rusturf tunnel script
 Common_EventScript_FerryDepart::
 	delay 60
 	applywaitmovement VAR_0x8004, Movement_FerryDepart
@@ -832,6 +834,7 @@ Common_EventScript_PlayerHandedOverTheItem::
 	.include "data/text/mart_clerk.inc"
 	.include "data/text/obtain_item.inc"
 
+@ The below and surf.inc could be split into some text/notices.inc
 gText_PokemartSign::
 	.string "べんりなどうぐ　いろいろ　あります\n"
 	.string "‘フレンドリィショップ'$"
@@ -868,8 +871,7 @@ gText_PokemonTrainerSchoolEmail::
 	.string "⋯⋯　⋯⋯　⋯⋯$"
 
 gText_PlayerHouseBootPC::
-	.string "{PLAYER}は　パソコンの\n"
-	.string "スイッチを　いれた！$"
+	.string "{PLAYER}は　パソコンの\nスイッチを　いれた！$"
 
 gText_PokeblockLinkCanceled::
 	.string "つうしんは　キャンセルされました$"
@@ -954,8 +956,7 @@ gText_Sudowoodo_Attacked::
 	.string "おかしな　きが　おそいかかってきた！$"
 
 gText_LegendaryFlewAway::
-	.string "{STR_VAR_1}は\n"
-	.string "どこかへ　とびさって　いった！$"
+	.string "{STR_VAR_1}は\nどこかへ　とびさって　いった！$"
 
 	.include "data/text/pc_transfer.inc"
 

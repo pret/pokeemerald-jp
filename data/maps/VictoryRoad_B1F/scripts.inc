@@ -64,8 +64,7 @@ VictoryRoad_B1F_Text_MitchellIntro:
 	.string "わたしの　ポケモンは　すばらしいですよ！$"
 
 VictoryRoad_B1F_Text_MitchellDefeat:
-	.string "あなた　みたいな　かた\n"
-	.string "はじめて　です$"
+	.string "あなた　みたいな　かた\nはじめて　です$"
 
 VictoryRoad_B1F_Text_MitchellPostBattle:
 	.string "あなたと　あなたの　ポケモンが\n"

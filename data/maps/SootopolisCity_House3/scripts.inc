@@ -27,8 +27,7 @@ SootopolisCity_House3_Text_JuanHasManyFansDoYou:
 	.string "あなたに　ファンは　いるのかしら？$"
 
 SootopolisCity_House3_Text_YouMustBePrettyStrong:
-	.string "へえー\n"
-	.string "じゃあ　けっこう　つよいのね！$"
+	.string "へえー\nじゃあ　けっこう　つよいのね！$"
 
 SootopolisCity_House3_Text_LonesomeTryWorkingHarder:
 	.string "あららん⋯⋯\n"

@@ -22,6 +22,7 @@ DewfordTown_Gym_EventScript_SetLightsOn::
 	setflashlevel 0
 	return
 
+@ Brightest
 DewfordTown_Gym_EventScript_SetFlashLevel1::
 	setflashlevel 1
 	return
@@ -46,6 +47,7 @@ DewfordTown_Gym_EventScript_SetFlashLevel6::
 	setflashlevel 6
 	return
 
+@ Darkest
 DewfordTown_Gym_EventScript_SetFlashLevel7::
 	setflashlevel 7
 	return
@@ -65,6 +67,7 @@ DewfordTown_Gym_EventScript_BrightenRoom::
 DewfordTown_Gym_EventScript_NoLightChange::
 	return
 
+@ NOTE: A little confusingly, a larger animateflash param value is a smaller flash radius
 DewfordTown_Gym_EventScript_AnimateFlash1Trainer::
 	playse SE_SWITCH
 	animateflash 6

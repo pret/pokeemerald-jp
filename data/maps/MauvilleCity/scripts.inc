@@ -648,5 +648,4 @@ MauvilleCity_Text_ExplainTV:
 	.string "ちゃんと　チェックを　してみなよ！$"
 
 MauvilleCity_Text_BeenCheckingOutTV:
-	.string "やあ！\n"
-	.string "テレビは　ちゃんと　チェック　してる？$"
+	.string "やあ！\nテレビは　ちゃんと　チェック　してる？$"

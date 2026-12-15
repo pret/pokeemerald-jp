@@ -333,20 +333,16 @@ BattleFrontier_BattleDomePreBattleRoom_Text_PlayersNextOpponentIsTrainer:
 	.string "つぎの　あいては　このかた　です$"
 
 BattleFrontier_BattleDomePreBattleRoom_Text_TourneyInRound1:
-	.string "げんざい　トーナメントは\n"
-	.string "1かいせん　です！$"
+	.string "げんざい　トーナメントは\n1かいせん　です！$"
 
 BattleFrontier_BattleDomePreBattleRoom_Text_TourneyInRound2:
-	.string "げんざい　トーナメントは\n"
-	.string "2かいせん　です！$"
+	.string "げんざい　トーナメントは\n2かいせん　です！$"
 
 BattleFrontier_BattleDomePreBattleRoom_Text_TourneyInSemifinals:
-	.string "げんざい　トーナメントは\n"
-	.string "じゅんけっしょう　です！$"
+	.string "げんざい　トーナメントは\nじゅんけっしょう　です！$"
 
 BattleFrontier_BattleDomePreBattleRoom_Text_TourneyInFinals:
-	.string "げんざい　トーナメントは\n"
-	.string "けっしょうせん　です！$"
+	.string "げんざい　トーナメントは\nけっしょうせん　です！$"
 
 BattleFrontier_BattleDomePreBattleRoom_Text_SaveAndQuitGame:
 	.string "レポートを　かいて　しゅうりょう　しますか？$"

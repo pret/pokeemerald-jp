@@ -3,5 +3,4 @@ gText_WantToUseSurf::
 	.string "なみのりを　つかいますか？$"
 
 gText_PlayerUsedSurf::
-	.string "{STR_VAR_1}は\n"
-	.string "なみのりを　つかった！$"
+	.string "{STR_VAR_1}は\nなみのりを　つかった！$"

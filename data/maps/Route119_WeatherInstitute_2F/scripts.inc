@@ -282,8 +282,7 @@ Route119_WeatherInstitute_2F_Text_NoRoomForPokemon:
 	.string "ポケモンを　もてないようだよ$"
 
 Route119_WeatherInstitute_2F_Text_PlayerReceivedCastform:
-	.string "{PLAYER}は\n"
-	.string "ポワルンを　もらった！$"
+	.string "{PLAYER}は\nポワルンを　もらった！$"
 
 Route119_WeatherInstitute_2F_Text_PokemonChangesWithWeather:
 	.string "そいつは　そのときの　てんきに　よって\n"

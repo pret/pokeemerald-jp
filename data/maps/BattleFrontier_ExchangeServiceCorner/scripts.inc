@@ -588,8 +588,7 @@ BattleFrontier_ExchangeServiceCorner_Text_MoreBattlePointsForRecord:
 	.string "だんだん　ふえて　いくんだよ！$"
 
 BattleFrontier_ExchangeServiceCorner_Text_KissPosterDesc::
-	.string "ムチュールが　プリント　されている\n"
-	.string "おおきなポスター$"
+	.string "ムチュールが　プリント　されている\nおおきなポスター$"
 
 BattleFrontier_ExchangeServiceCorner_Text_KissCushionDesc::
 	.string "ムチュールの　クッション\n"

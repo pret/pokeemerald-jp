@@ -62,6 +62,7 @@ MauvilleCity_BikeShop_EventScript_AskSwitchBikes::
 	goto_if_eq VAR_RESULT, NO, MauvilleCity_BikeShop_EventScript_KeepBike
 	end
 
+@ If the player does not have a bike on them Rydel assumes its stored in the PC
 MauvilleCity_BikeShop_EventScript_SwitchBikes::
 	msgbox MauvilleCity_BikeShop_Text_IllSwitchBikes, MSGBOX_DEFAULT
 	checkitem ITEM_ACRO_BIKE
@@ -212,12 +213,10 @@ MauvilleCity_BikeShop_Text_ExplainBikesChooseWhichOne:
 	.string "さあ！　どちらを　えらぶ？$"
 
 MauvilleCity_BikeShop_Text_ChoseMachBike:
-	.string "{PLAYER}は\n"
-	.string "マッハじてんしゃを　えらんだ！$"
+	.string "{PLAYER}は\nマッハじてんしゃを　えらんだ！$"
 
 MauvilleCity_BikeShop_Text_ChoseAcroBike:
-	.string "{PLAYER}は\n"
-	.string "ダートじてんしゃを　えらんだ！$"
+	.string "{PLAYER}は\nダートじてんしゃを　えらんだ！$"
 
 MauvilleCity_BikeShop_Text_ComeBackToSwitchBikes:
 	.string "カゼノ“もしも　べつの　タイプと\n"

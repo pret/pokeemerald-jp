@@ -1,17 +1,14 @@
 Text_BootUpPC:
-	.string "{PLAYER}は\n"
-	.string "パソコンの　スイッチを　いれた！$"
+	.string "{PLAYER}は\nパソコンの　スイッチを　いれた！$"
 
 gText_WhichPCShouldBeAccessed::
-	.string "どこの　パソコンに　せつぞく　して\n"
-	.string "つうしん　しますか？$"
+	.string "どこの　パソコンに　せつぞく　して\nつうしん　しますか？$"
 
 gText_AccessedSomeonesPC::
 	.string "だれかの　パソコンに　せつぞく　した！$"
 
 gText_StorageSystemOpened::
-	.string "ポケモンの　あずかり　システムを\n"
-	.string "よびだした！$"
+	.string "ポケモンの　あずかり　システムを\nよびだした！$"
 
 gText_AccessedPlayersPC::
 	.string "{PLAYER}の　パソコンに　せつぞくした！$"

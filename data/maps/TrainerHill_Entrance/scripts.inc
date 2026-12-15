@@ -331,6 +331,7 @@ TrainerHill_Entrance_Text_ExplainTrainerHill:
 	.string "かっても　けいけんちや　おかねの\l"
 	.string "やりとりは　おこなわれません$"
 
+@ Unused
 TrainerHill_Entrance_Text_NeedAtLeastTwoPokemon:
 	.string "おや？\n"
 	.string "てもちが　1ぴきしか　いないようですね\p"
@@ -380,6 +381,7 @@ TrainerHill_Roof_Text_ArriveZippierNextTime:
 	.string "タッグを　くもうなー！\p"
 	.string "じゃあ　またな！　アミーゴ！$"
 
+@ Unused
 TrainerHill_Roof_Text_BuiltTrainerHillToFindPartner:
 	.string "このわたくしと　タッグを　くんでくれる\n"
 	.string "パートナーを　みつけるため\p"

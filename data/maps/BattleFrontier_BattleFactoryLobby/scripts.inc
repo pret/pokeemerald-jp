@@ -412,8 +412,7 @@ BattleFrontier_BattleFactoryLobby_Text_DidntSaveBeforeQuitting:
 
 @ Unused
 BattleFrontier_BattleFactoryLobby_Text_WellReturnMons:
-	.string "おきゃくさまの　ポケモンを\n"
-	.string "おかえしします！$"
+	.string "おきゃくさまの　ポケモンを\nおかえしします！$"
 
 @ Unused
 BattleFrontier_BattleFactoryLobby_Text_ReceivedPrizeItem:

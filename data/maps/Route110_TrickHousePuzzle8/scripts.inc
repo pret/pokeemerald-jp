@@ -39,8 +39,7 @@ Route110_TrickHousePuzzle8_Text_VincentIntro:
 	.string "そうは　いないよな！$"
 
 Route110_TrickHousePuzzle8_Text_VincentDefeat:
-	.string "つまり　キミも\n"
-	.string "すごいって　ことだよな⋯$"
+	.string "つまり　キミも\nすごいって　ことだよな⋯$"
 
 Route110_TrickHousePuzzle8_Text_VincentPostBattle:
 	.string "えっ　ポケモンリーグの　チャンピオンに\n"

@@ -122,9 +122,9 @@ SootopolisCity_LotadAndSeedotHouse_Text_GoshMightBeBiggerThanLotad:
 	.string "みせて　くれて　ありがとう\n"
 	.string "おれいに　これを　あげるよ！$"
 
+@ Unused
 SootopolisCity_LotadAndSeedotHouse_Text_ReceivedPotion1:
-	.string "{PLAYER}は\n"
-	.string "きずぐすりを　もらった！$"
+	.string "{PLAYER}は\nきずぐすりを　もらった！$"
 
 SootopolisCity_LotadAndSeedotHouse_Text_BagCrammedFull1:
 	.string "ありゃ？\n"
@@ -171,9 +171,9 @@ SootopolisCity_LotadAndSeedotHouse_Text_WowMightBeBiggerThanSeedot:
 	.string "みせて　くれて　ありがとう\n"
 	.string "おれいに　これを　あげるよ！$"
 
+@ Unused
 SootopolisCity_LotadAndSeedotHouse_Text_ReceivedPotion2:
-	.string "{PLAYER}は\n"
-	.string "きずぐすりを　もらった！$"
+	.string "{PLAYER}は\nきずぐすりを　もらった！$"
 
 SootopolisCity_LotadAndSeedotHouse_Text_BagCrammedFull2:
 	.string "ありゃ？\n"

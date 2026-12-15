@@ -1,7 +1,6 @@
 	.align 2
 gText_ConfirmSave::
-	.string "ここまでの　かつやくを\n"
-	.string "ポケモンレポートに　かきこみますか？$"
+	.string "ここまでの　かつやくを\nポケモンレポートに　かきこみますか？$"
 
 gText_AlreadySavedFile::
 	.string "まえに　かかれた　レポートに\n"
@@ -12,8 +11,7 @@ gText_SavingDontTurnOff::
 	.string "でんげんを　きらないで　ください$"
 
 gText_PlayerSavedGame::
-	.string "{PLAYER}　は\n"
-	.string "レポートに　しっかり　かきのこした！$"
+	.string "{PLAYER}　は\nレポートに　しっかり　かきのこした！$"
 
 gText_DifferentSaveFile::
 	.string "ちゅうい！！\p"

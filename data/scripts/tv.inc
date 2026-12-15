@@ -35,7 +35,8 @@ EventScript_PlayersHouseMovie::
 	end
 
 @ special InitRoamer is a junk call. Its input var (VAR_0x8004) hasn't been set, and
-@ it's called again when Mom actually asks for the color, overwriting whatever it does here.
+@ It's called again when Mom actually asks for the color, overwriting
+@ whatever it does here.
 EventScript_PlayersHouseLatiNewsFlash::
 	msgbox PlayersHouse_1F_Text_LatiEmergencyNewsFlash, MSGBOX_DEFAULT
 	special InitRoamer
@@ -45,8 +46,8 @@ EventScript_PlayersHouseLatiNewsFlash::
 	releaseall
 	end
 
-@ The following is a loop for the TV show messages.
-@ VAR_RESULT is set to TRUE when the show has printed its final message.
+@ The following is a loop for the TV show messages
+@ VAR_RESULT is set to TRUE when the show has printed its final message
 EventScript_DoTVShow::
 	special DoTVShow
 	waitmessage

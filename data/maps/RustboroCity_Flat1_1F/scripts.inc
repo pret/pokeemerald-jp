@@ -15,5 +15,4 @@ RustboroCity_Flat1_1F_Text_EveryPokemonHasAbility:
 	.string "そなわって　いるんだよな$"
 
 RustboroCity_Flat1_1F_Text_PokemonStrange:
-	.string "ほんとうに　ポケモンって\n"
-	.string "ふしぎな　いきもの　なのね$"
+	.string "ほんとうに　ポケモンって\nふしぎな　いきもの　なのね$"

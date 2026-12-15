@@ -527,8 +527,7 @@ BattleFrontier_BattlePyramidLobby_Text_EmbarkOnChallenge:
 	.string "ちょうせん　されますかな？$"
 
 BattleFrontier_BattlePyramidLobby_Text_AwaitFutureChallenge:
-	.string "またの　ちょうせんを\n"
-	.string "おまちして　おりますぞ！$"
+	.string "またの　ちょうせんを\nおまちして　おりますぞ！$"
 
 BattleFrontier_BattlePyramidLobby_Text_ExplainBattlePyramid:
 	.string "バトルアドベンチャーは\n"
@@ -658,6 +657,7 @@ BattleFrontier_BattlePyramidLobby_Text_PickItemsToKeep:
 	.string "バトルバッグと　もたせたどうぐを\n"
 	.string "せいりして　くだされ！$"
 
+@ Unused
 BattleFrontier_BattlePyramidLobby_Text_ReturnedEverythingMonsHeld:
 	.string "{PLAYER}は　ポケモンに　もたせている\n"
 	.string "どうぐを　かえした！$"
@@ -673,14 +673,17 @@ BattleFrontier_BattlePyramidLobby_Text_RecordResultsWait:
 	.string "せいせきを　レポートに　かきますので\n"
 	.string "おまちくだされ！$"
 
+@ Unused
 BattleFrontier_BattlePyramidLobby_Text_ForConqueringPyramidTakeThis:
 	.string "バトルピラミッド　せいはの　きねんとして\n"
 	.string "この　しょうひんを　おうけとり　くだされ！$"
 
+@ Unused
 BattleFrontier_BattlePyramidLobby_Text_ReceivedPrizeItem:
 	.string "{PLAYER}は\n"
 	.string "{STR_VAR_1}を　もらった！$"
 
+@ Unused
 BattleFrontier_BattlePyramidLobby_Text_BagIsFull:
 	.string "⋯⋯ほう！\n"
 	.string "どうぐが　いっぱいの　ようですな\p"
@@ -698,6 +701,7 @@ BattleFrontier_BattlePyramidLobby_Text_LookForwardToNextChallenge:
 	.string "またの　ちょうせんを\n"
 	.string "おまちして　おりますぞ！$"
 
+@ Unused
 BattleFrontier_BattlePyramidLobby_Text_HereIsPrize:
 	.string "おまちしておりましたぞ！\p"
 	.string "バトルピラミッド　せいはの　きねんとして\n"
@@ -888,8 +892,7 @@ BattleFrontier_BattlePyramidLobby_Text_GiveYouTheseBattlePoints:
 	.string "バトルポイントを　おおくり　しましょう！$"
 
 BattleFrontier_BattlePyramidLobby_Text_RulesAreListed:
-	.string "バトルアドベンチャーの\n"
-	.string "ルールが　かかれている！$"
+	.string "バトルアドベンチャーの\nルールが　かかれている！$"
 
 BattleFrontier_BattlePyramidLobby_Text_ReadWhichHeading:
 	.string "どの　せつめいを　よみますか？$"

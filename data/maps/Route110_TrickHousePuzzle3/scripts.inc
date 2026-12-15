@@ -309,8 +309,7 @@ Route110_TrickHousePuzzle3_Text_WroteSecretCodeLockOpened:
 	.string "かぎの　はずれる　おとがした！$"
 
 Route110_TrickHousePuzzle3_Text_JustinIntro:
-	.string "なんども　おなじ　ところに\n"
-	.string "もどって　きちゃうよー！$"
+	.string "なんども　おなじ　ところに\nもどって　きちゃうよー！$"
 
 Route110_TrickHousePuzzle3_Text_JustinDefeat:
 	.string "ぼくが　こまってるのに\n"

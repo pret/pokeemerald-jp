@@ -16,5 +16,4 @@ SootopolisCity_House5_Text_SootopolisMtPyreConnection:
 	.string "そんなことを　ともだちと　しらべていたよ$"
 
 SootopolisCity_House5_Text_BrotherUsedToStudySea:
-	.string "おにいちゃん\n"
-	.string "むかし　うみの　けんきゅうを　してたんだ$"
+	.string "おにいちゃん\nむかし　うみの　けんきゅうを　してたんだ$"

@@ -28,10 +28,8 @@ DesertUnderpass_EventScript_GiveRootFossil::
 
 @ Unused
 DesertUnderpass_Text_FoundRootFossil::
-	.string "{PLAYER}は\n"
-	.string "ねっこのカセキを　みつけた！$"
+	.string "{PLAYER}は\nねっこのカセキを　みつけた！$"
 
 @ Unused
 DesertUnderpass_Text_FoundClawFossil::
-	.string "{PLAYER}は\n"
-	.string "ツメのカセキを　みつけた！$"
+	.string "{PLAYER}は\nツメのカセキを　みつけた！$"

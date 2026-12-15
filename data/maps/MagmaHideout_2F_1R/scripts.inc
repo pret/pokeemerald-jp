@@ -68,5 +68,4 @@ MagmaHideout_2F_1R_Text_Grunt5Defeat:
 	.string "うぬぬ⋯⋯$"
 
 MagmaHideout_2F_1R_Text_Grunt5PostBattle:
-	.string "オレ　ほんとは　ポケモンしょうぶ\n"
-	.string "あんまり　とくいじゃ　ないんだよね$"
+	.string "オレ　ほんとは　ポケモンしょうぶ\nあんまり　とくいじゃ　ないんだよね$"

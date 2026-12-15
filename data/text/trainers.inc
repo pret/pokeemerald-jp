@@ -62,8 +62,7 @@ Route102_Text_TianaIntro:
 	.string "あなたも　きょうりょく　してね！$"
 
 Route102_Text_TianaDefeated:
-	.string "わたしが　あなたに\n"
-	.string "きょうりょく　しちゃった　みたいね⋯⋯$"
+	.string "わたしが　あなたに\nきょうりょく　しちゃった　みたいね⋯⋯$"
 
 Route102_Text_TianaPostBattle:
 	.string "どんどん　かちぬくには\n"
@@ -75,8 +74,7 @@ Route103_Text_DaisyIntro:
 	.string "あなたも　さそわれたのですね⋯⋯$"
 
 Route103_Text_DaisyDefeated:
-	.string "わたくしの　かおりに\n"
-	.string "まどわされませんでしたね⋯⋯$"
+	.string "わたくしの　かおりに\nまどわされませんでしたね⋯⋯$"
 
 Route103_Text_DaisyPostBattle:
 	.string "アロマとは　かおりのこと⋯⋯\n"
@@ -233,8 +231,7 @@ Route103_Text_RhettPostBattle:
 	.string "すき　なのかい　きみは？$"
 
 Route103_Text_MarcosIntro:
-	.string "おれっちの　ギターに　さそわれて\n"
-	.string "やって　きたのかーい？$"
+	.string "おれっちの　ギターに　さそわれて\nやって　きたのかーい？$"
 
 Route103_Text_MarcosDefeated:
 	.string "おれっちの　ひとりショーが　だいなしだよ$"
@@ -478,8 +475,7 @@ Route105_Text_ImaniIntro:
 	.string "のどか　よねー⋯⋯$"
 
 Route105_Text_ImaniDefeated:
-	.string "なごんでいる　うちに\n"
-	.string "まけちゃったわーっ！$"
+	.string "なごんでいる　うちに\nまけちゃったわーっ！$"
 
 Route105_Text_ImaniPostBattle:
 	.string "あたしと　いると　なごむって　いわれたいの\n"
@@ -764,8 +760,7 @@ Route108_Text_CoryRegister:
 	.string "ポケナビの　とうろくを　してくれー！$"
 
 Route108_Text_CoryRematchIntro:
-	.string "かっても　まけても\n"
-	.string "うみ　での　しょうぶが　だいすきだー！$"
+	.string "かっても　まけても\nうみ　での　しょうぶが　だいすきだー！$"
 
 Route108_Text_CoryRematchDefeated:
 	.string "わーっ　また　まけた！\n"
@@ -807,8 +802,7 @@ Route109_Text_AliceDefeated:
 	.string "あちちちちっ！$"
 
 Route109_Text_AlicePostBattle:
-	.string "ほっぺの　あたりが　いちばん\n"
-	.string "ひやけ　しやすい　ばしょ　なのよ！$"
+	.string "ほっぺの　あたりが　いちばん\nひやけ　しやすい　ばしょ　なのよ！$"
 
 Route109_Text_HueyIntro:
 	.string "せかいじゅうの　みなとを　おとずれたが\n"
@@ -905,8 +899,7 @@ Route109_Text_GwenDefeated:
 	.string "つよいでちゅね⋯⋯$"
 
 Route109_Text_GwenPostBattle:
-	.string "どうしたら　そんなに\n"
-	.string "つよくなれる　でちゅか⋯⋯？$"
+	.string "どうしたら　そんなに\nつよくなれる　でちゅか⋯⋯？$"
 
 Route109_Text_CarterIntro:
 	.string "わはは！\n"
@@ -1014,8 +1007,7 @@ Route110_Text_AnthonyPostBattle:
 	.string "かてませーん！　ハンセイしまーす！$"
 
 Route110_Text_BenjaminIntro:
-	.string "じてんしゃの　スピード　でても\n"
-	.string "あせっちゃ　いけないよ！$"
+	.string "じてんしゃの　スピード　でても\nあせっちゃ　いけないよ！$"
 
 Route110_Text_BenjaminDefeated:
 	.string "ポケモンしょうぶも\n"
@@ -1034,8 +1026,7 @@ Route110_Text_BenjaminRematchIntro:
 	.string "ちょっと　のんびり　しょうぶ　しようよ！$"
 
 Route110_Text_BenjaminRematchDefeated:
-	.string "べつに　あせってないけど\n"
-	.string "なぜだか　まけて　しまうな⋯⋯$"
+	.string "べつに　あせってないけど\nなぜだか　まけて　しまうな⋯⋯$"
 
 Route110_Text_BenjaminRematchPostBattle:
 	.string "あせらず　のんびり　いこうよ\n"
@@ -1501,8 +1492,7 @@ Route112_Text_TrentIntro:
 	.string "ちょっとや　そっとじゃ　くじけないぜ！$"
 
 Route112_Text_TrentDefeat:
-	.string "あ⋯⋯\n"
-	.string "あしが　つった⋯⋯$"
+	.string "あ⋯⋯\nあしが　つった⋯⋯$"
 
 Route112_Text_TrentPostBattle:
 	.string "なんじゅっキロも　ある　にもつを　せおって\n"
@@ -1832,8 +1822,7 @@ Route114_Text_BernieIntro:
 	.string "みずを　ようい　しておけよ！$"
 
 Route114_Text_BernieDefeat:
-	.string "しょうか　かつどう\n"
-	.string "ありがとう！　ってか$"
+	.string "しょうか　かつどう\nありがとう！　ってか$"
 
 Route114_Text_BerniePostBattle:
 	.string "ほんと　ひのようじん　だけは　おこたるな！\n"
@@ -1902,8 +1891,7 @@ Route114_Text_TyraNotEnoughMons:
 	.string "ポケモン　いっぴきじゃ　ダメなのよ！$"
 
 Route114_Text_IvyIntro:
-	.string "イヨ“あなた\n"
-	.string "だれに　ポケモン　おそわったの？$"
+	.string "イヨ“あなた\nだれに　ポケモン　おそわったの？$"
 
 Route114_Text_IvyDefeat:
 	.string "イヨ“すごい　たたかいかた！$"
@@ -2047,8 +2035,7 @@ Route115_Text_CyndyRematchIntro:
 	.string "さあ　ポケモンしょうぶ　いくわよ！$"
 
 Route115_Text_CyndyRematchDefeat:
-	.string "わたしは　たたかえるけど\n"
-	.string "ポケモンが⋯⋯$"
+	.string "わたしは　たたかえるけど\nポケモンが⋯⋯$"
 
 Route115_Text_CyndyPostRematch:
 	.string "まけても　ちょっと　たのしいのは\n"
@@ -2215,8 +2202,7 @@ Route116_Text_KarenIntro:
 	.string "かえりみち　でも　べんきょうよ！$"
 
 Route116_Text_KarenDefeat:
-	.string "ショック\n"
-	.string "まけちゃったよ$"
+	.string "ショック\nまけちゃったよ$"
 
 Route116_Text_KarenPostBattle:
 	.string "ああん！　これじゃ　ツツジさまのように\n"
@@ -2604,8 +2590,7 @@ Route118_Text_WadePostBattle:
 	.string "しんけん　しょうぶ　だな！$"
 
 Route118_Text_DaltonIntro:
-	.string "ぼくの　メロディ\n"
-	.string "あなたの　こころに　とどけるよ$"
+	.string "ぼくの　メロディ\nあなたの　こころに　とどけるよ$"
 
 Route118_Text_DaltonDefeat:
 	.string "ルー　ルルルー$"
@@ -2674,8 +2659,7 @@ Route119_Text_TaylorIntro:
 	.string "ぼくらも　まがる⋯⋯$"
 
 Route119_Text_TaylorDefeat:
-	.string "キミが　かっても\n"
-	.string "ぼくは　まける⋯⋯$"
+	.string "キミが　かっても\nぼくは　まける⋯⋯$"
 
 Route119_Text_TaylorPostBattle:
 	.string "うーん　しょうぶの　しょうはい　だけは\n"
@@ -2769,8 +2753,7 @@ Route119_Text_CatherineRematchIntro:
 	.string "うまく　いってるかしら？$"
 
 Route119_Text_CatherineRematchDefeat:
-	.string "まだ　なにかが\n"
-	.string "たりなかったわね⋯⋯$"
+	.string "まだ　なにかが\nたりなかったわね⋯⋯$"
 
 Route119_Text_CatherinePostRematch:
 	.string "トレーナーの　あなたが\n"
@@ -2890,8 +2873,7 @@ Route120_Text_ColinIntro:
 	.string "ダメージを　あたえる　ワザを　もってる？$"
 
 Route120_Text_ColinDefeat:
-	.string "キミの　ほうが\n"
-	.string "いちまい　うわて　だった！$"
+	.string "キミの　ほうが\nいちまい　うわて　だった！$"
 
 Route120_Text_ColinPostBattle:
 	.string "そらをとぶ　って　ワザは　べんりだな！\p"
@@ -2903,8 +2885,7 @@ Route120_Text_RobertIntro:
 	.string "キミの　ポケモンは　どうかな？$"
 
 Route120_Text_RobertDefeat:
-	.string "キミの　ポケモンの　ほうが\n"
-	.string "つよかった⋯⋯！$"
+	.string "キミの　ポケモンの　ほうが\nつよかった⋯⋯！$"
 
 Route120_Text_RobertPostBattle:
 	.string "どんどん　つよくなる　ポケモンは\n"
@@ -2919,8 +2900,7 @@ Route120_Text_RobertRematchIntro:
 	.string "ほんと　たよりに　なるよなー！$"
 
 Route120_Text_RobertRematchDefeat:
-	.string "キミの　ポケモン\n"
-	.string "ほんとうに　つよいんだな⋯⋯$"
+	.string "キミの　ポケモン\nほんとうに　つよいんだな⋯⋯$"
 
 Route120_Text_RobertPostRematch:
 	.string "ポケモンが　つよくなるのと　いっしょに\n"
@@ -2956,8 +2936,7 @@ Route120_Text_JeffreyIntro:
 	.string "しょうぶ　する⋯⋯？$"
 
 Route120_Text_JeffreyDefeat:
-	.string "⋯⋯　⋯⋯　⋯⋯\n"
-	.string "まけた⋯⋯$"
+	.string "⋯⋯　⋯⋯　⋯⋯\nまけた⋯⋯$"
 
 Route120_Text_JeffreyPostBattle:
 	.string "⋯⋯　⋯⋯　⋯⋯\n"
@@ -3030,8 +3009,7 @@ Route120_Text_AngelicaIntro:
 	.string "うつくしさが　そこなわれるんだわ$"
 
 Route120_Text_AngelicaDefeat:
-	.string "うつくしさが\n"
-	.string "だいなしに　なっちゃったわ$"
+	.string "うつくしさが\nだいなしに　なっちゃったわ$"
 
 Route120_Text_AngelicaPostBattle:
 	.string "あなたに　パラソルは　にあわないわ！\p"
@@ -4126,8 +4104,7 @@ Route128_Text_AlexaPostBattle:
 	.string "いちど　まけたからって　あきらめない$"
 
 Route128_Text_RubenIntro:
-	.string "わたしの　ように　つよい\n"
-	.string "ポケモントレーナーは　ほかに　いない！$"
+	.string "わたしの　ように　つよい\nポケモントレーナーは　ほかに　いない！$"
 
 Route128_Text_RubenDefeat:
 	.string "なんて　ことだ⋯⋯！$"
@@ -4142,8 +4119,7 @@ Route128_Text_WayneIntro:
 	.string "ポケモンを　つりあげたんだよ！$"
 
 Route128_Text_WayneDefeat:
-	.string "その　いきおい\n"
-	.string "まさに　たきのぼり！$"
+	.string "その　いきおい\nまさに　たきのぼり！$"
 
 Route128_Text_WaynePostBattle:
 	.string "しまった！\p"

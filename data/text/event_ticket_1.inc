@@ -28,8 +28,7 @@ EventTicket_Text_SailHome:
 	.string "よし！　かえると　するか！$"
 
 EventTicket_Text_AsYouLike:
-	.string "そうかい\n"
-	.string "まあ　すきにするが　いいさ$"
+	.string "そうかい\nまあ　すきにするが　いいさ$"
 
 SouthernIsland_Interior_Text_Sign:
 	.string "すべての　ゆめは　もうひとつの　げんじつ\n"

@@ -141,8 +141,7 @@ ProfileMan_Text_YouHaveWonderfulSmile:
 	.string "えがおの　すてきな　トレーナーさん！$"
 
 ProfileMan_Text_MayISeeYourNewProfile:
-	.string "きみの　あたらしい　プロフィールを\n"
-	.string "おしえて　くれるのかな？$"
+	.string "きみの　あたらしい　プロフィールを\nおしえて　くれるのかな？$"
 
 ProfileMan_Text_EvenBetterThanLastProfile:
 	.string "やった！　ありがとう！\p"

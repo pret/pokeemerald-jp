@@ -65,12 +65,10 @@ Route110_TrickHousePuzzle1_Text_EddiePostBattle:
 	.string "でられない⋯⋯$"
 
 Route110_TrickHousePuzzle1_Text_RobinIntro:
-	.string "カラクリだいおう　って\n"
-	.string "なにもの　なのかしら？$"
+	.string "カラクリだいおう　って\nなにもの　なのかしら？$"
 
 Route110_TrickHousePuzzle1_Text_RobinDefeat:
-	.string "きを　とられていたら\n"
-	.string "まけちゃったわ！$"
+	.string "きを　とられていたら\nまけちゃったわ！$"
 
 Route110_TrickHousePuzzle1_Text_RobinPostBattle:
 	.string "つよいわ！\n"

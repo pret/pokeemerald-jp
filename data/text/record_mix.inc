@@ -3,5 +3,4 @@ Text_WouldYouLikeToMixRecords:
 	.string "まぜますか？$"
 
 Text_WeHopeToSeeYouAgain:
-	.string "またの\n"
-	.string "ごりようを　おまち　してます！$"
+	.string "またの\nごりようを　おまち　してます！$"

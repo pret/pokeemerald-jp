@@ -94,18 +94,18 @@ SkyPillar_Top_EventScript_AwakenRayquaza::
 	applywaitmovement LOCALID_RAYQUAZA_SLEEPING, SkyPillar_Top_Movement_RayquazaStir
 	waitse
 	playmoncry SPECIES_RAYQUAZA, CRY_MODE_ENCOUNTER
-	setvar VAR_0x8004, 1
-	setvar VAR_0x8005, 1
-	setvar VAR_0x8006, 8
-	setvar VAR_0x8007, 3
+	setvar VAR_0x8004, 1  @ vertical pan
+	setvar VAR_0x8005, 1  @ horizontal pan
+	setvar VAR_0x8006, 8  @ num shakes
+	setvar VAR_0x8007, 3  @ shake delay
 	special ShakeCamera
 	waitstate
 	waitse
 	playmoncry SPECIES_RAYQUAZA, CRY_MODE_ENCOUNTER
-	setvar VAR_0x8004, 1
-	setvar VAR_0x8005, 2
-	setvar VAR_0x8006, 8
-	setvar VAR_0x8007, 5
+	setvar VAR_0x8004, 1  @ vertical pan
+	setvar VAR_0x8005, 2  @ horizontal pan
+	setvar VAR_0x8006, 8  @ num shakes
+	setvar VAR_0x8007, 5  @ shake delay
 	special ShakeCamera
 	waitstate
 	waitmoncry
@@ -124,17 +124,19 @@ SkyPillar_Top_EventScript_AwakenRayquaza::
 	releaseall
 	end
 
+@ Rayquaza has unusual movement frames
+@ See comments, or sAnimTable_Rayquaza
 SkyPillar_Top_Movement_RayquazaStir:
 	delay_16
-	walk_in_place_fast_left
+	walk_in_place_fast_left  @ Coiled, awake
 	delay_16
 	delay_16
 	delay_16
 	delay_16
 	delay_16
-	walk_in_place_left
+	walk_in_place_left  @ Coiled, mouth open
 	delay_16
-	walk_in_place_right
+	walk_in_place_right  @ Normal, awake
 	delay_16
 	delay_16
 	delay_16
@@ -145,11 +147,11 @@ SkyPillar_Top_Movement_RayquazaStir:
 
 SkyPillar_Top_Movement_RayquazaFlyOff:
 	delay_16
-	walk_in_place_down
+	walk_in_place_down  @ Coiled, asleep
 	delay_8
-	walk_in_place_right
+	walk_in_place_right  @ Normal, awake
 	delay_8
-	walk_faster_up
+	walk_faster_up  @ Fly up
 	slide_up
 	slide_up
 	slide_up
@@ -171,5 +173,4 @@ SkyPillar_Top_Movement_CameraPanDown:
 	step_end
 
 SkyPillar_Top_Text_RayquazaFlewOff:
-	.string "めを　さました　レックウザは\n"
-	.string "どこかへ　とんで　いって　しまった⋯⋯$"
+	.string "めを　さました　レックウザは\nどこかへ　とんで　いって　しまった⋯⋯$"

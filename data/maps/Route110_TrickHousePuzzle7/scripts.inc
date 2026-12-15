@@ -359,20 +359,17 @@ Route110_TrickHousePuzzle7_Text_MarielaPostBattle:
 	.string "わたし！$"
 
 Route110_TrickHousePuzzle7_Text_AlvaroIntro:
-	.string "きみが　どんどん\n"
-	.string "ちかづいて　くるのを　みていたぜ！$"
+	.string "きみが　どんどん\nちかづいて　くるのを　みていたぜ！$"
 
 Route110_TrickHousePuzzle7_Text_AlvaroDefeat:
-	.string "こんな　けっかは\n"
-	.string "みえなかった$"
+	.string "こんな　けっかは\nみえなかった$"
 
 Route110_TrickHousePuzzle7_Text_AlvaroPostBattle:
 	.string "ま　こんな　ところで　あったんだ\n"
 	.string "ものずき　どうし　おたがい　がんばろうぜ！$"
 
 Route110_TrickHousePuzzle7_Text_EverettIntro:
-	.string "せ　せまいな⋯⋯\n"
-	.string "ここは⋯⋯$"
+	.string "せ　せまいな⋯⋯\nここは⋯⋯$"
 
 Route110_TrickHousePuzzle7_Text_EverettDefeat:
 	.string "おお　つよいつよい$"

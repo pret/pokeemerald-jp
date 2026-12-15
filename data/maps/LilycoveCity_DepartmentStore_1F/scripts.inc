@@ -137,8 +137,7 @@ LilycoveCity_DepartmentStore_1F_EventScript_FloorNamesSign::
 	end
 
 LilycoveCity_DepartmentStore_1F_Text_WelcomeToDeptStore:
-	.string "いらっしゃいませ！\n"
-	.string "ミナモ　デパート　です$"
+	.string "いらっしゃいませ！\nミナモ　デパート　です$"
 
 LilycoveCity_DepartmentStore_1F_Text_IBuyAllSortsOfThings:
 	.string "デパートに　くると　たのしくなって\n"
@@ -164,6 +163,7 @@ LilycoveCity_DepartmentStore_1F_Text_FloorNamesSign:
 	.string "5かい　⋯⋯　ぬいぐるみ　フロアー\p"
 	.string "おくじょう　⋯⋯　いこいの　ひろば$"
 
+@ Unused
 LilycoveCity_DepartmentStore_1F_Text_WirelessCommIsFun:
 	.string "むせん　つうしん　って\n"
 	.string "たのしい　よね！\p"
@@ -174,6 +174,7 @@ LilycoveCity_DepartmentStore_1F_Text_WirelessCommIsFun:
 	.string "なんだか　とっても\n"
 	.string "わくわく　しちゃう！$"
 
+@ Unused
 LilycoveCity_DepartmentStore_1F_Text_SpreadWordAboutWirelessComm:
 	.string "むせん　つうしんの　たのしさを\n"
 	.string "たくさんの　ひとに　つたえたいなー$"
