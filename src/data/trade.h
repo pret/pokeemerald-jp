@@ -379,28 +379,14 @@ static const u8 sText_Trade2[] = _("こうかんにだす");
 static const struct MenuAction sSelectTradeMonActions[] =
 {
     {sText_Summary2, {Task_DrawSelectionSummary}},
-    {sText_Trade2,   {Task_DrawSelectionTrade}},
+    {sText_Trade2,   {Task_DrawSelectionTrade}}
 };
 
-static const u8 sText_CommunicationStandby[] = _(
-    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}つうしんたいきちゅう！\n"
-    "しばらくおまちください");
-
-static const u8 sText_TheTradeHasBeenCanceled[] = _(
-    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}こうかんは\n"
-    "キャンセル　されました！");
-
-static const u8 sText_OnlyPkmnForBattle[] = _(
-    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}そのポケモンを　こうかんすると\n"
-    "せんとうできなくなっちゃうよ！");
-
-static const u8 sText_WaitingForYourFriend[] = _(
-    "{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}ともだちの　しゅうりょうを\n"
-    "まっています⋯⋯");
-
-static const u8 sText_YourFriendWantsToTrade[] = _(
-    "ともだちは　ポケモンの\n"
-    "こうかんを　したいようです！");
+static const u8 sText_CommunicationStandby[] = _("{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}つうしんたいきちゅう！\nしばらくおまちください");
+static const u8 sText_TheTradeHasBeenCanceled[] = _("{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}こうかんは\nキャンセル　されました！");
+static const u8 sText_OnlyPkmnForBattle[] = _("{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}そのポケモンを　こうかんすると\nせんとうできなくなっちゃうよ！");
+static const u8 sText_WaitingForYourFriend[] = _("{COLOR DARK_GRAY}{HIGHLIGHT WHITE}{SHADOW LIGHT_GRAY}ともだちの　しゅうりょうを\nまっています⋯⋯");
+static const u8 sText_YourFriendWantsToTrade[] = _("ともだちは　ポケモンの\nこうかんを　したいようです！");
 
 static const u8 *const sMessages[] =
 {
@@ -412,14 +398,14 @@ static const u8 *const sMessages[] =
     [MSG_FRIEND_WANTS_TO_TRADE]      = sText_YourFriendWantsToTrade,
     [MSG_MON_CANT_BE_TRADED]         = gText_PkmnCantBeTradedNow,
     [MSG_EGG_CANT_BE_TRADED]         = gText_EggCantBeTradedNow,
-    [MSG_FRIENDS_MON_CANT_BE_TRADED] = gText_OtherTrainersPkmnCantBeTraded,
+    [MSG_FRIENDS_MON_CANT_BE_TRADED] = gText_OtherTrainersPkmnCantBeTraded
 };
 
 static const u8 sTradeTextColors[] =
 {
-    TEXT_COLOR_TRANSPARENT,
-    TEXT_COLOR_WHITE,
-    TEXT_COLOR_DARK_GRAY,
+    TEXT_COLOR_TRANSPARENT, //bg color
+    TEXT_COLOR_WHITE,       //fg color
+    TEXT_COLOR_DARK_GRAY    //shadow color
 };
 
 static const struct BgTemplate sBgTemplates[] =
@@ -431,7 +417,7 @@ static const struct BgTemplate sBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 1,
@@ -440,7 +426,7 @@ static const struct BgTemplate sBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 1,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 2,
@@ -449,7 +435,7 @@ static const struct BgTemplate sBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 2,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 3,
@@ -458,7 +444,7 @@ static const struct BgTemplate sBgTemplates[] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 3,
-        .baseTile = 0,
+        .baseTile = 0
     },
 };
 
@@ -517,9 +503,9 @@ static const u8 sSelectedMonLevelGenderCoords[2][2] =
 
 static const u16 sPokeball_Pal[] = INCGFX_U16("graphics/trade/pokeball.png", ".gbapal");
 static const u8 sPokeball_Gfx[] = INCGFX_U8("graphics/trade/pokeball.png", ".4bpp");
-static const u8 sPokeballSymbol_Gfx[] = INCGFX_U8("graphics/trade/pokeball_symbol.png", ".8bpp");
+static const u8 sPokeballSymbol_Gfx[] = INCGFX_U8("graphics/trade/pokeball_symbol.png", ".8bpp"); // unused
 static const u16 sCableCloseup_Map[] = INCBIN_U16("graphics/trade/crossing_highlight_cable.bin");
-static const u16 sPokeballSymbol_Map[] = INCBIN_U16("graphics/trade/pokeball_symbol_map.bin");
+static const u16 sPokeballSymbol_Map[] = INCBIN_U16("graphics/trade/pokeball_symbol_map.bin"); // unused?
 static const u16 sUnusedPal1[] = INCGFX_U16("graphics/trade/unused1.pal", ".gbapal");
 static const u16 sGba_Pal[] = INCGFX_U16("graphics/trade/gba.pal", ".gbapal");
 static const u16 sUnusedPal2[] = INCGFX_U16("graphics/trade/unused2.pal", ".gbapal");
@@ -536,7 +522,7 @@ const u8 gTradeGba_Gfx[] = INCGFX_U8("graphics/trade/gba.png", ".4bpp");
 
 static const u16 sEmptyPal[16] = {0};
 
-static const u8 sGbaAffine_Gfx[] = INCGFX_U8("graphics/trade/gba_affine.png", ".8bpp");
+static const u8 sGbaAffine_Gfx[] = INCGFX_U8("graphics/trade/gba_affine.png", ".8bpp"); // Only the gfx for when the GBA is zooming in/out
 
 static const u8 sEmptyGfx[64] = {};
 
@@ -987,14 +973,10 @@ static const u16 sIngameTradeMail[][MAIL_WORDS_COUNT + 1] =
     }
 };
 
-const u8 gText_XWillBeSentToY[] = _(
-    "{STR_VAR_1}に\n"
-    "{STR_VAR_2}を　おくります！");
+const u8 gText_XWillBeSentToY[] = _("{STR_VAR_1}に\n{STR_VAR_2}を　おくります！");
 
 const u8 gText_ByeByeVar1[] = _("ばいばい　{STR_VAR_2}！");
-const u8 gText_XSentOverY[] = _(
-    "{STR_VAR_1}から\n"
-    "{STR_VAR_3}が　おくられてきた！");
+const u8 gText_XSentOverY[] = _("{STR_VAR_1}から\n{STR_VAR_3}が　おくられてきた！");
 
 const u8 gText_TakeGoodCareOfX[] = _("{STR_VAR_3}を　かわいがって　あげてね！");
 

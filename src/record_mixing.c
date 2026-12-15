@@ -126,10 +126,7 @@ static void SanitizeDaycareMailForRuby(struct RecordMixingDaycareMail *);
 static void SanitizeRubyBattleTowerRecord(struct RSBattleTowerRecord *);
 
 const u8 gText_MixingRecords[] = _("レコードを　まぜています");
-
-const u8 gText_RecordMixingComplete[] = _(
-    "しゅうりょう　しました\n"
-    "おつかれさまでした");
+const u8 gText_RecordMixingComplete[] = _("しゅうりょう　しました\nおつかれさまでした");
 
 static const u8 sPlayerIdxOrders_2Player[] = {1, 0};
 

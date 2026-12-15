@@ -50,6 +50,8 @@ static void CB2_HandleGivenWaldaPhrase(void)
     switch (gSpecialVar_0x8004)
     {
     case PHRASE_EMPTY:
+        // If saved phrase is also empty, set default phrase
+        // Otherwise keep saved phrase
         if (IsWaldaPhraseEmpty())
             SetWaldaPhrase(gText_Peekaboo);
         else
@@ -102,8 +104,12 @@ u16 TryGetWallpaperWithWaldaPhrase(void)
 
 // JP uses a 12-letter phrase.  Each letter contributes 6 bits, so the whole
 // phrase exactly fills the 9-byte (72-bit) wallpaper data array.
-#define JP_WALDA_PHRASE_LENGTH 12
 #define BITS_PER_LETTER 6
+// Attempts to generate a wallpaper based on the given trainer id and phrase.
+// Returns TRUE if successful and sets the wallpaper results to the given pointers.
+// Returns FALSE if no wallpaper was generated (Walda "didn't like" the phrase).
+// A 9-byte array is used to calculate the wallpaper's data.
+// The elements of this array are defined below.
 #define BG_COLOR_LO  data[0]
 #define BG_COLOR_HI  data[1]
 #define FG_COLOR_LO  data[2]
@@ -119,19 +125,19 @@ u16 TryGetWallpaperWithWaldaPhrase(void)
 static bool32 TryCalculateWallpaper(u16 *backgroundClr, u16 *foregroundClr, u8 *iconId, u8 *patternId, u16 trainerId, const u8 *phrase)
 {
     u8 data[NUM_WALLPAPER_DATA_BYTES];
-    u8 charsByTableId[JP_WALDA_PHRASE_LENGTH];
+    u8 charsByTableId[WALDA_PHRASE_LENGTH];
     s32 i;
 
     // Reject any phrase that does not use the full length
-    if (StringLength(phrase) != JP_WALDA_PHRASE_LENGTH)
+    if (StringLength(phrase) != WALDA_PHRASE_LENGTH)
         return FALSE;
 
     // JP maps each letter to its table id by subtracting 1 from its char code
-    for (i = 0; i < JP_WALDA_PHRASE_LENGTH; i++)
+    for (i = 0; i < WALDA_PHRASE_LENGTH; i++)
         charsByTableId[i] = phrase[i] - 1;
 
     // Use the given phrase to populate the wallpaper data array
-    for (i = 0; i < JP_WALDA_PHRASE_LENGTH; i++)
+    for (i = 0; i < WALDA_PHRASE_LENGTH; i++)
         SetWallpaperDataFromLetter(data, charsByTableId, BITS_PER_LETTER * i, TO_BIT_OFFSET(i), BITS_PER_LETTER);
 
     // Perform some relatively arbitrary changes to the wallpaper data using the last byte (KEY)

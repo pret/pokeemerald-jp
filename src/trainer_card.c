@@ -350,7 +350,12 @@ static const u8 sProfileYOffsetsLine2[] = {130, 120};
 static const u8 sText_HofTime[] = _("{STR_VAR_1}:{STR_VAR_2}:{STR_VAR_3}");
 static const u8 sStatLabelXOffsets[] = {10, 16};
 
-static const u8 *const sLinkBattleTexts[] = {gText_LinkBattles, gText_LinkCableBattles, gText_LinkBattles};
+static const u8 *const sLinkBattleTexts[] =
+{
+    [CARD_TYPE_FRLG]    = gText_LinkBattles,
+    [CARD_TYPE_RS]      = gText_LinkCableBattles,
+    [CARD_TYPE_EMERALD] = gText_LinkBattles
+};
 
 static void VblankCb_TrainerCard(void)
 {
@@ -390,6 +395,7 @@ static void CloseTrainerCard(u8 taskId)
     DestroyTask(taskId);
 }
 
+// States for Task_TrainerCard. Skips the initial states, which are done once in order
 #define STATE_HANDLE_INPUT_FRONT  10
 #define STATE_HANDLE_INPUT_BACK   11
 #define STATE_WAIT_FLIP_TO_BACK   12
@@ -1667,6 +1673,7 @@ static bool8 Task_BeginCardFlip(struct Task *task)
     return FALSE;
 }
 
+// Note: Cannot be DISPLAY_HEIGHT / 2, or cardHeight will be 0
 #define CARD_FLIP_Y ((DISPLAY_HEIGHT / 2) - 3)
 
 static bool8 Task_AnimateCardFlipDown(struct Task *task)

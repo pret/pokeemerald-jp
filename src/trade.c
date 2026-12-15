@@ -1590,6 +1590,7 @@ static u8 CheckValidityOfTradeMons(u8 *aliveMons, u8 playerPartyCount, u8 player
     return hasLiveMon; //PLAYER_MON_INVALID or BOTH_MONS_VALID
 }
 
+// Returns TRUE if the partner's selected mon is invalid, FALSE otherwise
 static bool32 CheckMonsBeforeTrade(void)
 {
     int i;
@@ -1858,7 +1859,7 @@ static void SetSelectedMon(u8 cursorPosition)
 }
 
 // Byte-exact exception: agbcc cannot reproduce this JP routine's cross-case r8/r9/sl lifetimes.
-static __attribute__((naked)) void DrawSelectedMonScreen(u8 side)
+static __attribute__((naked)) void DrawSelectedMonScreen(u8 whichParty)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2975,6 +2976,8 @@ int CanRegisterMonForTradingBoard(struct RfuGameCompatibilityData player, u16 sp
     return CANT_REGISTER_MON;
 }
 
+// Spin Trade wasnt fully implemented, but this checks if a mon would be valid to Spin Trade
+// Unlike later generations, this version of Spin Trade isnt only for Eggs
 int CanSpinTradeMon(struct Pokemon *mon, u16 monIdx)
 {
     int i, version, versions, canTradeAnyMon, numMonsLeft;
