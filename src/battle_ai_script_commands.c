@@ -609,76 +609,21 @@ static void BattleAI_DoAIProcessing(void)
     }
 }
 
-// The JP loop saves r8 only. The equivalent US C loop also saves r9.
-static __attribute__((naked)) void RecordLastUsedMoveByTarget(void)
+static void RecordLastUsedMoveByTarget(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	movs r7, #0\n\t"
-        "	ldr r4, _081310F4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, [r0, #0x18]\n\t"
-        "	ldr r3, _081310F8\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldr r5, _081310FC\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	mov r8, r4\n\t"
-        "	mov ip, r3\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08131118\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	movs r5, #0\n\t"
-        "_081310D4:\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r4, [r0, #0x18]\n\t"
-        "	mov r0, ip\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r3, r1, #4\n\t"
-        "	adds r0, r5, r3\n\t"
-        "	adds r2, r4, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08131100\n\t"
-        "	lsls r0, r1, #1\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _08131118\n\t"
-        "	.align 2, 0\n\t"
-        "_081310F4: .4byte gBattleResources\n\t"
-        "_081310F8: .4byte gBattlerTarget\n\t"
-        "_081310FC: .4byte gLastMoves\n\t"
-        "_08131100:\n\t"
-        "	adds r5, #2\n\t"
-        "	adds r7, #1\n\t"
-        "	cmp r7, #3\n\t"
-        "	bgt _08131118\n\t"
-        "	adds r0, r5, r3\n\t"
-        "	adds r0, r4, r0\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	bne _081310D4\n\t"
-        "_08131118:\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    s32 i;
+
+    for (i = 0; i < MAX_MON_MOVES; i++)
+    {
+        if (BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i] == gLastMoves[gBattlerTarget])
+            break;
+
+        if (BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i] == MOVE_NONE)
+        {
+            BATTLE_HISTORY->usedMoves[gBattlerTarget].moves[i] = gLastMoves[gBattlerTarget];
+            break;
+        }
+    }
 }
 
 void ClearBattlerMoveHistory(u8 battler)
