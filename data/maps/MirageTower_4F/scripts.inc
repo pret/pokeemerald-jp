@@ -1,9 +1,7 @@
-@ MirageTower_4F scripts (JP map g24 m97 @ 0x0821CE0C)
-
 MirageTower_4F_MapScripts::
 	.byte 0
 
-MirageTower_4F_EventScript_RootFossil:: @ 0x0821CE0D
+MirageTower_4F_EventScript_RootFossil::
 	lock
 	faceplayer
 	msgbox MirageTower_4F_Text_TakeRootFossil, MSGBOX_YESNO
@@ -18,12 +16,12 @@ MirageTower_4F_EventScript_RootFossil:: @ 0x0821CE0D
 	goto MirageTower_4F_EventScript_CollapseMirageTower
 	end
 
-MirageTower_4F_EventScript_LeaveRootFossil:: @ 0x0821CE44
+MirageTower_4F_EventScript_LeaveRootFossil::
 	msgbox MirageTower_4F_Text_LeftRootFossilAlone, MSGBOX_DEFAULT
 	release
 	end
 
-MirageTower_4F_EventScript_ClawFossil:: @ 0x0821CE4E
+MirageTower_4F_EventScript_ClawFossil::
 	lock
 	faceplayer
 	msgbox MirageTower_4F_Text_TakeClawFossil, MSGBOX_YESNO
@@ -38,12 +36,12 @@ MirageTower_4F_EventScript_ClawFossil:: @ 0x0821CE4E
 	goto MirageTower_4F_EventScript_CollapseMirageTower
 	end
 
-MirageTower_4F_EventScript_LeaveClawFossil:: @ 0x0821CE85
+MirageTower_4F_EventScript_LeaveClawFossil::
 	msgbox MirageTower_4F_Text_LeaveClawFossilAlone, MSGBOX_DEFAULT
 	release
 	end
 
-MirageTower_4F_EventScript_CollapseMirageTower:: @ 0x0821CE8F
+MirageTower_4F_EventScript_CollapseMirageTower::
 	setvar VAR_0x8004, 1  @ vertical pan
 	setvar VAR_0x8005, 1  @ horizontal pan
 	setvar VAR_0x8006, 32 @ num shakes
@@ -58,22 +56,22 @@ MirageTower_4F_EventScript_CollapseMirageTower:: @ 0x0821CE8F
 	release
 	end
 
-MirageTower_4F_Text_TakeRootFossil:: @ 0x0821CEBE
+MirageTower_4F_Text_TakeRootFossil:
 	.string "ねっこのカセキを　みつけた！\p"
 	.string "この　カセキを　とると\n"
 	.string "あしもとが　くずれて　しまいそうだ⋯⋯\p"
 	.string "ねっこのカセキを　とりますか？$"
 
-MirageTower_4F_Text_LeftRootFossilAlone:: @ 0x0821CEFD
+MirageTower_4F_Text_LeftRootFossilAlone:
 	.string "{PLAYER}は　ねっこのカセキを\n"
 	.string "そのままに　しておいた$"
 
-MirageTower_4F_Text_TakeClawFossil:: @ 0x0821CF16
+MirageTower_4F_Text_TakeClawFossil:
 	.string "ツメのカセキを　みつけた！\p"
 	.string "この　カセキを　とると\n"
 	.string "あしもとが　くずれて　しまいそうだ⋯⋯\p"
 	.string "ツメのカセキを　とりますか？$"
 
-MirageTower_4F_Text_LeaveClawFossilAlone:: @ 0x0821CF53
+MirageTower_4F_Text_LeaveClawFossilAlone:
 	.string "{PLAYER}は　ツメのカセキを\n"
 	.string "そのままに　しておいた$"

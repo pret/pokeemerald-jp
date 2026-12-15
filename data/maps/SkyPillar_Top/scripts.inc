@@ -1,48 +1,46 @@
-@ SkyPillar_Top scripts (JP map g24 m85 @ 0x0821BF28)
-
 SkyPillar_Top_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, SkyPillar_Top_OnResume
 	map_script MAP_SCRIPT_ON_TRANSITION, SkyPillar_Top_OnTransition
 	map_script MAP_SCRIPT_ON_WARP_INTO_MAP_TABLE, SkyPillar_Top_OnWarp
 	.byte 0
 
-SkyPillar_Top_OnResume:: @ 0x0821BF38
+SkyPillar_Top_OnResume:
 	call_if_set FLAG_SYS_CTRL_OBJ_DELETE, SkyPillar_Top_EventScript_TryRemoveRayquaza
 	end
 
-SkyPillar_Top_EventScript_TryRemoveRayquaza:: @ 0x0821BF42
+SkyPillar_Top_EventScript_TryRemoveRayquaza::
 	specialvar VAR_RESULT, GetBattleOutcome
 	goto_if_ne VAR_RESULT, B_OUTCOME_CAUGHT, Common_EventScript_NopReturn
 	removeobject VAR_LAST_TALKED
 	return
 
-SkyPillar_Top_OnTransition:: @ 0x0821BF56
+SkyPillar_Top_OnTransition:
 	call_if_lt VAR_SKY_PILLAR_STATE, 2, SkyPillar_Top_EventScript_SetCleanLayout
 	call_if_ge VAR_SKY_PILLAR_STATE, 2, SkyPillar_Top_EventScript_TryShowRayquaza
 	end
 
-SkyPillar_Top_EventScript_SetCleanLayout:: @ 0x0821BF6D
+SkyPillar_Top_EventScript_SetCleanLayout::
 	setmaplayoutindex LAYOUT_SKY_PILLAR_TOP_CLEAN
 	setobjectmovementtype LOCALID_RAYQUAZA_SLEEPING, MOVEMENT_TYPE_FACE_DOWN
 	return
 
-SkyPillar_Top_EventScript_TryShowRayquaza:: @ 0x0821BF75
+SkyPillar_Top_EventScript_TryShowRayquaza::
 	call_if_unset FLAG_DEFEATED_RAYQUAZA, SkyPillar_Top_EventScript_ShowRayquaza
 	return
 
-SkyPillar_Top_EventScript_ShowRayquaza:: @ 0x0821BF7F
+SkyPillar_Top_EventScript_ShowRayquaza::
 	clearflag FLAG_HIDE_SKY_PILLAR_TOP_RAYQUAZA_STILL
 	return
 
-SkyPillar_Top_OnWarp:: @ 0x0821BF83
+SkyPillar_Top_OnWarp:
 	map_script_2 VAR_SKY_PILLAR_STATE, 0, SkyPillar_Top_EventScript_RayquazaFaceDown
 	.2byte 0
 
-SkyPillar_Top_EventScript_RayquazaFaceDown:: @ 0x0821BF8D
+SkyPillar_Top_EventScript_RayquazaFaceDown::
 	turnobject LOCALID_RAYQUAZA_SLEEPING, DIR_SOUTH
 	end
 
-SkyPillar_Top_EventScript_Rayquaza:: @ 0x0821BF92
+SkyPillar_Top_EventScript_Rayquaza::
 	lockall
 	waitse
 	playmoncry SPECIES_RAYQUAZA, CRY_MODE_ENCOUNTER
@@ -60,24 +58,24 @@ SkyPillar_Top_EventScript_Rayquaza:: @ 0x0821BF92
 	releaseall
 	end
 
-SkyPillar_Top_EventScript_DefeatedRayquaza:: @ 0x0821BFD8
+SkyPillar_Top_EventScript_DefeatedRayquaza::
 	setflag FLAG_DEFEATED_RAYQUAZA
 	goto SkyPillar_Top_EventScript_DefeatedRayquaza2
 	end
 
-SkyPillar_Top_EventScript_RanFromRayquaza:: @ 0x0821BFE1
+SkyPillar_Top_EventScript_RanFromRayquaza::
 	setvar VAR_0x8004, SPECIES_RAYQUAZA
 	goto SkyPillar_Top_EventScript_RanFromRayquaza2
 	end
 
-SkyPillar_Top_EventScript_DefeatedRayquaza2:: @ 0x0821BFEC
+SkyPillar_Top_EventScript_DefeatedRayquaza2::
 	fadescreenswapbuffers FADE_TO_BLACK
 	removeobject VAR_LAST_TALKED
 	fadescreenswapbuffers FADE_FROM_BLACK
 	releaseall
 	end
 
-SkyPillar_Top_EventScript_RanFromRayquaza2:: @ 0x0821BFF5
+SkyPillar_Top_EventScript_RanFromRayquaza2::
 	fadescreenswapbuffers FADE_TO_BLACK
 	removeobject VAR_LAST_TALKED
 	fadescreenswapbuffers FADE_FROM_BLACK
@@ -86,7 +84,7 @@ SkyPillar_Top_EventScript_RanFromRayquaza2:: @ 0x0821BFF5
 	releaseall
 	end
 
-SkyPillar_Top_EventScript_AwakenRayquaza:: @ 0x0821C00A
+SkyPillar_Top_EventScript_AwakenRayquaza::
 	lockall
 	fadeoutbgm 1
 	applywaitmovement LOCALID_PLAYER, Common_Movement_FaceUp
@@ -126,7 +124,7 @@ SkyPillar_Top_EventScript_AwakenRayquaza:: @ 0x0821C00A
 	releaseall
 	end
 
-SkyPillar_Top_Movement_RayquazaStir:: @ 0x0821C0AA
+SkyPillar_Top_Movement_RayquazaStir:
 	delay_16
 	walk_in_place_fast_left
 	delay_16
@@ -145,7 +143,7 @@ SkyPillar_Top_Movement_RayquazaStir:: @ 0x0821C0AA
 	delay_16
 	step_end
 
-SkyPillar_Top_Movement_RayquazaFlyOff:: @ 0x0821C0BB
+SkyPillar_Top_Movement_RayquazaFlyOff:
 	delay_16
 	walk_in_place_down
 	delay_8
@@ -160,18 +158,18 @@ SkyPillar_Top_Movement_RayquazaFlyOff:: @ 0x0821C0BB
 	slide_up
 	step_end
 
-SkyPillar_Top_Movement_CameraPanUp:: @ 0x0821C0C8
+SkyPillar_Top_Movement_CameraPanUp:
 	walk_slow_up
 	walk_slow_up
 	walk_slow_up
 	step_end
 
-SkyPillar_Top_Movement_CameraPanDown:: @ 0x0821C0CC
+SkyPillar_Top_Movement_CameraPanDown:
 	walk_slow_down
 	walk_slow_down
 	walk_slow_down
 	step_end
 
-SkyPillar_Top_Text_RayquazaFlewOff:: @ 0x0821C0D0
+SkyPillar_Top_Text_RayquazaFlewOff:
 	.string "めを　さました　レックウザは\n"
 	.string "どこかへ　とんで　いって　しまった⋯⋯$"

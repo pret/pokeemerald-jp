@@ -1,9 +1,7 @@
-@ MeteorFalls_StevensCave scripts (JP map g24 m107 @ 0x0821D1A6)
-
 MeteorFalls_StevensCave_MapScripts::
 	.byte 0
 
-MeteorFalls_StevensCave_EventScript_Steven:: @ 0x0821D1A7
+MeteorFalls_StevensCave_EventScript_Steven::
 	lock
 	goto_if_set FLAG_DEFEATED_METEOR_FALLS_STEVEN, MeteorFalls_StevensCave_EventScript_Defeated
 	waitse
@@ -18,13 +16,13 @@ MeteorFalls_StevensCave_EventScript_Steven:: @ 0x0821D1A7
 	release
 	end
 
-MeteorFalls_StevensCave_EventScript_Defeated:: @ 0x0821D1F2
+MeteorFalls_StevensCave_EventScript_Defeated::
 	applywaitmovement LOCALID_METEOR_FALLS_STEVEN, Common_Movement_FacePlayer
 	msgbox MeteorFalls_StevensCave_Text_MyPredictionCameTrue, MSGBOX_DEFAULT
 	release
 	end
 
-MeteorFalls_StevensCave_Text_ShouldKnowHowGoodIAmExpectWorst:: @ 0x0821D206
+MeteorFalls_StevensCave_Text_ShouldKnowHowGoodIAmExpectWorst:
 	.string "ダイゴ“へぇ　{PLAYER}{KUN}\n"
 	.string "ボクが　ここにいるって　よく　わかったね\p"
 	.string "もしかして　きみ⋯⋯　ボクを\n"
@@ -37,11 +35,11 @@ MeteorFalls_StevensCave_Text_ShouldKnowHowGoodIAmExpectWorst:: @ 0x0821D206
 	.string "ほんきで　しょうぶ　するなら\n"
 	.string "かくごして　くれよな！$"
 
-MeteorFalls_StevensCave_Text_StevenDefeat:: @ 0x0821D2B0
+MeteorFalls_StevensCave_Text_StevenDefeat:
 	.string "きみは⋯⋯\n"
 	.string "これほどまでに　つよくなって　いたのか$"
 
-MeteorFalls_StevensCave_Text_MyPredictionCameTrue:: @ 0x0821D2CA
+MeteorFalls_StevensCave_Text_MyPredictionCameTrue:
 	.string "ダイゴ“そういえば⋯⋯\n"
 	.string "ムロ　タウンの　いしのどうくつで\l"
 	.string "はじめて　あった　ときから\p"

@@ -1,14 +1,12 @@
-@ DesertUnderpass scripts (JP map g24 m98 @ 0x0821CF6B)
-
 DesertUnderpass_MapScripts::
 	map_script MAP_SCRIPT_ON_TRANSITION, DesertUnderpass_OnTransition
 	.byte 0
 
-DesertUnderpass_OnTransition:: @ 0x0821CF71
+DesertUnderpass_OnTransition:
 	setflag FLAG_LANDMARK_DESERT_UNDERPASS
 	end
 
-DesertUnderpass_EventScript_Fossil:: @ 0x0821CF75
+DesertUnderpass_EventScript_Fossil::
 	lock
 	faceplayer
 	goto_if_set FLAG_CHOSE_ROOT_FOSSIL, DesertUnderpass_EventScript_GiveClawFossil
@@ -16,24 +14,24 @@ DesertUnderpass_EventScript_Fossil:: @ 0x0821CF75
 	release
 	end
 
-DesertUnderpass_EventScript_GiveClawFossil:: @ 0x0821CF8B
+DesertUnderpass_EventScript_GiveClawFossil::
 	giveitem ITEM_CLAW_FOSSIL
 	removeobject LOCALID_UNDERPASS_FOSSIL
 	release
 	end
 
-DesertUnderpass_EventScript_GiveRootFossil:: @ 0x0821CF9C
+DesertUnderpass_EventScript_GiveRootFossil::
 	giveitem ITEM_ROOT_FOSSIL
 	removeobject LOCALID_UNDERPASS_FOSSIL
 	release
 	end
 
 @ Unused
-DesertUnderpass_Text_FoundRootFossil:: @ 0x0821CFAD
+DesertUnderpass_Text_FoundRootFossil::
 	.string "{PLAYER}は\n"
 	.string "ねっこのカセキを　みつけた！$"
 
 @ Unused
-DesertUnderpass_Text_FoundClawFossil:: @ 0x0821CFC0
+DesertUnderpass_Text_FoundClawFossil::
 	.string "{PLAYER}は\n"
 	.string "ツメのカセキを　みつけた！$"

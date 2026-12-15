@@ -1,12 +1,10 @@
-@ SkyPillar_4F scripts (JP map g24 m82 @ 0x0821BEE1)
-
 SkyPillar_4F_MapScripts::
 	map_script MAP_SCRIPT_ON_FRAME_TABLE, CaveHole_CheckFallDownHole
 	map_script MAP_SCRIPT_ON_TRANSITION, SkyPillar_4F_OnTransition
 	map_script MAP_SCRIPT_ON_RESUME, SkyPillar_4F_SetHoleWarp
 	.byte 0
 
-SkyPillar_4F_OnTransition: @ 0x0821BEF1
+SkyPillar_4F_OnTransition:
 	call_if_lt VAR_SKY_PILLAR_STATE, 2, SkyPillar_4F_EventScript_CleanFloor
 #ifdef UBFIX
 	setvar VAR_ICE_STEP_COUNT, 1
@@ -15,11 +13,11 @@ SkyPillar_4F_OnTransition: @ 0x0821BEF1
 #endif
 	end
 
-SkyPillar_4F_EventScript_CleanFloor:: @ 0x0821BF02
+SkyPillar_4F_EventScript_CleanFloor::
 	setmaplayoutindex LAYOUT_SKY_PILLAR_4F_CLEAN
 	return
 
-SkyPillar_4F_SetHoleWarp: @ 0x0821BF06
+SkyPillar_4F_SetHoleWarp:
 	setstepcallback STEP_CB_CRACKED_FLOOR
 	setholewarp MAP_SKY_PILLAR_3F
 	end

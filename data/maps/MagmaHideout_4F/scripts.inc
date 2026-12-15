@@ -1,9 +1,7 @@
-@ MagmaHideout_4F scripts (JP map g24 m91 @ 0x0821C880)
-
 MagmaHideout_4F_MapScripts::
 	.byte 0
 
-MagmaHideout_4F_EventScript_Maxie:: @ 0x0821C881
+MagmaHideout_4F_EventScript_Maxie::
 	lockall
 	playbgm MUS_ENCOUNTER_MAGMA, FALSE
 	msgbox MagmaHideout_4F_Text_MaxieAwakenGroudon, MSGBOX_DEFAULT
@@ -68,7 +66,7 @@ MagmaHideout_4F_EventScript_Maxie:: @ 0x0821C881
 	releaseall
 	end
 
-MagmaHideout_4F_Movement_GroudonApproach:: @ 0x0821C993
+MagmaHideout_4F_Movement_GroudonApproach:
 	delay_16
 	delay_16
 	walk_slow_down
@@ -81,12 +79,12 @@ MagmaHideout_4F_Movement_GroudonApproach:: @ 0x0821C993
 	delay_16
 	step_end
 
-MagmaHideout_4F_Movement_GroudonExit:: @ 0x0821C99E
+MagmaHideout_4F_Movement_GroudonExit:
 	slide_up
 	slide_up
 	step_end
 
-MagmaHideout_4F_Movement_MaxieLookAround:: @ 0x0821C9A1
+MagmaHideout_4F_Movement_MaxieLookAround:
 	face_left
 	delay_16
 	face_right
@@ -100,63 +98,63 @@ MagmaHideout_4F_Movement_MaxieLookAround:: @ 0x0821C9A1
 	delay_16
 	step_end
 
-MagmaHideout_4F_EventScript_Grunt11:: @ 0x0821C9AD
+MagmaHideout_4F_EventScript_Grunt11::
 	trainerbattle_single TRAINER_GRUNT_MAGMA_HIDEOUT_11, MagmaHideout_4F_Text_Grunt11Intro, MagmaHideout_4F_Text_Grunt11Defeat
 	msgbox MagmaHideout_4F_Text_Grunt11PostBattle, MSGBOX_AUTOCLOSE
 	end
 
-MagmaHideout_4F_EventScript_Grunt12:: @ 0x0821C9C4
+MagmaHideout_4F_EventScript_Grunt12::
 	trainerbattle_single TRAINER_GRUNT_MAGMA_HIDEOUT_12, MagmaHideout_4F_Text_Grunt12Intro, MagmaHideout_4F_Text_Grunt12Defeat
 	msgbox MagmaHideout_4F_Text_Grunt12PostBattle, MSGBOX_AUTOCLOSE
 	end
 
-MagmaHideout_4F_EventScript_Grunt13:: @ 0x0821C9DB
+MagmaHideout_4F_EventScript_Grunt13::
 	trainerbattle_single TRAINER_GRUNT_MAGMA_HIDEOUT_13, MagmaHideout_4F_Text_Grunt13Intro, MagmaHideout_4F_Text_Grunt13Defeat
 	msgbox MagmaHideout_4F_Text_Grunt13PostBattle, MSGBOX_AUTOCLOSE
 	end
 
-MagmaHideout_4F_EventScript_Tabitha:: @ 0x0821C9F2
+MagmaHideout_4F_EventScript_Tabitha::
 	trainerbattle_single TRAINER_TABITHA_MAGMA_HIDEOUT, MagmaHideout_4F_Text_TabithaIntro, MagmaHideout_4F_Text_TabithaDefeat
 	msgbox MagmaHideout_4F_Text_TabithaPostBattle, MSGBOX_AUTOCLOSE
 	end
 
-MagmaHideout_4F_Text_Grunt11Intro:: @ 0x0821CA09
+MagmaHideout_4F_Text_Grunt11Intro:
 	.string "オレも　グラードンを　みたいのに\n"
 	.string "まだ　シッポすら　みせて　もらえなくて\p"
 	.string "イライラ　してるんだ⋯⋯\p"
 	.string "あっ！\n"
 	.string "グラードンのこと　いっちゃった！$"
 
-MagmaHideout_4F_Text_Grunt11Defeat:: @ 0x0821CA50
+MagmaHideout_4F_Text_Grunt11Defeat:
 	.string "やっぱり　れいせいな　きもちを\n"
 	.string "うしなって　いたら　かてないな⋯⋯$"
 
-MagmaHideout_4F_Text_Grunt11PostBattle:: @ 0x0821CA72
+MagmaHideout_4F_Text_Grunt11PostBattle:
 	.string "そういえば　グラードンには\n"
 	.string "シッポなんて　あるんだろうか⋯⋯？$"
 
-MagmaHideout_4F_Text_Grunt12Intro:: @ 0x0821CA92
+MagmaHideout_4F_Text_Grunt12Intro:
 	.string "ふはは　もうすぐ！　もうすぐだ！\n"
 	.string "オレたちの　もくてきが　じつげん　する！$"
 
-MagmaHideout_4F_Text_Grunt12Defeat:: @ 0x0821CAB8
+MagmaHideout_4F_Text_Grunt12Defeat:
 	.string "ぐうう　ここまで　きていながら！$"
 
-MagmaHideout_4F_Text_Grunt12PostBattle:: @ 0x0821CAC9
+MagmaHideout_4F_Text_Grunt12PostBattle:
 	.string "マツブサさまー！\n"
 	.string "しんにゅうしゃが　そっちにー！$"
 
-MagmaHideout_4F_Text_Grunt13Intro:: @ 0x0821CAE2
+MagmaHideout_4F_Text_Grunt13Intro:
 	.string "まだまだー！\n"
 	.string "かんたんには　おくへ　いかせない！$"
 
-MagmaHideout_4F_Text_Grunt13Defeat:: @ 0x0821CAFB
+MagmaHideout_4F_Text_Grunt13Defeat:
 	.string "オレって　たおすの　かんたん　だった？$"
 
-MagmaHideout_4F_Text_Grunt13PostBattle:: @ 0x0821CB0F
+MagmaHideout_4F_Text_Grunt13PostBattle:
 	.string "も　もう　ひとしょうぶ⋯⋯　がくっ$"
 
-MagmaHideout_4F_Text_TabithaIntro:: @ 0x0821CB21
+MagmaHideout_4F_Text_TabithaIntro:
 	.string "ウヒョ！\n"
 	.string "ここまで　きたんだから　おしえて　やろう\p"
 	.string "そうさ　このさきには\n"
@@ -166,15 +164,15 @@ MagmaHideout_4F_Text_TabithaIntro:: @ 0x0821CB21
 	.string "もうすぐ　ねむりから　めをさますぞ！\n"
 	.string "ウヒョ！　ウヒョヒョ！$"
 
-MagmaHideout_4F_Text_TabithaDefeat:: @ 0x0821CB96
+MagmaHideout_4F_Text_TabithaDefeat:
 	.string "やられちまったい⋯⋯　ウヒョ$"
 
-MagmaHideout_4F_Text_TabithaPostBattle:: @ 0x0821CBA5
+MagmaHideout_4F_Text_TabithaPostBattle:
 	.string "⋯⋯と　こんな　ぐあいに　おまえと\n"
 	.string "あそんで　やっている　あいだに\l"
 	.string "マツブサさまが　グラードンを⋯⋯　ウヒョ$"
 
-MagmaHideout_4F_Text_MaxieAwakenGroudon:: @ 0x0821CBDC
+MagmaHideout_4F_Text_MaxieAwakenGroudon:
 	.string "マツブサ“マグマに　ねむる　グラードンよ\n"
 	.string "なにをしても　めざめなかった　おまえが\l"
 	.string "もとめて　いたのは　あいいろのたま⋯⋯\p"
@@ -184,25 +182,25 @@ MagmaHideout_4F_Text_MaxieAwakenGroudon:: @ 0x0821CBDC
 	.string "そして　ほんとうの　ちからを\n"
 	.string "わたしに　みせて　おくれ！$"
 
-MagmaHideout_4F_Text_MaxieGroudonWhatsWrong:: @ 0x0821CC62
+MagmaHideout_4F_Text_MaxieGroudonWhatsWrong:
 	.string "マツブサ“⋯⋯グラードン！\n"
 	.string "いったい　どうしたと　いうんだ！？\p"
 	.string "あいいろのたまでは　だめだと　いうのか？\p"
 	.string "グラードンよ！\n"
 	.string "どこへ　きえて　しまったんだ⋯⋯$"
 
-MagmaHideout_4F_Text_MaxieOhItWasYou:: @ 0x0821CCB0
+MagmaHideout_4F_Text_MaxieOhItWasYou:
 	.string "マツブサ“おまえか！\p"
 	.string "あっちでも　こっちでも　ちょこちょこと\n"
 	.string "うろつき　まわって　いたようだが\p"
 	.string "なるほど　おまえが　なにか\n"
 	.string "こざいくを　していたんだな⋯⋯！$"
 
-MagmaHideout_4F_Text_MaxieDefeat:: @ 0x0821CCFF
+MagmaHideout_4F_Text_MaxieDefeat:
 	.string "おまえは　なぜ　そんなに\n"
 	.string "ポケモンを　うまく　あつかえるのだ⋯⋯$"
 
-MagmaHideout_4F_Text_MaxieImGoingAfterGroudon:: @ 0x0821CD20
+MagmaHideout_4F_Text_MaxieImGoingAfterGroudon:
 	.string "マツブサ“グラードンが　にげだしたの　には\n"
 	.string "なにか　わけがある⋯⋯\l"
 	.string "そう　いいたいの　だろう？\p"

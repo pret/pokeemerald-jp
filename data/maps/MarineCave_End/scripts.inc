@@ -1,30 +1,28 @@
-@ MarineCave_End scripts (JP map g24 m103 @ 0x0821D004)
-
 MarineCave_End_MapScripts::
 	map_script MAP_SCRIPT_ON_RESUME, MarineCave_End_OnResume
 	map_script MAP_SCRIPT_ON_TRANSITION, MarineCave_End_OnTransition
 	.byte 0
 
-MarineCave_End_OnResume:: @ 0x0821D00F
+MarineCave_End_OnResume:
 	call_if_set FLAG_SYS_CTRL_OBJ_DELETE, MarineCave_End_EventScript_TryRemoveKyogre
 	end
 
-MarineCave_End_EventScript_TryRemoveKyogre:: @ 0x0821D019
+MarineCave_End_EventScript_TryRemoveKyogre::
 	specialvar VAR_RESULT, GetBattleOutcome
 	goto_if_ne VAR_RESULT, B_OUTCOME_CAUGHT, Common_EventScript_NopReturn
 	removeobject LOCALID_MARINE_CAVE_KYOGRE
 	return
 
-MarineCave_End_OnTransition:: @ 0x0821D02D
+MarineCave_End_OnTransition:
 	call_if_unset FLAG_DEFEATED_KYOGRE, MarineCave_End_EventScript_ShowKyogre
 	end
 
-MarineCave_End_EventScript_ShowKyogre:: @ 0x0821D037
+MarineCave_End_EventScript_ShowKyogre::
 	clearflag FLAG_HIDE_MARINE_CAVE_KYOGRE
 	setvar VAR_TEMP_1, 1
 	return
 
-MarineCave_End_EventScript_Kyogre:: @ 0x0821D040
+MarineCave_End_EventScript_Kyogre::
 	lockall
 	applywaitmovement LOCALID_PLAYER, Common_Movement_FaceUp
 	applywaitmovement LOCALID_MARINE_CAVE_KYOGRE, MarineCave_End_Movement_KyogreApproach
@@ -47,18 +45,18 @@ MarineCave_End_EventScript_Kyogre:: @ 0x0821D040
 	releaseall
 	end
 
-MarineCave_End_EventScript_DefeatedKyogre:: @ 0x0821D0A9
+MarineCave_End_EventScript_DefeatedKyogre::
 	setvar VAR_SHOULD_END_ABNORMAL_WEATHER, 1
 	setflag FLAG_DEFEATED_KYOGRE
 	goto Common_EventScript_RemoveStaticPokemon
 	end
 
-MarineCave_End_EventScript_RanFromKyogre:: @ 0x0821D0B7
+MarineCave_End_EventScript_RanFromKyogre::
 	setvar VAR_0x8004, SPECIES_KYOGRE
 	goto Common_EventScript_LegendaryFlewAway
 	end
 
-MarineCave_End_Movement_KyogreApproach:: @ 0x0821D0C2
+MarineCave_End_Movement_KyogreApproach:
 	init_affine_anim
 	walk_down_start_affine
 	delay_16
