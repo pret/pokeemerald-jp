@@ -57,6 +57,9 @@ static const u8 *const sGiddyAdjectives[] = {
     GiddyText_SoMagical
 };
 
+// Non-random lines Giddy can say. Not all are strictly
+// questions, but most are, and the player will receive
+// a Yes/No prompt afterwards regardless.
 static const u8 *const sGiddyQuestions[GIDDY_MAX_QUESTIONS] = {
     GiddyText_ISoWantToGoOnAVacation,
     GiddyText_IBoughtCrayonsWith120Colors,
@@ -166,6 +169,10 @@ void SaveBardSongLyrics(void)
     bard->hasChangedSong = TRUE;
 }
 
+// Copies lyrics into gStringVar4.
+// gSpecialVar_0x8004 is used in these functions to indicate which song should be played.
+// If it's set to 0 the Bard's current song should be played, otherwise the new user-provided song should be played.
+// Its set in the scripts right before 'PlayBardSong' is called.
 static void PrepareSongText(void)
 {
     struct MauvilleManBard *bard = &gSaveBlock1Ptr->oldMan.bard;
@@ -384,6 +391,7 @@ void ResetMauvilleOldManFlag(void)
     SetMauvilleOldManObjEventGfx();
 }
 
+// States and task data for Task_BardSong.
 enum {
     BARD_STATE_INIT,
     BARD_STATE_WAIT_BGM,
@@ -399,6 +407,8 @@ enum {
 #define tCharIndex          data[3]
 #define tLyricsIndex        data[4]
 #define tUseNewSongLyrics   data[5]
+// Takes a 16-bit easy chat word value and returns a value 0-4 (i.e. a value less than NUM_BARD_PITCH_TABLES_PER_SIZE).
+// The relationship between the easy chat word and the chosen pitch table is essentially arbitrary.
 #define WORD_TO_PITCH_TABLE_INDEX(a) (MOD(a, (NUM_BARD_PITCH_TABLES_PER_SIZE - 1)) + (((a) >> 3) & 1))
 
 static void StartBardSong(bool8 useNewSongLyrics)
@@ -1105,6 +1115,7 @@ static void Task_StoryListMenu(u8 taskId)
     }
 }
 
+// Sets gSpecialVar_Result to TRUE if player selected a story
 void StorytellerStoryListMenu(void)
 {
     CreateTask(Task_StoryListMenu, 80);
@@ -1121,6 +1132,7 @@ u8 StorytellerGetFreeStorySlot(void)
     return GetFreeStorySlot();
 }
 
+// Returns TRUE if stat has increased
 bool8 StorytellerUpdateStat(void)
 {
     u8 stat;

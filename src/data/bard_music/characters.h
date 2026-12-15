@@ -1,244 +1,255 @@
-// Japanese character codes select a sound and a playback volume.
-static const s16 sBardSoundsByChar[] =
+#ifndef GUARD_DATA_BARD_MUSIC_CHARACTERS_H
+#define GUARD_DATA_BARD_MUSIC_CHARACTERS_H
+
+#define NUM_BARD_CHARACTERS 0xF0
+
+// agbcc reads the two halfwords separately in GetWordPhonemes.
+static const union
 {
-    BARD_STOP, 0x0100,  // 0x00 SPACE
-    SE_A, 0x0100,       // 0x01 あ
-    SE_I, 0x0100,       // 0x02 い
-    SE_U, 0x0100,       // 0x03 う
-    SE_E, 0x0100,       // 0x04 え
-    SE_O, 0x0100,       // 0x05 お
-    SE_A, 0x0100,       // 0x06 か
-    SE_I, 0x0100,       // 0x07 き
-    SE_U, 0x0100,       // 0x08 く
-    SE_E, 0x0100,       // 0x09 け
-    SE_O, 0x0100,       // 0x0A こ
-    SE_A, 0x0100,       // 0x0B さ
-    SE_I, 0x0100,       // 0x0C し
-    SE_U, 0x0100,       // 0x0D す
-    SE_E, 0x0100,       // 0x0E せ
-    SE_O, 0x0100,       // 0x0F そ
-    SE_A, 0x0100,       // 0x10 た
-    SE_I, 0x0100,       // 0x11 ち
-    SE_U, 0x0100,       // 0x12 つ
-    SE_E, 0x0100,       // 0x13 て
-    SE_O, 0x0100,       // 0x14 と
-    SE_A, 0x0100,       // 0x15 な
-    SE_I, 0x0100,       // 0x16 に
-    SE_U, 0x0100,       // 0x17 ぬ
-    SE_E, 0x0100,       // 0x18 ね
-    SE_O, 0x0100,       // 0x19 の
-    SE_A, 0x0100,       // 0x1A は
-    SE_I, 0x0100,       // 0x1B ひ
-    SE_U, 0x0100,       // 0x1C ふ
-    SE_E, 0x0100,       // 0x1D へ
-    SE_O, 0x0100,       // 0x1E ほ
-    SE_A, 0x0100,       // 0x1F ま
-    SE_I, 0x0100,       // 0x20 み
-    SE_U, 0x0100,       // 0x21 む
-    SE_E, 0x0100,       // 0x22 め
-    SE_O, 0x0100,       // 0x23 も
-    SE_A, 0x0100,       // 0x24 や
-    SE_U, 0x0100,       // 0x25 ゆ
-    SE_O, 0x0100,       // 0x26 よ
-    SE_A, 0x0100,       // 0x27 ら
-    SE_I, 0x0100,       // 0x28 り
-    SE_U, 0x0100,       // 0x29 る
-    SE_E, 0x0100,       // 0x2A れ
-    SE_O, 0x0100,       // 0x2B ろ
-    SE_A, 0x0100,       // 0x2C わ
-    SE_O, 0x0100,       // 0x2D を
-    SE_N, 0x0100,       // 0x2E ん
-    SE_A, 0x00C0,       // 0x2F ぁ
-    SE_I, 0x00C0,       // 0x30 ぃ
-    SE_U, 0x00C0,       // 0x31 ぅ
-    SE_E, 0x00C0,       // 0x32 ぇ
-    SE_O, 0x00C0,       // 0x33 ぉ
-    SE_A, 0x00C0,       // 0x34 ゃ
-    SE_U, 0x00C0,       // 0x35 ゅ
-    SE_O, 0x00C0,       // 0x36 ょ
-    SE_A, 0x0100,       // 0x37 が
-    SE_I, 0x0100,       // 0x38 ぎ
-    SE_U, 0x0100,       // 0x39 ぐ
-    SE_E, 0x0100,       // 0x3A げ
-    SE_O, 0x0100,       // 0x3B ご
-    SE_A, 0x0100,       // 0x3C ざ
-    SE_I, 0x0100,       // 0x3D じ
-    SE_U, 0x0100,       // 0x3E ず
-    SE_E, 0x0100,       // 0x3F ぜ
-    SE_O, 0x0100,       // 0x40 ぞ
-    SE_A, 0x0100,       // 0x41 だ
-    SE_I, 0x0100,       // 0x42 ぢ
-    SE_U, 0x0100,       // 0x43 づ
-    SE_E, 0x0100,       // 0x44 で
-    SE_O, 0x0100,       // 0x45 ど
-    SE_A, 0x0100,       // 0x46 ば
-    SE_I, 0x0100,       // 0x47 び
-    SE_U, 0x0100,       // 0x48 ぶ
-    SE_E, 0x0100,       // 0x49 べ
-    SE_O, 0x0100,       // 0x4A ぼ
-    SE_A, 0x0100,       // 0x4B ぱ
-    SE_I, 0x0100,       // 0x4C ぴ
-    SE_U, 0x0100,       // 0x4D ぷ
-    SE_E, 0x0100,       // 0x4E ぺ
-    SE_O, 0x0100,       // 0x4F ぽ
-    BARD_STOP, 0x0100,  // 0x50 っ
-    SE_A, 0x0100,       // 0x51 ア
-    SE_I, 0x0100,       // 0x52 イ
-    SE_U, 0x0100,       // 0x53 ウ
-    SE_E, 0x0100,       // 0x54 エ
-    SE_O, 0x0100,       // 0x55 オ
-    SE_A, 0x0100,       // 0x56 カ
-    SE_I, 0x0100,       // 0x57 キ
-    SE_U, 0x0100,       // 0x58 ク
-    SE_E, 0x0100,       // 0x59 ケ
-    SE_O, 0x0100,       // 0x5A コ
-    SE_A, 0x0100,       // 0x5B サ
-    SE_I, 0x0100,       // 0x5C シ
-    SE_U, 0x0100,       // 0x5D ス
-    SE_E, 0x0100,       // 0x5E セ
-    SE_O, 0x0100,       // 0x5F ソ
-    SE_A, 0x0100,       // 0x60 タ
-    SE_I, 0x0100,       // 0x61 チ
-    SE_U, 0x0100,       // 0x62 ツ
-    SE_E, 0x0100,       // 0x63 テ
-    SE_O, 0x0100,       // 0x64 ト
-    SE_A, 0x0100,       // 0x65 ナ
-    SE_I, 0x0100,       // 0x66 ニ
-    SE_U, 0x0100,       // 0x67 ヌ
-    SE_E, 0x0100,       // 0x68 ネ
-    SE_O, 0x0100,       // 0x69 ノ
-    SE_A, 0x0100,       // 0x6A ハ
-    SE_I, 0x0100,       // 0x6B ヒ
-    SE_U, 0x0100,       // 0x6C フ
-    SE_E, 0x0100,       // 0x6D ヘ
-    SE_O, 0x0100,       // 0x6E ホ
-    SE_A, 0x0100,       // 0x6F マ
-    SE_I, 0x0100,       // 0x70 ミ
-    SE_U, 0x0100,       // 0x71 ム
-    SE_E, 0x0100,       // 0x72 メ
-    SE_O, 0x0100,       // 0x73 モ
-    SE_A, 0x0100,       // 0x74 ヤ
-    SE_U, 0x0100,       // 0x75 ユ
-    SE_O, 0x0100,       // 0x76 ヨ
-    SE_A, 0x0100,       // 0x77 ラ
-    SE_I, 0x0100,       // 0x78 リ
-    SE_U, 0x0100,       // 0x79 ル
-    SE_E, 0x0100,       // 0x7A レ
-    SE_O, 0x0100,       // 0x7B ロ
-    SE_A, 0x0100,       // 0x7C ワ
-    SE_O, 0x0100,       // 0x7D ヲ
-    SE_N, 0x0100,       // 0x7E ン
-    SE_A, 0x00C0,       // 0x7F ァ
-    SE_I, 0x00C0,       // 0x80 ィ
-    SE_U, 0x00C0,       // 0x81 ゥ
-    SE_E, 0x00C0,       // 0x82 ェ
-    SE_O, 0x00C0,       // 0x83 ォ
-    SE_A, 0x00C0,       // 0x84 ャ
-    SE_U, 0x00C0,       // 0x85 ュ
-    SE_O, 0x00C0,       // 0x86 ョ
-    SE_A, 0x0100,       // 0x87 ガ
-    SE_I, 0x0100,       // 0x88 ギ
-    SE_U, 0x0100,       // 0x89 グ
-    SE_E, 0x0100,       // 0x8A ゲ
-    SE_O, 0x0100,       // 0x8B ゴ
-    SE_A, 0x0100,       // 0x8C ザ
-    SE_I, 0x0100,       // 0x8D ジ
-    SE_U, 0x0100,       // 0x8E ズ
-    SE_E, 0x0100,       // 0x8F ゼ
-    SE_O, 0x0100,       // 0x90 ゾ
-    SE_A, 0x0100,       // 0x91 ダ
-    SE_I, 0x0100,       // 0x92 ヂ
-    SE_U, 0x0100,       // 0x93 ヅ
-    SE_E, 0x0100,       // 0x94 デ
-    SE_O, 0x0100,       // 0x95 ド
-    SE_A, 0x0100,       // 0x96 バ
-    SE_I, 0x0100,       // 0x97 ビ
-    SE_U, 0x0100,       // 0x98 ブ
-    SE_E, 0x0100,       // 0x99 ベ
-    SE_O, 0x0100,       // 0x9A ボ
-    SE_A, 0x0100,       // 0x9B パ
-    SE_I, 0x0100,       // 0x9C ピ
-    SE_U, 0x0100,       // 0x9D プ
-    SE_E, 0x0100,       // 0x9E ペ
-    SE_O, 0x0100,       // 0x9F ポ
-    BARD_STOP, 0x0100,  // 0xA0 ッ
-    SE_E, 0x0100,       // 0xA1 0
-    SE_I, 0x0100,       // 0xA2 1
-    SE_I, 0x0100,       // 0xA3 2
-    SE_A, 0x0100,       // 0xA4 3
-    SE_I, 0x0100,       // 0xA5 4
-    SE_O, 0x0100,       // 0xA6 5
-    SE_O, 0x0100,       // 0xA7 6
-    SE_A, 0x0100,       // 0xA8 7
-    SE_A, 0x0100,       // 0xA9 8
-    SE_U, 0x0100,       // 0xAA 9
-    BARD_STOP, 0x0100,  // 0xAB ！
-    BARD_STOP, 0x0100,  // 0xAC ？
-    BARD_STOP, 0x0100,  // 0xAD 。
-    BARD_HOLD, 0x0100,  // 0xAE ー
-    BARD_STOP, 0x0100,  // 0xAF ·
-    BARD_REST, 0x0100,  // 0xB0 ⋯
-    BARD_STOP, 0x0100,  // 0xB1 “
-    BARD_STOP, 0x0100,  // 0xB2 ”
-    BARD_STOP, 0x0100,  // 0xB3 ‘
-    BARD_STOP, 0x0100,  // 0xB4 ’
-    BARD_STOP, 0x0100,  // 0xB5 ♂
-    BARD_STOP, 0x0100,  // 0xB6 ♀
-    SE_A, 0x0100,       // 0xB7 ¥
-    BARD_STOP, 0x0100,  // 0xB8 ,
-    BARD_STOP, 0x0100,  // 0xB9 ×
-    BARD_STOP, 0x0100,  // 0xBA /
-    SE_E, 0x0100,       // 0xBB A
-    SE_I, 0x0100,       // 0xBC B
-    SE_I, 0x0100,       // 0xBD C
-    SE_I, 0x0100,       // 0xBE D
-    SE_I, 0x0100,       // 0xBF E
-    SE_E, 0x0100,       // 0xC0 F
-    SE_I, 0x0100,       // 0xC1 G
-    SE_E, 0x0100,       // 0xC2 H
-    SE_A, 0x0100,       // 0xC3 I
-    SE_E, 0x0100,       // 0xC4 J
-    SE_E, 0x0100,       // 0xC5 K
-    SE_E, 0x0100,       // 0xC6 L
-    SE_E, 0x0100,       // 0xC7 M
-    SE_E, 0x0100,       // 0xC8 N
-    SE_O, 0x0100,       // 0xC9 O
-    SE_I, 0x0100,       // 0xCA P
-    SE_U, 0x0100,       // 0xCB Q
-    SE_A, 0x0100,       // 0xCC R
-    SE_E, 0x0100,       // 0xCD S
-    SE_I, 0x0100,       // 0xCE T
-    SE_U, 0x0100,       // 0xCF U
-    SE_U, 0x0100,       // 0xD0 V
-    SE_A, 0x0100,       // 0xD1 W
-    SE_E, 0x0100,       // 0xD2 X
-    SE_A, 0x0100,       // 0xD3 Y
-    SE_E, 0x0100,       // 0xD4 Z
-    SE_E, 0x0100,       // 0xD5 a
-    SE_I, 0x0100,       // 0xD6 b
-    SE_I, 0x0100,       // 0xD7 c
-    SE_I, 0x0100,       // 0xD8 d
-    SE_I, 0x0100,       // 0xD9 e
-    SE_E, 0x0100,       // 0xDA f
-    SE_I, 0x0100,       // 0xDB g
-    SE_E, 0x0100,       // 0xDC h
-    SE_A, 0x0100,       // 0xDD i
-    SE_E, 0x0100,       // 0xDE j
-    SE_E, 0x0100,       // 0xDF k
-    SE_E, 0x0100,       // 0xE0 l
-    SE_E, 0x0100,       // 0xE1 m
-    SE_E, 0x0100,       // 0xE2 n
-    SE_O, 0x0100,       // 0xE3 o
-    SE_I, 0x0100,       // 0xE4 p
-    SE_U, 0x0100,       // 0xE5 q
-    SE_A, 0x0100,       // 0xE6 r
-    SE_E, 0x0100,       // 0xE7 s
-    SE_I, 0x0100,       // 0xE8 t
-    SE_U, 0x0100,       // 0xE9 u
-    SE_U, 0x0100,       // 0xEA v
-    SE_A, 0x0100,       // 0xEB w
-    SE_E, 0x0100,       // 0xEC x
-    SE_A, 0x0100,       // 0xED y
-    SE_E, 0x0100,       // 0xEE z
-    BARD_STOP, 0x0100,  // 0xEF ▶
+    struct BardSoundTemplate sounds[NUM_BARD_CHARACTERS];
+    s16 values[NUM_BARD_CHARACTERS * 2];
+} sBardSoundsByChar = {
+    .sounds = {
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0x00 SPACE
+        { .songId = SE_A, .volume = 0x0100 },        // 0x01 あ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x02 い
+        { .songId = SE_U, .volume = 0x0100 },        // 0x03 う
+        { .songId = SE_E, .volume = 0x0100 },        // 0x04 え
+        { .songId = SE_O, .volume = 0x0100 },        // 0x05 お
+        { .songId = SE_A, .volume = 0x0100 },        // 0x06 か
+        { .songId = SE_I, .volume = 0x0100 },        // 0x07 き
+        { .songId = SE_U, .volume = 0x0100 },        // 0x08 く
+        { .songId = SE_E, .volume = 0x0100 },        // 0x09 け
+        { .songId = SE_O, .volume = 0x0100 },        // 0x0A こ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x0B さ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x0C し
+        { .songId = SE_U, .volume = 0x0100 },        // 0x0D す
+        { .songId = SE_E, .volume = 0x0100 },        // 0x0E せ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x0F そ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x10 た
+        { .songId = SE_I, .volume = 0x0100 },        // 0x11 ち
+        { .songId = SE_U, .volume = 0x0100 },        // 0x12 つ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x13 て
+        { .songId = SE_O, .volume = 0x0100 },        // 0x14 と
+        { .songId = SE_A, .volume = 0x0100 },        // 0x15 な
+        { .songId = SE_I, .volume = 0x0100 },        // 0x16 に
+        { .songId = SE_U, .volume = 0x0100 },        // 0x17 ぬ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x18 ね
+        { .songId = SE_O, .volume = 0x0100 },        // 0x19 の
+        { .songId = SE_A, .volume = 0x0100 },        // 0x1A は
+        { .songId = SE_I, .volume = 0x0100 },        // 0x1B ひ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x1C ふ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x1D へ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x1E ほ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x1F ま
+        { .songId = SE_I, .volume = 0x0100 },        // 0x20 み
+        { .songId = SE_U, .volume = 0x0100 },        // 0x21 む
+        { .songId = SE_E, .volume = 0x0100 },        // 0x22 め
+        { .songId = SE_O, .volume = 0x0100 },        // 0x23 も
+        { .songId = SE_A, .volume = 0x0100 },        // 0x24 や
+        { .songId = SE_U, .volume = 0x0100 },        // 0x25 ゆ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x26 よ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x27 ら
+        { .songId = SE_I, .volume = 0x0100 },        // 0x28 り
+        { .songId = SE_U, .volume = 0x0100 },        // 0x29 る
+        { .songId = SE_E, .volume = 0x0100 },        // 0x2A れ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x2B ろ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x2C わ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x2D を
+        { .songId = SE_N, .volume = 0x0100 },        // 0x2E ん
+        { .songId = SE_A, .volume = 0x00C0 },        // 0x2F ぁ
+        { .songId = SE_I, .volume = 0x00C0 },        // 0x30 ぃ
+        { .songId = SE_U, .volume = 0x00C0 },        // 0x31 ぅ
+        { .songId = SE_E, .volume = 0x00C0 },        // 0x32 ぇ
+        { .songId = SE_O, .volume = 0x00C0 },        // 0x33 ぉ
+        { .songId = SE_A, .volume = 0x00C0 },        // 0x34 ゃ
+        { .songId = SE_U, .volume = 0x00C0 },        // 0x35 ゅ
+        { .songId = SE_O, .volume = 0x00C0 },        // 0x36 ょ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x37 が
+        { .songId = SE_I, .volume = 0x0100 },        // 0x38 ぎ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x39 ぐ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x3A げ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x3B ご
+        { .songId = SE_A, .volume = 0x0100 },        // 0x3C ざ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x3D じ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x3E ず
+        { .songId = SE_E, .volume = 0x0100 },        // 0x3F ぜ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x40 ぞ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x41 だ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x42 ぢ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x43 づ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x44 で
+        { .songId = SE_O, .volume = 0x0100 },        // 0x45 ど
+        { .songId = SE_A, .volume = 0x0100 },        // 0x46 ば
+        { .songId = SE_I, .volume = 0x0100 },        // 0x47 び
+        { .songId = SE_U, .volume = 0x0100 },        // 0x48 ぶ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x49 べ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x4A ぼ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x4B ぱ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x4C ぴ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x4D ぷ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x4E ぺ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x4F ぽ
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0x50 っ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x51 ア
+        { .songId = SE_I, .volume = 0x0100 },        // 0x52 イ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x53 ウ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x54 エ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x55 オ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x56 カ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x57 キ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x58 ク
+        { .songId = SE_E, .volume = 0x0100 },        // 0x59 ケ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x5A コ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x5B サ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x5C シ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x5D ス
+        { .songId = SE_E, .volume = 0x0100 },        // 0x5E セ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x5F ソ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x60 タ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x61 チ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x62 ツ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x63 テ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x64 ト
+        { .songId = SE_A, .volume = 0x0100 },        // 0x65 ナ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x66 ニ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x67 ヌ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x68 ネ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x69 ノ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x6A ハ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x6B ヒ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x6C フ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x6D ヘ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x6E ホ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x6F マ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x70 ミ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x71 ム
+        { .songId = SE_E, .volume = 0x0100 },        // 0x72 メ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x73 モ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x74 ヤ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x75 ユ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x76 ヨ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x77 ラ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x78 リ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x79 ル
+        { .songId = SE_E, .volume = 0x0100 },        // 0x7A レ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x7B ロ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x7C ワ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x7D ヲ
+        { .songId = SE_N, .volume = 0x0100 },        // 0x7E ン
+        { .songId = SE_A, .volume = 0x00C0 },        // 0x7F ァ
+        { .songId = SE_I, .volume = 0x00C0 },        // 0x80 ィ
+        { .songId = SE_U, .volume = 0x00C0 },        // 0x81 ゥ
+        { .songId = SE_E, .volume = 0x00C0 },        // 0x82 ェ
+        { .songId = SE_O, .volume = 0x00C0 },        // 0x83 ォ
+        { .songId = SE_A, .volume = 0x00C0 },        // 0x84 ャ
+        { .songId = SE_U, .volume = 0x00C0 },        // 0x85 ュ
+        { .songId = SE_O, .volume = 0x00C0 },        // 0x86 ョ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x87 ガ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x88 ギ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x89 グ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x8A ゲ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x8B ゴ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x8C ザ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x8D ジ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x8E ズ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x8F ゼ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x90 ゾ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x91 ダ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x92 ヂ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x93 ヅ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x94 デ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x95 ド
+        { .songId = SE_A, .volume = 0x0100 },        // 0x96 バ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x97 ビ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x98 ブ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x99 ベ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x9A ボ
+        { .songId = SE_A, .volume = 0x0100 },        // 0x9B パ
+        { .songId = SE_I, .volume = 0x0100 },        // 0x9C ピ
+        { .songId = SE_U, .volume = 0x0100 },        // 0x9D プ
+        { .songId = SE_E, .volume = 0x0100 },        // 0x9E ペ
+        { .songId = SE_O, .volume = 0x0100 },        // 0x9F ポ
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xA0 ッ
+        { .songId = SE_E, .volume = 0x0100 },        // 0xA1 0
+        { .songId = SE_I, .volume = 0x0100 },        // 0xA2 1
+        { .songId = SE_I, .volume = 0x0100 },        // 0xA3 2
+        { .songId = SE_A, .volume = 0x0100 },        // 0xA4 3
+        { .songId = SE_I, .volume = 0x0100 },        // 0xA5 4
+        { .songId = SE_O, .volume = 0x0100 },        // 0xA6 5
+        { .songId = SE_O, .volume = 0x0100 },        // 0xA7 6
+        { .songId = SE_A, .volume = 0x0100 },        // 0xA8 7
+        { .songId = SE_A, .volume = 0x0100 },        // 0xA9 8
+        { .songId = SE_U, .volume = 0x0100 },        // 0xAA 9
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xAB ！
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xAC ？
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xAD 。
+        { .songId = BARD_HOLD, .volume = 0x0100 },   // 0xAE ー
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xAF ·
+        { .songId = BARD_REST, .volume = 0x0100 },   // 0xB0 ⋯
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xB1 “
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xB2 ”
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xB3 ‘
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xB4 ’
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xB5 ♂
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xB6 ♀
+        { .songId = SE_A, .volume = 0x0100 },        // 0xB7 ¥
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xB8 ,
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xB9 ×
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xBA /
+        { .songId = SE_E, .volume = 0x0100 },        // 0xBB A
+        { .songId = SE_I, .volume = 0x0100 },        // 0xBC B
+        { .songId = SE_I, .volume = 0x0100 },        // 0xBD C
+        { .songId = SE_I, .volume = 0x0100 },        // 0xBE D
+        { .songId = SE_I, .volume = 0x0100 },        // 0xBF E
+        { .songId = SE_E, .volume = 0x0100 },        // 0xC0 F
+        { .songId = SE_I, .volume = 0x0100 },        // 0xC1 G
+        { .songId = SE_E, .volume = 0x0100 },        // 0xC2 H
+        { .songId = SE_A, .volume = 0x0100 },        // 0xC3 I
+        { .songId = SE_E, .volume = 0x0100 },        // 0xC4 J
+        { .songId = SE_E, .volume = 0x0100 },        // 0xC5 K
+        { .songId = SE_E, .volume = 0x0100 },        // 0xC6 L
+        { .songId = SE_E, .volume = 0x0100 },        // 0xC7 M
+        { .songId = SE_E, .volume = 0x0100 },        // 0xC8 N
+        { .songId = SE_O, .volume = 0x0100 },        // 0xC9 O
+        { .songId = SE_I, .volume = 0x0100 },        // 0xCA P
+        { .songId = SE_U, .volume = 0x0100 },        // 0xCB Q
+        { .songId = SE_A, .volume = 0x0100 },        // 0xCC R
+        { .songId = SE_E, .volume = 0x0100 },        // 0xCD S
+        { .songId = SE_I, .volume = 0x0100 },        // 0xCE T
+        { .songId = SE_U, .volume = 0x0100 },        // 0xCF U
+        { .songId = SE_U, .volume = 0x0100 },        // 0xD0 V
+        { .songId = SE_A, .volume = 0x0100 },        // 0xD1 W
+        { .songId = SE_E, .volume = 0x0100 },        // 0xD2 X
+        { .songId = SE_A, .volume = 0x0100 },        // 0xD3 Y
+        { .songId = SE_E, .volume = 0x0100 },        // 0xD4 Z
+        { .songId = SE_E, .volume = 0x0100 },        // 0xD5 a
+        { .songId = SE_I, .volume = 0x0100 },        // 0xD6 b
+        { .songId = SE_I, .volume = 0x0100 },        // 0xD7 c
+        { .songId = SE_I, .volume = 0x0100 },        // 0xD8 d
+        { .songId = SE_I, .volume = 0x0100 },        // 0xD9 e
+        { .songId = SE_E, .volume = 0x0100 },        // 0xDA f
+        { .songId = SE_I, .volume = 0x0100 },        // 0xDB g
+        { .songId = SE_E, .volume = 0x0100 },        // 0xDC h
+        { .songId = SE_A, .volume = 0x0100 },        // 0xDD i
+        { .songId = SE_E, .volume = 0x0100 },        // 0xDE j
+        { .songId = SE_E, .volume = 0x0100 },        // 0xDF k
+        { .songId = SE_E, .volume = 0x0100 },        // 0xE0 l
+        { .songId = SE_E, .volume = 0x0100 },        // 0xE1 m
+        { .songId = SE_E, .volume = 0x0100 },        // 0xE2 n
+        { .songId = SE_O, .volume = 0x0100 },        // 0xE3 o
+        { .songId = SE_I, .volume = 0x0100 },        // 0xE4 p
+        { .songId = SE_U, .volume = 0x0100 },        // 0xE5 q
+        { .songId = SE_A, .volume = 0x0100 },        // 0xE6 r
+        { .songId = SE_E, .volume = 0x0100 },        // 0xE7 s
+        { .songId = SE_I, .volume = 0x0100 },        // 0xE8 t
+        { .songId = SE_U, .volume = 0x0100 },        // 0xE9 u
+        { .songId = SE_U, .volume = 0x0100 },        // 0xEA v
+        { .songId = SE_A, .volume = 0x0100 },        // 0xEB w
+        { .songId = SE_E, .volume = 0x0100 },        // 0xEC x
+        { .songId = SE_A, .volume = 0x0100 },        // 0xED y
+        { .songId = SE_E, .volume = 0x0100 },        // 0xEE z
+        { .songId = BARD_STOP, .volume = 0x0100 },   // 0xEF ▶
+    },
 };
+#endif // GUARD_DATA_BARD_MUSIC_CHARACTERS_H

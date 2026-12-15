@@ -879,10 +879,9 @@ static const struct WindowTemplate sEasyChatYesNoWindowTemplate = {
 };
 
 // JP selects these tile-column rows with its fourFooterOptions flag.
-static const u8 sFooterOptionXOffsets[2][4] =
-{
-    {3, 10, 17, 17},
-    {3, 10, 15, 21},
+static const u8 sFooterOptionXOffsets[2][4] = {
+    [FALSE] = {3, 10, 17, 17},
+    [TRUE]  = {3, 10, 15, 21},
 };
 
 static const u8 *const sEasyChatKeyboardAlphabet[NUM_ALPHABET_ROWS] =
@@ -897,19 +896,19 @@ static const struct SpriteSheet sSpriteSheets[] = {
     {
         .data = sTriangleCursor_Gfx,
         .size = sizeof(sTriangleCursor_Gfx),
-        .tag = GFXTAG_TRIANGLE_CURSOR,
+        .tag = GFXTAG_TRIANGLE_CURSOR
     },
     {
         .data = sScrollIndicator_Gfx,
         .size = sizeof(sScrollIndicator_Gfx),
-        .tag = GFXTAG_SCROLL_INDICATOR,
+        .tag = GFXTAG_SCROLL_INDICATOR
     },
     {
         .data = sStartSelectButtons_Gfx,
         .size = sizeof(sStartSelectButtons_Gfx),
-        .tag = GFXTAG_START_SELECT_BUTTONS,
+        .tag = GFXTAG_START_SELECT_BUTTONS
     },
-    {0},
+    {0}
 };
 
 static const struct SpritePalette sSpritePalettes[] = {
@@ -923,13 +922,13 @@ static const struct SpritePalette sSpritePalettes[] = {
     },
     {
         .data = gEasyChatButtonWindow_Pal,
-        .tag = PALTAG_MISC_UI,
+        .tag = PALTAG_MISC_UI, // The palette is generated from the button window but used for various parts of the UI
     },
     {
         .data = sRSInterviewFrame_Pal,
         .tag = PALTAG_RS_INTERVIEW_FRAME,
     },
-    {0},
+    {0}
 };
 
 static const struct CompressedSpriteSheet sCompressedSpriteSheets[] = {
@@ -1026,10 +1025,10 @@ enum {
 };
 
 static const union AnimCmd *const sAnims_RectangleCursor[] = {
-    sAnim_RectangleCursor_OnGroup,
-    sAnim_RectangleCursor_OnButton,
-    sAnim_RectangleCursor_OnOthers,
-    sAnim_RectangleCursor_OnLetter,
+    [RECTCURSOR_ANIM_ON_GROUP]  = sAnim_RectangleCursor_OnGroup,
+    [RECTCURSOR_ANIM_ON_BUTTON] = sAnim_RectangleCursor_OnButton,
+    [RECTCURSOR_ANIM_ON_OTHERS] = sAnim_RectangleCursor_OnOthers,
+    [RECTCURSOR_ANIM_ON_LETTER] = sAnim_RectangleCursor_OnLetter,
 };
 
 static const struct SpriteTemplate sSpriteTemplate_RectangleCursor =
@@ -1065,20 +1064,20 @@ static const union AnimCmd sAnim_ModeWindow_Hidden[] = {
 };
 
 static const union AnimCmd sAnim_ModeWindow_ToGroup[] = {
-    ANIMCMD_FRAME(64, 4),
-    ANIMCMD_FRAME(32, 4),
+    ANIMCMD_FRAME(64, 4), // Transition frame
+    ANIMCMD_FRAME(32, 4), // 'Group' frame
     ANIMCMD_END,
 };
 
 static const union AnimCmd sAnim_ModeWindow_ToAlphabet[] = {
-    ANIMCMD_FRAME(64, 4),
-    ANIMCMD_FRAME(0, 4),
+    ANIMCMD_FRAME(64, 4), // Transition frame
+    ANIMCMD_FRAME(0, 4),  // Kana frame
     ANIMCMD_END,
 };
 
 static const union AnimCmd sAnim_ModeWindow_ToHidden[] = {
-    ANIMCMD_FRAME(64, 4),
-    ANIMCMD_FRAME(96, 0),
+    ANIMCMD_FRAME(64, 4), // Transition frame
+    ANIMCMD_FRAME(96, 0), // Hidden frame
     ANIMCMD_END,
 };
 
@@ -1096,11 +1095,11 @@ enum {
 };
 
 static const union AnimCmd *const sAnims_ModeWindow[] = {
-    sAnim_ModeWindow_Hidden,
-    sAnim_ModeWindow_ToGroup,
-    sAnim_ModeWindow_ToAlphabet,
-    sAnim_ModeWindow_ToHidden,
-    sAnim_ModeWindow_Transition,
+    [MODEWINDOW_ANIM_HIDDEN]      = sAnim_ModeWindow_Hidden,
+    [MODEWINDOW_ANIM_TO_GROUP]    = sAnim_ModeWindow_ToGroup,
+    [MODEWINDOW_ANIM_TO_ALPHABET] = sAnim_ModeWindow_ToAlphabet,
+    [MODEWINDOW_ANIM_TO_HIDDEN]   = sAnim_ModeWindow_ToHidden,
+    [MODEWINDOW_ANIM_TRANSITION]  = sAnim_ModeWindow_Transition,
 };
 
 static const struct SpriteTemplate sSpriteTemplate_ModeWindow =
@@ -1183,6 +1182,7 @@ static const union AnimCmd sAnim_Frame1[] = {
     ANIMCMD_END,
 };
 
+// Frame0 is Start button, Frame1 is Select button, both are identical for the scroll indicators
 static const union AnimCmd *const sAnims_TwoFrame[] = {
     sAnim_Frame0,
     sAnim_Frame1,
@@ -1334,6 +1334,7 @@ static void Task_InitEasyChatScreen(u8 taskId)
     StartEasyChatScreen(taskId, Task_EasyChatScreen);
 }
 
+// After loading, this is the 'main' Easy Chat task
 static void Task_EasyChatScreen(u8 taskId)
 {
     u16 funcId;
@@ -1389,6 +1390,8 @@ static void Task_EasyChatScreen(u8 taskId)
     }
 }
 
+// Returns TRUE if still initializing, FALSE when finished
+// If an allocation fails it will switch to the exit callback
 static bool8 InitEasyChatScreen(u8 taskId)
 {
     s16 *data;
@@ -1683,6 +1686,8 @@ static void FreeEasyChatScreenStruct(void)
     TRY_FREE_AND_SET_NULL(sEasyChatScreen);
 }
 
+// Returns the function ID of the action to take as a result of player's input.
+// If no action is needed, returns ECFUNC_NONE
 static u16 HandleEasyChatInput(void)
 {
     switch (sEasyChatScreen->inputState)
@@ -1713,6 +1718,7 @@ static u16 HandleEasyChatInput(void)
     return ECFUNC_NONE;
 }
 
+// Handles main screen input while cursor is on a word in the phrase
 static u16 HandleEasyChatInput_Phrase(void)
 {
     do
@@ -1785,6 +1791,7 @@ static u16 HandleEasyChatInput_Phrase(void)
     return ECFUNC_UPDATE_MAIN_CURSOR;
 }
 
+// Handles main screen input while cursor is below the phrase on one of the buttons, e.g. Del. All or Cancel
 static u16 HandleEasyChatInput_MainScreenButtons(void)
 {
     do
@@ -1895,6 +1902,7 @@ static u16 HandleEasyChatInput_Keyboard(void)
     return ECFUNC_NONE;
 }
 
+// Input handling for the lower window after a word group has been selected
 static u16 HandleEasyChatInput_WordSelect(void)
 {
     if (JOY_NEW(B_BUTTON))
@@ -1993,6 +2001,8 @@ static u16 HandleEasyChatInput_QuizQuestion(void)
     return ECFUNC_NONE;
 }
 
+// A message has been printed. Wait for player to
+// press A or B, then return to previous state
 static u16 HandleEasyChatInput_WaitForMsg(void)
 {
     if (JOY_NEW(A_BUTTON | B_BUTTON))
@@ -2004,6 +2014,7 @@ static u16 HandleEasyChatInput_WaitForMsg(void)
     return ECFUNC_NONE;
 }
 
+// Prompt the player before entering the yes/no state for the new lyrics.
 static u16 HandleEasyChatInput_StartConfirmLyrics(void)
 {
     sEasyChatScreen->inputState = INPUTSTATE_CONFIRM_LYRICS_YES_NO;
@@ -2276,6 +2287,7 @@ static void SetSelectedWord(u16 easyChatWord)
     sEasyChatScreen->currentPhrase[index] = easyChatWord;
 }
 
+// Compare current phrase to the original saved phrase
 static bool8 DidPhraseChange(void)
 {
     u16 i;
@@ -2288,6 +2300,7 @@ static bool8 DidPhraseChange(void)
     return FALSE;
 }
 
+// 'Completed' if the phrase was changed, or in the case of making a quiz, the question and answer were filled out
 static bool32 GetEasyChatCompleted(void)
 {
     if (sEasyChatScreen->type == EASY_CHAT_TYPE_QUIZ_SET_QUESTION
@@ -2597,6 +2610,7 @@ static u16 GetSelectedWordIndex(void)
     return NUM_WORD_SELECT_COLUMNS * (sEasyChatScreen->wordSelectRow + sEasyChatScreen->wordSelectScrollOffset) + sEasyChatScreen->wordSelectColumn;
 }
 
+// Get the index of the last column in the alphabet keyboard, depending on current row
 static u8 GetLastAlphabetColumn(u8 row)
 {
     switch (row)
@@ -3099,6 +3113,7 @@ static void StartEasyChatFunction(u16 funcId)
     RunEasyChatFunction();
 }
 
+// Returns FALSE when called function has finished
 static bool8 RunEasyChatFunction(void)
 {
     switch (sScreenControl->currentFuncId)
@@ -3142,6 +3157,7 @@ static bool8 RunEasyChatFunction(void)
     }
 }
 
+// Only used to update the current phrase after a word deletion
 static bool8 ReprintPhrase(void)
 {
     switch (sScreenControl->funcState)
@@ -4253,6 +4269,8 @@ static void PrintWordSelectRowsPageUp(void)
     }
 }
 
+// Print the easy chat words available for selection in
+// the currently selected group and at the given offset and row
 static void PrintWordSelectText(u8 scrollOffset, u8 numRows)
 {
     int i, j;
@@ -4352,6 +4370,7 @@ static void InitLowerWindowAnim(int winAnimType)
     sScreenControl->windowAnimStateDir = sScreenControl->curWindowAnimState < sScreenControl->destWindowAnimState ? 1 : -1;
 }
 
+// Returns FALSE if the anim is finished
 static bool8 UpdateLowerWindowAnim(void)
 {
     u8 curState, destState;
@@ -4365,6 +4384,9 @@ static bool8 UpdateLowerWindowAnim(void)
     return (curState ^ destState) > 0;
 }
 
+// States in this function are used incrementally with differing start/end cases
+// to draw the lower window and create the appearance that it's opening/closing/animating.
+// See InitLowerWindowAnim
 static void DrawLowerWindowFrame(u8 type)
 {
     FillBgTilemapBufferRect_Palette0(1, 0, 0, 10, 30, 10);
@@ -4668,6 +4690,8 @@ static void SetRectangleCursorPos_AlphabetMode(s8 column, s8 row)
     }
 }
 
+// Cursor for selecting a new word
+// Identical in appearance to the 'main' cursor
 static void CreateWordSelectCursorSprite(void)
 {
     u8 spriteId = CreateSprite(&sSpriteTemplate_TriangleCursor, 0, 0, 4);
@@ -4856,6 +4880,7 @@ static void SetScrollIndicatorXPos(bool32 inWordSelect)
     }
 }
 
+// The Start/Select buttons are used as page scroll indicators
 static void CreateStartSelectButtonSprites(void)
 {
     u8 spriteId = CreateSprite(&sSpriteTemplate_StartSelectButton, 220, 84, 1);
@@ -5174,6 +5199,7 @@ void ShowEasyChatProfile(void)
     ShowFieldAutoScrollMessage(gStringVar4);
 }
 
+// The phrase that a man in Dewford Hall suggests has a "deep link" to the current trendy phrase
 void BufferDeepLinkPhrase(void)
 {
     int groupId = Random() & 1 ? EC_GROUP_HOBBIES : EC_GROUP_LIFESTYLE;
@@ -5572,6 +5598,8 @@ static bool8 IsEasyChatIndexAndGroupUnlocked(u16 wordIndex, u8 groupId)
     }
 }
 
+// Pokémon words in EC_GROUP_POKEMON_NATIONAL are always allowed (assuming the group is unlocked)
+// unless they are in this group. If they are in this group (just Deoxys), they must also have been seen.
 static int IsRestrictedWordSpecies(u16 species)
 {
     u32 i;

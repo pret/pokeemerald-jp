@@ -76,8 +76,8 @@ void GetWordPhonemes(struct WordInfo *word, u8 charCode)
 {
     s16 sound;
 
-    word->volume = sBardSoundsByChar[charCode * 2 + 1];
-    sound = sBardSoundsByChar[charCode * 2];
+    word->volume = sBardSoundsByChar.values[charCode * 2 + 1];
+    sound = sBardSoundsByChar.values[charCode * 2];
 
     switch (sound)
     {
