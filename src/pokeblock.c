@@ -314,7 +314,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 8,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x1E,
+        .baseBlock = 0x1E
     },
     [WIN_LIST] = {
         .bg = 0,
@@ -323,7 +323,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 13,
         .height = 18,
         .paletteNum = 15,
-        .baseBlock = 0x2E,
+        .baseBlock = 0x2E
     },
     [WIN_SPICY] = {
         .bg = 0,
@@ -332,7 +332,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 3,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x118,
+        .baseBlock = 0x118
     },
     [WIN_DRY] = {
         .bg = 0,
@@ -341,7 +341,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 3,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x11E,
+        .baseBlock = 0x11E
     },
     [WIN_SWEET] = {
         .bg = 0,
@@ -350,7 +350,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 3,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x124,
+        .baseBlock = 0x124
     },
     [WIN_BITTER] = {
         .bg = 0,
@@ -359,7 +359,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 3,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x12A,
+        .baseBlock = 0x12A
     },
     [WIN_SOUR] = {
         .bg = 0,
@@ -368,7 +368,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 4,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x130,
+        .baseBlock = 0x130
     },
     [WIN_FEEL] = {
         .bg = 0,
@@ -377,7 +377,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 2,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x138,
+        .baseBlock = 0x138
     },
     [WIN_ACTIONS_TALL] = {
         .bg = 1,
@@ -386,7 +386,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 5,
         .height = 6,
         .paletteNum = 15,
-        .baseBlock = 0x13C,
+        .baseBlock = 0x13C
     },
     [WIN_ACTIONS] = {
         .bg = 1,
@@ -395,7 +395,7 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 5,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 0x15A,
+        .baseBlock = 0x15A
     },
     [WIN_TOSS_MSG] = {
         .bg = 1,
@@ -404,12 +404,11 @@ static const struct WindowTemplate sWindowTemplates[] =
         .width = 22,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 0x16E,
+        .baseBlock = 0x16E
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
-// These remain visible to the JP naked routines until their C conversion.
 static const struct WindowTemplate sTossPkblockWindowTemplate =
 {
     .bg = 1,
@@ -418,7 +417,7 @@ static const struct WindowTemplate sTossPkblockWindowTemplate =
     .width = 5,
     .height = 4,
     .paletteNum = 15,
-    .baseBlock = 0x1C6,
+    .baseBlock = 0x1C6
 };
 
 static const struct ListMenuTemplate sPokeblockListMenuTemplate =

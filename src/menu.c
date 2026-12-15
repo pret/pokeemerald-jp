@@ -90,9 +90,9 @@ static const struct WindowTemplate sStandardTextBox_WindowTemplates[] =
         .width = 22,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 0x1A8,
+        .baseBlock = 0x1A8
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct WindowTemplate sYesNo_WindowTemplates =
@@ -103,7 +103,7 @@ static const struct WindowTemplate sYesNo_WindowTemplates =
     .width = 5,
     .height = 4,
     .paletteNum = 15,
-    .baseBlock = 0x146,
+    .baseBlock = 0x146
 };
 
 const u8 gText_YesNo[] = _("はい\nいいえ");

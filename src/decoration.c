@@ -263,7 +263,7 @@ static const struct WindowTemplate sDecorationWindowTemplates[WINDOW_COUNT] =
         .width = 9,
         .height = 2 * ARRAY_COUNT(sDecorationMainMenuActions),
         .paletteNum = 15,
-        .baseBlock = 0x0001,
+        .baseBlock = 0x0001
     },
     {
         .bg = 0,
@@ -272,7 +272,7 @@ static const struct WindowTemplate sDecorationWindowTemplates[WINDOW_COUNT] =
         .width = 13,
         .height = 18,
         .paletteNum = 13,
-        .baseBlock = 0x0049,
+        .baseBlock = 0x0049
     },
     {
         .bg = 0,
@@ -281,7 +281,7 @@ static const struct WindowTemplate sDecorationWindowTemplates[WINDOW_COUNT] =
         .width = 11,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x0133,
+        .baseBlock = 0x0133
     },
     {
         .bg = 0,
@@ -290,8 +290,8 @@ static const struct WindowTemplate sDecorationWindowTemplates[WINDOW_COUNT] =
         .width = 12,
         .height = 6,
         .paletteNum = 15,
-        .baseBlock = 0x0149,
-    },
+        .baseBlock = 0x0149
+    }
 };
 
 static const u16 sDecorationMenuPalette[] = INCGFX_U16("graphics/decorations/decoration_menu.pal", ".gbapal");
