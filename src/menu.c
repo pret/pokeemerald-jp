@@ -2853,7 +2853,7 @@ __attribute__((naked)) void WindowFunc_ClearStdWindowAndFrameToTransparent(void)
     );
 }
 
-__attribute__((naked)) void sub_081981B4(void)
+__attribute__((naked)) u8 HofPCTopBar_AddWindow(u8 bg, u8 xPos, u8 yPos, u8 palette, u16 baseTile)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -2931,7 +2931,7 @@ __attribute__((naked)) void sub_081981B4(void)
     );
 }
 
-__attribute__((naked)) void sub_08198244(void)
+__attribute__((naked)) void HofPCTopBar_Print(const u8 *string, u8 left, bool8 copyToVram)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3018,7 +3018,7 @@ __attribute__((naked)) void sub_08198244(void)
     );
 }
 
-__attribute__((naked)) void sub_081982E8(void)
+__attribute__((naked)) void HofPCTopBar_PrintPair(const u8 *string, const u8 *string2, bool8 noBg, u8 left, bool8 copyToVram)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
@@ -3191,7 +3191,7 @@ __attribute__((naked)) void sub_081983F4(void)
     );
 }
 
-__attribute__((naked)) void sub_08198418(void)
+__attribute__((naked)) void HofPCTopBar_RemoveWindow(void)
 {
     __asm__(".syntax unified\n\t"
         ".code 16\n\t"
