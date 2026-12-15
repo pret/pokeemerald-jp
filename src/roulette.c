@@ -1026,7 +1026,7 @@ static const struct RouletteFlashSettings sFlashData_PokeIcons[NUM_BOARD_COLORS]
     }
 };
 
-static const u8 sUnusedText_NumberOfCoins[8] = _("{STR_VAR_1}まい");
+static const u8 sUnusedText_NumberOfCoins[] = _("{STR_VAR_1}まい");
 
 static const struct YesNoFuncTable sYesNoTable_AcceptMinBet =
 {
