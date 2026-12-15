@@ -1,3 +1,4 @@
+// Pokeballs
 static const u8 sMasterBallDesc[] = _(
     "ポケモンを　かならず\n"
     "つかまえることが　できる\n"
@@ -57,6 +58,7 @@ static const u8 sPremierBallDesc[] = _(
     "つくられた　めずらしい\n"
     "モンスターボール");
 
+// Medicine
 static const u8 sPotionDesc[] = _(
     "ポケモンの　たいりょくを\n"
     "20　かいふくする");
@@ -212,6 +214,7 @@ static const u8 sSacredAshDesc[] = _(
     "すべてを　せいじょうな\n"
     "じょうたいに　する");
 
+// Collectibles
 static const u8 sShoalSaltDesc[] = _(
     "あさせのほらあなで\n"
     "みつけた　しお");
@@ -240,6 +243,7 @@ static const u8 sGreenShardDesc[] = _(
     "どうぐの　かけら　らしい\n"
     "やすく　うれる");
 
+// Vitamins
 static const u8 sHPUpDesc[] = _(
     "たいりょくの\n"
     "きそポイントを　あげる");
@@ -276,6 +280,7 @@ static const u8 sPPMaxDesc[] = _(
     "わざポイントを\n"
     "さいだいちまで　あげる");
 
+// Battle items
 static const u8 sGuardSpecDesc[] = _(
     "せんとうで　つかうと\n"
     "みかたの　のうりょくを\n"
@@ -317,6 +322,7 @@ static const u8 sFluffyTailDesc[] = _(
     "ポケモンから　かならず\n"
     "にげることが　できる");
 
+// Field items
 static const u8 sSuperRepelDesc[] = _(
     "200ぽ　すすむ　あいだ\n"
     "よわい　ポケモンと\n"
@@ -336,6 +342,7 @@ static const u8 sRepelDesc[] = _(
     "よわい　ポケモンと\n"
     "そうぐう　しなくなる");
 
+// Evolution stones
 static const u8 sSunStoneDesc[] = _(
     "とくていの　ポケモンを\n"
     "しんかさせる");
@@ -360,6 +367,7 @@ static const u8 sLeafStoneDesc[] = _(
     "とくていの　ポケモンを\n"
     "しんかさせる");
 
+// Valuable items
 static const u8 sTinyMushroomDesc[] = _(
     "ふつうの　キノコ\n"
     "やすく　うれる");
@@ -395,6 +403,7 @@ static const u8 sHeartScaleDesc[] = _(
     "マニアの　あいだで\n"
     "にんきが　たかい");
 
+// Mail
 static const u8 sOrangeMailDesc[] = _(
     "ジグザグマの　すがたが\n"
     "プリントされた　びんせん\n"
@@ -453,6 +462,7 @@ static const u8 sRetroMailDesc[] = _(
     "プリントされた　びんせん\n"
     "ポケモンに　もたせる");
 
+// Berries
 static const u8 sCheriBerryDesc[] = _(
     "もたせると　じぶんで\n"
     "まひ　じょうたいを\n"
@@ -663,6 +673,7 @@ static const u8 sEnigmaBerryDesc[] = _(
     "つちのなかに　うめると\n"
     "なぞな　みが　そだつ");
 
+// Hold items
 static const u8 sBrightPowderDesc[] = _(
     "もたせると　ひかりが\n"
     "あいてを　まどわして\n"
@@ -921,6 +932,7 @@ static const u8 sYellowScarfDesc[] = _(
     "さんかすると　いつもより\n"
     "たくましく　みられる");
 
+// Key items
 static const u8 sMachBikeDesc[] = _(
     "2ばい　いじょうの\n"
     "はやさで　いどう　できる\n"
@@ -1054,6 +1066,7 @@ static const u8 sDevonScopeDesc[] = _(
     "はんのうして　おとをだす\n"
     "デボンの　とくせいひん");
 
+// TMs/HMs
 static const u8 sTM01Desc[] = _(
     "てきに　だいダメージを\n"
     "あたえるが　こうげきを\n"
@@ -1344,6 +1357,7 @@ static const u8 sHM08Desc[] = _(
     "もぐり　つぎのターンで\n"
     "てきを　こうげきする");
 
+// FireRed/LeafGreen key items
 static const u8 sOaksParcelDesc[] = _(
     "ショップの　てんいんから\n"
     "たのまれた　おとどけもの\n"
@@ -1471,6 +1485,7 @@ static const u8 sSapphireDesc[] = _(
     "うつくしい　ほうせき\n"
     "あおく　ひかり　かがやく");
 
+// Emerald-specific key items
 static const u8 sMagmaEmblemDesc[] = _(
     "マグマだんの　マークと\n"
     "おなじ　かたちを　した\n"
