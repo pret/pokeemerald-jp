@@ -1,17 +1,165 @@
 #include "global.h"
-#include "bg.h"
-#include "graphics.h"
 #include "main.h"
-#include "menu_specialized.h"
+#include "dma3.h"
 #include "pokeblock.h"
-#include "pokemon.h"
-#include "sprite.h"
-#include "strings.h"
+#include "malloc.h"
+#include "decompress.h"
+#include "graphics.h"
+#include "palette.h"
+#include "pokenav.h"
+#include "menu_specialized.h"
+#include "scanline_effect.h"
+#include "text.h"
+#include "bg.h"
 #include "window.h"
-#include "constants/berry.h"
-#include "constants/characters.h"
+#include "text_window.h"
 #include "constants/rgb.h"
+#include "sound.h"
+#include "constants/songs.h"
+#include "sprite.h"
+#include "string_util.h"
+#include "strings.h"
+#include "menu.h"
+#include "gpu_regs.h"
+#include "pokemon_summary_screen.h"
+#include "item_menu.h"
 
+/*
+    This file handles the screen where the player chooses
+    which pokemon to give a pokeblock to. The subsequent scene
+    of feeding the pokeblock to the pokemon is handled by
+    pokeblock_feed.c, and the rest of the pokeblock menu (and
+    other pokeblock-related functions) are in pokeblock.c
+*/
+
+enum {
+    WIN_NAME,
+    WIN_NATURE,
+    WIN_TEXT,
+    WIN_COUNT
+};
+
+#define TAG_UP_DOWN     0
+#define TAG_CONDITION   1
+
+// At any one time, the currently selected mon and its two adjacent neighbors can be loaded
+// IDs to refer to one of these 3 are called "load id" in this file
+#define NUM_SELECTIONS_LOADED 3
+
+struct UsePokeblockSession
+{
+    void (*callback)(void);
+    MainCallback exitCallback;
+    struct Pokeblock *pokeblock;
+    struct Pokemon *mon;
+    u8 stringBuffer[64];
+    u8 mainState;
+    u8 unused1;
+    u8 timer;
+    u8 condition;
+    u8 numEnhancements;
+    u8 unused2;
+    bool8 monInTopHalf;
+    u8 conditionsBeforeBlock[CONDITION_COUNT];
+    u8 conditionsAfterBlock[CONDITION_COUNT];
+    u8 enhancements[CONDITION_COUNT];
+    s16 pokeblockStatBoosts[CONDITION_COUNT];
+    u8 numSelections; // num in party + 1 (for Cancel)
+    u8 curSelection;
+    bool8 (*loadNewSelection)(void);
+    u8 helperState;
+    u8 unused3;
+    u8 natureText[14];
+};
+
+// This struct is identical to PokenavMonListItem, the struct used for managing lists of Pokémon in the PokéNav
+// Given that this screen is essentially duplicated in the poknav, this struct was probably the same one with
+// a more general name/purpose
+// TODO: Once the PokéNav conditions screens are documented, resolve the above
+struct UsePokeblockMenuPokemon
+{
+    u8 boxId; // Because this screen is never used for the PC this is always set to TOTAL_BOXES_COUNT to refer to party
+    u8 monId;
+    u16 data; // never read
+};
+
+struct UsePokeblockMenu
+{
+    u32 unused;
+    u16 partyPalettes[PARTY_SIZE][0x40];
+    u8 partySheets[NUM_SELECTIONS_LOADED][MON_PIC_SIZE * MAX_MON_PIC_FRAMES];
+    u8 unusedBuffer[0x1000];
+    u8 tilemapBuffer[BG_SCREEN_SIZE + 2];
+    u8 selectionIconSpriteIds[PARTY_SIZE + 1];
+    s16 curMonXOffset;
+    u8 curMonSpriteId;
+    u16 curMonPalette;
+    u16 curMonSheet;
+    u8 *curMonTileStart;
+    struct Sprite *sparkles[MAX_CONDITION_SPARKLES];
+    struct Sprite *condition[2];
+    u8 toLoadSelection;
+    u8 locationStrings[NUM_SELECTIONS_LOADED][24]; // Gets an "in party" or "in box #" string that never gets printed
+    u8 monNameStrings[NUM_SELECTIONS_LOADED][64];
+    struct ConditionGraph graph;
+    u8 numSparkles[NUM_SELECTIONS_LOADED];
+    s8 curLoadId;
+    s8 nextLoadId;
+    s8 prevLoadId;
+    s8 toLoadId;
+    struct UsePokeblockMenuPokemon party[PARTY_SIZE];
+    struct UsePokeblockSession info;
+};
+
+static void SetUsePokeblockCallback(void (*func)(void));
+static void LoadUsePokeblockMenu(void);
+static void CB2_UsePokeblockMenu(void);
+static void CB2_ReturnToUsePokeblockMenu(void);
+static void ShowUsePokeblockMenu(void);
+static void CB2_ShowUsePokeblockMenuForResults(void);
+static void ShowUsePokeblockMenuForResults(void);
+static void LoadPartyInfo(void);
+static void LoadAndCreateSelectionIcons(void);
+static u8 GetSelectionIdFromPartyId(u8);
+static bool8 LoadConditionTitle(void);
+static bool8 LoadUsePokeblockMenuGfx(void);
+static void UpdateMonPic(u8);
+static void UpdateMonInfoText(u16, bool8);
+static void UsePokeblockMenu(void);
+static void UpdateSelection(bool8);
+static void CloseUsePokeblockMenu(void);
+static void AskUsePokeblock(void);
+static s8 HandleAskUsePokeblockInput(void);
+static bool8 IsSheenMaxed(void);
+static void PrintWontEatAnymore(void);
+static void FeedPokeblockToMon(void);
+static void EraseMenuWindow(void);
+static u8 GetPartyIdFromSelectionId(u8);
+static void ShowPokeblockResults(void);
+static void CalculateConditionEnhancements(void);
+static void LoadAndCreateUpDownSprites(void);
+static void CalculateNumAdditionalSparkles(u8);
+static void PrintFirstEnhancement(void);
+static bool8 TryPrintNextEnhancement(void);
+static void BufferEnhancedText(u8 *, u8, s16);
+static void PrintMenuWindowText(const u8 *);
+static void CalculatePokeblockEffectiveness(struct Pokeblock *, struct Pokemon *);
+static void SpriteCB_UpDown(struct Sprite *);
+static void LoadInitialMonInfo(void);
+static void LoadMonInfo(s16, u8);
+static bool8 LoadNewSelection_CancelToMon(void);
+static bool8 LoadNewSelection_MonToCancel(void);
+static bool8 LoadNewSelection_MonToMon(void);
+static void SpriteCB_SelectionIconPokeball(struct Sprite *);
+static void SpriteCB_SelectionIconCancel(struct Sprite *);
+static void SpriteCB_MonPic(struct Sprite *);
+static void SpriteCB_Condition(struct Sprite *);
+
+extern const u16 gConditionGraphData_Pal[];
+extern const u16 gConditionText_Pal[];
+
+// The below 3 are saved for returning to the screen after feeding a pokeblock to a mon
+// so that the rest of the data can be freed
 static EWRAM_DATA struct UsePokeblockSession *sInfo = NULL;
 static EWRAM_DATA MainCallback sExitCallback = NULL;
 static EWRAM_DATA struct Pokeblock *sPokeblock = NULL;
@@ -22,185 +170,17 @@ static EWRAM_DATA u8 *sGraph_Gfx = NULL;
 static EWRAM_DATA u8 *sMonFrame_TilemapPtr = NULL;
 static EWRAM_DATA struct UsePokeblockMenu *sMenu = NULL;
 
-enum
-{
-    WIN_NAME,
-    WIN_NATURE,
-    WIN_TEXT,
-    WIN_COUNT,
-};
+#include "data/graphics/use_pokeblock.h"
 
-#define TAG_UP_DOWN   0
-#define TAG_CONDITION 1
-
-const u16 gUsePokeblockUpDown_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/updown.png", ".gbapal");
-const u8 gUsePokeblockUpDown_Gfx[] = INCGFX_U8("graphics/pokeblock/use_screen/updown.png", ".4bpp");
-const u32 gUsePokeblockCondition_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/condition.png", ".4bpp.lz");
-const u16 gUsePokeblockCondition_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/condition.png", ".gbapal");
-const u16 gUnusedPokenavMenu_Pal[16] ALIGNED(4) =
-{
-    RGB(0, 12, 0), RGB(29, 31, 29), RGB(2, 28, 21), RGB(1, 31, 30),
-    RGB(23, 18, 0), RGB(24, 24, 25), RGB(9, 31, 25), RGB(4, 26, 13),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(31, 31, 31), RGB(18, 18, 18) | RGB_ALPHA,
-};
-const u32 gUnusedPokenavMenu_Gfx[] ALIGNED(4) = INCGFX_U32("graphics/pokenav/unused/menu.png", ".4bpp.lz", "-num_tiles 127");
-const u32 gUnusedPokenavMenu_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/pokenav/unused/menu.bin", ".lz");
-const u16 gUnusedPokenavMenuBlankPrompt_Tilemap[2][17] ALIGNED(4) =
-{
-    {0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E},
-    {0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000},
-};
-const u16 gUnusedPokenavMenuHints_Tilemaps[8][2][12] ALIGNED(4) =
-{
-    {
-        {0x101C, 0x101D, 0x103C, 0x103D, 0x103E, 0x103F, 0x1040, 0x1041, 0x103D, 0x1042, 0x1043, 0x1044},
-        {0x102C, 0x102D, 0x104D, 0x104E, 0x104F, 0x1050, 0x1051, 0x1052, 0x104E, 0x1053, 0x1054, 0x1055},
-    },
-    {
-        {0x101C, 0x101D, 0x105E, 0x105F, 0x103D, 0x1042, 0x1043, 0x1044, 0x101E, 0x101E, 0x101E, 0x101E},
-        {0x102C, 0x102D, 0x1063, 0x1064, 0x104E, 0x1053, 0x1054, 0x1055, 0x1000, 0x1000, 0x1000, 0x1000},
-    },
-    {
-        {0x101C, 0x101D, 0x105E, 0x105F, 0x103D, 0x1042, 0x1049, 0x106B, 0x104B, 0x101E, 0x101E, 0x101E},
-        {0x102C, 0x102D, 0x1063, 0x1064, 0x104E, 0x1053, 0x105A, 0x105B, 0x105C, 0x1000, 0x1000, 0x1000},
-    },
-    {
-        {0x101C, 0x101D, 0x1068, 0x1041, 0x1069, 0x103D, 0x106A, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E},
-        {0x102C, 0x102D, 0x106C, 0x106D, 0x106E, 0x104E, 0x106F, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000},
-    },
-    {
-        {0x101C, 0x101D, 0x1068, 0x1041, 0x1070, 0x1042, 0x1071, 0x1072, 0x1073, 0x101E, 0x101E, 0x101E},
-        {0x102C, 0x102D, 0x106C, 0x106D, 0x106F, 0x1053, 0x1078, 0x1079, 0x107A, 0x1000, 0x1000, 0x1000},
-    },
-    {
-        {0x101C, 0x101D, 0x1045, 0x1046, 0x1047, 0x1048, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E},
-        {0x102C, 0x102D, 0x1056, 0x1057, 0x1058, 0x1059, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000},
-    },
-    {
-        {0x101C, 0x101D, 0x1060, 0x1061, 0x1062, 0x1048, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E},
-        {0x102C, 0x102D, 0x1065, 0x1066, 0x1067, 0x1059, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000},
-    },
-    {
-        {0x101C, 0x101D, 0x1049, 0x104A, 0x104B, 0x104C, 0x1048, 0x101E, 0x101E, 0x101E, 0x101E, 0x101E},
-        {0x102C, 0x102D, 0x105A, 0x105B, 0x105C, 0x105D, 0x1059, 0x1000, 0x1000, 0x1000, 0x1000, 0x1000},
-    },
-};
-const u16 gUnusedPokenavMenuBackPrompt_Tilemap[2][5] ALIGNED(4) =
-{
-    {0x101F, 0x101D, 0x1074, 0x1075, 0x1044},
-    {0x102E, 0x102F, 0x107B, 0x107C, 0x1055},
-};
-const u16 gUnusedPokenavMenuCancelPrompt_Tilemap[2][5] ALIGNED(4) =
-{
-    {0x101F, 0x101D, 0x1076, 0x1077, 0x1044},
-    {0x102E, 0x102F, 0x107D, 0x107E, 0x1055},
-};
-const u16 gUnusedPokenavToolbar_Pal[16] ALIGNED(4) =
-{
-    RGB(12, 0, 0), RGB(0, 0, 0), RGB(13, 12, 10), RGB(24, 26, 23),
-    RGB(7, 8, 9), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(24, 24, 24), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(28, 30, 31),
-};
-const u16 gUnusedPokenavToolbar_Gfx[] ALIGNED(4) = INCGFX_U16("graphics/pokenav/unused/toolbar.png", ".4bpp");
-const u32 gUnusedPokenavToolbar_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/pokenav/unused/toolbar.bin", ".lz");
-const u16 gUnusedPokenavBackdrop_Pal[16] ALIGNED(4) =
-{
-    RGB(0, 0, 0), RGB(29, 31, 29), RGB(25, 31, 25), RGB(29, 28, 31),
-    RGB(26, 24, 31), RGB(31, 27, 26), RGB(31, 23, 22), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-};
-const u16 gUnusedPokenavBackdrop_Gfx[] ALIGNED(4) = INCGFX_U16("graphics/pokenav/unused/backdrop.png", ".4bpp");
-const u32 gUnusedPokenavBackdrop_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/pokenav/unused/backdrop.bin", ".lz");
-
-static const u32 sMonFrame_Pal[] = INCBIN_U32("graphics/pokeblock/use_screen/mon_frame_pal.bin");
-
-const u16 gUnusedPokenavMonFrame_Pal[16] ALIGNED(4) =
-{
-    RGB(0, 0, 0), RGB(30, 9, 9), RGB(14, 12, 12), RGB(31, 31, 31) | RGB_ALPHA,
-    RGB(30, 30, 30), RGB(30, 23, 23), RGB(30, 26, 26) | RGB_ALPHA, RGB(17, 15, 15) | RGB_ALPHA,
-    RGB(23, 22, 22), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-};
-
-static const u32 sMonFrame_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/mon_frame.png", ".4bpp");
-static const u32 sMonFrame_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/mon_frame.bin", ".lz");
-
-const u16 gUsePokeblockGraph_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/graph.png", ".gbapal");
-const u16 gUnusedPokenavGraphAlternate_Pal[2][16] ALIGNED(4) =
-{
-    {
-        RGB(0, 0, 0), RGB(8, 25, 31), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 17, 23), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(23, 27, 30),
-    },
-    {
-        RGB(0, 0, 0), RGB(31, 19, 18), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(23, 11, 10), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-        RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(23, 27, 30),
-    },
-};
-const u32 gUsePokeblockGraph_Gfx[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.png", ".4bpp.lz", "-num_tiles 125");
-const u32 gUsePokeblockGraph_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/graph.bin", ".lz");
-const u16 gUnusedPokenavConditionFrameCorner_Tilemap[2][2] ALIGNED(4) =
-{
-    {0x22F3, 0x22F4},
-    {0x22F7, 0x22F8},
-};
-const u16 gUnusedPokenavConditionFrame_Tilemap[4][9] ALIGNED(4) =
-{
-    {0x22F5, 0x22F6, 0x22F6, 0x22F6, 0x22F6, 0x22F6, 0x22F6, 0x22F6, 0x26F5},
-    {0x22F9, 0x2285, 0x2285, 0x2285, 0x2285, 0x2285, 0x2285, 0x2285, 0x22FA},
-    {0x22F9, 0x2285, 0x2285, 0x2285, 0x2285, 0x2285, 0x2285, 0x2285, 0x22FA},
-    {0x22FB, 0x22FC, 0x22FC, 0x22FC, 0x22FC, 0x22FC, 0x22FC, 0x22FC, 0x26FB},
-};
-// JP uses an 11-column tilemap patch; the US owner retains this palette name.
-const u16 gUsePokeblockNatureWin_Pal[] = INCGFX_U16("graphics/pokeblock/use_screen/nature.pal", ".gbapal");
-const u16 gUnusedPokenavGraph_Pal[16] ALIGNED(4) =
-{
-    RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
-    RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
-    RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
-    RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0), RGB(0, 31, 0),
-};
-
-static const u32 sGraphData_Tilemap[] = INCGFX_U32("graphics/pokeblock/use_screen/graph_data.bin", ".lz");
-
-void SpriteCB_Condition(struct Sprite *sprite);
-
-const u16 gUnusedPokenavOutline_Pal[16] ALIGNED(4) =
-{
-    RGB(31, 31, 31), RGB(25, 25, 26), RGB(21, 21, 23), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-    RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0), RGB(0, 0, 0),
-};
-const u32 gUnusedPokenavOutline_Gfx[] ALIGNED(4) = INCGFX_U32("graphics/pokenav/unused/outline.png", ".4bpp.lz", "-num_tiles 43");
-const u32 gUnusedPokenavOutline_Tilemap[] ALIGNED(4) = INCGFX_U32("graphics/pokenav/unused/outline.bin", ".lz");
-const u16 gUnusedPokenavConditionGraph_Tilemap[6][12] ALIGNED(4) =
-{
-    {0x3281, 0x3281, 0x32A0, 0x32A1, 0x32A2, 0x32A3, 0x32A4, 0x32A5, 0x32A6, 0x32A7, 0x3281, 0x3281},
-    {0x3281, 0x3281, 0x32A8, 0x32A9, 0x32AA, 0x32AB, 0x32AC, 0x32AD, 0x32AE, 0x32AF, 0x3281, 0x3281},
-    {0x3281, 0x3281, 0x32B0, 0x32B1, 0x32B2, 0x32B3, 0x32B4, 0x32B5, 0x32B6, 0x32B7, 0x3281, 0x3281},
-    {0x3281, 0x3281, 0x32B8, 0x32B9, 0x32BA, 0x32BB, 0x32BC, 0x32BD, 0x32BE, 0x32BF, 0x3281, 0x3281},
-    {0x3281, 0x3281, 0x32C0, 0x32C1, 0x32C2, 0x32C3, 0x32C4, 0x32C5, 0x32C6, 0x32C7, 0x3281, 0x3281},
-    {0x3281, 0x3281, 0x3281, 0x3281, 0x3281, 0x3281, 0x3281, 0x3281, 0x3281, 0x3281, 0x3281, 0x3281},
-};
-// JP retains this unused two-tile button without an associated palette load.
-const u16 gUnusedPokenavButton_Gfx[] ALIGNED(4) = INCGFX_U16("graphics/pokenav/unused/button.png", ".4bpp");
-
-// The condition/flavors are ordered counter-clockwise as displayed on the graph.
+// The condition/flavors aren't listed in their normal order in this file, they're listed as shown on the graph going counter-clockwise
+// Normally they would go Cool/Spicy, Beauty/Dry, Cute/Sweet, Smart/Bitter, Tough/Sour (also graph order, but clockwise)
 static const u32 sConditionToMonData[CONDITION_COUNT] =
 {
     [CONDITION_COOL]   = MON_DATA_COOL,
     [CONDITION_TOUGH]  = MON_DATA_TOUGH,
     [CONDITION_SMART]  = MON_DATA_SMART,
     [CONDITION_CUTE]   = MON_DATA_CUTE,
-    [CONDITION_BEAUTY] = MON_DATA_BEAUTY,
+    [CONDITION_BEAUTY] = MON_DATA_BEAUTY
 };
 
 static const u8 sConditionToFlavor[CONDITION_COUNT] =
@@ -209,14 +189,14 @@ static const u8 sConditionToFlavor[CONDITION_COUNT] =
     [CONDITION_TOUGH]  = FLAVOR_SOUR,
     [CONDITION_SMART]  = FLAVOR_BITTER,
     [CONDITION_CUTE]   = FLAVOR_SWEET,
-    [CONDITION_BEAUTY] = FLAVOR_DRY,
+    [CONDITION_BEAUTY] = FLAVOR_DRY
 };
 
 static const u8 sNatureTextColors[] =
 {
     TEXT_COLOR_TRANSPARENT,
     TEXT_COLOR_BLUE,
-    TEXT_COLOR_WHITE,
+    TEXT_COLOR_WHITE
 };
 
 static const struct BgTemplate sBgTemplates[4] =
@@ -228,7 +208,7 @@ static const struct BgTemplate sBgTemplates[4] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 0,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 1,
@@ -237,7 +217,7 @@ static const struct BgTemplate sBgTemplates[4] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 3,
-        .baseTile = 0,
+        .baseTile = 0
     },
     {
         .bg = 3,
@@ -246,7 +226,7 @@ static const struct BgTemplate sBgTemplates[4] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 2,
-        .baseTile = 0x100,
+        .baseTile = 0x100
     },
     {
         .bg = 2,
@@ -255,8 +235,8 @@ static const struct BgTemplate sBgTemplates[4] =
         .screenSize = 0,
         .paletteMode = 0,
         .priority = 1,
-        .baseTile = 0,
-    },
+        .baseTile = 0
+    }
 };
 
 static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
@@ -268,7 +248,7 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .width = 12,
         .height = 4,
         .paletteNum = 15,
-        .baseBlock = 1,
+        .baseBlock = 1
     },
     [WIN_NATURE] = {
         .bg = 0,
@@ -277,7 +257,7 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .width = 10,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x31,
+        .baseBlock = 0x31
     },
     [WIN_TEXT] = {
         .bg = 0,
@@ -286,9 +266,9 @@ static const struct WindowTemplate sWindowTemplates[WIN_COUNT + 1] =
         .width = 28,
         .height = 2,
         .paletteNum = 15,
-        .baseBlock = 0x45,
+        .baseBlock = 0x45
     },
-    DUMMY_WIN_TEMPLATE,
+    DUMMY_WIN_TEMPLATE
 };
 
 static const struct WindowTemplate sUsePokeblockYesNoWinTemplate =
@@ -299,7 +279,7 @@ static const struct WindowTemplate sUsePokeblockYesNoWinTemplate =
     .width = 5,
     .height = 4,
     .paletteNum = 15,
-    .baseBlock = 0x7D,
+    .baseBlock = 0x7D
 };
 
 static const u8 *const sConditionNames[CONDITION_COUNT] =
@@ -308,17 +288,17 @@ static const u8 *const sConditionNames[CONDITION_COUNT] =
     [CONDITION_TOUGH]  = gText_Toughness,
     [CONDITION_SMART]  = gText_Smartness,
     [CONDITION_CUTE]   = gText_Cuteness,
-    [CONDITION_BEAUTY] = gText_Beauty3,
+    [CONDITION_BEAUTY] = gText_Beauty3
 };
 
 static const struct SpriteSheet sSpriteSheet_UpDown =
 {
-    gUsePokeblockUpDown_Gfx, 0x200, TAG_UP_DOWN,
+    gUsePokeblockUpDown_Gfx, 0x200, TAG_UP_DOWN
 };
 
 static const struct SpritePalette sSpritePalette_UpDown =
 {
-    gUsePokeblockUpDown_Pal, TAG_UP_DOWN,
+    gUsePokeblockUpDown_Pal, TAG_UP_DOWN
 };
 
 static const s16 sUpDownCoordsOnGraph[CONDITION_COUNT][2] =
@@ -327,7 +307,7 @@ static const s16 sUpDownCoordsOnGraph[CONDITION_COUNT][2] =
     [CONDITION_TOUGH]  = {117,  59},
     [CONDITION_SMART]  = {117, 118},
     [CONDITION_CUTE]   = {197, 118},
-    [CONDITION_BEAUTY] = {197,  59},
+    [CONDITION_BEAUTY] = {197,  59}
 };
 
 static const struct OamData sOam_UpDown =
@@ -347,19 +327,19 @@ static const struct OamData sOam_UpDown =
 static const union AnimCmd sAnim_Up[] =
 {
     ANIMCMD_FRAME(0, 5),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_Down[] =
 {
     ANIMCMD_FRAME(8, 5),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sAnims_UpDown[] =
 {
     sAnim_Up,
-    sAnim_Down,
+    sAnim_Down
 };
 
 static const struct SpriteTemplate sSpriteTemplate_UpDown =
@@ -390,26 +370,26 @@ static const struct OamData sOam_Condition =
 static const union AnimCmd sAnim_Condition_0[] =
 {
     ANIMCMD_FRAME(0, 5),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_Condition_1[] =
 {
     ANIMCMD_FRAME(32, 5),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd sAnim_Condition_2[] =
 {
     ANIMCMD_FRAME(64, 5),
-    ANIMCMD_END,
+    ANIMCMD_END
 };
 
 static const union AnimCmd *const sAnims_Condition[] =
 {
     sAnim_Condition_0,
     sAnim_Condition_1,
-    sAnim_Condition_2,
+    sAnim_Condition_2
 };
 
 static const struct SpriteTemplate sSpriteTemplate_Condition =
@@ -425,4338 +405,1268 @@ static const struct SpriteTemplate sSpriteTemplate_Condition =
 
 static const struct SpritePalette sSpritePalette_Condition =
 {
-    gUsePokeblockCondition_Pal, TAG_CONDITION,
+    gUsePokeblockCondition_Pal, TAG_CONDITION
 };
 
-__attribute__((naked)) void ChooseMonToGivePokeblock(struct Pokeblock *pokeblock, void (*callback)(void))
+// When first opening the selection screen
+void ChooseMonToGivePokeblock(struct Pokeblock *pokeblock, void (*callback)(void))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	ldr r4, _08166040\n\t"
-        "	ldr r0, _08166044\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r1, _08166048\n\t"
-        "	ldr r2, _0816604C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	str r0, [r1]\n\t"
-        "	str r5, [r0, #8]\n\t"
-        "	str r6, [r0, #4]\n\t"
-        "	ldr r0, _08166050\n\t"
-        "	bl sub_08166178\n\t"
-        "	ldr r0, _08166054\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166040: .4byte sMenu\n\t"
-        "_08166044: .4byte 0x00008058\n\t"
-        "_08166048: .4byte sInfo\n\t"
-        "_0816604C: .4byte 0x00007FD0\n\t"
-        "_08166050: .4byte sub_0816618C + 1\n\t"
-        "_08166054: .4byte sub_08166128 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sMenu = AllocZeroed(sizeof(*sMenu));
+    sInfo = &sMenu->info;
+    sInfo->pokeblock = pokeblock;
+    sInfo->exitCallback = callback;
+    SetUsePokeblockCallback(LoadUsePokeblockMenu);
+    SetMainCallback2(CB2_UsePokeblockMenu);
 }
 
-__attribute__((naked)) void CB2_ReturnAndChooseMonToGivePokeblock(void)
+// When returning to the selection screen after feeding a pokeblock to a mon
+static void CB2_ReturnAndChooseMonToGivePokeblock(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _081660A8\n\t"
-        "	ldr r0, _081660AC\n\t"
-        "	bl AllocZeroed\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r5, _081660B0\n\t"
-        "	ldr r1, _081660B4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r1, _081660B8\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r0, #8]\n\t"
-        "	ldr r1, _081660BC\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r1, [r0, #4]\n\t"
-        "	ldr r4, _081660C0\n\t"
-        "	ldrb r0, [r4]\n\t"
-        "	bl sub_081670E8\n\t"
-        "	strb r0, [r4]\n\t"
-        "	ldr r5, [r5]\n\t"
-        "	movs r1, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #3\n\t"
-        "	bls _08166090\n\t"
-        "	movs r1, #1\n\t"
-        "_08166090:\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r0, #0x56\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _081660C4\n\t"
-        "	bl sub_08166178\n\t"
-        "	ldr r0, _081660C8\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081660A8: .4byte sMenu\n\t"
-        "_081660AC: .4byte 0x00008058\n\t"
-        "_081660B0: .4byte sInfo\n\t"
-        "_081660B4: .4byte 0x00007FD0\n\t"
-        "_081660B8: .4byte sPokeblock\n\t"
-        "_081660BC: .4byte sExitCallback\n\t"
-        "_081660C0: .4byte gPokeblockMonId\n\t"
-        "_081660C4: .4byte sub_0816618C + 1\n\t"
-        "_081660C8: .4byte sub_081660CC + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    sMenu = AllocZeroed(sizeof(*sMenu));
+    sInfo = &sMenu->info;
+    sInfo->pokeblock = sPokeblock;
+    sInfo->exitCallback = sExitCallback;
+    gPokeblockMonId = GetSelectionIdFromPartyId(gPokeblockMonId);
+    sInfo->monInTopHalf = (gPokeblockMonId <= PARTY_SIZE / 2) ? FALSE : TRUE;
+    SetUsePokeblockCallback(LoadUsePokeblockMenu);
+    SetMainCallback2(CB2_ReturnToUsePokeblockMenu);
 }
 
-__attribute__((naked)) void sub_081660CC(void)
+static void CB2_ReturnToUsePokeblockMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	ldr r4, _08166104\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	bl AnimateSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    sInfo->callback();
+    AnimateSprites();
+    BuildOamBuffer();
+    UpdatePaletteFade();
+    if (sInfo->callback == ShowUsePokeblockMenu)
+    {
+        sInfo->mainState = 0;
+        SetMainCallback2(CB2_ShowUsePokeblockMenuForResults);
+    }
 }
 
-__attribute__((naked)) void sub_081660DC(void)
+static void CB2_ShowUsePokeblockMenuForResults(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _08166108\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _081660FC\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, _0816610C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_081660FC:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166104: .4byte sInfo\n\t"
-        "_08166108: .4byte sub_08166370 + 1\n\t"
-        "_0816610C: .4byte sub_08166110 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    ShowUsePokeblockMenuForResults();
+    AnimateSprites();
+    BuildOamBuffer();
+    UpdatePaletteFade();
 }
 
-__attribute__((naked)) void sub_08166110(void)
+static void CB2_UsePokeblockMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl sub_08166704\n\t"
-        "	bl AnimateSprites\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sInfo->callback();
+    AnimateSprites();
+    BuildOamBuffer();
+    RunTextPrinters();
+    UpdatePaletteFade();
 }
 
-__attribute__((naked)) void sub_08166128(void)
+static void VBlankCB_UsePokeblockMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08166148\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	bl AnimateSprites\n\t"
-        ".syntax divided\n\t"
-    );
+    LoadOam();
+    ProcessSpriteCopyRequests();
+    TransferPlttBuffer();
+    ConditionGraph_Draw(&sMenu->graph);
+    ScanlineEffect_InitHBlankDmaTransfer();
 }
 
-__attribute__((naked)) void sub_08166138(void)
+static void SetUsePokeblockCallback(void (*func)(void))
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	bl BuildOamBuffer\n\t"
-        "	bl RunTextPrinters\n\t"
-        "	bl UpdatePaletteFade\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166148: .4byte sInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    sInfo->callback = func;
+    sInfo->mainState = 0;
 }
 
-__attribute__((naked)) void sub_0816614C(void)
+static void LoadUsePokeblockMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	bl LoadOam\n\t"
-        "	bl ProcessSpriteCopyRequests\n\t"
-        "	bl TransferPlttBuffer\n\t"
-        "	ldr r0, _08166170\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08166174\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl ConditionGraph_Draw\n\t"
-        "	bl ScanlineEffect_InitHBlankDmaTransfer\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166170: .4byte sMenu\n\t"
-        "_08166174: .4byte 0x00007C58\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sInfo->mainState)
+    {
+    case 0:
+        sMenu->curMonSpriteId = SPRITE_NONE;
+        ConditionGraph_Init(&sMenu->graph);
+        sInfo->mainState++;
+        break;
+    case 1:
+        ResetSpriteData();
+        FreeAllSpritePalettes();
+        sInfo->mainState++;
+        break;
+    case 2:
+        SetVBlankCallback(NULL);
+        CpuFill32(0, (void *)(VRAM), VRAM_SIZE);
+        sInfo->mainState++;
+        break;
+    case 3:
+        ResetBgsAndClearDma3BusyFlags(0);
+        InitBgsFromTemplates(0, sBgTemplates, ARRAY_COUNT(sBgTemplates));
+        InitWindows(sWindowTemplates);
+        DeactivateAllTextPrinters();
+        LoadUserWindowBorderGfx(0, 0x91, BG_PLTT_ID(14));
+        sInfo->mainState++;
+        break;
+    case 4:
+        sInfo->mainState++;
+        break;
+    case 5:
+        if (!LoadConditionTitle())
+            sInfo->mainState++;
+        break;
+    case 6:
+        gKeyRepeatStartDelay = 20;
+        LoadPartyInfo();
+        sInfo->mainState++;
+        break;
+    case 7:
+        if (!LoadUsePokeblockMenuGfx())
+            sInfo->mainState++;
+        break;
+    case 8:
+        UpdateMonPic(0);
+        LoadAndCreateSelectionIcons();
+        sInfo->mainState++;
+        break;
+    case 9:
+        if (!MoveConditionMonOnscreen(&sMenu->curMonXOffset))
+            sInfo->mainState++;
+        break;
+    case 10:
+        sInfo->mainState++;
+        break;
+    case 11:
+        ConditionGraph_CalcPositions(sMenu->graph.conditions[0], sMenu->graph.savedPositions[0]);
+        ConditionGraph_InitResetScanline(&sMenu->graph);
+        sInfo->mainState++;
+        break;
+    case 12:
+        if (!ConditionGraph_ResetScanline(&sMenu->graph))
+        {
+            ConditionGraph_SetNewPositions(&sMenu->graph, sMenu->graph.savedPositions[0], sMenu->graph.savedPositions[0]);
+            sInfo->mainState++;
+        }
+        break;
+    case 13:
+        ConditionGraph_Update(&sMenu->graph);
+        sInfo->mainState++;
+        break;
+    case 14:
+        UpdateMonInfoText(0, TRUE);
+        PutWindowTilemap(WIN_NAME);
+        PutWindowTilemap(WIN_NATURE);
+        sInfo->mainState++;
+        break;
+    case 15:
+        SetUsePokeblockCallback(ShowUsePokeblockMenu);
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_08166178(void)
+static void ShowUsePokeblockMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08166188\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	str r0, [r1]\n\t"
-        "	adds r1, #0x50\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08166188: .4byte sInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sInfo->mainState)
+    {
+    case 0:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        SetVBlankCallback(VBlankCB_UsePokeblockMenu);
+        ShowBg(0);
+        ShowBg(1);
+        ShowBg(3);
+        ShowBg(2);
+        sInfo->mainState++;
+        break;
+    case 1:
+        if (!gPaletteFade.active)
+        {
+            ResetConditionSparkleSprites(sMenu->sparkles);
+            if (sMenu->info.curSelection != sMenu->info.numSelections - 1)
+            {
+                u8 numSparkles = sMenu->numSparkles[sMenu->curLoadId];
+                CreateConditionSparkleSprites(sMenu->sparkles, sMenu->curMonSpriteId, numSparkles);
+            }
+
+            SetUsePokeblockCallback(UsePokeblockMenu);
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_0816618C(void)
+enum {
+    STATE_HANDLE_INPUT,
+    STATE_UPDATE_SELECTION,
+    STATE_2, // unused state
+    STATE_CLOSE,
+    STATE_4, // unused state
+    STATE_CONFIRM_SELECTION,
+    STATE_HANDLE_CONFIRMATION,
+    STATE_WAIT_MSG,
+};
+
+static void UsePokeblockMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _081661AC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, r1, #0\n\t"
-        "	cmp r0, #0xf\n\t"
-        "	bls _081661A0\n\t"
-        "	b _08166362\n\t"
-        "_081661A0:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _081661B0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081661AC: .4byte sInfo\n\t"
-        "_081661B0: .4byte _081661B4\n\t"
-        "_081661B4:\n\t"
-        "	.4byte _081661F4\n\t"
-        "	.4byte _08166218\n\t"
-        "	.4byte _08166222\n\t"
-        "	.4byte _08166240\n\t"
-        "	.4byte _08166270\n\t"
-        "	.4byte _08166274\n\t"
-        "	.4byte _08166280\n\t"
-        "	.4byte _08166290\n\t"
-        "	.4byte _0816629C\n\t"
-        "	.4byte _081662A8\n\t"
-        "	.4byte _081662C4\n\t"
-        "	.4byte _081662C8\n\t"
-        "	.4byte _081662F0\n\t"
-        "	.4byte _0816631C\n\t"
-        "	.4byte _08166334\n\t"
-        "	.4byte _0816635C\n\t"
-        "_081661F4:\n\t"
-        "	ldr r2, _0816620C\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, _08166210\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r2, _08166214\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	bl ConditionGraph_Init\n\t"
-        "	b _08166348\n\t"
-        "	.align 2, 0\n\t"
-        "_0816620C: .4byte sMenu\n\t"
-        "_08166210: .4byte 0x00007B10\n\t"
-        "_08166214: .4byte 0x00007C58\n\t"
-        "_08166218:\n\t"
-        "	bl ResetSpriteData\n\t"
-        "	bl FreeAllSpritePalettes\n\t"
-        "	b _08166348\n\t"
-        "_08166222:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r1, #0xc0\n\t"
-        "	lsls r1, r1, #0x13\n\t"
-        "	ldr r2, _0816623C\n\t"
-        "	mov r0, sp\n\t"
-        "	bl CpuSet\n\t"
-        "	b _08166348\n\t"
-        "	.align 2, 0\n\t"
-        "_0816623C: .4byte 0x05006000\n\t"
-        "_08166240:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ResetBgsAndClearDma3BusyFlags\n\t"
-        "	ldr r1, _08166268\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r2, #4\n\t"
-        "	bl InitBgsFromTemplates\n\t"
-        "	ldr r0, _0816626C\n\t"
-        "	bl InitWindows\n\t"
-        "	bl DeactivateAllTextPrinters\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0x91\n\t"
-        "	movs r2, #0xe0\n\t"
-        "	bl LoadUserWindowBorderGfx\n\t"
-        "	b _08166348\n\t"
-        "	.align 2, 0\n\t"
-        "_08166268: .4byte sBgTemplates\n\t"
-        "_0816626C: .4byte sWindowTemplates\n\t"
-        "_08166270:\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	b _0816634C\n\t"
-        "_08166274:\n\t"
-        "	bl sub_08168130\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08166362\n\t"
-        "	b _08166348\n\t"
-        "_08166280:\n\t"
-        "	ldr r1, _0816628C\n\t"
-        "	movs r0, #0x14\n\t"
-        "	strh r0, [r1]\n\t"
-        "	bl sub_08167224\n\t"
-        "	b _08166348\n\t"
-        "	.align 2, 0\n\t"
-        "_0816628C: .4byte gKeyRepeatStartDelay\n\t"
-        "_08166290:\n\t"
-        "	bl sub_08167734\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08166362\n\t"
-        "	b _08166348\n\t"
-        "_0816629C:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_0816740C\n\t"
-        "	bl sub_08167564\n\t"
-        "	b _08166348\n\t"
-        "_081662A8:\n\t"
-        "	ldr r0, _081662BC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081662C0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl MoveConditionMonOnscreen\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08166362\n\t"
-        "	b _08166348\n\t"
-        "	.align 2, 0\n\t"
-        "_081662BC: .4byte sMenu\n\t"
-        "_081662C0: .4byte 0x00007B0E\n\t"
-        "_081662C4:\n\t"
-        "	ldr r1, [r2]\n\t"
-        "	b _0816634C\n\t"
-        "_081662C8:\n\t"
-        "	ldr r5, _081662E4\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	ldr r4, _081662E8\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldr r2, _081662EC\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl ConditionGraph_CalcPositions\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	bl ConditionGraph_InitResetScanline\n\t"
-        "	b _08166348\n\t"
-        "	.align 2, 0\n\t"
-        "_081662E4: .4byte sMenu\n\t"
-        "_081662E8: .4byte 0x00007C58\n\t"
-        "_081662EC: .4byte 0x00007C6C\n\t"
-        "_081662F0:\n\t"
-        "	ldr r4, _08166314\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08166318\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl ConditionGraph_ResetScanline\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08166362\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r1, _08166318\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	adds r1, #0x14\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	bl ConditionGraph_SetNewPositions\n\t"
-        "	b _08166348\n\t"
-        "	.align 2, 0\n\t"
-        "_08166314: .4byte sMenu\n\t"
-        "_08166318: .4byte 0x00007C58\n\t"
-        "_0816631C:\n\t"
-        "	ldr r0, _0816632C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08166330\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	bl ConditionGraph_Update\n\t"
-        "	b _08166348\n\t"
-        "	.align 2, 0\n\t"
-        "_0816632C: .4byte sMenu\n\t"
-        "_08166330: .4byte 0x00007C58\n\t"
-        "_08166334:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_081679A4\n\t"
-        "	movs r0, #0\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	movs r0, #1\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "_08166348:\n\t"
-        "	ldr r0, _08166358\n\t"
-        "	ldr r1, [r0]\n\t"
-        "_0816634C:\n\t"
-        "	adds r1, #0x50\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08166362\n\t"
-        "	.align 2, 0\n\t"
-        "_08166358: .4byte sInfo\n\t"
-        "_0816635C:\n\t"
-        "	ldr r0, _0816636C\n\t"
-        "	bl sub_08166178\n\t"
-        "_08166362:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816636C: .4byte sub_08166370 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    bool8 loading;
+
+    switch (sInfo->mainState)
+    {
+    case STATE_HANDLE_INPUT:
+        if (JOY_HELD(DPAD_UP))
+        {
+            PlaySE(SE_SELECT);
+            UpdateSelection(TRUE);
+            DestroyConditionSparkleSprites(sMenu->sparkles);
+            sInfo->mainState = STATE_UPDATE_SELECTION;
+        }
+        else if (JOY_HELD(DPAD_DOWN))
+        {
+            PlaySE(SE_SELECT);
+            UpdateSelection(FALSE);
+            DestroyConditionSparkleSprites(sMenu->sparkles);
+            sInfo->mainState = STATE_UPDATE_SELECTION;
+        }
+        else if (JOY_NEW(B_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+            sInfo->mainState = STATE_CLOSE;
+        }
+        else if (JOY_NEW(A_BUTTON))
+        {
+            PlaySE(SE_SELECT);
+
+            // If last item, selected Cancel. Otherwise selected mon
+            if (sMenu->info.curSelection == sMenu->info.numSelections - 1)
+                sInfo->mainState = STATE_CLOSE;
+            else
+                sInfo->mainState = STATE_CONFIRM_SELECTION;
+        }
+        break;
+    case STATE_UPDATE_SELECTION:
+        loading = sMenu->info.loadNewSelection();
+        if (!loading)
+            sInfo->mainState = STATE_HANDLE_INPUT;
+        break;
+    case STATE_2:
+        break;
+    case STATE_CLOSE:
+        SetUsePokeblockCallback(CloseUsePokeblockMenu);
+        break;
+    case STATE_4:
+        break;
+    case STATE_CONFIRM_SELECTION:
+        AskUsePokeblock();
+        sInfo->mainState++;
+        break;
+    case STATE_HANDLE_CONFIRMATION:
+        switch (HandleAskUsePokeblockInput())
+        {
+        case 1: // NO
+        case MENU_B_PRESSED:
+            sInfo->mainState = STATE_HANDLE_INPUT;
+            break;
+        case 0: // YES
+            if (IsSheenMaxed())
+            {
+                PrintWontEatAnymore();
+                sInfo->mainState = STATE_WAIT_MSG;
+            }
+            else
+            {
+                SetUsePokeblockCallback(FeedPokeblockToMon);
+            }
+            break;
+        }
+        break;
+    case STATE_WAIT_MSG:
+        if (JOY_NEW(A_BUTTON | B_BUTTON))
+        {
+            EraseMenuWindow();
+            sInfo->mainState = STATE_HANDLE_INPUT;
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_08166370(void)
+static void FeedPokeblockToMon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, _08166388\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _0816638C\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _081663CC\n\t"
-        "	b _0816641C\n\t"
-        "	.align 2, 0\n\t"
-        "_08166388: .4byte sInfo\n\t"
-        "_0816638C:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r0, _081663C8\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x50\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0816641C\n\t"
-        "	.align 2, 0\n\t"
-        "_081663C8: .4byte sub_0816614C + 1\n\t"
-        "_081663CC:\n\t"
-        "	ldr r0, _08166424\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _0816641C\n\t"
-        "	ldr r4, _08166428\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0816642C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl ResetConditionSparkleSprites\n\t"
-        "	ldr r4, [r4]\n\t"
-        "	ldr r2, _08166430\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r3, _08166434\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08166416\n\t"
-        "	ldr r1, _08166438\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	subs r2, #0x91\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r3, _0816642C\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	subs r3, #0xc\n\t"
-        "	adds r1, r4, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl CreateConditionSparkleSprites\n\t"
-        "_08166416:\n\t"
-        "	ldr r0, _0816643C\n\t"
-        "	bl sub_08166178\n\t"
-        "_0816641C:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166424: .4byte gPaletteFade\n\t"
-        "_08166428: .4byte sMenu\n\t"
-        "_0816642C: .4byte 0x00007B1C\n\t"
-        "_08166430: .4byte 0x00008041\n\t"
-        "_08166434: .4byte 0x00008040\n\t"
-        "_08166438: .4byte 0x00007FB3\n\t"
-        "_0816643C: .4byte sub_08166440 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sInfo->mainState)
+    {
+    case 0:
+        gPokeblockMonId = GetPartyIdFromSelectionId(sMenu->info.curSelection);
+        sExitCallback = sInfo->exitCallback;
+        sPokeblock = sInfo->pokeblock;
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        sInfo->mainState++;
+        break;
+    case 1:
+        if (!gPaletteFade.active)
+        {
+            SetVBlankCallback(NULL);
+            FREE_AND_SET_NULL(sGraph_Tilemap);
+            FREE_AND_SET_NULL(sGraph_Gfx);
+            FREE_AND_SET_NULL(sMonFrame_TilemapPtr);
+            FREE_AND_SET_NULL(sMenu);
+            FreeAllWindowBuffers();
+            gMain.savedCallback = CB2_ReturnAndChooseMonToGivePokeblock;
+            PreparePokeblockFeedScene();
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_08166440(void)
+static void ShowUsePokeblockMenuForResults(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _0816645C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #7\n\t"
-        "	bls _08166450\n\t"
-        "	b _0816661A\n\t"
-        "_08166450:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08166460\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816645C: .4byte sInfo\n\t"
-        "_08166460: .4byte _08166464\n\t"
-        "_08166464:\n\t"
-        "	.4byte _08166484\n\t"
-        "	.4byte _08166568\n\t"
-        "	.4byte _0816661A\n\t"
-        "	.4byte _08166594\n\t"
-        "	.4byte _0816661A\n\t"
-        "	.4byte _081665A0\n\t"
-        "	.4byte _081665B8\n\t"
-        "	.4byte _08166600\n\t"
-        "_08166484:\n\t"
-        "	ldr r2, _081664B4\n\t"
-        "	ldrh r1, [r2, #0x2c]\n\t"
-        "	movs r0, #0x40\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081664C4\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #1\n\t"
-        "	bl sub_08167AA8\n\t"
-        "	ldr r0, _081664B8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081664BC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroyConditionSparkleSprites\n\t"
-        "	ldr r0, _081664C0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #1\n\t"
-        "	b _08166618\n\t"
-        "	.align 2, 0\n\t"
-        "_081664B4: .4byte gMain\n\t"
-        "_081664B8: .4byte sMenu\n\t"
-        "_081664BC: .4byte 0x00007B1C\n\t"
-        "_081664C0: .4byte sInfo\n\t"
-        "_081664C4:\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081664FC\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #0\n\t"
-        "	bl sub_08167AA8\n\t"
-        "	ldr r0, _081664F0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081664F4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	bl DestroyConditionSparkleSprites\n\t"
-        "	ldr r0, _081664F8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #1\n\t"
-        "	b _08166618\n\t"
-        "	.align 2, 0\n\t"
-        "_081664F0: .4byte sMenu\n\t"
-        "_081664F4: .4byte 0x00007B1C\n\t"
-        "_081664F8: .4byte sInfo\n\t"
-        "_081664FC:\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	movs r0, #2\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816651C\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _08166518\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #3\n\t"
-        "	b _08166618\n\t"
-        "	.align 2, 0\n\t"
-        "_08166518: .4byte sInfo\n\t"
-        "_0816651C:\n\t"
-        "	movs r0, #1\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08166526\n\t"
-        "	b _0816661A\n\t"
-        "_08166526:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	ldr r0, _0816654C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08166550\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	subs r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08166558\n\t"
-        "	ldr r0, _08166554\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #3\n\t"
-        "	b _08166618\n\t"
-        "	.align 2, 0\n\t"
-        "_0816654C: .4byte sMenu\n\t"
-        "_08166550: .4byte 0x00008041\n\t"
-        "_08166554: .4byte sInfo\n\t"
-        "_08166558:\n\t"
-        "	ldr r0, _08166564\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #5\n\t"
-        "	b _08166618\n\t"
-        "	.align 2, 0\n\t"
-        "_08166564: .4byte sInfo\n\t"
-        "_08166568:\n\t"
-        "	ldr r0, _08166588\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816658C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _0816661A\n\t"
-        "	ldr r0, _08166590\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	b _08166618\n\t"
-        "	.align 2, 0\n\t"
-        "_08166588: .4byte sMenu\n\t"
-        "_0816658C: .4byte 0x00008044\n\t"
-        "_08166590: .4byte sInfo\n\t"
-        "_08166594:\n\t"
-        "	ldr r0, _0816659C\n\t"
-        "	bl sub_08166178\n\t"
-        "	b _0816661A\n\t"
-        "	.align 2, 0\n\t"
-        "_0816659C: .4byte sub_081669F8 + 1\n\t"
-        "_081665A0:\n\t"
-        "	bl sub_08166B50\n\t"
-        "	ldr r0, _081665B4\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x50\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _0816661A\n\t"
-        "	.align 2, 0\n\t"
-        "_081665B4: .4byte sInfo\n\t"
-        "_081665B8:\n\t"
-        "	bl sub_08166BF0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _081665D8\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _081665D2\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08166610\n\t"
-        "	b _0816661A\n\t"
-        "_081665D2:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _0816661A\n\t"
-        "	b _08166610\n\t"
-        "_081665D8:\n\t"
-        "	bl IsSheenMaxed\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081665F4\n\t"
-        "	bl sub_08166D5C\n\t"
-        "	ldr r0, _081665F0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #7\n\t"
-        "	b _08166618\n\t"
-        "	.align 2, 0\n\t"
-        "_081665F0: .4byte sInfo\n\t"
-        "_081665F4:\n\t"
-        "	ldr r0, _081665FC\n\t"
-        "	bl sub_08166178\n\t"
-        "	b _0816661A\n\t"
-        "	.align 2, 0\n\t"
-        "_081665FC: .4byte sub_08166628 + 1\n\t"
-        "_08166600:\n\t"
-        "	ldr r0, _08166620\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816661A\n\t"
-        "	bl sub_08166D98\n\t"
-        "_08166610:\n\t"
-        "	ldr r0, _08166624\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #0\n\t"
-        "_08166618:\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0816661A:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166620: .4byte gMain\n\t"
-        "_08166624: .4byte sInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    bool8 loading;
+
+    switch (sInfo->mainState)
+    {
+    case 0:
+        if (sMenu->info.curSelection != gPokeblockMonId)
+        {
+            UpdateSelection(sInfo->monInTopHalf);
+            sInfo->mainState++;
+        }
+        else
+        {
+            sInfo->mainState = 3;
+        }
+        break;
+    case 1:
+        loading = sMenu->info.loadNewSelection();
+        if (!loading)
+            sInfo->mainState = 0;
+        break;
+    case 2:
+        break;
+    case 3:
+        BlendPalettes(PALETTES_ALL, 16, RGB_BLACK);
+        sInfo->mainState++;
+        break;
+    case 4:
+        ShowBg(0);
+        ShowBg(1);
+        ShowBg(3);
+        ShowBg(2);
+        sInfo->mainState++;
+        break;
+    case 5:
+        SetVBlankCallback(VBlankCB_UsePokeblockMenu);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_BLACK);
+        sInfo->mainState++;
+        break;
+    case 6:
+        if (!gPaletteFade.active)
+        {
+            ResetConditionSparkleSprites(sMenu->sparkles);
+            SetUsePokeblockCallback(ShowPokeblockResults);
+            SetMainCallback2(CB2_UsePokeblockMenu);
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_08166628(void)
+static void ShowPokeblockResults(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r5, _08166640\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	ldrb r4, [r0]\n\t"
-        "	cmp r4, #0\n\t"
-        "	beq _08166644\n\t"
-        "	cmp r4, #1\n\t"
-        "	beq _08166694\n\t"
-        "	b _081666E0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166640: .4byte sInfo\n\t"
-        "_08166644:\n\t"
-        "	ldr r0, _08166680\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08166684\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_081670A8\n\t"
-        "	ldr r1, _08166688\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r1, _0816668C\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r0, [r2, #4]\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r1, _08166690\n\t"
-        "	ldr r0, [r2, #8]\n\t"
-        "	str r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r4, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, #0x50\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _081666E0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166680: .4byte sMenu\n\t"
-        "_08166684: .4byte 0x00008041\n\t"
-        "_08166688: .4byte gPokeblockMonId\n\t"
-        "_0816668C: .4byte sExitCallback\n\t"
-        "_08166690: .4byte sPokeblock\n\t"
-        "_08166694:\n\t"
-        "	ldr r0, _081666E8\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _081666E0\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r4, _081666EC\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _081666F0\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _081666F4\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _081666F8\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "	ldr r1, _081666FC\n\t"
-        "	ldr r0, _08166700\n\t"
-        "	str r0, [r1, #8]\n\t"
-        "	bl CB2_PreparePokeblockFeedScene\n\t"
-        "_081666E0:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081666E8: .4byte gPaletteFade\n\t"
-        "_081666EC: .4byte sGraph_Tilemap\n\t"
-        "_081666F0: .4byte sGraph_Gfx\n\t"
-        "_081666F4: .4byte sMonFrame_TilemapPtr\n\t"
-        "_081666F8: .4byte sMenu\n\t"
-        "_081666FC: .4byte gMain\n\t"
-        "_08166700: .4byte CB2_ReturnAndChooseMonToGivePokeblock + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sInfo->mainState)
+    {
+    case 0:
+        sInfo->mon = gPlayerParty;
+        sInfo->mon += sMenu->party[sMenu->info.curSelection].monId;
+        DestroyConditionSparkleSprites(sMenu->sparkles);
+        sInfo->mainState++;
+        break;
+    case 1:
+        if (JOY_NEW(A_BUTTON | B_BUTTON))
+            sInfo->mainState++;
+        break;
+    case 2:
+        CalculateConditionEnhancements();
+        ConditionGraph_CalcPositions(sInfo->conditionsAfterBlock, sMenu->graph.savedPositions[CONDITION_GRAPH_LOAD_MAX - 1]);
+        ConditionGraph_SetNewPositions(&sMenu->graph, sMenu->graph.savedPositions[sMenu->curLoadId], sMenu->graph.savedPositions[CONDITION_GRAPH_LOAD_MAX - 1]);
+        LoadAndCreateUpDownSprites();
+        sInfo->mainState++;
+        break;
+    case 3:
+        if (!ConditionGraph_TryUpdate(&sMenu->graph))
+        {
+            CalculateNumAdditionalSparkles(GetPartyIdFromSelectionId(sMenu->info.curSelection));
+            if (sMenu->info.curSelection != sMenu->info.numSelections - 1)
+            {
+                u8 numSparkles = sMenu->numSparkles[sMenu->curLoadId];
+                CreateConditionSparkleSprites(sMenu->sparkles, sMenu->curMonSpriteId, numSparkles);
+            }
+
+            sInfo->timer = 0;
+            sInfo->mainState++;
+        }
+        break;
+    case 4:
+        if (++sInfo->timer > 16)
+        {
+            PrintFirstEnhancement();
+            sInfo->mainState++;
+        }
+        break;
+    case 5:
+        if (JOY_NEW(A_BUTTON | B_BUTTON) && !TryPrintNextEnhancement())
+        {
+            TryClearPokeblock((u8)gSpecialVar_ItemId);
+            SetUsePokeblockCallback(CloseUsePokeblockMenu);
+        }
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_08166704(void)
+static void CloseUsePokeblockMenu(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r1, _08166724\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	cmp r0, #6\n\t"
-        "	bls _08166718\n\t"
-        "	b _08166824\n\t"
-        "_08166718:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08166728\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166724: .4byte sInfo\n\t"
-        "_08166728: .4byte _0816672C\n\t"
-        "_0816672C:\n\t"
-        "	.4byte _08166748\n\t"
-        "	.4byte _0816677E\n\t"
-        "	.4byte _08166824\n\t"
-        "	.4byte _081667AC\n\t"
-        "	.4byte _081667BA\n\t"
-        "	.4byte _081667D4\n\t"
-        "	.4byte _08166800\n\t"
-        "_08166748:\n\t"
-        "	ldr r0, _08166768\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _0816676C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08166770\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	cmp r0, r1\n\t"
-        "	beq _08166774\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x56\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_08167AA8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	b _081667EE\n\t"
-        "	.align 2, 0\n\t"
-        "_08166768: .4byte sMenu\n\t"
-        "_0816676C: .4byte 0x00008041\n\t"
-        "_08166770: .4byte gPokeblockMonId\n\t"
-        "_08166774:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	movs r1, #3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _08166824\n\t"
-        "_0816677E:\n\t"
-        "	ldr r0, _081667A0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081667A4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl _call_via_r0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	bne _08166824\n\t"
-        "	ldr r0, _081667A8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _08166824\n\t"
-        "	.align 2, 0\n\t"
-        "_081667A0: .4byte sMenu\n\t"
-        "_081667A4: .4byte 0x00008044\n\t"
-        "_081667A8: .4byte sInfo\n\t"
-        "_081667AC:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0x10\n\t"
-        "	movs r2, #0\n\t"
-        "	bl BlendPalettes\n\t"
-        "	b _081667EA\n\t"
-        "_081667BA:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #1\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #3\n\t"
-        "	bl ShowBg\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ShowBg\n\t"
-        "	b _081667EA\n\t"
-        "_081667D4:\n\t"
-        "	ldr r0, _081667F8\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "_081667EA:\n\t"
-        "	ldr r0, _081667FC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "_081667EE:\n\t"
-        "	adds r1, #0x50\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08166824\n\t"
-        "	.align 2, 0\n\t"
-        "_081667F8: .4byte sub_0816614C + 1\n\t"
-        "_081667FC: .4byte sInfo\n\t"
-        "_08166800:\n\t"
-        "	ldr r0, _0816682C\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08166824\n\t"
-        "	ldr r0, _08166830\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08166834\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl ResetConditionSparkleSprites\n\t"
-        "	ldr r0, _08166838\n\t"
-        "	bl sub_08166178\n\t"
-        "	ldr r0, _0816683C\n\t"
-        "	bl SetMainCallback2\n\t"
-        "_08166824:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816682C: .4byte gPaletteFade\n\t"
-        "_08166830: .4byte sMenu\n\t"
-        "_08166834: .4byte 0x00007B1C\n\t"
-        "_08166838: .4byte sub_08166840 + 1\n\t"
-        "_0816683C: .4byte sub_08166128 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    switch (sInfo->mainState)
+    {
+    case 0:
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        sInfo->mainState++;
+        break;
+    case 1:
+        if (!gPaletteFade.active)
+            sInfo->mainState = 2;
+        break;
+    case 2:
+        gScanlineEffect.state = 3;
+        ScanlineEffect_InitHBlankDmaTransfer();
+        sInfo->mainState++;
+        break;
+    case 3:
+        SetMainCallback2(sInfo->exitCallback);
+        FreeConditionSparkles(sMenu->sparkles);
+        for (i = 0; i < ARRAY_COUNT(sMenu->selectionIconSpriteIds); i++)
+            DestroySprite(&gSprites[sMenu->selectionIconSpriteIds[i]]);
+
+        FreeSpriteTilesByTag(TAG_UP_DOWN);
+        FreeSpriteTilesByTag(TAG_CONDITION);
+        FreeSpritePaletteByTag(TAG_UP_DOWN);
+        FreeSpritePaletteByTag(TAG_CONDITION);
+
+        for (i = 0; i < ARRAY_COUNT(sMenu->condition); i++)
+            DestroySprite(sMenu->condition[i]);
+
+        if (sMenu->curMonSpriteId != SPRITE_NONE)
+            DestroySprite(&gSprites[sMenu->curMonSpriteId]);
+
+        SetVBlankCallback(NULL);
+        FREE_AND_SET_NULL(sGraph_Tilemap);
+        FREE_AND_SET_NULL(sGraph_Gfx);
+        FREE_AND_SET_NULL(sMonFrame_TilemapPtr);
+        FREE_AND_SET_NULL(sMenu);
+        FreeAllWindowBuffers();
+        break;
+    }
 }
 
-__attribute__((naked)) void sub_08166840(void)
+static void AskUsePokeblock(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r1, _0816685C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x50\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	cmp r0, #5\n\t"
-        "	bls _08166852\n\t"
-        "	b _081669E6\n\t"
-        "_08166852:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08166860\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816685C: .4byte sInfo\n\t"
-        "_08166860: .4byte _08166864\n\t"
-        "_08166864:\n\t"
-        "	.4byte _0816687C\n\t"
-        "	.4byte _081668B8\n\t"
-        "	.4byte _081668CC\n\t"
-        "	.4byte _08166920\n\t"
-        "	.4byte _081669A0\n\t"
-        "	.4byte _081669C2\n\t"
-        "_0816687C:\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	ldr r3, _081668A8\n\t"
-        "	str r3, [r4, #0xc]\n\t"
-        "	ldr r0, _081668AC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _081668B0\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r0, r1\n\t"
-        "	subs r2, #0x88\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	str r1, [r4, #0xc]\n\t"
-        "	ldr r3, _081668B4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	bl DestroyConditionSparkleSprites\n\t"
-        "	b _081669B6\n\t"
-        "	.align 2, 0\n\t"
-        "_081668A8: .4byte gPlayerParty\n\t"
-        "_081668AC: .4byte sMenu\n\t"
-        "_081668B0: .4byte 0x00008041\n\t"
-        "_081668B4: .4byte 0x00007B1C\n\t"
-        "_081668B8:\n\t"
-        "	ldr r0, _081668C8\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081668C6\n\t"
-        "	b _081669E6\n\t"
-        "_081668C6:\n\t"
-        "	b _081669B6\n\t"
-        "	.align 2, 0\n\t"
-        "_081668C8: .4byte gMain\n\t"
-        "_081668CC:\n\t"
-        "	bl sub_08166F08\n\t"
-        "	ldr r6, _0816690C\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, #0x5c\n\t"
-        "	ldr r4, _08166910\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r5, _08166914\n\t"
-        "	adds r1, r1, r5\n\t"
-        "	bl ConditionGraph_CalcPositions\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	ldr r4, _08166918\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldr r3, _0816691C\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsb r3, [r1, r3]\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r4, #0x14\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	adds r2, r2, r5\n\t"
-        "	bl ConditionGraph_SetNewPositions\n\t"
-        "	bl sub_0816713C\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	b _081669B8\n\t"
-        "	.align 2, 0\n\t"
-        "_0816690C: .4byte sInfo\n\t"
-        "_08166910: .4byte sMenu\n\t"
-        "_08166914: .4byte 0x00007CA8\n\t"
-        "_08166918: .4byte 0x00007C58\n\t"
-        "_0816691C: .4byte 0x00007FB3\n\t"
-        "_08166920:\n\t"
-        "	ldr r5, _08166984\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08166988\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl ConditionGraph_TryUpdate\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	cmp r6, #0\n\t"
-        "	bne _081669E6\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _0816698C\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_081670A8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_08167FFC\n\t"
-        "	ldr r3, [r5]\n\t"
-        "	adds r4, r3, r4\n\t"
-        "	ldrb r1, [r4]\n\t"
-        "	ldr r2, _08166990\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08166978\n\t"
-        "	ldr r4, _08166994\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	subs r2, #0x90\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r4, _08166998\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	subs r4, #0xc\n\t"
-        "	adds r1, r3, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl CreateConditionSparkleSprites\n\t"
-        "_08166978:\n\t"
-        "	ldr r1, _0816699C\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x52\n\t"
-        "	strb r6, [r0]\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	b _081669B8\n\t"
-        "	.align 2, 0\n\t"
-        "_08166984: .4byte sMenu\n\t"
-        "_08166988: .4byte 0x00007C58\n\t"
-        "_0816698C: .4byte 0x00008041\n\t"
-        "_08166990: .4byte 0x00008040\n\t"
-        "_08166994: .4byte 0x00007FB3\n\t"
-        "_08166998: .4byte 0x00007B1C\n\t"
-        "_0816699C: .4byte sInfo\n\t"
-        "_081669A0:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, #0x52\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r0, #0x10\n\t"
-        "	bls _081669E6\n\t"
-        "	bl sub_08166C30\n\t"
-        "_081669B6:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "_081669B8:\n\t"
-        "	adds r1, #0x50\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _081669E6\n\t"
-        "_081669C2:\n\t"
-        "	ldr r0, _081669EC\n\t"
-        "	ldrh r1, [r0, #0x2e]\n\t"
-        "	movs r0, #3\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081669E6\n\t"
-        "	bl sub_08166CE8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081669E6\n\t"
-        "	ldr r0, _081669F0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl TryClearPokeblock\n\t"
-        "	ldr r0, _081669F4\n\t"
-        "	bl sub_08166178\n\t"
-        "_081669E6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081669EC: .4byte gMain\n\t"
-        "_081669F0: .4byte gSpecialVar_ItemId\n\t"
-        "_081669F4: .4byte sub_081669F8 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 stringBuffer[0x40];
+
+    GetMonData(&gPlayerParty[GetPartyIdFromSelectionId(sMenu->info.curSelection)], MON_DATA_NICKNAME, stringBuffer);
+    StringGet_Nickname(stringBuffer);
+    StringAppend(stringBuffer, gText_GetsAPokeBlockQuestion);
+    StringCopy(gStringVar4, stringBuffer);
+    FillWindowPixelBuffer(WIN_TEXT, 17);
+    DrawTextBorderOuter(WIN_TEXT, 145, 14);
+    AddTextPrinterParameterized(WIN_TEXT, FONT_NORMAL, gStringVar4, 0, 2, 0, NULL);
+    CopyWindowToVram(WIN_TEXT, COPYWIN_FULL);
+    PutWindowTilemap(WIN_TEXT);
+    CreateYesNoMenu(&sUsePokeblockYesNoWinTemplate, FONT_NORMAL, 145, 14);
 }
 
-__attribute__((naked)) void sub_081669F8(void)
+static s8 HandleAskUsePokeblockInput(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	sub sp, #4\n\t"
-        "	ldr r4, _08166A14\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x50\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	cmp r1, #1\n\t"
-        "	beq _08166A34\n\t"
-        "	cmp r1, #1\n\t"
-        "	bgt _08166A18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08166A22\n\t"
-        "	b _08166B24\n\t"
-        "	.align 2, 0\n\t"
-        "_08166A14: .4byte sInfo\n\t"
-        "_08166A18:\n\t"
-        "	cmp r1, #2\n\t"
-        "	beq _08166A4C\n\t"
-        "	cmp r1, #3\n\t"
-        "	beq _08166A68\n\t"
-        "	b _08166B24\n\t"
-        "_08166A22:\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	str r1, [sp]\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0x10\n\t"
-        "	bl BeginNormalPaletteFade\n\t"
-        "	b _08166A56\n\t"
-        "_08166A34:\n\t"
-        "	ldr r0, _08166A48\n\t"
-        "	ldrb r1, [r0, #7]\n\t"
-        "	movs r0, #0x80\n\t"
-        "	ands r0, r1\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08166B24\n\t"
-        "	movs r0, #2\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _08166B24\n\t"
-        "	.align 2, 0\n\t"
-        "_08166A48: .4byte gPaletteFade\n\t"
-        "_08166A4C:\n\t"
-        "	ldr r1, _08166A64\n\t"
-        "	movs r0, #3\n\t"
-        "	strb r0, [r1, #0x15]\n\t"
-        "	bl ScanlineEffect_InitHBlankDmaTransfer\n\t"
-        "_08166A56:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x50\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08166B24\n\t"
-        "	.align 2, 0\n\t"
-        "_08166A64: .4byte gScanlineEffect\n\t"
-        "_08166A68:\n\t"
-        "	ldr r0, [r0, #4]\n\t"
-        "	bl SetMainCallback2\n\t"
-        "	ldr r0, _08166B2C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08166B30\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl FreeConditionSparkles\n\t"
-        "	movs r4, #0\n\t"
-        "_08166A7C:\n\t"
-        "	ldr r5, _08166B2C\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _08166B34\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08166B38\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySprite\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #6\n\t"
-        "	bls _08166A7C\n\t"
-        "	movs r0, #0\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	movs r0, #1\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	movs r0, #0\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	movs r0, #1\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	movs r4, #0\n\t"
-        "_08166ABA:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	lsls r1, r4, #2\n\t"
-        "	ldr r2, _08166B3C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	bl DestroySprite\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #1\n\t"
-        "	bls _08166ABA\n\t"
-        "	ldr r6, _08166B2C\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r2, _08166B40\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08166AF2\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _08166B38\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroySprite\n\t"
-        "_08166AF2:\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetVBlankCallback\n\t"
-        "	ldr r4, _08166B44\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _08166B48\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r4, _08166B4C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r4]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	bl Free\n\t"
-        "	str r5, [r6]\n\t"
-        "	bl FreeAllWindowBuffers\n\t"
-        "_08166B24:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166B2C: .4byte sMenu\n\t"
-        "_08166B30: .4byte 0x00007B1C\n\t"
-        "_08166B34: .4byte 0x00007B06\n\t"
-        "_08166B38: .4byte gSprites\n\t"
-        "_08166B3C: .4byte 0x00007B44\n\t"
-        "_08166B40: .4byte 0x00007B10\n\t"
-        "_08166B44: .4byte sGraph_Tilemap\n\t"
-        "_08166B48: .4byte sGraph_Gfx\n\t"
-        "_08166B4C: .4byte sMonFrame_TilemapPtr\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 menuItem = Menu_ProcessInputNoWrapClearOnChoose();
+
+    switch (menuItem)
+    {
+    case 0: // YES
+        break;
+    case MENU_B_PRESSED:
+    case 1: // NO
+        PlaySE(SE_SELECT);
+        rbox_fill_rectangle(2);
+        ClearWindowTilemap(2);
+        break;
+    }
+
+    return menuItem;
 }
 
-__attribute__((naked)) void sub_08166B50(void)
+static void PrintFirstEnhancement(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	sub sp, #0x4c\n\t"
-        "	ldr r0, _08166BD8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08166BDC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_081670A8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _08166BE0\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	add r2, sp, #0xc\n\t"
-        "	bl GetMonData3\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	bl StringGet_Nickname\n\t"
-        "	ldr r1, _08166BE4\n\t"
-        "	add r0, sp, #0xc\n\t"
-        "	bl StringAppend\n\t"
-        "	ldr r4, _08166BE8\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	add r1, sp, #0xc\n\t"
-        "	bl StringCopy\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x91\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl DrawTextBorderOuter\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	ldr r0, _08166BEC\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0x91\n\t"
-        "	movs r3, #0xe\n\t"
-        "	bl CreateYesNoMenu\n\t"
-        "	add sp, #0x4c\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166BD8: .4byte sMenu\n\t"
-        "_08166BDC: .4byte 0x00008041\n\t"
-        "_08166BE0: .4byte gPlayerParty\n\t"
-        "_08166BE4: .4byte gText_GetsAPokeBlockQuestion\n\t"
-        "_08166BE8: .4byte gStringVar4\n\t"
-        "_08166BEC: .4byte sUsePokeblockYesNoWinTemplate\n\t"
-        ".syntax divided\n\t"
-    );
+    DrawTextBorderOuter(WIN_TEXT, 145, 14);
+    FillWindowPixelBuffer(WIN_TEXT, 17);
+
+    for (sInfo->condition = 0; sInfo->condition < CONDITION_COUNT; sInfo->condition++)
+    {
+        if (sInfo->enhancements[sInfo->condition] != 0)
+            break;
+    }
+
+    if (sInfo->condition < CONDITION_COUNT)
+        BufferEnhancedText(gStringVar4, sInfo->condition, sInfo->enhancements[sInfo->condition]);
+    else
+        BufferEnhancedText(gStringVar4, sInfo->condition, 0);
+
+    PrintMenuWindowText(gStringVar4);
+    CopyWindowToVram(WIN_TEXT, COPYWIN_FULL);
+    PutWindowTilemap(WIN_TEXT);
 }
 
-__attribute__((naked)) void sub_08166BF0(void)
+static bool8 TryPrintNextEnhancement(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	bl Menu_ProcessInputNoWrapClearOnChoose\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	asrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0\n\t"
-        "	beq _08166C24\n\t"
-        "	cmp r1, #0\n\t"
-        "	bgt _08166C0E\n\t"
-        "	movs r0, #1\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08166C12\n\t"
-        "	b _08166C24\n\t"
-        "_08166C0E:\n\t"
-        "	cmp r1, #1\n\t"
-        "	bne _08166C24\n\t"
-        "_08166C12:\n\t"
-        "	movs r0, #5\n\t"
-        "	bl PlaySE\n\t"
-        "	movs r0, #2\n\t"
-        "	bl rbox_fill_rectangle\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "_08166C24:\n\t"
-        "	lsls r0, r4, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    FillWindowPixelBuffer(WIN_TEXT, 17);
+
+    while (1)
+    {
+        sInfo->condition++;
+        if (sInfo->condition < CONDITION_COUNT)
+        {
+            if (sInfo->enhancements[sInfo->condition] != 0)
+                break;
+        }
+        else
+        {
+            sInfo->condition = CONDITION_COUNT;
+            return FALSE;
+        }
+    }
+
+    BufferEnhancedText(gStringVar4, sInfo->condition, sInfo->enhancements[sInfo->condition]);
+    PrintMenuWindowText(gStringVar4);
+    CopyWindowToVram(WIN_TEXT, COPYWIN_GFX);
+
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_08166C30(void)
+static void PrintWontEatAnymore(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x91\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl DrawTextBorderOuter\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r3, _08166CAC\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x53\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x53\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08166CB4\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x61\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r4, r3, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08166C90\n\t"
-        "	adds r2, r4, #0\n\t"
-        "_08166C6C:\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x53\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x53\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08166CB4\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x61\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08166C6C\n\t"
-        "_08166C90:\n\t"
-        "	ldr r2, [r4]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x53\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08166CB4\n\t"
-        "	ldr r0, _08166CB0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r2, #0x61\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	ldrb r2, [r2]\n\t"
-        "	bl Pokeblock_BufferEnhancedStatText\n\t"
-        "	b _08166CC4\n\t"
-        "	.align 2, 0\n\t"
-        "_08166CAC: .4byte sInfo\n\t"
-        "_08166CB0: .4byte gStringVar4\n\t"
-        "_08166CB4:\n\t"
-        "	ldr r0, _08166CE0\n\t"
-        "	ldr r1, _08166CE4\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	adds r1, #0x53\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #0\n\t"
-        "	bl Pokeblock_BufferEnhancedStatText\n\t"
-        "_08166CC4:\n\t"
-        "	ldr r0, _08166CE0\n\t"
-        "	bl Pokeblock_MenuWindowTextPrint\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166CE0: .4byte gStringVar4\n\t"
-        "_08166CE4: .4byte sInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    DrawTextBorderOuter(WIN_TEXT, 145, 14);
+    AddTextPrinterParameterized(WIN_TEXT, FONT_NORMAL, gText_WontEatAnymore, 0, 2, 0, NULL);
+    CopyWindowToVram(WIN_TEXT, COPYWIN_FULL);
+    PutWindowTilemap(WIN_TEXT);
 }
 
-__attribute__((naked)) void sub_08166CE8(void)
+static void EraseMenuWindow(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x11\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r5, _08166D20\n\t"
-        "	adds r3, r5, #0\n\t"
-        "	movs r4, #5\n\t"
-        "_08166CF8:\n\t"
-        "	ldr r0, [r3]\n\t"
-        "	adds r0, #0x53\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r2, [r3]\n\t"
-        "	adds r1, r2, #0\n\t"
-        "	adds r1, #0x53\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #4\n\t"
-        "	bhi _08166D24\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	adds r0, #0x61\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08166D2A\n\t"
-        "	b _08166CF8\n\t"
-        "	.align 2, 0\n\t"
-        "_08166D20: .4byte sInfo\n\t"
-        "_08166D24:\n\t"
-        "	strb r4, [r1]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08166D50\n\t"
-        "_08166D2A:\n\t"
-        "	ldr r4, _08166D58\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x53\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, #0x61\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Pokeblock_BufferEnhancedStatText\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Pokeblock_MenuWindowTextPrint\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #1\n\t"
-        "_08166D50:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08166D58: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
+    rbox_fill_rectangle(WIN_TEXT);
+    ClearWindowTilemap(WIN_TEXT);
+    CopyWindowToVram(WIN_TEXT, COPYWIN_FULL);
 }
 
-__attribute__((naked)) void sub_08166D5C(void)
+static void PrintMenuWindowText(const u8 *message)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0x91\n\t"
-        "	movs r2, #0xe\n\t"
-        "	bl DrawTextBorderOuter\n\t"
-        "	ldr r2, _08166D94\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #2\n\t"
-        "	bl PutWindowTilemap\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166D94: .4byte gText_WontEatAnymore\n\t"
-        ".syntax divided\n\t"
-    );
+    AddTextPrinterParameterized(WIN_TEXT, FONT_NORMAL, gStringVar4, 0, 2, 0, NULL);
 }
 
-__attribute__((naked)) void sub_08166D98(void)
+static void BufferEnhancedText(u8 *dest, u8 condition, s16 enhancement)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	movs r0, #2\n\t"
-        "	bl rbox_fill_rectangle\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ClearWindowTilemap\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (enhancement)
+    {
+    case 1 ... 32767: // if > 0
+        enhancement = 0;
+        // fallthrough
+    case -32768 ... -1: // if < 0
+        if (enhancement)
+            dest[(u16)enhancement] += 0; // something you can't imagine
+        StringCopy(dest, sConditionNames[condition]);
+        StringAppend(dest, gText_WasEnhanced);
+        break;
+    case 0:
+        StringCopy(dest, gText_NothingChanged);
+        break;
+    }
 }
 
-__attribute__((naked)) void Pokeblock_MenuWindowTextPrint(void)
+static void GetMonConditions(struct Pokemon *mon, u8 *data)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	ldr r2, _08166DD4\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #0\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166DD4: .4byte gStringVar4\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    for (i = 0; i < CONDITION_COUNT; i++)
+        data[i] = GetMonData(mon, sConditionToMonData[i]);
 }
 
-__attribute__((naked)) void Pokeblock_BufferEnhancedStatText(void)
+static void AddPokeblockToConditions(struct Pokeblock *pokeblock, struct Pokemon *mon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r3, r1, #0x18\n\t"
-        "	lsls r2, r2, #0x10\n\t"
-        "	lsrs r0, r2, #0x10\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08166E14\n\t"
-        "	cmp r2, #0\n\t"
-        "	ble _08166DF0\n\t"
-        "	movs r0, #0\n\t"
-        "_08166DF0:\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	ldr r1, _08166E0C\n\t"
-        "	lsls r0, r3, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _08166E10\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringAppend\n\t"
-        "	b _08166E1C\n\t"
-        "	.align 2, 0\n\t"
-        "_08166E0C: .4byte sConditionNames\n\t"
-        "_08166E10: .4byte gText_WasEnhanced\n\t"
-        "_08166E14:\n\t"
-        "	ldr r1, _08166E24\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StringCopy\n\t"
-        "_08166E1C:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166E24: .4byte gText_NothingChanged\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    s16 stat;
+    u8 data;
+
+    if (GetMonData(mon, MON_DATA_SHEEN) != MAX_SHEEN)
+    {
+        CalculatePokeblockEffectiveness(pokeblock, mon);
+        for (i = 0; i < CONDITION_COUNT; i++)
+        {
+            data = GetMonData(mon, sConditionToMonData[i]);
+            stat = data +  sInfo->pokeblockStatBoosts[i];
+            if (stat < 0)
+                stat = 0;
+            if (stat > MAX_CONDITION)
+                stat = MAX_CONDITION;
+            data = stat;
+            SetMonData(mon, sConditionToMonData[i], &data);
+        }
+
+        stat = (u8)(GetMonData(mon, MON_DATA_SHEEN)) + pokeblock->feel;
+        if (stat > MAX_SHEEN)
+            stat = MAX_SHEEN;
+
+        data = stat;
+        SetMonData(mon, MON_DATA_SHEEN, &data);
+    }
 }
 
-__attribute__((naked)) void Pokeblock_GetMonContestStats(void)
+static void CalculateConditionEnhancements(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	adds r6, r0, #0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r7, _08166E54\n\t"
-        "_08166E32:\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r1, r5, r4\n\t"
-        "	strb r0, [r1]\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _08166E32\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166E54: .4byte sConditionToMonData\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    struct Pokemon *mon = gPlayerParty;
+    mon += sMenu->party[sMenu->info.curSelection].monId;
+
+    GetMonConditions(mon, sInfo->conditionsBeforeBlock);
+    AddPokeblockToConditions(sInfo->pokeblock, mon);
+    GetMonConditions(mon, sInfo->conditionsAfterBlock);
+    for (i = 0; i < CONDITION_COUNT; i++)
+        sInfo->enhancements[i] = sInfo->conditionsAfterBlock[i] - sInfo->conditionsBeforeBlock[i];
 }
 
-__attribute__((naked)) void sub_08166E58(void)
+static void CalculatePokeblockEffectiveness(struct Pokeblock *pokeblock, struct Pokemon *mon)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #4\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x30\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _08166EF4\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl sub_08166F88\n\t"
-        "	movs r4, #0\n\t"
-        "	mov r7, sp\n\t"
-        "_08166E7C:\n\t"
-        "	ldr r1, _08166F00\n\t"
-        "	lsls r0, r4, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r6, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	strb r0, [r7]\n\t"
-        "	ldr r1, _08166F04\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	lsls r2, r4, #1\n\t"
-        "	adds r1, #0x66\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r1, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08166EAA\n\t"
-        "	movs r1, #0\n\t"
-        "_08166EAA:\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	ble _08166EB4\n\t"
-        "	movs r1, #0xff\n\t"
-        "_08166EB4:\n\t"
-        "	strb r1, [r7]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	adds r1, r6, #0\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _08166E7C\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x30\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	mov r2, r8\n\t"
-        "	ldrb r2, [r2, #6]\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	lsls r0, r1, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	ble _08166EE6\n\t"
-        "	movs r1, #0xff\n\t"
-        "_08166EE6:\n\t"
-        "	mov r0, sp\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	movs r1, #0x30\n\t"
-        "	mov r2, sp\n\t"
-        "	bl SetMonData\n\t"
-        "_08166EF4:\n\t"
-        "	add sp, #4\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166F00: .4byte sConditionToMonData\n\t"
-        "_08166F04: .4byte sInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    s8 i, direction, flavor;
+
+    sInfo->pokeblockStatBoosts[CONDITION_COOL] = pokeblock->spicy;
+    sInfo->pokeblockStatBoosts[CONDITION_TOUGH] = pokeblock->sour;
+    sInfo->pokeblockStatBoosts[CONDITION_SMART] = pokeblock->bitter;
+    sInfo->pokeblockStatBoosts[CONDITION_CUTE] = pokeblock->sweet;
+    sInfo->pokeblockStatBoosts[CONDITION_BEAUTY] = pokeblock->dry;
+
+    if (gPokeblockGain > 0)
+        direction = 1;
+    else if (gPokeblockGain < 0)
+        direction = -1;
+    else
+        return;
+
+    for (i = 0; i < CONDITION_COUNT; i++)
+    {
+        s16 amount = sInfo->pokeblockStatBoosts[i];
+        s8 boost = amount / 10;
+
+        if (amount % 10 >= 5) // round to the nearest
+            boost++;
+
+        flavor = GetMonFlavorRelation(mon, sConditionToFlavor[i]);
+        if (flavor == direction)
+            sInfo->pokeblockStatBoosts[i] += boost * flavor;
+    }
 }
 
-__attribute__((naked)) void sub_08166F08(void)
+static bool8 IsSheenMaxed(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r5, _08166F74\n\t"
-        "	ldr r0, _08166F78\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _08166F7C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldr r0, _08166F80\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	adds r5, r0, r5\n\t"
-        "	ldr r4, _08166F84\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x57\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Pokeblock_GetMonContestStats\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	bl sub_08166E58\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, #0x5c\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl Pokeblock_GetMonContestStats\n\t"
-        "	movs r3, #0\n\t"
-        "_08166F48:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	adds r2, #0x61\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	adds r1, #0x5c\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	adds r0, #0x57\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r1, r1, r0\n\t"
-        "	strb r1, [r2]\n\t"
-        "	adds r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r3, r0, #0x10\n\t"
-        "	cmp r3, #4\n\t"
-        "	bls _08166F48\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08166F74: .4byte gPlayerParty\n\t"
-        "_08166F78: .4byte sMenu\n\t"
-        "_08166F7C: .4byte 0x00008041\n\t"
-        "_08166F80: .4byte 0x00007FB9\n\t"
-        "_08166F84: .4byte sInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    if (GetBoxOrPartyMonData(sMenu->party[sMenu->info.curSelection].boxId,
+                             sMenu->party[sMenu->info.curSelection].monId,
+                             MON_DATA_SHEEN,
+                             NULL) == MAX_SHEEN)
+        return TRUE;
+    else
+        return FALSE;
 }
 
-__attribute__((naked)) void sub_08166F88(void)
+static u8 GetPartyIdFromSelectionId(u8 selectionId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	mov sl, r1\n\t"
-        "	ldr r1, _08166FD0\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	ldrb r1, [r0, #1]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x66\n\t"
-        "	strh r1, [r2]\n\t"
-        "	ldrb r2, [r0, #5]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x68\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldrb r1, [r0, #4]\n\t"
-        "	adds r2, r3, #0\n\t"
-        "	adds r2, #0x6a\n\t"
-        "	strh r1, [r2]\n\t"
-        "	ldrb r2, [r0, #3]\n\t"
-        "	adds r1, r3, #0\n\t"
-        "	adds r1, #0x6c\n\t"
-        "	strh r2, [r1]\n\t"
-        "	ldrb r1, [r0, #2]\n\t"
-        "	adds r0, r3, #0\n\t"
-        "	adds r0, #0x6e\n\t"
-        "	strh r1, [r0]\n\t"
-        "	ldr r0, _08166FD4\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsh r0, [r0, r1]\n\t"
-        "	cmp r0, #0\n\t"
-        "	ble _08166FD8\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08166FDE\n\t"
-        "	.align 2, 0\n\t"
-        "_08166FD0: .4byte sInfo\n\t"
-        "_08166FD4: .4byte gPokeblockGain\n\t"
-        "_08166FD8:\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08167054\n\t"
-        "	movs r0, #0xff\n\t"
-        "_08166FDE:\n\t"
-        "	movs r2, #0\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r0, _08167064\n\t"
-        "	mov r8, r0\n\t"
-        "_08166FE8:\n\t"
-        "	mov r0, r8\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r0, r2, #0x18\n\t"
-        "	asrs r6, r0, #0x18\n\t"
-        "	lsls r7, r6, #1\n\t"
-        "	adds r1, #0x66\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	movs r2, #0\n\t"
-        "	ldrsh r4, [r1, r2]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __divsi3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	movs r1, #0xa\n\t"
-        "	bl __modsi3\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #4\n\t"
-        "	ble _08167020\n\t"
-        "	lsls r0, r5, #0x18\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0x11\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_08167020:\n\t"
-        "	ldr r0, _08167068\n\t"
-        "	adds r0, r6, r0\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	mov r0, sl\n\t"
-        "	bl GetMonFlavorRelation\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r2, r0, #0x18\n\t"
-        "	cmp r0, sb\n\t"
-        "	bne _08167048\n\t"
-        "	mov r1, r8\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	adds r0, #0x66\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	lsls r1, r5, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	muls r1, r2, r1\n\t"
-        "	ldrh r2, [r0]\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r1, [r0]\n\t"
-        "_08167048:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	cmp r0, #4\n\t"
-        "	ble _08166FE8\n\t"
-        "_08167054:\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08167064: .4byte sInfo\n\t"
-        "_08167068: .4byte sConditionToFlavor\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i;
+
+    for (i = 0; i < PARTY_SIZE; i++)
+    {
+        if (!GetMonData(&gPlayerParty[i], MON_DATA_IS_EGG))
+        {
+            if (selectionId == 0)
+                return i;
+            selectionId--;
+        }
+    }
+
+    return 0;
 }
 
-__attribute__((naked)) void IsSheenMaxed(void)
+// Eggs are not viewable on the condition screen, so count how many are skipped over to reach the party id
+static u8 GetSelectionIdFromPartyId(u8 partyId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	ldr r0, _08167098\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _0816709C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	subs r2, #0x89\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r2, #1\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	movs r2, #0x30\n\t"
-        "	movs r3, #0\n\t"
-        "	bl GetBoxOrPartyMonData\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	beq _081670A0\n\t"
-        "	movs r0, #0\n\t"
-        "	b _081670A2\n\t"
-        "	.align 2, 0\n\t"
-        "_08167098: .4byte sMenu\n\t"
-        "_0816709C: .4byte 0x00008041\n\t"
-        "_081670A0:\n\t"
-        "	movs r0, #1\n\t"
-        "_081670A2:\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 i, numEggs;
+    for (i = 0, numEggs = 0; i < partyId; i++)
+    {
+        if (GetMonData(&gPlayerParty[i], MON_DATA_IS_EGG))
+            numEggs++;
+    }
+
+    return partyId - numEggs;
 }
 
-__attribute__((naked)) void sub_081670A8(void)
+static u8 UNUSED GetPartyIdFromSelectionId_(u8 selectionId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "_081670B0:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, _081670CC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _081670D6\n\t"
-        "	cmp r5, #0\n\t"
-        "	bne _081670D0\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	b _081670E2\n\t"
-        "	.align 2, 0\n\t"
-        "_081670CC: .4byte gPlayerParty\n\t"
-        "_081670D0:\n\t"
-        "	subs r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "_081670D6:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _081670B0\n\t"
-        "	movs r0, #0\n\t"
-        "_081670E2:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    return GetPartyIdFromSelectionId(selectionId);
 }
 
-__attribute__((naked)) void sub_081670E8(void)
+static void LoadAndCreateUpDownSprites(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r5, r0, #0x18\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r6, #0\n\t"
-        "	cmp r6, r5\n\t"
-        "	bhs _08167118\n\t"
-        "_081670F6:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, _08167124\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl GetMonData3\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _0816710E\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "_0816710E:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r4, r0, #0x18\n\t"
-        "	cmp r4, r5\n\t"
-        "	blo _081670F6\n\t"
-        "_08167118:\n\t"
-        "	subs r0, r5, r6\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_08167124: .4byte gPlayerParty\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+
+    LoadSpriteSheet(&sSpriteSheet_UpDown);
+    LoadSpritePalette(&sSpritePalette_UpDown);
+    sInfo->numEnhancements = 0;
+
+    for (i = 0; i < CONDITION_COUNT; i++)
+    {
+        if (sInfo->enhancements[i] != 0)
+        {
+            u16 spriteId = CreateSprite(&sSpriteTemplate_UpDown, sUpDownCoordsOnGraph[i][0], sUpDownCoordsOnGraph[i][1], 0);
+            if (spriteId != MAX_SPRITES)
+            {
+                if (sInfo->enhancements[i] != 0) // Always true here
+                    gSprites[spriteId].callback = SpriteCB_UpDown;
+                sInfo->numEnhancements++;
+            }
+        }
+    }
 }
 
-__attribute__((naked)) void sub_08167128(void)
+#define tTimer data[0]
+
+static void SpriteCB_UpDown(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	bl sub_081670A8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->tTimer < 6)
+        sprite->y2 -= 2;
+    else if (sprite->tTimer < 12)
+        sprite->y2 += 2;
+
+    if (++sprite->tTimer > 60)
+    {
+        DestroySprite(sprite);
+        sInfo->numEnhancements--;
+    }
 }
 
-__attribute__((naked)) void sub_0816713C(void)
+#undef tTimer
+
+static void LoadPartyInfo(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	ldr r0, _081671C4\n\t"
-        "	bl LoadSpriteSheet\n\t"
-        "	ldr r0, _081671C8\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	ldr r2, _081671CC\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r0, #0x54\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r4, #0\n\t"
-        "	adds r5, r2, #0\n\t"
-        "	ldr r6, _081671D0\n\t"
-        "	adds r0, r6, #2\n\t"
-        "	mov r8, r0\n\t"
-        "	ldr r7, _081671D4\n\t"
-        "_08167164:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0x61\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081671B0\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	adds r0, r2, r6\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsh r1, [r0, r3]\n\t"
-        "	add r2, r8\n\t"
-        "	movs r0, #0\n\t"
-        "	ldrsh r2, [r2, r0]\n\t"
-        "	ldr r0, _081671D8\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	beq _081671B0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, #0x61\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _081671A6\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	ldr r1, _081671DC\n\t"
-        "	str r1, [r0]\n\t"
-        "_081671A6:\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r1, #0x54\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_081671B0:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #4\n\t"
-        "	bls _08167164\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081671C4: .4byte sSpriteSheet_UpDown\n\t"
-        "_081671C8: .4byte sSpritePalette_UpDown\n\t"
-        "_081671CC: .4byte sInfo\n\t"
-        "_081671D0: .4byte sUpDownCoordsOnGraph\n\t"
-        "_081671D4: .4byte gSprites + 0x1c\n\t"
-        "_081671D8: .4byte sSpriteTemplate_UpDown\n\t"
-        "_081671DC: .4byte sub_081671E0 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    u16 numMons;
+
+    for (i = 0, numMons = 0; i < CalculatePlayerPartyCount(); i++)
+    {
+        if (!GetMonData(&gPlayerParty[i], MON_DATA_IS_EGG))
+        {
+            sMenu->party[numMons].boxId = TOTAL_BOXES_COUNT;
+            sMenu->party[numMons].monId = i;
+            sMenu->party[numMons].data = 0;
+            numMons++;
+        }
+    }
+
+    sMenu->info.curSelection = 0;
+    sMenu->info.numSelections = numMons + 1;
+    LoadInitialMonInfo();
 }
 
-__attribute__((naked)) void sub_081671E0(void)
+static void LoadInitialMonInfo(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r1, r0, #0\n\t"
-        "	movs r2, #0x2e\n\t"
-        "	ldrsh r0, [r1, r2]\n\t"
-        "	cmp r0, #5\n\t"
-        "	bgt _081671F2\n\t"
-        "	ldrh r0, [r1, #0x26]\n\t"
-        "	subs r0, #2\n\t"
-        "	b _081671FA\n\t"
-        "_081671F2:\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	bgt _081671FC\n\t"
-        "	ldrh r0, [r1, #0x26]\n\t"
-        "	adds r0, #2\n\t"
-        "_081671FA:\n\t"
-        "	strh r0, [r1, #0x26]\n\t"
-        "_081671FC:\n\t"
-        "	ldrh r0, [r1, #0x2e]\n\t"
-        "	adds r0, #1\n\t"
-        "	strh r0, [r1, #0x2e]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, #0x3c\n\t"
-        "	ble _0816721C\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	bl DestroySprite\n\t"
-        "	ldr r0, _08167220\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	adds r1, #0x54\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	subs r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "_0816721C:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08167220: .4byte sInfo\n\t"
-        ".syntax divided\n\t"
-    );
+    s16 nextSelection, prevSelection;
+
+    LoadMonInfo(sMenu->info.curSelection, 0);
+    sMenu->curLoadId = 0;
+    sMenu->nextLoadId = 1;
+    sMenu->prevLoadId = 2;
+
+    nextSelection = sMenu->info.curSelection + 1;
+    if (nextSelection >= sMenu->info.numSelections)
+        nextSelection = 0;
+
+    prevSelection = sMenu->info.curSelection - 1;
+    if (prevSelection < 0)
+        prevSelection = sMenu->info.numSelections - 1;
+
+    LoadMonInfo(nextSelection, 1);
+    LoadMonInfo(prevSelection, 2);
 }
 
-__attribute__((naked)) void sub_08167224(void)
+static void LoadMonInfo(s16 partyId, u8 loadId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	movs r4, #0\n\t"
-        "	movs r5, #0\n\t"
-        "	ldr r6, _08167230\n\t"
-        "	b _08167276\n\t"
-        "	.align 2, 0\n\t"
-        "_08167230: .4byte sMenu\n\t"
-        "_08167234:\n\t"
-        "	movs r0, #0x64\n\t"
-        "	muls r0, r4, r0\n\t"
-        "	ldr r1, _081672A4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x2d\n\t"
-        "	bl GetMonData3\n\t"
-        "	adds r3, r0, #0\n\t"
-        "	cmp r3, #0\n\t"
-        "	bne _08167270\n\t"
-        "	ldr r1, [r6]\n\t"
-        "	lsls r2, r5, #2\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldr r0, _081672A8\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r0, #0xe\n\t"
-        "	strb r0, [r1]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r1, _081672AC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strb r4, [r0]\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldr r2, _081672B0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strh r3, [r0]\n\t"
-        "	adds r0, r5, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r5, r0, #0x10\n\t"
-        "_08167270:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "_08167276:\n\t"
-        "	bl CalculatePlayerPartyCount\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	cmp r4, r0\n\t"
-        "	blo _08167234\n\t"
-        "	ldr r2, _081672B4\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	ldr r1, _081672B8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r2]\n\t"
-        "	adds r1, r5, #1\n\t"
-        "	ldr r2, _081672BC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	bl sub_081672C0\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081672A4: .4byte gPlayerParty\n\t"
-        "_081672A8: .4byte 0x00007FB8\n\t"
-        "_081672AC: .4byte 0x00007FB9\n\t"
-        "_081672B0: .4byte 0x00007FBA\n\t"
-        "_081672B4: .4byte sMenu\n\t"
-        "_081672B8: .4byte 0x00008041\n\t"
-        "_081672BC: .4byte 0x00008040\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 boxId = sMenu->party[partyId].boxId;
+    u8 monId = sMenu->party[partyId].monId;
+    u8 numSelections = sMenu->info.numSelections;
+    bool8 excludesCancel = FALSE; // whether or not numSelections excludes Cancel from the count
+
+    GetConditionMenuMonNameAndLocString(sMenu->locationStrings[loadId], sMenu->monNameStrings[loadId], boxId, monId, partyId, numSelections, excludesCancel);
+    GetConditionMenuMonConditions(&sMenu->graph, sMenu->numSparkles, boxId, monId, partyId, loadId, numSelections, excludesCancel);
+    GetConditionMenuMonGfx(sMenu->partySheets[loadId], sMenu->partyPalettes[loadId], boxId, monId, partyId, numSelections, excludesCancel);
 }
 
-__attribute__((naked)) void sub_081672C0(void)
+static void UpdateMonPic(u8 loadId)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _0816732C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r5, _08167330\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_08167340\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08167334\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r2, _08167338\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	movs r1, #1\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _0816733C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r5, r0, r5\n\t"
-        "	ldrb r3, [r5]\n\t"
-        "	adds r1, r3, #1\n\t"
-        "	adds r2, #0x8c\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	cmp r1, r2\n\t"
-        "	blt _08167304\n\t"
-        "	movs r1, #0\n\t"
-        "_08167304:\n\t"
-        "	subs r0, r3, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r0, #0\n\t"
-        "	bge _08167314\n\t"
-        "	subs r0, r2, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "_08167314:\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl sub_08167340\n\t"
-        "	lsls r0, r4, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	movs r1, #2\n\t"
-        "	bl sub_08167340\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816732C: .4byte sMenu\n\t"
-        "_08167330: .4byte 0x00008041\n\t"
-        "_08167334: .4byte 0x00007FB3\n\t"
-        "_08167338: .4byte 0x00007FB4\n\t"
-        "_0816733C: .4byte 0x00007FB5\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 spriteId;
+    struct SpriteTemplate spriteTemplate;
+    struct SpriteSheet spriteSheet;
+    struct SpritePalette spritePal;
+
+    if (sMenu->curMonSpriteId == SPRITE_NONE)
+    {
+        LoadConditionMonPicTemplate(&spriteSheet, &spriteTemplate, &spritePal);
+        spriteSheet.data = sMenu->partySheets[loadId];
+        spritePal.data = sMenu->partyPalettes[loadId];
+        sMenu->curMonPalette = LoadSpritePalette(&spritePal);
+        sMenu->curMonSheet = LoadSpriteSheet(&spriteSheet);
+        spriteId = CreateSprite(&spriteTemplate, 38, 104, 0);
+        sMenu->curMonSpriteId = spriteId;
+        if (spriteId == MAX_SPRITES)
+        {
+            FreeSpriteTilesByTag(TAG_CONDITION_MON);
+            FreeSpritePaletteByTag(TAG_CONDITION_MON);
+            sMenu->curMonSpriteId = SPRITE_NONE;
+        }
+        else
+        {
+            sMenu->curMonSpriteId = spriteId;
+            gSprites[sMenu->curMonSpriteId].callback = SpriteCB_MonPic;
+            gSprites[sMenu->curMonSpriteId].y2 -= 34;
+            sMenu->curMonTileStart = (void *)(OBJ_VRAM0 + (sMenu->curMonSheet * 32));
+            sMenu->curMonPalette = OBJ_PLTT_ID(sMenu->curMonPalette);
+        }
+    }
+    else
+    {
+        Dma3CopyLarge16_(sMenu->partySheets[loadId], sMenu->curMonTileStart, MON_PIC_SIZE);
+        LoadPalette(sMenu->partyPalettes[loadId], sMenu->curMonPalette, PLTT_SIZE_4BPP);
+    }
 }
 
-__attribute__((naked)) void sub_08167340(void)
+static void LoadAndCreateSelectionIcons(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	adds r5, r0, #0\n\t"
-        "	adds r4, r1, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, _081673F0\n\t"
-        "	mov sb, r0\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	lsls r5, r5, #0x10\n\t"
-        "	asrs r0, r5, #0xe\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	ldr r3, _081673F4\n\t"
-        "	adds r2, r0, r3\n\t"
-        "	ldrb r7, [r2]\n\t"
-        "	ldr r2, _081673F8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	mov sl, r0\n\t"
-        "	adds r3, #0x88\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r6, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "	lsls r0, r4, #1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	lsls r0, r0, #3\n\t"
-        "	ldr r2, _081673FC\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	lsls r2, r4, #6\n\t"
-        "	ldr r3, _08167400\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	lsrs r5, r5, #0x10\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	mov r3, sl\n\t"
-        "	bl GetConditionMenuMonNameAndLocString\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	ldr r2, _08167404\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r3, _08167408\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r4, [sp, #4]\n\t"
-        "	str r6, [sp, #8]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #0xc]\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	mov r3, sl\n\t"
-        "	bl GetConditionMenuMonConditions\n\t"
-        "	lsls r0, r4, #0xd\n\t"
-        "	movs r1, #0xc1\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	mov r3, sb\n\t"
-        "	ldr r1, [r3]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	lsls r4, r4, #7\n\t"
-        "	adds r4, #4\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	str r5, [sp]\n\t"
-        "	str r6, [sp, #4]\n\t"
-        "	mov r2, r8\n\t"
-        "	str r2, [sp, #8]\n\t"
-        "	adds r2, r7, #0\n\t"
-        "	mov r3, sl\n\t"
-        "	bl GetConditionMenuMonGfx\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081673F0: .4byte sMenu\n\t"
-        "_081673F4: .4byte 0x00007FB8\n\t"
-        "_081673F8: .4byte 0x00007FB9\n\t"
-        "_081673FC: .4byte 0x00007B4D\n\t"
-        "_08167400: .4byte 0x00007B95\n\t"
-        "_08167404: .4byte 0x00007C58\n\t"
-        "_08167408: .4byte 0x00007FB0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i, spriteId;
+    struct SpriteSheet spriteSheets[4];
+    struct SpriteTemplate spriteTemplate;
+    struct SpritePalette spritePals[3];
+    struct SpriteSheet spriteSheet2;
+    struct SpritePalette spritePal2;
+
+    LoadConditionSelectionIcons(spriteSheets, &spriteTemplate, spritePals);
+    LoadSpriteSheets(spriteSheets);
+    LoadSpritePalettes(spritePals);
+
+    // Fill Poké Ball selection icons up to number in party
+    for (i = 0; i < sMenu->info.numSelections - 1; i++)
+    {
+        spriteId = CreateSprite(&spriteTemplate, 226, (i * 20) + 8, 0);
+        if (spriteId != MAX_SPRITES)
+        {
+            sMenu->selectionIconSpriteIds[i] = spriteId;
+            gSprites[spriteId].data[0] = i;
+            gSprites[spriteId].callback = SpriteCB_SelectionIconPokeball;
+        }
+        else
+        {
+            sMenu->selectionIconSpriteIds[i] = -1;
+        }
+    }
+
+    // Fill placeholder icons for remaining (empty) party slots
+    spriteTemplate.tileTag = TAG_CONDITION_BALL_PLACEHOLDER;
+    for (; i < PARTY_SIZE; i++)
+    {
+        spriteId = CreateSprite(&spriteTemplate, 230, (i * 20) + 8, 0);
+        if (spriteId != MAX_SPRITES)
+        {
+            sMenu->selectionIconSpriteIds[i] = spriteId;
+            gSprites[spriteId].oam.size = 0;
+        }
+        else
+        {
+            sMenu->selectionIconSpriteIds[i] = -1;
+        }
+    }
+
+    // Add cancel selection icon at bottom
+    spriteTemplate.tileTag = TAG_CONDITION_CANCEL;
+    spriteTemplate.callback = SpriteCB_SelectionIconCancel;
+    spriteId = CreateSprite(&spriteTemplate, 222, (i * 20) + 8, 0);
+    if (spriteId != MAX_SPRITES)
+    {
+        sMenu->selectionIconSpriteIds[i] = spriteId;
+        gSprites[spriteId].oam.shape = SPRITE_SHAPE(32x16);
+        gSprites[spriteId].oam.size = SPRITE_SIZE(32x16);
+    }
+    else
+    {
+        sMenu->selectionIconSpriteIds[i] = -1;
+    }
+
+    LoadConditionSparkle(&spriteSheet2, &spritePal2);
+    LoadSpriteSheet(&spriteSheet2);
+    LoadSpritePalette(&spritePal2);
 }
 
-__attribute__((naked)) void sub_0816740C(void)
+static bool8 LoadUsePokeblockMenuGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0x28\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r6, r0, #0x18\n\t"
-        "	ldr r1, _081674A0\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	ldr r0, _081674A4\n\t"
-        "	mov r8, r0\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r7, r1, #0\n\t"
-        "	cmp r0, #0xff\n\t"
-        "	bne _08167518\n\t"
-        "	add r5, sp, #0x18\n\t"
-        "	add r4, sp, #0x20\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	mov r1, sp\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl LoadConditionMonPicTemplate\n\t"
-        "	lsls r0, r6, #0xd\n\t"
-        "	movs r1, #0xc1\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	adds r0, r1, r0\n\t"
-        "	str r0, [sp, #0x18]\n\t"
-        "	lsls r0, r6, #7\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	str r1, [sp, #0x20]\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	ldr r2, _081674A8\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	strh r0, [r1]\n\t"
-        "	adds r0, r5, #0\n\t"
-        "	bl LoadSpriteSheet\n\t"
-        "	ldr r1, [r7]\n\t"
-        "	ldr r3, _081674AC\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	strh r0, [r1]\n\t"
-        "	mov r0, sp\n\t"
-        "	movs r1, #0x26\n\t"
-        "	movs r2, #0x68\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r2, _081674A4\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	bne _081674B0\n\t"
-        "	movs r0, #0x64\n\t"
-        "	bl FreeSpriteTilesByTag\n\t"
-        "	movs r0, #0x64\n\t"
-        "	bl FreeSpritePaletteByTag\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	add r0, r8\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "	b _08167546\n\t"
-        "	.align 2, 0\n\t"
-        "_081674A0: .4byte sMenu\n\t"
-        "_081674A4: .4byte 0x00007B10\n\t"
-        "_081674A8: .4byte 0x00007B12\n\t"
-        "_081674AC: .4byte 0x00007B14\n\t"
-        "_081674B0:\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	add r0, r8\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r4, _08167504\n\t"
-        "	ldr r2, [r7]\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r3, r2, r0\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r4, #0\n\t"
-        "	adds r1, #0x1c\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08167508\n\t"
-        "	str r1, [r0]\n\t"
-        "	ldrb r1, [r3]\n\t"
-        "	lsls r0, r1, #4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldrh r1, [r0, #0x26]\n\t"
-        "	subs r1, #0x22\n\t"
-        "	strh r1, [r0, #0x26]\n\t"
-        "	ldr r3, _0816750C\n\t"
-        "	adds r1, r2, r3\n\t"
-        "	subs r3, #4\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrh r0, [r0]\n\t"
-        "	lsls r0, r0, #5\n\t"
-        "	ldr r3, _08167510\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	str r0, [r1]\n\t"
-        "	ldr r0, _08167514\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrh r0, [r2]\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #1\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	strh r0, [r2]\n\t"
-        "	b _08167546\n\t"
-        "	.align 2, 0\n\t"
-        "_08167504: .4byte gSprites\n\t"
-        "_08167508: .4byte sub_08167F70 + 1\n\t"
-        "_0816750C: .4byte 0x00007B18\n\t"
-        "_08167510: .4byte 0x06010000\n\t"
-        "_08167514: .4byte 0x00007B12\n\t"
-        "_08167518:\n\t"
-        "	lsls r1, r6, #0xd\n\t"
-        "	movs r0, #0xc1\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldr r2, _08167554\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldr r2, [r0]\n\t"
-        "	ldr r0, _08167558\n\t"
-        "	str r1, [r0]\n\t"
-        "	str r2, [r0, #4]\n\t"
-        "	ldr r1, _0816755C\n\t"
-        "	str r1, [r0, #8]\n\t"
-        "	ldr r0, [r0, #8]\n\t"
-        "	lsls r0, r6, #7\n\t"
-        "	adds r0, #4\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldr r2, _08167560\n\t"
-        "	adds r1, r3, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "_08167546:\n\t"
-        "	add sp, #0x28\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08167554: .4byte 0x00007B18\n\t"
-        "_08167558: .4byte 0x040000D4\n\t"
-        "_0816755C: .4byte 0x80000400\n\t"
-        "_08167560: .4byte 0x00007B12\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sMenu->info.helperState)
+    {
+    case 0:
+        ChangeBgX(0, 0, BG_COORD_SET);
+        ChangeBgY(0, 0, BG_COORD_SET);
+        ChangeBgX(1, 0, BG_COORD_SET);
+        ChangeBgY(1, 0, BG_COORD_SET);
+        ChangeBgX(2, 0, BG_COORD_SET);
+        ChangeBgY(2, 0, BG_COORD_SET);
+        ChangeBgX(3, 0, BG_COORD_SET);
+        ChangeBgY(3, 136 << 6, BG_COORD_SET);
+        SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_OBJ_1D_MAP | DISPCNT_OBJ_ON | DISPCNT_WIN0_ON | DISPCNT_WIN1_ON);
+        SetGpuReg(REG_OFFSET_BLDCNT, BLDCNT_TGT1_BG2 | BLDCNT_EFFECT_BLEND | BLDCNT_TGT2_BG1);
+        SetGpuReg(REG_OFFSET_BLDALPHA, BLDALPHA_BLEND(11, 4));
+        break;
+    case 1:
+        sGraph_Gfx = Alloc(4000);
+        sGraph_Tilemap = Alloc(1280);
+        sMonFrame_TilemapPtr = Alloc(1280);
+        break;
+    case 2:
+        LZ77UnCompVram(sMonFrame_Tilemap, sMonFrame_TilemapPtr);
+        break;
+    case 3:
+        LoadBgTiles(3, sMonFrame_Gfx, 224, 0);
+        break;
+    case 4:
+         LoadBgTilemap(3, sMonFrame_TilemapPtr, 1280, 0);
+        break;
+    case 5:
+        LoadPalette(sMonFrame_Pal, BG_PLTT_ID(13), PLTT_SIZE_4BPP);
+        sMenu->curMonXOffset = -80;
+        break;
+    case 6:
+        LZ77UnCompVram(gUsePokeblockGraph_Gfx, sGraph_Gfx);
+        break;
+    case 7:
+        LZ77UnCompVram(gUsePokeblockGraph_Tilemap, sGraph_Tilemap);
+        LoadPalette(gUsePokeblockGraph_Pal, BG_PLTT_ID(2), PLTT_SIZE_4BPP);
+        break;
+    case 8:
+        LoadBgTiles(1, sGraph_Gfx, 4000, 160 << 2);
+        break;
+    case 9:
+        SetBgTilemapBuffer(1, sGraph_Tilemap);
+        CopyToBgTilemapBufferRect(1, gUsePokeblockNatureWin_Pal, 0, 13, 11, 4);
+        CopyBgTilemapBufferToVram(1);
+        break;
+    case 10:
+        LZ77UnCompVram(sGraphData_Tilemap, sMenu->tilemapBuffer);
+        break;
+    case 11:
+        LoadBgTilemap(2, sMenu->tilemapBuffer, 1280, 0);
+        LoadPalette(gConditionGraphData_Pal, BG_PLTT_ID(3), PLTT_SIZE_4BPP);
+        LoadPalette(gConditionText_Pal, BG_PLTT_ID(15), PLTT_SIZE_4BPP);
+        ConditionGraph_InitWindow(2);
+        break;
+    default:
+        sMenu->info.helperState = 0;
+        return FALSE;
+    }
+
+    sMenu->info.helperState++;
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_08167564(void)
+static void UpdateMonInfoText(u16 loadId, bool8 firstPrint)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	sub sp, #0x60\n\t"
-        "	add r5, sp, #0x20\n\t"
-        "	add r4, sp, #0x38\n\t"
-        "	mov r0, sp\n\t"
-        "	adds r1, r5, #0\n\t"
-        "	adds r2, r4, #0\n\t"
-        "	bl LoadConditionSelectionIcons\n\t"
-        "	mov r0, sp\n\t"
-        "	bl LoadSpriteSheets\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl LoadSpritePalettes\n\t"
-        "	movs r4, #0\n\t"
-        "	ldr r1, _081675EC\n\t"
-        "	ldr r0, [r1]\n\t"
-        "	ldr r2, _081675F0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	adds r6, r5, #0\n\t"
-        "	add r2, sp, #0x50\n\t"
-        "	mov sb, r2\n\t"
-        "	add r2, sp, #0x58\n\t"
-        "	mov sl, r2\n\t"
-        "	cmp r4, r0\n\t"
-        "	bge _08167620\n\t"
-        "	adds r5, r1, #0\n\t"
-        "	ldr r7, _081675F4\n\t"
-        "	movs r0, #0x1c\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	mov r8, r0\n\t"
-        "_081675B0:\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #0xc\n\t"
-        "	adds r2, r2, r1\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0xe2\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0x40\n\t"
-        "	beq _08167600\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _081675F8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r3, [r0]\n\t"
-        "	lsls r0, r3, #4\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	adds r1, r0, r7\n\t"
-        "	strh r4, [r1, #0x2e]\n\t"
-        "	add r0, r8\n\t"
-        "	ldr r1, _081675FC\n\t"
-        "	str r1, [r0]\n\t"
-        "	b _0816760C\n\t"
-        "	.align 2, 0\n\t"
-        "_081675EC: .4byte sMenu\n\t"
-        "_081675F0: .4byte 0x00008040\n\t"
-        "_081675F4: .4byte gSprites\n\t"
-        "_081675F8: .4byte 0x00007B06\n\t"
-        "_081675FC: .4byte sub_08167F88 + 1\n\t"
-        "_08167600:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08167668\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "_0816760C:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _0816766C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r4, r0\n\t"
-        "	blt _081675B0\n\t"
-        "_08167620:\n\t"
-        "	movs r0, #0x67\n\t"
-        "	strh r0, [r6]\n\t"
-        "	cmp r4, #5\n\t"
-        "	bhi _0816768E\n\t"
-        "	ldr r5, _08167670\n\t"
-        "	ldr r7, _08167674\n\t"
-        "_0816762C:\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0xc\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0xe6\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0x40\n\t"
-        "	beq _08167678\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r1, _08167668\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r3, [r0]\n\t"
-        "	lsls r1, r3, #4\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	adds r1, r1, r7\n\t"
-        "	ldrb r2, [r1, #3]\n\t"
-        "	movs r0, #0x3f\n\t"
-        "	ands r0, r2\n\t"
-        "	strb r0, [r1, #3]\n\t"
-        "	b _08167684\n\t"
-        "	.align 2, 0\n\t"
-        "_08167668: .4byte 0x00007B06\n\t"
-        "_0816766C: .4byte 0x00008040\n\t"
-        "_08167670: .4byte sMenu\n\t"
-        "_08167674: .4byte gSprites\n\t"
-        "_08167678:\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r2, _081676E8\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08167684:\n\t"
-        "	adds r0, r4, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	cmp r4, #5\n\t"
-        "	bls _0816762C\n\t"
-        "_0816768E:\n\t"
-        "	movs r0, #0x66\n\t"
-        "	strh r0, [r6]\n\t"
-        "	ldr r0, _081676EC\n\t"
-        "	str r0, [r6, #0x14]\n\t"
-        "	lsls r2, r4, #2\n\t"
-        "	adds r2, r2, r4\n\t"
-        "	lsls r2, r2, #0x12\n\t"
-        "	movs r0, #0x80\n\t"
-        "	lsls r0, r0, #0xc\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	adds r0, r6, #0\n\t"
-        "	movs r1, #0xde\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r3, r0, #0x18\n\t"
-        "	cmp r3, #0x40\n\t"
-        "	beq _081676F8\n\t"
-        "	ldr r0, _081676F0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _081676E8\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldr r0, _081676F4\n\t"
-        "	lsls r2, r3, #4\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	lsls r2, r2, #2\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	ldrb r3, [r2, #1]\n\t"
-        "	movs r1, #0x3f\n\t"
-        "	adds r0, r1, #0\n\t"
-        "	ands r0, r3\n\t"
-        "	movs r3, #0x40\n\t"
-        "	orrs r0, r3\n\t"
-        "	strb r0, [r2, #1]\n\t"
-        "	ldrb r0, [r2, #3]\n\t"
-        "	ands r1, r0\n\t"
-        "	movs r0, #0x80\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r2, #3]\n\t"
-        "	b _08167706\n\t"
-        "	.align 2, 0\n\t"
-        "_081676E8: .4byte 0x00007B06\n\t"
-        "_081676EC: .4byte sub_08167FBC + 1\n\t"
-        "_081676F0: .4byte sMenu\n\t"
-        "_081676F4: .4byte gSprites\n\t"
-        "_081676F8:\n\t"
-        "	ldr r0, _0816772C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08167730\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	movs r1, #0xff\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08167706:\n\t"
-        "	mov r0, sb\n\t"
-        "	mov r1, sl\n\t"
-        "	bl LoadConditionSparkle\n\t"
-        "	mov r0, sb\n\t"
-        "	bl LoadSpriteSheet\n\t"
-        "	mov r0, sl\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	add sp, #0x60\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816772C: .4byte sMenu\n\t"
-        "_08167730: .4byte 0x00007B06\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 partyIndex;
+    u8 nature;
+    u8 *str;
+
+    FillWindowPixelBuffer(WIN_NAME, PIXEL_FILL(0));
+    FillWindowPixelBuffer(WIN_NATURE, PIXEL_FILL(0));
+    if (sMenu->info.curSelection != sMenu->info.numSelections - 1)
+    {
+        AddTextPrinterParameterized(WIN_NAME, FONT_NORMAL, sMenu->monNameStrings[loadId], 0, 2, 0, NULL);
+        partyIndex = GetPartyIdFromSelectionId(sMenu->info.curSelection);
+        nature = GetNature(&gPlayerParty[partyIndex]);
+        str = StringCopy(sMenu->info.natureText, gText_NatureSlash);
+        str = StringCopyPadded(str, gNatureNamePointers[nature], CHAR_SPACE, 5);
+        AddTextPrinterParameterized3(WIN_NATURE, FONT_NORMAL, 0, 2, sNatureTextColors, 0, sMenu->info.natureText);
+    }
+
+    if (firstPrint)
+    {
+        CopyWindowToVram(WIN_NAME, COPYWIN_FULL);
+        CopyWindowToVram(WIN_NATURE, COPYWIN_FULL);
+    }
+    else
+    {
+        CopyWindowToVram(WIN_NAME, COPYWIN_GFX);
+        CopyWindowToVram(WIN_NATURE, COPYWIN_GFX);
+    }
 }
 
-__attribute__((naked)) void sub_08167734(void)
+static void UpdateSelection(bool8 up)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	sub sp, #8\n\t"
-        "	ldr r0, _08167754\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08167758\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	cmp r0, #0xb\n\t"
-        "	bls _08167748\n\t"
-        "	b _0816797C\n\t"
-        "_08167748:\n\t"
-        "	lsls r0, r0, #2\n\t"
-        "	ldr r1, _0816775C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	mov pc, r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08167754: .4byte sMenu\n\t"
-        "_08167758: .4byte 0x00008048\n\t"
-        "_0816775C: .4byte _08167760\n\t"
-        "_08167760:\n\t"
-        "	.4byte _08167790\n\t"
-        "	.4byte _08167808\n\t"
-        "	.4byte _0816783C\n\t"
-        "	.4byte _0816784C\n\t"
-        "	.4byte _08167860\n\t"
-        "	.4byte _08167878\n\t"
-        "	.4byte _081678A0\n\t"
-        "	.4byte _081678B4\n\t"
-        "	.4byte _081678D8\n\t"
-        "	.4byte _081678F0\n\t"
-        "	.4byte _08167920\n\t"
-        "	.4byte _0816793C\n\t"
-        "_08167790:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r1, #0\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgX\n\t"
-        "	movs r1, #0x88\n\t"
-        "	lsls r1, r1, #6\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0\n\t"
-        "	bl ChangeBgY\n\t"
-        "	ldr r1, _08167800\n\t"
-        "	movs r0, #0\n\t"
-        "	bl SetGpuReg\n\t"
-        "	movs r1, #0x91\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	movs r0, #0x50\n\t"
-        "	bl SetGpuReg\n\t"
-        "	ldr r1, _08167804\n\t"
-        "	movs r0, #0x52\n\t"
-        "	bl SetGpuReg\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_08167800: .4byte 0x00007040\n\t"
-        "_08167804: .4byte 0x0000040B\n\t"
-        "_08167808:\n\t"
-        "	ldr r4, _08167830\n\t"
-        "	movs r0, #0xfa\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r4]\n\t"
-        "	ldr r5, _08167834\n\t"
-        "	movs r4, #0xa0\n\t"
-        "	lsls r4, r4, #3\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r5]\n\t"
-        "	ldr r5, _08167838\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl Alloc\n\t"
-        "	str r0, [r5]\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_08167830: .4byte sGraph_Gfx\n\t"
-        "_08167834: .4byte sGraph_Tilemap\n\t"
-        "_08167838: .4byte sMonFrame_TilemapPtr\n\t"
-        "_0816783C:\n\t"
-        "	ldr r0, _08167844\n\t"
-        "	ldr r1, _08167848\n\t"
-        "	b _081678A4\n\t"
-        "	.align 2, 0\n\t"
-        "_08167844: .4byte sMonFrame_Tilemap\n\t"
-        "_08167848: .4byte sMonFrame_TilemapPtr\n\t"
-        "_0816784C:\n\t"
-        "	ldr r1, _0816785C\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r2, #0xe0\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTiles\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_0816785C: .4byte sMonFrame_Gfx\n\t"
-        "_08167860:\n\t"
-        "	ldr r0, _08167874\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r0, #3\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTilemap\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_08167874: .4byte sMonFrame_TilemapPtr\n\t"
-        "_08167878:\n\t"
-        "	ldr r0, _08167890\n\t"
-        "	movs r1, #0xd0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _08167894\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08167898\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _0816789C\n\t"
-        "	strh r1, [r0]\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_08167890: .4byte sMonFrame_Pal\n\t"
-        "_08167894: .4byte sMenu\n\t"
-        "_08167898: .4byte 0x00007B0E\n\t"
-        "_0816789C: .4byte 0x0000FFB0\n\t"
-        "_081678A0:\n\t"
-        "	ldr r0, _081678AC\n\t"
-        "	ldr r1, _081678B0\n\t"
-        "_081678A4:\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_081678AC: .4byte gUsePokeblockGraph_Gfx\n\t"
-        "_081678B0: .4byte sGraph_Gfx\n\t"
-        "_081678B4:\n\t"
-        "	ldr r0, _081678CC\n\t"
-        "	ldr r1, _081678D0\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	ldr r0, _081678D4\n\t"
-        "	movs r1, #0x20\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_081678CC: .4byte gUsePokeblockGraph_Tilemap\n\t"
-        "_081678D0: .4byte sGraph_Tilemap\n\t"
-        "_081678D4: .4byte gUsePokeblockGraph_Pal\n\t"
-        "_081678D8:\n\t"
-        "	ldr r0, _081678EC\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r2, #0xfa\n\t"
-        "	lsls r2, r2, #4\n\t"
-        "	movs r3, #0xa0\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	movs r0, #1\n\t"
-        "	bl LoadBgTiles\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_081678EC: .4byte sGraph_Gfx\n\t"
-        "_081678F0:\n\t"
-        "	ldr r0, _08167918\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	movs r0, #1\n\t"
-        "	bl SetBgTilemapBuffer\n\t"
-        "	ldr r1, _0816791C\n\t"
-        "	movs r0, #0xb\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r0, #4\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #0xd\n\t"
-        "	bl CopyToBgTilemapBufferRect\n\t"
-        "	movs r0, #1\n\t"
-        "	bl CopyBgTilemapBufferToVram\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_08167918: .4byte sGraph_Tilemap\n\t"
-        "_0816791C: .4byte gUsePokeblockNatureWin_Pal\n\t"
-        "_08167920:\n\t"
-        "	ldr r0, _08167930\n\t"
-        "	ldr r1, _08167934\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _08167938\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl LZ77UnCompVram\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_08167930: .4byte sGraphData_Tilemap\n\t"
-        "_08167934: .4byte sMenu\n\t"
-        "_08167938: .4byte 0x00007304\n\t"
-        "_0816793C:\n\t"
-        "	ldr r0, _0816796C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r0, _08167970\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	movs r2, #0xa0\n\t"
-        "	lsls r2, r2, #3\n\t"
-        "	movs r0, #2\n\t"
-        "	movs r3, #0\n\t"
-        "	bl LoadBgTilemap\n\t"
-        "	ldr r0, _08167974\n\t"
-        "	movs r1, #0x30\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	ldr r0, _08167978\n\t"
-        "	movs r1, #0xf0\n\t"
-        "	movs r2, #0x20\n\t"
-        "	bl LoadPalette\n\t"
-        "	movs r0, #2\n\t"
-        "	bl ConditionGraph_InitWindow\n\t"
-        "	b _08167982\n\t"
-        "	.align 2, 0\n\t"
-        "_0816796C: .4byte sMenu\n\t"
-        "_08167970: .4byte 0x00007304\n\t"
-        "_08167974: .4byte gConditionGraphData_Pal\n\t"
-        "_08167978: .4byte gConditionText_Pal\n\t"
-        "_0816797C:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08167992\n\t"
-        "_08167982:\n\t"
-        "	ldr r0, _0816799C\n\t"
-        "	ldr r1, [r0]\n\t"
-        "	ldr r2, _081679A0\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "_08167992:\n\t"
-        "	add sp, #8\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        "_0816799C: .4byte sMenu\n\t"
-        "_081679A0: .4byte 0x00008048\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 newLoadId;
+    bool32 startedOnMon, endedOnMon;
+
+    if (up)
+        newLoadId = sMenu->prevLoadId;
+    else
+        newLoadId = sMenu->nextLoadId;
+
+    ConditionGraph_SetNewPositions(&sMenu->graph, sMenu->graph.savedPositions[sMenu->curLoadId], sMenu->graph.savedPositions[newLoadId]);
+
+    if (sMenu->info.curSelection == sMenu->info.numSelections - 1)
+        startedOnMon = FALSE; // moving off of Cancel
+    else
+        startedOnMon = TRUE;
+
+    if (up)
+    {
+        sMenu->prevLoadId = sMenu->nextLoadId; // temporarily store nextLoadId, prevLoadId no longer needed
+        sMenu->nextLoadId = sMenu->curLoadId;
+        sMenu->curLoadId = newLoadId;
+        sMenu->toLoadId = sMenu->prevLoadId; // next load will be the mon that's one up from new selection
+
+        // Check for wrap to bottom of list
+        sMenu->info.curSelection = (sMenu->info.curSelection == 0)
+            ? sMenu->info.numSelections - 1
+            : sMenu->info.curSelection - 1;
+
+        sMenu->toLoadSelection = (sMenu->info.curSelection == 0)
+            ? sMenu->info.numSelections - 1
+            : sMenu->info.curSelection - 1;
+    }
+    else
+    {
+        sMenu->nextLoadId = sMenu->prevLoadId; // temporarily store prevLoadId, nextLoadId no longer needed
+        sMenu->prevLoadId = sMenu->curLoadId;
+        sMenu->curLoadId = newLoadId;
+        sMenu->toLoadId = sMenu->nextLoadId; // next load will be the mon that's one down from new selection
+
+        // Check for wrap to top of list
+        sMenu->info.curSelection = (sMenu->info.curSelection < sMenu->info.numSelections - 1)
+            ? sMenu->info.curSelection + 1
+            : 0;
+
+        sMenu->toLoadSelection = (sMenu->info.curSelection < sMenu->info.numSelections - 1)
+            ? sMenu->info.curSelection + 1
+            : 0;
+    }
+
+    if (sMenu->info.curSelection == sMenu->info.numSelections - 1)
+        endedOnMon = FALSE; // moving onto Cancel
+    else
+        endedOnMon = TRUE;
+
+    DestroyConditionSparkleSprites(sMenu->sparkles);
+
+    if (!startedOnMon)
+        sMenu->info.loadNewSelection = LoadNewSelection_CancelToMon;
+    else if (!endedOnMon)
+        sMenu->info.loadNewSelection = LoadNewSelection_MonToCancel;
+    else
+        sMenu->info.loadNewSelection = LoadNewSelection_MonToMon;
 }
 
-__attribute__((naked)) void sub_081679A4(void)
+static bool8 LoadNewSelection_CancelToMon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	sub sp, #0xc\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r4, r0, #0x10\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	mov r8, r1\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #0\n\t"
-        "	bl FillWindowPixelBuffer\n\t"
-        "	ldr r7, _08167A68\n\t"
-        "	ldr r3, [r7]\n\t"
-        "	ldr r1, _08167A6C\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _08167A70\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08167A4E\n\t"
-        "	lsls r2, r4, #6\n\t"
-        "	ldr r0, _08167A74\n\t"
-        "	adds r2, r2, r0\n\t"
-        "	adds r2, r3, r2\n\t"
-        "	movs r0, #2\n\t"
-        "	str r0, [sp]\n\t"
-        "	movs r5, #0\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	str r5, [sp, #8]\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r3, #0\n\t"
-        "	bl AddTextPrinterParameterized\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r1, _08167A6C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_081670A8\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _08167A78\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl GetNature\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	lsls r4, r4, #0x18\n\t"
-        "	lsrs r4, r4, #0x18\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	ldr r6, _08167A7C\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	ldr r1, _08167A80\n\t"
-        "	bl StringCopy\n\t"
-        "	ldr r1, _08167A84\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #5\n\t"
-        "	bl StringCopyPadded\n\t"
-        "	ldr r0, _08167A88\n\t"
-        "	str r0, [sp]\n\t"
-        "	str r5, [sp, #4]\n\t"
-        "	ldr r0, [r7]\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #1\n\t"
-        "	movs r2, #0\n\t"
-        "	movs r3, #2\n\t"
-        "	bl AddTextPrinterParameterized3\n\t"
-        "_08167A4E:\n\t"
-        "	mov r2, r8\n\t"
-        "	cmp r2, #0\n\t"
-        "	beq _08167A8C\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #3\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	b _08167A9C\n\t"
-        "	.align 2, 0\n\t"
-        "_08167A68: .4byte sMenu\n\t"
-        "_08167A6C: .4byte 0x00008041\n\t"
-        "_08167A70: .4byte 0x00008040\n\t"
-        "_08167A74: .4byte 0x00007B95\n\t"
-        "_08167A78: .4byte gPlayerParty\n\t"
-        "_08167A7C: .4byte 0x0000804A\n\t"
-        "_08167A80: .4byte gText_NatureSlash\n\t"
-        "_08167A84: .4byte gNatureNamePointers\n\t"
-        "_08167A88: .4byte sNatureTextColors\n\t"
-        "_08167A8C:\n\t"
-        "	movs r0, #0\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "	movs r0, #1\n\t"
-        "	movs r1, #2\n\t"
-        "	bl CopyWindowToVram\n\t"
-        "_08167A9C:\n\t"
-        "	add sp, #0xc\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sMenu->info.helperState)
+    {
+    case 0:
+        UpdateMonPic(sMenu->curLoadId);
+        sMenu->info.helperState++;
+        break;
+    case 1:
+        UpdateMonInfoText(sMenu->curLoadId, FALSE);
+        sMenu->info.helperState++;
+        break;
+    case 2:
+        if (!ConditionMenu_UpdateMonEnter(&sMenu->graph, &sMenu->curMonXOffset))
+        {
+            // Load the new adjacent Pokémon (not the one being shown)
+            LoadMonInfo(sMenu->toLoadSelection, sMenu->toLoadId);
+            sMenu->info.helperState++;
+        }
+        break;
+    case 3:
+        ResetConditionSparkleSprites(sMenu->sparkles);
+        if (sMenu->info.curSelection != sMenu->info.numSelections - 1)
+        {
+            u8 numSparkles = sMenu->numSparkles[sMenu->curLoadId];
+            CreateConditionSparkleSprites(sMenu->sparkles, sMenu->curMonSpriteId, numSparkles);
+        }
+
+        sMenu->info.helperState = 0;
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_08167AA8(void)
+static bool8 LoadNewSelection_MonToCancel(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, r8\n\t"
-        "	push {r7}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r7, r0, #0x18\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _08167AC8\n\t"
-        "	ldr r0, _08167AC0\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08167AC4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	b _08167AD0\n\t"
-        "	.align 2, 0\n\t"
-        "_08167AC0: .4byte sMenu\n\t"
-        "_08167AC4: .4byte 0x00007FB5\n\t"
-        "_08167AC8:\n\t"
-        "	ldr r0, _08167B80\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08167B84\n\t"
-        "	adds r0, r0, r2\n\t"
-        "_08167AD0:\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	ldr r5, _08167B80\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	ldr r3, _08167B88\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldr r4, _08167B8C\n\t"
-        "	adds r1, r2, r4\n\t"
-        "	movs r3, #0\n\t"
-        "	ldrsb r3, [r1, r3]\n\t"
-        "	lsls r1, r3, #2\n\t"
-        "	adds r1, r1, r3\n\t"
-        "	lsls r1, r1, #2\n\t"
-        "	ldr r4, _08167B90\n\t"
-        "	adds r1, r1, r4\n\t"
-        "	adds r1, r2, r1\n\t"
-        "	lsls r3, r6, #2\n\t"
-        "	adds r3, r3, r6\n\t"
-        "	lsls r3, r3, #2\n\t"
-        "	adds r3, r3, r4\n\t"
-        "	adds r2, r2, r3\n\t"
-        "	bl ConditionGraph_SetNewPositions\n\t"
-        "	ldr r4, [r5]\n\t"
-        "	ldr r1, _08167B94\n\t"
-        "	adds r0, r4, r1\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _08167B98\n\t"
-        "	mov ip, r2\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	eors r1, r0\n\t"
-        "	rsbs r0, r1, #0\n\t"
-        "	orrs r0, r1\n\t"
-        "	lsrs r0, r0, #0x1f\n\t"
-        "	mov r8, r0\n\t"
-        "	cmp r7, #0\n\t"
-        "	beq _08167BA0\n\t"
-        "	ldr r3, _08167B84\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	subs r2, #0x8b\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _08167B8C\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r6, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldr r2, _08167B9C\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r1, [r5]\n\t"
-        "	adds r3, #0x8d\n\t"
-        "	adds r0, r1, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08167B60\n\t"
-        "	mov r4, ip\n\t"
-        "	adds r0, r1, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_08167B60:\n\t"
-        "	subs r2, r0, #1\n\t"
-        "	ldr r0, _08167B94\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	strb r2, [r1]\n\t"
-        "	ldr r1, _08167B80\n\t"
-        "	ldr r3, [r1]\n\t"
-        "	adds r0, r3, r0\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	adds r6, r1, #0\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08167B7C\n\t"
-        "	ldr r1, _08167B98\n\t"
-        "	adds r0, r3, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "_08167B7C:\n\t"
-        "	subs r1, r0, #1\n\t"
-        "	b _08167C26\n\t"
-        "	.align 2, 0\n\t"
-        "_08167B80: .4byte sMenu\n\t"
-        "_08167B84: .4byte 0x00007FB4\n\t"
-        "_08167B88: .4byte 0x00007C58\n\t"
-        "_08167B8C: .4byte 0x00007FB3\n\t"
-        "_08167B90: .4byte 0x00007C6C\n\t"
-        "_08167B94: .4byte 0x00008041\n\t"
-        "_08167B98: .4byte 0x00008040\n\t"
-        "_08167B9C: .4byte 0x00007FB6\n\t"
-        "_08167BA0:\n\t"
-        "	ldr r3, _08167BE4\n\t"
-        "	adds r0, r4, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _08167BE8\n\t"
-        "	adds r0, r4, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _08167BEC\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	strb r6, [r0]\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	adds r2, r0, r2\n\t"
-        "	ldrb r1, [r2]\n\t"
-        "	ldr r2, _08167BF0\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	ldr r2, [r5]\n\t"
-        "	adds r3, #0x8c\n\t"
-        "	adds r0, r2, r3\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	adds r4, #0x8d\n\t"
-        "	adds r0, r2, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _08167BF4\n\t"
-        "	adds r3, r1, #1\n\t"
-        "	b _08167BF6\n\t"
-        "	.align 2, 0\n\t"
-        "_08167BE4: .4byte 0x00007FB5\n\t"
-        "_08167BE8: .4byte 0x00007FB4\n\t"
-        "_08167BEC: .4byte 0x00007FB3\n\t"
-        "_08167BF0: .4byte 0x00007FB6\n\t"
-        "_08167BF4:\n\t"
-        "	movs r3, #0\n\t"
-        "_08167BF6:\n\t"
-        "	ldr r1, _08167C18\n\t"
-        "	adds r0, r2, r1\n\t"
-        "	strb r3, [r0]\n\t"
-        "	ldr r2, _08167C1C\n\t"
-        "	ldr r3, [r2]\n\t"
-        "	adds r1, r3, r1\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	ldr r4, _08167C20\n\t"
-        "	adds r0, r3, r4\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	adds r6, r2, #0\n\t"
-        "	cmp r1, r0\n\t"
-        "	bge _08167C24\n\t"
-        "	adds r1, #1\n\t"
-        "	b _08167C26\n\t"
-        "	.align 2, 0\n\t"
-        "_08167C18: .4byte 0x00008041\n\t"
-        "_08167C1C: .4byte sMenu\n\t"
-        "_08167C20: .4byte 0x00008040\n\t"
-        "_08167C24:\n\t"
-        "	movs r1, #0\n\t"
-        "_08167C26:\n\t"
-        "	ldr r2, _08167C60\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	strb r1, [r0]\n\t"
-        "	adds r5, r6, #0\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r3, _08167C64\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrb r2, [r1]\n\t"
-        "	ldr r4, _08167C68\n\t"
-        "	adds r1, r0, r4\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	subs r1, #1\n\t"
-        "	eors r2, r1\n\t"
-        "	rsbs r1, r2, #0\n\t"
-        "	orrs r1, r2\n\t"
-        "	lsrs r4, r1, #0x1f\n\t"
-        "	ldr r1, _08167C6C\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	bl DestroyConditionSparkleSprites\n\t"
-        "	mov r2, r8\n\t"
-        "	cmp r2, #0\n\t"
-        "	bne _08167C78\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r3, _08167C70\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldr r1, _08167C74\n\t"
-        "	b _08167C98\n\t"
-        "	.align 2, 0\n\t"
-        "_08167C60: .4byte 0x00007B4C\n\t"
-        "_08167C64: .4byte 0x00008041\n\t"
-        "_08167C68: .4byte 0x00008040\n\t"
-        "_08167C6C: .4byte 0x00007B1C\n\t"
-        "_08167C70: .4byte 0x00008044\n\t"
-        "_08167C74: .4byte sub_08167CAC + 1\n\t"
-        "_08167C78:\n\t"
-        "	cmp r4, #0\n\t"
-        "	bne _08167C90\n\t"
-        "	ldr r0, [r5]\n\t"
-        "	ldr r4, _08167C88\n\t"
-        "	adds r0, r0, r4\n\t"
-        "	ldr r1, _08167C8C\n\t"
-        "	b _08167C98\n\t"
-        "	.align 2, 0\n\t"
-        "_08167C88: .4byte 0x00008044\n\t"
-        "_08167C8C: .4byte sub_08167DAC + 1\n\t"
-        "_08167C90:\n\t"
-        "	ldr r0, [r6]\n\t"
-        "	ldr r1, _08167CA4\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldr r1, _08167CA8\n\t"
-        "_08167C98:\n\t"
-        "	str r1, [r0]\n\t"
-        "	pop {r3}\n\t"
-        "	mov r8, r3\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08167CA4: .4byte 0x00008044\n\t"
-        "_08167CA8: .4byte sub_08167E50 + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sMenu->info.helperState)
+    {
+    case 0:
+        if (!ConditionMenu_UpdateMonExit(&sMenu->graph, &sMenu->curMonXOffset))
+            sMenu->info.helperState++;
+        break;
+    case 1:
+        UpdateMonInfoText(sMenu->curLoadId, FALSE);
+        sMenu->info.helperState++;
+        break;
+    case 2:
+        LoadMonInfo(sMenu->toLoadSelection, sMenu->toLoadId);
+        sMenu->info.helperState++;
+        break;
+    case 3:
+        sMenu->info.helperState = 0;
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_08167CAC(void)
+static bool8 LoadNewSelection_MonToMon(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r4, _08167CC8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r5, _08167CCC\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08167CEC\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08167CD0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08167CDA\n\t"
-        "	b _08167DA4\n\t"
-        "	.align 2, 0\n\t"
-        "_08167CC8: .4byte sMenu\n\t"
-        "_08167CCC: .4byte 0x00008048\n\t"
-        "_08167CD0:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08167D10\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08167D50\n\t"
-        "	b _08167DA4\n\t"
-        "_08167CDA:\n\t"
-        "	ldr r2, _08167CE8\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_0816740C\n\t"
-        "	b _08167D34\n\t"
-        "	.align 2, 0\n\t"
-        "_08167CE8: .4byte 0x00007FB3\n\t"
-        "_08167CEC:\n\t"
-        "	ldr r6, _08167D08\n\t"
-        "	adds r0, r1, r6\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_081679A4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _08167D0C\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _08167D38\n\t"
-        "	.align 2, 0\n\t"
-        "_08167D08: .4byte 0x00007FB3\n\t"
-        "_08167D0C: .4byte 0x00008048\n\t"
-        "_08167D10:\n\t"
-        "	ldr r2, _08167D40\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r6, _08167D44\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	bl ConditionMenu_UpdateMonEnter\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08167DA4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _08167D48\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r6, _08167D4C\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl sub_08167340\n\t"
-        "_08167D34:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "_08167D38:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08167DA4\n\t"
-        "	.align 2, 0\n\t"
-        "_08167D40: .4byte 0x00007C58\n\t"
-        "_08167D44: .4byte 0x00007B0E\n\t"
-        "_08167D48: .4byte 0x00007B4C\n\t"
-        "_08167D4C: .4byte 0x00007FB6\n\t"
-        "_08167D50:\n\t"
-        "	ldr r2, _08167D98\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	bl ResetConditionSparkleSprites\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r6, _08167D9C\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _08167DA0\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08167D8A\n\t"
-        "	subs r6, #0x8e\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	subs r2, #0x90\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r6, _08167D98\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	subs r6, #0xc\n\t"
-        "	adds r1, r3, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl CreateConditionSparkleSprites\n\t"
-        "_08167D8A:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08167DA6\n\t"
-        "	.align 2, 0\n\t"
-        "_08167D98: .4byte 0x00007B1C\n\t"
-        "_08167D9C: .4byte 0x00008041\n\t"
-        "_08167DA0: .4byte 0x00008040\n\t"
-        "_08167DA4:\n\t"
-        "	movs r0, #1\n\t"
-        "_08167DA6:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sMenu->info.helperState)
+    {
+    case 0:
+        ConditionGraph_TryUpdate(&sMenu->graph);
+        if (!MoveConditionMonOffscreen(&sMenu->curMonXOffset))
+        {
+            UpdateMonPic(sMenu->curLoadId);
+            sMenu->info.helperState++;
+        }
+        break;
+    case 1:
+        UpdateMonInfoText(sMenu->curLoadId, FALSE);
+        sMenu->info.helperState++;
+        break;
+    case 2:
+        if (!ConditionMenu_UpdateMonEnter(&sMenu->graph, &sMenu->curMonXOffset))
+        {
+            // Load the new adjacent Pokémon (not the one being shown)
+            LoadMonInfo(sMenu->toLoadSelection, sMenu->toLoadId);
+            sMenu->info.helperState++;
+        }
+        break;
+    case 3:
+        ResetConditionSparkleSprites(sMenu->sparkles);
+        if (sMenu->info.curSelection != sMenu->info.numSelections - 1)
+        {
+            u8 numSparkles = sMenu->numSparkles[sMenu->curLoadId];
+            CreateConditionSparkleSprites(sMenu->sparkles, sMenu->curMonSpriteId, numSparkles);
+        }
+
+        sMenu->info.helperState = 0;
+        return FALSE;
+    }
+
+    return TRUE;
 }
 
-__attribute__((naked)) void sub_08167DAC(void)
+static void SpriteCB_MonPic(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _08167DC8\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r5, _08167DCC\n\t"
-        "	adds r2, r1, r5\n\t"
-        "	ldrb r0, [r2]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08167DF8\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08167DD0\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08167DDA\n\t"
-        "	b _08167E46\n\t"
-        "	.align 2, 0\n\t"
-        "_08167DC8: .4byte sMenu\n\t"
-        "_08167DCC: .4byte 0x00008048\n\t"
-        "_08167DD0:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08167E1C\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08167E40\n\t"
-        "	b _08167E46\n\t"
-        "_08167DDA:\n\t"
-        "	ldr r2, _08167DF0\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r2, _08167DF4\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	bl ConditionMenu_UpdateMonExit\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08167E46\n\t"
-        "	b _08167E2C\n\t"
-        "	.align 2, 0\n\t"
-        "_08167DF0: .4byte 0x00007C58\n\t"
-        "_08167DF4: .4byte 0x00007B0E\n\t"
-        "_08167DF8:\n\t"
-        "	ldr r2, _08167E14\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_081679A4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _08167E18\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	b _08167E30\n\t"
-        "	.align 2, 0\n\t"
-        "_08167E14: .4byte 0x00007FB3\n\t"
-        "_08167E18: .4byte 0x00008048\n\t"
-        "_08167E1C:\n\t"
-        "	ldr r2, _08167E38\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r2, _08167E3C\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl sub_08167340\n\t"
-        "_08167E2C:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "_08167E30:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08167E46\n\t"
-        "	.align 2, 0\n\t"
-        "_08167E38: .4byte 0x00007B4C\n\t"
-        "_08167E3C: .4byte 0x00007FB6\n\t"
-        "_08167E40:\n\t"
-        "	movs r0, #0\n\t"
-        "	strb r0, [r2]\n\t"
-        "	b _08167E48\n\t"
-        "_08167E46:\n\t"
-        "	movs r0, #1\n\t"
-        "_08167E48:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    sprite->x = sMenu->curMonXOffset + 38;
 }
 
-__attribute__((naked)) void sub_08167E50(void)
+static void SpriteCB_SelectionIconPokeball(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, lr}\n\t"
-        "	ldr r4, _08167E6C\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r5, _08167E70\n\t"
-        "	adds r0, r1, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08167EB0\n\t"
-        "	cmp r0, #1\n\t"
-        "	bgt _08167E74\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08167E7E\n\t"
-        "	b _08167F68\n\t"
-        "	.align 2, 0\n\t"
-        "_08167E6C: .4byte sMenu\n\t"
-        "_08167E70: .4byte 0x00008048\n\t"
-        "_08167E74:\n\t"
-        "	cmp r0, #2\n\t"
-        "	beq _08167ED4\n\t"
-        "	cmp r0, #3\n\t"
-        "	beq _08167F14\n\t"
-        "	b _08167F68\n\t"
-        "_08167E7E:\n\t"
-        "	ldr r2, _08167EA4\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	bl ConditionGraph_TryUpdate\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r6, _08167EA8\n\t"
-        "	adds r0, r0, r6\n\t"
-        "	bl MoveConditionMonOffscreen\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08167F68\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r1, _08167EAC\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	bl sub_0816740C\n\t"
-        "	b _08167EF8\n\t"
-        "	.align 2, 0\n\t"
-        "_08167EA4: .4byte 0x00007C58\n\t"
-        "_08167EA8: .4byte 0x00007B0E\n\t"
-        "_08167EAC: .4byte 0x00007FB3\n\t"
-        "_08167EB0:\n\t"
-        "	ldr r2, _08167ECC\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	asrs r0, r0, #0x18\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r0, r0, #0x10\n\t"
-        "	movs r1, #0\n\t"
-        "	bl sub_081679A4\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r6, _08167ED0\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	b _08167EFC\n\t"
-        "	.align 2, 0\n\t"
-        "_08167ECC: .4byte 0x00007FB3\n\t"
-        "_08167ED0: .4byte 0x00008048\n\t"
-        "_08167ED4:\n\t"
-        "	ldr r2, _08167F04\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldr r6, _08167F08\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	bl ConditionMenu_UpdateMonEnter\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	cmp r0, #0\n\t"
-        "	bne _08167F68\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r2, _08167F0C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	ldr r6, _08167F10\n\t"
-        "	adds r1, r1, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl sub_08167340\n\t"
-        "_08167EF8:\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	adds r1, r1, r5\n\t"
-        "_08167EFC:\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	b _08167F68\n\t"
-        "	.align 2, 0\n\t"
-        "_08167F04: .4byte 0x00007C58\n\t"
-        "_08167F08: .4byte 0x00007B0E\n\t"
-        "_08167F0C: .4byte 0x00007B4C\n\t"
-        "_08167F10: .4byte 0x00007FB6\n\t"
-        "_08167F14:\n\t"
-        "	ldr r2, _08167F5C\n\t"
-        "	adds r0, r1, r2\n\t"
-        "	bl ResetConditionSparkleSprites\n\t"
-        "	ldr r3, [r4]\n\t"
-        "	ldr r6, _08167F60\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	ldrb r1, [r0]\n\t"
-        "	ldr r2, _08167F64\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	beq _08167F4E\n\t"
-        "	subs r6, #0x8e\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	movs r1, #0\n\t"
-        "	ldrsb r1, [r0, r1]\n\t"
-        "	subs r2, #0x90\n\t"
-        "	adds r0, r3, r2\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	ldrb r2, [r0]\n\t"
-        "	ldr r6, _08167F5C\n\t"
-        "	adds r0, r3, r6\n\t"
-        "	subs r6, #0xc\n\t"
-        "	adds r1, r3, r6\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	bl CreateConditionSparkleSprites\n\t"
-        "_08167F4E:\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "	movs r0, #0\n\t"
-        "	b _08167F6A\n\t"
-        "	.align 2, 0\n\t"
-        "_08167F5C: .4byte 0x00007B1C\n\t"
-        "_08167F60: .4byte 0x00008041\n\t"
-        "_08167F64: .4byte 0x00008040\n\t"
-        "_08167F68:\n\t"
-        "	movs r0, #1\n\t"
-        "_08167F6A:\n\t"
-        "	pop {r4, r5, r6}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sprite->data[0] == sMenu->info.curSelection)
+        StartSpriteAnim(sprite, CONDITION_ICON_SELECTED);
+    else
+        StartSpriteAnim(sprite, CONDITION_ICON_UNSELECTED);
 }
 
-__attribute__((naked)) void sub_08167F70(void)
+static void SpriteCB_SelectionIconCancel(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	ldr r1, _08167F80\n\t"
-        "	ldr r1, [r1]\n\t"
-        "	ldr r2, _08167F84\n\t"
-        "	adds r1, r1, r2\n\t"
-        "	ldrh r1, [r1]\n\t"
-        "	adds r1, #0x26\n\t"
-        "	strh r1, [r0, #0x20]\n\t"
-        "	bx lr\n\t"
-        "	.align 2, 0\n\t"
-        "_08167F80: .4byte sMenu\n\t"
-        "_08167F84: .4byte 0x00007B0E\n\t"
-        ".syntax divided\n\t"
-    );
+    if (sMenu->info.curSelection == sMenu->info.numSelections - 1)
+        sprite->oam.paletteNum = IndexOfSpritePaletteTag(TAG_CONDITION_BALL);
+    else
+        sprite->oam.paletteNum = IndexOfSpritePaletteTag(TAG_CONDITION_CANCEL);
 }
 
-__attribute__((naked)) void sub_08167F88(void)
+// Calculate the max id for sparkles/stars that appear around the Pokémon on the condition screen
+// All Pokémon start with 1 sparkle (added by CreateConditionSparkleSprites), so the number here +1
+// is the total number of sparkles that appear
+static void CalculateNumAdditionalSparkles(u8 monIndex)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	movs r0, #0x2e\n\t"
-        "	ldrsh r1, [r2, r0]\n\t"
-        "	ldr r0, _08167FA8\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _08167FAC\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08167FB0\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	b _08167FB8\n\t"
-        "	.align 2, 0\n\t"
-        "_08167FA8: .4byte sMenu\n\t"
-        "_08167FAC: .4byte 0x00008041\n\t"
-        "_08167FB0:\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #1\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "_08167FB8:\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    u8 sheen = GetMonData(&gPlayerParty[monIndex], MON_DATA_SHEEN);
+    sMenu->numSparkles[sMenu->curLoadId] = GET_NUM_CONDITION_SPARKLES(sheen);
 }
 
-__attribute__((naked)) void sub_08167FBC(void)
+static void LoadConditionGfx(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r4, r0, #0\n\t"
-        "	ldr r0, _08167FDC\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r2, _08167FE0\n\t"
-        "	adds r1, r0, r2\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	subs r2, #1\n\t"
-        "	adds r0, r0, r2\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	subs r0, #1\n\t"
-        "	cmp r1, r0\n\t"
-        "	bne _08167FE4\n\t"
-        "	movs r0, #0x65\n\t"
-        "	b _08167FE6\n\t"
-        "	.align 2, 0\n\t"
-        "_08167FDC: .4byte sMenu\n\t"
-        "_08167FE0: .4byte 0x00008041\n\t"
-        "_08167FE4:\n\t"
-        "	movs r0, #0x66\n\t"
-        "_08167FE6:\n\t"
-        "	bl IndexOfSpritePaletteTag\n\t"
-        "	lsls r0, r0, #4\n\t"
-        "	ldrb r2, [r4, #5]\n\t"
-        "	movs r1, #0xf\n\t"
-        "	ands r1, r2\n\t"
-        "	orrs r1, r0\n\t"
-        "	strb r1, [r4, #5]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        ".syntax divided\n\t"
-    );
+    struct CompressedSpriteSheet spriteSheet;
+    struct SpritePalette spritePalette;
+
+    spritePalette = sSpritePalette_Condition;
+    spriteSheet.data = gUsePokeblockCondition_Gfx;
+    spriteSheet.size = 0x800;
+    spriteSheet.tag = TAG_CONDITION;
+    LoadCompressedSpriteSheet(&spriteSheet);
+    LoadSpritePalette(&spritePalette);
 }
 
-__attribute__((naked)) void sub_08167FFC(void)
+#define sSpeed   data[0]
+#define sTargetX data[1]
+
+static void CreateConditionSprite(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r0, r0, #0x18\n\t"
-        "	movs r1, #0x64\n\t"
-        "	muls r0, r1, r0\n\t"
-        "	ldr r1, _08168038\n\t"
-        "	adds r0, r0, r1\n\t"
-        "	movs r1, #0x30\n\t"
-        "	bl GetMonData3\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r2, r0, #0x18\n\t"
-        "	ldr r0, _0816803C\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r3, _08168040\n\t"
-        "	adds r1, r0, r3\n\t"
-        "	ldrb r1, [r1]\n\t"
-        "	lsls r1, r1, #0x18\n\t"
-        "	asrs r1, r1, #0x18\n\t"
-        "	subs r3, #3\n\t"
-        "	adds r0, r0, r3\n\t"
-        "	adds r4, r0, r1\n\t"
-        "	cmp r2, #0xff\n\t"
-        "	beq _08168044\n\t"
-        "	adds r0, r2, #0\n\t"
-        "	movs r1, #0x1d\n\t"
-        "	bl __udivsi3\n\t"
-        "	b _08168046\n\t"
-        "	.align 2, 0\n\t"
-        "_08168038: .4byte gPlayerParty\n\t"
-        "_0816803C: .4byte sMenu\n\t"
-        "_08168040: .4byte 0x00007FB3\n\t"
-        "_08168044:\n\t"
-        "	movs r0, #9\n\t"
-        "_08168046:\n\t"
-        "	strb r0, [r4]\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        ".syntax divided\n\t"
-    );
+    u16 i;
+    s16 xDiff, xStart;
+    int yStart = 17;
+    int speed = 8;
+    struct Sprite **sprites = sMenu->condition;
+    const struct SpriteTemplate *template = &sSpriteTemplate_Condition;
+
+    for (i = 0, xDiff = 64, xStart = -96; i < 2; i++)
+    {
+        u8 spriteId = CreateSprite(template, i * xDiff + xStart, yStart, 0);
+        if (spriteId != MAX_SPRITES)
+        {
+            gSprites[spriteId].sSpeed = speed;
+            gSprites[spriteId].sTargetX = (i * xDiff) | 0x20;
+            gSprites[spriteId].data[2] = i; // Unused
+            StartSpriteAnim(&gSprites[spriteId], i);
+            sprites[i] = &gSprites[spriteId];
+        }
+    }
 }
 
-__attribute__((naked)) void sub_08168050(void)
+static bool8 LoadConditionTitle(void)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {lr}\n\t"
-        "	sub sp, #0x10\n\t"
-        "	ldr r0, _0816808C\n\t"
-        "	ldr r1, [r0, #4]\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	str r0, [sp, #8]\n\t"
-        "	str r1, [sp, #0xc]\n\t"
-        "	ldr r0, _08168090\n\t"
-        "	str r0, [sp]\n\t"
-        "	ldr r1, _08168094\n\t"
-        "	ldr r0, [sp, #4]\n\t"
-        "	ands r0, r1\n\t"
-        "	movs r1, #0x80\n\t"
-        "	lsls r1, r1, #4\n\t"
-        "	orrs r0, r1\n\t"
-        "	ldr r1, _08168098\n\t"
-        "	ands r0, r1\n\t"
-        "	adds r1, #1\n\t"
-        "	orrs r0, r1\n\t"
-        "	str r0, [sp, #4]\n\t"
-        "	mov r0, sp\n\t"
-        "	bl LoadCompressedSpriteSheet\n\t"
-        "	add r0, sp, #8\n\t"
-        "	bl LoadSpritePalette\n\t"
-        "	add sp, #0x10\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_0816808C: .4byte sSpritePalette_Condition\n\t"
-        "_08168090: .4byte gUsePokeblockCondition_Gfx\n\t"
-        "_08168094: .4byte 0xFFFF0000\n\t"
-        "_08168098: .4byte 0x0000FFFF\n\t"
-        ".syntax divided\n\t"
-    );
+    switch (sMenu->info.helperState)
+    {
+    case 0:
+        LoadConditionGfx();
+        sMenu->info.helperState++;
+        return TRUE;
+    case 1:
+        CreateConditionSprite();
+        sMenu->info.helperState = 0;
+        return FALSE;
+    }
+
+    return FALSE;
 }
 
-__attribute__((naked)) void sub_0816809C(void)
+// Literally the word "Condition", the title block that appears over the mon icon
+static void SpriteCB_Condition(struct Sprite *sprite)
 {
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, r6, r7, lr}\n\t"
-        "	mov r7, sl\n\t"
-        "	mov r6, sb\n\t"
-        "	mov r5, r8\n\t"
-        "	push {r5, r6, r7}\n\t"
-        "	ldr r0, _08168120\n\t"
-        "	ldr r0, [r0]\n\t"
-        "	ldr r1, _08168124\n\t"
-        "	adds r7, r0, r1\n\t"
-        "	ldr r0, _08168128\n\t"
-        "	mov sl, r0\n\t"
-        "	movs r6, #0\n\t"
-        "	movs r1, #0x40\n\t"
-        "	mov sb, r1\n\t"
-        "	movs r0, #0x60\n\t"
-        "	rsbs r0, r0, #0\n\t"
-        "	mov r8, r0\n\t"
-        "_081680BE:\n\t"
-        "	mov r5, sb\n\t"
-        "	muls r5, r6, r5\n\t"
-        "	mov r0, r8\n\t"
-        "	adds r1, r0, r5\n\t"
-        "	lsls r1, r1, #0x10\n\t"
-        "	asrs r1, r1, #0x10\n\t"
-        "	movs r0, #0x11\n\t"
-        "	lsls r2, r0, #0x10\n\t"
-        "	mov r0, sl\n\t"
-        "	asrs r2, r2, #0x10\n\t"
-        "	movs r3, #0\n\t"
-        "	bl CreateSprite\n\t"
-        "	lsls r0, r0, #0x18\n\t"
-        "	lsrs r1, r0, #0x18\n\t"
-        "	cmp r1, #0x40\n\t"
-        "	beq _08168106\n\t"
-        "	ldr r0, _0816812C\n\t"
-        "	lsls r4, r1, #4\n\t"
-        "	adds r4, r4, r1\n\t"
-        "	lsls r4, r4, #2\n\t"
-        "	adds r4, r4, r0\n\t"
-        "	movs r1, #8\n\t"
-        "	strh r1, [r4, #0x2e]\n\t"
-        "	movs r0, #0x20\n\t"
-        "	orrs r5, r0\n\t"
-        "	strh r5, [r4, #0x30]\n\t"
-        "	strh r6, [r4, #0x32]\n\t"
-        "	lsls r1, r6, #0x18\n\t"
-        "	lsrs r1, r1, #0x18\n\t"
-        "	adds r0, r4, #0\n\t"
-        "	bl StartSpriteAnim\n\t"
-        "	lsls r0, r6, #2\n\t"
-        "	adds r0, r0, r7\n\t"
-        "	str r4, [r0]\n\t"
-        "_08168106:\n\t"
-        "	adds r0, r6, #1\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	lsrs r6, r0, #0x10\n\t"
-        "	cmp r6, #1\n\t"
-        "	bls _081680BE\n\t"
-        "	pop {r3, r4, r5}\n\t"
-        "	mov r8, r3\n\t"
-        "	mov sb, r4\n\t"
-        "	mov sl, r5\n\t"
-        "	pop {r4, r5, r6, r7}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_08168120: .4byte sMenu\n\t"
-        "_08168124: .4byte 0x00007B44\n\t"
-        "_08168128: .4byte sSpriteTemplate_Condition\n\t"
-        "_0816812C: .4byte gSprites\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    s16 prevX = sprite->x;
 
-__attribute__((naked)) void sub_08168130(void)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, r5, lr}\n\t"
-        "	ldr r4, _08168148\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	ldr r5, _0816814C\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	ldrb r0, [r0]\n\t"
-        "	cmp r0, #0\n\t"
-        "	beq _08168150\n\t"
-        "	cmp r0, #1\n\t"
-        "	beq _08168168\n\t"
-        "	b _08168174\n\t"
-        "	.align 2, 0\n\t"
-        "_08168148: .4byte sMenu\n\t"
-        "_0816814C: .4byte 0x00008048\n\t"
-        "_08168150:\n\t"
-        "	bl sub_08168050\n\t"
-        "	ldr r1, [r4]\n\t"
-        "	ldr r0, _08168164\n\t"
-        "	adds r1, r1, r0\n\t"
-        "	ldrb r0, [r1]\n\t"
-        "	adds r0, #1\n\t"
-        "	strb r0, [r1]\n\t"
-        "	movs r0, #1\n\t"
-        "	b _08168176\n\t"
-        "	.align 2, 0\n\t"
-        "_08168164: .4byte 0x00008048\n\t"
-        "_08168168:\n\t"
-        "	bl sub_0816809C\n\t"
-        "	ldr r0, [r4]\n\t"
-        "	adds r0, r0, r5\n\t"
-        "	movs r1, #0\n\t"
-        "	strb r1, [r0]\n\t"
-        "_08168174:\n\t"
-        "	movs r0, #0\n\t"
-        "_08168176:\n\t"
-        "	pop {r4, r5}\n\t"
-        "	pop {r1}\n\t"
-        "	bx r1\n\t"
-        ".syntax divided\n\t"
-    );
-}
+    // Slide onscreen
+    sprite->x += sprite->sSpeed;
 
-__attribute__((naked)) void SpriteCB_Condition(struct Sprite *sprite)
-{
-    __asm__(".syntax unified\n\t"
-        ".code 16\n\t"
-        "	push {r4, lr}\n\t"
-        "	adds r2, r0, #0\n\t"
-        "	ldrh r0, [r2, #0x20]\n\t"
-        "	ldrh r1, [r2, #0x2e]\n\t"
-        "	adds r3, r0, r1\n\t"
-        "	strh r3, [r2, #0x20]\n\t"
-        "	lsls r0, r0, #0x10\n\t"
-        "	asrs r4, r0, #0x10\n\t"
-        "	movs r0, #0x30\n\t"
-        "	ldrsh r1, [r2, r0]\n\t"
-        "	cmp r4, r1\n\t"
-        "	bgt _081681A0\n\t"
-        "	lsls r0, r3, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	bge _081681A8\n\t"
-        "	cmp r4, r1\n\t"
-        "	blt _081681B0\n\t"
-        "_081681A0:\n\t"
-        "	lsls r0, r3, #0x10\n\t"
-        "	asrs r0, r0, #0x10\n\t"
-        "	cmp r0, r1\n\t"
-        "	bgt _081681B0\n\t"
-        "_081681A8:\n\t"
-        "	ldrh r0, [r2, #0x30]\n\t"
-        "	strh r0, [r2, #0x20]\n\t"
-        "	ldr r0, _081681B8\n\t"
-        "	str r0, [r2, #0x1c]\n\t"
-        "_081681B0:\n\t"
-        "	pop {r4}\n\t"
-        "	pop {r0}\n\t"
-        "	bx r0\n\t"
-        "	.align 2, 0\n\t"
-        "_081681B8: .4byte SpriteCallbackDummy + 1\n\t"
-        ".syntax divided\n\t"
-    );
+    // Check if target position has been reached/surpassed
+    if ((prevX <= sprite->sTargetX && sprite->x >= sprite->sTargetX)
+     || (prevX >= sprite->sTargetX && sprite->x <= sprite->sTargetX))
+    {
+        // End slide onscreen, become static sprite.
+        sprite->x = sprite->sTargetX;
+        sprite->callback = SpriteCallbackDummy;
+    }
 }
